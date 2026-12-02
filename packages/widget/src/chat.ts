@@ -1123,6 +1123,28 @@ export class LotsmanChat extends Adw.Bin {
     else ptt.press();
   }
 
+  /**
+   * The power-key hold, down (`HoldGesture`, core). Same as F9 down, with two differences: it waits for
+   * the engine's first answer, since a hold can arrive before the window has asked, and it never starts a
+   * model download. `stillHeld` is asked after the wait, so a hold released meanwhile records nothing.
+   */
+  async holdPress(stillHeld: () => boolean): Promise<void> {
+    const ptt = this.#dictation;
+    if (!ptt) return;
+    if (ptt.availability.kind !== 'ready') await ptt.refresh();
+    if (stillHeld()) ptt.press();
+  }
+
+  /** The hold, up: like F9 up. The text goes into the entry and is not sent. */
+  holdRelease(): void {
+    void this.#dictation?.release();
+  }
+
+  /** The hold given up: like Esc. */
+  holdCancel(): void {
+    this.#dictation?.cancel();
+  }
+
   #renderDictation(): void {
     if (!this.#dictation) return;
     this.#composer.setDictation(dictationView(this.#dictation.state, this.#dictation.availability));
