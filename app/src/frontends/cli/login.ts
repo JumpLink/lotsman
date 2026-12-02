@@ -25,8 +25,10 @@ import { Writable } from 'node:stream';
 import type { CommandModule } from 'yargs';
 
 import {
+  CLAUDE_COMMAND,
   LoginApiError,
   answersFor,
+  claudeSignInHint,
   createLoginApi,
   currentSandboxFacts,
   runLogin,
@@ -140,6 +142,11 @@ const command = (paths: LotsmanPaths): CommandModule => ({
     const resolved = agentForNew(paths, pickArgv<string>(raw, 'agent'));
     if (!resolved) return;
     const agent = resolved.command;
+    if (agent.id === CLAUDE_COMMAND.id) {
+      err(claudeSignInHint());
+      process.exitCode = 1;
+      return;
+    }
 
     const reason = whyNoLoginServer(agent, currentSandboxFacts());
     if (reason) {

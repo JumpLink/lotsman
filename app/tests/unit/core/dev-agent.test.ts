@@ -20,7 +20,7 @@ export default async () => {
       // The reason this file exists rather than one line in `launcher.ts`: `lotsman agents` prints that
       // table as what a person has installed, and a dev fixture next to OpenCode with no marker that it
       // is a fixture is a lie in the one command that is about honesty.
-      expect(launcherIds()).toStrictEqual(['opencode']);
+      expect(launcherIds()).toStrictEqual(['opencode', 'claude']);
       expect(LAUNCHERS.some((entry) => entry.id === STAND_IN_AGENT_ID)).toBe(false);
     });
 

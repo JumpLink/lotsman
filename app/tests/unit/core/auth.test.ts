@@ -13,6 +13,7 @@ import { DENY_EVERYTHING, classifyAuthMethods } from '@lotsman/acp/gate';
 import type { AuthMethodInfo } from '@lotsman/acp/types';
 
 import {
+  CLAUDE_COMMAND,
   OPENCODE_COMMAND,
   arrangeAuth,
   authPlan,
@@ -178,8 +179,25 @@ export default async function auth(): Promise<void> {
       expect(login.args.join(' ')).toBe('auth login');
     });
 
-    await it('refuses an agent whose login it does not know', () => {
+    await it('refuses an agent whose login it does not know, claude included', () => {
       expect(() => loginCommandFor({ ...OPENCODE_COMMAND, id: 'claude' })).toThrow(/claude/);
+    });
+  });
+
+  await describe('arrangeAuth for claude', async () => {
+    await it('prints the sign-in hint and starts nothing, whatever the agent would advertise', async () => {
+      const h = harness({
+        command: CLAUDE_COMMAND,
+        authMethods: [AGENT],
+        onPath: ['claude-agent-acp', 'claude'],
+      });
+      const result = await h.run();
+      expect(result.kind).toBe('sign-in-elsewhere');
+      expect(h.opened.length).toBe(0);
+      expect(h.ranLogin.length).toBe(0);
+      if (result.kind !== 'sign-in-elsewhere') return;
+      expect(result.hint.includes('`claude`')).toBe(true);
+      expect(result.hint.includes('ANTHROPIC_API_KEY')).toBe(true);
     });
   });
 

@@ -27,7 +27,7 @@ Agent-facing guidance is in [../AGENTS.md](../AGENTS.md). The files here expand 
 - [Vision](vision.md) and [roadmap](roadmap.md) — what lotsman is and what it is not.
 - [Tasks](tasks.md), [profiles](profiles.md), [listen](listen.md), [messenger contract](messenger-contract.md).
 - [Custom providers](custom-providers.md), [i18n](i18n.md), [releasing](releasing.md).
-- [Claude Code adapter](claude-code.md) — terms and billing notes.
+- [Claude Code adapter](claude-code.md) — the second launcher, terms, what differs from opencode.
 
 ## Design and packaging
 

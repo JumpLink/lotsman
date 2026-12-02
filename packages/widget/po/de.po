@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-11-23 20:02+0100\n"
+"POT-Creation-Date: 2026-11-24 00:41+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -15,6 +15,14 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: packages/core/src/agents/claude.ts:30
+msgid ""
+"Claude Code signs in through its own flow: run `claude` in a terminal and "
+"sign in there, or set ANTHROPIC_API_KEY (the documented way for tools built "
+"on the Agent SDK). lotsman never handles a Claude login."
+msgstr ""
+"Claude Code meldet sich über seinen eigenen Ablauf an: Führe `claude` in einem Terminal aus und melde dich dort an, oder setze ANTHROPIC_API_KEY (der dokumentierte Weg für Werkzeuge auf dem Agent SDK). lotsman übernimmt nie eine Claude-Anmeldung."
 
 #: packages/core/src/composer-state.ts:100
 msgid ""
@@ -149,25 +157,24 @@ msgstr "Benötigt {model}, {size}. Klicken zum Herunterladen."
 msgid "Needs {model}. Click to download."
 msgstr "Benötigt {model}. Klicken zum Herunterladen."
 
-#: packages/core/src/empty-state.ts:36
+#: packages/core/src/empty-state.ts:38
 msgid "No agent found"
 msgstr "Kein Agent gefunden"
 
-#: packages/core/src/empty-state.ts:38
+#: packages/core/src/empty-state.ts:40
 msgid ""
 "lotsman starts a coding agent but found none on this machine. Install "
-"opencode with the command below, or install lotsman from Flatpak, which "
-"bundles one. Then start lotsman again."
+"opencode with the command below, or install the Claude Code adapter with npm "
+"(claude-agent-acp), or install lotsman from Flatpak, which bundles one. Then "
+"start lotsman again."
 msgstr ""
-"lotsman startet einen Coding-Agenten, hat aber auf diesem Rechner keinen "
-"gefunden. Installiere opencode mit dem Befehl unten oder installiere lotsman "
-"aus Flatpak, das einen mitbringt. Starte lotsman danach erneut."
+"lotsman startet einen Coding-Agenten, hat aber auf diesem Rechner keinen gefunden. Installiere opencode mit dem Befehl unten, installiere den Claude-Code-Adapter mit npm (claude-agent-acp) oder installiere lotsman aus Flatpak, das einen mitbringt. Starte lotsman danach erneut."
 
-#: packages/core/src/empty-state.ts:43
+#: packages/core/src/empty-state.ts:46
 msgid "No agent found, so there is nothing to send to."
 msgstr "Kein Agent gefunden, also gibt es nichts zu senden."
 
-#: packages/core/src/empty-state.ts:56
+#: packages/core/src/empty-state.ts:59
 msgid ""
 "Bundled OpenCode, free models: time-limited, and use without an account is "
 "undocumented. What you send goes to that provider."
@@ -176,7 +183,7 @@ msgstr ""
 "Nutzung ohne Konto ist nicht dokumentiert. Was du sendest, geht an diesen "
 "Anbieter."
 
-#: packages/core/src/empty-state.ts:63
+#: packages/core/src/empty-state.ts:66
 msgid "Got it"
 msgstr "Verstanden"
 
@@ -1013,7 +1020,7 @@ msgstr "Läuft"
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
-#: packages/widget/src/transcript-view.ts:760
+#: packages/widget/src/transcript-view.ts:784
 msgid "Tool call"
 msgstr "Werkzeugaufruf"
 

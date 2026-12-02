@@ -12,11 +12,12 @@
  * Adding an agent is three lines: an `AgentCommand`, an entry here, and a test.
  */
 
+import { CLAUDE_COMMAND } from './claude.ts';
 import { OPENCODE_COMMAND } from './opencode.ts';
 import type { AgentCommand } from './stdio.ts';
 
-/** The agent commands lotsman knows how to start from the person's PATH. Only opencode today. */
-export const LAUNCHERS: readonly AgentCommand[] = [OPENCODE_COMMAND];
+/** The agent commands lotsman knows how to start from the person's PATH. opencode is the default. */
+export const LAUNCHERS: readonly AgentCommand[] = [OPENCODE_COMMAND, CLAUDE_COMMAND];
 
 /** The adapter id used when nothing else chose one. */
 export const DEFAULT_AGENT = OPENCODE_COMMAND.id;

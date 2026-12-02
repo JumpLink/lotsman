@@ -35,6 +35,7 @@
 import type { AuthMethodInfo, ClassifiedAuthMethods, ClientGate } from '@lotsman/acp';
 import { classifyAuthMethods } from '@lotsman/acp/gate';
 
+import { CLAUDE_COMMAND, claudeSignInHint } from './agents/claude.ts';
 import { DEFAULT_AGENT } from './agents/launcher.ts';
 import { OPENCODE_LOGIN } from './agents/opencode.ts';
 import { which, type AgentCommand } from './agents/stdio.ts';
@@ -149,6 +150,8 @@ export type AuthArrangement =
   | { readonly kind: 'none' }
   | { readonly kind: 'authenticated'; readonly methodId: string; readonly viaLogin: boolean }
   | { readonly kind: 'unusable' }
+  /** The agent signs in through its own tool, outside lotsman: nothing was started, `hint` says what to run. */
+  | { readonly kind: 'sign-in-elsewhere'; readonly hint: string }
   | { readonly kind: 'login-missing'; readonly command: AgentCommand }
   | { readonly kind: 'login-failed'; readonly command: AgentCommand; readonly code: number }
   | { readonly kind: 'refused'; readonly methodId: string; readonly message: string };
@@ -161,6 +164,8 @@ export type AuthArrangement =
  * is a child process with a model behind it, and a leaked one is a leaked session too.
  */
 export async function arrangeAuth(hooks: AuthHooks): Promise<AuthArrangement> {
+  // Claude's sign-in is Anthropic's own flow in `claude`: lotsman starts nothing and runs no login for it.
+  if (hooks.command.id === CLAUDE_COMMAND.id) return { kind: 'sign-in-elsewhere', hint: claudeSignInHint() };
   const lookup = hooks.lookup ?? which;
   const open = hooks.open ?? openAgent;
   const first = await open({ command: hooks.command, gate: hooks.gate, onLog: hooks.onLog });

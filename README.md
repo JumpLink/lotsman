@@ -150,7 +150,7 @@ future call permission on its own — every request the agent makes is checked a
 
 No packaged surface yet (the libadwaita window runs from source — never a browser page), no Telegram
 bot, no wiring to lotsman's own MCP servers, no policy for more than one person in a session, and no
-adapter for Claude Code. Details and the reasoning: [AGENTS.md](AGENTS.md).
+adapter beyond opencode and Claude Code. Details and the reasoning: [AGENTS.md](AGENTS.md).
 
 ## Releasing
 

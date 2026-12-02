@@ -88,6 +88,12 @@ export { isolationDirs, isolationEnv, prepareIsolation, type IsolationDirs } fro
 export { DEFAULT_AGENT, findLauncher, launcherIds, LAUNCHERS, requireLauncher } from './agents/launcher.ts';
 export { OPENCODE_COMMAND, OPENCODE_LOGIN } from './agents/opencode.ts';
 export {
+  CLAUDE_COMMAND,
+  CLAUDE_INSTALL_COMMAND,
+  claudeSignInHint,
+  CLAUDE_SIGN_IN_PROGRAM,
+} from './agents/claude.ts';
+export {
   gatherAgentFacts,
   gatherAgentFactsAsync,
   gatherCwdFacts,
