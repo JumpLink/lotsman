@@ -28,6 +28,7 @@ Agent-facing guidance is in [../AGENTS.md](../AGENTS.md). The files here expand 
 - [Tasks](tasks.md), [profiles](profiles.md), [listen](listen.md), [messenger contract](messenger-contract.md).
 - [Custom providers](custom-providers.md), [i18n](i18n.md), [releasing](releasing.md).
 - [Claude Code adapter](claude-code.md) — the second launcher, terms, what differs from opencode.
+- [Power-key hold](voice/power-key-hold.md) — the `hold` / `hold-cancel` actions for push to talk from a hardware key.
 
 ## Design and packaging
 
