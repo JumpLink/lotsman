@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import {
   DEFAULT_AGENT,
   LAUNCHERS,
+  detectAgents,
   findLauncher,
   launcherIds,
   requireLauncher,
@@ -118,7 +119,19 @@ export default async () => {
     });
 
     await it('launcherIds lists every launcher', async () => {
-      expect(launcherIds()).toStrictEqual(['opencode']);
+      expect(launcherIds()).toStrictEqual(['opencode', 'claude']);
+    });
+
+    await it('the claude launcher starts the adapter binary with no arguments', async () => {
+      const claude = requireLauncher('claude');
+      expect(claude.program).toBe('claude-agent-acp');
+      expect(claude.args).toStrictEqual([]);
+      expect(claude.bundled).toBe(undefined);
+      expect(claude.env).toBe(undefined);
+    });
+
+    await it('opencode stays the default agent', async () => {
+      expect(DEFAULT_AGENT).toBe('opencode');
     });
 
     await it('DEFAULT_AGENT is a real launcher id', async () => {
@@ -129,6 +142,31 @@ export default async () => {
       for (const entry of LAUNCHERS) {
         expect(Object.keys(entry).sort()).toStrictEqual(['args', 'id', 'program', 'title']);
       }
+    });
+  });
+
+  await describe('claude host detection', async () => {
+    await it('finds claude-agent-acp on PATH, never as bundled', async () => {
+      if (process.platform === 'win32') return;
+      await withTempDir(async (dir) => {
+        const exe = join(dir, 'claude-agent-acp');
+        writeFileSync(exe, '#!/bin/sh\n');
+        chmodSync(exe, 0o755);
+        const hostPath = which('claude-agent-acp', { PATH: dir }, NOT_SANDBOXED);
+        expect(hostPath).toBe(exe);
+        const [found] = detectAgents([
+          { id: 'claude', hostPath, hostVersion: '0.114.0', bundledExists: false },
+        ]);
+        expect(found?.source).toBe('host');
+        expect(found?.version).toBe('0.114.0');
+      });
+    });
+
+    await it('reports not found when it is absent', async () => {
+      const [found] = detectAgents([
+        { id: 'claude', hostPath: null, hostVersion: null, bundledExists: false },
+      ]);
+      expect(found?.source).toBe('none');
     });
   });
 

@@ -98,7 +98,14 @@ const command = (paths: LotsmanPaths): CommandModule => ({
     if (!resolved) return;
     const agent = resolved.command;
     if (agent.id !== 'opencode')
-      return fail(fmt(_('{title} has no custom providers lotsman can manage'), { title: agent.title }));
+      return fail(
+        fmt(
+          _(
+            'custom providers work only with opencode; {title} takes its models from your Claude sign-in or ANTHROPIC_API_KEY',
+          ),
+          { title: agent.title },
+        ),
+      );
     const reason = whyNoLoginServer(agent, currentSandboxFacts());
     if (reason) return fail(reason.replace('its login server', 'its config'));
     if (!which(agent.program))

@@ -1,5 +1,6 @@
 packages/core/src/agents/catalog.ts
 packages/core/src/agents/choice.ts
+packages/core/src/agents/claude.ts
 packages/core/src/agents/detect.ts
 packages/core/src/agents/dev-agent.ts
 packages/core/src/agent-session.ts

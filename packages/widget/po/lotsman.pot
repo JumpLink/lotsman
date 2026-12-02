@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-11-23 20:42+0100\n"
+"POT-Creation-Date: 2026-11-24 00:41+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,6 +17,13 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: packages/core/src/agents/claude.ts:30
+msgid ""
+"Claude Code signs in through its own flow: run `claude` in a terminal and "
+"sign in there, or set ANTHROPIC_API_KEY (the documented way for tools built "
+"on the Agent SDK). lotsman never handles a Claude login."
+msgstr ""
 
 #: packages/core/src/composer-state.ts:100
 msgid ""
@@ -142,28 +149,29 @@ msgstr ""
 msgid "Needs {model}. Click to download."
 msgstr ""
 
-#: packages/core/src/empty-state.ts:36
+#: packages/core/src/empty-state.ts:38
 msgid "No agent found"
 msgstr ""
 
-#: packages/core/src/empty-state.ts:38
+#: packages/core/src/empty-state.ts:40
 msgid ""
 "lotsman starts a coding agent but found none on this machine. Install "
-"opencode with the command below, or install lotsman from Flatpak, which "
-"bundles one. Then start lotsman again."
+"opencode with the command below, or install the Claude Code adapter with npm "
+"(claude-agent-acp), or install lotsman from Flatpak, which bundles one. Then "
+"start lotsman again."
 msgstr ""
 
-#: packages/core/src/empty-state.ts:43
+#: packages/core/src/empty-state.ts:46
 msgid "No agent found, so there is nothing to send to."
 msgstr ""
 
-#: packages/core/src/empty-state.ts:56
+#: packages/core/src/empty-state.ts:59
 msgid ""
 "Bundled OpenCode, free models: time-limited, and use without an account is "
 "undocumented. What you send goes to that provider."
 msgstr ""
 
-#: packages/core/src/empty-state.ts:63
+#: packages/core/src/empty-state.ts:66
 msgid "Got it"
 msgstr ""
 
@@ -930,6 +938,6 @@ msgstr ""
 msgid "Failed"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:760
+#: packages/widget/src/transcript-view.ts:784
 msgid "Tool call"
 msgstr ""

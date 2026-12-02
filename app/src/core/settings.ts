@@ -150,7 +150,7 @@ export function parseSettings(raw: string): ParsedSettings {
   }
   const { id, source } = agent;
   if (typeof id !== 'string' || !ID_PATTERN.test(id)) {
-    return { problem: '"agent.id" must be a launcher id such as "opencode"', kind };
+    return { problem: '"agent.id" must be a launcher id such as "opencode" or "claude"', kind };
   }
   if (source !== 'host' && source !== 'bundled') {
     return { problem: '"agent.source" must be "host" or "bundled"', kind };

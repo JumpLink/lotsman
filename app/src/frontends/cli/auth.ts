@@ -15,6 +15,8 @@ import { spawn } from 'node:child_process';
 import type { CommandModule } from 'yargs';
 
 import {
+  CLAUDE_COMMAND,
+  CLAUDE_INSTALL_COMMAND,
   arrangeAuth,
   currentSandboxFacts,
   describeAuthMethod,
@@ -53,6 +55,16 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       );
     }
     if (!which(launcher.program)) {
+      if (launcher.id === CLAUDE_COMMAND.id) {
+        err(
+          fmt(_('{program} is not on PATH — install it with `{install}`, then try again'), {
+            program: launcher.program,
+            install: CLAUDE_INSTALL_COMMAND,
+          }),
+        );
+        process.exitCode = 1;
+        return;
+      }
       err(
         fmt(_('{program} is not on PATH — install it, or point PATH at it, then try again'), {
           program: launcher.program,
@@ -83,6 +95,9 @@ const command = (paths: LotsmanPaths): CommandModule => ({
             ? `logged in — ${launcher.title} accepted "${result.methodId}"`
             : `logged in — ${launcher.title} authenticated with "${result.methodId}"`,
         );
+        return;
+      case 'sign-in-elsewhere':
+        out(result.hint);
         return;
       case 'unusable':
         err(_('the agent advertised an auth method without an id — nothing lotsman can do with it'));

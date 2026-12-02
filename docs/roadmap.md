@@ -14,7 +14,7 @@ the decision lives.
   wires it to `@gjsify/speech-recognition` (Parakeet, downloaded on the first press) and
   `@gjsify/media-capture`; without the sherpa backend or model the button is disabled with the reason.
   GStreamer is a hard runtime dependency of the GUI, not an optional one. Hands-free and barge-in (stages 3–4): [ADR 0010](adr/0010-conversation-mode.md).
-- **A Claude Code adapter** — decided, not built; terms and billing: [claude-code.md](claude-code.md).
+- **Claude billing** — the Claude Code adapter is built (`claude-agent-acp`, host install only); whether a subscription is metered through it is open: [claude-code.md](claude-code.md).
 
 See also the non-goals in [docs/vision.md](vision.md): no agent or model of Lotsman's own, no package
 dependency on Curlew or any other suite app, no messaging protocol inside Lotsman, no scheduler, no

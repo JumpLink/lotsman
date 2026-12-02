@@ -28,6 +28,7 @@ import interrupt from './unit/core/interrupt.test.ts';
 import transcript from './unit/core/transcript.test.ts';
 import composerState from './unit/core/composer-state.test.ts';
 import agents from './unit/core/agents.test.ts';
+import cliClaude from './unit/core/cli-claude.test.ts';
 import sandbox from './unit/core/sandbox.test.ts';
 import catalog from './unit/core/catalog.test.ts';
 import flatpakModule from './unit/core/flatpak-module.test.ts';
@@ -118,6 +119,7 @@ run({
   transcript,
   composerState,
   agents,
+  cliClaude,
   sandbox,
   catalog,
   flatpakModule,

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-11-23 20:02+0100\n"
+"POT-Creation-Date: 2026-11-23 20:44+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -140,51 +140,51 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr "Sa"
 
-#: app/src/core/settings-view.ts:95
+#: app/src/core/settings-view.ts:96
 msgid "Your own {name} (global configuration)"
 msgstr "Dein eigenes {name} (globale Konfiguration)"
 
-#: app/src/core/settings-view.ts:99
+#: app/src/core/settings-view.ts:100
 msgid "Bundled {name} (recommended)"
 msgstr "Mitgeliefertes {name} (empfohlen)"
 
-#: app/src/core/settings-view.ts:121
+#: app/src/core/settings-view.ts:123
 msgid "Not included in this install"
 msgstr "In dieser Installation nicht enthalten"
 
-#: app/src/core/settings-view.ts:135
+#: app/src/core/settings-view.ts:137
 msgid "On your PATH"
 msgstr "In deinem PATH"
 
-#: app/src/core/settings-view.ts:137
+#: app/src/core/settings-view.ts:139
 msgid "Checking…"
 msgstr "Wird geprüft…"
 
-#: app/src/core/settings-view.ts:138
+#: app/src/core/settings-view.ts:140
 msgid "Not found on this machine"
 msgstr "Auf diesem Rechner nicht gefunden"
 
-#: app/src/core/settings-view.ts:148
+#: app/src/core/settings-view.ts:150
 msgid "Not known to this version of lotsman"
 msgstr "Dieser lotsman-Version nicht bekannt"
 
-#: app/src/core/settings-view.ts:168
+#: app/src/core/settings-view.ts:170
 msgid "Automatic"
 msgstr "Automatisch"
 
-#: app/src/core/settings-view.ts:169
+#: app/src/core/settings-view.ts:171
 msgid "The bundled one, else your own install. Now: {now}"
 msgstr "Die mitgelieferte, sonst deine eigene Installation. Jetzt: {now}"
 
-#: app/src/core/settings-view.ts:170
+#: app/src/core/settings-view.ts:172
 msgid "checking…"
 msgstr "wird geprüft…"
 
-#: app/src/core/settings-view.ts:170
+#: app/src/core/settings-view.ts:172
 msgid "no agent is available"
 msgstr "kein Agent verfügbar"
 
-#: app/src/core/settings-view.ts:185
+#: app/src/core/settings-view.ts:187
 msgid ""
 "lotsman will not overwrite that file, so choosing an agent is turned off "
 "here."
@@ -192,11 +192,11 @@ msgstr ""
 "lotsman überschreibt diese Datei nicht, daher ist die Agentenauswahl hier "
 "abgeschaltet."
 
-#: app/src/core/settings-view.ts:187
+#: app/src/core/settings-view.ts:189
 msgid "Your next choice first moves that file to {path}."
 msgstr "Deine nächste Auswahl verschiebt diese Datei zuerst nach {path}."
 
-#: app/src/core/settings-view.ts:192
+#: app/src/core/settings-view.ts:194
 msgid ""
 "Your saved choice, {choice}, is not available here, so lotsman starts "
 "{instead} instead."
@@ -204,7 +204,7 @@ msgstr ""
 "Deine gespeicherte Auswahl, {choice}, ist hier nicht verfügbar; lotsman "
 "startet stattdessen {instead}."
 
-#: app/src/core/settings-view.ts:194
+#: app/src/core/settings-view.ts:196
 msgid "no agent (none is available)"
 msgstr "keinen Agenten (keiner ist verfügbar)"
 
@@ -287,7 +287,7 @@ msgstr ""
 msgid "type the answer in a window"
 msgstr "die Antwort in einem Fenster eingeben"
 
-#: app/src/frontends/cli/answer.ts:80 app/src/frontends/cli/auth.ts:40
+#: app/src/frontends/cli/answer.ts:80 app/src/frontends/cli/auth.ts:42
 #: app/src/frontends/cli/cancel.ts:30 app/src/frontends/cli/resume.ts:48
 #: app/src/frontends/cli/run.ts:27 app/src/frontends/cli/start.ts:57
 msgid "do not echo the agent's log lines"
@@ -297,40 +297,45 @@ msgstr "die Logzeilen des Agenten nicht ausgeben"
 msgid "either text or --dialog, not both"
 msgstr "entweder Text oder --dialog, nicht beides"
 
-#: app/src/frontends/cli/auth.ts:33
+#: app/src/frontends/cli/auth.ts:35
 msgid ""
 "arrange the login an agent asked for, so a session does not die on -32000"
 msgstr ""
 "den vom Agenten verlangten Login einrichten, damit eine Sitzung nicht mit "
 "-32000 stirbt"
 
-#: app/src/frontends/cli/auth.ts:38
+#: app/src/frontends/cli/auth.ts:40
 msgid ""
 "which agent to log in (default: the bundled copy, else your own install)"
 msgstr ""
 "bei welchem Agenten angemeldet wird (Standard: die mitgelieferte Kopie, "
 "sonst deine eigene Installation)"
 
-#: app/src/frontends/cli/auth.ts:50 app/src/frontends/cli/login.ts:167
+#: app/src/frontends/cli/auth.ts:52 app/src/frontends/cli/login.ts:174
 msgid "  a login here is kept in {data} and is not your own opencode login"
 msgstr ""
 "  ein Login hier wird in {data} gespeichert und ist nicht dein eigener "
 "opencode-Login"
 
-#: app/src/frontends/cli/auth.ts:57 app/src/frontends/cli/login.ts:152
+#: app/src/frontends/cli/auth.ts:60
+msgid "{program} is not on PATH — install it with `{install}`, then try again"
+msgstr ""
+"{program} ist nicht im PATH — installiere es mit `{install}` und versuche es erneut"
+
+#: app/src/frontends/cli/auth.ts:69 app/src/frontends/cli/login.ts:159
 msgid ""
 "{program} is not on PATH — install it, or point PATH at it, then try again"
 msgstr ""
 "{program} ist nicht im PATH — installiere es oder ergänze den PATH und "
 "versuche es erneut"
 
-#: app/src/frontends/cli/auth.ts:70 app/src/frontends/cli/cancel.ts:66
+#: app/src/frontends/cli/auth.ts:82 app/src/frontends/cli/cancel.ts:66
 #: app/src/frontends/cli/listen-deps.ts:147 app/src/frontends/cli/resume.ts:97
 #: app/src/frontends/cli/start.ts:91
 msgid "  [agent] {line}"
 msgstr "  [agent] {line}"
 
-#: app/src/frontends/cli/auth.ts:73
+#: app/src/frontends/cli/auth.ts:85
 msgid ""
 "\n"
 "{message}"
@@ -338,11 +343,11 @@ msgstr ""
 "\n"
 "{message}"
 
-#: app/src/frontends/cli/auth.ts:78
+#: app/src/frontends/cli/auth.ts:90
 msgid "{title} needs no authentication."
 msgstr "{title} braucht keine Authentifizierung."
 
-#: app/src/frontends/cli/auth.ts:88
+#: app/src/frontends/cli/auth.ts:103
 msgid ""
 "the agent advertised an auth method without an id — nothing lotsman can do "
 "with it"
@@ -350,11 +355,11 @@ msgstr ""
 "der Agent bot eine Anmeldemethode ohne ID an — damit kann lotsman nichts "
 "anfangen"
 
-#: app/src/frontends/cli/auth.ts:98
+#: app/src/frontends/cli/auth.ts:113
 msgid "login command exited with {code} — not authenticated"
 msgstr "Login-Befehl endete mit {code} — nicht angemeldet"
 
-#: app/src/frontends/cli/auth.ts:102
+#: app/src/frontends/cli/auth.ts:117
 msgid "the agent did not accept the login: {message}"
 msgstr "der Agent hat den Login nicht akzeptiert: {message}"
 
@@ -502,7 +507,7 @@ msgstr ""
 msgid "  run request: {reason}"
 msgstr "  Ausführungsanfrage: {reason}"
 
-#: app/src/frontends/cli/login.ts:120
+#: app/src/frontends/cli/login.ts:122
 msgid ""
 "log in to a provider (browser login or API key) through the agent, with no "
 "terminal login"
@@ -510,52 +515,52 @@ msgstr ""
 "bei einem Anbieter anmelden (Browser-Login oder API-Schlüssel), über den "
 "Agenten und ohne Terminal-Login"
 
-#: app/src/frontends/cli/login.ts:123
+#: app/src/frontends/cli/login.ts:125
 msgid "which provider; none lists them"
 msgstr "welcher Anbieter; ohne Angabe werden sie aufgelistet"
 
-#: app/src/frontends/cli/login.ts:126
+#: app/src/frontends/cli/login.ts:128
 msgid "which way to log in; needed when there is more than one"
 msgstr "auf welchem Weg angemeldet wird; nötig, wenn es mehrere gibt"
 
-#: app/src/frontends/cli/login.ts:131
+#: app/src/frontends/cli/login.ts:133
 msgid "a field the method asks for, as key=value"
 msgstr "ein Feld, das die Methode verlangt, als key=value"
 
-#: app/src/frontends/cli/login.ts:135
+#: app/src/frontends/cli/login.ts:137
 msgid "which agent (default: the bundled copy, else your own install)"
 msgstr ""
 "welcher Agent (Standard: die mitgelieferte Kopie, sonst deine eigene "
 "Installation)"
 
-#: app/src/frontends/cli/login.ts:195
+#: app/src/frontends/cli/login.ts:202
 msgid ""
 "this opencode has no login API (it needs v2) — run `lotsman auth` instead"
 msgstr ""
 "dieses opencode hat keine Login-API (es braucht v2) — führe stattdessen "
 "„lotsman auth“ aus"
 
-#: app/src/frontends/cli/login.ts:210
+#: app/src/frontends/cli/login.ts:217
 msgid "\"{wanted}\" is not a provider lotsman offers a login for. These are:"
 msgstr ""
 "„{wanted}“ ist kein Anbieter, für den lotsman einen Login anbietet. Möglich "
 "sind:"
 
-#: app/src/frontends/cli/login.ts:233
+#: app/src/frontends/cli/login.ts:240
 msgid "{label} needs more before it can start:"
 msgstr "{label} braucht noch Angaben, bevor es starten kann:"
 
-#: app/src/frontends/cli/login.ts:254 app/src/frontends/cli/login.ts:277
+#: app/src/frontends/cli/login.ts:261 app/src/frontends/cli/login.ts:284
 msgid "logged in to {name}."
 msgstr "bei {name} angemeldet."
 
-#: app/src/frontends/cli/login.ts:255 app/src/frontends/cli/login.ts:278
+#: app/src/frontends/cli/login.ts:262 app/src/frontends/cli/login.ts:285
 msgid "  an agent that is already running may need a restart to see it."
 msgstr ""
 "  ein bereits laufender Agent muss eventuell neu gestartet werden, um es zu "
 "sehen."
 
-#: app/src/frontends/cli/login.ts:261
+#: app/src/frontends/cli/login.ts:268
 msgid ""
 "\n"
 "Open {url}"
@@ -563,19 +568,19 @@ msgstr ""
 "\n"
 "Öffne {url}"
 
-#: app/src/frontends/cli/login.ts:262
+#: app/src/frontends/cli/login.ts:269
 msgid "  {instructions}"
 msgstr "  {instructions}"
 
-#: app/src/frontends/cli/login.ts:281
+#: app/src/frontends/cli/login.ts:288
 msgid "the login failed: {message}"
 msgstr "der Login ist fehlgeschlagen: {message}"
 
-#: app/src/frontends/cli/login.ts:284
+#: app/src/frontends/cli/login.ts:291
 msgid "the login ran out of time — start it again."
 msgstr "beim Login ist die Zeit abgelaufen — starte ihn erneut."
 
-#: app/src/frontends/cli/login.ts:287
+#: app/src/frontends/cli/login.ts:294
 msgid "cancelled."
 msgstr "abgebrochen."
 
@@ -716,8 +721,11 @@ msgid "which agent (default: the resolved one)"
 msgstr "welcher Agent (Standard: der aufgelöste)"
 
 #: app/src/frontends/cli/provider.ts:101
-msgid "{title} has no custom providers lotsman can manage"
-msgstr "{title} hat keine eigenen Anbieter, die lotsman verwalten kann"
+msgid ""
+"custom providers work only with opencode; {title} takes its models from your "
+"Claude sign-in or ANTHROPIC_API_KEY"
+msgstr ""
+"Eigene Anbieter funktionieren nur mit opencode; {title} bezieht seine Modelle aus deiner Claude-Anmeldung oder aus ANTHROPIC_API_KEY"
 
 #: app/src/frontends/cli/provider.ts:106
 msgid "{program} is not on PATH — install it, then try again"
@@ -911,7 +919,8 @@ msgstr "Nicht ausgeführt: Du hast Nein gesagt."
 
 #: app/src/frontends/cli/task-commands.ts:89
 msgid "Not run: the question expired before it was answered."
-msgstr "Nicht ausgeführt: Die Frage ist abgelaufen, bevor sie beantwortet wurde."
+msgstr ""
+"Nicht ausgeführt: Die Frage ist abgelaufen, bevor sie beantwortet wurde."
 
 #: app/src/frontends/cli/task-commands.ts:108
 #: app/src/frontends/cli/task-commands.ts:139
@@ -1275,3 +1284,6 @@ msgstr ""
 #: app/src/frontends/gui/window.blp:226 app/src/frontends/gui/window.blp:235
 msgid "Copy"
 msgstr "Kopieren"
+
+#~ msgid "{title} has no custom providers lotsman can manage"
+#~ msgstr "{title} hat keine eigenen Anbieter, die lotsman verwalten kann"
