@@ -38,6 +38,7 @@ import {
   gatherCwdFacts,
   gatherResolveContext,
   gatherResolveContextAsync,
+  holdGesture,
   isSandboxed,
   noticeView,
   resolveCwd,
@@ -64,6 +65,7 @@ import { APP_CSS } from './css.ts';
 import { readHooks } from './hooks.ts';
 import { modelPolicyFromHook } from './model-policy-hook.ts';
 import { dictationFromHook } from './dictation-hook.ts';
+import { installHoldActions } from './hold-actions.ts';
 import { realDictation } from './dictation-engine.ts';
 import { speechFromHook } from './speech-hook.ts';
 import { MainWindow } from './window.ts';
@@ -197,8 +199,11 @@ const mcpServers = mcpServersFor(
 // Where an agent's `lotsman_run` lands: the window asks the person, then runs the task (run-requests.ts).
 const runRequests = runRequestHost(listenPaths(), { argv: process.argv, execPath: process.execPath });
 
+const hold = holdGesture();
+
 const status = await runAdwaitaApp({
   applicationId: APP_ID,
+  onStartup: (app) => installHoldActions(app, hold),
   css: APP_CSS,
   about: {
     applicationName: APP_NAME,
@@ -239,6 +244,7 @@ const status = await runAdwaitaApp({
       ...(modelPolicy ? { modelPolicy } : {}),
       ...(speech ? { speech } : {}),
       dictation,
+      hold,
       ...(mcpServers.length > 0 ? { mcpServers } : {}),
       ...(runRequests ? { runRequests } : {}),
       // **Only when no agent is pinned.** `LOTSMAN_APP_AGENT` means "this agent, for everything in this window"

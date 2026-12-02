@@ -732,6 +732,7 @@ export {
   type PushToTalkState,
 } from './push-to-talk.ts';
 export { dictationView, type DictationView } from './dictation-view.ts';
+export { HoldGesture, holdGesture, type HoldTarget } from './hold-gesture.ts';
 export { answerQuestion, type AnswerMode, type AnswerResult } from './questions/answer.ts';
 export { cancelOrphanedPermissions } from './questions/ask.ts';
 export {

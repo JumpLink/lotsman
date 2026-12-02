@@ -91,6 +91,7 @@ import {
   type RecordedResolution,
   type SkillTask,
 } from '@lotsman/core';
+import type { HoldGesture } from '@lotsman/core';
 import { LotsmanChat, type SpeechEngine } from '@lotsman/widget';
 import {
   APP_NAME,
@@ -228,6 +229,8 @@ export interface MainWindowOptions {
   readonly speech?: SpeechEngine;
   /** Push to talk's recogniser and microphone, handed to the widget unchanged. `main.ts` owns the choice. */
   readonly dictation?: AppDictation;
+  /** The power-key hold (`app.hold`, `app.hold-cancel`): bound to this window's push to talk once it exists. */
+  readonly hold?: HoldGesture;
   /** The clock, injected so a screenshot run is the only place a real one is used. */
   readonly now?: () => string;
 }
@@ -403,6 +406,11 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (options.preferences) this.#installPreferences(app, options.preferences);
     this.#installNewChat(app);
     this.#installLogin();
+    options.hold?.attach({
+      press: () => void this.#chat.holdPress(() => options.hold?.held === true),
+      release: () => this.#chat.holdRelease(),
+      cancel: () => this.#chat.holdCancel(),
+    });
     this.#load(options.loadSessions);
     this.#applyDevHooks(options.hooks);
     this.#watchCloseRequest();
