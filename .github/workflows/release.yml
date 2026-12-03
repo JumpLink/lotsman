@@ -146,6 +146,18 @@ jobs:
         working-directory: app
         run: gjsify ship linux --skip-build --target deb,rpm,appimage
 
+      # The native prebuilds (http-soup-bridge, sherpa) are per architecture, so the payload is
+      # NOT architecture-independent and the x64 packages above carry the x64 `.so` files. The
+      # arm64 deb is assembled on this x64 host from the arm64 prebuilds: assembly is not
+      # host-bound (ADR 0024), only running the payload is. `bundledTypelibs.linux-arm64` in
+      # app/package.json names the directories; it is a Debian/arm64 phone target (VibeOS).
+      - name: Install the arm64 native prebuilds
+        run: gjsify install --cpu arm64 --immutable
+
+      - name: Package for Linux arm64 (deb)
+        working-directory: app
+        run: gjsify ship linux --arch arm64 --skip-build --target deb
+
       # Names are the ones `utils/ship/formats.ts` in gjsify actually renders, not guesses —
       # `ship` exits 0 after writing nothing when every target is filtered away, so each
       # artifact is asserted by name.
@@ -158,8 +170,9 @@ jobs:
           binary=$(node -p "require('$GITHUB_WORKSPACE/app/package.json').gjsify.ship.binaryName")
           missing=0
           for f in \
-            "${binary}_${version}-1_all.deb" \
-            "${binary}-${version}-1.noarch.rpm" \
+            "${binary}_${version}-1_amd64.deb" \
+            "${binary}_${version}-1_arm64.deb" \
+            "${binary}-${version}-1.x86_64.rpm" \
             "${binary}-${version}-1.x86_64.AppImage"; do
             if [ ! -s "$f" ]; then
               echo "::error::missing or empty artifact: $f"
@@ -479,8 +492,9 @@ jobs:
           binary=lotsman-app
           missing=0
           for f in \
-            "${binary}_${version}-1_all.deb" \
-            "${binary}-${version}-1.noarch.rpm" \
+            "${binary}_${version}-1_amd64.deb" \
+            "${binary}_${version}-1_arm64.deb" \
+            "${binary}-${version}-1.x86_64.rpm" \
             "${binary}-${version}-1.x86_64.AppImage" \
             "${binary}-${version}-1.macos.arm64.zip" \
             "${binary}-${version}-1.macos.x86_64.zip" \
