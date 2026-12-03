@@ -27,6 +27,7 @@ Agent-facing guidance is in [../AGENTS.md](../AGENTS.md). The files here expand 
 - [Vision](vision.md) and [roadmap](roadmap.md) — what lotsman is and what it is not.
 - [Tasks](tasks.md), [profiles](profiles.md), [listen](listen.md), [messenger contract](messenger-contract.md).
 - [Custom providers](custom-providers.md), [i18n](i18n.md), [releasing](releasing.md).
+- [Debian arm64 phone](debian-arm64.md) — install the `.deb` and an agent on a phone running plain Debian.
 - [Claude Code adapter](claude-code.md) — the second launcher, terms, what differs from opencode.
 - [Power-key hold](voice/power-key-hold.md) — the `hold` / `hold-cancel` actions for push to talk from a hardware key.
 

@@ -78,3 +78,6 @@ separate credit pool at API rates instead of the subscription limits. The legal 
 advertised limits "assume ordinary, individual usage of Claude Code and the Agent SDK". It does not answer
 the billing question. Unresolved: measure it with a real account before writing user-facing text that
 promises "your subscription".
+
+The owner assumes the adapter counts against the Claude subscription, because it runs through Claude Code.
+This is unverified.
