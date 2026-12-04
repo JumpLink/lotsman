@@ -28,7 +28,14 @@ import GObject from '@girs/gobject-2.0';
 import Gtk from '@girs/gtk-4.0';
 import { ComposerBar } from '@gjsify/adwaita-extended';
 
-import { _, composerView, dictationInsertion, type ComposerInput, type DictationView } from '@lotsman/core';
+import {
+  _,
+  composerView,
+  dictationInsertion,
+  voiceUnavailableTooltip,
+  type ComposerInput,
+  type DictationView,
+} from '@lotsman/core';
 import { CSS } from './css.ts';
 import type { ConfigRow } from './config-row.ts';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
@@ -77,6 +84,11 @@ export interface ComposerOptions {
    * disabled, because a disabled toggle is a promise with no way to keep it.
    */
   readonly onReadAloud?: (on: boolean) => void;
+  /**
+   * Reading aloud is wanted but this machine has no voice: the toggle is built **insensitive** and its
+   * tooltip says why. A person who looks for the feature finds the reason instead of nothing.
+   */
+  readonly readAloudUnavailable?: string;
   /**
    * Push to talk: the microphone button went down / came up. **Absent means no button**, the same
    * gate as `onReadAloud`. What a press means (record, or install the model) is the host's, from
@@ -134,7 +146,9 @@ export class Composer {
     this.#bar.actionButton.connect('clicked', () => this.#activate());
 
     // Read-aloud and push to talk are slot buttons, and only when there is something to use.
-    this.#readAloud = this.#onReadAloud ? this.#buildReadAloud() : null;
+    this.#readAloud = this.#onReadAloud || options.readAloudUnavailable ? this.#buildReadAloud() : null;
+    if (this.#readAloud && options.readAloudUnavailable)
+      this.setReadAloudUnavailable(options.readAloudUnavailable);
     if (this.#readAloud) options.config.addStart(this.#readAloud);
     this.#dictation =
       options.onDictationPress && options.onDictationRelease
@@ -194,6 +208,18 @@ export class Composer {
     this.#syncingReadAloud = true;
     this.#readAloud.active = on;
     this.#syncingReadAloud = false;
+  }
+
+  /**
+   * `reason` makes the toggle insensitive with that explanation in its tooltip; `null` gives the
+   * toggle back its normal tooltip. A toggle that is on is switched off first, silently.
+   */
+  setReadAloudUnavailable(reason: string | null): void {
+    const toggle = this.#readAloud;
+    if (!toggle) return;
+    if (reason !== null) this.setReadAloud(false);
+    toggle.sensitive = reason === null;
+    toggle.tooltipText = reason === null ? readAloudTooltip() : voiceUnavailableTooltip(reason);
   }
 
   /** Render the microphone button and its line from `dictationView`. */
