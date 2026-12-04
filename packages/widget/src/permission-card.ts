@@ -19,16 +19,14 @@ import { _, type PermissionQuestion } from '@lotsman/core';
 import { CSS } from './css.ts';
 import { shortenHome, toolIcon } from './tool-line.ts';
 
-function text(label: string, cssClasses: readonly string[], lines = 0): Gtk.Label {
+function text(label: string, cssClasses: readonly string[]): Gtk.Label {
   return new Gtk.Label({
     label,
     useMarkup: false,
-    wrap: true,
-    selectable: false,
     xalign: 0,
     hexpand: true,
-    lines,
-    ellipsize: lines > 0 ? Pango.EllipsizeMode.MIDDLE : Pango.EllipsizeMode.NONE,
+    ellipsize: Pango.EllipsizeMode.MIDDLE,
+    tooltipText: label,
     cssClasses: [...cssClasses],
   });
 }
@@ -52,7 +50,7 @@ export function buildPermissionCard(
   const home = GLib.get_home_dir();
   const where = view.locations[0];
   if (where !== undefined) {
-    card.append(text(shortenHome(where, home), [CSS.dim, CSS.mono, 'caption'], 2));
+    card.append(text(shortenHome(where, home), [CSS.dim, CSS.mono, 'caption']));
   }
 
   const once = view.options.find((option) => option.kind === 'allow_once');
@@ -75,7 +73,8 @@ export function buildPermissionCard(
   if (once) buttons.append(button(_('Allow'), once.optionId, ['suggested-action']));
   card.append(buttons);
   if (always) {
-    const lasting = button(_('Always in this chat'), always.optionId, ['flat']);
+    // Same right edge as the two buttons above, the same weight as a button: not a loose caption.
+    const lasting = button(_('Always in this chat'), always.optionId);
     lasting.halign = Gtk.Align.END;
     card.append(lasting);
   }
