@@ -193,20 +193,43 @@ template $LotsmanChat: Adw.Bin {
         Gtk.Box {
           orientation: vertical;
 
-          Gtk.Label cwdCaption {
-            visible: false;
-            use-markup: false;
-            xalign: 0;
-            ellipsize: middle;
-            margin-start: 16;
-            margin-end: 16;
-            margin-top: 4;
-            margin-bottom: 4;
+          // The folder row: the path (shortened, middle-ellipsized so it fits 360 px) and the button
+          // that opens the folder chooser. Both are hidden together, only while a new chat waits.
+          Gtk.Box {
+            spacing: 4;
 
-            styles [
-              "dim-label",
-              "caption",
-            ]
+            Gtk.Label cwdCaption {
+              visible: false;
+              hexpand: true;
+              use-markup: false;
+              xalign: 0;
+              ellipsize: middle;
+              margin-start: 16;
+              margin-top: 4;
+              margin-bottom: 4;
+
+              styles [
+                "dim-label",
+                "caption",
+              ]
+            }
+
+            Gtk.Button folderButton {
+              visible: false;
+              icon-name: "folder-open-symbolic";
+              tooltip-text: _("Choose folder");
+              valign: center;
+              margin-end: 8;
+
+              accessibility {
+                label: _("Choose the working folder for this chat");
+              }
+
+              styles [
+                "flat",
+                "circular",
+              ]
+            }
           }
 
           // Which agent a new chat starts on. Hidden unless there is more than one to choose from;

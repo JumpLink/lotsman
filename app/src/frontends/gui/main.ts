@@ -58,6 +58,7 @@ import {
   saveSettings,
   withAgent,
   withDesktopMode,
+  withLastCwd,
   withMessenger,
   activeChannels,
   messengerSettings,
@@ -171,6 +172,10 @@ const STAND_IN_CHOICES: NewChatAgent[] = [
  */
 const facts = gatherCwdFacts(process.env);
 const cwd = resolveCwd({ ...process.env, ...(hooks.cwd ? { LOTSMAN_CWD: hooks.cwd } : {}) }, facts);
+/** The folder the last new chat ran in (settings), if it is still there and no hook or `LOTSMAN_CWD` pins one. */
+const savedCwd = readSettings(paths.settingsFile).settings.lastCwd;
+const rememberedCwd =
+  !hooks.cwd && !process.env['LOTSMAN_CWD'] && savedCwd && facts.exists(savedCwd) ? savedCwd : null;
 
 /**
  * The host's model rule — **and this app is the host that has none.**
@@ -252,7 +257,16 @@ const status = await runAdwaitaApp({
             },
           }
         : {}),
-      newChat: cwd ? { cwd, home: facts.home } : null,
+      newChat: cwd ? { cwd: rememberedCwd ?? cwd, home: facts.home } : null,
+      onFolderUsed: (used: string) => {
+        try {
+          saveSettings(paths.settingsFile, withLastCwd(readSettings(paths.settingsFile).settings, used));
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember the folder — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
       ...(modelPolicy ? { modelPolicy } : {}),
       ...(speech ? { speech } : {}),
       dictation,

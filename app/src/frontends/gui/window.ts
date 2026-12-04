@@ -81,6 +81,7 @@ import { labelOf, type AgentSource, type SessionRecord, type TranscriptEntry } f
 
 import {
   PERSON_NEEDED_OFF,
+  displayCwd,
   parseConfigOptionSpec,
   type AgentCommand,
   type ConfirmationAction,
@@ -190,6 +191,8 @@ export interface MainWindowOptions {
   readonly newChat: { readonly cwd: string; readonly home: string | null } | null;
   /** The agents New chat offers, the default first; see `LotsmanChatOptions.newChatAgents`. */
   readonly newChatAgents?: readonly NewChatAgent[];
+  /** Called with the folder a new conversation was made in, so the host can remember it. */
+  readonly onFolderUsed?: (cwd: string) => void;
   /** Write a new conversation's record. `SessionStore.create`. */
   readonly createSession?: (record: SessionRecord) => void;
   /**
@@ -260,6 +263,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** Retitled when a session opens — which is also what turns the content header's title on. */
   declare readonly _contentPage: Adw.NavigationPage;
   declare readonly _contentHeader: Adw.HeaderBar;
+  declare readonly _contentTitle: Adw.WindowTitle;
   /** Holds `LotsmanChat`, and is the whole of the window's side of the split. */
   declare readonly _chatHost: Adw.Bin;
   declare readonly _noticeBanner: Adw.Banner;
@@ -380,6 +384,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.appendTurns ? { appendTurns: options.appendTurns } : {}),
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
       ...(options.newChatAgents ? { newChatAgents: options.newChatAgents } : {}),
+      ...(options.onFolderUsed ? { onFolderUsed: options.onFolderUsed } : {}),
       ...(options.mcpServers ? { mcpServers: options.mcpServers } : {}),
       ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
       ...(options.speech ? { speech: options.speech } : {}),
@@ -543,7 +548,13 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (!current) return;
     this.#sessions.select(record.id);
     this.#openRecord = record;
+    this.#nameContent(record);
+  }
+
+  #nameContent(record: SessionRecord): void {
     this._contentPage.title = labelOf(record);
+    this._contentTitle.title = labelOf(record);
+    this._contentTitle.subtitle = displayCwd(record.cwd, GLib.get_home_dir());
     this._contentHeader.showTitle = true;
   }
 
@@ -592,10 +603,9 @@ export class MainWindow extends Adw.ApplicationWindow {
     const record = this.#fresh(listed);
     this.#openRecord = record;
     this.#chat.open(record);
-    this._contentPage.title = labelOf(record);
     // The title can be shown now: it names the session, not the app, so it is no longer the
     // double title the template's content header hides it against.
-    this._contentHeader.showTitle = true;
+    this.#nameContent(record);
     this._split.showContent = true;
   }
 
@@ -1219,6 +1229,7 @@ GObject.registerClass(
       'sidebarHost',
       'contentPage',
       'contentHeader',
+      'contentTitle',
       'chatHost',
       'noticeBanner',
       'closedPage',

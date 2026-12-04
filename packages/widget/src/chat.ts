@@ -140,6 +140,8 @@ export interface LotsmanChatOptions {
    * own control rather than offering one that points at nothing.
    */
   readonly newChat: { readonly cwd: string; readonly home: string | null } | null;
+  /** The folder a conversation was just made in, so a host can remember it as the next default. */
+  readonly onFolderUsed?: (cwd: string) => void;
   /** Write a new conversation's record. `SessionStore.create`. */
   readonly createSession?: (record: SessionRecord) => void;
   /** Persist streamed transcript lines. Called once per arriving batch, in order. */
@@ -319,6 +321,7 @@ export class LotsmanChat extends Adw.Bin {
   declare readonly _composerHost: Adw.Bin;
   /** One dim line under the composer naming the directory a new chat will run in. Hidden otherwise. */
   declare readonly _cwdCaption: Gtk.Label;
+  declare readonly _folderButton: Gtk.Button;
   /** Holds the agent drop-down of a new chat; hidden unless there is a choice. */
   declare readonly _agentRow: Gtk.Box;
   /** The free-model warning above the composer. Shown by `#renderFreeModelNotice` only. */
@@ -389,6 +392,11 @@ export class LotsmanChat extends Adw.Bin {
   #openRecord: SessionRecord | null = null;
   readonly #newChat: LotsmanChatOptions['newChat'];
   readonly #newChatAgents: readonly NewChatAgent[];
+  /** The folder the last conversation made here ran in: the default of the next New chat. */
+  #lastCwd: string | null = null;
+  /** The folder the waiting new chat will run in. */
+  #waitingCwd: string | null = null;
+  readonly #onFolderUsed: LotsmanChatOptions['onFolderUsed'];
   #agentPicker: Gtk.DropDown | null = null;
   #pickingAgent = false;
   /** Lines from the agent (not the person's own) drawn so far; a host's mid-turn hook waits for one. */
@@ -417,6 +425,8 @@ export class LotsmanChat extends Adw.Bin {
 
     this.#unavailable = options.noAgent?.sendReason;
     this.#newChat = options.newChat;
+    this.#onFolderUsed = options.onFolderUsed;
+    this._folderButton.connect('clicked', () => this.#chooseFolder());
     this.#newChatAgents = options.resolveAgent && options.newChatAgents ? options.newChatAgents : [];
     this.#gate = options.gate;
     this.#hostConversation = options.onConversation;
@@ -624,6 +634,8 @@ export class LotsmanChat extends Adw.Bin {
     this.#readAloud?.stop();
     this.#openRecord = record;
     this._cwdCaption.visible = false;
+    this._folderButton.visible = false;
+    this.#waitingCwd = null;
     this._agentRow.visible = false;
     this.#freeModelDismissed = null;
     // **A session switch takes the failure dialog down, and keeps `#shownFailure`.** The dialog is
@@ -668,13 +680,37 @@ export class LotsmanChat extends Adw.Bin {
     // The agent stops a running turn itself (`startConversation`), settling any open question
     // `cancelled`; the dialog widget goes down after it, like Stop's.
     // Every new chat starts on the default again: a choice is for one chat, not for the window.
-    this.#agent.startConversation(chat.cwd);
+    const cwd = this.#lastCwd ?? chat.cwd;
+    this.#waitingCwd = cwd;
+    this.#agent.startConversation(cwd);
     this.#showAgentPicker();
     this.#permissions.close();
     this.#transcript.setEntries([]);
     this._stack.visibleChildName = this.#unavailable ? 'no-agent' : this.#newPage();
-    this._cwdCaption.label = fmt(_('Working in {path}'), { path: displayCwd(chat.cwd, chat.home) });
+    this._cwdCaption.label = fmt(_('Working in {path}'), { path: displayCwd(cwd, chat.home) });
     this._cwdCaption.visible = !this.#unavailable;
+    this._folderButton.visible = !this.#unavailable;
+  }
+
+  /** Ask for a folder through `Gtk.FileDialog` (a portal inside a Flatpak) and move the waiting chat there. */
+  #chooseFolder(): void {
+    const chat = this.#newChat;
+    if (!chat || this.#waitingCwd === null) return;
+    const dialog = new Gtk.FileDialog({ title: _('Choose the working folder') });
+    const root = this.get_root();
+    dialog.select_folder(root instanceof Gtk.Window ? root : null, null, (_source, result) => {
+      let path: string | null = null;
+      try {
+        path = dialog.select_folder_finish(result)?.get_path() ?? null;
+      } catch {
+        // Dismissed: the folder stays as it was.
+        return;
+      }
+      if (!path || this.#waitingCwd === null) return;
+      this.#waitingCwd = path;
+      this.#agent.chooseNewChatFolder(path);
+      this._cwdCaption.label = fmt(_('Working in {path}'), { path: displayCwd(path, chat.home) });
+    });
   }
 
   /**
@@ -873,7 +909,11 @@ export class LotsmanChat extends Adw.Bin {
     this.#hostConversation?.(record, current);
     if (!current) return;
     this.#openRecord = record;
+    this.#lastCwd = record.cwd;
+    this.#waitingCwd = null;
+    this.#onFolderUsed?.(record.cwd);
     this._cwdCaption.visible = false;
+    this._folderButton.visible = false;
     this._agentRow.visible = false;
     this._stack.visibleChildName = 'open';
   }

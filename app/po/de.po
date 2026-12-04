@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-04 16:36+0100\n"
+"POT-Creation-Date: 2026-12-04 16:43+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1072,7 +1072,7 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:228
+#: app/src/frontends/gui/main.ts:233
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1186,7 +1186,7 @@ msgid "MCP server environment (server:NAME=value; …)"
 msgstr "MCP-Server-Umgebung (server:NAME=Wert; …)"
 
 #: app/src/frontends/gui/preferences.ts:165
-#: app/src/frontends/gui/window.blp:245
+#: app/src/frontends/gui/window.blp:247
 msgid "Preferences"
 msgstr "Einstellungen"
 
@@ -1287,15 +1287,15 @@ msgid "No sessions yet"
 msgstr "Noch keine Sitzungen"
 
 #: app/src/frontends/gui/window.blp:65 app/src/frontends/gui/window.blp:68
-#: app/src/frontends/gui/window.blp:163
+#: app/src/frontends/gui/window.blp:165
 msgid "New chat"
 msgstr "Neuer Chat"
 
-#: app/src/frontends/gui/window.blp:145
+#: app/src/frontends/gui/window.blp:147
 msgid "No session open"
 msgstr "Keine Sitzung geöffnet"
 
-#: app/src/frontends/gui/window.blp:150
+#: app/src/frontends/gui/window.blp:152
 msgid ""
 "Pick a session from the list, or start a new chat. The agent starts when you "
 "send your first message."
@@ -1303,7 +1303,7 @@ msgstr ""
 "Wähle eine Sitzung aus der Liste oder beginne einen neuen Chat. Der Agent "
 "startet, sobald du deine erste Nachricht sendest."
 
-#: app/src/frontends/gui/window.blp:226 app/src/frontends/gui/window.blp:235
+#: app/src/frontends/gui/window.blp:228 app/src/frontends/gui/window.blp:237
 msgid "Copy"
 msgstr "Kopieren"
 

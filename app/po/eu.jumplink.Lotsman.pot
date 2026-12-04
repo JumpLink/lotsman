@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-04 16:36+0100\n"
+"POT-Creation-Date: 2026-12-04 16:43+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -986,7 +986,7 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:228
+#: app/src/frontends/gui/main.ts:233
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1083,7 +1083,7 @@ msgid "MCP server environment (server:NAME=value; …)"
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:165
-#: app/src/frontends/gui/window.blp:245
+#: app/src/frontends/gui/window.blp:247
 msgid "Preferences"
 msgstr ""
 
@@ -1179,20 +1179,20 @@ msgid "No sessions yet"
 msgstr ""
 
 #: app/src/frontends/gui/window.blp:65 app/src/frontends/gui/window.blp:68
-#: app/src/frontends/gui/window.blp:163
+#: app/src/frontends/gui/window.blp:165
 msgid "New chat"
 msgstr ""
 
-#: app/src/frontends/gui/window.blp:145
+#: app/src/frontends/gui/window.blp:147
 msgid "No session open"
 msgstr ""
 
-#: app/src/frontends/gui/window.blp:150
+#: app/src/frontends/gui/window.blp:152
 msgid ""
 "Pick a session from the list, or start a new chat. The agent starts when you "
 "send your first message."
 msgstr ""
 
-#: app/src/frontends/gui/window.blp:226 app/src/frontends/gui/window.blp:235
+#: app/src/frontends/gui/window.blp:228 app/src/frontends/gui/window.blp:237
 msgid "Copy"
 msgstr ""

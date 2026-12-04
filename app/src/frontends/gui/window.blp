@@ -96,6 +96,8 @@ template $LotsmanMainWindow: Adw.ApplicationWindow {
         // collapsed window was missing was never a button; it was `MainWindow.#open`.
         Adw.HeaderBar contentHeader {
           show-title: false;
+          // Title and a compact subtitle: the folder the open chat's agent works in.
+          title-widget: Adw.WindowTitle contentTitle {};
 
           // The primary menu holds the app-level actions; `app.preferences` is installed by
           // `MainWindow.#installPreferences`, which also binds `<Ctrl>comma`.

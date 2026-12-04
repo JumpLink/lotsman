@@ -23,6 +23,7 @@ import {
   type SettingsProblemKind,
   withAgent,
   withDesktopMode,
+  withLastCwd,
 } from '../../../src/core/settings.ts';
 
 async function withTempDir(run: (dir: string) => Promise<void> | void): Promise<void> {
@@ -123,6 +124,20 @@ export default async () => {
       if (!('settings' in parsed)) throw new Error('expected settings');
       expect(Object.keys(parsed.settings).sort()).toStrictEqual(['agent', 'version']);
       expect(Object.keys(parsed.settings.agent!).sort()).toStrictEqual(['id', 'source']);
+    });
+  });
+
+  await describe('lastCwd', async () => {
+    await it('keeps an absolute folder and writes it back unchanged', async () => {
+      const parsed = parseSettings('{"version":1,"lastCwd":"/synthetic/project"}');
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(parsed.settings.lastCwd).toBe('/synthetic/project');
+      expect(withLastCwd(parsed.settings, '/synthetic/other').lastCwd).toBe('/synthetic/other');
+    });
+
+    await it('rejects a relative or non-string folder', async () => {
+      expect('problem' in parseSettings('{"version":1,"lastCwd":"project"}')).toBe(true);
+      expect('problem' in parseSettings('{"version":1,"lastCwd":3}')).toBe(true);
     });
   });
 

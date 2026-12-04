@@ -298,6 +298,25 @@ export default async () => {
       expect(h.created[0]!.agentSource).toBe('host');
     });
 
+    await it('starts in the chosen folder and records it', async () => {
+      const h = fresh();
+      h.session.chooseNewChatFolder('/synthetic/other');
+      await h.session.prompt('hello');
+      expect(h.created[0]!.cwd).toBe('/synthetic/other');
+    });
+
+    await it('keeps the folder after the agent is chosen too', async () => {
+      const h = fresh({
+        resolveAgent: async () => ({
+          agent: { command: OPENCODE_COMMAND, source: 'host', version: null, isolation: null },
+        }),
+      });
+      h.session.chooseNewChatFolder('/synthetic/other');
+      h.session.chooseNewChatAgent({ id: OPENCODE_COMMAND.id, source: 'host' });
+      await h.session.prompt('hello');
+      expect(h.created[0]!.cwd).toBe('/synthetic/other');
+    });
+
     await it('keeps the window agent for a new chat that was never told otherwise', async () => {
       const h = fresh({
         source: 'bundled',

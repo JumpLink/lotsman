@@ -645,6 +645,13 @@ export class AgentSession {
     this.#pending = { pending: true, cwd: pending.cwd, ...(agent ? { agent } : {}) };
   }
 
+  /** Name the folder the waiting new chat runs in. An existing chat keeps the folder it was made in. */
+  chooseNewChatFolder(cwd: string): void {
+    const pending = this.#pending;
+    if (!pending) return;
+    this.#pending = { ...pending, cwd };
+  }
+
   /**
    * Put the next prompt on a fresh agent process, for after a login.
    *
