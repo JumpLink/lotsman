@@ -742,6 +742,22 @@ export {
   type SpeechUtteranceLike,
 } from './read-aloud.ts';
 export {
+  VoiceGate,
+  voiceDownloadFailed,
+  voiceDownloadNotice,
+  voiceDownloadingHeading,
+  voiceProgressFraction,
+  voiceProgressText,
+  voiceUnavailableTooltip,
+  voiceUsableNow,
+  type VoiceAvailability,
+  type VoiceDownloadNotice,
+  type VoiceGateOptions,
+  type VoiceProgress,
+  type VoiceProgressView,
+  type VoiceSetup,
+} from './voice-setup.ts';
+export {
   RECOGNITION_BUDGET_MS,
   RECOGNITION_CANDIDATES,
   MAX_TERMS,
