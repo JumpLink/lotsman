@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-04 21:17+0100\n"
+"POT-Creation-Date: 2026-12-04 21:29+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -588,6 +588,10 @@ msgstr ""
 "Kostenlose gehostete Modelle brauchen kein Konto. Sie sind zeitlich "
 "begrenzt, und was du sendest, geht an den Anbieter, der sie hostet."
 
+#: packages/core/src/outside-read.ts:69
+msgid "Read outside the working folder"
+msgstr "Außerhalb des Arbeitsordners lesen"
+
 #: packages/core/src/permission-mode.ts:35
 msgid "Auto"
 msgstr "Auto"
@@ -612,7 +616,7 @@ msgstr "Einmal erlauben"
 msgid "Always allow"
 msgstr "Immer erlauben"
 
-#: packages/core/src/permission.ts:87 packages/core/src/permission.ts:357
+#: packages/core/src/permission.ts:87 packages/core/src/permission.ts:359
 #: packages/widget/src/permission-card.ts:72
 msgid "Decline"
 msgstr "Ablehnen"
@@ -621,12 +625,12 @@ msgstr "Ablehnen"
 msgid "Always decline"
 msgstr "Immer ablehnen"
 
-#: packages/core/src/permission.ts:357
+#: packages/core/src/permission.ts:359
 #: packages/widget/src/permission-card.ts:73
 msgid "Allow"
 msgstr "Erlauben"
 
-#: packages/core/src/permission.ts:382
+#: packages/core/src/permission.ts:384
 msgid "The agent calls these: {names}"
 msgstr "Der Agent ruft diese auf: {names}"
 

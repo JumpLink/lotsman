@@ -62,6 +62,7 @@ packages/core/src/messenger/strings.ts
 packages/core/src/model-policy.ts
 packages/core/src/notices.ts
 packages/core/src/onboarding.ts
+packages/core/src/outside-read.ts
 packages/core/src/parse.ts
 packages/core/src/paths.ts
 packages/core/src/permission-mode.ts

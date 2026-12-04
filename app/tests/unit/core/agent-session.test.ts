@@ -919,7 +919,7 @@ export default async () => {
         true,
         true,
       ]);
-      expect(JSON.stringify(h.persisted)).not.toContain('allow-always\"],');
+      expect(JSON.stringify(h.persisted)).not.toContain('allow-always"],');
     });
 
     await it('writes outside the folder stay refused, whatever was allowed', async () => {

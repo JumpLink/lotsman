@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-04 21:17+0100\n"
+"POT-Creation-Date: 2026-12-04 21:29+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -510,6 +510,10 @@ msgid ""
 "goes to the provider that hosts them."
 msgstr ""
 
+#: packages/core/src/outside-read.ts:69
+msgid "Read outside the working folder"
+msgstr ""
+
 #: packages/core/src/permission-mode.ts:35
 msgid "Auto"
 msgstr ""
@@ -534,7 +538,7 @@ msgstr ""
 msgid "Always allow"
 msgstr ""
 
-#: packages/core/src/permission.ts:87 packages/core/src/permission.ts:357
+#: packages/core/src/permission.ts:87 packages/core/src/permission.ts:359
 #: packages/widget/src/permission-card.ts:72
 msgid "Decline"
 msgstr ""
@@ -543,12 +547,12 @@ msgstr ""
 msgid "Always decline"
 msgstr ""
 
-#: packages/core/src/permission.ts:357
+#: packages/core/src/permission.ts:359
 #: packages/widget/src/permission-card.ts:73
 msgid "Allow"
 msgstr ""
 
-#: packages/core/src/permission.ts:382
+#: packages/core/src/permission.ts:384
 msgid "The agent calls these: {names}"
 msgstr ""
 
