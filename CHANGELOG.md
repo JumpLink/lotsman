@@ -4,6 +4,12 @@ Notable changes to lotsman. The per-release notes that ship in the AppStream met
 from the `gjsify.flatpak.releases` block in `package.json`; this file is the developer-facing view
 and also records changes that are not a release of their own.
 
+## Unreleased
+
+### Changed
+
+- Bumped gjsify to 0.64.62.
+
 ## 0.7.0 — 2026-11-21
 
 ### Added
