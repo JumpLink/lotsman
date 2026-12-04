@@ -15,6 +15,7 @@ the decision lives.
   `@gjsify/media-capture`; without the sherpa backend or model the button is disabled with the reason.
   GStreamer is a hard runtime dependency of the GUI, not an optional one. Hands-free and barge-in (stages 3–4): [ADR 0010](adr/0010-conversation-mode.md).
 - **Claude billing** — the Claude Code adapter is built (`claude-agent-acp`, host install only); whether a subscription is metered through it is open: [claude-code.md](claude-code.md).
+- **Agent picker follow-ups** — New chat's drop-down lists detected launchers only; it does not remember the last choice, and the CLI `lotsman start --agent` is unchanged. A per-agent login state in the picker is not built.
 
 See also the non-goals in [docs/vision.md](vision.md): no agent or model of Lotsman's own, no package
 dependency on Curlew or any other suite app, no messaging protocol inside Lotsman, no scheduler, no

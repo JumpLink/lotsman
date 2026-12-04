@@ -117,6 +117,29 @@ export async function readSecret(prompt: string): Promise<string | null> {
   });
 }
 
+/** What `lotsman login` says when the catalog cannot be had; classified by the error's `kind`, not its wording. */
+export function providerListProblem(error: unknown): string {
+  if (error instanceof LoginApiError) {
+    if (error.kind === 'unsupported') {
+      return _(`this opencode has no login API (it needs v2) — run \`lotsman auth\` instead`);
+    }
+    if (error.kind === 'unauthorized') {
+      return fmt(
+        _(
+          'opencode refused the request ({status}): it wants a password lotsman did not send — update lotsman and opencode',
+        ),
+        { status: String(error.httpStatus) },
+      );
+    }
+  }
+  return fmt(_('could not read the provider list: {message}'), {
+    message: error instanceof Error ? error.message : String(error),
+  });
+}
+
+export const NO_PROVIDERS = (): string =>
+  _('opencode returned no providers — it may still be starting or has no internet; try again in a moment');
+
 const command = (paths: LotsmanPaths): CommandModule => ({
   command: 'login [provider]',
   describe: _('log in to a provider (browser login or API key) through the agent, with no terminal login'),
@@ -196,13 +219,14 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       const api = createLoginApi(server.send);
       let providers: LoginProvider[];
       try {
-        providers = await api.providers();
+        providers = await api.providersWhenReady();
       } catch (error) {
-        if (error instanceof LoginApiError && error.httpStatus === 404) {
-          err(_(`this opencode has no login API (it needs v2) — run \`lotsman auth\` instead`));
-        } else {
-          err(`could not read the provider list: ${error instanceof Error ? error.message : String(error)}`);
-        }
+        err(providerListProblem(error));
+        process.exitCode = 1;
+        return;
+      }
+      if (providers.length === 0) {
+        err(NO_PROVIDERS());
         process.exitCode = 1;
         return;
       }

@@ -219,6 +219,22 @@ export class LoginDialog {
         content.append(plainLabel(state.message, [], true));
         content.append(button(_('Close'), () => this.close()));
         return;
+      case 'denied':
+        content.append(plainLabel(_('The login server refused the request'), ['title-3']));
+        content.append(
+          plainLabel(
+            fmt(
+              _(
+                'opencode answered {status}: it wants a password lotsman does not have. Close this and try again; if it stays, update lotsman and opencode.',
+              ),
+              { status: String(state.status) },
+            ),
+            [],
+            true,
+          ),
+        );
+        content.append(button(_('Close'), () => this.close()));
+        return;
       case 'expired':
         content.append(plainLabel(_('The login ran out of time'), ['title-3']));
         content.append(button(_('Try again'), () => void controller.showProviders(), true));
@@ -260,6 +276,20 @@ export class LoginDialog {
         _('Use your own subscription, account or API key. lotsman stores nothing: the agent keeps it.'),
       ),
     );
+    if (providers.length === 0) {
+      // Never a silent blank list: say what happened and what to do.
+      content.append(plainLabel(_('No providers available'), ['title-3']));
+      content.append(
+        plainLabel(
+          _(
+            'opencode returned an empty provider list. It may still be starting or has no internet; try again in a moment.',
+          ),
+        ),
+      );
+      content.append(button(_('Try again'), () => void controller.showProviders(), true));
+      content.append(button(_('Close'), () => this.close()));
+      return;
+    }
     const search = new Gtk.SearchEntry({ placeholderText: _('Search providers') });
     content.append(search);
     const list = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 18 });

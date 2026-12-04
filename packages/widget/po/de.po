@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-11-24 00:41+0100\n"
+"POT-Creation-Date: 2026-12-04 16:43+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -22,7 +22,10 @@ msgid ""
 "sign in there, or set ANTHROPIC_API_KEY (the documented way for tools built "
 "on the Agent SDK). lotsman never handles a Claude login."
 msgstr ""
-"Claude Code meldet sich über seinen eigenen Ablauf an: Führe `claude` in einem Terminal aus und melde dich dort an, oder setze ANTHROPIC_API_KEY (der dokumentierte Weg für Werkzeuge auf dem Agent SDK). lotsman übernimmt nie eine Claude-Anmeldung."
+"Claude Code meldet sich über seinen eigenen Ablauf an: Führe `claude` in "
+"einem Terminal aus und melde dich dort an, oder setze ANTHROPIC_API_KEY (der "
+"dokumentierte Weg für Werkzeuge auf dem Agent SDK). lotsman übernimmt nie "
+"eine Claude-Anmeldung."
 
 #: packages/core/src/composer-state.ts:100
 msgid ""
@@ -168,7 +171,10 @@ msgid ""
 "(claude-agent-acp), or install lotsman from Flatpak, which bundles one. Then "
 "start lotsman again."
 msgstr ""
-"lotsman startet einen Coding-Agenten, hat aber auf diesem Rechner keinen gefunden. Installiere opencode mit dem Befehl unten, installiere den Claude-Code-Adapter mit npm (claude-agent-acp) oder installiere lotsman aus Flatpak, das einen mitbringt. Starte lotsman danach erneut."
+"lotsman startet einen Coding-Agenten, hat aber auf diesem Rechner keinen "
+"gefunden. Installiere opencode mit dem Befehl unten, installiere den Claude-"
+"Code-Adapter mit npm (claude-agent-acp) oder installiere lotsman aus "
+"Flatpak, das einen mitbringt. Starte lotsman danach erneut."
 
 #: packages/core/src/empty-state.ts:46
 msgid "No agent found, so there is nothing to send to."
@@ -526,11 +532,11 @@ msgid_plural "{n} providers"
 msgstr[0] "{n} Anbieter"
 msgstr[1] "{n} Anbieter"
 
-#: packages/core/src/onboarding.ts:88 packages/widget/src/login-dialog.ts:234
+#: packages/core/src/onboarding.ts:88 packages/widget/src/login-dialog.ts:250
 msgid "Browser login"
 msgstr "Browser-Login"
 
-#: packages/core/src/onboarding.ts:89 packages/widget/src/login-dialog.ts:234
+#: packages/core/src/onboarding.ts:89 packages/widget/src/login-dialog.ts:250
 msgid "API key"
 msgstr "API-Schlüssel"
 
@@ -658,11 +664,31 @@ msgstr "Schließen"
 msgid "Dismiss warning"
 msgstr "Warnung schließen"
 
-#: packages/widget/src/chat.ts:660
+#: packages/widget/src/chat.blp:220
+msgid "Choose folder"
+msgstr "Ordner wählen"
+
+#: packages/widget/src/chat.blp:225
+msgid "Choose the working folder for this chat"
+msgstr "Arbeitsordner für diesen Chat wählen"
+
+#: packages/widget/src/chat.blp:246
+msgid "Agent"
+msgstr "Agent"
+
+#: packages/widget/src/chat.ts:690 packages/widget/src/chat.ts:712
 msgid "Working in {path}"
 msgstr "Arbeitet in {path}"
 
-#: packages/widget/src/chat.ts:1002
+#: packages/widget/src/chat.ts:699
+msgid "Choose the working folder"
+msgstr "Arbeitsordner wählen"
+
+#: packages/widget/src/chat.ts:731
+msgid "Agent for this chat"
+msgstr "Agent für diesen Chat"
+
+#: packages/widget/src/chat.ts:1088
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
@@ -703,6 +729,8 @@ msgstr "Ja"
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:132
 #: packages/widget/src/login-dialog.ts:220
+#: packages/widget/src/login-dialog.ts:236
+#: packages/widget/src/login-dialog.ts:290
 msgid "Close"
 msgstr "Schließen"
 
@@ -751,8 +779,8 @@ msgid "Log in in the browser"
 msgstr "Im Browser anmelden"
 
 #: packages/widget/src/login-dialog.ts:157
-#: packages/widget/src/login-dialog.ts:320
-#: packages/widget/src/login-dialog.ts:364
+#: packages/widget/src/login-dialog.ts:350
+#: packages/widget/src/login-dialog.ts:394
 msgid "Back"
 msgstr "Zurück"
 
@@ -777,7 +805,7 @@ msgid "Code from the page"
 msgstr "Code von der Seite"
 
 #: packages/widget/src/login-dialog.ts:198
-#: packages/widget/src/login-dialog.ts:315
+#: packages/widget/src/login-dialog.ts:345
 msgid "Continue"
 msgstr "Weiter"
 
@@ -812,23 +840,37 @@ msgid "The login did not work"
 msgstr "Die Anmeldung hat nicht funktioniert"
 
 #: packages/widget/src/login-dialog.ts:223
+msgid "The login server refused the request"
+msgstr "Der Login-Server hat die Anfrage abgelehnt"
+
+#: packages/widget/src/login-dialog.ts:228
+msgid ""
+"opencode answered {status}: it wants a password lotsman does not have. Close "
+"this and try again; if it stays, update lotsman and opencode."
+msgstr ""
+"opencode antwortete {status}: Es verlangt ein Passwort, das lotsman nicht "
+"hat. Schließe das Fenster und versuche es erneut; bleibt es dabei, "
+"aktualisiere lotsman und opencode."
+
+#: packages/widget/src/login-dialog.ts:239
 msgid "The login ran out of time"
 msgstr "Bei der Anmeldung ist die Zeit abgelaufen"
 
-#: packages/widget/src/login-dialog.ts:224
+#: packages/widget/src/login-dialog.ts:240
+#: packages/widget/src/login-dialog.ts:289
 #: packages/widget/src/provider-settings.ts:205
 msgid "Try again"
 msgstr "Erneut versuchen"
 
-#: packages/widget/src/login-dialog.ts:238
+#: packages/widget/src/login-dialog.ts:254
 msgid "Logged in"
 msgstr "Angemeldet"
 
-#: packages/widget/src/login-dialog.ts:239
+#: packages/widget/src/login-dialog.ts:255
 msgid "Europe"
 msgstr "Europa"
 
-#: packages/widget/src/login-dialog.ts:260
+#: packages/widget/src/login-dialog.ts:276
 msgid ""
 "Use your own subscription, account or API key. lotsman stores nothing: the "
 "agent keeps it."
@@ -836,15 +878,27 @@ msgstr ""
 "Nutze dein eigenes Abo, Konto oder deinen eigenen API-Schlüssel. lotsman "
 "speichert nichts: Der Agent behält es."
 
-#: packages/widget/src/login-dialog.ts:263
+#: packages/widget/src/login-dialog.ts:281
+msgid "No providers available"
+msgstr "Keine Anbieter verfügbar"
+
+#: packages/widget/src/login-dialog.ts:285
+msgid ""
+"opencode returned an empty provider list. It may still be starting or has no "
+"internet; try again in a moment."
+msgstr ""
+"opencode hat eine leere Anbieterliste geliefert. Es startet vielleicht noch "
+"oder hat kein Internet; versuche es gleich noch einmal."
+
+#: packages/widget/src/login-dialog.ts:293
 msgid "Search providers"
 msgstr "Anbieter suchen"
 
-#: packages/widget/src/login-dialog.ts:269
+#: packages/widget/src/login-dialog.ts:299
 msgid "Popular"
 msgstr "Beliebt"
 
-#: packages/widget/src/login-dialog.ts:270
+#: packages/widget/src/login-dialog.ts:300
 #: packages/widget/src/provider-settings.ts:318
 msgid "Other"
 msgstr "Andere"

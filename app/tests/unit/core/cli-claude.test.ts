@@ -5,8 +5,8 @@
 
 import { describe, expect, it } from '@gjsify/unit';
 
-import { lotsmanPathsUnder } from '@lotsman/core';
-import { loginCommand } from '../../../src/frontends/cli/login.ts';
+import { LoginApiError, lotsmanPathsUnder } from '@lotsman/core';
+import { loginCommand, providerListProblem } from '../../../src/frontends/cli/login.ts';
 import { providerCommand } from '../../../src/frontends/cli/provider.ts';
 
 type Handler = (argv: Record<string, unknown>) => Promise<void> | void;
@@ -50,6 +50,19 @@ export default async () => {
       expect(text.includes('`claude`')).toBe(true);
       expect(text.includes('ANTHROPIC_API_KEY')).toBe(true);
       expect(exit).toBe(1);
+    });
+  });
+
+  await describe('lotsman login provider-list problems', async () => {
+    await it('names a 401 by status and points at an update', async () => {
+      const text = providerListProblem(new LoginApiError(401, 'Authentication required'));
+      expect(text.includes('401')).toBe(true);
+      expect(text.includes('update')).toBe(true);
+    });
+
+    await it('keeps the no-login-API hint for a 404 and a plain line for the rest', async () => {
+      expect(providerListProblem(new LoginApiError(404, 'x')).includes('lotsman auth')).toBe(true);
+      expect(providerListProblem(new Error('boom')).includes('boom')).toBe(true);
     });
   });
 };

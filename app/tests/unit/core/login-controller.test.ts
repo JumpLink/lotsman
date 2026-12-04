@@ -3,6 +3,7 @@
 import { describe, expect, it } from '@gjsify/unit';
 
 import {
+  LoginApiError,
   LoginController,
   type LoginMethod,
   type LoginMode,
@@ -168,6 +169,39 @@ export default async () => {
       expect(state.step).toBe('failed');
       if (state.step === 'failed') expect(state.message.includes('sk-secret-synthetic')).toBe(false);
       expect(h.calls.some((c) => c.startsWith('connected'))).toBe(false);
+    });
+
+    await it('shows a 401 from the provider list as denied, by status', async () => {
+      const controller = new LoginController({
+        openSession: async () =>
+          ({
+            providers: async () => {
+              throw new LoginApiError(401, 'Authentication required');
+            },
+            close: async () => undefined,
+          }) as unknown as LoginSession,
+        unavailableReason: () => null,
+        sleep: async () => undefined,
+        now: () => 1,
+      });
+      await controller.open();
+      const state = controller.state;
+      expect(state.step).toBe('denied');
+      if (state.step === 'denied') expect(state.status).toBe(401);
+    });
+
+    await it('shows an empty provider list as an empty providers step, never a blank one', async () => {
+      const controller = new LoginController({
+        openSession: async () =>
+          ({ providers: async () => [], close: async () => undefined }) as unknown as LoginSession,
+        unavailableReason: () => null,
+        sleep: async () => undefined,
+        now: () => 1,
+      });
+      await controller.open();
+      const state = controller.state;
+      expect(state.step).toBe('providers');
+      if (state.step === 'providers') expect(state.providers.length).toBe(0);
     });
 
     await it('a second open does not start a second server', async () => {

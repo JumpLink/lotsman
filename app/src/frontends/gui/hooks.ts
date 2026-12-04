@@ -245,6 +245,12 @@ export interface LotsmanHooks extends FrameworkHooks {
   newChatMidTurn?: boolean;
 
   /**
+   * `LOTSMAN_APP_AGENT_CHOICES` — offer two agents (OpenCode, Claude Code) in New chat's picker, both
+   * answered by the pinned stand-in. A flag: the picker is hidden with one agent, and a screenshot machine has none to spare.
+   */
+  agentChoices?: boolean;
+
+  /**
    * `LOTSMAN_APP_CWD` — where a new chat runs, **instead of asking the host or reading the process cwd**.
    * A screenshot shows this path under the composer, and the real one is a private directory name, so
    * every screenshot run pins a synthetic one. It beats `LOTSMAN_CWD`; a path that does not exist falls
@@ -353,6 +359,7 @@ export function readHooks(env: Record<string, string | undefined> = process.env)
     onboarding: hookFlag(env, 'ONBOARDING'),
     newChat: hookFlag(env, 'NEW_CHAT'),
     newChatMidTurn: hookFlag(env, 'NEW_CHAT_MIDTURN'),
+    agentChoices: hookFlag(env, 'AGENT_CHOICES'),
     cwd: hookValue(env, 'CWD'),
     notice: hookFlag(env, 'NOTICE'),
     noticeDismiss: hookFlag(env, 'NOTICE_DISMISS'),

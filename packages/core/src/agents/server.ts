@@ -97,7 +97,16 @@ export function startServer(
     const child = spawn(launch.program, launch.args, {
       stdio: ['ignore', 'pipe', 'pipe'],
       ...(launch.cwd ? { cwd: launch.cwd } : {}),
-      env: { ...process.env, ...launch.env, OPENCODE_SERVER_PASSWORD: password },
+      // Both names: opencode's `serve` reads the per-process password from its environment, and the
+      // 2.x CLI also knows the shorter `OPENCODE_PASSWORD` its own standalone mode uses. Either one makes
+      // the server demand exactly the Basic-auth password `makeSend` sends, whatever a `service.json`
+      // of the person's own `opencode serve --service` holds (lotsman never reads that file).
+      env: {
+        ...process.env,
+        ...launch.env,
+        OPENCODE_SERVER_PASSWORD: password,
+        OPENCODE_PASSWORD: password,
+      },
     });
 
     let settled = false;

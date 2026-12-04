@@ -114,6 +114,7 @@ export {
   type ResolvedAgent,
   type ResolvedSource,
 } from './agents/resolve.ts';
+export { needsPicker, newChatAgents, type NewChatAgent } from './agents/new-chat.ts';
 export {
   currentSandboxFacts,
   FLATPAK_SPAWN,
@@ -201,9 +202,12 @@ export {
   type OpencodeServer,
 } from './agents/server.ts';
 export {
+  classifyStatus,
   createLoginApi,
   LoginApiError,
   type HttpResponse,
+  type LoginApiErrorKind,
+  type LoginApiOptions,
   type OpencodeLogin,
   type Send,
 } from './login/api.ts';

@@ -34,7 +34,7 @@ export async function openLoginSession(agent: AgentCommand): Promise<LoginSessio
   const api = createLoginApi(server.send);
   const custom = createProviderApi(server.send);
   return {
-    providers: () => api.providers(),
+    providers: () => api.providersWhenReady(),
     connectKey: (providerId, key, answer) => api.connectKey(providerId, key, answer),
     begin: (providerId, methodId, answer) => api.begin(providerId, methodId, answer),
     status: (providerId, attemptId) => api.status(providerId, attemptId),
@@ -52,7 +52,7 @@ export async function openSettingsSession(agent: AgentCommand): Promise<Settings
   const api = createLoginApi(server.send);
   const custom = createProviderApi(server.send);
   return {
-    providers: () => api.providers(),
+    providers: () => api.providersWhenReady(),
     configured: (ourFile) => custom.configured(ourFile),
     knownIds: () => custom.knownIds(),
     models: () => custom.models(),

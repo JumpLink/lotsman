@@ -237,6 +237,8 @@ export interface BoundSession {
 interface PendingConversation {
   readonly pending: true;
   readonly cwd: string;
+  /** The agent this new chat was told to start on; absent means the window's own. */
+  readonly agent?: { readonly id: string; readonly source: AgentSource };
 }
 
 /**
@@ -610,12 +612,12 @@ export class AgentSession {
    * the old failure would otherwise disable Send for the rest of the window. A `model` refusal is not
    * (the agent answered, and its dialog has its own button), and neither is an agent that exited.
    */
-  startConversation(cwd: string): void {
+  startConversation(cwd: string, agent?: { readonly id: string; readonly source: AgentSource }): void {
     // A running turn is stopped the way the Stop button stops it, before the pane is emptied.
     this.#leaveTurn(null);
     this.confirmations.expireAll('session-ended');
     this.#session = null;
-    this.#pending = { pending: true, cwd };
+    this.#pending = { pending: true, cwd, ...(agent ? { agent } : {}) };
     this.#clearConfigRow();
     const failed = this.#attachment;
     if (failed.status === 'gone') {
@@ -631,6 +633,23 @@ export class AgentSession {
     this.#emit();
     this.#emitConfig();
     this.#emitMcp();
+  }
+
+  /**
+   * Name the agent the waiting new chat starts on, before its first prompt. Does nothing once the
+   * conversation has a session: an existing chat keeps the agent that holds its history.
+   */
+  chooseNewChatAgent(agent: { readonly id: string; readonly source: AgentSource } | null): void {
+    const pending = this.#pending;
+    if (!pending) return;
+    this.#pending = { pending: true, cwd: pending.cwd, ...(agent ? { agent } : {}) };
+  }
+
+  /** Name the folder the waiting new chat runs in. An existing chat keeps the folder it was made in. */
+  chooseNewChatFolder(cwd: string): void {
+    const pending = this.#pending;
+    if (!pending) return;
+    this.#pending = { ...pending, cwd };
   }
 
   /**
@@ -889,7 +908,14 @@ export class AgentSession {
    */
   async #runNewConversation(body: string, pending: PendingConversation): Promise<void> {
     try {
-      const handle = await this.#connect(this.#command);
+      // A chosen agent is resolved the way a recorded one is (copy and all); a copy that is gone is a
+      // sentence, never a quiet start on the other agent.
+      const chosen = pending.agent && this.#resolveAgent ? pending.agent : null;
+      const command = chosen
+        ? await this.#commandFor({ id: '', cwd: pending.cwd, agent: chosen }, this.#resolveAgent!)
+        : this.#command;
+      const source = chosen ? chosen.source : this.#source;
+      const handle = await this.#connect(command);
       if (this.#cancelRequested) {
         this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: this.#cancelKind() });
         return;
@@ -900,8 +926,8 @@ export class AgentSession {
       const at = this.#now();
       const record = conversationRecord({
         id: answer.sessionId,
-        agent: this.#command.id,
-        agentSource: this.#source,
+        agent: command.id,
+        agentSource: source,
         cwd: pending.cwd,
         prompt: body,
         at,
@@ -916,7 +942,7 @@ export class AgentSession {
       const session: BoundSession = {
         id: answer.sessionId,
         cwd: pending.cwd,
-        agent: { id: record.agent, source: this.#source },
+        agent: { id: record.agent, source },
       };
       // By identity: a New chat pressed during the handshake replaced `#pending`, and the window is
       // then showing another empty chat that this session must not take over.
