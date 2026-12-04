@@ -471,6 +471,9 @@ export class LotsmanChat extends Adw.Bin {
       onSelect: (controlId, value) => {
         void this.#agent.setConfigOption(controlId, value);
       },
+      // The agent's error for its options goes on the bar's status line. `?.` because the row renders
+      // once from its own constructor, before the composer exists.
+      onNote: (note) => this.#composer?.setNote(note),
       onPermissionMode: (mode) => this.#agent.setPermissionMode(mode),
       onSwitch: (controlId, on) => {
         void this.#agent.setConfigSwitch(controlId, on);

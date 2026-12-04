@@ -1,7 +1,11 @@
 /**
- * The row under the composer's entry: small icon buttons on the left, and on the right two flat text
- * buttons — the model with its effort, and (next to it) the permission mode. What is behind each button
- * is a menu, so the row stays one slim line at the 360 px phone floor instead of one pill per option.
+ * The composer's end-slot buttons: two flat text buttons — the model with its effort, and (next to
+ * it) the permission mode. What is behind each button is a menu, so the row stays one slim line at the
+ * 360 px phone floor instead of one pill per option.
+ *
+ * **Priel's bar hosts it and knows nothing of it.** The widget is packed into the bar's end slot; the
+ * agent's error text is handed to `onNote` and shown on the bar's status line, which is the one place
+ * the bar has for what it has to say.
  *
  * **This file draws; `core/composer-menu.ts` decides.** Which option is the model, which is the effort,
  * what goes under "More options" and what the button says is core's, and tested there. What is here is
@@ -64,6 +68,8 @@ export interface ConfigRowOptions {
   readonly onSwitch?: (controlId: string, on: boolean) => void;
   /** An MCP server toggle was flipped by the person. */
   readonly onMcpToggle?: (name: string, on: boolean) => void;
+  /** The agent's own error for its options (`ConfigRowView.error`), `''` for none. */
+  readonly onNote?: (note: string) => void;
   /** Present when this chat has a permission mode to choose; the button exists only then. */
   readonly onPermissionMode?: (mode: PermissionMode) => void;
 }
@@ -71,64 +77,35 @@ export interface ConfigRowOptions {
 type Close = () => void;
 
 export class ConfigRow {
-  /** Hand this to `Composer`. Hidden while there is neither a button nor an icon to show. */
+  /** Hand this to `Composer`. Hidden while there is no button to show. */
   readonly widget: Gtk.Widget;
 
-  readonly #root: Gtk.Box;
-  readonly #start: Gtk.Box;
   readonly #model: MenuButton;
   readonly #mode: MenuButton;
   readonly #onPermissionMode: ConfigRowOptions['onPermissionMode'];
   #permissionMode: PermissionMode = DEFAULT_PERMISSION_MODE;
-  readonly #caption: Gtk.Label;
+  readonly #onNote: NonNullable<ConfigRowOptions['onNote']>;
   readonly #onSelect: ConfigRowOptions['onSelect'];
   readonly #onSwitch: NonNullable<ConfigRowOptions['onSwitch']>;
   readonly #onMcpToggle: NonNullable<ConfigRowOptions['onMcpToggle']>;
   #view: ConfigRowView = emptyConfigRow();
   #mcp: McpTogglesView = NO_MCP_TOGGLES;
   #menu: ComposerMenu = NO_COMPOSER_MENU;
-  #startCount = 0;
 
   constructor(options: ConfigRowOptions) {
     this.#onSelect = options.onSelect;
+    this.#onNote = options.onNote ?? (() => {});
     this.#onSwitch = options.onSwitch ?? (() => {});
     this.#onMcpToggle = options.onMcpToggle ?? (() => {});
 
-    this.#start = new Gtk.Box({
-      orientation: Gtk.Orientation.HORIZONTAL,
-      spacing: 2,
-      halign: Gtk.Align.START,
-    });
     this.#onPermissionMode = options.onPermissionMode;
     this.#model = new MenuButton((anchor) => this.#openModelMenu(anchor));
     this.#mode = new MenuButton((anchor) => this.#openModeMenu(anchor));
     this.#mode.widget.visible = this.#onPermissionMode !== undefined;
-    const spacer = new Gtk.Box({ hexpand: true });
-    const line = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 2, hexpand: true });
-    line.append(this.#start);
-    line.append(spacer);
+    const line = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 2, valign: Gtk.Align.END });
     line.append(this.#mode.widget);
     line.append(this.#model.widget);
-    this.#root = line;
-
-    this.#caption = new Gtk.Label({
-      useMarkup: false,
-      xalign: 0,
-      wrap: true,
-      label: '',
-      cssClasses: ['caption'],
-    });
-    const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4, hexpand: true });
-    column.append(line);
-    column.append(this.#caption);
-    this.widget = column;
-    this.#render();
-  }
-
-  /** A small icon button on the left of the row (read aloud, push to talk). */
-  addStart(button: Gtk.Widget): void {
-    this.#start.append(button);
-    this.#startCount += 1;
+    this.widget = line;
     this.#render();
   }
 
@@ -188,9 +165,8 @@ export class ConfigRow {
       const agent = agentModeBadge(this.#menu.agentMode);
       this.#mode.set(mode, agent, `${_('Permissions')}: ${mode}`);
     }
-    this.widget.visible = this.#menu.visible || this.#startCount > 0 || this.#onPermissionMode !== undefined;
-    this.#caption.label = this.#view.error ?? '';
-    this.#caption.visible = this.#caption.label !== '';
+    this.widget.visible = this.#menu.visible || this.#onPermissionMode !== undefined;
+    this.#onNote(this.#view.error ?? '');
   }
 
   #openModelMenu(anchor: Gtk.Widget, page: 'model' | 'effort' | 'more' = 'model'): void {

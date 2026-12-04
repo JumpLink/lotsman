@@ -6,43 +6,46 @@
  * three things `createNavShell` cannot host, which is the measured reason the shell is hand-built
  * (`window.ts`'s header).
  *
- * **The field, the Send/Stop button and the rounded bar are gjsify's own**: `ComposerBar`,
- * `ChatEntry` and `ChatActionButton` from `@gjsify/adwaita-extended`, shared with Curlew. This file
- * only decides what they show. Read-aloud and push to talk are slot buttons in the bar's end slot;
- * the agent's settings row sits under the bar.
+ * **The field, the Send/Stop button and the rounded bar are Priel's** (`Priel.ComposerBar` and the
+ * `Priel.MessageEntry` it owns, `LGPL-2.1-or-later`; this package is `LGPL-3.0-or-later`, which may
+ * load it as it is). This file only decides what they show. Read-aloud and push to talk are buttons
+ * in the bar's start slot, the agent's model and mode buttons are in its end slot, and the bar knows
+ * none of them.
  *
  * **The button is one widget whose action is swapped, never two widgets shown and hidden.**
- * `composerView` returns one action and `ChatActionButton.setAction` keeps icon, tooltip and
- * accessible label in step. The label is never blank: it is the action's own name, plus the reason
- * when `composerView` has one.
+ * `composerView` returns one action and `set_action` keeps icon, tooltip and accessible label in
+ * step. The label is never blank: it is the action's own name, plus the reason when `composerView`
+ * has one. Both actions come through `action-activated`, so Priel's default Send (which submits
+ * itself) is never in play; Enter in the entry reaches the same `#activate()`.
  *
- * **Nothing here is markup.** `ChatEntry` wraps a `Gtk.TextView`, which has no markup rendering, and
- * the status line is a plain label.
+ * **Nothing here is markup.** The entry wraps a `Gtk.TextView`, which has no markup rendering, and
+ * the status line is plain text.
  *
  * **`clearDraft` is a method rather than a side effect of `setState`.** Whether a draft survives a
  * state change is a decision, and it lives in `core/composer-state.ts` as `keepsDraft`.
+ *
+ * **Measured, and why the calls look as they do** (the numbers are Priel's `docs/design/composer.md`,
+ * GTK 4.24.2, libadwaita 1.10):
+ * - `Gtk.TextView` has no hint property, so the hint is a label Priel draws over the field.
+ * - A text view in a scrolled window with an `AUTOMATIC` policy cannot be one line high: its minimum is
+ *   58 px, the scrollbar's length added. Priel uses `EXTERNAL`, so the field is 34 px empty.
+ * - `send-symbolic` and `arrow-up-symbolic` do not exist (`scripts/probes/icon-names.mjs`); the Send
+ *   icon is `go-up-symbolic`, and `audio-speakers-symbolic` stands in for the missing `speaker-symbolic`.
  */
 
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
-import GObject from '@girs/gobject-2.0';
 import Gtk from '@girs/gtk-4.0';
-import { ComposerBar } from '@gjsify/adwaita-extended';
+import Priel from '@girs/priel-0';
 
 import { _, composerView, dictationInsertion, type ComposerInput, type DictationView } from '@lotsman/core';
-import { CSS } from './css.ts';
 import type { ConfigRow } from './config-row.ts';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
 
-/**
- * The Send icon. **`send-symbolic` and `arrow-up-symbolic` do not exist** — checked with
- * `Gtk.IconTheme.has_icon` and recorded in `scripts/probes/icon-names.mjs`. An up arrow rather than
- * the paper plane: inside a round button an envelope-and-arrow is not read as one glyph.
- */
+/** The Send icon (see the header: the obvious names do not exist). */
 const SEND_ICON = 'go-up-symbolic';
 /** The Stop icon. A filled square, which is what stopping a running turn looks like. */
 const STOP_ICON = 'process-stop-symbolic';
-/** **`speaker-symbolic` does not exist**; `audio-speakers-symbolic` does, and is not a volume control. */
 const READ_ALOUD_ICON = 'audio-speakers-symbolic';
 const DICTATION_ICON = 'audio-input-microphone-symbolic';
 /** Labels are functions, not constants: a lookup at module load would run before a translator registers. */
@@ -51,11 +54,9 @@ const sendLabel = () => _('Send');
 const stopLabel = () => _('Stop');
 const readAloudLabel = () => _('Conversation');
 const readAloudTooltip = () => _("Read the agent's answers aloud.");
-const placeholder = () => _('Ask the agent…');
-
-/** Visible lines of the entry: the resting height and where it stops growing and starts scrolling. */
-const ENTRY_MIN_LINES = 2;
-const ENTRY_MAX_LINES = 7;
+/** Under this width the entry would keep too little beside the model and mode buttons. */
+const NARROW_COMPOSER_PX = 540;
+const hint = () => _('Ask the agent…');
 
 export interface ComposerOptions {
   /**
@@ -92,7 +93,7 @@ export interface ComposerOptions {
    */
   readonly input: ComposerInput;
   /**
-   * `ConfigRow.widget`, packed along the inside of the card next to Send.
+   * `ConfigRow.widget`, packed into the bar's end slot, next to Send.
    *
    * **A widget to place, not a row to drive.** The composer never calls a method on it, never reads it
    * and never shows or hides it — `ConfigRow` does all of that on the agent's answer, on its own clock
@@ -106,13 +107,17 @@ export class Composer {
   /** Pack this into the `Adw.ToolbarView` as its bottom bar. */
   readonly widget: Gtk.Widget;
 
-  readonly #bar: ComposerBar;
+  readonly #bar: Priel.ComposerBar;
+  /** The `Gtk.TextView` inside Priel's entry, see `innerTextView`. */
+  readonly #text: Gtk.TextView;
   /** The read-aloud toggle, or `null` when the host offered no speech engine. */
   readonly #readAloud: Gtk.ToggleButton | null;
   /** The microphone button, or `null` when the host offered no recogniser. */
   readonly #dictation: Gtk.Button | null;
   #dictationView: DictationView | null = null;
   #dictationSync = 0;
+  /** The agent's own error for its options, shown on the status line while nothing outranks it. */
+  #note = '';
   readonly #onSend: ((text: string) => void) | undefined;
   readonly #onStop: (() => void) | undefined;
   readonly #onReadAloud: ((on: boolean) => void) | undefined;
@@ -126,53 +131,73 @@ export class Composer {
     this.#onStop = options.onStop;
     this.#onReadAloud = options.onReadAloud;
 
-    this.#bar = new ComposerBar();
-    this.#bar.entry.setPlaceholder(placeholder());
-    this.#bar.entry.setLines(ENTRY_MIN_LINES, ENTRY_MAX_LINES);
+    this.#bar = new Priel.ComposerBar();
+    const entry = this.#bar.get_entry();
+    this.#text = innerTextView(entry);
+    entry.hint = hint();
+    // Tab inserts a tab into a prompt, as it always did here; Priel's default is that Tab leaves the field.
+    entry.accepts_tab = true;
     // Enter sends, Shift/Ctrl+Enter breaks the line (the entry decides). It goes through the SAME
     // `#activate()` as the button, so there is one send path rather than two that can disagree.
-    // A signal registered through `registerClass` is not in the generated signatures.
-    (this.#bar.entry as GObject.Object).connect('submit' as never, () => this.#activate());
-    this.#bar.actionButton.connect('clicked', () => this.#activate());
+    entry.connect('submit', () => this.#activate());
+    this.#bar.connect('action-activated', () => this.#activate());
 
     // Read-aloud and push to talk are slot buttons, and only when there is something to use.
     this.#readAloud = this.#onReadAloud ? this.#buildReadAloud() : null;
-    if (this.#readAloud) options.config.addStart(this.#readAloud);
+    if (this.#readAloud) this.#bar.pack_start(this.#readAloud);
     this.#dictation =
       options.onDictationPress && options.onDictationRelease
         ? this.#buildDictation(options.onDictationPress, options.onDictationRelease)
         : null;
-    if (this.#dictation) options.config.addStart(this.#dictation);
+    if (this.#dictation) this.#bar.pack_start(this.#dictation);
+    const config = options.config.widget;
+    this.#bar.pack_end(config);
 
-    // The bar lifts off the window's edges by margins, bottom larger than top: below it there is only
-    // the window edge, above it the transcript's own margin. The bottom bar is `flat` (`chat.blp`).
+    // The bar has no margin of its own, the host places it: 12 px at the sides and below, 6 above, as
+    // a bottom bar of an `Adw.ToolbarView` gets (the bottom bar is `flat`, `chat.blp`).
     this.#bar.set_margin_top(6);
-    this.#bar.set_margin_bottom(2);
+    this.#bar.set_margin_bottom(12);
     this.#bar.set_margin_start(12);
     this.#bar.set_margin_end(12);
 
-    // **The slim row under the bar.** Icon buttons on the left, the agent's menu buttons on the right
-    // (`config-row.ts`); the row hides itself when it has neither.
-    const settings = new Gtk.Box({
-      orientation: Gtk.Orientation.HORIZONTAL,
-      hexpand: true,
-      marginStart: 12,
-      marginEnd: 12,
-      marginBottom: 8,
-    });
-    settings.append(options.config.widget);
-
+    // **Under the phone floor the model and mode buttons leave the slot.** At 360 px they leave the
+    // entry about a dozen pixels and its hint reads "…" (measured), so below `NARROW_COMPOSER_PX` they sit
+    // in a line under the bar, as they did before Priel. The bar is not told: a slot is the host's.
+    const below = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
     const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
     column.append(this.#bar);
-    column.append(settings);
+    column.append(below);
+    const breakpoint = new Adw.Breakpoint({
+      condition: Adw.BreakpointCondition.parse(`max-width: ${NARROW_COMPOSER_PX}px`),
+    });
+    breakpoint.connect('apply', () => {
+      this.#bar.remove(config);
+      below.append(config);
+      config.set_halign(Gtk.Align.END);
+      config.set_margin_end(12);
+      config.set_margin_bottom(8);
+      this.#bar.set_margin_bottom(2);
+    });
+    breakpoint.connect('unapply', () => {
+      below.remove(config);
+      this.#bar.pack_end(config);
+      config.set_halign(Gtk.Align.FILL);
+      config.set_margin_end(0);
+      config.set_margin_bottom(0);
+      this.#bar.set_margin_bottom(12);
+    });
 
     // **The same clamp maximum as the transcript, imported rather than written out**: the
     // conversation and the thing you type into it are one column.
-    this.widget = new Adw.Clamp({
+    const clamp = new Adw.Clamp({
       child: column,
       maximumSize: CONTENT_MAX_WIDTH_PX,
       tighteningThreshold: CONTENT_MAX_WIDTH_PX,
     });
+    // A breakpoint bin insists on a minimum size of its own; 1 px asks for none, the host's pane decides.
+    const bin = new Adw.BreakpointBin({ child: clamp, widthRequest: 1, heightRequest: 1 });
+    bin.add_breakpoint(breakpoint);
+    this.widget = bin;
 
     this.#render();
   }
@@ -233,8 +258,7 @@ export class Composer {
    * core's `dictationInsertion`, so words do not run together or double a space.
    */
   insertAtCursor(text: string): void {
-    const view = this.#bar.entry.textView;
-    const buffer = view.get_buffer();
+    const buffer = this.#text.get_buffer();
     const start = buffer.get_start_iter();
     const end = buffer.get_end_iter();
     const cursor = buffer.get_iter_at_mark(buffer.get_insert());
@@ -245,7 +269,7 @@ export class Composer {
     );
     if (insertion === '') return;
     buffer.insert_at_cursor(insertion, -1);
-    this.#bar.entry.grabFocus();
+    this.#bar.get_entry().grab_focus();
   }
 
   /**
@@ -256,8 +280,7 @@ export class Composer {
   #buildDictation(onPress: () => void, onRelease: () => void): Gtk.Button {
     const button = new Gtk.Button({
       iconName: DICTATION_ICON,
-      valign: Gtk.Align.CENTER,
-      cssClasses: ['flat', CSS.iconButton],
+      cssClasses: ['flat', 'circular'],
     });
     button.update_property([Gtk.AccessibleProperty.LABEL], [dictationLabel()]);
     const gesture = new Gtk.GestureClick({ button: 1, propagationPhase: Gtk.PropagationPhase.CAPTURE });
@@ -275,9 +298,8 @@ export class Composer {
   #buildReadAloud(): Gtk.ToggleButton {
     const toggle = new Gtk.ToggleButton({
       iconName: READ_ALOUD_ICON,
-      valign: Gtk.Align.CENTER,
       tooltipText: readAloudTooltip(),
-      cssClasses: ['flat', CSS.iconButton],
+      cssClasses: ['flat', 'circular'],
     });
     toggle.update_property([Gtk.AccessibleProperty.LABEL], [readAloudLabel()]);
     toggle.connect('toggled', () => {
@@ -288,25 +310,31 @@ export class Composer {
   }
 
   /**
-   * Press the composer's own button, the way a pointer press does.
+   * Press Stop, the way the button does.
    *
-   * **`emit('clicked')` and not the callback**: calling `onStop` directly would be a second way to
+   * **Through `#activate()` and not `onStop`**: calling `onStop` directly would be a second way to
    * press Stop, and the two would drift the moment the handler grew a step. **A no-op when the button
    * is not Stop**: the turn may have settled since the hook fired, and clicking Send would send a prompt.
    */
   stop(): void {
     if (composerView(this.#input).action !== 'stop') return;
-    this.#bar.actionButton.emit('clicked');
+    this.#activate();
+  }
+
+  /** The agent's own error for its options, shown on the status line while nothing outranks it. */
+  setNote(note: string): void {
+    this.#note = note;
+    this.#render();
   }
 
   /** Empty the entry. The *caller* decides whether to — see `keepsDraft`. */
   clearDraft(): void {
-    this.#bar.entry.clear();
+    this.#bar.get_entry().set_text('');
   }
 
   /** The entry's text, trimmed. Trimmed here so "did I type anything" has exactly one answer. */
   text(): string {
-    return this.#bar.entry.getText().trim();
+    return this.#bar.get_entry().get_text().trim();
   }
 
   /**
@@ -332,25 +360,38 @@ export class Composer {
     const isStop = view.action === 'stop';
     const name = isStop ? stopLabel() : sendLabel();
 
-    // `ChatActionButton` keeps icon, tooltip and accessible label in step. The label is never blank:
-    // `view.reason` is `''` exactly when the button works, so it is the action's own name plus the
-    // reason when there is one. `suggested` is off for Stop; it is styled destructive instead.
-    const button = this.#bar.actionButton;
-    button.setAction({
-      iconName: isStop ? STOP_ICON : SEND_ICON,
-      label: view.reason ? `${name} — ${view.reason}` : name,
-      sensitive: view.buttonEnabled,
-      suggested: !isStop,
-    });
-    button.remove_css_class('destructive-action');
-    if (isStop) button.add_css_class('destructive-action');
+    // The label is never blank: `view.reason` is `''` exactly when the button works, so it is the
+    // action's own name plus the reason when there is one. Stop is destructive, Send suggested.
+    this.#bar.set_action(
+      isStop ? STOP_ICON : SEND_ICON,
+      view.reason ? `${name} — ${view.reason}` : name,
+      isStop ? Priel.ComposerActionRole.DESTRUCTIVE : Priel.ComposerActionRole.SUGGESTED,
+      view.buttonEnabled,
+    );
 
     // Editable, not insensitive: a read-only entry keeps its text and its colours.
-    this.#bar.entry.textView.editable = view.entryEditable;
-    this.#bar.entry.tooltipText = view.reason;
+    this.#text.editable = view.entryEditable;
+    this.#bar.get_entry().tooltipText = view.reason;
 
     // **On screen, not only on hover.** The reason wins over the status; a reason the page above
     // already states (`reasonOnPage`) stays in the tooltip and the accessible name only.
-    this.#bar.setStatus((view.reasonOnPage ? '' : view.reason) || this.#dictationView?.status || view.status);
+    this.#bar.set_status(
+      (view.reasonOnPage ? '' : view.reason) || this.#dictationView?.status || this.#note || view.status,
+    );
   }
+}
+
+/**
+ * The text view inside Priel's entry. **A gap, not a design**: the entry has no `editable` and no
+ * insert-at-cursor, and dictation needs both, so this walks the entry's descendants for the one
+ * `Gtk.TextView`. It throws rather than guesses when there is none.
+ */
+function innerTextView(root: Gtk.Widget): Gtk.TextView {
+  const stack: Gtk.Widget[] = [root];
+  while (stack.length > 0) {
+    const widget = stack.pop()!;
+    if (widget instanceof Gtk.TextView) return widget;
+    for (let child = widget.get_last_child(); child; child = child.get_prev_sibling()) stack.push(child);
+  }
+  throw new Error('Priel.MessageEntry holds no Gtk.TextView');
 }

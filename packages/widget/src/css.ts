@@ -143,15 +143,9 @@ export const WIDGET_CSS = `
    footnote and not as a toolbar. \`opacity\` rather than a colour, so it composites over the card. The
    second label (the effort) is dimmer again. */
 .lotsman-menu-button {
-  padding: 2px 8px;
-  min-height: 0;
+  padding-left: 8px;
+  padding-right: 8px;
   font-size: 0.9em;
-  opacity: 0.8;
-}
-.lotsman-icon-button {
-  padding: 4px 8px;
-  min-height: 0;
-  min-width: 0;
   opacity: 0.8;
 }
 .lotsman-menu-detail {
@@ -264,7 +258,6 @@ export const CSS = {
   disclosureBody: 'lotsman-disclosure-body',
   thought: 'lotsman-thought',
   menuButton: 'lotsman-menu-button',
-  iconButton: 'lotsman-icon-button',
   menuDetail: 'lotsman-menu-detail',
   pill: 'lotsman-pill',
   toolCard: 'lotsman-tool-card',
