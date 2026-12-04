@@ -109,7 +109,7 @@ export default async function usage(): Promise<void> {
     await it('says only what the agent sent', async () => {
       expect(describeUsage({ inputTokens: 120 })).toBe('in 120');
       expect(describeUsage({ cost: { amount: 2, currency: 'EUR' } })).toBe('2 EUR');
-      expect(describeUsage({})).toBe('reported');
+      expect(describeUsage({})).toBe('');
     });
 
     await it('does not change shape with the environment — fixed English, no Intl', async () => {

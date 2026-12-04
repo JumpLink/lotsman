@@ -58,6 +58,8 @@
  */
 
 import { _n, fmt } from './i18n.ts';
+import { AGENT_EXITED_PREFIX } from './turn.ts';
+import { USAGE_PREFIX } from './usage.ts';
 import type { EntryKind, McpCall, TranscriptEntry } from '@lotsman/session';
 
 /**
@@ -165,6 +167,8 @@ export interface SystemItem {
   readonly kind: 'system';
   readonly text: string;
   readonly at: string;
+  /** `'error'` for a line that says something went wrong (the agent exited mid-turn); else `null`. */
+  readonly tone: 'error' | null;
 }
 
 /**
@@ -226,8 +230,15 @@ export function toTranscriptItems(entries: readonly TranscriptEntry[]): Transcri
     const chunk = entry.text ?? '';
     if (chunk.trim() === '') continue;
     const last = runs[runs.length - 1];
+    // A legacy `usage: reported` carried nothing; it is not shown, whatever an older store holds.
+    if (entry.kind === 'system' && chunk.trim() === `${USAGE_PREFIX}reported`) continue;
     if (last && last.kind === entry.kind && MERGED_KINDS.has(entry.kind)) {
-      last.chunks.push(chunk);
+      // A usage update is the agent's running total, so a newer one replaces the one before it
+      // instead of being appended to it.
+      const lastChunk = last.chunks[last.chunks.length - 1];
+      if (entry.kind === 'system' && chunk.startsWith(USAGE_PREFIX) && lastChunk?.startsWith(USAGE_PREFIX)) {
+        last.chunks[last.chunks.length - 1] = chunk;
+      } else last.chunks.push(chunk);
       continue;
     }
     runs.push({
@@ -299,14 +310,20 @@ function frozenCopy<T>(value: T): T {
 
 function toItem(run: Run): TranscriptItem {
   // Trimmed exactly once, here, on the finished run — never per chunk.
-  const text = run.chunks.join('').trim();
+  // System lines are whole lines, so they are joined by a newline; stream fragments are not.
+  const text = run.chunks.join(run.kind === 'system' ? '\n' : '').trim();
   switch (run.kind) {
     case 'user':
       return { kind: 'user', text, at: run.at };
     case 'agent':
       return { kind: 'agent', text, at: run.at };
     case 'system':
-      return { kind: 'system', text, at: run.at };
+      return {
+        kind: 'system',
+        text,
+        at: run.at,
+        tone: run.chunks.some((chunk) => chunk.startsWith(AGENT_EXITED_PREFIX)) ? 'error' : null,
+      };
     case 'thought':
       return {
         kind: 'thought',
@@ -338,7 +355,7 @@ function toItem(run: Run): TranscriptItem {
     // A kind a newer lotsman wrote. Shown as a note with its text rather than dropped (the person's
     // history stays whole) or returned as `undefined` (a surface would crash on it).
     default:
-      return { kind: 'system', text: `(${String(run.kind)}) ${text}`, at: run.at };
+      return { kind: 'system', text: `(${String(run.kind)}) ${text}`, at: run.at, tone: null };
   }
 }
 

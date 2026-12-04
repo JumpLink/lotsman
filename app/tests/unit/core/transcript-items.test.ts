@@ -129,7 +129,25 @@ export default async () => {
         shape(
           toTranscriptItems([entry('system', 'plan: [pending] one'), entry('system', 'plan: [pending] two')]),
         ),
-      ).toStrictEqual([['system', 'plan: [pending] oneplan: [pending] two']]);
+      ).toStrictEqual([['system', 'plan: [pending] one\nplan: [pending] two']]);
+    });
+
+    await it('a newer usage line replaces the one before it, never joins it', async () => {
+      const items = toTranscriptItems([
+        entry('system', 'usage: in 900, out 100'),
+        entry('system', 'usage: reported'),
+        entry('system', 'usage: in 1204, out 268, 0.0679 USD'),
+      ]);
+      expect(shape(items)).toStrictEqual([['system', 'usage: in 1204, out 268, 0.0679 USD']]);
+    });
+
+    await it('a bare legacy "usage: reported" is not shown', async () => {
+      expect(toTranscriptItems([entry('system', 'usage: reported')])).toStrictEqual([]);
+    });
+
+    await it('marks the agent-exited line as an error', async () => {
+      const [item] = toTranscriptItems([entry('system', 'the agent exited during this turn — x')]);
+      expect(item?.kind === 'system' ? item.tone : null).toBe('error');
     });
 
     await it('merges thoughts into one disclosure, and counts the chunks in its line', async () => {
@@ -394,7 +412,9 @@ export default async () => {
     await it('turns a kind it does not know into a system note carrying the text', async () => {
       const unknown = { ...entry('user', 'from the future'), kind: 'bookmark' } as unknown as TranscriptEntry;
       const items = toTranscriptItems([unknown]);
-      expect(items).toStrictEqual([{ kind: 'system', text: '(bookmark) from the future', at: AT }]);
+      expect(items).toStrictEqual([
+        { kind: 'system', text: '(bookmark) from the future', at: AT, tone: null },
+      ]);
     });
 
     await it('hands out a view a presenter cannot use to rewrite the stored entries', async () => {

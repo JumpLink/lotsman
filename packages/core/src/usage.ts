@@ -104,8 +104,8 @@ export function formatCost(cost: { amount?: number; currency?: string } | null |
  * added: a cost line that grows two more numbers is a change to what the transcript *says*, which is
  * a decision of its own and not the one this file exists to make. The fix here is the float.
  *
- * `'reported'` for an update with nothing in it, because the transcript is a record of events and a
- * blank line is not an event. The word is fixed English.
+ * `''` for an update with nothing in it: the caller writes no line, because a `usage: reported` that
+ * says nothing is noise between two messages and no event a person can act on.
  */
 export function describeUsage(update: {
   inputTokens?: number;
@@ -117,5 +117,8 @@ export function describeUsage(update: {
   if (typeof update.outputTokens === 'number') parts.push(`out ${formatUsageNumber(update.outputTokens)}`);
   const cost = formatCost(update.cost);
   if (cost) parts.push(cost);
-  return parts.join(', ') || 'reported';
+  return parts.join(', ');
 }
+
+/** What every usage line starts with; `toTranscriptItems` recognises a usage line by it. */
+export const USAGE_PREFIX = 'usage: ';

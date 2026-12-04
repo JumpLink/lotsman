@@ -149,6 +149,10 @@ export default async () => {
       expect(entries[0]?.text).toBe('usage: in 120, out 45');
     });
 
+    await it('records nothing for an update with nothing in it', async () => {
+      expect(toTranscript(notification({ sessionUpdate: 'usage_update' }), AT)).toStrictEqual([]);
+    });
+
     await it('rounds the cost through core/usage, so a float never reaches a transcript line', async () => {
       // The wiring this pins is `toTranscript` calling the shared formatter rather than building its own
       // clause: the value is the one opencode reports, and the old inline `${cost.amount}` printed all

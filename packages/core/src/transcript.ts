@@ -19,7 +19,7 @@ import type { SessionNotification, SessionUpdate, ToolCall, ToolCallUpdate } fro
 import { TOOL_INPUT_MAX, type McpCall, type ToolCallRecord, type TranscriptEntry } from '@lotsman/session';
 
 import { chunkToText } from './policy.ts';
-import { describeUsage } from './usage.ts';
+import { describeUsage, USAGE_PREFIX } from './usage.ts';
 
 /** One notification becomes zero or more lines; a `plan` update is several. */
 export function toTranscript(notification: SessionNotification, at: string): TranscriptEntry[] {
@@ -67,7 +67,10 @@ export function toTranscript(notification: SessionNotification, at: string): Tra
       // **The clause is `core/usage.ts`'s, not a template literal here.** A cost arrives as an IEEE
       // double and printing it raw put `0.0014555100000000001 USD` into a person's transcript — a
       // rounding artefact recorded as a price. See that file for the digits and the `<0.0001` case.
-      return [{ ...base, kind: 'system', text: `usage: ${describeUsage(update)}` }];
+      // An update with nothing in it records nothing (`describeUsage` says `''`).
+      return describeUsage(update) === ''
+        ? []
+        : [{ ...base, kind: 'system', text: `${USAGE_PREFIX}${describeUsage(update)}` }];
     case 'available_commands_update':
     case 'config_option_update':
       // Bookkeeping the user did not ask for. The commands are still available from

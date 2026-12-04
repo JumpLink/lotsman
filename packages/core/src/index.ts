@@ -335,6 +335,7 @@ export {
 // ── What a turn is doing, and what went wrong ────────────────────────────────────────────────────
 export {
   agentExitedEntry,
+  AGENT_EXITED_PREFIX,
   agentName,
   agentStatus,
   isEchoOf,
@@ -513,7 +514,8 @@ export {
   type TranscriptItem,
   type UserItem,
 } from './transcript-items.ts';
-export { describeUsage, formatCost, formatUsageNumber } from './usage.ts';
+export { describeUsage, formatCost, formatUsageNumber, USAGE_PREFIX } from './usage.ts';
+export { escapeMarkup, markdownToPango } from './markdown.ts';
 export {
   followLanded,
   FOLLOW_MAX_ATTEMPTS,

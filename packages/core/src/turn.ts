@@ -293,13 +293,15 @@ export function isEchoOf(chunkText: string, promptSent: string): boolean {
  * during this turn'), not a fabricated completion". So there is no `stopReason` in this function's
  * output and no way to pass one in — a completion cannot even be spelled here.
  */
+export const AGENT_EXITED_PREFIX = 'the agent exited during this turn';
+
 export function agentExitedEntry(sessionId: SessionId, at: string, reason: string): TranscriptEntry {
   const why = reason ? ` (${reason})` : '';
   return {
     kind: 'system',
     at,
     sessionId,
-    text: `the agent exited during this turn${why} — the turn was never answered`,
+    text: `${AGENT_EXITED_PREFIX}${why} — the turn was never answered`,
   };
 }
 
