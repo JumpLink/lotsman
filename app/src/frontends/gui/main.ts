@@ -74,7 +74,8 @@ import { realDictation } from './dictation-engine.ts';
 import { speechFromHook } from './speech-hook.ts';
 import { MainWindow } from './window.ts';
 import { mcpServersFor } from '../../core/own-mcp.ts';
-import { listenPaths } from '../../core/paths.ts';
+import { fileConfigCache } from '../../core/config-cache.ts';
+import { configCacheFile, listenPaths } from '../../core/paths.ts';
 import { runRequestHost } from './run-requests.ts';
 import { APP_ID, APP_NAME, APP_VERSION } from './constants.ts';
 
@@ -268,6 +269,7 @@ const status = await runAdwaitaApp({
         }
       },
       ...(modelPolicy ? { modelPolicy } : {}),
+      configCache: fileConfigCache(configCacheFile()),
       ...(speech ? { speech } : {}),
       dictation,
       hold,

@@ -80,6 +80,7 @@ import {
   type NewChatAgent,
   type ProfileSession,
   type ModelPolicy,
+  type ConfigCache,
   type NotAnsweredReason,
   type OnboardingInput,
   type PermissionQuestion,
@@ -125,6 +126,8 @@ export type HostGateAnswer = 'ask' | 'decline';
  * handle on it, and the widget never becomes a second opinion about where sessions live.
  */
 export interface LotsmanChatOptions {
+  /** Where each agent's last-offered options are kept, so a new chat shows them before the first message. */
+  readonly configCache?: ConfigCache;
   /** Which agent to start on the first prompt, and the one a login is for. */
   readonly agent: AgentCommand;
   /** Which copy `agent` is — what a new conversation's record names. */
@@ -470,6 +473,7 @@ export class LotsmanChat extends Adw.Bin {
     });
     this.#agent = new AgentSession({
       command: options.agent,
+      ...(options.configCache ? { configCache: options.configCache } : {}),
       ...(options.appendTurns ? { append: options.appendTurns } : {}),
       ...(options.createSession ? { create: options.createSession } : {}),
       ...(options.agentSource ? { source: options.agentSource } : {}),

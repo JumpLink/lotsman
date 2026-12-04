@@ -468,6 +468,13 @@ export {
   type ConfigSelection,
 } from './config-row.ts';
 export {
+  choicesToApply,
+  sanitizeCachedOptions,
+  withChoices,
+  type ConfigCache,
+  type ConfigChoices,
+} from './config-cache.ts';
+export {
   composerMenu,
   currentName,
   EFFORT_CATEGORY,

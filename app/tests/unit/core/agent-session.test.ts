@@ -2,6 +2,7 @@ import { describe, expect, it } from '@gjsify/unit';
 
 import { AcpClient } from '@lotsman/acp/client';
 import type { SessionConfigOption } from '@lotsman/acp/types';
+import type { ConfigCache } from '@lotsman/core';
 import type { AgentSource, SessionRecord, TranscriptEntry } from '@lotsman/session';
 
 import {
@@ -18,7 +19,11 @@ import {
   type PermissionQuestion,
   type RecordedResolution,
 } from '@lotsman/core';
-import { FixtureAgent, type FixtureAgentOptions } from '../../support/fixture-agent.ts';
+import {
+  FixtureAgent,
+  opencodeConfigOptions,
+  type FixtureAgentOptions,
+} from '../../support/fixture-agent.ts';
 
 const SESSION = { id: 'ses_fixture_0001', cwd: '/fixture' };
 const AT = '2026-10-01T12:00:00.000Z';
@@ -87,6 +92,8 @@ interface HarnessOptions extends FixtureAgentOptions {
    * which is why every other test in this file says nothing about it.
    */
   modelPolicy?: ModelPolicy;
+  /** Where the agent's last-offered options are kept, to cover the new chat's cached row. */
+  configCache?: ConfigCache;
 }
 
 /**
@@ -150,6 +157,7 @@ function harness(options: HarnessOptions = {}): Harness {
     // Spread, like every other optional: `modelPolicy: undefined` and an absent `modelPolicy` mean
     // the same thing to the controller, and only one of them is what a host that set nothing passes.
     ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
+    ...(options.configCache ? { configCache: options.configCache } : {}),
     ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
     // The gate lotsman passes is the gate the client answers with, so the refusal assertions are about
     // the wire and not about a local array — that is what makes guardrail 2 a measurement.
@@ -2081,6 +2089,86 @@ export default async () => {
       const result = await h.session.confirm(ACTION, () => ++ran);
       expect(result.type).toBe('not-run');
       expect(ran).toBe(0);
+    });
+  });
+
+  await describe('agent-session — the options cache of a new chat', async () => {
+    const NEW_CWD = '/synthetic/project';
+    const memory = (): ConfigCache & { stored: Map<string, readonly SessionConfigOption[]> } => {
+      const stored = new Map<string, readonly SessionConfigOption[]>();
+      return {
+        stored,
+        read: (id) => (stored.get(id) as SessionConfigOption[] | undefined) ?? null,
+        write: (id, options) => void stored.set(id, options),
+      };
+    };
+
+    await it('stores what the agent offered, per agent id', async () => {
+      const configCache = memory();
+      const h = harness({ configCache });
+      await h.session.prompt('hello');
+      expect(configCache.stored.get('opencode')?.map((option) => option.id)).toEqualArray([
+        'model',
+        'effort',
+        'mode',
+      ]);
+    });
+
+    await it('shows the cached row in a new chat before any agent exists', async () => {
+      const first = memory();
+      const warm = harness({ configCache: first });
+      await warm.session.prompt('hello');
+      const h = harness({ configCache: first, bind: false });
+      h.session.startConversation(NEW_CWD);
+      expect(h.session.configRow.visible).toBe(true);
+      expect(h.session.configRow.controls.map((control) => control.id)).toEqualArray([
+        'model',
+        'effort',
+        'mode',
+      ]);
+      expect(h.agent.calls('session/set_config_option').length).toBe(0);
+    });
+
+    await it('holds a pick made before the first message and sends it after session/new', async () => {
+      const first = memory();
+      await harness({ configCache: first }).session.prompt('warm');
+      const h = harness({ configCache: first, bind: false });
+      h.session.startConversation(NEW_CWD);
+      await h.session.setConfigOption('model', 'github-copilot/gpt-5.5-codex');
+      // Shown at once, sent to no one: there is no agent to ask yet.
+      expect(h.session.configRow.controls[0]?.selected).toBe(2);
+      expect(h.agent.configSets).toStrictEqual([]);
+      await h.session.prompt('hello');
+      expect(h.agent.configSets).toStrictEqual([
+        { configId: 'model', value: 'github-copilot/gpt-5.5-codex' },
+      ]);
+      expect(h.session.configRow.controls[0]?.selected).toBe(2);
+      // The cache now holds the agent's answer, which carries the chosen model.
+      expect(first.stored.get('opencode')?.find((option) => option.id === 'model')?.currentValue).toBe(
+        'github-copilot/gpt-5.5-codex',
+      );
+    });
+
+    await it('drops a pick the agent no longer offers and shows the agent’s own value', async () => {
+      const first = memory();
+      await harness({ configCache: first }).session.prompt('warm');
+      const h = harness({
+        configCache: first,
+        bind: false,
+        configOptions: opencodeConfigOptions().filter((option) => option.id !== 'effort'),
+      });
+      h.session.startConversation(NEW_CWD);
+      await h.session.setConfigOption('effort', 'high');
+      await h.session.prompt('hello');
+      expect(h.agent.configSets).toStrictEqual([]);
+      expect(h.session.configRow.controls.map((control) => control.id)).toEqualArray(['model', 'mode']);
+    });
+
+    await it('shows nothing for a corrupt cache entry, and does not throw', async () => {
+      const configCache: ConfigCache = { read: () => null, write: () => {} };
+      const h = harness({ configCache, bind: false });
+      h.session.startConversation(NEW_CWD);
+      expect(h.session.configRow.visible).toBe(false);
     });
   });
 };

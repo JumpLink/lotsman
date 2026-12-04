@@ -93,7 +93,7 @@ import {
   type RecordedResolution,
   type SkillTask,
 } from '@lotsman/core';
-import type { HoldGesture } from '@lotsman/core';
+import type { ConfigCache, HoldGesture } from '@lotsman/core';
 import { LotsmanChat, type SpeechEngine } from '@lotsman/widget';
 import {
   APP_NAME,
@@ -226,6 +226,8 @@ export interface MainWindowOptions {
    * and the one place that decides whether there is a rule at all is the composition root.
    */
   readonly modelPolicy?: ModelPolicy;
+  /** Where an agent's last-offered options are kept, handed to the widget unchanged. */
+  readonly configCache?: ConfigCache;
   /**
    * The host's speech engine, handed to the widget unchanged. Absent: no Conversation toggle.
    *
@@ -387,6 +389,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.onFolderUsed ? { onFolderUsed: options.onFolderUsed } : {}),
       ...(options.mcpServers ? { mcpServers: options.mcpServers } : {}),
       ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
+      ...(options.configCache ? { configCache: options.configCache } : {}),
       ...(options.speech ? { speech: options.speech } : {}),
       ...(options.dictation ? { dictation: options.dictation } : {}),
       // lotsman's own window: the person's own servers are theirs to add (#17).

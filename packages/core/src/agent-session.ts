@@ -53,6 +53,7 @@ import {
   configSwitchRequest,
   type ConfigRowView,
 } from './config-row.ts';
+import { choicesToApply, withChoices, type ConfigCache } from './config-cache.ts';
 import { findControl, projectConfigOptions, type ConfigControl } from './config.ts';
 import {
   NO_MCP_TOGGLES,
@@ -266,6 +267,11 @@ const CONFIG_MEMORY_LIMIT = 8;
 
 export interface AgentSessionOptions {
   readonly command: AgentCommand;
+  /**
+   * Where the options an agent last offered are kept, per agent id (`config-cache.ts`). Absent means a
+   * new chat shows no options until the agent has started — the old behaviour.
+   */
+  readonly configCache?: ConfigCache;
   readonly events: AgentSessionEvents;
   /** Persistence. `SessionStore.append`; a surface without a store (a test) leaves it out. */
   readonly append?: (sessionId: SessionId, entries: TranscriptEntry[]) => void;
@@ -423,6 +429,9 @@ export class AgentSession {
    * "nothing yet" and "nothing to offer" must not draw the same thing.
    */
   #configOptions: SessionConfigOption[] | null = null;
+  /** What the person picked on a new chat's cached row; sent after `session/new`, then forgotten. */
+  #pendingChoices = new Map<string, string | boolean>();
+  readonly #configCache: ConfigCache | undefined;
   /**
    * The same list, kept per session the agent has been asked about, **in memory only**.
    *
@@ -474,6 +483,7 @@ export class AgentSession {
 
   constructor(options: AgentSessionOptions) {
     this.#command = options.command;
+    this.#configCache = options.configCache;
     this.#events = options.events;
     this.#append = options.append ?? (() => {});
     this.#persists = options.append !== undefined;
@@ -558,11 +568,22 @@ export class AgentSession {
    */
   get configRow(): ConfigRowView {
     return configRowInput({
-      options: this.#configOptions,
+      options: this.#configOptions ?? this.#cachedForNewChat(),
       busy: this.#configBusy,
       error: this.#configError,
       modelPolicy: this.#modelPolicy,
     });
+  }
+
+  /**
+   * A new chat has no agent yet, so its row is what the agent last offered (`config-cache.ts`) with the
+   * person's pending choices shown as current. `null` when there is no new chat or nothing was cached.
+   */
+  #cachedForNewChat(): SessionConfigOption[] | null {
+    const pending = this.#pending;
+    if (!pending || !this.#configCache) return null;
+    const cached = this.#configCache.read(pending.agent?.id ?? this.#command.id);
+    return cached === null ? null : withChoices(cached, this.#pendingChoices);
   }
 
   /** The config row as last reported, without the per-call projection. For a test that asserts on it. */
@@ -618,6 +639,7 @@ export class AgentSession {
     this.confirmations.expireAll('session-ended');
     this.#session = null;
     this.#pending = { pending: true, cwd, ...(agent ? { agent } : {}) };
+    this.#pendingChoices = new Map();
     this.#clearConfigRow();
     const failed = this.#attachment;
     if (failed.status === 'gone') {
@@ -643,6 +665,9 @@ export class AgentSession {
     const pending = this.#pending;
     if (!pending) return;
     this.#pending = { pending: true, cwd: pending.cwd, ...(agent ? { agent } : {}) };
+    // Another agent offers other options, so a choice made for the first one means nothing here.
+    this.#pendingChoices = new Map();
+    this.#emitConfig();
   }
 
   /** Name the folder the waiting new chat runs in. An existing chat keeps the folder it was made in. */
@@ -958,7 +983,10 @@ export class AgentSession {
       this.#turnSession = session.id;
       // Persisted only; the surface drew this line before the handshake began.
       this.#append(session.id, [{ kind: 'user', text: body, at, sessionId: session.id }]);
+      const choices = new Map(this.#pendingChoices);
+      this.#pendingChoices = new Map();
       this.#takeConfigOptions(answer.configOptions, session.id);
+      await this.#applyChoices(answer.configOptions, choices, session.id);
       this.#events.onConversation?.(record, current);
       this.#emit();
       this.#emitMcp();
@@ -1606,6 +1634,14 @@ export class AgentSession {
    */
   #takeConfigOptions(options: SessionConfigOption[] | null | undefined, sessionId: SessionId | null): void {
     const list = Array.isArray(options) ? options : null;
+    // The agent's own answer is what a new chat shows next time. Written for the command that gave it.
+    if (list !== null && this.#handleCommand && this.#configCache) {
+      try {
+        this.#configCache.write(this.#handleCommand.id, list);
+      } catch (error) {
+        this.#events.onNotice?.(`the options cache could not be written: ${describe(error)}`);
+      }
+    }
     if (sessionId !== null && list !== null) {
       this.#configBySession.delete(sessionId);
       this.#configBySession.set(sessionId, list);
@@ -1660,6 +1696,13 @@ export class AgentSession {
     // whose loser is whichever answer arrives last, and the person would see a value they did not pick.
     if (view.busy) return;
     if (!isConfigChange(view, controlId, value)) return;
+    if (this.#choosingBeforeStart()) {
+      const control = findControl(projectConfigOptions(this.#cachedForNewChat()), controlId);
+      if (!control || configRequest(control, value) === null) return;
+      this.#pendingChoices.set(controlId, value);
+      this.#emitConfig();
+      return;
+    }
     await this.#sendConfig(controlId, configRequest(this.#configControl(controlId), value));
   }
 
@@ -1668,7 +1711,35 @@ export class AgentSession {
     const view = this.configRow;
     if (view.busy) return;
     if (!isSwitchChange(view, controlId, on)) return;
+    if (this.#choosingBeforeStart()) {
+      this.#pendingChoices.set(controlId, on);
+      this.#emitConfig();
+      return;
+    }
     await this.#sendConfig(controlId, configSwitchRequest(this.#configControl(controlId), on));
+  }
+
+  /** True while the row on screen is a new chat's cached one: there is no agent to ask yet. */
+  #choosingBeforeStart(): boolean {
+    return this.#pending !== null && this.#configOptions === null && this.#cachedForNewChat() !== null;
+  }
+
+  /** Send what the person picked before the agent existed, as far as the agent still offers it. */
+  async #applyChoices(
+    fresh: SessionConfigOption[] | null | undefined,
+    choices: ReadonlyMap<string, string | boolean>,
+    sessionId: SessionId,
+  ): Promise<void> {
+    if (!Array.isArray(fresh) || choices.size === 0 || this.#agentSession !== sessionId) return;
+    for (const { id, value } of choicesToApply(fresh, choices)) {
+      // Past `setConfigOption`: that one reads "no session yet" off `#pending`, which may by now be a
+      // different new chat. The agent that answered is the one these go to.
+      const control = this.#configControl(id);
+      await this.#sendConfig(
+        id,
+        typeof value === 'boolean' ? configSwitchRequest(control, value) : configRequest(control, value),
+      );
+    }
   }
 
   async #sendConfig(controlId: string, request: ReturnType<typeof configRequest>): Promise<void> {
