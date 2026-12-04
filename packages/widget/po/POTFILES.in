@@ -31,6 +31,7 @@ packages/core/src/empty-state.ts
 packages/core/src/env.ts
 packages/core/src/failure.ts
 packages/core/src/free-models.ts
+packages/core/src/hold-gesture.ts
 packages/core/src/host-tools.ts
 packages/core/src/i18n.ts
 packages/core/src/index.ts

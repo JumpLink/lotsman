@@ -28,13 +28,24 @@ export interface HttpResponse {
 
 export type Send = (method: string, path: string, body?: unknown) => Promise<HttpResponse>;
 
+/** What a failed call means, decided by the status and never by the wording of the message. */
+export type LoginApiErrorKind = 'unauthorized' | 'unsupported' | 'http';
+
+export function classifyStatus(status: number): LoginApiErrorKind {
+  if (status === 401 || status === 403) return 'unauthorized';
+  if (status === 404) return 'unsupported';
+  return 'http';
+}
+
 export class LoginApiError extends Error {
+  readonly kind: LoginApiErrorKind;
   constructor(
     readonly httpStatus: number,
     message: string,
   ) {
     super(message);
     this.name = 'LoginApiError';
+    this.kind = classifyStatus(httpStatus);
   }
 }
 
@@ -105,16 +116,43 @@ export interface OpencodeLogin extends LoginApi {
   connectKey(providerId: string, key: string, answer: Readonly<Record<string, string>>): Promise<void>;
   /** The providers to offer. Rejects with a 404 `LoginApiError` for an opencode that has no such API. */
   providers(policy?: LoginPolicy): Promise<LoginProvider[]>;
+  /**
+   * Like `providers`, but an empty list is asked again for a while. Measured on opencode 2.4.1: a server
+   * answers `200 {"data":[]}` for its first seconds while it loads the catalog (the list was full at about
+   * 6 s), so one early ask reads "no providers" from a server that simply is not ready.
+   */
+  providersWhenReady(policy?: LoginPolicy): Promise<LoginProvider[]>;
 }
 
-export function createLoginApi(send: Send): OpencodeLogin {
+export interface LoginApiOptions {
+  /** Injected so a test never waits; the default is a real timer. */
+  readonly sleep?: (ms: number) => Promise<void>;
+  /** How long an empty catalog is retried in all (default 20 s). */
+  readonly readyWaitMs?: number;
+  /** The gap between two asks (default 1 s). */
+  readonly readyPollMs?: number;
+}
+
+export function createLoginApi(send: Send, options: LoginApiOptions = {}): OpencodeLogin {
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const pollMs = options.readyPollMs ?? 1_000;
+  const asks = Math.max(1, Math.floor((options.readyWaitMs ?? 20_000) / pollMs));
   const base = (providerId: string): string =>
     `/api/integration/${encodeURIComponent(providerId)}/connect/oauth`;
+  const providers = async (policy?: LoginPolicy): Promise<LoginProvider[]> => {
+    const response = await send('GET', '/api/integration');
+    if (response.status === 404) throw new LoginApiError(404, 'this opencode has no integration API');
+    return parseIntegrations(ok(response).json, policy);
+  };
   return {
-    async providers(policy) {
-      const response = await send('GET', '/api/integration');
-      if (response.status === 404) throw new LoginApiError(404, 'this opencode has no integration API');
-      return parseIntegrations(ok(response).json, policy);
+    providers,
+    async providersWhenReady(policy) {
+      let list = await providers(policy);
+      for (let ask = 1; list.length === 0 && ask < asks; ask += 1) {
+        await sleep(pollMs);
+        list = await providers(policy);
+      }
+      return list;
     },
     async connectKey(providerId, key, answer) {
       const body = Object.keys(answer).length > 0 ? { key, answer } : { key };

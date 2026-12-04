@@ -21,6 +21,7 @@ import {
   type LoginResult,
 } from './flow.ts';
 import type { ConfiguredProvider } from '../custom/api.ts';
+import { LoginApiError } from './api.ts';
 
 import type { LoginField, LoginMethod, LoginProvider } from './providers.ts';
 
@@ -55,6 +56,8 @@ export type LoginState =
   | { readonly step: 'waiting'; readonly provider: LoginProvider; readonly prompt: LoginPrompt }
   | { readonly step: 'connected'; readonly provider: LoginProvider }
   | { readonly step: 'failed'; readonly message: string }
+  /** The server refused the request as unauthenticated (HTTP 401/403): classified by status, shown as its own text. */
+  | { readonly step: 'denied'; readonly status: number }
   | { readonly step: 'expired' }
   | { readonly step: 'closed' };
 
@@ -143,11 +146,15 @@ export class LoginController {
       return;
     }
     this.#session = session;
-    try {
-      this.#set({ step: 'providers', providers: await this.#offered(session) });
-    } catch (error) {
-      this.#set({ step: 'failed', message: `could not read the provider list: ${messageOf(error)}` });
+    await this.showProviders();
+  }
+
+  #listFailed(error: unknown): void {
+    if (error instanceof LoginApiError && error.kind === 'unauthorized') {
+      this.#set({ step: 'denied', status: error.httpStatus });
+      return;
     }
+    this.#set({ step: 'failed', message: `could not read the provider list: ${messageOf(error)}` });
   }
 
   async #offered(session: LoginSession): Promise<LoginProvider[]> {
@@ -272,7 +279,7 @@ export class LoginController {
     try {
       this.#set({ step: 'providers', providers: await this.#offered(session) });
     } catch (error) {
-      this.#set({ step: 'failed', message: `could not read the provider list: ${messageOf(error)}` });
+      this.#listFailed(error);
     }
   }
 

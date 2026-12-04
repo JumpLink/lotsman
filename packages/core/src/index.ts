@@ -201,9 +201,12 @@ export {
   type OpencodeServer,
 } from './agents/server.ts';
 export {
+  classifyStatus,
   createLoginApi,
   LoginApiError,
   type HttpResponse,
+  type LoginApiErrorKind,
+  type LoginApiOptions,
   type OpencodeLogin,
   type Send,
 } from './login/api.ts';

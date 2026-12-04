@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-11-23 20:44+0100\n"
+"POT-Creation-Date: 2026-12-02 23:35+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -311,7 +311,7 @@ msgstr ""
 "bei welchem Agenten angemeldet wird (Standard: die mitgelieferte Kopie, "
 "sonst deine eigene Installation)"
 
-#: app/src/frontends/cli/auth.ts:52 app/src/frontends/cli/login.ts:174
+#: app/src/frontends/cli/auth.ts:52 app/src/frontends/cli/login.ts:195
 msgid "  a login here is kept in {data} and is not your own opencode login"
 msgstr ""
 "  ein Login hier wird in {data} gespeichert und ist nicht dein eigener "
@@ -320,9 +320,10 @@ msgstr ""
 #: app/src/frontends/cli/auth.ts:60
 msgid "{program} is not on PATH — install it with `{install}`, then try again"
 msgstr ""
-"{program} ist nicht im PATH — installiere es mit `{install}` und versuche es erneut"
+"{program} ist nicht im PATH — installiere es mit `{install}` und versuche es "
+"erneut"
 
-#: app/src/frontends/cli/auth.ts:69 app/src/frontends/cli/login.ts:159
+#: app/src/frontends/cli/auth.ts:69 app/src/frontends/cli/login.ts:180
 msgid ""
 "{program} is not on PATH — install it, or point PATH at it, then try again"
 msgstr ""
@@ -430,7 +431,7 @@ msgid "  {problem}"
 msgstr "  {problem}"
 
 #: app/src/frontends/cli/choose.ts:43 app/src/frontends/cli/listen.ts:194
-#: app/src/frontends/cli/listen.ts:231 app/src/frontends/cli/provider.ts:205
+#: app/src/frontends/cli/listen.ts:231 app/src/frontends/cli/provider.ts:212
 msgid "  {note}"
 msgstr "  {note}"
 
@@ -507,7 +508,34 @@ msgstr ""
 msgid "  run request: {reason}"
 msgstr "  Ausführungsanfrage: {reason}"
 
-#: app/src/frontends/cli/login.ts:122
+#: app/src/frontends/cli/login.ts:124
+msgid ""
+"this opencode has no login API (it needs v2) — run `lotsman auth` instead"
+msgstr ""
+"dieses opencode hat keine Login-API (es braucht v2) — führe stattdessen "
+"„lotsman auth“ aus"
+
+#: app/src/frontends/cli/login.ts:128
+msgid ""
+"opencode refused the request ({status}): it wants a password lotsman did not "
+"send — update lotsman and opencode"
+msgstr ""
+"opencode hat die Anfrage abgelehnt ({status}): Es verlangt ein Passwort, das "
+"lotsman nicht gesendet hat — aktualisiere lotsman und opencode"
+
+#: app/src/frontends/cli/login.ts:133
+msgid "could not read the provider list: {message}"
+msgstr "Die Anbieterliste konnte nicht gelesen werden: {message}"
+
+#: app/src/frontends/cli/login.ts:139
+msgid ""
+"opencode returned no providers — it may still be starting or has no "
+"internet; try again in a moment"
+msgstr ""
+"opencode hat keine Anbieter geliefert — es startet vielleicht noch oder hat "
+"kein Internet; versuche es gleich noch einmal"
+
+#: app/src/frontends/cli/login.ts:143
 msgid ""
 "log in to a provider (browser login or API key) through the agent, with no "
 "terminal login"
@@ -515,52 +543,45 @@ msgstr ""
 "bei einem Anbieter anmelden (Browser-Login oder API-Schlüssel), über den "
 "Agenten und ohne Terminal-Login"
 
-#: app/src/frontends/cli/login.ts:125
+#: app/src/frontends/cli/login.ts:146
 msgid "which provider; none lists them"
 msgstr "welcher Anbieter; ohne Angabe werden sie aufgelistet"
 
-#: app/src/frontends/cli/login.ts:128
+#: app/src/frontends/cli/login.ts:149
 msgid "which way to log in; needed when there is more than one"
 msgstr "auf welchem Weg angemeldet wird; nötig, wenn es mehrere gibt"
 
-#: app/src/frontends/cli/login.ts:133
+#: app/src/frontends/cli/login.ts:154
 msgid "a field the method asks for, as key=value"
 msgstr "ein Feld, das die Methode verlangt, als key=value"
 
-#: app/src/frontends/cli/login.ts:137
+#: app/src/frontends/cli/login.ts:158
 msgid "which agent (default: the bundled copy, else your own install)"
 msgstr ""
 "welcher Agent (Standard: die mitgelieferte Kopie, sonst deine eigene "
 "Installation)"
 
-#: app/src/frontends/cli/login.ts:202
-msgid ""
-"this opencode has no login API (it needs v2) — run `lotsman auth` instead"
-msgstr ""
-"dieses opencode hat keine Login-API (es braucht v2) — führe stattdessen "
-"„lotsman auth“ aus"
-
-#: app/src/frontends/cli/login.ts:217
+#: app/src/frontends/cli/login.ts:239
 msgid "\"{wanted}\" is not a provider lotsman offers a login for. These are:"
 msgstr ""
 "„{wanted}“ ist kein Anbieter, für den lotsman einen Login anbietet. Möglich "
 "sind:"
 
-#: app/src/frontends/cli/login.ts:240
+#: app/src/frontends/cli/login.ts:262
 msgid "{label} needs more before it can start:"
 msgstr "{label} braucht noch Angaben, bevor es starten kann:"
 
-#: app/src/frontends/cli/login.ts:261 app/src/frontends/cli/login.ts:284
+#: app/src/frontends/cli/login.ts:283 app/src/frontends/cli/login.ts:306
 msgid "logged in to {name}."
 msgstr "bei {name} angemeldet."
 
-#: app/src/frontends/cli/login.ts:262 app/src/frontends/cli/login.ts:285
+#: app/src/frontends/cli/login.ts:284 app/src/frontends/cli/login.ts:307
 msgid "  an agent that is already running may need a restart to see it."
 msgstr ""
 "  ein bereits laufender Agent muss eventuell neu gestartet werden, um es zu "
 "sehen."
 
-#: app/src/frontends/cli/login.ts:268
+#: app/src/frontends/cli/login.ts:290
 msgid ""
 "\n"
 "Open {url}"
@@ -568,19 +589,19 @@ msgstr ""
 "\n"
 "Öffne {url}"
 
-#: app/src/frontends/cli/login.ts:269
+#: app/src/frontends/cli/login.ts:291
 msgid "  {instructions}"
 msgstr "  {instructions}"
 
-#: app/src/frontends/cli/login.ts:288
+#: app/src/frontends/cli/login.ts:310
 msgid "the login failed: {message}"
 msgstr "der Login ist fehlgeschlagen: {message}"
 
-#: app/src/frontends/cli/login.ts:291
+#: app/src/frontends/cli/login.ts:313
 msgid "the login ran out of time — start it again."
 msgstr "beim Login ist die Zeit abgelaufen — starte ihn erneut."
 
-#: app/src/frontends/cli/login.ts:294
+#: app/src/frontends/cli/login.ts:316
 msgid "cancelled."
 msgstr "abgebrochen."
 
@@ -720,40 +741,41 @@ msgstr "Ja zu unverschlüsseltem http im lokalen Netz"
 msgid "which agent (default: the resolved one)"
 msgstr "welcher Agent (Standard: der aufgelöste)"
 
-#: app/src/frontends/cli/provider.ts:101
+#: app/src/frontends/cli/provider.ts:104
 msgid ""
 "custom providers work only with opencode; {title} takes its models from your "
 "Claude sign-in or ANTHROPIC_API_KEY"
 msgstr ""
-"Eigene Anbieter funktionieren nur mit opencode; {title} bezieht seine Modelle aus deiner Claude-Anmeldung oder aus ANTHROPIC_API_KEY"
+"Eigene Anbieter funktionieren nur mit opencode; {title} bezieht seine "
+"Modelle aus deiner Claude-Anmeldung oder aus ANTHROPIC_API_KEY"
 
-#: app/src/frontends/cli/provider.ts:106
+#: app/src/frontends/cli/provider.ts:113
 msgid "{program} is not on PATH — install it, then try again"
 msgstr "{program} ist nicht im PATH — installiere es und versuche es erneut"
 
-#: app/src/frontends/cli/provider.ts:154
+#: app/src/frontends/cli/provider.ts:161
 msgid "    {model}"
 msgstr "    {model}"
 
-#: app/src/frontends/cli/provider.ts:172 app/src/frontends/cli/provider.ts:231
+#: app/src/frontends/cli/provider.ts:179 app/src/frontends/cli/provider.ts:238
 msgid "{file} could not be read ({problem}) — fix or remove it first"
 msgstr ""
 "{file} konnte nicht gelesen werden ({problem}) — repariere oder entferne sie "
 "zuerst"
 
-#: app/src/frontends/cli/provider.ts:201 app/src/frontends/cli/provider.ts:204
+#: app/src/frontends/cli/provider.ts:208 app/src/frontends/cli/provider.ts:211
 msgid "  {privacyNote}"
 msgstr "  {privacyNote}"
 
-#: app/src/frontends/cli/provider.ts:202
+#: app/src/frontends/cli/provider.ts:209
 msgid "{question} Add --allow-lan to say yes."
 msgstr "{question} Mit --allow-lan sagst du Ja."
 
-#: app/src/frontends/cli/provider.ts:206
+#: app/src/frontends/cli/provider.ts:213
 msgid "  {LOCAL_MODEL_HINT}"
 msgstr "  {LOCAL_MODEL_HINT}"
 
-#: app/src/frontends/cli/provider.ts:218
+#: app/src/frontends/cli/provider.ts:225
 msgid ""
 "{id} was written, but opencode did not list it in time — the key was not "
 "stored"
@@ -761,7 +783,7 @@ msgstr ""
 "{id} wurde geschrieben, aber opencode hat ihn nicht rechtzeitig aufgelistet "
 "— der Schlüssel wurde nicht gespeichert"
 
-#: app/src/frontends/cli/provider.ts:223
+#: app/src/frontends/cli/provider.ts:230
 msgid "  a chat that is already open shows it after a restart of the agent."
 msgstr ""
 "  ein bereits geöffneter Chat zeigt ihn nach einem Neustart des Agenten."
@@ -1050,7 +1072,7 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:211
+#: app/src/frontends/gui/main.ts:216
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "

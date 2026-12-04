@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-11-24 00:41+0100\n"
+"POT-Creation-Date: 2026-12-02 23:35+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -458,11 +458,11 @@ msgid_plural "{n} providers"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/onboarding.ts:88 packages/widget/src/login-dialog.ts:234
+#: packages/core/src/onboarding.ts:88 packages/widget/src/login-dialog.ts:250
 msgid "Browser login"
 msgstr ""
 
-#: packages/core/src/onboarding.ts:89 packages/widget/src/login-dialog.ts:234
+#: packages/core/src/onboarding.ts:89 packages/widget/src/login-dialog.ts:250
 msgid "API key"
 msgstr ""
 
@@ -629,6 +629,8 @@ msgstr ""
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:132
 #: packages/widget/src/login-dialog.ts:220
+#: packages/widget/src/login-dialog.ts:236
+#: packages/widget/src/login-dialog.ts:290
 msgid "Close"
 msgstr ""
 
@@ -677,8 +679,8 @@ msgid "Log in in the browser"
 msgstr ""
 
 #: packages/widget/src/login-dialog.ts:157
-#: packages/widget/src/login-dialog.ts:320
-#: packages/widget/src/login-dialog.ts:364
+#: packages/widget/src/login-dialog.ts:350
+#: packages/widget/src/login-dialog.ts:394
 msgid "Back"
 msgstr ""
 
@@ -703,7 +705,7 @@ msgid "Code from the page"
 msgstr ""
 
 #: packages/widget/src/login-dialog.ts:198
-#: packages/widget/src/login-dialog.ts:315
+#: packages/widget/src/login-dialog.ts:345
 msgid "Continue"
 msgstr ""
 
@@ -736,37 +738,58 @@ msgid "The login did not work"
 msgstr ""
 
 #: packages/widget/src/login-dialog.ts:223
+msgid "The login server refused the request"
+msgstr ""
+
+#: packages/widget/src/login-dialog.ts:228
+msgid ""
+"opencode answered {status}: it wants a password lotsman does not have. Close "
+"this and try again; if it stays, update lotsman and opencode."
+msgstr ""
+
+#: packages/widget/src/login-dialog.ts:239
 msgid "The login ran out of time"
 msgstr ""
 
-#: packages/widget/src/login-dialog.ts:224
+#: packages/widget/src/login-dialog.ts:240
+#: packages/widget/src/login-dialog.ts:289
 #: packages/widget/src/provider-settings.ts:205
 msgid "Try again"
 msgstr ""
 
-#: packages/widget/src/login-dialog.ts:238
+#: packages/widget/src/login-dialog.ts:254
 msgid "Logged in"
 msgstr ""
 
-#: packages/widget/src/login-dialog.ts:239
+#: packages/widget/src/login-dialog.ts:255
 msgid "Europe"
 msgstr ""
 
-#: packages/widget/src/login-dialog.ts:260
+#: packages/widget/src/login-dialog.ts:276
 msgid ""
 "Use your own subscription, account or API key. lotsman stores nothing: the "
 "agent keeps it."
 msgstr ""
 
-#: packages/widget/src/login-dialog.ts:263
+#: packages/widget/src/login-dialog.ts:281
+msgid "No providers available"
+msgstr ""
+
+#: packages/widget/src/login-dialog.ts:285
+msgid ""
+"opencode returned an empty provider list. It may still be starting or has no "
+"internet; try again in a moment."
+msgstr ""
+
+#: packages/widget/src/login-dialog.ts:293
 msgid "Search providers"
 msgstr ""
 
-#: packages/widget/src/login-dialog.ts:269
+#: packages/widget/src/login-dialog.ts:299
 msgid "Popular"
 msgstr ""
 
-#: packages/widget/src/login-dialog.ts:270
+#: packages/widget/src/login-dialog.ts:300
 #: packages/widget/src/provider-settings.ts:318
 msgid "Other"
 msgstr ""
