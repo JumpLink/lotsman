@@ -82,3 +82,9 @@ key, if any, goes through the same `connect/key` call. See [custom-providers.md]
   on `close` instead of `exit`, destroying the streams, deferring the resolve: none of them changed it).
   The command therefore ends itself. Worth a minimal reproduction for gjsify.
 - **Forms:** only `string` fields with `eq` conditions are understood.
+
+## When the provider list does not come
+
+- **401/403 is a classified failure.** `LoginApiError.kind` is `unauthorized` (decided by status, never by the message). The dialog shows a `denied` step with the status; `lotsman login` prints the same on stderr and exits 1. The private server is started with the per-process password under both `OPENCODE_SERVER_PASSWORD` and `OPENCODE_PASSWORD`, held in memory only; lotsman never reads a `service.json`.
+- **An empty list is not silent.** Measured on opencode 2.4.1: a fresh server answers `200 {"data":[]}` for its first seconds while the catalog loads (full at about 6 s). `providersWhenReady` asks again for up to 20 s; if it stays empty the dialog says "No providers available" (with Try again) and the CLI prints that on stderr and exits 1.
+
