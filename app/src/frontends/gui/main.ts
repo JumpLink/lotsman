@@ -47,6 +47,7 @@ import {
   resolveDefaultWithNote,
   resolveRecorded,
   type NewChatAgent,
+  type PermissionMode,
 } from '@lotsman/core';
 import { answerArg } from '../../core/answer-dialog.ts';
 import { migratedPaths } from '../../core/migrate.ts';
@@ -59,6 +60,7 @@ import {
   withAgent,
   withDesktopMode,
   withLastCwd,
+  withPermissionMode,
   withMessenger,
   activeChannels,
   messengerSettings,
@@ -74,7 +76,8 @@ import { realDictation } from './dictation-engine.ts';
 import { speechFromHook } from './speech-hook.ts';
 import { MainWindow } from './window.ts';
 import { mcpServersFor } from '../../core/own-mcp.ts';
-import { listenPaths } from '../../core/paths.ts';
+import { fileConfigCache } from '../../core/config-cache.ts';
+import { configCacheFile, listenPaths } from '../../core/paths.ts';
 import { runRequestHost } from './run-requests.ts';
 import { APP_ID, APP_NAME, APP_VERSION } from './constants.ts';
 
@@ -257,6 +260,19 @@ const status = await runAdwaitaApp({
             },
           }
         : {}),
+      permissionMode: readSettings(paths.settingsFile).settings.permissionMode ?? 'manual',
+      onPermissionMode: (mode: PermissionMode) => {
+        try {
+          saveSettings(
+            paths.settingsFile,
+            withPermissionMode(readSettings(paths.settingsFile).settings, mode),
+          );
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember the permission mode — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
       newChat: cwd ? { cwd: rememberedCwd ?? cwd, home: facts.home } : null,
       onFolderUsed: (used: string) => {
         try {
@@ -268,6 +284,7 @@ const status = await runAdwaitaApp({
         }
       },
       ...(modelPolicy ? { modelPolicy } : {}),
+      configCache: fileConfigCache(configCacheFile()),
       ...(speech ? { speech } : {}),
       dictation,
       hold,

@@ -53,6 +53,9 @@ import {
   configSwitchRequest,
   type ConfigRowView,
 } from './config-row.ts';
+import { OUTSIDE_ALLOW_ALWAYS, outsideCandidate, outsideReadRequest, readTextSlice } from './outside-read.ts';
+import { autoAllowOption, DEFAULT_PERMISSION_MODE, type PermissionMode } from './permission-mode.ts';
+import { choicesToApply, withChoices, type ConfigCache } from './config-cache.ts';
 import { findControl, projectConfigOptions, type ConfigControl } from './config.ts';
 import {
   NO_MCP_TOGGLES,
@@ -182,6 +185,8 @@ export interface AgentSessionEvents {
    * that reassembled it from raw options would be a second opinion about what may be drawn.
    */
   onConfig?(view: ConfigRowView): void;
+  /** This chat's permission mode changed; `chosen` is true when the person did it, not a chat switch. */
+  onPermissionMode?(mode: PermissionMode, chosen: boolean): void;
   /**
    * The MCP server toggles changed: a switch, a new session, an agent that came or went. Carries a
    * decided view (`core/mcp-toggles.ts`), on its own clock like `onConfig`.
@@ -266,6 +271,18 @@ const CONFIG_MEMORY_LIMIT = 8;
 
 export interface AgentSessionOptions {
   readonly command: AgentCommand;
+  /**
+   * Where the options an agent last offered are kept, per agent id (`config-cache.ts`). Absent means a
+   * new chat shows no options until the agent has started — the old behaviour.
+   */
+  readonly configCache?: ConfigCache;
+  /** How a new chat answers permission questions until the person changes it. Default `manual`. */
+  readonly permissionMode?: PermissionMode;
+  /**
+   * The surface shows every permission question where it was asked, so none may wait behind another
+   * (`PermissionDesk` `stack`), and an "always" means this chat: lotsman remembers it itself.
+   */
+  readonly inlinePermissions?: boolean;
   readonly events: AgentSessionEvents;
   /** Persistence. `SessionStore.append`; a surface without a store (a test) leaves it out. */
   readonly append?: (sessionId: SessionId, entries: TranscriptEntry[]) => void;
@@ -352,6 +369,8 @@ export class AgentSession {
    * policy pays one `Map` and gets lotsman's own behaviour.
    */
   readonly #grants = new SessionGrants();
+  /** Directories a person allowed reading from "in this chat": in memory, per session, gone with the chat. */
+  readonly #outsideDirs = new Map<SessionId, Set<string>>();
   /** Whether the host's unusable rules have been reported yet — said once, at the first question. */
   #hostToolsReported = false;
   /** Ids for the questions handed to `onHostConfirm`, which the desk never sees. */
@@ -362,7 +381,13 @@ export class AgentSession {
    * and a desk the widget owned would be one the widget could not close on those paths. See
    * `core/permission.ts`.
    */
-  readonly #desk = new PermissionDesk();
+  readonly #desk: PermissionDesk;
+  readonly #inlinePermissions: boolean;
+  /** This chat's mode, in memory only: a session is a scope, not a permission (guardrail 1). */
+  #permissionMode: PermissionMode;
+  /** What a new chat starts with: the last mode the person chose, seeded from the host's setting. */
+  #defaultPermissionMode: PermissionMode;
+  readonly #modeBySession = new Map<SessionId, PermissionMode>();
   /**
    * Confirmations of actions Lotsman itself is about to take (ADR 0011, point 3). Separate from the
    * desk on purpose — see `confirmation.ts`'s header — and in memory only, so a restart resumes none.
@@ -423,6 +448,9 @@ export class AgentSession {
    * "nothing yet" and "nothing to offer" must not draw the same thing.
    */
   #configOptions: SessionConfigOption[] | null = null;
+  /** What the person picked on a new chat's cached row; sent after `session/new`, then forgotten. */
+  #pendingChoices = new Map<string, string | boolean>();
+  readonly #configCache: ConfigCache | undefined;
   /**
    * The same list, kept per session the agent has been asked about, **in memory only**.
    *
@@ -474,6 +502,11 @@ export class AgentSession {
 
   constructor(options: AgentSessionOptions) {
     this.#command = options.command;
+    this.#configCache = options.configCache;
+    this.#inlinePermissions = options.inlinePermissions === true;
+    this.#desk = new PermissionDesk({ stack: this.#inlinePermissions });
+    this.#permissionMode = options.permissionMode ?? DEFAULT_PERMISSION_MODE;
+    this.#defaultPermissionMode = this.#permissionMode;
     this.#events = options.events;
     this.#append = options.append ?? (() => {});
     this.#persists = options.append !== undefined;
@@ -558,11 +591,22 @@ export class AgentSession {
    */
   get configRow(): ConfigRowView {
     return configRowInput({
-      options: this.#configOptions,
+      options: this.#configOptions ?? this.#cachedForNewChat(),
       busy: this.#configBusy,
       error: this.#configError,
       modelPolicy: this.#modelPolicy,
     });
+  }
+
+  /**
+   * A new chat has no agent yet, so its row is what the agent last offered (`config-cache.ts`) with the
+   * person's pending choices shown as current. `null` when there is no new chat or nothing was cached.
+   */
+  #cachedForNewChat(): SessionConfigOption[] | null {
+    const pending = this.#pending;
+    if (!pending || !this.#configCache) return null;
+    const cached = this.#configCache.read(pending.agent?.id ?? this.#command.id);
+    return cached === null ? null : withChoices(cached, this.#pendingChoices);
   }
 
   /** The config row as last reported, without the per-call projection. For a test that asserts on it. */
@@ -584,6 +628,8 @@ export class AgentSession {
     this.confirmations.expireAll('session-ended');
     this.#session = session;
     this.#pending = null;
+    this.#permissionMode = (session && this.#modeBySession.get(session.id)) ?? this.#defaultPermissionMode;
+    this.#events.onPermissionMode?.(this.#permissionMode, false);
     // **The row follows the agent, and the cache makes coming back possible.** The options on screen
     // are what *the agent* reported about *the session it holds*, so a row over another session's
     // conversation is a control pointing at the wrong thing — and the row is emptied when the window
@@ -618,6 +664,9 @@ export class AgentSession {
     this.confirmations.expireAll('session-ended');
     this.#session = null;
     this.#pending = { pending: true, cwd, ...(agent ? { agent } : {}) };
+    this.#pendingChoices = new Map();
+    this.#permissionMode = this.#defaultPermissionMode;
+    this.#events.onPermissionMode?.(this.#permissionMode, false);
     this.#clearConfigRow();
     const failed = this.#attachment;
     if (failed.status === 'gone') {
@@ -643,6 +692,9 @@ export class AgentSession {
     const pending = this.#pending;
     if (!pending) return;
     this.#pending = { pending: true, cwd: pending.cwd, ...(agent ? { agent } : {}) };
+    // Another agent offers other options, so a choice made for the first one means nothing here.
+    this.#pendingChoices = new Map();
+    this.#emitConfig();
   }
 
   /** Name the folder the waiting new chat runs in. An existing chat keeps the folder it was made in. */
@@ -951,6 +1003,7 @@ export class AgentSession {
         this.#session = session;
         this.#pending = null;
       }
+      if (current) this.#modeBySession.set(session.id, this.#permissionMode);
       this.#agentSession = session.id;
       this.#mcpHeld.set(session.id, mcpServerNames(this.#activeMcp(null)));
       if (this.#mcpOffPending.size > 0) this.#mcpOff.set(session.id, this.#mcpOffPending);
@@ -958,7 +1011,10 @@ export class AgentSession {
       this.#turnSession = session.id;
       // Persisted only; the surface drew this line before the handshake began.
       this.#append(session.id, [{ kind: 'user', text: body, at, sessionId: session.id }]);
+      const choices = new Map(this.#pendingChoices);
+      this.#pendingChoices = new Map();
       this.#takeConfigOptions(answer.configOptions, session.id);
+      await this.#applyChoices(answer.configOptions, choices, session.id);
       this.#events.onConversation?.(record, current);
       this.#emit();
       this.#emitMcp();
@@ -1179,6 +1235,7 @@ export class AgentSession {
       const handle = await this.#open({
         command,
         gate: this.#gate(),
+        concurrentPermissions: this.#inlinePermissions,
         // The agent's stderr is not a transcript line — it is the agent talking to itself, and
         // `AGENTS.md` keeps it off stdout for the same reason. The notice channel is where it goes.
         onLog: (line) => this.#events.onNotice?.(`[agent] ${line}`),
@@ -1269,14 +1326,48 @@ export class AgentSession {
    */
   #gate(): ClientGate {
     return {
+      // **A read outside the working folder is a question, never a default** (ADR 0013, guardrail 3).
+      // Always asked: not after Auto, not after a host's rule, not from a stored grant. Null is the
+      // refusal the agent always got; so are no surface to ask, a refusal, a cancel and a failed read.
+      readTextFile: async (request) => {
+        const sessionId = this.#turnSession ?? request.sessionId;
+        const found = outsideCandidate(request.path, this.#session?.cwd ?? this.#pending?.cwd ?? null);
+        if (found === null) return null;
+        const asked = outsideReadRequest(sessionId, found.file);
+        const record = (decision: PermissionDecision, how?: 'chat'): void =>
+          this.#record(sessionId, [permissionDecisionEntry(asked, sessionId, this.#now(), decision, how)]);
+        if (this.#outsideDirs.get(sessionId)?.has(found.dir)) {
+          record({ type: 'allowed', optionId: OUTSIDE_ALLOW_ALWAYS }, 'chat');
+          return readTextSlice(found.file, request);
+        }
+        if (!this.#events.onPermission) {
+          this.#askedPermissions = true;
+          record({ type: 'not-answered', reason: 'dismissed' });
+          return null;
+        }
+        const decision = await this.#ask(asked);
+        record(
+          decision,
+          decision.type === 'allowed' && decision.optionId === OUTSIDE_ALLOW_ALWAYS ? 'chat' : undefined,
+        );
+        if (decision.type !== 'allowed') return null;
+        if (decision.optionId === OUTSIDE_ALLOW_ALWAYS) {
+          const dirs = this.#outsideDirs.get(sessionId) ?? new Set<string>();
+          dirs.add(found.dir);
+          this.#outsideDirs.set(sessionId, dirs);
+        }
+        return readTextSlice(found.file, request);
+      },
       permission: async (request: RequestPermissionRequest) => {
         const sessionId = this.#turnSession;
         // **The gate's return value is an option id or `null`, not a decision.** `PermissionGate` is
         // typed that way and the typing is the guardrail: a gate cannot answer "yes", only "this id
         // the agent offered" or "nothing", and `answerFor` is where that becomes the protocol object.
-        const answer = (decision: PermissionDecision): string | null => {
+        const answer = (decision: PermissionDecision, how?: 'auto'): string | null => {
           if (sessionId) {
-            this.#record(sessionId, [permissionDecisionEntry(request, sessionId, this.#now(), decision)]);
+            this.#record(sessionId, [
+              permissionDecisionEntry(request, sessionId, this.#now(), decision, how),
+            ]);
           }
           // `answerFor` is the one place the decision becomes a protocol object. The gate needs the id
           // and not the object, so it is read back out of the `selected` outcome — and a
@@ -1294,7 +1385,7 @@ export class AgentSession {
           view,
           ref,
           sessionId: sessionId ?? undefined,
-          policy: this.#hostTools,
+          policy: this.#policy(),
           grants: this.#grants,
         });
         // The host owns this one. lotsman's dialog is not shown, `onPermission` is not called, and the
@@ -1306,6 +1397,12 @@ export class AgentSession {
         // transcript says what was approved and on whose earlier say-so.
         if (gate.type === 'granted') {
           return answer({ type: 'allowed', optionId: gate.optionId });
+        }
+        // **Auto answers only what `permission-mode.ts` lists, and only after the host's own rules above.**
+        // Never an `*_always`, never a reject; the answer is a transcript line like any other decision.
+        if (this.#permissionMode === 'auto') {
+          const optionId = autoAllowOption({ ...view, options: [...gate.options] });
+          if (optionId !== null) return answer({ type: 'allowed', optionId }, 'auto');
         }
         // No surface can ask: guardrail 2, unchanged. Recorded, because a refusal nobody can see is a
         // policy in the wrong place. `dismissed` rather than a reason of its own, because there was
@@ -1319,7 +1416,7 @@ export class AgentSession {
         // **Under `'session'` scope an "always" leaves here as a "once".** `sessionAnswer` swaps the
         // id, lotsman remembers the always itself, and the agent is told about this call only — so the
         // promise ends with the session and with this process, because the memory does.
-        const chosen = sessionAnswer(view, decision.optionId, this.#hostTools?.alwaysAllow);
+        const chosen = sessionAnswer(view, decision.optionId, this.#policy()?.alwaysAllow);
         // No turn session means no key to remember it under, which is the fail-closed reading: the
         // narrower id still goes out and the next call asks again.
         if (chosen.remember && sessionId) this.#grants.allow(sessionId, ref);
@@ -1606,6 +1703,14 @@ export class AgentSession {
    */
   #takeConfigOptions(options: SessionConfigOption[] | null | undefined, sessionId: SessionId | null): void {
     const list = Array.isArray(options) ? options : null;
+    // The agent's own answer is what a new chat shows next time. Written for the command that gave it.
+    if (list !== null && this.#handleCommand && this.#configCache) {
+      try {
+        this.#configCache.write(this.#handleCommand.id, list);
+      } catch (error) {
+        this.#events.onNotice?.(`the options cache could not be written: ${describe(error)}`);
+      }
+    }
     if (sessionId !== null && list !== null) {
       this.#configBySession.delete(sessionId);
       this.#configBySession.set(sessionId, list);
@@ -1660,6 +1765,13 @@ export class AgentSession {
     // whose loser is whichever answer arrives last, and the person would see a value they did not pick.
     if (view.busy) return;
     if (!isConfigChange(view, controlId, value)) return;
+    if (this.#choosingBeforeStart()) {
+      const control = findControl(projectConfigOptions(this.#cachedForNewChat()), controlId);
+      if (!control || configRequest(control, value) === null) return;
+      this.#pendingChoices.set(controlId, value);
+      this.#emitConfig();
+      return;
+    }
     await this.#sendConfig(controlId, configRequest(this.#configControl(controlId), value));
   }
 
@@ -1668,7 +1780,57 @@ export class AgentSession {
     const view = this.configRow;
     if (view.busy) return;
     if (!isSwitchChange(view, controlId, on)) return;
+    if (this.#choosingBeforeStart()) {
+      this.#pendingChoices.set(controlId, on);
+      this.#emitConfig();
+      return;
+    }
     await this.#sendConfig(controlId, configSwitchRequest(this.#configControl(controlId), on));
+  }
+
+  get permissionMode(): PermissionMode {
+    return this.#permissionMode;
+  }
+
+  /**
+   * Choose how this chat answers permission questions. Kept for this chat in memory, and as the default
+   * the next new chat starts with — the host persists that default, never the session record.
+   */
+  setPermissionMode(mode: PermissionMode): void {
+    if (mode === this.#permissionMode) return;
+    this.#permissionMode = mode;
+    this.#defaultPermissionMode = mode;
+    if (this.#session) this.#modeBySession.set(this.#session.id, mode);
+    this.#events.onPermissionMode?.(mode, true);
+  }
+
+  /** The host's rules, plus lotsman remembering an "always" itself where the surface says "in this chat". */
+  #policy(): HostToolPolicy | undefined {
+    if (!this.#inlinePermissions || this.#hostTools?.alwaysAllow !== undefined) return this.#hostTools;
+    return { ...this.#hostTools, alwaysAllow: 'session' };
+  }
+
+  /** True while the row on screen is a new chat's cached one: there is no agent to ask yet. */
+  #choosingBeforeStart(): boolean {
+    return this.#pending !== null && this.#configOptions === null && this.#cachedForNewChat() !== null;
+  }
+
+  /** Send what the person picked before the agent existed, as far as the agent still offers it. */
+  async #applyChoices(
+    fresh: SessionConfigOption[] | null | undefined,
+    choices: ReadonlyMap<string, string | boolean>,
+    sessionId: SessionId,
+  ): Promise<void> {
+    if (!Array.isArray(fresh) || choices.size === 0 || this.#agentSession !== sessionId) return;
+    for (const { id, value } of choicesToApply(fresh, choices)) {
+      // Past `setConfigOption`: that one reads "no session yet" off `#pending`, which may by now be a
+      // different new chat. The agent that answered is the one these go to.
+      const control = this.#configControl(id);
+      await this.#sendConfig(
+        id,
+        typeof value === 'boolean' ? configSwitchRequest(control, value) : configRequest(control, value),
+      );
+    }
   }
 
   async #sendConfig(controlId: string, request: ReturnType<typeof configRequest>): Promise<void> {

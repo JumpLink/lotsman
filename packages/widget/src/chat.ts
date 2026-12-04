@@ -80,6 +80,8 @@ import {
   type NewChatAgent,
   type ProfileSession,
   type ModelPolicy,
+  type ConfigCache,
+  type PermissionMode,
   type NotAnsweredReason,
   type OnboardingInput,
   type PermissionQuestion,
@@ -97,7 +99,7 @@ import { ConfigRow } from './config-row.ts';
 import { FailureDialog } from './failure-dialog.ts';
 import { LoginDialog } from './login-dialog.ts';
 import { createOnboardingPage, type OnboardingPage } from './onboarding-page.ts';
-import { PermissionDialog } from './permission-dialog.ts';
+import { PermissionCards } from './permission-card.ts';
 import { createProviderSettingsPage } from './provider-settings.ts';
 import type { ToolPresenter } from './tool-line.ts';
 import { TranscriptView } from './transcript-view.ts';
@@ -125,6 +127,12 @@ export type HostGateAnswer = 'ask' | 'decline';
  * handle on it, and the widget never becomes a second opinion about where sessions live.
  */
 export interface LotsmanChatOptions {
+  /** Where each agent's last-offered options are kept, so a new chat shows them before the first message. */
+  readonly configCache?: ConfigCache;
+  /** How a new chat answers permission questions at first; the host remembers the last choice. */
+  readonly permissionMode?: PermissionMode;
+  /** The person chose a mode: the host may remember it as the default for new chats (never per session). */
+  readonly onPermissionMode?: (mode: PermissionMode) => void;
   /** Which agent to start on the first prompt, and the one a login is for. */
   readonly agent: AgentCommand;
   /** Which copy `agent` is — what a new conversation's record names. */
@@ -356,7 +364,7 @@ export class LotsmanChat extends Adw.Bin {
    * `@lotsman/core`'s `permission.ts` queues the rest, and `PermissionDialog.show` replaces rather
    * than stacks.
    */
-  readonly #permissions: PermissionDialog;
+  readonly #permissions: PermissionCards;
   /** The modal a failure earns. Only ever raised from `#onSnapshot`; `failure.ts` decides what it says. */
   readonly #failures: FailureDialog;
   readonly #login = new LoginDialog();
@@ -439,7 +447,6 @@ export class LotsmanChat extends Adw.Bin {
     // `this` rather than a window, which is why `PermissionDialog` and `FailureDialog` take a
     // `Gtk.Widget`: a widget a host embeds does not know what window it will end up in, and
     // `Adw.Dialog.present` walks up to the root by itself.
-    this.#permissions = new PermissionDialog(this);
     this.#failures = new FailureDialog();
     // **One transcript view for the whole widget, refilled — not a stack child per session.** Thirty
     // sessions would otherwise mean thirty scrollers and a composer whose entry and scroll position
@@ -453,6 +460,7 @@ export class LotsmanChat extends Adw.Bin {
     // the *first* answer of a new chat with a bare timestamp and no speaker. `open()` still overrides
     // this with the record's own agent: a stored session may have run on the other copy.
     this.#transcript.setAgentName(options.agent.id);
+    this.#permissions = new PermissionCards(this.#transcript, (ids) => this.#transcript.setWaiting(ids));
     // **Before the controller, and that order is deliberate.** `onConfig` is a closure over this
     // field, so a controller that emitted a config view from its own constructor would reach a
     // `#config` that does not exist yet.
@@ -463,6 +471,7 @@ export class LotsmanChat extends Adw.Bin {
       onSelect: (controlId, value) => {
         void this.#agent.setConfigOption(controlId, value);
       },
+      onPermissionMode: (mode) => this.#agent.setPermissionMode(mode),
       onSwitch: (controlId, on) => {
         void this.#agent.setConfigSwitch(controlId, on);
       },
@@ -470,6 +479,9 @@ export class LotsmanChat extends Adw.Bin {
     });
     this.#agent = new AgentSession({
       command: options.agent,
+      ...(options.configCache ? { configCache: options.configCache } : {}),
+      ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
+      inlinePermissions: true,
       ...(options.appendTurns ? { append: options.appendTurns } : {}),
       ...(options.createSession ? { create: options.createSession } : {}),
       ...(options.agentSource ? { source: options.agentSource } : {}),
@@ -518,6 +530,10 @@ export class LotsmanChat extends Adw.Bin {
         // worse, still offering to send to one they just picked. Read from `snapshot` again rather
         // than threaded through: the controller is the only honest source for it.
         onMcpToggles: (view) => this.#config.setMcpToggles(view),
+        onPermissionMode: (mode, chosen) => {
+          this.#config.setPermissionMode(mode);
+          if (chosen) options.onPermissionMode?.(mode);
+        },
         onConfig: (view) => {
           this.#config.setView(view);
           this.#composer.setInput(composerInput(this.#agent.snapshot, this.#unavailable));
@@ -552,7 +568,7 @@ export class LotsmanChat extends Adw.Bin {
       // **The config row's widget, into the composer's own card.** `Adw.ToolbarView` has exactly one
       // bottom bar and that one belongs to the composer. The *row* is still this file's (`#config`,
       // its own clock); only its widget travels.
-      config: this.#config.widget,
+      config: this.#config,
       onSend: (text) => this.#onSend(text),
       // **Stop takes the dialog down with it, and names the reason before it does.** This widget
       // contributes only the ordering — `agent.stop()` settles the question itself.
@@ -1090,6 +1106,12 @@ export class LotsmanChat extends Adw.Bin {
     dialog.present(this);
   }
 
+  /** Open one page of the composer's menu without a pointer — `LOTSMAN_APP_MENU`. */
+  openComposerMenu(page: string): boolean {
+    if (page !== 'model' && page !== 'effort' && page !== 'more' && page !== 'mode') return false;
+    return this.#config.openPage(page);
+  }
+
   /**
    * Open the model dropdown, for the failure dialog's "Choose another model".
    *
@@ -1104,7 +1126,7 @@ export class LotsmanChat extends Adw.Bin {
    * would not distinguish "worked" from "never ran".
    */
   openModelDropdown(): boolean {
-    const opened = this.#config.openModelDropdown();
+    const opened = this.#config.openModelMenu();
     console.log(`lotsman: the model dropdown is ${opened ? 'open' : 'not on the row — nothing to open'}`);
     return opened;
   }

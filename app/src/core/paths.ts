@@ -60,6 +60,20 @@ export function settingsFile(env: NodeJS.ProcessEnv = process.env): string {
   return envKnob(env, 'SETTINGS_FILE') || join(configDir(env), 'settings.json');
 }
 
+/** `$XDG_CACHE_HOME`, or the XDG default. An explicit value must be absolute, per the spec. */
+export function xdgCacheHome(env: NodeJS.ProcessEnv = process.env): string {
+  const explicit = env['XDG_CACHE_HOME']?.trim();
+  return explicit && explicit.startsWith('/') ? explicit : join(homedir(), '.cache');
+}
+
+/**
+ * The agents' last-offered options: a cache, so regenerable and under `$XDG_CACHE_HOME`.
+ * `LOTSMAN_CONFIG_CACHE_FILE` overrides it.
+ */
+export function configCacheFile(env: NodeJS.ProcessEnv = process.env): string {
+  return envKnob(env, 'CONFIG_CACHE_FILE') || join(xdgCacheHome(env), 'lotsman', 'agent-options.json');
+}
+
 /**
  * The dismissed-notices file: ids only, in the data directory. `LOTSMAN_NOTICES_FILE` overrides it.
  */

@@ -93,7 +93,7 @@ import {
   type RecordedResolution,
   type SkillTask,
 } from '@lotsman/core';
-import type { HoldGesture } from '@lotsman/core';
+import type { ConfigCache, HoldGesture, PermissionMode } from '@lotsman/core';
 import { LotsmanChat, type SpeechEngine } from '@lotsman/widget';
 import {
   APP_NAME,
@@ -193,6 +193,9 @@ export interface MainWindowOptions {
   readonly newChatAgents?: readonly NewChatAgent[];
   /** Called with the folder a new conversation was made in, so the host can remember it. */
   readonly onFolderUsed?: (cwd: string) => void;
+  /** The permission mode a new chat starts with, and where a choice is remembered; handed to the widget. */
+  readonly permissionMode?: PermissionMode;
+  readonly onPermissionMode?: (mode: PermissionMode) => void;
   /** Write a new conversation's record. `SessionStore.create`. */
   readonly createSession?: (record: SessionRecord) => void;
   /**
@@ -226,6 +229,8 @@ export interface MainWindowOptions {
    * and the one place that decides whether there is a rule at all is the composition root.
    */
   readonly modelPolicy?: ModelPolicy;
+  /** Where an agent's last-offered options are kept, handed to the widget unchanged. */
+  readonly configCache?: ConfigCache;
   /**
    * The host's speech engine, handed to the widget unchanged. Absent: no Conversation toggle.
    *
@@ -385,8 +390,11 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
       ...(options.newChatAgents ? { newChatAgents: options.newChatAgents } : {}),
       ...(options.onFolderUsed ? { onFolderUsed: options.onFolderUsed } : {}),
+      ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
+      ...(options.onPermissionMode ? { onPermissionMode: options.onPermissionMode } : {}),
       ...(options.mcpServers ? { mcpServers: options.mcpServers } : {}),
       ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
+      ...(options.configCache ? { configCache: options.configCache } : {}),
       ...(options.speech ? { speech: options.speech } : {}),
       ...(options.dictation ? { dictation: options.dictation } : {}),
       // lotsman's own window: the person's own servers are theirs to add (#17).
@@ -754,6 +762,16 @@ export class MainWindow extends Adw.ApplicationWindow {
         // the wanted outcome rather than a collision: one prompt, one turn, one set.
         void this.#chat.stageConfigOption(spec.controlId, spec.value, hooks.prompt);
       }
+    }
+    if (hooks.menu !== undefined) {
+      const page = hooks.menu;
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2500, () => {
+        const opened = this.#chat.openComposerMenu(page);
+        console.log(
+          `lotsman: LOTSMAN_APP_MENU=${page} — ${opened ? 'opened' : 'no such page for this agent'}`,
+        );
+        return GLib.SOURCE_REMOVE;
+      });
     }
     if (hooks.permission === true) {
       // **A poll, not a straight call, and the wait is the point.** A real request — the stand-in

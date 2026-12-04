@@ -33,6 +33,7 @@
  * | `LOTSMAN_STANDIN_HANG`          | unset   | **Never** end the turn on its own — Stop has something to stop.       |
  * | `LOTSMAN_STANDIN_EXIT_MID_TURN` | unset   | **Exit the process** partway through, answering nothing.               |
  * | `LOTSMAN_STANDIN_PERMISSION`    | unset   | **Ask** `session/request_permission` mid-turn, and wait for the answer. |
+ * | `LOTSMAN_STANDIN_READS`         | unset   | **Two reads outside the working folder**, asked at once, then one `fs/read_text_file` — what `claude-agent-acp` sends for `~/.claude/…/MEMORY.md`. |
  * | `LOTSMAN_STANDIN_CONFIG`        | unset   | Report a model / effort / mode row and answer `session/set_config_option`. |
  * | `LOTSMAN_STANDIN_CONFIG_MODELS` | `3`     | How many models the list holds. `400` is the real size, and needs search.  |
  * | `LOTSMAN_STANDIN_CONFIG_REFUSE`  | unset   | Refuse every configuration change — the fail-closed state.                  |
@@ -73,6 +74,7 @@ const CHUNKS = number('LOTSMAN_STANDIN_CHUNKS', 4);
 const HANG = flag('LOTSMAN_STANDIN_HANG');
 const EXIT_MID_TURN = flag('LOTSMAN_STANDIN_EXIT_MID_TURN');
 const PERMISSION = flag('LOTSMAN_STANDIN_PERMISSION');
+const READS = flag('LOTSMAN_STANDIN_READS');
 const ECHO = flag('LOTSMAN_STANDIN_ECHO', true);
 const CONFIG = flag('LOTSMAN_STANDIN_CONFIG');
 const CONFIG_MODELS = number('LOTSMAN_STANDIN_CONFIG_MODELS', 3);
@@ -193,7 +195,16 @@ let nextRequestId = 1_000_000;
  * an Escape on the dialog must end the turn cleanly, and a fixture that treated `cancelled` as an
  * error would hide exactly the behaviour this exists to look at.
  */
-function askPermission(sessionId) {
+function requestClient(method, params) {
+  const id = nextRequestId++;
+  const answer = new Promise((resolve) => {
+    pending.set(id, resolve);
+  });
+  send({ jsonrpc: '2.0', id, method, params });
+  return answer;
+}
+
+function askPermission(sessionId, toolCall) {
   const id = nextRequestId++;
   const answer = new Promise((resolve) => {
     pending.set(id, resolve);
@@ -204,7 +215,7 @@ function askPermission(sessionId) {
     method: 'session/request_permission',
     params: {
       sessionId,
-      toolCall: {
+      toolCall: toolCall ?? {
         toolCallId: `${TOOL_CALL_ID}_write`,
         status: 'pending',
         title: 'Write src/greeting.ts',
@@ -392,6 +403,8 @@ async function runTurn(id, sessionId, prompt) {
       process.stderr.write(`stand-in: permission answered with ${JSON.stringify(answer?.outcome ?? null)}\n`);
     }
 
+    if (READS && !token.cancelled) await readOutsideCwd(sessionId);
+
     if (HANG && !token.cancelled) {
       // Never answer on our own. The turn stays open until `session/cancel` ends it, which is what makes
       // Stop and a screenshot of a running turn reachable without racing a model.
@@ -431,6 +444,62 @@ async function runTurn(id, sessionId, prompt) {
   } finally {
     turn = null;
   }
+}
+
+/**
+ * `LOTSMAN_STANDIN_READS=1`: what `claude-agent-acp` does for a file outside the working folder.
+ *
+ * Two `Read File` calls are announced as `pending` and asked about **at the same time** — the agent does
+ * not wait for the first answer — and each ends `completed` when allowed and `failed` otherwise. A
+ * third read goes through `fs/read_text_file` (the file `LOTSMAN_STANDIN_READ_FILE` names, else the
+ * memory path): a path that does not exist, or is inside the working folder, is refused (guardrail 3),
+ * and the agent reports that one `failed`; an existing file outside it becomes a question. A call nobody answered stays `pending`, which is the state a person
+ * must be able to see the reason for.
+ */
+async function readOutsideCwd(sessionId) {
+  const memory = '/home/user/.claude/projects/-home-user-Projects-werkstatt/memory/MEMORY.md';
+  const calls = [memory, '/home/user/.claude/projects/-home-user-Projects-werkstatt/memory/notes.md'].map(
+    (path, index) => ({
+      toolCallId: `${TOOL_CALL_ID}_outside_${index}`,
+      title: 'Read File',
+      kind: 'read',
+      status: 'pending',
+      locations: [{ path }],
+      rawInput: { file_path: path },
+    }),
+  );
+  for (const call of calls) notify(sessionId, { sessionUpdate: 'tool_call', ...call });
+  const answers = await Promise.all(
+    calls.map(async (call) => {
+      const answer = await askPermission(sessionId, call);
+      const chosen = answer?.outcome?.outcome === 'selected' ? answer.outcome.optionId : null;
+      const ok = chosen !== null && chosen.startsWith('allow');
+      notify(sessionId, {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: call.toolCallId,
+        status: ok ? 'completed' : 'failed',
+      });
+      return chosen;
+    }),
+  );
+  process.stderr.write(`stand-in: reads answered with ${JSON.stringify(answers)}\n`);
+  const third = `${TOOL_CALL_ID}_fs`;
+  notify(sessionId, {
+    sessionUpdate: 'tool_call',
+    toolCallId: third,
+    title: 'Read File',
+    kind: 'read',
+    status: 'pending',
+    locations: [{ path: memory }],
+  });
+  const target = process.env.LOTSMAN_STANDIN_READ_FILE || memory;
+  const refused = await requestClient('fs/read_text_file', { sessionId, path: target });
+  process.stderr.write(`stand-in: fs/read_text_file ${refused === null ? 'refused' : 'served'}\n`);
+  notify(sessionId, {
+    sessionUpdate: 'tool_call_update',
+    toolCallId: third,
+    status: refused === null ? 'failed' : 'completed',
+  });
 }
 
 /** One scripted step into one `session/update` payload. */
@@ -550,14 +619,16 @@ function setConfigOption(sessionId, params, id) {
     return replyError(id, -326_02, `this agent refuses every configuration change: ${params.configId}`);
   }
   const configId = String(params.configId ?? '');
-  const value = params.value;
-  if (typeof value !== 'string') {
-    return replyError(id, -326_02, 'this agent takes a value id, not a tagged value');
-  }
   if (configOptions === null) configOptions = buildConfigOptions();
   const index = configOptions.findIndex((option) => option.id === configId);
   if (index === -1) return replyError(id, -326_02, `no such config option: ${configId}`);
   const option = configOptions[index];
+  // A boolean option arrives tagged (`{type:'boolean', value}`), a select as the bare value id.
+  const value =
+    option.type === 'boolean' && typeof params.value === 'object' ? params.value?.value : params.value;
+  if (typeof value !== (option.type === 'boolean' ? 'boolean' : 'string')) {
+    return replyError(id, -326_02, `this option does not take that kind of value: ${configId}`);
+  }
   if (option.type === 'select' && !option.options.some((entry) => entry.value === value)) {
     return replyError(id, -326_02, `that value is not one of the offered ones: ${value}`);
   }
@@ -649,22 +720,37 @@ function richConfigOptions() {
     category,
     type: 'select',
     currentValue: current,
-    options: values.map(([value, label]) => ({ value, name: label })),
+    options: values.map(([value, label, description]) => ({
+      value,
+      name: label,
+      ...(description ? { description } : {}),
+    })),
   });
+  // Shaped like claude-agent-acp's: the model with a sentence each, the effort, the agent's own mode.
   return [
-    select('model', 'Model', 'model', 'default', [
-      ['default', 'Default (recommended)'],
-      ['opus', 'Opus'],
+    select('model', 'Model', 'model', 'opus-4-8', [
+      ['opus-4-8', 'Opus 4.8', 'Most capable, for complex work'],
+      ['sonnet-4-6', 'Sonnet 4.6', 'Balanced, for everyday tasks'],
+      ['haiku-4-5', 'Haiku 4.5', 'Fastest, for quick answers'],
     ]),
-    select('effort', 'Effort', 'thought_level', 'default', [
-      ['default', 'Default'],
-      ['high', 'High'],
+    select('effort', 'Effort', 'thought_level', 'medium', [
+      ['low', 'Low', 'Quick, little thinking'],
+      ['medium', 'Medium', 'Balanced'],
+      ['high', 'High', 'Thinks longer before it answers'],
+      ['xhigh', 'Extra high', 'Maximum thinking'],
     ]),
-    select('mode', 'Mode', 'mode', 'auto', [
-      ['auto', 'Auto'],
-      ['plan', 'Plan'],
+    select('mode', 'Agent mode', 'mode', 'default', [
+      ['default', 'Default', 'Asks before it changes anything'],
+      ['acceptEdits', 'Accept edits', 'Edits files without asking'],
+      ['plan', 'Plan', 'Plans only, changes nothing'],
     ]),
-    { id: 'ultracode', name: 'Ultracode', type: 'boolean', currentValue: false },
+    {
+      id: 'ultracode',
+      name: 'Ultracode',
+      description: 'Longer, deeper code runs',
+      type: 'boolean',
+      currentValue: false,
+    },
     { id: 'fast', name: 'Fast mode', type: 'boolean', currentValue: false },
   ];
 }

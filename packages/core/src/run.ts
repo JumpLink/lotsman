@@ -57,6 +57,8 @@ export interface OpenAgentOptions {
    * there is no interval in which a process exists that nobody can end. See `interrupt.ts`.
    */
   onSpawn?: (close: () => void) => void;
+  /** See `AcpClientOptions.concurrentPermissions`: for a gate that shows every question at once. */
+  concurrentPermissions?: boolean;
 }
 
 /**
@@ -75,7 +77,11 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
       options.onLog?.(line);
     },
   });
-  const client = new AcpClient({ transport, gate: options.gate });
+  const client = new AcpClient({
+    transport,
+    gate: options.gate,
+    ...(options.concurrentPermissions ? { concurrentPermissions: true } : {}),
+  });
   let ended = false;
   const waiting = new Set<() => void>();
   transport.onClose(() => {

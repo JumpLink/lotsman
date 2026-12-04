@@ -467,6 +467,33 @@ export {
   type ConfigRowView,
   type ConfigSelection,
 } from './config-row.ts';
+export { outsideCandidate, outsideReadRequest, readTextSlice } from './outside-read.ts';
+export {
+  autoAllowOption,
+  DEFAULT_PERMISSION_MODE,
+  parsePermissionMode,
+  PERMISSION_MODES,
+  permissionModeDescription,
+  permissionModeName,
+  type PermissionMode,
+} from './permission-mode.ts';
+export {
+  choicesToApply,
+  sanitizeCachedOptions,
+  withChoices,
+  type ConfigCache,
+  type ConfigChoices,
+} from './config-cache.ts';
+export {
+  agentModeBadge,
+  composerMenu,
+  currentName,
+  EFFORT_CATEGORY,
+  NO_COMPOSER_MENU,
+  type ComposerMenu,
+  type ComposerMore,
+  type ComposerToolRow,
+} from './composer-menu.ts';
 export {
   NO_MCP_TOGGLES,
   activeMcpServers,

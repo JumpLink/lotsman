@@ -16,7 +16,9 @@ packages/core/src/agents/sandbox.ts
 packages/core/src/agents/server.ts
 packages/core/src/agents/stdio.ts
 packages/core/src/auth.ts
+packages/core/src/composer-menu.ts
 packages/core/src/composer-state.ts
+packages/core/src/config-cache.ts
 packages/core/src/config-row.ts
 packages/core/src/config.ts
 packages/core/src/confirmation.ts
@@ -60,8 +62,10 @@ packages/core/src/messenger/strings.ts
 packages/core/src/model-policy.ts
 packages/core/src/notices.ts
 packages/core/src/onboarding.ts
+packages/core/src/outside-read.ts
 packages/core/src/parse.ts
 packages/core/src/paths.ts
+packages/core/src/permission-mode.ts
 packages/core/src/permission.ts
 packages/core/src/policy.ts
 packages/core/src/profile/apply.ts
@@ -114,6 +118,7 @@ packages/widget/src/index.ts
 packages/widget/src/login-dialog.ts
 packages/widget/src/onboarding-page.ts
 packages/widget/src/permission-body.blp
+packages/widget/src/permission-card.ts
 packages/widget/src/permission-dialog.ts
 packages/widget/src/provider-settings.ts
 packages/widget/src/tool-line.ts

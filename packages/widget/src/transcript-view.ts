@@ -72,7 +72,14 @@ import {
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
 import { buildConfirmationCard } from './confirmation-card.ts';
 import { CSS } from './css.ts';
-import { toolRow, TOOL_FALLBACK_ICON, type ToolLine, type ToolPresenter, type ToolRow } from './tool-line.ts';
+import {
+  shortenHome,
+  toolRow,
+  TOOL_FALLBACK_ICON,
+  type ToolLine,
+  type ToolPresenter,
+  type ToolRow,
+} from './tool-line.ts';
 
 /**
  * The conversation's measure is `CONTENT_MAX_WIDTH_PX`, not a constant of this file.
@@ -117,6 +124,8 @@ export class TranscriptView {
    */
   #entries: readonly TranscriptEntry[] = [];
   #items: readonly TranscriptItem[] = [];
+  /** Tool calls whose permission card is open: their row says so rather than "pending". */
+  #waiting: ReadonlySet<string> = new Set();
   /** Who the agent bubbles are captioned with; set from the open record, before its entries. */
   #agentName = '';
   /**
@@ -419,9 +428,32 @@ export class TranscriptView {
     if (follow) this.#scrollToEnd();
   }
 
+  /**
+   * Put a card at the end of the column and follow it, for a question that waits on the person
+   * (`permission-card.ts`). Not an item: it is not part of the record, and it goes away when answered.
+   * Returns what takes it down again.
+   */
+  addCard(card: Gtk.Widget): () => void {
+    this.#column.append(card);
+    this.#scrollToEnd();
+    return () => {
+      if (card.get_parent() === this.#column) this.#column.remove(card);
+    };
+  }
+
+  /** The calls a permission card is open for; a call that waits on the person must not read as stuck. */
+  setWaiting(toolCallIds: ReadonlySet<string>): void {
+    const before = this.#waiting;
+    this.#waiting = toolCallIds;
+    this.#items.forEach((item, index) => {
+      const id = item.kind === 'tool' ? item.call?.toolCallId : null;
+      if (id && before.has(id) !== toolCallIds.has(id)) this.#replaceRow(index);
+    });
+  }
+
   /** Add one item as a new row at the end of the column. */
   #appendRow(item: TranscriptItem): void {
-    const row = buildItem(item, this.#agentName, this.#toolPresenter, this.#book);
+    const row = buildItem(item, this.#agentName, this.#toolPresenter, this.#book, this.#waiting);
     this.#rows.push(row);
     this.#column.append(row);
   }
@@ -446,7 +478,7 @@ export class TranscriptView {
     const previous = this.#rows[index];
     const item = this.#items[index];
     if (!previous || !item) return;
-    const row = buildItem(item, this.#agentName, this.#toolPresenter, this.#book);
+    const row = buildItem(item, this.#agentName, this.#toolPresenter, this.#book, this.#waiting);
     const sibling = this.#rows[index - 1] ?? null;
     this.#column.insert_child_after(row, sibling);
     this.#column.remove(previous);
@@ -615,6 +647,7 @@ function buildItem(
   agentName: string,
   presenter: ToolPresenter | undefined,
   book: ConfirmationBook | null,
+  waiting: ReadonlySet<string>,
 ): Gtk.Widget {
   switch (item.kind) {
     case 'user':
@@ -635,7 +668,12 @@ function buildItem(
       if (item.detail !== null) return buildDisclosure(TOOL_FALLBACK_ICON, item, CSS.mono);
       // The structured record where the line has one, the text where it does not, and the host's
       // presentation over either — `toolRow` decides all three, so Node tests what is drawn.
-      const row = toolRow(item.summary, item.call, presenter, warnPresenter);
+      const shown = toolRow(item.summary, item.call, presenter, warnPresenter);
+      const asked = item.call?.toolCallId != null && waiting.has(item.call.toolCallId);
+      const row =
+        asked && shown.status?.tone === 'running'
+          ? { ...shown, status: { label: _('Waiting for approval'), tone: shown.status.tone } }
+          : shown;
       return row.title === '' ? buildToolStatus(row.status) : buildToolCard(row);
     }
     case 'system':
@@ -719,33 +757,75 @@ function buildAgentMessage(text: string, at: string, agentName: string): Gtk.Wid
 }
 
 /**
- * A tool call as a card: icon, title, status capsule.
+ * A tool call as one slim line: icon, the title with its path ellipsized in the middle, and the status
+ * as a small icon — or dim text while it is still going.
  *
- * The title is `.lotsman-tool-title`, not Adwaita's `heading`, and `css.ts` says why: a tool's name
- * at full size and full weight outranked the answer it belongs to.
- *
- * A line with no recognisable status gets no capsule rather than an invented one. A subtitle is only
- * ever a host presenter's (`toolRow`), drawn as a dim caption under the title.
+ * **The home directory is `~`.** An agent's title carries absolute paths, and `/home/<name>/…` is the
+ * longest and least informative part of one; the full text stays in the tooltip. The middle is what an
+ * ellipsis cuts, because a path's start (the project) and its end (the file) are what a person reads.
+ * A subtitle is only ever a host presenter's (`toolRow`), drawn as a dim caption under the title.
  */
 function buildToolCard(line: ToolRow): Gtk.Widget {
   const card = new Gtk.Box({
     orientation: Gtk.Orientation.HORIZONTAL,
-    spacing: 10,
+    spacing: 8,
     cssClasses: ['card', CSS.toolCard],
   });
-  card.append(new Gtk.Image({ iconName: line.icon, pixelSize: ROW_ICON_PX }));
-  const title = buildLabel({ text: line.title, xalign: 0, cssClasses: [CSS.toolTitle] });
+  card.append(new Gtk.Image({ iconName: line.icon, pixelSize: ROW_ICON_PX, cssClasses: [CSS.dim] }));
+  const title = buildToolTitle(line.title);
   if (line.subtitle === null) {
-    title.set_hexpand(true);
     card.append(title);
   } else {
     const text = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2, hexpand: true });
     text.append(title);
-    text.append(buildLabel({ text: line.subtitle, xalign: 0, cssClasses: [CSS.dim, 'caption'] }));
+    text.append(
+      new Gtk.Label({
+        label: line.subtitle,
+        useMarkup: false,
+        xalign: 0,
+        ellipsize: Pango.EllipsizeMode.END,
+        cssClasses: [CSS.dim, 'caption'],
+      }),
+    );
     card.append(text);
   }
-  if (line.status !== null) card.append(buildTonePill(line.status));
+  if (line.status !== null) card.append(buildStatusMark(line.status));
   return card;
+}
+
+/** The title on one line, `$HOME` shortened, the middle ellipsized, the whole text on hover. */
+function buildToolTitle(text: string): Gtk.Label {
+  const short = shortenHome(text, GLib.get_home_dir());
+  return new Gtk.Label({
+    label: short,
+    useMarkup: false,
+    xalign: 0,
+    hexpand: true,
+    ellipsize: Pango.EllipsizeMode.MIDDLE,
+    tooltipText: text,
+    cssClasses: [CSS.toolTitle],
+  });
+}
+
+/** A status as a small mark: a check, an error sign, or the word while the call is running. */
+function buildStatusMark(status: NonNullable<ToolLine['status']>): Gtk.Widget {
+  if (status.tone === 'running') {
+    return new Gtk.Label({
+      label: status.label,
+      useMarkup: false,
+      valign: Gtk.Align.CENTER,
+      cssClasses: [CSS.dim, 'caption'],
+    });
+  }
+  const done = status.tone === 'done';
+  const mark = new Gtk.Image({
+    iconName: done ? 'object-select-symbolic' : 'dialog-error-symbolic',
+    pixelSize: 14,
+    tooltipText: status.label,
+    cssClasses: [done ? 'success' : 'error'],
+  });
+  mark.update_property([Gtk.AccessibleProperty.LABEL], [status.label]);
+  return mark;
 }
 
 /**
@@ -778,32 +858,18 @@ function buildHostRow(text: string, icon: string | null): Gtk.Widget {
  * heading the agent never sent, and the line belongs to the call above it anyway.
  */
 function buildToolStatus(status: ToolLine['status']): Gtk.Widget {
-  // No card, but the card's geometry: `.lotsman-tool-status` carries the same horizontal inset and
-  // the spacing matches `buildToolCard`'s, so the icon and the pill sit in the columns the calls
-  // above and below put theirs in.
   const row = new Gtk.Box({
     orientation: Gtk.Orientation.HORIZONTAL,
-    spacing: 10,
+    spacing: 8,
     cssClasses: [CSS.toolStatus],
   });
   row.append(new Gtk.Image({ iconName: TOOL_FALLBACK_ICON, pixelSize: ROW_ICON_PX, cssClasses: [CSS.dim] }));
   row.append(
     status === null
       ? buildLabel({ text: _('Tool call'), xalign: 0, cssClasses: [CSS.dim, 'caption'] })
-      : buildTonePill(status),
+      : buildStatusMark(status),
   );
   return row;
-}
-
-/** A status word in its tone's capsule, on a label (Adwaita's `pill` is a button shape). */
-function buildTonePill(status: NonNullable<ToolLine['status']>): Gtk.Label {
-  const tone = { running: 'accent', done: 'success', failed: 'error' }[status.tone];
-  return new Gtk.Label({
-    label: status.label,
-    useMarkup: false,
-    valign: Gtk.Align.CENTER,
-    cssClasses: [CSS.pill, tone],
-  });
 }
 
 /**

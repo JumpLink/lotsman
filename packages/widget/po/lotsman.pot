@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-04 18:02+0100\n"
+"POT-Creation-Date: 2026-12-04 21:29+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -23,6 +23,26 @@ msgid ""
 "Claude Code signs in through its own flow: run `claude` in a terminal and "
 "sign in there, or set ANTHROPIC_API_KEY (the documented way for tools built "
 "on the Agent SDK). lotsman never handles a Claude login."
+msgstr ""
+
+#: packages/core/src/composer-menu.ts:83
+msgid "Options"
+msgstr ""
+
+#: packages/core/src/composer-menu.ts:107
+msgid "Lotsman tools"
+msgstr ""
+
+#: packages/core/src/composer-menu.ts:107
+msgid "Tools: {name}"
+msgstr ""
+
+#: packages/core/src/composer-menu.ts:108
+msgid "Lets the agent use them in this chat."
+msgstr ""
+
+#: packages/core/src/composer-menu.ts:121
+msgid "Effort"
 msgstr ""
 
 #: packages/core/src/composer-state.ts:100
@@ -51,11 +71,11 @@ msgstr ""
 msgid "Stopped."
 msgstr ""
 
-#: packages/core/src/config-row.ts:198
+#: packages/core/src/config-row.ts:200
 msgid "The agent did not change this. Its previous value is still in use."
 msgstr ""
 
-#: packages/core/src/config-row.ts:241
+#: packages/core/src/config-row.ts:243
 msgid "Choose…"
 msgstr ""
 
@@ -490,27 +510,49 @@ msgid ""
 "goes to the provider that hosts them."
 msgstr ""
 
-#: packages/core/src/permission.ts:83
+#: packages/core/src/outside-read.ts:69
+msgid "Read outside the working folder"
+msgstr ""
+
+#: packages/core/src/permission-mode.ts:35
+msgid "Auto"
+msgstr ""
+
+#: packages/core/src/permission-mode.ts:35
+msgid "Manual"
+msgstr ""
+
+#: packages/core/src/permission-mode.ts:40
+msgid "Allows reading and editing once, asks about the rest."
+msgstr ""
+
+#: packages/core/src/permission-mode.ts:41
+msgid "Asks before every action."
+msgstr ""
+
+#: packages/core/src/permission.ts:85
 msgid "Allow once"
 msgstr ""
 
-#: packages/core/src/permission.ts:84
+#: packages/core/src/permission.ts:86
 msgid "Always allow"
 msgstr ""
 
-#: packages/core/src/permission.ts:85 packages/core/src/permission.ts:354
+#: packages/core/src/permission.ts:87 packages/core/src/permission.ts:359
+#: packages/widget/src/permission-card.ts:72
 msgid "Decline"
 msgstr ""
 
-#: packages/core/src/permission.ts:86
+#: packages/core/src/permission.ts:88
 msgid "Always decline"
 msgstr ""
 
-#: packages/core/src/permission.ts:354
+#: packages/core/src/permission.ts:359
+#: packages/widget/src/permission-card.ts:73
 msgid "Allow"
 msgstr ""
 
-#: packages/core/src/permission.ts:379
+#: packages/core/src/permission.ts:384
 msgid "The agent calls these: {names}"
 msgstr ""
 
@@ -554,7 +596,7 @@ msgstr ""
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr ""
 
-#: packages/core/src/transcript-items.ts:376
+#: packages/core/src/transcript-items.ts:392
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] ""
@@ -596,50 +638,62 @@ msgstr ""
 msgid "Agent"
 msgstr ""
 
-#: packages/widget/src/chat.ts:690 packages/widget/src/chat.ts:712
+#: packages/widget/src/chat.ts:706 packages/widget/src/chat.ts:728
 msgid "Working in {path}"
 msgstr ""
 
-#: packages/widget/src/chat.ts:699
+#: packages/widget/src/chat.ts:715
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:731
+#: packages/widget/src/chat.ts:747
 msgid "Agent for this chat"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1088
+#: packages/widget/src/chat.ts:1104
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/composer.ts:46
+#: packages/widget/src/composer.ts:48
 msgid "Speak"
 msgstr ""
 
-#: packages/widget/src/composer.ts:47
+#: packages/widget/src/composer.ts:49
 msgid "Send"
 msgstr ""
 
-#: packages/widget/src/composer.ts:48
+#: packages/widget/src/composer.ts:50
 msgid "Stop"
 msgstr ""
 
-#: packages/widget/src/composer.ts:49
+#: packages/widget/src/composer.ts:51
 msgid "Conversation"
 msgstr ""
 
-#: packages/widget/src/composer.ts:50
+#: packages/widget/src/composer.ts:52
 msgid "Read the agent's answers aloud."
 msgstr ""
 
-#: packages/widget/src/composer.ts:51
+#: packages/widget/src/composer.ts:53
 msgid "Ask the agent…"
 msgstr ""
 
-#: packages/widget/src/config-row.ts:270
-msgid "MCP: {name}"
+#: packages/widget/src/config-row.ts:189 packages/widget/src/config-row.ts:221
+msgid "Permissions"
+msgstr ""
+
+#: packages/widget/src/config-row.ts:246
+msgid "Agent mode"
+msgstr ""
+
+#: packages/widget/src/config-row.ts:276 packages/widget/src/config-row.ts:310
+msgid "More options"
+msgstr ""
+
+#: packages/widget/src/config-row.ts:342
+msgid "Search"
 msgstr ""
 
 #: packages/widget/src/confirmation-card.ts:62
@@ -818,6 +872,10 @@ msgstr ""
 msgid "Other"
 msgstr ""
 
+#: packages/widget/src/permission-card.ts:77
+msgid "Always in this chat"
+msgstr ""
+
 #: packages/widget/src/permission-dialog.ts:66
 msgid "The agent did not say what it wanted to do with this."
 msgstr ""
@@ -985,6 +1043,10 @@ msgstr ""
 msgid "Failed"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:792
+#: packages/widget/src/transcript-view.ts:675
+msgid "Waiting for approval"
+msgstr ""
+
+#: packages/widget/src/transcript-view.ts:869
 msgid "Tool call"
 msgstr ""

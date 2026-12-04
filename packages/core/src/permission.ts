@@ -55,6 +55,8 @@ export type PermissionView = {
    * widget then says so rather than rendering an empty section.
    */
   locations: string[];
+  /** The agent's id for the call, so a surface can tell which transcript row this question is about. */
+  toolCallId?: string;
   /** The raw input as a *string*, or null when the agent did not report any. */
   rawInput: string | null;
   /**
@@ -258,6 +260,9 @@ export function permissionView(request: RequestPermissionRequest): PermissionVie
     tool: cap(textOf(call?.title, 'unnamed tool'), LIMITS.tool),
     kind: cap(textOf(call?.kind, 'unknown'), LIMITS.kind),
     locations,
+    ...(typeof call?.toolCallId === 'string' && call.toolCallId !== ''
+      ? { toolCallId: cap(call.toolCallId, LIMITS.tool) }
+      : {}),
     rawInput: rawInputOf(call?.rawInput),
     // Every option the agent sent, in lotsman's order. The order is *not* the agent's because the
     // agent's order is not chosen with a person's hand in mind — see `orderOptions`.
@@ -508,8 +513,21 @@ type QuestionSlot = {
 export class PermissionDesk {
   #open: QuestionSlot | null = null;
   #waiting: QuestionSlot[] = [];
+  /** Every question at once, for a surface that draws them inline (`stack`). */
+  #stacked: QuestionSlot[] = [];
+  readonly #stack: boolean;
   #onShow: (question: PermissionQuestion) => void = () => {};
   #nextId = 1;
+
+  /**
+   * `stack: true` is for a surface that shows every question where it was asked — a card in the
+   * transcript, not a modal. There the one-at-a-time rule above has nothing to protect, and the queue
+   * would do harm: a request that waits behind another is a tool call that stays "pending" with
+   * nothing on screen to answer. Each question is shown on arrival and answered by its own id.
+   */
+  constructor(options: { readonly stack?: boolean } = {}) {
+    this.#stack = options.stack === true;
+  }
 
   /**
    * The one seam: *this question is now the one on screen*. Nothing else, because the desk does not
@@ -573,6 +591,11 @@ export class PermissionDesk {
         resolve({ type: 'not-answered', reason: 'dismissed' });
         return;
       }
+      if (this.#stack) {
+        this.#stacked.push({ question, settle: resolve });
+        this.#onShow(question);
+        return;
+      }
       if (this.#open !== null) {
         // Never stack, never answer: queue it. The agent asked twice because it is waiting, and
         // answering the second on the person's behalf would be lotsman deciding.
@@ -600,6 +623,14 @@ export class PermissionDesk {
    * is the only place that decision is made.
    */
   answer(questionId: string, responseId: string | null | undefined): void {
+    if (this.#stack) {
+      const index = this.#stacked.findIndex((slot) => slot.question.id === questionId);
+      const slot = this.#stacked[index];
+      if (slot === undefined) return;
+      this.#stacked.splice(index, 1);
+      slot.settle(decideFromView(slot.question.view, responseId));
+      return;
+    }
     const open = this.#open;
     if (open === null) return;
     if (open.question.id !== questionId) return;
@@ -611,7 +642,7 @@ export class PermissionDesk {
    * records a fail-closed decision, so a Stop with nothing up records nothing.
    */
   get busy(): boolean {
-    return this.#open !== null || this.#waiting.length > 0;
+    return this.#stacked.length > 0 || this.#open !== null || this.#waiting.length > 0;
   }
 
   /**
@@ -623,9 +654,10 @@ export class PermissionDesk {
    */
   cancel(reason: NotAnsweredReason): void {
     const open = this.#open;
-    const waiting = this.#waiting;
+    const waiting = [...this.#waiting, ...this.#stacked];
     this.#open = null;
     this.#waiting = [];
+    this.#stacked = [];
     if (open !== null) open.settle({ type: 'not-answered', reason });
     for (const slot of waiting) slot.settle({ type: 'not-answered', reason });
   }

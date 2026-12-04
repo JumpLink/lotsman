@@ -1,7 +1,12 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { describe, expect, it } from '@gjsify/unit';
 
 import { AcpClient } from '@lotsman/acp/client';
 import type { SessionConfigOption } from '@lotsman/acp/types';
+import type { ConfigCache } from '@lotsman/core';
 import type { AgentSource, SessionRecord, TranscriptEntry } from '@lotsman/session';
 
 import {
@@ -18,7 +23,11 @@ import {
   type PermissionQuestion,
   type RecordedResolution,
 } from '@lotsman/core';
-import { FixtureAgent, type FixtureAgentOptions } from '../../support/fixture-agent.ts';
+import {
+  FixtureAgent,
+  opencodeConfigOptions,
+  type FixtureAgentOptions,
+} from '../../support/fixture-agent.ts';
 
 const SESSION = { id: 'ses_fixture_0001', cwd: '/fixture' };
 const AT = '2026-10-01T12:00:00.000Z';
@@ -87,6 +96,11 @@ interface HarnessOptions extends FixtureAgentOptions {
    * which is why every other test in this file says nothing about it.
    */
   modelPolicy?: ModelPolicy;
+  /** Where the agent's last-offered options are kept, to cover the new chat's cached row. */
+  configCache?: ConfigCache;
+  permissionMode?: 'manual' | 'auto';
+  /** The bound session's folder, for tests that need a real one. */
+  cwd?: string;
 }
 
 /**
@@ -150,6 +164,8 @@ function harness(options: HarnessOptions = {}): Harness {
     // Spread, like every other optional: `modelPolicy: undefined` and an absent `modelPolicy` mean
     // the same thing to the controller, and only one of them is what a host that set nothing passes.
     ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
+    ...(options.configCache ? { configCache: options.configCache } : {}),
+    ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
     ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
     // The gate lotsman passes is the gate the client answers with, so the refusal assertions are about
     // the wire and not about a local array — that is what makes guardrail 2 a measurement.
@@ -176,7 +192,7 @@ function harness(options: HarnessOptions = {}): Harness {
     },
   });
 
-  if (options.bind !== false) session.bind(SESSION);
+  if (options.bind !== false) session.bind(options.cwd ? { ...SESSION, cwd: options.cwd } : SESSION);
   return {
     session,
     agent,
@@ -807,6 +823,154 @@ export default async () => {
       // The turn settled rather than waiting for a dialog nobody will show.
       expect(h.session.turnRunning).toBe(false);
       expect(h.snapshots[h.snapshots.length - 1]?.state).toBe('idle');
+    });
+  });
+
+  await describe('agent-session — a read outside the working folder', async () => {
+    const place = (): { cwd: string; outside: string; inside: string } => {
+      const root = mkdtempSync(join(tmpdir(), 'lotsman-read-'));
+      const cwd = join(root, 'project');
+      const memory = join(root, 'memory');
+      mkdirSync(cwd);
+      mkdirSync(memory);
+      writeFileSync(join(memory, 'MEMORY.md'), 'remember this\n');
+      writeFileSync(join(cwd, 'inside.txt'), 'in the folder\n');
+      return { cwd, outside: join(memory, 'MEMORY.md'), inside: join(cwd, 'inside.txt') };
+    };
+
+    await it('asks, and serves the file only after a yes; the question is in the transcript', async () => {
+      const where = place();
+      const asked: string[] = [];
+      const h = harness({
+        cwd: where.cwd,
+        requestFileSystem: 'read',
+        fileSystemPath: where.outside,
+        onPermission: async (question) => {
+          asked.push(question.view.locations[0] ?? '');
+          return 'allow-once';
+        },
+      });
+      await h.session.prompt('read it');
+      await h.waitUntil(() => h.agent.fileSystemAnswers.length > 0);
+      expect(asked.length).toBe(1);
+      expect(h.agent.fileSystemAnswers[0]?.result).toStrictEqual({ content: 'remember this\n' });
+      expect(h.entries.some((entry) => entry.text.startsWith('allowed once:'))).toBe(true);
+    });
+
+    await it('asks in auto mode too — a mode never waves a file outside the folder through', async () => {
+      const where = place();
+      let asked = 0;
+      const h = harness({
+        cwd: where.cwd,
+        permissionMode: 'auto',
+        requestFileSystem: 'read',
+        fileSystemPath: where.outside,
+        onPermission: async () => {
+          asked += 1;
+          return 'reject-once';
+        },
+      });
+      await h.session.prompt('read it');
+      await h.waitUntil(() => h.agent.fileSystemAnswers.length > 0);
+      expect(asked).toBe(1);
+      expect(h.agent.fileSystemAnswers[0]?.error).toBeTruthy();
+    });
+
+    await it('refuses with nobody to ask, and for a path inside the folder, as before', async () => {
+      const where = place();
+      const nobody = harness({ cwd: where.cwd, requestFileSystem: 'read', fileSystemPath: where.outside });
+      await nobody.session.prompt('read it');
+      await nobody.waitUntil(() => nobody.agent.fileSystemAnswers.length > 0);
+      expect(nobody.agent.fileSystemAnswers[0]?.error).toBeTruthy();
+
+      let asked = 0;
+      const inside = harness({
+        cwd: where.cwd,
+        requestFileSystem: 'read',
+        fileSystemPath: where.inside,
+        onPermission: async () => {
+          asked += 1;
+          return 'allow-once';
+        },
+      });
+      await inside.session.prompt('read it');
+      await inside.waitUntil(() => inside.agent.fileSystemAnswers.length > 0);
+      expect(asked).toBe(0);
+      expect(inside.agent.fileSystemAnswers[0]?.error).toBeTruthy();
+    });
+
+    await it('"always in this chat" covers that directory only, and only for this chat', async () => {
+      const where = place();
+      let asked = 0;
+      const h = harness({
+        cwd: where.cwd,
+        requestFileSystem: 'read',
+        fileSystemPath: where.outside,
+        onPermission: async () => {
+          asked += 1;
+          return 'allow-always';
+        },
+      });
+      await h.session.prompt('first');
+      await h.session.prompt('second');
+      await h.waitUntil(() => h.agent.fileSystemAnswers.length > 1);
+      expect(asked).toBe(1);
+      expect(h.agent.fileSystemAnswers.map((answer) => answer.result !== undefined)).toStrictEqual([
+        true,
+        true,
+      ]);
+      expect(JSON.stringify(h.persisted)).not.toContain('allow-always"],');
+    });
+
+    await it('writes outside the folder stay refused, whatever was allowed', async () => {
+      const where = place();
+      const h = harness({
+        cwd: where.cwd,
+        requestFileSystem: 'write',
+        fileSystemPath: where.outside,
+        onPermission: async () => 'allow-always',
+      });
+      await h.session.prompt('write it');
+      await h.waitUntil(() => h.agent.fileSystemAnswers.length > 0);
+      expect(h.agent.fileSystemAnswers[0]?.error).toBeTruthy();
+    });
+  });
+
+  await describe('agent-session — auto permission mode', async () => {
+    const PERMISSION = [
+      { optionId: 'allow', name: 'Allow once', kind: 'allow_once' as const },
+      { optionId: 'always', name: 'Always', kind: 'allow_always' as const },
+      { optionId: 'reject', name: 'Reject', kind: 'reject_once' as const },
+    ];
+
+    await it('answers allow_once itself, never an *_always, and writes it into the transcript', async () => {
+      let asked = 0;
+      const h = harness({
+        permissionOptions: PERMISSION,
+        permissionMode: 'auto',
+        onPermission: async () => {
+          asked += 1;
+          return null;
+        },
+      });
+      await h.session.prompt('do a thing');
+      expect(asked).toBe(0);
+      expect(h.agent.permissionOutcomes[0]).toStrictEqual({
+        outcome: { outcome: 'selected', optionId: 'allow' },
+      });
+      expect(h.entries.some((entry) => entry.text.startsWith('allowed automatically'))).toBe(true);
+    });
+
+    await it('stays manual by default: with nobody to ask the answer is still cancelled', async () => {
+      const h = harness({ permissionOptions: PERMISSION });
+      await h.session.prompt('do a thing');
+      expect(h.agent.permissionOutcomes[0]?.outcome.outcome).toBe('cancelled');
+    });
+
+    await it('the mode is not in the session record (guardrail 1)', async () => {
+      const h = harness({ permissionOptions: PERMISSION, permissionMode: 'auto' });
+      await h.session.prompt('do a thing');
+      expect(JSON.stringify(h.persisted)).not.toContain('permissionMode');
     });
   });
 
@@ -2081,6 +2245,86 @@ export default async () => {
       const result = await h.session.confirm(ACTION, () => ++ran);
       expect(result.type).toBe('not-run');
       expect(ran).toBe(0);
+    });
+  });
+
+  await describe('agent-session — the options cache of a new chat', async () => {
+    const NEW_CWD = '/synthetic/project';
+    const memory = (): ConfigCache & { stored: Map<string, readonly SessionConfigOption[]> } => {
+      const stored = new Map<string, readonly SessionConfigOption[]>();
+      return {
+        stored,
+        read: (id) => (stored.get(id) as SessionConfigOption[] | undefined) ?? null,
+        write: (id, options) => void stored.set(id, options),
+      };
+    };
+
+    await it('stores what the agent offered, per agent id', async () => {
+      const configCache = memory();
+      const h = harness({ configCache });
+      await h.session.prompt('hello');
+      expect(configCache.stored.get('opencode')?.map((option) => option.id)).toEqualArray([
+        'model',
+        'effort',
+        'mode',
+      ]);
+    });
+
+    await it('shows the cached row in a new chat before any agent exists', async () => {
+      const first = memory();
+      const warm = harness({ configCache: first });
+      await warm.session.prompt('hello');
+      const h = harness({ configCache: first, bind: false });
+      h.session.startConversation(NEW_CWD);
+      expect(h.session.configRow.visible).toBe(true);
+      expect(h.session.configRow.controls.map((control) => control.id)).toEqualArray([
+        'model',
+        'effort',
+        'mode',
+      ]);
+      expect(h.agent.calls('session/set_config_option').length).toBe(0);
+    });
+
+    await it('holds a pick made before the first message and sends it after session/new', async () => {
+      const first = memory();
+      await harness({ configCache: first }).session.prompt('warm');
+      const h = harness({ configCache: first, bind: false });
+      h.session.startConversation(NEW_CWD);
+      await h.session.setConfigOption('model', 'github-copilot/gpt-5.5-codex');
+      // Shown at once, sent to no one: there is no agent to ask yet.
+      expect(h.session.configRow.controls[0]?.selected).toBe(2);
+      expect(h.agent.configSets).toStrictEqual([]);
+      await h.session.prompt('hello');
+      expect(h.agent.configSets).toStrictEqual([
+        { configId: 'model', value: 'github-copilot/gpt-5.5-codex' },
+      ]);
+      expect(h.session.configRow.controls[0]?.selected).toBe(2);
+      // The cache now holds the agent's answer, which carries the chosen model.
+      expect(first.stored.get('opencode')?.find((option) => option.id === 'model')?.currentValue).toBe(
+        'github-copilot/gpt-5.5-codex',
+      );
+    });
+
+    await it('drops a pick the agent no longer offers and shows the agent’s own value', async () => {
+      const first = memory();
+      await harness({ configCache: first }).session.prompt('warm');
+      const h = harness({
+        configCache: first,
+        bind: false,
+        configOptions: opencodeConfigOptions().filter((option) => option.id !== 'effort'),
+      });
+      h.session.startConversation(NEW_CWD);
+      await h.session.setConfigOption('effort', 'high');
+      await h.session.prompt('hello');
+      expect(h.agent.configSets).toStrictEqual([]);
+      expect(h.session.configRow.controls.map((control) => control.id)).toEqualArray(['model', 'mode']);
+    });
+
+    await it('shows nothing for a corrupt cache entry, and does not throw', async () => {
+      const configCache: ConfigCache = { read: () => null, write: () => {} };
+      const h = harness({ configCache, bind: false });
+      h.session.startConversation(NEW_CWD);
+      expect(h.session.configRow.visible).toBe(false);
     });
   });
 };

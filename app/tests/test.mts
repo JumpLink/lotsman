@@ -16,6 +16,8 @@ import sessionStore from './unit/session/store.test.ts';
 
 import auth from './unit/core/auth.test.ts';
 import config from './unit/core/config.test.ts';
+import composerMenu from './unit/core/composer-menu.test.ts';
+import configCache from './unit/core/config-cache.test.ts';
 import configRow from './unit/core/config-row.test.ts';
 import mcpToggles from './unit/core/mcp-toggles.test.ts';
 import failure from './unit/core/failure.test.ts';
@@ -48,6 +50,7 @@ import scroll from './unit/core/scroll.test.ts';
 import sessionGroups from './unit/core/session-groups.test.ts';
 import transcriptItems from './unit/core/transcript-items.test.ts';
 import turn from './unit/core/turn.test.ts';
+import permissionMode from './unit/core/permission-mode.test.ts';
 import permission from './unit/core/permission.test.ts';
 import confirmation from './unit/core/confirmation.test.ts';
 import hostTools from './unit/core/host-tools.test.ts';
@@ -110,6 +113,8 @@ run({
   sessionStore,
   auth,
   config,
+  composerMenu,
+  configCache,
   configRow,
   failure,
   freeModels,
@@ -142,6 +147,7 @@ run({
   transcriptItems,
   turn,
   permission,
+  permissionMode,
   confirmation,
   hostTools,
   agentSession,

@@ -86,6 +86,13 @@ export interface AcpClientOptions {
   initializeTimeoutMs?: number;
   /** Names this client in `initialize.clientInfo`; overridable so a UI can introduce itself. */
   clientInfo?: Implementation;
+  /**
+   * Hand every `session/request_permission` to the gate as it arrives instead of one at a time. Only for
+   * a gate that is written for it — one that shows each question where it was asked (an inline card),
+   * so that none can vanish behind another. Default off: the serial contract below is what every other
+   * gate relies on.
+   */
+  concurrentPermissions?: boolean;
 }
 
 interface Pending {
@@ -109,6 +116,7 @@ export class AcpClient {
    * requests behind it unanswered forever.
    */
   #permissionQueue: Promise<void> = Promise.resolve();
+  readonly #concurrentPermissions: boolean;
   readonly #updateListeners = new Set<SessionUpdateListener>();
   readonly #wireListeners = new Set<WireListener>();
   readonly #clientInfo: Implementation;
@@ -121,6 +129,7 @@ export class AcpClient {
     this.transport = options.transport;
     this.#gate = options.gate ?? DENY_EVERYTHING;
     this.#clientInfo = options.clientInfo ?? LOTSMAN_IMPLEMENTATION;
+    this.#concurrentPermissions = options.concurrentPermissions === true;
     this.#initializeTimeoutMs = options.initializeTimeoutMs ?? DEFAULT_INITIALIZE_TIMEOUT_MS;
     this.transport.onMessage((data) => this.#receive(data));
     this.transport.onClose((reason) => this.#failAll(reason));
@@ -530,7 +539,7 @@ export class AcpClient {
     switch (request.method) {
       case AGENT_METHODS.readTextFile:
         // Answered, not ignored: a JSON-RPC request that gets no response hangs the agent's turn.
-        this.#respondRefused(request.id, new FileSystemRefusedError(this.#pathOf(request.params)));
+        void this.#answerRead(request.id, request.params as ReadTextFileRequest);
         return;
       case AGENT_METHODS.writeTextFile:
         this.#respondRefused(request.id, new FileSystemRefusedError(this.#pathOf(request.params)));
@@ -566,6 +575,10 @@ export class AcpClient {
    * one way to get a person's approval for the wrong thing.
    */
   #enqueuePermission(id: RequestId, params: RequestPermissionRequest): void {
+    if (this.#concurrentPermissions) {
+      void this.#answerPermission(id, params);
+      return;
+    }
     this.#permissionQueue = this.#permissionQueue.then(() => this.#answerPermission(id, params));
   }
 
@@ -581,6 +594,21 @@ export class AcpClient {
       response = cancelledOutcome();
     }
     this.#write(encodeSuccess(id, response));
+  }
+
+  /** A read the gate may serve (`ClientGate.readTextFile`); every other path, and every failure, is the refusal. */
+  async #answerRead(id: RequestId, params: ReadTextFileRequest): Promise<void> {
+    const refuse = (): void => this.#respondRefused(id, new FileSystemRefusedError(this.#pathOf(params)));
+    const read = this.#gate.readTextFile;
+    if (read === undefined) return refuse();
+    try {
+      const content = await read.call(this.#gate, params);
+      if (typeof content !== 'string') return refuse();
+      this.#write(encodeSuccess(id, { content }));
+    } catch (error) {
+      this.#reportError('the read gate threw, and the read was refused', error);
+      refuse();
+    }
   }
 
   #respondRefused(id: RequestId, error: Error): void {

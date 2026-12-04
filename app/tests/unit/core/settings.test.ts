@@ -24,6 +24,7 @@ import {
   withAgent,
   withDesktopMode,
   withLastCwd,
+  withPermissionMode,
 } from '../../../src/core/settings.ts';
 
 async function withTempDir(run: (dir: string) => Promise<void> | void): Promise<void> {
@@ -124,6 +125,16 @@ export default async () => {
       if (!('settings' in parsed)) throw new Error('expected settings');
       expect(Object.keys(parsed.settings).sort()).toStrictEqual(['agent', 'version']);
       expect(Object.keys(parsed.settings.agent!).sort()).toStrictEqual(['id', 'source']);
+    });
+  });
+
+  await describe('permissionMode', async () => {
+    await it('keeps a known default for new chats and rejects anything else', async () => {
+      const parsed = parseSettings('{"version":1,"permissionMode":"auto"}');
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(parsed.settings.permissionMode).toBe('auto');
+      expect('problem' in parseSettings('{"version":1,"permissionMode":"bypass"}')).toBe(true);
+      expect(withPermissionMode(parsed.settings, 'manual').permissionMode).toBe('manual');
     });
   });
 
