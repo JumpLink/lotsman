@@ -22,6 +22,13 @@ import { join } from 'node:path';
 
 import type Gtk from '@girs/gtk-4.0';
 
+/**
+ * `gi://` specifiers are assembled at run time so `gjsify ship` does not list them as hard runtime
+ * dependencies: Priel is optional and has no distribution package, and GIRepository comes with GJS.
+ */
+const gi = (namespace: string, version?: string): string =>
+  ['gi:/', `/${namespace}`, version ? `?version=${version}` : ''].join('');
+
 const TYPELIB = 'Priel-0.typelib';
 const LIBRARY = 'libpriel-0.so.0';
 /** Multiarch directories a Debian-style prefix install may use, in the order they are tried. */
@@ -110,8 +117,8 @@ export interface PrielDeps {
  * namespaces, but their API is only reached here.
  */
 async function prepareReal(location: PrielLocation): Promise<void> {
-  const girepository = 'gi://GIRepository?version=2.0';
-  const gmodule = 'gi://GModule';
+  const girepository = gi('GIRepository', '2.0');
+  const gmodule = gi('GModule');
   const GIRepository = (await import(girepository)).default as {
     Repository: { prepend_search_path(directory: string): void };
   };
@@ -129,7 +136,7 @@ function realDeps(): PrielDeps {
     env: process.env,
     prepare: prepareReal,
     importNamespace: async () => {
-      const specifier = 'gi://Priel?version=0';
+      const specifier = gi('Priel', '0');
       return (await import(specifier)).default as PrielNamespace;
     },
     locate: (env) => locatePriel(env),
