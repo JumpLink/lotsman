@@ -1439,6 +1439,8 @@ GObject.registerClass(
       'transcriptHost',
       'composerHost',
       'cwdCaption',
+      'folderButton',
+      'agentRow',
       'freeModelNotice',
       'freeModelLabel',
       'freeModelDismiss',

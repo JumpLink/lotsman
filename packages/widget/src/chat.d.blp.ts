@@ -31,6 +31,7 @@ export declare const InternalChildren: [
   'freeModelDismiss',
   'composerHost',
   'cwdCaption',
+  'folderButton',
   'agentRow',
 ];
 
@@ -45,5 +46,6 @@ export interface Children {
   _freeModelDismiss: Gtk.Button;
   _composerHost: Adw.Bin;
   _cwdCaption: Gtk.Label;
+  _folderButton: Gtk.Button;
   _agentRow: Gtk.Box;
 }

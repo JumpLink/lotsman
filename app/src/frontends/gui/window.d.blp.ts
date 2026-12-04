@@ -28,6 +28,7 @@ export declare const InternalChildren: [
   'contentPage',
   'chatHost',
   'contentHeader',
+  'contentTitle',
   'noticeBanner',
 ];
 
@@ -40,5 +41,6 @@ export interface Children {
   _contentPage: Adw.NavigationPage;
   _chatHost: Adw.Bin;
   _contentHeader: Adw.HeaderBar;
+  _contentTitle: Adw.WindowTitle;
   _noticeBanner: Adw.Banner;
 }
