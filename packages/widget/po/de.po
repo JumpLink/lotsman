@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-04 20:56+0100\n"
+"POT-Creation-Date: 2026-12-04 21:17+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -31,19 +31,19 @@ msgstr ""
 msgid "Options"
 msgstr "Optionen"
 
-#: packages/core/src/composer-menu.ts:95
+#: packages/core/src/composer-menu.ts:107
 msgid "Lotsman tools"
 msgstr "Lotsman-Werkzeuge"
 
-#: packages/core/src/composer-menu.ts:95
+#: packages/core/src/composer-menu.ts:107
 msgid "Tools: {name}"
 msgstr "Werkzeuge: {name}"
 
-#: packages/core/src/composer-menu.ts:96
+#: packages/core/src/composer-menu.ts:108
 msgid "Lets the agent use them in this chat."
 msgstr "Der Agent darf sie in diesem Chat nutzen."
 
-#: packages/core/src/composer-menu.ts:109
+#: packages/core/src/composer-menu.ts:121
 msgid "Effort"
 msgstr "Aufwand"
 
@@ -604,29 +604,29 @@ msgstr "Erlaubt Lesen und Bearbeiten einmalig, fragt bei allem anderen."
 msgid "Asks before every action."
 msgstr "Fragt vor jeder Aktion."
 
-#: packages/core/src/permission.ts:83
+#: packages/core/src/permission.ts:85
 msgid "Allow once"
 msgstr "Einmal erlauben"
 
-#: packages/core/src/permission.ts:84
+#: packages/core/src/permission.ts:86
 msgid "Always allow"
 msgstr "Immer erlauben"
 
-#: packages/core/src/permission.ts:85 packages/core/src/permission.ts:354
-#: packages/widget/src/permission-card.ts:74
+#: packages/core/src/permission.ts:87 packages/core/src/permission.ts:357
+#: packages/widget/src/permission-card.ts:72
 msgid "Decline"
 msgstr "Ablehnen"
 
-#: packages/core/src/permission.ts:86
+#: packages/core/src/permission.ts:88
 msgid "Always decline"
 msgstr "Immer ablehnen"
 
-#: packages/core/src/permission.ts:354
-#: packages/widget/src/permission-card.ts:75
+#: packages/core/src/permission.ts:357
+#: packages/widget/src/permission-card.ts:73
 msgid "Allow"
 msgstr "Erlauben"
 
-#: packages/core/src/permission.ts:379
+#: packages/core/src/permission.ts:382
 msgid "The agent calls these: {names}"
 msgstr "Der Agent ruft diese auf: {names}"
 
@@ -756,19 +756,19 @@ msgstr "Die Antworten des Agenten vorlesen."
 msgid "Ask the agent…"
 msgstr "Den Agenten fragen…"
 
-#: packages/widget/src/config-row.ts:188 packages/widget/src/config-row.ts:220
+#: packages/widget/src/config-row.ts:189 packages/widget/src/config-row.ts:221
 msgid "Permissions"
 msgstr "Berechtigungen"
 
-#: packages/widget/src/config-row.ts:244
+#: packages/widget/src/config-row.ts:246
 msgid "Agent mode"
 msgstr "Agent-Modus"
 
-#: packages/widget/src/config-row.ts:273 packages/widget/src/config-row.ts:307
+#: packages/widget/src/config-row.ts:276 packages/widget/src/config-row.ts:310
 msgid "More options"
 msgstr "Weitere Optionen"
 
-#: packages/widget/src/config-row.ts:339
+#: packages/widget/src/config-row.ts:342
 msgid "Search"
 msgstr "Suchen"
 
@@ -957,7 +957,7 @@ msgstr "Beliebt"
 msgid "Other"
 msgstr "Andere"
 
-#: packages/widget/src/permission-card.ts:78
+#: packages/widget/src/permission-card.ts:77
 msgid "Always in this chat"
 msgstr "Immer in diesem Chat"
 
@@ -1132,7 +1132,11 @@ msgstr "Läuft"
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
-#: packages/widget/src/transcript-view.ts:851
+#: packages/widget/src/transcript-view.ts:675
+msgid "Waiting for approval"
+msgstr "Wartet auf Freigabe"
+
+#: packages/widget/src/transcript-view.ts:869
 msgid "Tool call"
 msgstr "Werkzeugaufruf"
 

@@ -460,7 +460,7 @@ export class LotsmanChat extends Adw.Bin {
     // the *first* answer of a new chat with a bare timestamp and no speaker. `open()` still overrides
     // this with the record's own agent: a stored session may have run on the other copy.
     this.#transcript.setAgentName(options.agent.id);
-    this.#permissions = new PermissionCards(this.#transcript);
+    this.#permissions = new PermissionCards(this.#transcript, (ids) => this.#transcript.setWaiting(ids));
     // **Before the controller, and that order is deliberate.** `onConfig` is a closure over this
     // field, so a controller that emitted a config view from its own constructor would reach a
     // `#config` that does not exist yet.

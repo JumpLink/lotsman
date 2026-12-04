@@ -55,6 +55,8 @@ export type PermissionView = {
    * widget then says so rather than rendering an empty section.
    */
   locations: string[];
+  /** The agent's id for the call, so a surface can tell which transcript row this question is about. */
+  toolCallId?: string;
   /** The raw input as a *string*, or null when the agent did not report any. */
   rawInput: string | null;
   /**
@@ -258,6 +260,9 @@ export function permissionView(request: RequestPermissionRequest): PermissionVie
     tool: cap(textOf(call?.title, 'unnamed tool'), LIMITS.tool),
     kind: cap(textOf(call?.kind, 'unknown'), LIMITS.kind),
     locations,
+    ...(typeof call?.toolCallId === 'string' && call.toolCallId !== ''
+      ? { toolCallId: cap(call.toolCallId, LIMITS.tool) }
+      : {}),
     rawInput: rawInputOf(call?.rawInput),
     // Every option the agent sent, in lotsman's order. The order is *not* the agent's because the
     // agent's order is not chosen with a person's hand in mind — see `orderOptions`.

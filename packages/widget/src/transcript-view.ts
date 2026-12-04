@@ -124,6 +124,8 @@ export class TranscriptView {
    */
   #entries: readonly TranscriptEntry[] = [];
   #items: readonly TranscriptItem[] = [];
+  /** Tool calls whose permission card is open: their row says so rather than "pending". */
+  #waiting: ReadonlySet<string> = new Set();
   /** Who the agent bubbles are captioned with; set from the open record, before its entries. */
   #agentName = '';
   /**
@@ -439,9 +441,19 @@ export class TranscriptView {
     };
   }
 
+  /** The calls a permission card is open for; a call that waits on the person must not read as stuck. */
+  setWaiting(toolCallIds: ReadonlySet<string>): void {
+    const before = this.#waiting;
+    this.#waiting = toolCallIds;
+    this.#items.forEach((item, index) => {
+      const id = item.kind === 'tool' ? item.call?.toolCallId : null;
+      if (id && before.has(id) !== toolCallIds.has(id)) this.#replaceRow(index);
+    });
+  }
+
   /** Add one item as a new row at the end of the column. */
   #appendRow(item: TranscriptItem): void {
-    const row = buildItem(item, this.#agentName, this.#toolPresenter, this.#book);
+    const row = buildItem(item, this.#agentName, this.#toolPresenter, this.#book, this.#waiting);
     this.#rows.push(row);
     this.#column.append(row);
   }
@@ -466,7 +478,7 @@ export class TranscriptView {
     const previous = this.#rows[index];
     const item = this.#items[index];
     if (!previous || !item) return;
-    const row = buildItem(item, this.#agentName, this.#toolPresenter, this.#book);
+    const row = buildItem(item, this.#agentName, this.#toolPresenter, this.#book, this.#waiting);
     const sibling = this.#rows[index - 1] ?? null;
     this.#column.insert_child_after(row, sibling);
     this.#column.remove(previous);
@@ -635,6 +647,7 @@ function buildItem(
   agentName: string,
   presenter: ToolPresenter | undefined,
   book: ConfirmationBook | null,
+  waiting: ReadonlySet<string>,
 ): Gtk.Widget {
   switch (item.kind) {
     case 'user':
@@ -655,7 +668,12 @@ function buildItem(
       if (item.detail !== null) return buildDisclosure(TOOL_FALLBACK_ICON, item, CSS.mono);
       // The structured record where the line has one, the text where it does not, and the host's
       // presentation over either — `toolRow` decides all three, so Node tests what is drawn.
-      const row = toolRow(item.summary, item.call, presenter, warnPresenter);
+      const shown = toolRow(item.summary, item.call, presenter, warnPresenter);
+      const asked = item.call?.toolCallId != null && waiting.has(item.call.toolCallId);
+      const row =
+        asked && shown.status?.tone === 'running'
+          ? { ...shown, status: { label: _('Waiting for approval'), tone: shown.status.tone } }
+          : shown;
       return row.title === '' ? buildToolStatus(row.status) : buildToolCard(row);
     }
     case 'system':

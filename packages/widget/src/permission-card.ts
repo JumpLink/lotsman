@@ -89,9 +89,16 @@ export interface CardHost {
 export class PermissionCards {
   readonly #host: CardHost;
   readonly #open = new Map<string, () => void>();
+  readonly #calls = new Map<string, string>();
+  readonly #onWaiting: (toolCallIds: ReadonlySet<string>) => void;
 
-  constructor(host: CardHost) {
+  constructor(host: CardHost, onWaiting: (toolCallIds: ReadonlySet<string>) => void = () => {}) {
     this.#host = host;
+    this.#onWaiting = onWaiting;
+  }
+
+  #report(): void {
+    this.#onWaiting(new Set(this.#calls.values()));
   }
 
   /** The ids of the questions still on screen. */
@@ -104,11 +111,15 @@ export class PermissionCards {
       let remove: (() => void) | null = null;
       const finish = (id: string | null): void => {
         if (!this.#open.delete(question.id)) return;
+        this.#calls.delete(question.id);
         remove?.();
+        this.#report();
         resolve(id);
       };
       remove = this.#host.addCard(buildPermissionCard(question, finish));
       this.#open.set(question.id, () => finish(null));
+      if (question.view.toolCallId !== undefined) this.#calls.set(question.id, question.view.toolCallId);
+      this.#report();
     });
   }
 
