@@ -53,6 +53,7 @@ import {
   configSwitchRequest,
   type ConfigRowView,
 } from './config-row.ts';
+import { OUTSIDE_ALLOW_ALWAYS, outsideCandidate, outsideReadRequest, readTextSlice } from './outside-read.ts';
 import { autoAllowOption, DEFAULT_PERMISSION_MODE, type PermissionMode } from './permission-mode.ts';
 import { choicesToApply, withChoices, type ConfigCache } from './config-cache.ts';
 import { findControl, projectConfigOptions, type ConfigControl } from './config.ts';
@@ -368,6 +369,8 @@ export class AgentSession {
    * policy pays one `Map` and gets lotsman's own behaviour.
    */
   readonly #grants = new SessionGrants();
+  /** Directories a person allowed reading from "in this chat": in memory, per session, gone with the chat. */
+  readonly #outsideDirs = new Map<SessionId, Set<string>>();
   /** Whether the host's unusable rules have been reported yet — said once, at the first question. */
   #hostToolsReported = false;
   /** Ids for the questions handed to `onHostConfirm`, which the desk never sees. */
@@ -1323,6 +1326,38 @@ export class AgentSession {
    */
   #gate(): ClientGate {
     return {
+      // **A read outside the working folder is a question, never a default** (ADR 0013, guardrail 3).
+      // Always asked: not after Auto, not after a host's rule, not from a stored grant. Null is the
+      // refusal the agent always got; so are no surface to ask, a refusal, a cancel and a failed read.
+      readTextFile: async (request) => {
+        const sessionId = this.#turnSession ?? request.sessionId;
+        const found = outsideCandidate(request.path, this.#session?.cwd ?? this.#pending?.cwd ?? null);
+        if (found === null) return null;
+        const asked = outsideReadRequest(sessionId, found.file);
+        const record = (decision: PermissionDecision, how?: 'chat'): void =>
+          this.#record(sessionId, [permissionDecisionEntry(asked, sessionId, this.#now(), decision, how)]);
+        if (this.#outsideDirs.get(sessionId)?.has(found.dir)) {
+          record({ type: 'allowed', optionId: OUTSIDE_ALLOW_ALWAYS }, 'chat');
+          return readTextSlice(found.file, request);
+        }
+        if (!this.#events.onPermission) {
+          this.#askedPermissions = true;
+          record({ type: 'not-answered', reason: 'dismissed' });
+          return null;
+        }
+        const decision = await this.#ask(asked);
+        record(
+          decision,
+          decision.type === 'allowed' && decision.optionId === OUTSIDE_ALLOW_ALWAYS ? 'chat' : undefined,
+        );
+        if (decision.type !== 'allowed') return null;
+        if (decision.optionId === OUTSIDE_ALLOW_ALWAYS) {
+          const dirs = this.#outsideDirs.get(sessionId) ?? new Set<string>();
+          dirs.add(found.dir);
+          this.#outsideDirs.set(sessionId, dirs);
+        }
+        return readTextSlice(found.file, request);
+      },
       permission: async (request: RequestPermissionRequest) => {
         const sessionId = this.#turnSession;
         // **The gate's return value is an option id or `null`, not a decision.** `PermissionGate` is

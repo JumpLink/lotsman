@@ -539,7 +539,7 @@ export class AcpClient {
     switch (request.method) {
       case AGENT_METHODS.readTextFile:
         // Answered, not ignored: a JSON-RPC request that gets no response hangs the agent's turn.
-        this.#respondRefused(request.id, new FileSystemRefusedError(this.#pathOf(request.params)));
+        void this.#answerRead(request.id, request.params as ReadTextFileRequest);
         return;
       case AGENT_METHODS.writeTextFile:
         this.#respondRefused(request.id, new FileSystemRefusedError(this.#pathOf(request.params)));
@@ -594,6 +594,21 @@ export class AcpClient {
       response = cancelledOutcome();
     }
     this.#write(encodeSuccess(id, response));
+  }
+
+  /** A read the gate may serve (`ClientGate.readTextFile`); every other path, and every failure, is the refusal. */
+  async #answerRead(id: RequestId, params: ReadTextFileRequest): Promise<void> {
+    const refuse = (): void => this.#respondRefused(id, new FileSystemRefusedError(this.#pathOf(params)));
+    const read = this.#gate.readTextFile;
+    if (read === undefined) return refuse();
+    try {
+      const content = await read.call(this.#gate, params);
+      if (typeof content !== 'string') return refuse();
+      this.#write(encodeSuccess(id, { content }));
+    } catch (error) {
+      this.#reportError('the read gate threw, and the read was refused', error);
+      refuse();
+    }
   }
 
   #respondRefused(id: RequestId, error: Error): void {

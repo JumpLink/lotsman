@@ -39,6 +39,21 @@ both in the code:
 - **"Immer in diesem Chat" is lotsman's own memory** for this chat (`alwaysAllow: 'session'`, in memory,
   gone with the chat), not a stored grant.
 
+## Amendment: a read outside the working folder is a question (guardrail 3)
+
+`claude-agent-acp` reads its own memory under `~/.claude/projects/…` with `fs/read_text_file`, outside the
+working folder, although Lotsman announces no such capability. Refusing it silently showed "Fehlgeschlagen"
+with nothing to do about it. Now:
+
+- A `fs/read_text_file` for an existing regular file **outside** the folder (real paths, so symlinks and `..`
+  count as outside; at most 2 MiB) becomes a permission card, "Read outside the working folder: ~/…".
+  It is **always asked**: not in Auto, not from a host rule, not from a stored grant.
+- "Immer in diesem Chat" covers that file's directory, in memory, for this chat only.
+- Everything else is refused as before: no surface to ask, a decline, a path inside the folder, a missing or
+  too large file. **`fs/write_text_file` stays refused**, whatever was allowed. The capability announcement
+  stays `false`.
+- Mechanism: optional `ClientGate.readTextFile`; absent means refuse. Code: `packages/core/src/outside-read.ts`.
+
 ## Relation to the agent's own mode
 
 The agent's `mode` option (Claude: default / acceptEdits / plan / bypassPermissions) decides what the

@@ -467,6 +467,7 @@ export {
   type ConfigRowView,
   type ConfigSelection,
 } from './config-row.ts';
+export { outsideCandidate, outsideReadRequest, readTextSlice } from './outside-read.ts';
 export {
   autoAllowOption,
   DEFAULT_PERMISSION_MODE,

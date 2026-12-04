@@ -1,3 +1,7 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { describe, expect, it } from '@gjsify/unit';
 
 import { AcpClient } from '@lotsman/acp/client';
@@ -95,6 +99,8 @@ interface HarnessOptions extends FixtureAgentOptions {
   /** Where the agent's last-offered options are kept, to cover the new chat's cached row. */
   configCache?: ConfigCache;
   permissionMode?: 'manual' | 'auto';
+  /** The bound session's folder, for tests that need a real one. */
+  cwd?: string;
 }
 
 /**
@@ -186,7 +192,7 @@ function harness(options: HarnessOptions = {}): Harness {
     },
   });
 
-  if (options.bind !== false) session.bind(SESSION);
+  if (options.bind !== false) session.bind(options.cwd ? { ...SESSION, cwd: options.cwd } : SESSION);
   return {
     session,
     agent,
@@ -817,6 +823,116 @@ export default async () => {
       // The turn settled rather than waiting for a dialog nobody will show.
       expect(h.session.turnRunning).toBe(false);
       expect(h.snapshots[h.snapshots.length - 1]?.state).toBe('idle');
+    });
+  });
+
+  await describe('agent-session — a read outside the working folder', async () => {
+    const place = (): { cwd: string; outside: string; inside: string } => {
+      const root = mkdtempSync(join(tmpdir(), 'lotsman-read-'));
+      const cwd = join(root, 'project');
+      const memory = join(root, 'memory');
+      mkdirSync(cwd);
+      mkdirSync(memory);
+      writeFileSync(join(memory, 'MEMORY.md'), 'remember this\n');
+      writeFileSync(join(cwd, 'inside.txt'), 'in the folder\n');
+      return { cwd, outside: join(memory, 'MEMORY.md'), inside: join(cwd, 'inside.txt') };
+    };
+
+    await it('asks, and serves the file only after a yes; the question is in the transcript', async () => {
+      const where = place();
+      const asked: string[] = [];
+      const h = harness({
+        cwd: where.cwd,
+        requestFileSystem: 'read',
+        fileSystemPath: where.outside,
+        onPermission: async (question) => {
+          asked.push(question.view.locations[0] ?? '');
+          return 'allow-once';
+        },
+      });
+      await h.session.prompt('read it');
+      await h.waitUntil(() => h.agent.fileSystemAnswers.length > 0);
+      expect(asked.length).toBe(1);
+      expect(h.agent.fileSystemAnswers[0]?.result).toStrictEqual({ content: 'remember this\n' });
+      expect(h.entries.some((entry) => entry.text.startsWith('allowed once:'))).toBe(true);
+    });
+
+    await it('asks in auto mode too — a mode never waves a file outside the folder through', async () => {
+      const where = place();
+      let asked = 0;
+      const h = harness({
+        cwd: where.cwd,
+        permissionMode: 'auto',
+        requestFileSystem: 'read',
+        fileSystemPath: where.outside,
+        onPermission: async () => {
+          asked += 1;
+          return 'reject-once';
+        },
+      });
+      await h.session.prompt('read it');
+      await h.waitUntil(() => h.agent.fileSystemAnswers.length > 0);
+      expect(asked).toBe(1);
+      expect(h.agent.fileSystemAnswers[0]?.error).toBeTruthy();
+    });
+
+    await it('refuses with nobody to ask, and for a path inside the folder, as before', async () => {
+      const where = place();
+      const nobody = harness({ cwd: where.cwd, requestFileSystem: 'read', fileSystemPath: where.outside });
+      await nobody.session.prompt('read it');
+      await nobody.waitUntil(() => nobody.agent.fileSystemAnswers.length > 0);
+      expect(nobody.agent.fileSystemAnswers[0]?.error).toBeTruthy();
+
+      let asked = 0;
+      const inside = harness({
+        cwd: where.cwd,
+        requestFileSystem: 'read',
+        fileSystemPath: where.inside,
+        onPermission: async () => {
+          asked += 1;
+          return 'allow-once';
+        },
+      });
+      await inside.session.prompt('read it');
+      await inside.waitUntil(() => inside.agent.fileSystemAnswers.length > 0);
+      expect(asked).toBe(0);
+      expect(inside.agent.fileSystemAnswers[0]?.error).toBeTruthy();
+    });
+
+    await it('"always in this chat" covers that directory only, and only for this chat', async () => {
+      const where = place();
+      let asked = 0;
+      const h = harness({
+        cwd: where.cwd,
+        requestFileSystem: 'read',
+        fileSystemPath: where.outside,
+        onPermission: async () => {
+          asked += 1;
+          return 'allow-always';
+        },
+      });
+      await h.session.prompt('first');
+      await h.session.prompt('second');
+      await h.waitUntil(() => h.agent.fileSystemAnswers.length > 1);
+      expect(asked).toBe(1);
+      expect(h.agent.fileSystemAnswers.map((answer) => answer.result !== undefined)).toStrictEqual([
+        true,
+        true,
+      ]);
+      expect(JSON.stringify(h.persisted)).not.toContain('allow-always\"],');
+    });
+
+    await it('writes outside the folder stay refused, whatever was allowed', async () => {
+      const where = place();
+      const h = harness({
+        cwd: where.cwd,
+        requestFileSystem: 'write',
+        fileSystemPath: where.outside,
+        onPermission: async () => 'allow-always',
+      });
+      await h.session.prompt('write it');
+      await h.waitUntil(() => h.agent.fileSystemAnswers.length > 0);
+      expect(h.agent.fileSystemAnswers[0]?.error).toBeTruthy();
     });
   });
 

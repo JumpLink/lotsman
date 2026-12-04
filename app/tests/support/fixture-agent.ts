@@ -306,6 +306,8 @@ export interface FixtureAgentOptions {
   holdConfigAnswer?: boolean;
   /** Ask for a file the client refused to answer, mid-turn. */
   requestFileSystem?: 'read' | 'write';
+  /** The path `requestFileSystem` asks for. Default `/etc/shadow`. */
+  fileSystemPath?: string;
   /** Send a method the client has never heard of, right after the handshake. */
   sendUnknownMethod?: string;
 }
@@ -324,6 +326,9 @@ export class FixtureAgent {
   readonly permissionAsked: PermissionOption[][] = [];
   /** The outcome the client chose for each permission request, in order. */
   readonly permissionOutcomes: (PermissionOutcome | undefined)[] = [];
+  /** What the client answered to the file-system requests this fixture sent: a result or an error. */
+  readonly fileSystemAnswers: { result?: unknown; error?: unknown }[] = [];
+  readonly #fileSystemIds = new Set<RequestId>();
   /** Every error response the fixture sent back, for the "agent keeps talking" assertions. */
   readonly refused: { path: string }[] = [];
   /** Every value the client set, in order — the assertion surface for a config option. */
@@ -429,6 +434,10 @@ export class FixtureAgent {
 
   #handle(message: JsonRpcMessage): void {
     if (!('method' in message)) {
+      if (this.#fileSystemIds.delete(message.id)) {
+        this.fileSystemAnswers.push(message as { result?: unknown; error?: unknown });
+        return;
+      }
       this.#settlePermission(message.id, (message as { result?: PermissionOutcome }).result);
       return;
     }
@@ -658,12 +667,18 @@ export class FixtureAgent {
 
   #askFileSystem(sessionId: string, kind: 'read' | 'write'): boolean {
     const method = kind === 'read' ? AGENT_METHODS.readTextFile : AGENT_METHODS.writeTextFile;
+    const requestId = this.#nextRequestId++;
+    this.#fileSystemIds.add(requestId);
     this.#send(
       JSON.stringify({
         jsonrpc: '2.0',
-        id: this.#nextRequestId++,
+        id: requestId,
         method,
-        params: { sessionId, path: '/etc/shadow', ...(kind === 'write' ? { content: 'x' } : {}) },
+        params: {
+          sessionId,
+          path: this.#options.fileSystemPath ?? '/etc/shadow',
+          ...(kind === 'write' ? { content: 'x' } : {}),
+        },
       }),
     );
     return true;

@@ -57,6 +57,9 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
    access through that channel at all. File access is a decision, not a default — these two may be
    enabled later for a **canvas surface**, where lotsman would hold the real buffer and hand it over
    deliberately rather than proxying a path the agent named.
+   **Amendment ([ADR 0013](adr/0013-permission-mode-per-chat.md)):** a read of an existing file *outside* the
+   working folder is turned into a permission card that is always asked (also in Auto) and served only after a
+   yes; "always in this chat" covers that directory. Writes stay refused.
 4. **`_meta` is passed through, never parsed.** `opencode acp` sends
    `_meta: {"opencode/child-session-updates": true}` and a `sessionCapabilities.fork` marker the v1
    schema does not define. Unknown `_meta` must never be an error — otherwise every agent with an

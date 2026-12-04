@@ -98,6 +98,15 @@ export function selectedOutcome(optionId: string): RequestPermissionResponse {
 export interface ClientGate {
   /** Fail-closed by default. See `denyAll` and the note on `PermissionGate`. */
   readonly permission: PermissionGate;
+  /**
+   * **The one file the agent may read through `fs/read_text_file`, and only because a person said yes.**
+   * Absent (the default), every read is refused, guardrail 3 unchanged. A gate that has it answers with
+   * the file's text, or `null` for a refusal; anything it throws is a refusal too. Writes have no such
+   * door: `fs/write_text_file` is always refused. The capability announcement stays `false`, so an
+   * agent that asks anyway is one that reads outside what it was given (`~/.claude/…`), and this is the
+   * place that turns that into a question instead of a silent "failed".
+   */
+  readTextFile?(request: ReadTextFileRequest): Promise<string | null> | string | null;
   /** Advisory only — lotsman never refuses a request because of it. */
   describe?(request: CreateElicitationRequest): Promise<string | null> | string | null;
 }

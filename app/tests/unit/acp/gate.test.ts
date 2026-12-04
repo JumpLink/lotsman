@@ -154,6 +154,47 @@ export default async () => {
       expect(refusal?.error.code).toBe(ERROR_CODES.METHOD_NOT_FOUND);
     });
 
+    await it('a gate that serves reads answers with the text; null, a throw and a missing gate method refuse', async () => {
+      const run = async (readTextFile?: () => Promise<string | null>) => {
+        const fixture = new FixtureAgent({ requestFileSystem: 'read' });
+        const { transport, sentLines } = loggingTransport(fixture.transport);
+        const client = new AcpClient({
+          transport,
+          gate: { permission: denyAll, ...(readTextFile ? { readTextFile } : {}) },
+        });
+        await client.initialize();
+        const { sessionId } = await client.newSession({ cwd: '/tmp', mcpServers: [] });
+        await client.prompt({ sessionId, prompt: [{ type: 'text', text: 'hi' }] });
+        return sentLines
+          .map((line) => JSON.parse(line))
+          .find((m) => 'error' in m || m.result?.content !== undefined);
+      };
+      expect((await run(async () => 'file text'))?.result).toStrictEqual({ content: 'file text' });
+      expect((await run(async () => null))?.error.code).toBe(ERROR_CODES.METHOD_NOT_FOUND);
+      expect(
+        (
+          await run(async () => {
+            throw new Error('boom');
+          })
+        )?.error.code,
+      ).toBe(ERROR_CODES.METHOD_NOT_FOUND);
+      expect((await run())?.error.code).toBe(ERROR_CODES.METHOD_NOT_FOUND);
+    });
+
+    await it('a gate that serves reads still never serves a write', async () => {
+      const fixture = new FixtureAgent({ requestFileSystem: 'write' });
+      const { transport, sentLines } = loggingTransport(fixture.transport);
+      const client = new AcpClient({
+        transport,
+        gate: { permission: denyAll, readTextFile: async () => 'x' },
+      });
+      await client.initialize();
+      const { sessionId } = await client.newSession({ cwd: '/tmp', mcpServers: [] });
+      await client.prompt({ sessionId, prompt: [{ type: 'text', text: 'hi' }] });
+      const refusal = sentLines.map((line) => JSON.parse(line)).find((m) => 'error' in m);
+      expect(refusal?.error.code).toBe(ERROR_CODES.METHOD_NOT_FOUND);
+    });
+
     await it('FileSystemRefusedError names the path in its message', async () => {
       const error = new FileSystemRefusedError('/etc/shadow');
       expect(error.name).toBe('FileSystemRefusedError');

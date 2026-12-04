@@ -451,8 +451,9 @@ async function runTurn(id, sessionId, prompt) {
  *
  * Two `Read File` calls are announced as `pending` and asked about **at the same time** — the agent does
  * not wait for the first answer — and each ends `completed` when allowed and `failed` otherwise. A
- * third read goes through `fs/read_text_file`, which lotsman refuses by design (guardrail 3); the agent
- * reports that one `failed` too. A call nobody answered stays `pending`, which is the state a person
+ * third read goes through `fs/read_text_file` (the file `LOTSMAN_STANDIN_READ_FILE` names, else the
+ * memory path): a path that does not exist, or is inside the working folder, is refused (guardrail 3),
+ * and the agent reports that one `failed`; an existing file outside it becomes a question. A call nobody answered stays `pending`, which is the state a person
  * must be able to see the reason for.
  */
 async function readOutsideCwd(sessionId) {
@@ -491,7 +492,9 @@ async function readOutsideCwd(sessionId) {
     status: 'pending',
     locations: [{ path: memory }],
   });
-  const refused = await requestClient('fs/read_text_file', { sessionId, path: memory });
+  const target = process.env.LOTSMAN_STANDIN_READ_FILE || memory;
+  const refused = await requestClient('fs/read_text_file', { sessionId, path: target });
+  process.stderr.write(`stand-in: fs/read_text_file ${refused === null ? 'refused' : 'served'}\n`);
   notify(sessionId, {
     sessionUpdate: 'tool_call_update',
     toolCallId: third,
