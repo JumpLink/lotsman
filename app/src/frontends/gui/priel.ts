@@ -18,7 +18,7 @@
  */
 
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import type Gtk from '@girs/gtk-4.0';
 
@@ -117,18 +117,19 @@ export interface PrielDeps {
  * namespaces, but their API is only reached here.
  */
 async function prepareReal(location: PrielLocation): Promise<void> {
-  const girepository = gi('GIRepository', '2.0');
-  const gmodule = gi('GModule');
+  const girepository = gi('GIRepository');
+  // GJS 1.90 loads GIRepository 3.0, where the paths are set on the default repository; 2.0 has
+  // statics. Both are handled and the version is never pinned here. The library path is what lets
+  // the typelib's `dlopen("libpriel-0.so.0")` find a user-prefix library.
+  type Paths = { prepend_search_path(d: string): void; prepend_library_path(d: string): void };
   const GIRepository = (await import(girepository)).default as {
-    Repository: { prepend_search_path(directory: string): void };
+    Repository: Paths & { dup_default?: () => Paths };
   };
-  GIRepository.Repository.prepend_search_path(location.typelibDir);
-  const GModule = (await import(gmodule)).default as {
-    Module: { open(path: string, flags: number): unknown };
-    ModuleFlags: { LAZY: number };
-  };
-  // Kept referenced for the process lifetime by the module cache of GModule itself.
-  GModule.Module.open(location.library, GModule.ModuleFlags.LAZY);
+  const repository = GIRepository.Repository;
+  const target =
+    typeof repository.prepend_search_path === 'function' ? repository : repository.dup_default!();
+  target.prepend_search_path(location.typelibDir);
+  target.prepend_library_path(dirname(location.library));
 }
 
 function realDeps(): PrielDeps {
