@@ -274,6 +274,9 @@ A real engine here would talk out loud on the machine running the suite. What th
 the flag unset must build **no engine at all**, because an engine that merely exists and says nothing
 would show the toggle in a window that cannot speak.
 
+`LOTSMAN_APP_SPEECH_VOICE=download` gives the stand-in a fake 67 MB voice download (first-use dialog and
+progress, nothing fetched); `=unavailable` shows the toggle insensitive with its reason.
+
 ```sh
 # a streamed answer, read sentence by sentence into the log — synthetic store, pinned cwd
 mkdir -p /tmp/x/project

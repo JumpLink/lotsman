@@ -72,6 +72,8 @@ export interface Settings {
   readonly lastCwd?: string;
   /** How a new chat answers permission questions: the last choice, never a per-session grant. Absent: `manual`. */
   readonly permissionMode?: PermissionMode;
+  /** Whether the agent's answers are read aloud (ADR 0010 stage 1). Absent: off. */
+  readonly readAloud?: boolean;
 }
 
 export const SETTINGS_VERSION = 1;
@@ -130,7 +132,8 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'channel' &&
       key !== 'ownMcp' &&
       key !== 'lastCwd' &&
-      key !== 'permissionMode'
+      key !== 'permissionMode' &&
+      key !== 'readAloud'
     )
       return { problem: unknownField('', key), kind };
   }
@@ -148,6 +151,9 @@ export function parseSettings(raw: string): ParsedSettings {
   const lastCwd = value['lastCwd'];
   if (lastCwd !== undefined && (typeof lastCwd !== 'string' || !lastCwd.startsWith('/')))
     return { problem: '"lastCwd" must be an absolute path', kind };
+  const readAloud = value['readAloud'];
+  if (readAloud !== undefined && typeof readAloud !== 'boolean')
+    return { problem: '"readAloud" must be true or false', kind };
   const rawMode = value['permissionMode'];
   const permissionMode = parsePermissionMode(rawMode);
   if (rawMode !== undefined && permissionMode === null)
@@ -160,6 +166,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(ownMcp !== undefined ? { ownMcp } : {}),
       ...(typeof lastCwd === 'string' ? { lastCwd } : {}),
       ...(permissionMode ? { permissionMode } : {}),
+      ...(readAloud !== undefined ? { readAloud } : {}),
     },
   });
   const agent = value['agent'];
@@ -401,6 +408,10 @@ export function withAgent(settings: Settings, agent: AgentChoice | null): Settin
 
 export function withPermissionMode(settings: Settings, permissionMode: PermissionMode): Settings {
   return { ...settings, permissionMode };
+}
+
+export function withReadAloud(settings: Settings, readAloud: boolean): Settings {
+  return { ...settings, readAloud };
 }
 
 export function withLastCwd(settings: Settings, lastCwd: string): Settings {

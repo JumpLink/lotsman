@@ -103,7 +103,9 @@ automatic choice that never overrides the person, and no probe on battery.
 This replaces steps 5–7 of 0009's order of work.
 
 1. **Stage 1 in the widget**, against a fake `speechSynthesis`: the toggle, sentence-by-sentence
-   speaking, stop on Esc or a new prompt, German strings. The app follows after the gjsify release.
+   speaking, stop on Esc or a new prompt, German strings. The app follows after the gjsify release. *Status: the widget and the app side are wired* — persisted
+   toggle, first-use download dialog with cancelable progress, insensitive toggle with a reason, lazy
+   `@gjsify/speech-synthesis`, path/URL/inline-code filtering.
 2. **Re-measure** the latencies on an idle machine, with `--audio-ctx` for whisper.cpp on the CPU,
    plus ten real recordings.
 3. **gjsify**: ADR and packages for `SpeechRecognition` with the measured engines, VAD, and the
