@@ -32,7 +32,6 @@ export class VoiceDialogs {
       const dialog = new Adw.AlertDialog({
         heading: notice.heading,
         body: notice.body,
-        cssClasses: ['lotsman-voice-dialog'],
       });
       dialog.add_response(CANCEL, notice.cancel);
       dialog.add_response(DOWNLOAD, notice.accept);
@@ -67,7 +66,6 @@ export class VoiceDialogs {
           heading: voiceDownloadingHeading(),
           body: voiceProgressText({ done: 0, total: null }),
           extraChild: progress,
-          cssClasses: ['lotsman-voice-dialog'],
         });
         alert.add_response(CANCEL, _('Cancel'));
         alert.set_close_response(CANCEL);
