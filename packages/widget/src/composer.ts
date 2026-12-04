@@ -154,7 +154,7 @@ export class Composer {
       hexpand: true,
       marginStart: 12,
       marginEnd: 12,
-      marginBottom: 6,
+      marginBottom: 12,
     });
     settings.append(options.config);
 
