@@ -33,3 +33,4 @@ sessions.json
 # Editor / OS
 .DS_Store
 *.log
+/.priel-types/
