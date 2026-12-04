@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-04 16:43+0100\n"
+"POT-Creation-Date: 2026-12-04 18:02+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -632,7 +632,7 @@ msgstr "Aufgabe „{id}“ hat keinen Parameter „{name}“"
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr "Aufgabe „{id}“ braucht den Parameter „{name}“"
 
-#: packages/core/src/transcript-items.ts:359
+#: packages/core/src/transcript-items.ts:376
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] "Gedanke"
@@ -717,6 +717,10 @@ msgstr "Die Antworten des Agenten vorlesen."
 #: packages/widget/src/composer.ts:51
 msgid "Ask the agent…"
 msgstr "Den Agenten fragen…"
+
+#: packages/widget/src/config-row.ts:270
+msgid "MCP: {name}"
+msgstr "MCP: {name}"
 
 #: packages/widget/src/confirmation-card.ts:62
 msgid "No"
@@ -1074,7 +1078,7 @@ msgstr "Läuft"
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
-#: packages/widget/src/transcript-view.ts:784
+#: packages/widget/src/transcript-view.ts:792
 msgid "Tool call"
 msgstr "Werkzeugaufruf"
 
