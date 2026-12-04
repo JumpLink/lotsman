@@ -221,19 +221,49 @@ export default async () => {
   await describe('lotsman mcp: the entry a session gets', async () => {
     const present = () => true;
 
-    await it('runs a bundle with the interpreter and a launcher by itself', async () => {
+    const bundleOnly = (path: string) => path.endsWith('.mjs');
+
+    await it('runs a bundle with gjs as a module (-m), with node as a plain file', async () => {
       expect(
         ownMcpServer({
           argv: ['gjs', '/x/dist/lotsman.gjs.mjs', 'start'],
           execPath: '/usr/bin/gjs',
-          exists: present,
+          exists: bundleOnly,
         }),
       ).toStrictEqual({
         name: 'lotsman',
         command: '/usr/bin/gjs',
-        args: ['/x/dist/lotsman.gjs.mjs', 'mcp'],
+        args: ['-m', '/x/dist/lotsman.gjs.mjs', 'mcp'],
         env: [],
       });
+      expect(
+        ownMcpServer({
+          argv: ['node', '/x/dist/lotsman.gjs.mjs'],
+          execPath: '/usr/bin/node',
+          exists: bundleOnly,
+        })?.args,
+      ).toStrictEqual(['/x/dist/lotsman.gjs.mjs', 'mcp']);
+      expect(
+        ownMcpServer({
+          argv: ['gjs', '/x/dist/lotsman.gjs.mjs'],
+          execPath: '/usr/bin/gjs-console',
+          exists: bundleOnly,
+        })?.args,
+      ).toStrictEqual(['-m', '/x/dist/lotsman.gjs.mjs', 'mcp']);
+    });
+
+    await it('prefers the installed launcher beside a deb-layout bundle', async () => {
+      const bundle = '/usr/lib/lotsman-app/lotsman.gjs.mjs';
+      expect(
+        ownMcpServer({
+          argv: ['gjs', '/usr/lib/lotsman-app/lotsman-app.gjs.mjs'],
+          execPath: '/usr/bin/gjs',
+          exists: (path) => path === bundle || path === '/usr/bin/lotsman',
+        }),
+      ).toStrictEqual({ name: 'lotsman', command: '/usr/bin/lotsman', args: ['mcp'], env: [] });
+    });
+
+    await it('runs a launcher by itself', async () => {
       expect(
         ownMcpServer({ argv: ['gjs', '/app/bin/lotsman'], execPath: '/usr/bin/gjs', exists: present }),
       ).toStrictEqual({ name: 'lotsman', command: '/app/bin/lotsman', args: ['mcp'], env: [] });

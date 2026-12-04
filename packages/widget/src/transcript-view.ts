@@ -9,7 +9,9 @@
  * goes in the **constructor**: the parse happens on assignment, so a later `set_use_markup(false)` is
  * too late (measured, and `css.ts` carries the same warning about a different property). Every label
  * in this file is built by the one function that does it, which is why there is no second place to
- * forget.
+ * forget. **The one exception is the agent's answer**, whose label is Pango markup from
+ * `markdownToPango`: it escapes every agent byte before it adds a tag of its own, so the rule's
+ * point (agent text is never parsed as markup) still holds.
  *
  * **The disclosure is a `Gtk.Expander`, and it is that because of a measurement, not a preference.**
  * The first version built the same line by hand — a flat `Gtk.Button` plus a `Gtk.Revealer` — which
@@ -51,6 +53,7 @@ import Pango from '@girs/pango-1.0';
 import type { TranscriptEntry } from '@lotsman/session';
 
 import {
+  markdownToPango,
   CONFIRMATION_HOST_TYPE,
   confirmationForCard,
   type Confirmation,
@@ -636,7 +639,7 @@ function buildItem(
       return row.title === '' ? buildToolStatus(row.status) : buildToolCard(row);
     }
     case 'system':
-      return buildNote(item.text);
+      return buildNote(item.text, item.tone);
     case 'host': {
       if (item.type === CONFIRMATION_HOST_TYPE) {
         const confirmation = confirmationForCard(item.data, item.at, book);
@@ -700,7 +703,12 @@ function buildBubble(text: string, align: Gtk.Align, speaker: string): Gtk.Widge
 function buildAgentMessage(text: string, at: string, agentName: string): Gtk.Widget {
   const time = GLib.DateTime.new_from_iso8601(at, null)?.to_local()?.format('%R') ?? null;
   const caption = [agentName, time].filter((part): part is string => !!part).join(' · ');
-  const body = buildLabel({ text, xalign: 0, cssClasses: [CSS.agentText, CSS.transcriptText] });
+  const body = buildLabel({
+    text: markdownToPango(text),
+    markup: true,
+    xalign: 0,
+    cssClasses: [CSS.agentText, CSS.transcriptText],
+  });
   if (caption === '') return body;
   const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4 });
   column.append(
@@ -802,8 +810,15 @@ function buildTonePill(status: NonNullable<ToolLine['status']>): Gtk.Label {
  * A centred system note. Quiet, because it is not a speaker: a mode change is the conversation's own
  * bookkeeping and must not outrank the messages around it.
  */
-function buildNote(text: string): Gtk.Widget {
-  return buildLabel({ text, xalign: 0.5, align: Gtk.Align.CENTER, cssClasses: [CSS.note] });
+function buildNote(text: string, tone: 'error' | null = null): Gtk.Widget {
+  // An error is the one note that must be read, so it drops the dimming and takes Adwaita's own
+  // `error` text colour, which the theme keeps readable on light and dark.
+  return buildLabel({
+    text,
+    xalign: 0.5,
+    align: Gtk.Align.CENTER,
+    cssClasses: tone === 'error' ? [CSS.note, CSS.noteError, 'error'] : [CSS.note],
+  });
 }
 
 /**
@@ -868,6 +883,8 @@ interface LabelSpec {
   readonly text: string;
   /** Text alignment inside the label's own width. 0 hugs the start, 0.5 centres. */
   readonly xalign: number;
+  /** The text is Pango markup built by `markdownToPango`, which escaped every agent byte first. */
+  readonly markup?: boolean;
   readonly cssClasses: readonly string[];
   /** Where the label sits in the column. Defaults to filling it — a bubble overrides it. */
   readonly align?: Gtk.Align;
@@ -886,7 +903,7 @@ interface LabelSpec {
 function buildLabel(spec: LabelSpec): Gtk.Label {
   return new Gtk.Label({
     label: spec.text,
-    useMarkup: false,
+    useMarkup: spec.markup === true,
     wrap: true,
     selectable: true,
     xalign: spec.xalign,

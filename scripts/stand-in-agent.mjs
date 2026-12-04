@@ -39,6 +39,7 @@
  * | `LOTSMAN_STANDIN_CONFIG_PUSH`    | `1`     | Push `config_option_update` after a *model* change, as `opencode` does.    |
  * | `LOTSMAN_STANDIN_CONFIG_FREE`    | unset   | Put a free model (`opencode/big-pickle`) first and in use — the warning.   |
  * | `LOTSMAN_STANDIN_USAGE`          | unset   | Push a `usage_update` after the answer, cost and all.                     |
+ * | `LOTSMAN_STANDIN_RICH`           | unset   | Config row of three selects and two switches, an empty and three costed `usage_update`s, and an answer with markdown. |
  * | `LOTSMAN_STANDIN_AUTH`           | unset   | Refuse `session/load` with `-32000` — trap 1, the auth dialog.        |
  * | `LOTSMAN_STANDIN_PROMPT_AUTH`    | unset   | Refuse `session/prompt` with the same `-32000` — issue #2, the model dialog. |
  * | `LOTSMAN_STANDIN_NO_RESUME`      | unset   | Offer neither `loadSession` nor `resume` — trap 2, the refusal dialog. |
@@ -79,6 +80,9 @@ const CONFIG_REFUSE = flag('LOTSMAN_STANDIN_CONFIG_REFUSE');
 const CONFIG_PUSH = flag('LOTSMAN_STANDIN_CONFIG_PUSH', true);
 const CONFIG_FREE = flag('LOTSMAN_STANDIN_CONFIG_FREE');
 const USAGE = flag('LOTSMAN_STANDIN_USAGE');
+// A phone-sized agent: claude-agent-acp's shape — three selects and two switches — and an answer with
+// markdown, so the surface's compact config row and its markdown rendering can be looked at.
+const RICH = flag('LOTSMAN_STANDIN_RICH');
 const AUTH = flag('LOTSMAN_STANDIN_AUTH');
 const PROMPT_AUTH = flag('LOTSMAN_STANDIN_PROMPT_AUTH');
 const NO_RESUME = flag('LOTSMAN_STANDIN_NO_RESUME');
@@ -153,6 +157,13 @@ const ANSWER = [
   'It answers without a model, without a network and without a quota, ',
   'so the window can be looked at as often as the surface changes. ',
   'Everything it says is fixed text — which is the point: two runs produce two comparable screenshots.',
+];
+
+const RICH_ANSWER = [
+  '> **MCP server "lotsman" failed to start:** Its tools are unavailable.\n\n',
+  'This is *the stand-in*, with `inline code`, a [link](https://example.org) and a list:\n\n',
+  '- first item\n- second item with **bold**\n\n',
+  '```\nlet a = b < c && d;\n```',
 ];
 
 /** The notifications a client sends without an id, so an unknown one is not answered as a request. */
@@ -355,7 +366,8 @@ async function runTurn(id, sessionId, prompt) {
       });
     }
 
-    const script = [...OPENING, ...ANSWER.slice(0, Math.max(1, CHUNKS)).map((text) => ({ text }))];
+    const answer = RICH ? RICH_ANSWER : ANSWER.slice(0, Math.max(1, CHUNKS));
+    const script = [...OPENING, ...answer.map((text) => ({ text }))];
     for (const [index, step] of script.entries()) {
       await pause(DELAY_MS);
       if (token.cancelled) break;
@@ -385,6 +397,18 @@ async function runTurn(id, sessionId, prompt) {
       // Stop and a screenshot of a running turn reachable without racing a model.
       await new Promise((resolve) => {
         token.released = resolve;
+      });
+    }
+
+    if (RICH && !token.cancelled) {
+      // Several updates in one turn, the first with nothing in it: what claude-agent-acp sends.
+      notify(sessionId, { sessionUpdate: 'usage_update' });
+      notify(sessionId, { sessionUpdate: 'usage_update', inputTokens: 900, outputTokens: 100 });
+      notify(sessionId, {
+        sessionUpdate: 'usage_update',
+        inputTokens: 1204,
+        outputTokens: 268,
+        cost: { amount: 0.0679, currency: 'USD' },
       });
     }
 
@@ -438,6 +462,7 @@ function updateFor(step) {
  * search field exists for.
  */
 function buildConfigOptions() {
+  if (RICH) return richConfigOptions();
   const models = Array.from({ length: Math.max(1, CONFIG_MODELS) }, (_, index) => ({
     value: `openrouter/vendor/model-${String(index).padStart(3, '0')}`,
     name: `model-${String(index).padStart(3, '0')}`,
@@ -614,4 +639,32 @@ function flag(key, fallback = false) {
   const raw = process.env[key];
   if (raw === undefined || raw.trim() === '') return fallback;
   return raw !== '0' && raw.toLowerCase() !== 'false';
+}
+
+/** claude-agent-acp's row: three selects, two switches. Names as that agent sends them. */
+function richConfigOptions() {
+  const select = (id, name, category, current, values) => ({
+    id,
+    name,
+    category,
+    type: 'select',
+    currentValue: current,
+    options: values.map(([value, label]) => ({ value, name: label })),
+  });
+  return [
+    select('model', 'Model', 'model', 'default', [
+      ['default', 'Default (recommended)'],
+      ['opus', 'Opus'],
+    ]),
+    select('effort', 'Effort', 'thought_level', 'default', [
+      ['default', 'Default'],
+      ['high', 'High'],
+    ]),
+    select('mode', 'Mode', 'mode', 'auto', [
+      ['auto', 'Auto'],
+      ['plan', 'Plan'],
+    ]),
+    { id: 'ultracode', name: 'Ultracode', type: 'boolean', currentValue: false },
+    { id: 'fast', name: 'Fast mode', type: 'boolean', currentValue: false },
+  ];
 }

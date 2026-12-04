@@ -23,6 +23,7 @@ import freeModels from './unit/core/free-models.test.ts';
 import modelPolicy from './unit/core/model-policy.test.ts';
 import job from './unit/core/job.test.ts';
 import usage from './unit/core/usage.test.ts';
+import markdown from './unit/core/markdown.test.ts';
 import policy from './unit/core/policy.test.ts';
 import interrupt from './unit/core/interrupt.test.ts';
 import transcript from './unit/core/transcript.test.ts';
@@ -115,6 +116,7 @@ run({
   modelPolicy,
   job,
   usage,
+  markdown,
   policy,
   interrupt,
   transcript,
