@@ -138,19 +138,24 @@ export const WIDGET_CSS = `
   opacity: 0.72;
 }
 
-/* The config row's control. Nothing visual either — this is a marker,
-   so the row's dropdowns can be found by class rather than by walking the tree. It exists because a
-   probe (and a screenshot script) has to be able to name "the dropdowns of the config row" without
-   knowing how the box below them was assembled. */
-.lotsman-config-control {
-  font-size: 0.9em;
-}
-.lotsman-config-name {
-  font-size: 0.75em;
-  margin-left: 12px;
-}
-.lotsman-config-scroller {
+/* The two flat text buttons under the entry: the model and its effort, the permission mode. They are
+   text and nothing else, one step under the body size and dimmed, so the row reads as the entry's
+   footnote and not as a toolbar. \`opacity\` rather than a colour, so it composites over the card. The
+   second label (the effort) is dimmer again. */
+.lotsman-menu-button {
+  padding: 2px 8px;
   min-height: 0;
+  font-size: 0.9em;
+  opacity: 0.8;
+}
+.lotsman-icon-button {
+  padding: 4px 8px;
+  min-height: 0;
+  min-width: 0;
+  opacity: 0.8;
+}
+.lotsman-menu-detail {
+  opacity: 0.65;
 }
 
 /* A short status or kind word in a capsule (tool status on a transcript card, tool kind in the approval
@@ -190,9 +195,9 @@ export const WIDGET_CSS = `
    \`.lotsman-bubble\` belongs to the two surfaces that are a whole message
    tall. Writing the theme's number out here would be a second opinion that drifts from it.
 
-   The padding is one step under the bubble's 10/14, which puts this window's insets on one scale. */
+   One line, so the padding is a step tighter again: 6/10. */
 .lotsman-tool-card {
-  padding: 10px 12px;
+  padding: 6px 10px;
   box-shadow: none;
   background-color: alpha(@window_fg_color, 0.05);
 }
@@ -238,11 +243,11 @@ export const WIDGET_CSS = `
 }
 
 /* A tool line that carries only a status. It gets no card — there is nothing on it to name — so the
-   inset lives here instead: the same 12 px the cards around it pad with, which is what puts its icon
+   inset lives here instead: the same 10 px the cards around it pad with, which is what puts its icon
    in their icon column. Without it the row hangs to the left of everything it belongs to, which is
    what made the lone "Done" read as orphaned rather than as the end of the call above it. */
 .lotsman-tool-status {
-  padding: 2px 12px;
+  padding: 2px 10px;
 }
 `.trim();
 
@@ -258,9 +263,9 @@ export const CSS = {
   noteError: 'lotsman-note-error',
   disclosureBody: 'lotsman-disclosure-body',
   thought: 'lotsman-thought',
-  configControl: 'lotsman-config-control',
-  configScroller: 'lotsman-config-scroller',
-  configName: 'lotsman-config-name',
+  menuButton: 'lotsman-menu-button',
+  iconButton: 'lotsman-icon-button',
+  menuDetail: 'lotsman-menu-detail',
   pill: 'lotsman-pill',
   toolCard: 'lotsman-tool-card',
   toolTitle: 'lotsman-tool-title',

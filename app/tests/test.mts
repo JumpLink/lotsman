@@ -16,6 +16,7 @@ import sessionStore from './unit/session/store.test.ts';
 
 import auth from './unit/core/auth.test.ts';
 import config from './unit/core/config.test.ts';
+import composerMenu from './unit/core/composer-menu.test.ts';
 import configRow from './unit/core/config-row.test.ts';
 import mcpToggles from './unit/core/mcp-toggles.test.ts';
 import failure from './unit/core/failure.test.ts';
@@ -110,6 +111,7 @@ run({
   sessionStore,
   auth,
   config,
+  composerMenu,
   configRow,
   failure,
   freeModels,

@@ -27,6 +27,26 @@ msgstr ""
 "dokumentierte Weg für Werkzeuge auf dem Agent SDK). lotsman übernimmt nie "
 "eine Claude-Anmeldung."
 
+#: packages/core/src/composer-menu.ts:77
+msgid "Options"
+msgstr "Optionen"
+
+#: packages/core/src/composer-menu.ts:89
+msgid "Lotsman tools"
+msgstr "Lotsman-Werkzeuge"
+
+#: packages/core/src/composer-menu.ts:89
+msgid "Tools: {name}"
+msgstr "Werkzeuge: {name}"
+
+#: packages/core/src/composer-menu.ts:90
+msgid "Lets the agent use them in this chat."
+msgstr "Der Agent darf sie in diesem Chat nutzen."
+
+#: packages/core/src/composer-menu.ts:103
+msgid "Effort"
+msgstr "Aufwand"
+
 #: packages/core/src/composer-state.ts:100
 msgid ""
 "No agent is attached to this window yet, so there is nothing to send to."
@@ -632,7 +652,7 @@ msgstr "Aufgabe „{id}“ hat keinen Parameter „{name}“"
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr "Aufgabe „{id}“ braucht den Parameter „{name}“"
 
-#: packages/core/src/transcript-items.ts:376
+#: packages/core/src/transcript-items.ts:392
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] "Gedanke"
@@ -694,33 +714,37 @@ msgstr "Agent für diesen Chat"
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/composer.ts:46
+#: packages/widget/src/composer.ts:48
 msgid "Speak"
 msgstr "Sprechen"
 
-#: packages/widget/src/composer.ts:47
+#: packages/widget/src/composer.ts:49
 msgid "Send"
 msgstr "Senden"
 
-#: packages/widget/src/composer.ts:48
+#: packages/widget/src/composer.ts:50
 msgid "Stop"
 msgstr "Stopp"
 
-#: packages/widget/src/composer.ts:49
+#: packages/widget/src/composer.ts:51
 msgid "Conversation"
 msgstr "Gespräch"
 
-#: packages/widget/src/composer.ts:50
+#: packages/widget/src/composer.ts:52
 msgid "Read the agent's answers aloud."
 msgstr "Die Antworten des Agenten vorlesen."
 
-#: packages/widget/src/composer.ts:51
+#: packages/widget/src/composer.ts:53
 msgid "Ask the agent…"
 msgstr "Den Agenten fragen…"
 
-#: packages/widget/src/config-row.ts:270
-msgid "MCP: {name}"
-msgstr "MCP: {name}"
+#: packages/widget/src/config-row.ts:187 packages/widget/src/config-row.ts:213
+msgid "More options"
+msgstr "Weitere Optionen"
+
+#: packages/widget/src/config-row.ts:241
+msgid "Search"
+msgstr "Suchen"
 
 #: packages/widget/src/confirmation-card.ts:62
 msgid "No"
@@ -1078,7 +1102,7 @@ msgstr "Läuft"
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
-#: packages/widget/src/transcript-view.ts:792
+#: packages/widget/src/transcript-view.ts:831
 msgid "Tool call"
 msgstr "Werkzeugaufruf"
 

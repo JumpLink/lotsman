@@ -550,14 +550,16 @@ function setConfigOption(sessionId, params, id) {
     return replyError(id, -326_02, `this agent refuses every configuration change: ${params.configId}`);
   }
   const configId = String(params.configId ?? '');
-  const value = params.value;
-  if (typeof value !== 'string') {
-    return replyError(id, -326_02, 'this agent takes a value id, not a tagged value');
-  }
   if (configOptions === null) configOptions = buildConfigOptions();
   const index = configOptions.findIndex((option) => option.id === configId);
   if (index === -1) return replyError(id, -326_02, `no such config option: ${configId}`);
   const option = configOptions[index];
+  // A boolean option arrives tagged (`{type:'boolean', value}`), a select as the bare value id.
+  const value =
+    option.type === 'boolean' && typeof params.value === 'object' ? params.value?.value : params.value;
+  if (typeof value !== (option.type === 'boolean' ? 'boolean' : 'string')) {
+    return replyError(id, -326_02, `this option does not take that kind of value: ${configId}`);
+  }
   if (option.type === 'select' && !option.options.some((entry) => entry.value === value)) {
     return replyError(id, -326_02, `that value is not one of the offered ones: ${value}`);
   }
@@ -649,22 +651,37 @@ function richConfigOptions() {
     category,
     type: 'select',
     currentValue: current,
-    options: values.map(([value, label]) => ({ value, name: label })),
+    options: values.map(([value, label, description]) => ({
+      value,
+      name: label,
+      ...(description ? { description } : {}),
+    })),
   });
+  // Shaped like claude-agent-acp's: the model with a sentence each, the effort, the agent's own mode.
   return [
-    select('model', 'Model', 'model', 'default', [
-      ['default', 'Default (recommended)'],
-      ['opus', 'Opus'],
+    select('model', 'Model', 'model', 'opus-4-8', [
+      ['opus-4-8', 'Opus 4.8', 'Most capable, for complex work'],
+      ['sonnet-4-6', 'Sonnet 4.6', 'Balanced, for everyday tasks'],
+      ['haiku-4-5', 'Haiku 4.5', 'Fastest, for quick answers'],
     ]),
-    select('effort', 'Effort', 'thought_level', 'default', [
-      ['default', 'Default'],
-      ['high', 'High'],
+    select('effort', 'Effort', 'thought_level', 'medium', [
+      ['low', 'Low', 'Quick, little thinking'],
+      ['medium', 'Medium', 'Balanced'],
+      ['high', 'High', 'Thinks longer before it answers'],
+      ['xhigh', 'Extra high', 'Maximum thinking'],
     ]),
-    select('mode', 'Mode', 'mode', 'auto', [
-      ['auto', 'Auto'],
-      ['plan', 'Plan'],
+    select('mode', 'Agent mode', 'mode', 'default', [
+      ['default', 'Default', 'Asks before it changes anything'],
+      ['acceptEdits', 'Accept edits', 'Edits files without asking'],
+      ['plan', 'Plan', 'Plans only, changes nothing'],
     ]),
-    { id: 'ultracode', name: 'Ultracode', type: 'boolean', currentValue: false },
+    {
+      id: 'ultracode',
+      name: 'Ultracode',
+      description: 'Longer, deeper code runs',
+      type: 'boolean',
+      currentValue: false,
+    },
     { id: 'fast', name: 'Fast mode', type: 'boolean', currentValue: false },
   ];
 }

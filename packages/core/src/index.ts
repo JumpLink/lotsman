@@ -468,6 +468,15 @@ export {
   type ConfigSelection,
 } from './config-row.ts';
 export {
+  composerMenu,
+  currentName,
+  EFFORT_CATEGORY,
+  NO_COMPOSER_MENU,
+  type ComposerMenu,
+  type ComposerMore,
+  type ComposerToolRow,
+} from './composer-menu.ts';
+export {
   NO_MCP_TOGGLES,
   activeMcpServers,
   mcpServerNames,

@@ -552,7 +552,7 @@ export class LotsmanChat extends Adw.Bin {
       // **The config row's widget, into the composer's own card.** `Adw.ToolbarView` has exactly one
       // bottom bar and that one belongs to the composer. The *row* is still this file's (`#config`,
       // its own clock); only its widget travels.
-      config: this.#config.widget,
+      config: this.#config,
       onSend: (text) => this.#onSend(text),
       // **Stop takes the dialog down with it, and names the reason before it does.** This widget
       // contributes only the ordering — `agent.stop()` settles the question itself.
@@ -1090,6 +1090,12 @@ export class LotsmanChat extends Adw.Bin {
     dialog.present(this);
   }
 
+  /** Open one page of the composer's menu without a pointer — `LOTSMAN_APP_MENU`. */
+  openComposerMenu(page: string): boolean {
+    if (page !== 'model' && page !== 'effort' && page !== 'more') return false;
+    return this.#config.openPage(page);
+  }
+
   /**
    * Open the model dropdown, for the failure dialog's "Choose another model".
    *
@@ -1104,7 +1110,7 @@ export class LotsmanChat extends Adw.Bin {
    * would not distinguish "worked" from "never ran".
    */
   openModelDropdown(): boolean {
-    const opened = this.#config.openModelDropdown();
+    const opened = this.#config.openModelMenu();
     console.log(`lotsman: the model dropdown is ${opened ? 'open' : 'not on the row — nothing to open'}`);
     return opened;
   }

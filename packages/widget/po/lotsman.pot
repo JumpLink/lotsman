@@ -25,6 +25,26 @@ msgid ""
 "on the Agent SDK). lotsman never handles a Claude login."
 msgstr ""
 
+#: packages/core/src/composer-menu.ts:77
+msgid "Options"
+msgstr ""
+
+#: packages/core/src/composer-menu.ts:89
+msgid "Lotsman tools"
+msgstr ""
+
+#: packages/core/src/composer-menu.ts:89
+msgid "Tools: {name}"
+msgstr ""
+
+#: packages/core/src/composer-menu.ts:90
+msgid "Lets the agent use them in this chat."
+msgstr ""
+
+#: packages/core/src/composer-menu.ts:103
+msgid "Effort"
+msgstr ""
+
 #: packages/core/src/composer-state.ts:100
 msgid ""
 "No agent is attached to this window yet, so there is nothing to send to."
@@ -554,7 +574,7 @@ msgstr ""
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr ""
 
-#: packages/core/src/transcript-items.ts:376
+#: packages/core/src/transcript-items.ts:392
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] ""
@@ -614,32 +634,36 @@ msgstr ""
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/composer.ts:46
+#: packages/widget/src/composer.ts:48
 msgid "Speak"
 msgstr ""
 
-#: packages/widget/src/composer.ts:47
+#: packages/widget/src/composer.ts:49
 msgid "Send"
 msgstr ""
 
-#: packages/widget/src/composer.ts:48
+#: packages/widget/src/composer.ts:50
 msgid "Stop"
 msgstr ""
 
-#: packages/widget/src/composer.ts:49
+#: packages/widget/src/composer.ts:51
 msgid "Conversation"
 msgstr ""
 
-#: packages/widget/src/composer.ts:50
+#: packages/widget/src/composer.ts:52
 msgid "Read the agent's answers aloud."
 msgstr ""
 
-#: packages/widget/src/composer.ts:51
+#: packages/widget/src/composer.ts:53
 msgid "Ask the agent…"
 msgstr ""
 
-#: packages/widget/src/config-row.ts:270
-msgid "MCP: {name}"
+#: packages/widget/src/config-row.ts:187 packages/widget/src/config-row.ts:213
+msgid "More options"
+msgstr ""
+
+#: packages/widget/src/config-row.ts:241
+msgid "Search"
 msgstr ""
 
 #: packages/widget/src/confirmation-card.ts:62
@@ -985,6 +1009,6 @@ msgstr ""
 msgid "Failed"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:792
+#: packages/widget/src/transcript-view.ts:831
 msgid "Tool call"
 msgstr ""

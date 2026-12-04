@@ -39,6 +39,18 @@ export function parseToolLine(summary: string): ToolLine {
   return { title: match[1]?.trim() ?? '', status };
 }
 
+/**
+ * `text` with the home directory written `~`. Only at a path boundary — `/home/ann` is not a prefix of
+ * `/home/anna` — and a no-op without a home, so a surface that does not know it draws the text as sent.
+ */
+export function shortenHome(text: string, home: string | null | undefined): string {
+  if (!home || home === '/') return text;
+  const root = home.replace(/\/+$/, '');
+  if (root === '') return text;
+  const escaped = root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return text.replace(new RegExp(`${escaped}(?=/|$|\\s)`, 'g'), '~');
+}
+
 /** Icon names checked against the Adwaita theme with `scripts/probes/icon-names.mjs`. */
 const ICONS: readonly (readonly [RegExp, string])[] = [
   [/^(read|open|cat|view)\b/i, 'document-open-symbolic'],

@@ -755,6 +755,16 @@ export class MainWindow extends Adw.ApplicationWindow {
         void this.#chat.stageConfigOption(spec.controlId, spec.value, hooks.prompt);
       }
     }
+    if (hooks.menu !== undefined) {
+      const page = hooks.menu;
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2500, () => {
+        const opened = this.#chat.openComposerMenu(page);
+        console.log(
+          `lotsman: LOTSMAN_APP_MENU=${page} — ${opened ? 'opened' : 'no such page for this agent'}`,
+        );
+        return GLib.SOURCE_REMOVE;
+      });
+    }
     if (hooks.permission === true) {
       // **A poll, not a straight call, and the wait is the point.** A real request — the stand-in
       // agent's own mid-turn question, or a real agent's — is the better thing to photograph, and it

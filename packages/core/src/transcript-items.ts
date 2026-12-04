@@ -219,6 +219,7 @@ interface Run {
 export function toTranscriptItems(entries: readonly TranscriptEntry[]): TranscriptItem[] {
   const runs: Run[] = [];
   const calls = new Map<string, ToolCallView>();
+  const rowOf = new Map<string, number>();
   for (const entry of entries) {
     // Folded before the blank test, so a line with nothing to read still contributes its state to
     // the next one that has.
@@ -241,6 +242,21 @@ export function toTranscriptItems(entries: readonly TranscriptEntry[]): Transcri
       } else last.chunks.push(chunk);
       continue;
     }
+    // **One call is one row.** `tool_call` and each `tool_call_update` are recorded as lines of
+    // their own; drawn one by one, the "pending" line of a finished call stays on screen beside its
+    // "completed" one, and a call whose update never came looks like a finished one. The row keeps
+    // the call's first position and shows its newest state.
+    const key =
+      call !== null && entry.toolCallId !== undefined
+        ? `${entry.sessionId ?? ''}\u0000${entry.toolCallId}`
+        : null;
+    const seen = key === null ? undefined : rowOf.get(key);
+    const first = seen === undefined ? undefined : runs[seen];
+    if (seen !== undefined && first) {
+      runs[seen] = { kind: 'tool', at: first.at, chunks: [chunk], entry, call };
+      continue;
+    }
+    if (key !== null) rowOf.set(key, runs.length);
     runs.push({
       kind: entry.kind,
       at: entry.at,

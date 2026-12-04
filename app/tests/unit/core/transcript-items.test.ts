@@ -343,9 +343,9 @@ export default async () => {
           mcp: [{ server: 'probe', tool: 'probe_echo', source: 'reported', status: 'completed' }],
         }),
       ]);
-      // Still one row per line: the fold is beside the rows, not instead of them.
-      expect(items.length).toBe(3);
-      const last = items[2];
+      // One row per call: its three lines are one row, at the first one's place, in the newest state.
+      expect(items.length).toBe(1);
+      const last = items[0];
       if (last?.kind !== 'tool') throw new Error('expected a tool item');
       expect(last.call).toStrictEqual({
         toolCallId: 'call_1',
@@ -355,11 +355,6 @@ export default async () => {
         rawInput: { code: 'tools.probe.probe_echo({})' },
         mcp: [{ server: 'probe', tool: 'probe_echo', source: 'reported', status: 'completed' }],
       });
-      // The first row's view is the state as of that row, not the final one.
-      const first = items[0];
-      if (first?.kind !== 'tool') throw new Error('expected a tool item');
-      expect(first.call?.status).toBe('pending');
-      expect(first.call?.mcp).toStrictEqual([]);
     });
 
     await it('lets a later "omitted" replace an earlier input', async () => {
@@ -367,7 +362,7 @@ export default async () => {
         line('write — pending', { title: 'write', rawInput: { a: 1 } }),
         line('write — completed', { status: 'completed', rawInputOmitted: true }),
       ]);
-      const last = items[1];
+      const last = items[0];
       if (last?.kind !== 'tool') throw new Error('expected a tool item');
       expect(last.call?.rawInput).toBe(undefined);
       expect(last.call?.rawInputOmitted).toBe(true);
@@ -390,6 +385,19 @@ export default async () => {
       ]);
       if (items[1]?.kind !== 'tool') throw new Error('expected a tool item');
       expect(items[1].call?.title).toBe(undefined);
+    });
+
+    await it('shows a call that never got its update as the one row it is, still pending', async () => {
+      const items = toTranscriptItems([
+        line('read a.ts — pending', { title: 'read a.ts', status: 'pending' }, 'call_1'),
+        line('read b.ts — pending', { title: 'read b.ts', status: 'pending' }, 'call_2'),
+        line('— completed', { status: 'completed' }, 'call_1'),
+      ]);
+      expect(items.length).toBe(2);
+      expect(items.map((item) => (item.kind === 'tool' ? item.call?.status : ''))).toStrictEqual([
+        'completed',
+        'pending',
+      ]);
     });
 
     await it('does not fold a line with no id into anything', async () => {
@@ -433,7 +441,7 @@ export default async () => {
       }).toThrow();
       expect(entries[0]?.tool?.rawInput).toStrictEqual({ a: { b: 1 } });
       expect(entries[0]?.tool?.mcp?.[0]?.tool).toBe('t');
-      const again = toTranscriptItems(entries)[1];
+      const again = toTranscriptItems(entries)[0];
       if (again?.kind !== 'tool') throw new Error('expected a tool item');
       expect(again.call?.rawInput).toStrictEqual({ a: { b: 1 } });
     });
@@ -443,7 +451,7 @@ export default async () => {
         tool({ mcp: [{ server: 's', tool: 't', source: 'reported', status: 'completed' }] }),
         tool({ mcp: [{ server: 's', tool: 't', source: 'code' }] }, LATER),
       ]);
-      const last = items[1];
+      const last = items[0];
       if (last?.kind !== 'tool') throw new Error('expected a tool item');
       expect(last.call?.mcp).toStrictEqual([
         { server: 's', tool: 't', source: 'reported', status: 'completed' },

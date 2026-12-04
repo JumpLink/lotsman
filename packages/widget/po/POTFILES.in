@@ -16,6 +16,7 @@ packages/core/src/agents/sandbox.ts
 packages/core/src/agents/server.ts
 packages/core/src/agents/stdio.ts
 packages/core/src/auth.ts
+packages/core/src/composer-menu.ts
 packages/core/src/composer-state.ts
 packages/core/src/config-row.ts
 packages/core/src/config.ts

@@ -29,6 +29,8 @@ import Gtk from '@girs/gtk-4.0';
 import { ComposerBar } from '@gjsify/adwaita-extended';
 
 import { _, composerView, dictationInsertion, type ComposerInput, type DictationView } from '@lotsman/core';
+import { CSS } from './css.ts';
+import type { ConfigRow } from './config-row.ts';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
 
 /**
@@ -96,7 +98,7 @@ export interface ComposerOptions {
    * (`window.ts`'s field comment). Passing the widget rather than the object is what keeps that true:
    * there is nothing here to call.
    */
-  readonly config: Gtk.Widget;
+  readonly config: ConfigRow;
 }
 
 export class Composer {
@@ -133,30 +135,30 @@ export class Composer {
 
     // Read-aloud and push to talk are slot buttons, and only when there is something to use.
     this.#readAloud = this.#onReadAloud ? this.#buildReadAloud() : null;
-    if (this.#readAloud) this.#bar.addEnd(this.#readAloud);
+    if (this.#readAloud) options.config.addStart(this.#readAloud);
     this.#dictation =
       options.onDictationPress && options.onDictationRelease
         ? this.#buildDictation(options.onDictationPress, options.onDictationRelease)
         : null;
-    if (this.#dictation) this.#bar.addEnd(this.#dictation);
+    if (this.#dictation) options.config.addStart(this.#dictation);
 
     // The bar lifts off the window's edges by margins, bottom larger than top: below it there is only
     // the window edge, above it the transcript's own margin. The bottom bar is `flat` (`chat.blp`).
     this.#bar.set_margin_top(6);
-    this.#bar.set_margin_bottom(12);
+    this.#bar.set_margin_bottom(2);
     this.#bar.set_margin_start(12);
     this.#bar.set_margin_end(12);
 
-    // **The agent's settings under the bar.** The wrapper is always visible: the config row hides
-    // itself whenever the agent offers no settings (`config-row.ts`), and the column must not shift.
+    // **The slim row under the bar.** Icon buttons on the left, the agent's menu buttons on the right
+    // (`config-row.ts`); the row hides itself when it has neither.
     const settings = new Gtk.Box({
       orientation: Gtk.Orientation.HORIZONTAL,
       hexpand: true,
       marginStart: 12,
       marginEnd: 12,
-      marginBottom: 12,
+      marginBottom: 8,
     });
-    settings.append(options.config);
+    settings.append(options.config.widget);
 
     const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
     column.append(this.#bar);
@@ -234,8 +236,8 @@ export class Composer {
   #buildDictation(onPress: () => void, onRelease: () => void): Gtk.Button {
     const button = new Gtk.Button({
       iconName: DICTATION_ICON,
-      valign: Gtk.Align.END,
-      cssClasses: ['circular', 'flat'],
+      valign: Gtk.Align.CENTER,
+      cssClasses: ['flat', CSS.iconButton],
     });
     button.update_property([Gtk.AccessibleProperty.LABEL], [dictationLabel()]);
     const gesture = new Gtk.GestureClick({ button: 1, propagationPhase: Gtk.PropagationPhase.CAPTURE });
@@ -253,9 +255,9 @@ export class Composer {
   #buildReadAloud(): Gtk.ToggleButton {
     const toggle = new Gtk.ToggleButton({
       iconName: READ_ALOUD_ICON,
-      valign: Gtk.Align.END,
+      valign: Gtk.Align.CENTER,
       tooltipText: readAloudTooltip(),
-      cssClasses: ['circular', 'flat'],
+      cssClasses: ['flat', CSS.iconButton],
     });
     toggle.update_property([Gtk.AccessibleProperty.LABEL], [readAloudLabel()]);
     toggle.connect('toggled', () => {
