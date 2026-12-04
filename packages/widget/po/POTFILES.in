@@ -43,6 +43,7 @@ packages/core/src/login/controller.ts
 packages/core/src/login/flow.ts
 packages/core/src/login/providers.ts
 packages/core/src/login/session.ts
+packages/core/src/markdown.ts
 packages/core/src/mcp-toggles.ts
 packages/core/src/messenger/channel.ts
 packages/core/src/messenger/confirm.ts

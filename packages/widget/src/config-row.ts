@@ -66,6 +66,8 @@ import {
   isConfigChange,
   modelControl,
   NO_MCP_TOGGLES,
+  _,
+  fmt,
   type ConfigRowControl,
   type ConfigRowSwitch,
   type ConfigRowView,
@@ -74,7 +76,7 @@ import {
 import { CSS } from './css.ts';
 
 /** Widest a dropdown asks to be; three of them and the Send button fit the content clamp on one line. */
-const CONFIG_CONTROL_WIDTH_PX = 160;
+const CONFIG_CONTROL_WIDTH_PX = 150;
 
 export interface ConfigRowOptions {
   /**
@@ -99,7 +101,8 @@ export class ConfigRow {
   readonly widget: Gtk.Widget;
 
   readonly #box: Gtk.Box;
-  readonly #flow: Gtk.FlowBox;
+  readonly #flow: Gtk.Box;
+  readonly #scroller: Gtk.ScrolledWindow;
   readonly #caption: Gtk.Label;
   readonly #onSelect: (controlId: string, value: string) => void;
   readonly #onSwitch: (controlId: string, on: boolean) => void;
@@ -150,20 +153,9 @@ export class ConfigRow {
       cssClasses: ['caption'],
     });
 
-    this.#flow = new Gtk.FlowBox({
-      // **One line while the controls fit, one control per line when they do not.** See the file header.
-      maxChildrenPerLine: 3,
-      // No selection: the row is a set of independent controls, and a highlight moving between them
-      // would read as "this one is chosen" — which is not a statement this row makes.
-      selectionMode: Gtk.SelectionMode.NONE,
-      rowSpacing: 6,
-      columnSpacing: 6,
-      // **START, or the three controls spread themselves across the card.** A `Gtk.FlowBox` gives
-      // every child in a line the same share of the width it was given, so at `FILL` the model sat at
-      // the card's left edge, the mode at its right, and the thought level exactly between them —
-      // three unrelated controls reading as a toolbar. `START` hands the box its *natural* width when
-      // the pane has it, which is the three packed together, and its available width when the pane
-      // does not — so the wrapping at the 360 px floor is unchanged (measured: two lines, then one).
+    this.#flow = new Gtk.Box({
+      orientation: Gtk.Orientation.HORIZONTAL,
+      spacing: 6,
       halign: Gtk.Align.START,
     });
 
@@ -178,7 +170,18 @@ export class ConfigRow {
       valign: Gtk.Align.CENTER,
       hexpand: true,
     });
-    this.#box.append(this.#flow);
+    // **One scrolling line, not a stack.** At 360 px five controls stacked took half the screen
+    // (docs/surface-rules.md: the phone floor is the design width). A horizontal scroller with the
+    // vertical policy NEVER keeps the row one control high at every width and lets the rest be swiped.
+    this.#scroller = new Gtk.ScrolledWindow({
+      hscrollbarPolicy: Gtk.PolicyType.AUTOMATIC,
+      vscrollbarPolicy: Gtk.PolicyType.NEVER,
+      propagateNaturalHeight: true,
+      hexpand: true,
+      child: this.#flow,
+    });
+    this.#scroller.add_css_class(CSS.configScroller);
+    this.#box.append(this.#scroller);
     this.#box.append(this.#caption);
     this.widget = this.#box;
   }
@@ -238,25 +241,22 @@ export class ConfigRow {
    * `useMarkup: false`, like every other label that can carry them.
    */
   #buildSwitch(entry: ConfigRowSwitch): Gtk.Widget {
-    const toggle = new Gtk.Switch({
+    // A toggle button named after the option: it is the same width as its name, which is what keeps
+    // two switches in the scrolling row, and "on" is the button's pressed state.
+    const button = new Gtk.ToggleButton({
+      label: entry.name,
       active: entry.on,
       sensitive: entry.selectable,
       valign: Gtk.Align.CENTER,
-    });
-    toggle.update_property([Gtk.AccessibleProperty.LABEL], [entry.name]);
-    toggle.connect('notify::active', () => {
-      if (this.#rendering || toggle.active === entry.on) return;
-      this.#onSwitch(entry.id, toggle.active);
-    });
-    const label = new Gtk.Label({ label: entry.name, useMarkup: false, ellipsize: 3, xalign: 0 });
-    const box = new Gtk.Box({
-      orientation: Gtk.Orientation.HORIZONTAL,
-      spacing: 6,
       tooltipText: entry.description === entry.name ? entry.name : `${entry.name} — ${entry.description}`,
+      cssClasses: ['pill', CSS.configControl],
     });
-    box.append(label);
-    box.append(toggle);
-    return box;
+    button.update_property([Gtk.AccessibleProperty.LABEL], [entry.name]);
+    button.connect('toggled', () => {
+      if (this.#rendering || button.active === entry.on) return;
+      this.#onSwitch(entry.id, button.active);
+    });
+    return button;
   }
 
   /**
@@ -266,12 +266,12 @@ export class ConfigRow {
    */
   #buildMcpToggle(entry: McpTogglesView['toggles'][number], selectable: boolean): Gtk.Widget {
     const button = new Gtk.ToggleButton({
-      label: entry.name,
+      label: fmt(_('MCP: {name}'), { name: entry.name }),
       active: entry.on,
       sensitive: selectable,
       tooltipText: entry.tooltip,
       valign: Gtk.Align.CENTER,
-      cssClasses: ['flat', CSS.configControl],
+      cssClasses: ['pill', CSS.configControl],
     });
     button.update_property([Gtk.AccessibleProperty.LABEL], [entry.label]);
     // A flat toggle draws no checked state, so "off" is shown by dimming the name.
@@ -325,7 +325,7 @@ export class ConfigRow {
       // dropdown sitting on the composer's card has to be — a bordered button inside a card reads as
       // a second card. The theme keeps the hover and the pressed state, so it is still visibly a
       // control.
-      cssClasses: ['flat', CSS.configControl],
+      cssClasses: [CSS.configControl],
     });
     // **The one thing a caption was still doing.** An icon-less dropdown announces its *value*, so
     // without this a screen reader reads "claude-opus-5, button" three times with nothing saying

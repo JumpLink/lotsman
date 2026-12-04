@@ -109,6 +109,9 @@ export const WIDGET_CSS = `
   font-size: 0.9em;
   opacity: 0.66;
 }
+.lotsman-note-error {
+  opacity: 1;
+}
 
 /* The body under a disclosure's summary line, and nothing about its type. \`margin-left\` is
    \`Gtk.Expander\`'s own title indent, measured rather than guessed — the expander spans the full
@@ -140,7 +143,10 @@ export const WIDGET_CSS = `
    probe (and a screenshot script) has to be able to name "the dropdowns of the config row" without
    knowing how the box below them was assembled. */
 .lotsman-config-control {
-  background-color: transparent;
+  font-size: 0.9em;
+}
+.lotsman-config-scroller {
+  min-height: 0;
 }
 
 /* A short status or kind word in a capsule (tool status on a transcript card, tool kind in the approval
@@ -245,9 +251,11 @@ export const CSS = {
   bubbleUser: 'lotsman-bubble-user',
   agentText: 'lotsman-agent-text',
   note: 'lotsman-note',
+  noteError: 'lotsman-note-error',
   disclosureBody: 'lotsman-disclosure-body',
   thought: 'lotsman-thought',
   configControl: 'lotsman-config-control',
+  configScroller: 'lotsman-config-scroller',
   pill: 'lotsman-pill',
   toolCard: 'lotsman-tool-card',
   toolTitle: 'lotsman-tool-title',
