@@ -27,6 +27,7 @@ import Pango from '@girs/pango-1.0';
 
 import {
   _,
+  agentModeBadge,
   composerMenu,
   configSelection,
   emptyConfigRow,
@@ -184,7 +185,7 @@ export class ConfigRow {
     if (this.#menu.visible) this.#model.set(this.#menu.label, this.#menu.detail, this.#menu.tooltip);
     if (this.#onPermissionMode !== undefined) {
       const mode = permissionModeName(this.#permissionMode);
-      const agent = this.#menu.agentMode === null ? null : valueName(this.#menu.agentMode);
+      const agent = agentModeBadge(this.#menu.agentMode);
       this.#mode.set(mode, agent, `${_('Permissions')}: ${mode}`);
     }
     this.widget.visible = this.#menu.visible || this.#startCount > 0 || this.#onPermissionMode !== undefined;

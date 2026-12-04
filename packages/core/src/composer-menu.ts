@@ -88,6 +88,18 @@ export function currentName(control: ConfigRowControl): string | null {
   return value ? value.name : null;
 }
 
+/**
+ * What the mode button says about the agent's own mode: its current name, but **only when it is not the
+ * agent's default** (the value id `default`, which Claude uses). "Default" on the button told a person
+ * nothing; "Plan" or "Accept edits" does, because it changes what the agent will do.
+ */
+export function agentModeBadge(control: ConfigRowControl | null): string | null {
+  if (control === null || control.selected < 0) return null;
+  const value = control.values[control.selected];
+  if (value === undefined || value.value.toLowerCase() === 'default') return null;
+  return value.name;
+}
+
 function toolRow(toggle: McpToggle, selectable: boolean): ComposerToolRow {
   const own = toggle.name === LOTSMAN_SERVER;
   return {

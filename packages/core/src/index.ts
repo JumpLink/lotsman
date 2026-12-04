@@ -484,6 +484,7 @@ export {
   type ConfigChoices,
 } from './config-cache.ts';
 export {
+  agentModeBadge,
   composerMenu,
   currentName,
   EFFORT_CATEGORY,

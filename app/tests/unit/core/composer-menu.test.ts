@@ -8,6 +8,7 @@ import { describe, expect, it } from '@gjsify/unit';
 import {
   NO_COMPOSER_MENU,
   NO_MCP_TOGGLES,
+  agentModeBadge,
   composerMenu,
   configRowInput,
   type McpTogglesView,
@@ -37,6 +38,19 @@ export default async () => {
   await describe('composerMenu — what the row under the entry says', async () => {
     await it('is nothing at all for an agent with no options and no tool server', async () => {
       expect(composerMenu(configRowInput({ options: [] }), NO_MCP_TOGGLES)).toStrictEqual(NO_COMPOSER_MENU);
+    });
+
+    await it('names the agent mode on the mode button only when it is not the default', async () => {
+      const menu = (current: string) =>
+        composerMenu(
+          configRowInput({
+            options: [select('m', 'model', 'a', ['a']), select('mode', 'mode', current, ['default', 'plan'])],
+          }),
+          lotsman,
+        );
+      expect(agentModeBadge(menu('default').agentMode)).toBe(null);
+      expect(agentModeBadge(menu('plan').agentMode)).toBe('PLAN');
+      expect(agentModeBadge(null)).toBe(null);
     });
 
     await it('puts the model on the button, its effort beside it, and the rest under more', async () => {
