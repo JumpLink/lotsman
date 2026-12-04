@@ -426,6 +426,19 @@ export class TranscriptView {
     if (follow) this.#scrollToEnd();
   }
 
+  /**
+   * Put a card at the end of the column and follow it, for a question that waits on the person
+   * (`permission-card.ts`). Not an item: it is not part of the record, and it goes away when answered.
+   * Returns what takes it down again.
+   */
+  addCard(card: Gtk.Widget): () => void {
+    this.#column.append(card);
+    this.#scrollToEnd();
+    return () => {
+      if (card.get_parent() === this.#column) this.#column.remove(card);
+    };
+  }
+
   /** Add one item as a new row at the end of the column. */
   #appendRow(item: TranscriptItem): void {
     const row = buildItem(item, this.#agentName, this.#toolPresenter, this.#book);

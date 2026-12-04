@@ -47,6 +47,7 @@ import {
   resolveDefaultWithNote,
   resolveRecorded,
   type NewChatAgent,
+  type PermissionMode,
 } from '@lotsman/core';
 import { answerArg } from '../../core/answer-dialog.ts';
 import { migratedPaths } from '../../core/migrate.ts';
@@ -59,6 +60,7 @@ import {
   withAgent,
   withDesktopMode,
   withLastCwd,
+  withPermissionMode,
   withMessenger,
   activeChannels,
   messengerSettings,
@@ -258,6 +260,19 @@ const status = await runAdwaitaApp({
             },
           }
         : {}),
+      permissionMode: readSettings(paths.settingsFile).settings.permissionMode ?? 'manual',
+      onPermissionMode: (mode: PermissionMode) => {
+        try {
+          saveSettings(
+            paths.settingsFile,
+            withPermissionMode(readSettings(paths.settingsFile).settings, mode),
+          );
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember the permission mode — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
       newChat: cwd ? { cwd: rememberedCwd ?? cwd, home: facts.home } : null,
       onFolderUsed: (used: string) => {
         try {

@@ -468,6 +468,15 @@ export {
   type ConfigSelection,
 } from './config-row.ts';
 export {
+  autoAllowOption,
+  DEFAULT_PERMISSION_MODE,
+  parsePermissionMode,
+  PERMISSION_MODES,
+  permissionModeDescription,
+  permissionModeName,
+  type PermissionMode,
+} from './permission-mode.ts';
+export {
   choicesToApply,
   sanitizeCachedOptions,
   withChoices,

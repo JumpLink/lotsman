@@ -54,7 +54,9 @@ export default async () => {
       expect(menu.label).toBe('A');
       expect(menu.detail).toBe('HIGH');
       expect(menu.effort?.id).toBe('e');
-      expect(menu.more.selects.map((control) => control.id)).toStrictEqual(['mode']);
+      // The agent's own mode is not one more option: it lives in the mode sheet, under lotsman's.
+      expect(menu.more.selects).toStrictEqual([]);
+      expect(menu.agentMode?.id).toBe('mode');
       expect(menu.more.switches.map((entry) => entry.id)).toStrictEqual(['fast']);
       expect(menu.more.tools[0]?.title).toBe('Lotsman tools');
       expect(menu.hasMore).toBe(true);

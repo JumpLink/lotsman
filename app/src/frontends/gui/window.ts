@@ -93,7 +93,7 @@ import {
   type RecordedResolution,
   type SkillTask,
 } from '@lotsman/core';
-import type { ConfigCache, HoldGesture } from '@lotsman/core';
+import type { ConfigCache, HoldGesture, PermissionMode } from '@lotsman/core';
 import { LotsmanChat, type SpeechEngine } from '@lotsman/widget';
 import {
   APP_NAME,
@@ -193,6 +193,9 @@ export interface MainWindowOptions {
   readonly newChatAgents?: readonly NewChatAgent[];
   /** Called with the folder a new conversation was made in, so the host can remember it. */
   readonly onFolderUsed?: (cwd: string) => void;
+  /** The permission mode a new chat starts with, and where a choice is remembered; handed to the widget. */
+  readonly permissionMode?: PermissionMode;
+  readonly onPermissionMode?: (mode: PermissionMode) => void;
   /** Write a new conversation's record. `SessionStore.create`. */
   readonly createSession?: (record: SessionRecord) => void;
   /**
@@ -387,6 +390,8 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
       ...(options.newChatAgents ? { newChatAgents: options.newChatAgents } : {}),
       ...(options.onFolderUsed ? { onFolderUsed: options.onFolderUsed } : {}),
+      ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
+      ...(options.onPermissionMode ? { onPermissionMode: options.onPermissionMode } : {}),
       ...(options.mcpServers ? { mcpServers: options.mcpServers } : {}),
       ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
       ...(options.configCache ? { configCache: options.configCache } : {}),

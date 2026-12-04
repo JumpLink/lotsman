@@ -18,6 +18,9 @@ import type { McpToggle, McpTogglesView } from './mcp-toggles.ts';
 /** The agent's category for an effort / thinking-level option. */
 export const EFFORT_CATEGORY = 'thought_level';
 
+/** ACP's category for the agent's own mode (Claude's default / acceptEdits / plan, opencode's build / plan). */
+export const AGENT_MODE_CATEGORY = 'mode';
+
 /** The server name lotsman's own tools are announced under; it gets a name a person can read. */
 const LOTSMAN_SERVER = 'lotsman';
 
@@ -47,6 +50,8 @@ export interface ComposerMenu {
   /** The agent's effort option, shown as its own row under the model list. */
   readonly effort: ConfigRowControl | null;
   readonly more: ComposerMore;
+  /** The agent's own `mode` option: shown in the mode sheet under lotsman's permission mode, never as a second mode button. */
+  readonly agentMode: ConfigRowControl | null;
   /** Whether "more options" has anything on it. */
   readonly hasMore: boolean;
   /** The button text: the current model (or "Options"), then the effort in dimmer type. */
@@ -66,6 +71,7 @@ export const NO_COMPOSER_MENU: ComposerMenu = {
   model: null,
   effort: null,
   more: { selects: [], switches: [], tools: [] },
+  agentMode: null,
   hasMore: false,
   label: '',
   detail: null,
@@ -101,8 +107,11 @@ export function composerMenu(view: ConfigRowView, mcp: McpTogglesView): Composer
   const found =
     model === null ? null : (view.controls.find((control) => control.category === EFFORT_CATEGORY) ?? null);
   const effort = found === null ? null : { ...found, name: _('Effort') };
+  const agentMode = view.controls.find((control) => control.category === AGENT_MODE_CATEGORY) ?? null;
   const more: ComposerMore = {
-    selects: view.controls.filter((control) => control !== model && control !== found),
+    selects: view.controls.filter(
+      (control) => control !== model && control !== found && control !== agentMode,
+    ),
     switches: view.switches,
     tools: mcp.toggles.map((toggle) => toolRow(toggle, mcp.selectable)),
   };
@@ -114,6 +123,7 @@ export function composerMenu(view: ConfigRowView, mcp: McpTogglesView): Composer
       model: null,
       effort: null,
       more,
+      agentMode,
       hasMore,
       label,
       detail: null,
@@ -128,6 +138,7 @@ export function composerMenu(view: ConfigRowView, mcp: McpTogglesView): Composer
     model,
     effort,
     more,
+    agentMode,
     hasMore,
     label,
     detail,

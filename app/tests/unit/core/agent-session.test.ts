@@ -94,6 +94,7 @@ interface HarnessOptions extends FixtureAgentOptions {
   modelPolicy?: ModelPolicy;
   /** Where the agent's last-offered options are kept, to cover the new chat's cached row. */
   configCache?: ConfigCache;
+  permissionMode?: 'manual' | 'auto';
 }
 
 /**
@@ -158,6 +159,7 @@ function harness(options: HarnessOptions = {}): Harness {
     // the same thing to the controller, and only one of them is what a host that set nothing passes.
     ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
     ...(options.configCache ? { configCache: options.configCache } : {}),
+    ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
     ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
     // The gate lotsman passes is the gate the client answers with, so the refusal assertions are about
     // the wire and not about a local array — that is what makes guardrail 2 a measurement.
@@ -815,6 +817,44 @@ export default async () => {
       // The turn settled rather than waiting for a dialog nobody will show.
       expect(h.session.turnRunning).toBe(false);
       expect(h.snapshots[h.snapshots.length - 1]?.state).toBe('idle');
+    });
+  });
+
+  await describe('agent-session — auto permission mode', async () => {
+    const PERMISSION = [
+      { optionId: 'allow', name: 'Allow once', kind: 'allow_once' as const },
+      { optionId: 'always', name: 'Always', kind: 'allow_always' as const },
+      { optionId: 'reject', name: 'Reject', kind: 'reject_once' as const },
+    ];
+
+    await it('answers allow_once itself, never an *_always, and writes it into the transcript', async () => {
+      let asked = 0;
+      const h = harness({
+        permissionOptions: PERMISSION,
+        permissionMode: 'auto',
+        onPermission: async () => {
+          asked += 1;
+          return null;
+        },
+      });
+      await h.session.prompt('do a thing');
+      expect(asked).toBe(0);
+      expect(h.agent.permissionOutcomes[0]).toStrictEqual({
+        outcome: { outcome: 'selected', optionId: 'allow' },
+      });
+      expect(h.entries.some((entry) => entry.text.startsWith('allowed automatically'))).toBe(true);
+    });
+
+    await it('stays manual by default: with nobody to ask the answer is still cancelled', async () => {
+      const h = harness({ permissionOptions: PERMISSION });
+      await h.session.prompt('do a thing');
+      expect(h.agent.permissionOutcomes[0]?.outcome.outcome).toBe('cancelled');
+    });
+
+    await it('the mode is not in the session record (guardrail 1)', async () => {
+      const h = harness({ permissionOptions: PERMISSION, permissionMode: 'auto' });
+      await h.session.prompt('do a thing');
+      expect(JSON.stringify(h.persisted)).not.toContain('permissionMode');
     });
   });
 

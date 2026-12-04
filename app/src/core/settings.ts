@@ -28,9 +28,11 @@ import {
   CHANNEL_NAMES,
   MESSENGER_DEFAULTS,
   REQUEST_DEFAULTS,
+  parsePermissionMode,
   type AgentChoice,
   type ChannelName,
   type MessengerSettings,
+  type PermissionMode,
   type RequestEnvVariable,
   type RequestMcpServer,
   type RequestSettings,
@@ -68,6 +70,8 @@ export interface Settings {
   readonly ownMcp?: boolean;
   /** The folder the last new chat was started in; a preference, not a secret. Absent: the usual resolution. */
   readonly lastCwd?: string;
+  /** How a new chat answers permission questions: the last choice, never a per-session grant. Absent: `manual`. */
+  readonly permissionMode?: PermissionMode;
 }
 
 export const SETTINGS_VERSION = 1;
@@ -120,7 +124,14 @@ export function parseSettings(raw: string): ParsedSettings {
   const kind: SettingsProblemKind =
     typeof version === 'number' && version > SETTINGS_VERSION ? 'newer-version' : 'invalid';
   for (const key of Object.keys(value)) {
-    if (key !== 'version' && key !== 'agent' && key !== 'channel' && key !== 'ownMcp' && key !== 'lastCwd')
+    if (
+      key !== 'version' &&
+      key !== 'agent' &&
+      key !== 'channel' &&
+      key !== 'ownMcp' &&
+      key !== 'lastCwd' &&
+      key !== 'permissionMode'
+    )
       return { problem: unknownField('', key), kind };
   }
   if (version !== SETTINGS_VERSION) {
@@ -137,6 +148,10 @@ export function parseSettings(raw: string): ParsedSettings {
   const lastCwd = value['lastCwd'];
   if (lastCwd !== undefined && (typeof lastCwd !== 'string' || !lastCwd.startsWith('/')))
     return { problem: '"lastCwd" must be an absolute path', kind };
+  const rawMode = value['permissionMode'];
+  const permissionMode = parsePermissionMode(rawMode);
+  if (rawMode !== undefined && permissionMode === null)
+    return { problem: '"permissionMode" must be "manual" or "auto"', kind };
   const withChannel = (agent: AgentChoice | null): ParsedSettings => ({
     settings: {
       version: SETTINGS_VERSION,
@@ -144,6 +159,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(channel ? { channel } : {}),
       ...(ownMcp !== undefined ? { ownMcp } : {}),
       ...(typeof lastCwd === 'string' ? { lastCwd } : {}),
+      ...(permissionMode ? { permissionMode } : {}),
     },
   });
   const agent = value['agent'];
@@ -381,6 +397,10 @@ export function desktopMode(settings: Settings): DesktopMode {
  */
 export function withAgent(settings: Settings, agent: AgentChoice | null): Settings {
   return { ...settings, agent };
+}
+
+export function withPermissionMode(settings: Settings, permissionMode: PermissionMode): Settings {
+  return { ...settings, permissionMode };
 }
 
 export function withLastCwd(settings: Settings, lastCwd: string): Settings {

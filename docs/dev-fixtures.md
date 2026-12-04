@@ -51,6 +51,11 @@ focus goes to the bottom one, `Decline`, and the topmost is a decline too. **The
 body** — the label rule itself, and why the names sit there rather than on a button, is in `AGENTS.md`
 § Run / build / test.
 
+`LOTSMAN_STANDIN_READS=1` sends two concurrent `Read File` permission requests for a path outside the
+working directory (completed and failed updates follow) and then one `fs/read_text_file`, which lotsman
+refuses (guardrail 3): the shape of the phone report in [ADR 0013](adr/0013-permission-mode-per-chat.md).
+`LOTSMAN_APP_MENU=mode` opens the mode sheet.
+
 Three knobs reach the shapes around this, and **all three are off unless set** (same rule as every other
 hook here):
 

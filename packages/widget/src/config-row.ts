@@ -33,6 +33,11 @@ import {
   isConfigChange,
   NO_COMPOSER_MENU,
   NO_MCP_TOGGLES,
+  DEFAULT_PERMISSION_MODE,
+  PERMISSION_MODES,
+  permissionModeDescription,
+  permissionModeName,
+  type PermissionMode,
   type ComposerMenu,
   type ConfigRowControl,
   type ConfigRowView,
@@ -58,6 +63,8 @@ export interface ConfigRowOptions {
   readonly onSwitch?: (controlId: string, on: boolean) => void;
   /** An MCP server toggle was flipped by the person. */
   readonly onMcpToggle?: (name: string, on: boolean) => void;
+  /** Present when this chat has a permission mode to choose; the button exists only then. */
+  readonly onPermissionMode?: (mode: PermissionMode) => void;
 }
 
 type Close = () => void;
@@ -69,6 +76,9 @@ export class ConfigRow {
   readonly #root: Gtk.Box;
   readonly #start: Gtk.Box;
   readonly #model: MenuButton;
+  readonly #mode: MenuButton;
+  readonly #onPermissionMode: ConfigRowOptions['onPermissionMode'];
+  #permissionMode: PermissionMode = DEFAULT_PERMISSION_MODE;
   readonly #caption: Gtk.Label;
   readonly #onSelect: ConfigRowOptions['onSelect'];
   readonly #onSwitch: NonNullable<ConfigRowOptions['onSwitch']>;
@@ -88,11 +98,15 @@ export class ConfigRow {
       spacing: 2,
       halign: Gtk.Align.START,
     });
+    this.#onPermissionMode = options.onPermissionMode;
     this.#model = new MenuButton((anchor) => this.#openModelMenu(anchor));
+    this.#mode = new MenuButton((anchor) => this.#openModeMenu(anchor));
+    this.#mode.widget.visible = this.#onPermissionMode !== undefined;
     const spacer = new Gtk.Box({ hexpand: true });
     const line = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 2, hexpand: true });
     line.append(this.#start);
     line.append(spacer);
+    line.append(this.#mode.widget);
     line.append(this.#model.widget);
     this.#root = line;
 
@@ -124,6 +138,11 @@ export class ConfigRow {
   }
 
   /** The conversation's MCP servers: they live under "More options". */
+  setPermissionMode(mode: PermissionMode): void {
+    this.#permissionMode = mode;
+    this.#render();
+  }
+
   setMcpToggles(view: McpTogglesView): void {
     this.#mcp = view;
     this.#render();
@@ -145,7 +164,12 @@ export class ConfigRow {
    * Open the menu at one of its pages — for a screenshot run, which has no pointer to press the
    * button and the row. `false` when that page does not exist for this agent.
    */
-  openPage(page: 'model' | 'effort' | 'more'): boolean {
+  openPage(page: 'model' | 'effort' | 'more' | 'mode'): boolean {
+    if (page === 'mode') {
+      if (this.#onPermissionMode === undefined) return false;
+      this.#openModeMenu(this.#mode.widget);
+      return true;
+    }
     const menu = this.#menu;
     if (!menu.visible || (page === 'effort' && menu.effort === null) || (page === 'more' && !menu.hasMore)) {
       return false;
@@ -158,7 +182,12 @@ export class ConfigRow {
     this.#menu = composerMenu(this.#view, this.#mcp);
     this.#model.widget.visible = this.#menu.visible;
     if (this.#menu.visible) this.#model.set(this.#menu.label, this.#menu.detail, this.#menu.tooltip);
-    this.widget.visible = this.#menu.visible || this.#startCount > 0;
+    if (this.#onPermissionMode !== undefined) {
+      const mode = permissionModeName(this.#permissionMode);
+      const agent = this.#menu.agentMode === null ? null : valueName(this.#menu.agentMode);
+      this.#mode.set(mode, agent, `${_('Permissions')}: ${mode}`);
+    }
+    this.widget.visible = this.#menu.visible || this.#startCount > 0 || this.#onPermissionMode !== undefined;
     this.#caption.label = this.#view.error ?? '';
     this.#caption.visible = this.#caption.label !== '';
   }
@@ -177,6 +206,50 @@ export class ConfigRow {
   }
 
   /** The first page for an agent that names a model: the list, the effort row, and the way on. */
+  /**
+   * The one mode sheet: lotsman's own question — who answers the agent's permission requests — and,
+   * under it, the agent's own `mode` option when it has one. One button, so there are never two
+   * "modes" to look for; lotsman never sets the agent's option for the person.
+   */
+  #openModeMenu(anchor: Gtk.Widget): void {
+    const menu = this.#menu;
+    openMenu(anchor, (close, nav) => {
+      const body = column();
+      body.append(
+        new Gtk.Label({
+          label: _('Permissions'),
+          useMarkup: false,
+          xalign: 0,
+          cssClasses: ['heading'],
+        }),
+      );
+      const list = boxedList();
+      for (const mode of PERMISSION_MODES) {
+        const row = choiceRow(
+          permissionModeName(mode),
+          permissionModeDescription(mode),
+          mode === this.#permissionMode,
+        );
+        row.set_subtitle_lines(2);
+        row.connect('activated', () => {
+          close();
+          if (mode !== this.#permissionMode) this.#onPermissionMode?.(mode);
+        });
+        list.append(row);
+      }
+      body.append(list);
+      const agent = menu.agentMode;
+      if (agent !== null) {
+        const rest = boxedList();
+        rest.append(
+          navRow(_('Agent mode'), valueName(agent), () => nav.push(this.#choicePage(agent, close, nav))),
+        );
+        body.append(rest);
+      }
+      nav.add(rootPage(body));
+    });
+  }
+
   #modelPage(
     menu: ComposerMenu,
     model: ConfigRowControl,

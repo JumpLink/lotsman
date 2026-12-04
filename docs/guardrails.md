@@ -48,7 +48,10 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
    released in the task configuration, and that policy only narrows what the owning app allows. It
    strips every `*_always` option and never selects one; a yes mints one single-use token bound to
    session, tool and a digest of the call arguments; a question expires to `cancelled`. Guardrail 1
-   stands: a session record never holds a grant.
+   stands: a session record never holds a grant. **A per-chat Auto mode amends the "never auto-allow"
+   rule** ([ADR 0013](adr/0013-permission-mode-per-chat.md)): only because the person chose it, only
+   `allow_once` for read/search/fetch/think/edit/move, never an `*_always`, every answer visible in the
+   transcript; execute, delete and unknown kinds are still asked. The mode is never in a session record.
 3. **`fs/read_text_file` and `fs/write_text_file` are answered `false`** in the capability
    announcement, and answered a refusal error if an agent asks anyway. The agent gets no file
    access through that channel at all. File access is a decision, not a default — these two may be

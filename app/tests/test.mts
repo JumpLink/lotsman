@@ -50,6 +50,7 @@ import scroll from './unit/core/scroll.test.ts';
 import sessionGroups from './unit/core/session-groups.test.ts';
 import transcriptItems from './unit/core/transcript-items.test.ts';
 import turn from './unit/core/turn.test.ts';
+import permissionMode from './unit/core/permission-mode.test.ts';
 import permission from './unit/core/permission.test.ts';
 import confirmation from './unit/core/confirmation.test.ts';
 import hostTools from './unit/core/host-tools.test.ts';
@@ -146,6 +147,7 @@ run({
   transcriptItems,
   turn,
   permission,
+  permissionMode,
   confirmation,
   hostTools,
   agentSession,

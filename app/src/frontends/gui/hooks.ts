@@ -93,7 +93,7 @@ export interface LotsmanHooks extends FrameworkHooks {
   config?: string;
 
   /**
-   * `LOTSMAN_APP_MENU` — open the composer's menu at `model`, `effort` or `more`, once the agent's options
+   * `LOTSMAN_APP_MENU` — open the composer's menu at `model`, `effort`, `more` or `mode`, once the agent's options
    * are on the row (send a prompt too: `LOTSMAN_APP_THINKING=1`). The menu is a sheet over a pointer-only
    * button, which the devtools plane cannot press, so a screenshot needs this to see it.
    */

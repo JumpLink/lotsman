@@ -330,12 +330,13 @@ export function permissionDecisionEntry(
   sessionId: SessionId,
   at: string,
   outcome: PermissionDecision,
+  how?: 'auto',
 ): TranscriptEntry {
   const call = request.toolCall;
   const what = call.title || (call.kind ? `a ${call.kind} tool call` : 'a tool call');
   let text: string;
   if (outcome.type === 'allowed') {
-    text = `allowed once: ${what} (${outcome.optionId})`;
+    text = `${how === 'auto' ? 'allowed automatically (auto mode)' : 'allowed once'}: ${what} (${outcome.optionId})`;
   } else if (outcome.type === 'declined') {
     text = `declined: ${what} (${outcome.optionId})`;
   } else {
