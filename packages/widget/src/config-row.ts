@@ -59,6 +59,7 @@
 
 import Adw from '@girs/adw-1';
 import Gtk from '@girs/gtk-4.0';
+import Pango from '@girs/pango-1.0';
 
 import {
   configSelection,
@@ -343,8 +344,20 @@ export class ConfigRow {
     // A long model id would make the dropdown's natural width the line's, and the row would wrap at
     // 720 px with room to spare. The clamp caps what it *asks* for, so the row is one line when the
     // three fit and wraps (`FlowBox`) when they do not; the child still shrinks below the cap.
+    // **The name over the value.** A dropdown shows only its value ("Default"), and three of them in
+    // a phone-wide row cannot be told apart. The name is the agent's text, so `useMarkup: false`.
+    const name = new Gtk.Label({
+      label: control.name,
+      useMarkup: false,
+      xalign: 0,
+      ellipsize: Pango.EllipsizeMode.END,
+      cssClasses: ['dim-label', CSS.configName],
+    });
+    const stack = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 0 });
+    stack.append(name);
+    stack.append(dropdown);
     return new Adw.Clamp({
-      child: dropdown,
+      child: stack,
       maximumSize: CONFIG_CONTROL_WIDTH_PX,
       tighteningThreshold: CONFIG_CONTROL_WIDTH_PX,
       halign: Gtk.Align.START,

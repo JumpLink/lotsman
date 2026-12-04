@@ -145,6 +145,10 @@ export const WIDGET_CSS = `
 .lotsman-config-control {
   font-size: 0.9em;
 }
+.lotsman-config-name {
+  font-size: 0.75em;
+  margin-left: 12px;
+}
 .lotsman-config-scroller {
   min-height: 0;
 }
@@ -256,6 +260,7 @@ export const CSS = {
   thought: 'lotsman-thought',
   configControl: 'lotsman-config-control',
   configScroller: 'lotsman-config-scroller',
+  configName: 'lotsman-config-name',
   pill: 'lotsman-pill',
   toolCard: 'lotsman-tool-card',
   toolTitle: 'lotsman-tool-title',
