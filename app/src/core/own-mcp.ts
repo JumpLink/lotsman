@@ -59,8 +59,16 @@ export function lotsmanCli(facts: OwnMcpFacts): { command: string; args: string[
   if (!entry) return null;
   const found = cliEntry(entry, facts.exists ?? existsSync);
   if (!found) return null;
-  // A bundle is run by the interpreter; a launcher script (the Flatpak's `/app/bin/lotsman`) runs itself.
-  return /[.]m?js$/.test(found) ? { command: facts.execPath, args: [found] } : { command: found, args: [] };
+  // A launcher script (the Flatpak's `/app/bin/lotsman`) runs itself.
+  if (!/[.]m?js$/.test(found)) return { command: found, args: [] };
+  // The deb layout: bundle in `<prefix>/lib/lotsman-app/`, launcher in `<prefix>/bin/lotsman`. The
+  // launcher sets GI_TYPELIB_PATH and LD_LIBRARY_PATH, which a bare interpreter start does not.
+  const launcher = join(dirname(found), '..', '..', 'bin', 'lotsman');
+  if ((facts.exists ?? existsSync)(launcher)) return { command: launcher, args: [] };
+  // gjs reads a file as a script unless told it is a module; the bundle uses `import.meta`.
+  const interpreter = basename(facts.execPath);
+  const isGjs = interpreter === 'gjs' || interpreter === 'gjs-console';
+  return { command: facts.execPath, args: isGjs ? ['-m', found] : [found] };
 }
 
 /** The `mcpServers` entry that starts `lotsman mcp` with this binary, or `null` when it cannot be found. */
