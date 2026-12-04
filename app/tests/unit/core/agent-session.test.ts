@@ -280,6 +280,43 @@ export default async () => {
       expect(h.created.length).toBe(0);
     });
 
+    await it('starts a chosen agent, resolved with its copy, and records that agent and copy', async () => {
+      const CLAUDE: AgentCommand = { id: 'claude', title: 'c', program: '/synthetic/claude', args: [] };
+      const asked: [string, AgentSource | undefined][] = [];
+      const h = fresh({
+        source: 'bundled',
+        resolveAgent: async (id, source) => {
+          asked.push([id, source]);
+          return { agent: { command: CLAUDE, source: 'host', version: null, isolation: null } };
+        },
+      });
+      h.session.chooseNewChatAgent({ id: 'claude', source: 'host' });
+      await h.session.prompt('hello');
+      expect(asked).toStrictEqual([['claude', 'host']]);
+      expect(h.opened).toStrictEqual([CLAUDE]);
+      expect(h.created[0]!.agent).toBe('claude');
+      expect(h.created[0]!.agentSource).toBe('host');
+    });
+
+    await it('keeps the window agent for a new chat that was never told otherwise', async () => {
+      const h = fresh({
+        source: 'bundled',
+        resolveAgent: async () => ({ problem: 'must not be asked' }),
+      });
+      await h.session.prompt('hello');
+      expect(h.opened).toStrictEqual([OPENCODE_COMMAND]);
+      expect(h.created[0]!.agent).toBe(OPENCODE_COMMAND.id);
+      expect(h.created[0]!.agentSource).toBe('bundled');
+    });
+
+    await it('says why a chosen agent cannot start and writes no record', async () => {
+      const h = fresh({ resolveAgent: async () => ({ problem: 'the chosen copy is gone' }) });
+      h.session.chooseNewChatAgent({ id: 'claude', source: 'host' });
+      await h.session.prompt('hello');
+      expect(h.opened.length).toBe(0);
+      expect(h.created.length).toBe(0);
+    });
+
     await it('sends session/new with the directory, writes the record, then prompts', async () => {
       const h = fresh({ source: 'bundled' });
       await h.session.prompt('  Summarise this repository.  \nsecond line');

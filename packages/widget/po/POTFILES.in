@@ -8,6 +8,7 @@ packages/core/src/agents/flatpak-module.ts
 packages/core/src/agents/install.ts
 packages/core/src/agents/isolation.ts
 packages/core/src/agents/launcher.ts
+packages/core/src/agents/new-chat.ts
 packages/core/src/agents/opencode.ts
 packages/core/src/agents/probe.ts
 packages/core/src/agents/resolve.ts

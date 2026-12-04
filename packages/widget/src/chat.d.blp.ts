@@ -31,6 +31,7 @@ export declare const InternalChildren: [
   'freeModelDismiss',
   'composerHost',
   'cwdCaption',
+  'agentRow',
 ];
 
 /** The `_`-prefixed members GJS installs for them. Merge it into the class interface. */
@@ -44,4 +45,5 @@ export interface Children {
   _freeModelDismiss: Gtk.Button;
   _composerHost: Adw.Bin;
   _cwdCaption: Gtk.Label;
+  _agentRow: Gtk.Box;
 }

@@ -87,6 +87,7 @@ import {
   type EmptyStateView,
   type McpServer,
   type ModelPolicy,
+  type NewChatAgent,
   type NoticeView,
   type RecordedResolution,
   type SkillTask,
@@ -187,6 +188,8 @@ export interface MainWindowOptions {
    * found at all: then there is no New chat and the window opens on the session list alone.
    */
   readonly newChat: { readonly cwd: string; readonly home: string | null } | null;
+  /** The agents New chat offers, the default first; see `LotsmanChatOptions.newChatAgents`. */
+  readonly newChatAgents?: readonly NewChatAgent[];
   /** Write a new conversation's record. `SessionStore.create`. */
   readonly createSession?: (record: SessionRecord) => void;
   /**
@@ -376,6 +379,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.createSession ? { createSession: options.createSession } : {}),
       ...(options.appendTurns ? { appendTurns: options.appendTurns } : {}),
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
+      ...(options.newChatAgents ? { newChatAgents: options.newChatAgents } : {}),
       ...(options.mcpServers ? { mcpServers: options.mcpServers } : {}),
       ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
       ...(options.speech ? { speech: options.speech } : {}),

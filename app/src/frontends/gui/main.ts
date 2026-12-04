@@ -27,7 +27,7 @@ import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import { runAdwaitaApp } from '@gjsify/adwaita-app';
 
-import { LOCAL_PRINCIPAL, createSessionStore, forPrincipal } from '@lotsman/session';
+import { LOCAL_PRINCIPAL, createSessionStore, forPrincipal, type AgentSource } from '@lotsman/session';
 
 import {
   BUNDLED_AGENTS,
@@ -40,10 +40,13 @@ import {
   gatherResolveContextAsync,
   holdGesture,
   isSandboxed,
+  needsPicker,
+  newChatAgents,
   noticeView,
   resolveCwd,
   resolveDefaultWithNote,
   resolveRecorded,
+  type NewChatAgent,
 } from '@lotsman/core';
 import { answerArg } from '../../core/answer-dialog.ts';
 import { migratedPaths } from '../../core/migrate.ts';
@@ -119,12 +122,16 @@ const settingsNotes: string[] = [];
  * resolves it: the saved setting if it is available, else the bundled copy, else the person's own install.
  */
 let nothingFound = false;
+/** What the startup probe found, kept so the New chat picker reads the same answer instead of probing again. */
+let startupChoices: NewChatAgent[] = [];
 const agent = chooseAgent(hooks.agent, () => {
   const { settings, problem } = readSettings(paths.settingsFile);
   if (problem) settingsNotes.push(problem);
   // No `--version` spawn. Inside a Flatpak this still asks the host, synchronously (up to 5 s per
   // launcher), before the window exists — only the preferences dialog is asynchronous (see below).
-  const { agent: found, note } = resolveDefaultWithNote(gatherResolveContext(paths, false), settings.agent);
+  const context = gatherResolveContext(paths, false);
+  startupChoices = newChatAgents(context, settings.agent);
+  const { agent: found, note } = resolveDefaultWithNote(context, settings.agent);
   if (note) settingsNotes.push(note);
   if (!found || hooks.noAgent) {
     nothingFound = true;
@@ -152,6 +159,11 @@ for (const note of settingsNotes) console.log(`lotsman: ${note}`);
 if (agent.note) console.log(`lotsman: ${agent.note}`);
 
 const sandboxed = isSandboxed(currentSandboxFacts());
+
+const STAND_IN_CHOICES: NewChatAgent[] = [
+  { id: 'opencode', source: 'host', label: 'OpenCode' },
+  { id: 'claude', source: 'host', label: 'Claude Code' },
+];
 
 /**
  * Where a new chat runs. `LOTSMAN_APP_CWD` is the dev hook that pins it (a screenshot must not show a real
@@ -249,6 +261,22 @@ const status = await runAdwaitaApp({
       ...(runRequests ? { runRequests } : {}),
       // **Only when no agent is pinned.** `LOTSMAN_APP_AGENT` means "this agent, for everything in this window"
       // — a fixture record naming `opencode` must be answered by the stand-in, not start a real one.
+      // **`LOTSMAN_APP_AGENT_CHOICES` is the one case a pinned stand-in resolves recorded agents**, and it
+      // answers every id with the stand-in, so the picker can be photographed without a real second agent.
+      ...(hooks.agent && hooks.agentChoices
+        ? {
+            newChatAgents: STAND_IN_CHOICES,
+            resolveAgent: async (id: string, source: AgentSource | undefined) => ({
+              agent: {
+                command: { ...agent.command, id },
+                source: source ?? 'host',
+                version: null,
+                isolation: null,
+              },
+            }),
+          }
+        : {}),
+      ...(!hooks.agent && needsPicker(startupChoices) ? { newChatAgents: startupChoices } : {}),
       ...(hooks.agent
         ? {}
         : {

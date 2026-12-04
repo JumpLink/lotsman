@@ -75,7 +75,9 @@ import {
   type EmptyStateView,
   type FailureNotice,
   type HostToolPolicy,
+  needsPicker,
   type McpServer,
+  type NewChatAgent,
   type ProfileSession,
   type ModelPolicy,
   type NotAnsweredReason,
@@ -127,6 +129,11 @@ export interface LotsmanChatOptions {
   readonly agent: AgentCommand;
   /** Which copy `agent` is — what a new conversation's record names. */
   readonly agentSource?: AgentSource;
+  /**
+   * The agents a new chat may start on, the default first. With fewer than two entries no picker is
+   * drawn. Takes effect only together with `resolveAgent`, which is what turns a choice into a command.
+   */
+  readonly newChatAgents?: readonly NewChatAgent[];
   /**
    * Where a new chat runs, and the home it is abbreviated against. `null` when no directory could be
    * found at all: then `newChat()` does nothing and `hasNewChat` says so, so a host can disable its
@@ -312,6 +319,8 @@ export class LotsmanChat extends Adw.Bin {
   declare readonly _composerHost: Adw.Bin;
   /** One dim line under the composer naming the directory a new chat will run in. Hidden otherwise. */
   declare readonly _cwdCaption: Gtk.Label;
+  /** Holds the agent drop-down of a new chat; hidden unless there is a choice. */
+  declare readonly _agentRow: Gtk.Box;
   /** The free-model warning above the composer. Shown by `#renderFreeModelNotice` only. */
   declare readonly _freeModelNotice: Gtk.Box;
   declare readonly _freeModelLabel: Gtk.Label;
@@ -379,6 +388,9 @@ export class LotsmanChat extends Adw.Bin {
   /** The session on screen, or `null` while none is. */
   #openRecord: SessionRecord | null = null;
   readonly #newChat: LotsmanChatOptions['newChat'];
+  readonly #newChatAgents: readonly NewChatAgent[];
+  #agentPicker: Gtk.DropDown | null = null;
+  #pickingAgent = false;
   /** Lines from the agent (not the person's own) drawn so far; a host's mid-turn hook waits for one. */
   #streamed = 0;
   /**
@@ -405,6 +417,7 @@ export class LotsmanChat extends Adw.Bin {
 
     this.#unavailable = options.noAgent?.sendReason;
     this.#newChat = options.newChat;
+    this.#newChatAgents = options.resolveAgent && options.newChatAgents ? options.newChatAgents : [];
     this.#gate = options.gate;
     this.#hostConversation = options.onConversation;
     this.#hostNotice = options.onNotice;
@@ -611,6 +624,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#readAloud?.stop();
     this.#openRecord = record;
     this._cwdCaption.visible = false;
+    this._agentRow.visible = false;
     this.#freeModelDismissed = null;
     // **A session switch takes the failure dialog down, and keeps `#shownFailure`.** The dialog is
     // about the widget, not about the session — but a person who opened another conversation while a
@@ -653,12 +667,43 @@ export class LotsmanChat extends Adw.Bin {
     this.#freeModelDismissed = null;
     // The agent stops a running turn itself (`startConversation`), settling any open question
     // `cancelled`; the dialog widget goes down after it, like Stop's.
+    // Every new chat starts on the default again: a choice is for one chat, not for the window.
     this.#agent.startConversation(chat.cwd);
+    this.#showAgentPicker();
     this.#permissions.close();
     this.#transcript.setEntries([]);
     this._stack.visibleChildName = this.#unavailable ? 'no-agent' : this.#newPage();
     this._cwdCaption.label = fmt(_('Working in {path}'), { path: displayCwd(chat.cwd, chat.home) });
     this._cwdCaption.visible = !this.#unavailable;
+  }
+
+  /**
+   * Draw the agent drop-down for the chat that is waiting, or hide the row. Rebuilt on the default each
+   * time, so an earlier choice never leaks into the next chat. `#pickingAgent` keeps the reset's own
+   * `selected` change from being read as a choice.
+   */
+  #showAgentPicker(): void {
+    const agents = this.#newChatAgents;
+    const show = needsPicker(agents) && !this.#unavailable;
+    this._agentRow.visible = show;
+    if (!show) return;
+    if (this.#agentPicker === null) {
+      const picker = new Gtk.DropDown({
+        model: new Gtk.StringList({ strings: agents.map((entry) => entry.label) }),
+        hexpand: true,
+      });
+      picker.update_property([Gtk.AccessibleProperty.LABEL], [_('Agent for this chat')]);
+      picker.connect('notify::selected', () => {
+        if (this.#pickingAgent) return;
+        const chosen = agents[picker.selected];
+        if (chosen) this.#agent.chooseNewChatAgent({ id: chosen.id, source: chosen.source });
+      });
+      this._agentRow.append(picker);
+      this.#agentPicker = picker;
+    }
+    this.#pickingAgent = true;
+    this.#agentPicker.selected = 0;
+    this.#pickingAgent = false;
   }
 
   /** Whether a new chat has a directory to run in. A host with `false` disables its own control. */
@@ -829,6 +874,7 @@ export class LotsmanChat extends Adw.Bin {
     if (!current) return;
     this.#openRecord = record;
     this._cwdCaption.visible = false;
+    this._agentRow.visible = false;
     this._stack.visibleChildName = 'open';
   }
 
