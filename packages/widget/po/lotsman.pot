@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-04 21:29+0100\n"
+"POT-Creation-Date: 2026-12-04 21:33+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -602,6 +602,46 @@ msgid_plural "{n} thoughts"
 msgstr[0] ""
 msgstr[1] ""
 
+#: packages/core/src/voice-setup.ts:46
+msgid "Download the voice?"
+msgstr ""
+
+#: packages/core/src/voice-setup.ts:50
+msgid ""
+"Reading aloud needs a voice that runs on this computer. It is downloaded "
+"once ({size}) and nothing you read leaves the machine."
+msgstr ""
+
+#: packages/core/src/voice-setup.ts:55
+msgid ""
+"Reading aloud needs a voice that runs on this computer. It is downloaded "
+"once and nothing you read leaves the machine."
+msgstr ""
+
+#: packages/core/src/voice-setup.ts:57
+msgid "Download"
+msgstr ""
+
+#: packages/core/src/voice-setup.ts:58
+msgid "Not now"
+msgstr ""
+
+#: packages/core/src/voice-setup.ts:66
+msgid "{done} of {total}"
+msgstr ""
+
+#: packages/core/src/voice-setup.ts:75
+msgid "Downloading the voice…"
+msgstr ""
+
+#: packages/core/src/voice-setup.ts:77
+msgid "The voice could not be downloaded: {message}"
+msgstr ""
+
+#: packages/core/src/voice-setup.ts:81
+msgid "Reading aloud is not available here: {reason}"
+msgstr ""
+
 #: packages/widget/src/chat.blp:66
 msgid "New chat"
 msgstr ""
@@ -638,19 +678,19 @@ msgstr ""
 msgid "Agent"
 msgstr ""
 
-#: packages/widget/src/chat.ts:706 packages/widget/src/chat.ts:728
+#: packages/widget/src/chat.ts:750 packages/widget/src/chat.ts:772
 msgid "Working in {path}"
 msgstr ""
 
-#: packages/widget/src/chat.ts:715
+#: packages/widget/src/chat.ts:759
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:747
+#: packages/widget/src/chat.ts:791
 msgid "Agent for this chat"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1104
+#: packages/widget/src/chat.ts:1148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
@@ -793,6 +833,7 @@ msgstr ""
 
 #: packages/widget/src/login-dialog.ts:205
 #: packages/widget/src/provider-settings.ts:127
+#: packages/widget/src/voice-dialogs.ts:70
 msgid "Cancel"
 msgstr ""
 

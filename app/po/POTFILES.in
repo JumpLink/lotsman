@@ -59,6 +59,7 @@ app/src/frontends/gui/model-policy-hook.ts
 app/src/frontends/gui/preferences.ts
 app/src/frontends/gui/run-requests.ts
 app/src/frontends/gui/session-list.ts
+app/src/frontends/gui/speech-engine.ts
 app/src/frontends/gui/speech-hook.ts
 app/src/frontends/gui/window.blp
 app/src/frontends/gui/window.ts
