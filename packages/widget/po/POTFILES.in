@@ -49,6 +49,8 @@ packages/core/src/login/flow.ts
 packages/core/src/login/providers.ts
 packages/core/src/login/session.ts
 packages/core/src/markdown.ts
+packages/core/src/mcp/connect-server.ts
+packages/core/src/mcp/session-info.ts
 packages/core/src/mcp-toggles.ts
 packages/core/src/messenger/channel.ts
 packages/core/src/messenger/confirm.ts
@@ -129,6 +131,8 @@ packages/widget/src/permission-body.blp
 packages/widget/src/permission-card.ts
 packages/widget/src/permission-dialog.ts
 packages/widget/src/provider-settings.ts
+packages/widget/src/session-info-line.ts
+packages/widget/src/session-info-view.ts
 packages/widget/src/tool-line.ts
 packages/widget/src/transcript-view.ts
 packages/widget/src/types/blp.d.ts

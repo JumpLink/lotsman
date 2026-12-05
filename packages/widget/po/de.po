@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-05 20:25+0100\n"
+"POT-Creation-Date: 2026-12-05 21:25+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -825,39 +825,39 @@ msgstr "Arbeitsordner für diesen Chat wählen"
 msgid "Agent"
 msgstr "Agent"
 
-#: packages/widget/src/chat.ts:691
+#: packages/widget/src/chat.ts:696
 msgid "Mmh…"
 msgstr "Mmh …"
 
-#: packages/widget/src/chat.ts:854 packages/widget/src/chat.ts:876
+#: packages/widget/src/chat.ts:859 packages/widget/src/chat.ts:881
 msgid "Working in {path}"
 msgstr "Arbeitet in {path}"
 
-#: packages/widget/src/chat.ts:863
+#: packages/widget/src/chat.ts:868
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:895
+#: packages/widget/src/chat.ts:900
 msgid "Agent for this chat"
 msgstr "Agent für diesen Chat"
 
-#: packages/widget/src/chat.ts:1267
+#: packages/widget/src/chat.ts:1272
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1432
+#: packages/widget/src/chat.ts:1457
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:1520
+#: packages/widget/src/chat.ts:1545
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
 "Stimme."
 
-#: packages/widget/src/chat.ts:1579
+#: packages/widget/src/chat.ts:1604
 msgid "Tap to start a conversation."
 msgstr "Tippen, um ein Gespräch zu beginnen."
 
@@ -1257,6 +1257,36 @@ msgstr "Verwenden"
 #: packages/widget/src/provider-settings.ts:402
 msgid "Saved."
 msgstr "Gespeichert."
+
+#: packages/widget/src/session-info-line.ts:21
+msgid "Connecting…"
+msgstr "Wird verbunden…"
+
+#: packages/widget/src/session-info-line.ts:26
+msgid "No tools"
+msgstr "Keine Werkzeuge"
+
+#: packages/widget/src/session-info-line.ts:30
+msgid "{n} tool"
+msgid_plural "{n} tools"
+msgstr[0] "{n} Werkzeug"
+msgstr[1] "{n} Werkzeuge"
+
+#: packages/widget/src/session-info-view.ts:39
+msgid "Session info"
+msgstr "Sitzungsinfo"
+
+#: packages/widget/src/session-info-view.ts:43
+msgid "MCP servers"
+msgstr "MCP-Server"
+
+#: packages/widget/src/session-info-view.ts:46
+msgid "This conversation has no MCP servers."
+msgstr "Diese Unterhaltung hat keine MCP-Server."
+
+#: packages/widget/src/session-info-view.ts:47
+msgid "The tools each server offers, read from the server itself."
+msgstr "Die Werkzeuge, die jeder Server anbietet, direkt vom Server gelesen."
 
 #: packages/widget/src/tool-line.ts:29
 msgid "Pending"
