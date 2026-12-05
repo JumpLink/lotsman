@@ -115,7 +115,8 @@ export interface ConnectOptions {
   readonly connectTimeoutMs?: number;
 }
 
-const DEFAULT_CONNECT_TIMEOUT_MS = 20_000;
+/** Exported so `mcp/connect-server.ts` shares one answer for "how long is too long to connect". */
+export const DEFAULT_CONNECT_TIMEOUT_MS = 20_000;
 
 interface ToolResult {
   readonly isError?: boolean;
@@ -136,33 +137,18 @@ export function resultValue(tool: string, result: ToolResult): unknown {
   }
 }
 
-/** Start `command` and complete the MCP handshake. Rejects with the reason when it cannot. */
-export async function connectMcp(command: AgentCommand, options: ConnectOptions = {}): Promise<McpTools> {
-  const channel = new StdioChannel({
-    command,
-    ...(options.onStderr ? { onStderr: options.onStderr } : {}),
-  });
-  const transport = new ChannelTransport(channel);
-  const client = new Client({ name: 'lotsman', version: '0.3.0' });
+/**
+ * An already-connected SDK `Client` as `McpTools` — the half of `connectMcp` that knows nothing of
+ * stdio or the sandbox, so `mcp/connect-server.ts` can wrap an http/sse connection the same way
+ * without copying `call`/`describeTools`/`close`. `onClose` is extra teardown beyond the SDK's own
+ * `client.close()` — the stdio channel's process kill, which must run even if the SDK call hangs.
+ */
+export function wrapClient(client: Client, onClose?: () => void): McpTools {
   let markClosed: () => void = () => {};
   const closed = new Promise<void>((resolve) => {
     markClosed = resolve;
   });
   client.onclose = () => markClosed();
-  let failure: Error | undefined;
-  transport.onerror = (error) => {
-    failure = error;
-  };
-
-  const timeoutMs = options.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS;
-  try {
-    await client.connect(transport, { timeout: timeoutMs });
-  } catch (error) {
-    channel.terminate();
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(`${command.program} did not start as an MCP server: ${failure?.message ?? reason}`);
-  }
-
   return {
     closed,
     async call(tool, args, callOptions = {}) {
@@ -181,8 +167,33 @@ export async function connectMcp(command: AgentCommand, options: ConnectOptions 
     },
     async close() {
       await client.close().catch(() => {});
-      channel.terminate();
+      onClose?.();
       markClosed();
     },
   };
+}
+
+/** Start `command` and complete the MCP handshake. Rejects with the reason when it cannot. */
+export async function connectMcp(command: AgentCommand, options: ConnectOptions = {}): Promise<McpTools> {
+  const channel = new StdioChannel({
+    command,
+    ...(options.onStderr ? { onStderr: options.onStderr } : {}),
+  });
+  const transport = new ChannelTransport(channel);
+  const client = new Client({ name: 'lotsman', version: '0.3.0' });
+  let failure: Error | undefined;
+  transport.onerror = (error) => {
+    failure = error;
+  };
+
+  const timeoutMs = options.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS;
+  try {
+    await client.connect(transport, { timeout: timeoutMs });
+  } catch (error) {
+    channel.terminate();
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`${command.program} did not start as an MCP server: ${failure?.message ?? reason}`);
+  }
+
+  return wrapClient(client, () => channel.terminate());
 }

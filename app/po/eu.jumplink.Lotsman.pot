@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-04 21:17+0100\n"
+"POT-Creation-Date: 2026-12-05 21:25+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -65,27 +65,27 @@ msgstr ""
 msgid "from task {task}"
 msgstr ""
 
-#: app/src/core/question-actions.ts:52
+#: app/src/core/question-actions.ts:53
 msgid "Allow once"
 msgstr ""
 
-#: app/src/core/question-actions.ts:52
+#: app/src/core/question-actions.ts:53
 msgid "Decline"
 msgstr ""
 
-#: app/src/core/question-actions.ts:53
+#: app/src/core/question-actions.ts:54
 msgid "Done"
 msgstr ""
 
-#: app/src/core/question-actions.ts:54
+#: app/src/core/question-actions.ts:55
 msgid "Yes"
 msgstr ""
 
-#: app/src/core/question-actions.ts:54
+#: app/src/core/question-actions.ts:55
 msgid "No"
 msgstr ""
 
-#: app/src/core/question-actions.ts:68
+#: app/src/core/question-actions.ts:69
 msgid "Answer…"
 msgstr ""
 
@@ -957,36 +957,41 @@ msgstr ""
 msgid "Ctrl+Enter sends, Esc answers later."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:100
-#: app/src/frontends/gui/dictation-engine.ts:209
+#: app/src/frontends/gui/dictation-engine.ts:153
+#: app/src/frontends/gui/dictation-engine.ts:299
+#: app/src/frontends/gui/dictation-engine.ts:337
 msgid "Speech recognition is not available here: {detail}"
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:113
+#: app/src/frontends/gui/dictation-engine.ts:166
+#: app/src/frontends/gui/dictation-engine.ts:312
 msgid "The speech model is being downloaded. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:116
+#: app/src/frontends/gui/dictation-engine.ts:169
+#: app/src/frontends/gui/dictation-engine.ts:315
 msgid "No speech model fits this machine."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:121
+#: app/src/frontends/gui/dictation-engine.ts:174
+#: app/src/frontends/gui/dictation-engine.ts:319
 msgid "The speech model could not be installed."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:126
+#: app/src/frontends/gui/dictation-engine.ts:179
 msgid "Expected {rate} Hz audio."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:174
+#: app/src/frontends/gui/dictation-engine.ts:227
+#: app/src/frontends/gui/dictation-engine.ts:264
 msgid "No microphone could be opened."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-hook.ts:87
+#: app/src/frontends/gui/dictation-hook.ts:89
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:236
+#: app/src/frontends/gui/main.ts:248
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1166,16 +1171,24 @@ msgstr ""
 msgid "Could not save your choice: {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:43
+#: app/src/frontends/gui/session-list.ts:48
 msgid "The session you are looking at."
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:84
+#: app/src/frontends/gui/session-list.ts:90
 msgid "Could not read the sessions"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:96
+#: app/src/frontends/gui/session-list.ts:102
 msgid "No sessions yet"
+msgstr ""
+
+#: app/src/frontends/gui/speech-engine.ts:42
+msgid "The speech engine is not installed."
+msgstr ""
+
+#: app/src/frontends/gui/speech-engine.ts:54
+msgid "No voice is installed on this computer."
 msgstr ""
 
 #: app/src/frontends/gui/window.blp:65 app/src/frontends/gui/window.blp:68
