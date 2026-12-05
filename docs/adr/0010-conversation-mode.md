@@ -237,3 +237,27 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
    and a stop control. While Lotsman speaks it shows "Speaking…" and no level. When the conversation
    ends the entry returns with focus. Swaps are deferred to idle, like every gesture-driven change.
    Tested with fakes (`mic-view.test.ts`) and a headless probe (`app/tests/probes/mic-widget.ts`).
+
+## Silence, the warning and the end of a turn
+
+Owner feedback from the OnePlus 6T: the conversation sometimes ended while the person was thinking.
+
+1. **The idle timeout is 30 s, not 10, and a setting.** `conversationIdleSeconds` in `settings.json`
+   (`0` = never end by silence; tap, Esc and F8 still end it). It counts audio time only while the agent
+   is idle and nothing is queued, and **any** recognised speech, even below a full utterance, starts it
+   over.
+2. **The end is visible first.** In the last 5 s (`ENDING_WARNING_SECONDS`) the state carries `endsIn`;
+   the conversation view shows "Hört gleich auf zuzuhören" and a draining bar. Speech or a tap on the
+   view (`keepAlive`) cancels it. With `gtk-enable-animations` off the bar stays full and static; the
+   text carries the message. No sound cue.
+3. **A pause for thought is not a turn.** An endpoint of the recogniser only counts once the text has
+   been unchanged for `conversationEndOfTurnMs` (default and floor 1200 ms; a lower value is raised).
+   The recogniser's own rule cannot be set from here (`createSherpaEngine` does not expose it), so the
+   setting can only lengthen the wait.
+4. **Measured (OnePlus 6T, `zipformer-de-kroko`, synthetic Piper speech, files only, no microphone).** One
+   sentence cut in the middle by a 0.8 s and by a 1.5 s pause stayed **one** endpoint each, with the
+   text complete (the 1.5 s pause only added a full stop). The endpoint came about 2.9 s after the
+   speech ended (no pause), 3.2 s (1.5 s pause), with the text unchanged for 1.3 s before it. The
+   1200 ms gate therefore adds **no latency** on this model: the recogniser already waits longer.
+   The 500 ms budget counts from the end-of-turn decision, i.e. text latency after it, as before; the
+   end-of-turn wait itself is a different, larger number and is the trade for not cutting people off.

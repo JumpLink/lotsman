@@ -83,6 +83,8 @@ export interface ComposerOptions {
   readonly onStop?: () => void;
   /** The stop control of the conversation view. */
   readonly onConversationStop?: () => void;
+  /** A tap on the conversation view: the person is still there. */
+  readonly onConversationTap?: () => void;
   /**
    * Called when the read-aloud toggle is flipped by a person.
    *
@@ -146,6 +148,9 @@ export class Composer {
     hexpand: true,
     valign: Gtk.Align.CENTER,
   });
+  readonly #countdown = new Gtk.ProgressBar({ hexpand: true, visible: false, valign: Gtk.Align.CENTER });
+  readonly #onConversationTap: (() => void) | undefined;
+  #countdownTick = 0;
   readonly #levelLabel = new Gtk.Label({ xalign: 0, hexpand: true, ellipsize: 3, singleLineMode: true });
   readonly #onConversationStop: (() => void) | undefined;
   #level = 0;
@@ -172,6 +177,7 @@ export class Composer {
     this.#onStop = options.onStop;
     this.#onQueueRemove = options.onQueueRemove;
     this.#onConversationStop = options.onConversationStop;
+    this.#onConversationTap = options.onConversationTap;
     this.#onQueueClear = options.onQueueClear;
     this.#onReadAloud = options.onReadAloud;
 
@@ -366,6 +372,7 @@ export class Composer {
     const text = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4, hexpand: true });
     text.append(this.#levelLabel);
     text.append(this.#levelBar);
+    text.append(this.#countdown);
     const row = new Gtk.Box({
       orientation: Gtk.Orientation.HORIZONTAL,
       spacing: 12,
@@ -373,6 +380,10 @@ export class Composer {
     });
     row.append(text);
     row.append(stop);
+    // A tap anywhere on the view cancels the ending warning (the stop button keeps its own meaning).
+    const tap = new Gtk.GestureClick();
+    tap.connect('released', () => this.#onConversationTap?.());
+    row.add_controller(tap);
     return row;
   }
 
@@ -403,6 +414,7 @@ export class Composer {
       this.#levelLabel.label = view.status;
       this.#levelBar.visible = view.showLevel;
       if (!view.showLevel) this.#levelBar.value = 0;
+      this.#applyCountdown(view.endsIn);
       if (this.#stack.visibleChildName !== 'conversation') {
         this.#stack.visibleChildName = 'conversation';
         this.#tick = this.#stack.add_tick_callback(() => {
@@ -421,6 +433,36 @@ export class Composer {
       this.#tick = 0;
       this.#bar.entry.grabFocus();
     }
+  }
+
+  /**
+   * The draining bar of the last seconds. With animations off it stays full and static: the label
+   * already says it, and a bar that moves only for some people would be the only signal.
+   */
+  #applyCountdown(endsIn: number | undefined): void {
+    if (this.#countdownTick) {
+      this.#countdown.remove_tick_callback(this.#countdownTick);
+      this.#countdownTick = 0;
+    }
+    if (endsIn === undefined) {
+      this.#countdown.visible = false;
+      return;
+    }
+    this.#countdown.visible = true;
+    this.#countdown.fraction = 1;
+    const animate = Gtk.Settings.get_default()?.gtkEnableAnimations !== false;
+    if (!animate) return;
+    const start = GLib.get_monotonic_time();
+    this.#countdownTick = this.#countdown.add_tick_callback(() => {
+      const left = Math.max(0, endsIn - (GLib.get_monotonic_time() - start) / 1e6);
+      this.#countdown.fraction = endsIn > 0 ? left / endsIn : 0;
+      return GLib.SOURCE_CONTINUE;
+    });
+  }
+
+  /** The countdown bar is showing, for the headless probe. */
+  get countdownVisible(): boolean {
+    return this.#countdown.visible;
   }
 
   /** Which page is showing, for the headless probe. */

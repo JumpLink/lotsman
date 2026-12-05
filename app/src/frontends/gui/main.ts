@@ -301,6 +301,12 @@ const status = await runAdwaitaApp({
       ...(speech.setup ? { speechSetup: speech.setup } : {}),
       ...(speech.unavailable ? { speechUnavailable: speech.unavailable } : {}),
       readAloud: readSettings(paths.settingsFile).settings.readAloud === true,
+      ...(readSettings(paths.settingsFile).settings.conversationIdleSeconds !== undefined
+        ? { conversationIdleSeconds: readSettings(paths.settingsFile).settings.conversationIdleSeconds! }
+        : {}),
+      ...(readSettings(paths.settingsFile).settings.conversationEndOfTurnMs !== undefined
+        ? { conversationEndOfTurnMs: readSettings(paths.settingsFile).settings.conversationEndOfTurnMs! }
+        : {}),
       onReadAloud: (on: boolean) => {
         try {
           saveSettings(paths.settingsFile, withReadAloud(readSettings(paths.settingsFile).settings, on));

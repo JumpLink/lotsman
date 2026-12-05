@@ -59,6 +59,12 @@ export default async function run(): Promise<void> {
       expect(speaking?.showLevel).toBe(false);
     });
 
+    await it('shows the ending warning only while the state carries one', async () => {
+      const warned = conversationView({ kind: 'listening', partial: '', endsIn: 4 }, false);
+      expect(warned?.endsIn).toBe(4);
+      expect(conversationView({ kind: 'listening', partial: '' }, false)?.endsIn).toBe(undefined);
+    });
+
     await it('shows what is being said as the status', async () => {
       expect(conversationView({ kind: 'listening', partial: 'hallo' }, false)?.status).toBe('hallo');
     });

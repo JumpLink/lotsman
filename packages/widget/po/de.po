@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-05 18:42+0100\n"
+"POT-Creation-Date: 2026-12-05 20:25+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -165,7 +165,7 @@ msgid "Transcribing…"
 msgstr "Wird umgeschrieben …"
 
 #: packages/core/src/dictation-view.ts:49
-#: packages/core/src/hands-free-view.ts:25 packages/core/src/mic-view.ts:86
+#: packages/core/src/hands-free-view.ts:25 packages/core/src/mic-view.ts:88
 msgid "Downloading the speech model…"
 msgstr "Das Sprachmodell wird geladen …"
 
@@ -305,7 +305,7 @@ msgstr "Ich höre zu … sprich, ich sende, sobald du aufhörst."
 msgid "Tap to interrupt and speak."
 msgstr "Tippen, um zu unterbrechen und zu sprechen."
 
-#: packages/core/src/hands-free-view.ts:38 packages/core/src/mic-view.ts:88
+#: packages/core/src/hands-free-view.ts:38 packages/core/src/mic-view.ts:90
 msgid "Speaking…"
 msgstr "Spricht …"
 
@@ -580,11 +580,15 @@ msgstr "Halten zum Diktieren, loslassen für ein Gespräch."
 msgid "Speak"
 msgstr "Sprechen"
 
-#: packages/core/src/mic-view.ts:92
+#: packages/core/src/mic-view.ts:96
+msgid "About to stop listening"
+msgstr "Hört gleich auf zuzuhören"
+
+#: packages/core/src/mic-view.ts:101
 msgid "Thinking… you can keep talking."
 msgstr "Denkt nach … du kannst weitersprechen."
 
-#: packages/core/src/mic-view.ts:93
+#: packages/core/src/mic-view.ts:102
 msgid "Listening…"
 msgstr "Hört zu …"
 
@@ -821,39 +825,39 @@ msgstr "Arbeitsordner für diesen Chat wählen"
 msgid "Agent"
 msgstr "Agent"
 
-#: packages/widget/src/chat.ts:684
+#: packages/widget/src/chat.ts:691
 msgid "Mmh…"
 msgstr "Mmh …"
 
-#: packages/widget/src/chat.ts:846 packages/widget/src/chat.ts:868
+#: packages/widget/src/chat.ts:854 packages/widget/src/chat.ts:876
 msgid "Working in {path}"
 msgstr "Arbeitet in {path}"
 
-#: packages/widget/src/chat.ts:855
+#: packages/widget/src/chat.ts:863
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:887
+#: packages/widget/src/chat.ts:895
 msgid "Agent for this chat"
 msgstr "Agent für diesen Chat"
 
-#: packages/widget/src/chat.ts:1259
+#: packages/widget/src/chat.ts:1267
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1424
+#: packages/widget/src/chat.ts:1432
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:1512
+#: packages/widget/src/chat.ts:1520
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
 "Stimme."
 
-#: packages/widget/src/chat.ts:1571
+#: packages/widget/src/chat.ts:1579
 msgid "Tap to start a conversation."
 msgstr "Tippen, um ein Gespräch zu beginnen."
 
@@ -877,15 +881,15 @@ msgstr "Die Antworten des Agenten vorlesen."
 msgid "Ask the agent…"
 msgstr "Den Agenten fragen…"
 
-#: packages/widget/src/composer.ts:264 packages/widget/src/composer.ts:267
+#: packages/widget/src/composer.ts:270 packages/widget/src/composer.ts:273
 msgid "Remove this message from the queue"
 msgstr "Diese Nachricht aus der Warteschlange entfernen"
 
-#: packages/widget/src/composer.ts:276
+#: packages/widget/src/composer.ts:282
 msgid "Clear the queue"
 msgstr "Warteschlange leeren"
 
-#: packages/widget/src/composer.ts:361 packages/widget/src/composer.ts:364
+#: packages/widget/src/composer.ts:367 packages/widget/src/composer.ts:370
 msgid "End the conversation"
 msgstr "Gespräch beenden"
 
@@ -1266,11 +1270,11 @@ msgstr "Läuft"
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
-#: packages/widget/src/transcript-view.ts:691
+#: packages/widget/src/transcript-view.ts:722
 msgid "Waiting for approval"
 msgstr "Wartet auf Freigabe"
 
-#: packages/widget/src/transcript-view.ts:885
+#: packages/widget/src/transcript-view.ts:916
 msgid "Tool call"
 msgstr "Werkzeugaufruf"
 

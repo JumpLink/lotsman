@@ -74,6 +74,8 @@ export interface ConversationView {
   /** The mic-level bar is live: the microphone is open. */
   readonly showLevel: boolean;
   readonly status: string;
+  /** Seconds until the silence timeout ends the conversation; set only in the final warning window. */
+  readonly endsIn?: number;
 }
 
 /**
@@ -87,6 +89,13 @@ export function conversationView(state: HandsFreeState, busy: boolean): Conversa
     case 'speaking':
       return { phase: 'speaking', showLevel: false, status: _('Speaking…') };
     case 'listening':
+      if (state.endsIn !== undefined)
+        return {
+          phase: 'listening',
+          showLevel: true,
+          status: _('About to stop listening'),
+          endsIn: state.endsIn,
+        };
       if (state.partial !== '') return { phase: 'listening', showLevel: true, status: state.partial };
       return busy
         ? { phase: 'thinking', showLevel: true, status: _('Thinking… you can keep talking.') }

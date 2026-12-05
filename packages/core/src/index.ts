@@ -789,7 +789,9 @@ export {
 export { dictationView, type DictationView } from './dictation-view.ts';
 export { HoldGesture, holdGesture, type HoldTarget } from './hold-gesture.ts';
 export {
+  DEFAULT_END_OF_TURN_MS,
   DEFAULT_SILENCE_SECONDS,
+  ENDING_WARNING_SECONDS,
   HandsFree,
   ListenSwitch,
   TAP_MAX_MS,

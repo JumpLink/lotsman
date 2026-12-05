@@ -245,6 +245,9 @@ export interface MainWindowOptions {
   /** The remembered toggle, and where a change is remembered. */
   readonly readAloud?: boolean;
   readonly onReadAloud?: (on: boolean) => void;
+  /** The conversation's two timings from settings.json (ADR 0010). */
+  readonly conversationIdleSeconds?: number;
+  readonly conversationEndOfTurnMs?: number;
   /** Push to talk's recogniser and microphone, handed to the widget unchanged. `main.ts` owns the choice. */
   readonly dictation?: AppDictation;
   /** The power-key hold (`app.hold`, `app.hold-cancel`): bound to this window's push to talk once it exists. */
@@ -416,7 +419,17 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.onReadAloud ? { onReadAloud: options.onReadAloud } : {}),
       ...(options.dictation ? { dictation: options.dictation } : {}),
       ...(options.dictation?.conversation
-        ? { conversation: { engine: options.dictation.conversation } }
+        ? {
+            conversation: {
+              engine: options.dictation.conversation,
+              ...(options.conversationIdleSeconds !== undefined
+                ? { silenceSeconds: options.conversationIdleSeconds }
+                : {}),
+              ...(options.conversationEndOfTurnMs !== undefined
+                ? { endOfTurnMs: options.conversationEndOfTurnMs }
+                : {}),
+            },
+          }
         : {}),
       // lotsman's own window: the person's own servers are theirs to add (#17).
       allowCustomProviders: true,
