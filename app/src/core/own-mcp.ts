@@ -44,10 +44,13 @@ export function ownMcpEnabled(
   return settings.ownMcp !== false;
 }
 
-/** The CLI's entry next to the one running: the GUI bundle `lotsman-app…` has the CLI `lotsman…` beside it. */
+/**
+ * The CLI's entry next to the one running: the GUI bundle `lotsman-app…` (or the development build's
+ * `lotsman-app-dev…`) has the CLI `lotsman…` beside it.
+ */
 function cliEntry(entry: string, exists: (path: string) => boolean): string | null {
   const name = basename(entry);
-  const sibling = join(dirname(entry), name.replace(/^lotsman-app(?=[.]|$)/, 'lotsman'));
+  const sibling = join(dirname(entry), name.replace(/^lotsman-app(?:-dev)?(?=[.]|$)/, 'lotsman'));
   for (const candidate of [entry, sibling]) {
     if (/^lotsman([.]|$)/.test(basename(candidate)) && exists(candidate)) return candidate;
   }
