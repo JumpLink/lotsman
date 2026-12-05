@@ -1,6 +1,7 @@
 app/src/core/action-log.ts
 app/src/core/answer-dialog.ts
 app/src/core/answer-view.ts
+app/src/core/build-profile.ts
 app/src/core/config-cache.ts
 app/src/core/config-files.ts
 app/src/core/desktop-channel.ts
