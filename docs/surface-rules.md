@@ -146,3 +146,9 @@ entire point of the `packages/acp` ↔ `app` split.
   ends. Respect `gtk-enable-animations`: no animation-only state.
 - Nothing may block the main loop for more than a frame: the first recogniser open (about 6 s on the
   phone) is a known exception and an open item, not a pattern.
+
+## Ending a conversation by silence
+
+- The default is 30 s (`conversationIdleSeconds`, 0 = never). The last 5 s show a text and a draining
+  bar; speech or a tap cancels it. Never end a conversation by silence without that warning, and never
+  make the warning a sound or a colour alone.

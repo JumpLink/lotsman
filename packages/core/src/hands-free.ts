@@ -26,7 +26,14 @@ import type { VoicePolicy } from './voice-policy.ts';
 /** A press shorter than this is a tap (conversation); a longer one is a hold (dictation). */
 export const TAP_MAX_MS = 350;
 /** Silence after which the mode is left and the microphone closed, unless the host says otherwise. */
-export const DEFAULT_SILENCE_SECONDS = 10;
+export const DEFAULT_SILENCE_SECONDS = 30;
+/** The last stretch before a silence end, in which the view warns (and speech or a tap cancels it). */
+export const ENDING_WARNING_SECONDS = 5;
+/**
+ * Trailing silence before an utterance counts as finished. The streaming model's own rule is 1.2 s
+ * and cannot go lower from here; this is the floor and the default (a pause for thought is not a turn).
+ */
+export const DEFAULT_END_OF_TURN_MS = 1200;
 
 export function isTap(pressedMs: number): boolean {
   return pressedMs < TAP_MAX_MS;
@@ -65,7 +72,12 @@ export interface ConversationEngine {
 export type HandsFreeState =
   | { readonly kind: 'idle' }
   | { readonly kind: 'installing' }
-  | { readonly kind: 'listening'; readonly partial: string }
+  | {
+      readonly kind: 'listening';
+      readonly partial: string;
+      /** Seconds until the silence timeout ends the mode; set only in the final warning window. */
+      readonly endsIn?: number;
+    }
   /** Lotsman is speaking: the one phase in which the microphone is closed. */
   | { readonly kind: 'speaking' }
   | { readonly kind: 'ended'; readonly reason: HandsFreeEnd }
@@ -81,7 +93,10 @@ export interface HandsFreeOptions {
   readonly onState?: (state: HandsFreeState) => void;
   /** Resolves when Lotsman is not speaking. The read-aloud seam; absent means always quiet. */
   readonly whenQuiet?: () => Promise<void>;
+  /** Silence (agent idle, nothing queued) after which the mode ends; 0 = never. Default 30. */
   readonly silenceSeconds?: number;
+  /** Trailing silence that ends an utterance, in ms. Default and floor 1200 (the model's own rule). */
+  readonly endOfTurnMs?: number;
   /** The agent is working or messages are queued: silence does not count then. */
   readonly busy?: () => boolean;
   /** The RMS (0..1) of each chunk heard, for the level view. Called on the loop, not per frame. */
@@ -97,6 +112,7 @@ export class HandsFree {
   #source: PcmSource | null = null;
   #recognizer: StreamingRecognizer | null = null;
   #abort: AbortController | null = null;
+  #alive = false;
 
   constructor(opts: HandsFreeOptions) {
     this.#opts = opts;
@@ -202,6 +218,11 @@ export class HandsFree {
     void this.#listen(++this.#generation);
   }
 
+  /** A tap on the conversation view: the person is still there, the silence timer starts over. */
+  keepAlive(): void {
+    this.#alive = true;
+  }
+
   /** The agent exited: nothing can answer, so the conversation ends. */
   agentGone(): void {
     if (this.active) this.stop('answer-stopped');
@@ -220,6 +241,7 @@ export class HandsFree {
   async #listen(generation: number): Promise<void> {
     const { engine } = this.#opts;
     const silenceLimit = this.#opts.silenceSeconds ?? DEFAULT_SILENCE_SECONDS;
+    const endOfTurnMs = Math.max(this.#opts.endOfTurnMs ?? DEFAULT_END_OF_TURN_MS, DEFAULT_END_OF_TURN_MS);
     let source: PcmSource;
     let recognizer: StreamingRecognizer;
     try {
@@ -243,6 +265,9 @@ export class HandsFree {
     // waits for a long answer has not gone quiet.
     let quietSeconds = 0;
     let partial = '';
+    // Audio time since the text last changed: the trailing silence the person has left.
+    let stableSeconds = 0;
+    let warned = false;
     try {
       while (generation === this.#generation) {
         const chunk = await source.read();
@@ -258,29 +283,47 @@ export class HandsFree {
         const seconds = chunk.length / engine.sampleRate;
         const frame = recognizer.accept(chunk);
         const current = frame.text.trim();
+        if (current !== partial) stableSeconds = 0;
+        else stableSeconds += seconds;
         if (current !== '' && current !== partial) {
           partial = current;
           this.#set({ kind: 'listening', partial });
         }
-        if (frame.endpoint && current !== '') {
+        if (frame.endpoint && current !== '' && stableSeconds * 1000 >= endOfTurnMs - 1) {
           // The microphone stays open: the utterance goes to the host's queue, which decides
           // between sending now and waiting for the running turn.
           partial = '';
           quietSeconds = 0;
+          stableSeconds = 0;
+          warned = false;
           this.#opts.onSend(current);
           if (generation !== this.#generation) return;
           this.#set({ kind: 'listening', partial: '' });
           recognizer = this.#freshRecognizer(recognizer);
           continue;
         }
+        if (this.#alive) {
+          this.#alive = false;
+          quietSeconds = 0;
+        }
         if (current === '' && partial === '') {
           quietSeconds = this.#opts.busy?.() ? 0 : quietSeconds + seconds;
-          if (quietSeconds >= silenceLimit) {
+          if (silenceLimit > 0 && quietSeconds >= silenceLimit) {
             this.stop('silence');
             return;
           }
         } else {
           quietSeconds = 0;
+        }
+        // The warning: once on entering the last window, cleared by any speech, tap or busy agent.
+        const inWindow =
+          silenceLimit > 0 && quietSeconds > 0 && silenceLimit - quietSeconds <= ENDING_WARNING_SECONDS;
+        if (inWindow && !warned) {
+          warned = true;
+          this.#set({ kind: 'listening', partial: '', endsIn: silenceLimit - quietSeconds });
+        } else if (!inWindow && warned) {
+          warned = false;
+          this.#set({ kind: 'listening', partial });
         }
       }
     } catch (error) {

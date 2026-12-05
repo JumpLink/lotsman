@@ -347,6 +347,7 @@ export interface LotsmanChatOptions {
     readonly engine: ConversationEngine;
     readonly whenQuiet?: () => Promise<void>;
     readonly silenceSeconds?: number;
+    readonly endOfTurnMs?: number;
   };
   /**
    * A new conversation has its session and its record — the host's chance to list it.
@@ -665,8 +666,11 @@ export class LotsmanChat extends Adw.Bin {
           // Half duplex: the microphone reopens only after the last sentence has been spoken.
           whenQuiet: () =>
             options.conversation!.whenQuiet?.() ?? this.#readAloud?.whenQuiet(sleep) ?? Promise.resolve(),
-          ...(options.conversation!.silenceSeconds
+          ...(options.conversation!.silenceSeconds !== undefined
             ? { silenceSeconds: options.conversation!.silenceSeconds }
+            : {}),
+          ...(options.conversation!.endOfTurnMs !== undefined
+            ? { endOfTurnMs: options.conversation!.endOfTurnMs }
             : {}),
           // The microphone stays open while the agent works; silence does not count then.
           onLevel: (level) => this.#composer?.setLevel(level),
@@ -716,6 +720,7 @@ export class LotsmanChat extends Adw.Bin {
             onDictationPress: () => this.#micDown(),
             onDictationRelease: () => this.#micUp(),
             onConversationStop: () => this.#handsFree?.stop('tap'),
+            onConversationTap: () => this.#handsFree?.keepAlive(),
           }
         : {}),
     });

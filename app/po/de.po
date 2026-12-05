@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-05 17:25+0100\n"
+"POT-Creation-Date: 2026-12-05 20:20+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1041,35 +1041,35 @@ msgstr "Senden"
 msgid "Ctrl+Enter sends, Esc answers later."
 msgstr "Strg+Eingabe sendet, Esc antwortet später."
 
-#: app/src/frontends/gui/dictation-engine.ts:151
-#: app/src/frontends/gui/dictation-engine.ts:297
-#: app/src/frontends/gui/dictation-engine.ts:335
+#: app/src/frontends/gui/dictation-engine.ts:153
+#: app/src/frontends/gui/dictation-engine.ts:299
+#: app/src/frontends/gui/dictation-engine.ts:337
 msgid "Speech recognition is not available here: {detail}"
 msgstr "Spracherkennung ist hier nicht verfügbar: {detail}"
 
-#: app/src/frontends/gui/dictation-engine.ts:164
-#: app/src/frontends/gui/dictation-engine.ts:310
+#: app/src/frontends/gui/dictation-engine.ts:166
+#: app/src/frontends/gui/dictation-engine.ts:312
 msgid "The speech model is being downloaded. Try again in a moment."
 msgstr ""
 "Das Sprachmodell wird gerade heruntergeladen. Bitte gleich noch einmal "
 "versuchen."
 
-#: app/src/frontends/gui/dictation-engine.ts:167
-#: app/src/frontends/gui/dictation-engine.ts:313
+#: app/src/frontends/gui/dictation-engine.ts:169
+#: app/src/frontends/gui/dictation-engine.ts:315
 msgid "No speech model fits this machine."
 msgstr "Auf diesem Rechner passt kein Sprachmodell."
 
-#: app/src/frontends/gui/dictation-engine.ts:172
-#: app/src/frontends/gui/dictation-engine.ts:317
+#: app/src/frontends/gui/dictation-engine.ts:174
+#: app/src/frontends/gui/dictation-engine.ts:319
 msgid "The speech model could not be installed."
 msgstr "Das Sprachmodell konnte nicht installiert werden."
 
-#: app/src/frontends/gui/dictation-engine.ts:177
+#: app/src/frontends/gui/dictation-engine.ts:179
 msgid "Expected {rate} Hz audio."
 msgstr "Audio mit {rate} Hz erwartet."
 
-#: app/src/frontends/gui/dictation-engine.ts:225
-#: app/src/frontends/gui/dictation-engine.ts:262
+#: app/src/frontends/gui/dictation-engine.ts:227
+#: app/src/frontends/gui/dictation-engine.ts:264
 msgid "No microphone could be opened."
 msgstr "Es ließ sich kein Mikrofon öffnen."
 

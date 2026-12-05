@@ -74,6 +74,10 @@ export interface Settings {
   readonly permissionMode?: PermissionMode;
   /** Whether the agent's answers are read aloud (ADR 0010 stage 1). Absent: off. */
   readonly readAloud?: boolean;
+  /** Silence in a conversation (agent idle, nothing queued) before it ends; 0 = never. Absent: 30. */
+  readonly conversationIdleSeconds?: number;
+  /** Trailing silence that ends one spoken turn, in ms; below 1200 is raised to 1200. Absent: 1200. */
+  readonly conversationEndOfTurnMs?: number;
 }
 
 export const SETTINGS_VERSION = 1;
@@ -133,7 +137,9 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'ownMcp' &&
       key !== 'lastCwd' &&
       key !== 'permissionMode' &&
-      key !== 'readAloud'
+      key !== 'readAloud' &&
+      key !== 'conversationIdleSeconds' &&
+      key !== 'conversationEndOfTurnMs'
     )
       return { problem: unknownField('', key), kind };
   }
@@ -154,6 +160,15 @@ export function parseSettings(raw: string): ParsedSettings {
   const readAloud = value['readAloud'];
   if (readAloud !== undefined && typeof readAloud !== 'boolean')
     return { problem: '"readAloud" must be true or false', kind };
+  const idle = value['conversationIdleSeconds'];
+  if (idle !== undefined && (typeof idle !== 'number' || !Number.isFinite(idle) || idle < 0))
+    return { problem: '"conversationIdleSeconds" must be a number of seconds, 0 or more', kind };
+  const endOfTurn = value['conversationEndOfTurnMs'];
+  if (
+    endOfTurn !== undefined &&
+    (typeof endOfTurn !== 'number' || !Number.isFinite(endOfTurn) || endOfTurn < 0)
+  )
+    return { problem: '"conversationEndOfTurnMs" must be a number of milliseconds', kind };
   const rawMode = value['permissionMode'];
   const permissionMode = parsePermissionMode(rawMode);
   if (rawMode !== undefined && permissionMode === null)
@@ -167,6 +182,8 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(typeof lastCwd === 'string' ? { lastCwd } : {}),
       ...(permissionMode ? { permissionMode } : {}),
       ...(readAloud !== undefined ? { readAloud } : {}),
+      ...(idle !== undefined ? { conversationIdleSeconds: idle } : {}),
+      ...(endOfTurn !== undefined ? { conversationEndOfTurnMs: endOfTurn } : {}),
     },
   });
   const agent = value['agent'];

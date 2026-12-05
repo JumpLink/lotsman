@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-05 18:34+0100\n"
+"POT-Creation-Date: 2026-12-05 20:20+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -154,7 +154,7 @@ msgid "Transcribing…"
 msgstr ""
 
 #: packages/core/src/dictation-view.ts:49
-#: packages/core/src/hands-free-view.ts:25 packages/core/src/mic-view.ts:81
+#: packages/core/src/hands-free-view.ts:25 packages/core/src/mic-view.ts:88
 msgid "Downloading the speech model…"
 msgstr ""
 
@@ -268,7 +268,7 @@ msgstr ""
 msgid "Tap to interrupt and speak."
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:38 packages/core/src/mic-view.ts:83
+#: packages/core/src/hands-free-view.ts:38 packages/core/src/mic-view.ts:90
 msgid "Speaking…"
 msgstr ""
 
@@ -502,19 +502,23 @@ msgstr ""
 msgid "Dictating. Release to transcribe."
 msgstr ""
 
-#: packages/core/src/mic-view.ts:61
+#: packages/core/src/mic-view.ts:65
 msgid "Keep holding to dictate, let go to start a conversation."
 msgstr ""
 
-#: packages/core/src/mic-view.ts:62 packages/widget/src/composer.ts:57
+#: packages/core/src/mic-view.ts:67 packages/widget/src/composer.ts:57
 msgid "Speak"
 msgstr ""
 
-#: packages/core/src/mic-view.ts:87
+#: packages/core/src/mic-view.ts:96
+msgid "About to stop listening"
+msgstr ""
+
+#: packages/core/src/mic-view.ts:101
 msgid "Thinking… you can keep talking."
 msgstr ""
 
-#: packages/core/src/mic-view.ts:88
+#: packages/core/src/mic-view.ts:102
 msgid "Listening…"
 msgstr ""
 
@@ -735,33 +739,33 @@ msgstr ""
 msgid "Agent"
 msgstr ""
 
-#: packages/widget/src/chat.ts:836 packages/widget/src/chat.ts:858
+#: packages/widget/src/chat.ts:841 packages/widget/src/chat.ts:863
 msgid "Working in {path}"
 msgstr ""
 
-#: packages/widget/src/chat.ts:845
+#: packages/widget/src/chat.ts:850
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:877
+#: packages/widget/src/chat.ts:882
 msgid "Agent for this chat"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1249
+#: packages/widget/src/chat.ts:1254
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1414
+#: packages/widget/src/chat.ts:1419
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1502
+#: packages/widget/src/chat.ts:1507
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1561
+#: packages/widget/src/chat.ts:1566
 msgid "Tap to start a conversation."
 msgstr ""
 
@@ -785,15 +789,15 @@ msgstr ""
 msgid "Ask the agent…"
 msgstr ""
 
-#: packages/widget/src/composer.ts:259 packages/widget/src/composer.ts:262
+#: packages/widget/src/composer.ts:270 packages/widget/src/composer.ts:273
 msgid "Remove this message from the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:271
+#: packages/widget/src/composer.ts:282
 msgid "Clear the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:356 packages/widget/src/composer.ts:359
+#: packages/widget/src/composer.ts:367 packages/widget/src/composer.ts:370
 msgid "End the conversation"
 msgstr ""
 
