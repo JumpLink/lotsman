@@ -108,8 +108,7 @@ export class Composer {
   readonly widget: Gtk.Widget;
 
   readonly #bar: Priel.ComposerBar;
-  /** The `Gtk.TextView` inside Priel's entry, see `innerTextView`. */
-  readonly #text: Gtk.TextView;
+  readonly #entry: Priel.MessageEntry;
   /** The read-aloud toggle, or `null` when the host offered no speech engine. */
   readonly #readAloud: Gtk.ToggleButton | null;
   /** The microphone button, or `null` when the host offered no recogniser. */
@@ -133,7 +132,7 @@ export class Composer {
 
     this.#bar = new Priel.ComposerBar();
     const entry = this.#bar.get_entry();
-    this.#text = innerTextView(entry);
+    this.#entry = entry;
     entry.hint = hint();
     // Tab inserts a tab into a prompt, as it always did here; Priel's default is that Tab leaves the field.
     entry.accepts_tab = true;
@@ -258,7 +257,7 @@ export class Composer {
    * core's `dictationInsertion`, so words do not run together or double a space.
    */
   insertAtCursor(text: string): void {
-    const buffer = this.#text.get_buffer();
+    const buffer = this.#entry.get_buffer();
     const start = buffer.get_start_iter();
     const end = buffer.get_end_iter();
     const cursor = buffer.get_iter_at_mark(buffer.get_insert());
@@ -269,7 +268,7 @@ export class Composer {
     );
     if (insertion === '') return;
     buffer.insert_at_cursor(insertion, -1);
-    this.#bar.get_entry().grab_focus();
+    this.#entry.grab_focus();
   }
 
   /**
@@ -329,12 +328,12 @@ export class Composer {
 
   /** Empty the entry. The *caller* decides whether to — see `keepsDraft`. */
   clearDraft(): void {
-    this.#bar.get_entry().set_text('');
+    this.#entry.set_text('');
   }
 
   /** The entry's text, trimmed. Trimmed here so "did I type anything" has exactly one answer. */
   text(): string {
-    return this.#bar.get_entry().get_text().trim();
+    return this.#entry.get_text().trim();
   }
 
   /**
@@ -370,8 +369,8 @@ export class Composer {
     );
 
     // Editable, not insensitive: a read-only entry keeps its text and its colours.
-    this.#text.editable = view.entryEditable;
-    this.#bar.get_entry().tooltipText = view.reason;
+    this.#entry.editable = view.entryEditable;
+    this.#entry.tooltipText = view.reason;
 
     // **On screen, not only on hover.** The reason wins over the status; a reason the page above
     // already states (`reasonOnPage`) stays in the tooltip and the accessible name only.
@@ -379,19 +378,4 @@ export class Composer {
       (view.reasonOnPage ? '' : view.reason) || this.#dictationView?.status || this.#note || view.status,
     );
   }
-}
-
-/**
- * The text view inside Priel's entry. **A gap, not a design**: the entry has no `editable` and no
- * insert-at-cursor, and dictation needs both, so this walks the entry's descendants for the one
- * `Gtk.TextView`. It throws rather than guesses when there is none.
- */
-function innerTextView(root: Gtk.Widget): Gtk.TextView {
-  const stack: Gtk.Widget[] = [root];
-  while (stack.length > 0) {
-    const widget = stack.pop()!;
-    if (widget instanceof Gtk.TextView) return widget;
-    for (let child = widget.get_last_child(); child; child = child.get_prev_sibling()) stack.push(child);
-  }
-  throw new Error('Priel.MessageEntry holds no Gtk.TextView');
 }
