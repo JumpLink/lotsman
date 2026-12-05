@@ -103,7 +103,9 @@ automatic choice that never overrides the person, and no probe on battery.
 This replaces steps 5–7 of 0009's order of work.
 
 1. **Stage 1 in the widget**, against a fake `speechSynthesis`: the toggle, sentence-by-sentence
-   speaking, stop on Esc or a new prompt, German strings. The app follows after the gjsify release.
+   speaking, stop on Esc or a new prompt, German strings. The app follows after the gjsify release. *Status: the widget and the app side are wired* — persisted
+   toggle, first-use download dialog with cancelable progress, insensitive toggle with a reason, lazy
+   `@gjsify/speech-synthesis`, path/URL/inline-code filtering.
 2. **Re-measure** the latencies on an idle machine, with `--audio-ctx` for whisper.cpp on the CPU,
    plus ten real recordings.
 3. **gjsify**: ADR and packages for `SpeechRecognition` with the measured engines, VAD, and the
@@ -119,6 +121,144 @@ This replaces steps 5–7 of 0009's order of work.
    deb and rpm declare it (`gjsify.ship.typelibPackages`, `depends`); the Flatpak gets it from the
    GNOME runtime.
 5. **Stage 3**: hands-free with VAD and turn detection, the acknowledgement, spoken permission
-   answers.
+   answers. *Status: the loop is built* (`packages/core/src/hands-free.ts`): a tap on the
+   microphone (a hold still dictates) enters the mode, the recogniser's endpoint ends the turn, the
+   text is sent, and after the answer Lotsman listens again until a bounded silence closes the
+   microphone. The streaming zipformer-de (the `zipformer-de-kroko` model) is the engine; the
+   acknowledgement and spoken permission answers are still open. Read-aloud plugs in through
+   `whenQuiet`, so the microphone stays closed while Lotsman speaks.
+   *Measurement on the OnePlus 6T (sdm845, 8 cores, 7.5 GB), German speech from files:*
+
+   | Engine | End of audio to text, median / p90 | RTF | RAM peak | WER, 12 synthetic sentences |
+   |---|---|---|---|---|
+   | Parakeet offline int8, 4 threads | 5.7 s / 6.7 s (10–20 s utterances); 1.1 s (3–6 s) | 0.30–0.34 | 1.2–1.5 GB | 12.5 % |
+   | Streaming zipformer-de, 2 threads | 120 ms / 235 ms | 0.10 | 0.27 GB | 17.9 % |
+
+   An offline engine decodes after the utterance, so its latency grows with its length and misses
+   the 500 ms budget on this phone; the streaming engine decodes while the person speaks and meets
+   it. The price is accuracy, mostly on technical words. The streaming engine needs about 1.5 s of
+   trailing silence fed to flush the last words (gjsify#2783). Parakeet remains the stage 2
+   dictation engine, where there is no hurry after the release.
+   *What gjsify lacks for this:* a streaming `SpeechRecognition` that reports the endpoint as an
+   event (the app reads `RecognizerEngine.accept().endpoint` itself), a PCM chunk reader that
+   yields `Float32Array`s (the app joins the bytes), and a typed pipeline of VAD plus streaming
+   recogniser to choose between "the recogniser's endpoint" and "Silero's end of speech".
+   *Why there is no wake word:* a wake word means a microphone that is always open and a CPU that
+   always decodes. A device without a usable audio DSP, such as this phone, then cannot deep-sleep.
+   So the microphone is open only inside an active conversation: after an answer Lotsman listens for
+   a bounded time, and silence for that time ends the mode and closes the microphone. No code path
+   keeps a PCM source open while idle (a core test asserts it). The start is the GAction `app.listen`
+   on the application, shared by the in-app tap, the F8 shortcut and a later hardware key over
+   `org.gtk.Actions`; none is wired yet. A DSP-backed wake word may come later as a separate engine
+   behind the same action.
 6. **Stage 4**: barge-in with echo cancellation.
 7. Cloud recognition (`mistral`) as the last candidate, any time after stage 2.
+
+## Speaking in a conversation
+
+Like the ship's computer: the person talks, the answer comes back as a short spoken reply, and the
+details stay on screen.
+
+1. **What is spoken.** Only the agent's reply text (`agent_message_chunk` with text content). Never
+   thinking, tool calls and their output, plans, permission prompts, diffs or terminal output. Inside
+   the reply, fenced code, inline code, file paths, tables and raw URLs are dropped; a dropped block
+   leaves nothing behind. The filter is `spoken-reply.ts` in `@lotsman/core` (a pure function from
+   updates to sentences) on top of `speakable.ts` and the sentence chunker.
+2. **The screen stays complete.** Commands and tool calls remain in the transcript. Thinking is shown
+   as a row that is collapsed by default (`expanded: false`); nothing was added.
+3. **The agent is asked to talk like an assistant.** While a conversation is on, `AgentSession`
+   puts a short instruction in front of each prompt (`turnContext`, `voice-context.ts`): short spoken
+   sentences, no markdown or code, and one sentence saying what it is about to do before longer work.
+   It is sent per turn, never recorded as the person's words, and never touches the agent's own mode
+   option (ADR 0013).
+4. **Answers are spoken whatever the read-aloud toggle says**; the toggle stays the choice for typed
+   chats. The microphone stays closed while speaking and reopens only after the last sentence
+   finished (`ReadAloud.whenQuiet`, two quiet polls in a row). The microphone is closed *only* while
+   speaking (see "The queue"); a tap or a single Esc during speech silences the voice and the
+   conversation goes on.
+5. **A missing voice is asked for once** when a conversation starts (the same download dialog as the
+   toggle, `VoiceGate.ensure`, which leaves the toggle alone). Declined or unavailable, the
+   conversation runs in text and says so.
+
+## The queue, Esc and cancel
+
+Typing and speaking behave like opencode: a message sent while a turn runs is not refused.
+
+1. **A queue in core** (`send-queue.ts`, pure, no `gi://`). While a turn runs (`thinking`,
+   `waiting-for-you`) Enter in the entry and a finished spoken utterance both queue. One message is
+   one turn, first in first out; merging was rejected because it would have to decide how two
+   sentences join. The queue is drawn above the entry as removable rows, with a "Clear the queue"
+   button from two messages on. Drain is edge-triggered on the end of a turn, deferred to idle in the
+   widget because it moves the state inside the snapshot callback.
+2. **Cancel skips ahead, it does not stop everything.** A turn that ends as `stopped` drains the queue
+   exactly like `idle`; only `gone` keeps it. Emptying the queue is its own action (remove, clear).
+   An empty queue: cancel just ends the turn.
+3. **The microphone stays open while the agent works.** A finished utterance (the recogniser's
+   endpoint) goes into the same queue and the recogniser is reset for the next one. The microphone
+   closes only while Lotsman speaks (`speaking`, half duplex) and reopens when the speech ends or at
+   once on a tap. The silence timeout counts only while the agent is idle and nothing is queued
+   (`busy`). A spoken utterance never touches the typed draft.
+4. **Esc has one decision point** (`escape.ts`, `EscapeArbiter`, injected clock):
+   - while speaking: one Esc stops the speech only; turn and conversation continue;
+   - while a turn runs: the first Esc arms the cancel and shows "Press Esc again to cancel" for
+     1.5 s; a second Esc inside the window cancels the turn and the queue continues; after the
+     window it only re-arms;
+   - agent idle, conversation on: one Esc ends the conversation;
+   - otherwise nothing, so Esc still closes dialogs. A turn waiting for a permission answer belongs
+     to the dialog, not to the arbiter.
+   F8, a tap on the microphone and the stop control keep their meanings. This replaces "Esc stops a
+   running turn at once" and "a tap or Esc during speech ends the conversation".
+
+## The microphone button
+
+1. **Measured lag (OnePlus 6T, headless script, synthetic PCM, no microphone).** The tap path waited
+   for the 350 ms `TAP_MAX_MS` decision and showed nothing until then. Behind it, opening the
+   streaming recogniser (`createSherpaEngine(...).open()`, `zipformer-de-kroko`) **blocks the main
+   loop for about 6.4 s** (6.1 s on a second open); one `accept` of a 100 ms chunk costs 7.5 ms on
+   average (worst 128 ms, the first). The engine is opened synchronously on the main thread, so the
+   window freezes for those seconds at the first tap. Two things follow, and the first is done: the
+   recogniser is opened **once per conversation** and reset for each utterance (`reset`, 0 ms)
+   instead of being reopened per utterance; the first open still stalls and is the open item,
+   to be moved off the main thread (worker or helper process, as the TTS helper already is).
+2. **Pressed feedback at `begin`.** The gesture's `pressed` adds the CSS class `lotsman-mic-pressed`
+   and nothing else: no sensitivity change, no widget swap (#144). A ring fills toward the 350 ms
+   threshold with a CSS animation (error colour), which GTK skips when `gtk-enable-animations` is
+   off; the states are then static. Past the threshold the button is the hold colour
+   (`destructive-action`, `@error_color`): dictation. A release before it is a tap and the button
+   takes the conversation colour (`@accent_color`). Transcribing, speaking and preparing are neutral.
+3. **Colour is never the only signal.** `micView` (core) gives each mode its own icon (microphone,
+   record, speaker) and its own accessible label, German in the catalogue.
+4. **The conversation view replaces the entry row** (`conversationView`, core): a `Gtk.Stack`
+   crossfade between the entry and a card with the mic level (RMS of each PCM chunk, applied once
+   per frame from a tick callback, not per chunk), a state line (listening / thinking / speaking)
+   and a stop control. While Lotsman speaks it shows "Speaking…" and no level. When the conversation
+   ends the entry returns with focus. Swaps are deferred to idle, like every gesture-driven change.
+   Tested with fakes (`mic-view.test.ts`) and a headless probe (`app/tests/probes/mic-widget.ts`).
+
+## Silence, the warning and the end of a turn
+
+Owner feedback from the OnePlus 6T: the conversation sometimes ended while the person was thinking.
+
+1. **The idle timeout is 30 s, not 10, and a setting.** `conversationIdleSeconds` in `settings.json`
+   (`0` = never end by silence; tap, Esc and F8 still end it). It counts audio time only while the agent
+   is idle and nothing is queued, and **any** recognised speech, even below a full utterance, starts it
+   over.
+2. **The end is visible first.** In the last 5 s (`ENDING_WARNING_SECONDS`) the state carries `endsIn`;
+   the conversation view shows "Hört gleich auf zuzuhören" and a draining bar. Speech or a tap on the
+   view (`keepAlive`) cancels it. With `gtk-enable-animations` off the bar stays full and static; the
+   text carries the message. No sound cue.
+3. **A pause for thought is not a turn.** An endpoint of the recogniser only counts once the text has
+   been unchanged for `conversationEndOfTurnMs` (default and floor 1200 ms; a lower value is raised).
+   Since gjsify's `openStreamingPipeline({ endOfTurnMs })` the setting is also handed to the
+   recogniser: a voice-activity detector ends the turn after exactly that silence (the model's
+   own rules are set to it as the fallback), and the pipeline pads the last decode step itself.
+4. **Measured (OnePlus 6T, `zipformer-de-kroko`, synthetic Piper speech, files only, no microphone).** One
+   sentence cut in the middle by a 0.8 s and by a 1.5 s pause stayed **one** endpoint each, with the
+   text complete (the 1.5 s pause only added a full stop). The endpoint came about 2.9 s after the
+   speech ended (no pause), 3.2 s (1.5 s pause), with the text unchanged for 1.3 s before it. The
+   1200 ms gate therefore adds **no latency** on this model: the recogniser already waits longer.
+   With the detector the end of turn is expected at about 1.2 s plus one decode of the tail (the
+   120-235 ms measured above), instead of 2.9-3.2 s. *Not yet measured on the phone*: the figure
+   is derived from the model measurements here; re-measure after the phone integration.
+   The 500 ms budget counts from the end-of-turn decision, i.e. text latency after it, as before; the
+   end-of-turn wait itself is a different, larger number and is the trade for not cutting people off.

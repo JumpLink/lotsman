@@ -39,7 +39,14 @@ export { providerOffered, type ModelPolicy } from '@lotsman/core';
 // The shape of the speech engine `LotsmanChatOptions.speech` takes. Types only, and deliberately so:
 // a host passes its own engine — a browser's `speechSynthesis`, `@gjsify/speech-synthesis`, a fake in
 // a test — and neither this package nor core imports any of them.
-export type { SpeechEngine, SpeechSynthesisLike, SpeechUtteranceLike } from '@lotsman/core';
+export type {
+  SpeechEngine,
+  SpeechSynthesisLike,
+  SpeechUtteranceLike,
+  VoiceAvailability,
+  VoiceProgress,
+  VoiceSetup,
+} from '@lotsman/core';
 // The ports push to talk takes (`LotsmanChatOptions.dictation`): types only, the engine is the host's.
 export type {
   PcmAudio,

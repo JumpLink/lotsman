@@ -323,6 +323,12 @@ export interface AgentSessionOptions {
    */
   readonly modelPolicy?: ModelPolicy;
   /**
+   * Per-turn context for the agent, sent in front of the prompt text and never written to the
+   * transcript as the person's words. A hands-free conversation uses it for the voice instruction
+   * (ADR 0010, point 2). `null`: nothing is added. It is not a mode: the agent's own options stay put.
+   */
+  readonly turnContext?: () => string | null;
+  /**
    * The embedding host's rules about **tool calls** (`host-tools.ts`): the tools it confirms itself,
    * and whether an always-allow is the agent's to remember or lives one session. Absent, and every
    * field absent, is lotsman's own behaviour — every question to the person, every always the agent's.
@@ -360,6 +366,7 @@ export class AgentSession {
   /** The server names the agent holds for each session: what `session/new` or the last resume carried. */
   readonly #mcpHeld = new Map<SessionId, string[]>();
   readonly #modelPolicy: ModelPolicy | undefined;
+  readonly #turnContext: (() => string | null) | undefined;
   readonly #hostTools: HostToolPolicy | undefined;
   /**
    * The always-allows given in this window's sessions, under `hostTools.alwaysAllow: 'session'`.
@@ -518,6 +525,7 @@ export class AgentSession {
     this.#closeGraceMs = options.closeGraceMs ?? CLOSE_GRACE_MS;
     this.#mcpServers = options.mcpServers ? [...options.mcpServers] : undefined;
     this.#modelPolicy = options.modelPolicy;
+    this.#turnContext = options.turnContext;
     this.#hostTools = options.hostTools;
     // **Bound in the constructor, not at the first ask.** The desk owns "this question is on screen",
     // and the surface is what is on screen — wiring it lazily would mean the first request of the very
@@ -1039,6 +1047,12 @@ export class AgentSession {
     return resolution.agent.command;
   }
 
+  /** The prompt as sent: the host's per-turn context first, the person's words unchanged after it. */
+  #withTurnContext(body: string): string {
+    const context = this.#turnContext?.();
+    return context ? `${context}\n\n${body}` : body;
+  }
+
   async #runTurn(body: string, session: BoundSession): Promise<void> {
     try {
       // No resolver means one command for the whole window, and no extra await: the turn's timing is
@@ -1163,7 +1177,7 @@ export class AgentSession {
     this.#promptSent = true;
     const { stopReason } = await runTurn(handle.client, {
       sessionId: session.id,
-      text: body,
+      text: this.#withTurnContext(body),
       onUpdate: (notification) => this.#onUpdate(notification, body, session.id),
     });
     this.#move({ kind: 'turn-ended', stopReason, cancelledBy: this.#cancelledBy(stopReason) });

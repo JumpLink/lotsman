@@ -89,13 +89,19 @@ import profileMigrate from './unit/profile/migrate.test.ts';
 import hookValue from './unit/gui/hook-value.test.ts';
 import modelPolicyHook from './unit/gui/model-policy-hook.test.ts';
 import speechHook from './unit/gui/speech-hook.test.ts';
+import speechEngine from './unit/gui/speech-engine.test.ts';
 import toolLine from './unit/gui/tool-line.test.ts';
 import priel from './unit/gui/priel.test.ts';
 
 import speakable from './unit/core/speakable.test.ts';
 import readAloud from './unit/core/read-aloud.test.ts';
+import voiceSetup from './unit/core/voice-setup.test.ts';
 import pushToTalk from './unit/core/push-to-talk.test.ts';
 import holdGesture from './unit/core/hold-gesture.test.ts';
+import handsFreeTest from './unit/core/hands-free.test.ts';
+import sendQueueTest from './unit/core/send-queue.test.ts';
+import micViewTest from './unit/core/mic-view.test.ts';
+import spokenReply from './unit/core/spoken-reply.test.ts';
 import dictationHook from './unit/gui/dictation-hook.test.ts';
 import dictationEngine from './unit/gui/dictation-engine.test.ts';
 
@@ -185,12 +191,18 @@ run({
   hookValue,
   modelPolicyHook,
   speechHook,
+  speechEngine,
   toolLine,
   priel,
   speakable,
   readAloud,
+  voiceSetup,
   pushToTalk,
   holdGesture,
+  handsFreeTest,
+  sendQueueTest,
+  micViewTest,
+  spokenReply,
   dictationHook,
   dictationEngine,
   i18n,

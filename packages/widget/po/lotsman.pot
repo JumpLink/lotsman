@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-05 21:25+0100\n"
+"POT-Creation-Date: 2026-12-05 21:50+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -739,37 +739,33 @@ msgstr ""
 msgid "Agent"
 msgstr ""
 
-#: packages/widget/src/chat.ts:696
-msgid "Mmh…"
-msgstr ""
-
-#: packages/widget/src/chat.ts:859 packages/widget/src/chat.ts:881
+#: packages/widget/src/chat.ts:856 packages/widget/src/chat.ts:878
 msgid "Working in {path}"
 msgstr ""
 
-#: packages/widget/src/chat.ts:868
+#: packages/widget/src/chat.ts:865
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:900
+#: packages/widget/src/chat.ts:897
 msgid "Agent for this chat"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1272
+#: packages/widget/src/chat.ts:1269
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1457
+#: packages/widget/src/chat.ts:1454
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1545
+#: packages/widget/src/chat.ts:1542
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1604
+#: packages/widget/src/chat.ts:1601
 msgid "Tap to start a conversation."
 msgstr ""
 

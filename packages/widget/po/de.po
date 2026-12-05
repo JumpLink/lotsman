@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-05 21:25+0100\n"
+"POT-Creation-Date: 2026-12-05 21:50+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -825,39 +825,35 @@ msgstr "Arbeitsordner für diesen Chat wählen"
 msgid "Agent"
 msgstr "Agent"
 
-#: packages/widget/src/chat.ts:696
-msgid "Mmh…"
-msgstr "Mmh …"
-
-#: packages/widget/src/chat.ts:859 packages/widget/src/chat.ts:881
+#: packages/widget/src/chat.ts:856 packages/widget/src/chat.ts:878
 msgid "Working in {path}"
 msgstr "Arbeitet in {path}"
 
-#: packages/widget/src/chat.ts:868
+#: packages/widget/src/chat.ts:865
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:900
+#: packages/widget/src/chat.ts:897
 msgid "Agent for this chat"
 msgstr "Agent für diesen Chat"
 
-#: packages/widget/src/chat.ts:1272
+#: packages/widget/src/chat.ts:1269
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1457
+#: packages/widget/src/chat.ts:1454
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:1545
+#: packages/widget/src/chat.ts:1542
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
 "Stimme."
 
-#: packages/widget/src/chat.ts:1604
+#: packages/widget/src/chat.ts:1601
 msgid "Tap to start a conversation."
 msgstr "Tippen, um ein Gespräch zu beginnen."
 
@@ -1259,34 +1255,43 @@ msgid "Saved."
 msgstr "Gespeichert."
 
 #: packages/widget/src/session-info-line.ts:21
+#, fuzzy
+#| msgid "Connect…"
 msgid "Connecting…"
-msgstr "Wird verbunden…"
+msgstr "Verbinden…"
 
 #: packages/widget/src/session-info-line.ts:26
+#, fuzzy
+#| msgid "Lotsman tools"
 msgid "No tools"
-msgstr "Keine Werkzeuge"
+msgstr "Lotsman-Werkzeuge"
 
 #: packages/widget/src/session-info-line.ts:30
+#, fuzzy
+#| msgid "{n} model"
+#| msgid_plural "{n} models"
 msgid "{n} tool"
 msgid_plural "{n} tools"
-msgstr[0] "{n} Werkzeug"
-msgstr[1] "{n} Werkzeuge"
+msgstr[0] "{n} Modell"
+msgstr[1] "{n} Modelle"
 
 #: packages/widget/src/session-info-view.ts:39
 msgid "Session info"
-msgstr "Sitzungsinfo"
+msgstr ""
 
 #: packages/widget/src/session-info-view.ts:43
+#, fuzzy
+#| msgid "MCP server {name}"
 msgid "MCP servers"
-msgstr "MCP-Server"
+msgstr "MCP-Server {name}"
 
 #: packages/widget/src/session-info-view.ts:46
 msgid "This conversation has no MCP servers."
-msgstr "Diese Unterhaltung hat keine MCP-Server."
+msgstr ""
 
 #: packages/widget/src/session-info-view.ts:47
 msgid "The tools each server offers, read from the server itself."
-msgstr "Die Werkzeuge, die jeder Server anbietet, direkt vom Server gelesen."
+msgstr ""
 
 #: packages/widget/src/tool-line.ts:29
 msgid "Pending"

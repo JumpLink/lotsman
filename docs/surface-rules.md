@@ -124,3 +124,31 @@ question. Both runtimes, as in curlew and beifahrer:
 
 If a change makes the Node run impossible, the change is in the wrong file — that dual run is the
 entire point of the `packages/acp` ↔ `app` split.
+
+## Queue and Esc
+
+- While a turn runs the entry stays editable and Enter queues; the button stays Stop. Queued messages
+  are rows above the entry, each removable. Cancelling a turn never empties the queue; the next
+  message is sent as soon as the cancelled turn ends. Clearing is its own button.
+- Esc is decided in one place (`EscapeArbiter`): speaking → stop speech only; turn running → first
+  press shows a 1.5 s hint, second cancels; idle with a conversation → end it. Never bind Esc
+  elsewhere for these.
+- A spoken utterance goes into the queue and never into the entry. The microphone is closed only
+  while Lotsman speaks.
+
+## The microphone button
+
+- A press shows its state in the same call: a CSS class only. Never change sensitivity or swap a
+  widget inside a gesture handler (#144); everything else is deferred to idle.
+- Hold = dictation (error colour), tap = conversation (accent colour), working or speaking = neutral.
+  Each mode has its own icon and accessible label; colour is never the only signal.
+- A conversation replaces the entry row with the level view and returns focus to the entry when it
+  ends. Respect `gtk-enable-animations`: no animation-only state.
+- Nothing may block the main loop for more than a frame: the first recogniser open (about 6 s on the
+  phone) is a known exception and an open item, not a pattern.
+
+## Ending a conversation by silence
+
+- The default is 30 s (`conversationIdleSeconds`, 0 = never). The last 5 s show a text and a draining
+  bar; speech or a tap cancels it. Never end a conversation by silence without that warning, and never
+  make the warning a sound or a colour alone.

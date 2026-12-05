@@ -11,7 +11,15 @@
  * typelibs to start at all (a hard runtime dependency, declared in `gjsify.ship` and CI).
  */
 
-import type { PcmAudio, Recorder, RecognitionAvailability, Transcriber } from '@lotsman/core';
+import type {
+  ConversationEngine,
+  PcmAudio,
+  PcmSource,
+  Recorder,
+  RecognitionAvailability,
+  StreamingRecognizer,
+  Transcriber,
+} from '@lotsman/core';
 
 import { _, fmt } from '../../i18n.ts';
 import { syntheticAudio, unavailableDictation, type AppDictation } from './dictation-hook.ts';
@@ -53,13 +61,25 @@ export interface MicrophoneApi {
   open(): MicrophoneSession;
 }
 
+/** The streaming German model (ADR 0010 stage 3), ended by a voice-activity detector at Lotsman's silence. */
+export interface StreamingApi {
+  backend(): { readonly ok: boolean; readonly detail: string };
+  model(): { readonly id: string; readonly bytes: number | null };
+  state(): Promise<ModelState>;
+  install(signal?: AbortSignal): Promise<boolean>;
+  /** A fresh recogniser over the cached model, loaded off the main loop; rejects when it cannot load. */
+  open(options: { readonly endOfTurnMs: number }): Promise<StreamingRecognizer>;
+}
+
 export interface GjsifyApis {
   readonly recognition: RecognitionApi;
   readonly microphone: MicrophoneApi;
+  readonly streaming?: StreamingApi;
 }
 
 /** The languages asked of the model: it is multilingual, so this only selects the offline entry. */
 const MODEL_LANGS = ['en', 'de'];
+const STREAMING_OPTIONS = { langs: ['de'], kind: 'streaming' as const, quality: 'dictation' as const };
 
 /** Import the two gjsify packages and wrap them. Throws when either cannot load (no typelib, no native). */
 export async function loadGjsify(): Promise<GjsifyApis> {
@@ -68,7 +88,42 @@ export async function loadGjsify(): Promise<GjsifyApis> {
   const entry = speech.findRecognitionModel(speech.DEFAULT_TRANSCRIBE_MODEL);
   const bytes = entry ? entry.files.reduce((sum, file) => sum + file.bytes, 0) : null;
   const options = { langs: MODEL_LANGS, kind: 'offline', quality: 'conversation' } as const;
+  const streamingEntry = speech.findRecognitionModel(speech.DEFAULT_RECOGNITION_MODEL);
+  const streaming: StreamingApi | undefined = streamingEntry
+    ? {
+        backend: () => ({ ok: speech.hasRecognitionBackend(), detail: speech.describeRecognitionBackend() }),
+        model: () => ({
+          id: streamingEntry.id,
+          bytes: streamingEntry.files.reduce((sum, file) => sum + file.bytes, 0),
+        }),
+        state: () => speech.available(STREAMING_OPTIONS),
+        install: (signal) =>
+          speech.installStreamingPipeline({
+            langs: STREAMING_OPTIONS.langs,
+            quality: STREAMING_OPTIONS.quality,
+            ...(signal ? { signal } : {}),
+          }),
+        open: async ({ endOfTurnMs }) => {
+          // One model load per conversation (about 6 s on the OnePlus 6T, off the main loop): the next
+          // utterance resets it. The detector ends the turn at `endOfTurnMs`; the pipeline flushes the
+          // last words itself, so nothing here feeds silence.
+          const pipeline = await speech.openStreamingPipeline({
+            lang: 'de',
+            quality: STREAMING_OPTIONS.quality,
+            endOfTurnMs,
+            numThreads: 2,
+          });
+          return {
+            accept: (samples) => pipeline.accept(samples),
+            finish: () => pipeline.finish(),
+            reset: () => pipeline.reset(),
+            close: () => pipeline.close(),
+          };
+        },
+      }
+    : undefined;
   return {
+    ...(streaming ? { streaming } : {}),
     recognition: {
       backend: () => ({ ok: speech.hasRecognitionBackend(), detail: speech.describeRecognitionBackend() }),
       model: () => ({ id: speech.DEFAULT_TRANSCRIBE_MODEL, bytes }),
@@ -199,11 +254,86 @@ export function gjsifyRecorder(api: MicrophoneApi): Recorder {
   };
 }
 
+/** A capture as `Float32Array` chunks. A chunk of any byte alignment is joined to whole samples. */
+export function gjsifyPcmSource(api: MicrophoneApi): PcmSource {
+  let session: MicrophoneSession | null = null;
+  let carry = new Uint8Array(0);
+  return {
+    start() {
+      const source = api.open();
+      if (source.synthetic) {
+        source.stop();
+        throw new Error(_('No microphone could be opened.'));
+      }
+      source.start();
+      session = source;
+    },
+    async read() {
+      const source = session;
+      if (!source) return null;
+      const chunk = await source.read();
+      if (chunk === null) return null;
+      const joined = new Uint8Array(carry.byteLength + chunk.byteLength);
+      joined.set(carry, 0);
+      joined.set(chunk, carry.byteLength);
+      const whole = joined.byteLength - (joined.byteLength % 4);
+      carry = joined.slice(whole);
+      return joinFloat32([joined.subarray(0, whole)]);
+    },
+    stop() {
+      const source = session;
+      session = null;
+      source?.stop();
+    },
+  };
+}
+
+/** `ConversationEngine` over the streaming model and the microphone. The source opens only per listening. */
+export function gjsifyConversation(streaming: StreamingApi, microphone: MicrophoneApi): ConversationEngine {
+  return {
+    sampleRate: DICTATION_SAMPLE_RATE,
+    engine: streaming.model().id,
+    async availability(): Promise<RecognitionAvailability> {
+      const backend = streaming.backend();
+      if (!backend.ok) {
+        return {
+          kind: 'unavailable',
+          reason: fmt(_('Speech recognition is not available here: {detail}'), { detail: backend.detail }),
+        };
+      }
+      switch (await streaming.state()) {
+        case 'available':
+          return { kind: 'ready', local: true };
+        case 'downloadable': {
+          const { id, bytes } = streaming.model();
+          return { kind: 'needs-model', model: id, bytes };
+        }
+        case 'downloading':
+          return {
+            kind: 'unavailable',
+            reason: _('The speech model is being downloaded. Try again in a moment.'),
+          };
+        case 'unavailable':
+          return { kind: 'unavailable', reason: _('No speech model fits this machine.') };
+      }
+    },
+    async install(signal?: AbortSignal): Promise<void> {
+      if (!(await streaming.install(signal))) throw new Error(_('The speech model could not be installed.'));
+    },
+    openSource: () => gjsifyPcmSource(microphone),
+    openRecognizer: (options) => streaming.open(options),
+  };
+}
+
 /** The real engine, or the clean "unavailable" when the packages or their native parts do not load. */
 export async function realDictation(load: () => Promise<GjsifyApis> = loadGjsify): Promise<AppDictation> {
   try {
-    const { recognition, microphone } = await load();
-    return { transcriber: gjsifyTranscriber(recognition), recorder: gjsifyRecorder(microphone) };
+    const { recognition, microphone, streaming } = await load();
+    return {
+      transcriber: gjsifyTranscriber(recognition),
+      recorder: gjsifyRecorder(microphone),
+      ...(streaming ? { conversation: gjsifyConversation(streaming, microphone) } : {}),
+    };
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     return unavailableDictation(fmt(_('Speech recognition is not available here: {detail}'), { detail }));

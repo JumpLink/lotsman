@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-05 21:25+0100\n"
+"POT-Creation-Date: 2026-12-05 21:50+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -65,27 +65,27 @@ msgstr ""
 msgid "from task {task}"
 msgstr ""
 
-#: app/src/core/question-actions.ts:53
+#: app/src/core/question-actions.ts:52
 msgid "Allow once"
 msgstr ""
 
-#: app/src/core/question-actions.ts:53
+#: app/src/core/question-actions.ts:52
 msgid "Decline"
 msgstr ""
 
-#: app/src/core/question-actions.ts:54
+#: app/src/core/question-actions.ts:53
 msgid "Done"
 msgstr ""
 
-#: app/src/core/question-actions.ts:55
+#: app/src/core/question-actions.ts:54
 msgid "Yes"
 msgstr ""
 
-#: app/src/core/question-actions.ts:55
+#: app/src/core/question-actions.ts:54
 msgid "No"
 msgstr ""
 
-#: app/src/core/question-actions.ts:69
+#: app/src/core/question-actions.ts:68
 msgid "Answer…"
 msgstr ""
 
@@ -957,33 +957,33 @@ msgstr ""
 msgid "Ctrl+Enter sends, Esc answers later."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:153
-#: app/src/frontends/gui/dictation-engine.ts:299
-#: app/src/frontends/gui/dictation-engine.ts:337
+#: app/src/frontends/gui/dictation-engine.ts:155
+#: app/src/frontends/gui/dictation-engine.ts:301
+#: app/src/frontends/gui/dictation-engine.ts:339
 msgid "Speech recognition is not available here: {detail}"
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:166
-#: app/src/frontends/gui/dictation-engine.ts:312
+#: app/src/frontends/gui/dictation-engine.ts:168
+#: app/src/frontends/gui/dictation-engine.ts:314
 msgid "The speech model is being downloaded. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:169
-#: app/src/frontends/gui/dictation-engine.ts:315
+#: app/src/frontends/gui/dictation-engine.ts:171
+#: app/src/frontends/gui/dictation-engine.ts:317
 msgid "No speech model fits this machine."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:174
-#: app/src/frontends/gui/dictation-engine.ts:319
+#: app/src/frontends/gui/dictation-engine.ts:176
+#: app/src/frontends/gui/dictation-engine.ts:321
 msgid "The speech model could not be installed."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:179
+#: app/src/frontends/gui/dictation-engine.ts:181
 msgid "Expected {rate} Hz audio."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:227
-#: app/src/frontends/gui/dictation-engine.ts:264
+#: app/src/frontends/gui/dictation-engine.ts:229
+#: app/src/frontends/gui/dictation-engine.ts:266
 msgid "No microphone could be opened."
 msgstr ""
 
