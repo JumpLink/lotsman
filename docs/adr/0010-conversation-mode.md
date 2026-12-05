@@ -173,8 +173,38 @@ details stay on screen.
    option (ADR 0013).
 4. **Answers are spoken whatever the read-aloud toggle says**; the toggle stays the choice for typed
    chats. The microphone stays closed while speaking and reopens only after the last sentence
-   finished (`ReadAloud.whenQuiet`, two quiet polls in a row). A tap or Esc during speech silences the
-   voice and ends the conversation, the simplest reading of the existing state machine.
+   finished (`ReadAloud.whenQuiet`, two quiet polls in a row). The microphone is closed *only* while
+   speaking (see "The queue"); a tap or a single Esc during speech silences the voice and the
+   conversation goes on.
 5. **A missing voice is asked for once** when a conversation starts (the same download dialog as the
    toggle, `VoiceGate.ensure`, which leaves the toggle alone). Declined or unavailable, the
    conversation runs in text and says so.
+
+## The queue, Esc and cancel
+
+Typing and speaking behave like opencode: a message sent while a turn runs is not refused.
+
+1. **A queue in core** (`send-queue.ts`, pure, no `gi://`). While a turn runs (`thinking`,
+   `waiting-for-you`) Enter in the entry and a finished spoken utterance both queue. One message is
+   one turn, first in first out; merging was rejected because it would have to decide how two
+   sentences join. The queue is drawn above the entry as removable rows, with a "Clear the queue"
+   button from two messages on. Drain is edge-triggered on the end of a turn, deferred to idle in the
+   widget because it moves the state inside the snapshot callback.
+2. **Cancel skips ahead, it does not stop everything.** A turn that ends as `stopped` drains the queue
+   exactly like `idle`; only `gone` keeps it. Emptying the queue is its own action (remove, clear).
+   An empty queue: cancel just ends the turn.
+3. **The microphone stays open while the agent works.** A finished utterance (the recogniser's
+   endpoint) goes into the same queue and the recogniser is reset for the next one. The microphone
+   closes only while Lotsman speaks (`speaking`, half duplex) and reopens when the speech ends or at
+   once on a tap. The silence timeout counts only while the agent is idle and nothing is queued
+   (`busy`). A spoken utterance never touches the typed draft.
+4. **Esc has one decision point** (`escape.ts`, `EscapeArbiter`, injected clock):
+   - while speaking: one Esc stops the speech only; turn and conversation continue;
+   - while a turn runs: the first Esc arms the cancel and shows "Press Esc again to cancel" for
+     1.5 s; a second Esc inside the window cancels the turn and the queue continues; after the
+     window it only re-arms;
+   - agent idle, conversation on: one Esc ends the conversation;
+   - otherwise nothing, so Esc still closes dialogs. A turn waiting for a permission answer belongs
+     to the dialog, not to the arbiter.
+   F8, a tap on the microphone and the stop control keep their meanings. This replaces "Esc stops a
+   running turn at once" and "a tap or Esc during speech ends the conversation".

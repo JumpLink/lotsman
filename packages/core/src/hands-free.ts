@@ -1,23 +1,23 @@
 /**
- * Hands-free conversation — stage 3 of conversation mode (ADR 0010): tap once, speak, the end of the
- * turn is detected, the text is sent, and when the answer is finished Lotsman listens again.
+ * Hands-free conversation — stage 3 of conversation mode (ADR 0010): tap once and talk. Each
+ * finished utterance is handed to the host's send queue; the microphone stays open while the agent
+ * works, and closes only while Lotsman speaks.
  *
- * idle → listening → sending → waiting → (quiet) → listening … → idle
+ * idle → listening ⇄ speaking … → ended
  *
  * **The microphone is open only in `listening`.** Every other state, and every way out of
- * `listening` (a turn, silence, a tap, an error, Esc), closes the source before it does anything
- * else. Nothing here keeps a PCM source open while idle: a phone with no audio DSP must be able to
- * deep-sleep, so there is no wake word and listening starts only from an explicit press.
+ * `listening` (silence, a tap, an error, Esc), closes the source before it does anything else.
+ * Nothing keeps a PCM source open while idle: a phone with no audio DSP must be able to deep-sleep,
+ * so there is no wake word and listening starts only from an explicit press.
  *
- * **The turn ends in the recogniser.** A streaming engine reports an endpoint after trailing
+ * **The utterance ends in the recogniser.** A streaming engine reports an endpoint after trailing
  * silence; that is the voice-activity decision (ADR 0010 stage 3). Silence is counted in audio
  * time, not with a timer, so the whole loop runs against fakes with no clock and makes no sound.
  *
- * **Read-aloud plugs in through `whenQuiet`.** Before the microphone reopens, the host's promise
- * resolves when nothing is being spoken (half duplex, ADR 0010 point 1). Absent, it is immediate.
+ * **Half duplex only while speaking.** The host calls `speechStarted()`; the microphone closes, and
+ * reopens once `whenQuiet` resolves (or at once on `interruptSpeech()`).
  *
- * **It sends.** Unlike push to talk, the text goes to `onSend` at once; the person's tap is the
- * consent. Esc and a second tap leave the mode and drop whatever has not been sent.
+ * **The silence timeout counts only while nothing is busy** (`busy`: a turn runs or messages wait).
  */
 
 import type { RecognitionAvailability } from './transcribe.ts';
@@ -45,6 +45,8 @@ export interface StreamingRecognizer {
   accept(samples: Float32Array): { readonly text: string; readonly endpoint: boolean };
   /** The text still pending when the audio ended. */
   finish(): { readonly text: string };
+  /** Start the next utterance on the same model. Absent: the host opens a new recogniser. */
+  reset?(): void;
   close(): void;
 }
 
@@ -64,8 +66,8 @@ export type HandsFreeState =
   | { readonly kind: 'idle' }
   | { readonly kind: 'installing' }
   | { readonly kind: 'listening'; readonly partial: string }
-  | { readonly kind: 'sending'; readonly text: string }
-  | { readonly kind: 'waiting' }
+  /** Lotsman is speaking: the one phase in which the microphone is closed. */
+  | { readonly kind: 'speaking' }
   | { readonly kind: 'ended'; readonly reason: HandsFreeEnd }
   | { readonly kind: 'error'; readonly message: string };
 
@@ -80,6 +82,10 @@ export interface HandsFreeOptions {
   /** Resolves when Lotsman is not speaking. The read-aloud seam; absent means always quiet. */
   readonly whenQuiet?: () => Promise<void>;
   readonly silenceSeconds?: number;
+  /** The agent is working or messages are queued: silence does not count then. */
+  readonly busy?: () => boolean;
+  /** The RMS (0..1) of each chunk heard, for the level view. Called on the loop, not per frame. */
+  readonly onLevel?: (level: number) => void;
 }
 
 export class HandsFree {
@@ -107,7 +113,7 @@ export class HandsFree {
   /** The mode is on: anything but idle, ended or error. */
   get active(): boolean {
     const kind = this.#state.kind;
-    return kind === 'installing' || kind === 'listening' || kind === 'sending' || kind === 'waiting';
+    return kind === 'installing' || kind === 'listening' || kind === 'speaking';
   }
 
   /** Whether the microphone is open right now. The one thing tests ask after every step. */
@@ -178,22 +184,37 @@ export class HandsFree {
     if (wasActive) this.#set({ kind: 'ended', reason });
   }
 
-  /** The agent's answer is finished: listen again once nothing is being spoken. */
-  async answerFinished(): Promise<void> {
-    if (this.#state.kind !== 'waiting') return;
-    const generation = this.#generation;
+  /**
+   * Lotsman starts to speak: the microphone closes (half duplex, ADR 0010) and reopens by itself once
+   * nothing is spoken. Only while listening; a speech that begins during a download changes nothing.
+   */
+  speechStarted(): void {
+    if (this.#state.kind !== 'listening') return;
+    const generation = ++this.#generation;
+    this.#closeMicrophone();
+    this.#set({ kind: 'speaking' });
+    void this.#reopenWhenQuiet(generation);
+  }
+
+  /** A tap while Lotsman speaks: the host has stopped the voice, listen at once. */
+  interruptSpeech(): void {
+    if (this.#state.kind !== 'speaking') return;
+    void this.#listen(++this.#generation);
+  }
+
+  /** The agent exited: nothing can answer, so the conversation ends. */
+  agentGone(): void {
+    if (this.active) this.stop('answer-stopped');
+  }
+
+  async #reopenWhenQuiet(generation: number): Promise<void> {
     try {
       await this.#opts.whenQuiet?.();
     } catch {
       // A speech engine that fails must not strand the mode with a closed microphone.
     }
-    if (generation !== this.#generation || this.#state.kind !== 'waiting') return;
+    if (generation !== this.#generation || this.#state.kind !== 'speaking') return;
     await this.#listen(generation);
-  }
-
-  /** The turn ended without an answer worth listening after (stopped, agent gone). */
-  answerStopped(): void {
-    if (this.#state.kind === 'waiting' || this.#state.kind === 'sending') this.stop('answer-stopped');
   }
 
   async #listen(generation: number): Promise<void> {
@@ -218,50 +239,69 @@ export class HandsFree {
     this.#recognizer = recognizer;
     this.#set({ kind: 'listening', partial: '' });
 
-    let heardSeconds = 0;
+    // Counted in audio time, and only while the agent is idle with nothing queued: a person who
+    // waits for a long answer has not gone quiet.
+    let quietSeconds = 0;
     let partial = '';
-    let text = '';
     try {
       while (generation === this.#generation) {
         const chunk = await source.read();
         if (generation !== this.#generation) return;
         if (chunk === null) {
-          text = recognizer.finish().text.trim();
-          break;
-        }
-        const seconds = chunk.length / engine.sampleRate;
-        heardSeconds += seconds;
-        const frame = recognizer.accept(chunk);
-        const current = frame.text.trim();
-        if (current !== '') {
-          if (current !== partial) {
-            partial = current;
-            this.#set({ kind: 'listening', partial });
-          }
-        }
-        if (frame.endpoint && current !== '') {
-          text = current;
-          break;
-        }
-        if (current === '' && partial === '' && heardSeconds >= silenceLimit) {
+          const tail = recognizer.finish().text.trim();
+          this.#closeMicrophone();
+          if (tail !== '') this.#opts.onSend(tail);
           this.stop('silence');
           return;
+        }
+        this.#opts.onLevel?.(rms(chunk));
+        const seconds = chunk.length / engine.sampleRate;
+        const frame = recognizer.accept(chunk);
+        const current = frame.text.trim();
+        if (current !== '' && current !== partial) {
+          partial = current;
+          this.#set({ kind: 'listening', partial });
+        }
+        if (frame.endpoint && current !== '') {
+          // The microphone stays open: the utterance goes to the host's queue, which decides
+          // between sending now and waiting for the running turn.
+          partial = '';
+          quietSeconds = 0;
+          this.#opts.onSend(current);
+          if (generation !== this.#generation) return;
+          this.#set({ kind: 'listening', partial: '' });
+          recognizer = this.#freshRecognizer(recognizer);
+          continue;
+        }
+        if (current === '' && partial === '') {
+          quietSeconds = this.#opts.busy?.() ? 0 : quietSeconds + seconds;
+          if (quietSeconds >= silenceLimit) {
+            this.stop('silence');
+            return;
+          }
+        } else {
+          quietSeconds = 0;
         }
       }
     } catch (error) {
       if (generation === this.#generation) this.#fail(error);
-      return;
     }
-    if (generation !== this.#generation) return;
-    // Closed before anything else happens with the text: sending and answering never hear the mic.
-    this.#closeMicrophone();
-    if (text === '') {
-      this.stop('silence');
-      return;
+  }
+
+  /** A recogniser for the next utterance: reset in place when it can, else a new one. */
+  #freshRecognizer(old: StreamingRecognizer): StreamingRecognizer {
+    if (old.reset) {
+      old.reset();
+      return old;
     }
-    this.#set({ kind: 'sending', text });
-    this.#opts.onSend(text);
-    if (generation === this.#generation && this.#state.kind === 'sending') this.#set({ kind: 'waiting' });
+    const next = this.#opts.engine.openRecognizer();
+    this.#recognizer = next;
+    try {
+      old.close();
+    } catch {
+      // Closing must never throw into the loop.
+    }
+    return next;
   }
 
   #closeMicrophone(): void {
@@ -330,6 +370,13 @@ export class ListenSwitch {
 
 export function listenSwitch(): ListenSwitch {
   return new ListenSwitch();
+}
+
+function rms(chunk: Float32Array): number {
+  if (chunk.length === 0) return 0;
+  let sum = 0;
+  for (const value of chunk) sum += value * value;
+  return Math.min(1, Math.sqrt(sum / chunk.length));
 }
 
 function describe(error: unknown): string {

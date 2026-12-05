@@ -124,3 +124,14 @@ question. Both runtimes, as in curlew and beifahrer:
 
 If a change makes the Node run impossible, the change is in the wrong file — that dual run is the
 entire point of the `packages/acp` ↔ `app` split.
+
+## Queue and Esc
+
+- While a turn runs the entry stays editable and Enter queues; the button stays Stop. Queued messages
+  are rows above the entry, each removable. Cancelling a turn never empties the queue; the next
+  message is sent as soon as the cancelled turn ends. Clearing is its own button.
+- Esc is decided in one place (`EscapeArbiter`): speaking → stop speech only; turn running → first
+  press shows a 1.5 s hint, second cancels; idle with a conversation → end it. Never bind Esc
+  elsewhere for these.
+- A spoken utterance goes into the queue and never into the entry. The microphone is closed only
+  while Lotsman speaks.

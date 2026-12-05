@@ -28,6 +28,7 @@ import GLib from '@girs/glib-2.0';
 import GObject from '@girs/gobject-2.0';
 import Gtk from '@girs/gtk-4.0';
 import { ComposerBar } from '@gjsify/adwaita-extended';
+import type { QueuedMessage } from '@lotsman/core';
 
 import {
   _,
@@ -74,6 +75,10 @@ export interface ComposerOptions {
    * controller knew about a widget it does not own.
    */
   readonly onSend?: (text: string) => void;
+  /** A queued message was removed (its row's button). */
+  readonly onQueueRemove?: (id: number) => void;
+  /** The explicit clear of the whole queue. */
+  readonly onQueueClear?: () => void;
   /** Called when Stop is pressed. Reachable only while a turn runs, so it needs no guard. */
   readonly onStop?: () => void;
   /**
@@ -127,6 +132,12 @@ export class Composer {
   #dictationSync = 0;
   readonly #onSend: ((text: string) => void) | undefined;
   readonly #onStop: (() => void) | undefined;
+  readonly #onQueueRemove: ((id: number) => void) | undefined;
+  readonly #onQueueClear: (() => void) | undefined;
+  /** The queued messages, above the entry; hidden when empty. */
+  readonly #queueBox = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2, visible: false });
+  /** The short hint under the bar ("press Esc again"); hidden when empty. */
+  readonly #hint = new Gtk.Label({ xalign: 0, visible: false, cssClasses: ['dim-label', 'caption'] });
   readonly #onReadAloud: ((on: boolean) => void) | undefined;
   /** True while `setReadAloud` moves the toggle, so the host is not told about its own change. */
   #syncingReadAloud = false;
@@ -136,6 +147,8 @@ export class Composer {
     this.#input = options.input;
     this.#onSend = options.onSend;
     this.#onStop = options.onStop;
+    this.#onQueueRemove = options.onQueueRemove;
+    this.#onQueueClear = options.onQueueClear;
     this.#onReadAloud = options.onReadAloud;
 
     this.#bar = new ComposerBar();
@@ -144,7 +157,7 @@ export class Composer {
     // Enter sends, Shift/Ctrl+Enter breaks the line (the entry decides). It goes through the SAME
     // `#activate()` as the button, so there is one send path rather than two that can disagree.
     // A signal registered through `registerClass` is not in the generated signatures.
-    (this.#bar.entry as GObject.Object).connect('submit' as never, () => this.#activate());
+    (this.#bar.entry as GObject.Object).connect('submit' as never, () => this.#submit());
     this.#bar.actionButton.connect('clicked', () => this.#activate());
 
     // Read-aloud and push to talk are slot buttons, and only when there is something to use.
@@ -177,7 +190,12 @@ export class Composer {
     settings.append(options.config.widget);
 
     const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
+    this.#queueBox.set_margin_start(16);
+    this.#queueBox.set_margin_end(16);
+    this.#hint.set_margin_start(16);
+    column.append(this.#queueBox);
     column.append(this.#bar);
+    column.append(this.#hint);
     column.append(settings);
 
     // **The same clamp maximum as the transcript, imported rather than written out**: the
@@ -189,6 +207,58 @@ export class Composer {
     });
 
     this.#render();
+  }
+
+  /**
+   * Show the queued messages above the entry, each with its own remove button, and one clear button.
+   * Rebuilt rather than diffed: the queue is a handful of lines.
+   */
+  setQueue(items: readonly QueuedMessage[]): void {
+    let child = this.#queueBox.get_first_child();
+    while (child) {
+      const next = child.get_next_sibling();
+      this.#queueBox.remove(child);
+      child = next;
+    }
+    this.#queueBox.visible = items.length > 0;
+    for (const item of items) {
+      const row = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 6 });
+      const label = new Gtk.Label({
+        label: item.text,
+        xalign: 0,
+        hexpand: true,
+        ellipsize: 3,
+        singleLineMode: true,
+        cssClasses: ['dim-label'],
+      });
+      const remove = new Gtk.Button({
+        iconName: 'window-close-symbolic',
+        valign: Gtk.Align.CENTER,
+        tooltipText: _('Remove this message from the queue'),
+        cssClasses: ['flat', 'circular'],
+      });
+      remove.update_property([Gtk.AccessibleProperty.LABEL], [_('Remove this message from the queue')]);
+      remove.connect('clicked', () => this.#onQueueRemove?.(item.id));
+      row.append(new Gtk.Image({ iconName: 'document-send-symbolic', cssClasses: ['dim-label'] }));
+      row.append(label);
+      row.append(remove);
+      this.#queueBox.append(row);
+    }
+    if (items.length > 1) {
+      const clear = new Gtk.Button({
+        label: _('Clear the queue'),
+        halign: Gtk.Align.END,
+        cssClasses: ['flat', 'caption'],
+      });
+      clear.connect('clicked', () => this.#onQueueClear?.());
+      this.#queueBox.append(clear);
+    }
+  }
+
+  /** A short line under the bar; `''` hides it. */
+  setHint(text: string): void {
+    this.#hint.label = text;
+    this.#hint.visible = text !== '';
   }
 
   /** New render inputs. Renders through `composerView` and nothing else. */
@@ -342,6 +412,19 @@ export class Composer {
    * between a cancel going out and the next frame, and a control acting on a stale view is the
    * control this window forbids.
    */
+  /**
+   * Enter in the entry. **While a turn runs, Enter queues** (the button is Stop then, and Enter must
+   * not press it): the text goes to the host, whose queue sends it when the turn ends.
+   */
+  #submit(): void {
+    const view = composerView(this.#input);
+    if (view.action === 'stop') {
+      if (this.text() !== '') this.#onSend?.(this.text());
+      return;
+    }
+    this.#activate();
+  }
+
   #activate(): void {
     const view = composerView(this.#input);
     if (!view.buttonEnabled) return;
