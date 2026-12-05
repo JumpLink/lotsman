@@ -39,6 +39,7 @@ import {
   gatherResolveContext,
   gatherResolveContextAsync,
   holdGesture,
+  listenSwitch,
   isSandboxed,
   needsPicker,
   newChatAgents,
@@ -71,7 +72,7 @@ import { APP_CSS } from './css.ts';
 import { readHooks } from './hooks.ts';
 import { modelPolicyFromHook } from './model-policy-hook.ts';
 import { dictationFromHook } from './dictation-hook.ts';
-import { installHoldActions } from './hold-actions.ts';
+import { installHoldActions, installListenAction } from './hold-actions.ts';
 import { realDictation } from './dictation-engine.ts';
 import { speechFromHook } from './speech-hook.ts';
 import { loadPriel } from './priel.ts';
@@ -221,6 +222,7 @@ const mcpServers = mcpServersFor(
 const runRequests = runRequestHost(listenPaths(), { argv: process.argv, execPath: process.execPath });
 
 const hold = holdGesture();
+const listen = listenSwitch();
 
 // Priel's touch widgets, if installed. Absent is normal: the app is whole without them.
 const priel = await loadPriel();
@@ -228,7 +230,10 @@ if (process.env.LOTSMAN_PRIEL_LOG) console.log(`lotsman: ${priel.note}`);
 
 const status = await runAdwaitaApp({
   applicationId: APP_ID,
-  onStartup: (app) => installHoldActions(app, hold),
+  onStartup: (app) => {
+    installHoldActions(app, hold);
+    installListenAction(app, listen);
+  },
   css: APP_CSS,
   about: {
     applicationName: APP_NAME,
@@ -294,6 +299,7 @@ const status = await runAdwaitaApp({
       dictation,
       hold,
       ...(priel.kit ? { priel: priel.kit } : {}),
+      listen,
       ...(mcpServers.length > 0 ? { mcpServers } : {}),
       ...(runRequests ? { runRequests } : {}),
       // **Only when no agent is pinned.** `LOTSMAN_APP_AGENT` means "this agent, for everything in this window"

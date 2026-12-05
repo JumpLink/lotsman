@@ -93,7 +93,7 @@ import {
   type RecordedResolution,
   type SkillTask,
 } from '@lotsman/core';
-import type { ConfigCache, HoldGesture, PermissionMode } from '@lotsman/core';
+import type { ConfigCache, HoldGesture, ListenSwitch, PermissionMode } from '@lotsman/core';
 import { LotsmanChat, type SpeechEngine } from '@lotsman/widget';
 import {
   APP_NAME,
@@ -245,6 +245,8 @@ export interface MainWindowOptions {
   readonly hold?: HoldGesture;
   /** Priel's touch widgets, when the library is installed; absent, every widget is the plain GTK one. */
   readonly priel?: PrielKit;
+  /** `app.listen`: the one entry point to hands-free (mic tap, F8, later a hardware key). */
+  readonly listen?: ListenSwitch;
   /** The clock, injected so a screenshot run is the only place a real one is used. */
   readonly now?: () => string;
 }
@@ -403,6 +405,9 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.configCache ? { configCache: options.configCache } : {}),
       ...(options.speech ? { speech: options.speech } : {}),
       ...(options.dictation ? { dictation: options.dictation } : {}),
+      ...(options.dictation?.conversation
+        ? { conversation: { engine: options.dictation.conversation } }
+        : {}),
       // lotsman's own window: the person's own servers are theirs to add (#17).
       allowCustomProviders: true,
       // A phone scroll view keeps the end when the on-screen keyboard resizes the window.
@@ -436,6 +441,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       release: () => this.#chat.holdRelease(),
       cancel: () => this.#chat.holdCancel(),
     });
+    options.listen?.attach(() => this.#chat.toggleListening());
     this.#load(options.loadSessions);
     this.#applyDevHooks(options.hooks);
     this.#watchCloseRequest();

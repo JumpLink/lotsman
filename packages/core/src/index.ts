@@ -772,6 +772,23 @@ export {
 } from './push-to-talk.ts';
 export { dictationView, type DictationView } from './dictation-view.ts';
 export { HoldGesture, holdGesture, type HoldTarget } from './hold-gesture.ts';
+export {
+  DEFAULT_SILENCE_SECONDS,
+  HandsFree,
+  ListenSwitch,
+  TAP_MAX_MS,
+  handsFree,
+  handsFreeOffered,
+  isTap,
+  listenSwitch,
+  type ConversationEngine,
+  type HandsFreeEnd,
+  type HandsFreeOptions,
+  type HandsFreeState,
+  type PcmSource,
+  type StreamingRecognizer,
+} from './hands-free.ts';
+export { handsFreeView, type HandsFreeView } from './hands-free-view.ts';
 export { answerQuestion, type AnswerMode, type AnswerResult } from './questions/answer.ts';
 export { cancelOrphanedPermissions } from './questions/ask.ts';
 export {

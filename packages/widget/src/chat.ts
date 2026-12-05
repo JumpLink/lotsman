@@ -38,6 +38,7 @@ import GObject from '@girs/gobject-2.0';
 // `Gdk.KEY_Escape` at runtime; the typelib was loaded either way, because `composer.ts` and the rest
 // import them for real.
 import Gdk from '@girs/gdk-4.0';
+import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
 import type { AgentSource, SessionRecord, TranscriptEntry } from '@lotsman/session';
@@ -61,6 +62,10 @@ import {
   providerOffered,
   dictationOffered,
   dictationView,
+  handsFree,
+  handsFreeOffered,
+  handsFreeView,
+  TAP_MAX_MS,
   pushToTalk,
   readAloud,
   readAloudOffered,
@@ -85,6 +90,8 @@ import {
   type NotAnsweredReason,
   type OnboardingInput,
   type PermissionQuestion,
+  type ConversationEngine,
+  type HandsFree,
   type PushToTalk,
   type ReadAloud,
   type Recorder,
@@ -308,6 +315,18 @@ export interface LotsmanChatOptions {
     readonly lang?: string;
   };
   /**
+   * Hands-free conversation (ADR 0010 stage 3): a streaming recogniser and a microphone from the host.
+   * Absent, or a `voice` policy of `off`: the microphone button only dictates. With it, **a tap on the
+   * button (or `toggleListening()`) enters the mode** and a hold still dictates. The text of a finished
+   * turn is sent; the answer's end opens the microphone again; silence or a second tap closes it.
+   * `whenQuiet` is the read-aloud seam: it resolves when nothing is being spoken.
+   */
+  readonly conversation?: {
+    readonly engine: ConversationEngine;
+    readonly whenQuiet?: () => Promise<void>;
+    readonly silenceSeconds?: number;
+  };
+  /**
    * A new conversation has its session and its record — the host's chance to list it.
    *
    * **Called before the widget updates its own view**, so a host that adds the row and names the
@@ -357,6 +376,10 @@ export class LotsmanChat extends Adw.Bin {
   /** Push to talk, or `null` when no recogniser was offered or the policy says `off`. */
   readonly #dictation: PushToTalk | null;
   #dictationKeyHeld = false;
+  /** The hands-free mode, or `null` when the host offered no conversation engine. */
+  readonly #handsFree: HandsFree | null;
+  /** The pending hold-or-tap decision of the mic button; 0 when none. */
+  #holdTimer = 0;
   /**
    * The agent's own configuration, on the composer card's bottom line.
    *
@@ -566,6 +589,18 @@ export class LotsmanChat extends Adw.Bin {
           onText: (text) => this.#composer.insertAtCursor(text),
         })
       : null;
+    this.#handsFree = handsFreeOffered(options.conversation?.engine, options.profile?.voice ?? null)
+      ? handsFree({
+          engine: options.conversation!.engine,
+          voice: options.profile?.voice ?? null,
+          ...(options.conversation!.whenQuiet ? { whenQuiet: options.conversation!.whenQuiet } : {}),
+          ...(options.conversation!.silenceSeconds
+            ? { silenceSeconds: options.conversation!.silenceSeconds }
+            : {}),
+          onSend: (text) => this.#onSend(text),
+          onState: () => this.#renderDictation(),
+        })
+      : null;
     this.#composer = new Composer({
       // **From the controller's own `snapshot`, not from a hand-written initial value.** A literal
       // `idle / none / null` here would be a second source of truth for the composer's inputs that
@@ -593,11 +628,12 @@ export class LotsmanChat extends Adw.Bin {
       ...(this.#readAloud ? { onReadAloud: (on: boolean) => this.#readAloud?.setEnabled(on) } : {}),
       ...(this.#dictation
         ? {
-            onDictationPress: () => this.#dictationDown(),
-            onDictationRelease: () => void this.#dictation?.release(),
+            onDictationPress: () => this.#micDown(),
+            onDictationRelease: () => this.#micUp(),
           }
         : {}),
     });
+    if (this.#handsFree) void this.#handsFree.refresh();
     if (this.#dictation) {
       this.add_controller(this.#dictationKeys());
       this.#renderDictation();
@@ -839,10 +875,12 @@ export class LotsmanChat extends Adw.Bin {
     switch (state) {
       case 'idle':
         this.#readAloud?.end();
+        void this.#handsFree?.answerFinished();
         return;
       case 'stopped':
       case 'gone':
         this.#readAloud?.stop();
+        this.#handsFree?.answerStopped();
         return;
       case 'thinking':
       case 'waiting-for-you':
@@ -1260,9 +1298,76 @@ export class LotsmanChat extends Adw.Bin {
     this.#dictation?.cancel();
   }
 
+  /** Whether a tap on the microphone enters hands-free. */
+  get handsFreeOffered(): boolean {
+    return this.#handsFree !== null;
+  }
+
+  /** The one switch behind `app.listen`, the mic tap and a later hardware key. */
+  toggleListening(): void {
+    if (!this.#handsFree) return;
+    // A recording from a hold is not a conversation: drop it before the mode takes the microphone.
+    this.#dictation?.cancel();
+    this.#handsFree.toggle();
+  }
+
+  /**
+   * The mic button went down. **With hands-free, a press is undecided**: a hold longer than
+   * `TAP_MAX_MS` dictates, a release before that is a tap. The timer fires on the main loop, outside
+   * the gesture's own dispatch, so no state changes inside the event (the mic-crash fix).
+   */
+  #micDown(): void {
+    if (!this.#handsFree) {
+      this.#dictationDown();
+      return;
+    }
+    if (this.#handsFree.active) {
+      // A second tap leaves the mode; it is decided on release so a hold is not misread.
+      this.#holdTimer = -1;
+      return;
+    }
+    this.#holdTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, TAP_MAX_MS, () => {
+      this.#holdTimer = 0;
+      this.#dictationDown();
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
+  #micUp(): void {
+    if (!this.#handsFree) {
+      void this.#dictation?.release();
+      return;
+    }
+    const timer = this.#holdTimer;
+    this.#holdTimer = 0;
+    if (timer === 0) {
+      void this.#dictation?.release();
+      return;
+    }
+    if (timer > 0) GLib.source_remove(timer);
+    // The tap's state changes run after the gesture has finished dispatching.
+    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      this.toggleListening();
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
   #renderDictation(): void {
     if (!this.#dictation) return;
-    this.#composer.setDictation(dictationView(this.#dictation.state, this.#dictation.availability));
+    const base = dictationView(this.#dictation.state, this.#dictation.availability);
+    const mode = this.#handsFree ? handsFreeView(this.#handsFree.state) : null;
+    const tap = this.#handsFree ? `${base.tooltip} ${_('Tap to start a conversation.')}` : base.tooltip;
+    this.#composer.setDictation(
+      mode
+        ? {
+            ...base,
+            buttonEnabled: true,
+            recording: mode.listening,
+            tooltip: mode.tooltip,
+            status: mode.status,
+          }
+        : { ...base, tooltip: tap },
+    );
   }
 
   /**
@@ -1283,6 +1388,7 @@ export class LotsmanChat extends Adw.Bin {
       if (keyval === Gdk.KEY_Escape) {
         this.#dictationKeyHeld = false;
         this.#dictation?.cancel();
+        this.#handsFree?.stop('cancelled');
       }
       return Gdk.EVENT_PROPAGATE;
     });
@@ -1423,6 +1529,7 @@ export class LotsmanChat extends Adw.Bin {
     // host's — so a chat torn down mid-sentence would otherwise keep talking with nothing on screen.
     this.#readAloud?.stop();
     this.#dictation?.cancel();
+    this.#handsFree?.stop('cancelled');
     this.#probeAbort.abort();
     await this.#probe;
     await this.#agent.shutdown();

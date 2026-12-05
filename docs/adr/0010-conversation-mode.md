@@ -119,6 +119,35 @@ This replaces steps 5–7 of 0009's order of work.
    deb and rpm declare it (`gjsify.ship.typelibPackages`, `depends`); the Flatpak gets it from the
    GNOME runtime.
 5. **Stage 3**: hands-free with VAD and turn detection, the acknowledgement, spoken permission
-   answers.
+   answers. *Status: the loop is built* (`packages/core/src/hands-free.ts`): a tap on the
+   microphone (a hold still dictates) enters the mode, the recogniser's endpoint ends the turn, the
+   text is sent, and after the answer Lotsman listens again until a bounded silence closes the
+   microphone. The streaming zipformer-de (the `zipformer-de-kroko` model) is the engine; the
+   acknowledgement and spoken permission answers are still open. Read-aloud plugs in through
+   `whenQuiet`, so the microphone stays closed while Lotsman speaks.
+   *Measurement on the OnePlus 6T (sdm845, 8 cores, 7.5 GB), German speech from files:*
+
+   | Engine | End of audio to text, median / p90 | RTF | RAM peak | WER, 12 synthetic sentences |
+   |---|---|---|---|---|
+   | Parakeet offline int8, 4 threads | 5.7 s / 6.7 s (10–20 s utterances); 1.1 s (3–6 s) | 0.30–0.34 | 1.2–1.5 GB | 12.5 % |
+   | Streaming zipformer-de, 2 threads | 120 ms / 235 ms | 0.10 | 0.27 GB | 17.9 % |
+
+   An offline engine decodes after the utterance, so its latency grows with its length and misses
+   the 500 ms budget on this phone; the streaming engine decodes while the person speaks and meets
+   it. The price is accuracy, mostly on technical words. The streaming engine needs about 1.5 s of
+   trailing silence fed to flush the last words (gjsify#2783). Parakeet remains the stage 2
+   dictation engine, where there is no hurry after the release.
+   *What gjsify lacks for this:* a streaming `SpeechRecognition` that reports the endpoint as an
+   event (the app reads `RecognizerEngine.accept().endpoint` itself), a PCM chunk reader that
+   yields `Float32Array`s (the app joins the bytes), and a typed pipeline of VAD plus streaming
+   recogniser to choose between "the recogniser's endpoint" and "Silero's end of speech".
+   *Why there is no wake word:* a wake word means a microphone that is always open and a CPU that
+   always decodes. A device without a usable audio DSP, such as this phone, then cannot deep-sleep.
+   So the microphone is open only inside an active conversation: after an answer Lotsman listens for
+   a bounded time, and silence for that time ends the mode and closes the microphone. No code path
+   keeps a PCM source open while idle (a core test asserts it). The start is the GAction `app.listen`
+   on the application, shared by the in-app tap, the F8 shortcut and a later hardware key over
+   `org.gtk.Actions`; none is wired yet. A DSP-backed wake word may come later as a separate engine
+   behind the same action.
 6. **Stage 4**: barge-in with echo cancellation.
 7. Cloud recognition (`mistral`) as the last candidate, any time after stage 2.
