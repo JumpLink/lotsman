@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-05 21:50+0100\n"
+"POT-Creation-Date: 2026-12-05 23:12+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -847,7 +847,7 @@ msgstr "Anbieter"
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:1542
+#: packages/widget/src/chat.ts:1543
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
@@ -1255,43 +1255,34 @@ msgid "Saved."
 msgstr "Gespeichert."
 
 #: packages/widget/src/session-info-line.ts:21
-#, fuzzy
-#| msgid "Connect…"
 msgid "Connecting…"
-msgstr "Verbinden…"
+msgstr "Wird verbunden…"
 
 #: packages/widget/src/session-info-line.ts:26
-#, fuzzy
-#| msgid "Lotsman tools"
 msgid "No tools"
-msgstr "Lotsman-Werkzeuge"
+msgstr "Keine Werkzeuge"
 
 #: packages/widget/src/session-info-line.ts:30
-#, fuzzy
-#| msgid "{n} model"
-#| msgid_plural "{n} models"
 msgid "{n} tool"
 msgid_plural "{n} tools"
-msgstr[0] "{n} Modell"
-msgstr[1] "{n} Modelle"
+msgstr[0] "{n} Werkzeug"
+msgstr[1] "{n} Werkzeuge"
 
 #: packages/widget/src/session-info-view.ts:39
 msgid "Session info"
-msgstr ""
+msgstr "Sitzungsinfo"
 
 #: packages/widget/src/session-info-view.ts:43
-#, fuzzy
-#| msgid "MCP server {name}"
 msgid "MCP servers"
-msgstr "MCP-Server {name}"
+msgstr "MCP-Server"
 
 #: packages/widget/src/session-info-view.ts:46
 msgid "This conversation has no MCP servers."
-msgstr ""
+msgstr "Diese Unterhaltung hat keine MCP-Server."
 
 #: packages/widget/src/session-info-view.ts:47
 msgid "The tools each server offers, read from the server itself."
-msgstr ""
+msgstr "Die Werkzeuge, die jeder Server anbietet, direkt vom Server gelesen."
 
 #: packages/widget/src/tool-line.ts:29
 msgid "Pending"
@@ -1318,3 +1309,6 @@ msgstr "Werkzeugaufruf"
 
 #~ msgid "Stop the running turn."
 #~ msgstr "Den laufenden Zug stoppen."
+
+#~ msgid "Mmh…"
+#~ msgstr "Mmh …"

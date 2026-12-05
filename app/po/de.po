@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-05 21:50+0100\n"
+"POT-Creation-Date: 2026-12-05 23:12+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -65,27 +65,27 @@ msgstr ""
 msgid "from task {task}"
 msgstr "aus Aufgabe {task}"
 
-#: app/src/core/question-actions.ts:52
+#: app/src/core/question-actions.ts:53
 msgid "Allow once"
 msgstr "Einmal erlauben"
 
-#: app/src/core/question-actions.ts:52
+#: app/src/core/question-actions.ts:53
 msgid "Decline"
 msgstr "Ablehnen"
 
-#: app/src/core/question-actions.ts:53
+#: app/src/core/question-actions.ts:54
 msgid "Done"
 msgstr "Erledigt"
 
-#: app/src/core/question-actions.ts:54
+#: app/src/core/question-actions.ts:55
 msgid "Yes"
 msgstr "Ja"
 
-#: app/src/core/question-actions.ts:54
+#: app/src/core/question-actions.ts:55
 msgid "No"
 msgstr "Nein"
 
-#: app/src/core/question-actions.ts:68
+#: app/src/core/question-actions.ts:69
 msgid "Answer…"
 msgstr "Antworten…"
 
