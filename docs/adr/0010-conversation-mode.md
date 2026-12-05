@@ -103,7 +103,9 @@ automatic choice that never overrides the person, and no probe on battery.
 This replaces steps 5–7 of 0009's order of work.
 
 1. **Stage 1 in the widget**, against a fake `speechSynthesis`: the toggle, sentence-by-sentence
-   speaking, stop on Esc or a new prompt, German strings. The app follows after the gjsify release.
+   speaking, stop on Esc or a new prompt, German strings. The app follows after the gjsify release. *Status: the widget and the app side are wired* — persisted
+   toggle, first-use download dialog with cancelable progress, insensitive toggle with a reason, lazy
+   `@gjsify/speech-synthesis`, path/URL/inline-code filtering.
 2. **Re-measure** the latencies on an idle machine, with `--audio-ctx` for whisper.cpp on the CPU,
    plus ten real recordings.
 3. **gjsify**: ADR and packages for `SpeechRecognition` with the measured engines, VAD, and the
@@ -151,3 +153,28 @@ This replaces steps 5–7 of 0009's order of work.
    behind the same action.
 6. **Stage 4**: barge-in with echo cancellation.
 7. Cloud recognition (`mistral`) as the last candidate, any time after stage 2.
+
+## Speaking in a conversation
+
+Like the ship's computer: the person talks, the answer comes back as a short spoken reply, and the
+details stay on screen.
+
+1. **What is spoken.** Only the agent's reply text (`agent_message_chunk` with text content). Never
+   thinking, tool calls and their output, plans, permission prompts, diffs or terminal output. Inside
+   the reply, fenced code, inline code, file paths, tables and raw URLs are dropped; a dropped block
+   leaves nothing behind. The filter is `spoken-reply.ts` in `@lotsman/core` (a pure function from
+   updates to sentences) on top of `speakable.ts` and the sentence chunker.
+2. **The screen stays complete.** Commands and tool calls remain in the transcript. Thinking is shown
+   as a row that is collapsed by default (`expanded: false`); nothing was added.
+3. **The agent is asked to talk like an assistant.** While a conversation is on, `AgentSession`
+   puts a short instruction in front of each prompt (`turnContext`, `voice-context.ts`): short spoken
+   sentences, no markdown or code, and one sentence saying what it is about to do before longer work.
+   It is sent per turn, never recorded as the person's words, and never touches the agent's own mode
+   option (ADR 0013).
+4. **Answers are spoken whatever the read-aloud toggle says**; the toggle stays the choice for typed
+   chats. The microphone stays closed while speaking and reopens only after the last sentence
+   finished (`ReadAloud.whenQuiet`, two quiet polls in a row). A tap or Esc during speech silences the
+   voice and ends the conversation, the simplest reading of the existing state machine.
+5. **A missing voice is asked for once** when a conversation starts (the same download dialog as the
+   toggle, `VoiceGate.ensure`, which leaves the toggle alone). Declined or unavailable, the
+   conversation runs in text and says so.

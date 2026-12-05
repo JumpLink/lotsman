@@ -65,11 +65,15 @@ import {
   handsFree,
   handsFreeOffered,
   handsFreeView,
+  SPOKEN_KIND,
   TAP_MAX_MS,
+  VOICE_TURN_CONTEXT,
   pushToTalk,
   readAloud,
   readAloudOffered,
   staleDialog,
+  VoiceGate,
+  voiceUnavailableTooltip,
   type AgentAttachment,
   type AgentCommand,
   type AgentSnapshot,
@@ -98,6 +102,7 @@ import {
   type Transcriber,
   type RecordedResolution,
   type SpeechEngine,
+  type VoiceSetup,
 } from '@lotsman/core';
 
 import { Composer } from './composer.ts';
@@ -105,6 +110,7 @@ import { installWidgetCss } from './css.ts';
 import { ConfigRow } from './config-row.ts';
 import { FailureDialog } from './failure-dialog.ts';
 import { LoginDialog } from './login-dialog.ts';
+import { VoiceDialogs } from './voice-dialogs.ts';
 import { createOnboardingPage, type OnboardingPage } from './onboarding-page.ts';
 import { PermissionCards } from './permission-card.ts';
 import { createProviderSettingsPage } from './provider-settings.ts';
@@ -297,6 +303,20 @@ export interface LotsmanChatOptions {
    */
   readonly speech?: SpeechEngine;
   /**
+   * What the engine needs before it can speak (a voice to download). Absent: the engine is ready. The
+   * first switch-on then asks once, shows a cancelable progress and only turns on when the voice is there.
+   */
+  readonly speechSetup?: VoiceSetup;
+  /**
+   * Why there is no usable engine on this machine. With no `speech`, the Conversation toggle is built
+   * insensitive and this is its tooltip, instead of the toggle being absent.
+   */
+  readonly speechUnavailable?: string;
+  /** The remembered choice: start with reading aloud on, if the voice is ready. Never downloads. */
+  readonly readAloud?: boolean;
+  /** The person flipped the toggle (or it was switched off by a failure): the host remembers it. */
+  readonly onReadAloud?: (on: boolean) => void;
+  /**
    * Push to talk (ADR 0010 stage 2): a recogniser and a microphone from the host, both ports from core.
    * Absent, or a `voice` policy of `off`: no microphone button. The transcript is inserted into the entry
    * for review and never sent. Hold **F9** (or the button) to speak; Esc cancels.
@@ -333,6 +353,16 @@ export interface LotsmanChatOptions {
   readonly now?: () => string;
 }
 
+/** The main loop's timer as a promise: the host's clock for `ReadAloud.whenQuiet`. */
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+      resolve();
+      return GLib.SOURCE_REMOVE;
+    });
+  });
+}
+
 export class LotsmanChat extends Adw.Bin {
   // The GType name is also the template's `template $LotsmanChat` — the two must agree, and
   // `chat.blp` is where the tree is.
@@ -367,6 +397,10 @@ export class LotsmanChat extends Adw.Bin {
    * text arrived, the turn ended, the person stopped it, the toggle moved — and nothing else.
    */
   readonly #readAloud: ReadAloud | null;
+  /** Decides whether the toggle may go on: the voice must exist, after one explained download. */
+  readonly #voice: VoiceGate | null;
+  readonly #voiceDialogs = new VoiceDialogs();
+  readonly #onReadAloudChanged: ((on: boolean) => void) | undefined;
   /** Push to talk, or `null` when no recogniser was offered or the policy says `off`. */
   readonly #dictation: PushToTalk | null;
   #dictationKeyHeld = false;
@@ -504,6 +538,8 @@ export class LotsmanChat extends Adw.Bin {
       command: options.agent,
       ...(options.configCache ? { configCache: options.configCache } : {}),
       ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
+      // A conversation asks the agent for spoken-style answers; read at send time, never stored.
+      turnContext: () => (this.#handsFree?.active ? VOICE_TURN_CONTEXT : null),
       inlinePermissions: true,
       ...(options.appendTurns ? { append: options.appendTurns } : {}),
       ...(options.createSession ? { create: options.createSession } : {}),
@@ -568,8 +604,28 @@ export class LotsmanChat extends Adw.Bin {
     // **Before the composer, because the composer's toggle exists only if this does.** The gate is
     // core's one function: an engine from the host, and a `voice` policy that does not say `off`.
     this.#readAloud = readAloudOffered(options.speech, options.profile?.voice ?? null)
-      ? readAloud({ engine: options.speech, onNotice: (message) => this.#onNotice(message) })
+      ? readAloud({
+          engine: options.speech,
+          // Code, paths and URLs are shown, not read (ADR 0010 stage 1).
+          dropInlineCode: true,
+          dropPaths: true,
+          onNotice: (message) => this.#onNotice(message),
+        })
       : null;
+    this.#onReadAloudChanged = options.onReadAloud;
+    this.#voice = this.#readAloud
+      ? new VoiceGate({
+          setup: options.speechSetup,
+          confirm: (notice) => this.#voiceDialogs.confirm(notice, this),
+          progress: this.#voiceDialogs.progressView(this),
+          onChange: (on) => this.#applyReadAloud(on),
+          onNotice: (message) => this.#onNotice(message),
+        })
+      : null;
+    const speechUnavailable =
+      !this.#readAloud && options.speechUnavailable && (options.profile?.voice ?? null) !== 'off'
+        ? options.speechUnavailable
+        : undefined;
     this.#dictation = dictationOffered(options.dictation?.transcriber, options.profile?.voice ?? null)
       ? pushToTalk({
           recorder: options.dictation!.recorder,
@@ -586,12 +642,24 @@ export class LotsmanChat extends Adw.Bin {
       ? handsFree({
           engine: options.conversation!.engine,
           voice: options.profile?.voice ?? null,
-          ...(options.conversation!.whenQuiet ? { whenQuiet: options.conversation!.whenQuiet } : {}),
+          // Half duplex: the microphone reopens only after the last sentence has been spoken.
+          whenQuiet: () =>
+            options.conversation!.whenQuiet?.() ?? this.#readAloud?.whenQuiet(sleep) ?? Promise.resolve(),
           ...(options.conversation!.silenceSeconds
             ? { silenceSeconds: options.conversation!.silenceSeconds }
             : {}),
           onSend: (text) => this.#onSend(text),
-          onState: () => this.#renderDictation(),
+          onState: (state) => {
+            // Answers are spoken for exactly as long as the conversation is on; leaving it (tap, Esc,
+            // silence) silences what is still being spoken. The toggle is not involved.
+            this.#readAloud?.setConversation(
+              state.kind === 'installing' ||
+                state.kind === 'listening' ||
+                state.kind === 'sending' ||
+                state.kind === 'waiting',
+            );
+            this.#renderDictation();
+          },
         })
       : null;
     this.#composer = new Composer({
@@ -618,7 +686,8 @@ export class LotsmanChat extends Adw.Bin {
       },
       // **Only when there is something to toggle.** `Composer` reads an absent callback as "do not
       // build the control", which is why the gate is checked once, above, rather than in two files.
-      ...(this.#readAloud ? { onReadAloud: (on: boolean) => this.#readAloud?.setEnabled(on) } : {}),
+      ...(this.#readAloud ? { onReadAloud: (on: boolean) => void this.#voice?.request(on) } : {}),
+      ...(speechUnavailable ? { readAloudUnavailable: speechUnavailable } : {}),
       ...(this.#dictation
         ? {
             onDictationPress: () => this.#micDown(),
@@ -635,6 +704,7 @@ export class LotsmanChat extends Adw.Bin {
     // Esc silences it. On `this` rather than on the composer, so it works wherever the focus is in
     // the conversation — see `#escapeToStop`.
     if (this.#readAloud) this.add_controller(this.#escapeToStop());
+    if (this.#voice) void this.#restoreReadAloud(options.readAloud === true);
     // The two TypeScript-built widgets into the template's hosts, and the host's two pages into its
     // slots. Each `Adw.Bin` is a placeholder with exactly one child, so this is a substitution
     // rather than a nesting — the tree that renders is the tree `chat.blp` draws.
@@ -940,7 +1010,7 @@ export class LotsmanChat extends Adw.Bin {
     // narrated them would read a tool's arguments out over the answer they were for. Each chunk is
     // its own entry and entries are appended rather than mutated (`core/transcript.ts`), so the
     // texts of a batch, in order, are exactly the deltas as they arrived.
-    for (const entry of entries) if (entry.kind === 'agent') this.#readAloud?.feed(entry.text);
+    for (const entry of entries) if (entry.kind === SPOKEN_KIND) this.#readAloud?.feed(entry.text);
     // Neither the person's own lines nor the host's: `streamed` counts what the *agent* said.
     this.#streamed += entries.filter((entry) => entry.kind !== 'user' && entry.kind !== 'host').length;
     // A session that was showing `'empty'` has just said something. Left as it is, the pane keeps
@@ -1231,9 +1301,31 @@ export class LotsmanChat extends Adw.Bin {
    * is not offered: a host cannot switch on an engine it did not pass.
    */
   setReadAloud(on: boolean): void {
+    if (!this.#voice) return;
+    void this.#voice.request(on);
+  }
+
+  /** The gate's verdict, applied: the driver, the toggle and the host's memory move together. */
+  #applyReadAloud(on: boolean): void {
     if (!this.#readAloud) return;
+    const changed = this.#readAloud.enabled !== on;
     this.#readAloud.setEnabled(on);
     this.#composer.setReadAloud(on);
+    if (changed) this.#onReadAloudChanged?.(on);
+  }
+
+  /**
+   * At start: say whether the voice is usable (an insensitive toggle with the reason otherwise) and
+   * restore the remembered choice — **only when the voice is already there**; a start never downloads.
+   */
+  async #restoreReadAloud(wanted: boolean): Promise<void> {
+    const gate = this.#voice;
+    if (!gate) return;
+    const availability = await gate.refresh();
+    this.#composer.setReadAloudUnavailable(
+      availability.kind === 'unavailable' && availability.reason !== '' ? availability.reason : null,
+    );
+    if (wanted && availability.kind === 'ready') this.#applyReadAloud(true);
   }
 
   /**
@@ -1301,7 +1393,18 @@ export class LotsmanChat extends Adw.Bin {
     if (!this.#handsFree) return;
     // A recording from a hold is not a conversation: drop it before the mode takes the microphone.
     this.#dictation?.cancel();
-    this.#handsFree.toggle();
+    const handsFree = this.#handsFree;
+    if (handsFree.active || !this.#voice || !this.#readAloud) {
+      handsFree.toggle();
+      return;
+    }
+    // **A conversation answers with a voice, so the voice must exist before it starts.** A missing one
+    // shows the download dialog once; declined or unavailable, the conversation still runs, in text,
+    // and says so rather than staying mute without a word.
+    void this.#voice.ensure().then((ready) => {
+      if (!ready) this.#onNotice(_('The answers will not be spoken: there is no voice on this computer.'));
+      handsFree.toggle();
+    });
   }
 
   /**

@@ -286,7 +286,7 @@ export class SentenceChunker {
   }
 
   #push(raw: string): void {
-    const sentence = finishSentence(raw);
+    const sentence = finishSentence(raw, this.#opts);
     if (sentence !== '') this.#out.push(sentence);
   }
 }
