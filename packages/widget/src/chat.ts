@@ -102,7 +102,7 @@ import { createOnboardingPage, type OnboardingPage } from './onboarding-page.ts'
 import { PermissionCards } from './permission-card.ts';
 import { createProviderSettingsPage } from './provider-settings.ts';
 import type { ToolPresenter } from './tool-line.ts';
-import { TranscriptView, type ScrollerFactory } from './transcript-view.ts';
+import { TranscriptView, type ScrollerFactory, type TextGuard } from './transcript-view.ts';
 import Template from './chat.blp';
 
 /**
@@ -271,6 +271,8 @@ export interface LotsmanChatOptions {
    * keyboard resizes the window; it must hold one child and answer `get_vadjustment()`.
    */
   readonly scroller?: ScrollerFactory;
+  /** A touch host's hook so a finger scrolls over transcript text and a long press selects it. */
+  readonly textGuard?: TextGuard;
   /**
    * The host's speech engine, which is what lets the chat read the agent's answers aloud.
    *
@@ -461,6 +463,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#transcript = new TranscriptView({
       ...(options.toolPresenter ? { toolPresenter: options.toolPresenter } : {}),
       ...(options.scroller ? { scroller: options.scroller } : {}),
+      ...(options.textGuard ? { textGuard: options.textGuard } : {}),
     });
     // **Named now rather than at `open()`.** A first prompt creates its session inside the
     // controller, so that path never calls `open()` — and a caption only `open()` filled would leave

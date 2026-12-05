@@ -116,11 +116,27 @@ export interface TranscriptScroller extends Gtk.Widget {
 /** Builds the scroller around the clamped column. The host owns the policy; the view owns the follow. */
 export type ScrollerFactory = (child: Gtk.Widget) => TranscriptScroller;
 
+/**
+ * Makes one selectable label scroll under a finger instead of selecting (a touch host's hook). A host
+ * with a touch library passes its own; absent, labels stay as GTK builds them.
+ */
+export type TextGuard = (label: Gtk.Label) => void;
+
+/** Every selectable label at or below `widget`. */
+function selectableLabels(widget: Gtk.Widget, into: Gtk.Label[] = []): Gtk.Label[] {
+  if (widget instanceof Gtk.Label && widget.selectable) into.push(widget);
+  for (let child = widget.get_first_child(); child; child = child.get_next_sibling()) {
+    selectableLabels(child, into);
+  }
+  return into;
+}
+
 export class TranscriptView {
   /** Pack this where the conversation goes. A `Gtk.ScrolledWindow` around a clamped column. */
   readonly widget: Gtk.Widget;
 
   readonly #scroller: TranscriptScroller;
+  readonly #textGuard: TextGuard | undefined;
   readonly #column: Gtk.Box;
   /** Rows currently in the column, in order, so the last one can be replaced in place. */
   #rows: Gtk.Widget[] = [];
@@ -230,7 +246,14 @@ export class TranscriptView {
   /** The source that refreshes pending cards' age, or 0. */
   #ageTick = 0;
 
-  constructor(options: { readonly toolPresenter?: ToolPresenter; readonly scroller?: ScrollerFactory } = {}) {
+  constructor(
+    options: {
+      readonly toolPresenter?: ToolPresenter;
+      readonly scroller?: ScrollerFactory;
+      readonly textGuard?: TextGuard;
+    } = {},
+  ) {
+    this.#textGuard = options.textGuard;
     this.#toolPresenter = options.toolPresenter;
     this.#column = new Gtk.Box({
       orientation: Gtk.Orientation.VERTICAL,
@@ -451,6 +474,7 @@ export class TranscriptView {
    */
   addCard(card: Gtk.Widget): () => void {
     this.#column.append(card);
+    this.#guardText(card);
     this.#scrollToEnd();
     return () => {
       if (card.get_parent() === this.#column) this.#column.remove(card);
@@ -472,6 +496,7 @@ export class TranscriptView {
     const row = buildItem(item, this.#agentName, this.#toolPresenter, this.#book, this.#waiting);
     this.#rows.push(row);
     this.#column.append(row);
+    this.#guardText(row);
   }
 
   /**
@@ -499,6 +524,12 @@ export class TranscriptView {
     this.#column.insert_child_after(row, sibling);
     this.#column.remove(previous);
     this.#rows[index] = row;
+    this.#guardText(row);
+  }
+
+  /** On a touch host a drag over a word scrolls; a long press selects. See `TextGuard`. */
+  #guardText(row: Gtk.Widget): void {
+    if (this.#textGuard) for (const label of selectableLabels(row)) this.#textGuard(label);
   }
 
   /**
