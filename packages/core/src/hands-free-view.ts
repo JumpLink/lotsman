@@ -1,0 +1,56 @@
+/**
+ * What the microphone button and the line under the entry say while hands-free runs, as data.
+ *
+ * `null` means the mode is not showing anything (idle, ended): the push-to-talk view stands. The
+ * indicator is `listening`: it is true exactly while the microphone is open, so what the person sees
+ * is what the device does.
+ */
+
+import { _, fmt } from './i18n.ts';
+import type { HandsFreeState } from './hands-free.ts';
+
+export interface HandsFreeView {
+  /** The microphone is open now. */
+  readonly listening: boolean;
+  /** The mode is on, listening or not: the button is the way out. */
+  readonly active: boolean;
+  readonly tooltip: string;
+  readonly status: string;
+}
+
+export function handsFreeView(state: HandsFreeState): HandsFreeView | null {
+  const leave = _('Tap to stop the conversation.');
+  switch (state.kind) {
+    case 'installing':
+      return { listening: false, active: true, tooltip: leave, status: _('Downloading the speech model…') };
+    case 'listening':
+      return {
+        listening: true,
+        active: true,
+        tooltip: leave,
+        status: state.partial === '' ? _('Listening… speak, I send when you stop.') : state.partial,
+      };
+    case 'sending':
+      return { listening: false, active: true, tooltip: leave, status: _('Sending…') };
+    case 'waiting':
+      return {
+        listening: false,
+        active: true,
+        tooltip: leave,
+        status: _('Waiting for the answer. I listen again after it.'),
+      };
+    case 'error':
+      return {
+        listening: false,
+        active: false,
+        tooltip: leave,
+        status: fmt(_('Conversation failed: {message}'), { message: state.message }),
+      };
+    case 'ended':
+      return state.reason === 'silence'
+        ? { listening: false, active: false, tooltip: '', status: _('Conversation ended after silence.') }
+        : null;
+    case 'idle':
+      return null;
+  }
+}
