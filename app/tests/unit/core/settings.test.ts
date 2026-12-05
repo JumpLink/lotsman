@@ -25,6 +25,7 @@ import {
   withDesktopMode,
   withLastCwd,
   withPermissionMode,
+  withReadAloud,
 } from '../../../src/core/settings.ts';
 
 async function withTempDir(run: (dir: string) => Promise<void> | void): Promise<void> {
@@ -135,6 +136,16 @@ export default async () => {
       expect(parsed.settings.permissionMode).toBe('auto');
       expect('problem' in parseSettings('{"version":1,"permissionMode":"bypass"}')).toBe(true);
       expect(withPermissionMode(parsed.settings, 'manual').permissionMode).toBe('manual');
+    });
+  });
+
+  await describe('readAloud', async () => {
+    await it('is remembered as a boolean and nothing else', async () => {
+      const parsed = parseSettings('{"version":1,"readAloud":true}');
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(parsed.settings.readAloud).toBe(true);
+      expect(withReadAloud(parsed.settings, false).readAloud).toBe(false);
+      expect('problem' in parseSettings('{"version":1,"readAloud":"yes"}')).toBe(true);
     });
   });
 

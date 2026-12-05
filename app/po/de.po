@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-05 17:42+0100\n"
+"POT-Creation-Date: 2026-12-05 17:50+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1077,7 +1077,7 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:246
+#: app/src/frontends/gui/main.ts:248
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1290,6 +1290,14 @@ msgstr "Die Sitzungen konnten nicht gelesen werden"
 #: app/src/frontends/gui/session-list.ts:102
 msgid "No sessions yet"
 msgstr "Noch keine Sitzungen"
+
+#: app/src/frontends/gui/speech-engine.ts:42
+msgid "The speech engine is not installed."
+msgstr "Die Sprachausgabe ist nicht installiert."
+
+#: app/src/frontends/gui/speech-engine.ts:54
+msgid "No voice is installed on this computer."
+msgstr "Auf diesem Computer ist keine Stimme installiert."
 
 #: app/src/frontends/gui/window.blp:65 app/src/frontends/gui/window.blp:68
 #: app/src/frontends/gui/window.blp:165

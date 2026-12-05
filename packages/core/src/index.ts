@@ -742,6 +742,22 @@ export {
   type SpeechUtteranceLike,
 } from './read-aloud.ts';
 export {
+  VoiceGate,
+  voiceDownloadFailed,
+  voiceDownloadNotice,
+  voiceDownloadingHeading,
+  voiceProgressFraction,
+  voiceProgressText,
+  voiceUnavailableTooltip,
+  voiceUsableNow,
+  type VoiceAvailability,
+  type VoiceDownloadNotice,
+  type VoiceGateOptions,
+  type VoiceProgress,
+  type VoiceProgressView,
+  type VoiceSetup,
+} from './voice-setup.ts';
+export {
   RECOGNITION_BUDGET_MS,
   RECOGNITION_CANDIDATES,
   MAX_TERMS,
@@ -789,6 +805,14 @@ export {
   type StreamingRecognizer,
 } from './hands-free.ts';
 export { handsFreeView, type HandsFreeView } from './hands-free-view.ts';
+export {
+  SPOKEN_KIND,
+  SPOKEN_REPLY_OPTIONS,
+  spokenText,
+  speakableSentences,
+  type UpdateLike,
+} from './spoken-reply.ts';
+export { VOICE_TURN_CONTEXT, withVoiceContext } from './voice-context.ts';
 export { answerQuestion, type AnswerMode, type AnswerResult } from './questions/answer.ts';
 export { cancelOrphanedPermissions } from './questions/ask.ts';
 export {

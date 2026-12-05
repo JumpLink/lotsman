@@ -40,6 +40,8 @@ export interface SpeechSynthesisLike {
   speak(utterance: SpeechUtteranceLike): void;
   cancel(): void;
   readonly speaking: boolean;
+  /** Utterances waiting behind the one being spoken (the spec's `pending`). Absent: only `speaking` counts. */
+  readonly pending?: boolean;
 }
 
 /**
@@ -76,6 +78,8 @@ export class ReadAloud {
   readonly #engine: SpeechEngine;
   #chunker: SentenceChunker;
   #enabled = false;
+  /** A hands-free conversation is on: answers are spoken whatever the toggle says. */
+  #conversation = false;
   /** Something of ours may still be in the engine's queue, so `stop()` has a reason to cancel. */
   #spoken = false;
 
@@ -101,15 +105,46 @@ export class ReadAloud {
     if (!on) this.stop();
   }
 
+  /** Whether answers are spoken: the toggle, or a hands-free conversation. */
+  get #active(): boolean {
+    return this.#enabled || this.#conversation;
+  }
+
+  /**
+   * A hands-free conversation answers with a voice **regardless of the toggle**, which stays for typed
+   * chats. Leaving the conversation silences whatever is still being spoken: a tap or Esc is the person
+   * saying they are done listening.
+   */
+  setConversation(on: boolean): void {
+    if (on === this.#conversation) return;
+    this.#conversation = on;
+    if (!on) this.stop();
+  }
+
+  /**
+   * Resolves once nothing of ours is being spoken or queued, for two polls in a row (the engine hands
+   * from one utterance to the next without a gap, but a poll can land between the two). The
+   * half-duplex seam of hands-free: the microphone opens only after this. `wait` is the host's timer, so
+   * a test runs with none. Resolves at once when nothing was spoken, and when `stop()` cleared it.
+   */
+  async whenQuiet(wait: (ms: number) => Promise<void>, pollMs = 150): Promise<void> {
+    let quiet = 0;
+    while (this.#spoken && quiet < 2) {
+      await wait(pollMs);
+      const synthesis = this.#engine.synthesis;
+      quiet = synthesis.speaking || synthesis.pending === true ? 0 : quiet + 1;
+    }
+  }
+
   /** Streamed Markdown from the agent. Each sentence goes to the engine as soon as it is complete. */
   feed(markdown: string): void {
-    if (!this.#enabled) return;
+    if (!this.#active) return;
     this.#say(this.#chunker.feed(markdown));
   }
 
   /** The reply is over: speak the tail that has no sentence end of its own. */
   end(): void {
-    if (!this.#enabled) return;
+    if (!this.#active) return;
     this.#say(this.#chunker.flush());
   }
 
@@ -119,7 +154,7 @@ export class ReadAloud {
    * Gated on `enabled` like every other voice here: off means the person reads, not hears.
    */
   acknowledge(text: string): void {
-    if (!this.#enabled) return;
+    if (!this.#active) return;
     this.#say([text]);
   }
 
@@ -150,6 +185,7 @@ export class ReadAloud {
         this.#spoken = true;
       } catch (error) {
         this.#enabled = false;
+        this.#conversation = false;
         this.#chunker = sentenceChunker(this.#opts);
         this.#opts.onNotice?.(`reading aloud is off: the speech engine failed (${describe(error)})`);
         return;

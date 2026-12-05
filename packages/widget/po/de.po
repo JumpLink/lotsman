@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-05 17:40+0100\n"
+"POT-Creation-Date: 2026-12-05 17:50+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -295,7 +295,7 @@ msgstr ""
 
 #: packages/core/src/hands-free.ts:273
 msgid "Mmh…"
-msgstr "Mmh…"
+msgstr "Mmh …"
 
 #: packages/core/src/hands-free-view.ts:22
 msgid "Tap to stop the conversation."
@@ -709,6 +709,52 @@ msgid_plural "{n} thoughts"
 msgstr[0] "Gedanke"
 msgstr[1] "{n} Gedanken"
 
+#: packages/core/src/voice-setup.ts:46
+msgid "Download the voice?"
+msgstr "Stimme herunterladen?"
+
+#: packages/core/src/voice-setup.ts:50
+msgid ""
+"Reading aloud needs a voice that runs on this computer. It is downloaded "
+"once ({size}) and nothing you read leaves the machine."
+msgstr ""
+"Zum Vorlesen braucht es eine Stimme, die auf diesem Computer läuft. Sie wird "
+"einmalig geladen ({size}), und nichts von dem, was vorgelesen wird, verlässt "
+"den Rechner."
+
+#: packages/core/src/voice-setup.ts:55
+msgid ""
+"Reading aloud needs a voice that runs on this computer. It is downloaded "
+"once and nothing you read leaves the machine."
+msgstr ""
+"Zum Vorlesen braucht es eine Stimme, die auf diesem Computer läuft. Sie wird "
+"einmalig geladen, und nichts von dem, was vorgelesen wird, verlässt den "
+"Rechner."
+
+#: packages/core/src/voice-setup.ts:57
+msgid "Download"
+msgstr "Herunterladen"
+
+#: packages/core/src/voice-setup.ts:58
+msgid "Not now"
+msgstr "Jetzt nicht"
+
+#: packages/core/src/voice-setup.ts:66
+msgid "{done} of {total}"
+msgstr "{done} von {total}"
+
+#: packages/core/src/voice-setup.ts:75
+msgid "Downloading the voice…"
+msgstr "Stimme wird geladen …"
+
+#: packages/core/src/voice-setup.ts:77
+msgid "The voice could not be downloaded: {message}"
+msgstr "Die Stimme konnte nicht geladen werden: {message}"
+
+#: packages/core/src/voice-setup.ts:81
+msgid "Reading aloud is not available here: {reason}"
+msgstr "Vorlesen ist hier nicht verfügbar: {reason}"
+
 #: packages/widget/src/chat.blp:66
 msgid "New chat"
 msgstr "Neuer Chat"
@@ -747,49 +793,55 @@ msgstr "Arbeitsordner für diesen Chat wählen"
 msgid "Agent"
 msgstr "Agent"
 
-#: packages/widget/src/chat.ts:752 packages/widget/src/chat.ts:774
+#: packages/widget/src/chat.ts:821 packages/widget/src/chat.ts:843
 msgid "Working in {path}"
 msgstr "Arbeitet in {path}"
 
-#: packages/widget/src/chat.ts:761
+#: packages/widget/src/chat.ts:830
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:793
+#: packages/widget/src/chat.ts:862
 msgid "Agent for this chat"
 msgstr "Agent für diesen Chat"
 
-#: packages/widget/src/chat.ts:1152
+#: packages/widget/src/chat.ts:1221
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1362
+#: packages/widget/src/chat.ts:1414
+msgid "The answers will not be spoken: there is no voice on this computer."
+msgstr ""
+"Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
+"Stimme."
+
+#: packages/widget/src/chat.ts:1464
 msgid "Tap to start a conversation."
 msgstr "Tippen, um ein Gespräch zu beginnen."
 
-#: packages/widget/src/composer.ts:49
+#: packages/widget/src/composer.ts:56
 msgid "Speak"
 msgstr "Sprechen"
 
-#: packages/widget/src/composer.ts:50
+#: packages/widget/src/composer.ts:57
 msgid "Send"
 msgstr "Senden"
 
-#: packages/widget/src/composer.ts:51
+#: packages/widget/src/composer.ts:58
 msgid "Stop"
 msgstr "Stopp"
 
-#: packages/widget/src/composer.ts:52
+#: packages/widget/src/composer.ts:59
 msgid "Conversation"
 msgstr "Gespräch"
 
-#: packages/widget/src/composer.ts:53
+#: packages/widget/src/composer.ts:60
 msgid "Read the agent's answers aloud."
 msgstr "Die Antworten des Agenten vorlesen."
 
-#: packages/widget/src/composer.ts:54
+#: packages/widget/src/composer.ts:61
 msgid "Ask the agent…"
 msgstr "Den Agenten fragen…"
 
@@ -906,6 +958,7 @@ msgstr "Warten, bis du im Browser fertig bist…"
 
 #: packages/widget/src/login-dialog.ts:205
 #: packages/widget/src/provider-settings.ts:127
+#: packages/widget/src/voice-dialogs.ts:70
 msgid "Cancel"
 msgstr "Abbrechen"
 
