@@ -103,11 +103,24 @@ import {
  */
 const ITEM_SPACING = 16;
 
+/**
+ * What the transcript needs of its scroller: a widget that holds one child and has a vertical
+ * adjustment. `Gtk.ScrolledWindow` is one; a host on a touch screen may hand over a phone-style
+ * scroll view with the same two members.
+ */
+export interface TranscriptScroller extends Gtk.Widget {
+  child: Gtk.Widget | null;
+  get_vadjustment(): Gtk.Adjustment | null;
+}
+
+/** Builds the scroller around the clamped column. The host owns the policy; the view owns the follow. */
+export type ScrollerFactory = (child: Gtk.Widget) => TranscriptScroller;
+
 export class TranscriptView {
   /** Pack this where the conversation goes. A `Gtk.ScrolledWindow` around a clamped column. */
   readonly widget: Gtk.Widget;
 
-  readonly #scroller: Gtk.ScrolledWindow;
+  readonly #scroller: TranscriptScroller;
   readonly #column: Gtk.Box;
   /** Rows currently in the column, in order, so the last one can be replaced in place. */
   #rows: Gtk.Widget[] = [];
@@ -217,7 +230,7 @@ export class TranscriptView {
   /** The source that refreshes pending cards' age, or 0. */
   #ageTick = 0;
 
-  constructor(options: { readonly toolPresenter?: ToolPresenter } = {}) {
+  constructor(options: { readonly toolPresenter?: ToolPresenter; readonly scroller?: ScrollerFactory } = {}) {
     this.#toolPresenter = options.toolPresenter;
     this.#column = new Gtk.Box({
       orientation: Gtk.Orientation.VERTICAL,
@@ -233,19 +246,22 @@ export class TranscriptView {
       marginEnd: 12,
     });
 
-    this.#scroller = new Gtk.ScrolledWindow({
-      child: new Adw.Clamp({
-        child: this.#column,
-        maximumSize: CONTENT_MAX_WIDTH_PX,
-        tighteningThreshold: CONTENT_MAX_WIDTH_PX,
-      }),
-      hexpand: true,
-      vexpand: true,
-      // `hscrollbarPolicy: NEVER`, not `AUTOMATIC`. The column can never be wider than the clamp,
-      // so a horizontal bar can only mean a layout bug — and a bug is better seen as clipped text,
-      // which is obvious, than as a scrollbar a person tries to use.
-      hscrollbarPolicy: Gtk.PolicyType.NEVER,
+    const clamp = new Adw.Clamp({
+      child: this.#column,
+      maximumSize: CONTENT_MAX_WIDTH_PX,
+      tighteningThreshold: CONTENT_MAX_WIDTH_PX,
     });
+    this.#scroller =
+      options.scroller?.(clamp) ??
+      new Gtk.ScrolledWindow({
+        child: clamp,
+        hexpand: true,
+        vexpand: true,
+        // `hscrollbarPolicy: NEVER`, not `AUTOMATIC`. The column can never be wider than the clamp,
+        // so a horizontal bar can only mean a layout bug — and a bug is better seen as clipped text,
+        // which is obvious, than as a scrollbar a person tries to use.
+        hscrollbarPolicy: Gtk.PolicyType.NEVER,
+      });
 
     this.widget = this.#scroller;
 
