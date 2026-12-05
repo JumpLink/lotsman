@@ -35,6 +35,8 @@ export interface ToolDefinition {
 
 export interface ToolResult {
   readonly text: string;
+  /** A picture returned beside the text, as MCP `image` content (base64 data and its MIME type). */
+  readonly image?: { readonly data: string; readonly mimeType: string };
   readonly data?: Readonly<Record<string, unknown>>;
 }
 
@@ -71,7 +73,10 @@ export function createToolServer(options: ToolServerOptions): ToolServer {
     try {
       const result = await tool.run(args ?? {});
       return {
-        content: [{ type: 'text', text: result.text }],
+        content: [
+          { type: 'text', text: result.text },
+          ...(result.image ? [{ type: 'image', data: result.image.data, mimeType: result.image.mimeType }] : []),
+        ],
         ...(result.data ? { structuredContent: result.data } : {}),
         isError: false,
       };

@@ -15,6 +15,8 @@ import { existsSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 import type { McpServer } from '@lotsman/acp';
+import { buildProfile } from './build-profile.ts';
+import { listenPaths } from './paths.ts';
 import { envKnob } from '@lotsman/core';
 
 import { readSettings, type Settings } from './settings.ts';
@@ -28,6 +30,8 @@ export interface OwnMcpFacts {
   /** The interpreter that runs a `.mjs` entry (`process.execPath`). */
   readonly execPath: string;
   readonly exists?: (path: string) => boolean;
+  /** Variables the server child gets, as `[name, value]`. */
+  readonly env?: readonly (readonly [string, string])[];
 }
 
 /** Whether the person left the server on: the environment beats the settings file. */
@@ -75,7 +79,12 @@ export function lotsmanCli(facts: OwnMcpFacts): { command: string; args: string[
 export function ownMcpServer(facts: OwnMcpFacts): McpServer | null {
   const cli = lotsmanCli(facts);
   if (!cli) return null;
-  return { name: OWN_MCP_NAME, command: cli.command, args: [...cli.args, 'mcp'], env: [] };
+  return {
+    name: OWN_MCP_NAME,
+    command: cli.command,
+    args: [...cli.args, 'mcp'],
+    env: (facts.env ?? []).map(([name, value]) => ({ name, value })),
+  };
 }
 
 /**
@@ -91,7 +100,11 @@ export function withOwnMcp(servers: readonly McpServer[], own: McpServer | null)
 export function liveOwnMcp(settingsFile: string): McpServer | null {
   const { settings } = readSettings(settingsFile);
   if (!ownMcpEnabled(settings)) return null;
-  return ownMcpServer({ argv: process.argv, execPath: process.execPath });
+  // The CLI bundle the agent starts is a default-profile build, so a development window hands it its own
+  // state directory: the control and run inboxes must be the ones this window reads (ADR 0014).
+  const env: [string, string][] =
+    buildProfile === 'development' ? [['LOTSMAN_STATE_DIR', listenPaths().stateDir]] : [];
+  return ownMcpServer({ argv: process.argv, execPath: process.execPath, env });
 }
 
 /** `servers` with Lotsman's own added when it is on — the one call a session opener makes. */

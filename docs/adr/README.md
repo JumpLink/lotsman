@@ -25,3 +25,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0011](0011-language-first-commands-as-shortcuts.md) | Language first, commands as shortcuts | Accepted |
 | [0012](0012-wake-word-and-hands-free-turns.md) | Wake word and hands-free turns | Proposed |
 | [0013](0013-permission-mode-per-chat.md) | A permission mode per chat | Accepted |
+| [0014](0014-agent-control-of-lotsman.md) | Agent control of Lotsman | Proposed |

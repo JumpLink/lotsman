@@ -14,6 +14,8 @@ import type { CommandModule } from 'yargs';
 import { createToolServer, type LotsmanPaths } from '@lotsman/core';
 
 import type { ListenPaths } from '../../core/paths.ts';
+import { controlInbox } from '../../core/control-inbox.ts';
+import { runInbox } from '../../core/run-inbox.ts';
 import { migrateConfig } from './listen-deps.ts';
 import { lotsmanTools } from './tools.ts';
 
@@ -30,7 +32,7 @@ const command = (_paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     const server = createToolServer({
       name: MCP_SERVER_NAME,
       version: MCP_SERVER_VERSION,
-      tools: lotsmanTools(listen),
+      tools: lotsmanTools(listen, runInbox(listen.stateDir), controlInbox(listen.stateDir)),
     });
     const lines = createInterface({ input: process.stdin });
     const pending = new Set<Promise<void>>();

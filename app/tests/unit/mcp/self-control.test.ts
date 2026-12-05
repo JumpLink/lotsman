@@ -1,0 +1,422 @@
+/**
+ * Agent control of Lotsman (ADR 0014): the two tool schemas, the profile-dependent confirmation, the
+ * restart orchestration with fakes (no process starts or exits here), the resume turn and record, and the
+ * inbox the tool child and the window talk through. Synthetic temp directories only.
+ */
+
+import { describe, expect, it } from '@gjsify/unit';
+
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { createToolServer, type ConfirmedRun } from '@lotsman/core';
+
+import {
+  CONTROL_REQUEST_MAX_AGE_MS,
+  controlInbox,
+  type ControlResponse,
+} from '../../../src/core/control-inbox.ts';
+import { ownMcpServer } from '../../../src/core/own-mcp.ts';
+import type { ListenPaths } from '../../../src/core/paths.ts';
+import {
+  handleControl,
+  performRestart,
+  relaunchCommand,
+  restartAction,
+  restartNeedsConfirmation,
+  resumeFile,
+  resumeText,
+  RESUME_MAX_AGE_MS,
+  takeResume,
+  writeResume,
+  type ControlDeps,
+} from '../../../src/core/self-control.ts';
+import {
+  lotsmanTools,
+  TOOL_RESTART,
+  TOOL_RUN,
+  TOOL_SCREENSHOT,
+  TOOL_STATUS,
+  TOOL_TASKS,
+} from '../../../src/frontends/cli/tools.ts';
+
+const ID = '123e4567-e89b-12d3-a456-426614174000';
+
+function temp<T>(body: (dir: string) => Promise<T> | T): Promise<T> {
+  const dir = mkdtempSync(join(tmpdir(), 'lotsman-self-'));
+  return Promise.resolve(body(dir)).finally(() => rmSync(dir, { recursive: true, force: true }));
+}
+
+function listenIn(dir: string): ListenPaths {
+  return {
+    stateDir: join(dir, 'state'),
+    usersFile: join(dir, 'users.json'),
+    profilesFile: join(dir, 'profiles.json'),
+    tasksFile: join(dir, 'tasks.json'),
+    tasksDir: join(dir, 'tasks'),
+  };
+}
+
+function fakeDeps(profile: 'default' | 'development', answer: 'approved' | 'declined') {
+  const calls: string[] = [];
+  const responses: ControlResponse[] = [];
+  const deps: ControlDeps = {
+    profile,
+    version: 'v1-2-gabc',
+    screenshot: () => 'UE5H',
+    restart: () => {
+      calls.push('restart');
+      return 'ok';
+    },
+    confirm: async <T>(_action: unknown, run: () => T): Promise<ConfirmedRun<T>> => {
+      calls.push('confirm');
+      return answer === 'approved'
+        ? { type: 'ran', value: run() }
+        : { type: 'not-run', outcome: { type: 'declined' } };
+    },
+    respond: (_id, response) => {
+      responses.push(response);
+    },
+  };
+  return { deps, calls, responses };
+}
+
+export default async () => {
+  await describe('agent control: tool schemas (ADR 0014)', async () => {
+    await it('adds exactly two tools, with no arguments', async () => {
+      await temp((dir) => {
+        const tools = lotsmanTools(listenIn(dir), undefined, controlInbox(join(dir, 'state')));
+        expect(tools.map((tool) => tool.name)).toStrictEqual([
+          TOOL_STATUS,
+          TOOL_TASKS,
+          TOOL_RUN,
+          TOOL_SCREENSHOT,
+          TOOL_RESTART,
+        ]);
+        for (const name of [TOOL_SCREENSHOT, TOOL_RESTART]) {
+          const tool = tools.find((candidate) => candidate.name === name)!;
+          expect(tool.inputSchema).toStrictEqual({
+            type: 'object',
+            properties: {},
+            additionalProperties: false,
+          });
+          expect(tool.description.length > 40).toBe(true);
+        }
+      });
+    });
+
+    await it('the self-approval rule: no tool presses, types, clicks or approves', async () => {
+      await temp((dir) => {
+        const tools = lotsmanTools(listenIn(dir), undefined, controlInbox(join(dir, 'state')));
+        for (const tool of tools)
+          expect(/key|press|click|type_|action|approve|allow|answer|widget|activate/.test(tool.name)).toBe(
+            false,
+          );
+      });
+    });
+
+    await it('without a control inbox the two tools are absent', async () => {
+      await temp((dir) => {
+        expect(lotsmanTools(listenIn(dir)).map((tool) => tool.name)).toStrictEqual([
+          TOOL_STATUS,
+          TOOL_TASKS,
+          TOOL_RUN,
+        ]);
+      });
+    });
+
+    await it('lotsman_screenshot returns the window as MCP image content', async () => {
+      await temp(async (dir) => {
+        const fake = {
+          submit: (kind: string) => {
+            expect(kind).toBe('screenshot');
+            return ID;
+          },
+          take: () => [],
+          respond: () => {},
+          wait: async () => ({ ok: true, text: 'shot', png: 'UE5H' }),
+        };
+        const server = createToolServer({
+          name: 'lotsman',
+          version: '1',
+          tools: lotsmanTools(listenIn(dir), undefined, fake),
+        });
+        const reply = (await server.handle({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: TOOL_SCREENSHOT, arguments: {} },
+        })) as {
+          result: { content: { type: string; data?: string; mimeType?: string }[]; isError: boolean };
+        };
+        expect(reply.result.isError).toBe(false);
+        expect(reply.result.content[1]).toStrictEqual({ type: 'image', data: 'UE5H', mimeType: 'image/png' });
+      });
+    });
+
+    await it('lotsman_screenshot is an error when no window answers', async () => {
+      await temp(async (dir) => {
+        const fake = { submit: () => ID, take: () => [], respond: () => {}, wait: async () => null };
+        const tool = lotsmanTools(listenIn(dir), undefined, fake).find((t) => t.name === TOOL_SCREENSHOT)!;
+        let message = '';
+        try {
+          await tool.run({});
+        } catch (error) {
+          message = (error as Error).message;
+        }
+        expect(message).toContain('No Lotsman window');
+      });
+    });
+
+    await it('lotsman_restart only files a request and says "requested"', async () => {
+      await temp(async (dir) => {
+        const filed: string[] = [];
+        const fake = {
+          submit: (kind: string) => (filed.push(kind), ID),
+          take: () => [],
+          respond: () => {},
+          wait: async () => null,
+        };
+        const tool = lotsmanTools(listenIn(dir), undefined, fake).find((t) => t.name === TOOL_RESTART)!;
+        const reply = await tool.run({});
+        expect(filed).toStrictEqual(['restart']);
+        expect((reply.data as { status: string }).status).toBe('requested');
+        expect(reply.text).toContain('Do not call this again');
+      });
+    });
+
+    await it("the server child hands a development window's state directory down", () => {
+      const server = ownMcpServer({
+        argv: ['gjs', '/x/lotsman.gjs.mjs'],
+        execPath: '/usr/bin/gjs',
+        exists: () => true,
+        env: [['LOTSMAN_STATE_DIR', '/s']],
+      });
+      expect(server && 'env' in server ? server.env : null).toStrictEqual([
+        { name: 'LOTSMAN_STATE_DIR', value: '/s' },
+      ]);
+    });
+  });
+
+  await describe('agent control: confirmation depends on the profile', async () => {
+    await it('only the development build restarts without asking', () => {
+      expect(restartNeedsConfirmation('default')).toBe(true);
+      expect(restartNeedsConfirmation('development')).toBe(false);
+    });
+
+    await it('default profile: asks, and a no restarts nothing', async () => {
+      const { deps, calls } = fakeDeps('default', 'declined');
+      await handleControl({ id: ID, kind: 'restart', at: 0 }, deps);
+      expect(calls).toStrictEqual(['confirm']);
+    });
+
+    await it('default profile: a yes restarts, after the question', async () => {
+      const { deps, calls } = fakeDeps('default', 'approved');
+      await handleControl({ id: ID, kind: 'restart', at: 0 }, deps);
+      expect(calls).toStrictEqual(['confirm', 'restart']);
+    });
+
+    await it('development profile: restarts at once, asks nobody', async () => {
+      const { deps, calls } = fakeDeps('development', 'declined');
+      await handleControl({ id: ID, kind: 'restart', at: 0 }, deps);
+      expect(calls).toStrictEqual(['restart']);
+    });
+
+    await it('a screenshot never asks, in either profile', async () => {
+      for (const profile of ['default', 'development'] as const) {
+        const { deps, calls, responses } = fakeDeps(profile, 'declined');
+        await handleControl({ id: ID, kind: 'screenshot', at: 0 }, deps);
+        expect(calls).toStrictEqual([]);
+        expect(responses[0]!.png).toBe('UE5H');
+      }
+    });
+
+    await it('a screenshot that cannot be drawn is answered as an error', async () => {
+      const { deps, responses } = fakeDeps('default', 'declined');
+      await handleControl(
+        { id: ID, kind: 'screenshot', at: 0 },
+        {
+          ...deps,
+          screenshot: () => {
+            throw new Error('no size');
+          },
+        },
+      );
+      expect(responses[0]).toStrictEqual({ ok: false, text: 'no size' });
+    });
+
+    await it('the question names the action and the version', () => {
+      const action = restartAction('v1-2-gabc');
+      expect(action.kind).toBe('restart-lotsman');
+      expect(action.details[0]!.value).toBe('v1-2-gabc');
+    });
+  });
+
+  await describe('agent control: restart orchestration (fakes, nothing really exits)', async () => {
+    await it('writes the record, relaunches, then quits — in that order', async () => {
+      await temp((dir) => {
+        const order: string[] = [];
+        const text = performRestart({
+          stateDir: dir,
+          sessionId: 's1',
+          version: 'v1',
+          now: () => 1000,
+          relaunch: () =>
+            order.push(existsSync(resumeFile(dir)) ? 'relaunch(record ready)' : 'relaunch(no record)'),
+          quit: () => order.push('quit'),
+        });
+        expect(order).toStrictEqual(['relaunch(record ready)', 'quit']);
+        expect(text).toContain('v1');
+        expect(takeResume(dir, 1500)).toStrictEqual({ sessionId: 's1', from: 'v1', at: 1000 });
+      });
+    });
+
+    await it('a relaunch that fails leaves the copy running and no record behind', async () => {
+      await temp((dir) => {
+        let quit = false;
+        let thrown = '';
+        try {
+          performRestart({
+            stateDir: dir,
+            sessionId: 's1',
+            version: 'v1',
+            now: () => 1,
+            relaunch: () => {
+              throw new Error('cannot start');
+            },
+            quit: () => {
+              quit = true;
+            },
+          });
+        } catch (error) {
+          thrown = (error as Error).message;
+        }
+        expect(thrown).toBe('cannot start');
+        expect(quit).toBe(false);
+        expect(existsSync(resumeFile(dir))).toBe(false);
+      });
+    });
+
+    await it('relaunch: systemd-run scope when present, plain setsid otherwise, host flatpak in a sandbox', () => {
+      const base = {
+        argv: ['gjs', '/opt/lotsman/lotsman-app.gjs.mjs'],
+        execPath: '/usr/bin/gjs',
+        pid: 4242,
+        env: {},
+        appId: 'eu.jumplink.Lotsman',
+        exists: () => true,
+      };
+      const withSystemd = relaunchCommand({ ...base, systemdRun: true })!;
+      expect(withSystemd.slice(0, 2)).toStrictEqual(['sh', '-c']);
+      expect(withSystemd[2]).toContain('systemd-run --user --scope');
+      expect(withSystemd[2]).toContain('exec "$@"');
+      expect(withSystemd).toContain('setsid');
+      expect(withSystemd.slice(-3)).toStrictEqual(['/usr/bin/gjs', '-m', '/opt/lotsman/lotsman-app.gjs.mjs']);
+      expect(withSystemd).toContain('4242');
+      const plain = relaunchCommand({ ...base, systemdRun: false })!;
+      expect(plain[0]).toBe('setsid');
+      const sandboxed = relaunchCommand({
+        ...base,
+        systemdRun: false,
+        env: { FLATPAK_ID: 'eu.jumplink.Lotsman' },
+      })!;
+      expect(sandboxed.slice(0, 3)).toStrictEqual(['flatpak-spawn', '--host', 'setsid']);
+      expect(sandboxed.at(-1)).toBe('eu.jumplink.Lotsman');
+      expect(relaunchCommand({ ...base, systemdRun: true, exists: () => false })).toBe(null);
+    });
+
+    await it('the wait loops are bounded', () => {
+      const command = relaunchCommand({
+        argv: ['gjs', '/a/lotsman-app.gjs.mjs'],
+        execPath: '/usr/bin/gjs',
+        pid: 1,
+        env: {},
+        appId: 'x',
+        systemdRun: false,
+        exists: () => true,
+      })!;
+      expect(command.join(' ')).toContain('-lt 100');
+    });
+  });
+
+  await describe('agent control: resume', async () => {
+    await it('the automatic turn names the version', () => {
+      expect(resumeText('0.7.0-12-gabcdef')).toBe('Lotsman restarted, version 0.7.0-12-gabcdef.');
+    });
+
+    await it('a record is taken once', async () => {
+      await temp((dir) => {
+        writeResume(dir, { sessionId: 's1', from: 'v', at: 10 });
+        expect(takeResume(dir, 20)!.sessionId).toBe('s1');
+        expect(takeResume(dir, 20)).toBe(null);
+      });
+    });
+
+    await it('a stale or malformed record resumes nothing', async () => {
+      await temp((dir) => {
+        writeResume(dir, { sessionId: 's1', from: 'v', at: 10 });
+        expect(takeResume(dir, 10 + RESUME_MAX_AGE_MS + 1)).toBe(null);
+        writeResume(dir, { sessionId: 's1', from: 'v', at: 10 });
+        writeFileSync(resumeFile(dir), '{not json');
+        expect(takeResume(dir, 20)).toBe(null);
+      });
+    });
+
+    await it('no open conversation is a record with no session', async () => {
+      await temp((dir) => {
+        writeResume(dir, { sessionId: null, from: 'v', at: 5 });
+        expect(takeResume(dir, 6)!.sessionId).toBe(null);
+      });
+    });
+  });
+
+  await describe('agent control: the control inbox', async () => {
+    await it('files, takes once, answers and waits', async () => {
+      await temp(async (dir) => {
+        const inbox = controlInbox(dir, () => 1000);
+        const id = inbox.submit('screenshot');
+        const [request] = inbox.take(1000);
+        expect(request).toStrictEqual({ id, kind: 'screenshot', at: 1000 });
+        expect(inbox.take(1000)).toStrictEqual([]);
+        inbox.respond(id, { ok: true, text: 't', png: 'x' });
+        expect(await inbox.wait(id, { maxPolls: 2, sleep: async () => {} })).toStrictEqual({
+          ok: true,
+          text: 't',
+          png: 'x',
+        });
+      });
+    });
+
+    await it('the wait is bounded and gives up with null', async () => {
+      await temp(async (dir) => {
+        let sleeps = 0;
+        const answer = await controlInbox(dir).wait(ID, { maxPolls: 3, sleep: async () => void sleeps++ });
+        expect(answer).toBe(null);
+        expect(sleeps).toBe(3);
+      });
+    });
+
+    await it('a stale request is dropped, never acted on later', async () => {
+      await temp((dir) => {
+        const inbox = controlInbox(dir, () => 0);
+        inbox.submit('restart');
+        expect(inbox.take(CONTROL_REQUEST_MAX_AGE_MS + 1)).toStrictEqual([]);
+      });
+    });
+
+    await it('a kind the agent invents is dropped', async () => {
+      await temp((dir) => {
+        const inbox = controlInbox(dir, () => 0);
+        inbox.submit('restart');
+        const dirOfRequests = join(dir, 'control-requests');
+        writeFileSync(
+          join(dirOfRequests, '0-bad.json'),
+          JSON.stringify({ id: ID, kind: 'press-key', at: 0 }),
+        );
+        const kinds = inbox.take(0).map((request) => request.kind);
+        expect(kinds).toStrictEqual(['restart']);
+      });
+    });
+  });
+};
