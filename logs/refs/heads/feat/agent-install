@@ -1,0 +1,2 @@
+0000000000000000000000000000000000000000 83e0249b8e7a39886ba08d0ab9a2d3823680a399 JumpLink <pascal@artandcode.studio> 1792699660 +0200	branch: Created from HEAD
+83e0249b8e7a39886ba08d0ab9a2d3823680a399 a26789adac5df0ba7ac83c8c2974d9c165914a49 JumpLink <pascal@artandcode.studio> 1792700103 +0200	commit: feat(core): install the pinned agent per user on request

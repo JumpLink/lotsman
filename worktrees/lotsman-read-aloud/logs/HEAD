@@ -1,0 +1,6 @@
+0000000000000000000000000000000000000000 4b21750f13291251f705ff6cd5667a063a737670 JumpLink <pascal@artandcode.studio> 1796420340 +0100
+4b21750f13291251f705ff6cd5667a063a737670 4b21750f13291251f705ff6cd5667a063a737670 JumpLink <pascal@artandcode.studio> 1796420340 +0100	reset: moving to HEAD
+4b21750f13291251f705ff6cd5667a063a737670 11866556e05fa56b9bdf49b1ecb2a3c527100ade JumpLink <pascal@artandcode.studio> 1796422450 +0100	commit: feat(core): voice setup gate, skip code and paths
+11866556e05fa56b9bdf49b1ecb2a3c527100ade a23187ccc375e4637d4726ba920a142bf8db8b39 JumpLink <pascal@artandcode.studio> 1796422450 +0100	commit: feat(widget): first-use voice dialog, toggle state
+a23187ccc375e4637d4726ba920a142bf8db8b39 c522ecb64b92e950d61c570bacbb32e399036c8b JumpLink <pascal@artandcode.studio> 1796422450 +0100	commit: feat(app): pick speech engine, remember read aloud
+c522ecb64b92e950d61c570bacbb32e399036c8b ca4be90d24a0ae363b7f615aadd791d18cb520fa JumpLink <pascal@artandcode.studio> 1796422817 +0100	commit: fix(widget): keep libadwaita's alert styling

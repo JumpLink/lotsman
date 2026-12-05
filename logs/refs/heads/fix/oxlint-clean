@@ -1,0 +1,2 @@
+0000000000000000000000000000000000000000 193e619b8d59e195ff403d0be131949f92e8f28d JumpLink <pascal@artandcode.studio> 1791836356 +0200	branch: Created from HEAD
+193e619b8d59e195ff403d0be131949f92e8f28d 13b806c9455f4f14c542376c16c986612b25f3a6 JumpLink <pascal@artandcode.studio> 1791836427 +0200	commit: fix(lint): clear the oxlint error and warnings

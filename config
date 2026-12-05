@@ -1,0 +1,176 @@
+[core]
+	repositoryformatversion = 0
+	filemode = true
+	bare = false
+	logallrefupdates = true
+	worktree = ../../../../projects/lotsman
+[remote "origin"]
+	url = git@github.com:JumpLink/lotsman.git
+	fetch = +refs/heads/*:refs/remotes/origin/*
+[branch "main"]
+	remote = origin
+	merge = refs/heads/main
+[branch "chore/gjsify-0.52"]
+	remote = origin
+	merge = refs/heads/chore/gjsify-0.52
+[branch "wip/stdio-close-gate"]
+	remote = origin
+	merge = refs/heads/wip/stdio-close-gate
+[branch "wip/review-findings-2026-09-30"]
+	remote = origin
+	merge = refs/heads/wip/review-findings-2026-09-30
+[branch "feat/in-app-login"]
+	remote = origin
+	merge = refs/heads/feat/in-app-login
+[branch "chore/licences"]
+	remote = origin
+	merge = refs/heads/chore/licences
+[branch "chore/release-0.1.1"]
+	remote = origin
+	merge = refs/heads/chore/release-0.1.1
+[branch "docs/assistant-serve-adr"]
+	remote = origin
+	merge = refs/heads/docs/assistant-serve-adr
+[branch "docs/agents-serve-adr"]
+	remote = origin
+	merge = refs/heads/docs/agents-serve-adr
+[branch "design/gui-shell"]
+	remote = origin
+	merge = refs/heads/design/gui-shell
+[branch "feat/injectable-paths"]
+	remote = origin
+	merge = refs/heads/feat/injectable-paths
+[branch "feat/kurier-core"]
+	remote = origin
+	merge = refs/heads/feat/kurier-core
+[branch "feat/mcp-servers"]
+	remote = origin
+	merge = refs/heads/feat/mcp-servers
+[branch "feat/kurier-widget"]
+	remote = origin
+	merge = refs/heads/feat/kurier-widget
+[branch "feat/provider-onboarding"]
+	remote = origin
+	merge = refs/heads/feat/provider-onboarding
+[branch "docs/api"]
+	remote = origin
+	merge = refs/heads/docs/api
+[branch "feat/flatpak-agent-module"]
+	remote = origin
+	merge = refs/heads/feat/flatpak-agent-module
+[branch "feat/serve"]
+	remote = origin
+	merge = refs/heads/feat/serve
+[branch "refactor/rename-lotse"]
+	remote = origin
+	merge = refs/heads/refactor/rename-lotse
+[branch "fix/peer-girs"]
+	remote = origin
+	merge = refs/heads/fix/peer-girs
+[branch "feat/serve-answer-servers"]
+	remote = origin
+	merge = refs/heads/feat/serve-answer-servers
+[branch "feat/serve-precheck"]
+	remote = origin
+	merge = refs/heads/feat/serve-precheck
+[branch "feat/model-policy"]
+	remote = origin
+	merge = refs/heads/feat/model-policy
+[branch "feat/precheck-context"]
+	remote = origin
+	merge = refs/heads/feat/precheck-context
+[branch "fix/serve-skip-loop"]
+	remote = origin
+	merge = refs/heads/fix/serve-skip-loop
+[branch "feat/npm-publish"]
+	remote = origin
+	merge = refs/heads/feat/npm-publish
+[branch "feat/answer-dialog"]
+	remote = origin
+	merge = refs/heads/feat/answer-dialog
+[branch "release/v0.2.0"]
+	remote = origin
+	merge = refs/heads/release/v0.2.0
+[branch "feat/messenger-channel"]
+	remote = origin
+	merge = refs/heads/feat/messenger-channel
+[branch "fix/channel-send-errors"]
+	remote = origin
+	merge = refs/heads/fix/channel-send-errors
+[branch "fix/tasks-reload-keep-running"]
+	remote = origin
+	merge = refs/heads/fix/tasks-reload-keep-running
+[branch "feat/messenger-requests"]
+	remote = origin
+	merge = refs/heads/feat/messenger-requests
+[branch "fix/serve-reload-requests"]
+	remote = origin
+	merge = refs/heads/fix/serve-reload-requests
+[branch "fix/serve-model-retry"]
+	remote = origin
+	merge = refs/heads/fix/serve-model-retry
+[branch "feat/bundled-agent-default"]
+	remote = origin
+	merge = refs/heads/feat/bundled-agent-default
+[branch "feat/xmpp-markdown"]
+	remote = origin
+	merge = refs/heads/feat/xmpp-markdown
+[branch "fix/notification-grouping"]
+	remote = origin
+	merge = refs/heads/fix/notification-grouping
+[branch "feat/needs-person"]
+	remote = origin
+	merge = refs/heads/feat/needs-person
+[branch "fix/oxlint-clean"]
+	remote = origin
+	merge = refs/heads/fix/oxlint-clean
+[branch "fix/at-first-run"]
+	remote = origin
+	merge = refs/heads/fix/at-first-run
+[branch "feat/person-link"]
+	remote = origin
+	merge = refs/heads/feat/person-link
+[branch "feat/host-embedding"]
+	remote = origin
+	merge = refs/heads/feat/host-embedding
+[branch "feat/free-model-warning"]
+	remote = origin
+	merge = refs/heads/feat/free-model-warning
+[branch "feat/agent-install"]
+	remote = origin
+	merge = refs/heads/feat/agent-install
+[branch "fix/agent-install-root"]
+	remote = origin
+	merge = refs/heads/fix/agent-install-root
+[branch "chore/release-0.5.0"]
+	remote = origin
+	merge = refs/heads/chore/release-0.5.0
+[branch "fix/drop-gjs-exit-shims"]
+	remote = origin
+	merge = refs/heads/fix/drop-gjs-exit-shims
+[branch "docs/adr-voice"]
+	remote = origin
+	merge = refs/heads/docs/adr-voice
+[branch "feat/voice-core"]
+	remote = origin
+	merge = refs/heads/feat/voice-core
+[branch "ci/release-notes"]
+	remote = origin
+	merge = refs/heads/ci/release-notes
+[extensions]
+	worktreeConfig = true
+[submodule "refs/openwork"]
+	url = https://github.com/different-ai/openwork.git
+	active = true
+[branch "vibeos/priel"]
+	remote = origin
+	merge = refs/heads/feat/vibeos-priel
+[branch "feat/read-aloud"]
+	remote = origin
+	merge = refs/heads/feat/read-aloud
+[branch "p43-composer"]
+	remote = origin
+	merge = refs/heads/main
+[branch "docs/phone-dev"]
+	remote = origin
+	merge = refs/heads/main

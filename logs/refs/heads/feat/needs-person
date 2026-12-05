@@ -1,0 +1,11 @@
+0000000000000000000000000000000000000000 193e619b8d59e195ff403d0be131949f92e8f28d JumpLink <pascal@artandcode.studio> 1791835991 +0200	branch: Created from origin/main
+193e619b8d59e195ff403d0be131949f92e8f28d bb65fce67a7fe96545e8adb3fabe068264fca772 JumpLink <pascal@artandcode.studio> 1791836692 +0200	pull --rebase origin main: Fast-forward
+bb65fce67a7fe96545e8adb3fabe068264fca772 98d66f7740499f0ff36592f0544e318ab799d0bc JumpLink <pascal@artandcode.studio> 1791839732 +0200	commit: wip: needs_person (unfinished, rate limit)
+98d66f7740499f0ff36592f0544e318ab799d0bc 2cb4f53376aa50b8a0920861fa54f9646ffeeea5 JumpLink <pascal@artandcode.studio> 1791839906 +0200	rebase (finish): refs/heads/feat/needs-person onto 615cfe7169aef339a9ad2dc0def7c4f217218b03
+2cb4f53376aa50b8a0920861fa54f9646ffeeea5 615cfe7169aef339a9ad2dc0def7c4f217218b03 JumpLink <pascal@artandcode.studio> 1791840722 +0200	reset: moving to origin/main
+615cfe7169aef339a9ad2dc0def7c4f217218b03 db522861334c39a5ba79f7a83990cae920d77fe2 JumpLink <pascal@artandcode.studio> 1791840722 +0200	commit: feat(serve): add person_needed tool
+db522861334c39a5ba79f7a83990cae920d77fe2 ccedc7686bdc0fe09205711d3d820388add3c6bf JumpLink <pascal@artandcode.studio> 1791840732 +0200	commit: feat(app): wait setting and person answers
+ccedc7686bdc0fe09205711d3d820388add3c6bf 2ffdd47b63ebd1f0413a3ab7ae3eb521da553861 JumpLink <pascal@artandcode.studio> 1791840732 +0200	commit: docs(serve): document person_needed
+2ffdd47b63ebd1f0413a3ab7ae3eb521da553861 dee019ae049140ee54a108f9c152c309cb6b4a85 JumpLink <pascal@artandcode.studio> 1791840900 +0200	commit: style: format person_needed files
+dee019ae049140ee54a108f9c152c309cb6b4a85 566c5fc9d307665f9238de4530472f4788b09952 JumpLink <pascal@artandcode.studio> 1791841160 +0200	commit: fix(serve): load node:http lazily
+566c5fc9d307665f9238de4530472f4788b09952 cc1c40bb1c2afb67e8bfaab79e83637d9b786fcb JumpLink <pascal@artandcode.studio> 1791870878 +0200	commit: ci: install libsoup3 for the bundle smoke

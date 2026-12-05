@@ -1,0 +1,5 @@
+0000000000000000000000000000000000000000 e8b47f760bb39ae1f0b726ac1b831f6c2089f88e JumpLink <pascal@artandcode.studio> 1792135675 +0200	branch: Created from origin/main
+e8b47f760bb39ae1f0b726ac1b831f6c2089f88e 1489d14fd3f5dba6aa54baae35e479892b0908e8 JumpLink <pascal@artandcode.studio> 1792138089 +0200	commit: feat(core): host-confirmed tools, session grants
+1489d14fd3f5dba6aa54baae35e479892b0908e8 ac33826542a1dda41adbd21450f263746b5ec426 JumpLink <pascal@artandcode.studio> 1792138096 +0200	commit: feat(widget): export settings and onboarding pages
+ac33826542a1dda41adbd21450f263746b5ec426 ba0ac69c460d8f6af6fb725b741c37b9a20b03a3 JumpLink <pascal@artandcode.studio> 1792138096 +0200	commit: docs(embedding): host tools and the two pages
+ba0ac69c460d8f6af6fb725b741c37b9a20b03a3 c502c7e0d2ba21ef7a7c24c1ee64b06235c7ca1f JumpLink <pascal@artandcode.studio> 1792138282 +0200	commit: style(core): format host tools and the barrel

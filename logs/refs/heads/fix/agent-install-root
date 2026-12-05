@@ -1,0 +1,2 @@
+0000000000000000000000000000000000000000 5ef9073c95932454561c01a54eaa6c387b1c75be JumpLink <pascal@artandcode.studio> 1792700782 +0200	branch: Created from HEAD
+5ef9073c95932454561c01a54eaa6c387b1c75be d9217365e81942a0831f699f29e375bb24f4371a JumpLink <pascal@artandcode.studio> 1792700873 +0200	commit: fix(core): keep installed agents out of the isolated state tree

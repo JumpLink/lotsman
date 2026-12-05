@@ -1,0 +1,117 @@
+d3c575d925dc9dc1ddc4b29bf3d044c1f59a333a d3c575d925dc9dc1ddc4b29bf3d044c1f59a333a JumpLink <pascal@artandcode.studio> 1791836348 +0200	checkout: moving from main to main
+d3c575d925dc9dc1ddc4b29bf3d044c1f59a333a 193e619b8d59e195ff403d0be131949f92e8f28d JumpLink <pascal@artandcode.studio> 1791836349 +0200	pull -q --ff-only: Fast-forward
+193e619b8d59e195ff403d0be131949f92e8f28d 193e619b8d59e195ff403d0be131949f92e8f28d JumpLink <pascal@artandcode.studio> 1791836356 +0200	checkout: moving from main to fix/oxlint-clean
+193e619b8d59e195ff403d0be131949f92e8f28d 13b806c9455f4f14c542376c16c986612b25f3a6 JumpLink <pascal@artandcode.studio> 1791836427 +0200	commit: fix(lint): clear the oxlint error and warnings
+13b806c9455f4f14c542376c16c986612b25f3a6 193e619b8d59e195ff403d0be131949f92e8f28d JumpLink <pascal@artandcode.studio> 1791836432 +0200	checkout: moving from fix/oxlint-clean to main
+193e619b8d59e195ff403d0be131949f92e8f28d 193e619b8d59e195ff403d0be131949f92e8f28d JumpLink <pascal@artandcode.studio> 1791836643 +0200	checkout: moving from main to main
+193e619b8d59e195ff403d0be131949f92e8f28d bb65fce67a7fe96545e8adb3fabe068264fca772 JumpLink <pascal@artandcode.studio> 1791836644 +0200	pull --ff-only: Fast-forward
+bb65fce67a7fe96545e8adb3fabe068264fca772 bb65fce67a7fe96545e8adb3fabe068264fca772 JumpLink <pascal@artandcode.studio> 1791836644 +0200	checkout: moving from main to feat/i18n
+bb65fce67a7fe96545e8adb3fabe068264fca772 615cfe7169aef339a9ad2dc0def7c4f217218b03 JumpLink <pascal@artandcode.studio> 1791839906 +0200	merge origin/main: Fast-forward
+615cfe7169aef339a9ad2dc0def7c4f217218b03 407e4b0a92d0391ebb25c66a1bfbffcf05cdf6dc JumpLink <pascal@artandcode.studio> 1791870706 +0200	commit: feat(i18n): add gettext scaffolding (wip)
+407e4b0a92d0391ebb25c66a1bfbffcf05cdf6dc 407e4b0a92d0391ebb25c66a1bfbffcf05cdf6dc JumpLink <pascal@artandcode.studio> 1791870731 +0200	checkout: moving from feat/i18n to feat/i18n
+407e4b0a92d0391ebb25c66a1bfbffcf05cdf6dc 4bf06b34c69e077ccdb7d56a43aa053536c1b2a0 JumpLink <pascal@artandcode.studio> 1791870951 +0200	commit: feat(i18n): wrap core strings and composer dialogs
+4bf06b34c69e077ccdb7d56a43aa053536c1b2a0 86a07c015670196d7c5aa5a1dd5150e3c750580f JumpLink <pascal@artandcode.studio> 1791871091 +0200	commit: feat(i18n): wrap widget strings
+86a07c015670196d7c5aa5a1dd5150e3c750580f 5a4e66bf3b1c42daecd0c23dcba33f00414b8ce5 JumpLink <pascal@artandcode.studio> 1791871179 +0200	commit: feat(i18n): wrap CLI strings
+5a4e66bf3b1c42daecd0c23dcba33f00414b8ce5 a36070bfceef5df6e46ad1a172392972c00d7cf5 JumpLink <pascal@artandcode.studio> 1791871252 +0200	commit: feat(i18n): wrap GUI strings
+a36070bfceef5df6e46ad1a172392972c00d7cf5 94700a3b63a60e727694a4a2ae08606e8ee9574e JumpLink <pascal@artandcode.studio> 1791871420 +0200	commit: feat(i18n): wrap app core strings
+94700a3b63a60e727694a4a2ae08606e8ee9574e e2df438b2bbd57f7a8abea24a7ebbe9e451692a4 JumpLink <pascal@artandcode.studio> 1791871664 +0200	commit: feat(i18n): add German catalogues
+e2df438b2bbd57f7a8abea24a7ebbe9e451692a4 e2df438b2bbd57f7a8abea24a7ebbe9e451692a4 JumpLink <pascal@artandcode.studio> 1791871862 +0200	reset: moving to HEAD
+e2df438b2bbd57f7a8abea24a7ebbe9e451692a4 8402266ebb360d232d240428d7eb6f7c20100d5e JumpLink <pascal@artandcode.studio> 1791872019 +0200	commit: test(i18n): split gettext binding, add tests
+8402266ebb360d232d240428d7eb6f7c20100d5e 4867487e027b428a17991ab7746a05a062f5ec67 JumpLink <pascal@artandcode.studio> 1791872061 +0200	commit: style: format composer-state
+4867487e027b428a17991ab7746a05a062f5ec67 b57c4e550f590d3513e5f9edbe818684ce261309 JumpLink <pascal@artandcode.studio> 1791872265 +0200	commit: fix(i18n): keep app binding, wrap thoughts
+b57c4e550f590d3513e5f9edbe818684ce261309 94fb8786e06013eedbd49672badb64b4bd9004c9 JumpLink <pascal@artandcode.studio> 1791872304 +0200	commit: docs(i18n): add translation guide and changelog
+94fb8786e06013eedbd49672badb64b4bd9004c9 55200ab4c73cab6fd99e37bb28a578dc934b2b2f JumpLink <pascal@artandcode.studio> 1791872344 +0200	commit (merge): merge: origin/main into feat/i18n
+55200ab4c73cab6fd99e37bb28a578dc934b2b2f 606393d85d1be5d261519501fbbf46dcf491f4cf JumpLink <pascal@artandcode.studio> 1791872444 +0200	commit: fix(i18n): translate merged person_needed strings
+606393d85d1be5d261519501fbbf46dcf491f4cf bb65fce67a7fe96545e8adb3fabe068264fca772 JumpLink <pascal@artandcode.studio> 1791872499 +0200	checkout: moving from feat/i18n to main
+bb65fce67a7fe96545e8adb3fabe068264fca772 606393d85d1be5d261519501fbbf46dcf491f4cf JumpLink <pascal@artandcode.studio> 1791872708 +0200	checkout: moving from main to feat/i18n
+606393d85d1be5d261519501fbbf46dcf491f4cf bb65fce67a7fe96545e8adb3fabe068264fca772 JumpLink <pascal@artandcode.studio> 1791872710 +0200	checkout: moving from feat/i18n to main
+bb65fce67a7fe96545e8adb3fabe068264fca772 606393d85d1be5d261519501fbbf46dcf491f4cf JumpLink <pascal@artandcode.studio> 1791872716 +0200	checkout: moving from main to feat/i18n
+606393d85d1be5d261519501fbbf46dcf491f4cf 89f602e3f71797d747b8a8d27d649d0d588e2b39 JumpLink <pascal@artandcode.studio> 1791872773 +0200	commit: fix(lint): drop useless backtick escapes
+89f602e3f71797d747b8a8d27d649d0d588e2b39 bb65fce67a7fe96545e8adb3fabe068264fca772 JumpLink <pascal@artandcode.studio> 1791872775 +0200	checkout: moving from feat/i18n to main
+bb65fce67a7fe96545e8adb3fabe068264fca772 8346ce6fc622d08c52e49fc960e2c54ab865451e JumpLink <pascal@artandcode.studio> 1791872923 +0200	pull -q --ff-only: Fast-forward
+8346ce6fc622d08c52e49fc960e2c54ab865451e 8346ce6fc622d08c52e49fc960e2c54ab865451e JumpLink <pascal@artandcode.studio> 1791873053 +0200	checkout: moving from main to fix/agent-source-home-path
+8346ce6fc622d08c52e49fc960e2c54ab865451e 0ed5aa16d646f39fc3fe500129d0a89a5ee147b9 JumpLink <pascal@artandcode.studio> 1791873410 +0200	commit: fix(settings): show host agent path home-relative
+0ed5aa16d646f39fc3fe500129d0a89a5ee147b9 8346ce6fc622d08c52e49fc960e2c54ab865451e JumpLink <pascal@artandcode.studio> 1791873419 +0200	checkout: moving from fix/agent-source-home-path to main
+8346ce6fc622d08c52e49fc960e2c54ab865451e 8346ce6fc622d08c52e49fc960e2c54ab865451e JumpLink <pascal@artandcode.studio> 1791873855 +0200	checkout: moving from main to main
+8346ce6fc622d08c52e49fc960e2c54ab865451e 71ff7fe816f7769db8a3c19c632565b4f5c6ff59 JumpLink <pascal@artandcode.studio> 1791873857 +0200	pull -q --ff-only: Fast-forward
+71ff7fe816f7769db8a3c19c632565b4f5c6ff59 71ff7fe816f7769db8a3c19c632565b4f5c6ff59 JumpLink <pascal@artandcode.studio> 1792135196 +0200	checkout: moving from main to feat/free-model-warning
+71ff7fe816f7769db8a3c19c632565b4f5c6ff59 eb528e710145cacb100e9f501b803c2325208fb6 JumpLink <pascal@artandcode.studio> 1792137606 +0200	commit: feat(core): detect free models and warn on use
+eb528e710145cacb100e9f501b803c2325208fb6 942a404892e6b46f15889dab29b3f6e7007bfc5c JumpLink <pascal@artandcode.studio> 1792693171 +0200	commit: fix(core): name no CLI command in the fallback note
+942a404892e6b46f15889dab29b3f6e7007bfc5c d77c92863f1aef9258faea224cd722bb21e4cf9d JumpLink <pascal@artandcode.studio> 1792693222 +0200	commit (merge): merge: origin/main into feat/free-model-warning
+d77c92863f1aef9258faea224cd722bb21e4cf9d 806e0eff8302ef57ad66b2a9814f5935e2cf7ce5 JumpLink <pascal@artandcode.studio> 1792693306 +0200	commit (amend): merge: origin/main into feat/free-model-warning
+806e0eff8302ef57ad66b2a9814f5935e2cf7ce5 806e0eff8302ef57ad66b2a9814f5935e2cf7ce5 JumpLink <pascal@artandcode.studio> 1792693375 +0200	reset: moving to HEAD
+806e0eff8302ef57ad66b2a9814f5935e2cf7ce5 332ee1e48c201223db13cf70a1334f7e46849621 JumpLink <pascal@artandcode.studio> 1792693401 +0200	commit: chore(release): 0.4.0
+332ee1e48c201223db13cf70a1334f7e46849621 71ff7fe816f7769db8a3c19c632565b4f5c6ff59 JumpLink <pascal@artandcode.studio> 1792693546 +0200	checkout: moving from feat/free-model-warning to main
+71ff7fe816f7769db8a3c19c632565b4f5c6ff59 565b75c33857e672814de9cfb8def558a6bf450f JumpLink <pascal@artandcode.studio> 1792693547 +0200	pull -q origin main: Fast-forward
+565b75c33857e672814de9cfb8def558a6bf450f 565b75c33857e672814de9cfb8def558a6bf450f JumpLink <pascal@artandcode.studio> 1792693830 +0200	checkout: moving from main to fix/release-gettext
+565b75c33857e672814de9cfb8def558a6bf450f 01706d6d7fff2366e743c891607313bed01dcf4d JumpLink <pascal@artandcode.studio> 1792693830 +0200	commit: ci(release): install gettext for the app build
+01706d6d7fff2366e743c891607313bed01dcf4d 565b75c33857e672814de9cfb8def558a6bf450f JumpLink <pascal@artandcode.studio> 1792693970 +0200	checkout: moving from fix/release-gettext to main
+565b75c33857e672814de9cfb8def558a6bf450f 83e0249b8e7a39886ba08d0ab9a2d3823680a399 JumpLink <pascal@artandcode.studio> 1792693972 +0200	pull -q origin main: Fast-forward
+83e0249b8e7a39886ba08d0ab9a2d3823680a399 83e0249b8e7a39886ba08d0ab9a2d3823680a399 JumpLink <pascal@artandcode.studio> 1792699500 +0200	checkout: moving from main to main
+83e0249b8e7a39886ba08d0ab9a2d3823680a399 83e0249b8e7a39886ba08d0ab9a2d3823680a399 JumpLink <pascal@artandcode.studio> 1792699660 +0200	checkout: moving from main to feat/agent-install
+83e0249b8e7a39886ba08d0ab9a2d3823680a399 a26789adac5df0ba7ac83c8c2974d9c165914a49 JumpLink <pascal@artandcode.studio> 1792700103 +0200	commit: feat(core): install the pinned agent per user on request
+a26789adac5df0ba7ac83c8c2974d9c165914a49 83e0249b8e7a39886ba08d0ab9a2d3823680a399 JumpLink <pascal@artandcode.studio> 1792700244 +0200	checkout: moving from feat/agent-install to main
+83e0249b8e7a39886ba08d0ab9a2d3823680a399 5ef9073c95932454561c01a54eaa6c387b1c75be JumpLink <pascal@artandcode.studio> 1792700246 +0200	pull -q origin main: Fast-forward
+5ef9073c95932454561c01a54eaa6c387b1c75be 5ef9073c95932454561c01a54eaa6c387b1c75be JumpLink <pascal@artandcode.studio> 1792700782 +0200	checkout: moving from main to fix/agent-install-root
+5ef9073c95932454561c01a54eaa6c387b1c75be d9217365e81942a0831f699f29e375bb24f4371a JumpLink <pascal@artandcode.studio> 1792700873 +0200	commit: fix(core): keep installed agents out of the isolated state tree
+d9217365e81942a0831f699f29e375bb24f4371a 5ef9073c95932454561c01a54eaa6c387b1c75be JumpLink <pascal@artandcode.studio> 1792701070 +0200	checkout: moving from fix/agent-install-root to main
+5ef9073c95932454561c01a54eaa6c387b1c75be f4691744890017cc1f279b23f090de20007950f6 JumpLink <pascal@artandcode.studio> 1792701072 +0200	pull -q origin main: Fast-forward
+f4691744890017cc1f279b23f090de20007950f6 f4691744890017cc1f279b23f090de20007950f6 JumpLink <pascal@artandcode.studio> 1792701248 +0200	checkout: moving from main to chore/release-0.5.0
+f4691744890017cc1f279b23f090de20007950f6 c2af887a395f4bcf0f321026400072d96d79ba5d JumpLink <pascal@artandcode.studio> 1792701333 +0200	commit: chore(release): 0.5.0
+c2af887a395f4bcf0f321026400072d96d79ba5d f4691744890017cc1f279b23f090de20007950f6 JumpLink <pascal@artandcode.studio> 1792701469 +0200	checkout: moving from chore/release-0.5.0 to main
+f4691744890017cc1f279b23f090de20007950f6 f7f2c629fd58c3f7663cc0ee0375763f06979c17 JumpLink <pascal@artandcode.studio> 1792701471 +0200	pull -q origin main: Fast-forward
+f7f2c629fd58c3f7663cc0ee0375763f06979c17 f7f2c629fd58c3f7663cc0ee0375763f06979c17 JumpLink <pascal@artandcode.studio> 1793017594 +0100	checkout: moving from main to chore/deps-update
+f7f2c629fd58c3f7663cc0ee0375763f06979c17 9ef14585e2dce289d867d1b9dbdd19d7baaad1ca JumpLink <pascal@artandcode.studio> 1793018316 +0100	commit: style: reformat for oxfmt 0.74
+9ef14585e2dce289d867d1b9dbdd19d7baaad1ca 8be7c13f2535fd9a274b9f38ab7c419e00537987 JumpLink <pascal@artandcode.studio> 1793018410 +0100	commit: chore(deps): bump gjsify to 0.64.11
+8be7c13f2535fd9a274b9f38ab7c419e00537987 f7f2c629fd58c3f7663cc0ee0375763f06979c17 JumpLink <pascal@artandcode.studio> 1793018491 +0100	reset: moving to main
+f7f2c629fd58c3f7663cc0ee0375763f06979c17 f7f2c629fd58c3f7663cc0ee0375763f06979c17 JumpLink <pascal@artandcode.studio> 1793018491 +0100	reset: moving to HEAD
+f7f2c629fd58c3f7663cc0ee0375763f06979c17 563cc657ccca7321247e6b78c2b0d6937993a7e7 JumpLink <pascal@artandcode.studio> 1793018633 +0100	commit: chore(deps): bump gjsify to 0.64.11
+563cc657ccca7321247e6b78c2b0d6937993a7e7 bf67f84343a5f8ba3eb1b5eee1240308418eeb2d JumpLink <pascal@artandcode.studio> 1793018720 +0100	commit: test(core): type the catalog fixtures without any
+bf67f84343a5f8ba3eb1b5eee1240308418eeb2d 4d09cb50fd57109062dee7d44014854275eea157 JumpLink <pascal@artandcode.studio> 1793018815 +0100	commit: fix(flatpak): build the v0.5.0 source tag
+4d09cb50fd57109062dee7d44014854275eea157 d599f9489563b28f056f9ac62f85842e83d2f8e9 JumpLink <pascal@artandcode.studio> 1793018934 +0100	commit: chore(core): bundle opencode 2.1.4
+d599f9489563b28f056f9ac62f85842e83d2f8e9 f7f2c629fd58c3f7663cc0ee0375763f06979c17 JumpLink <pascal@artandcode.studio> 1793019373 +0100	checkout: moving from chore/deps-update to main
+f7f2c629fd58c3f7663cc0ee0375763f06979c17 954b726da60f7099a00157c4b8fab98682772925 JumpLink <pascal@artandcode.studio> 1793019374 +0100	pull --ff-only origin main: Fast-forward
+954b726da60f7099a00157c4b8fab98682772925 954b726da60f7099a00157c4b8fab98682772925 JumpLink <pascal@artandcode.studio> 1793019375 +0100	checkout: moving from main to main
+954b726da60f7099a00157c4b8fab98682772925 954b726da60f7099a00157c4b8fab98682772925 JumpLink <pascal@artandcode.studio> 1793019494 +0100	checkout: moving from main to main
+954b726da60f7099a00157c4b8fab98682772925 954b726da60f7099a00157c4b8fab98682772925 JumpLink <pascal@artandcode.studio> 1793019495 +0100	checkout: moving from main to docs/trim-agents-md
+954b726da60f7099a00157c4b8fab98682772925 bf5efcf56d2b4da60f005ccc79b31ea210f5df24 JumpLink <pascal@artandcode.studio> 1793019589 +0100	commit: docs: trim AGENTS.md below the context budget
+bf5efcf56d2b4da60f005ccc79b31ea210f5df24 954b726da60f7099a00157c4b8fab98682772925 JumpLink <pascal@artandcode.studio> 1793019758 +0100	checkout: moving from docs/trim-agents-md to main
+954b726da60f7099a00157c4b8fab98682772925 6abc11dba23ad1f994f2011dd571ff96e0428810 JumpLink <pascal@artandcode.studio> 1793019759 +0100	pull --ff-only origin main: Fast-forward
+6abc11dba23ad1f994f2011dd571ff96e0428810 6abc11dba23ad1f994f2011dd571ff96e0428810 JumpLink <pascal@artandcode.studio> 1793019760 +0100	checkout: moving from main to main
+6abc11dba23ad1f994f2011dd571ff96e0428810 a3ee581b5220d22f7c3e4a0802df42bf2e08af99 JumpLink <pascal@artandcode.studio> 1793026004 +0100	pull -q: Fast-forward
+a3ee581b5220d22f7c3e4a0802df42bf2e08af99 a3ee581b5220d22f7c3e4a0802df42bf2e08af99 JumpLink <pascal@artandcode.studio> 1793026068 +0100	checkout: moving from main to fix/drop-gjs-exit-shims
+a3ee581b5220d22f7c3e4a0802df42bf2e08af99 f1904ce458593dcd2ee65536cd9c65956fe914b2 JumpLink <pascal@artandcode.studio> 1793026525 +0100	commit: fix(cli): drop the GJS exit workarounds
+f1904ce458593dcd2ee65536cd9c65956fe914b2 a3ee581b5220d22f7c3e4a0802df42bf2e08af99 JumpLink <pascal@artandcode.studio> 1793026539 +0100	checkout: moving from fix/drop-gjs-exit-shims to main
+a3ee581b5220d22f7c3e4a0802df42bf2e08af99 a3ee581b5220d22f7c3e4a0802df42bf2e08af99 JumpLink <pascal@artandcode.studio> 1793029311 +0100	checkout: moving from main to main
+a3ee581b5220d22f7c3e4a0802df42bf2e08af99 3b6b627b16f115bc22e3125f053ce1658422a66f JumpLink <pascal@artandcode.studio> 1793029312 +0100	pull -q --ff-only origin main: Fast-forward
+3b6b627b16f115bc22e3125f053ce1658422a66f 3b1e0c8b47709d4096171159649a1e0ff5b27e91 JumpLink <pascal@artandcode.studio> 1793030396 +0100	pull -q --ff-only origin main: Fast-forward
+3b1e0c8b47709d4096171159649a1e0ff5b27e91 c6ab5419144f7a2d676e9e2d7f5a7feff9e6d7f1 JumpLink <pascal@artandcode.studio> 1793034810 +0100	checkout: moving from main to origin/main
+c6ab5419144f7a2d676e9e2d7f5a7feff9e6d7f1 82259056d58d5a765d5f58aeec0a9e0f4686a3ee JumpLink <pascal@artandcode.studio> 1793436735 +0100	checkout: moving from c6ab5419144f7a2d676e9e2d7f5a7feff9e6d7f1 to ci/release-notes
+82259056d58d5a765d5f58aeec0a9e0f4686a3ee 3ec0341563909c5f4a539a7b49c7af725ac785e1 JumpLink <pascal@artandcode.studio> 1793436882 +0100	commit: chore(deps): bump gjsify to 0.64.14
+3ec0341563909c5f4a539a7b49c7af725ac785e1 752dad7729c16671fd2626737f51ea4cfd6125a4 JumpLink <pascal@artandcode.studio> 1793436898 +0100	commit: ci(release): notes from gjsify release-notes
+752dad7729c16671fd2626737f51ea4cfd6125a4 95d12bb34321d40b21ce8d758ca6b613897fb8b0 JumpLink <pascal@artandcode.studio> 1793437235 +0100	commit: fixup! chore(deps): bump gjsify to 0.64.14
+95d12bb34321d40b21ce8d758ca6b613897fb8b0 3ec0341563909c5f4a539a7b49c7af725ac785e1 JumpLink <pascal@artandcode.studio> 1793437236 +0100	rebase (start): checkout 8225905
+3ec0341563909c5f4a539a7b49c7af725ac785e1 9fe673d0bff53a4b911bf19be5336568ba4d8c98 JumpLink <pascal@artandcode.studio> 1793437236 +0100	rebase (fixup): chore(deps): bump gjsify to 0.64.14
+9fe673d0bff53a4b911bf19be5336568ba4d8c98 b31f2d87f4867a61d8f6f223c09aa4e67a7d1860 JumpLink <pascal@artandcode.studio> 1793437236 +0100	rebase (pick): ci(release): notes from gjsify release-notes
+b31f2d87f4867a61d8f6f223c09aa4e67a7d1860 b31f2d87f4867a61d8f6f223c09aa4e67a7d1860 JumpLink <pascal@artandcode.studio> 1793437236 +0100	rebase (finish): returning to refs/heads/ci/release-notes
+b31f2d87f4867a61d8f6f223c09aa4e67a7d1860 17ed8b4abde4c9eb1a27a15b043995c8afa0455d JumpLink <pascal@artandcode.studio> 1794412238 +0100	checkout: moving from ci/release-notes to origin/main
+17ed8b4abde4c9eb1a27a15b043995c8afa0455d b31f2d87f4867a61d8f6f223c09aa4e67a7d1860 JumpLink <pascal@artandcode.studio> 1794412250 +0100	checkout: moving from 17ed8b4abde4c9eb1a27a15b043995c8afa0455d to ci/release-notes
+b31f2d87f4867a61d8f6f223c09aa4e67a7d1860 3b1e0c8b47709d4096171159649a1e0ff5b27e91 JumpLink <pascal@artandcode.studio> 1794489028 +0100	checkout: moving from ci/release-notes to main
+3b1e0c8b47709d4096171159649a1e0ff5b27e91 19a12711862329f76c36db26e2b88dbb9837eac1 JumpLink <pascal@artandcode.studio> 1794489030 +0100	pull -q --ff-only: Fast-forward
+19a12711862329f76c36db26e2b88dbb9837eac1 19a12711862329f76c36db26e2b88dbb9837eac1 JumpLink <pascal@artandcode.studio> 1794489101 +0100	checkout: moving from main to chore/rename-lotsman
+19a12711862329f76c36db26e2b88dbb9837eac1 19a12711862329f76c36db26e2b88dbb9837eac1 JumpLink <pascal@artandcode.studio> 1794489251 +0100	reset: moving to HEAD
+19a12711862329f76c36db26e2b88dbb9837eac1 0c18c22b011cba9418c9327ee89637951aeed850 JumpLink <pascal@artandcode.studio> 1794489289 +0100	commit: refactor!: rename to Lotsman
+0c18c22b011cba9418c9327ee89637951aeed850 19a12711862329f76c36db26e2b88dbb9837eac1 JumpLink <pascal@artandcode.studio> 1794489476 +0100	checkout: moving from chore/rename-lotsman to main
+19a12711862329f76c36db26e2b88dbb9837eac1 10c8dc99f368a04279f8f5bdbd3d83f0ed07bc45 JumpLink <pascal@artandcode.studio> 1794489477 +0100	pull --ff-only origin main: Fast-forward
+10c8dc99f368a04279f8f5bdbd3d83f0ed07bc45 10c8dc99f368a04279f8f5bdbd3d83f0ed07bc45 JumpLink <pascal@artandcode.studio> 1794489480 +0100	checkout: moving from main to main
+10c8dc99f368a04279f8f5bdbd3d83f0ed07bc45 10c8dc99f368a04279f8f5bdbd3d83f0ed07bc45 JumpLink <pascal@artandcode.studio> 1794498211 +0100	checkout: moving from main to release/v0.6.0
+10c8dc99f368a04279f8f5bdbd3d83f0ed07bc45 e236555c9dae7b950b0076d2d194fc41504daad7 JumpLink <pascal@artandcode.studio> 1794498431 +0100	commit: chore(release): 0.6.0
+e236555c9dae7b950b0076d2d194fc41504daad7 10c8dc99f368a04279f8f5bdbd3d83f0ed07bc45 JumpLink <pascal@artandcode.studio> 1794498625 +0100	checkout: moving from release/v0.6.0 to main
+10c8dc99f368a04279f8f5bdbd3d83f0ed07bc45 136e15509e8102e608718885e7650ab154bcf8e6 JumpLink <pascal@artandcode.studio> 1794498627 +0100	pull --ff-only origin main: Fast-forward
+136e15509e8102e608718885e7650ab154bcf8e6 136e15509e8102e608718885e7650ab154bcf8e6 JumpLink <pascal@artandcode.studio> 1794498628 +0100	checkout: moving from main to main
+136e15509e8102e608718885e7650ab154bcf8e6 136e15509e8102e608718885e7650ab154bcf8e6 JumpLink <pascal@artandcode.studio> 1794499430 +0100	checkout: moving from main to fix/release-checkout-order
+136e15509e8102e608718885e7650ab154bcf8e6 5fad22555da134c5eb3d48ac8713f61b5e58f244 JumpLink <pascal@artandcode.studio> 1794499430 +0100	commit: fix(ci): check out before fetching the packages
+5fad22555da134c5eb3d48ac8713f61b5e58f244 136e15509e8102e608718885e7650ab154bcf8e6 JumpLink <pascal@artandcode.studio> 1794499767 +0100	checkout: moving from fix/release-checkout-order to main
+136e15509e8102e608718885e7650ab154bcf8e6 00a95887a3e389eae419f1526be6328035172047 JumpLink <pascal@artandcode.studio> 1794499769 +0100	pull --ff-only origin main: Fast-forward
+00a95887a3e389eae419f1526be6328035172047 00a95887a3e389eae419f1526be6328035172047 JumpLink <pascal@artandcode.studio> 1794499770 +0100	checkout: moving from main to main
+00a95887a3e389eae419f1526be6328035172047 d23ccbf6486bc541f14b1ae80aebef11d989ad1e JumpLink <pascal@artandcode.studio> 1795253162 +0100	pull -q --ff-only origin main: Fast-forward

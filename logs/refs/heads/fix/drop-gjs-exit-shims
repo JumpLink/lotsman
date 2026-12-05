@@ -1,0 +1,2 @@
+0000000000000000000000000000000000000000 a3ee581b5220d22f7c3e4a0802df42bf2e08af99 JumpLink <pascal@artandcode.studio> 1793026068 +0100	branch: Created from HEAD
+a3ee581b5220d22f7c3e4a0802df42bf2e08af99 f1904ce458593dcd2ee65536cd9c65956fe914b2 JumpLink <pascal@artandcode.studio> 1793026525 +0100	commit: fix(cli): drop the GJS exit workarounds

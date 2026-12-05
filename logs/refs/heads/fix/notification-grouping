@@ -1,0 +1,3 @@
+0000000000000000000000000000000000000000 db31729187994c9816d0502c220ff787b3177e9b JumpLink <pascal@artandcode.studio> 1791822827 +0200	branch: Created from origin/main
+db31729187994c9816d0502c220ff787b3177e9b 0181812f50e4ef881b332ecfa3972c3725b8fbcc JumpLink <pascal@artandcode.studio> 1791827750 +0200	commit: feat(desktop): group notifications under the app
+0181812f50e4ef881b332ecfa3972c3725b8fbcc 75384fb3fc278a08fa07a1163d6729f75d8e82d0 JumpLink <pascal@artandcode.studio> 1791828143 +0200	commit: test(desktop): cover notification hints, document grouping

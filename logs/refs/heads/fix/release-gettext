@@ -1,0 +1,2 @@
+0000000000000000000000000000000000000000 565b75c33857e672814de9cfb8def558a6bf450f JumpLink <pascal@artandcode.studio> 1792693830 +0200	branch: Created from HEAD
+565b75c33857e672814de9cfb8def558a6bf450f 01706d6d7fff2366e743c891607313bed01dcf4d JumpLink <pascal@artandcode.studio> 1792693830 +0200	commit: ci(release): install gettext for the app build
