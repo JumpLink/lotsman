@@ -43,6 +43,7 @@ import resolve from './unit/core/resolve.test.ts';
 import devAgent from './unit/core/dev-agent.test.ts';
 import paths from './unit/core/paths.test.ts';
 import migrate from './unit/core/migrate.test.ts';
+import buildProfileTest from './unit/core/build-profile.test.ts';
 import main from './unit/core/main.test.ts';
 import settings from './unit/core/settings.test.ts';
 import settingsView from './unit/core/settings-view.test.ts';
@@ -139,6 +140,7 @@ run({
   devAgent,
   paths,
   migrate,
+  buildProfileTest,
   main,
   settings,
   settingsView,

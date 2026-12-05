@@ -1,5 +1,10 @@
+import { APP_ID_NOW, buildProfile, builtVersion } from '../../core/build-profile.ts';
+
 /**
  * The names this surface is known by, in one file.
+ *
+ * Under `gjsify build --profile development` the id is `<id>.Devel`, the name carries ` (Dev)` and the
+ * version is the git describe (`core/build-profile.ts`).
  *
  * `APP_ID` is a GApplication id and therefore a **filesystem-visible** thing: it decides the
  * session bus name, the window's WM_CLASS, and where a desktop file has to point. It is also a
@@ -17,13 +22,13 @@
  * convention is a second thing to keep in step. `learn6502` (`easy6502/packages/app-gnome`) is the
  * model: `eu.jumplink.Learn6502`, with the value overridable at build time rather than hardcoded.
  */
-export const APP_ID = 'eu.jumplink.Lotsman';
+export const APP_ID = APP_ID_NOW;
 
 /** What the window and the about dialog call the app. */
-export const APP_NAME = 'lotsman';
+export const APP_NAME = buildProfile === 'development' ? 'lotsman (Dev)' : 'lotsman';
 
 /** Read from the package so the about dialog cannot drift from the installed version. */
-export const APP_VERSION = '0.3.0';
+export const APP_VERSION = builtVersion ?? '0.3.0';
 
 /**
  * The env prefix for the dev hooks, without a trailing underscore.
