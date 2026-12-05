@@ -31,10 +31,15 @@ import { labelOf, type SessionRecord } from '@lotsman/session';
 
 import { groupTitles, groupByDate, groupOf, timeLabelOf } from '../../core/session-groups.ts';
 import { CSS } from './css.ts';
+import type { PrielKit, PrielRefreshView } from './priel.ts';
 
 export interface SessionListOptions {
   /** A row was activated — by click, tap or Enter. Fires again for the row that is already open. */
   readonly onOpen: (record: SessionRecord) => void;
+  /** Priel's widgets, when installed: the list scrolls like a phone and a pull down calls `onRefresh`. */
+  readonly priel?: PrielKit;
+  /** The pull to refresh asked for a re-read. The host calls `endRefresh` when it is done. */
+  readonly onRefresh?: () => void;
 }
 
 type ListState = 'list' | 'empty' | 'error';
@@ -56,6 +61,7 @@ export class SessionList {
   #openId: string | null = null;
   /** The row carrying the mark, so `select` can take the old one off. Not a lookup by id. */
   #marked: Gtk.ListBoxRow | null = null;
+  #refresh: PrielRefreshView | null = null;
 
   constructor(options: SessionListOptions) {
     // `NONE`, and not `SINGLE`. Measured on GTK 4.22.5: in `SINGLE` mode activating a row selects it
@@ -87,7 +93,7 @@ export class SessionList {
     });
 
     this.widget = new Gtk.Stack({ vexpand: true });
-    this.widget.add_named(new Gtk.ScrolledWindow({ child: this.#list, vexpand: true }), 'list');
+    this.widget.add_named(this.#scroller(options), 'list');
     // One quiet line and no second placeholder: the `+` in the sidebar's header bar is the affordance,
     // and the content pane already carries the call to action. `valign: START` so it sits where the
     // first row would, not in the middle of an empty pane.
@@ -107,6 +113,25 @@ export class SessionList {
     );
     this.widget.add_named(this.#error, 'error');
     this.#show('empty');
+  }
+
+  /** A plain scrolled window, or Priel's scroll view inside a pull to refresh. */
+  #scroller(options: SessionListOptions): Gtk.Widget {
+    const { priel, onRefresh } = options;
+    if (!priel) return new Gtk.ScrolledWindow({ child: this.#list, vexpand: true });
+    const refresh = priel.newRefreshView(priel.newScrollView(this.#list));
+    refresh.vexpand = true;
+    refresh.onRefreshRequested(() => {
+      refresh.refreshing = true;
+      onRefresh?.();
+    });
+    this.#refresh = refresh;
+    return refresh;
+  }
+
+  /** The re-read is finished, or failed: the pull's spinner goes. */
+  endRefresh(): void {
+    if (this.#refresh) this.#refresh.refreshing = false;
   }
 
   /**
