@@ -24,6 +24,7 @@
  */
 
 import Adw from '@girs/adw-1';
+import GLib from '@girs/glib-2.0';
 import GObject from '@girs/gobject-2.0';
 import Gtk from '@girs/gtk-4.0';
 import { ComposerBar } from '@gjsify/adwaita-extended';
@@ -123,6 +124,7 @@ export class Composer {
   /** The microphone button, or `null` when the host offered no recogniser. */
   readonly #dictation: Gtk.Button | null;
   #dictationView: DictationView | null = null;
+  #dictationSync = 0;
   readonly #onSend: ((text: string) => void) | undefined;
   readonly #onStop: (() => void) | undefined;
   readonly #onReadAloud: ((on: boolean) => void) | undefined;
@@ -222,16 +224,34 @@ export class Composer {
     toggle.tooltipText = reason === null ? readAloudTooltip() : voiceUnavailableTooltip(reason);
   }
 
-  /** Render the microphone button and its line from `dictationView`. */
+  /**
+   * Render the microphone button and its line from `dictationView`.
+   *
+   * **The button is touched on the next idle, never inside the call.** This runs from the button's own
+   * `pressed`/`released` handler (`#buildDictation`), and `released` moves the state to *transcribing*,
+   * which makes the button insensitive. GTK resets a widget's controllers when it goes insensitive,
+   * freeing the gesture's sequence while the gesture is still dispatching that event; the next read of
+   * the event segfaults in `gdk_event_get_event_sequence` (OnePlus 6T, 2026-12-05).
+   */
   setDictation(view: DictationView): void {
     this.#dictationView = view;
-    if (this.#dictation) {
-      this.#dictation.sensitive = view.buttonEnabled;
-      this.#dictation.tooltipText = view.tooltip;
-      this.#dictation.remove_css_class('destructive-action');
-      if (view.recording) this.#dictation.add_css_class('destructive-action');
+    if (this.#dictation && this.#dictationSync === 0) {
+      this.#dictationSync = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+        this.#dictationSync = 0;
+        this.#applyDictation();
+        return GLib.SOURCE_REMOVE;
+      });
     }
     this.#render();
+  }
+
+  #applyDictation(): void {
+    const view = this.#dictationView;
+    if (!this.#dictation || !view) return;
+    this.#dictation.sensitive = view.buttonEnabled;
+    this.#dictation.tooltipText = view.tooltip;
+    this.#dictation.remove_css_class('destructive-action');
+    if (view.recording) this.#dictation.add_css_class('destructive-action');
   }
 
   /**

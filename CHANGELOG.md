@@ -16,6 +16,10 @@ and also records changes that are not a release of their own.
   The app prefers `@gjsify/speech-synthesis` when it is installed and reports a voice; it loads lazily.
 - `LOTSMAN_APP_SPEECH_VOICE=download|unavailable` dev hook for the first-use dialog and the insensitive toggle.
 
+### Changed
+
+- Bumped gjsify to 0.64.62.
+
 ## 0.7.0 — 2026-11-21
 
 ### Added
