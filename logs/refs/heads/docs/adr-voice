@@ -1,0 +1,9 @@
+0000000000000000000000000000000000000000 3b1e0c8b47709d4096171159649a1e0ff5b27e91 JumpLink <pascal@artandcode.studio> 1793033245 +0100	branch: Created from origin/main
+3b1e0c8b47709d4096171159649a1e0ff5b27e91 abbad0a9075bb1426472a5373e5180a2edf8b2dd JumpLink <pascal@artandcode.studio> 1793033389 +0100	commit: docs(adr): propose voice as a surface
+abbad0a9075bb1426472a5373e5180a2edf8b2dd 7673437422422c9b8b940e8f4082155fd4bd014d JumpLink <pascal@artandcode.studio> 1793033629 +0100	commit: docs(adr): install Pocket locally on request
+7673437422422c9b8b940e8f4082155fd4bd014d 79327a57ac10086ff932a640ee5264b40bc79c70 JumpLink <pascal@artandcode.studio> 1793033760 +0100	commit: docs(adr): weigh Spiel as the local voice path
+79327a57ac10086ff932a640ee5264b40bc79c70 7b92e66f7e77c8ee0d7ab5d78370582caf4d9d0a JumpLink <pascal@artandcode.studio> 1793048737 +0100	commit: docs(adr): make Spiel the local voice standard
+7b92e66f7e77c8ee0d7ab5d78370582caf4d9d0a 8257c49729c4ffcf6f6962541a97833d8669bf97 JumpLink <pascal@artandcode.studio> 1793052065 +0100	commit: docs(adr): move Spiel support into gjsify
+8257c49729c4ffcf6f6962541a97833d8669bf97 e2921e257f001b6e456f4c331f617894d1f263ec JumpLink <pascal@artandcode.studio> 1793052189 +0100	commit: docs(voice): record the measured voice comparison
+e2921e257f001b6e456f4c331f617894d1f263ec f87a5159578a65434b1ffd11fc8c344017e9fff4 JumpLink <pascal@artandcode.studio> 1793052300 +0100	commit: docs(adr): link the measured voice comparison
+f87a5159578a65434b1ffd11fc8c344017e9fff4 a63736fb9b4ec13b474837a5b3c7ff872c209ba5 JumpLink <pascal@artandcode.studio> 1793054102 +0100	commit: docs(voice): pick Thorsten as the default voice

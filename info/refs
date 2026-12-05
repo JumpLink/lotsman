@@ -1,0 +1,15 @@
+60da7ac73f281be899f1be0d8405e59ce4999ace	refs/heads/chore/gjsify-0.52
+a9f9d42ddce0d99a345251e88573057c8dedcbef	refs/heads/feat/in-app-login
+d83c7a5e506b537ae5544f6a19241f80a0142f04	refs/heads/main
+9d1e670bfd7f5397cfaaede76664597ddc38343c	refs/heads/wip/review-findings-2026-09-30
+67ef6fa303b7fd33724e65a119721d6db10e696e	refs/heads/wip/stdio-close-gate
+d83c7a5e506b537ae5544f6a19241f80a0142f04	refs/remotes/origin/HEAD
+60da7ac73f281be899f1be0d8405e59ce4999ace	refs/remotes/origin/chore/gjsify-0.52
+39beec239e1761c3917145661f0d99277ac51b67	refs/remotes/origin/feat/bundle-opencode-v2
+303878397a2619dd120f276edc0552f8ced47fe3	refs/remotes/origin/feat/in-app-login
+a2819241240b0d360f31d701940fb9cbec221dbf	refs/remotes/origin/feat/release-all-targets
+d83c7a5e506b537ae5544f6a19241f80a0142f04	refs/remotes/origin/main
+9d1e670bfd7f5397cfaaede76664597ddc38343c	refs/remotes/origin/wip/review-findings-2026-09-30
+67ef6fa303b7fd33724e65a119721d6db10e696e	refs/remotes/origin/wip/stdio-close-gate
+2ccc1f5c0945232655fdbb5e5447988339e1949d	refs/tags/v0.1.0
+820af47203d53b6efca2a238e0d773636e52ca72	refs/tags/v0.1.0^{}

@@ -1,0 +1,8 @@
+0000000000000000000000000000000000000000 9a7350d42d261ac062fc2af1d372860ded7b7a44 JumpLink <pascal@artandcode.studio> 1796394991 +0100	branch: Created from origin/main
+9a7350d42d261ac062fc2af1d372860ded7b7a44 33c11f542bf35232d81b52719d9661d6f58da3c8 JumpLink <pascal@artandcode.studio> 1796396640 +0100	commit: feat(widget): let the host supply the transcript scroller
+33c11f542bf35232d81b52719d9661d6f58da3c8 6d7dab01d96ca9724e88bd42451a325d6799cf53 JumpLink <pascal@artandcode.studio> 1796396641 +0100	commit: feat(app): use Priel touch widgets when installed
+6d7dab01d96ca9724e88bd42451a325d6799cf53 849363da92ac74f9e24e1dd393112caeb4b06eea JumpLink <pascal@artandcode.studio> 1796397829 +0100	commit: fix(app): hide optional gi imports from ship
+849363da92ac74f9e24e1dd393112caeb4b06eea b9083aca7819a206911f17e4cb78a03cfe23ded3 JumpLink <pascal@artandcode.studio> 1796398212 +0100	commit: fix(app): set Priel search paths on GIRepository 3
+b9083aca7819a206911f17e4cb78a03cfe23ded3 97b3308005a11f1bd19832781cffc644975835f4 JumpLink <pascal@artandcode.studio> 1796404038 +0100	rebase (finish): refs/heads/vibeos/priel onto 3639a1522a23d171161c099e8820d23a4f92db6f
+97b3308005a11f1bd19832781cffc644975835f4 15766c33f59869aa11a5d40a9471c439c876d029 JumpLink <pascal@artandcode.studio> 1796416656 +0100	rebase (finish): refs/heads/vibeos/priel onto 4b21750f13291251f705ff6cd5667a063a737670
+15766c33f59869aa11a5d40a9471c439c876d029 1bc3543b7c0fdb7bc2df71bfbda5feac1f07a979 JumpLink <pascal@artandcode.studio> 1796423085 +0100	rebase (finish): refs/heads/vibeos/priel onto 0756088b57db939c53824d038d2370c602c9591a
