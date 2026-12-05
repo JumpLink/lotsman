@@ -18,8 +18,13 @@
  * reopens once `whenQuiet` resolves (or at once on `interruptSpeech()`).
  *
  * **The silence timeout counts only while nothing is busy** (`busy`: a turn runs or messages wait).
+ *
+ * **It acknowledges.** `acknowledge` fires once per finished turn, at the endpoint and before
+ * `onSend` — a slow agent must not sound dead while it thinks (ADR 0010 point 2). It never fires for
+ * a turn that ends empty, was cancelled, or is dropped by `stop()`.
  */
 
+import { _ } from './i18n.ts';
 import type { RecognitionAvailability } from './transcribe.ts';
 import type { VoicePolicy } from './voice-policy.ts';
 
@@ -110,6 +115,11 @@ export interface HandsFreeOptions {
   readonly silenceSeconds?: number;
   /** Trailing silence that ends an utterance, in ms. Default and floor 1200 (the model's own rule). */
   readonly endOfTurnMs?: number;
+  /**
+   * A turn just ended with text: a short local phrase to say before the agent answers. Fire and
+   * forget (it must not delay `onSend`); speaking it is the host's affair. Absent: nothing is said.
+   */
+  readonly acknowledge?: (text: string) => void;
   /** The agent is working or messages are queued: silence does not count then. */
   readonly busy?: () => boolean;
   /** The RMS (0..1) of each chunk heard, for the level view. Called on the loop, not per frame. */
@@ -316,6 +326,7 @@ export class HandsFree {
           quietSeconds = 0;
           stableSeconds = 0;
           warned = false;
+          this.#acknowledge();
           this.#opts.onSend(current);
           if (generation !== this.#generation) return;
           this.#set({ kind: 'listening', partial: '' });
@@ -348,6 +359,14 @@ export class HandsFree {
       }
     } catch (error) {
       if (generation === this.#generation) this.#fail(error);
+    }
+  }
+
+  #acknowledge(): void {
+    try {
+      this.#opts.acknowledge?.(_('Mmh…'));
+    } catch {
+      // A failing voice must not cost the person their turn.
     }
   }
 

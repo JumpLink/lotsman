@@ -146,6 +146,15 @@ export class ReadAloud {
     this.#say(this.#chunker.feed(markdown));
   }
 
+  /**
+   * A short phrase, queued ahead of whatever `feed` says next: hands-free's acknowledgement (ADR 0010
+   * point 2). Gated like every other voice here: a person who reads the answer does not hear a filler.
+   */
+  acknowledge(text: string): void {
+    if (!this.#active) return;
+    this.#say([text]);
+  }
+
   /** The reply is over: speak the tail that has no sentence end of its own. */
   end(): void {
     if (!this.#active) return;

@@ -175,6 +175,17 @@ export default async () => {
       expect(aloud.speaking).toBe(false);
     });
 
+    await it('acknowledge() queues ahead of what feed says next, and is silent while off', async () => {
+      const engine = fakeEngine();
+      const aloud = readAloud({ engine });
+      aloud.acknowledge('Mmh…');
+      same(engine.spoken, []);
+      aloud.setEnabled(true);
+      aloud.acknowledge('Mmh…');
+      aloud.feed('Erster Satz. ');
+      same(engine.spoken, ['Mmh…', 'Erster Satz.']);
+    });
+
     await it('switches itself off and notices when the engine throws', async () => {
       const notices: string[] = [];
       const engine = fakeEngine((text) => {
