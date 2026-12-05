@@ -106,6 +106,9 @@ import type { AppDictation } from './dictation-hook.ts';
 import type { LotsmanHooks } from './hooks.ts';
 import { notRunText, runAction } from '../cli/task-commands.ts';
 import type { RunRequestHost } from './run-requests.ts';
+import { resumeText } from '../../core/self-control.ts';
+import { serveSelfControl, type SelfControlHost } from './self-control-host.ts';
+import { APP_VERSION } from './constants.ts';
 import { PreferencesDialog, type PreferencesActions } from './preferences.ts';
 import { SessionList } from './session-list.ts';
 import Template from './window.blp';
@@ -172,6 +175,8 @@ const MIDTURN_HOOK_STEP_MS = 50;
 export interface MainWindowOptions {
   /** Requests an agent filed with `lotsman_run`: asked about in the open conversation, run after a yes. */
   readonly runRequests?: RunRequestHost;
+  /** `lotsman_screenshot` / `lotsman_restart`, and the restart this copy resumes from (ADR 0014). */
+  readonly selfControl?: SelfControlHost;
   /** Read once at startup. See `hooks.ts` — a state only a click can reach is a state untested. */
   readonly hooks: LotsmanHooks;
   /**
@@ -314,6 +319,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** The `LOTSMAN_APP_CONFIRM` timers (poll, then settle); both die with the window. */
   #confirmSources = new Set<number>();
   #runRequestSource: number | null = null;
+  #selfControlSource: number | null = null;
   /** How many times the staging poll has fired. See `PERMISSION_STAGE_POLL_MS`. */
   #permissionTicks = 0;
   #preferences: PreferencesDialog | null = null;
@@ -429,6 +435,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       cancel: () => this.#chat.holdCancel(),
     });
     this.#load(options.loadSessions);
+    if (options.selfControl) this.#startSelfControl(options.selfControl);
     this.#applyDevHooks(options.hooks);
     this.#watchCloseRequest();
   }
@@ -681,6 +688,10 @@ export class MainWindow extends Adw.ApplicationWindow {
       if (this.#permissionSource !== null) {
         GLib.source_remove(this.#permissionSource);
         this.#permissionSource = null;
+      }
+      if (this.#selfControlSource !== null) {
+        GLib.source_remove(this.#selfControlSource);
+        this.#selfControlSource = null;
       }
       if (this.#runRequestSource !== null) {
         GLib.source_remove(this.#runRequestSource);
@@ -1125,6 +1136,29 @@ export class MainWindow extends Adw.ApplicationWindow {
       console.log(
         `lotsman: LOTSMAN_APP_PERMISSION — the staged question was answered ${JSON.stringify(answer)}`,
       );
+    });
+  }
+
+  /**
+   * Serve `lotsman_screenshot` and `lotsman_restart`, and, when this copy is the result of a restart, put
+   * the conversation back: open it and send the one automatic turn (the agent binds with `session/load`).
+   */
+  #startSelfControl(host: SelfControlHost): void {
+    this.#selfControlSource = serveSelfControl(host, {
+      widget: this,
+      openSessionId: () => this.#chat.openSessionId,
+      confirm: (action, run) => this.#chat.confirm(action, run),
+      close: () => this.close(),
+    });
+    const id = host.resume?.sessionId;
+    const record = id ? this.#records.find((candidate) => candidate.id === id) : undefined;
+    if (!record) return;
+    this.#open(record);
+    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      const unavailable = this.#chat.sendReason;
+      if (unavailable) console.log(`lotsman: restart resume — not sent: ${unavailable}`);
+      else this.#chat.prompt(resumeText(APP_VERSION));
+      return GLib.SOURCE_REMOVE;
     });
   }
 
