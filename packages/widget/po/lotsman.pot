@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-04 21:29+0100\n"
+"POT-Creation-Date: 2026-12-05 16:48+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -154,6 +154,7 @@ msgid "Transcribing…"
 msgstr ""
 
 #: packages/core/src/dictation-view.ts:49
+#: packages/core/src/hands-free-view.ts:25
 msgid "Downloading the speech model…"
 msgstr ""
 
@@ -253,6 +254,30 @@ msgid ""
 "Free model: providers of free models may store what you send and train on "
 "it. Not suitable for confidential data such as tax or client records — use "
 "it to try things out."
+msgstr ""
+
+#: packages/core/src/hands-free-view.ts:22
+msgid "Tap to stop the conversation."
+msgstr ""
+
+#: packages/core/src/hands-free-view.ts:31
+msgid "Listening… speak, I send when you stop."
+msgstr ""
+
+#: packages/core/src/hands-free-view.ts:34
+msgid "Sending…"
+msgstr ""
+
+#: packages/core/src/hands-free-view.ts:40
+msgid "Waiting for the answer. I listen again after it."
+msgstr ""
+
+#: packages/core/src/hands-free-view.ts:47
+msgid "Conversation failed: {message}"
+msgstr ""
+
+#: packages/core/src/hands-free-view.ts:51
+msgid "Conversation ended after silence."
 msgstr ""
 
 #: packages/core/src/host-tools.ts:156
@@ -638,45 +663,49 @@ msgstr ""
 msgid "Agent"
 msgstr ""
 
-#: packages/widget/src/chat.ts:706 packages/widget/src/chat.ts:728
+#: packages/widget/src/chat.ts:742 packages/widget/src/chat.ts:764
 msgid "Working in {path}"
 msgstr ""
 
-#: packages/widget/src/chat.ts:715
+#: packages/widget/src/chat.ts:751
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:747
+#: packages/widget/src/chat.ts:783
 msgid "Agent for this chat"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1104
+#: packages/widget/src/chat.ts:1142
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/composer.ts:48
-msgid "Speak"
+#: packages/widget/src/chat.ts:1352
+msgid "Tap to start a conversation."
 msgstr ""
 
 #: packages/widget/src/composer.ts:49
-msgid "Send"
+msgid "Speak"
 msgstr ""
 
 #: packages/widget/src/composer.ts:50
-msgid "Stop"
+msgid "Send"
 msgstr ""
 
 #: packages/widget/src/composer.ts:51
-msgid "Conversation"
+msgid "Stop"
 msgstr ""
 
 #: packages/widget/src/composer.ts:52
-msgid "Read the agent's answers aloud."
+msgid "Conversation"
 msgstr ""
 
 #: packages/widget/src/composer.ts:53
+msgid "Read the agent's answers aloud."
+msgstr ""
+
+#: packages/widget/src/composer.ts:54
 msgid "Ask the agent…"
 msgstr ""
 

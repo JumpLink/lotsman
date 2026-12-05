@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-04 21:29+0100\n"
+"POT-Creation-Date: 2026-12-05 16:48+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -165,6 +165,7 @@ msgid "Transcribing…"
 msgstr "Wird umgeschrieben …"
 
 #: packages/core/src/dictation-view.ts:49
+#: packages/core/src/hands-free-view.ts:25
 msgid "Downloading the speech model…"
 msgstr "Das Sprachmodell wird geladen …"
 
@@ -291,6 +292,30 @@ msgstr ""
 "Kostenloses Modell: Anbieter kostenloser Modelle dürfen deine Eingaben "
 "speichern und damit trainieren. Für vertrauliche Daten wie Steuer- oder "
 "Kundendaten nicht geeignet, nur zum Ausprobieren empfohlen."
+
+#: packages/core/src/hands-free-view.ts:22
+msgid "Tap to stop the conversation."
+msgstr "Tippen, um das Gespräch zu beenden."
+
+#: packages/core/src/hands-free-view.ts:31
+msgid "Listening… speak, I send when you stop."
+msgstr "Ich höre zu … sprich, ich sende, sobald du aufhörst."
+
+#: packages/core/src/hands-free-view.ts:34
+msgid "Sending…"
+msgstr "Wird gesendet …"
+
+#: packages/core/src/hands-free-view.ts:40
+msgid "Waiting for the answer. I listen again after it."
+msgstr "Warte auf die Antwort. Danach höre ich wieder zu."
+
+#: packages/core/src/hands-free-view.ts:47
+msgid "Conversation failed: {message}"
+msgstr "Gespräch fehlgeschlagen: {message}"
+
+#: packages/core/src/hands-free-view.ts:51
+msgid "Conversation ended after silence."
+msgstr "Gespräch nach Stille beendet."
 
 #: packages/core/src/host-tools.ts:156
 msgid ""
@@ -718,45 +743,49 @@ msgstr "Arbeitsordner für diesen Chat wählen"
 msgid "Agent"
 msgstr "Agent"
 
-#: packages/widget/src/chat.ts:706 packages/widget/src/chat.ts:728
+#: packages/widget/src/chat.ts:742 packages/widget/src/chat.ts:764
 msgid "Working in {path}"
 msgstr "Arbeitet in {path}"
 
-#: packages/widget/src/chat.ts:715
+#: packages/widget/src/chat.ts:751
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:747
+#: packages/widget/src/chat.ts:783
 msgid "Agent for this chat"
 msgstr "Agent für diesen Chat"
 
-#: packages/widget/src/chat.ts:1104
+#: packages/widget/src/chat.ts:1142
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/composer.ts:48
+#: packages/widget/src/chat.ts:1352
+msgid "Tap to start a conversation."
+msgstr "Tippen, um ein Gespräch zu beginnen."
+
+#: packages/widget/src/composer.ts:49
 msgid "Speak"
 msgstr "Sprechen"
 
-#: packages/widget/src/composer.ts:49
+#: packages/widget/src/composer.ts:50
 msgid "Send"
 msgstr "Senden"
 
-#: packages/widget/src/composer.ts:50
+#: packages/widget/src/composer.ts:51
 msgid "Stop"
 msgstr "Stopp"
 
-#: packages/widget/src/composer.ts:51
+#: packages/widget/src/composer.ts:52
 msgid "Conversation"
 msgstr "Gespräch"
 
-#: packages/widget/src/composer.ts:52
+#: packages/widget/src/composer.ts:53
 msgid "Read the agent's answers aloud."
 msgstr "Die Antworten des Agenten vorlesen."
 
-#: packages/widget/src/composer.ts:53
+#: packages/widget/src/composer.ts:54
 msgid "Ask the agent…"
 msgstr "Den Agenten fragen…"
 

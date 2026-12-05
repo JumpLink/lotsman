@@ -6,7 +6,10 @@ import { describe, expect, it } from '@gjsify/unit';
 import { pushToTalk } from '@lotsman/core';
 
 import {
+  gjsifyConversation,
+  gjsifyPcmSource,
   gjsifyRecorder,
+  type StreamingApi,
   gjsifyTranscriber,
   joinFloat32,
   realDictation,
@@ -192,6 +195,59 @@ export default async function run(): Promise<void> {
       expect(availability.kind).toBe('unavailable');
       if (availability.kind === 'unavailable')
         expect(availability.reason.includes('typelib missing')).toBe(true);
+    });
+    await it('the conversation source joins split samples and stops the device only once', async () => {
+      const whole = floats(0.5, -0.5);
+      const mic = session([whole.subarray(0, 3), whole.subarray(3)]);
+      const source = gjsifyPcmSource({ open: () => mic });
+      source.start();
+      const first = await source.read();
+      expect(first?.length).toBe(0);
+      const second = await source.read();
+      expect(second?.length).toBe(2);
+      expect(second?.[1]).toBe(-0.5);
+      source.stop();
+      source.stop();
+      expect(mic.stopped).toBe(1);
+      expect(await source.read()).toBe(null);
+    });
+
+    await it('the conversation source refuses a synthetic device', async () => {
+      const mic = session([], true);
+      let message = '';
+      try {
+        gjsifyPcmSource({ open: () => mic }).start();
+      } catch (error) {
+        message = error instanceof Error ? error.message : '';
+      }
+      expect(message.length > 0).toBe(true);
+      expect(mic.stopped).toBe(1);
+    });
+
+    await it('the conversation engine maps the streaming model state and opens no device until asked', async () => {
+      let opened = 0;
+      const streaming: StreamingApi = {
+        backend: () => ({ ok: true, detail: '' }),
+        model: () => ({ id: 'zipformer-fake', bytes: 68_000_000 }),
+        state: async () => 'downloadable',
+        install: async () => true,
+        open: () => ({
+          accept: () => ({ text: '', endpoint: false }),
+          finish: () => ({ text: '' }),
+          close() {},
+        }),
+      };
+      const engine = gjsifyConversation(streaming, {
+        open: () => {
+          opened += 1;
+          return session([]);
+        },
+      });
+      const availability = await engine.availability();
+      expect(availability.kind).toBe('needs-model');
+      expect(opened).toBe(0);
+      engine.openSource();
+      expect(opened).toBe(0);
     });
   });
 }

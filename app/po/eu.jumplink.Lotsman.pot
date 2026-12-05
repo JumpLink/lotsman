@@ -957,36 +957,41 @@ msgstr ""
 msgid "Ctrl+Enter sends, Esc answers later."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:100
-#: app/src/frontends/gui/dictation-engine.ts:209
+#: app/src/frontends/gui/dictation-engine.ts:151
+#: app/src/frontends/gui/dictation-engine.ts:297
+#: app/src/frontends/gui/dictation-engine.ts:335
 msgid "Speech recognition is not available here: {detail}"
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:113
+#: app/src/frontends/gui/dictation-engine.ts:164
+#: app/src/frontends/gui/dictation-engine.ts:310
 msgid "The speech model is being downloaded. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:116
+#: app/src/frontends/gui/dictation-engine.ts:167
+#: app/src/frontends/gui/dictation-engine.ts:313
 msgid "No speech model fits this machine."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:121
+#: app/src/frontends/gui/dictation-engine.ts:172
+#: app/src/frontends/gui/dictation-engine.ts:317
 msgid "The speech model could not be installed."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:126
+#: app/src/frontends/gui/dictation-engine.ts:177
 msgid "Expected {rate} Hz audio."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:174
+#: app/src/frontends/gui/dictation-engine.ts:225
+#: app/src/frontends/gui/dictation-engine.ts:262
 msgid "No microphone could be opened."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-hook.ts:87
+#: app/src/frontends/gui/dictation-hook.ts:89
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:236
+#: app/src/frontends/gui/main.ts:241
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
