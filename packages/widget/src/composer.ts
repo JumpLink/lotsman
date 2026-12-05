@@ -28,7 +28,7 @@ import GLib from '@girs/glib-2.0';
 import GObject from '@girs/gobject-2.0';
 import Gtk from '@girs/gtk-4.0';
 import { ComposerBar } from '@gjsify/adwaita-extended';
-import type { QueuedMessage } from '@lotsman/core';
+import type { ConversationView, MicView, QueuedMessage } from '@lotsman/core';
 
 import {
   _,
@@ -81,6 +81,8 @@ export interface ComposerOptions {
   readonly onQueueClear?: () => void;
   /** Called when Stop is pressed. Reachable only while a turn runs, so it needs no guard. */
   readonly onStop?: () => void;
+  /** The stop control of the conversation view. */
+  readonly onConversationStop?: () => void;
   /**
    * Called when the read-aloud toggle is flipped by a person.
    *
@@ -130,6 +132,27 @@ export class Composer {
   readonly #dictation: Gtk.Button | null;
   #dictationView: DictationView | null = null;
   #dictationSync = 0;
+  #mic: MicView | null = null;
+  /** The entry row and the conversation's level view; one visible at a time (crossfade). */
+  readonly #stack = new Gtk.Stack({
+    transitionType: Gtk.StackTransitionType.CROSSFADE,
+    transitionDuration: 150,
+    hhomogeneous: true,
+    vhomogeneous: false,
+  });
+  readonly #levelBar = new Gtk.LevelBar({
+    minValue: 0,
+    maxValue: 1,
+    hexpand: true,
+    valign: Gtk.Align.CENTER,
+  });
+  readonly #levelLabel = new Gtk.Label({ xalign: 0, hexpand: true, ellipsize: 3, singleLineMode: true });
+  readonly #onConversationStop: (() => void) | undefined;
+  #level = 0;
+  #levelDirty = false;
+  #tick = 0;
+  #conversationView: ConversationView | null = null;
+  #conversationSync = 0;
   readonly #onSend: ((text: string) => void) | undefined;
   readonly #onStop: (() => void) | undefined;
   readonly #onQueueRemove: ((id: number) => void) | undefined;
@@ -148,6 +171,7 @@ export class Composer {
     this.#onSend = options.onSend;
     this.#onStop = options.onStop;
     this.#onQueueRemove = options.onQueueRemove;
+    this.#onConversationStop = options.onConversationStop;
     this.#onQueueClear = options.onQueueClear;
     this.#onReadAloud = options.onReadAloud;
 
@@ -194,7 +218,10 @@ export class Composer {
     this.#queueBox.set_margin_end(16);
     this.#hint.set_margin_start(16);
     column.append(this.#queueBox);
-    column.append(this.#bar);
+    this.#stack.add_named(this.#bar, 'entry');
+    this.#stack.add_named(this.#buildConversationPage(), 'conversation');
+    this.#stack.visibleChildName = 'entry';
+    column.append(this.#stack);
     column.append(this.#hint);
     column.append(settings);
 
@@ -315,13 +342,113 @@ export class Composer {
     this.#render();
   }
 
+  /** The mode of the microphone button: icon, accessible label and colour class (next idle). */
+  setMic(view: MicView): void {
+    this.#mic = view;
+    if (this.#dictation && this.#dictationSync === 0) {
+      this.#dictationSync = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+        this.#dictationSync = 0;
+        this.#applyDictation();
+        return GLib.SOURCE_REMOVE;
+      });
+    }
+  }
+
+  #buildConversationPage(): Gtk.Widget {
+    const stop = new Gtk.Button({
+      iconName: 'process-stop-symbolic',
+      valign: Gtk.Align.CENTER,
+      tooltipText: _('End the conversation'),
+      cssClasses: ['circular', 'destructive-action'],
+    });
+    stop.update_property([Gtk.AccessibleProperty.LABEL], [_('End the conversation')]);
+    stop.connect('clicked', () => this.#onConversationStop?.());
+    const text = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4, hexpand: true });
+    text.append(this.#levelLabel);
+    text.append(this.#levelBar);
+    const row = new Gtk.Box({
+      orientation: Gtk.Orientation.HORIZONTAL,
+      spacing: 12,
+      cssClasses: [CSS.conversationView, 'card'],
+    });
+    row.append(text);
+    row.append(stop);
+    return row;
+  }
+
+  /** The RMS of the latest chunk; drawn on the next frame, not per chunk. */
+  setLevel(level: number): void {
+    this.#level = Math.max(0, Math.min(1, level * 4));
+    this.#levelDirty = true;
+  }
+
+  /**
+   * Swap the entry row for the conversation view, or back. **Deferred to idle**: it is driven by the
+   * mic gesture's state changes, which must not touch the widget tree inside the event (#144). Back
+   * to the entry, the focus returns to it.
+   */
+  setConversation(view: ConversationView | null): void {
+    this.#conversationView = view;
+    if (this.#conversationSync !== 0) return;
+    this.#conversationSync = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      this.#conversationSync = 0;
+      this.#applyConversation();
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
+  #applyConversation(): void {
+    const view = this.#conversationView;
+    if (view) {
+      this.#levelLabel.label = view.status;
+      this.#levelBar.visible = view.showLevel;
+      if (!view.showLevel) this.#levelBar.value = 0;
+      if (this.#stack.visibleChildName !== 'conversation') {
+        this.#stack.visibleChildName = 'conversation';
+        this.#tick = this.#stack.add_tick_callback(() => {
+          if (this.#levelDirty && this.#levelBar.visible) {
+            this.#levelBar.value = this.#level;
+            this.#levelDirty = false;
+          }
+          return GLib.SOURCE_CONTINUE;
+        });
+      }
+      return;
+    }
+    if (this.#stack.visibleChildName === 'conversation') {
+      this.#stack.visibleChildName = 'entry';
+      if (this.#tick) this.#stack.remove_tick_callback(this.#tick);
+      this.#tick = 0;
+      this.#bar.entry.grabFocus();
+    }
+  }
+
+  /** Which page is showing, for the headless probe. */
+  get visiblePage(): string {
+    return this.#stack.visibleChildName ?? '';
+  }
+
   #applyDictation(): void {
     const view = this.#dictationView;
-    if (!this.#dictation || !view) return;
-    this.#dictation.sensitive = view.buttonEnabled;
-    this.#dictation.tooltipText = view.tooltip;
+    if (!this.#dictation) return;
+    if (view) {
+      this.#dictation.sensitive = view.buttonEnabled;
+      this.#dictation.tooltipText = view.tooltip;
+    }
     this.#dictation.remove_css_class('destructive-action');
-    if (view.recording) this.#dictation.add_css_class('destructive-action');
+    const mic = this.#mic;
+    for (const name of [CSS.micConversation, CSS.micSpeaking, CSS.micBusy])
+      this.#dictation.remove_css_class(name);
+    if (mic) {
+      this.#dictation.iconName = mic.icon;
+      this.#dictation.update_property([Gtk.AccessibleProperty.LABEL], [mic.label]);
+      if (mic.mode === 'hold') this.#dictation.add_css_class('destructive-action');
+      if (mic.mode === 'conversation') this.#dictation.add_css_class(CSS.micConversation);
+      if (mic.mode === 'speaking') this.#dictation.add_css_class(CSS.micSpeaking);
+      if (mic.mode === 'busy') this.#dictation.add_css_class(CSS.micBusy);
+    } else if (view?.recording) {
+      this.#dictation.add_css_class('destructive-action');
+    }
   }
 
   /**
@@ -357,9 +484,21 @@ export class Composer {
     });
     button.update_property([Gtk.AccessibleProperty.LABEL], [dictationLabel()]);
     const gesture = new Gtk.GestureClick({ button: 1, propagationPhase: Gtk.PropagationPhase.CAPTURE });
-    gesture.connect('pressed', () => onPress());
-    gesture.connect('released', () => onRelease());
-    gesture.connect('cancel', () => onRelease());
+    // **Pressed feedback is a CSS class and nothing else**: this runs inside the gesture's own
+    // dispatch, where a sensitivity change or a widget swap crashes (#144). The class is on the same
+    // frame as the press, so the button answers before the tap-or-hold decision is made.
+    gesture.connect('pressed', () => {
+      button.add_css_class(CSS.micPressed);
+      onPress();
+    });
+    gesture.connect('released', () => {
+      button.remove_css_class(CSS.micPressed);
+      onRelease();
+    });
+    gesture.connect('cancel', () => {
+      button.remove_css_class(CSS.micPressed);
+      onRelease();
+    });
     button.add_controller(gesture);
     return button;
   }

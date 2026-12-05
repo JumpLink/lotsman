@@ -806,6 +806,15 @@ export {
 } from './hands-free.ts';
 export { handsFreeView, type HandsFreeView } from './hands-free-view.ts';
 export {
+  conversationView,
+  micView,
+  type ConversationPhase,
+  type ConversationView,
+  type MicInput,
+  type MicMode,
+  type MicView,
+} from './mic-view.ts';
+export {
   SendQueue,
   sendQueue,
   turnRunning,

@@ -135,3 +135,14 @@ entire point of the `packages/acp` ↔ `app` split.
   elsewhere for these.
 - A spoken utterance goes into the queue and never into the entry. The microphone is closed only
   while Lotsman speaks.
+
+## The microphone button
+
+- A press shows its state in the same call: a CSS class only. Never change sensitivity or swap a
+  widget inside a gesture handler (#144); everything else is deferred to idle.
+- Hold = dictation (error colour), tap = conversation (accent colour), working or speaking = neutral.
+  Each mode has its own icon and accessible label; colour is never the only signal.
+- A conversation replaces the entry row with the level view and returns focus to the entry when it
+  ends. Respect `gtk-enable-animations`: no animation-only state.
+- Nothing may block the main loop for more than a frame: the first recogniser open (about 6 s on the
+  phone) is a known exception and an open item, not a pattern.

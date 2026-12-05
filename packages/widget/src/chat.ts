@@ -66,7 +66,9 @@ import {
   handsFreeOffered,
   handsFreeView,
   ESCAPE_ARM_MS,
+  conversationView,
   escapeArbiter,
+  micView,
   sendQueue,
   turnRunning,
   type EscapeArbiter,
@@ -420,6 +422,8 @@ export class LotsmanChat extends Adw.Bin {
   /** Double Esc: the first press arms the cancel, a second inside the window cancels. */
   readonly #escape: EscapeArbiter = escapeArbiter(() => GLib.get_monotonic_time() / 1000);
   #hintTimer = 0;
+  /** The mic button is down and the press is still undecided (tap or hold). */
+  #micPressed = false;
   /** The pending hold-or-tap decision of the mic button; 0 when none. */
   #holdTimer = 0;
   /**
@@ -665,6 +669,7 @@ export class LotsmanChat extends Adw.Bin {
             ? { silenceSeconds: options.conversation!.silenceSeconds }
             : {}),
           // The microphone stays open while the agent works; silence does not count then.
+          onLevel: (level) => this.#composer?.setLevel(level),
           busy: () => turnRunning(this.#agent.snapshot.state) || this.#queue.size > 0,
           // A spoken utterance never touches what is typed in the entry.
           onSend: (text) => void this.#queue.submit(text, this.#agent.snapshot.state),
@@ -710,6 +715,7 @@ export class LotsmanChat extends Adw.Bin {
         ? {
             onDictationPress: () => this.#micDown(),
             onDictationRelease: () => this.#micUp(),
+            onConversationStop: () => this.#handsFree?.stop('tap'),
           }
         : {}),
     });
@@ -943,6 +949,7 @@ export class LotsmanChat extends Adw.Bin {
     if (!keepsDraft(snapshot.state)) this.#composer.clearDraft();
     if (snapshot.attachment.status === 'gone') this.#permissions.close();
     this.#endOrStopReading(snapshot.state);
+    this.#renderDictation();
     if (!turnRunning(snapshot.state)) this.#clearHint();
     // Deferred: draining sends a prompt, which moves the state inside this very snapshot callback.
     const state = snapshot.state;
@@ -1503,6 +1510,7 @@ export class LotsmanChat extends Adw.Bin {
    * the gesture's own dispatch, so no state changes inside the event (the mic-crash fix).
    */
   #micDown(): void {
+    this.#micPressed = true;
     if (!this.#handsFree) {
       this.#dictationDown();
       return;
@@ -1520,6 +1528,7 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   #micUp(): void {
+    this.#micPressed = false;
     if (!this.#handsFree) {
       void this.#dictation?.release();
       return;
@@ -1541,6 +1550,13 @@ export class LotsmanChat extends Adw.Bin {
   #renderDictation(): void {
     if (!this.#dictation) return;
     const base = dictationView(this.#dictation.state, this.#dictation.availability);
+    const handsState = this.#handsFree?.state ?? null;
+    this.#composer.setMic(
+      micView({ dictation: this.#dictation.state, conversation: handsState, pressed: this.#micPressed }),
+    );
+    this.#composer.setConversation(
+      handsState ? conversationView(handsState, turnRunning(this.#agent.snapshot.state)) : null,
+    );
     const mode = this.#handsFree ? handsFreeView(this.#handsFree.state) : null;
     const tap = this.#handsFree ? `${base.tooltip} ${_('Tap to start a conversation.')}` : base.tooltip;
     this.#composer.setDictation(

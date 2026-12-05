@@ -208,3 +208,29 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
      to the dialog, not to the arbiter.
    F8, a tap on the microphone and the stop control keep their meanings. This replaces "Esc stops a
    running turn at once" and "a tap or Esc during speech ends the conversation".
+
+## The microphone button
+
+1. **Measured lag (OnePlus 6T, headless script, synthetic PCM, no microphone).** The tap path waited
+   for the 350 ms `TAP_MAX_MS` decision and showed nothing until then. Behind it, opening the
+   streaming recogniser (`createSherpaEngine(...).open()`, `zipformer-de-kroko`) **blocks the main
+   loop for about 6.4 s** (6.1 s on a second open); one `accept` of a 100 ms chunk costs 7.5 ms on
+   average (worst 128 ms, the first). The engine is opened synchronously on the main thread, so the
+   window freezes for those seconds at the first tap. Two things follow, and the first is done: the
+   recogniser is opened **once per conversation** and reset for each utterance (`reset`, 0 ms)
+   instead of being reopened per utterance; the first open still stalls and is the open item,
+   to be moved off the main thread (worker or helper process, as the TTS helper already is).
+2. **Pressed feedback at `begin`.** The gesture's `pressed` adds the CSS class `lotsman-mic-pressed`
+   and nothing else: no sensitivity change, no widget swap (#144). A ring fills toward the 350 ms
+   threshold with a CSS animation (error colour), which GTK skips when `gtk-enable-animations` is
+   off; the states are then static. Past the threshold the button is the hold colour
+   (`destructive-action`, `@error_color`): dictation. A release before it is a tap and the button
+   takes the conversation colour (`@accent_color`). Transcribing, speaking and preparing are neutral.
+3. **Colour is never the only signal.** `micView` (core) gives each mode its own icon (microphone,
+   record, speaker) and its own accessible label, German in the catalogue.
+4. **The conversation view replaces the entry row** (`conversationView`, core): a `Gtk.Stack`
+   crossfade between the entry and a card with the mic level (RMS of each PCM chunk, applied once
+   per frame from a tick callback, not per chunk), a state line (listening / thinking / speaking)
+   and a stop control. While Lotsman speaks it shows "Speaking…" and no level. When the conversation
+   ends the entry returns with focus. Swaps are deferred to idle, like every gesture-driven change.
+   Tested with fakes (`mic-view.test.ts`) and a headless probe (`app/tests/probes/mic-widget.ts`).

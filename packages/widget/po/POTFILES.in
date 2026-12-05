@@ -62,6 +62,7 @@ packages/core/src/messenger/requests.ts
 packages/core/src/messenger/settings.ts
 packages/core/src/messenger/source.ts
 packages/core/src/messenger/strings.ts
+packages/core/src/mic-view.ts
 packages/core/src/model-policy.ts
 packages/core/src/notices.ts
 packages/core/src/onboarding.ts
