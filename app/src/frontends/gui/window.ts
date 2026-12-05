@@ -107,6 +107,7 @@ import type { LotsmanHooks } from './hooks.ts';
 import { notRunText, runAction } from '../cli/task-commands.ts';
 import type { RunRequestHost } from './run-requests.ts';
 import { PreferencesDialog, type PreferencesActions } from './preferences.ts';
+import type { PrielKit } from './priel.ts';
 import { SessionList } from './session-list.ts';
 import Template from './window.blp';
 
@@ -245,6 +246,8 @@ export interface MainWindowOptions {
   readonly dictation?: AppDictation;
   /** The power-key hold (`app.hold`, `app.hold-cancel`): bound to this window's push to talk once it exists. */
   readonly hold?: HoldGesture;
+  /** Priel's touch widgets, when the library is installed; absent, every widget is the plain GTK one. */
+  readonly priel?: PrielKit;
   /** The clock, injected so a screenshot run is the only place a real one is used. */
   readonly now?: () => string;
 }
@@ -378,7 +381,10 @@ export class MainWindow extends Adw.ApplicationWindow {
 
     this.#loadSessions = options.loadSessions;
     if (options.runRequests) this.#serveRunRequests(options.runRequests);
-    this.#sessions = new SessionList({ onOpen: (record) => this.#open(record) });
+    this.#sessions = new SessionList({
+      onOpen: (record) => this.#open(record),
+      ...(options.priel ? { priel: options.priel, onRefresh: () => this.#refreshSessions() } : {}),
+    });
     // **The widget, built from this window's own options.** The two idle pages travel with it as
     // `closed` and `no-agent` slots — they are markup of this file's (`window.blp`) because their
     // copy names this window's sidebar and lotsman's own installer, and the widget parents them into
@@ -404,6 +410,10 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.dictation ? { dictation: options.dictation } : {}),
       // lotsman's own window: the person's own servers are theirs to add (#17).
       allowCustomProviders: true,
+      // A phone scroll view keeps the end when the on-screen keyboard resizes the window.
+      ...(options.priel ? { scroller: (child: Gtk.Widget) => options.priel!.newScrollView(child) } : {}),
+      // On touch a drag over a word scrolls and a long press selects, as on GNOME Mobile.
+      ...(options.priel ? { textGuard: (label: Gtk.Label) => options.priel!.guardText(label) } : {}),
       ...(options.noAgent ? { noAgent: options.noAgent } : {}),
       ...(options.now ? { now: options.now } : {}),
       onConversation: (record, current) => this.#onConversation(record, current),
@@ -572,6 +582,20 @@ export class MainWindow extends Adw.ApplicationWindow {
     this._contentTitle.title = labelOf(record);
     this._contentTitle.subtitle = displayCwd(record.cwd, GLib.get_home_dir());
     this._contentHeader.showTitle = true;
+  }
+
+  /**
+   * Pull to refresh on the list: read the store again, the way startup did. Another process (`lotsman
+   * listen`, the CLI) may have filed sessions since. Always settles the pull, whether or not it read.
+   */
+  #refreshSessions(): void {
+    try {
+      this.#records = [...this.#loadSessions()];
+      this.#sessions.setSessions(this.#records);
+    } catch (error) {
+      this.#sessions.showError(error instanceof Error ? error.message : String(error));
+    }
+    this.#sessions.endRefresh();
   }
 
   #load(loadSessions: () => readonly SessionRecord[]): void {

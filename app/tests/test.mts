@@ -90,6 +90,7 @@ import hookValue from './unit/gui/hook-value.test.ts';
 import modelPolicyHook from './unit/gui/model-policy-hook.test.ts';
 import speechHook from './unit/gui/speech-hook.test.ts';
 import toolLine from './unit/gui/tool-line.test.ts';
+import priel from './unit/gui/priel.test.ts';
 
 import speakable from './unit/core/speakable.test.ts';
 import readAloud from './unit/core/read-aloud.test.ts';
@@ -185,6 +186,7 @@ run({
   modelPolicyHook,
   speechHook,
   toolLine,
+  priel,
   speakable,
   readAloud,
   pushToTalk,

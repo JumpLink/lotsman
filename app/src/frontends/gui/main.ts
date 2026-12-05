@@ -74,6 +74,7 @@ import { dictationFromHook } from './dictation-hook.ts';
 import { installHoldActions } from './hold-actions.ts';
 import { realDictation } from './dictation-engine.ts';
 import { speechFromHook } from './speech-hook.ts';
+import { loadPriel } from './priel.ts';
 import { MainWindow } from './window.ts';
 import { mcpServersFor } from '../../core/own-mcp.ts';
 import { fileConfigCache } from '../../core/config-cache.ts';
@@ -221,6 +222,10 @@ const runRequests = runRequestHost(listenPaths(), { argv: process.argv, execPath
 
 const hold = holdGesture();
 
+// Priel's touch widgets, if installed. Absent is normal: the app is whole without them.
+const priel = await loadPriel();
+if (process.env.LOTSMAN_PRIEL_LOG) console.log(`lotsman: ${priel.note}`);
+
 const status = await runAdwaitaApp({
   applicationId: APP_ID,
   onStartup: (app) => installHoldActions(app, hold),
@@ -288,6 +293,7 @@ const status = await runAdwaitaApp({
       ...(speech ? { speech } : {}),
       dictation,
       hold,
+      ...(priel.kit ? { priel: priel.kit } : {}),
       ...(mcpServers.length > 0 ? { mcpServers } : {}),
       ...(runRequests ? { runRequests } : {}),
       // **Only when no agent is pinned.** `LOTSMAN_APP_AGENT` means "this agent, for everything in this window"
