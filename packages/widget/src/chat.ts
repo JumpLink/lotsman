@@ -65,6 +65,14 @@ import {
   handsFree,
   handsFreeOffered,
   handsFreeView,
+  ESCAPE_ARM_MS,
+  conversationView,
+  escapeArbiter,
+  micView,
+  sendQueue,
+  turnRunning,
+  type EscapeArbiter,
+  type SendQueue,
   SPOKEN_KIND,
   TAP_MAX_MS,
   VOICE_TURN_CONTEXT,
@@ -412,6 +420,16 @@ export class LotsmanChat extends Adw.Bin {
   #dictationKeyHeld = false;
   /** The hands-free mode, or `null` when the host offered no conversation engine. */
   readonly #handsFree: HandsFree | null;
+  /** Messages typed or spoken while a turn runs; FIFO, one turn each (ADR 0010, "The queue"). */
+  readonly #queue: SendQueue = sendQueue({
+    send: (text, queued) => this.#startTurn(text, queued),
+    onChange: (items) => this.#composer?.setQueue(items),
+  });
+  /** Double Esc: the first press arms the cancel, a second inside the window cancels. */
+  readonly #escape: EscapeArbiter = escapeArbiter(() => GLib.get_monotonic_time() / 1000);
+  #hintTimer = 0;
+  /** The mic button is down and the press is still undecided (tap or hold). */
+  #micPressed = false;
   /** The pending hold-or-tap decision of the mic button; 0 when none. */
   #holdTimer = 0;
   /**
@@ -617,6 +635,8 @@ export class LotsmanChat extends Adw.Bin {
           dropInlineCode: true,
           dropPaths: true,
           onNotice: (message) => this.#onNotice(message),
+          // Half duplex: the microphone closes while the first sentence of an answer is spoken.
+          onSpeechStart: () => this.#handsFree?.speechStarted(),
         })
       : null;
     this.#onReadAloudChanged = options.onReadAloud;
@@ -655,20 +675,22 @@ export class LotsmanChat extends Adw.Bin {
           ...(options.conversation!.silenceSeconds
             ? { silenceSeconds: options.conversation!.silenceSeconds }
             : {}),
-          onSend: (text) => this.#onSend(text),
+          // The microphone stays open while the agent works; silence does not count then.
+          onLevel: (level) => this.#composer?.setLevel(level),
+          busy: () => turnRunning(this.#agent.snapshot.state) || this.#queue.size > 0,
+          // A spoken utterance never touches what is typed in the entry.
+          onSend: (text) => {
+            // Phone-local: a short spoken acknowledgement when the utterance starts a turn at once.
+            if (this.#queue.submit(text, this.#agent.snapshot.state) === 'sent') this.#readAloud?.acknowledge(_('Mmh…'));
+          },
           onState: (state) => {
             // Answers are spoken for exactly as long as the conversation is on; leaving it (tap, Esc,
             // silence) silences what is still being spoken. The toggle is not involved.
             this.#readAloud?.setConversation(
-              state.kind === 'installing' ||
-                state.kind === 'listening' ||
-                state.kind === 'sending' ||
-                state.kind === 'waiting',
+              state.kind === 'installing' || state.kind === 'listening' || state.kind === 'speaking',
             );
             this.#renderDictation();
           },
-          // Said through read-aloud's own queue: a conversation counts as on, so it is heard.
-          acknowledge: (text) => this.#readAloud?.acknowledge(text),
         })
       : null;
     this.#composer = new Composer({
@@ -682,6 +704,8 @@ export class LotsmanChat extends Adw.Bin {
       // its own clock); only its widget travels.
       config: this.#config,
       onSend: (text) => this.#onSend(text),
+      onQueueRemove: (id) => this.#queue.remove(id),
+      onQueueClear: () => this.#queue.clear(),
       // **Stop takes the dialog down with it, and names the reason before it does.** This widget
       // contributes only the ordering — `agent.stop()` settles the question itself.
       // `turn-cancelled` rather than the vaguer `dismissed`: the person did not walk away from this
@@ -701,6 +725,7 @@ export class LotsmanChat extends Adw.Bin {
         ? {
             onDictationPress: () => this.#micDown(),
             onDictationRelease: () => this.#micUp(),
+            onConversationStop: () => this.#handsFree?.stop('tap'),
           }
         : {}),
     });
@@ -712,7 +737,7 @@ export class LotsmanChat extends Adw.Bin {
     }
     // Esc silences it. On `this` rather than on the composer, so it works wherever the focus is in
     // the conversation — see `#escapeToStop`.
-    if (this.#readAloud) this.add_controller(this.#escapeToStop());
+    this.add_controller(this.#escapeToStop());
     if (this.#voice) void this.#restoreReadAloud(options.readAloud === true);
     // The two TypeScript-built widgets into the template's hosts, and the host's two pages into its
     // slots. Each `Adw.Bin` is a placeholder with exactly one child, so this is a substitution
@@ -903,10 +928,16 @@ export class LotsmanChat extends Adw.Bin {
   #onSend(text: string): void {
     if (text.trim() === '' || this.#unavailable) return;
     this.#composer.clearDraft();
-    // **A new prompt silences the last answer.** A person who has started typing the next thing has
-    // stopped listening to the previous one, and an answer still being read over a question already
-    // sent is the surface talking past them.
-    this.#readAloud?.stop();
+    this.#queue.submit(text, this.#agent.snapshot.state);
+  }
+
+  /**
+   * Start one turn. **A message that waited does not silence the answer before it**: the queue sends
+   * the moment the turn ends, while the last sentence may still be spoken. A fresh one silences the
+   * last answer: a person who has started the next thing has stopped listening to the previous one.
+   */
+  #startTurn(text: string, queued: boolean): void {
+    if (!queued) this.#readAloud?.stop();
     void this.#agent.prompt(text);
   }
 
@@ -928,6 +959,14 @@ export class LotsmanChat extends Adw.Bin {
     if (!keepsDraft(snapshot.state)) this.#composer.clearDraft();
     if (snapshot.attachment.status === 'gone') this.#permissions.close();
     this.#endOrStopReading(snapshot.state);
+    this.#renderDictation();
+    if (!turnRunning(snapshot.state)) this.#clearHint();
+    // Deferred: draining sends a prompt, which moves the state inside this very snapshot callback.
+    const state = snapshot.state;
+    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      this.#queue.turnEnded(state);
+      return GLib.SOURCE_REMOVE;
+    });
     this.#showFailure(snapshot);
     this.#renderFreeModelNotice();
   }
@@ -947,12 +986,11 @@ export class LotsmanChat extends Adw.Bin {
     switch (state) {
       case 'idle':
         this.#readAloud?.end();
-        void this.#handsFree?.answerFinished();
         return;
       case 'stopped':
       case 'gone':
         this.#readAloud?.stop();
-        this.#handsFree?.answerStopped();
+        if (state === 'gone') this.#handsFree?.agentGone();
         return;
       case 'thinking':
       case 'waiting-for-you':
@@ -1356,10 +1394,64 @@ export class LotsmanChat extends Adw.Bin {
   #escapeToStop(): Gtk.EventControllerKey {
     const controller = new Gtk.EventControllerKey({ propagationPhase: Gtk.PropagationPhase.CAPTURE });
     controller.connect('key-pressed', (_controller, keyval) => {
-      if (keyval === Gdk.KEY_Escape && this.#readAloud?.enabled) this.#readAloud.stop();
+      if (keyval === Gdk.KEY_Escape) this.#onEscape();
       return Gdk.EVENT_PROPAGATE;
     });
     return controller;
+  }
+
+  /**
+   * One Esc, four meanings (`EscapeArbiter`, ADR 0010): stop the speech only; arm the cancel and show
+   * the hint; cancel the turn on the second press (the queue then continues); end the conversation.
+   * Dictation in progress is dropped first, as before.
+   */
+  #onEscape(): void {
+    this.#dictationKeyHeld = false;
+    const wasRecording = this.#dictation?.state.kind === 'recording';
+    this.#dictation?.cancel();
+    if (wasRecording) return;
+    const action = this.#escape.press({
+      speaking: this.#readAloud?.speaking === true || this.#handsFree?.state.kind === 'speaking',
+      turn: this.#agent.snapshot.state,
+      conversation: this.#handsFree?.active === true,
+    });
+    switch (action) {
+      case 'stop-speech':
+        this.#readAloud?.stop();
+        this.#handsFree?.interruptSpeech();
+        return;
+      case 'arm':
+        this.#composer.setHint(_('Press Esc again to cancel'));
+        if (this.#hintTimer) GLib.source_remove(this.#hintTimer);
+        this.#hintTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ESCAPE_ARM_MS, () => {
+          this.#hintTimer = 0;
+          this.#clearHint();
+          return GLib.SOURCE_REMOVE;
+        });
+        return;
+      case 'cancel-turn':
+        this.#clearHint();
+        // Idle callback: the cancel moves the state, and this runs inside a key event.
+        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+          this.stop();
+          return GLib.SOURCE_REMOVE;
+        });
+        return;
+      case 'end-conversation':
+        this.#handsFree?.stop('cancelled');
+        return;
+      case 'none':
+        return;
+    }
+  }
+
+  #clearHint(): void {
+    this.#escape.disarm();
+    if (this.#hintTimer) {
+      GLib.source_remove(this.#hintTimer);
+      this.#hintTimer = 0;
+    }
+    this.#composer?.setHint('');
   }
 
   /** A press on the microphone: install the model it asked for, else start recording. */
@@ -1403,6 +1495,12 @@ export class LotsmanChat extends Adw.Bin {
     // A recording from a hold is not a conversation: drop it before the mode takes the microphone.
     this.#dictation?.cancel();
     const handsFree = this.#handsFree;
+    if (handsFree.state.kind === 'speaking') {
+      // A tap while Lotsman speaks: silence the voice and listen at once; what is said is queued.
+      this.#readAloud?.stop();
+      handsFree.interruptSpeech();
+      return;
+    }
     if (handsFree.active || !this.#voice || !this.#readAloud) {
       handsFree.toggle();
       return;
@@ -1422,6 +1520,7 @@ export class LotsmanChat extends Adw.Bin {
    * the gesture's own dispatch, so no state changes inside the event (the mic-crash fix).
    */
   #micDown(): void {
+    this.#micPressed = true;
     if (!this.#handsFree) {
       this.#dictationDown();
       return;
@@ -1439,6 +1538,7 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   #micUp(): void {
+    this.#micPressed = false;
     if (!this.#handsFree) {
       void this.#dictation?.release();
       return;
@@ -1460,6 +1560,13 @@ export class LotsmanChat extends Adw.Bin {
   #renderDictation(): void {
     if (!this.#dictation) return;
     const base = dictationView(this.#dictation.state, this.#dictation.availability);
+    const handsState = this.#handsFree?.state ?? null;
+    this.#composer.setMic(
+      micView({ dictation: this.#dictation.state, conversation: handsState, pressed: this.#micPressed }),
+    );
+    this.#composer.setConversation(
+      handsState ? conversationView(handsState, turnRunning(this.#agent.snapshot.state)) : null,
+    );
     const mode = this.#handsFree ? handsFreeView(this.#handsFree.state) : null;
     const tap = this.#handsFree ? `${base.tooltip} ${_('Tap to start a conversation.')}` : base.tooltip;
     this.#composer.setDictation(
@@ -1489,11 +1596,6 @@ export class LotsmanChat extends Adw.Bin {
           this.#dictationDown();
         }
         return Gdk.EVENT_STOP;
-      }
-      if (keyval === Gdk.KEY_Escape) {
-        this.#dictationKeyHeld = false;
-        this.#dictation?.cancel();
-        this.#handsFree?.stop('cancelled');
       }
       return Gdk.EVENT_PROPAGATE;
     });

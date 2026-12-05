@@ -398,7 +398,7 @@ What the widget does with it:
 
 - **Only whole sentences.** The text goes through `sentenceChunker`, which also drops code blocks,
   diffs and tables: those are shown, not read.
-- **Stop means stop.** <kbd>Esc</kbd> in the chat, sending the next prompt, cancelling the turn or
+- **Stop means stop.** <kbd>Esc</kbd> while it speaks, sending a new prompt, cancelling the turn or
   switching the toggle off all call `cancel()` and throw away the half-built sentence. Esc still
   reaches your dialogs.
 - **No toggle at all** when you pass no `speech`, or when the effective profile `voice` policy is

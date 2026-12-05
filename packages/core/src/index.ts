@@ -806,6 +806,29 @@ export {
 } from './hands-free.ts';
 export { handsFreeView, type HandsFreeView } from './hands-free-view.ts';
 export {
+  conversationView,
+  micView,
+  type ConversationPhase,
+  type ConversationView,
+  type MicInput,
+  type MicMode,
+  type MicView,
+} from './mic-view.ts';
+export {
+  SendQueue,
+  sendQueue,
+  turnRunning,
+  type QueuedMessage,
+  type SendQueueOptions,
+} from './send-queue.ts';
+export {
+  ESCAPE_ARM_MS,
+  EscapeArbiter,
+  escapeArbiter,
+  type EscapeAction,
+  type EscapeContext,
+} from './escape.ts';
+export {
   SPOKEN_KIND,
   SPOKEN_REPLY_OPTIONS,
   spokenText,

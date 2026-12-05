@@ -176,8 +176,64 @@ details stay on screen.
    option (ADR 0013).
 4. **Answers are spoken whatever the read-aloud toggle says**; the toggle stays the choice for typed
    chats. The microphone stays closed while speaking and reopens only after the last sentence
-   finished (`ReadAloud.whenQuiet`, two quiet polls in a row). A tap or Esc during speech silences the
-   voice and ends the conversation, the simplest reading of the existing state machine.
+   finished (`ReadAloud.whenQuiet`, two quiet polls in a row). The microphone is closed *only* while
+   speaking (see "The queue"); a tap or a single Esc during speech silences the voice and the
+   conversation goes on.
 5. **A missing voice is asked for once** when a conversation starts (the same download dialog as the
    toggle, `VoiceGate.ensure`, which leaves the toggle alone). Declined or unavailable, the
    conversation runs in text and says so.
+
+## The queue, Esc and cancel
+
+Typing and speaking behave like opencode: a message sent while a turn runs is not refused.
+
+1. **A queue in core** (`send-queue.ts`, pure, no `gi://`). While a turn runs (`thinking`,
+   `waiting-for-you`) Enter in the entry and a finished spoken utterance both queue. One message is
+   one turn, first in first out; merging was rejected because it would have to decide how two
+   sentences join. The queue is drawn above the entry as removable rows, with a "Clear the queue"
+   button from two messages on. Drain is edge-triggered on the end of a turn, deferred to idle in the
+   widget because it moves the state inside the snapshot callback.
+2. **Cancel skips ahead, it does not stop everything.** A turn that ends as `stopped` drains the queue
+   exactly like `idle`; only `gone` keeps it. Emptying the queue is its own action (remove, clear).
+   An empty queue: cancel just ends the turn.
+3. **The microphone stays open while the agent works.** A finished utterance (the recogniser's
+   endpoint) goes into the same queue and the recogniser is reset for the next one. The microphone
+   closes only while Lotsman speaks (`speaking`, half duplex) and reopens when the speech ends or at
+   once on a tap. The silence timeout counts only while the agent is idle and nothing is queued
+   (`busy`). A spoken utterance never touches the typed draft.
+4. **Esc has one decision point** (`escape.ts`, `EscapeArbiter`, injected clock):
+   - while speaking: one Esc stops the speech only; turn and conversation continue;
+   - while a turn runs: the first Esc arms the cancel and shows "Press Esc again to cancel" for
+     1.5 s; a second Esc inside the window cancels the turn and the queue continues; after the
+     window it only re-arms;
+   - agent idle, conversation on: one Esc ends the conversation;
+   - otherwise nothing, so Esc still closes dialogs. A turn waiting for a permission answer belongs
+     to the dialog, not to the arbiter.
+   F8, a tap on the microphone and the stop control keep their meanings. This replaces "Esc stops a
+   running turn at once" and "a tap or Esc during speech ends the conversation".
+
+## The microphone button
+
+1. **Measured lag (OnePlus 6T, headless script, synthetic PCM, no microphone).** The tap path waited
+   for the 350 ms `TAP_MAX_MS` decision and showed nothing until then. Behind it, opening the
+   streaming recogniser (`createSherpaEngine(...).open()`, `zipformer-de-kroko`) **blocks the main
+   loop for about 6.4 s** (6.1 s on a second open); one `accept` of a 100 ms chunk costs 7.5 ms on
+   average (worst 128 ms, the first). The engine is opened synchronously on the main thread, so the
+   window freezes for those seconds at the first tap. Two things follow, and the first is done: the
+   recogniser is opened **once per conversation** and reset for each utterance (`reset`, 0 ms)
+   instead of being reopened per utterance; the first open still stalls and is the open item,
+   to be moved off the main thread (worker or helper process, as the TTS helper already is).
+2. **Pressed feedback at `begin`.** The gesture's `pressed` adds the CSS class `lotsman-mic-pressed`
+   and nothing else: no sensitivity change, no widget swap (#144). A ring fills toward the 350 ms
+   threshold with a CSS animation (error colour), which GTK skips when `gtk-enable-animations` is
+   off; the states are then static. Past the threshold the button is the hold colour
+   (`destructive-action`, `@error_color`): dictation. A release before it is a tap and the button
+   takes the conversation colour (`@accent_color`). Transcribing, speaking and preparing are neutral.
+3. **Colour is never the only signal.** `micView` (core) gives each mode its own icon (microphone,
+   record, speaker) and its own accessible label, German in the catalogue.
+4. **The conversation view replaces the entry row** (`conversationView`, core): a `Gtk.Stack`
+   crossfade between the entry and a card with the mic level (RMS of each PCM chunk, applied once
+   per frame from a tick callback, not per chunk), a state line (listening / thinking / speaking)
+   and a stop control. While Lotsman speaks it shows "Speaking…" and no level. When the conversation
+   ends the entry returns with focus. Swaps are deferred to idle, like every gesture-driven change.
+   Tested with fakes (`mic-view.test.ts`) and a headless probe (`app/tests/probes/mic-widget.ts`).

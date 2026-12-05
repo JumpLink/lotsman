@@ -32,6 +32,7 @@ packages/core/src/cwd.ts
 packages/core/src/dictation-view.ts
 packages/core/src/empty-state.ts
 packages/core/src/env.ts
+packages/core/src/escape.ts
 packages/core/src/failure.ts
 packages/core/src/free-models.ts
 packages/core/src/hands-free.ts
@@ -61,6 +62,7 @@ packages/core/src/messenger/requests.ts
 packages/core/src/messenger/settings.ts
 packages/core/src/messenger/source.ts
 packages/core/src/messenger/strings.ts
+packages/core/src/mic-view.ts
 packages/core/src/model-policy.ts
 packages/core/src/notices.ts
 packages/core/src/onboarding.ts
@@ -88,6 +90,7 @@ packages/core/src/read-aloud.ts
 packages/core/src/run.ts
 packages/core/src/schema.ts
 packages/core/src/scroll.ts
+packages/core/src/send-queue.ts
 packages/core/src/sentence-chunker.ts
 packages/core/src/speakable.ts
 packages/core/src/spoken-reply.ts

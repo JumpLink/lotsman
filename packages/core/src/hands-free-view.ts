@@ -30,14 +30,12 @@ export function handsFreeView(state: HandsFreeState): HandsFreeView | null {
         tooltip: leave,
         status: state.partial === '' ? _('Listening… speak, I send when you stop.') : state.partial,
       };
-    case 'sending':
-      return { listening: false, active: true, tooltip: leave, status: _('Sending…') };
-    case 'waiting':
+    case 'speaking':
       return {
         listening: false,
         active: true,
-        tooltip: leave,
-        status: _('Waiting for the answer. I listen again after it.'),
+        tooltip: _('Tap to interrupt and speak.'),
+        status: _('Speaking…'),
       };
     case 'error':
       return {

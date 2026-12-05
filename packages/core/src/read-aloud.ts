@@ -60,6 +60,8 @@ export interface ReadAloudOptions extends SentenceChunkerOptions {
   readonly engine: SpeechEngine;
   /** An engine failure, in the host's own words. Like `AgentSessionEvents.onNotice`. */
   onNotice?: (message: string) => void;
+  /** The first sentence of an answer goes to the engine: a conversation closes its microphone now. */
+  onSpeechStart?: () => void;
 }
 
 /**
@@ -134,6 +136,8 @@ export class ReadAloud {
       const synthesis = this.#engine.synthesis;
       quiet = synthesis.speaking || synthesis.pending === true ? 0 : quiet + 1;
     }
+    // The next sentence is a new speech: a conversation closes its microphone for it again.
+    this.#spoken = false;
   }
 
   /** Streamed Markdown from the agent. Each sentence goes to the engine as soon as it is complete. */
@@ -181,8 +185,10 @@ export class ReadAloud {
   #say(sentences: readonly string[]): void {
     for (const sentence of sentences) {
       try {
+        const first = !this.#spoken;
         this.#engine.synthesis.speak(this.#engine.utterance(sentence));
         this.#spoken = true;
+        if (first && this.#conversation) this.#opts.onSpeechStart?.();
       } catch (error) {
         this.#enabled = false;
         this.#conversation = false;

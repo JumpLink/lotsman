@@ -113,6 +113,8 @@ export async function loadGjsify(): Promise<GjsifyApis> {
           return {
             accept: (samples) => engine.accept(samples),
             finish: () => engine.flushTail(),
+            // One model load per conversation (about 6 s on the OnePlus 6T): the next utterance resets it.
+            reset: () => engine.reset(),
             close: () => engine.close(),
           };
         },
