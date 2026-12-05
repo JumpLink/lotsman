@@ -13,6 +13,9 @@
  * directory, are in `@lotsman/core`: core takes the paths and never resolves them, and XDG plus the
  * `LOTSMAN_*` overrides are a decision only an app gets to make.
  *
+ * **The directory name is the build profile's** (`lotsman`, or `lotsman-devel` for `--profile development`,
+ * `build-profile.ts`); every function takes it as a last argument so a test can say which build it is.
+ *
  * Every override is read with `envKnob`, so the `LOTSMAN_*` name a machine was set up with before
  * the rename still works and the `LOTSMAN_*` one wins.
  */
@@ -22,6 +25,8 @@ import { join } from 'node:path';
 
 import { envKnob, type LotsmanPaths } from '@lotsman/core';
 
+import { DIR_NAME_NOW } from './build-profile.ts';
+
 /** `$XDG_DATA_HOME`, or the XDG default. An explicit value must be absolute, per the spec. */
 export function xdgDataHome(env: NodeJS.ProcessEnv = process.env): string {
   const explicit = env['XDG_DATA_HOME']?.trim();
@@ -29,16 +34,16 @@ export function xdgDataHome(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /** The per-user data directory. `LOTSMAN_DATA_DIR` overrides it — for a test, or a second install. */
-export function dataDir(env: NodeJS.ProcessEnv = process.env): string {
-  return envKnob(env, 'DATA_DIR') || join(xdgDataHome(env), 'lotsman');
+export function dataDir(env: NodeJS.ProcessEnv = process.env, name: string = DIR_NAME_NOW): string {
+  return envKnob(env, 'DATA_DIR') || join(xdgDataHome(env), name);
 }
 
 /**
  * The session file. Mode `0600`, in a `0700` directory — set explicitly by the store, not
  * inherited from an umask that belongs to whoever started the process.
  */
-export function sessionsFile(env: NodeJS.ProcessEnv = process.env): string {
-  return envKnob(env, 'SESSIONS_FILE') || join(dataDir(env), 'sessions.json');
+export function sessionsFile(env: NodeJS.ProcessEnv = process.env, name: string = DIR_NAME_NOW): string {
+  return envKnob(env, 'SESSIONS_FILE') || join(dataDir(env, name), 'sessions.json');
 }
 
 /** `$XDG_CONFIG_HOME`, or the XDG default. An explicit value must be absolute, per the spec. */
@@ -48,16 +53,16 @@ export function xdgConfigHome(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /** The per-user config directory. Named here rather than inlined, because the migration moves it. */
-export function configDir(env: NodeJS.ProcessEnv = process.env): string {
-  return join(xdgConfigHome(env), 'lotsman');
+export function configDir(env: NodeJS.ProcessEnv = process.env, name: string = DIR_NAME_NOW): string {
+  return join(xdgConfigHome(env), name);
 }
 
 /**
  * The settings file: a preference, so config rather than data. Mode `0600` in a `0700` directory, like
  * the session file, though it holds no credential and no conversation (`core/settings.ts`).
  */
-export function settingsFile(env: NodeJS.ProcessEnv = process.env): string {
-  return envKnob(env, 'SETTINGS_FILE') || join(configDir(env), 'settings.json');
+export function settingsFile(env: NodeJS.ProcessEnv = process.env, name: string = DIR_NAME_NOW): string {
+  return envKnob(env, 'SETTINGS_FILE') || join(configDir(env, name), 'settings.json');
 }
 
 /** `$XDG_CACHE_HOME`, or the XDG default. An explicit value must be absolute, per the spec. */
@@ -70,15 +75,15 @@ export function xdgCacheHome(env: NodeJS.ProcessEnv = process.env): string {
  * The agents' last-offered options: a cache, so regenerable and under `$XDG_CACHE_HOME`.
  * `LOTSMAN_CONFIG_CACHE_FILE` overrides it.
  */
-export function configCacheFile(env: NodeJS.ProcessEnv = process.env): string {
-  return envKnob(env, 'CONFIG_CACHE_FILE') || join(xdgCacheHome(env), 'lotsman', 'agent-options.json');
+export function configCacheFile(env: NodeJS.ProcessEnv = process.env, name: string = DIR_NAME_NOW): string {
+  return envKnob(env, 'CONFIG_CACHE_FILE') || join(xdgCacheHome(env), name, 'agent-options.json');
 }
 
 /**
  * The dismissed-notices file: ids only, in the data directory. `LOTSMAN_NOTICES_FILE` overrides it.
  */
-export function noticesFile(env: NodeJS.ProcessEnv = process.env): string {
-  return envKnob(env, 'NOTICES_FILE') || join(dataDir(env), 'notices.json');
+export function noticesFile(env: NodeJS.ProcessEnv = process.env, name: string = DIR_NAME_NOW): string {
+  return envKnob(env, 'NOTICES_FILE') || join(dataDir(env, name), 'notices.json');
 }
 
 /** `$XDG_STATE_HOME`, or the XDG default. An explicit value must be absolute, per the spec. */
@@ -101,23 +106,26 @@ export interface ListenPaths {
 }
 
 /** `LOTSMAN_STATE_DIR`, `LOTSMAN_USERS_FILE`, `LOTSMAN_PROFILES_FILE`, `LOTSMAN_TASKS_DIR` and `LOTSMAN_TASKS_FILE` (the legacy file) override the XDG defaults. */
-export function listenPaths(env: NodeJS.ProcessEnv = process.env): ListenPaths {
+export function listenPaths(env: NodeJS.ProcessEnv = process.env, name: string = DIR_NAME_NOW): ListenPaths {
   return {
-    stateDir: envKnob(env, 'STATE_DIR') || join(xdgStateHome(env), 'lotsman'),
-    usersFile: envKnob(env, 'USERS_FILE') || join(configDir(env), 'users.json'),
-    profilesFile: envKnob(env, 'PROFILES_FILE') || join(configDir(env), 'profiles.json'),
-    tasksDir: envKnob(env, 'TASKS_DIR') || join(configDir(env), 'tasks'),
-    tasksFile: envKnob(env, 'TASKS_FILE') || join(configDir(env), 'tasks.json'),
+    stateDir: envKnob(env, 'STATE_DIR') || join(xdgStateHome(env), name),
+    usersFile: envKnob(env, 'USERS_FILE') || join(configDir(env, name), 'users.json'),
+    profilesFile: envKnob(env, 'PROFILES_FILE') || join(configDir(env, name), 'profiles.json'),
+    tasksDir: envKnob(env, 'TASKS_DIR') || join(configDir(env, name), 'tasks'),
+    tasksFile: envKnob(env, 'TASKS_FILE') || join(configDir(env, name), 'tasks.json'),
   };
 }
 
 /** The app's defaults: XDG, with the `LOTSMAN_*` overrides, exactly as the functions above resolve them. */
-export function lotsmanPaths(env: NodeJS.ProcessEnv = process.env): LotsmanPaths {
+export function lotsmanPaths(
+  env: NodeJS.ProcessEnv = process.env,
+  name: string = DIR_NAME_NOW,
+): LotsmanPaths {
   return {
-    dataDir: dataDir(env),
-    configDir: configDir(env),
-    sessionsFile: sessionsFile(env),
-    settingsFile: settingsFile(env),
-    noticesFile: noticesFile(env),
+    dataDir: dataDir(env, name),
+    configDir: configDir(env, name),
+    sessionsFile: sessionsFile(env, name),
+    settingsFile: settingsFile(env, name),
+    noticesFile: noticesFile(env, name),
   };
 }
