@@ -122,9 +122,12 @@ This replaces steps 5–7 of 0009's order of work.
    answers. *Status: the loop is built* (`packages/core/src/hands-free.ts`): a tap on the
    microphone (a hold still dictates) enters the mode, the recogniser's endpoint ends the turn, the
    text is sent, and after the answer Lotsman listens again until a bounded silence closes the
-   microphone. The streaming zipformer-de (the `zipformer-de-kroko` model) is the engine; the
-   acknowledgement and spoken permission answers are still open. Read-aloud plugs in through
-   `whenQuiet`, so the microphone stays closed while Lotsman speaks.
+   microphone. The streaming zipformer-de (the `zipformer-de-kroko` model) is the engine. The
+   acknowledgement is built: `HandsFree` calls `acknowledge` once per turn, right as it starts
+   sending, and the widget says it through `ReadAloud.acknowledge` — gated on the same `enabled`
+   as everything else it speaks, so a person reading the answer on screen does not also hear a
+   filler word. Spoken permission answers are still open. Read-aloud plugs in through `whenQuiet`,
+   so the microphone stays closed while Lotsman speaks.
    *Measurement on the OnePlus 6T (sdm845, 8 cores, 7.5 GB), German speech from files:*
 
    | Engine | End of audio to text, median / p90 | RTF | RAM peak | WER, 12 synthetic sentences |

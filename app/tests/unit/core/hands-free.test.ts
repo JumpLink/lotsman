@@ -107,6 +107,39 @@ export default async function run(): Promise<void> {
       expect(kinds.includes('sending')).toBe(true);
     });
 
+    await it('acknowledges each turn, before onSend, and not before a turn has text to send', async () => {
+      const { engine } = fakeEngine([
+        [{ text: 'hallo welt', endpoint: true }],
+        [{ text: 'noch eins', endpoint: true }],
+      ]);
+      const events: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: 'local-only',
+        onSend: (t) => events.push(`send:${t}`),
+        acknowledge: (text) => events.push(`ack:${text}`),
+      });
+      await hf.start();
+      expect(events.join('|')).toBe('ack:Mmh…|send:hallo welt');
+      await hf.answerFinished();
+      expect(events.join('|')).toBe('ack:Mmh…|send:hallo welt|ack:Mmh…|send:noch eins');
+    });
+
+    await it('does not acknowledge a turn that ends in silence with nothing said', async () => {
+      const { engine } = fakeEngine([[]]);
+      const acks: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: 'local-only',
+        silenceSeconds: 1,
+        onSend: () => {},
+        acknowledge: (text) => acks.push(text),
+      });
+      await hf.start();
+      expect(hf.state.kind).toBe('ended');
+      expect(acks.join('|')).toBe('');
+    });
+
     await it('never keeps a source open while idle, waiting, ended or failed', async () => {
       const { engine, log } = fakeEngine([[{ text: 'a', endpoint: true }]]);
       const hf = handsFree({ engine, voice: null, onSend: () => {} });

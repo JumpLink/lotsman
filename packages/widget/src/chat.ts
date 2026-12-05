@@ -599,6 +599,9 @@ export class LotsmanChat extends Adw.Bin {
             : {}),
           onSend: (text) => this.#onSend(text),
           onState: () => this.#renderDictation(),
+          // Said through read-aloud's own queue and its own `enabled` gate: off means the person
+          // reads the answer rather than hears it, and that is true of the acknowledgement too.
+          acknowledge: (text) => this.#readAloud?.acknowledge(text),
         })
       : null;
     this.#composer = new Composer({

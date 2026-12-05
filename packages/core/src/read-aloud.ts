@@ -114,6 +114,16 @@ export class ReadAloud {
   }
 
   /**
+   * A short phrase, queued ahead of whatever `feed` says next — hands-free's acknowledgement
+   * (`core/hands-free.ts`, ADR 0010 point 2), so a slow agent does not sound dead while it thinks.
+   * Gated on `enabled` like every other voice here: off means the person reads, not hears.
+   */
+  acknowledge(text: string): void {
+    if (!this.#enabled) return;
+    this.#say([text]);
+  }
+
+  /**
    * Silence now: empty the engine's queue and drop the sentence being built.
    *
    * **`cancel()` is not gated on `speaking`** — per spec that is false while utterances are merely

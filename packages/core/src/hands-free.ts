@@ -18,8 +18,12 @@
  *
  * **It sends.** Unlike push to talk, the text goes to `onSend` at once; the person's tap is the
  * consent. Esc and a second tap leave the mode and drop whatever has not been sent.
+ *
+ * **It acknowledges.** `acknowledge` fires once per turn, right as `sending` starts and before
+ * `onSend` — a slow agent must not sound dead while it thinks (ADR 0010 point 2).
  */
 
+import { _ } from './i18n.ts';
 import type { RecognitionAvailability } from './transcribe.ts';
 import type { VoicePolicy } from './voice-policy.ts';
 
@@ -79,6 +83,12 @@ export interface HandsFreeOptions {
   readonly onState?: (state: HandsFreeState) => void;
   /** Resolves when Lotsman is not speaking. The read-aloud seam; absent means always quiet. */
   readonly whenQuiet?: () => Promise<void>;
+  /**
+   * The turn is sent: a slow agent must not sound dead (ADR 0010 point 2). Called once per turn with
+   * a short local phrase, before `onSend` — speaking it is the host's affair (read-aloud's queue, so
+   * it says it rather than the first streamed sentence). Absent: no acknowledgement is said.
+   */
+  readonly acknowledge?: (text: string) => void;
   readonly silenceSeconds?: number;
 }
 
@@ -260,6 +270,7 @@ export class HandsFree {
       return;
     }
     this.#set({ kind: 'sending', text });
+    this.#opts.acknowledge?.(_('Mmh…'));
     this.#opts.onSend(text);
     if (generation === this.#generation && this.#state.kind === 'sending') this.#set({ kind: 'waiting' });
   }
