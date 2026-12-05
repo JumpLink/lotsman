@@ -422,6 +422,8 @@ export class MainWindow extends Adw.ApplicationWindow {
       allowCustomProviders: true,
       // A phone scroll view keeps the end when the on-screen keyboard resizes the window.
       ...(options.priel ? { scroller: (child: Gtk.Widget) => options.priel!.newScrollView(child) } : {}),
+      // On touch a drag over a word scrolls and a long press selects, as on GNOME Mobile.
+      ...(options.priel ? { textGuard: (label: Gtk.Label) => options.priel!.guardText(label) } : {}),
       ...(options.noAgent ? { noAgent: options.noAgent } : {}),
       ...(options.now ? { now: options.now } : {}),
       onConversation: (record, current) => this.#onConversation(record, current),

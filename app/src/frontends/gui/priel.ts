@@ -53,16 +53,21 @@ export interface PrielRefreshView extends Gtk.Widget {
 export interface PrielKit {
   newScrollView(child: Gtk.Widget): PrielScrollView;
   newRefreshView(child: Gtk.Widget): PrielRefreshView;
+  /** A finger scrolls over this selectable label; a long press selects. Priel's `text_guard_attach`. */
+  guardText(label: Gtk.Label): void;
 }
 
 /** The namespace as `import('gi://Priel')` returns it, reduced to what `kitOf` needs. */
 export interface PrielNamespace {
   ScrollView: new (properties?: Record<string, unknown>) => PrielScrollView;
   RefreshView: new (properties?: Record<string, unknown>) => PrielRefreshView;
+  text_guard_attach?(label: Gtk.Label): void;
 }
 
 export function kitOf(namespace: PrielNamespace): PrielKit {
   return {
+    // An older Priel without the call leaves labels as GTK builds them.
+    guardText: (label) => namespace.text_guard_attach?.(label),
     newScrollView: (child) => new namespace.ScrollView({ child, hexpand: true, vexpand: true }),
     newRefreshView: (child) => {
       const view = new namespace.RefreshView({ child });
