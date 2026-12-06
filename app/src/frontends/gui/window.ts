@@ -106,7 +106,13 @@ import type { AppDictation } from './dictation-hook.ts';
 import type { LotsmanHooks } from './hooks.ts';
 import { notRunText, runAction } from '../cli/task-commands.ts';
 import type { RunRequestHost } from './run-requests.ts';
-import { resumeText } from '../../core/self-control.ts';
+import { buildProfile } from '../../core/build-profile.ts';
+import {
+  interruptedText,
+  resumeAction,
+  resumeNeedsConfirmation,
+  resumeText,
+} from '../../core/self-control.ts';
 import { serveSelfControl, type SelfControlHost } from './self-control-host.ts';
 import { APP_VERSION } from './constants.ts';
 import { PreferencesDialog, type PreferencesActions } from './preferences.ts';
@@ -331,6 +337,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #confirmSources = new Set<number>();
   #runRequestSource: number | null = null;
   #selfControlSource: number | null = null;
+  #selfControl: SelfControlHost | null = null;
   /** How many times the staging poll has fired. See `PERMISSION_STAGE_POLL_MS`. */
   #permissionTicks = 0;
   #preferences: PreferencesDialog | null = null;
@@ -722,6 +729,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         GLib.source_remove(this.#selfControlSource);
         this.#selfControlSource = null;
       }
+      // A clean close ends whatever ran: the next start must not continue it as interrupted.
+      this.#selfControl?.marker.clear();
       if (this.#runRequestSource !== null) {
         GLib.source_remove(this.#runRequestSource);
         this.#runRequestSource = null;
@@ -1173,20 +1182,32 @@ export class MainWindow extends Adw.ApplicationWindow {
    * the conversation back: open it and send the one automatic turn (the agent binds with `session/load`).
    */
   #startSelfControl(host: SelfControlHost): void {
+    this.#selfControl = host;
     this.#selfControlSource = serveSelfControl(host, {
       widget: this,
       openSessionId: () => this.#chat.openSessionId,
+      turnRunning: () => this.#chat.turnRunning,
       confirm: (action, run) => this.#chat.confirm(action, run),
       close: () => this.close(),
     });
-    const id = host.resume?.sessionId;
+    const resume = host.resume;
+    const id = resume?.sessionId;
     const record = id ? this.#records.find((candidate) => candidate.id === id) : undefined;
-    if (!record) return;
+    if (!resume || !record) return;
     this.#open(record);
-    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+    const send = () => {
       const unavailable = this.#chat.sendReason;
-      if (unavailable) console.log(`lotsman: restart resume — not sent: ${unavailable}`);
-      else this.#chat.prompt(resumeText(APP_VERSION));
+      if (unavailable) console.log(`lotsman: ${resume.reason} resume — not sent: ${unavailable}`);
+      else
+        this.#chat.prompt(
+          resume.reason === 'restart' ? resumeText(APP_VERSION) : interruptedText(APP_VERSION),
+        );
+    };
+    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      // The card is a transcript line, so it is asked after the conversation is open.
+      if (resumeNeedsConfirmation(buildProfile, resume.reason))
+        void this.#chat.confirm(resumeAction(APP_VERSION), send);
+      else send();
       return GLib.SOURCE_REMOVE;
     });
   }

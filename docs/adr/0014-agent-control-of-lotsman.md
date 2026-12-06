@@ -1,6 +1,6 @@
 # 14. Agent control of Lotsman
 
-- Status: **Proposed** (part 1 implemented; part 2 is a follow-up)
+- Status: **Proposed** (part 1 and interrupted turns implemented; part 2 is a follow-up)
 - Date: 2026-12-05
 - Deciders: Pascal Garber
 - Related: [ADR 0011](0011-language-first-commands-as-shortcuts.md) (Lotsman's own MCP server, the
@@ -54,6 +54,18 @@ approving. Widening any of these is a decision that needs a new ADR.
 5. It sends one automatic turn: `Lotsman restarted, version <version incl. git hash>.`
 
 A relaunch that fails leaves the old copy running and removes the record.
+
+### Interrupted turns
+
+A copy that ends without closing (crash, kill, the phone going down) used to leave the conversation
+standing. While a turn runs, the window keeps `turn-running.json` (session id, version, time; never the
+prompt) in the state directory, synced on the control poll; the turn's end and a clean close remove it.
+At start the copy takes both files once (`takeAnyResume`): a restart record wins, else a marker younger
+than **24 hours** reopens that session and sends one automatic turn saying Lotsman ended mid-turn and to
+continue. A day covers a phone that went down overnight; older, the checkout and the person's plans have
+likely moved on. The development profile continues at once; the default profile asks first with the
+same card (`resume-interrupted`). The marker is a scope like the record: it says what to reopen, never
+what is allowed. A person who closes the window mid-turn ended it: nothing is continued.
 
 ### Part 2 — gjsify devtools (not built here)
 
