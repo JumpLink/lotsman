@@ -23,8 +23,12 @@ import {
   handleControl,
   INTERRUPTED_MAX_AGE_MS,
   interruptedText,
+  lastOpenFile,
   performRestart,
+  readLastOpen,
   relaunchCommand,
+  rememberOpen,
+  reopensLastConversation,
   restartAction,
   restartNeedsConfirmation,
   resumeAction,
@@ -577,6 +581,32 @@ export default async () => {
         );
         const kinds = inbox.take(0).map((request) => request.kind);
         expect(kinds).toStrictEqual(['restart']);
+      });
+    });
+  });
+
+  await describe('agent control: the last open conversation', async () => {
+    await it('only the development build reopens it on a plain start', () => {
+      expect(reopensLastConversation('development')).toBe(true);
+      expect(reopensLastConversation('default')).toBe(false);
+    });
+
+    await it('is remembered by id and read back, and stays after reading', async () => {
+      await temp((dir) => {
+        expect(readLastOpen(dir)).toBe(null);
+        rememberOpen(dir, ID);
+        expect(readLastOpen(dir)).toBe(ID);
+        expect(readLastOpen(dir)).toBe(ID);
+        expect(JSON.parse(readFileSync(lastOpenFile(dir), 'utf8'))).toStrictEqual({ sessionId: ID });
+      });
+    });
+
+    await it('a malformed file reads as none', async () => {
+      await temp((dir) => {
+        writeFileSync(lastOpenFile(dir), '{"sessionId": 7}');
+        expect(readLastOpen(dir)).toBe(null);
+        writeFileSync(lastOpenFile(dir), 'not json');
+        expect(readLastOpen(dir)).toBe(null);
       });
     });
   });

@@ -256,6 +256,38 @@ export function resumeNeedsConfirmation(profile: BuildProfile, reason: ResumeRea
   return reason === 'interrupted' && restartNeedsConfirmation(profile);
 }
 
+// ─── the last open conversation (development profile only) ────────────────────────────────────
+
+/**
+ * Whether a plain start opens the conversation that was open last. Only the development copy does: it is
+ * restarted many times while testing, and going back to the list each time costs a tap the agent driving
+ * the test cannot make. The installed app starts on the list, as the person left it.
+ */
+export function reopensLastConversation(profile: BuildProfile): boolean {
+  return profile === 'development';
+}
+
+export function lastOpenFile(stateDir: string): string {
+  return join(stateDir, 'last-open.json');
+}
+
+/** Remember which conversation is open. Only its id, never its text. */
+export function rememberOpen(stateDir: string, sessionId: string): void {
+  writePrivateFile(lastOpenFile(stateDir), `${JSON.stringify({ sessionId })}\n`, 'last-open');
+}
+
+/** The conversation open last, or `null` for none or a malformed file. Read, not taken: it stays. */
+export function readLastOpen(stateDir: string): string | null {
+  try {
+    const value: unknown = JSON.parse(readFileSync(lastOpenFile(stateDir), 'utf8'));
+    if (typeof value !== 'object' || value === null) return null;
+    const { sessionId } = value as Record<string, unknown>;
+    return typeof sessionId === 'string' && sessionId !== '' ? sessionId : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The automatic turn after an interruption. It is the person's message in the transcript, so it is translated. */
 export function interruptedText(version: string): string {
   return fmt(
