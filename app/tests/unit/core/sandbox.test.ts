@@ -286,8 +286,30 @@ export default async () => {
 
     await it('uses -- so a program whose name starts with a dash is not read as an option', async () => {
       const { inner } = shapeOf(toHostCommand(OPENCODE, SANDBOXED));
-      expect(inner).toContain('exec -- "$0" "$@"');
+      expect(inner).toContain('-*) exec -- "$0" "$@"');
       expect(hostProbeArgv('opencode', SANDBOXED)?.join('\n')).toContain('command -v -- "$0"');
+    });
+
+    await it('starts the program under every POSIX sh on this machine, dash included', async () => {
+      if (process.platform === 'win32') return;
+      // dash's `exec` takes no `--` and exits 127 on it; a host whose /bin/sh is dash (Debian, Ubuntu)
+      // failed every agent start. Run directly under each shell present, so a bash-/bin/sh machine
+      // still exercises dash.
+      const shells = ['/bin/dash', '/usr/bin/dash', '/bin/bash', '/usr/bin/zsh'].filter((sh) =>
+        existsSync(sh),
+      );
+      await withTempDir((dir) => {
+        const program = writeProgram(dir, 'any-sh-agent', '#!/bin/sh\necho "STARTED:$1"\n');
+        const { inner } = shapeOf(toHostCommand({ id: 'a', title: 'a', program, args: ['x'] }, SANDBOXED));
+        for (const sh of shells) {
+          const run = spawnSync(sh, ['-c', `exec 3<&0 4>&1\n${inner}`, program, 'x'], {
+            input: '',
+            encoding: 'utf8',
+            timeout: 20_000,
+          });
+          expect(`${sh}: ${run.status} ${run.stdout}`).toBe(`${sh}: 0 STARTED:x\n`);
+        }
+      });
     });
 
     await it('asks the host where its shell is — and only when sandboxed', async () => {
@@ -436,7 +458,9 @@ export default async () => {
       // A "only `:` and `/`" test would reject a real PATH — an entry is mostly letters. The shape
       // check that works is "contains a `/`", and an empty or banner-only capture falls through.
       const { outer } = shapeOf(toHostCommand(OPENCODE, SANDBOXED));
-      expect(outer).toContain('*/*) PATH="$__k_path" ;;');
+      expect(outer).toContain(
+        '*/*) PATH="$__k_path"; LOTSMAN_RC_PATH="$__k_path"; export LOTSMAN_RC_PATH ;;',
+      );
     });
 
     await it('runs with -i, because a non-interactive rc returns before touching PATH', async () => {

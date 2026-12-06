@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-06 14:26+0100\n"
+"POT-Creation-Date: 2026-12-06 14:45+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -669,7 +669,7 @@ msgstr ""
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr ""
 
-#: packages/core/src/transcript-items.ts:392
+#: packages/core/src/transcript-items.ts:394
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] ""
@@ -769,15 +769,15 @@ msgstr ""
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1461
+#: packages/widget/src/chat.ts:1482
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1550
+#: packages/widget/src/chat.ts:1571
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1608
+#: packages/widget/src/chat.ts:1629
 msgid "Tap to start a conversation."
 msgstr ""
 

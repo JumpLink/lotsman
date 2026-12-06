@@ -126,6 +126,8 @@ export interface ResumeRecord {
   readonly from: string;
   /** Epoch ms. */
   readonly at: number;
+  /** What the person had queued or typed and not sent, put back into the entry, never sent. */
+  readonly unsent?: string;
 }
 
 /**
@@ -169,10 +171,12 @@ function takeRecord(file: string, now: number, maxAge: number): ResumeRecord | n
   try {
     const value: unknown = JSON.parse(text);
     if (typeof value !== 'object' || value === null) return null;
-    const { sessionId, from, at } = value as Record<string, unknown>;
+    const { sessionId, from, at, unsent } = value as Record<string, unknown>;
     if ((typeof sessionId !== 'string' && sessionId !== null) || typeof from !== 'string') return null;
     if (typeof at !== 'number' || now - at > maxAge) return null;
-    return { sessionId, from, at };
+    return typeof unsent === 'string' && unsent !== ''
+      ? { sessionId, from, at, unsent }
+      : { sessionId, from, at };
   } catch {
     return null;
   }
@@ -262,6 +266,11 @@ export interface RestartDeps {
   readonly sessionId: string | null;
   readonly version: string;
   readonly now: () => number;
+  /**
+   * What is queued or typed and not sent. Read into the record, then dropped once the new copy is on
+   * its way: a queue left full is drained into the agent being shut down, and that message is lost.
+   */
+  readonly unsent?: { read(): string; drop(): void };
   /** Start the new copy, detached. Throws when it cannot. */
   readonly relaunch: () => void;
   /** End this copy, the way a close does (the agent is shut down first). */
@@ -273,13 +282,20 @@ export interface RestartDeps {
  * copy running and the record removed, so nothing later "resumes" a restart that did not happen.
  */
 export function performRestart(deps: RestartDeps): string {
-  writeResume(deps.stateDir, { sessionId: deps.sessionId, from: deps.version, at: deps.now() });
+  const unsent = deps.unsent?.read() ?? '';
+  writeResume(deps.stateDir, {
+    sessionId: deps.sessionId,
+    from: deps.version,
+    at: deps.now(),
+    ...(unsent ? { unsent } : {}),
+  });
   try {
     deps.relaunch();
   } catch (error) {
     rmSync(resumeFile(deps.stateDir), { force: true });
     throw error;
   }
+  deps.unsent?.drop();
   deps.quit();
   return `Restarting Lotsman (version ${deps.version}).`;
 }
