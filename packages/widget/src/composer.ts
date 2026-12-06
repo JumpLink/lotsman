@@ -53,6 +53,7 @@ const STOP_ICON = 'process-stop-symbolic';
 /** **`speaker-symbolic` does not exist**; `audio-speakers-symbolic` does, and is not a volume control. */
 const READ_ALOUD_ICON = 'audio-speakers-symbolic';
 const DICTATION_ICON = 'audio-input-microphone-symbolic';
+const WORKING_PULSE_MS = 120;
 /** Labels are functions, not constants: a lookup at module load would run before a translator registers. */
 const dictationLabel = () => _('Speak');
 const sendLabel = () => _('Send');
@@ -149,6 +150,13 @@ export class Composer {
     valign: Gtk.Align.CENTER,
   });
   readonly #countdown = new Gtk.ProgressBar({ hexpand: true, visible: false, valign: Gtk.Align.CENTER });
+  /**
+   * The working bar: pulses above the composer while the agent answers. Outside the stack, so the
+   * conversation page shows it too; the status line alone was too easy to miss on a phone. Not `osd`:
+   * that style is 2 px on a transparent trough, which is the same easy-to-miss again.
+   */
+  readonly #working = new Gtk.ProgressBar({ hexpand: true, visible: false });
+  #workingPulse = 0;
   readonly #onConversationTap: (() => void) | undefined;
   #countdownTick = 0;
   readonly #levelLabel = new Gtk.Label({ xalign: 0, hexpand: true, ellipsize: 3, singleLineMode: true });
@@ -223,6 +231,10 @@ export class Composer {
     this.#queueBox.set_margin_start(16);
     this.#queueBox.set_margin_end(16);
     this.#hint.set_margin_start(16);
+    this.#working.set_margin_start(16);
+    this.#working.set_margin_end(16);
+    this.#working.set_margin_top(4);
+    column.append(this.#working);
     column.append(this.#queueBox);
     this.#stack.add_named(this.#bar, 'entry');
     this.#stack.add_named(this.#buildConversationPage(), 'conversation');
@@ -642,5 +654,30 @@ export class Composer {
     // **On screen, not only on hover.** The reason wins over the status; a reason the page above
     // already states (`reasonOnPage`) stays in the tooltip and the accessible name only.
     this.#bar.setStatus((view.reasonOnPage ? '' : view.reason) || this.#dictationView?.status || view.status);
+    this.#applyWorking(this.#input.state === 'thinking');
+  }
+
+  /** With animations off the bar stays full and still: it is a state, and motion is not the only signal. */
+  #applyWorking(working: boolean): void {
+    if (this.#working.visible === working) return;
+    this.#working.visible = working;
+    if (this.#workingPulse) GLib.source_remove(this.#workingPulse);
+    this.#workingPulse = 0;
+    if (!working) return;
+    if (Gtk.Settings.get_default()?.gtkEnableAnimations === false) {
+      this.#working.fraction = 1;
+      return;
+    }
+    this.#working.fraction = 0;
+    this.#working.pulseStep = 0.08;
+    this.#workingPulse = GLib.timeout_add(GLib.PRIORITY_DEFAULT, WORKING_PULSE_MS, () => {
+      this.#working.pulse();
+      return GLib.SOURCE_CONTINUE;
+    });
+  }
+
+  /** The working bar is showing, for the headless probe. */
+  get workingVisible(): boolean {
+    return this.#working.visible;
   }
 }
