@@ -49,8 +49,8 @@ export interface SelfControlHost {
 export interface SelfControlSurface {
   readonly widget: Gtk.Widget;
   openSessionId(): string | null;
-  /** Whether a turn is running in the open conversation. */
-  turnRunning(): boolean;
+  /** The session whose turn is running, or `null`: what the interrupted-turn marker names. */
+  turnSessionId(): string | null;
   /** What is queued or typed and not sent: read into the resume record, dropped once the relaunch started. */
   readonly unsent: { read(): string; drop(): void };
   confirm<T>(action: ConfirmationAction, run: () => T): Promise<ConfirmedRun<T>>;
@@ -132,7 +132,7 @@ export function serveSelfControl(host: SelfControlHost, surface: SelfControlSurf
   return GLib.timeout_add(GLib.PRIORITY_DEFAULT, CONTROL_POLL_MS, () => {
     // The same tick keeps the interrupted-turn marker in step; a failed write must not stop the inbox.
     try {
-      host.marker.sync(surface.turnRunning() ? surface.openSessionId() : null);
+      host.marker.sync(surface.turnSessionId());
     } catch (error) {
       console.log(`lotsman: turn marker — ${error instanceof Error ? error.message : String(error)}`);
     }
