@@ -28,6 +28,11 @@ export interface ChatFacts {
   readonly started: boolean;
   /** A failure the chat held back while hidden; it is shown when the chat is shown. */
   readonly unseenFailure: boolean;
+  /**
+   * Background jobs or subagents still run (ADR 0016). A background subagent outlives its turn and may
+   * still ask the person; retiring the chat would end its agent and the work with it.
+   */
+  readonly tasks: boolean;
 }
 
 /** The sidebar's mark for one conversation. `waiting` wins: a question is what needs the person. */
@@ -46,7 +51,8 @@ export function rowActivity(facts: ChatFacts): RowActivity | null {
  * never opened at all stays: it owns no process, and the window would only build it again.
  */
 export function retires(facts: ChatFacts, visible: boolean): boolean {
-  if (visible || facts.running || facts.waiting || facts.queued > 0 || facts.unseenFailure) return false;
+  if (visible || facts.running || facts.waiting || facts.tasks || facts.queued > 0 || facts.unseenFailure)
+    return false;
   if (facts.sessionId !== null) return true;
   return facts.started && !facts.draft;
 }

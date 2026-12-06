@@ -1628,6 +1628,7 @@ function factsOf(chat: LotsmanChat): ChatFacts {
     draft: chat.unsent.trim() !== '',
     started: chat.hasChat,
     unseenFailure: chat.failureUnseen,
+    tasks: chat.tasksRunning,
   };
 }
 

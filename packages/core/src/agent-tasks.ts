@@ -7,16 +7,18 @@
  * - **Background jobs** come from the AIR `asyncTasks` updates (`@lotsman/acp`'s `air.ts`). A
  *   `run_in_background` command is `completed` as a tool call the moment it detaches; these updates are
  *   the only sign that it still runs, and they keep arriving after the prompt turn has ended.
- * - **Subagents** are the agent's own Agent/Task tool calls, which stay `in_progress` until the subagent
- *   returns. Lotsman does not take the subagent extensions (ADR 0016), so the call is the whole signal.
- *   It is recognised by its ACP fields — `kind: think` and a `rawInput` that names a prompt — never by
- *   `_meta` (guardrail 4).
+ * - **Subagents** come two ways. With AIR's `nativeSubagentSessions` each one is a child session,
+ *   announced with `subagent_spawned` and ended with `subagent_state_update`; a background one runs on
+ *   after the turn. An agent without that extension shows a subagent only as its Agent/Task tool call,
+ *   `in_progress` until it returns, recognised by its ACP fields — `kind: think` and a `rawInput` that
+ *   names a prompt — never by `_meta` (guardrail 4). When both arrive for one subagent, the delegation's
+ *   prompt joins them into one row.
  *
  * A list rather than a count, because "2 tasks running" a person cannot expand is a number nobody can
  * act on; a fold rather than a store, because `AgentSession` owns where the list lives.
  */
 
-import type { AsyncTaskUpdate } from '@lotsman/acp/air';
+import type { AsyncTaskUpdate, SubagentUpdate } from '@lotsman/acp/air';
 import type { SessionUpdate } from '@lotsman/acp/types';
 
 import { _, _n, fmt } from './i18n.ts';
@@ -39,6 +41,10 @@ export interface AgentTask {
   readonly startedAt: string;
   /** ISO time it ended, `null` while it runs. */
   readonly endedAt: string | null;
+  /** The child session a subagent runs in, when the agent announced one. */
+  readonly childSessionId?: string;
+  /** The delegation's prompt, which joins a subagent's tool call and its child session into one row. */
+  readonly prompt?: string;
 }
 
 /** How many finished tasks a list keeps: enough to see what just ended, never a growing log. */
@@ -51,6 +57,23 @@ export function isTaskOver(state: AgentTaskState): boolean {
 /** The id a subagent tool call gets in the list, apart from the agent's own task ids. */
 function subagentId(toolCallId: string): string {
   return `tool:${toolCallId}`;
+}
+
+/** The id a child session's subagent gets when no tool call of it is in the list. */
+function childId(sessionId: string): string {
+  return `child:${sessionId}`;
+}
+
+/** A row that came from a tool call: the turn that made the call owns it. */
+function fromCall(task: AgentTask): boolean {
+  return task.id.startsWith('tool:');
+}
+
+/** The prompt of a delegation's raw input, or `null`. */
+function promptOf(rawInput: unknown): string | null {
+  if (typeof rawInput !== 'object' || rawInput === null) return null;
+  const prompt = (rawInput as Record<string, unknown>)['prompt'];
+  return typeof prompt === 'string' && prompt.trim() !== '' ? prompt : null;
 }
 
 /** Drops the oldest finished tasks past {@link FINISHED_TASKS_KEPT}; running ones always stay. */
@@ -200,17 +223,111 @@ export function foldToolCall(
   if (!known) {
     if (!facts || !launchesSubagent(facts.kind, facts.rawInput) || inBackground(facts.rawInput)) return tasks;
     if (state !== null && isTaskOver(state)) return tasks;
+    const prompt = promptOf(facts.rawInput);
+    // The same subagent, already listed from its child session: one row, not two.
+    if (prompt !== null && tasks.some((task) => !fromCall(task) && task.prompt === prompt)) return tasks;
     const title =
       typeof update.title === 'string' && update.title.trim() !== '' ? update.title : _('Subagent');
     return bounded([
       ...tasks,
-      { id, kind: 'subagent', title, lastStep: null, state: 'running', startedAt: now(), endedAt: null },
+      {
+        id,
+        kind: 'subagent',
+        title,
+        lastStep: null,
+        state: 'running',
+        startedAt: now(),
+        endedAt: null,
+        ...(prompt !== null ? { prompt } : {}),
+      },
     ]);
   }
   if (isTaskOver(known.state)) return tasks;
   const title = typeof update.title === 'string' && update.title.trim() !== '' ? update.title : known.title;
   if (state === null && title === known.title) return tasks;
   return bounded(replace(tasks, id, (task) => ended({ ...task, title }, state ?? task.state, now)));
+}
+
+/** AIR's terminal subagent states in the list's words: a cancel and a lost child are both a stop. */
+function subagentState(state: string): AgentTaskState {
+  return state === 'completed' ? 'completed' : state === 'failed' ? 'failed' : 'stopped';
+}
+
+/**
+ * A child-session announcement or end folded into the list of the child's parent. A spawn whose prompt
+ * matches a running subagent call takes that row over (one subagent, one row); otherwise it starts a row
+ * of its own. A state update ends the child's row; one for a child the list does not hold is ignored.
+ */
+export function foldSubagent(
+  tasks: readonly AgentTask[],
+  update: SubagentUpdate,
+  now: () => string,
+): readonly AgentTask[] {
+  const child = update.subagentSessionId;
+  const known = tasks.find((task) => task.childSessionId === child);
+  if (update.sessionUpdate === 'subagent_state_update') {
+    if (!known || isTaskOver(known.state)) return tasks;
+    return bounded(replace(tasks, known.id, (task) => ended(task, subagentState(update.state), now)));
+  }
+  if (known) {
+    if (!isTaskOver(known.state)) return tasks;
+    // A new generation of a child the list saw end: it runs again.
+    return replace(tasks, known.id, (task) => ({ ...task, state: 'running', endedAt: null }));
+  }
+  const call =
+    update.prompt === null
+      ? undefined
+      : tasks.find(
+          (task) =>
+            fromCall(task) &&
+            !isTaskOver(task.state) &&
+            task.childSessionId === undefined &&
+            task.prompt === update.prompt,
+        );
+  if (call) return replace(tasks, call.id, (task) => ({ ...task, childSessionId: child }));
+  const lastStep = update.task !== null && update.task !== update.name ? update.task : null;
+  return bounded([
+    ...tasks,
+    {
+      id: childId(child),
+      kind: 'subagent',
+      title: update.name,
+      lastStep,
+      state: 'running',
+      startedAt: now(),
+      endedAt: null,
+      childSessionId: child,
+      ...(update.prompt !== null ? { prompt: update.prompt } : {}),
+    },
+  ]);
+}
+
+/** A child session's latest step (the title of the tool call it is on) on its row. */
+export function foldChildStep(
+  tasks: readonly AgentTask[],
+  childSessionId: string,
+  step: string,
+): readonly AgentTask[] {
+  const known = tasks.find((task) => task.childSessionId === childSessionId);
+  if (!known || isTaskOver(known.state) || known.lastStep === step) return tasks;
+  return replace(tasks, known.id, (task) => ({ ...task, lastStep: step }));
+}
+
+/**
+ * The end of a prompt turn: the subagent rows that came from the turn's own tool calls are stopped
+ * (their calls belong to the turn, and an unanswered one would spin for ever). A subagent announced as
+ * a child session is not: a background one runs on after the turn, and its own state update ends it.
+ */
+export function endTurn(tasks: readonly AgentTask[], now: () => string): readonly AgentTask[] {
+  if (!tasks.some((task) => !isTaskOver(task.state) && fromCall(task))) return tasks;
+  return bounded(
+    tasks.map((task) => (!isTaskOver(task.state) && fromCall(task) ? ended(task, 'stopped', now) : task)),
+  );
+}
+
+/** Whether anything in the list still runs. */
+export function hasRunningTask(tasks: readonly AgentTask[]): boolean {
+  return tasks.some((task) => !isTaskOver(task.state));
 }
 
 /**

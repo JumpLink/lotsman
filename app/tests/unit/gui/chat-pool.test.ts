@@ -20,6 +20,7 @@ const idle: ChatFacts = {
   draft: false,
   started: false,
   unseenFailure: false,
+  tasks: false,
 };
 
 function chat(name: string, facts: Partial<ChatFacts> = {}, turn: string | null = null): FakeChat {
@@ -57,6 +58,11 @@ export default async () => {
       expect(retires({ ...idle, sessionId: 'a', running: true }, false)).toBe(false);
       expect(retires({ ...idle, sessionId: 'a', waiting: true }, false)).toBe(false);
       expect(retires({ ...idle, sessionId: 'a', queued: 1 }, false)).toBe(false);
+    });
+    await it('keeps a hidden chat whose background subagent or job still runs (ADR 0016)', async () => {
+      // The turn answered, the subagent works on and may still ask: retiring would end its agent.
+      expect(retires({ ...idle, sessionId: 'a', tasks: true }, false)).toBe(false);
+      expect(pool(chat('a', { sessionId: 'A', tasks: true })).retirable()).toStrictEqual([]);
     });
     await it('keeps a new chat with a draft, retires one without', async () => {
       expect(retires({ ...idle, started: true, draft: true }, false)).toBe(false);

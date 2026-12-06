@@ -11,6 +11,7 @@ import opencodeShape from './unit/acp/opencode-shape.test.ts';
 import configOptions from './unit/acp/config-options.test.ts';
 import transport from './unit/acp/transport.test.ts';
 import air from './unit/acp/air.test.ts';
+import receivedCalls from './unit/acp/received-calls.test.ts';
 
 import sessionModel from './unit/session/model.test.ts';
 import sessionStore from './unit/session/store.test.ts';
@@ -124,6 +125,7 @@ run({
   configOptions,
   transport,
   air,
+  receivedCalls,
   sessionModel,
   sessionStore,
   auth,

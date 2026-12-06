@@ -59,6 +59,8 @@ export interface OpenAgentOptions {
   onSpawn?: (close: () => void) => void;
   /** See `AcpClientOptions.concurrentPermissions`: for a gate that shows every question at once. */
   concurrentPermissions?: boolean;
+  /** See `AcpClientOptions.airExtensions`: for a caller that maps subagent child sessions (ADR 0016). */
+  airExtensions?: boolean;
 }
 
 /**
@@ -81,6 +83,7 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
     transport,
     gate: options.gate,
     ...(options.concurrentPermissions ? { concurrentPermissions: true } : {}),
+    ...(options.airExtensions ? { airExtensions: true } : {}),
   });
   let ended = false;
   const waiting = new Set<() => void>();
