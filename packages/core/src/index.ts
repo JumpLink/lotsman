@@ -668,6 +668,8 @@ export {
 } from './messenger/requests.ts';
 export { McpToolError, connectMcp, type McpToolInfo, type McpTools } from './messenger/mcp-client.ts';
 export { McpLink } from './messenger/link.ts';
+export { connectMcpServer } from './mcp/connect-server.ts';
+export { describeSessionServers, type McpServerTools } from './mcp/session-info.ts';
 export {
   DEFAULT_CAPABILITIES_TOOL,
   FALLBACK_WAIT_S,

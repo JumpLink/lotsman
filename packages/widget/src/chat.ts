@@ -122,6 +122,7 @@ import { VoiceDialogs } from './voice-dialogs.ts';
 import { createOnboardingPage, type OnboardingPage } from './onboarding-page.ts';
 import { PermissionCards } from './permission-card.ts';
 import { createProviderSettingsPage } from './provider-settings.ts';
+import { SessionInfoPage } from './session-info-view.ts';
 import type { ToolPresenter } from './tool-line.ts';
 import { TranscriptView } from './transcript-view.ts';
 import Template from './chat.blp';
@@ -444,6 +445,10 @@ export class LotsmanChat extends Adw.Bin {
   /** The modal a failure earns. Only ever raised from `#onSnapshot`; `failure.ts` decides what it says. */
   readonly #failures: FailureDialog;
   readonly #login = new LoginDialog();
+  /** The Session info page from the most recent `sessionInfoPage()` call — what
+   * `openSessionInfoServer` (`LOTSMAN_APP_SESSION_INFO_SERVER`) acts on, since `extraPages` builds a
+   * fresh one every time the preferences dialog opens. */
+  #sessionInfo: SessionInfoPage | null = null;
   #providerOnboarding: boolean;
   #connection: ConnectionFacts = { kind: 'unknown' };
   #onboardingDismissed = false;
@@ -1261,6 +1266,26 @@ export class LotsmanChat extends Adw.Bin {
     const dialog = new Adw.PreferencesDialog({ title: _('Providers') });
     dialog.add(this.providerSettingsPage());
     dialog.present(this);
+  }
+
+  // ─── session info ───────────────────────────────────────────────────────────────────────────
+
+  /**
+   * A new "Session info" page for a host's own `Adw.PreferencesDialog`: this conversation's MCP
+   * servers and, once connected, the tools each one offers (`session-info-view.ts`).
+   *
+   * Built fresh every call, the same as `providerSettingsPage()` — the page connects to the
+   * servers only once it is shown, so one nobody opens never reaches a server at all.
+   */
+  sessionInfoPage(): Adw.PreferencesPage {
+    const page = new SessionInfoPage(this.#agent.activeMcpServers);
+    this.#sessionInfo = page;
+    return page.page;
+  }
+
+  /** Open one server's tools in Session info without a pointer — `LOTSMAN_APP_SESSION_INFO_SERVER`. */
+  openSessionInfoServer(name: string): boolean {
+    return this.#sessionInfo?.openServer(name) ?? false;
   }
 
   /** Open one page of the composer's menu without a pointer — `LOTSMAN_APP_MENU`. */

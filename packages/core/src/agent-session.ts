@@ -1123,6 +1123,14 @@ export class AgentSession {
     return activeMcpServers(this.#mcpServers ?? [], off);
   }
 
+  /**
+   * The servers the conversation on screen actually runs with — the full `McpServer` objects, not
+   * just their names (`mcpToggles`). What a "what does this session have" view connects to.
+   */
+  get activeMcpServers(): McpServer[] {
+    return this.#activeMcp(this.#session?.id ?? null);
+  }
+
   /** The toggles for the conversation on screen. */
   get mcpToggles(): McpTogglesView {
     const servers = this.#mcpServers ?? [];

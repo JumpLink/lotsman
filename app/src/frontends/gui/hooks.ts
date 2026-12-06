@@ -218,11 +218,18 @@ export interface LotsmanHooks extends FrameworkHooks {
   preferencesAgent?: string;
 
   /**
-   * `LOTSMAN_APP_PREFERENCES_PAGE` — open the dialog on a page by name (`agent`, `providers`). The view
-   * switcher is the devtools plane's blind spot as well, and `providers` starts the page's own server, so
-   * a screenshot of it shows the real provider list.
+   * `LOTSMAN_APP_PREFERENCES_PAGE` — open the dialog on a page by name (`agent`, `providers`,
+   * `session-info`). The view switcher is the devtools plane's blind spot as well, and `providers` and
+   * `session-info` each start their own connection, so a screenshot of either shows the real answer.
    */
   preferencesPage?: string;
+
+  /**
+   * `LOTSMAN_APP_SESSION_INFO_SERVER` — open one server's tools on the Session info page, by name.
+   * Implies `session-info` for `LOTSMAN_APP_PREFERENCES_PAGE` when that is unset. A row that is
+   * still connecting, or has no tools, cannot be opened — see `window.ts`'s poll.
+   */
+  sessionInfoServer?: string;
 
   /**
    * `LOTSMAN_APP_LOGIN` — open the login dialog the way the auth dialog's "Log in…" button does. A flag. It
@@ -369,6 +376,7 @@ export function readHooks(env: Record<string, string | undefined> = process.env)
     preferences: hookFlag(env, 'PREFERENCES'),
     preferencesAgent: hookValue(env, 'PREFERENCES_AGENT'),
     preferencesPage: hookValue(env, 'PREFERENCES_PAGE'),
+    sessionInfoServer: hookValue(env, 'SESSION_INFO_SERVER'),
     login: hookFlag(env, 'LOGIN'),
     onboarding: hookFlag(env, 'ONBOARDING'),
     newChat: hookFlag(env, 'NEW_CHAT'),

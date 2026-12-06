@@ -20,6 +20,7 @@ import composerMenu from './unit/core/composer-menu.test.ts';
 import configCache from './unit/core/config-cache.test.ts';
 import configRow from './unit/core/config-row.test.ts';
 import mcpToggles from './unit/core/mcp-toggles.test.ts';
+import sessionInfo from './unit/core/session-info.test.ts';
 import failure from './unit/core/failure.test.ts';
 import freeModels from './unit/core/free-models.test.ts';
 import modelPolicy from './unit/core/model-policy.test.ts';
@@ -93,6 +94,7 @@ import modelPolicyHook from './unit/gui/model-policy-hook.test.ts';
 import speechHook from './unit/gui/speech-hook.test.ts';
 import speechEngine from './unit/gui/speech-engine.test.ts';
 import toolLine from './unit/gui/tool-line.test.ts';
+import sessionInfoLine from './unit/gui/session-info-line.test.ts';
 
 import speakable from './unit/core/speakable.test.ts';
 import readAloud from './unit/core/read-aloud.test.ts';
@@ -161,6 +163,7 @@ run({
   hostTools,
   agentSession,
   mcpToggles,
+  sessionInfo,
   cwd,
   conversation,
   notices,
@@ -196,6 +199,7 @@ run({
   speechHook,
   speechEngine,
   toolLine,
+  sessionInfoLine,
   speakable,
   readAloud,
   voiceSetup,

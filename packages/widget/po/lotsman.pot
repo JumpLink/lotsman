@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-06 09:06+0100\n"
+"POT-Creation-Date: 2026-12-06 14:31+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -256,15 +256,15 @@ msgid ""
 "it to try things out."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:178
+#: packages/core/src/hands-free.ts:180
 msgid "The voice policy allows only engines on this machine."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:211
+#: packages/core/src/hands-free.ts:215
 msgid "No speech model."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:370
+#: packages/core/src/hands-free.ts:374
 msgid "Mmh…"
 msgstr ""
 
@@ -751,33 +751,33 @@ msgstr ""
 msgid "Agent"
 msgstr ""
 
-#: packages/widget/src/chat.ts:848 packages/widget/src/chat.ts:870
+#: packages/widget/src/chat.ts:853 packages/widget/src/chat.ts:875
 msgid "Working in {path}"
 msgstr ""
 
-#: packages/widget/src/chat.ts:857
+#: packages/widget/src/chat.ts:862
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:889
+#: packages/widget/src/chat.ts:894
 msgid "Agent for this chat"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1261
+#: packages/widget/src/chat.ts:1266
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1426
+#: packages/widget/src/chat.ts:1451
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1514
+#: packages/widget/src/chat.ts:1539
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1573
+#: packages/widget/src/chat.ts:1598
 msgid "Tap to start a conversation."
 msgstr ""
 
@@ -1163,6 +1163,36 @@ msgstr ""
 
 #: packages/widget/src/provider-settings.ts:402
 msgid "Saved."
+msgstr ""
+
+#: packages/widget/src/session-info-line.ts:21
+msgid "Connecting…"
+msgstr ""
+
+#: packages/widget/src/session-info-line.ts:26
+msgid "No tools"
+msgstr ""
+
+#: packages/widget/src/session-info-line.ts:30
+msgid "{n} tool"
+msgid_plural "{n} tools"
+msgstr[0] ""
+msgstr[1] ""
+
+#: packages/widget/src/session-info-view.ts:39
+msgid "Session info"
+msgstr ""
+
+#: packages/widget/src/session-info-view.ts:43
+msgid "MCP servers"
+msgstr ""
+
+#: packages/widget/src/session-info-view.ts:46
+msgid "This conversation has no MCP servers."
+msgstr ""
+
+#: packages/widget/src/session-info-view.ts:47
+msgid "The tools each server offers, read from the server itself."
 msgstr ""
 
 #: packages/widget/src/tool-line.ts:29
