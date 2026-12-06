@@ -53,6 +53,8 @@ const NAMES = [
   'edit-find-symbolic',
   'network-workgroup-symbolic',
   'system-run-symbolic',
+  // task-strip.ts — a paused task, when no spinner turns.
+  'media-playback-pause-symbolic',
   // window.blp — the no-agent page's copy button.
   'edit-copy-symbolic',
 ];

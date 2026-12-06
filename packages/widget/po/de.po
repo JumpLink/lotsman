@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-06 21:03+0100\n"
+"POT-Creation-Date: 2026-12-06 21:05+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -624,7 +624,7 @@ msgstr "Diktat läuft. Loslassen zum Umwandeln."
 msgid "Keep holding to dictate, let go to start a conversation."
 msgstr "Halten zum Diktieren, loslassen für ein Gespräch."
 
-#: packages/core/src/mic-view.ts:67 packages/widget/src/composer.ts:58
+#: packages/core/src/mic-view.ts:67 packages/widget/src/composer.ts:59
 msgid "Speak"
 msgstr "Sprechen"
 
@@ -873,67 +873,67 @@ msgstr "Arbeitsordner für diesen Chat wählen"
 msgid "Agent"
 msgstr "Agent"
 
-#: packages/widget/src/chat.ts:848 packages/widget/src/chat.ts:870
+#: packages/widget/src/chat.ts:851 packages/widget/src/chat.ts:873
 msgid "Working in {path}"
 msgstr "Arbeitet in {path}"
 
-#: packages/widget/src/chat.ts:857
+#: packages/widget/src/chat.ts:860
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:889
+#: packages/widget/src/chat.ts:892
 msgid "Agent for this chat"
 msgstr "Agent für diesen Chat"
 
-#: packages/widget/src/chat.ts:1261
+#: packages/widget/src/chat.ts:1264
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1447
+#: packages/widget/src/chat.ts:1450
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:1536
+#: packages/widget/src/chat.ts:1539
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
 "Stimme."
 
-#: packages/widget/src/chat.ts:1594
+#: packages/widget/src/chat.ts:1597
 msgid "Tap to start a conversation."
 msgstr "Tippen, um ein Gespräch zu beginnen."
 
-#: packages/widget/src/composer.ts:59
+#: packages/widget/src/composer.ts:60
 msgid "Send"
 msgstr "Senden"
 
-#: packages/widget/src/composer.ts:60
+#: packages/widget/src/composer.ts:61
 msgid "Stop"
 msgstr "Stopp"
 
-#: packages/widget/src/composer.ts:61
+#: packages/widget/src/composer.ts:62
 msgid "Conversation"
 msgstr "Gespräch"
 
-#: packages/widget/src/composer.ts:62
+#: packages/widget/src/composer.ts:63
 msgid "Read the agent's answers aloud."
 msgstr "Die Antworten des Agenten vorlesen."
 
-#: packages/widget/src/composer.ts:63
+#: packages/widget/src/composer.ts:64
 msgid "Ask the agent…"
 msgstr "Den Agenten fragen…"
 
-#: packages/widget/src/composer.ts:282 packages/widget/src/composer.ts:285
+#: packages/widget/src/composer.ts:292 packages/widget/src/composer.ts:295
 msgid "Remove this message from the queue"
 msgstr "Diese Nachricht aus der Warteschlange entfernen"
 
-#: packages/widget/src/composer.ts:294
+#: packages/widget/src/composer.ts:304
 msgid "Clear the queue"
 msgstr "Warteschlange leeren"
 
-#: packages/widget/src/composer.ts:379 packages/widget/src/composer.ts:382
+#: packages/widget/src/composer.ts:389 packages/widget/src/composer.ts:392
 msgid "End the conversation"
 msgstr "Gespräch beenden"
 
@@ -1295,6 +1295,14 @@ msgstr "Verwenden"
 #: packages/widget/src/provider-settings.ts:402
 msgid "Saved."
 msgstr "Gespeichert."
+
+#: packages/widget/src/task-strip.ts:78
+msgid "{title}: {state}"
+msgstr "{title}: {state}"
+
+#: packages/widget/src/task-strip.ts:79
+msgid "{title}: {state}, {step}"
+msgstr "{title}: {state}, {step}"
 
 #: packages/widget/src/tool-line.ts:29
 msgid "Pending"

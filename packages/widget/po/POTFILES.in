@@ -130,6 +130,7 @@ packages/widget/src/permission-body.blp
 packages/widget/src/permission-card.ts
 packages/widget/src/permission-dialog.ts
 packages/widget/src/provider-settings.ts
+packages/widget/src/task-strip.ts
 packages/widget/src/tool-line.ts
 packages/widget/src/transcript-view.ts
 packages/widget/src/types/blp.d.ts
