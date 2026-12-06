@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-05 21:21+0100\n"
+"POT-Creation-Date: 2026-12-06 00:10+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -65,28 +65,40 @@ msgstr ""
 msgid "from task {task}"
 msgstr ""
 
-#: app/src/core/question-actions.ts:52
+#: app/src/core/question-actions.ts:53
 msgid "Allow once"
 msgstr ""
 
-#: app/src/core/question-actions.ts:52
+#: app/src/core/question-actions.ts:53
 msgid "Decline"
 msgstr ""
 
-#: app/src/core/question-actions.ts:53
+#: app/src/core/question-actions.ts:54
 msgid "Done"
 msgstr ""
 
-#: app/src/core/question-actions.ts:54
+#: app/src/core/question-actions.ts:55
 msgid "Yes"
 msgstr ""
 
-#: app/src/core/question-actions.ts:54
+#: app/src/core/question-actions.ts:55
 msgid "No"
 msgstr ""
 
-#: app/src/core/question-actions.ts:68
+#: app/src/core/question-actions.ts:69
 msgid "Answer…"
+msgstr ""
+
+#: app/src/core/self-control.ts:168
+msgid "Restart Lotsman. The conversation continues afterwards."
+msgstr ""
+
+#: app/src/core/self-control.ts:169
+msgid "Version now"
+msgstr ""
+
+#: app/src/core/self-control.ts:195
+msgid "A screenshot of the Lotsman window."
 msgstr ""
 
 #: app/src/core/session-groups.ts:44
@@ -547,7 +559,7 @@ msgstr ""
 msgid "cancelled."
 msgstr ""
 
-#: app/src/frontends/cli/mcp.ts:26
+#: app/src/frontends/cli/mcp.ts:28
 msgid "serve Lotsman's tools to an agent over MCP (stdio)"
 msgstr ""
 
@@ -991,7 +1003,7 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:243
+#: app/src/frontends/gui/main.ts:247
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-05 21:21+0100\n"
+"POT-Creation-Date: 2026-12-06 00:10+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -65,29 +65,41 @@ msgstr ""
 msgid "from task {task}"
 msgstr "aus Aufgabe {task}"
 
-#: app/src/core/question-actions.ts:52
+#: app/src/core/question-actions.ts:53
 msgid "Allow once"
 msgstr "Einmal erlauben"
 
-#: app/src/core/question-actions.ts:52
+#: app/src/core/question-actions.ts:53
 msgid "Decline"
 msgstr "Ablehnen"
 
-#: app/src/core/question-actions.ts:53
+#: app/src/core/question-actions.ts:54
 msgid "Done"
 msgstr "Erledigt"
 
-#: app/src/core/question-actions.ts:54
+#: app/src/core/question-actions.ts:55
 msgid "Yes"
 msgstr "Ja"
 
-#: app/src/core/question-actions.ts:54
+#: app/src/core/question-actions.ts:55
 msgid "No"
 msgstr "Nein"
 
-#: app/src/core/question-actions.ts:68
+#: app/src/core/question-actions.ts:69
 msgid "Answer…"
 msgstr "Antworten…"
+
+#: app/src/core/self-control.ts:168
+msgid "Restart Lotsman. The conversation continues afterwards."
+msgstr "Lotsman neu starten. Das Gespräch geht danach weiter."
+
+#: app/src/core/self-control.ts:169
+msgid "Version now"
+msgstr "Aktuelle Version"
+
+#: app/src/core/self-control.ts:195
+msgid "A screenshot of the Lotsman window."
+msgstr "Ein Bildschirmfoto des Lotsman-Fensters."
 
 #: app/src/core/session-groups.ts:44
 msgid "Today"
@@ -605,7 +617,7 @@ msgstr "beim Login ist die Zeit abgelaufen — starte ihn erneut."
 msgid "cancelled."
 msgstr "abgebrochen."
 
-#: app/src/frontends/cli/mcp.ts:26
+#: app/src/frontends/cli/mcp.ts:28
 msgid "serve Lotsman's tools to an agent over MCP (stdio)"
 msgstr "Lotsmans Werkzeuge einem Agenten über MCP (stdio) anbieten"
 
@@ -1077,7 +1089,7 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:243
+#: app/src/frontends/gui/main.ts:247
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "

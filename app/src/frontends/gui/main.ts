@@ -83,6 +83,7 @@ import { fileConfigCache } from '../../core/config-cache.ts';
 import { configCacheFile, listenPaths } from '../../core/paths.ts';
 import { runRequestHost } from './run-requests.ts';
 import { APP_ID, APP_NAME, APP_VERSION } from './constants.ts';
+import { selfControlHost } from './self-control-host.ts';
 
 // Pin GTK 4 before libadwaita pulls it in; keep the import referenced. Without this the import looks
 // unused to the linter, and the version pin it documents is the thing that actually matters when
@@ -222,6 +223,9 @@ const mcpServers = mcpServersFor(
 // Where an agent's `lotsman_run` lands: the window asks the person, then runs the task (run-requests.ts).
 const runRequests = runRequestHost(listenPaths(), { argv: process.argv, execPath: process.execPath });
 
+// Where an agent's `lotsman_screenshot` / `lotsman_restart` land, and the restart this copy resumes from.
+const selfControl = selfControlHost(listenPaths());
+
 const hold = holdGesture();
 const listen = listenSwitch();
 
@@ -316,6 +320,7 @@ const status = await runAdwaitaApp({
       listen,
       ...(mcpServers.length > 0 ? { mcpServers } : {}),
       ...(runRequests ? { runRequests } : {}),
+      selfControl,
       // **Only when no agent is pinned.** `LOTSMAN_APP_AGENT` means "this agent, for everything in this window"
       // — a fixture record naming `opencode` must be answered by the stand-in, not start a real one.
       // **`LOTSMAN_APP_AGENT_CHOICES` is the one case a pinned stand-in resolves recorded agents**, and it

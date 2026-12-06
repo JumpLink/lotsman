@@ -16,6 +16,7 @@
 import type { ChatCommands, ToolDefinition } from '@lotsman/core';
 
 import type { ListenPaths } from '../../core/paths.ts';
+import type { ControlInbox, WaitOptions } from '../../core/control-inbox.ts';
 import { runInbox, type RunInbox } from '../../core/run-inbox.ts';
 import { readSkill } from '../../core/skills.ts';
 import { confirmedRunFromText, runAction, statusView, tasksView, type Confirm } from './task-commands.ts';
@@ -26,11 +27,15 @@ const NO_ARGUMENTS = { type: 'object', properties: {}, additionalProperties: fal
 export const TOOL_STATUS = 'lotsman_status';
 export const TOOL_TASKS = 'lotsman_tasks';
 export const TOOL_RUN = 'lotsman_run';
+export const TOOL_SCREENSHOT = 'lotsman_screenshot';
+export const TOOL_RESTART = 'lotsman_restart';
 
 /** The tools. Two read; `lotsman_run` only proposes — nothing here runs a task, sends a message or changes a file. */
 export function lotsmanTools(
   listen: ListenPaths,
   inbox: RunInbox = runInbox(listen.stateDir),
+  control: ControlInbox | null = null,
+  wait: WaitOptions = {},
 ): readonly ToolDefinition[] {
   return [
     {
@@ -100,6 +105,55 @@ export function lotsmanTools(
             `Pending: the person has been asked to confirm running "${task}". Nothing has run yet, and ` +
             'it runs only if they say yes. Do not call this again.',
           data: { status: 'pending', id, task, params },
+        };
+      },
+    },
+    ...(control ? selfControlTools(control, wait) : []),
+  ];
+}
+
+/**
+ * The two tools that act on Lotsman itself (ADR 0014). **There is no tool here that presses a key, runs
+ * an action or touches a widget, and none may be added**: the window the agent is talking through also
+ * shows that agent's permission prompts, so such a tool would let the agent approve its own requests.
+ * A screenshot only reads; a restart only files a request that the window decides about (the default
+ * build asks the person, a development build does not — the window knows its profile, this child does not).
+ */
+export function selfControlTools(control: ControlInbox, wait: WaitOptions = {}): readonly ToolDefinition[] {
+  return [
+    {
+      name: TOOL_SCREENSHOT,
+      description:
+        "A PNG screenshot of Lotsman's own main window, as it looks right now: the conversation, the " +
+        'sidebar, any card or dialog the person has to answer. Use it to see what you changed in ' +
+        "Lotsman's interface, or what the person is looking at. Read-only: it changes nothing and cannot " +
+        'press anything. Fails when no Lotsman window is open.',
+      inputSchema: NO_ARGUMENTS,
+      run: async () => {
+        const id = control.submit('screenshot');
+        const answer = await control.wait(id, wait);
+        if (!answer) throw new Error('No Lotsman window answered: it is not open, or it is busy.');
+        if (!answer.ok || !answer.png) throw new Error(answer.text);
+        return { text: answer.text, image: { data: answer.png, mimeType: 'image/png' } };
+      },
+    },
+    {
+      name: TOOL_RESTART,
+      description:
+        'Restart Lotsman itself, for example after you rebuilt it. Lotsman saves its state, quits and ' +
+        'starts again; the agent process you run in ends with it, then starts again and reattaches this ' +
+        'same conversation, and you get one automatic message "Lotsman restarted, version …". In the ' +
+        'normal app the person is asked first and the restart happens only after a yes; in a development ' +
+        'build it happens at once. The answer is "requested" — do not call it again, and expect your ' +
+        'process to end shortly after.',
+      inputSchema: NO_ARGUMENTS,
+      run: () => {
+        const id = control.submit('restart');
+        return {
+          text:
+            'Requested: Lotsman will restart (after the person confirms, in the normal app). This ' +
+            'conversation resumes afterwards with a message from Lotsman. Do not call this again.',
+          data: { status: 'requested', id },
         };
       },
     },
