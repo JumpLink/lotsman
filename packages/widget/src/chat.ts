@@ -1507,12 +1507,12 @@ export class LotsmanChat extends Adw.Bin {
       handsFree.toggle();
       return;
     }
-    // **A conversation answers with a voice, so the voice must exist before it starts.** A missing one
-    // shows the download dialog once; declined or unavailable, the conversation still runs, in text,
-    // and says so rather than staying mute without a word.
+    // **The mode reacts to the tap at once; the voice is confirmed after.** Gating the toggle on
+    // `ensure()` made the button wait on the availability check before showing anything. A missing
+    // voice still answers in text — the notice below, once, never holds up the mic's own feedback.
+    handsFree.toggle();
     void this.#voice.ensure().then((ready) => {
       if (!ready) this.#onNotice(_('The answers will not be spoken: there is no voice on this computer.'));
-      handsFree.toggle();
     });
   }
 
