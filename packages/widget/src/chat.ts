@@ -1098,9 +1098,10 @@ export class LotsmanChat extends Adw.Bin {
    * `open()`, which would replace the transcript on screen with the (empty) stored copy.
    */
   #onConversation(record: SessionRecord, current: boolean): void {
+    // Before the host is told, so a host that reads `openSessionId` for its list sees this session.
+    if (current) this.#openRecord = record;
     this.#hostConversation?.(record, current);
     if (!current) return;
-    this.#openRecord = record;
     this.#lastCwd = record.cwd;
     this.#waitingCwd = null;
     this.#onFolderUsed?.(record.cwd);
@@ -1743,6 +1744,14 @@ export class LotsmanChat extends Adw.Bin {
     this.#dictation?.cancel();
     this.#handsFree?.stop('cancelled');
     this.#clearHint();
+  }
+
+  /**
+   * A failure this chat held back while hidden: it is shown on `setForeground(true)`, so a host must
+   * not drop the chat before then.
+   */
+  get failureUnseen(): boolean {
+    return this.#background && failureToShow(this.#agent.snapshot.attachment, this.#shownFailure) !== null;
   }
 
   /** Messages queued behind the running turn. */
