@@ -25,6 +25,7 @@ import {
   withDesktopMode,
   withLastCwd,
   withPermissionMode,
+  withReadAloud,
 } from '../../../src/core/settings.ts';
 
 async function withTempDir(run: (dir: string) => Promise<void> | void): Promise<void> {
@@ -135,6 +136,32 @@ export default async () => {
       expect(parsed.settings.permissionMode).toBe('auto');
       expect('problem' in parseSettings('{"version":1,"permissionMode":"bypass"}')).toBe(true);
       expect(withPermissionMode(parsed.settings, 'manual').permissionMode).toBe('manual');
+    });
+  });
+
+  await describe('conversation timings', async () => {
+    await it('reads the idle seconds (0 = never) and the end-of-turn ms', async () => {
+      const parsed = parseSettings(
+        '{"version":1,"conversationIdleSeconds":0,"conversationEndOfTurnMs":1500}',
+      );
+      if (!('settings' in parsed)) throw new Error('rejected');
+      expect(parsed.settings.conversationIdleSeconds).toBe(0);
+      expect(parsed.settings.conversationEndOfTurnMs).toBe(1500);
+    });
+
+    await it('rejects a negative or non-numeric value', async () => {
+      expect('problem' in parseSettings('{"version":1,"conversationIdleSeconds":-1}')).toBe(true);
+      expect('problem' in parseSettings('{"version":1,"conversationEndOfTurnMs":"x"}')).toBe(true);
+    });
+  });
+
+  await describe('readAloud', async () => {
+    await it('is remembered as a boolean and nothing else', async () => {
+      const parsed = parseSettings('{"version":1,"readAloud":true}');
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(parsed.settings.readAloud).toBe(true);
+      expect(withReadAloud(parsed.settings, false).readAloud).toBe(false);
+      expect('problem' in parseSettings('{"version":1,"readAloud":"yes"}')).toBe(true);
     });
   });
 

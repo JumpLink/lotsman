@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-04 21:29+0100\n"
+"POT-Creation-Date: 2026-12-05 21:21+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -149,11 +149,12 @@ msgstr ""
 msgid "Listening… release to transcribe, Esc cancels."
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:41
+#: packages/core/src/dictation-view.ts:41 packages/core/src/mic-view.ts:57
 msgid "Transcribing…"
 msgstr ""
 
 #: packages/core/src/dictation-view.ts:49
+#: packages/core/src/hands-free-view.ts:25 packages/core/src/mic-view.ts:88
 msgid "Downloading the speech model…"
 msgstr ""
 
@@ -253,6 +254,34 @@ msgid ""
 "Free model: providers of free models may store what you send and train on "
 "it. Not suitable for confidential data such as tax or client records — use "
 "it to try things out."
+msgstr ""
+
+#: packages/core/src/hands-free.ts:367
+msgid "Mmh…"
+msgstr ""
+
+#: packages/core/src/hands-free-view.ts:22
+msgid "Tap to stop the conversation."
+msgstr ""
+
+#: packages/core/src/hands-free-view.ts:31
+msgid "Listening… speak, I send when you stop."
+msgstr ""
+
+#: packages/core/src/hands-free-view.ts:37
+msgid "Tap to interrupt and speak."
+msgstr ""
+
+#: packages/core/src/hands-free-view.ts:38 packages/core/src/mic-view.ts:90
+msgid "Speaking…"
+msgstr ""
+
+#: packages/core/src/hands-free-view.ts:45
+msgid "Conversation failed: {message}"
+msgstr ""
+
+#: packages/core/src/hands-free-view.ts:49
+msgid "Conversation ended after silence."
 msgstr ""
 
 #: packages/core/src/host-tools.ts:156
@@ -461,6 +490,42 @@ msgstr ""
 msgid "{id} needs \"done\"{orCode}."
 msgstr ""
 
+#: packages/core/src/mic-view.ts:39
+msgid "Conversation: listening. Tap to stop."
+msgstr ""
+
+#: packages/core/src/mic-view.ts:44
+msgid "Conversation: speaking. Tap to interrupt."
+msgstr ""
+
+#: packages/core/src/mic-view.ts:47
+msgid "Conversation: preparing. Tap to stop."
+msgstr ""
+
+#: packages/core/src/mic-view.ts:54
+msgid "Dictating. Release to transcribe."
+msgstr ""
+
+#: packages/core/src/mic-view.ts:65
+msgid "Keep holding to dictate, let go to start a conversation."
+msgstr ""
+
+#: packages/core/src/mic-view.ts:67 packages/widget/src/composer.ts:57
+msgid "Speak"
+msgstr ""
+
+#: packages/core/src/mic-view.ts:96
+msgid "About to stop listening"
+msgstr ""
+
+#: packages/core/src/mic-view.ts:101
+msgid "Thinking… you can keep talking."
+msgstr ""
+
+#: packages/core/src/mic-view.ts:102
+msgid "Listening…"
+msgstr ""
+
 #: packages/core/src/model-policy.ts:211
 msgid ""
 "This model is not allowed here. Pick another one from the model list, then "
@@ -602,6 +667,46 @@ msgid_plural "{n} thoughts"
 msgstr[0] ""
 msgstr[1] ""
 
+#: packages/core/src/voice-setup.ts:46
+msgid "Download the voice?"
+msgstr ""
+
+#: packages/core/src/voice-setup.ts:50
+msgid ""
+"Reading aloud needs a voice that runs on this computer. It is downloaded "
+"once ({size}) and nothing you read leaves the machine."
+msgstr ""
+
+#: packages/core/src/voice-setup.ts:55
+msgid ""
+"Reading aloud needs a voice that runs on this computer. It is downloaded "
+"once and nothing you read leaves the machine."
+msgstr ""
+
+#: packages/core/src/voice-setup.ts:57
+msgid "Download"
+msgstr ""
+
+#: packages/core/src/voice-setup.ts:58
+msgid "Not now"
+msgstr ""
+
+#: packages/core/src/voice-setup.ts:66
+msgid "{done} of {total}"
+msgstr ""
+
+#: packages/core/src/voice-setup.ts:75
+msgid "Downloading the voice…"
+msgstr ""
+
+#: packages/core/src/voice-setup.ts:77
+msgid "The voice could not be downloaded: {message}"
+msgstr ""
+
+#: packages/core/src/voice-setup.ts:81
+msgid "Reading aloud is not available here: {reason}"
+msgstr ""
+
 #: packages/widget/src/chat.blp:66
 msgid "New chat"
 msgstr ""
@@ -638,46 +743,66 @@ msgstr ""
 msgid "Agent"
 msgstr ""
 
-#: packages/widget/src/chat.ts:706 packages/widget/src/chat.ts:728
+#: packages/widget/src/chat.ts:848 packages/widget/src/chat.ts:870
 msgid "Working in {path}"
 msgstr ""
 
-#: packages/widget/src/chat.ts:715
+#: packages/widget/src/chat.ts:857
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:747
+#: packages/widget/src/chat.ts:889
 msgid "Agent for this chat"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1104
+#: packages/widget/src/chat.ts:1261
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/composer.ts:48
-msgid "Speak"
+#: packages/widget/src/chat.ts:1426
+msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/composer.ts:49
+#: packages/widget/src/chat.ts:1514
+msgid "The answers will not be spoken: there is no voice on this computer."
+msgstr ""
+
+#: packages/widget/src/chat.ts:1573
+msgid "Tap to start a conversation."
+msgstr ""
+
+#: packages/widget/src/composer.ts:58
 msgid "Send"
 msgstr ""
 
-#: packages/widget/src/composer.ts:50
+#: packages/widget/src/composer.ts:59
 msgid "Stop"
 msgstr ""
 
-#: packages/widget/src/composer.ts:51
+#: packages/widget/src/composer.ts:60
 msgid "Conversation"
 msgstr ""
 
-#: packages/widget/src/composer.ts:52
+#: packages/widget/src/composer.ts:61
 msgid "Read the agent's answers aloud."
 msgstr ""
 
-#: packages/widget/src/composer.ts:53
+#: packages/widget/src/composer.ts:62
 msgid "Ask the agent…"
+msgstr ""
+
+#: packages/widget/src/composer.ts:270 packages/widget/src/composer.ts:273
+msgid "Remove this message from the queue"
+msgstr ""
+
+#: packages/widget/src/composer.ts:282
+msgid "Clear the queue"
+msgstr ""
+
+#: packages/widget/src/composer.ts:367 packages/widget/src/composer.ts:370
+msgid "End the conversation"
 msgstr ""
 
 #: packages/widget/src/config-row.ts:189 packages/widget/src/config-row.ts:221
@@ -793,6 +918,7 @@ msgstr ""
 
 #: packages/widget/src/login-dialog.ts:205
 #: packages/widget/src/provider-settings.ts:127
+#: packages/widget/src/voice-dialogs.ts:70
 msgid "Cancel"
 msgstr ""
 

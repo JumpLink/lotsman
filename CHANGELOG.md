@@ -6,6 +6,16 @@ and also records changes that are not a release of their own.
 
 ## Unreleased
 
+### Added
+
+- **Read aloud** ([ADR 0010](docs/adr/0010-conversation-mode.md), stage 1): the Conversation toggle in the composer
+  row reads each finished sentence of an answer aloud. Off by default and remembered in `settings.json`
+  (`readAloud`). The first switch-on explains the one-time voice download and its size, shows a progress
+  that can be cancelled, and only then turns on. Without a usable engine the toggle is shown insensitive
+  with the reason. Inline code, file paths and URLs are skipped along with code blocks and tool output.
+  The app prefers `@gjsify/speech-synthesis` when it is installed and reports a voice; it loads lazily.
+- `LOTSMAN_APP_SPEECH_VOICE=download|unavailable` dev hook for the first-use dialog and the insensitive toggle.
+
 ### Changed
 
 - Bumped gjsify to 0.64.65.

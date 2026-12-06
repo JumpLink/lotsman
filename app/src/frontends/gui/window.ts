@@ -93,8 +93,8 @@ import {
   type RecordedResolution,
   type SkillTask,
 } from '@lotsman/core';
-import type { ConfigCache, HoldGesture, PermissionMode } from '@lotsman/core';
-import { LotsmanChat, type SpeechEngine } from '@lotsman/widget';
+import type { ConfigCache, HoldGesture, ListenSwitch, PermissionMode } from '@lotsman/core';
+import { LotsmanChat, type SpeechEngine, type VoiceSetup } from '@lotsman/widget';
 import {
   APP_NAME,
   COLLAPSE_WIDTH_PX,
@@ -238,10 +238,21 @@ export interface MainWindowOptions {
    * app ships no engine, and `main.ts` owns the choice. `LOTSMAN_APP_SPEECH` passes a silent one.
    */
   readonly speech?: SpeechEngine;
+  /** The voice's one-time download and the reason there is none, handed to the widget unchanged. */
+  readonly speechSetup?: VoiceSetup;
+  readonly speechUnavailable?: string;
+  /** The remembered toggle, and where a change is remembered. */
+  readonly readAloud?: boolean;
+  readonly onReadAloud?: (on: boolean) => void;
+  /** The conversation's two timings from settings.json (ADR 0010). */
+  readonly conversationIdleSeconds?: number;
+  readonly conversationEndOfTurnMs?: number;
   /** Push to talk's recogniser and microphone, handed to the widget unchanged. `main.ts` owns the choice. */
   readonly dictation?: AppDictation;
   /** The power-key hold (`app.hold`, `app.hold-cancel`): bound to this window's push to talk once it exists. */
   readonly hold?: HoldGesture;
+  /** `app.listen`: the one entry point to hands-free (mic tap, F8, later a hardware key). */
+  readonly listen?: ListenSwitch;
   /** The clock, injected so a screenshot run is the only place a real one is used. */
   readonly now?: () => string;
 }
@@ -396,7 +407,24 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
       ...(options.configCache ? { configCache: options.configCache } : {}),
       ...(options.speech ? { speech: options.speech } : {}),
+      ...(options.speechSetup ? { speechSetup: options.speechSetup } : {}),
+      ...(options.speechUnavailable ? { speechUnavailable: options.speechUnavailable } : {}),
+      ...(options.readAloud !== undefined ? { readAloud: options.readAloud } : {}),
+      ...(options.onReadAloud ? { onReadAloud: options.onReadAloud } : {}),
       ...(options.dictation ? { dictation: options.dictation } : {}),
+      ...(options.dictation?.conversation
+        ? {
+            conversation: {
+              engine: options.dictation.conversation,
+              ...(options.conversationIdleSeconds !== undefined
+                ? { silenceSeconds: options.conversationIdleSeconds }
+                : {}),
+              ...(options.conversationEndOfTurnMs !== undefined
+                ? { endOfTurnMs: options.conversationEndOfTurnMs }
+                : {}),
+            },
+          }
+        : {}),
       // lotsman's own window: the person's own servers are theirs to add (#17).
       allowCustomProviders: true,
       ...(options.noAgent ? { noAgent: options.noAgent } : {}),
@@ -428,6 +456,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       release: () => this.#chat.holdRelease(),
       cancel: () => this.#chat.holdCancel(),
     });
+    options.listen?.attach(() => this.#chat.toggleListening());
     this.#load(options.loadSessions);
     this.#applyDevHooks(options.hooks);
     this.#watchCloseRequest();
