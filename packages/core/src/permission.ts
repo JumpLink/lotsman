@@ -36,7 +36,7 @@
  * and the no-timeout rule are what keep that button honest — the word "Always" is on it, and nobody
  * answered anything, so it was never chosen.
  */
-import { _, fmt } from './i18n.ts';
+import { _, _n, fmt } from './i18n.ts';
 import type {
   PermissionOption,
   RequestPermissionRequest,
@@ -60,11 +60,27 @@ export type PermissionView = {
   /** The raw input as a *string*, or null when the agent did not report any. */
   rawInput: string | null;
   /**
+   * The file changes the call's `diff` content holds **and its raw input does not show**, so a request
+   * whose `rawInput` lost the file text (an AIR client's, ADR 0016) still shows what it would write.
+   * Absent when there is none, so a request whose raw input carries its change projects as before.
+   */
+  changes?: PermissionChange[];
+  /** The subagent that asks, when the request came from a child session of this chat (ADR 0016). */
+  subagent?: string;
+  /**
    * Every option the agent sent, never augmented and never filtered — in **lotsman's** order
    * (`orderOptions`), not the order the agent reported them, because that order is chosen by the agent
    * and the button row is not.
    */
   options: PermissionOption[];
+};
+
+/** One file change a request would make, from a `diff` content item. */
+export type PermissionChange = {
+  readonly path: string;
+  /** `null` for a new file. */
+  readonly oldText: string | null;
+  readonly newText: string;
 };
 
 /**
@@ -264,6 +280,7 @@ export function permissionView(request: RequestPermissionRequest): PermissionVie
       ? { toolCallId: cap(call.toolCallId, LIMITS.tool) }
       : {}),
     rawInput: rawInputOf(call?.rawInput),
+    ...changesOf(call?.content, call?.rawInput),
     // Every option the agent sent, in lotsman's order. The order is *not* the agent's because the
     // agent's order is not chosen with a person's hand in mind — see `orderOptions`.
     options: orderOptions(options),
@@ -419,6 +436,59 @@ function rawInputOf(raw: unknown): string | null {
     }
   }
   return String(raw);
+}
+
+/**
+ * The `diff` items of a call's content that its raw input does not already show, as `{ changes }`, or
+ * `{}` when there are none.
+ *
+ * **"Already shows" is an exact match of the text against a top-level string of the raw input.** A plain
+ * Edit request carries `old_string`/`new_string` and the same two texts in its diff, a Write its
+ * `content`; the dialog shows those in the raw input and nothing changes for them. An AIR request's raw
+ * input has lost them, and then the diff is the only place the change is.
+ */
+function changesOf(content: unknown, rawInput: unknown): { changes?: PermissionChange[] } {
+  const shown = new Set<string>();
+  if (typeof rawInput === 'object' && rawInput !== null && !Array.isArray(rawInput)) {
+    for (const value of Object.values(rawInput)) if (typeof value === 'string') shown.add(value);
+  }
+  const changes: PermissionChange[] = [];
+  for (const item of arrayOf(content)) {
+    if (typeof item !== 'object' || item === null) continue;
+    const { type, path, oldText, newText } = item as Record<string, unknown>;
+    if (type !== 'diff' || typeof path !== 'string' || path === '' || typeof newText !== 'string') continue;
+    const old = typeof oldText === 'string' ? oldText : null;
+    if (shown.has(newText) && (old === null || old === '' || shown.has(old))) continue;
+    changes.push({ path: cap(path, LIMITS.location), oldText: old, newText });
+  }
+  return changes.length > 0 ? { changes } : {};
+}
+
+/** How many lines of a change `changeText` prints before it says how many it left out. */
+const CHANGE_LINES = 200;
+
+/**
+ * One change as text for a person: the path, the old lines with `-`, the new ones with `+`. Not a
+ * computed diff: the agent sent the two texts, and both are shown as sent, capped so a large file cannot
+ * push a dialog's buttons out of reach.
+ */
+export function changeText(change: PermissionChange): string {
+  const lines = [`--- ${change.path}`];
+  if (change.oldText !== null && change.oldText !== '') {
+    for (const line of change.oldText.split('\n')) lines.push(`- ${line}`);
+  }
+  for (const line of change.newText.split('\n')) lines.push(`+ ${line}`);
+  if (lines.length <= CHANGE_LINES + 1) return lines.join('\n');
+  const left = lines.length - 1 - CHANGE_LINES;
+  return [
+    ...lines.slice(0, CHANGE_LINES + 1),
+    fmt(_n('… {count} more line', '… {count} more lines', left), { count: left }),
+  ].join('\n');
+}
+
+/** Every change of a view as one text, or `null` when it has none. */
+export function changesText(view: PermissionView): string | null {
+  return view.changes === undefined ? null : view.changes.map(changeText).join('\n\n');
 }
 
 /**

@@ -14,7 +14,7 @@ import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
 
-import { _, type PermissionQuestion } from '@lotsman/core';
+import { _, changesText, fmt, type PermissionQuestion } from '@lotsman/core';
 
 import { CSS } from './css.ts';
 import { shortenHome, toolIcon } from './tool-line.ts';
@@ -31,6 +31,9 @@ function text(label: string, cssClasses: readonly string[]): Gtk.Label {
   });
 }
 
+/** How many lines of a change a card shows before it cuts. */
+const CHANGE_PREVIEW_LINES = 12;
+
 /** What the card offers: allow once, allow always (this chat), decline. Missing kinds are simply absent. */
 export function buildPermissionCard(
   question: PermissionQuestion,
@@ -46,11 +49,32 @@ export function buildPermissionCard(
   head.append(new Gtk.Image({ iconName: toolIcon(view.kind), pixelSize: 16 }));
   head.append(text(view.tool, [CSS.toolTitle]));
   card.append(head);
+  // A subagent's question is asked here, in its parent's chat (ADR 0016): say whose it is.
+  if (view.subagent !== undefined) {
+    card.append(text(fmt(_('Subagent: {name}'), { name: view.subagent }), [CSS.dim, 'caption']));
+  }
 
   const home = GLib.get_home_dir();
   const where = view.locations[0];
   if (where !== undefined) {
     card.append(text(shortenHome(where, home), [CSS.dim, CSS.mono, 'caption']));
+  }
+  // The change, when the tool line cannot show it: a subagent's call is not in this transcript, and an
+  // AIR request's raw input has lost the file text. A few lines; the tool line has the rest.
+  const changes = changesText(view);
+  if (changes !== null) {
+    card.append(
+      new Gtk.Label({
+        label: changes,
+        useMarkup: false,
+        xalign: 0,
+        wrap: true,
+        wrapMode: Pango.WrapMode.WORD_CHAR,
+        lines: CHANGE_PREVIEW_LINES,
+        ellipsize: Pango.EllipsizeMode.END,
+        cssClasses: [CSS.mono, 'caption'],
+      }),
+    );
   }
 
   const once = view.options.find((option) => option.kind === 'allow_once');

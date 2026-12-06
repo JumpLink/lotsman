@@ -312,7 +312,9 @@ export interface FixtureAgentOptions {
   sendUnknownMethod?: string;
 }
 
-type PermissionOutcome = { outcome: { outcome: 'cancelled' } | { outcome: 'selected'; optionId: string } };
+export type PermissionOutcome = {
+  outcome: { outcome: 'cancelled' } | { outcome: 'selected'; optionId: string };
+};
 
 /** What the agent said when it refused to set something. The `about` keys vary per refusal. */
 export type ConfigRefusal = { message: string } & Record<string, unknown>;
@@ -718,6 +720,22 @@ export class FixtureAgent {
         },
       }),
     );
+    return answer;
+  }
+
+  /**
+   * Send one `session/request_permission` with exactly these params, at any time — inside a turn or
+   * after it, for any session id. For the shapes the built-in turn does not make: an AIR request that
+   * names only the call, a subagent's request from its child session, one that arrives after the turn.
+   */
+  requestPermission(params: Record<string, unknown>): Promise<PermissionOutcome> {
+    const id = this.#nextRequestId++;
+    let settle!: (outcome: PermissionOutcome) => void;
+    const answer = new Promise<PermissionOutcome>((resolve) => {
+      settle = resolve;
+    });
+    this.#pendingPermissions.set(id, settle);
+    this.#send(JSON.stringify({ jsonrpc: '2.0', id, method: AGENT_METHODS.requestPermission, params }));
     return answer;
   }
 

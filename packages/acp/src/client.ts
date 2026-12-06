@@ -32,6 +32,7 @@ import {
 } from './jsonrpc.ts';
 import { AGENT_METHODS, AGENT_NOTIFICATIONS, CLIENT_METHODS, CLIENT_NOTIFICATIONS } from './methods.ts';
 import { narrowSessionUpdate } from './narrow.ts';
+import { ReceivedCalls } from './received-calls.ts';
 import type { Transport } from './transport.ts';
 import {
   ERROR_CODES,
@@ -120,6 +121,8 @@ export class AcpClient {
   readonly #updateListeners = new Set<SessionUpdateListener>();
   readonly #wireListeners = new Set<WireListener>();
   readonly #closeListeners = new Set<() => void>();
+  /** Each open tool call as received, so a permission request that leaves its description out is shown whole. */
+  readonly #received = new ReceivedCalls();
   readonly #clientInfo: Implementation;
   readonly #initializeTimeoutMs: number;
   #nextId = 1;
@@ -530,6 +533,7 @@ export class AcpClient {
         return;
       }
       const notification = { ...(params as object), update } as SessionNotification;
+      this.#received.take(notification);
       for (const listener of this.#updateListeners) {
         try {
           listener(notification);
@@ -609,7 +613,9 @@ export class AcpClient {
   async #answerPermission(id: RequestId, params: RequestPermissionRequest): Promise<void> {
     let response: RequestPermissionResponse;
     try {
-      const optionId = await this.#gate.permission(params);
+      // Completed from the call's earlier updates, for every gate alike (dialog, terminal, `listen`): an
+      // AIR-shaped request names only the call, and a person must still see its kind, path and change.
+      const optionId = await this.#gate.permission(this.#received.complete(params));
       response = optionId === null ? cancelledOutcome() : selectedOutcome(optionId);
     } catch (error) {
       // A gate that throws is a gate that did not approve. Anything else would turn a bug in the

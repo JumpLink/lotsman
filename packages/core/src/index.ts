@@ -390,6 +390,8 @@ export {
 export {
   agentNames,
   answerFor,
+  changesText,
+  changeText,
   decideFromView,
   escapeMnemonic,
   initialFocusResponseId,
@@ -400,6 +402,7 @@ export {
   permissionView,
   usableOptions,
   type NotAnsweredReason,
+  type PermissionChange,
   type PermissionDecision,
   type PermissionQuestion,
   type PermissionView,

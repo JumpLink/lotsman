@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-06 21:05+0100\n"
+"POT-Creation-Date: 2026-12-06 21:41+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -27,39 +27,39 @@ msgstr ""
 "dokumentierte Weg für Werkzeuge auf dem Agent SDK). lotsman übernimmt nie "
 "eine Claude-Anmeldung."
 
-#: packages/core/src/agent-tasks.ts:196
+#: packages/core/src/agent-tasks.ts:204
 msgid "Subagent"
 msgstr "Subagent"
 
-#: packages/core/src/agent-tasks.ts:245
+#: packages/core/src/agent-tasks.ts:255
 msgid "{count} task running"
 msgid_plural "{count} tasks running"
 msgstr[0] "{count} Aufgabe läuft"
 msgstr[1] "{count} Aufgaben laufen"
 
-#: packages/core/src/agent-tasks.ts:255
+#: packages/core/src/agent-tasks.ts:263
 msgid "Subagent running"
 msgstr "Subagent läuft"
 
-#: packages/core/src/agent-tasks.ts:255
+#: packages/core/src/agent-tasks.ts:263
 msgid "Running in the background"
 msgstr "Läuft im Hintergrund"
 
-#: packages/core/src/agent-tasks.ts:257
+#: packages/core/src/agent-tasks.ts:265
 msgid "Paused"
 msgstr "Pausiert"
 
-#: packages/core/src/agent-tasks.ts:259 packages/widget/src/login-dialog.ts:215
+#: packages/core/src/agent-tasks.ts:267 packages/widget/src/login-dialog.ts:215
 #: packages/widget/src/provider-settings.ts:405
 #: packages/widget/src/tool-line.ts:31
 msgid "Done"
 msgstr "Fertig"
 
-#: packages/core/src/agent-tasks.ts:261 packages/widget/src/tool-line.ts:32
+#: packages/core/src/agent-tasks.ts:269 packages/widget/src/tool-line.ts:32
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
-#: packages/core/src/agent-tasks.ts:263
+#: packages/core/src/agent-tasks.ts:271
 msgid "Stopped"
 msgstr "Gestoppt"
 
@@ -717,31 +717,37 @@ msgstr "Erlaubt Lesen und Bearbeiten einmalig, fragt bei allem anderen."
 msgid "Asks before every action."
 msgstr "Fragt vor jeder Aktion."
 
-#: packages/core/src/permission.ts:85
+#: packages/core/src/permission.ts:101
 msgid "Allow once"
 msgstr "Einmal erlauben"
 
-#: packages/core/src/permission.ts:86
+#: packages/core/src/permission.ts:102
 msgid "Always allow"
 msgstr "Immer erlauben"
 
-#: packages/core/src/permission.ts:87 packages/core/src/permission.ts:359
-#: packages/widget/src/permission-card.ts:72
+#: packages/core/src/permission.ts:103 packages/core/src/permission.ts:376
+#: packages/widget/src/permission-card.ts:96
 msgid "Decline"
 msgstr "Ablehnen"
 
-#: packages/core/src/permission.ts:88
+#: packages/core/src/permission.ts:104
 msgid "Always decline"
 msgstr "Immer ablehnen"
 
-#: packages/core/src/permission.ts:359
-#: packages/widget/src/permission-card.ts:73
+#: packages/core/src/permission.ts:376
+#: packages/widget/src/permission-card.ts:97
 msgid "Allow"
 msgstr "Erlauben"
 
-#: packages/core/src/permission.ts:384
+#: packages/core/src/permission.ts:401
 msgid "The agent calls these: {names}"
 msgstr "Der Agent ruft diese auf: {names}"
+
+#: packages/core/src/permission.ts:485
+msgid "… {count} more line"
+msgid_plural "… {count} more lines"
+msgstr[0] "… {count} weitere Zeile"
+msgstr[1] "… {count} weitere Zeilen"
 
 #: packages/core/src/questions/answer.ts:116
 msgid " or the code"
@@ -873,35 +879,35 @@ msgstr "Arbeitsordner für diesen Chat wählen"
 msgid "Agent"
 msgstr "Agent"
 
-#: packages/widget/src/chat.ts:851 packages/widget/src/chat.ts:873
+#: packages/widget/src/chat.ts:865 packages/widget/src/chat.ts:887
 msgid "Working in {path}"
 msgstr "Arbeitet in {path}"
 
-#: packages/widget/src/chat.ts:860
+#: packages/widget/src/chat.ts:874
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:892
+#: packages/widget/src/chat.ts:906
 msgid "Agent for this chat"
 msgstr "Agent für diesen Chat"
 
-#: packages/widget/src/chat.ts:1264
+#: packages/widget/src/chat.ts:1284
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1450
+#: packages/widget/src/chat.ts:1470
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:1539
+#: packages/widget/src/chat.ts:1559
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
 "Stimme."
 
-#: packages/widget/src/chat.ts:1597
+#: packages/widget/src/chat.ts:1617
 msgid "Tap to start a conversation."
 msgstr "Tippen, um ein Gespräch zu beginnen."
 
@@ -1133,19 +1139,27 @@ msgstr "Beliebt"
 msgid "Other"
 msgstr "Andere"
 
-#: packages/widget/src/permission-card.ts:77
+#: packages/widget/src/permission-card.ts:54
+msgid "Subagent: {name}"
+msgstr "Subagent: {name}"
+
+#: packages/widget/src/permission-card.ts:101
 msgid "Always in this chat"
 msgstr "Immer in diesem Chat"
 
-#: packages/widget/src/permission-dialog.ts:66
+#: packages/widget/src/permission-dialog.ts:68
 msgid "The agent did not say what it wanted to do with this."
 msgstr "Der Agent hat nicht gesagt, was er damit tun wollte."
 
-#: packages/widget/src/permission-dialog.ts:69
+#: packages/widget/src/permission-dialog.ts:71
 msgid "The agent did not say where."
 msgstr "Der Agent hat nicht gesagt, wo."
 
-#: packages/widget/src/permission-dialog.ts:330
+#: packages/widget/src/permission-dialog.ts:312
+msgid "{tool} (subagent: {name})"
+msgstr "{tool} (Subagent: {name})"
+
+#: packages/widget/src/permission-dialog.ts:337
 msgid "The agent wants permission"
 msgstr "Der Agent braucht eine Berechtigung"
 
