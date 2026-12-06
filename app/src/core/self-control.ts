@@ -66,11 +66,38 @@ const SCOPE_OR_PLAIN =
   'if systemd-run --user --scope --quiet true 2>/dev/null; then exec systemd-run --user --scope --quiet ' +
   '--collect --description="Lotsman (restarted)" "$@"; fi; exec "$@"';
 
-/** What starts this very app: the entry that is running now, with its interpreter when it is a `.mjs`. */
+/** How many directories above the bundle are searched for the project's `node_modules/.bin/gjsify`. */
+const LAUNCHER_LOOKS = 4;
+
+/**
+ * The project's gjsify launcher above a bundle, or `null` (an installed build has none). **Why it matters:**
+ * the old process's environment is what the wrapper inherits, and its `GI_TYPELIB_PATH` /
+ * `LD_LIBRARY_PATH` were computed when it started. A native package installed since (a speech engine,
+ * say) would be missing from the new copy; `gjsify run` scans `node_modules` again.
+ */
+function projectLauncher(entry: string, exists: (path: string) => boolean): string | null {
+  let dir = dirname(entry);
+  for (let look = 0; look < LAUNCHER_LOOKS; look++) {
+    const candidate = join(dir, 'node_modules', '.bin', 'gjsify');
+    if (exists(candidate)) return candidate;
+    const up = dirname(dir);
+    if (up === dir) break;
+    dir = up;
+  }
+  return null;
+}
+
+/**
+ * What starts this very app: the entry that is running now — through the project's `gjsify run` when the
+ * bundle sits in a checkout, else with its interpreter when it is a `.mjs`.
+ */
 function selfCommand(facts: RelaunchFacts): string[] | null {
+  const exists = facts.exists ?? existsSync;
   const entry = facts.argv[1];
-  if (!entry || !(facts.exists ?? existsSync)(entry)) return null;
+  if (!entry || !exists(entry)) return null;
   if (!/[.]m?js$/.test(entry)) return [entry];
+  const launcher = projectLauncher(entry, exists);
+  if (launcher) return [launcher, 'run', entry];
   const interpreter = basename(facts.execPath);
   const isGjs = interpreter === 'gjs' || interpreter === 'gjs-console';
   return [facts.execPath, ...(isGjs ? ['-m'] : []), entry];
