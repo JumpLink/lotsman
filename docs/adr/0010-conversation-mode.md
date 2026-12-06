@@ -124,8 +124,12 @@ This replaces steps 5–7 of 0009's order of work.
    answers. *Status: the loop is built* (`packages/core/src/hands-free.ts`): a tap on the
    microphone (a hold still dictates) enters the mode, the recogniser's endpoint ends the turn, the
    text is sent, and after the answer Lotsman listens again until a bounded silence closes the
-   microphone. The streaming zipformer-de (the `zipformer-de-kroko` model) is the engine; the
-   acknowledgement and spoken permission answers are still open. Read-aloud plugs in through
+   microphone. The streaming zipformer-de (the `zipformer-de-kroko` model) is the engine. The
+   acknowledgement is built: at the endpoint (the VAD's end of turn, not a timer), before `onSend`,
+   `HandsFree` calls `acknowledge` once with a short phrase ("Mmh…"), and the widget says it through
+   `ReadAloud.acknowledge`. It is fire and forget, never spoken for an empty or cancelled turn, and
+   skipped when the message is queued behind a running turn; it follows read-aloud's own gate and
+   engine, so tests (which pass none) make no sound. Spoken permission answers are still open. Read-aloud plugs in through
    `whenQuiet`, so the microphone stays closed while Lotsman speaks.
    *Measurement on the OnePlus 6T (sdm845, 8 cores, 7.5 GB), German speech from files:*
 
@@ -249,12 +253,16 @@ Owner feedback from the OnePlus 6T: the conversation sometimes ended while the p
    text carries the message. No sound cue.
 3. **A pause for thought is not a turn.** An endpoint of the recogniser only counts once the text has
    been unchanged for `conversationEndOfTurnMs` (default and floor 1200 ms; a lower value is raised).
-   The recogniser's own rule cannot be set from here (`createSherpaEngine` does not expose it), so the
-   setting can only lengthen the wait.
+   Since gjsify's `openStreamingPipeline({ endOfTurnMs })` the setting is also handed to the
+   recogniser: a voice-activity detector ends the turn after exactly that silence (the model's
+   own rules are set to it as the fallback), and the pipeline pads the last decode step itself.
 4. **Measured (OnePlus 6T, `zipformer-de-kroko`, synthetic Piper speech, files only, no microphone).** One
    sentence cut in the middle by a 0.8 s and by a 1.5 s pause stayed **one** endpoint each, with the
    text complete (the 1.5 s pause only added a full stop). The endpoint came about 2.9 s after the
    speech ended (no pause), 3.2 s (1.5 s pause), with the text unchanged for 1.3 s before it. The
    1200 ms gate therefore adds **no latency** on this model: the recogniser already waits longer.
+   With the detector the end of turn is expected at about 1.2 s plus one decode of the tail (the
+   120-235 ms measured above), instead of 2.9-3.2 s. *Not yet measured on the phone*: the figure
+   is derived from the model measurements here; re-measure after the phone integration.
    The 500 ms budget counts from the end-of-turn decision, i.e. text latency after it, as before; the
    end-of-turn wait itself is a different, larger number and is the trade for not cutting people off.

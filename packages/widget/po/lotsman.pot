@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-05 20:20+0100\n"
+"POT-Creation-Date: 2026-12-05 21:21+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -254,6 +254,10 @@ msgid ""
 "Free model: providers of free models may store what you send and train on "
 "it. Not suitable for confidential data such as tax or client records — use "
 "it to try things out."
+msgstr ""
+
+#: packages/core/src/hands-free.ts:367
+msgid "Mmh…"
 msgstr ""
 
 #: packages/core/src/hands-free-view.ts:22
@@ -739,33 +743,33 @@ msgstr ""
 msgid "Agent"
 msgstr ""
 
-#: packages/widget/src/chat.ts:841 packages/widget/src/chat.ts:863
+#: packages/widget/src/chat.ts:848 packages/widget/src/chat.ts:870
 msgid "Working in {path}"
 msgstr ""
 
-#: packages/widget/src/chat.ts:850
+#: packages/widget/src/chat.ts:857
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:882
+#: packages/widget/src/chat.ts:889
 msgid "Agent for this chat"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1254
+#: packages/widget/src/chat.ts:1261
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1419
+#: packages/widget/src/chat.ts:1426
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1507
+#: packages/widget/src/chat.ts:1514
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1566
+#: packages/widget/src/chat.ts:1573
 msgid "Tap to start a conversation."
 msgstr ""
 

@@ -231,7 +231,7 @@ export default async function run(): Promise<void> {
         model: () => ({ id: 'zipformer-fake', bytes: 68_000_000 }),
         state: async () => 'downloadable',
         install: async () => true,
-        open: () => ({
+        open: async () => ({
           accept: () => ({ text: '', endpoint: false }),
           finish: () => ({ text: '' }),
           close() {},

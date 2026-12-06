@@ -61,14 +61,14 @@ export interface MicrophoneApi {
   open(): MicrophoneSession;
 }
 
-/** The streaming German model (ADR 0010 stage 3): endpoint detection is the recogniser's own. */
+/** The streaming German model (ADR 0010 stage 3), ended by a voice-activity detector at Lotsman's silence. */
 export interface StreamingApi {
   backend(): { readonly ok: boolean; readonly detail: string };
   model(): { readonly id: string; readonly bytes: number | null };
   state(): Promise<ModelState>;
   install(signal?: AbortSignal): Promise<boolean>;
-  /** A fresh recogniser over the cached model; throws when it cannot load. */
-  open(): StreamingRecognizer;
+  /** A fresh recogniser over the cached model, loaded off the main loop; rejects when it cannot load. */
+  open(options: { readonly endOfTurnMs: number }): Promise<StreamingRecognizer>;
 }
 
 export interface GjsifyApis {
@@ -97,25 +97,27 @@ export async function loadGjsify(): Promise<GjsifyApis> {
           bytes: streamingEntry.files.reduce((sum, file) => sum + file.bytes, 0),
         }),
         state: () => speech.available(STREAMING_OPTIONS),
-        install: (signal) => speech.install({ ...STREAMING_OPTIONS, ...(signal ? { signal } : {}) }),
-        open: () => {
-          // `resolveRecognitionModel` is not exported by the package; the cache layout is dir/<id>/<file>.
-          const dir = `${speech.modelCacheDir()}/${streamingEntry.id}`;
-          const engine = speech.createSherpaEngine({
-            encoder: `${dir}/${streamingEntry.encoder}`,
-            decoder: `${dir}/${streamingEntry.decoder}`,
-            joiner: `${dir}/${streamingEntry.joiner}`,
-            tokens: `${dir}/${streamingEntry.tokens}`,
-            sampleRate: DICTATION_SAMPLE_RATE,
+        install: (signal) =>
+          speech.installStreamingPipeline({
+            langs: STREAMING_OPTIONS.langs,
+            quality: STREAMING_OPTIONS.quality,
+            ...(signal ? { signal } : {}),
+          }),
+        open: async ({ endOfTurnMs }) => {
+          // One model load per conversation (about 6 s on the OnePlus 6T, off the main loop): the next
+          // utterance resets it. The detector ends the turn at `endOfTurnMs`; the pipeline flushes the
+          // last words itself, so nothing here feeds silence.
+          const pipeline = await speech.openStreamingPipeline({
+            lang: 'de',
+            quality: STREAMING_OPTIONS.quality,
+            endOfTurnMs,
             numThreads: 2,
           });
-          engine.open();
           return {
-            accept: (samples) => engine.accept(samples),
-            finish: () => engine.flushTail(),
-            // One model load per conversation (about 6 s on the OnePlus 6T): the next utterance resets it.
-            reset: () => engine.reset(),
-            close: () => engine.close(),
+            accept: (samples) => pipeline.accept(samples),
+            finish: () => pipeline.finish(),
+            reset: () => pipeline.reset(),
+            close: () => pipeline.close(),
           };
         },
       }
@@ -319,7 +321,7 @@ export function gjsifyConversation(streaming: StreamingApi, microphone: Micropho
       if (!(await streaming.install(signal))) throw new Error(_('The speech model could not be installed.'));
     },
     openSource: () => gjsifyPcmSource(microphone),
-    openRecognizer: () => streaming.open(),
+    openRecognizer: (options) => streaming.open(options),
   };
 }
 

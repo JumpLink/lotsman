@@ -675,6 +675,13 @@ export class LotsmanChat extends Adw.Bin {
           // The microphone stays open while the agent works; silence does not count then.
           onLevel: (level) => this.#composer?.setLevel(level),
           busy: () => turnRunning(this.#agent.snapshot.state) || this.#queue.size > 0,
+          // Said through read-aloud's own gate, and only when the turn goes out now: a queued
+          // message waits behind a running turn, and a filler word there would talk over the answer.
+          acknowledge: (text) => {
+            if (!turnRunning(this.#agent.snapshot.state) && this.#queue.size === 0) {
+              this.#readAloud?.acknowledge(text);
+            }
+          },
           // A spoken utterance never touches what is typed in the entry.
           onSend: (text) => void this.#queue.submit(text, this.#agent.snapshot.state),
           onState: (state) => {

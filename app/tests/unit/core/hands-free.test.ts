@@ -18,7 +18,7 @@ import {
 } from '@lotsman/core';
 
 /** One scripted step per chunk of 0.1 s: what the recogniser reports for it. */
-type Step = { text: string; endpoint?: boolean };
+type Step = { text: string; endpoint?: boolean; endpointSource?: 'vad' | 'model' };
 
 /** An utterance that is said and then left alone for the end-of-turn silence (1.2 s), then the endpoint. */
 const ended = (text: string): Step[] => [
@@ -30,7 +30,15 @@ function fakeEngine(
   scripts: Step[][],
   availability: RecognitionAvailability = { kind: 'ready', local: true },
 ) {
-  const log = { opens: 0, closes: 0, openNow: 0, maxOpen: 0, installs: 0 };
+  const log = {
+    opens: 0,
+    closes: 0,
+    openNow: 0,
+    maxOpen: 0,
+    installs: 0,
+    endOfTurn: [] as number[],
+    recognizerClosed: 0,
+  };
   let listening = 0;
   const engine: ConversationEngine = {
     sampleRate: 16000,
@@ -67,17 +75,24 @@ function fakeEngine(
         },
       };
     },
-    openRecognizer(): StreamingRecognizer {
+    async openRecognizer(options): Promise<StreamingRecognizer> {
+      log.endOfTurn.push(options.endOfTurnMs);
       const script = scripts[listening - 1] ?? [];
       let index = 0;
       return {
         accept: () => {
           const step = script[index++] ?? { text: '' };
-          return { text: step.text, endpoint: step.endpoint ?? false };
+          return {
+            text: step.text,
+            endpoint: step.endpoint ?? false,
+            ...(step.endpointSource ? { endpointSource: step.endpointSource } : {}),
+          };
         },
         finish: () => ({ text: '' }),
         reset() {},
-        close() {},
+        close() {
+          log.recognizerClosed++;
+        },
       };
     },
   };
@@ -109,6 +124,106 @@ export default async function run(): Promise<void> {
       expect(log.maxOpen).toBe(1);
       hf.stop('tap');
       expect(log.openNow).toBe(0);
+    });
+
+    await it('acknowledges each finished turn, before onSend, and not an empty or cancelled one', async () => {
+      const { engine } = fakeEngine([[...ended('hallo welt'), ...ended('noch eins')], []]);
+      const events: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: 'local-only',
+        silenceSeconds: 600,
+        onSend: (t) => events.push(`send:${t}`),
+        acknowledge: (text) => events.push(`ack:${text}`),
+      });
+      void hf.start();
+      await tick(200);
+      expect(events.join('|')).toBe('ack:Mmh…|send:hallo welt|ack:Mmh…|send:noch eins');
+      hf.stop('tap');
+      const quiet: string[] = [];
+      const idle = handsFree({
+        engine: fakeEngine([[{ text: '' }, { text: '', endpoint: true }]]).engine,
+        voice: 'local-only',
+        silenceSeconds: 600,
+        onSend: () => {},
+        acknowledge: (text) => quiet.push(text),
+      });
+      void idle.start();
+      await tick(100);
+      idle.stop('tap');
+      expect(quiet.length).toBe(0);
+    });
+
+    await it('a throwing acknowledge does not cost the turn', async () => {
+      const { engine } = fakeEngine([ended('hallo')]);
+      const sent: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: 'local-only',
+        silenceSeconds: 600,
+        onSend: (t) => sent.push(t),
+        acknowledge: () => {
+          throw new Error('no voice');
+        },
+      });
+      void hf.start();
+      await tick(100);
+      hf.stop('tap');
+      expect(sent.join('|')).toBe('hallo');
+    });
+
+    await it('hands the end-of-turn silence to the recogniser, never below 1200 ms', async () => {
+      for (const [asked, given] of [
+        [undefined, 1200],
+        [2000, 2000],
+        [300, 1200],
+      ] as const) {
+        const { engine, log } = fakeEngine([[{ text: 'a' }]]);
+        const hf = handsFree({
+          engine,
+          voice: null,
+          onSend: () => {},
+          silenceSeconds: 600,
+          ...(asked !== undefined ? { endOfTurnMs: asked } : {}),
+        });
+        void hf.start();
+        await tick(50);
+        expect(log.endOfTurn.join(',')).toBe(String(given));
+        hf.stop('tap');
+      }
+    });
+
+    await it('a detector endpoint ends the turn at once, with the final text', async () => {
+      // The detector already waited the end-of-turn silence: no steady-text wait on top of it.
+      const { engine } = fakeEngine([
+        [{ text: 'hallo' }, { text: 'hallo welt', endpoint: true, endpointSource: 'vad' }],
+      ]);
+      const sent: string[] = [];
+      const hf = handsFree({ engine, voice: null, onSend: (t) => sent.push(t), silenceSeconds: 600 });
+      void hf.start();
+      await tick(100);
+      expect(sent.join('|')).toBe('hallo welt');
+      hf.stop('tap');
+    });
+
+    await it('a stop during the model load closes the microphone and the recogniser', async () => {
+      const { engine, log } = fakeEngine([[{ text: 'x' }]]);
+      let load: () => void = () => {};
+      const loading = new Promise<void>((resolve) => (load = resolve));
+      const open = engine.openRecognizer.bind(engine);
+      engine.openRecognizer = async (options) => {
+        await loading;
+        return open(options);
+      };
+      const hf = handsFree({ engine, voice: null, onSend: () => {}, silenceSeconds: 600 });
+      void hf.start();
+      await tick(20);
+      hf.stop('tap');
+      load();
+      await tick(40);
+      expect(log.openNow).toBe(0);
+      expect(log.recognizerClosed).toBe(1);
+      expect(hf.microphoneOpen).toBe(false);
     });
 
     await it('closes the microphone only while speaking and reopens it when quiet', async () => {

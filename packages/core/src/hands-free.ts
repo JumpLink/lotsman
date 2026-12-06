@@ -18,8 +18,13 @@
  * reopens once `whenQuiet` resolves (or at once on `interruptSpeech()`).
  *
  * **The silence timeout counts only while nothing is busy** (`busy`: a turn runs or messages wait).
+ *
+ * **It acknowledges.** `acknowledge` fires once per finished turn, at the endpoint and before
+ * `onSend` — a slow agent must not sound dead while it thinks (ADR 0010 point 2). It never fires for
+ * a turn that ends empty, was cancelled, or is dropped by `stop()`.
  */
 
+import { _ } from './i18n.ts';
 import type { RecognitionAvailability } from './transcribe.ts';
 import type { VoicePolicy } from './voice-policy.ts';
 
@@ -30,8 +35,9 @@ export const DEFAULT_SILENCE_SECONDS = 30;
 /** The last stretch before a silence end, in which the view warns (and speech or a tap cancels it). */
 export const ENDING_WARNING_SECONDS = 5;
 /**
- * Trailing silence before an utterance counts as finished. The streaming model's own rule is 1.2 s
- * and cannot go lower from here; this is the floor and the default (a pause for thought is not a turn).
+ * Trailing silence before an utterance counts as finished: the floor and the default (a pause for
+ * thought is not a turn). The host hands it to the recogniser, whose voice-activity detector ends
+ * the turn at exactly this silence instead of the model's own, later, endpoint.
  */
 export const DEFAULT_END_OF_TURN_MS = 1200;
 
@@ -47,9 +53,20 @@ export interface PcmSource {
   stop(): void;
 }
 
-/** A streaming recogniser, shaped like gjsify's `RecognizerEngine` so the adapter is one object. */
+/** What a recogniser knows after a chunk. */
+export interface StreamingFrame {
+  readonly text: string;
+  readonly endpoint: boolean;
+  /**
+   * Who ended the utterance. `vad`: a detector that already waited the end-of-turn silence, with the
+   * final text. Absent or `model`: the model's own rule, which only counts once the text is steady.
+   */
+  readonly endpointSource?: 'vad' | 'model';
+}
+
+/** A streaming recogniser, shaped like gjsify's `StreamingPipeline` so the adapter is one object. */
 export interface StreamingRecognizer {
-  accept(samples: Float32Array): { readonly text: string; readonly endpoint: boolean };
+  accept(samples: Float32Array): StreamingFrame;
   /** The text still pending when the audio ended. */
   finish(): { readonly text: string };
   /** Start the next utterance on the same model. Absent: the host opens a new recogniser. */
@@ -64,7 +81,8 @@ export interface ConversationEngine {
   /** Throws when no microphone opens. */
   openSource(): PcmSource;
   /** A fresh recogniser per listening, closed with the source. */
-  openRecognizer(): StreamingRecognizer;
+  /** Loads the model off the main loop; ends a turn after `endOfTurnMs` of silence. Rejects when it cannot load. */
+  openRecognizer(options: { readonly endOfTurnMs: number }): Promise<StreamingRecognizer>;
   readonly sampleRate: number;
   readonly engine: string;
 }
@@ -97,6 +115,11 @@ export interface HandsFreeOptions {
   readonly silenceSeconds?: number;
   /** Trailing silence that ends an utterance, in ms. Default and floor 1200 (the model's own rule). */
   readonly endOfTurnMs?: number;
+  /**
+   * A turn just ended with text: a short local phrase to say before the agent answers. Fire and
+   * forget (it must not delay `onSend`); speaking it is the host's affair. Absent: nothing is said.
+   */
+  readonly acknowledge?: (text: string) => void;
   /** The agent is working or messages are queued: silence does not count then. */
   readonly busy?: () => boolean;
   /** The RMS (0..1) of each chunk heard, for the level view. Called on the loop, not per frame. */
@@ -246,18 +269,24 @@ export class HandsFree {
     let recognizer: StreamingRecognizer;
     try {
       source = engine.openSource();
+      // Registered before the (seconds-long) load, so a stop() during it closes the device.
+      this.#source = source;
       try {
-        recognizer = engine.openRecognizer();
+        recognizer = await engine.openRecognizer({ endOfTurnMs });
       } catch (error) {
         source.stop();
         throw error;
+      }
+      if (generation !== this.#generation) {
+        recognizer.close();
+        source.stop();
+        return;
       }
       source.start();
     } catch (error) {
       if (generation === this.#generation) this.#fail(error);
       return;
     }
-    this.#source = source;
     this.#recognizer = recognizer;
     this.#set({ kind: 'listening', partial: '' });
 
@@ -289,17 +318,19 @@ export class HandsFree {
           partial = current;
           this.#set({ kind: 'listening', partial });
         }
-        if (frame.endpoint && current !== '' && stableSeconds * 1000 >= endOfTurnMs - 1) {
+        const turnEnded = frame.endpointSource === 'vad' || stableSeconds * 1000 >= endOfTurnMs - 1;
+        if (frame.endpoint && current !== '' && turnEnded) {
           // The microphone stays open: the utterance goes to the host's queue, which decides
           // between sending now and waiting for the running turn.
           partial = '';
           quietSeconds = 0;
           stableSeconds = 0;
           warned = false;
+          this.#acknowledge();
           this.#opts.onSend(current);
           if (generation !== this.#generation) return;
           this.#set({ kind: 'listening', partial: '' });
-          recognizer = this.#freshRecognizer(recognizer);
+          recognizer = await this.#freshRecognizer(recognizer, endOfTurnMs);
           continue;
         }
         if (this.#alive) {
@@ -331,13 +362,21 @@ export class HandsFree {
     }
   }
 
+  #acknowledge(): void {
+    try {
+      this.#opts.acknowledge?.(_('Mmh…'));
+    } catch {
+      // A failing voice must not cost the person their turn.
+    }
+  }
+
   /** A recogniser for the next utterance: reset in place when it can, else a new one. */
-  #freshRecognizer(old: StreamingRecognizer): StreamingRecognizer {
+  async #freshRecognizer(old: StreamingRecognizer, endOfTurnMs: number): Promise<StreamingRecognizer> {
     if (old.reset) {
       old.reset();
       return old;
     }
-    const next = this.#opts.engine.openRecognizer();
+    const next = await this.#opts.engine.openRecognizer({ endOfTurnMs });
     this.#recognizer = next;
     try {
       old.close();

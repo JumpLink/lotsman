@@ -804,6 +804,7 @@ export {
   type HandsFreeOptions,
   type HandsFreeState,
   type PcmSource,
+  type StreamingFrame,
   type StreamingRecognizer,
 } from './hands-free.ts';
 export { handsFreeView, type HandsFreeView } from './hands-free-view.ts';
