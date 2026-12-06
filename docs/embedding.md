@@ -398,12 +398,21 @@ What the widget does with it:
 
 - **Only whole sentences.** The text goes through `sentenceChunker`, which also drops code blocks,
   diffs and tables: those are shown, not read.
-- **Stop means stop.** <kbd>Esc</kbd> in the chat, sending the next prompt, cancelling the turn or
+- **Stop means stop.** <kbd>Esc</kbd> while it speaks, sending a new prompt, cancelling the turn or
   switching the toggle off all call `cancel()` and throw away the half-built sentence. Esc still
   reaches your dialogs.
 - **No toggle at all** when you pass no `speech`, or when the effective profile `voice` policy is
   `off` — ask `chat.readAloudOffered` before you build UI around it. `chat.setReadAloud(on)` and
   `chat.readAloudOn` are the toggle from your side.
+- **Code, paths and URLs are skipped**: inline code, file paths (`src/a.ts`, `~/x`, `a.ts:12`) and
+  URLs are dropped, as are code blocks and tool lines.
+- **A voice that must be downloaded first**: pass `speechSetup` (`VoiceSetup`: `availability()` and
+  `install(onProgress, signal)`). The first switch-on asks once, shows a cancelable progress and turns on
+  only when the voice is there. A start never downloads.
+- **No usable engine**: pass `speechUnavailable` (a short reason) instead of `speech` and the toggle is
+  built insensitive with the reason as its tooltip.
+- **Remembering the choice**: `readAloud` is the initial state (applied only if the voice is ready),
+  `onReadAloud(on)` reports each change so the host can persist it.
 - **A `speak` that throws** switches the feature off and reports through `onNotice`; the turn
   continues.
 

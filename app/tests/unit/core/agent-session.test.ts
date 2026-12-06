@@ -99,6 +99,8 @@ interface HarnessOptions extends FixtureAgentOptions {
   /** Where the agent's last-offered options are kept, to cover the new chat's cached row. */
   configCache?: ConfigCache;
   permissionMode?: 'manual' | 'auto';
+  /** Per-turn context sent in front of the prompt text. */
+  turnContext?: () => string | null;
   /** The bound session's folder, for tests that need a real one. */
   cwd?: string;
 }
@@ -166,6 +168,7 @@ function harness(options: HarnessOptions = {}): Harness {
     ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
     ...(options.configCache ? { configCache: options.configCache } : {}),
     ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
+    ...(options.turnContext ? { turnContext: options.turnContext } : {}),
     ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
     // The gate lotsman passes is the gate the client answers with, so the refusal assertions are about
     // the wire and not about a local array — that is what makes guardrail 2 a measurement.
@@ -605,6 +608,23 @@ export default async () => {
       expect(h.closed()).toBe(1);
       expect(h.opened).toStrictEqual([OPENCODE_COMMAND, BUNDLED]);
       expect(h.agent.calls('session/prompt').length).toBe(1);
+    });
+  });
+
+  await describe('agent-session — turn context', async () => {
+    await it("sends the context in front of the prompt, and records the person's words without it", async () => {
+      const h = harness({ turnContext: () => 'SPOKEN-STYLE' });
+      await h.session.prompt('wie spät ist es?');
+      const call = h.agent.calls('session/prompt')[0]!.params as { prompt: { text: string }[] };
+      expect(call.prompt[0]!.text).toBe('SPOKEN-STYLE\n\nwie spät ist es?');
+      expect(h.entries.filter((e) => e.kind === 'user')[0]!.text).toBe('wie spät ist es?');
+    });
+
+    await it('adds nothing when the context is null', async () => {
+      const h = harness({ turnContext: () => null });
+      await h.session.prompt('hallo');
+      const call = h.agent.calls('session/prompt')[0]!.params as { prompt: { text: string }[] };
+      expect(call.prompt[0]!.text).toBe('hallo');
     });
   });
 

@@ -12,13 +12,15 @@
  * may use.
  */
 
-import type { PcmAudio, Recorder, Transcriber } from '@lotsman/core';
+import type { ConversationEngine, PcmAudio, Recorder, Transcriber } from '@lotsman/core';
 
 import { _ } from '../../i18n.ts';
 
 export interface AppDictation {
   readonly transcriber: Transcriber;
   readonly recorder: Recorder;
+  /** Hands-free (stage 3): absent when the streaming model's backend is. */
+  readonly conversation?: ConversationEngine;
 }
 
 /** The text the fake answers with, so a run and a test can look for it. */

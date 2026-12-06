@@ -67,7 +67,8 @@
           "../node_modules/@gjsify/sherpa-native-linux-x64/prebuilds/linux-x64"
         ],
         "linux-arm64": [
-          "../node_modules/@gjsify/http-soup-bridge-linux-arm64/prebuilds/linux-arm64"
+          "../node_modules/@gjsify/http-soup-bridge-linux-arm64/prebuilds/linux-arm64",
+          "../node_modules/@gjsify/sherpa-native-linux-arm64/prebuilds/linux-arm64"
         ]
       },
       "localeDir": "dist/locale",
@@ -129,8 +130,8 @@
     }
   },
   "dependencies": {
-    "@gjsify/media-capture": "0.64.62",
-    "@gjsify/speech-recognition": "0.64.62",
+    "@gjsify/media-capture": "0.64.65",
+    "@gjsify/speech-recognition": "0.64.65",
     "@lotsman/acp": "^0.7.0",
     "@lotsman/core": "^0.7.0",
     "@lotsman/session": "^0.7.0",
@@ -138,17 +139,17 @@
     "yargs": "^18.1.0"
   },
   "devDependencies": {
-    "@gjsify/cli": "0.64.62",
-    "@gjsify/node-globals": "0.64.62",
-    "@gjsify/rolldown-native": "0.64.62",
-    "@gjsify/runtime": "0.64.62",
-    "@gjsify/unit": "0.64.62",
-    "@gjsify/ws": "0.64.62",
+    "@gjsify/cli": "0.64.65",
+    "@gjsify/node-globals": "0.64.65",
+    "@gjsify/rolldown-native": "0.64.65",
+    "@gjsify/runtime": "0.64.65",
+    "@gjsify/unit": "0.64.65",
+    "@gjsify/ws": "0.64.65",
     "@types/node": "^26.6.5",
     "@types/yargs": "^17.0.35",
     "oxfmt": "^0.74.0",
     "oxlint": "^1.89.0",
     "typescript": "^6.0.3",
-    "@gjsify/adwaita-app": "0.64.62"
+    "@gjsify/adwaita-app": "0.64.65"
   }
 }

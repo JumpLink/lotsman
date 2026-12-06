@@ -1,0 +1,396 @@
+/**
+ * Hands-free conversation against a fake microphone and a fake streaming recogniser: the loop, the
+ * rule that the microphone is open only while listening, and the late-bound `app.listen` switch.
+ * No device opens and no sound is made; the chunks are scripted.
+ */
+
+import { describe, expect, it } from '@gjsify/unit';
+import {
+  ENDING_WARNING_SECONDS,
+  handsFree,
+  handsFreeView,
+  isTap,
+  listenSwitch,
+  TAP_MAX_MS,
+  type ConversationEngine,
+  type RecognitionAvailability,
+  type StreamingRecognizer,
+} from '@lotsman/core';
+
+/** One scripted step per chunk of 0.1 s: what the recogniser reports for it. */
+type Step = { text: string; endpoint?: boolean };
+
+/** An utterance that is said and then left alone for the end-of-turn silence (1.2 s), then the endpoint. */
+const ended = (text: string): Step[] => [
+  ...Array.from({ length: 12 }, () => ({ text })),
+  { text, endpoint: true },
+];
+
+function fakeEngine(
+  scripts: Step[][],
+  availability: RecognitionAvailability = { kind: 'ready', local: true },
+) {
+  const log = { opens: 0, closes: 0, openNow: 0, maxOpen: 0, installs: 0 };
+  let listening = 0;
+  const engine: ConversationEngine = {
+    sampleRate: 16000,
+    engine: 'fake-stream',
+    availability: async () => availability,
+    install: async () => void log.installs++,
+    openSource() {
+      const script = scripts[listening++] ?? [];
+      let index = 0;
+      let stopped = false;
+      let padding = 0;
+      log.opens++;
+      log.openNow++;
+      log.maxOpen = Math.max(log.maxOpen, log.openNow);
+      const chunk = new Float32Array(1600);
+      return {
+        start() {},
+        async read() {
+          await Promise.resolve();
+          if (stopped || index >= script.length) {
+            // A quiet room, but bounded: a test that forgets stop() ends as a stream end, not a hang
+            // (an endless microtask loop would starve the main loop and the test timeout with it).
+            return stopped || ++padding > 3000 ? null : chunk;
+          }
+          index++;
+          return chunk;
+        },
+        stop() {
+          if (!stopped) {
+            stopped = true;
+            log.closes++;
+            log.openNow--;
+          }
+        },
+      };
+    },
+    openRecognizer(): StreamingRecognizer {
+      const script = scripts[listening - 1] ?? [];
+      let index = 0;
+      return {
+        accept: () => {
+          const step = script[index++] ?? { text: '' };
+          return { text: step.text, endpoint: step.endpoint ?? false };
+        },
+        finish: () => ({ text: '' }),
+        reset() {},
+        close() {},
+      };
+    },
+  };
+  return { engine, log };
+}
+
+const tick = async (n = 40) => {
+  for (let i = 0; i < n; i++) await Promise.resolve();
+};
+
+export default async function run(): Promise<void> {
+  await describe('hands-free conversation', async () => {
+    await it('sends each finished utterance and keeps the microphone open', async () => {
+      const { engine, log } = fakeEngine([
+        [{ text: 'hallo' }, ...ended('hallo welt'), ...ended('noch eins')],
+      ]);
+      const sent: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: 'local-only',
+        onSend: (t) => sent.push(t),
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      await tick(200);
+      expect(sent.join('|')).toBe('hallo welt|noch eins');
+      expect(hf.state.kind).toBe('listening');
+      expect(hf.microphoneOpen).toBe(true);
+      expect(log.maxOpen).toBe(1);
+      hf.stop('tap');
+      expect(log.openNow).toBe(0);
+    });
+
+    await it('closes the microphone only while speaking and reopens it when quiet', async () => {
+      const { engine, log } = fakeEngine([[...ended('a')], [...ended('b')]]);
+      let release: () => void = () => {};
+      const quiet = new Promise<void>((resolve) => (release = resolve));
+      const sent: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: (t) => sent.push(t),
+        whenQuiet: () => quiet,
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      await tick(100);
+      expect(hf.microphoneOpen).toBe(true);
+      hf.speechStarted();
+      expect(hf.state.kind).toBe('speaking');
+      expect(hf.microphoneOpen).toBe(false);
+      expect(log.openNow).toBe(0);
+      await tick();
+      expect(hf.microphoneOpen).toBe(false);
+      release();
+      await tick(100);
+      expect(hf.state.kind).toBe('listening');
+      expect(hf.microphoneOpen).toBe(true);
+      expect(sent.join('|')).toBe('a|b');
+      hf.stop('tap');
+      expect(log.openNow).toBe(0);
+    });
+
+    await it('a tap while speaking listens at once, without waiting for the voice', async () => {
+      const { engine, log } = fakeEngine([[], [...ended('dazwischen')]]);
+      const sent: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: (t) => sent.push(t),
+        whenQuiet: () => new Promise<void>(() => {}),
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      await tick(50);
+      hf.speechStarted();
+      expect(log.openNow).toBe(0);
+      hf.interruptSpeech();
+      await tick(100);
+      expect(hf.state.kind).toBe('listening');
+      expect(sent.join('|')).toBe('dazwischen');
+      hf.stop('tap');
+    });
+
+    await it('speech that starts while not listening changes nothing', async () => {
+      const { engine, log } = fakeEngine([[]]);
+      const hf = handsFree({ engine, voice: null, onSend: () => {} });
+      hf.speechStarted();
+      expect(hf.state.kind).toBe('idle');
+      expect(log.opens).toBe(0);
+    });
+
+    await it('the silence timeout is paused while the agent is busy', async () => {
+      const { engine, log } = fakeEngine([[]]);
+      let busy = true;
+      const hf = handsFree({ engine, voice: null, onSend: () => {}, silenceSeconds: 1, busy: () => busy });
+      void hf.start();
+      await tick(400);
+      expect(hf.state.kind).toBe('listening');
+      expect(log.openNow).toBe(1);
+      busy = false;
+      await tick(400);
+      expect(hf.state.kind).toBe('ended');
+      expect(hf.state.kind === 'ended' && hf.state.reason).toBe('silence');
+      expect(log.openNow).toBe(0);
+    });
+
+    await it('ends after the silence limit with nothing said and closes the microphone', async () => {
+      const { engine, log } = fakeEngine([[]]);
+      const hf = handsFree({ engine, voice: null, onSend: () => {}, silenceSeconds: 1 });
+      void hf.start();
+      await tick(400);
+      expect(hf.state.kind).toBe('ended');
+      expect(hf.microphoneOpen).toBe(false);
+      expect(log.openNow).toBe(0);
+    });
+
+    await it('speech, even below a full utterance, restarts the idle timer', async () => {
+      const quiet = (n: number): Step[] => Array.from({ length: n }, () => ({ text: '' }));
+      const { engine } = fakeEngine([[...quiet(7), ...ended('hm'), ...quiet(5)]]);
+      const hf = handsFree({ engine, voice: null, onSend: () => {}, silenceSeconds: 1 });
+      void hf.start();
+      await tick(30);
+      expect(hf.state.kind).toBe('listening');
+      await tick(600);
+      expect(hf.state.kind === 'ended' && hf.state.reason).toBe('silence');
+      hf.stop('tap');
+    });
+
+    await it('warns only in the final window and speech cancels the warning', async () => {
+      const quiet = (n: number): Step[] => Array.from({ length: n }, () => ({ text: '' }));
+      const { engine } = fakeEngine([[...quiet(60), { text: 'ich' }]]);
+      const seen: Array<number | undefined> = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: () => {},
+        silenceSeconds: 8,
+        onState: (state) => {
+          if (state.kind === 'listening') seen.push(state.endsIn);
+        },
+      });
+      void hf.start();
+      await tick(30);
+      expect(seen.some((v) => v !== undefined)).toBe(false);
+      await tick(40);
+      expect(seen.some((v) => v !== undefined && v <= ENDING_WARNING_SECONDS)).toBe(true);
+      expect(hf.state.kind === 'listening' && hf.state.endsIn !== undefined).toBe(true);
+      await tick(150);
+      expect(hf.state.kind).toBe('listening');
+      expect(hf.state.kind === 'listening' && hf.state.endsIn === undefined).toBe(true);
+      hf.stop('tap');
+    });
+
+    await it('a tap on the view keeps it alive', async () => {
+      const { engine } = fakeEngine([[]]);
+      const hf = handsFree({ engine, voice: null, onSend: () => {}, silenceSeconds: 3 });
+      void hf.start();
+      await tick(30);
+      hf.keepAlive();
+      await tick(30);
+      expect(hf.state.kind).toBe('listening');
+      hf.stop('tap');
+    });
+
+    await it('a timeout of 0 never ends by silence', async () => {
+      const { engine } = fakeEngine([[]]);
+      const hf = handsFree({ engine, voice: null, onSend: () => {}, silenceSeconds: 0 });
+      void hf.start();
+      await tick(2000);
+      expect(hf.state.kind).toBe('listening');
+      hf.stop('tap');
+    });
+
+    await it('a pause shorter than the end-of-turn silence stays one utterance', async () => {
+      // 0.8 s: the model reports an endpoint early; it is ignored until 1.2 s of calm have passed.
+      const pause = (text: string, n: number): Step[] =>
+        Array.from({ length: n }, () => ({ text, endpoint: true }));
+      const { engine } = fakeEngine([
+        [{ text: 'ich möchte' }, ...pause('ich möchte', 8), ...ended('ich möchte ein fenster')],
+      ]);
+      const sent: string[] = [];
+      const hf = handsFree({ engine, voice: null, onSend: (t) => sent.push(t), silenceSeconds: 600 });
+      void hf.start();
+      await tick(300);
+      expect(sent.join('|')).toBe('ich möchte ein fenster');
+      hf.stop('tap');
+    });
+
+    await it('a pause past the end-of-turn silence is a new turn', async () => {
+      const { engine } = fakeEngine([[...ended('ich möchte'), ...ended('ein fenster')]]);
+      const sent: string[] = [];
+      const hf = handsFree({ engine, voice: null, onSend: (t) => sent.push(t), silenceSeconds: 600 });
+      void hf.start();
+      await tick(300);
+      expect(sent.join('|')).toBe('ich möchte|ein fenster');
+      hf.stop('tap');
+    });
+
+    await it('a tap while listening leaves the mode and closes the microphone at once', async () => {
+      const { engine, log } = fakeEngine([[]]);
+      const hf = handsFree({ engine, voice: null, onSend: () => {}, silenceSeconds: 600 });
+      void hf.start();
+      await tick();
+      expect(hf.state.kind).toBe('listening');
+      expect(log.openNow).toBe(1);
+      hf.toggle();
+      expect(hf.state.kind).toBe('ended');
+      expect(log.openNow).toBe(0);
+      await tick();
+      expect(hf.state.kind).toBe('ended');
+    });
+
+    await it('an exited agent ends the mode', async () => {
+      const { engine, log } = fakeEngine([[]]);
+      const hf = handsFree({ engine, voice: null, onSend: () => {}, silenceSeconds: 600 });
+      void hf.start();
+      await tick();
+      hf.agentGone();
+      expect(hf.state.kind).toBe('ended');
+      expect(log.openNow).toBe(0);
+    });
+
+    await it('reports the level of what it hears', async () => {
+      const { engine } = fakeEngine([[]]);
+      const levels: number[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: () => {},
+        silenceSeconds: 600,
+        onLevel: (l) => levels.push(l),
+      });
+      void hf.start();
+      await tick(50);
+      hf.stop('tap');
+      expect(levels.length > 0).toBe(true);
+      expect(levels[0]).toBe(0);
+    });
+
+    await it('installs the model first when the engine needs one, then listens', async () => {
+      let ready = false;
+      const { engine, log } = fakeEngine([[...ended('a')]]);
+      const wrapped: ConversationEngine = {
+        ...engine,
+        availability: async () =>
+          ready ? { kind: 'ready', local: true } : { kind: 'needs-model', model: 'm', bytes: 1 },
+        install: async () => {
+          ready = true;
+          log.installs++;
+        },
+      };
+      const sent: string[] = [];
+      const hf = handsFree({ engine: wrapped, voice: null, onSend: (t) => sent.push(t) });
+      await hf.start();
+      expect(log.installs).toBe(1);
+      expect(sent.join('|')).toBe('a');
+    });
+
+    await it('refuses to listen when unavailable, without opening a source', async () => {
+      const { engine, log } = fakeEngine([[]], { kind: 'unavailable', reason: 'no backend' });
+      const hf = handsFree({ engine, voice: null, onSend: () => {} });
+      await hf.start();
+      expect(hf.state.kind).toBe('error');
+      expect(log.opens).toBe(0);
+    });
+
+    await it('a failing microphone is an error with nothing left open', async () => {
+      const { engine, log } = fakeEngine([[]]);
+      const broken: ConversationEngine = {
+        ...engine,
+        openSource: () => {
+          throw new Error('no microphone');
+        },
+      };
+      const hf = handsFree({ engine: broken, voice: null, onSend: () => {} });
+      await hf.start();
+      expect(hf.state.kind === 'error' && hf.state.message).toBe('no microphone');
+      expect(hf.microphoneOpen).toBe(false);
+      expect(log.openNow).toBe(0);
+    });
+
+    await it('refuses a cloud engine under local-only before opening anything', async () => {
+      const { engine, log } = fakeEngine([[]], { kind: 'ready', local: false });
+      const hf = handsFree({ engine, voice: 'local-only', onSend: () => {} });
+      await hf.start();
+      expect(hf.state.kind).toBe('error');
+      expect(log.opens).toBe(0);
+    });
+
+    await it('tells a tap from a hold', async () => {
+      expect(isTap(TAP_MAX_MS - 1)).toBe(true);
+      expect(isTap(TAP_MAX_MS)).toBe(false);
+    });
+
+    await it('shows the indicator exactly while the microphone is open', async () => {
+      expect(handsFreeView({ kind: 'listening', partial: '' })?.listening).toBe(true);
+      expect(handsFreeView({ kind: 'listening', partial: 'hallo' })?.status).toBe('hallo');
+      expect(handsFreeView({ kind: 'speaking' })?.listening).toBe(false);
+      expect(handsFreeView({ kind: 'speaking' })?.active).toBe(true);
+      expect(handsFreeView({ kind: 'idle' })).toBe(null);
+      expect(handsFreeView({ kind: 'ended', reason: 'tap' })).toBe(null);
+      expect(handsFreeView({ kind: 'ended', reason: 'silence' })?.active).toBe(false);
+    });
+
+    await it('replays an early app.listen once when the window attaches', async () => {
+      const sw = listenSwitch();
+      let toggles = 0;
+      sw.toggle();
+      sw.attach(() => void toggles++);
+      expect(toggles).toBe(1);
+      sw.toggle();
+      expect(toggles).toBe(2);
+    });
+  });
+}

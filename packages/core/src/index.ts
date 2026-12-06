@@ -742,6 +742,22 @@ export {
   type SpeechUtteranceLike,
 } from './read-aloud.ts';
 export {
+  VoiceGate,
+  voiceDownloadFailed,
+  voiceDownloadNotice,
+  voiceDownloadingHeading,
+  voiceProgressFraction,
+  voiceProgressText,
+  voiceUnavailableTooltip,
+  voiceUsableNow,
+  type VoiceAvailability,
+  type VoiceDownloadNotice,
+  type VoiceGateOptions,
+  type VoiceProgress,
+  type VoiceProgressView,
+  type VoiceSetup,
+} from './voice-setup.ts';
+export {
   RECOGNITION_BUDGET_MS,
   RECOGNITION_CANDIDATES,
   MAX_TERMS,
@@ -772,6 +788,56 @@ export {
 } from './push-to-talk.ts';
 export { dictationView, type DictationView } from './dictation-view.ts';
 export { HoldGesture, holdGesture, type HoldTarget } from './hold-gesture.ts';
+export {
+  DEFAULT_END_OF_TURN_MS,
+  DEFAULT_SILENCE_SECONDS,
+  ENDING_WARNING_SECONDS,
+  HandsFree,
+  ListenSwitch,
+  TAP_MAX_MS,
+  handsFree,
+  handsFreeOffered,
+  isTap,
+  listenSwitch,
+  type ConversationEngine,
+  type HandsFreeEnd,
+  type HandsFreeOptions,
+  type HandsFreeState,
+  type PcmSource,
+  type StreamingRecognizer,
+} from './hands-free.ts';
+export { handsFreeView, type HandsFreeView } from './hands-free-view.ts';
+export {
+  conversationView,
+  micView,
+  type ConversationPhase,
+  type ConversationView,
+  type MicInput,
+  type MicMode,
+  type MicView,
+} from './mic-view.ts';
+export {
+  SendQueue,
+  sendQueue,
+  turnRunning,
+  type QueuedMessage,
+  type SendQueueOptions,
+} from './send-queue.ts';
+export {
+  ESCAPE_ARM_MS,
+  EscapeArbiter,
+  escapeArbiter,
+  type EscapeAction,
+  type EscapeContext,
+} from './escape.ts';
+export {
+  SPOKEN_KIND,
+  SPOKEN_REPLY_OPTIONS,
+  spokenText,
+  speakableSentences,
+  type UpdateLike,
+} from './spoken-reply.ts';
+export { VOICE_TURN_CONTEXT, withVoiceContext } from './voice-context.ts';
 export { answerQuestion, type AnswerMode, type AnswerResult } from './questions/answer.ts';
 export { cancelOrphanedPermissions } from './questions/ask.ts';
 export {

@@ -38,6 +38,7 @@ import GObject from '@girs/gobject-2.0';
 // `Gdk.KEY_Escape` at runtime; the typelib was loaded either way, because `composer.ts` and the rest
 // import them for real.
 import Gdk from '@girs/gdk-4.0';
+import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
 import type { AgentSource, SessionRecord, TranscriptEntry } from '@lotsman/session';
@@ -61,10 +62,26 @@ import {
   providerOffered,
   dictationOffered,
   dictationView,
+  handsFree,
+  handsFreeOffered,
+  handsFreeView,
+  ESCAPE_ARM_MS,
+  conversationView,
+  escapeArbiter,
+  micView,
+  sendQueue,
+  turnRunning,
+  type EscapeArbiter,
+  type SendQueue,
+  SPOKEN_KIND,
+  TAP_MAX_MS,
+  VOICE_TURN_CONTEXT,
   pushToTalk,
   readAloud,
   readAloudOffered,
   staleDialog,
+  VoiceGate,
+  voiceUnavailableTooltip,
   type AgentAttachment,
   type AgentCommand,
   type AgentSnapshot,
@@ -85,12 +102,15 @@ import {
   type NotAnsweredReason,
   type OnboardingInput,
   type PermissionQuestion,
+  type ConversationEngine,
+  type HandsFree,
   type PushToTalk,
   type ReadAloud,
   type Recorder,
   type Transcriber,
   type RecordedResolution,
   type SpeechEngine,
+  type VoiceSetup,
 } from '@lotsman/core';
 
 import { Composer } from './composer.ts';
@@ -98,6 +118,7 @@ import { installWidgetCss } from './css.ts';
 import { ConfigRow } from './config-row.ts';
 import { FailureDialog } from './failure-dialog.ts';
 import { LoginDialog } from './login-dialog.ts';
+import { VoiceDialogs } from './voice-dialogs.ts';
 import { createOnboardingPage, type OnboardingPage } from './onboarding-page.ts';
 import { PermissionCards } from './permission-card.ts';
 import { createProviderSettingsPage } from './provider-settings.ts';
@@ -290,6 +311,20 @@ export interface LotsmanChatOptions {
    */
   readonly speech?: SpeechEngine;
   /**
+   * What the engine needs before it can speak (a voice to download). Absent: the engine is ready. The
+   * first switch-on then asks once, shows a cancelable progress and only turns on when the voice is there.
+   */
+  readonly speechSetup?: VoiceSetup;
+  /**
+   * Why there is no usable engine on this machine. With no `speech`, the Conversation toggle is built
+   * insensitive and this is its tooltip, instead of the toggle being absent.
+   */
+  readonly speechUnavailable?: string;
+  /** The remembered choice: start with reading aloud on, if the voice is ready. Never downloads. */
+  readonly readAloud?: boolean;
+  /** The person flipped the toggle (or it was switched off by a failure): the host remembers it. */
+  readonly onReadAloud?: (on: boolean) => void;
+  /**
    * Push to talk (ADR 0010 stage 2): a recogniser and a microphone from the host, both ports from core.
    * Absent, or a `voice` policy of `off`: no microphone button. The transcript is inserted into the entry
    * for review and never sent. Hold **F9** (or the button) to speak; Esc cancels.
@@ -302,6 +337,19 @@ export interface LotsmanChatOptions {
     readonly lang?: string;
   };
   /**
+   * Hands-free conversation (ADR 0010 stage 3): a streaming recogniser and a microphone from the host.
+   * Absent, or a `voice` policy of `off`: the microphone button only dictates. With it, **a tap on the
+   * button (or `toggleListening()`) enters the mode** and a hold still dictates. The text of a finished
+   * turn is sent; the answer's end opens the microphone again; silence or a second tap closes it.
+   * `whenQuiet` is the read-aloud seam: it resolves when nothing is being spoken.
+   */
+  readonly conversation?: {
+    readonly engine: ConversationEngine;
+    readonly whenQuiet?: () => Promise<void>;
+    readonly silenceSeconds?: number;
+    readonly endOfTurnMs?: number;
+  };
+  /**
    * A new conversation has its session and its record — the host's chance to list it.
    *
    * **Called before the widget updates its own view**, so a host that adds the row and names the
@@ -312,6 +360,16 @@ export interface LotsmanChatOptions {
   readonly onNotice?: (message: string) => void;
   /** The clock, injected so a screenshot run is the only place a real one is used. */
   readonly now?: () => string;
+}
+
+/** The main loop's timer as a promise: the host's clock for `ReadAloud.whenQuiet`. */
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+      resolve();
+      return GLib.SOURCE_REMOVE;
+    });
+  });
 }
 
 export class LotsmanChat extends Adw.Bin {
@@ -348,9 +406,27 @@ export class LotsmanChat extends Adw.Bin {
    * text arrived, the turn ended, the person stopped it, the toggle moved — and nothing else.
    */
   readonly #readAloud: ReadAloud | null;
+  /** Decides whether the toggle may go on: the voice must exist, after one explained download. */
+  readonly #voice: VoiceGate | null;
+  readonly #voiceDialogs = new VoiceDialogs();
+  readonly #onReadAloudChanged: ((on: boolean) => void) | undefined;
   /** Push to talk, or `null` when no recogniser was offered or the policy says `off`. */
   readonly #dictation: PushToTalk | null;
   #dictationKeyHeld = false;
+  /** The hands-free mode, or `null` when the host offered no conversation engine. */
+  readonly #handsFree: HandsFree | null;
+  /** Messages typed or spoken while a turn runs; FIFO, one turn each (ADR 0010, "The queue"). */
+  readonly #queue: SendQueue = sendQueue({
+    send: (text, queued) => this.#startTurn(text, queued),
+    onChange: (items) => this.#composer?.setQueue(items),
+  });
+  /** Double Esc: the first press arms the cancel, a second inside the window cancels. */
+  readonly #escape: EscapeArbiter = escapeArbiter(() => GLib.get_monotonic_time() / 1000);
+  #hintTimer = 0;
+  /** The mic button is down and the press is still undecided (tap or hold). */
+  #micPressed = false;
+  /** The pending hold-or-tap decision of the mic button; 0 when none. */
+  #holdTimer = 0;
   /**
    * The agent's own configuration, on the composer card's bottom line.
    *
@@ -481,6 +557,8 @@ export class LotsmanChat extends Adw.Bin {
       command: options.agent,
       ...(options.configCache ? { configCache: options.configCache } : {}),
       ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
+      // A conversation asks the agent for spoken-style answers; read at send time, never stored.
+      turnContext: () => (this.#handsFree?.active ? VOICE_TURN_CONTEXT : null),
       inlinePermissions: true,
       ...(options.appendTurns ? { append: options.appendTurns } : {}),
       ...(options.createSession ? { create: options.createSession } : {}),
@@ -545,8 +623,30 @@ export class LotsmanChat extends Adw.Bin {
     // **Before the composer, because the composer's toggle exists only if this does.** The gate is
     // core's one function: an engine from the host, and a `voice` policy that does not say `off`.
     this.#readAloud = readAloudOffered(options.speech, options.profile?.voice ?? null)
-      ? readAloud({ engine: options.speech, onNotice: (message) => this.#onNotice(message) })
+      ? readAloud({
+          engine: options.speech,
+          // Code, paths and URLs are shown, not read (ADR 0010 stage 1).
+          dropInlineCode: true,
+          dropPaths: true,
+          onNotice: (message) => this.#onNotice(message),
+          // Half duplex: the microphone closes while the first sentence of an answer is spoken.
+          onSpeechStart: () => this.#handsFree?.speechStarted(),
+        })
       : null;
+    this.#onReadAloudChanged = options.onReadAloud;
+    this.#voice = this.#readAloud
+      ? new VoiceGate({
+          setup: options.speechSetup,
+          confirm: (notice) => this.#voiceDialogs.confirm(notice, this),
+          progress: this.#voiceDialogs.progressView(this),
+          onChange: (on) => this.#applyReadAloud(on),
+          onNotice: (message) => this.#onNotice(message),
+        })
+      : null;
+    const speechUnavailable =
+      !this.#readAloud && options.speechUnavailable && (options.profile?.voice ?? null) !== 'off'
+        ? options.speechUnavailable
+        : undefined;
     this.#dictation = dictationOffered(options.dictation?.transcriber, options.profile?.voice ?? null)
       ? pushToTalk({
           recorder: options.dictation!.recorder,
@@ -557,6 +657,34 @@ export class LotsmanChat extends Adw.Bin {
           onState: () => this.#renderDictation(),
           onAvailability: () => this.#renderDictation(),
           onText: (text) => this.#composer.insertAtCursor(text),
+        })
+      : null;
+    this.#handsFree = handsFreeOffered(options.conversation?.engine, options.profile?.voice ?? null)
+      ? handsFree({
+          engine: options.conversation!.engine,
+          voice: options.profile?.voice ?? null,
+          // Half duplex: the microphone reopens only after the last sentence has been spoken.
+          whenQuiet: () =>
+            options.conversation!.whenQuiet?.() ?? this.#readAloud?.whenQuiet(sleep) ?? Promise.resolve(),
+          ...(options.conversation!.silenceSeconds !== undefined
+            ? { silenceSeconds: options.conversation!.silenceSeconds }
+            : {}),
+          ...(options.conversation!.endOfTurnMs !== undefined
+            ? { endOfTurnMs: options.conversation!.endOfTurnMs }
+            : {}),
+          // The microphone stays open while the agent works; silence does not count then.
+          onLevel: (level) => this.#composer?.setLevel(level),
+          busy: () => turnRunning(this.#agent.snapshot.state) || this.#queue.size > 0,
+          // A spoken utterance never touches what is typed in the entry.
+          onSend: (text) => void this.#queue.submit(text, this.#agent.snapshot.state),
+          onState: (state) => {
+            // Answers are spoken for exactly as long as the conversation is on; leaving it (tap, Esc,
+            // silence) silences what is still being spoken. The toggle is not involved.
+            this.#readAloud?.setConversation(
+              state.kind === 'installing' || state.kind === 'listening' || state.kind === 'speaking',
+            );
+            this.#renderDictation();
+          },
         })
       : null;
     this.#composer = new Composer({
@@ -570,6 +698,8 @@ export class LotsmanChat extends Adw.Bin {
       // its own clock); only its widget travels.
       config: this.#config,
       onSend: (text) => this.#onSend(text),
+      onQueueRemove: (id) => this.#queue.remove(id),
+      onQueueClear: () => this.#queue.clear(),
       // **Stop takes the dialog down with it, and names the reason before it does.** This widget
       // contributes only the ordering — `agent.stop()` settles the question itself.
       // `turn-cancelled` rather than the vaguer `dismissed`: the person did not walk away from this
@@ -583,14 +713,18 @@ export class LotsmanChat extends Adw.Bin {
       },
       // **Only when there is something to toggle.** `Composer` reads an absent callback as "do not
       // build the control", which is why the gate is checked once, above, rather than in two files.
-      ...(this.#readAloud ? { onReadAloud: (on: boolean) => this.#readAloud?.setEnabled(on) } : {}),
+      ...(this.#readAloud ? { onReadAloud: (on: boolean) => void this.#voice?.request(on) } : {}),
+      ...(speechUnavailable ? { readAloudUnavailable: speechUnavailable } : {}),
       ...(this.#dictation
         ? {
-            onDictationPress: () => this.#dictationDown(),
-            onDictationRelease: () => void this.#dictation?.release(),
+            onDictationPress: () => this.#micDown(),
+            onDictationRelease: () => this.#micUp(),
+            onConversationStop: () => this.#handsFree?.stop('tap'),
+            onConversationTap: () => this.#handsFree?.keepAlive(),
           }
         : {}),
     });
+    if (this.#handsFree) void this.#handsFree.refresh();
     if (this.#dictation) {
       this.add_controller(this.#dictationKeys());
       this.#renderDictation();
@@ -598,7 +732,8 @@ export class LotsmanChat extends Adw.Bin {
     }
     // Esc silences it. On `this` rather than on the composer, so it works wherever the focus is in
     // the conversation — see `#escapeToStop`.
-    if (this.#readAloud) this.add_controller(this.#escapeToStop());
+    this.add_controller(this.#escapeToStop());
+    if (this.#voice) void this.#restoreReadAloud(options.readAloud === true);
     // The two TypeScript-built widgets into the template's hosts, and the host's two pages into its
     // slots. Each `Adw.Bin` is a placeholder with exactly one child, so this is a substitution
     // rather than a nesting — the tree that renders is the tree `chat.blp` draws.
@@ -788,10 +923,16 @@ export class LotsmanChat extends Adw.Bin {
   #onSend(text: string): void {
     if (text.trim() === '' || this.#unavailable) return;
     this.#composer.clearDraft();
-    // **A new prompt silences the last answer.** A person who has started typing the next thing has
-    // stopped listening to the previous one, and an answer still being read over a question already
-    // sent is the surface talking past them.
-    this.#readAloud?.stop();
+    this.#queue.submit(text, this.#agent.snapshot.state);
+  }
+
+  /**
+   * Start one turn. **A message that waited does not silence the answer before it**: the queue sends
+   * the moment the turn ends, while the last sentence may still be spoken. A fresh one silences the
+   * last answer: a person who has started the next thing has stopped listening to the previous one.
+   */
+  #startTurn(text: string, queued: boolean): void {
+    if (!queued) this.#readAloud?.stop();
     void this.#agent.prompt(text);
   }
 
@@ -813,6 +954,14 @@ export class LotsmanChat extends Adw.Bin {
     if (!keepsDraft(snapshot.state)) this.#composer.clearDraft();
     if (snapshot.attachment.status === 'gone') this.#permissions.close();
     this.#endOrStopReading(snapshot.state);
+    this.#renderDictation();
+    if (!turnRunning(snapshot.state)) this.#clearHint();
+    // Deferred: draining sends a prompt, which moves the state inside this very snapshot callback.
+    const state = snapshot.state;
+    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      this.#queue.turnEnded(state);
+      return GLib.SOURCE_REMOVE;
+    });
     this.#showFailure(snapshot);
     this.#renderFreeModelNotice();
   }
@@ -836,6 +985,7 @@ export class LotsmanChat extends Adw.Bin {
       case 'stopped':
       case 'gone':
         this.#readAloud?.stop();
+        if (state === 'gone') this.#handsFree?.agentGone();
         return;
       case 'thinking':
       case 'waiting-for-you':
@@ -902,7 +1052,7 @@ export class LotsmanChat extends Adw.Bin {
     // narrated them would read a tool's arguments out over the answer they were for. Each chunk is
     // its own entry and entries are appended rather than mutated (`core/transcript.ts`), so the
     // texts of a batch, in order, are exactly the deltas as they arrived.
-    for (const entry of entries) if (entry.kind === 'agent') this.#readAloud?.feed(entry.text);
+    for (const entry of entries) if (entry.kind === SPOKEN_KIND) this.#readAloud?.feed(entry.text);
     // Neither the person's own lines nor the host's: `streamed` counts what the *agent* said.
     this.#streamed += entries.filter((entry) => entry.kind !== 'user' && entry.kind !== 'host').length;
     // A session that was showing `'empty'` has just said something. Left as it is, the pane keeps
@@ -1193,9 +1343,31 @@ export class LotsmanChat extends Adw.Bin {
    * is not offered: a host cannot switch on an engine it did not pass.
    */
   setReadAloud(on: boolean): void {
+    if (!this.#voice) return;
+    void this.#voice.request(on);
+  }
+
+  /** The gate's verdict, applied: the driver, the toggle and the host's memory move together. */
+  #applyReadAloud(on: boolean): void {
     if (!this.#readAloud) return;
+    const changed = this.#readAloud.enabled !== on;
     this.#readAloud.setEnabled(on);
     this.#composer.setReadAloud(on);
+    if (changed) this.#onReadAloudChanged?.(on);
+  }
+
+  /**
+   * At start: say whether the voice is usable (an insensitive toggle with the reason otherwise) and
+   * restore the remembered choice — **only when the voice is already there**; a start never downloads.
+   */
+  async #restoreReadAloud(wanted: boolean): Promise<void> {
+    const gate = this.#voice;
+    if (!gate) return;
+    const availability = await gate.refresh();
+    this.#composer.setReadAloudUnavailable(
+      availability.kind === 'unavailable' && availability.reason !== '' ? availability.reason : null,
+    );
+    if (wanted && availability.kind === 'ready') this.#applyReadAloud(true);
   }
 
   /**
@@ -1217,10 +1389,64 @@ export class LotsmanChat extends Adw.Bin {
   #escapeToStop(): Gtk.EventControllerKey {
     const controller = new Gtk.EventControllerKey({ propagationPhase: Gtk.PropagationPhase.CAPTURE });
     controller.connect('key-pressed', (_controller, keyval) => {
-      if (keyval === Gdk.KEY_Escape && this.#readAloud?.enabled) this.#readAloud.stop();
+      if (keyval === Gdk.KEY_Escape) this.#onEscape();
       return Gdk.EVENT_PROPAGATE;
     });
     return controller;
+  }
+
+  /**
+   * One Esc, four meanings (`EscapeArbiter`, ADR 0010): stop the speech only; arm the cancel and show
+   * the hint; cancel the turn on the second press (the queue then continues); end the conversation.
+   * Dictation in progress is dropped first, as before.
+   */
+  #onEscape(): void {
+    this.#dictationKeyHeld = false;
+    const wasRecording = this.#dictation?.state.kind === 'recording';
+    this.#dictation?.cancel();
+    if (wasRecording) return;
+    const action = this.#escape.press({
+      speaking: this.#readAloud?.speaking === true || this.#handsFree?.state.kind === 'speaking',
+      turn: this.#agent.snapshot.state,
+      conversation: this.#handsFree?.active === true,
+    });
+    switch (action) {
+      case 'stop-speech':
+        this.#readAloud?.stop();
+        this.#handsFree?.interruptSpeech();
+        return;
+      case 'arm':
+        this.#composer.setHint(_('Press Esc again to cancel'));
+        if (this.#hintTimer) GLib.source_remove(this.#hintTimer);
+        this.#hintTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ESCAPE_ARM_MS, () => {
+          this.#hintTimer = 0;
+          this.#clearHint();
+          return GLib.SOURCE_REMOVE;
+        });
+        return;
+      case 'cancel-turn':
+        this.#clearHint();
+        // Idle callback: the cancel moves the state, and this runs inside a key event.
+        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+          this.stop();
+          return GLib.SOURCE_REMOVE;
+        });
+        return;
+      case 'end-conversation':
+        this.#handsFree?.stop('cancelled');
+        return;
+      case 'none':
+        return;
+    }
+  }
+
+  #clearHint(): void {
+    this.#escape.disarm();
+    if (this.#hintTimer) {
+      GLib.source_remove(this.#hintTimer);
+      this.#hintTimer = 0;
+    }
+    this.#composer?.setHint('');
   }
 
   /** A press on the microphone: install the model it asked for, else start recording. */
@@ -1253,9 +1479,102 @@ export class LotsmanChat extends Adw.Bin {
     this.#dictation?.cancel();
   }
 
+  /** Whether a tap on the microphone enters hands-free. */
+  get handsFreeOffered(): boolean {
+    return this.#handsFree !== null;
+  }
+
+  /** The one switch behind `app.listen`, the mic tap and a later hardware key. */
+  toggleListening(): void {
+    if (!this.#handsFree) return;
+    // A recording from a hold is not a conversation: drop it before the mode takes the microphone.
+    this.#dictation?.cancel();
+    const handsFree = this.#handsFree;
+    if (handsFree.state.kind === 'speaking') {
+      // A tap while Lotsman speaks: silence the voice and listen at once; what is said is queued.
+      this.#readAloud?.stop();
+      handsFree.interruptSpeech();
+      return;
+    }
+    if (handsFree.active || !this.#voice || !this.#readAloud) {
+      handsFree.toggle();
+      return;
+    }
+    // **A conversation answers with a voice, so the voice must exist before it starts.** A missing one
+    // shows the download dialog once; declined or unavailable, the conversation still runs, in text,
+    // and says so rather than staying mute without a word.
+    void this.#voice.ensure().then((ready) => {
+      if (!ready) this.#onNotice(_('The answers will not be spoken: there is no voice on this computer.'));
+      handsFree.toggle();
+    });
+  }
+
+  /**
+   * The mic button went down. **With hands-free, a press is undecided**: a hold longer than
+   * `TAP_MAX_MS` dictates, a release before that is a tap. The timer fires on the main loop, outside
+   * the gesture's own dispatch, so no state changes inside the event (the mic-crash fix).
+   */
+  #micDown(): void {
+    this.#micPressed = true;
+    if (!this.#handsFree) {
+      this.#dictationDown();
+      return;
+    }
+    if (this.#handsFree.active) {
+      // A second tap leaves the mode; it is decided on release so a hold is not misread.
+      this.#holdTimer = -1;
+      return;
+    }
+    this.#holdTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, TAP_MAX_MS, () => {
+      this.#holdTimer = 0;
+      this.#dictationDown();
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
+  #micUp(): void {
+    this.#micPressed = false;
+    if (!this.#handsFree) {
+      void this.#dictation?.release();
+      return;
+    }
+    const timer = this.#holdTimer;
+    this.#holdTimer = 0;
+    if (timer === 0) {
+      void this.#dictation?.release();
+      return;
+    }
+    if (timer > 0) GLib.source_remove(timer);
+    // The tap's state changes run after the gesture has finished dispatching.
+    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      this.toggleListening();
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
   #renderDictation(): void {
     if (!this.#dictation) return;
-    this.#composer.setDictation(dictationView(this.#dictation.state, this.#dictation.availability));
+    const base = dictationView(this.#dictation.state, this.#dictation.availability);
+    const handsState = this.#handsFree?.state ?? null;
+    this.#composer.setMic(
+      micView({ dictation: this.#dictation.state, conversation: handsState, pressed: this.#micPressed }),
+    );
+    this.#composer.setConversation(
+      handsState ? conversationView(handsState, turnRunning(this.#agent.snapshot.state)) : null,
+    );
+    const mode = this.#handsFree ? handsFreeView(this.#handsFree.state) : null;
+    const tap = this.#handsFree ? `${base.tooltip} ${_('Tap to start a conversation.')}` : base.tooltip;
+    this.#composer.setDictation(
+      mode
+        ? {
+            ...base,
+            buttonEnabled: true,
+            recording: mode.listening,
+            tooltip: mode.tooltip,
+            status: mode.status,
+          }
+        : { ...base, tooltip: tap },
+    );
   }
 
   /**
@@ -1272,10 +1591,6 @@ export class LotsmanChat extends Adw.Bin {
           this.#dictationDown();
         }
         return Gdk.EVENT_STOP;
-      }
-      if (keyval === Gdk.KEY_Escape) {
-        this.#dictationKeyHeld = false;
-        this.#dictation?.cancel();
       }
       return Gdk.EVENT_PROPAGATE;
     });
@@ -1416,6 +1731,7 @@ export class LotsmanChat extends Adw.Bin {
     // host's — so a chat torn down mid-sentence would otherwise keep talking with nothing on screen.
     this.#readAloud?.stop();
     this.#dictation?.cancel();
+    this.#handsFree?.stop('cancelled');
     this.#probeAbort.abort();
     await this.#probe;
     await this.#agent.shutdown();
