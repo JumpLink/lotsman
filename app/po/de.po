@@ -91,15 +91,15 @@ msgstr "Antworten…"
 
 #: app/src/core/self-control.ts:168
 msgid "Restart Lotsman. The conversation continues afterwards."
-msgstr ""
+msgstr "Lotsman neu starten. Das Gespräch geht danach weiter."
 
 #: app/src/core/self-control.ts:169
 msgid "Version now"
-msgstr ""
+msgstr "Aktuelle Version"
 
 #: app/src/core/self-control.ts:195
 msgid "A screenshot of the Lotsman window."
-msgstr ""
+msgstr "Ein Bildschirmfoto des Lotsman-Fensters."
 
 #: app/src/core/session-groups.ts:44
 msgid "Today"
