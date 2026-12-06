@@ -39,6 +39,7 @@ import {
   gatherResolveContext,
   gatherResolveContextAsync,
   holdGesture,
+  listenSwitch,
   isSandboxed,
   needsPicker,
   newChatAgents,
@@ -61,6 +62,7 @@ import {
   withDesktopMode,
   withLastCwd,
   withPermissionMode,
+  withReadAloud,
   withMessenger,
   activeChannels,
   messengerSettings,
@@ -71,9 +73,10 @@ import { APP_CSS } from './css.ts';
 import { readHooks } from './hooks.ts';
 import { modelPolicyFromHook } from './model-policy-hook.ts';
 import { dictationFromHook } from './dictation-hook.ts';
-import { installHoldActions } from './hold-actions.ts';
+import { installHoldActions, installListenAction } from './hold-actions.ts';
 import { realDictation } from './dictation-engine.ts';
-import { speechFromHook } from './speech-hook.ts';
+import { appSpeechFromHook } from './speech-hook.ts';
+import { realSpeech } from './speech-engine.ts';
 import { MainWindow } from './window.ts';
 import { mcpServersFor } from '../../core/own-mcp.ts';
 import { fileConfigCache } from '../../core/config-cache.ts';
@@ -203,7 +206,7 @@ const modelPolicy = modelPolicyFromHook(hooks.modelPolicy ?? []);
  * Conversation toggle appears. `LOTSMAN_APP_SPEECH` stands in for one for the same reason
  * `LOTSMAN_APP_MODEL_POLICY` stands in for a policy, and what it builds is silent: `speech-hook.ts`.
  */
-const speech = speechFromHook(hooks.speech ?? false);
+const speech = appSpeechFromHook(hooks.speech ?? false, hooks.speechVoice) ?? (await realSpeech());
 /**
  * Push to talk: the real engine (`dictation-engine.ts`: gjsify recognition plus microphone); where the
  * sherpa backend or model is missing the button is offered disabled with the reason in its tooltip.
@@ -224,10 +227,14 @@ const runRequests = runRequestHost(listenPaths(), { argv: process.argv, execPath
 const selfControl = selfControlHost(listenPaths());
 
 const hold = holdGesture();
+const listen = listenSwitch();
 
 const status = await runAdwaitaApp({
   applicationId: APP_ID,
-  onStartup: (app) => installHoldActions(app, hold),
+  onStartup: (app) => {
+    installHoldActions(app, hold);
+    installListenAction(app, listen);
+  },
   css: APP_CSS,
   about: {
     applicationName: APP_NAME,
@@ -289,9 +296,28 @@ const status = await runAdwaitaApp({
       },
       ...(modelPolicy ? { modelPolicy } : {}),
       configCache: fileConfigCache(configCacheFile()),
-      ...(speech ? { speech } : {}),
+      ...(speech.engine ? { speech: speech.engine } : {}),
+      ...(speech.setup ? { speechSetup: speech.setup } : {}),
+      ...(speech.unavailable ? { speechUnavailable: speech.unavailable } : {}),
+      readAloud: readSettings(paths.settingsFile).settings.readAloud === true,
+      ...(readSettings(paths.settingsFile).settings.conversationIdleSeconds !== undefined
+        ? { conversationIdleSeconds: readSettings(paths.settingsFile).settings.conversationIdleSeconds! }
+        : {}),
+      ...(readSettings(paths.settingsFile).settings.conversationEndOfTurnMs !== undefined
+        ? { conversationEndOfTurnMs: readSettings(paths.settingsFile).settings.conversationEndOfTurnMs! }
+        : {}),
+      onReadAloud: (on: boolean) => {
+        try {
+          saveSettings(paths.settingsFile, withReadAloud(readSettings(paths.settingsFile).settings, on));
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember reading aloud — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
       dictation,
       hold,
+      listen,
       ...(mcpServers.length > 0 ? { mcpServers } : {}),
       ...(runRequests ? { runRequests } : {}),
       selfControl,

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-05 21:04+0100\n"
+"POT-Creation-Date: 2026-12-06 00:10+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -89,17 +89,17 @@ msgstr "Nein"
 msgid "Answer…"
 msgstr "Antworten…"
 
-#: app/src/core/self-control.ts:163
+#: app/src/core/self-control.ts:168
 msgid "Restart Lotsman. The conversation continues afterwards."
-msgstr "Lotsman neu starten. Das Gespräch geht danach weiter."
+msgstr ""
 
-#: app/src/core/self-control.ts:164
+#: app/src/core/self-control.ts:169
 msgid "Version now"
-msgstr "Aktuelle Version"
+msgstr ""
 
-#: app/src/core/self-control.ts:190
+#: app/src/core/self-control.ts:195
 msgid "A screenshot of the Lotsman window."
-msgstr "Ein Bildschirmfoto des Lotsman-Fensters."
+msgstr ""
 
 #: app/src/core/session-groups.ts:44
 msgid "Today"
@@ -1053,38 +1053,43 @@ msgstr "Senden"
 msgid "Ctrl+Enter sends, Esc answers later."
 msgstr "Strg+Eingabe sendet, Esc antwortet später."
 
-#: app/src/frontends/gui/dictation-engine.ts:100
-#: app/src/frontends/gui/dictation-engine.ts:209
+#: app/src/frontends/gui/dictation-engine.ts:155
+#: app/src/frontends/gui/dictation-engine.ts:301
+#: app/src/frontends/gui/dictation-engine.ts:339
 msgid "Speech recognition is not available here: {detail}"
 msgstr "Spracherkennung ist hier nicht verfügbar: {detail}"
 
-#: app/src/frontends/gui/dictation-engine.ts:113
+#: app/src/frontends/gui/dictation-engine.ts:168
+#: app/src/frontends/gui/dictation-engine.ts:314
 msgid "The speech model is being downloaded. Try again in a moment."
 msgstr ""
 "Das Sprachmodell wird gerade heruntergeladen. Bitte gleich noch einmal "
 "versuchen."
 
-#: app/src/frontends/gui/dictation-engine.ts:116
+#: app/src/frontends/gui/dictation-engine.ts:171
+#: app/src/frontends/gui/dictation-engine.ts:317
 msgid "No speech model fits this machine."
 msgstr "Auf diesem Rechner passt kein Sprachmodell."
 
-#: app/src/frontends/gui/dictation-engine.ts:121
+#: app/src/frontends/gui/dictation-engine.ts:176
+#: app/src/frontends/gui/dictation-engine.ts:321
 msgid "The speech model could not be installed."
 msgstr "Das Sprachmodell konnte nicht installiert werden."
 
-#: app/src/frontends/gui/dictation-engine.ts:126
+#: app/src/frontends/gui/dictation-engine.ts:181
 msgid "Expected {rate} Hz audio."
 msgstr "Audio mit {rate} Hz erwartet."
 
-#: app/src/frontends/gui/dictation-engine.ts:174
+#: app/src/frontends/gui/dictation-engine.ts:229
+#: app/src/frontends/gui/dictation-engine.ts:266
 msgid "No microphone could be opened."
 msgstr "Es ließ sich kein Mikrofon öffnen."
 
-#: app/src/frontends/gui/dictation-hook.ts:87
+#: app/src/frontends/gui/dictation-hook.ts:89
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:240
+#: app/src/frontends/gui/main.ts:247
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1297,6 +1302,14 @@ msgstr "Die Sitzungen konnten nicht gelesen werden"
 #: app/src/frontends/gui/session-list.ts:96
 msgid "No sessions yet"
 msgstr "Noch keine Sitzungen"
+
+#: app/src/frontends/gui/speech-engine.ts:42
+msgid "The speech engine is not installed."
+msgstr "Die Sprachausgabe ist nicht installiert."
+
+#: app/src/frontends/gui/speech-engine.ts:54
+msgid "No voice is installed on this computer."
+msgstr "Auf diesem Computer ist keine Stimme installiert."
 
 #: app/src/frontends/gui/window.blp:65 app/src/frontends/gui/window.blp:68
 #: app/src/frontends/gui/window.blp:165
