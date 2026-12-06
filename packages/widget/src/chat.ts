@@ -635,6 +635,9 @@ export class LotsmanChat extends Adw.Bin {
         // worse, still offering to send to one they just picked. Read from `snapshot` again rather
         // than threaded through: the controller is the only honest source for it.
         onMcpToggles: (view) => this.#config.setMcpToggles(view),
+        // The agent's background jobs and subagents, on their own clock: a job's end arrives after the
+        // turn has answered, so the snapshot cannot carry it (ADR 0016).
+        onTasks: (view) => this.#composer?.setTasks(view),
         onPermissionMode: (mode, chosen) => {
           this.#config.setPermissionMode(mode);
           if (chosen) options.onPermissionMode?.(mode);

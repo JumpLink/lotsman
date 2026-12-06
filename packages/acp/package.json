@@ -25,6 +25,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./air": "./src/air.ts",
     "./client": "./src/client.ts",
     "./gate": "./src/gate.ts",
     "./jsonrpc": "./src/jsonrpc.ts",

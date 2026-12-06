@@ -16,6 +16,7 @@
  *   canary over the persisted record, so a future field cannot quietly reintroduce the key.
  */
 
+import { LOTSMAN_AIR_META } from './air.ts';
 import type {
   AuthMethodInfo,
   ClientCapabilities,
@@ -47,12 +48,16 @@ export const LOTSMAN_IMPLEMENTATION: Implementation = { name: 'lotsman', version
  *   switch", so an agent may send `type: "boolean"` options and be answered with the tagged value
  *   `configValue` builds. It went in together with the widget (`ConfigRow`), as the earlier note here
  *   promised.
+ *
+ * `_meta` would declare AIR capabilities (`air.ts`, ADR 0016); the list is empty for now, so none is
+ * sent. lotsman would only *write* that value and read none back, so guardrail 4 holds either way.
  */
 export const LOTSMAN_CLIENT_CAPABILITIES: ClientCapabilities = {
   fs: { readTextFile: false, writeTextFile: false },
   terminal: false,
   auth: { terminal: false },
   session: { configOptions: { boolean: {} } },
+  ...(LOTSMAN_AIR_META ? { _meta: LOTSMAN_AIR_META } : {}),
 };
 
 /**

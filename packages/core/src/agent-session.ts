@@ -30,6 +30,7 @@
  */
 
 import type { AcpClient, McpServer, RequestPermissionRequest } from '@lotsman/acp';
+import { narrowAsyncTaskNotification } from '@lotsman/acp/air';
 import type { ClientGate } from '@lotsman/acp/gate';
 import type {
   PermissionOption,
@@ -42,6 +43,17 @@ import type { AgentSource, HostRecord, SessionRecord, TranscriptEntry } from '@l
 
 import { sameCommand, type RecordedResolution } from './agents/resolve.ts';
 import type { AgentCommand } from './agents/stdio.ts';
+import {
+  NO_TASKS,
+  agentTasksView,
+  foldAsyncTask,
+  foldToolCall,
+  mergeCallFacts,
+  type CallFacts,
+  stopRunning,
+  type AgentTask,
+  type AgentTasksView,
+} from './agent-tasks.ts';
 import type { TurnState } from './composer-state.ts';
 import {
   applyConfigUpdate,
@@ -192,6 +204,12 @@ export interface AgentSessionEvents {
    * decided view (`core/mcp-toggles.ts`), on its own clock like `onConfig`.
    */
   onMcpToggles?(view: McpTogglesView): void;
+  /**
+   * The agent's running work for the chat on screen changed: background jobs and subagents
+   * (`agent-tasks.ts`, ADR 0016). Its own clock again — a background job reports after the turn has
+   * ended, which is the case this exists for, so it cannot ride on the turn's snapshot.
+   */
+  onTasks?(view: AgentTasksView): void;
   /**
    * A new conversation got its session and its record (already persisted through `create`). The surface
    * lists it; the user's line it already drew stays where it is.
@@ -445,6 +463,13 @@ export class AgentSession {
    */
   #turnSession: SessionId | null = null;
   /**
+   * The agent's background jobs and subagents, per session. Live state, never persisted: a stored
+   * session reopened tomorrow has no process behind it, so nothing in it can still be running.
+   */
+  readonly #tasks = new Map<SessionId, readonly AgentTask[]>();
+  /** Each running tool call's fields so far, by session and call id; see `mergeCallFacts`. */
+  readonly #callFacts = new Map<SessionId, Map<string, CallFacts>>();
+  /**
    * The agent's own configuration answer, as last reported **for `#agentSession`**.
    *
    * **Held, never derived and never persisted.** `session/new`, `session/load` / `session/resume`, a
@@ -566,6 +591,12 @@ export class AgentSession {
     return agentStatus(this.#attachment);
   }
 
+  /** The running work of the chat on screen; see `onTasks`. */
+  get tasks(): AgentTasksView {
+    const id = this.#session?.id;
+    return id === undefined ? NO_TASKS : agentTasksView(this.#tasks.get(id) ?? []);
+  }
+
   /** True while a turn is in flight. Stop and the closing window both ask this first. */
   get turnRunning(): boolean {
     return this.#turn !== null;
@@ -663,6 +694,7 @@ export class AgentSession {
     this.#emit();
     this.#emitConfig();
     this.#emitMcp();
+    this.#emitTasks();
   }
 
   /**
@@ -698,6 +730,7 @@ export class AgentSession {
     this.#emit();
     this.#emitConfig();
     this.#emitMcp();
+    this.#emitTasks();
   }
 
   /**
@@ -892,8 +925,14 @@ export class AgentSession {
 
     const run = 'pending' in target ? this.#runNewConversation(body, target) : this.#runTurn(body, target);
     const turn = run.finally(() => {
+      const ended = this.#turnSession;
       this.#turn = null;
       this.#turnSession = null;
+      // A subagent belongs to the turn that delegated it; one the agent never closed must not spin on.
+      if (ended !== null) {
+        this.#updateTasks(ended, (tasks) => stopRunning(tasks, 'subagent', this.#now));
+        this.#callFacts.delete(ended);
+      }
     });
     this.#turn = turn;
     await turn;
@@ -1215,7 +1254,10 @@ export class AgentSession {
     // …and only for the session the agent holds: a `config_option_update` naming another session is
     // another conversation's configuration (opencode announces child sessions), and applying it would
     // put a model picker showing somebody else's model over this one.
-    if (notification.sessionId === sessionId) this.#takeConfigUpdate(notification.update);
+    if (notification.sessionId === sessionId) {
+      this.#takeConfigUpdate(notification.update);
+      this.#foldCall(sessionId, notification.update);
+    }
     const entries = toTranscript(notification, this.#now()).filter((entry) => {
       // Not ours: an update for another session is another conversation (opencode announces child
       // sessions), and filing it in this record would make the file disagree with the agent.
@@ -1225,6 +1267,64 @@ export class AgentSession {
       return !(entry.kind === 'user' && isEchoOf(entry.text, body));
     });
     this.#record(sessionId, entries);
+  }
+
+  /**
+   * Listen for the agent's async-task updates for as long as the connection lives, not per turn: a
+   * background job's end arrives after the prompt that started it has answered (ADR 0016).
+   *
+   * They come on the wire channel because the v1 schema does not define them; `narrowAsyncTaskNotification`
+   * picks them out of it and leaves every other unknown message alone.
+   */
+  #watchTasks(client: AcpClient): void {
+    client.onWireMessage((message) => {
+      if (message.method !== 'session/update') return;
+      const task = narrowAsyncTaskNotification(message.params);
+      if (task) this.#updateTasks(task.sessionId, (tasks) => foldAsyncTask(tasks, task.update, this.#now));
+    });
+    // Nothing the process ran survives it, whether it exited, crashed or was closed.
+    client.onClosed(() => {
+      if (this.#handle?.client === client || this.#handle === null) this.#stopAllTasks();
+    });
+  }
+
+  #foldCall(sessionId: SessionId, update: SessionUpdate): void {
+    if (update.sessionUpdate !== 'tool_call' && update.sessionUpdate !== 'tool_call_update') return;
+    let calls = this.#callFacts.get(sessionId);
+    if (!calls) this.#callFacts.set(sessionId, (calls = new Map()));
+    const facts = mergeCallFacts(calls.get(update.toolCallId), update);
+    // A finished call is let go of: its task, if it was one, is over, and nothing else needs its fields.
+    if (update.status === 'completed' || update.status === 'failed') calls.delete(update.toolCallId);
+    else if (facts) calls.set(update.toolCallId, facts);
+    this.#updateTasks(sessionId, (tasks) => foldToolCall(tasks, update, this.#now, facts));
+  }
+
+  /**
+   * Forget a session's tasks. The adapter drops its own task list without a word when it reloads a
+   * session or its Claude process dies, while the connection stays open; a list kept across that would
+   * spin for ever. Deleted, not stopped: a task announced again after a reload is a live one.
+   */
+  #forgetTasks(sessionId: SessionId): void {
+    this.#callFacts.delete(sessionId);
+    if (this.#tasks.delete(sessionId) && this.#session?.id === sessionId) this.#emitTasks();
+  }
+
+  #updateTasks(sessionId: SessionId, fold: (tasks: readonly AgentTask[]) => readonly AgentTask[]): void {
+    const before = this.#tasks.get(sessionId) ?? [];
+    const after = fold(before);
+    if (after === before) return;
+    this.#tasks.set(sessionId, after);
+    if (this.#session?.id === sessionId) this.#emitTasks();
+  }
+
+  #stopAllTasks(): void {
+    for (const sessionId of [...this.#tasks.keys()]) {
+      this.#updateTasks(sessionId, (tasks) => stopRunning(tasks, null, this.#now));
+    }
+  }
+
+  #emitTasks(): void {
+    this.#events.onTasks?.(this.tasks);
   }
 
   /** Persist, then hand the same lines to the surface. Persistence first: a crash keeps the work. */
@@ -1281,6 +1381,7 @@ export class AgentSession {
         },
       });
       this.#handle = { client: handle.client, close: handle.close };
+      this.#watchTasks(handle.client);
       this.#handleCommand = command;
       this.#agentName = handle.agentInfo;
       this.#setAttachment({ status: 'attached', name: handle.agentInfo });
@@ -1327,6 +1428,7 @@ export class AgentSession {
     this.#configBySession.clear();
     this.#clearConfigRow();
     this.#emitConfig();
+    this.#stopAllTasks();
     // Awaited, so the replacement does not spawn while the old process is still in SIGTERM → grace
     // with its data directory and locks held. A close that throws is not a reason to refuse the new one.
     try {
@@ -1684,6 +1786,7 @@ export class AgentSession {
     // agent answer to show. The old session's list is not lost, though: `#configBySession` still has it.
     this.#clearConfigRow();
     this.#emitConfig();
+    this.#forgetTasks(session.id);
     const answer = await withAuthHint('attaching to the session', () =>
       handle.client.reattach(session.id, {
         cwd: session.cwd,

@@ -119,6 +119,7 @@ export class AcpClient {
   readonly #concurrentPermissions: boolean;
   readonly #updateListeners = new Set<SessionUpdateListener>();
   readonly #wireListeners = new Set<WireListener>();
+  readonly #closeListeners = new Set<() => void>();
   readonly #clientInfo: Implementation;
   readonly #initializeTimeoutMs: number;
   #nextId = 1;
@@ -407,6 +408,16 @@ export class AcpClient {
     return this.#closed;
   }
 
+  /**
+   * Called once when the connection ends, from either side. For state that lives as long as the agent
+   * does rather than as long as a request — work the agent reported running between turns, which no
+   * pending call would ever reject for. Returns an unsubscribe function.
+   */
+  onClosed(listener: () => void): () => void {
+    this.#closeListeners.add(listener);
+    return () => this.#closeListeners.delete(listener);
+  }
+
   /** Close the connection. Pending requests reject; late agent traffic is ignored, not answered. */
   close(reason = 'lotsman closed the connection'): void {
     if (this.#closed) return;
@@ -492,7 +503,7 @@ export class AcpClient {
       this.#onAgentRequest(message as { id: RequestId; method: string; params?: unknown });
       return;
     }
-    for (const listener of this.#wireListeners) listener({ method: '<unknown>', params: message });
+    this.#toWire({ method: '<unknown>', params: message });
   }
 
   #settle(response: JsonRpcResponse): void {
@@ -515,9 +526,7 @@ export class AcpClient {
       // implements, which is what lets `KnownSessionUpdate` stay a precise union.
       const update = narrowSessionUpdate((params as { update?: unknown } | null)?.update);
       if (!update) {
-        for (const listener of this.#wireListeners) {
-          listener({ method, params });
-        }
+        this.#toWire({ method, params });
         return;
       }
       const notification = { ...(params as object), update } as SessionNotification;
@@ -532,7 +541,22 @@ export class AcpClient {
       }
       return;
     }
-    for (const listener of this.#wireListeners) listener({ method, params });
+    this.#toWire({ method, params });
+  }
+
+  /**
+   * Hand one message to every wire listener, each guarded like an update listener: a listener that
+   * throws (a surface failing to draw) must not cost the others their message, nor stop the rest of a
+   * batch from being dispatched — a response behind it in the same chunk would never settle its turn.
+   */
+  #toWire(message: { method: string; params: unknown }): void {
+    for (const listener of this.#wireListeners) {
+      try {
+        listener(message);
+      } catch (error) {
+        this.#reportError('a wire listener threw; its message was dropped', error);
+      }
+    }
   }
 
   #onAgentRequest(request: { id: RequestId; method: string; params?: unknown }): void {
@@ -660,6 +684,16 @@ export class AcpClient {
         pending.reject(new Error(`${pending.method} did not finish: ${reason.message}`, { cause: reason }));
       } else {
         pending.reject(new Error(`${pending.method} did not finish: the agent process ended`));
+      }
+    }
+    // Cleared before the calls, so a second close (the transport's after ours) calls nobody again.
+    const listeners = [...this.#closeListeners];
+    this.#closeListeners.clear();
+    for (const listener of listeners) {
+      try {
+        listener();
+      } catch (error) {
+        this.#reportError('a close listener threw', error);
       }
     }
   }
