@@ -233,7 +233,9 @@ export function toTranscriptItems(entries: readonly TranscriptEntry[]): Transcri
     const last = runs[runs.length - 1];
     // A legacy `usage: reported` carried nothing; it is not shown, whatever an older store holds.
     if (entry.kind === 'system' && chunk.trim() === `${USAGE_PREFIX}reported`) continue;
-    if (last && last.kind === entry.kind && MERGED_KINDS.has(entry.kind)) {
+    // A prompt is one whole message: two of them in a row (a queued one cut off by a restart, then the
+    // restart's own turn) are two bubbles, never `AußerdemLotsman restarted…`.
+    if (last && last.kind === entry.kind && MERGED_KINDS.has(entry.kind) && entry.prompt !== true) {
       // A usage update is the agent's running total, so a newer one replaces the one before it
       // instead of being appended to it.
       const lastChunk = last.chunks[last.chunks.length - 1];

@@ -640,6 +640,8 @@ export default async () => {
         text: 'why is this slow?',
         at: h.entries[0]?.at,
         sessionId: SESSION.id,
+        // One whole message: it never merges into the user line before it.
+        prompt: true,
       });
       await sent;
     });

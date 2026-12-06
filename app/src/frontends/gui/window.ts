@@ -1176,17 +1176,23 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#selfControlSource = serveSelfControl(host, {
       widget: this,
       openSessionId: () => this.#chat.openSessionId,
+      unsent: { read: () => this.#chat.unsent, drop: () => this.#chat.dropUnsent() },
       confirm: (action, run) => this.#chat.confirm(action, run),
       close: () => this.close(),
     });
     const id = host.resume?.sessionId;
     const record = id ? this.#records.find((candidate) => candidate.id === id) : undefined;
-    if (!record) return;
+    if (!record) {
+      if (host.resume?.unsent) this.#chat.restoreDraft(host.resume.unsent);
+      return;
+    }
     this.#open(record);
     GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
       const unavailable = this.#chat.sendReason;
       if (unavailable) console.log(`lotsman: restart resume — not sent: ${unavailable}`);
       else this.#chat.prompt(resumeText(APP_VERSION));
+      // After the prompt, which empties the entry: the person's unsent words wait there, unsent.
+      if (host.resume?.unsent) this.#chat.restoreDraft(host.resume.unsent);
       return GLib.SOURCE_REMOVE;
     });
   }

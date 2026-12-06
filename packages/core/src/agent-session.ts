@@ -871,12 +871,14 @@ export class AgentSession {
     this.#leaving = false;
     if (!('pending' in target)) {
       this.#turnSession = target.id;
-      this.#record(target.id, [{ kind: 'user', text: body, at: this.#now(), sessionId: target.id }]);
+      this.#record(target.id, [
+        { kind: 'user', text: body, at: this.#now(), sessionId: target.id, prompt: true },
+      ]);
     } else {
       // **Drawn now, written when the session exists.** There is no id to file the line under until
       // `session/new` answers, and the person must not watch an empty pane through a cold handshake.
       // `#startConversation` appends the same line to the new record.
-      this.#events.onEntries([{ kind: 'user', text: body, at: this.#now() }]);
+      this.#events.onEntries([{ kind: 'user', text: body, at: this.#now(), prompt: true }]);
     }
     this.#move({ kind: 'prompt' });
 
@@ -1018,7 +1020,7 @@ export class AgentSession {
       if (current) this.#mcpOffPending = new Set();
       this.#turnSession = session.id;
       // Persisted only; the surface drew this line before the handshake began.
-      this.#append(session.id, [{ kind: 'user', text: body, at, sessionId: session.id }]);
+      this.#append(session.id, [{ kind: 'user', text: body, at, sessionId: session.id, prompt: true }]);
       const choices = new Map(this.#pendingChoices);
       this.#pendingChoices = new Map();
       this.#takeConfigOptions(answer.configOptions, session.id);

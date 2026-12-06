@@ -272,6 +272,50 @@ export default async () => {
       });
     });
 
+    await it('carries the unsent text in the record and empties the queue only after the relaunch', async () => {
+      await temp((dir) => {
+        const order: string[] = [];
+        performRestart({
+          stateDir: dir,
+          sessionId: 's1',
+          version: 'v1',
+          now: () => 1000,
+          unsent: { read: () => 'Außerdem', drop: () => order.push('drop') },
+          relaunch: () => order.push('relaunch'),
+          quit: () => order.push('quit'),
+        });
+        expect(order).toStrictEqual(['relaunch', 'drop', 'quit']);
+        expect(takeResume(dir, 1500)).toStrictEqual({
+          sessionId: 's1',
+          from: 'v1',
+          at: 1000,
+          unsent: 'Außerdem',
+        });
+      });
+    });
+
+    await it('a failed relaunch keeps the unsent text where it was', async () => {
+      await temp((dir) => {
+        let dropped = false;
+        try {
+          performRestart({
+            stateDir: dir,
+            sessionId: 's1',
+            version: 'v1',
+            now: () => 1,
+            unsent: { read: () => 'queued', drop: () => (dropped = true) },
+            relaunch: () => {
+              throw new Error('cannot start');
+            },
+            quit: () => undefined,
+          });
+        } catch {
+          // expected
+        }
+        expect(dropped).toBe(false);
+      });
+    });
+
     await it('a relaunch that fails leaves the copy running and no record behind', async () => {
       await temp((dir) => {
         let quit = false;
