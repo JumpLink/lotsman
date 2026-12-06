@@ -67,7 +67,7 @@ const SCOPE_OR_PLAIN =
   '--collect --description="Lotsman (restarted)" "$@"; fi; exec "$@"';
 
 /** How many directories above the bundle are searched for the project's `node_modules/.bin/gjsify`. */
-const LAUNCHER_LOOKS = 4;
+const LAUNCHER_LOOKS = 3;
 
 /**
  * The project's gjsify launcher above a bundle, or `null` (an installed build has none). **Why it matters:**
@@ -128,6 +128,8 @@ export interface ResumeRecord {
   readonly at: number;
   /** What the person had queued or typed and not sent, put back into the entry, never sent. */
   readonly unsent?: string;
+  /** The interrupted turn was itself the automatic continuation: it is not continued again. */
+  readonly continued?: boolean;
 }
 
 /**
@@ -171,12 +173,13 @@ function takeRecord(file: string, now: number, maxAge: number): ResumeRecord | n
   try {
     const value: unknown = JSON.parse(text);
     if (typeof value !== 'object' || value === null) return null;
-    const { sessionId, from, at, unsent } = value as Record<string, unknown>;
+    const { sessionId, from, at, unsent, continued } = value as Record<string, unknown>;
     if ((typeof sessionId !== 'string' && sessionId !== null) || typeof from !== 'string') return null;
-    if (typeof at !== 'number' || now - at > maxAge) return null;
-    return typeof unsent === 'string' && unsent !== ''
-      ? { sessionId, from, at, unsent }
-      : { sessionId, from, at };
+    if (typeof at !== 'number') return null;
+    const words = typeof unsent === 'string' && unsent !== '' ? { unsent } : {};
+    // Too old to act on, but the person's unsent words are still theirs: they come back, nothing reopens.
+    if (now - at > maxAge) return 'unsent' in words ? { sessionId: null, from, at, ...words } : null;
+    return { sessionId, from, at, ...words, ...(continued === true ? { continued: true } : {}) };
   } catch {
     return null;
   }
@@ -198,6 +201,7 @@ export class TurnMarker {
   readonly #stateDir: string;
   readonly #version: string;
   #current: string | null = null;
+  #continuation: string | null = null;
 
   constructor(stateDir: string, version: string) {
     this.#stateDir = stateDir;
@@ -212,12 +216,27 @@ export class TurnMarker {
       return;
     this.#current = sessionId;
     if (sessionId === null) {
+      this.#continuation = null;
       rmSync(turnMarkerFile(this.#stateDir), { force: true });
       return;
     }
     ensureDir(this.#stateDir);
-    const record: ResumeRecord = { sessionId, from: this.#version, at: now };
+    const record: ResumeRecord = {
+      sessionId,
+      from: this.#version,
+      at: now,
+      ...(sessionId === this.#continuation ? { continued: true } : {}),
+    };
     writePrivateFile(turnMarkerFile(this.#stateDir), `${JSON.stringify(record)}\n`, 'turn');
+  }
+
+  /**
+   * The next turn in `sessionId` is the automatic continuation of an interrupted one. If that one dies too,
+   * the next start does not continue it again: a turn that crashes the app every time would otherwise
+   * prompt the agent on every start.
+   */
+  continuing(sessionId: string): void {
+    this.#continuation = sessionId;
   }
 
   /** A clean close: whatever ran, the person ended it. */
@@ -246,9 +265,13 @@ export function resumeOnce(
 export function takeAnyResume(stateDir: string, now: number = Date.now()): Resume | null {
   const restart = takeResume(stateDir, now);
   const interrupted = takeRecord(turnMarkerFile(stateDir), now, INTERRUPTED_MAX_AGE_MS);
-  if (restart) return { ...restart, reason: 'restart' };
-  if (interrupted) return { ...interrupted, reason: 'interrupted' };
-  return null;
+  if (restart?.sessionId) return { ...restart, reason: 'restart' };
+  // A stale restart record still carries the unsent words; they ride along with whatever else is found.
+  const unsent = restart?.unsent ? { unsent: restart.unsent } : {};
+  if (interrupted?.sessionId && !interrupted.continued)
+    return { ...interrupted, ...unsent, reason: 'interrupted' };
+  // Nothing to continue: a restart without a conversation, or only its unsent words.
+  return restart ? { ...restart, reason: 'restart' } : null;
 }
 
 /** Whether the person is asked before an interrupted turn is continued. Same rule as the restart. */

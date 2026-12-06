@@ -1752,6 +1752,11 @@ export class LotsmanChat extends Adw.Bin {
     return this.#agent.turnRunning;
   }
 
+  /** The session of the running turn, or `null`; see `AgentSession.turnSessionId`. */
+  get turnSessionId(): string | null {
+    return this.#agent.turnSessionId;
+  }
+
   get agentRunning(): boolean {
     return this.#agent.agentRunning;
   }

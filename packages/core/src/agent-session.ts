@@ -572,6 +572,14 @@ export class AgentSession {
   }
 
   /**
+   * The session the running turn belongs to, or `null` when none runs (or a new chat has no id yet). Not
+   * the session on screen: after a switch the old turn is still being cancelled while the new one shows.
+   */
+  get turnSessionId(): string | null {
+    return this.#turn !== null ? this.#turnSession : null;
+  }
+
+  /**
    * True once the gate has been asked anything this window — a real request, or `LOTSMAN_APP_PERMISSION`'s
    * staged one.
    *

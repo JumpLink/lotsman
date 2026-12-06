@@ -421,4 +421,11 @@ const status = await runAdwaitaApp({
     }),
 });
 
+// The app ended without crashing. A quit (Ctrl+Q, the app menu) skips the window's close-request, which
+// is where a clean close clears the interrupted-turn marker; a turn the person quit was ended, not lost.
+try {
+  selfControl.marker.clear();
+} catch (error) {
+  console.log(`lotsman: turn marker — ${error instanceof Error ? error.message : String(error)}`);
+}
 process.exit(status);

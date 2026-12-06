@@ -585,6 +585,49 @@ export default async () => {
     });
   });
 
+  await describe('agent control: review follow-ups', async () => {
+    await it('an automatic continuation that dies too is not continued again', async () => {
+      await temp((dir) => {
+        const marker = new TurnMarker(dir, '1.0.0');
+        marker.continuing(ID);
+        marker.sync(ID, 1_000);
+        expect(JSON.parse(readFileSync(turnMarkerFile(dir), 'utf8')).continued).toBe(true);
+        expect(takeAnyResume(dir, 2_000)).toBe(null);
+      });
+    });
+
+    await it('the continuation mark ends with its turn', async () => {
+      await temp((dir) => {
+        const marker = new TurnMarker(dir, '1.0.0');
+        marker.continuing(ID);
+        marker.sync(ID, 1_000);
+        marker.sync(null, 1_500);
+        marker.sync(ID, 2_000);
+        expect(takeAnyResume(dir, 3_000)?.reason).toBe('interrupted');
+      });
+    });
+
+    await it('a stale restart record still gives back the unsent words, and reopens nothing', async () => {
+      await temp((dir) => {
+        writeResume(dir, { sessionId: ID, from: '1.0.0', at: 0, unsent: 'half a thought' });
+        const resume = takeAnyResume(dir, RESUME_MAX_AGE_MS + 1);
+        expect(resume?.sessionId).toBe(null);
+        expect(resume?.unsent).toBe('half a thought');
+      });
+    });
+
+    await it('the unsent words of a stale restart ride along with an interrupted turn', async () => {
+      await temp((dir) => {
+        writeResume(dir, { sessionId: ID, from: '1.0.0', at: 0, unsent: 'still mine' });
+        new TurnMarker(dir, '1.0.0').sync(ID, RESUME_MAX_AGE_MS);
+        const resume = takeAnyResume(dir, RESUME_MAX_AGE_MS + 1);
+        expect(resume?.reason).toBe('interrupted');
+        expect(resume?.sessionId).toBe(ID);
+        expect(resume?.unsent).toBe('still mine');
+      });
+    });
+  });
+
   await describe('agent control: the last open conversation', async () => {
     await it('only the development build reopens it on a plain start', () => {
       expect(reopensLastConversation('development')).toBe(true);

@@ -1252,7 +1252,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#selfControlSource = serveSelfControl(host, {
       widget: this,
       openSessionId: () => this.#chat.openSessionId,
-      turnRunning: () => this.#chat.turnRunning,
+      turnSessionId: () => this.#chat.turnSessionId,
       unsent: { read: () => this.#chat.unsent, drop: () => this.#chat.dropUnsent() },
       confirm: (action, run) => this.#chat.confirm(action, run),
       close: () => this.close(),
@@ -1264,7 +1264,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       if (resume?.unsent) this.#chat.restoreDraft(resume.unsent);
       // Nothing to continue: the development copy still goes back to where it was, so a test restart
       // needs no tap. Opening binds nothing new and sends nothing.
-      const last = resume ? null : host.lastOpen();
+      const last = resume?.sessionId ? null : host.lastOpen();
       const previous = last ? this.#records.find((candidate) => candidate.id === last) : undefined;
       if (previous) this.#open(previous);
       return;
@@ -1273,10 +1273,12 @@ export class MainWindow extends Adw.ApplicationWindow {
     const send = () => {
       const unavailable = this.#chat.sendReason;
       if (unavailable) console.log(`lotsman: ${resume.reason} resume — not sent: ${unavailable}`);
-      else
+      else {
+        if (resume.reason === 'interrupted') host.marker.continuing(record.id);
         this.#chat.prompt(
           resume.reason === 'restart' ? resumeText(APP_VERSION) : interruptedText(APP_VERSION),
         );
+      }
       // After the prompt, which empties the entry: the person's unsent words wait there, unsent.
       if (resume.unsent) this.#chat.restoreDraft(resume.unsent);
     };
