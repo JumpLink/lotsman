@@ -68,6 +68,13 @@ export type PermissionView = {
   /** The subagent that asks, when the request came from a child session of this chat (ADR 0016). */
   subagent?: string;
   /**
+   * The request named a session this chat cannot place: not its own, not a known subagent's (an opencode
+   * child, a subagent not announced yet). Still asked, labelled, never answered by Auto or a grant.
+   */
+  foreign?: true;
+  /** An edit-like call whose change is in no content the request or the session carries. */
+  changeNotShown?: true;
+  /**
    * Every option the agent sent, never augmented and never filtered — in **lotsman's** order
    * (`orderOptions`), not the order the agent reported them, because that order is chosen by the agent
    * and the button row is not.
@@ -281,6 +288,7 @@ export function permissionView(request: RequestPermissionRequest): PermissionVie
       : {}),
     rawInput: rawInputOf(call?.rawInput),
     ...changesOf(call?.content, call?.rawInput),
+
     // Every option the agent sent, in lotsman's order. The order is *not* the agent's because the
     // agent's order is not chosen with a person's hand in mind — see `orderOptions`.
     options: orderOptions(options),
@@ -464,31 +472,47 @@ function changesOf(content: unknown, rawInput: unknown): { changes?: PermissionC
   return changes.length > 0 ? { changes } : {};
 }
 
-/** How many lines of a change `changeText` prints before it says how many it left out. */
-const CHANGE_LINES = 200;
+/** The kinds whose change a person needs to see. */
+const EDIT_LIKE: readonly string[] = ['edit', 'delete', 'move'];
+
+function isDiff(item: unknown): boolean {
+  return typeof item === 'object' && item !== null && (item as { type?: unknown }).type === 'diff';
+}
+
+/**
+ * Whether a request asks about an edit-like call and carries no diff at all, so nothing on a card could
+ * show its change. Not part of `permissionView`'s own projection: a caller that knows the call has no
+ * tool line to show it (a subagent's, ADR 0016) adds `changeNotShown` itself.
+ */
+export function lacksChange(request: RequestPermissionRequest): boolean {
+  const call = toolCallOf(request);
+  return EDIT_LIKE.includes(String(call?.kind)) && !arrayOf(call?.content).some(isDiff);
+}
 
 /**
  * One change as text for a person: the path, the old lines with `-`, the new ones with `+`. Not a
- * computed diff: the agent sent the two texts, and both are shown as sent, capped so a large file cannot
- * push a dialog's buttons out of reach.
+ * computed diff: the agent sent the two texts, and both are shown as sent. Uncapped by default, because
+ * the dialog and the card show it in a scroller; a terminal line passes `maxLines`.
  */
-export function changeText(change: PermissionChange): string {
+export function changeText(change: PermissionChange, maxLines = Number.POSITIVE_INFINITY): string {
   const lines = [`--- ${change.path}`];
   if (change.oldText !== null && change.oldText !== '') {
     for (const line of change.oldText.split('\n')) lines.push(`- ${line}`);
   }
   for (const line of change.newText.split('\n')) lines.push(`+ ${line}`);
-  if (lines.length <= CHANGE_LINES + 1) return lines.join('\n');
-  const left = lines.length - 1 - CHANGE_LINES;
+  if (lines.length <= maxLines + 1) return lines.join('\n');
+  const left = lines.length - 1 - maxLines;
   return [
-    ...lines.slice(0, CHANGE_LINES + 1),
+    ...lines.slice(0, maxLines + 1),
     fmt(_n('… {count} more line', '… {count} more lines', left), { count: left }),
   ].join('\n');
 }
 
 /** Every change of a view as one text, or `null` when it has none. */
-export function changesText(view: PermissionView): string | null {
-  return view.changes === undefined ? null : view.changes.map(changeText).join('\n\n');
+export function changesText(view: PermissionView, maxLines?: number): string | null {
+  return view.changes === undefined
+    ? null
+    : view.changes.map((change) => changeText(change, maxLines)).join('\n\n');
 }
 
 /**
@@ -636,11 +660,10 @@ export class PermissionDesk {
   ask(
     request: RequestPermissionRequest,
     narrowed?: readonly PermissionOption[],
-    subagent?: string,
+    from?: Pick<PermissionView, 'subagent' | 'foreign' | 'changeNotShown'>,
   ): Promise<PermissionDecision> {
-    const plain = permissionView(request);
-    // The subagent's name is the caller's to know (it maps child sessions, ADR 0016); a label, not a choice.
-    const projected = subagent === undefined ? plain : { ...plain, subagent };
+    // Who asks is the caller's to know (it maps child sessions, ADR 0016); a label, not a choice.
+    const projected = { ...permissionView(request), ...from };
     const view =
       narrowed === undefined
         ? projected

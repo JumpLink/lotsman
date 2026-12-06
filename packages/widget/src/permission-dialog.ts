@@ -309,9 +309,11 @@ function buildDialog(view: PermissionView): { dialog: Adw.AlertDialog; rawInput:
   // Every string below is text an agent wrote, and every label is `use-markup: false` in the template
   // — `GtkLabel`'s default is the opposite, which is why the template says so on all four.
   body._titleLabel.label =
-    view.subagent === undefined
-      ? view.tool
-      : fmt(_('{tool} (subagent: {name})'), { tool: view.tool, name: view.subagent });
+    view.subagent !== undefined
+      ? fmt(_('{tool} (subagent: {name})'), { tool: view.tool, name: view.subagent })
+      : view.foreign === true
+        ? fmt(_('{tool} (from another session)'), { tool: view.tool })
+        : view.tool;
   body._kindLabel.label = view.kind;
   body._kindIcon.iconName = toolIcon(view.kind);
   body._locationsLabel.label = view.locations.length > 0 ? view.locations.join('\n') : noLocations();

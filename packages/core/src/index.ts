@@ -396,6 +396,7 @@ export {
   escapeMnemonic,
   initialFocusResponseId,
   isKnownOptionKind,
+  lacksChange,
   optionLabel,
   orderOptions,
   PermissionDesk,
