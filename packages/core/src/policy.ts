@@ -33,7 +33,14 @@
 import type { PermissionGate } from '@lotsman/acp/gate';
 import type { ContentBlock, PermissionOption, RequestPermissionRequest } from '@lotsman/acp/types';
 
-import { agentNames, initialFocusResponseId, optionLabel, usableOptions } from './permission.ts';
+import {
+  agentNames,
+  changesText,
+  initialFocusResponseId,
+  optionLabel,
+  permissionView,
+  usableOptions,
+} from './permission.ts';
 
 /** The terminal's line source. Injected so a test can drive the gate without a process. */
 export interface Terminal {
@@ -122,8 +129,15 @@ export function describe(request: RequestPermissionRequest): string {
   const lines = [`  tool: ${call.title}${call.kind ? ` (${call.kind})` : ''}`];
   if (where?.path) lines.push(`  file: ${where.path}${where.line ? `:${where.line}` : ''}`);
   if (call.rawInput !== undefined) lines.push(`  input: ${truncate(JSON.stringify(call.rawInput))}`);
+  // The change the raw input does not show (an AIR request's, ADR 0016): the same projection the dialog
+  // makes, so the terminal never shows less than the window.
+  const changes = changesText(permissionView(request), TERMINAL_CHANGE_LINES);
+  if (changes !== null) lines.push(changes.replace(/^/gm, '  '));
   return `${lines.join('\n')}\n`;
 }
+
+/** How many lines of a change a terminal prompt prints. */
+const TERMINAL_CHANGE_LINES = 40;
 
 function truncate(text: string | undefined, limit = 300): string {
   if (!text) return '';

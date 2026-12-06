@@ -441,6 +441,11 @@ export class TranscriptView {
     };
   }
 
+  /** Whether a tool line for this call is in the transcript (`CardHost.hasToolLine`). */
+  hasToolLine(toolCallId: string): boolean {
+    return this.#items.some((item) => item.kind === 'tool' && item.call?.toolCallId === toolCallId);
+  }
+
   /** The calls a permission card is open for; a call that waits on the person must not read as stuck. */
   setWaiting(toolCallIds: ReadonlySet<string>): void {
     const before = this.#waiting;

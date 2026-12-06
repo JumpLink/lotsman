@@ -622,7 +622,11 @@ export class LotsmanChat extends Adw.Bin {
         onMcpToggles: (view) => this.#config.setMcpToggles(view),
         // The agent's background jobs and subagents, on their own clock: a job's end arrives after the
         // turn has answered, so the snapshot cannot carry it (ADR 0016).
-        onTasks: (view) => this.#composer?.setTasks(view),
+        // Also an activity: a chat whose work still runs is not retired, and one whose work ended may be.
+        onTasks: (view) => {
+          this.#composer?.setTasks(view);
+          this.#hostActivity?.();
+        },
         onPermissionMode: (mode, chosen) => {
           this.#config.setPermissionMode(mode);
           if (chosen) options.onPermissionMode?.(mode);
@@ -1138,6 +1142,17 @@ export class LotsmanChat extends Adw.Bin {
    * answers `cancelled`. A host whose policy code broke has not approved anything (guardrail 2).
    */
   async #ask(question: PermissionQuestion): Promise<string | null> {
+    // A question outside a turn moves no turn state, so the host hears of it here: the sidebar marks the
+    // chat as waiting and the pool keeps it alive until it is answered.
+    this.#hostActivity?.();
+    try {
+      return await this.#askSurface(question);
+    } finally {
+      this.#hostActivity?.();
+    }
+  }
+
+  async #askSurface(question: PermissionQuestion): Promise<string | null> {
     const gate = this.#gate;
     if (gate !== undefined) {
       let answer: HostGateAnswer | null = null;
@@ -1764,7 +1779,18 @@ export class LotsmanChat extends Adw.Bin {
 
   /** A permission, question or confirmation waits for the person. */
   get awaitingPerson(): boolean {
-    return this.#agent.snapshot.state === 'waiting-for-you' || this.#agent.confirmations.pending().length > 0;
+    // `permissionWaiting` too: a background subagent asks after its turn answered, when the turn state
+    // is idle and says nothing about the card on screen (ADR 0016).
+    return (
+      this.#agent.snapshot.state === 'waiting-for-you' ||
+      this.#agent.permissionWaiting ||
+      this.#agent.confirmations.pending().length > 0
+    );
+  }
+
+  /** Background jobs or subagents of this chat's agent still run; see `AgentSession.tasksRunning`. */
+  get tasksRunning(): boolean {
+    return this.#agent.tasksRunning;
   }
 
   /** Whether the gate has been asked anything at all. */

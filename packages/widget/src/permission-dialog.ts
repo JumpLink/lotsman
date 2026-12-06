@@ -53,6 +53,8 @@ import Gtk from '@girs/gtk-4.0';
 import {
   _,
   agentNames,
+  changesText,
+  fmt,
   initialFocusResponseId,
   optionLabel,
   type PermissionQuestion,
@@ -306,7 +308,12 @@ function buildDialog(view: PermissionView): { dialog: Adw.AlertDialog; rawInput:
 
   // Every string below is text an agent wrote, and every label is `use-markup: false` in the template
   // — `GtkLabel`'s default is the opposite, which is why the template says so on all four.
-  body._titleLabel.label = view.tool;
+  body._titleLabel.label =
+    view.subagent !== undefined
+      ? fmt(_('{tool} (subagent: {name})'), { tool: view.tool, name: view.subagent })
+      : view.foreign === true
+        ? fmt(_('{tool} (from another session)'), { tool: view.tool })
+        : view.tool;
   body._kindLabel.label = view.kind;
   body._kindIcon.iconName = toolIcon(view.kind);
   body._locationsLabel.label = view.locations.length > 0 ? view.locations.join('\n') : noLocations();
@@ -325,7 +332,11 @@ function buildDialog(view: PermissionView): { dialog: Adw.AlertDialog; rawInput:
   }
   // `len: -1` is the binding's way of saying "to the end of the string" — `Gtk.TextBuffer.set_text`
   // takes a length in bytes and a one-argument call is a type error, not a default.
-  body._rawInput.get_buffer()?.set_text(view.rawInput ?? noRawInput(), -1);
+  // The change the raw input does not show (an AIR request's, ADR 0016) goes under it, in the same
+  // scroller: it is the part of the question a person most needs to read.
+  const changes = changesText(view);
+  const input = view.rawInput ?? noRawInput();
+  body._rawInput.get_buffer()?.set_text(changes === null ? input : `${input}\n\n${changes}`, -1);
 
   const dialog = new Adw.AlertDialog({ heading: _('The agent wants permission') });
   // `extra_child` rather than a longer heading: the heading is one lotsman sentence and stays that way,

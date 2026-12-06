@@ -12,7 +12,7 @@
 import {
   DENY_EVERYTHING,
   FileSystemRefusedError,
-  LOTSMAN_CLIENT_CAPABILITIES,
+  clientCapabilities,
   LOTSMAN_IMPLEMENTATION,
   cancelledOutcome,
   selectedOutcome,
@@ -32,6 +32,7 @@ import {
 } from './jsonrpc.ts';
 import { AGENT_METHODS, AGENT_NOTIFICATIONS, CLIENT_METHODS, CLIENT_NOTIFICATIONS } from './methods.ts';
 import { narrowSessionUpdate } from './narrow.ts';
+import { ReceivedCalls } from './received-calls.ts';
 import type { Transport } from './transport.ts';
 import {
   ERROR_CODES,
@@ -93,6 +94,11 @@ export interface AcpClientOptions {
    * gate relies on.
    */
   concurrentPermissions?: boolean;
+  /**
+   * Declare the AIR capabilities in `initialize` (ADR 0016, `air.ts`). Only for a caller that maps child
+   * sessions to their parent and listens after the turn: `AgentSession`. Default off.
+   */
+  airExtensions?: boolean;
 }
 
 interface Pending {
@@ -117,9 +123,12 @@ export class AcpClient {
    */
   #permissionQueue: Promise<void> = Promise.resolve();
   readonly #concurrentPermissions: boolean;
+  readonly #airExtensions: boolean;
   readonly #updateListeners = new Set<SessionUpdateListener>();
   readonly #wireListeners = new Set<WireListener>();
   readonly #closeListeners = new Set<() => void>();
+  /** Each open tool call as received, so a permission request that leaves its description out is shown whole. */
+  readonly #received = new ReceivedCalls();
   readonly #clientInfo: Implementation;
   readonly #initializeTimeoutMs: number;
   #nextId = 1;
@@ -131,6 +140,7 @@ export class AcpClient {
     this.#gate = options.gate ?? DENY_EVERYTHING;
     this.#clientInfo = options.clientInfo ?? LOTSMAN_IMPLEMENTATION;
     this.#concurrentPermissions = options.concurrentPermissions === true;
+    this.#airExtensions = options.airExtensions === true;
     this.#initializeTimeoutMs = options.initializeTimeoutMs ?? DEFAULT_INITIALIZE_TIMEOUT_MS;
     this.transport.onMessage((data) => this.#receive(data));
     this.transport.onClose((reason) => this.#failAll(reason));
@@ -149,7 +159,7 @@ export class AcpClient {
   async initialize(request: Partial<InitializeRequest> = {}): Promise<InitializeResponse> {
     const params: InitializeRequest = {
       protocolVersion: PROTOCOL_VERSION,
-      clientCapabilities: LOTSMAN_CLIENT_CAPABILITIES,
+      clientCapabilities: clientCapabilities(this.#airExtensions),
       clientInfo: this.#clientInfo,
       ...request,
     };
@@ -530,6 +540,7 @@ export class AcpClient {
         return;
       }
       const notification = { ...(params as object), update } as SessionNotification;
+      this.#received.take(notification);
       for (const listener of this.#updateListeners) {
         try {
           listener(notification);
@@ -598,7 +609,12 @@ export class AcpClient {
    * The order is arrival order. Reversing it would answer the second question first, which is the
    * one way to get a person's approval for the wrong thing.
    */
-  #enqueuePermission(id: RequestId, params: RequestPermissionRequest): void {
+  #enqueuePermission(id: RequestId, raw: RequestPermissionRequest): void {
+    // Completed from the call's earlier updates on arrival, not when the gate gets to it: a queued request
+    // must be shown with what was known when it came, before the call's end lets go of it.
+    // Every gate alike (dialog, terminal, `listen`): an AIR-shaped request names only the call, and a
+    // person must still see its kind, path and change.
+    const params = this.#received.complete(raw);
     if (this.#concurrentPermissions) {
       void this.#answerPermission(id, params);
       return;

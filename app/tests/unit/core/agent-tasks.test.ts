@@ -1,12 +1,16 @@
 import { describe, expect, it } from '@gjsify/unit';
 
-import type { AsyncTaskUpdate } from '@lotsman/acp/air';
+import type { AsyncTaskUpdate, SubagentUpdate } from '@lotsman/acp/air';
 import type { SessionUpdate } from '@lotsman/acp/types';
 import {
   FINISHED_TASKS_KEPT,
   agentTasksView,
+  endTurn,
   foldAsyncTask,
+  foldChildStep,
+  foldSubagent,
   foldToolCall,
+  hasRunningTask,
   mergeCallFacts,
   stopRunning,
   type AgentTask,
@@ -182,6 +186,68 @@ export default async () => {
       expect(afterTurn.find((task) => task.kind === 'subagent')?.state).toBe('stopped');
       expect(afterTurn.find((task) => task.kind === 'background')?.state).toBe('running');
       expect(agentTasksView(stopRunning(afterTurn, null, now)).visible).toBe(false);
+    });
+  });
+
+  await describe('agent tasks — child sessions (AIR nativeSubagentSessions)', async () => {
+    const spawned = (prompt: string | null = 'look at it'): SubagentUpdate => ({
+      sessionUpdate: 'subagent_spawned',
+      subagentSessionId: 'agent_child_1',
+      name: 'Review the parser',
+      task: 'review',
+      prompt,
+    });
+    const ended: SubagentUpdate = {
+      sessionUpdate: 'subagent_state_update',
+      subagentSessionId: 'agent_child_1',
+      state: 'completed',
+    };
+
+    await it('a spawn is a running subagent, its steps show, its state update ends it', async () => {
+      let tasks = foldSubagent([], spawned(), now);
+      expect(tasks[0]?.kind).toBe('subagent');
+      expect(tasks[0]?.childSessionId).toBe('agent_child_1');
+      tasks = foldChildStep(tasks, 'agent_child_1', 'Read src/parser.ts');
+      expect(tasks[0]?.lastStep).toBe('Read src/parser.ts');
+      tasks = foldSubagent(tasks, ended, now);
+      expect(tasks[0]?.state).toBe('completed');
+      expect(hasRunningTask(tasks)).toBe(false);
+    });
+
+    await it('a cancelled or lost child reads as stopped', async () => {
+      const tasks = foldSubagent(
+        foldSubagent([], spawned(), now),
+        { sessionUpdate: 'subagent_state_update', subagentSessionId: 'agent_child_1', state: 'disconnected' },
+        now,
+      );
+      expect(tasks[0]?.state).toBe('stopped');
+    });
+
+    await it('the end of a turn leaves a child running, and stops a call row', async () => {
+      const tasks = foldToolCall(
+        foldSubagent([], spawned('other prompt'), now),
+        delegation('in_progress'),
+        now,
+      );
+      expect(tasks.length).toBe(2);
+      const after = endTurn(tasks, now);
+      expect(after.find((task) => task.childSessionId !== undefined)?.state).toBe('running');
+      expect(after.find((task) => task.id.startsWith('tool:'))?.state).toBe('stopped');
+    });
+
+    await it('a foreground call and its child session are one row, in either order', async () => {
+      // Call first, then the spawn: the spawn takes the call's row over.
+      let tasks = foldSubagent(foldToolCall([], delegation('in_progress'), now), spawned(), now);
+      expect(agentTasksView(tasks).running.length).toBe(1);
+      expect(tasks[0]?.childSessionId).toBe('agent_child_1');
+      // Spawn first, then the call: the call adds no row.
+      tasks = foldToolCall(foldSubagent([], spawned(), now), delegation('in_progress'), now);
+      expect(agentTasksView(tasks).running.length).toBe(1);
+    });
+
+    await it('a state update for a child the list never saw changes nothing', async () => {
+      const empty: readonly AgentTask[] = [];
+      expect(foldSubagent(empty, ended, now)).toBe(empty);
     });
   });
 
