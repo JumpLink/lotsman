@@ -83,15 +83,21 @@ export function windowPngBase64(widget: Gtk.Widget): string {
   const width = widget.get_width();
   const height = widget.get_height();
   if (width <= 0 || height <= 0) throw new Error('The Lotsman window has no size yet: it is not shown.');
+  // An unmapped window draws nothing: on a phone that is any moment another app is in front or the
+  // screen is off or locked. Said as such, so the agent does not take it for a bug.
+  if (!widget.get_mapped())
+    throw new Error(
+      'The Lotsman window is not on screen right now (another app is in front, or the screen is off or locked); try again when it is shown.',
+    );
   const paintable = new Gtk.WidgetPaintable({ widget });
   const snapshot = new Gtk.Snapshot();
   paintable.snapshot(snapshot, width, height);
   const node = snapshot.to_node();
+  if (!node) throw new Error('The Lotsman window has drawn nothing yet.');
   const renderer = widget.get_native()?.get_renderer();
-  if (!node || !renderer) throw new Error('The Lotsman window cannot be drawn: no renderer.');
+  if (!renderer) throw new Error('The Lotsman window cannot be drawn: no renderer.');
   const texture: Gdk.Texture = renderer.render_texture(node, null);
-  const bytes = texture.save_to_png_bytes();
-  return GLib.base64_encode(bytes.toArray());
+  return GLib.base64_encode(texture.save_to_png_bytes().toArray());
 }
 
 function spawnDetached(argv: string[]): void {
