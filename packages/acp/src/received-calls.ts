@@ -15,7 +15,10 @@
  * or answers anything: it completes the description a person is shown, and every gate still asks.
  *
  * **Keyed by session and call id**, because a call id is the agent's and only unique within a session;
- * a subagent's call arrives under its own child session id. A call is let go of when it finishes, and the
+ * a subagent's call arrives under its own child session id. When that lookup misses — the call was
+ * streamed under another session id than the request names, as a subagent's call can be before its
+ * child is announced — the one open call with that id on this connection is used, and only if there is
+ * exactly one: a connection is one agent process, and an ambiguous id completes nothing. A call is let go of when it finishes, and the
  * whole map is capped, because a call the agent never closes must not grow the map for the life of the
  * process.
  */
@@ -76,6 +79,17 @@ export class ReceivedCalls {
     }
   }
 
+  /** The one open call with this id in any session, or `undefined` when there is none or more than one. */
+  #only(toolCallId: string): ReceivedCall | undefined {
+    let found: ReceivedCall | undefined;
+    for (const [id, call] of this.#calls) {
+      if (id.slice(id.indexOf('\u0000') + 1) !== toolCallId) continue;
+      if (found !== undefined) return undefined;
+      found = call;
+    }
+    return found;
+  }
+
   /** What is known about one call, or `undefined`. */
   get(sessionId: string, toolCallId: string): ReceivedCall | undefined {
     return this.#calls.get(key(sessionId, toolCallId));
@@ -91,7 +105,7 @@ export class ReceivedCalls {
     if (typeof call !== 'object' || call === null) return request;
     const toolCall = call as ToolCallUpdate;
     if (typeof request.sessionId !== 'string' || typeof toolCall.toolCallId !== 'string') return request;
-    const known = this.get(request.sessionId, toolCall.toolCallId);
+    const known = this.get(request.sessionId, toolCall.toolCallId) ?? this.#only(toolCall.toolCallId);
     if (known === undefined) return request;
     const added: Partial<ToolCallUpdate> = {};
     if ((typeof toolCall.title !== 'string' || toolCall.title === '') && known.title !== undefined)

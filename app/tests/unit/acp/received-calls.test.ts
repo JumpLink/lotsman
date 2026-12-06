@@ -89,11 +89,59 @@ export default async () => {
       expect(calls.complete(PLAIN_REQUEST)).toBe(PLAIN_REQUEST);
     });
 
-    await it("keeps one session's call out of another session's request", async () => {
+    await it("prefers the request's own session over another session's call with that id", async () => {
       const calls = new ReceivedCalls();
-      calls.take(note(TOOL_CALL, 'ses_fixture_elsewhere'));
+      calls.take(note({ ...TOOL_CALL, kind: 'delete' }, 'ses_fixture_elsewhere'));
+      calls.take(note(TOOL_CALL));
+      expect(calls.complete(AIR_REQUEST as unknown as RequestPermissionRequest).toolCall.kind).toBe('edit');
+    });
+
+    await it('falls back to the one open call with that id when the session misses', async () => {
+      // A subagent's call streamed before its child was announced, asked under the child's id.
+      const calls = new ReceivedCalls();
+      calls.take(note(TOOL_CALL, 'ses_fixture_parent'));
+      expect(calls.complete(AIR_REQUEST as unknown as RequestPermissionRequest).toolCall.kind).toBe('edit');
+      // Two open calls with the id: ambiguous, nothing is filled in.
+      calls.take(note(TOOL_CALL, 'ses_fixture_other'));
       const request = AIR_REQUEST as unknown as RequestPermissionRequest;
       expect(calls.complete(request)).toBe(request);
+    });
+
+    await it('completes a request on arrival, before it waits in the queue', async () => {
+      const fixture = new FixtureAgent();
+      const seen: RequestPermissionRequest[] = [];
+      let release = (): void => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const client = new AcpClient({
+        transport: fixture.transport,
+        gate: {
+          permission: async (request) => {
+            seen.push(request);
+            if (seen.length === 1) await held;
+            return 'no';
+          },
+        },
+      });
+      await client.initialize();
+      const first = fixture.requestPermission({
+        ...AIR_REQUEST,
+        toolCall: { toolCallId: 'call_first', title: 'x' },
+      });
+      fixture.pushUpdate(SESSION, TOOL_CALL);
+      const second = fixture.requestPermission(AIR_REQUEST);
+      // The call ends while its request still waits behind the first one.
+      fixture.pushUpdate(SESSION, {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'call_edit',
+        status: 'failed',
+      });
+      release();
+      await first;
+      await second;
+      expect(seen[1]?.toolCall.kind).toBe('edit');
+      client.close();
     });
 
     await it('lets go of a call once it finished', async () => {

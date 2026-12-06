@@ -609,7 +609,12 @@ export class AcpClient {
    * The order is arrival order. Reversing it would answer the second question first, which is the
    * one way to get a person's approval for the wrong thing.
    */
-  #enqueuePermission(id: RequestId, params: RequestPermissionRequest): void {
+  #enqueuePermission(id: RequestId, raw: RequestPermissionRequest): void {
+    // Completed from the call's earlier updates on arrival, not when the gate gets to it: a queued request
+    // must be shown with what was known when it came, before the call's end lets go of it.
+    // Every gate alike (dialog, terminal, `listen`): an AIR-shaped request names only the call, and a
+    // person must still see its kind, path and change.
+    const params = this.#received.complete(raw);
     if (this.#concurrentPermissions) {
       void this.#answerPermission(id, params);
       return;
@@ -620,9 +625,7 @@ export class AcpClient {
   async #answerPermission(id: RequestId, params: RequestPermissionRequest): Promise<void> {
     let response: RequestPermissionResponse;
     try {
-      // Completed from the call's earlier updates, for every gate alike (dialog, terminal, `listen`): an
-      // AIR-shaped request names only the call, and a person must still see its kind, path and change.
-      const optionId = await this.#gate.permission(this.#received.complete(params));
+      const optionId = await this.#gate.permission(params);
       response = optionId === null ? cancelledOutcome() : selectedOutcome(optionId);
     } catch (error) {
       // A gate that throws is a gate that did not approve. Anything else would turn a bug in the
