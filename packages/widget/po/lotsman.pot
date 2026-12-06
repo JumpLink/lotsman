@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-06 09:06+0100\n"
+"POT-Creation-Date: 2026-12-06 21:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -23,6 +23,42 @@ msgid ""
 "Claude Code signs in through its own flow: run `claude` in a terminal and "
 "sign in there, or set ANTHROPIC_API_KEY (the documented way for tools built "
 "on the Agent SDK). lotsman never handles a Claude login."
+msgstr ""
+
+#: packages/core/src/agent-tasks.ts:196
+msgid "Subagent"
+msgstr ""
+
+#: packages/core/src/agent-tasks.ts:245
+msgid "{count} task running"
+msgid_plural "{count} tasks running"
+msgstr[0] ""
+msgstr[1] ""
+
+#: packages/core/src/agent-tasks.ts:255
+msgid "Subagent running"
+msgstr ""
+
+#: packages/core/src/agent-tasks.ts:255
+msgid "Running in the background"
+msgstr ""
+
+#: packages/core/src/agent-tasks.ts:257
+msgid "Paused"
+msgstr ""
+
+#: packages/core/src/agent-tasks.ts:259 packages/widget/src/login-dialog.ts:215
+#: packages/widget/src/provider-settings.ts:405
+#: packages/widget/src/tool-line.ts:31
+msgid "Done"
+msgstr ""
+
+#: packages/core/src/agent-tasks.ts:261 packages/widget/src/tool-line.ts:32
+msgid "Failed"
+msgstr ""
+
+#: packages/core/src/agent-tasks.ts:263
+msgid "Stopped"
 msgstr ""
 
 #: packages/core/src/composer-menu.ts:83
@@ -256,15 +292,15 @@ msgid ""
 "it to try things out."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:178
+#: packages/core/src/hands-free.ts:180
 msgid "The voice policy allows only engines on this machine."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:211
+#: packages/core/src/hands-free.ts:215
 msgid "No speech model."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:370
+#: packages/core/src/hands-free.ts:374
 msgid "Mmh…"
 msgstr ""
 
@@ -518,7 +554,7 @@ msgstr ""
 msgid "Keep holding to dictate, let go to start a conversation."
 msgstr ""
 
-#: packages/core/src/mic-view.ts:67 packages/widget/src/composer.ts:57
+#: packages/core/src/mic-view.ts:67 packages/widget/src/composer.ts:58
 msgid "Speak"
 msgstr ""
 
@@ -669,7 +705,7 @@ msgstr ""
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr ""
 
-#: packages/core/src/transcript-items.ts:392
+#: packages/core/src/transcript-items.ts:394
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] ""
@@ -769,47 +805,47 @@ msgstr ""
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1426
+#: packages/widget/src/chat.ts:1447
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1514
+#: packages/widget/src/chat.ts:1536
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1573
+#: packages/widget/src/chat.ts:1594
 msgid "Tap to start a conversation."
 msgstr ""
 
-#: packages/widget/src/composer.ts:58
+#: packages/widget/src/composer.ts:59
 msgid "Send"
 msgstr ""
 
-#: packages/widget/src/composer.ts:59
+#: packages/widget/src/composer.ts:60
 msgid "Stop"
 msgstr ""
 
-#: packages/widget/src/composer.ts:60
+#: packages/widget/src/composer.ts:61
 msgid "Conversation"
 msgstr ""
 
-#: packages/widget/src/composer.ts:61
+#: packages/widget/src/composer.ts:62
 msgid "Read the agent's answers aloud."
 msgstr ""
 
-#: packages/widget/src/composer.ts:62
+#: packages/widget/src/composer.ts:63
 msgid "Ask the agent…"
 msgstr ""
 
-#: packages/widget/src/composer.ts:270 packages/widget/src/composer.ts:273
+#: packages/widget/src/composer.ts:282 packages/widget/src/composer.ts:285
 msgid "Remove this message from the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:282
+#: packages/widget/src/composer.ts:294
 msgid "Clear the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:367 packages/widget/src/composer.ts:370
+#: packages/widget/src/composer.ts:379 packages/widget/src/composer.ts:382
 msgid "End the conversation"
 msgstr ""
 
@@ -937,12 +973,6 @@ msgstr ""
 #: packages/widget/src/login-dialog.ts:213
 msgid ""
 "Send your prompt again; the agent has been restarted with the new login."
-msgstr ""
-
-#: packages/widget/src/login-dialog.ts:215
-#: packages/widget/src/provider-settings.ts:405
-#: packages/widget/src/tool-line.ts:31
-msgid "Done"
 msgstr ""
 
 #: packages/widget/src/login-dialog.ts:218
@@ -1171,10 +1201,6 @@ msgstr ""
 
 #: packages/widget/src/tool-line.ts:30
 msgid "Running"
-msgstr ""
-
-#: packages/widget/src/tool-line.ts:32
-msgid "Failed"
 msgstr ""
 
 #: packages/widget/src/transcript-view.ts:675

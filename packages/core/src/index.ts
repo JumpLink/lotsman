@@ -528,6 +528,20 @@ export {
   type ModelPolicy,
 } from './model-policy.ts';
 export { fitsInputCap, mcpCallsOf, toTranscript } from './transcript.ts';
+export {
+  FINISHED_TASKS_KEPT,
+  NO_TASKS,
+  agentTasksView,
+  foldAsyncTask,
+  foldToolCall,
+  isTaskOver,
+  stopRunning,
+  taskStateLabel,
+  type AgentTask,
+  type AgentTaskKind,
+  type AgentTaskState,
+  type AgentTasksView,
+} from './agent-tasks.ts';
 export type { HostRecord, McpCall, ToolCallRecord } from '@lotsman/session';
 export {
   toTranscriptItems,

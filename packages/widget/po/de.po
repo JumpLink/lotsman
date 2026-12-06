@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-06 09:06+0100\n"
+"POT-Creation-Date: 2026-12-06 21:03+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -26,6 +26,42 @@ msgstr ""
 "einem Terminal aus und melde dich dort an, oder setze ANTHROPIC_API_KEY (der "
 "dokumentierte Weg für Werkzeuge auf dem Agent SDK). lotsman übernimmt nie "
 "eine Claude-Anmeldung."
+
+#: packages/core/src/agent-tasks.ts:196
+msgid "Subagent"
+msgstr "Subagent"
+
+#: packages/core/src/agent-tasks.ts:245
+msgid "{count} task running"
+msgid_plural "{count} tasks running"
+msgstr[0] "{count} Aufgabe läuft"
+msgstr[1] "{count} Aufgaben laufen"
+
+#: packages/core/src/agent-tasks.ts:255
+msgid "Subagent running"
+msgstr "Subagent läuft"
+
+#: packages/core/src/agent-tasks.ts:255
+msgid "Running in the background"
+msgstr "Läuft im Hintergrund"
+
+#: packages/core/src/agent-tasks.ts:257
+msgid "Paused"
+msgstr "Pausiert"
+
+#: packages/core/src/agent-tasks.ts:259 packages/widget/src/login-dialog.ts:215
+#: packages/widget/src/provider-settings.ts:405
+#: packages/widget/src/tool-line.ts:31
+msgid "Done"
+msgstr "Fertig"
+
+#: packages/core/src/agent-tasks.ts:261 packages/widget/src/tool-line.ts:32
+msgid "Failed"
+msgstr "Fehlgeschlagen"
+
+#: packages/core/src/agent-tasks.ts:263
+msgid "Stopped"
+msgstr "Gestoppt"
 
 #: packages/core/src/composer-menu.ts:83
 msgid "Options"
@@ -293,15 +329,15 @@ msgstr ""
 "speichern und damit trainieren. Für vertrauliche Daten wie Steuer- oder "
 "Kundendaten nicht geeignet, nur zum Ausprobieren empfohlen."
 
-#: packages/core/src/hands-free.ts:178
+#: packages/core/src/hands-free.ts:180
 msgid "The voice policy allows only engines on this machine."
 msgstr "Die Sprachrichtlinie erlaubt nur Engines auf diesem Rechner."
 
-#: packages/core/src/hands-free.ts:211
+#: packages/core/src/hands-free.ts:215
 msgid "No speech model."
 msgstr "Kein Sprachmodell."
 
-#: packages/core/src/hands-free.ts:370
+#: packages/core/src/hands-free.ts:374
 msgid "Mmh…"
 msgstr "Mmh…"
 
@@ -588,7 +624,7 @@ msgstr "Diktat läuft. Loslassen zum Umwandeln."
 msgid "Keep holding to dictate, let go to start a conversation."
 msgstr "Halten zum Diktieren, loslassen für ein Gespräch."
 
-#: packages/core/src/mic-view.ts:67 packages/widget/src/composer.ts:57
+#: packages/core/src/mic-view.ts:67 packages/widget/src/composer.ts:58
 msgid "Speak"
 msgstr "Sprechen"
 
@@ -747,7 +783,7 @@ msgstr "Aufgabe „{id}“ hat keinen Parameter „{name}“"
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr "Aufgabe „{id}“ braucht den Parameter „{name}“"
 
-#: packages/core/src/transcript-items.ts:392
+#: packages/core/src/transcript-items.ts:394
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] "Gedanke"
@@ -855,49 +891,49 @@ msgstr "Agent für diesen Chat"
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1426
+#: packages/widget/src/chat.ts:1447
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:1514
+#: packages/widget/src/chat.ts:1536
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
 "Stimme."
 
-#: packages/widget/src/chat.ts:1573
+#: packages/widget/src/chat.ts:1594
 msgid "Tap to start a conversation."
 msgstr "Tippen, um ein Gespräch zu beginnen."
 
-#: packages/widget/src/composer.ts:58
+#: packages/widget/src/composer.ts:59
 msgid "Send"
 msgstr "Senden"
 
-#: packages/widget/src/composer.ts:59
+#: packages/widget/src/composer.ts:60
 msgid "Stop"
 msgstr "Stopp"
 
-#: packages/widget/src/composer.ts:60
+#: packages/widget/src/composer.ts:61
 msgid "Conversation"
 msgstr "Gespräch"
 
-#: packages/widget/src/composer.ts:61
+#: packages/widget/src/composer.ts:62
 msgid "Read the agent's answers aloud."
 msgstr "Die Antworten des Agenten vorlesen."
 
-#: packages/widget/src/composer.ts:62
+#: packages/widget/src/composer.ts:63
 msgid "Ask the agent…"
 msgstr "Den Agenten fragen…"
 
-#: packages/widget/src/composer.ts:270 packages/widget/src/composer.ts:273
+#: packages/widget/src/composer.ts:282 packages/widget/src/composer.ts:285
 msgid "Remove this message from the queue"
 msgstr "Diese Nachricht aus der Warteschlange entfernen"
 
-#: packages/widget/src/composer.ts:282
+#: packages/widget/src/composer.ts:294
 msgid "Clear the queue"
 msgstr "Warteschlange leeren"
 
-#: packages/widget/src/composer.ts:367 packages/widget/src/composer.ts:370
+#: packages/widget/src/composer.ts:379 packages/widget/src/composer.ts:382
 msgid "End the conversation"
 msgstr "Gespräch beenden"
 
@@ -1028,12 +1064,6 @@ msgid ""
 msgstr ""
 "Sende deinen Prompt erneut; der Agent wurde mit dem neuen Login neu "
 "gestartet."
-
-#: packages/widget/src/login-dialog.ts:215
-#: packages/widget/src/provider-settings.ts:405
-#: packages/widget/src/tool-line.ts:31
-msgid "Done"
-msgstr "Fertig"
 
 #: packages/widget/src/login-dialog.ts:218
 msgid "The login did not work"
@@ -1273,10 +1303,6 @@ msgstr "Ausstehend"
 #: packages/widget/src/tool-line.ts:30
 msgid "Running"
 msgstr "Läuft"
-
-#: packages/widget/src/tool-line.ts:32
-msgid "Failed"
-msgstr "Fehlgeschlagen"
 
 #: packages/widget/src/transcript-view.ts:675
 msgid "Waiting for approval"

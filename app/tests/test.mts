@@ -57,6 +57,7 @@ import permission from './unit/core/permission.test.ts';
 import confirmation from './unit/core/confirmation.test.ts';
 import hostTools from './unit/core/host-tools.test.ts';
 import agentSession from './unit/core/agent-session.test.ts';
+import agentTasks from './unit/core/agent-tasks.test.ts';
 import cwd from './unit/core/cwd.test.ts';
 import conversation from './unit/core/conversation.test.ts';
 import notices from './unit/core/notices.test.ts';
@@ -162,6 +163,7 @@ run({
   confirmation,
   hostTools,
   agentSession,
+  agentTasks,
   mcpToggles,
   cwd,
   conversation,
