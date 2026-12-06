@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-05 21:21+0100\n"
+"POT-Creation-Date: 2026-12-06 09:06+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -293,7 +293,15 @@ msgstr ""
 "speichern und damit trainieren. Für vertrauliche Daten wie Steuer- oder "
 "Kundendaten nicht geeignet, nur zum Ausprobieren empfohlen."
 
-#: packages/core/src/hands-free.ts:367
+#: packages/core/src/hands-free.ts:178
+msgid "The voice policy allows only engines on this machine."
+msgstr "Die Sprachrichtlinie erlaubt nur Engines auf diesem Rechner."
+
+#: packages/core/src/hands-free.ts:211
+msgid "No speech model."
+msgstr "Kein Sprachmodell."
+
+#: packages/core/src/hands-free.ts:370
 msgid "Mmh…"
 msgstr "Mmh…"
 
