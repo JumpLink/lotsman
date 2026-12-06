@@ -8,7 +8,7 @@ and also records changes that are not a release of their own.
 
 ### Changed
 
-- Bumped gjsify to 0.64.62.
+- Bumped gjsify to 0.64.65.
 
 ## 0.7.0 — 2026-11-21
 
