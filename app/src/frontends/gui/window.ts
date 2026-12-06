@@ -687,6 +687,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     const record = this.#fresh(listed);
     this.#openRecord = record;
     this.#chat.open(record);
+    this.#selfControl?.noteOpen(record.id);
     // The title can be shown now: it names the session, not the app, so it is no longer the
     // double title the template's content header hides it against.
     this.#nameContent(record);
@@ -1017,7 +1018,8 @@ export class MainWindow extends Adw.ApplicationWindow {
     console.log('lotsman: LOTSMAN_APP_PREFERENCES — opening the dialog through app.preferences');
     app.activate_action('preferences', null);
     // `LOTSMAN_APP_SESSION_INFO_SERVER` implies the one page its server lives on, when no page was named.
-    const page = hooks.preferencesPage ?? (hooks.sessionInfoServer !== undefined ? 'session-info' : undefined);
+    const page =
+      hooks.preferencesPage ?? (hooks.sessionInfoServer !== undefined ? 'session-info' : undefined);
     if (page !== undefined) {
       const shown = dialog.showPage(page);
       console.log(`lotsman: LOTSMAN_APP_PREFERENCES_PAGE — ${shown ? `showing ${page}` : `no page ${page}`}`);
@@ -1260,6 +1262,11 @@ export class MainWindow extends Adw.ApplicationWindow {
     const record = id ? this.#records.find((candidate) => candidate.id === id) : undefined;
     if (!resume || !record) {
       if (resume?.unsent) this.#chat.restoreDraft(resume.unsent);
+      // Nothing to continue: the development copy still goes back to where it was, so a test restart
+      // needs no tap. Opening binds nothing new and sends nothing.
+      const last = resume ? null : host.lastOpen();
+      const previous = last ? this.#records.find((candidate) => candidate.id === last) : undefined;
+      if (previous) this.#open(previous);
       return;
     }
     this.#open(record);

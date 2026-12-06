@@ -20,7 +20,10 @@ import type { ListenPaths } from '../../core/paths.ts';
 import {
   handleControl,
   performRestart,
+  readLastOpen,
   relaunchCommand,
+  rememberOpen,
+  reopensLastConversation,
   resumeOnce,
   TurnMarker,
   type Resume,
@@ -36,6 +39,10 @@ export interface SelfControlHost {
   readonly takeResume: () => Resume | null;
   /** The running turn's marker; the window clears it on a clean close. */
   readonly marker: TurnMarker;
+  /** Note the conversation just opened; the development copy reopens it on a plain start. */
+  readonly noteOpen: (sessionId: string) => void;
+  /** The conversation to open on a plain start, or `null` (always, outside the development profile). */
+  readonly lastOpen: () => string | null;
 }
 
 /** What the window lets the host do. A picture, the open session, the shared confirmation and a close. */
@@ -57,6 +64,17 @@ export function selfControlHost(listen: ListenPaths): SelfControlHost {
     stateDir: listen.stateDir,
     takeResume: resumeOnce(listen.stateDir),
     marker: new TurnMarker(listen.stateDir, APP_VERSION),
+    noteOpen: (sessionId) => {
+      if (!reopensLastConversation(buildProfile)) return;
+      try {
+        rememberOpen(listen.stateDir, sessionId);
+      } catch (error) {
+        console.log(
+          `lotsman: last open conversation — ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    },
+    lastOpen: () => (reopensLastConversation(buildProfile) ? readLastOpen(listen.stateDir) : null),
   };
 }
 
