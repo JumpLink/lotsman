@@ -1332,6 +1332,27 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /**
+   * What the person queued or typed and has not sent, oldest first, one per paragraph; `''` when
+   * nothing. Read before a restart, so it can come back into the next copy's entry.
+   */
+  get unsent(): string {
+    return [...this.#queue.items.map((item) => item.text), this.#composer.text()]
+      .filter((text) => text !== '')
+      .join('\n\n');
+  }
+
+  /** Empty the queue and the entry, so nothing is drained into an agent that is being shut down. */
+  dropUnsent(): void {
+    this.#queue.clear();
+    this.#composer.clearDraft();
+  }
+
+  /** Put text back into the entry for review. **Never sends.** */
+  restoreDraft(text: string): void {
+    this.#composer.insertAtCursor(text);
+  }
+
+  /**
    * Whether the chat offers reading aloud at all: a host gave an engine and the `voice` policy allows
    * it. A host with its own menu item asks this before drawing one.
    */
@@ -1694,6 +1715,11 @@ export class LotsmanChat extends Adw.Bin {
 
   get turnRunning(): boolean {
     return this.#agent.turnRunning;
+  }
+
+  /** The session of the running turn, or `null`; see `AgentSession.turnSessionId`. */
+  get turnSessionId(): string | null {
+    return this.#agent.turnSessionId;
   }
 
   get agentRunning(): boolean {

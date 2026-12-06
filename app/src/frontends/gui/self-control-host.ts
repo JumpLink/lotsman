@@ -20,9 +20,13 @@ import type { ListenPaths } from '../../core/paths.ts';
 import {
   handleControl,
   performRestart,
+  readLastOpen,
   relaunchCommand,
-  takeResume,
-  type ResumeRecord,
+  rememberOpen,
+  reopensLastConversation,
+  resumeOnce,
+  TurnMarker,
+  type Resume,
 } from '../../core/self-control.ts';
 import { APP_ID, APP_VERSION } from './constants.ts';
 
@@ -31,14 +35,24 @@ const CONTROL_POLL_MS = 500;
 export interface SelfControlHost {
   readonly inbox: ControlInbox;
   readonly stateDir: string;
-  /** The restart that started this copy, or `null`: a resume happens once. */
-  readonly resume: ResumeRecord | null;
+  /** The restart or interrupted turn this copy continues, or `null`; read on the first window only. */
+  readonly takeResume: () => Resume | null;
+  /** The running turn's marker; the window clears it on a clean close. */
+  readonly marker: TurnMarker;
+  /** Note the conversation just opened; the development copy reopens it on a plain start. */
+  readonly noteOpen: (sessionId: string) => void;
+  /** The conversation to open on a plain start, or `null` (always, outside the development profile). */
+  readonly lastOpen: () => string | null;
 }
 
 /** What the window lets the host do. A picture, the open session, the shared confirmation and a close. */
 export interface SelfControlSurface {
   readonly widget: Gtk.Widget;
   openSessionId(): string | null;
+  /** The session whose turn is running, or `null`: what the interrupted-turn marker names. */
+  turnSessionId(): string | null;
+  /** What is queued or typed and not sent: read into the resume record, dropped once the relaunch started. */
+  readonly unsent: { read(): string; drop(): void };
   confirm<T>(action: ConfirmationAction, run: () => T): Promise<ConfirmedRun<T>>;
   /** Close the window the way the close button does (the agent is shut down first). */
   close(): void;
@@ -48,7 +62,19 @@ export function selfControlHost(listen: ListenPaths): SelfControlHost {
   return {
     inbox: controlInbox(listen.stateDir),
     stateDir: listen.stateDir,
-    resume: takeResume(listen.stateDir),
+    takeResume: resumeOnce(listen.stateDir),
+    marker: new TurnMarker(listen.stateDir, APP_VERSION),
+    noteOpen: (sessionId) => {
+      if (!reopensLastConversation(buildProfile)) return;
+      try {
+        rememberOpen(listen.stateDir, sessionId);
+      } catch (error) {
+        console.log(
+          `lotsman: last open conversation — ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    },
+    lastOpen: () => (reopensLastConversation(buildProfile) ? readLastOpen(listen.stateDir) : null),
   };
 }
 
@@ -87,6 +113,7 @@ export function serveSelfControl(host: SelfControlHost, surface: SelfControlSurf
         sessionId: surface.openSessionId(),
         version: APP_VERSION,
         now: Date.now,
+        unsent: surface.unsent,
         relaunch: () => {
           const command = relaunchCommand({
             argv: process.argv,
@@ -103,6 +130,12 @@ export function serveSelfControl(host: SelfControlHost, surface: SelfControlSurf
       }),
   };
   return GLib.timeout_add(GLib.PRIORITY_DEFAULT, CONTROL_POLL_MS, () => {
+    // The same tick keeps the interrupted-turn marker in step; a failed write must not stop the inbox.
+    try {
+      host.marker.sync(surface.turnSessionId());
+    } catch (error) {
+      console.log(`lotsman: turn marker — ${error instanceof Error ? error.message : String(error)}`);
+    }
     for (const request of host.inbox.take()) {
       void handleControl(request, deps).catch((error: unknown) =>
         console.log(
