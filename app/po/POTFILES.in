@@ -50,6 +50,7 @@ app/src/frontends/cli/tasks.ts
 app/src/frontends/cli/terminal.ts
 app/src/frontends/cli/tools.ts
 app/src/frontends/gui/answer-window.ts
+app/src/frontends/gui/chat-pool.ts
 app/src/frontends/gui/constants.ts
 app/src/frontends/gui/css.ts
 app/src/frontends/gui/dictation-engine.ts

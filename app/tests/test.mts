@@ -96,6 +96,7 @@ import speechEngine from './unit/gui/speech-engine.test.ts';
 import toolLine from './unit/gui/tool-line.test.ts';
 import priel from './unit/gui/priel.test.ts';
 import sessionInfoLine from './unit/gui/session-info-line.test.ts';
+import chatPool from './unit/gui/chat-pool.test.ts';
 
 import speakable from './unit/core/speakable.test.ts';
 import readAloud from './unit/core/read-aloud.test.ts';
@@ -202,6 +203,7 @@ run({
   toolLine,
   priel,
   sessionInfoLine,
+  chatPool,
   speakable,
   readAloud,
   voiceSetup,

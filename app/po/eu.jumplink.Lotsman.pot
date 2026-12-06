@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-06 18:53+0100\n"
+"POT-Creation-Date: 2026-12-06 21:13+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1193,15 +1193,23 @@ msgstr ""
 msgid "Could not save your choice: {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:48
+#: app/src/frontends/gui/session-list.ts:49
 msgid "The session you are looking at."
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:90
+#: app/src/frontends/gui/session-list.ts:52
+msgid "Running"
+msgstr ""
+
+#: app/src/frontends/gui/session-list.ts:52
+msgid "Waiting for you"
+msgstr ""
+
+#: app/src/frontends/gui/session-list.ts:98
 msgid "Could not read the sessions"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:102
+#: app/src/frontends/gui/session-list.ts:110
 msgid "No sessions yet"
 msgstr ""
 
@@ -1230,4 +1238,12 @@ msgstr ""
 
 #: app/src/frontends/gui/window.blp:228 app/src/frontends/gui/window.blp:237
 msgid "Copy"
+msgstr ""
+
+#: app/src/frontends/gui/window.ts:355
+msgid "Another conversation is waiting for you"
+msgstr ""
+
+#: app/src/frontends/gui/window.ts:356
+msgid "Open"
 msgstr ""

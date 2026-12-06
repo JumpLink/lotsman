@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-06 18:53+0100\n"
+"POT-Creation-Date: 2026-12-06 21:13+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1306,15 +1306,23 @@ msgstr ""
 msgid "Could not save your choice: {reason}"
 msgstr "Deine Auswahl konnte nicht gespeichert werden: {reason}"
 
-#: app/src/frontends/gui/session-list.ts:48
+#: app/src/frontends/gui/session-list.ts:49
 msgid "The session you are looking at."
 msgstr "Die Sitzung, die du gerade ansiehst."
 
-#: app/src/frontends/gui/session-list.ts:90
+#: app/src/frontends/gui/session-list.ts:52
+msgid "Running"
+msgstr "Läuft"
+
+#: app/src/frontends/gui/session-list.ts:52
+msgid "Waiting for you"
+msgstr "Wartet auf dich"
+
+#: app/src/frontends/gui/session-list.ts:98
 msgid "Could not read the sessions"
 msgstr "Die Sitzungen konnten nicht gelesen werden"
 
-#: app/src/frontends/gui/session-list.ts:102
+#: app/src/frontends/gui/session-list.ts:110
 msgid "No sessions yet"
 msgstr "Noch keine Sitzungen"
 
@@ -1346,6 +1354,14 @@ msgstr ""
 #: app/src/frontends/gui/window.blp:228 app/src/frontends/gui/window.blp:237
 msgid "Copy"
 msgstr "Kopieren"
+
+#: app/src/frontends/gui/window.ts:355
+msgid "Another conversation is waiting for you"
+msgstr "Ein anderes Gespräch wartet auf dich"
+
+#: app/src/frontends/gui/window.ts:356
+msgid "Open"
+msgstr "Öffnen"
 
 #~ msgid "{title} has no custom providers lotsman can manage"
 #~ msgstr "{title} hat keine eigenen Anbieter, die lotsman verwalten kann"
