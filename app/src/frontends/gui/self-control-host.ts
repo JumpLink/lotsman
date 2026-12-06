@@ -21,8 +21,9 @@ import {
   handleControl,
   performRestart,
   relaunchCommand,
-  takeResume,
-  type ResumeRecord,
+  takeAnyResume,
+  TurnMarker,
+  type Resume,
 } from '../../core/self-control.ts';
 import { APP_ID, APP_VERSION } from './constants.ts';
 
@@ -31,14 +32,18 @@ const CONTROL_POLL_MS = 500;
 export interface SelfControlHost {
   readonly inbox: ControlInbox;
   readonly stateDir: string;
-  /** The restart that started this copy, or `null`: a resume happens once. */
-  readonly resume: ResumeRecord | null;
+  /** The restart or interrupted turn this copy continues, or `null`: a resume happens once. */
+  readonly resume: Resume | null;
+  /** The running turn's marker; the window clears it on a clean close. */
+  readonly marker: TurnMarker;
 }
 
 /** What the window lets the host do. A picture, the open session, the shared confirmation and a close. */
 export interface SelfControlSurface {
   readonly widget: Gtk.Widget;
   openSessionId(): string | null;
+  /** Whether a turn is running in the open conversation. */
+  turnRunning(): boolean;
   confirm<T>(action: ConfirmationAction, run: () => T): Promise<ConfirmedRun<T>>;
   /** Close the window the way the close button does (the agent is shut down first). */
   close(): void;
@@ -48,7 +53,8 @@ export function selfControlHost(listen: ListenPaths): SelfControlHost {
   return {
     inbox: controlInbox(listen.stateDir),
     stateDir: listen.stateDir,
-    resume: takeResume(listen.stateDir),
+    resume: takeAnyResume(listen.stateDir),
+    marker: new TurnMarker(listen.stateDir, APP_VERSION),
   };
 }
 
@@ -103,6 +109,12 @@ export function serveSelfControl(host: SelfControlHost, surface: SelfControlSurf
       }),
   };
   return GLib.timeout_add(GLib.PRIORITY_DEFAULT, CONTROL_POLL_MS, () => {
+    // The same tick keeps the interrupted-turn marker in step; a failed write must not stop the inbox.
+    try {
+      host.marker.sync(surface.turnRunning() ? surface.openSessionId() : null);
+    } catch (error) {
+      console.log(`lotsman: turn marker — ${error instanceof Error ? error.message : String(error)}`);
+    }
     for (const request of host.inbox.take()) {
       void handleControl(request, deps).catch((error: unknown) =>
         console.log(
