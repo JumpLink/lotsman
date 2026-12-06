@@ -206,7 +206,10 @@ export class TurnMarker {
 
   /** The session whose turn is running now, or `null` when none is. */
   sync(sessionId: string | null, now: number = Date.now()): void {
-    if (sessionId === this.#current) return;
+    // A marker that vanished under a running turn is written again: a second copy started by the
+    // launcher, or anyone else, may have taken it.
+    if (sessionId === this.#current && (sessionId === null || existsSync(turnMarkerFile(this.#stateDir))))
+      return;
     this.#current = sessionId;
     if (sessionId === null) {
       rmSync(turnMarkerFile(this.#stateDir), { force: true });
@@ -221,6 +224,19 @@ export class TurnMarker {
   clear(): void {
     this.sync(null);
   }
+}
+
+/**
+ * `takeAnyResume`, deferred to the first call and remembered. **Only the copy that builds a window may
+ * take the records**: a second launch hands over to the running instance and exits, and taking them at
+ * process start let that short-lived copy delete the marker of a turn still running in the first.
+ */
+export function resumeOnce(
+  stateDir: string,
+  take: (stateDir: string) => Resume | null = takeAnyResume,
+): () => Resume | null {
+  let taken: { readonly resume: Resume | null } | null = null;
+  return () => (taken ??= { resume: take(stateDir) }).resume;
 }
 
 /**

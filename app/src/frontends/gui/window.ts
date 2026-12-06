@@ -1255,7 +1255,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       confirm: (action, run) => this.#chat.confirm(action, run),
       close: () => this.close(),
     });
-    const resume = host.resume;
+    const resume = host.takeResume();
     const id = resume?.sessionId;
     const record = id ? this.#records.find((candidate) => candidate.id === id) : undefined;
     if (!resume || !record) {

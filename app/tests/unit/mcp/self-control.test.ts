@@ -30,6 +30,7 @@ import {
   resumeAction,
   resumeFile,
   resumeNeedsConfirmation,
+  resumeOnce,
   resumeText,
   RESUME_MAX_AGE_MS,
   takeAnyResume,
@@ -450,6 +451,30 @@ export default async () => {
         marker.sync('s1', 100);
         marker.clear();
         expect(existsSync(turnMarkerFile(dir))).toBe(false);
+      });
+    });
+
+    await it('a marker taken while its turn still runs is written again', async () => {
+      await temp((dir) => {
+        const marker = new TurnMarker(dir, 'v1');
+        marker.sync('s1', 100);
+        expect(takeAnyResume(dir, 100)?.sessionId).toBe('s1');
+        expect(existsSync(turnMarkerFile(dir))).toBe(false);
+        marker.sync('s1', 200);
+        expect(existsSync(turnMarkerFile(dir))).toBe(true);
+      });
+    });
+
+    await it('the records are taken on the first window, not at process start, and once', async () => {
+      await temp((dir) => {
+        new TurnMarker(dir, 'v1').sync('s1', Date.now());
+        const take = resumeOnce(dir);
+        expect(existsSync(turnMarkerFile(dir))).toBe(true);
+        expect(take()?.sessionId).toBe('s1');
+        expect(existsSync(turnMarkerFile(dir))).toBe(false);
+        new TurnMarker(dir, 'v1').sync('s2', Date.now());
+        expect(take()?.sessionId).toBe('s1');
+        expect(existsSync(turnMarkerFile(dir))).toBe(true);
       });
     });
 
