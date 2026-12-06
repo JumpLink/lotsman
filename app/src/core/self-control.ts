@@ -21,7 +21,7 @@ import { basename, dirname, join } from 'node:path';
 
 import type { ConfirmationAction, ConfirmedRun } from '@lotsman/core';
 
-import { _ } from '../i18n.ts';
+import { _, fmt } from '../i18n.ts';
 import type { BuildProfile } from './build-profile.ts';
 import type { ControlRequest, ControlResponse } from './control-inbox.ts';
 import { ensureDir, writePrivateFile } from './private-file.ts';
@@ -66,11 +66,38 @@ const SCOPE_OR_PLAIN =
   'if systemd-run --user --scope --quiet true 2>/dev/null; then exec systemd-run --user --scope --quiet ' +
   '--collect --description="Lotsman (restarted)" "$@"; fi; exec "$@"';
 
-/** What starts this very app: the entry that is running now, with its interpreter when it is a `.mjs`. */
+/** How many directories above the bundle are searched for the project's `node_modules/.bin/gjsify`. */
+const LAUNCHER_LOOKS = 4;
+
+/**
+ * The project's gjsify launcher above a bundle, or `null` (an installed build has none). **Why it matters:**
+ * the old process's environment is what the wrapper inherits, and its `GI_TYPELIB_PATH` /
+ * `LD_LIBRARY_PATH` were computed when it started. A native package installed since (a speech engine,
+ * say) would be missing from the new copy; `gjsify run` scans `node_modules` again.
+ */
+function projectLauncher(entry: string, exists: (path: string) => boolean): string | null {
+  let dir = dirname(entry);
+  for (let look = 0; look < LAUNCHER_LOOKS; look++) {
+    const candidate = join(dir, 'node_modules', '.bin', 'gjsify');
+    if (exists(candidate)) return candidate;
+    const up = dirname(dir);
+    if (up === dir) break;
+    dir = up;
+  }
+  return null;
+}
+
+/**
+ * What starts this very app: the entry that is running now — through the project's `gjsify run` when the
+ * bundle sits in a checkout, else with its interpreter when it is a `.mjs`.
+ */
 function selfCommand(facts: RelaunchFacts): string[] | null {
+  const exists = facts.exists ?? existsSync;
   const entry = facts.argv[1];
-  if (!entry || !(facts.exists ?? existsSync)(entry)) return null;
+  if (!entry || !exists(entry)) return null;
   if (!/[.]m?js$/.test(entry)) return [entry];
+  const launcher = projectLauncher(entry, exists);
+  if (launcher) return [launcher, 'run', entry];
   const interpreter = basename(facts.execPath);
   const isGjs = interpreter === 'gjs' || interpreter === 'gjs-console';
   return [facts.execPath, ...(isGjs ? ['-m'] : []), entry];
@@ -95,11 +122,26 @@ export function relaunchCommand(facts: RelaunchFacts): string[] | null {
 export interface ResumeRecord {
   /** The conversation that was open, or `null` when none was (nothing to resume then). */
   readonly sessionId: string | null;
-  /** The version that asked for the restart. */
+  /** The version that asked for the restart, or that was running the interrupted turn. */
   readonly from: string;
   /** Epoch ms. */
   readonly at: number;
 }
+
+/**
+ * Why this copy resumes a conversation: a `lotsman_restart`, or a turn that was still running when the last
+ * copy ended without closing (a crash, a kill, the phone going down).
+ */
+export type ResumeReason = 'restart' | 'interrupted';
+
+export type Resume = ResumeRecord & { readonly reason: ResumeReason };
+
+/**
+ * An interrupted turn older than this is not continued. A day covers a phone that went down overnight; past
+ * that the checkout, the branch and the person's plans have likely moved on, and an agent picking up
+ * unprompted would surprise more than help.
+ */
+export const INTERRUPTED_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export function resumeFile(stateDir: string): string {
   return join(stateDir, 'restart-resume.json');
@@ -112,7 +154,11 @@ export function writeResume(stateDir: string, record: ResumeRecord): void {
 
 /** Read and delete the record: a resume happens once. A stale or malformed one is dropped. */
 export function takeResume(stateDir: string, now: number = Date.now()): ResumeRecord | null {
-  const file = resumeFile(stateDir);
+  return takeRecord(resumeFile(stateDir), now, RESUME_MAX_AGE_MS);
+}
+
+/** Read and delete a record file; `null` for none, a stale one or a malformed one. */
+function takeRecord(file: string, now: number, maxAge: number): ResumeRecord | null {
   if (!existsSync(file)) return null;
   let text: string;
   try {
@@ -125,11 +171,88 @@ export function takeResume(stateDir: string, now: number = Date.now()): ResumeRe
     if (typeof value !== 'object' || value === null) return null;
     const { sessionId, from, at } = value as Record<string, unknown>;
     if ((typeof sessionId !== 'string' && sessionId !== null) || typeof from !== 'string') return null;
-    if (typeof at !== 'number' || now - at > RESUME_MAX_AGE_MS) return null;
+    if (typeof at !== 'number' || now - at > maxAge) return null;
     return { sessionId, from, at };
   } catch {
     return null;
   }
+}
+
+// ─── the interrupted turn ─────────────────────────────────────────────────────────────────────
+
+/**
+ * The marker a running turn leaves: which conversation and since when, never what was asked. A clean close
+ * and the end of the turn remove it; a copy that dies keeps it, and the next start continues that session.
+ * **A scope, not a grant** (guardrail 1): it names what to reopen, and every call after it is checked again.
+ */
+export function turnMarkerFile(stateDir: string): string {
+  return join(stateDir, 'turn-running.json');
+}
+
+/** Keeps the marker in step with the window, writing only when the running session changes. */
+export class TurnMarker {
+  readonly #stateDir: string;
+  readonly #version: string;
+  #current: string | null = null;
+
+  constructor(stateDir: string, version: string) {
+    this.#stateDir = stateDir;
+    this.#version = version;
+  }
+
+  /** The session whose turn is running now, or `null` when none is. */
+  sync(sessionId: string | null, now: number = Date.now()): void {
+    if (sessionId === this.#current) return;
+    this.#current = sessionId;
+    if (sessionId === null) {
+      rmSync(turnMarkerFile(this.#stateDir), { force: true });
+      return;
+    }
+    ensureDir(this.#stateDir);
+    const record: ResumeRecord = { sessionId, from: this.#version, at: now };
+    writePrivateFile(turnMarkerFile(this.#stateDir), `${JSON.stringify(record)}\n`, 'turn');
+  }
+
+  /** A clean close: whatever ran, the person ended it. */
+  clear(): void {
+    this.sync(null);
+  }
+}
+
+/**
+ * What this copy resumes, taken once at start. **Both files are always taken**, so a leftover marker never
+ * fires later; a restart record wins, because a restart is the newer, deliberate ending.
+ */
+export function takeAnyResume(stateDir: string, now: number = Date.now()): Resume | null {
+  const restart = takeResume(stateDir, now);
+  const interrupted = takeRecord(turnMarkerFile(stateDir), now, INTERRUPTED_MAX_AGE_MS);
+  if (restart) return { ...restart, reason: 'restart' };
+  if (interrupted) return { ...interrupted, reason: 'interrupted' };
+  return null;
+}
+
+/** Whether the person is asked before an interrupted turn is continued. Same rule as the restart. */
+export function resumeNeedsConfirmation(profile: BuildProfile, reason: ResumeReason): boolean {
+  return reason === 'interrupted' && restartNeedsConfirmation(profile);
+}
+
+/** The automatic turn after an interruption. It is the person's message in the transcript, so it is translated. */
+export function interruptedText(version: string): string {
+  return fmt(
+    _(
+      'Lotsman was started again after it ended while you were working (version {version}). Your last turn did not finish; continue where you left off.',
+    ),
+    { version },
+  );
+}
+
+/** What the person is asked before an interrupted turn is continued (default profile). */
+export function resumeAction(version: string): ConfirmationAction {
+  return {
+    kind: 'resume-interrupted',
+    summary: _('Continue the conversation that was interrupted when Lotsman last ended.'),
+    details: [{ label: _('Version now'), value: version }],
+  };
 }
 
 // ─── the orchestration ────────────────────────────────────────────────────────────────────────

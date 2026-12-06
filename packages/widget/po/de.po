@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-06 14:15+0100\n"
+"POT-Creation-Date: 2026-12-06 14:26+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -588,7 +588,7 @@ msgstr "Diktat läuft. Loslassen zum Umwandeln."
 msgid "Keep holding to dictate, let go to start a conversation."
 msgstr "Halten zum Diktieren, loslassen für ein Gespräch."
 
-#: packages/core/src/mic-view.ts:67 packages/widget/src/composer.ts:57
+#: packages/core/src/mic-view.ts:67 packages/widget/src/composer.ts:58
 msgid "Speak"
 msgstr "Sprechen"
 
@@ -869,35 +869,35 @@ msgstr ""
 msgid "Tap to start a conversation."
 msgstr "Tippen, um ein Gespräch zu beginnen."
 
-#: packages/widget/src/composer.ts:58
+#: packages/widget/src/composer.ts:59
 msgid "Send"
 msgstr "Senden"
 
-#: packages/widget/src/composer.ts:59
+#: packages/widget/src/composer.ts:60
 msgid "Stop"
 msgstr "Stopp"
 
-#: packages/widget/src/composer.ts:60
+#: packages/widget/src/composer.ts:61
 msgid "Conversation"
 msgstr "Gespräch"
 
-#: packages/widget/src/composer.ts:61
+#: packages/widget/src/composer.ts:62
 msgid "Read the agent's answers aloud."
 msgstr "Die Antworten des Agenten vorlesen."
 
-#: packages/widget/src/composer.ts:62
+#: packages/widget/src/composer.ts:63
 msgid "Ask the agent…"
 msgstr "Den Agenten fragen…"
 
-#: packages/widget/src/composer.ts:270 packages/widget/src/composer.ts:273
+#: packages/widget/src/composer.ts:282 packages/widget/src/composer.ts:285
 msgid "Remove this message from the queue"
 msgstr "Diese Nachricht aus der Warteschlange entfernen"
 
-#: packages/widget/src/composer.ts:282
+#: packages/widget/src/composer.ts:294
 msgid "Clear the queue"
 msgstr "Warteschlange leeren"
 
-#: packages/widget/src/composer.ts:367 packages/widget/src/composer.ts:370
+#: packages/widget/src/composer.ts:379 packages/widget/src/composer.ts:382
 msgid "End the conversation"
 msgstr "Gespräch beenden"
 

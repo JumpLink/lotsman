@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-06 14:15+0100\n"
+"POT-Creation-Date: 2026-12-06 14:38+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -89,15 +89,25 @@ msgstr ""
 msgid "Answer…"
 msgstr ""
 
-#: app/src/core/self-control.ts:168
-msgid "Restart Lotsman. The conversation continues afterwards."
+#: app/src/core/self-control.ts:243
+msgid ""
+"Lotsman was started again after it ended while you were working (version "
+"{version}). Your last turn did not finish; continue where you left off."
 msgstr ""
 
-#: app/src/core/self-control.ts:169
+#: app/src/core/self-control.ts:253
+msgid "Continue the conversation that was interrupted when Lotsman last ended."
+msgstr ""
+
+#: app/src/core/self-control.ts:254 app/src/core/self-control.ts:292
 msgid "Version now"
 msgstr ""
 
-#: app/src/core/self-control.ts:195
+#: app/src/core/self-control.ts:291
+msgid "Restart Lotsman. The conversation continues afterwards."
+msgstr ""
+
+#: app/src/core/self-control.ts:318
 msgid "A screenshot of the Lotsman window."
 msgstr ""
 

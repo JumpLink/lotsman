@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from '@gjsify/unit';
 
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -21,14 +21,21 @@ import { ownMcpServer } from '../../../src/core/own-mcp.ts';
 import type { ListenPaths } from '../../../src/core/paths.ts';
 import {
   handleControl,
+  INTERRUPTED_MAX_AGE_MS,
+  interruptedText,
   performRestart,
   relaunchCommand,
   restartAction,
   restartNeedsConfirmation,
+  resumeAction,
   resumeFile,
+  resumeNeedsConfirmation,
   resumeText,
   RESUME_MAX_AGE_MS,
+  takeAnyResume,
   takeResume,
+  TurnMarker,
+  turnMarkerFile,
   writeResume,
   type ControlDeps,
 } from '../../../src/core/self-control.ts';
@@ -305,7 +312,7 @@ export default async () => {
         pid: 4242,
         env: {},
         appId: 'eu.jumplink.Lotsman',
-        exists: () => true,
+        exists: (path: string) => path === '/opt/lotsman/lotsman-app.gjs.mjs',
       };
       const withSystemd = relaunchCommand({ ...base, systemdRun: true })!;
       expect(withSystemd.slice(0, 2)).toStrictEqual(['sh', '-c']);
@@ -324,6 +331,32 @@ export default async () => {
       expect(sandboxed.slice(0, 3)).toStrictEqual(['flatpak-spawn', '--host', 'setsid']);
       expect(sandboxed.at(-1)).toBe('eu.jumplink.Lotsman');
       expect(relaunchCommand({ ...base, systemdRun: true, exists: () => false })).toBe(null);
+    });
+
+    await it("relaunch: through the project's gjsify run when the bundle sits in a checkout", () => {
+      const entry = '/src/lotsman/app/dist/lotsman-app-dev.gjs.mjs';
+      const launcher = '/src/lotsman/node_modules/.bin/gjsify';
+      const command = relaunchCommand({
+        argv: ['gjs', entry],
+        execPath: '/usr/bin/gjs',
+        pid: 7,
+        env: { GI_TYPELIB_PATH: '/stale' },
+        appId: 'eu.jumplink.Lotsman.Devel',
+        systemdRun: false,
+        exists: (path) => path === entry || path === launcher,
+      })!;
+      expect(command.slice(-3)).toStrictEqual([launcher, 'run', entry]);
+      // Too far up is not this project's: four directories, then the plain interpreter start.
+      const far = relaunchCommand({
+        argv: ['gjs', '/a/b/c/d/e/lotsman-app.gjs.mjs'],
+        execPath: '/usr/bin/gjs',
+        pid: 7,
+        env: {},
+        appId: 'x',
+        systemdRun: false,
+        exists: (path) => path === '/a/b/c/d/e/lotsman-app.gjs.mjs' || path === '/a/node_modules/.bin/gjsify',
+      })!;
+      expect(far.slice(-3)).toStrictEqual(['/usr/bin/gjs', '-m', '/a/b/c/d/e/lotsman-app.gjs.mjs']);
     });
 
     await it('the wait loops are bounded', () => {
@@ -361,6 +394,65 @@ export default async () => {
         writeFileSync(resumeFile(dir), '{not json');
         expect(takeResume(dir, 20)).toBe(null);
       });
+    });
+
+    await it('a running turn leaves a marker; its end and a clean close remove it', async () => {
+      await temp((dir) => {
+        const marker = new TurnMarker(dir, 'v1');
+        marker.sync('s1', 100);
+        expect(existsSync(turnMarkerFile(dir))).toBe(true);
+        marker.sync(null);
+        expect(existsSync(turnMarkerFile(dir))).toBe(false);
+        marker.sync('s1', 100);
+        marker.clear();
+        expect(existsSync(turnMarkerFile(dir))).toBe(false);
+      });
+    });
+
+    await it('the marker holds the session and the version, never the prompt', async () => {
+      await temp((dir) => {
+        new TurnMarker(dir, 'v1').sync('s1', 100);
+        const text = readFileSync(turnMarkerFile(dir), 'utf8');
+        expect(Object.keys(JSON.parse(text)).sort()).toStrictEqual(['at', 'from', 'sessionId']);
+      });
+    });
+
+    await it('a copy that died mid-turn is continued, once, within a day', async () => {
+      await temp((dir) => {
+        new TurnMarker(dir, 'v1').sync('s1', 100);
+        const resume = takeAnyResume(dir, 200)!;
+        expect(resume.reason).toBe('interrupted');
+        expect(resume.sessionId).toBe('s1');
+        expect(takeAnyResume(dir, 200)).toBe(null);
+        new TurnMarker(dir, 'v1').sync('s1', 100);
+        expect(takeAnyResume(dir, 100 + INTERRUPTED_MAX_AGE_MS + 1)).toBe(null);
+        expect(existsSync(turnMarkerFile(dir))).toBe(false);
+      });
+    });
+
+    await it('a restart record wins over a marker, and both are taken', async () => {
+      await temp((dir) => {
+        new TurnMarker(dir, 'v1').sync('s-turn', 100);
+        writeResume(dir, { sessionId: 's-restart', from: 'v1', at: 150 });
+        const resume = takeAnyResume(dir, 200)!;
+        expect(resume.reason).toBe('restart');
+        expect(resume.sessionId).toBe('s-restart');
+        expect(takeAnyResume(dir, 200)).toBe(null);
+      });
+    });
+
+    await it('only an interrupted turn in the default profile asks first', () => {
+      expect(resumeNeedsConfirmation('default', 'interrupted')).toBe(true);
+      expect(resumeNeedsConfirmation('development', 'interrupted')).toBe(false);
+      expect(resumeNeedsConfirmation('default', 'restart')).toBe(false);
+      expect(resumeAction('v9').kind).toBe('resume-interrupted');
+      expect(resumeAction('v9').details[0]!.value).toBe('v9');
+    });
+
+    await it('the interrupted turn says what happened and names the version', () => {
+      const text = interruptedText('0.7.0-1-gabc');
+      expect(text).toContain('0.7.0-1-gabc');
+      expect(text).toContain('continue where you left off');
     });
 
     await it('no open conversation is a record with no session', async () => {
