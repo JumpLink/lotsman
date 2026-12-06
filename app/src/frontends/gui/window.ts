@@ -1187,13 +1187,17 @@ export class MainWindow extends Adw.ApplicationWindow {
       widget: this,
       openSessionId: () => this.#chat.openSessionId,
       turnRunning: () => this.#chat.turnRunning,
+      unsent: { read: () => this.#chat.unsent, drop: () => this.#chat.dropUnsent() },
       confirm: (action, run) => this.#chat.confirm(action, run),
       close: () => this.close(),
     });
     const resume = host.resume;
     const id = resume?.sessionId;
     const record = id ? this.#records.find((candidate) => candidate.id === id) : undefined;
-    if (!resume || !record) return;
+    if (!resume || !record) {
+      if (resume?.unsent) this.#chat.restoreDraft(resume.unsent);
+      return;
+    }
     this.#open(record);
     const send = () => {
       const unavailable = this.#chat.sendReason;
@@ -1202,6 +1206,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         this.#chat.prompt(
           resume.reason === 'restart' ? resumeText(APP_VERSION) : interruptedText(APP_VERSION),
         );
+      // After the prompt, which empties the entry: the person's unsent words wait there, unsent.
+      if (resume.unsent) this.#chat.restoreDraft(resume.unsent);
     };
     GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
       // The card is a transcript line, so it is asked after the conversation is open.

@@ -44,6 +44,8 @@ export interface SelfControlSurface {
   openSessionId(): string | null;
   /** Whether a turn is running in the open conversation. */
   turnRunning(): boolean;
+  /** What is queued or typed and not sent: read into the resume record, dropped once the relaunch started. */
+  readonly unsent: { read(): string; drop(): void };
   confirm<T>(action: ConfirmationAction, run: () => T): Promise<ConfirmedRun<T>>;
   /** Close the window the way the close button does (the agent is shut down first). */
   close(): void;
@@ -93,6 +95,7 @@ export function serveSelfControl(host: SelfControlHost, surface: SelfControlSurf
         sessionId: surface.openSessionId(),
         version: APP_VERSION,
         now: Date.now,
+        unsent: surface.unsent,
         relaunch: () => {
           const command = relaunchCommand({
             argv: process.argv,

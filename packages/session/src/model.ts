@@ -111,6 +111,11 @@ export interface TranscriptEntry {
   tool?: ToolCallRecord;
   /** The host's own payload, for `kind: 'host'`. */
   host?: HostRecord;
+  /**
+   * `true` on the `user` line of a prompt lotsman sent, which is one whole message: it always starts a
+   * bubble of its own, where streamed `user_message_chunk` fragments join the one before them.
+   */
+  prompt?: true;
 }
 
 /**
