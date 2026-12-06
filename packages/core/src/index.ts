@@ -751,7 +751,6 @@ export {
   voiceProgressFraction,
   voiceProgressText,
   voiceUnavailableTooltip,
-  voiceUsableNow,
   type VoiceAvailability,
   type VoiceDownloadNotice,
   type VoiceGateOptions,

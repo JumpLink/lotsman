@@ -126,6 +126,52 @@ export default async function run(): Promise<void> {
       expect(log.openNow).toBe(0);
     });
 
+    await it('acknowledges each finished turn, before onSend, and not an empty or cancelled one', async () => {
+      const { engine } = fakeEngine([[...ended('hallo welt'), ...ended('noch eins')], []]);
+      const events: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: 'local-only',
+        silenceSeconds: 600,
+        onSend: (t) => events.push(`send:${t}`),
+        acknowledge: (text) => events.push(`ack:${text}`),
+      });
+      void hf.start();
+      await tick(200);
+      expect(events.join('|')).toBe('ack:Mmh…|send:hallo welt|ack:Mmh…|send:noch eins');
+      hf.stop('tap');
+      const quiet: string[] = [];
+      const idle = handsFree({
+        engine: fakeEngine([[{ text: '' }, { text: '', endpoint: true }]]).engine,
+        voice: 'local-only',
+        silenceSeconds: 600,
+        onSend: () => {},
+        acknowledge: (text) => quiet.push(text),
+      });
+      void idle.start();
+      await tick(100);
+      idle.stop('tap');
+      expect(quiet.length).toBe(0);
+    });
+
+    await it('a throwing acknowledge does not cost the turn', async () => {
+      const { engine } = fakeEngine([ended('hallo')]);
+      const sent: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: 'local-only',
+        silenceSeconds: 600,
+        onSend: (t) => sent.push(t),
+        acknowledge: () => {
+          throw new Error('no voice');
+        },
+      });
+      void hf.start();
+      await tick(100);
+      hf.stop('tap');
+      expect(sent.join('|')).toBe('hallo');
+    });
+
     await it('hands the end-of-turn silence to the recogniser, never below 1200 ms', async () => {
       for (const [asked, given] of [
         [undefined, 1200],
@@ -435,6 +481,29 @@ export default async function run(): Promise<void> {
       await hf.start();
       expect(hf.state.kind).toBe('error');
       expect(log.opens).toBe(0);
+    });
+
+    await it('a stop during the reload of a recogniser without reset() leaks nothing', async () => {
+      const { engine, log } = fakeEngine([[...ended('hallo welt')]]);
+      const first = engine.openRecognizer.bind(engine);
+      let opened = 0;
+      let release: () => void = () => {};
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      engine.openRecognizer = async (options) => {
+        const recognizer = await first(options);
+        if (++opened > 1) await gate;
+        const { reset: _reset, ...withoutReset } = recognizer;
+        return withoutReset;
+      };
+      const hf = handsFree({ engine, voice: 'local-only', silenceSeconds: 600, onSend: () => {} });
+      void hf.start();
+      await tick(200);
+      expect(opened).toBe(2);
+      hf.stop('tap');
+      release();
+      await tick(50);
+      expect(log.recognizerClosed).toBe(opened);
+      expect(log.openNow).toBe(0);
     });
 
     await it('tells a tap from a hold', async () => {

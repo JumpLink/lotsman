@@ -81,11 +81,6 @@ export function voiceUnavailableTooltip(reason: string): string {
   return fmt(_('Reading aloud is not available here: {reason}'), { reason });
 }
 
-/** Whether a toggle that is switched on may be switched on at all. Never prompts: it only reads. */
-export function voiceUsableNow(availability: VoiceAvailability): boolean {
-  return availability.kind === 'ready';
-}
-
 /** What the surface must draw while a voice downloads. `open` shows a cancelable progress, `close` removes it. */
 export interface VoiceProgressView {
   open(cancel: () => void): void;

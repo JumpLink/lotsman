@@ -75,7 +75,9 @@ export function createToolServer(options: ToolServerOptions): ToolServer {
       return {
         content: [
           { type: 'text', text: result.text },
-          ...(result.image ? [{ type: 'image', data: result.image.data, mimeType: result.image.mimeType }] : []),
+          ...(result.image
+            ? [{ type: 'image', data: result.image.data, mimeType: result.image.mimeType }]
+            : []),
         ],
         ...(result.data ? { structuredContent: result.data } : {}),
         isError: false,

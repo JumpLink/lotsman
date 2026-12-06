@@ -18,8 +18,13 @@
  * reopens once `whenQuiet` resolves (or at once on `interruptSpeech()`).
  *
  * **The silence timeout counts only while nothing is busy** (`busy`: a turn runs or messages wait).
+ *
+ * **It acknowledges.** `acknowledge` fires once per finished turn, at the endpoint and before
+ * `onSend` — a slow agent must not sound dead while it thinks (ADR 0010 point 2). It never fires for
+ * a turn that ends empty, was cancelled, or is dropped by `stop()`.
  */
 
+import { _ } from './i18n.ts';
 import type { RecognitionAvailability } from './transcribe.ts';
 import type { VoicePolicy } from './voice-policy.ts';
 
@@ -75,8 +80,10 @@ export interface ConversationEngine {
   install?(signal?: AbortSignal): Promise<void>;
   /** Throws when no microphone opens. */
   openSource(): PcmSource;
-  /** A fresh recogniser per listening, closed with the source. */
-  /** Loads the model off the main loop; ends a turn after `endOfTurnMs` of silence. Rejects when it cannot load. */
+  /**
+   * A fresh recogniser per listening, closed with the source. Loads the model off the main loop; ends a
+   * turn after `endOfTurnMs` of silence. Rejects when it cannot load.
+   */
   openRecognizer(options: { readonly endOfTurnMs: number }): Promise<StreamingRecognizer>;
   readonly sampleRate: number;
   readonly engine: string;
@@ -110,6 +117,11 @@ export interface HandsFreeOptions {
   readonly silenceSeconds?: number;
   /** Trailing silence that ends an utterance, in ms. Default and floor 1200 (the model's own rule). */
   readonly endOfTurnMs?: number;
+  /**
+   * A turn just ended with text: a short local phrase to say before the agent answers. Fire and
+   * forget (it must not delay `onSend`); speaking it is the host's affair. Absent: nothing is said.
+   */
+  readonly acknowledge?: (text: string) => void;
   /** The agent is working or messages are queued: silence does not count then. */
   readonly busy?: () => boolean;
   /** The RMS (0..1) of each chunk heard, for the level view. Called on the loop, not per frame. */
@@ -163,7 +175,10 @@ export class HandsFree {
       this.#opts.voice !== 'any' &&
       this.#opts.voice !== null
     ) {
-      availability = { kind: 'unavailable', reason: 'The voice policy allows only engines on this machine.' };
+      availability = {
+        kind: 'unavailable',
+        reason: _('The voice policy allows only engines on this machine.'),
+      };
     }
     this.#availability = availability;
     return availability;
@@ -196,7 +211,8 @@ export class HandsFree {
     if (this.#availability.kind !== 'ready') {
       this.#set({
         kind: 'error',
-        message: this.#availability.kind === 'unavailable' ? this.#availability.reason : 'No speech model.',
+        message:
+          this.#availability.kind === 'unavailable' ? this.#availability.reason : _('No speech model.'),
       });
       return;
     }
@@ -316,10 +332,12 @@ export class HandsFree {
           quietSeconds = 0;
           stableSeconds = 0;
           warned = false;
+          this.#acknowledge();
           this.#opts.onSend(current);
           if (generation !== this.#generation) return;
           this.#set({ kind: 'listening', partial: '' });
-          recognizer = await this.#freshRecognizer(recognizer, endOfTurnMs);
+          recognizer = await this.#freshRecognizer(recognizer, endOfTurnMs, generation);
+          if (generation !== this.#generation) return;
           continue;
         }
         if (this.#alive) {
@@ -351,13 +369,34 @@ export class HandsFree {
     }
   }
 
+  #acknowledge(): void {
+    try {
+      this.#opts.acknowledge?.(_('Mmh…'));
+    } catch {
+      // A failing voice must not cost the person their turn.
+    }
+  }
+
   /** A recogniser for the next utterance: reset in place when it can, else a new one. */
-  async #freshRecognizer(old: StreamingRecognizer, endOfTurnMs: number): Promise<StreamingRecognizer> {
+  async #freshRecognizer(
+    old: StreamingRecognizer,
+    endOfTurnMs: number,
+    generation: number,
+  ): Promise<StreamingRecognizer> {
     if (old.reset) {
       old.reset();
       return old;
     }
     const next = await this.#opts.engine.openRecognizer({ endOfTurnMs });
+    // A stop() during the load already closed `old` and the source; `next` would leak.
+    if (generation !== this.#generation) {
+      try {
+        next.close();
+      } catch {
+        // Same.
+      }
+      return next;
+    }
     this.#recognizer = next;
     try {
       old.close();

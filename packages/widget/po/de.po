@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-05 23:12+0100\n"
+"POT-Creation-Date: 2026-12-06 14:15+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -292,6 +292,18 @@ msgstr ""
 "Kostenloses Modell: Anbieter kostenloser Modelle dürfen deine Eingaben "
 "speichern und damit trainieren. Für vertrauliche Daten wie Steuer- oder "
 "Kundendaten nicht geeignet, nur zum Ausprobieren empfohlen."
+
+#: packages/core/src/hands-free.ts:180
+msgid "The voice policy allows only engines on this machine."
+msgstr "Die Sprachrichtlinie erlaubt nur Engines auf diesem Rechner."
+
+#: packages/core/src/hands-free.ts:215
+msgid "No speech model."
+msgstr "Kein Sprachmodell."
+
+#: packages/core/src/hands-free.ts:374
+msgid "Mmh…"
+msgstr "Mmh…"
 
 #: packages/core/src/hands-free-view.ts:22
 msgid "Tap to stop the conversation."
@@ -825,35 +837,35 @@ msgstr "Arbeitsordner für diesen Chat wählen"
 msgid "Agent"
 msgstr "Agent"
 
-#: packages/widget/src/chat.ts:856 packages/widget/src/chat.ts:878
+#: packages/widget/src/chat.ts:863 packages/widget/src/chat.ts:885
 msgid "Working in {path}"
 msgstr "Arbeitet in {path}"
 
-#: packages/widget/src/chat.ts:865
+#: packages/widget/src/chat.ts:872
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:897
+#: packages/widget/src/chat.ts:904
 msgid "Agent for this chat"
 msgstr "Agent für diesen Chat"
 
-#: packages/widget/src/chat.ts:1269
+#: packages/widget/src/chat.ts:1276
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1454
+#: packages/widget/src/chat.ts:1461
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:1543
+#: packages/widget/src/chat.ts:1550
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
 "Stimme."
 
-#: packages/widget/src/chat.ts:1601
+#: packages/widget/src/chat.ts:1608
 msgid "Tap to start a conversation."
 msgstr "Tippen, um ein Gespräch zu beginnen."
 
@@ -1309,6 +1321,3 @@ msgstr "Werkzeugaufruf"
 
 #~ msgid "Stop the running turn."
 #~ msgstr "Den laufenden Zug stoppen."
-
-#~ msgid "Mmh…"
-#~ msgstr "Mmh …"
