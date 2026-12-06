@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-06 14:33+0100\n"
+"POT-Creation-Date: 2026-12-06 20:59+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -89,25 +89,25 @@ msgstr ""
 msgid "Answer…"
 msgstr ""
 
-#: app/src/core/self-control.ts:243
+#: app/src/core/self-control.ts:318
 msgid ""
 "Lotsman was started again after it ended while you were working (version "
 "{version}). Your last turn did not finish; continue where you left off."
 msgstr ""
 
-#: app/src/core/self-control.ts:253
+#: app/src/core/self-control.ts:328
 msgid "Continue the conversation that was interrupted when Lotsman last ended."
 msgstr ""
 
-#: app/src/core/self-control.ts:254 app/src/core/self-control.ts:292
+#: app/src/core/self-control.ts:329 app/src/core/self-control.ts:379
 msgid "Version now"
 msgstr ""
 
-#: app/src/core/self-control.ts:291
+#: app/src/core/self-control.ts:378
 msgid "Restart Lotsman. The conversation continues afterwards."
 msgstr ""
 
-#: app/src/core/self-control.ts:318
+#: app/src/core/self-control.ts:405
 msgid "A screenshot of the Lotsman window."
 msgstr ""
 
@@ -1193,15 +1193,23 @@ msgstr ""
 msgid "Could not save your choice: {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:43
+#: app/src/frontends/gui/session-list.ts:44
 msgid "The session you are looking at."
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:84
+#: app/src/frontends/gui/session-list.ts:47
+msgid "Running"
+msgstr ""
+
+#: app/src/frontends/gui/session-list.ts:47
+msgid "Waiting for you"
+msgstr ""
+
+#: app/src/frontends/gui/session-list.ts:92
 msgid "Could not read the sessions"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:96
+#: app/src/frontends/gui/session-list.ts:104
 msgid "No sessions yet"
 msgstr ""
 
