@@ -93,6 +93,7 @@ import modelPolicyHook from './unit/gui/model-policy-hook.test.ts';
 import speechHook from './unit/gui/speech-hook.test.ts';
 import speechEngine from './unit/gui/speech-engine.test.ts';
 import toolLine from './unit/gui/tool-line.test.ts';
+import chatPool from './unit/gui/chat-pool.test.ts';
 
 import speakable from './unit/core/speakable.test.ts';
 import readAloud from './unit/core/read-aloud.test.ts';
@@ -196,6 +197,7 @@ run({
   speechHook,
   speechEngine,
   toolLine,
+  chatPool,
   speakable,
   readAloud,
   voiceSetup,
