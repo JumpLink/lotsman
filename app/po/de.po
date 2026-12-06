@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-05 22:03+0100\n"
+"POT-Creation-Date: 2026-12-06 00:10+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -65,29 +65,41 @@ msgstr ""
 msgid "from task {task}"
 msgstr "aus Aufgabe {task}"
 
-#: app/src/core/question-actions.ts:52
+#: app/src/core/question-actions.ts:53
 msgid "Allow once"
 msgstr "Einmal erlauben"
 
-#: app/src/core/question-actions.ts:52
+#: app/src/core/question-actions.ts:53
 msgid "Decline"
 msgstr "Ablehnen"
 
-#: app/src/core/question-actions.ts:53
+#: app/src/core/question-actions.ts:54
 msgid "Done"
 msgstr "Erledigt"
 
-#: app/src/core/question-actions.ts:54
+#: app/src/core/question-actions.ts:55
 msgid "Yes"
 msgstr "Ja"
 
-#: app/src/core/question-actions.ts:54
+#: app/src/core/question-actions.ts:55
 msgid "No"
 msgstr "Nein"
 
-#: app/src/core/question-actions.ts:68
+#: app/src/core/question-actions.ts:69
 msgid "Answer…"
 msgstr "Antworten…"
+
+#: app/src/core/self-control.ts:168
+msgid "Restart Lotsman. The conversation continues afterwards."
+msgstr "Lotsman neu starten. Das Gespräch geht danach weiter."
+
+#: app/src/core/self-control.ts:169
+msgid "Version now"
+msgstr "Aktuelle Version"
+
+#: app/src/core/self-control.ts:195
+msgid "A screenshot of the Lotsman window."
+msgstr "Ein Bildschirmfoto des Lotsman-Fensters."
 
 #: app/src/core/session-groups.ts:44
 msgid "Today"
@@ -605,7 +617,7 @@ msgstr "beim Login ist die Zeit abgelaufen — starte ihn erneut."
 msgid "cancelled."
 msgstr "abgebrochen."
 
-#: app/src/frontends/cli/mcp.ts:26
+#: app/src/frontends/cli/mcp.ts:28
 msgid "serve Lotsman's tools to an agent over MCP (stdio)"
 msgstr "Lotsmans Werkzeuge einem Agenten über MCP (stdio) anbieten"
 
@@ -1041,38 +1053,43 @@ msgstr "Senden"
 msgid "Ctrl+Enter sends, Esc answers later."
 msgstr "Strg+Eingabe sendet, Esc antwortet später."
 
-#: app/src/frontends/gui/dictation-engine.ts:100
-#: app/src/frontends/gui/dictation-engine.ts:209
+#: app/src/frontends/gui/dictation-engine.ts:155
+#: app/src/frontends/gui/dictation-engine.ts:301
+#: app/src/frontends/gui/dictation-engine.ts:339
 msgid "Speech recognition is not available here: {detail}"
 msgstr "Spracherkennung ist hier nicht verfügbar: {detail}"
 
-#: app/src/frontends/gui/dictation-engine.ts:113
+#: app/src/frontends/gui/dictation-engine.ts:168
+#: app/src/frontends/gui/dictation-engine.ts:314
 msgid "The speech model is being downloaded. Try again in a moment."
 msgstr ""
 "Das Sprachmodell wird gerade heruntergeladen. Bitte gleich noch einmal "
 "versuchen."
 
-#: app/src/frontends/gui/dictation-engine.ts:116
+#: app/src/frontends/gui/dictation-engine.ts:171
+#: app/src/frontends/gui/dictation-engine.ts:317
 msgid "No speech model fits this machine."
 msgstr "Auf diesem Rechner passt kein Sprachmodell."
 
-#: app/src/frontends/gui/dictation-engine.ts:121
+#: app/src/frontends/gui/dictation-engine.ts:176
+#: app/src/frontends/gui/dictation-engine.ts:321
 msgid "The speech model could not be installed."
 msgstr "Das Sprachmodell konnte nicht installiert werden."
 
-#: app/src/frontends/gui/dictation-engine.ts:126
+#: app/src/frontends/gui/dictation-engine.ts:181
 msgid "Expected {rate} Hz audio."
 msgstr "Audio mit {rate} Hz erwartet."
 
-#: app/src/frontends/gui/dictation-engine.ts:174
+#: app/src/frontends/gui/dictation-engine.ts:229
+#: app/src/frontends/gui/dictation-engine.ts:266
 msgid "No microphone could be opened."
 msgstr "Es ließ sich kein Mikrofon öffnen."
 
-#: app/src/frontends/gui/dictation-hook.ts:87
+#: app/src/frontends/gui/dictation-hook.ts:89
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:236
+#: app/src/frontends/gui/main.ts:247
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1286,6 +1303,14 @@ msgstr "Die Sitzungen konnten nicht gelesen werden"
 msgid "No sessions yet"
 msgstr "Noch keine Sitzungen"
 
+#: app/src/frontends/gui/speech-engine.ts:42
+msgid "The speech engine is not installed."
+msgstr "Die Sprachausgabe ist nicht installiert."
+
+#: app/src/frontends/gui/speech-engine.ts:54
+msgid "No voice is installed on this computer."
+msgstr "Auf diesem Computer ist keine Stimme installiert."
+
 #: app/src/frontends/gui/window.blp:65 app/src/frontends/gui/window.blp:68
 #: app/src/frontends/gui/window.blp:165
 msgid "New chat"
@@ -1306,12 +1331,6 @@ msgstr ""
 #: app/src/frontends/gui/window.blp:228 app/src/frontends/gui/window.blp:237
 msgid "Copy"
 msgstr "Kopieren"
-
-#~ msgid "The speech engine is not installed."
-#~ msgstr "Die Sprachausgabe ist nicht installiert."
-
-#~ msgid "No voice is installed on this computer."
-#~ msgstr "Auf diesem Computer ist keine Stimme installiert."
 
 #~ msgid "{title} has no custom providers lotsman can manage"
 #~ msgstr "{title} hat keine eigenen Anbieter, die lotsman verwalten kann"

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-05 21:31+0100\n"
+"POT-Creation-Date: 2026-12-06 14:31+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -160,11 +160,12 @@ msgstr ""
 msgid "Listening… release to transcribe, Esc cancels."
 msgstr "Ich höre zu … Loslassen zum Umschreiben, Esc bricht ab."
 
-#: packages/core/src/dictation-view.ts:41
+#: packages/core/src/dictation-view.ts:41 packages/core/src/mic-view.ts:57
 msgid "Transcribing…"
 msgstr "Wird umgeschrieben …"
 
 #: packages/core/src/dictation-view.ts:49
+#: packages/core/src/hands-free-view.ts:25 packages/core/src/mic-view.ts:88
 msgid "Downloading the speech model…"
 msgstr "Das Sprachmodell wird geladen …"
 
@@ -291,6 +292,42 @@ msgstr ""
 "Kostenloses Modell: Anbieter kostenloser Modelle dürfen deine Eingaben "
 "speichern und damit trainieren. Für vertrauliche Daten wie Steuer- oder "
 "Kundendaten nicht geeignet, nur zum Ausprobieren empfohlen."
+
+#: packages/core/src/hands-free.ts:180
+msgid "The voice policy allows only engines on this machine."
+msgstr "Die Sprachrichtlinie erlaubt nur Engines auf diesem Rechner."
+
+#: packages/core/src/hands-free.ts:215
+msgid "No speech model."
+msgstr "Kein Sprachmodell."
+
+#: packages/core/src/hands-free.ts:374
+msgid "Mmh…"
+msgstr "Mmh…"
+
+#: packages/core/src/hands-free-view.ts:22
+msgid "Tap to stop the conversation."
+msgstr "Tippen, um das Gespräch zu beenden."
+
+#: packages/core/src/hands-free-view.ts:31
+msgid "Listening… speak, I send when you stop."
+msgstr "Ich höre zu … sprich, ich sende, sobald du aufhörst."
+
+#: packages/core/src/hands-free-view.ts:37
+msgid "Tap to interrupt and speak."
+msgstr "Tippen, um zu unterbrechen und zu sprechen."
+
+#: packages/core/src/hands-free-view.ts:38 packages/core/src/mic-view.ts:90
+msgid "Speaking…"
+msgstr "Spricht …"
+
+#: packages/core/src/hands-free-view.ts:45
+msgid "Conversation failed: {message}"
+msgstr "Gespräch fehlgeschlagen: {message}"
+
+#: packages/core/src/hands-free-view.ts:49
+msgid "Conversation ended after silence."
+msgstr "Gespräch nach Stille beendet."
 
 #: packages/core/src/host-tools.ts:156
 msgid ""
@@ -531,6 +568,42 @@ msgstr ""
 msgid "{id} needs \"done\"{orCode}."
 msgstr "{id} braucht „erledigt“{orCode}."
 
+#: packages/core/src/mic-view.ts:39
+msgid "Conversation: listening. Tap to stop."
+msgstr "Gespräch: hört zu. Tippen zum Beenden."
+
+#: packages/core/src/mic-view.ts:44
+msgid "Conversation: speaking. Tap to interrupt."
+msgstr "Gespräch: spricht. Tippen zum Unterbrechen."
+
+#: packages/core/src/mic-view.ts:47
+msgid "Conversation: preparing. Tap to stop."
+msgstr "Gespräch: wird vorbereitet. Tippen zum Beenden."
+
+#: packages/core/src/mic-view.ts:54
+msgid "Dictating. Release to transcribe."
+msgstr "Diktat läuft. Loslassen zum Umwandeln."
+
+#: packages/core/src/mic-view.ts:65
+msgid "Keep holding to dictate, let go to start a conversation."
+msgstr "Halten zum Diktieren, loslassen für ein Gespräch."
+
+#: packages/core/src/mic-view.ts:67 packages/widget/src/composer.ts:57
+msgid "Speak"
+msgstr "Sprechen"
+
+#: packages/core/src/mic-view.ts:96
+msgid "About to stop listening"
+msgstr "Hört gleich auf zuzuhören"
+
+#: packages/core/src/mic-view.ts:101
+msgid "Thinking… you can keep talking."
+msgstr "Denkt nach … du kannst weitersprechen."
+
+#: packages/core/src/mic-view.ts:102
+msgid "Listening…"
+msgstr "Hört zu …"
+
 #: packages/core/src/model-policy.ts:211
 msgid ""
 "This model is not allowed here. Pick another one from the model list, then "
@@ -680,6 +753,52 @@ msgid_plural "{n} thoughts"
 msgstr[0] "Gedanke"
 msgstr[1] "{n} Gedanken"
 
+#: packages/core/src/voice-setup.ts:46
+msgid "Download the voice?"
+msgstr "Stimme herunterladen?"
+
+#: packages/core/src/voice-setup.ts:50
+msgid ""
+"Reading aloud needs a voice that runs on this computer. It is downloaded "
+"once ({size}) and nothing you read leaves the machine."
+msgstr ""
+"Zum Vorlesen braucht es eine Stimme, die auf diesem Computer läuft. Sie wird "
+"einmalig geladen ({size}), und nichts von dem, was vorgelesen wird, verlässt "
+"den Rechner."
+
+#: packages/core/src/voice-setup.ts:55
+msgid ""
+"Reading aloud needs a voice that runs on this computer. It is downloaded "
+"once and nothing you read leaves the machine."
+msgstr ""
+"Zum Vorlesen braucht es eine Stimme, die auf diesem Computer läuft. Sie wird "
+"einmalig geladen, und nichts von dem, was vorgelesen wird, verlässt den "
+"Rechner."
+
+#: packages/core/src/voice-setup.ts:57
+msgid "Download"
+msgstr "Herunterladen"
+
+#: packages/core/src/voice-setup.ts:58
+msgid "Not now"
+msgstr "Jetzt nicht"
+
+#: packages/core/src/voice-setup.ts:66
+msgid "{done} of {total}"
+msgstr "{done} von {total}"
+
+#: packages/core/src/voice-setup.ts:75
+msgid "Downloading the voice…"
+msgstr "Stimme wird geladen …"
+
+#: packages/core/src/voice-setup.ts:77
+msgid "The voice could not be downloaded: {message}"
+msgstr "Die Stimme konnte nicht geladen werden: {message}"
+
+#: packages/core/src/voice-setup.ts:81
+msgid "Reading aloud is not available here: {reason}"
+msgstr "Vorlesen ist hier nicht verfügbar: {reason}"
+
 #: packages/widget/src/chat.blp:66
 msgid "New chat"
 msgstr "Neuer Chat"
@@ -718,47 +837,69 @@ msgstr "Arbeitsordner für diesen Chat wählen"
 msgid "Agent"
 msgstr "Agent"
 
-#: packages/widget/src/chat.ts:711 packages/widget/src/chat.ts:733
+#: packages/widget/src/chat.ts:853 packages/widget/src/chat.ts:875
 msgid "Working in {path}"
 msgstr "Arbeitet in {path}"
 
-#: packages/widget/src/chat.ts:720
+#: packages/widget/src/chat.ts:862
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:752
+#: packages/widget/src/chat.ts:894
 msgid "Agent for this chat"
 msgstr "Agent für diesen Chat"
 
-#: packages/widget/src/chat.ts:1109
+#: packages/widget/src/chat.ts:1266
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/composer.ts:49
-msgid "Speak"
-msgstr "Sprechen"
+#: packages/widget/src/chat.ts:1451
+msgid "Press Esc again to cancel"
+msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/composer.ts:50
+#: packages/widget/src/chat.ts:1539
+msgid "The answers will not be spoken: there is no voice on this computer."
+msgstr ""
+"Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
+"Stimme."
+
+#: packages/widget/src/chat.ts:1598
+msgid "Tap to start a conversation."
+msgstr "Tippen, um ein Gespräch zu beginnen."
+
+#: packages/widget/src/composer.ts:58
 msgid "Send"
 msgstr "Senden"
 
-#: packages/widget/src/composer.ts:51
+#: packages/widget/src/composer.ts:59
 msgid "Stop"
 msgstr "Stopp"
 
-#: packages/widget/src/composer.ts:52
+#: packages/widget/src/composer.ts:60
 msgid "Conversation"
 msgstr "Gespräch"
 
-#: packages/widget/src/composer.ts:53
+#: packages/widget/src/composer.ts:61
 msgid "Read the agent's answers aloud."
 msgstr "Die Antworten des Agenten vorlesen."
 
-#: packages/widget/src/composer.ts:54
+#: packages/widget/src/composer.ts:62
 msgid "Ask the agent…"
 msgstr "Den Agenten fragen…"
+
+#: packages/widget/src/composer.ts:270 packages/widget/src/composer.ts:273
+msgid "Remove this message from the queue"
+msgstr "Diese Nachricht aus der Warteschlange entfernen"
+
+#: packages/widget/src/composer.ts:282
+msgid "Clear the queue"
+msgstr "Warteschlange leeren"
+
+#: packages/widget/src/composer.ts:367 packages/widget/src/composer.ts:370
+msgid "End the conversation"
+msgstr "Gespräch beenden"
 
 #: packages/widget/src/config-row.ts:189 packages/widget/src/config-row.ts:221
 msgid "Permissions"
@@ -873,6 +1014,7 @@ msgstr "Warten, bis du im Browser fertig bist…"
 
 #: packages/widget/src/login-dialog.ts:205
 #: packages/widget/src/provider-settings.ts:127
+#: packages/widget/src/voice-dialogs.ts:70
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -1173,108 +1315,6 @@ msgstr "Wartet auf Freigabe"
 #: packages/widget/src/transcript-view.ts:869
 msgid "Tool call"
 msgstr "Werkzeugaufruf"
-
-#~ msgid "Tap to stop the conversation."
-#~ msgstr "Tippen, um das Gespräch zu beenden."
-
-#~ msgid "Listening… speak, I send when you stop."
-#~ msgstr "Ich höre zu … sprich, ich sende, sobald du aufhörst."
-
-#~ msgid "Tap to interrupt and speak."
-#~ msgstr "Tippen, um zu unterbrechen und zu sprechen."
-
-#~ msgid "Speaking…"
-#~ msgstr "Spricht …"
-
-#~ msgid "Conversation failed: {message}"
-#~ msgstr "Gespräch fehlgeschlagen: {message}"
-
-#~ msgid "Conversation ended after silence."
-#~ msgstr "Gespräch nach Stille beendet."
-
-#~ msgid "Conversation: listening. Tap to stop."
-#~ msgstr "Gespräch: hört zu. Tippen zum Beenden."
-
-#~ msgid "Conversation: speaking. Tap to interrupt."
-#~ msgstr "Gespräch: spricht. Tippen zum Unterbrechen."
-
-#~ msgid "Conversation: preparing. Tap to stop."
-#~ msgstr "Gespräch: wird vorbereitet. Tippen zum Beenden."
-
-#~ msgid "Dictating. Release to transcribe."
-#~ msgstr "Diktat läuft. Loslassen zum Umwandeln."
-
-#~ msgid "Keep holding to dictate, let go to start a conversation."
-#~ msgstr "Halten zum Diktieren, loslassen für ein Gespräch."
-
-#~ msgid "About to stop listening"
-#~ msgstr "Hört gleich auf zuzuhören"
-
-#~ msgid "Thinking… you can keep talking."
-#~ msgstr "Denkt nach … du kannst weitersprechen."
-
-#~ msgid "Listening…"
-#~ msgstr "Hört zu …"
-
-#~ msgid "Download the voice?"
-#~ msgstr "Stimme herunterladen?"
-
-#~ msgid ""
-#~ "Reading aloud needs a voice that runs on this computer. It is downloaded "
-#~ "once ({size}) and nothing you read leaves the machine."
-#~ msgstr ""
-#~ "Zum Vorlesen braucht es eine Stimme, die auf diesem Computer läuft. Sie "
-#~ "wird einmalig geladen ({size}), und nichts von dem, was vorgelesen wird, "
-#~ "verlässt den Rechner."
-
-#~ msgid ""
-#~ "Reading aloud needs a voice that runs on this computer. It is downloaded "
-#~ "once and nothing you read leaves the machine."
-#~ msgstr ""
-#~ "Zum Vorlesen braucht es eine Stimme, die auf diesem Computer läuft. Sie "
-#~ "wird einmalig geladen, und nichts von dem, was vorgelesen wird, verlässt "
-#~ "den Rechner."
-
-#~ msgid "Download"
-#~ msgstr "Herunterladen"
-
-#~ msgid "Not now"
-#~ msgstr "Jetzt nicht"
-
-#~ msgid "{done} of {total}"
-#~ msgstr "{done} von {total}"
-
-#~ msgid "Downloading the voice…"
-#~ msgstr "Stimme wird geladen …"
-
-#~ msgid "The voice could not be downloaded: {message}"
-#~ msgstr "Die Stimme konnte nicht geladen werden: {message}"
-
-#~ msgid "Reading aloud is not available here: {reason}"
-#~ msgstr "Vorlesen ist hier nicht verfügbar: {reason}"
-
-#~ msgid "Mmh…"
-#~ msgstr "Mmh …"
-
-#~ msgid "Press Esc again to cancel"
-#~ msgstr "Erneut Esc drücken zum Abbrechen"
-
-#~ msgid "The answers will not be spoken: there is no voice on this computer."
-#~ msgstr ""
-#~ "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
-#~ "Stimme."
-
-#~ msgid "Tap to start a conversation."
-#~ msgstr "Tippen, um ein Gespräch zu beginnen."
-
-#~ msgid "Remove this message from the queue"
-#~ msgstr "Diese Nachricht aus der Warteschlange entfernen"
-
-#~ msgid "Clear the queue"
-#~ msgstr "Warteschlange leeren"
-
-#~ msgid "End the conversation"
-#~ msgstr "Gespräch beenden"
 
 #~ msgid "Waiting for the answer. I listen again after it."
 #~ msgstr "Warte auf die Antwort. Danach höre ich wieder zu."

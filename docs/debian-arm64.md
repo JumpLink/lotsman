@@ -49,3 +49,10 @@ Lotsman starts a coding agent as a subprocess. Install one:
 
 Sign in with the agent's own flow (`opencode auth login`, or `claude` and its sign-in prompt). Lotsman
 never asks for or stores the credentials; the agent keeps them in its own config directory.
+
+## Run a development build next to the installed app
+
+`gjsify ship --profile development` (or `build:app:dev` in `app/`) makes "Lotsman (Dev)" with the id
+`eu.jumplink.Lotsman.Devel`, so it starts beside the installed Lotsman instead of raising its window,
+and keeps its data in `lotsman-devel`. Copy only `~/.config/lotsman/settings.json` into
+`~/.config/lotsman-devel/` to start with the same agent. See [packaging](packaging.md#the-development-profile-lotsman-dev).

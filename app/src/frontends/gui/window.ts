@@ -93,8 +93,8 @@ import {
   type RecordedResolution,
   type SkillTask,
 } from '@lotsman/core';
-import type { ConfigCache, HoldGesture, PermissionMode } from '@lotsman/core';
-import { LotsmanChat, type SpeechEngine } from '@lotsman/widget';
+import type { ConfigCache, HoldGesture, ListenSwitch, PermissionMode } from '@lotsman/core';
+import { LotsmanChat, type SpeechEngine, type VoiceSetup } from '@lotsman/widget';
 import {
   APP_NAME,
   COLLAPSE_WIDTH_PX,
@@ -106,6 +106,9 @@ import type { AppDictation } from './dictation-hook.ts';
 import type { LotsmanHooks } from './hooks.ts';
 import { notRunText, runAction } from '../cli/task-commands.ts';
 import type { RunRequestHost } from './run-requests.ts';
+import { resumeText } from '../../core/self-control.ts';
+import { serveSelfControl, type SelfControlHost } from './self-control-host.ts';
+import { APP_VERSION } from './constants.ts';
 import { PreferencesDialog, type PreferencesActions } from './preferences.ts';
 import { SessionList } from './session-list.ts';
 import Template from './window.blp';
@@ -175,6 +178,8 @@ const SESSION_INFO_DEADLINE_MS = 10_000;
 export interface MainWindowOptions {
   /** Requests an agent filed with `lotsman_run`: asked about in the open conversation, run after a yes. */
   readonly runRequests?: RunRequestHost;
+  /** `lotsman_screenshot` / `lotsman_restart`, and the restart this copy resumes from (ADR 0014). */
+  readonly selfControl?: SelfControlHost;
   /** Read once at startup. See `hooks.ts` — a state only a click can reach is a state untested. */
   readonly hooks: LotsmanHooks;
   /**
@@ -241,10 +246,21 @@ export interface MainWindowOptions {
    * app ships no engine, and `main.ts` owns the choice. `LOTSMAN_APP_SPEECH` passes a silent one.
    */
   readonly speech?: SpeechEngine;
+  /** The voice's one-time download and the reason there is none, handed to the widget unchanged. */
+  readonly speechSetup?: VoiceSetup;
+  readonly speechUnavailable?: string;
+  /** The remembered toggle, and where a change is remembered. */
+  readonly readAloud?: boolean;
+  readonly onReadAloud?: (on: boolean) => void;
+  /** The conversation's two timings from settings.json (ADR 0010). */
+  readonly conversationIdleSeconds?: number;
+  readonly conversationEndOfTurnMs?: number;
   /** Push to talk's recogniser and microphone, handed to the widget unchanged. `main.ts` owns the choice. */
   readonly dictation?: AppDictation;
   /** The power-key hold (`app.hold`, `app.hold-cancel`): bound to this window's push to talk once it exists. */
   readonly hold?: HoldGesture;
+  /** `app.listen`: the one entry point to hands-free (mic tap, F8, later a hardware key). */
+  readonly listen?: ListenSwitch;
   /** The clock, injected so a screenshot run is the only place a real one is used. */
   readonly now?: () => string;
 }
@@ -317,6 +333,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** The `LOTSMAN_APP_CONFIRM` timers (poll, then settle); both die with the window. */
   #confirmSources = new Set<number>();
   #runRequestSource: number | null = null;
+  #selfControlSource: number | null = null;
   /** How many times the staging poll has fired. See `PERMISSION_STAGE_POLL_MS`. */
   #permissionTicks = 0;
   #preferences: PreferencesDialog | null = null;
@@ -401,7 +418,24 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
       ...(options.configCache ? { configCache: options.configCache } : {}),
       ...(options.speech ? { speech: options.speech } : {}),
+      ...(options.speechSetup ? { speechSetup: options.speechSetup } : {}),
+      ...(options.speechUnavailable ? { speechUnavailable: options.speechUnavailable } : {}),
+      ...(options.readAloud !== undefined ? { readAloud: options.readAloud } : {}),
+      ...(options.onReadAloud ? { onReadAloud: options.onReadAloud } : {}),
       ...(options.dictation ? { dictation: options.dictation } : {}),
+      ...(options.dictation?.conversation
+        ? {
+            conversation: {
+              engine: options.dictation.conversation,
+              ...(options.conversationIdleSeconds !== undefined
+                ? { silenceSeconds: options.conversationIdleSeconds }
+                : {}),
+              ...(options.conversationEndOfTurnMs !== undefined
+                ? { endOfTurnMs: options.conversationEndOfTurnMs }
+                : {}),
+            },
+          }
+        : {}),
       // lotsman's own window: the person's own servers are theirs to add (#17).
       allowCustomProviders: true,
       ...(options.noAgent ? { noAgent: options.noAgent } : {}),
@@ -433,7 +467,9 @@ export class MainWindow extends Adw.ApplicationWindow {
       release: () => this.#chat.holdRelease(),
       cancel: () => this.#chat.holdCancel(),
     });
+    options.listen?.attach(() => this.#chat.toggleListening());
     this.#load(options.loadSessions);
+    if (options.selfControl) this.#startSelfControl(options.selfControl);
     this.#applyDevHooks(options.hooks);
     this.#watchCloseRequest();
   }
@@ -689,6 +725,10 @@ export class MainWindow extends Adw.ApplicationWindow {
       if (this.#permissionSource !== null) {
         GLib.source_remove(this.#permissionSource);
         this.#permissionSource = null;
+      }
+      if (this.#selfControlSource !== null) {
+        GLib.source_remove(this.#selfControlSource);
+        this.#selfControlSource = null;
       }
       if (this.#runRequestSource !== null) {
         GLib.source_remove(this.#runRequestSource);
@@ -1164,6 +1204,29 @@ export class MainWindow extends Adw.ApplicationWindow {
       console.log(
         `lotsman: LOTSMAN_APP_PERMISSION — the staged question was answered ${JSON.stringify(answer)}`,
       );
+    });
+  }
+
+  /**
+   * Serve `lotsman_screenshot` and `lotsman_restart`, and, when this copy is the result of a restart, put
+   * the conversation back: open it and send the one automatic turn (the agent binds with `session/load`).
+   */
+  #startSelfControl(host: SelfControlHost): void {
+    this.#selfControlSource = serveSelfControl(host, {
+      widget: this,
+      openSessionId: () => this.#chat.openSessionId,
+      confirm: (action, run) => this.#chat.confirm(action, run),
+      close: () => this.close(),
+    });
+    const id = host.resume?.sessionId;
+    const record = id ? this.#records.find((candidate) => candidate.id === id) : undefined;
+    if (!record) return;
+    this.#open(record);
+    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      const unavailable = this.#chat.sendReason;
+      if (unavailable) console.log(`lotsman: restart resume — not sent: ${unavailable}`);
+      else this.#chat.prompt(resumeText(APP_VERSION));
+      return GLib.SOURCE_REMOVE;
     });
   }
 

@@ -318,6 +318,13 @@ export interface LotsmanHooks extends FrameworkHooks {
   speech?: boolean;
 
   /**
+   * `LOTSMAN_APP_SPEECH_VOICE` — `download` makes the silent stand-in need a (fake) voice download, so
+   * the first-use dialog and its progress can be photographed; `unavailable` offers the toggle
+   * insensitive with its reason. Nothing is fetched and nothing is spoken (`speech-hook.ts`).
+   */
+  speechVoice?: 'download' | 'unavailable';
+
+  /**
    * `LOTSMAN_APP_DICTATION` — swap the "not available" push-to-talk engine for a fake that records a
    * quarter second of synthetic silence and answers with a fixed line, so hold → release → text in the
    * entry can be exercised headless. A flag; it never touches a microphone (`dictation-hook.ts`).
@@ -384,6 +391,9 @@ export function readHooks(env: Record<string, string | undefined> = process.env)
     modelPolicy: hookList(env, 'MODEL_POLICY'),
     mcp: hookList(env, 'MCP'),
     speech: hookFlag(env, 'SPEECH'),
+    ...(hookValue(env, 'SPEECH_VOICE') === 'download' || hookValue(env, 'SPEECH_VOICE') === 'unavailable'
+      ? { speechVoice: hookValue(env, 'SPEECH_VOICE') as 'download' | 'unavailable' }
+      : {}),
     dictation: hookFlag(env, 'DICTATION'),
     thinking: hookFlag(env, 'THINKING'),
     prompt: hookValue(env, 'PROMPT'),

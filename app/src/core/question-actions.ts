@@ -13,6 +13,7 @@
 import { _ } from '../i18n.ts';
 import { quickReplies, type QuestionKind } from '@lotsman/core';
 
+import { APP_ID_NOW } from './build-profile.ts';
 import type { DesktopMode } from './settings.ts';
 
 /** The key a click on the notification itself sends (the spec's `default`). Opens the dialog. */
@@ -27,7 +28,7 @@ const REPLY_PREFIX = 'reply:';
  * out rather than imported because `core/` does not reach into `frontends/` (a test keeps them equal).
  * It only groups where the entry is installed (`npm run packaging:install`).
  */
-export const DESKTOP_ENTRY = 'eu.jumplink.Lotsman';
+export const DESKTOP_ENTRY = APP_ID_NOW;
 
 export interface NotificationHints {
   readonly desktopEntry: string;

@@ -44,6 +44,7 @@ import resolve from './unit/core/resolve.test.ts';
 import devAgent from './unit/core/dev-agent.test.ts';
 import paths from './unit/core/paths.test.ts';
 import migrate from './unit/core/migrate.test.ts';
+import buildProfileTest from './unit/core/build-profile.test.ts';
 import main from './unit/core/main.test.ts';
 import settings from './unit/core/settings.test.ts';
 import settingsView from './unit/core/settings-view.test.ts';
@@ -83,6 +84,7 @@ import listenContract from './unit/listen/contract.test.ts';
 import listenRequests from './unit/listen/requests.test.ts';
 import listenChatText from './unit/listen/chat-text.test.ts';
 import mcpTools from './unit/mcp/tools.test.ts';
+import selfControl from './unit/mcp/self-control.test.ts';
 import task from './unit/task/task.test.ts';
 import profile from './unit/profile/profile.test.ts';
 import profileMigrate from './unit/profile/migrate.test.ts';
@@ -90,13 +92,19 @@ import profileMigrate from './unit/profile/migrate.test.ts';
 import hookValue from './unit/gui/hook-value.test.ts';
 import modelPolicyHook from './unit/gui/model-policy-hook.test.ts';
 import speechHook from './unit/gui/speech-hook.test.ts';
+import speechEngine from './unit/gui/speech-engine.test.ts';
 import toolLine from './unit/gui/tool-line.test.ts';
 import sessionInfoLine from './unit/gui/session-info-line.test.ts';
 
 import speakable from './unit/core/speakable.test.ts';
 import readAloud from './unit/core/read-aloud.test.ts';
+import voiceSetup from './unit/core/voice-setup.test.ts';
 import pushToTalk from './unit/core/push-to-talk.test.ts';
 import holdGesture from './unit/core/hold-gesture.test.ts';
+import handsFreeTest from './unit/core/hands-free.test.ts';
+import sendQueueTest from './unit/core/send-queue.test.ts';
+import micViewTest from './unit/core/mic-view.test.ts';
+import spokenReply from './unit/core/spoken-reply.test.ts';
 import dictationHook from './unit/gui/dictation-hook.test.ts';
 import dictationEngine from './unit/gui/dictation-engine.test.ts';
 
@@ -141,6 +149,7 @@ run({
   devAgent,
   paths,
   migrate,
+  buildProfileTest,
   main,
   settings,
   settingsView,
@@ -181,18 +190,25 @@ run({
   listenRequests,
   listenChatText,
   mcpTools,
+  selfControl,
   task,
   profile,
   profileMigrate,
   hookValue,
   modelPolicyHook,
   speechHook,
+  speechEngine,
   toolLine,
   sessionInfoLine,
   speakable,
   readAloud,
+  voiceSetup,
   pushToTalk,
   holdGesture,
+  handsFreeTest,
+  sendQueueTest,
+  micViewTest,
+  spokenReply,
   dictationHook,
   dictationEngine,
   i18n,

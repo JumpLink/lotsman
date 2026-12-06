@@ -1,8 +1,10 @@
 app/src/core/action-log.ts
 app/src/core/answer-dialog.ts
 app/src/core/answer-view.ts
+app/src/core/build-profile.ts
 app/src/core/config-cache.ts
 app/src/core/config-files.ts
+app/src/core/control-inbox.ts
 app/src/core/desktop-channel.ts
 app/src/core/legacy-migration.ts
 app/src/core/main.ts
@@ -16,6 +18,7 @@ app/src/core/question-actions.ts
 app/src/core/question-state.ts
 app/src/core/run-inbox.ts
 app/src/core/run-state.ts
+app/src/core/self-control.ts
 app/src/core/session-groups.ts
 app/src/core/settings.ts
 app/src/core/settings-view.ts
@@ -58,7 +61,9 @@ app/src/frontends/gui/main.ts
 app/src/frontends/gui/model-policy-hook.ts
 app/src/frontends/gui/preferences.ts
 app/src/frontends/gui/run-requests.ts
+app/src/frontends/gui/self-control-host.ts
 app/src/frontends/gui/session-list.ts
+app/src/frontends/gui/speech-engine.ts
 app/src/frontends/gui/speech-hook.ts
 app/src/frontends/gui/window.blp
 app/src/frontends/gui/window.ts
