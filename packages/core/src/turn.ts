@@ -331,9 +331,12 @@ export function permissionDecisionEntry(
   at: string,
   outcome: PermissionDecision,
   how?: 'auto' | 'chat',
+  subagent?: string,
 ): TranscriptEntry {
   const call = request.toolCall;
-  const what = call.title || (call.kind ? `a ${call.kind} tool call` : 'a tool call');
+  const named = call.title || (call.kind ? `a ${call.kind} tool call` : 'a tool call');
+  // A subagent's question is filed in its parent's record (ADR 0016), so the line says whose it was.
+  const what = subagent === undefined ? named : `${named} (subagent: ${subagent})`;
   let text: string;
   if (outcome.type === 'allowed') {
     const way =

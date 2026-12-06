@@ -12,7 +12,7 @@
 import {
   DENY_EVERYTHING,
   FileSystemRefusedError,
-  LOTSMAN_CLIENT_CAPABILITIES,
+  clientCapabilities,
   LOTSMAN_IMPLEMENTATION,
   cancelledOutcome,
   selectedOutcome,
@@ -94,6 +94,11 @@ export interface AcpClientOptions {
    * gate relies on.
    */
   concurrentPermissions?: boolean;
+  /**
+   * Declare the AIR capabilities in `initialize` (ADR 0016, `air.ts`). Only for a caller that maps child
+   * sessions to their parent and listens after the turn: `AgentSession`. Default off.
+   */
+  airExtensions?: boolean;
 }
 
 interface Pending {
@@ -118,6 +123,7 @@ export class AcpClient {
    */
   #permissionQueue: Promise<void> = Promise.resolve();
   readonly #concurrentPermissions: boolean;
+  readonly #airExtensions: boolean;
   readonly #updateListeners = new Set<SessionUpdateListener>();
   readonly #wireListeners = new Set<WireListener>();
   readonly #closeListeners = new Set<() => void>();
@@ -134,6 +140,7 @@ export class AcpClient {
     this.#gate = options.gate ?? DENY_EVERYTHING;
     this.#clientInfo = options.clientInfo ?? LOTSMAN_IMPLEMENTATION;
     this.#concurrentPermissions = options.concurrentPermissions === true;
+    this.#airExtensions = options.airExtensions === true;
     this.#initializeTimeoutMs = options.initializeTimeoutMs ?? DEFAULT_INITIALIZE_TIMEOUT_MS;
     this.transport.onMessage((data) => this.#receive(data));
     this.transport.onClose((reason) => this.#failAll(reason));
@@ -152,7 +159,7 @@ export class AcpClient {
   async initialize(request: Partial<InitializeRequest> = {}): Promise<InitializeResponse> {
     const params: InitializeRequest = {
       protocolVersion: PROTOCOL_VERSION,
-      clientCapabilities: LOTSMAN_CLIENT_CAPABILITIES,
+      clientCapabilities: clientCapabilities(this.#airExtensions),
       clientInfo: this.#clientInfo,
       ...request,
     };

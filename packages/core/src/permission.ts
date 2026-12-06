@@ -636,8 +636,11 @@ export class PermissionDesk {
   ask(
     request: RequestPermissionRequest,
     narrowed?: readonly PermissionOption[],
+    subagent?: string,
   ): Promise<PermissionDecision> {
-    const projected = permissionView(request);
+    const plain = permissionView(request);
+    // The subagent's name is the caller's to know (it maps child sessions, ADR 0016); a label, not a choice.
+    const projected = subagent === undefined ? plain : { ...plain, subagent };
     const view =
       narrowed === undefined
         ? projected

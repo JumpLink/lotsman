@@ -31,6 +31,16 @@ import {
 } from '../../support/fixture-agent.ts';
 
 const SESSION = { id: 'ses_fixture_0001', cwd: '/fixture' };
+/** A subagent's child session, as AIR's nativeSubagentSessions announces it. Synthetic. */
+const CHILD = 'agent_fixture_child_1';
+const CHILD_SPAWNED = {
+  sessionUpdate: 'subagent_spawned',
+  subagentSessionId: CHILD,
+  name: 'Explore',
+  task: 'find the parser',
+  prompt: 'Find where the parser lives.',
+  capabilities: {},
+};
 const AT = '2026-10-01T12:00:00.000Z';
 
 interface Harness {
@@ -185,7 +195,11 @@ function harness(options: HarnessOptions = {}): Harness {
       if (options.failWith) throw options.failWith;
       if (options.failAfterFirstOpen && opened.length > 1)
         throw new Error('the second process could not start');
-      const client = new AcpClient({ transport: agent.transport, gate: openOptions.gate });
+      const client = new AcpClient({
+        transport: agent.transport,
+        gate: openOptions.gate,
+        ...(openOptions.airExtensions ? { airExtensions: true } : {}),
+      });
       await client.initialize();
       return {
         client,
@@ -2403,6 +2417,52 @@ export default async () => {
       expect(h.session.tasks.visible).toBe(false);
     });
 
+    await it('shows a background subagent after the turn, with its steps, until its state update', async () => {
+      // AIR's nativeSubagentSessions + backgroundSubagents: the turn answered, the child works on.
+      const h = harness();
+      await h.session.prompt('look into it in the background');
+      h.agent.pushUpdate(SESSION.id, CHILD_SPAWNED);
+      await h.flush();
+      expect(h.session.tasks.running.map((task) => task.title)).toStrictEqual(['Explore']);
+      expect(h.session.tasksRunning).toBe(true);
+      h.agent.pushUpdate(CHILD, {
+        sessionUpdate: 'tool_call',
+        toolCallId: 'call_c1',
+        title: 'Read src/a.ts',
+        kind: 'read',
+      });
+      await h.flush();
+      expect(h.session.tasks.running[0]?.lastStep).toBe('Read src/a.ts');
+      h.agent.pushUpdate(SESSION.id, {
+        sessionUpdate: 'subagent_state_update',
+        subagentSessionId: CHILD,
+        state: 'completed',
+      });
+      await h.flush();
+      expect(h.session.tasks.visible).toBe(false);
+      expect(h.session.tasksRunning).toBe(false);
+    });
+
+    await it("leaves a background subagent running when the parent's turn ends", async () => {
+      const h = harness({ holdTurn: true });
+      const turn = h.session.prompt('delegate and finish');
+      await h.waitUntil(() => h.agent.turnRunning);
+      h.agent.pushUpdate(SESSION.id, CHILD_SPAWNED);
+      await h.flush();
+      h.agent.releaseTurn();
+      await turn;
+      expect(h.session.turnRunning).toBe(false);
+      expect(h.session.tasks.running.map((task) => task.state)).toStrictEqual(['running']);
+    });
+
+    await it('ignores a subagent announced in a session it does not hold', async () => {
+      const h = harness();
+      await h.session.prompt('hello');
+      h.agent.pushUpdate('ses_fixture_stranger', CHILD_SPAWNED);
+      await h.flush();
+      expect(h.session.tasksRunning).toBe(false);
+    });
+
     await it('writes no transcript line for a task update', async () => {
       const h = harness();
       await h.session.prompt('hello');
@@ -2410,6 +2470,98 @@ export default async () => {
       h.agent.pushUpdate(SESSION.id, spawned);
       await h.flush();
       expect(h.entries.length).toBe(before);
+    });
+  });
+
+  await describe("agent-session — a subagent's permission (ADR 0016, guardrail 2)", async () => {
+    const OPTIONS = [
+      { optionId: 'yes', name: 'Allow', kind: 'allow_once' },
+      { optionId: 'no', name: 'Reject', kind: 'reject_once' },
+    ];
+    const childRequest = (sessionId: string) => ({
+      sessionId,
+      toolCall: { toolCallId: 'call_child_edit', title: 'Edit src/a.ts' },
+      options: OPTIONS,
+    });
+
+    /** A surface that keeps each question open until the test answers it. */
+    function surface(): {
+      questions: PermissionQuestion[];
+      answer: (id: string | null) => void;
+      onPermission: (question: PermissionQuestion) => Promise<string | null>;
+    } {
+      const questions: PermissionQuestion[] = [];
+      const pending: ((id: string | null) => void)[] = [];
+      return {
+        questions,
+        answer: (id) => pending.shift()?.(id),
+        onPermission: (question) =>
+          new Promise<string | null>((resolve) => {
+            questions.push(question);
+            pending.push(resolve);
+          }),
+      };
+    }
+
+    await it("asks a known child's request in the parent chat, labelled, after the turn ended", async () => {
+      const person = surface();
+      // Auto mode too: a subagent's request is still put to the person.
+      const h = harness({ onPermission: person.onPermission, permissionMode: 'auto' });
+      await h.session.prompt('delegate in the background');
+      h.agent.pushUpdate(SESSION.id, CHILD_SPAWNED);
+      h.agent.pushUpdate(CHILD, {
+        sessionUpdate: 'tool_call',
+        toolCallId: 'call_child_edit',
+        title: 'Edit src/a.ts',
+        kind: 'edit',
+        locations: [{ path: '/fixture/src/a.ts' }],
+        content: [{ type: 'diff', path: '/fixture/src/a.ts', oldText: 'a', newText: 'b' }],
+      });
+      const outcome = h.agent.requestPermission(childRequest(CHILD));
+      await h.waitUntil(() => person.questions.length === 1);
+      const view = person.questions[0]!.view;
+      expect(view.subagent).toBe('Explore');
+      expect(view.kind).toBe('edit');
+      expect(view.locations).toStrictEqual(['/fixture/src/a.ts']);
+      expect(view.changes?.length).toBe(1);
+      // Outside a turn the turn state says nothing; the chat must still count as waiting.
+      expect(h.session.turnRunning).toBe(false);
+      expect(h.session.permissionWaiting).toBe(true);
+      person.answer('yes');
+      expect((await outcome).outcome).toStrictEqual({ outcome: 'selected', optionId: 'yes' });
+      expect(h.session.permissionWaiting).toBe(false);
+      const line = h.persisted
+        .flatMap((batch) => (batch.sessionId === SESSION.id ? batch.entries : []))
+        .at(-1);
+      expect(line?.text).toContain('(subagent: Explore)');
+    });
+
+    await it('answers a request from a session it does not know cancelled, without asking', async () => {
+      const person = surface();
+      const h = harness({ onPermission: person.onPermission });
+      await h.session.prompt('hello');
+      const outcome = await h.agent.requestPermission(childRequest('ses_fixture_stranger'));
+      expect(outcome.outcome).toStrictEqual({ outcome: 'cancelled' });
+      expect(person.questions.length).toBe(0);
+      expect(h.notices.some((notice) => notice.includes('does not hold'))).toBe(true);
+    });
+
+    await it('answers a child of a session it does not hold cancelled too', async () => {
+      const person = surface();
+      const h = harness({ onPermission: person.onPermission });
+      await h.session.prompt('hello');
+      h.agent.pushUpdate('ses_fixture_stranger', CHILD_SPAWNED);
+      const outcome = await h.agent.requestPermission(childRequest(CHILD));
+      expect(outcome.outcome).toStrictEqual({ outcome: 'cancelled' });
+      expect(person.questions.length).toBe(0);
+    });
+
+    await it("never answers a known child's request when no surface can ask: cancelled, recorded", async () => {
+      const h = harness();
+      await h.session.prompt('delegate');
+      h.agent.pushUpdate(SESSION.id, CHILD_SPAWNED);
+      const outcome = await h.agent.requestPermission(childRequest(CHILD));
+      expect(outcome.outcome).toStrictEqual({ outcome: 'cancelled' });
     });
   });
 };

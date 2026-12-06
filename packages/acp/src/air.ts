@@ -1,32 +1,42 @@
 /**
- * The one protocol extension lotsman takes part in: JetBrains AIR's **async tasks** (ADR 0016).
+ * The one protocol extension lotsman takes part in: JetBrains AIR's task and subagent updates (ADR 0016).
  *
  * `claude-agent-acp` reports a backgrounded command (`run_in_background`) as `completed` the moment
- * it detaches, while the work goes on. Its AIR extension tells a client that asks about that work:
- * three `session/update` kinds the v1 schema does not define. A client asks by declaring
- * `_meta.jetbrains.air = { version: 1, capabilities: [...] }` in `initialize`.
+ * it detaches, and a background subagent's Agent call completes at once too, while the work goes on.
+ * Its AIR extension tells a client that asks about that work: `session/update` kinds the v1 schema does
+ * not define. A client asks by declaring `_meta.jetbrains.air = { version: 1, capabilities: [...] }` in
+ * `initialize`.
  *
  * **Two halves, and neither parses `_meta` (guardrail 4).** The advertisement is lotsman *writing* a
  * fixed `_meta` value of its own; the agent's `_meta` is still passed through unread. The updates are
  * ordinary `session/update` payloads with their fields at the top level, so reading them is the same
  * kind of narrowing `narrowSessionUpdate` does — kept out of `KnownSessionUpdate` because that union
  * mirrors the schema exactly (`scripts/check-schema.mjs`), and these arrive on the wire channel.
- *
- * **Only `asyncTasks`.** `nativeSubagentSessions` and `backgroundSubagents` are not advertised: the
- * first moves a subagent's tool calls *and its permission requests* into child session ids lotsman does
- * not hold, the second ends the prompt turn while subagents still send. ADR 0016 has the reasoning.
  */
 
 import type { Meta, SessionId } from './types.ts';
 
 /**
- * The AIR capabilities lotsman declares: **none, for now.** Declaring any AIR key makes the adapter treat
- * lotsman as an AIR client, and an AIR client's `session/request_permission` loses `kind`, `locations`
- * and the content being written (measured on `claude-agent-acp` 0.114): the dialog would show less of
- * what it asks about, which weakens guardrail 2. `asyncTasks` goes in once the dialog builds its view
- * from the call state already received. Adding one is a decision with an ADR, not a list edit.
+ * The AIR capabilities lotsman declares (ADR 0016).
+ *
+ * - `asyncTasks`: background commands as `async_task_*` updates, after the prompt response too.
+ * - `nativeSubagentSessions`: each subagent is a child session, announced in its parent with
+ *   `subagent_spawned` and ended with `subagent_state_update`; its tool calls **and its permission
+ *   requests** carry the child's id. `AgentSession` maps a child to its parent and asks the person in the
+ *   parent's chat; a request from a session it does not know is answered `cancelled`.
+ * - `backgroundSubagents`: the prompt turn ends while background subagents run; their updates and
+ *   requests arrive after the prompt response, and `AgentSession` listens for the connection's lifetime.
+ *
+ * **Declaring any AIR key changes what a permission request carries**: only the call id, the title and
+ * a `rawInput` without the file text. That is safe only because `AcpClient` completes each request from
+ * the call's earlier updates (`received-calls.ts`). Adding a capability is a decision with an ADR, not a
+ * list edit.
  */
-export const LOTSMAN_AIR_CAPABILITIES: readonly string[] = [];
+export const LOTSMAN_AIR_CAPABILITIES: readonly string[] = [
+  'asyncTasks',
+  'nativeSubagentSessions',
+  'backgroundSubagents',
+];
 
 /**
  * The `_meta` lotsman sends in `initialize.clientCapabilities`. Built, never read back: an agent
@@ -135,6 +145,77 @@ export function narrowAsyncTaskNotification(params: unknown): AsyncTaskNotificat
           asyncTaskId,
           state: state as AsyncTaskState,
           summary: text(raw['summary']),
+        },
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+/** The two updates of `nativeSubagentSessions` that a parent session gets, in AIR's form. */
+export interface SubagentSpawned {
+  readonly sessionUpdate: 'subagent_spawned';
+  readonly subagentSessionId: string;
+  /** The adapter's name for the subagent (its description or type), shown as sent. */
+  readonly name: string;
+  /** What it was asked to do, short. */
+  readonly task: string | null;
+  /** The delegation's prompt, when sent: the text that also stands in the Agent call's `rawInput`. */
+  readonly prompt: string | null;
+}
+
+/** The terminal states AIR's draft reports. */
+export type SubagentState = 'completed' | 'failed' | 'cancelled' | 'disconnected';
+
+const SUBAGENT_STATES: readonly string[] = ['completed', 'failed', 'cancelled', 'disconnected'];
+
+export interface SubagentStateUpdate {
+  readonly sessionUpdate: 'subagent_state_update';
+  readonly subagentSessionId: string;
+  readonly state: SubagentState;
+}
+
+export type SubagentUpdate = SubagentSpawned | SubagentStateUpdate;
+
+/** A subagent update with the session it was sent in: the child's parent. */
+export interface SubagentNotification {
+  readonly sessionId: SessionId;
+  readonly update: SubagentUpdate;
+}
+
+/**
+ * A wire `session/update` params object narrowed to a subagent announcement or end, or `null` for
+ * anything else. Like `narrowAsyncTaskNotification`, `null` is not an error.
+ */
+export function narrowSubagentNotification(params: unknown): SubagentNotification | null {
+  if (typeof params !== 'object' || params === null) return null;
+  const { sessionId, update } = params as { sessionId?: unknown; update?: unknown };
+  if (typeof sessionId !== 'string' || typeof update !== 'object' || update === null) return null;
+  const raw = update as Record<string, unknown>;
+  const child = text(raw['subagentSessionId']);
+  if (child === null || child === sessionId) return null;
+  switch (raw['sessionUpdate']) {
+    case 'subagent_spawned':
+      return {
+        sessionId,
+        update: {
+          sessionUpdate: 'subagent_spawned',
+          subagentSessionId: child,
+          name: text(raw['name']) ?? text(raw['task']) ?? child,
+          task: text(raw['task']),
+          prompt: text(raw['prompt']),
+        },
+      };
+    case 'subagent_state_update': {
+      const state = raw['state'];
+      if (typeof state !== 'string' || !SUBAGENT_STATES.includes(state)) return null;
+      return {
+        sessionId,
+        update: {
+          sessionUpdate: 'subagent_state_update',
+          subagentSessionId: child,
+          state: state as SubagentState,
         },
       };
     }
