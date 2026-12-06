@@ -44,6 +44,10 @@ approving. Widening any of these is a decision that needs a new ADR.
    plain `setsid`. The scope or session keeps the new copy out of the old copy's cgroup and terminal.
    In a Flatpak: `flatpak-spawn --host … flatpak run <id>`. The wrapper waits (bounded, 20 s) until the old pid is gone and then
    `exec`s the app, because a second `GApplication` with the same id would hand over and exit.
+   A bundle inside a checkout (a `node_modules/.bin/gjsify` up to four directories above it) is
+   started through that `gjsify run`, not the bare interpreter: the wrapper inherits the old
+   process's `GI_TYPELIB_PATH` / `LD_LIBRARY_PATH`, and a native package installed since (sherpa,
+   2026-12-06) would otherwise be missing from the new copy.
 3. Quit through the normal close path (agent shut down first).
 4. The new copy takes the record once (stale after 120 s), opens that session; the agent is
    re-spawned and bound with ACP `session/load` (`claude-agent-acp` advertises `loadSession`).

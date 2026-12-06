@@ -305,7 +305,7 @@ export default async () => {
         pid: 4242,
         env: {},
         appId: 'eu.jumplink.Lotsman',
-        exists: () => true,
+        exists: (path: string) => path === '/opt/lotsman/lotsman-app.gjs.mjs',
       };
       const withSystemd = relaunchCommand({ ...base, systemdRun: true })!;
       expect(withSystemd.slice(0, 2)).toStrictEqual(['sh', '-c']);
@@ -324,6 +324,32 @@ export default async () => {
       expect(sandboxed.slice(0, 3)).toStrictEqual(['flatpak-spawn', '--host', 'setsid']);
       expect(sandboxed.at(-1)).toBe('eu.jumplink.Lotsman');
       expect(relaunchCommand({ ...base, systemdRun: true, exists: () => false })).toBe(null);
+    });
+
+    await it("relaunch: through the project's gjsify run when the bundle sits in a checkout", () => {
+      const entry = '/src/lotsman/app/dist/lotsman-app-dev.gjs.mjs';
+      const launcher = '/src/lotsman/node_modules/.bin/gjsify';
+      const command = relaunchCommand({
+        argv: ['gjs', entry],
+        execPath: '/usr/bin/gjs',
+        pid: 7,
+        env: { GI_TYPELIB_PATH: '/stale' },
+        appId: 'eu.jumplink.Lotsman.Devel',
+        systemdRun: false,
+        exists: (path) => path === entry || path === launcher,
+      })!;
+      expect(command.slice(-3)).toStrictEqual([launcher, 'run', entry]);
+      // Too far up is not this project's: four directories, then the plain interpreter start.
+      const far = relaunchCommand({
+        argv: ['gjs', '/a/b/c/d/e/lotsman-app.gjs.mjs'],
+        execPath: '/usr/bin/gjs',
+        pid: 7,
+        env: {},
+        appId: 'x',
+        systemdRun: false,
+        exists: (path) => path === '/a/b/c/d/e/lotsman-app.gjs.mjs' || path === '/a/node_modules/.bin/gjsify',
+      })!;
+      expect(far.slice(-3)).toStrictEqual(['/usr/bin/gjs', '-m', '/a/b/c/d/e/lotsman-app.gjs.mjs']);
     });
 
     await it('the wait loops are bounded', () => {
