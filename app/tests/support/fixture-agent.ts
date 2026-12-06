@@ -387,6 +387,15 @@ export class FixtureAgent {
     });
   }
 
+  /**
+   * Push any `session/update` payload, typed or not, at any time — inside a turn or after it. An
+   * extension update the schema does not define (AIR's `async_task_*`, ADR 0016) arrives exactly like
+   * this from a real agent, and a background job's end comes after the prompt has answered.
+   */
+  pushUpdate(sessionId: string, update: Record<string, unknown>): void {
+    this.#update({ sessionId, update } as unknown as SessionNotification);
+  }
+
   /** The options as the fixture currently stands — what a surface would have to re-read. */
   get configOptions(): SessionConfigOption[] {
     return this.#configOptions;

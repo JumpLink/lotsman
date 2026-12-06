@@ -15,6 +15,7 @@ packages/core/src/agents/resolve.ts
 packages/core/src/agents/sandbox.ts
 packages/core/src/agents/server.ts
 packages/core/src/agents/stdio.ts
+packages/core/src/agent-tasks.ts
 packages/core/src/auth.ts
 packages/core/src/composer-menu.ts
 packages/core/src/composer-state.ts
@@ -129,6 +130,7 @@ packages/widget/src/permission-body.blp
 packages/widget/src/permission-card.ts
 packages/widget/src/permission-dialog.ts
 packages/widget/src/provider-settings.ts
+packages/widget/src/task-strip.ts
 packages/widget/src/tool-line.ts
 packages/widget/src/transcript-view.ts
 packages/widget/src/types/blp.d.ts

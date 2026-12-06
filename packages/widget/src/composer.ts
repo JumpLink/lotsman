@@ -28,7 +28,7 @@ import GLib from '@girs/glib-2.0';
 import GObject from '@girs/gobject-2.0';
 import Gtk from '@girs/gtk-4.0';
 import { ComposerBar } from '@gjsify/adwaita-extended';
-import type { ConversationView, MicView, QueuedMessage } from '@lotsman/core';
+import type { AgentTasksView, ConversationView, MicView, QueuedMessage } from '@lotsman/core';
 
 import {
   _,
@@ -41,6 +41,7 @@ import {
 import { CSS } from './css.ts';
 import type { ConfigRow } from './config-row.ts';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
+import { TaskStrip } from './task-strip.ts';
 
 /**
  * The Send icon. **`send-symbolic` and `arrow-up-symbolic` do not exist** — checked with
@@ -157,6 +158,11 @@ export class Composer {
    */
   readonly #working = new Gtk.ProgressBar({ hexpand: true, visible: false });
   #workingPulse = 0;
+  /**
+   * The agent's background jobs and subagents, right under the working bar (`task-strip.ts`). Its own
+   * input, not part of `ComposerInput`: it outlives the turn, which is the case it is there for.
+   */
+  readonly #tasks = new TaskStrip();
   readonly #onConversationTap: (() => void) | undefined;
   #countdownTick = 0;
   readonly #levelLabel = new Gtk.Label({ xalign: 0, hexpand: true, ellipsize: 3, singleLineMode: true });
@@ -235,6 +241,10 @@ export class Composer {
     this.#working.set_margin_end(16);
     this.#working.set_margin_top(4);
     column.append(this.#working);
+    this.#tasks.widget.set_margin_start(16);
+    this.#tasks.widget.set_margin_end(16);
+    this.#tasks.widget.set_margin_top(4);
+    column.append(this.#tasks.widget);
     column.append(this.#queueBox);
     this.#stack.add_named(this.#bar, 'entry');
     this.#stack.add_named(this.#buildConversationPage(), 'conversation');
@@ -674,6 +684,16 @@ export class Composer {
       this.#working.pulse();
       return GLib.SOURCE_CONTINUE;
     });
+  }
+
+  /** The agent's running tasks changed (`AgentSessionEvents.onTasks`). */
+  setTasks(view: AgentTasksView): void {
+    this.#tasks.setView(view);
+  }
+
+  /** The task strip is showing, for the headless probe. */
+  get tasksVisible(): boolean {
+    return this.#tasks.widget.visible;
   }
 
   /** The working bar is showing, for the headless probe. */
