@@ -9,26 +9,21 @@ const SESSION = 'ses_fixture_air';
 
 export default async () => {
   await describe('AIR async tasks — the advertisement', async () => {
-    await it('declares asyncTasks under _meta.jetbrains.air on the wire, and nothing else', async () => {
-      // Measured on what the fixture RECEIVED, like the fs flags: the constant could be right and the
-      // initialize request could still leave it out.
+    await it('declares no AIR capability yet: no _meta goes out in initialize', async () => {
+      // ADR 0016: any AIR key makes the adapter strip what a permission request shows. Measured on what
+      // the fixture RECEIVED, like the fs flags.
       const fixture = new FixtureAgent();
       const client = new AcpClient({ transport: fixture.transport });
       await client.initialize();
-      const sent = fixture.calls('initialize')[0]?.params as {
-        clientCapabilities: {
-          _meta?: { jetbrains?: { air?: { version?: number; capabilities?: string[] } } };
-        };
-      };
-      const air = sent.clientCapabilities._meta?.jetbrains?.air;
-      expect(air?.version).toBe(1);
-      expect(air?.capabilities).toStrictEqual(['asyncTasks']);
+      const sent = fixture.calls('initialize')[0]?.params as { clientCapabilities: { _meta?: unknown } };
+      expect(sent.clientCapabilities._meta).toBe(undefined);
+      expect(LOTSMAN_AIR_CAPABILITIES.length).toBe(0);
     });
 
     await it('never declares the subagent capabilities that move permission requests to child sessions', async () => {
       // ADR 0016: a child session's `session/request_permission` would name an id lotsman does not
       // hold. Widening this list is a decision with its own ADR, not an edit here.
-      const declared: readonly string[] = LOTSMAN_AIR_CAPABILITIES;
+      const declared = LOTSMAN_AIR_CAPABILITIES;
       expect(declared.includes('nativeSubagentSessions')).toBe(false);
       expect(declared.includes('backgroundSubagents')).toBe(false);
     });

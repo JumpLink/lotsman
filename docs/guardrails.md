@@ -64,9 +64,9 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
    `_meta: {"opencode/child-session-updates": true}` and a `sessionCapabilities.fork` marker the v1
    schema does not define. Unknown `_meta` must never be an error — otherwise every agent with an
    extension lotsman doesn't know breaks.
-   **Amendment ([ADR 0016](adr/0016-agent-tasks-and-air-extensions.md)):** lotsman *writes* one fixed
-   `_meta` value in `initialize`, the AIR `asyncTasks` advertisement, and narrows the three
-   `async_task_*` update kinds by their top-level fields. Neither reads the agent's `_meta`.
+   **Note ([ADR 0016](adr/0016-agent-tasks-and-air-extensions.md)):** an AIR advertisement in
+   `initialize` would be lotsman *writing* `_meta`, and the `async_task_*` kinds are narrowed by their
+   top-level fields; neither reads the agent's `_meta`. No advertisement is sent yet.
 
 Plus two more that are in the code, not just the plan: **no central capability registry** (not
 even in gjsify — it would be exactly the gate beifahrer forbids, one level up and worse because it

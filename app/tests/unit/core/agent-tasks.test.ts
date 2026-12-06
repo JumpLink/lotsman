@@ -7,6 +7,7 @@ import {
   agentTasksView,
   foldAsyncTask,
   foldToolCall,
+  mergeCallFacts,
   stopRunning,
   type AgentTask,
 } from '@lotsman/core';
@@ -109,7 +110,7 @@ export default async () => {
       expect(agentTasksView(tasks).running.length).toBe(1);
     });
 
-    await it('a progress beat before its spawn is taken as the start', async () => {
+    await it('a progress beat for a task the list does not hold starts nothing', async () => {
       const tasks = fold([
         {
           sessionUpdate: 'async_task_progress',
@@ -119,8 +120,7 @@ export default async () => {
           lastToolName: null,
         },
       ]);
-      expect(tasks[0]?.state).toBe('running');
-      expect(tasks[0]?.title).toBe('watch logs');
+      expect(tasks.length).toBe(0);
     });
 
     await it('keeps a bounded number of finished tasks, and every running one', async () => {
@@ -182,6 +182,44 @@ export default async () => {
       expect(afterTurn.find((task) => task.kind === 'subagent')?.state).toBe('stopped');
       expect(afterTurn.find((task) => task.kind === 'background')?.state).toBe('running');
       expect(agentTasksView(stopRunning(afterTurn, null, now)).visible).toBe(false);
+    });
+  });
+
+  await describe('agent tasks — a subagent call split over updates, as the adapter sends it', async () => {
+    await it('kind on the first update, rawInput on a later one: still a subagent', async () => {
+      // claude-agent-acp 0.114: the streamed tool_call has kind and an empty rawInput; the refinement has
+      // the rawInput and drops the unchanged kind.
+      const first: SessionUpdate = {
+        sessionUpdate: 'tool_call',
+        toolCallId: 'call_split',
+        title: 'Task',
+        kind: 'think',
+        status: 'pending',
+        rawInput: {},
+      };
+      const refinement: SessionUpdate = {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'call_split',
+        title: 'Review the parser',
+        rawInput: {
+          description: 'Review the parser',
+          prompt: 'look at it',
+          subagent_type: 'general-purpose',
+        },
+      };
+      let facts = mergeCallFacts(undefined, first);
+      let tasks = foldToolCall([], first, now, facts);
+      expect(tasks.length).toBe(0);
+      facts = mergeCallFacts(facts ?? undefined, refinement);
+      tasks = foldToolCall(tasks, refinement, now, facts);
+      expect(agentTasksView(tasks).running.map((task) => task.title)).toStrictEqual(['Review the parser']);
+      const done: SessionUpdate = {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'call_split',
+        status: 'completed',
+      };
+      tasks = foldToolCall(tasks, done, now, mergeCallFacts(facts ?? undefined, done));
+      expect(agentTasksView(tasks).visible).toBe(false);
     });
   });
 

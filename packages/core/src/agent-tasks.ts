@@ -75,9 +75,8 @@ function ended(task: AgentTask, state: AgentTaskState, now: () => string): Agent
 }
 
 /**
- * One async-task update folded into the list. An update for a task the list never saw is taken as its
- * start (a progress before its spawn is a reordering, not a reason to lose the task); a task that is
- * over stays over, so a late progress beat cannot bring it back.
+ * One async-task update folded into the list. A spawn or a state for a task the list never saw is taken
+ * as its start; a progress beat for one is ignored. A task that is over stays over.
  */
 export function foldAsyncTask(
   tasks: readonly AgentTask[],
@@ -106,21 +105,9 @@ export function foldAsyncTask(
     }
     case 'async_task_progress': {
       const step = update.summary ?? update.lastToolName ?? update.description;
-      if (!known) {
-        return bounded([
-          ...tasks,
-          {
-            id,
-            kind: 'background',
-            title: update.description ?? id,
-            lastStep: step,
-            state: 'running',
-            startedAt: now(),
-            endedAt: null,
-          },
-        ]);
-      }
-      if (isTaskOver(known.state) || step === null) return tasks;
+      // The adapter never sends progress before the spawn; an unknown id is one the list already let go
+      // of (past the finished cap), and starting it again would bring an ended task back as running.
+      if (!known || isTaskOver(known.state) || step === null) return tasks;
       return replace(tasks, id, (task) => ({ ...task, lastStep: step }));
     }
     case 'async_task_state_update': {
@@ -169,6 +156,26 @@ function inBackground(rawInput: unknown): boolean {
 }
 
 /**
+ * What is known about one tool call so far, merged across its updates. **The adapter splits a call's
+ * fields over several updates** (measured on `claude-agent-acp` 0.114): the streamed `tool_call` carries
+ * `kind` with an empty `rawInput`, and the refinement that carries the full `rawInput` leaves out the
+ * unchanged `kind`. Neither update alone says "subagent".
+ */
+export interface CallFacts {
+  readonly kind: unknown;
+  readonly rawInput: unknown;
+}
+
+/** `prev` with the fields `update` carries laid over it; `null` for an update that is not a tool call. */
+export function mergeCallFacts(prev: CallFacts | undefined, update: SessionUpdate): CallFacts | null {
+  if (update.sessionUpdate !== 'tool_call' && update.sessionUpdate !== 'tool_call_update') return null;
+  return {
+    kind: update.kind ?? prev?.kind,
+    rawInput: update.rawInput ?? prev?.rawInput,
+  };
+}
+
+/**
  * A `tool_call`/`tool_call_update` folded into the list: a subagent call starts a task, its updates move
  * it. Every other update returns the list unchanged (the same array, so a caller can skip a redraw).
  */
@@ -176,6 +183,7 @@ export function foldToolCall(
   tasks: readonly AgentTask[],
   update: SessionUpdate,
   now: () => string,
+  facts: CallFacts | null = mergeCallFacts(undefined, update),
 ): readonly AgentTask[] {
   if (update.sessionUpdate !== 'tool_call' && update.sessionUpdate !== 'tool_call_update') return tasks;
   const id = subagentId(update.toolCallId);
@@ -190,7 +198,7 @@ export function foldToolCall(
           ? null
           : 'running';
   if (!known) {
-    if (!launchesSubagent(update.kind, update.rawInput) || inBackground(update.rawInput)) return tasks;
+    if (!facts || !launchesSubagent(facts.kind, facts.rawInput) || inBackground(facts.rawInput)) return tasks;
     if (state !== null && isTaskOver(state)) return tasks;
     const title =
       typeof update.title === 'string' && update.title.trim() !== '' ? update.title : _('Subagent');
@@ -239,12 +247,12 @@ export const NO_TASKS: AgentTasksView = { running: [], visible: false, summary: 
 export function agentTasksView(tasks: readonly AgentTask[]): AgentTasksView {
   const running = tasks.filter((task) => !isTaskOver(task.state));
   if (running.length === 0) return NO_TASKS;
+  const active = running.filter((task) => task.state === 'running').length;
   return {
     running,
     visible: true,
-    summary: fmt(_n('{count} task running', '{count} tasks running', running.length), {
-      count: running.length,
-    }),
+    // Counted are the tasks that run; a paused one is listed, not counted as running.
+    summary: fmt(_n('{count} task running', '{count} tasks running', active), { count: active }),
   };
 }
 

@@ -48,6 +48,8 @@ import {
   agentTasksView,
   foldAsyncTask,
   foldToolCall,
+  mergeCallFacts,
+  type CallFacts,
   stopRunning,
   type AgentTask,
   type AgentTasksView,
@@ -465,6 +467,8 @@ export class AgentSession {
    * session reopened tomorrow has no process behind it, so nothing in it can still be running.
    */
   readonly #tasks = new Map<SessionId, readonly AgentTask[]>();
+  /** Each running tool call's fields so far, by session and call id; see `mergeCallFacts`. */
+  readonly #callFacts = new Map<SessionId, Map<string, CallFacts>>();
   /**
    * The agent's own configuration answer, as last reported **for `#agentSession`**.
    *
@@ -925,7 +929,10 @@ export class AgentSession {
       this.#turn = null;
       this.#turnSession = null;
       // A subagent belongs to the turn that delegated it; one the agent never closed must not spin on.
-      if (ended !== null) this.#updateTasks(ended, (tasks) => stopRunning(tasks, 'subagent', this.#now));
+      if (ended !== null) {
+        this.#updateTasks(ended, (tasks) => stopRunning(tasks, 'subagent', this.#now));
+        this.#callFacts.delete(ended);
+      }
     });
     this.#turn = turn;
     await turn;
@@ -1241,7 +1248,7 @@ export class AgentSession {
     // put a model picker showing somebody else's model over this one.
     if (notification.sessionId === sessionId) {
       this.#takeConfigUpdate(notification.update);
-      this.#updateTasks(sessionId, (tasks) => foldToolCall(tasks, notification.update, this.#now));
+      this.#foldCall(sessionId, notification.update);
     }
     const entries = toTranscript(notification, this.#now()).filter((entry) => {
       // Not ours: an update for another session is another conversation (opencode announces child
@@ -1271,6 +1278,27 @@ export class AgentSession {
     client.onClosed(() => {
       if (this.#handle?.client === client || this.#handle === null) this.#stopAllTasks();
     });
+  }
+
+  #foldCall(sessionId: SessionId, update: SessionUpdate): void {
+    if (update.sessionUpdate !== 'tool_call' && update.sessionUpdate !== 'tool_call_update') return;
+    let calls = this.#callFacts.get(sessionId);
+    if (!calls) this.#callFacts.set(sessionId, (calls = new Map()));
+    const facts = mergeCallFacts(calls.get(update.toolCallId), update);
+    // A finished call is let go of: its task, if it was one, is over, and nothing else needs its fields.
+    if (update.status === 'completed' || update.status === 'failed') calls.delete(update.toolCallId);
+    else if (facts) calls.set(update.toolCallId, facts);
+    this.#updateTasks(sessionId, (tasks) => foldToolCall(tasks, update, this.#now, facts));
+  }
+
+  /**
+   * Forget a session's tasks. The adapter drops its own task list without a word when it reloads a
+   * session or its Claude process dies, while the connection stays open; a list kept across that would
+   * spin for ever. Deleted, not stopped: a task announced again after a reload is a live one.
+   */
+  #forgetTasks(sessionId: SessionId): void {
+    this.#callFacts.delete(sessionId);
+    if (this.#tasks.delete(sessionId) && this.#session?.id === sessionId) this.#emitTasks();
   }
 
   #updateTasks(sessionId: SessionId, fold: (tasks: readonly AgentTask[]) => readonly AgentTask[]): void {
@@ -1750,6 +1778,7 @@ export class AgentSession {
     // agent answer to show. The old session's list is not lost, though: `#configBySession` still has it.
     this.#clearConfigRow();
     this.#emitConfig();
+    this.#forgetTasks(session.id);
     const answer = await withAuthHint('attaching to the session', () =>
       handle.client.reattach(session.id, {
         cwd: session.cwd,

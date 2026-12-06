@@ -82,6 +82,9 @@ function buildRow(task: AgentTask): Gtk.Widget {
   return row;
 }
 
+/** The tallest the open list grows before it scrolls. */
+const TASK_LIST_MAX_HEIGHT_PX = 160;
+
 export class TaskStrip {
   readonly widget: Gtk.Expander;
   readonly #summary = line('', []);
@@ -98,9 +101,16 @@ export class TaskStrip {
     const head = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 8 });
     head.append(this.#headIcon);
     head.append(this.#summary);
+    // Capped, so five subagents opened on a 360 px phone cannot push the composer off the screen.
+    const scroller = new Gtk.ScrolledWindow({
+      child: this.#rows,
+      hscrollbarPolicy: Gtk.PolicyType.NEVER,
+      propagateNaturalHeight: true,
+      maxContentHeight: TASK_LIST_MAX_HEIGHT_PX,
+    });
     this.widget = new Gtk.Expander({
       labelWidget: head,
-      child: this.#rows,
+      child: scroller,
       expanded: false,
       visible: false,
       // A strip that resized the window would move what the pointer was aiming at, as in the transcript.
@@ -126,8 +136,9 @@ export class TaskStrip {
       this.#headIcon.remove(child);
       child = next;
     }
-    const first = view.running[0];
-    if (first) this.#headIcon.append(activity(first));
+    // The head shows activity if anything runs, not whatever the first task happens to be doing.
+    const head = view.running.find((task) => task.state === 'running') ?? view.running[0];
+    if (head) this.#headIcon.append(activity(head));
     child = this.#rows.get_first_child();
     while (child) {
       const next = child.get_next_sibling();

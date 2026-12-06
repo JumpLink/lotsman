@@ -19,16 +19,25 @@
 
 import type { Meta, SessionId } from './types.ts';
 
-/** The AIR capabilities lotsman declares. Adding one is a decision with an ADR, not a list edit. */
-export const LOTSMAN_AIR_CAPABILITIES = ['asyncTasks'] as const;
+/**
+ * The AIR capabilities lotsman declares: **none, for now.** Declaring any AIR key makes the adapter treat
+ * lotsman as an AIR client, and an AIR client's `session/request_permission` loses `kind`, `locations`
+ * and the content being written (measured on `claude-agent-acp` 0.114): the dialog would show less of
+ * what it asks about, which weakens guardrail 2. `asyncTasks` goes in once the dialog builds its view
+ * from the call state already received. Adding one is a decision with an ADR, not a list edit.
+ */
+export const LOTSMAN_AIR_CAPABILITIES: readonly string[] = [];
 
 /**
  * The `_meta` lotsman sends in `initialize.clientCapabilities`. Built, never read back: an agent
  * without the extension ignores an unknown `_meta` key, as ACP requires.
  */
-export const LOTSMAN_AIR_META: Meta = {
-  jetbrains: { air: { version: 1, capabilities: [...LOTSMAN_AIR_CAPABILITIES] } },
-};
+export const LOTSMAN_AIR_META: Meta | undefined =
+  LOTSMAN_AIR_CAPABILITIES.length === 0
+    ? undefined
+    : {
+        jetbrains: { air: { version: 1, capabilities: [...LOTSMAN_AIR_CAPABILITIES] } },
+      };
 
 /** The three update kinds of `asyncTasks`. */
 export const ASYNC_TASK_UPDATE_KINDS = [

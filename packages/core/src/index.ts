@@ -534,12 +534,14 @@ export {
   agentTasksView,
   foldAsyncTask,
   foldToolCall,
+  mergeCallFacts,
   isTaskOver,
   stopRunning,
   taskStateLabel,
   type AgentTask,
   type AgentTaskKind,
   type AgentTaskState,
+  type CallFacts,
   type AgentTasksView,
 } from './agent-tasks.ts';
 export type { HostRecord, McpCall, ToolCallRecord } from '@lotsman/session';
