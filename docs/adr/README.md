@@ -26,4 +26,5 @@ parts stays **Accepted** and names the record and the parts.
 | [0012](0012-wake-word-and-hands-free-turns.md) | Wake word and hands-free turns | Proposed |
 | [0013](0013-permission-mode-per-chat.md) | A permission mode per chat | Accepted |
 | [0014](0014-agent-control-of-lotsman.md) | Agent control of Lotsman | Proposed |
+| [0015](0015-parallel-conversations.md) | Parallel conversations | Proposed |
 | [0016](0016-agent-tasks-and-air-extensions.md) | Agent tasks and the AIR extensions | Accepted |

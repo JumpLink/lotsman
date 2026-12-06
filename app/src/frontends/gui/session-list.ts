@@ -30,6 +30,7 @@ import { basename } from 'node:path';
 import { labelOf, type SessionRecord } from '@lotsman/session';
 
 import { groupTitles, groupByDate, groupOf, timeLabelOf } from '../../core/session-groups.ts';
+import type { RowActivity } from './chat-pool.ts';
 import { CSS } from './css.ts';
 
 export interface SessionListOptions {
@@ -41,6 +42,9 @@ type ListState = 'list' | 'empty' | 'error';
 
 /** Read after the row's name, which is where "the one you are looking at" belongs. See `#mark`. */
 const openSessionDesc = () => _('The session you are looking at.');
+/** Read with the row, so the mark is never colour or motion alone (ADR 0015). */
+const activityLabel = (activity: RowActivity): string =>
+  activity === 'running' ? _('Running') : _('Waiting for you');
 
 export class SessionList {
   /** Pack this. The list, the empty state and the error state are its three children. */
@@ -56,6 +60,10 @@ export class SessionList {
   #openId: string | null = null;
   /** The row carrying the mark, so `select` can take the old one off. Not a lookup by id. */
   #marked: Gtk.ListBoxRow | null = null;
+  /** Each row's running / waiting slot, in row order. Rebuilt with the rows. */
+  #slots: Gtk.Stack[] = [];
+  /** Which conversations run or wait, by id; kept across a rebuild of the rows. */
+  #activity: ReadonlyMap<string, RowActivity> = new Map();
 
   constructor(options: SessionListOptions) {
     // `NONE`, and not `SINGLE`. Measured on GTK 4.22.5: in `SINGLE` mode activating a row selects it
@@ -127,7 +135,12 @@ export class SessionList {
     this.#list.remove_all();
     this.#marked = null;
     this.#records = groupByDate(records, now).flatMap((group) => [...group.records]);
-    for (const record of this.#records) this.#list.append(buildRow(record, now));
+    this.#slots = [];
+    for (const record of this.#records) {
+      const { row, slot } = buildRow(record, now);
+      this.#slots.push(slot);
+      this.#list.append(row);
+    }
     // The header func again, over every row: `append` evaluates only the row it inserted (measured
     // — appending a fifth row calls it for index 4 alone), so this is what makes each header a
     // function of the finished list rather than of the order the rows arrived in. One call, where
@@ -138,7 +151,47 @@ export class SessionList {
     const open = this.#rowOf(this.#openId);
     this.#openId = open ? this.#openId : null;
     this.#mark(open);
+    this.#records.forEach((_record, index) => this.#applyActivity(index));
     this.#show(this.#records.length === 0 ? 'empty' : 'list');
+  }
+
+  /**
+   * Which conversations have a turn running or wait for the person. Replaces the whole set: the
+   * window computes it from every live chat on each change, so a row absent here is idle.
+   */
+  setActivity(activity: ReadonlyMap<string, RowActivity>): void {
+    const before = this.#activity;
+    this.#activity = new Map(activity);
+    this.#records.forEach((record, index) => {
+      if (before.get(record.id) !== activity.get(record.id)) this.#applyActivity(index);
+    });
+  }
+
+  /** Draw one row's slot and say it to a screen reader. */
+  #applyActivity(index: number): void {
+    const record = this.#records[index];
+    const slot = this.#slots[index];
+    if (!record || !slot) return;
+    const activity = this.#activity.get(record.id) ?? null;
+    slot.visibleChildName = activity ?? 'none';
+    const spinner = slot.get_child_by_name('running');
+    // A spinner left spinning on a hidden page still costs frames on the phone.
+    if (spinner instanceof Gtk.Spinner) spinner.spinning = activity === 'running';
+    slot.visible = activity !== null;
+    slot.tooltipText = activity === null ? null : activityLabel(activity);
+    const row = this.#list.get_row_at_index(index);
+    if (row) this.#describe(row);
+  }
+
+  /** The row's accessible description: the open mark and the activity, whichever apply. */
+  #describe(row: Gtk.ListBoxRow): void {
+    const record = this.#records[row.get_index()];
+    const activity = record ? (this.#activity.get(record.id) ?? null) : null;
+    const parts = [
+      ...(row === this.#marked ? [openSessionDesc()] : []),
+      ...(activity === null ? [] : [activityLabel(activity)]),
+    ];
+    row.update_property([Gtk.AccessibleProperty.DESCRIPTION], [parts.join(' ')]);
   }
 
   /** The file exists but could not be read or parsed. Its message is shown as it is. */
@@ -190,14 +243,15 @@ export class SessionList {
    * that class of defect upstream rather than working around it silently — this comment is that note.
    */
   #mark(row: Gtk.ListBoxRow | null): void {
-    if (this.#marked) {
-      this.#marked.remove_css_class(CSS.openRow);
-      this.#marked.update_property([Gtk.AccessibleProperty.DESCRIPTION], ['']);
-    }
+    const previous = this.#marked;
     this.#marked = row;
+    if (previous) {
+      previous.remove_css_class(CSS.openRow);
+      this.#describe(previous);
+    }
     if (!row) return;
     row.add_css_class(CSS.openRow);
-    row.update_property([Gtk.AccessibleProperty.DESCRIPTION], [openSessionDesc()]);
+    this.#describe(row);
   }
 
   #rowOf(id: string | null): Gtk.ListBoxRow | null {
@@ -248,14 +302,24 @@ export class SessionList {
  * the label here is the agent's own words — an answer containing `<` or `&` would render as nothing,
  * or as something else. A plain label has no markup unless asked for.
  */
-function buildRow(record: SessionRecord, now: Date): Gtk.ListBoxRow {
+function buildRow(record: SessionRecord, now: Date): { row: Gtk.ListBoxRow; slot: Gtk.Stack } {
   const title = new Gtk.Label({
     label: labelOf(record),
     xalign: 0,
+    hexpand: true,
     // Ellipsized, not wrapped — see `.lotsman-session-title`.
     ellipsize: Pango.EllipsizeMode.END,
     cssClasses: [CSS.sessionTitle],
   });
+  // The activity mark at the end of the title line: a spinner while a turn runs, the accent
+  // question icon while it waits for the person. Hidden while idle, so an idle row is unchanged.
+  const slot = new Gtk.Stack({ visible: false, valign: Gtk.Align.CENTER });
+  slot.add_named(new Gtk.Box(), 'none');
+  slot.add_named(new Gtk.Spinner({ widthRequest: 16, heightRequest: 16 }), 'running');
+  slot.add_named(new Gtk.Image({ iconName: 'dialog-question-symbolic', cssClasses: ['accent'] }), 'waiting');
+  const head = new Gtk.Box({ spacing: 6 });
+  head.append(title);
+  head.append(slot);
   const where = new Gtk.Label({
     // Only the parts that are there: a record with no usable `cwd` reads "opencode", not
     // "opencode · " — a dangling separator is the only thing on screen, which is the worst of both.
@@ -279,13 +343,13 @@ function buildRow(record: SessionRecord, now: Date): Gtk.ListBoxRow {
     marginTop: 6,
     marginBottom: 6,
   });
-  box.append(title);
+  box.append(head);
   box.append(meta);
 
   const row = new Gtk.ListBoxRow({ child: box });
   // The accessible name is the label, not "label, agent, dir, time" read as one run-on sentence.
   row.update_property([Gtk.AccessibleProperty.LABEL], [labelOf(record)]);
-  return row;
+  return { row, slot };
 }
 
 /**
