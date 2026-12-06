@@ -358,6 +358,11 @@ export interface LotsmanChatOptions {
   readonly onConversation?: (record: SessionRecord, current: boolean) => void;
   /** A line from the agent that is not a transcript entry. The widget also logs it — see `#onNotice`. */
   readonly onNotice?: (message: string) => void;
+  /**
+   * Something a host showing several chats lists may have changed: the turn state, the queue, or a
+   * confirmation. Read `turnRunning`, `awaitingPerson` and `queued` afterwards (ADR 0015).
+   */
+  readonly onActivity?: () => void;
   /** The clock, injected so a screenshot run is the only place a real one is used. */
   readonly now?: () => string;
 }
@@ -418,7 +423,10 @@ export class LotsmanChat extends Adw.Bin {
   /** Messages typed or spoken while a turn runs; FIFO, one turn each (ADR 0010, "The queue"). */
   readonly #queue: SendQueue = sendQueue({
     send: (text, queued) => this.#startTurn(text, queued),
-    onChange: (items) => this.#composer?.setQueue(items),
+    onChange: (items) => {
+      this.#composer?.setQueue(items);
+      this.#hostActivity?.();
+    },
   });
   /** Double Esc: the first press arms the cancel, a second inside the window cancels. */
   readonly #escape: EscapeArbiter = escapeArbiter(() => GLib.get_monotonic_time() / 1000);
@@ -499,6 +507,9 @@ export class LotsmanChat extends Adw.Bin {
   readonly #gate: LotsmanChatOptions['gate'];
   readonly #hostConversation: LotsmanChatOptions['onConversation'];
   readonly #hostNotice: LotsmanChatOptions['onNotice'];
+  readonly #hostActivity: LotsmanChatOptions['onActivity'];
+  /** Hidden behind another chat in the host: silent, and a failure waits to be shown. */
+  #background = false;
   readonly #modelPolicy: ModelPolicy | undefined;
   readonly #confirmTool: LotsmanChatOptions['confirmTool'];
   readonly #allowCustomProviders: boolean;
@@ -515,6 +526,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#gate = options.gate;
     this.#hostConversation = options.onConversation;
     this.#hostNotice = options.onNotice;
+    this.#hostActivity = options.onActivity;
     this.#loginAgent = options.agent;
     this.#providerOnboarding = options.providerOnboarding === true;
     this.#modelPolicy = options.modelPolicy;
@@ -744,6 +756,8 @@ export class LotsmanChat extends Adw.Bin {
     // The two TypeScript-built widgets into the template's hosts, and the host's two pages into its
     // slots. Each `Adw.Bin` is a placeholder with exactly one child, so this is a substitution
     // rather than a nesting — the tree that renders is the tree `chat.blp` draws.
+    // A confirmation card opening or closing moves no turn state, so a host's list hears it here.
+    this.#agent.confirmations.subscribe(() => this.#hostActivity?.());
     this._transcriptHost.child = this.#transcript.widget;
     this._composerHost.child = this.#composer.widget;
     this._freeModelLabel.label = _(FREE_MODEL_WARNING);
@@ -971,6 +985,7 @@ export class LotsmanChat extends Adw.Bin {
     });
     this.#showFailure(snapshot);
     this.#renderFreeModelNotice();
+    this.#hostActivity?.();
   }
 
   /**
@@ -1030,6 +1045,9 @@ export class LotsmanChat extends Adw.Bin {
    * still the same object.
    */
   #showFailure(snapshot: AgentSnapshot): void {
+    // A modal about a chat the person is not looking at would lie about the one they are; it waits
+    // for `setForeground(true)`.
+    if (this.#background) return;
     const attachment = snapshot.attachment;
     if (staleDialog(this.#shownFailure, attachment)) this.#failures.close();
     const notice: FailureNotice | null = failureToShow(attachment, this.#shownFailure);
@@ -1059,7 +1077,8 @@ export class LotsmanChat extends Adw.Bin {
     // narrated them would read a tool's arguments out over the answer they were for. Each chunk is
     // its own entry and entries are appended rather than mutated (`core/transcript.ts`), so the
     // texts of a batch, in order, are exactly the deltas as they arrived.
-    for (const entry of entries) if (entry.kind === SPOKEN_KIND) this.#readAloud?.feed(entry.text);
+    if (!this.#background)
+      for (const entry of entries) if (entry.kind === SPOKEN_KIND) this.#readAloud?.feed(entry.text);
     // Neither the person's own lines nor the host's: `streamed` counts what the *agent* said.
     this.#streamed += entries.filter((entry) => entry.kind !== 'user' && entry.kind !== 'host').length;
     // A session that was showing `'empty'` has just said something. Left as it is, the pane keeps
@@ -1706,6 +1725,34 @@ export class LotsmanChat extends Adw.Bin {
   /** Set a config option through the real path, starting the agent if there is none. */
   stageConfigOption(controlId: string, value: string, prompt?: string): Promise<void> {
     return this.#agent.stageConfigOption(controlId, value, prompt);
+  }
+
+  /**
+   * Whether this chat is the one on screen, for a host that shows several (ADR 0015). A hidden chat
+   * keeps its turn running but does not speak, listen or raise a failure dialog; shown again, it puts
+   * up a failure it held back.
+   */
+  setForeground(on: boolean): void {
+    if (this.#background === !on) return;
+    this.#background = !on;
+    if (on) {
+      this.#showFailure(this.#agent.snapshot);
+      return;
+    }
+    this.#readAloud?.stop();
+    this.#dictation?.cancel();
+    this.#handsFree?.stop('cancelled');
+    this.#clearHint();
+  }
+
+  /** Messages queued behind the running turn. */
+  get queued(): number {
+    return this.#queue.size;
+  }
+
+  /** A permission, question or confirmation waits for the person. */
+  get awaitingPerson(): boolean {
+    return this.#agent.snapshot.state === 'waiting-for-you' || this.#agent.confirmations.pending().length > 0;
   }
 
   /** Whether the gate has been asked anything at all. */
