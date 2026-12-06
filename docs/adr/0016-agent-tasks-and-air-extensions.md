@@ -51,15 +51,25 @@ record declared nothing, for the three reasons above. Each is now handled:
   text the raw input does not show (`changes`), so the dialog, the card, the terminal and `listen` show
   the path and the change of an AIR-shaped request. A plain request reaches the gate unchanged and
   projects exactly as before. Tests pin both.
-- **A child session's permission request is asked in the parent's chat** (guardrail 2). `AgentSession`
-  keeps a map child session → parent for each `subagent_spawned` sent in a session it holds (its own or
-  its turn's, or a child of one). A request from a known child goes through the same gate as any other
-  (host rules, grants of the chat, the card or dialog), labelled with the subagent's name in the view and
-  in the transcript line, and is never answered by Auto mode. A request naming a session the chat does
-  not hold is answered `cancelled` with a notice. Nothing is auto-answered.
-- **Background subagents outlive the turn, so the listeners do too.** The task and subagent updates and
-  the child's own updates are read for the connection's lifetime, and a permission request outside a turn
-  is shown and answered like one inside it. `AgentSession.permissionWaiting` and `tasksRunning` feed the
+- **Every permission request is put to the person in the chat** (guardrail 2). `AgentSession` keeps a
+  map child session → parent for each `subagent_spawned` sent in a session it holds (its own or its
+  turn's, or a child of one). A request from a known child is asked in the parent's chat, labelled with
+  the subagent's name in the view and in the transcript line. A request naming a session the chat cannot
+  place (a subagent whose spawn has not arrived, an opencode child) is **not** cancelled: it is asked in
+  the chat too, labelled "from another session". A request from elsewhere is never answered by Auto mode
+  or by a stored grant; a grant stays keyed by, and valid for, the session that gave it. A host's own
+  confirmation still applies, because it asks a person. The card shows the capped `rawInput` whenever no
+  tool line in the transcript shows the call (always for a subagent or another session), and says when
+  an edit's change was not sent at all. A request is completed on arrival, before it waits in the queue;
+  when no call with its id is known in its own session, the one open call with that id on the connection
+  is used, if there is exactly one (a subagent's call streamed before its child was announced).
+- **Background subagents outlive the turn, so the listeners do too.** Every update is read by one
+  listener for the connection's lifetime. Inside a turn it goes the turn's way; outside one, an update
+  of the held session (the agent's follow-up to a subagent's report: text, tool calls) is recorded and
+  drawn the same way, with no prompt to filter an echo of. A load's replay is not, because the held
+  session changes only once the load has answered. The adapter announces such an out-of-turn model turn
+  as an async task ("Claude is working"), so the strip shows that the agent works; the composer itself
+  stays idle. A permission request outside a turn is shown and answered like one inside it. `AgentSession.permissionWaiting` and `tasksRunning` feed the
   chat facts, so a hidden chat whose subagent still runs or asks is not retired (ADR 0015).
 
 **Only the chat window declares them** (`AcpClientOptions.airExtensions`, set by `AgentSession`).
@@ -73,7 +83,9 @@ jobs (`async_task_*`), subagents announced as child sessions (`subagent_spawned`
 Agent/Task calls of an agent without the extension (recognised by `kind: think` plus a prompt in
 `rawInput`, never by `_meta`, merged across split updates with `mergeCallFacts`). A call and a child
 session with the same delegation prompt are one row. A turn's end stops the call rows only; a child
-session's row ends on its state update, on the agent's exit, or on re-binding the session. The list is
+session's row ends on its state update (looked up by the child, so it also lands after a switch to
+another conversation) or on the agent's exit. Re-binding a session forgets its rows except running child
+sessions: AIR never announces a child again after a load. A finished child is dropped from the map. The list is
 live state and never persisted; the strip is hidden when nothing runs.
 
 ## Consequences

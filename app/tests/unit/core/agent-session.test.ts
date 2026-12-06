@@ -2455,6 +2455,56 @@ export default async () => {
       expect(h.session.tasks.running.map((task) => task.state)).toStrictEqual(['running']);
     });
 
+    await it("records and draws the held session's updates that arrive after the turn", async () => {
+      // backgroundSubagents: the agent's follow-up to a subagent's report comes outside any turn.
+      const h = harness();
+      await h.session.prompt('delegate in the background');
+      h.agent.pushUpdate(SESSION.id, {
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text: 'the subagent found it' },
+      });
+      await h.flush();
+      expect(h.entries.some((entry) => entry.text.includes('the subagent found it'))).toBe(true);
+      const recorded = h.persisted.flatMap((batch) => (batch.sessionId === SESSION.id ? batch.entries : []));
+      expect(recorded.some((entry) => entry.text.includes('the subagent found it'))).toBe(true);
+    });
+
+    await it("ends a child's row after a switch to another conversation", async () => {
+      const h = harness();
+      await h.session.prompt('delegate');
+      h.agent.pushUpdate(SESSION.id, CHILD_SPAWNED);
+      await h.flush();
+      h.session.bind({ id: 'ses_fixture_b', cwd: '/fixture' });
+      await h.session.prompt('something else');
+      h.agent.pushUpdate(SESSION.id, {
+        sessionUpdate: 'subagent_state_update',
+        subagentSessionId: CHILD,
+        state: 'completed',
+      });
+      await h.flush();
+      expect(h.session.tasksRunning).toBe(false);
+    });
+
+    await it('keeps a running child across a switch away and back', async () => {
+      // AIR never announces a child again after a load.
+      const h = harness();
+      await h.session.prompt('delegate');
+      h.agent.pushUpdate(SESSION.id, CHILD_SPAWNED);
+      await h.flush();
+      h.session.bind({ id: 'ses_fixture_b', cwd: '/fixture' });
+      await h.session.prompt('something else');
+      h.session.bind(SESSION);
+      await h.session.prompt('back again');
+      expect(h.session.tasks.running.map((task) => task.title)).toStrictEqual(['Explore']);
+      h.agent.pushUpdate(SESSION.id, {
+        sessionUpdate: 'subagent_state_update',
+        subagentSessionId: CHILD,
+        state: 'completed',
+      });
+      await h.flush();
+      expect(h.session.tasks.visible).toBe(false);
+    });
+
     await it('ignores a subagent announced in a session it does not hold', async () => {
       const h = harness();
       await h.session.prompt('hello');
@@ -2536,24 +2586,40 @@ export default async () => {
       expect(line?.text).toContain('(subagent: Explore)');
     });
 
-    await it('answers a request from a session it does not know cancelled, without asking', async () => {
+    await it('asks a request from a session it cannot place, labelled, and Auto does not answer it', async () => {
+      // An opencode child, a subagent whose spawn has not arrived: not cancelled, put to the person.
       const person = surface();
-      const h = harness({ onPermission: person.onPermission });
+      const h = harness({ onPermission: person.onPermission, permissionMode: 'auto' });
       await h.session.prompt('hello');
-      const outcome = await h.agent.requestPermission(childRequest('ses_fixture_stranger'));
-      expect(outcome.outcome).toStrictEqual({ outcome: 'cancelled' });
-      expect(person.questions.length).toBe(0);
-      expect(h.notices.some((notice) => notice.includes('does not hold'))).toBe(true);
+      const outcome = h.agent.requestPermission({
+        sessionId: 'ses_fixture_stranger',
+        toolCall: { toolCallId: 'call_stranger', title: 'Read a file', kind: 'read' },
+        options: OPTIONS,
+      });
+      await h.waitUntil(() => person.questions.length === 1);
+      expect(person.questions[0]!.view.foreign).toBe(true);
+      expect(person.questions[0]!.view.subagent).toBe(undefined);
+      person.answer('no');
+      expect((await outcome).outcome).toStrictEqual({ outcome: 'selected', optionId: 'no' });
+      const line = h.persisted
+        .flatMap((batch) => (batch.sessionId === SESSION.id ? batch.entries : []))
+        .at(-1);
+      expect(line?.text).toContain('another session ses_fixture_stranger');
     });
 
-    await it('answers a child of a session it does not hold cancelled too', async () => {
+    await it('marks a subagent edit whose change nobody sent', async () => {
       const person = surface();
       const h = harness({ onPermission: person.onPermission });
-      await h.session.prompt('hello');
-      h.agent.pushUpdate('ses_fixture_stranger', CHILD_SPAWNED);
-      const outcome = await h.agent.requestPermission(childRequest(CHILD));
-      expect(outcome.outcome).toStrictEqual({ outcome: 'cancelled' });
-      expect(person.questions.length).toBe(0);
+      await h.session.prompt('delegate');
+      h.agent.pushUpdate(SESSION.id, CHILD_SPAWNED);
+      void h.agent.requestPermission({
+        sessionId: CHILD,
+        toolCall: { toolCallId: 'call_child_bare', title: 'Edit src/b.ts', kind: 'edit' },
+        options: OPTIONS,
+      });
+      await h.waitUntil(() => person.questions.length === 1);
+      expect(person.questions[0]!.view.changeNotShown).toBe(true);
+      person.answer(null);
     });
 
     await it("never answers a known child's request when no surface can ask: cancelled, recorded", async () => {

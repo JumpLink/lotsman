@@ -41,7 +41,9 @@ import type {
   RequestPermissionResponse,
   SessionConfigOption,
   SessionId,
+  SessionNotification,
   SessionUpdate,
+  StopReason,
 } from '@lotsman/acp/types';
 import type { AgentSource, HostRecord, SessionRecord, TranscriptEntry } from '@lotsman/session';
 
@@ -56,6 +58,7 @@ import {
   foldSubagent,
   foldToolCall,
   hasRunningTask,
+  isTaskOver,
   mergeCallFacts,
   type CallFacts,
   stopRunning,
@@ -107,6 +110,7 @@ import {
 } from './model-policy.ts';
 import {
   answerFor,
+  lacksChange,
   permissionView,
   PermissionDesk,
   type NotAnsweredReason,
@@ -470,6 +474,8 @@ export class AgentSession {
    * transcript, are the two ways this goes wrong. The field is cleared when the turn settles.
    */
   #turnSession: SessionId | null = null;
+  /** Where the connection's updates go while a turn runs; `null` between turns. See `#deliver`. */
+  #turnFeed: ((notification: SessionNotification) => void) | null = null;
   /**
    * The agent's background jobs and subagents, per session. Live state, never persisted: a stored
    * session reopened tomorrow has no process behind it, so nothing in it can still be running.
@@ -1248,11 +1254,20 @@ export class AgentSession {
     // From here a turn exists: if the promise below rejects, the agent went away *during* it, and the
     // transcript line the plan asks for is the honest record. See `#reportFailure`.
     this.#promptSent = true;
-    const { stopReason } = await runTurn(handle.client, {
-      sessionId: session.id,
-      text: this.#withTurnContext(body),
-      onUpdate: (notification) => this.#onUpdate(notification, body, session.id),
-    });
+    // The turn's updates go through the connection-lifetime listener (`#watchTasks`), which hands them
+    // to this feed while it is set — up to the moment the turn has settled, so nothing that arrives
+    // between the prompt's answer and this line falls between the turn and the out-of-turn path.
+    this.#turnFeed = (notification) => this.#onUpdate(notification, body, session.id);
+    let stopReason: StopReason;
+    try {
+      ({ stopReason } = await runTurn(handle.client, {
+        sessionId: session.id,
+        text: this.#withTurnContext(body),
+        onUpdate: () => {},
+      }));
+    } finally {
+      this.#turnFeed = null;
+    }
     this.#move({ kind: 'turn-ended', stopReason, cancelledBy: this.#cancelledBy(stopReason) });
   }
 
@@ -1311,9 +1326,22 @@ export class AgentSession {
       const subagent = narrowSubagentNotification(message.params);
       if (subagent) this.#takeSubagent(subagent.sessionId, subagent.update);
     });
-    // A child session's own updates: its tool calls move its row. Its transcript is not written into
-    // the parent's record; the row is what the parent's chat shows of it.
     client.onSessionUpdate((notification) => {
+      if (this.#handle !== null && this.#handle.client !== client) return;
+      // Inside a turn: the turn's own path, with its echo filter.
+      if (this.#turnFeed !== null) {
+        this.#turnFeed(notification);
+      } else if (notification.sessionId === this.#agentSession) {
+        // **Outside a turn, the held session still speaks** (ADR 0016): with `backgroundSubagents` the
+        // turn ends at its result, and the agent's follow-up to a subagent's report — text, tool calls,
+        // their permission requests — arrives after it. Recorded and drawn like a turn's, with no prompt
+        // to filter an echo of. A load's replay never lands here: `#agentSession` names the new session
+        // only once the load has answered. The adapter announces such a turn as an async task ("Claude is
+        // working"), so the strip shows that the agent works.
+        this.#onUpdate(notification, '', notification.sessionId);
+      }
+      // A child session's own updates: its tool calls move its row. Its transcript is not written into
+      // the parent's record; the row is what the parent's chat shows of it.
       const child = this.#children.get(notification.sessionId);
       if (child === undefined) return;
       const { update } = notification;
@@ -1342,26 +1370,39 @@ export class AgentSession {
    * person to go to. Kept after it ended, so a late update of it is still recognised as its own.
    */
   #takeSubagent(parentId: SessionId, update: SubagentUpdate): void {
+    if (update.sessionUpdate === 'subagent_state_update') {
+      // **By the child, not by the parent's hold**: after a switch to another conversation the parent is
+      // no longer held, and a dropped end would leave the row running and the chat alive for ever.
+      const known = this.#children.get(update.subagentSessionId);
+      if (known === undefined) return;
+      this.#updateTasks(known.parent, (tasks) => foldSubagent(tasks, update, this.#now));
+      // A finished child asks nothing more; its row keeps what the person needs to see.
+      this.#children.delete(update.subagentSessionId);
+      return;
+    }
     const via = this.#children.get(parentId);
     const parent = via?.parent ?? (this.#holds(parentId) ? parentId : null);
     if (parent === null) return;
-    if (update.sessionUpdate === 'subagent_spawned') {
-      this.#children.set(update.subagentSessionId, { parent, name: update.name });
-    } else if (!this.#children.has(update.subagentSessionId)) {
-      return;
-    }
+    this.#children.set(update.subagentSessionId, { parent, name: update.name });
     this.#updateTasks(parent, (tasks) => foldSubagent(tasks, update, this.#now));
   }
 
   /**
    * Who a permission request is from: a session this controller holds, a known child (asked in its
-   * parent's chat, labelled with its name), or nobody it knows (`null`).
+   * parent's chat, labelled with its name), or a session it cannot place (`foreign`: an opencode child,
+   * a subagent whose spawn has not arrived) — asked in this chat all the same, labelled as such.
+   * `owner` is the record the decision is filed in, `null` when this chat holds no session yet.
    */
-  #requester(sessionId: unknown): { readonly owner: SessionId; readonly subagent?: string } | null {
-    if (typeof sessionId !== 'string') return null;
+  #requester(sessionId: unknown): {
+    readonly owner: SessionId | null;
+    readonly subagent?: string;
+    readonly foreign?: true;
+  } {
+    const held = this.#agentSession ?? this.#turnSession ?? this.#session?.id ?? null;
+    if (typeof sessionId !== 'string') return { owner: held, foreign: true };
     const child = this.#children.get(sessionId);
     if (child !== undefined) return { owner: child.parent, subagent: child.name };
-    return this.#holds(sessionId) ? { owner: sessionId } : null;
+    return this.#holds(sessionId) ? { owner: sessionId } : { owner: held, foreign: true };
   }
 
   #foldCall(sessionId: SessionId, update: SessionUpdate): void {
@@ -1382,10 +1423,25 @@ export class AgentSession {
    */
   #forgetTasks(sessionId: SessionId): void {
     this.#callFacts.delete(sessionId);
+    // **A running child session's row survives.** AIR's form never announces a child again after a
+    // load (`native-subagents.js`), so forgetting it would lose a subagent that still works and may still
+    // ask; its own state update ends it. Every other row goes, as the adapter's own list does.
+    const before = this.#tasks.get(sessionId) ?? [];
+    const kept = before.filter(
+      (task) =>
+        task.childSessionId !== undefined &&
+        !isTaskOver(task.state) &&
+        this.#children.has(task.childSessionId),
+    );
     for (const [child, known] of [...this.#children]) {
-      if (known.parent === sessionId) this.#children.delete(child);
+      if (known.parent === sessionId && !kept.some((task) => task.childSessionId === child)) {
+        this.#children.delete(child);
+      }
     }
-    if (this.#tasks.delete(sessionId) && this.#session?.id === sessionId) this.#emitTasks();
+    if (kept.length === before.length) return;
+    if (kept.length > 0) this.#tasks.set(sessionId, kept);
+    else this.#tasks.delete(sessionId);
+    if (this.#session?.id === sessionId) this.#emitTasks();
   }
 
   #updateTasks(sessionId: SessionId, fold: (tasks: readonly AgentTask[]) => readonly AgentTask[]): void {
@@ -1548,7 +1604,7 @@ export class AgentSession {
       // refusal the agent always got; so are no surface to ask, a refusal, a cancel and a failed read.
       readTextFile: async (request) => {
         // A subagent's read is the parent chat's question, filed under the parent.
-        const sessionId = this.#requester(request.sessionId)?.owner ?? this.#turnSession ?? request.sessionId;
+        const sessionId = this.#requester(request.sessionId).owner ?? request.sessionId;
         const found = outsideCandidate(request.path, this.#session?.cwd ?? this.#pending?.cwd ?? null);
         if (found === null) return null;
         const asked = outsideReadRequest(sessionId, found.file);
@@ -1579,24 +1635,23 @@ export class AgentSession {
       permission: async (request: RequestPermissionRequest) => {
         // **Whose question it is, from the request's own session id** (ADR 0016). A session this
         // controller holds asks in its chat; a known subagent's child session asks in its parent's chat,
-        // labelled with the subagent's name. Any other id is a session nobody here opened: there is no
-        // chat to ask in and no person who could tell what it is, so it fails closed, out loud.
+        // labelled with the subagent's name; a session it cannot place asks here too, labelled "from
+        // another session". **Only the chat's own sessions may be answered by Auto or a stored grant**:
+        // the person chose those for this conversation's turns, not for work they cannot see.
         const from = this.#requester(request.sessionId);
-        if (from === null) {
-          this.#events.onNotice?.(
-            `a permission request named a session this chat does not hold (${String(request.sessionId)}); answered cancelled`,
-          );
-          return null;
-        }
         const sessionId = from.owner;
         const subagent = from.subagent;
+        const elsewhere = subagent !== undefined || from.foreign === true;
+        const label = from.foreign ? `another session ${String(request.sessionId)}` : subagent;
         // **The gate's return value is an option id or `null`, not a decision.** `PermissionGate` is
         // typed that way and the typing is the guardrail: a gate cannot answer "yes", only "this id
         // the agent offered" or "nothing", and `answerFor` is where that becomes the protocol object.
         const answer = (decision: PermissionDecision, how?: 'auto'): string | null => {
-          this.#record(sessionId, [
-            permissionDecisionEntry(request, sessionId, this.#now(), decision, how, subagent),
-          ]);
+          if (sessionId !== null) {
+            this.#record(sessionId, [
+              permissionDecisionEntry(request, sessionId, this.#now(), decision, how, label),
+            ]);
+          }
           // `answerFor` is the one place the decision becomes a protocol object. The gate needs the id
           // and not the object, so it is read back out of the `selected` outcome — and a
           // `cancelled` outcome has no id, which is the same fact as `null`.
@@ -1608,16 +1663,20 @@ export class AgentSession {
         // The same projection the desk will make of the same request — one pure function of one
         // message, so there is no second opinion to drift, and `host-tools.ts` decides over exactly
         // the options a dialog could have shown.
-        const view: PermissionView = {
-          ...permissionView(request),
+        const about: Pick<PermissionView, 'subagent' | 'foreign' | 'changeNotShown'> = {
           ...(subagent !== undefined ? { subagent } : {}),
+          ...(from.foreign ? { foreign: true as const } : {}),
+          // No tool line in this chat shows a subagent's call, so the card says when nothing shows the change.
+          ...(elsewhere && lacksChange(request) ? { changeNotShown: true as const } : {}),
         };
+        const view: PermissionView = { ...permissionView(request), ...about };
         const gate = toolGate({
           view,
           ref,
-          sessionId,
+          sessionId: sessionId ?? undefined,
           policy: this.#policy(),
-          grants: this.#grants,
+          // A grant is valid for the session that gave it and is never consulted for one from elsewhere.
+          grants: elsewhere ? undefined : this.#grants,
         });
         // The host owns this one. lotsman's dialog is not shown, `onPermission` is not called, and the
         // widest answer that can come back out is the agent's own `allow_once`.
@@ -1633,7 +1692,7 @@ export class AgentSession {
         // Never an `*_always`, never a reject; the answer is a transcript line like any other decision.
         // A subagent's request is always put to the person: Auto was chosen for the chat's own turns,
         // and a background subagent asks while nobody watches it.
-        if (this.#permissionMode === 'auto' && subagent === undefined) {
+        if (this.#permissionMode === 'auto' && !elsewhere) {
           const optionId = autoAllowOption({ ...view, options: [...gate.options] });
           if (optionId !== null) return answer({ type: 'allowed', optionId }, 'auto');
         }
@@ -1644,15 +1703,17 @@ export class AgentSession {
           this.#askedPermissions = true;
           return answer({ type: 'not-answered', reason: 'dismissed' });
         }
-        const decision = await this.#ask(request, gate.options, subagent);
+        const decision = await this.#ask(request, gate.options, about);
         if (decision.type !== 'allowed') return answer(decision);
         // **Under `'session'` scope an "always" leaves here as a "once".** `sessionAnswer` swaps the
         // id, lotsman remembers the always itself, and the agent is told about this call only — so the
         // promise ends with the session and with this process, because the memory does.
         const chosen = sessionAnswer(view, decision.optionId, this.#policy()?.alwaysAllow);
         // No turn session means no key to remember it under, which is the fail-closed reading: the
-        // narrower id still goes out and the next call asks again.
-        if (chosen.remember && sessionId) this.#grants.allow(sessionId, ref);
+        // narrower id still goes out and the next call asks again. A request from elsewhere is keyed by
+        // its own session id, which no request of this chat's own sessions ever looks up.
+        const grantKey = elsewhere ? request.sessionId : sessionId;
+        if (chosen.remember && typeof grantKey === 'string') this.#grants.allow(grantKey, ref);
         return answer({ type: 'allowed', optionId: chosen.optionId });
       },
     };
@@ -1709,10 +1770,10 @@ export class AgentSession {
   async #ask(
     request: RequestPermissionRequest,
     narrowed?: readonly PermissionOption[],
-    subagent?: string,
+    from?: Pick<PermissionView, 'subagent' | 'foreign' | 'changeNotShown'>,
   ): Promise<PermissionDecision> {
     this.#askedPermissions = true;
-    return this.#waitingForYou(() => this.#desk.ask(request, narrowed, subagent));
+    return this.#waitingForYou(() => this.#desk.ask(request, narrowed, from));
   }
 
   /**
