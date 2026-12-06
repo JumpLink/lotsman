@@ -119,6 +119,7 @@ export class AcpClient {
   readonly #concurrentPermissions: boolean;
   readonly #updateListeners = new Set<SessionUpdateListener>();
   readonly #wireListeners = new Set<WireListener>();
+  readonly #closeListeners = new Set<() => void>();
   readonly #clientInfo: Implementation;
   readonly #initializeTimeoutMs: number;
   #nextId = 1;
@@ -407,6 +408,16 @@ export class AcpClient {
     return this.#closed;
   }
 
+  /**
+   * Called once when the connection ends, from either side. For state that lives as long as the agent
+   * does rather than as long as a request — work the agent reported running between turns, which no
+   * pending call would ever reject for. Returns an unsubscribe function.
+   */
+  onClosed(listener: () => void): () => void {
+    this.#closeListeners.add(listener);
+    return () => this.#closeListeners.delete(listener);
+  }
+
   /** Close the connection. Pending requests reject; late agent traffic is ignored, not answered. */
   close(reason = 'lotsman closed the connection'): void {
     if (this.#closed) return;
@@ -660,6 +671,16 @@ export class AcpClient {
         pending.reject(new Error(`${pending.method} did not finish: ${reason.message}`, { cause: reason }));
       } else {
         pending.reject(new Error(`${pending.method} did not finish: the agent process ended`));
+      }
+    }
+    // Cleared before the calls, so a second close (the transport's after ours) calls nobody again.
+    const listeners = [...this.#closeListeners];
+    this.#closeListeners.clear();
+    for (const listener of listeners) {
+      try {
+        listener();
+      } catch (error) {
+        this.#reportError('a close listener threw', error);
       }
     }
   }

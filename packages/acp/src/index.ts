@@ -12,6 +12,7 @@
 export * from './types.ts';
 export * from './methods.ts';
 export * from './narrow.ts';
+export * from './air.ts';
 export * from './jsonrpc.ts';
 export * from './transport.ts';
 export * from './gate.ts';

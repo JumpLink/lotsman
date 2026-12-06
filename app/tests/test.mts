@@ -10,6 +10,7 @@ import gate from './unit/acp/gate.test.ts';
 import opencodeShape from './unit/acp/opencode-shape.test.ts';
 import configOptions from './unit/acp/config-options.test.ts';
 import transport from './unit/acp/transport.test.ts';
+import air from './unit/acp/air.test.ts';
 
 import sessionModel from './unit/session/model.test.ts';
 import sessionStore from './unit/session/store.test.ts';
@@ -117,6 +118,7 @@ run({
   opencodeShape,
   configOptions,
   transport,
+  air,
   sessionModel,
   sessionStore,
   auth,
