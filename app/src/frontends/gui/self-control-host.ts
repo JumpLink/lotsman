@@ -21,7 +21,7 @@ import {
   handleControl,
   performRestart,
   relaunchCommand,
-  takeAnyResume,
+  resumeOnce,
   TurnMarker,
   type Resume,
 } from '../../core/self-control.ts';
@@ -32,8 +32,8 @@ const CONTROL_POLL_MS = 500;
 export interface SelfControlHost {
   readonly inbox: ControlInbox;
   readonly stateDir: string;
-  /** The restart or interrupted turn this copy continues, or `null`: a resume happens once. */
-  readonly resume: Resume | null;
+  /** The restart or interrupted turn this copy continues, or `null`; read on the first window only. */
+  readonly takeResume: () => Resume | null;
   /** The running turn's marker; the window clears it on a clean close. */
   readonly marker: TurnMarker;
 }
@@ -55,7 +55,7 @@ export function selfControlHost(listen: ListenPaths): SelfControlHost {
   return {
     inbox: controlInbox(listen.stateDir),
     stateDir: listen.stateDir,
-    resume: takeAnyResume(listen.stateDir),
+    takeResume: resumeOnce(listen.stateDir),
     marker: new TurnMarker(listen.stateDir, APP_VERSION),
   };
 }
