@@ -69,6 +69,7 @@
  * visible one; only the close path speaks to all of them.
  */
 
+import { _ } from '../../i18n.ts';
 import Adw from '@girs/adw-1';
 import Gdk from '@girs/gdk-4.0';
 import Gio from '@girs/gio-2.0';
@@ -335,6 +336,20 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** Retired chats whose agent is still being shut down; a close waits for them. */
   readonly #retiring = new Map<LotsmanChat, Promise<void>>();
   #sweepSource: number | null = null;
+  /** One idle callback per burst of chat activity: a streamed answer moves the state on every chunk. */
+  #activitySource: number | null = null;
+  /** The conversation `#open` waits for while its retired chat still shuts down. */
+  #awaitedOpen: string | null = null;
+  /**
+   * "Another conversation is waiting for you", above the chat. The sidebar marks the row too, but on a
+   * collapsed window (the phone) the sidebar is a page of its own and the mark is out of sight.
+   */
+  readonly #waitingBanner = new Adw.Banner({
+    title: _('Another conversation is waiting for you'),
+    buttonLabel: _('Open'),
+    revealed: false,
+    useMarkup: false,
+  });
   /**
    * The session on screen, or `null` while none is. The window's own copy, because what it needs is
    * the *record* (`labelOf` for the content page's title), while the widget exposes the id.
@@ -425,8 +440,12 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#stack.add_named(this._closedPage, 'closed');
     this.#stack.add_named(this._noAgentPage, 'no-agent');
     this.#stack.visibleChildName = 'closed';
+    this.#waitingBanner.connect('button-clicked', () => this.#openWaiting());
+    const content = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
+    content.append(this.#waitingBanner);
+    content.append(this.#stack);
     this._sidebarHost.child = this.#sessions.widget;
-    this._chatHost.child = this.#stack;
+    this._chatHost.child = content;
 
     // **After** the content, and the order is load-bearing. The content is the template's, so it is
     // already in place — but the breakpoint still has to come after `super()` returned, and it is
@@ -566,7 +585,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     // A chat built before the toggle moved in another one still has the old setting.
     if (this.#readAloud !== undefined && chat.readAloudOffered && chat.readAloudOn !== this.#readAloud)
       chat.setReadAloud(this.#readAloud);
-    this.#scheduleSweep();
+    this.#onActivity();
   }
 
   /** One of the window's own pages instead of a chat. */
@@ -574,13 +593,43 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#pool.visible?.setForeground(false);
     this.#pool.hide();
     this.#stack.visibleChildName = name;
-    this.#scheduleSweep();
+    this.#onActivity();
   }
 
-  /** A chat's turn, queue or question moved: redraw the sidebar marks and look for chats to retire. */
+  /**
+   * A chat's turn, queue or question moved, or another chat came to the front: redraw the sidebar
+   * marks and the banner and look for chats to retire — once per burst, on idle, because a streamed
+   * answer reports a state move on every chunk.
+   */
   #onActivity(): void {
-    this.#sessions.setActivity(this.#pool.activity());
-    this.#scheduleSweep();
+    if (this.#activitySource !== null || this.#closing) return;
+    this.#activitySource = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      this.#activitySource = null;
+      this.#sessions.setActivity(this.#pool.activity());
+      this.#waitingBanner.revealed = this.#pool.waitingHidden() !== undefined;
+      this.#scheduleSweep();
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
+  /** The banner's Open: show the hidden chat that waits, the way its sidebar row would. */
+  #openWaiting(): void {
+    const chat = this.#pool.waitingHidden();
+    if (!chat) return;
+    const id = chat.openSessionId;
+    const record = id === null ? undefined : this.#sessions.select(id);
+    if (record) {
+      this.#open(record);
+      return;
+    }
+    // A new chat asked before its session was filed: it has no row to go through.
+    this.#awaitedOpen = null;
+    this.#openRecord = null;
+    this.#sessions.clearSelection();
+    this.#show(chat);
+    this._contentPage.title = APP_NAME;
+    this._contentHeader.showTitle = false;
+    this._split.showContent = true;
   }
 
   /**
@@ -696,6 +745,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    */
   #startNewChat(): void {
     if (this.#options.newChat === null) return;
+    this.#awaitedOpen = null;
     this.#openRecord = null;
     this.#sessions.clearSelection();
     if (this.#options.noAgent) this.#showPage('no-agent');
@@ -780,6 +830,20 @@ export class MainWindow extends Adw.ApplicationWindow {
    * sessions.
    */
   #open(listed: SessionRecord): void {
+    // A retired chat of this conversation may still be shutting its agent down. Binding a second chat
+    // now would let a prompt start a second agent on the same session, so the open waits for it; a
+    // later open or New chat supersedes the wait.
+    const retiring = [...this.#retiring].find(([chat]) => chat.openSessionId === listed.id);
+    if (retiring && !this.#pool.find(listed.id)) {
+      this.#awaitedOpen = listed.id;
+      void retiring[1].then(() => {
+        if (this.#awaitedOpen !== listed.id || this.#closing) return;
+        this.#awaitedOpen = null;
+        this.#open(listed);
+      });
+      return;
+    }
+    this.#awaitedOpen = null;
     const record = this.#fresh(listed);
     this.#openRecord = record;
     // A conversation that is still alive is shown as it is — its turn keeps streaming. Otherwise a
@@ -898,15 +962,31 @@ export class MainWindow extends Adw.ApplicationWindow {
         GLib.source_remove(this.#midTurnSource);
         this.#midTurnSource = null;
       }
-      if (this.#sweepSource !== null) {
-        GLib.source_remove(this.#sweepSource);
-        this.#sweepSource = null;
+      for (const source of [this.#sweepSource, this.#activitySource]) {
+        if (source !== null) GLib.source_remove(source);
       }
+      this.#sweepSource = null;
+      this.#activitySource = null;
+      // Unsent text lives in the chats and is not written anywhere on a close; a restart has already
+      // taken the one it carries. Said, so a lost draft is at least on the log.
+      const drafts = chats.filter((chat) => chat.unsent.trim() !== '').length + this.#drafts.size;
+      if (drafts > 0) console.log(`lotsman: closing — unsent text in ${drafts} conversation(s) is not kept`);
       const busy = chats.some((chat) => chat.turnRunning || chat.agentRunning);
       if (!busy && this.#retiring.size === 0) return false;
       this.#closing = true;
       void (async () => {
-        await Promise.all([...chats.map((chat) => chat.shutdown()), ...this.#retiring.values()]);
+        // Settled, not all: one agent that fails to stop must not keep the window open.
+        const results = await Promise.allSettled([
+          ...chats.map((chat) => chat.shutdown()),
+          ...this.#retiring.values(),
+        ]);
+        for (const result of results)
+          if (result.status === 'rejected')
+            console.log(
+              `lotsman: closing — a chat did not shut down cleanly: ${
+                result.reason instanceof Error ? result.reason.message : String(result.reason)
+              }`,
+            );
         this.#closing = false;
         this.close();
       })();
@@ -1336,14 +1416,26 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#selfControl = host;
     this.#selfControlSource = serveSelfControl(host, {
       widget: this,
-      openSessionId: () => this.#pool.visible?.openSessionId ?? null,
+      // The conversation an agent restarting Lotsman talks through: the one running chat, else the
+      // visible one (ADR 0015).
+      openSessionId: () => this.#pool.selfControlChat()?.openSessionId ?? null,
       // One marker for several turns: the visible chat's, else any (ADR 0015).
       turnSessionId: () => this.#pool.turnSessionId((chat) => chat.turnSessionId),
       unsent: {
-        read: () => this.#pool.visible?.unsent ?? '',
-        drop: () => this.#pool.visible?.dropUnsent(),
+        read: () => this.#pool.selfControlChat()?.unsent ?? '',
+        drop: () => this.#pool.selfControlChat()?.dropUnsent(),
       },
-      confirm: (action, run) => this.#chat.confirm(action, run),
+      // Never through `#chat`: with no conversation on screen that builds a hidden chat, and a card
+      // nobody can see would hold the request forever. Refused instead, as a run request waits.
+      confirm: (action, run) => {
+        const chat = this.#pool.selfControlChat();
+        if (chat?.confirmationReady) return chat.confirm(action, run);
+        console.log('lotsman: self-control — no conversation to ask in, not run');
+        return Promise.resolve({
+          type: 'not-run',
+          outcome: { type: 'expired', reason: 'session-ended' },
+        } as const);
+      },
       close: () => this.close(),
     });
     const resume = host.takeResume();
@@ -1358,7 +1450,9 @@ export class MainWindow extends Adw.ApplicationWindow {
       // The unsent words need a composer on screen; without a conversation that is a new chat.
       if (resume?.unsent) {
         if (!this.#pool.visible) this.#startNewChat();
-        this.#pool.visible?.restoreDraft(resume.unsent);
+        const chat = this.#pool.visible;
+        if (chat) chat.restoreDraft(resume.unsent);
+        else console.log('lotsman: resume — no composer to put the unsent text into, dropped');
       }
       return;
     }
@@ -1468,6 +1562,7 @@ function factsOf(chat: LotsmanChat): ChatFacts {
     queued: chat.queued,
     draft: chat.unsent.trim() !== '',
     started: chat.hasChat,
+    unseenFailure: chat.failureUnseen,
   };
 }
 

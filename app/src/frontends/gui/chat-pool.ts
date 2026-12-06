@@ -26,6 +26,8 @@ export interface ChatFacts {
   readonly draft: boolean;
   /** A new chat is waiting for its first prompt. `false` for a chat never opened at all. */
   readonly started: boolean;
+  /** A failure the chat held back while hidden; it is shown when the chat is shown. */
+  readonly unseenFailure: boolean;
 }
 
 /** The sidebar's mark for one conversation. `waiting` wins: a question is what needs the person. */
@@ -44,7 +46,7 @@ export function rowActivity(facts: ChatFacts): RowActivity | null {
  * never opened at all stays: it owns no process, and the window would only build it again.
  */
 export function retires(facts: ChatFacts, visible: boolean): boolean {
-  if (visible || facts.running || facts.waiting || facts.queued > 0) return false;
+  if (visible || facts.running || facts.waiting || facts.queued > 0 || facts.unseenFailure) return false;
   if (facts.sessionId !== null) return true;
   return facts.started && !facts.draft;
 }
@@ -118,6 +120,20 @@ export class ChatPool<T> {
         facts.queued === 0
       );
     });
+  }
+
+  /** A hidden chat that waits for the person, for the in-content banner on a collapsed window. */
+  waitingHidden(): T | undefined {
+    return this.#chats.find((chat) => chat !== this.#visible && this.#facts(chat).waiting);
+  }
+
+  /**
+   * The chat self-control speaks to (ADR 0014, 0015): the one running a turn when exactly one does —
+   * that is the conversation an agent restarting Lotsman is talking through — else the visible one.
+   */
+  selfControlChat(): T | null {
+    const running = this.#chats.filter((chat) => this.#facts(chat).running);
+    return running.length === 1 ? (running[0] ?? null) : this.#visible;
   }
 
   /** The hidden chats that may be shut down now. */

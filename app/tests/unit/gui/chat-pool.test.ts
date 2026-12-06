@@ -19,6 +19,7 @@ const idle: ChatFacts = {
   queued: 0,
   draft: false,
   started: false,
+  unseenFailure: false,
 };
 
 function chat(name: string, facts: Partial<ChatFacts> = {}, turn: string | null = null): FakeChat {
@@ -60,6 +61,9 @@ export default async () => {
     await it('keeps a new chat with a draft, retires one without', async () => {
       expect(retires({ ...idle, started: true, draft: true }, false)).toBe(false);
       expect(retires({ ...idle, started: true }, false)).toBe(true);
+    });
+    await it('keeps a hidden chat whose failure has not been seen', async () => {
+      expect(retires({ ...idle, sessionId: 'a', unseenFailure: true }, false)).toBe(false);
     });
     await it('keeps a chat that was never opened', async () => {
       expect(retires(idle, false)).toBe(false);
@@ -131,6 +135,30 @@ export default async () => {
       expect(marks.get('B')).toBe('waiting');
       expect(marks.has('C')).toBe(false);
       expect(marks.size).toBe(2);
+    });
+
+    await it('finds a hidden chat that waits, never the visible one', async () => {
+      const shown = chat('shown', { sessionId: 'A', waiting: true });
+      const hidden = chat('hidden', { sessionId: 'B', waiting: true });
+      const p = pool(shown);
+      p.show(shown);
+      expect(p.waitingHidden()).toBe(undefined);
+      p.add(hidden);
+      expect(p.waitingHidden()).toBe(hidden);
+    });
+
+    await it('gives self-control the one running chat, else the visible one', async () => {
+      const a = chat('a', { sessionId: 'A', running: true });
+      const b = chat('b', { sessionId: 'B' });
+      const p = pool(a, b);
+      expect(p.selfControlChat()).toBe(a);
+      p.show(b);
+      expect(p.selfControlChat()).toBe(a);
+      b.facts = { ...b.facts, running: true };
+      expect(p.selfControlChat()).toBe(b);
+      a.facts = { ...a.facts, running: false };
+      b.facts = { ...b.facts, running: false };
+      expect(p.selfControlChat()).toBe(b);
     });
 
     await it('names the visible turn first, else any running turn', async () => {
