@@ -503,7 +503,7 @@ export class AcpClient {
       this.#onAgentRequest(message as { id: RequestId; method: string; params?: unknown });
       return;
     }
-    for (const listener of this.#wireListeners) listener({ method: '<unknown>', params: message });
+    this.#toWire({ method: '<unknown>', params: message });
   }
 
   #settle(response: JsonRpcResponse): void {
@@ -526,9 +526,7 @@ export class AcpClient {
       // implements, which is what lets `KnownSessionUpdate` stay a precise union.
       const update = narrowSessionUpdate((params as { update?: unknown } | null)?.update);
       if (!update) {
-        for (const listener of this.#wireListeners) {
-          listener({ method, params });
-        }
+        this.#toWire({ method, params });
         return;
       }
       const notification = { ...(params as object), update } as SessionNotification;
@@ -543,7 +541,22 @@ export class AcpClient {
       }
       return;
     }
-    for (const listener of this.#wireListeners) listener({ method, params });
+    this.#toWire({ method, params });
+  }
+
+  /**
+   * Hand one message to every wire listener, each guarded like an update listener: a listener that
+   * throws (a surface failing to draw) must not cost the others their message, nor stop the rest of a
+   * batch from being dispatched — a response behind it in the same chunk would never settle its turn.
+   */
+  #toWire(message: { method: string; params: unknown }): void {
+    for (const listener of this.#wireListeners) {
+      try {
+        listener(message);
+      } catch (error) {
+        this.#reportError('a wire listener threw; its message was dropped', error);
+      }
+    }
   }
 
   #onAgentRequest(request: { id: RequestId; method: string; params?: unknown }): void {
