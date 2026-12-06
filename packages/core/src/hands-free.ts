@@ -80,8 +80,10 @@ export interface ConversationEngine {
   install?(signal?: AbortSignal): Promise<void>;
   /** Throws when no microphone opens. */
   openSource(): PcmSource;
-  /** A fresh recogniser per listening, closed with the source. */
-  /** Loads the model off the main loop; ends a turn after `endOfTurnMs` of silence. Rejects when it cannot load. */
+  /**
+   * A fresh recogniser per listening, closed with the source. Loads the model off the main loop; ends a
+   * turn after `endOfTurnMs` of silence. Rejects when it cannot load.
+   */
   openRecognizer(options: { readonly endOfTurnMs: number }): Promise<StreamingRecognizer>;
   readonly sampleRate: number;
   readonly engine: string;
@@ -173,7 +175,10 @@ export class HandsFree {
       this.#opts.voice !== 'any' &&
       this.#opts.voice !== null
     ) {
-      availability = { kind: 'unavailable', reason: 'The voice policy allows only engines on this machine.' };
+      availability = {
+        kind: 'unavailable',
+        reason: _('The voice policy allows only engines on this machine.'),
+      };
     }
     this.#availability = availability;
     return availability;
@@ -206,7 +211,8 @@ export class HandsFree {
     if (this.#availability.kind !== 'ready') {
       this.#set({
         kind: 'error',
-        message: this.#availability.kind === 'unavailable' ? this.#availability.reason : 'No speech model.',
+        message:
+          this.#availability.kind === 'unavailable' ? this.#availability.reason : _('No speech model.'),
       });
       return;
     }
@@ -330,7 +336,8 @@ export class HandsFree {
           this.#opts.onSend(current);
           if (generation !== this.#generation) return;
           this.#set({ kind: 'listening', partial: '' });
-          recognizer = await this.#freshRecognizer(recognizer, endOfTurnMs);
+          recognizer = await this.#freshRecognizer(recognizer, endOfTurnMs, generation);
+          if (generation !== this.#generation) return;
           continue;
         }
         if (this.#alive) {
@@ -371,12 +378,25 @@ export class HandsFree {
   }
 
   /** A recogniser for the next utterance: reset in place when it can, else a new one. */
-  async #freshRecognizer(old: StreamingRecognizer, endOfTurnMs: number): Promise<StreamingRecognizer> {
+  async #freshRecognizer(
+    old: StreamingRecognizer,
+    endOfTurnMs: number,
+    generation: number,
+  ): Promise<StreamingRecognizer> {
     if (old.reset) {
       old.reset();
       return old;
     }
     const next = await this.#opts.engine.openRecognizer({ endOfTurnMs });
+    // A stop() during the load already closed `old` and the source; `next` would leak.
+    if (generation !== this.#generation) {
+      try {
+        next.close();
+      } catch {
+        // Same.
+      }
+      return next;
+    }
     this.#recognizer = next;
     try {
       old.close();

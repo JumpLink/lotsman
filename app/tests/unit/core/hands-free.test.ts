@@ -483,6 +483,29 @@ export default async function run(): Promise<void> {
       expect(log.opens).toBe(0);
     });
 
+    await it('a stop during the reload of a recogniser without reset() leaks nothing', async () => {
+      const { engine, log } = fakeEngine([[...ended('hallo welt')]]);
+      const first = engine.openRecognizer.bind(engine);
+      let opened = 0;
+      let release: () => void = () => {};
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      engine.openRecognizer = async (options) => {
+        const recognizer = await first(options);
+        if (++opened > 1) await gate;
+        const { reset: _reset, ...withoutReset } = recognizer;
+        return withoutReset;
+      };
+      const hf = handsFree({ engine, voice: 'local-only', silenceSeconds: 600, onSend: () => {} });
+      void hf.start();
+      await tick(200);
+      expect(opened).toBe(2);
+      hf.stop('tap');
+      release();
+      await tick(50);
+      expect(log.recognizerClosed).toBe(opened);
+      expect(log.openNow).toBe(0);
+    });
+
     await it('tells a tap from a hold', async () => {
       expect(isTap(TAP_MAX_MS - 1)).toBe(true);
       expect(isTap(TAP_MAX_MS)).toBe(false);

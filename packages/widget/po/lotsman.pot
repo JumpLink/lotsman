@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-05 22:26+0100\n"
+"POT-Creation-Date: 2026-12-06 09:06+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -256,7 +256,15 @@ msgid ""
 "it to try things out."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:367
+#: packages/core/src/hands-free.ts:178
+msgid "The voice policy allows only engines on this machine."
+msgstr ""
+
+#: packages/core/src/hands-free.ts:211
+msgid "No speech model."
+msgstr ""
+
+#: packages/core/src/hands-free.ts:370
 msgid "Mmh…"
 msgstr ""
 
