@@ -96,26 +96,24 @@ export default async function usage(): Promise<void> {
   });
 
   await describe('usage — the whole clause', async () => {
-    await it('is what the measured cost line reads', async () => {
+    await it('is the context the turn ended on, then the rounded cost', async () => {
       expect(
-        describeUsage({
-          inputTokens: 120,
-          outputTokens: 45,
-          cost: { amount: 0.0014555100000000001, currency: 'USD' },
-        }),
-      ).toBe('in 120, out 45, 0.0015 USD');
+        describeUsage({ used: 120, size: 1000, cost: { amount: 0.0014555100000000001, currency: 'USD' } }),
+      ).toBe('context 120/1000, 0.0015 USD');
     });
 
-    await it('says only what the agent sent', async () => {
-      expect(describeUsage({ inputTokens: 120 })).toBe('in 120');
+    await it('is only written for an update with a cost', async () => {
+      // One `usage_update` per streamed message would otherwise fill the record.
+      expect(describeUsage({ used: 120, size: 1000 })).toBe('');
       expect(describeUsage({ cost: { amount: 2, currency: 'EUR' } })).toBe('2 EUR');
       expect(describeUsage({})).toBe('');
     });
 
     await it('does not change shape with the environment — fixed English, no Intl', async () => {
-      // The same call twice with a different decimal separator available must produce the same bytes;
-      // a transcript that shifts with the locale is one nobody can grep.
-      expect(describeUsage({ inputTokens: 120, outputTokens: 45 })).toBe('in 120, out 45');
+      // A transcript that shifts with the locale is one nobody can grep.
+      expect(describeUsage({ used: 1234567, size: 2000000, cost: { amount: 1.5, currency: 'USD' } })).toBe(
+        'context 1234567/2000000, 1.5 USD',
+      );
     });
   });
 }
