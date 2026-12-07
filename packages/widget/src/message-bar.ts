@@ -109,7 +109,9 @@ function prielBar(namespace: PrielNamespace): MessageBar {
       bar.set_action(
         action.iconName,
         action.label,
-        action.destructive ? namespace.ComposerActionRole.DESTRUCTIVE : namespace.ComposerActionRole.SUGGESTED,
+        action.destructive
+          ? namespace.ComposerActionRole.DESTRUCTIVE
+          : namespace.ComposerActionRole.SUGGESTED,
         action.sensitive,
       ),
     setEditable: (editable, tooltip) => {
