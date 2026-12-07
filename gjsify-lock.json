@@ -6,6 +6,7 @@
     "@gjsify/speech-synthesis@0.64.65",
     "yargs@^18.1.0",
     "@gjsify/cli@0.64.65",
+    "@gjsify/empty@0.64.65",
     "@gjsify/node-globals@0.64.65",
     "@gjsify/rolldown-native@0.64.65",
     "@gjsify/runtime@0.64.65",
@@ -1480,6 +1481,11 @@
       "version": "0.64.65",
       "resolved": "https://registry.npmjs.org/@gjsify/domparser/-/domparser-0.64.65.tgz",
       "integrity": "sha512-FM4ds3D0rklbQ1PNBchbtuF96uzk2dXomJC/K+cq7bK5ivxH4VEm9zLKYjSFq47zscmrvDcjLNQZ/om1GGY0yA=="
+    },
+    "node_modules/@gjsify/empty": {
+      "version": "0.64.65",
+      "resolved": "https://registry.npmjs.org/@gjsify/empty/-/empty-0.64.65.tgz",
+      "integrity": "sha512-pB4MK7OhKO+6MMguyk36gp2WfLv6i61y/W7SmjTjuDgdwukYxg5BIL+TXiF45l+ExF55tV7mQlDxHYnFhTevJg=="
     },
     "node_modules/@gjsify/events": {
       "version": "0.64.65",
