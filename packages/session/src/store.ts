@@ -24,6 +24,7 @@ import {
   openSync,
   fsyncSync,
   closeSync,
+  statSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 
@@ -45,6 +46,12 @@ export interface SessionStore {
   create(record: SessionRecord): SessionRecord;
   update(id: string, change: (record: SessionRecord) => SessionRecord): SessionRecord;
   append(id: string, entries: TranscriptEntry[]): SessionRecord;
+  /**
+   * Append to several conversations in ONE read-modify-write. Returns the ids that were not found;
+   * their entries are dropped and the rest are written — one conversation deleted mid-stream must not
+   * cost another its lines.
+   */
+  appendMany(batches: ReadonlyMap<string, readonly TranscriptEntry[]>): string[];
   remove(id: string): boolean;
 }
 
@@ -90,6 +97,36 @@ export function createSessionStore(file: string): SessionStore {
     return parsed;
   };
 
+  /**
+   * The state this store last wrote, and the file's identity right after that write.
+   *
+   * **Only the write paths use it**, and only while the file on disk is still the one this store wrote
+   * (same inode, size and mtime): another process — the CLI, `lotsman mcp` — that writes the file
+   * changes that identity and the next write reads the file again. Why it exists: every streamed chunk
+   * was a read + parse + sanitize of the whole file before its write, measured 70 of 125 ms per append
+   * on a 4.5 MB store on the phone this runs on. `all()` and `get()` still parse fresh, so a caller
+   * holding a record can never alias the cached one.
+   */
+  let cached: { state: StoreFile; ino: number; size: number; mtimeMs: number } | null = null;
+
+  const identity = (): { ino: number; size: number; mtimeMs: number } | null => {
+    try {
+      const stat = statSync(file);
+      return { ino: stat.ino, size: stat.size, mtimeMs: stat.mtimeMs };
+    } catch {
+      return null;
+    }
+  };
+
+  const readForWrite = (): StoreFile => {
+    if (cached) {
+      const now = identity();
+      if (now && now.ino === cached.ino && now.size === cached.size && now.mtimeMs === cached.mtimeMs)
+        return cached.state;
+    }
+    return read();
+  };
+
   const write = (state: StoreFile): void => {
     const dir = dirname(file);
     mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -106,9 +143,12 @@ export function createSessionStore(file: string): SessionStore {
       }
       renameSync(temp, file);
     } catch (error) {
+      cached = null;
       rmSync(temp, { force: true });
       throw error;
     }
+    const written = identity();
+    cached = written ? { state, ...written } : null;
   };
 
   /**
@@ -123,7 +163,7 @@ export function createSessionStore(file: string): SessionStore {
 
   const create = (record: SessionRecord): SessionRecord => {
     assertScopeIsNotAuthority(record as unknown as Record<string, unknown>);
-    const state = read();
+    const state = readForWrite();
     if (state.sessions.some((existing) => existing.id === record.id)) {
       throw new Error(`a session with id ${record.id} already exists`);
     }
@@ -132,7 +172,7 @@ export function createSessionStore(file: string): SessionStore {
   };
 
   const update = (id: string, change: (record: SessionRecord) => SessionRecord): SessionRecord => {
-    const state = read();
+    const state = readForWrite();
     const index = state.sessions.findIndex((record) => record.id === id);
     const current = state.sessions[index];
     if (index < 0 || !current) throw new Error(`no session with id ${id}`);
@@ -149,15 +189,37 @@ export function createSessionStore(file: string): SessionStore {
   const append = (id: string, entries: TranscriptEntry[]): SessionRecord =>
     update(id, (record) => appendTurns(record, entries));
 
+  const appendMany = (batches: ReadonlyMap<string, readonly TranscriptEntry[]>): string[] => {
+    const state = readForWrite();
+    const sessions = state.sessions.slice();
+    const missing: string[] = [];
+    let changed = false;
+    for (const [id, entries] of batches) {
+      if (entries.length === 0) continue;
+      const index = sessions.findIndex((record) => record.id === id);
+      const current = sessions[index];
+      if (index < 0 || !current) {
+        missing.push(id);
+        continue;
+      }
+      const next = appendTurns(current, [...entries]);
+      assertScopeIsNotAuthority(next as unknown as Record<string, unknown>);
+      sessions[index] = next;
+      changed = true;
+    }
+    if (changed) write({ ...state, sessions });
+    return missing;
+  };
+
   const remove = (id: string): boolean => {
-    const state = read();
+    const state = readForWrite();
     const sessions = state.sessions.filter((record) => record.id !== id);
     if (sessions.length === state.sessions.length) return false;
     write({ ...state, sessions });
     return true;
   };
 
-  return { all, get, create, update, append, remove };
+  return { all, get, create, update, append, appendMany, remove };
 }
 
 /**
