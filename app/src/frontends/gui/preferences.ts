@@ -328,9 +328,7 @@ export class PreferencesDialog {
       this.#backup === null
         ? null
         : fmt(_('The earlier settings file was moved to {path}.'), { path: this.#backup });
-    const lines = [this.#error, moved, this.#info, view.note].filter(
-      (line): line is string => line !== null,
-    );
+    const lines = [this.#error, moved, this.#info, view.note].filter((line): line is string => line !== null);
     note.set_label(lines.join('\n'));
     note.set_visible(lines.length > 0);
     note.set_css_classes(['caption', this.#error !== null ? 'error' : 'warning']);

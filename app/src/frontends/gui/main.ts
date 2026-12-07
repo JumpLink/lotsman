@@ -407,7 +407,8 @@ const status = await runAdwaitaApp({
             paths.settingsFile,
             withMessenger(readSettings(paths.settingsFile).settings, active, messenger),
           ),
-        loadContextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
+        loadContextLimit: (agentId) =>
+          contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
         saveContextLimit: (agentId, tokens) =>
           saveSettings(
             paths.settingsFile,

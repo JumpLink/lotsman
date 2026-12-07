@@ -157,7 +157,9 @@ export default async function contextLimit(): Promise<void> {
     });
 
     await it('reads contextLimits from the file and refuses a malformed one', async () => {
-      const read = parseSettings(JSON.stringify({ version: 1, agent: null, contextLimits: { claude: 300_000 } }));
+      const read = parseSettings(
+        JSON.stringify({ version: 1, agent: null, contextLimits: { claude: 300_000 } }),
+      );
       expect('settings' in read && read.settings.contextLimits?.['claude']).toBe(300_000);
       const small = parseSettings(JSON.stringify({ version: 1, agent: null, contextLimits: { claude: 5 } }));
       expect('problem' in small).toBe(true);

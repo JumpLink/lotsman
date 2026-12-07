@@ -458,7 +458,11 @@ export function withReadAloud(settings: Settings, readAloud: boolean): Settings 
 }
 
 /** `settings` with one agent's context limit set, or removed by `null` (the agent's default again). */
-export function withContextLimitSetting(settings: Settings, agentId: string, tokens: number | null): Settings {
+export function withContextLimitSetting(
+  settings: Settings,
+  agentId: string,
+  tokens: number | null,
+): Settings {
   const { [agentId]: _old, ...rest } = settings.contextLimits ?? {};
   const contextLimits = tokens === null ? rest : { ...rest, [agentId]: tokens };
   const { contextLimits: _dropped, ...others } = settings;
