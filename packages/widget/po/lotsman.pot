@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-07 18:56+0100\n"
+"POT-Creation-Date: 2026-12-07 19:13+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -875,12 +875,8 @@ msgstr ""
 msgid "not available"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:459
-msgid "{percent} % free"
-msgstr ""
-
 #: packages/core/src/usage-state.ts:460
-msgid "{percent} % free until auto-compact"
+msgid "{percent} % free"
 msgstr ""
 
 #: packages/core/src/usage-state.ts:464
@@ -1523,11 +1519,11 @@ msgstr ""
 msgid "Tool call"
 msgstr ""
 
-#: packages/widget/src/usage-indicator.ts:148
+#: packages/widget/src/usage-indicator.ts:151
 msgid "Usage: {description}"
 msgstr ""
 
-#: packages/widget/src/usage-indicator.ts:196
-#: packages/widget/src/usage-indicator.ts:198
+#: packages/widget/src/usage-indicator.ts:199
+#: packages/widget/src/usage-indicator.ts:201
 msgid "Usage"
 msgstr ""

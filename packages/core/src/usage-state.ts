@@ -266,7 +266,7 @@ export interface UsageView {
   readonly severity: UsageSeverity;
   /** The share of the context window still free, 0–1, for the level bar; `null` when unreported. */
   readonly contextFree: number | null;
-  /** "62 % free", or "62 % free until auto-compact" under a context limit. */
+  /** "62 % free" — of the window, or of the room before auto-compact under a context limit. */
   readonly context: string | null;
   /** The context window the agent last reported, in tokens; `null` when unreported. */
   readonly contextSize: number | null;
@@ -454,10 +454,10 @@ export function usageView(state: UsageState, now: Date, compactAt: number | null
     contextFree = Math.min(1, free / room);
     // Rounded down: overstating the room left is the one error that costs the person something.
     const freePercent = Math.floor(contextFree * 100);
-    context =
-      limitedAt === null
-        ? fmt(_('{percent} % free'), { percent: freePercent })
-        : fmt(_('{percent} % free until auto-compact'), { percent: freePercent });
+    // The same short phrase under a limit too: this line shares one row with the bar and the cost on a
+    // 360 px phone, and a longer phrase widened the whole window past the screen. The sheet's first row
+    // says what the share is measured against ("Until auto-compact").
+    context = fmt(_('{percent} % free'), { percent: freePercent });
     contextSeverity = contextFree < CONTEXT_FREE_WARNING ? 'warning' : 'normal';
     rows.push({
       kind: 'context',

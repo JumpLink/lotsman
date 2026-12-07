@@ -112,6 +112,9 @@ export class UsageIndicator {
     // the row past 360 px.
     this.#limit.widthChars = 1;
     this.#limit.hexpand = true;
+    // The context share may shrink the same way: no label on this line may set the window's width.
+    this.#context.ellipsize = Pango.EllipsizeMode.END;
+    this.#context.widthChars = 1;
     this.#limit.xalign = 0;
     const line = new Gtk.Box({ spacing: 8 });
     line.append(this.#bar);

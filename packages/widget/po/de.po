@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-07 18:56+0100\n"
+"POT-Creation-Date: 2026-12-07 19:13+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -955,13 +955,9 @@ msgstr "kein Guthaben"
 msgid "not available"
 msgstr "nicht verfügbar"
 
-#: packages/core/src/usage-state.ts:459
+#: packages/core/src/usage-state.ts:460
 msgid "{percent} % free"
 msgstr "{percent} % frei"
-
-#: packages/core/src/usage-state.ts:460
-msgid "{percent} % free until auto-compact"
-msgstr "{percent} % frei bis zur automatischen Verdichtung"
 
 #: packages/core/src/usage-state.ts:464
 msgid "Context"
@@ -1628,14 +1624,17 @@ msgstr "Wartet auf Freigabe"
 msgid "Tool call"
 msgstr "Werkzeugaufruf"
 
-#: packages/widget/src/usage-indicator.ts:148
+#: packages/widget/src/usage-indicator.ts:151
 msgid "Usage: {description}"
 msgstr "Verbrauch: {description}"
 
-#: packages/widget/src/usage-indicator.ts:196
-#: packages/widget/src/usage-indicator.ts:198
+#: packages/widget/src/usage-indicator.ts:199
+#: packages/widget/src/usage-indicator.ts:201
 msgid "Usage"
 msgstr "Verbrauch"
+
+#~ msgid "{percent} % free until auto-compact"
+#~ msgstr "{percent} % frei bis zur automatischen Verdichtung"
 
 #~ msgid "Agent for this chat"
 #~ msgstr "Agent für diesen Chat"
