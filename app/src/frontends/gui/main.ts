@@ -64,7 +64,9 @@ import {
   desktopMode,
   readSettings,
   saveSettings,
+  contextLimitSetting,
   withAgent,
+  withContextLimitSetting,
   withDesktopMode,
   withLastCwd,
   withPermissionMode,
@@ -405,7 +407,16 @@ const status = await runAdwaitaApp({
             paths.settingsFile,
             withMessenger(readSettings(paths.settingsFile).settings, active, messenger),
           ),
+        loadContextLimit: (agentId) =>
+          contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
+        saveContextLimit: (agentId, tokens) =>
+          saveSettings(
+            paths.settingsFile,
+            withContextLimitSetting(readSettings(paths.settingsFile).settings, agentId, tokens),
+          ),
       },
+      // Read whenever an agent process starts, so a saved change reaches the next start (ADR 0020).
+      contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
       createSession: (record) => {
         createSessionStore(paths.sessionsFile).create(record);
       },

@@ -15,24 +15,32 @@ import {
   requireLauncher,
   resolveDefaultWithNote,
   resolveRecorded,
+  withContextLimit,
   type LotsmanPaths,
   type ResolvedAgent,
   type ResolvedSource,
 } from '@lotsman/core';
-import { readSettings } from '../../core/settings.ts';
+import { contextLimitSetting, readSettings } from '../../core/settings.ts';
 
 import { err } from './output.ts';
 
-function announce(agent: ResolvedAgent): ResolvedAgent {
+/**
+ * Announce the agent, and give its launcher the person's context limit (ADR 0020), the same one the
+ * window passes: `start` and `resume` then compact where a chat in the window would.
+ */
+function announce(paths: LotsmanPaths, agent: ResolvedAgent): ResolvedAgent {
   const line = describeResolved(agent);
   if (line) err(fmt(_('  {line}'), { line }));
-  return agent;
+  const limit = contextLimitSetting(readSettings(paths.settingsFile).settings, agent.command.id);
+  return { ...agent, command: withContextLimit(agent.command, limit) };
 }
 
 /** An agent for a new session, or for `auth`: the explicit launcher, else the default resolution. */
 export function agentForNew(paths: LotsmanPaths, explicit: string | undefined): ResolvedAgent | null {
   if (explicit) {
-    return { command: requireLauncher(explicit), source: 'host', version: null, isolation: null };
+    const command = requireLauncher(explicit);
+    const limit = contextLimitSetting(readSettings(paths.settingsFile).settings, command.id);
+    return { command: withContextLimit(command, limit), source: 'host', version: null, isolation: null };
   }
   const { settings, problem } = readSettings(paths.settingsFile);
   if (problem) err(fmt(_('  {problem}'), { problem }));
@@ -46,7 +54,7 @@ export function agentForNew(paths: LotsmanPaths, explicit: string | undefined): 
     process.exitCode = 1;
     return null;
   }
-  return announce(found);
+  return announce(paths, found);
 }
 
 /**
@@ -65,5 +73,5 @@ export function agentForRecorded(
     process.exitCode = 1;
     return null;
   }
-  return announce(found.agent);
+  return announce(paths, found.agent);
 }

@@ -37,8 +37,10 @@ The only usage line on screen was a transcript line with the cost.
   sentence, the severity and the headline are decided there and unit-tested on both runtimes.
 - **Context** is shown as what is still free: a level bar and "62 % free", rounded down, because
   overstating the room left is the error that costs the person something. Under 20 % free it warns.
-  claude-agent-acp reports a 1M placeholder `size` until a result names the model's real window, so
-  the first turn on a smaller model can overstate what is free; the next result corrects it.
+  claude-agent-acp starts from a 1M placeholder `size` and asks Claude Code for the real window
+  (`getContextUsage`) right after `session/new`; that answer usually lands before the first result,
+  so the placeholder is rarely drawn. Where the agent compacts on its own is a lotsman setting,
+  not a report: [ADR 0020](0020-context-limit.md).
 - **The headline limit** is the worst one, then the fullest: "5 h: 40 %, resets 07:00". It warns at
   `allowed_warning` or 80 % utilization. It is an error when the agent says requests are refused
   (`status: rejected`), or when the limit is reached and extra usage is out of credits. A window

@@ -28,6 +28,8 @@ import {
   CHANNEL_NAMES,
   MESSENGER_DEFAULTS,
   REQUEST_DEFAULTS,
+  MIN_CONTEXT_LIMIT,
+  parseContextLimit,
   parsePermissionMode,
   type AgentChoice,
   type ChannelName,
@@ -78,6 +80,11 @@ export interface Settings {
   readonly conversationIdleSeconds?: number;
   /** Trailing silence that ends one spoken turn, in ms; below 1200 is raised to 1200. Absent: 1200. */
   readonly conversationEndOfTurnMs?: number;
+  /**
+   * The context limit per agent id, in tokens (ADR 0020): where the agent compacts on its own. Read
+   * whenever an agent process starts. Absent, or an agent not named: the agent's default.
+   */
+  readonly contextLimits?: Readonly<Record<string, number>>;
 }
 
 export const SETTINGS_VERSION = 1;
@@ -139,7 +146,8 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'permissionMode' &&
       key !== 'readAloud' &&
       key !== 'conversationIdleSeconds' &&
-      key !== 'conversationEndOfTurnMs'
+      key !== 'conversationEndOfTurnMs' &&
+      key !== 'contextLimits'
     )
       return { problem: unknownField('', key), kind };
   }
@@ -169,6 +177,8 @@ export function parseSettings(raw: string): ParsedSettings {
     (typeof endOfTurn !== 'number' || !Number.isFinite(endOfTurn) || endOfTurn < 0)
   )
     return { problem: '"conversationEndOfTurnMs" must be a number of milliseconds', kind };
+  const contextLimits = parseContextLimits(value['contextLimits']);
+  if (typeof contextLimits === 'string') return { problem: contextLimits, kind };
   const rawMode = value['permissionMode'];
   const permissionMode = parsePermissionMode(rawMode);
   if (rawMode !== undefined && permissionMode === null)
@@ -184,6 +194,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(readAloud !== undefined ? { readAloud } : {}),
       ...(idle !== undefined ? { conversationIdleSeconds: idle } : {}),
       ...(endOfTurn !== undefined ? { conversationEndOfTurnMs: endOfTurn } : {}),
+      ...(contextLimits ? { contextLimits } : {}),
     },
   });
   const agent = value['agent'];
@@ -202,6 +213,21 @@ export function parseSettings(raw: string): ParsedSettings {
     return { problem: '"agent.source" must be "host" or "bundled"', kind };
   }
   return withChannel({ id, source });
+}
+
+/** `contextLimits`: launcher ids to a limit each lotsman accepts (`parseContextLimit`). */
+function parseContextLimits(value: unknown): Readonly<Record<string, number>> | null | string {
+  if (value === undefined || value === null) return null;
+  if (!isRecord(value)) return '"contextLimits" must be an object of agent ids to token counts';
+  const limits: Record<string, number> = {};
+  for (const [id, raw] of Object.entries(value)) {
+    if (!ID_PATTERN.test(id)) return `"contextLimits" key "${id}" is not a launcher id`;
+    const tokens = parseContextLimit(raw);
+    if (tokens === undefined || tokens === null)
+      return `"contextLimits.${id}" must be a whole number of tokens, at least ${MIN_CONTEXT_LIMIT}`;
+    limits[id] = tokens;
+  }
+  return Object.keys(limits).length > 0 ? limits : null;
 }
 
 const MESSENGER_KEYS = [
@@ -429,6 +455,23 @@ export function withPermissionMode(settings: Settings, permissionMode: Permissio
 
 export function withReadAloud(settings: Settings, readAloud: boolean): Settings {
   return { ...settings, readAloud };
+}
+
+/** `settings` with one agent's context limit set, or removed by `null` (the agent's default again). */
+export function withContextLimitSetting(
+  settings: Settings,
+  agentId: string,
+  tokens: number | null,
+): Settings {
+  const { [agentId]: _old, ...rest } = settings.contextLimits ?? {};
+  const contextLimits = tokens === null ? rest : { ...rest, [agentId]: tokens };
+  const { contextLimits: _dropped, ...others } = settings;
+  return Object.keys(contextLimits).length > 0 ? { ...others, contextLimits } : others;
+}
+
+/** The context limit saved for an agent, `null` for its default. */
+export function contextLimitSetting(settings: Settings, agentId: string): number | null {
+  return settings.contextLimits?.[agentId] ?? null;
 }
 
 export function withLastCwd(settings: Settings, lastCwd: string): Settings {

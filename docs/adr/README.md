@@ -31,3 +31,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0017](0017-usage-indicator.md) | The usage indicator | Proposed |
 | [0018](0018-agent-slash-commands.md) | Agent slash commands in the composer | Proposed |
 | [0019](0019-session-rename-is-local.md) | Renaming a session is local, and the person's name wins | Proposed |
+| [0020](0020-context-limit.md) | A context limit per agent | Proposed |

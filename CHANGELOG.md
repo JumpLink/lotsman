@@ -8,6 +8,12 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Context limit** for Claude Code ([ADR 0020](docs/adr/0020-context-limit.md)): Preferences → Agent →
+  Context limit (Agent default, 200k, 400k, or another value of at least 100k) is passed as
+  `CLAUDE_CODE_AUTO_COMPACT_WINDOW` when the agent starts. Saved per agent in `settings.json`
+  (`contextLimits`). The chat on screen restarts its agent between turns to use it. The usage
+  indicator then shows "X % free until auto-compact", and its popover lists the window and the
+  compaction point.
 - **Read aloud** ([ADR 0010](docs/adr/0010-conversation-mode.md), stage 1): the Conversation toggle in the composer
   row reads each finished sentence of an answer aloud. Off by default and remembered in `settings.json`
   (`readAloud`). The first switch-on explains the one-time voice download and its size, shows a progress
