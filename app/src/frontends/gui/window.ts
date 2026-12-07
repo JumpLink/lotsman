@@ -220,6 +220,8 @@ export interface MainWindowOptions {
    * `LOTSMAN_APP_AGENT` pins an agent, so a fixture record naming `opencode` is still answered by the stand-in.
    */
   readonly resolveAgent?: (id: string, source: AgentSource | undefined) => Promise<RecordedResolution>;
+  /** The context limit saved for an agent (ADR 0020), read whenever an agent process starts. */
+  readonly contextLimit?: (agentId: string) => number | null;
   /**
    * The app's own MCP servers, handed to the widget and forwarded to `session/new` unchanged.
    *
@@ -536,6 +538,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.createSession ? { createSession: options.createSession } : {}),
       ...(options.appendTurns ? { appendTurns: options.appendTurns } : {}),
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
+      ...(options.contextLimit ? { contextLimit: options.contextLimit, inheritedEnv: process.env } : {}),
       ...(options.newChatAgents ? { newChatAgents: options.newChatAgents } : {}),
       onFolderUsed: (cwd) => {
         this.#lastCwd = cwd;
@@ -702,7 +705,11 @@ export class MainWindow extends Adw.ApplicationWindow {
    */
   #installPreferences(app: Adw.Application, actions: PreferencesActions): void {
     // The visible chat's agent is the one a provider change restarts; the others pick it up on their next start.
-    const dialog = new PreferencesDialog(actions, () => [this.#chat.providerSettingsPage()]);
+    // A context limit is checked against the visible chat's window and applied to it by a restart (ADR 0020).
+    const dialog = new PreferencesDialog(actions, () => [this.#chat.providerSettingsPage()], {
+      contextWindow: () => this.#chat.usage.contextSize,
+      restartAgent: () => this.#chat.restartAgent(),
+    });
     this.#preferences = dialog;
     // Installed once: the window is the app's only one (`AdwaitaApp` memoises `createWindow`), so this
     // constructor runs once per process and the action and its accelerator are never added twice.

@@ -11,6 +11,8 @@ import type { AgentSource, SessionRecord, TranscriptEntry } from '@lotsman/sessi
 
 import {
   AgentSession,
+  CLAUDE_AUTO_COMPACT_ENV,
+  CLAUDE_COMMAND,
   LimitMemory,
   CommandMemory,
   OPENCODE_COMMAND,
@@ -127,6 +129,10 @@ interface HarnessOptions extends FixtureAgentOptions {
   cwd?: string;
   /** The window's shared command memory, to cover a second chat on the same agent. */
   commandMemory?: CommandMemory;
+  /** The window's command; default opencode. */
+  command?: AgentCommand;
+  /** The person's context limit per agent (ADR 0020). */
+  contextLimit?: (agentId: string) => number | null;
 }
 
 /**
@@ -164,7 +170,7 @@ function harness(options: HarnessOptions = {}): Harness {
   };
 
   const session = new AgentSession({
-    command: OPENCODE_COMMAND,
+    command: options.command ?? OPENCODE_COMMAND,
     now: clock,
     events: {
       onSnapshot: (snapshot) => snapshots.push(snapshot),
@@ -202,6 +208,7 @@ function harness(options: HarnessOptions = {}): Harness {
     ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
     ...(options.turnContext ? { turnContext: options.turnContext } : {}),
     ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
+    ...(options.contextLimit ? { contextLimit: options.contextLimit } : {}),
     // The gate lotsman passes is the gate the client answers with, so the refusal assertions are about
     // the wire and not about a local array — that is what makes guardrail 2 a measurement.
     open: async (openOptions) => {
@@ -2443,6 +2450,41 @@ export default async () => {
       h.agent.pushUpdate('ses_fixture_other', limit);
       await h.flush();
       expect(h.session.usage.visible).toBe(false);
+    });
+  });
+
+  await describe('agent-session — context limit (ADR 0020)', async () => {
+    await it('starts Claude Code with the limit and measures free context to it', async () => {
+      let limit: number | null = 400_000;
+      const h = harness({ command: CLAUDE_COMMAND, contextLimit: () => limit });
+      await h.session.prompt('hello');
+      expect(h.opened[0]?.env?.[CLAUDE_AUTO_COMPACT_ENV]).toBe('400000');
+      h.agent.pushUpdate(SESSION.id, { sessionUpdate: 'usage_update', used: 100_000, size: 1_000_000 });
+      await h.flush();
+      expect(h.usageViews.at(-1)?.context).toBe('75 % free until auto-compact');
+      // A changed setting does not restart the running process: the next turn keeps it and its limit.
+      limit = null;
+      await h.session.prompt('again');
+      expect(h.opened.length).toBe(1);
+      expect(h.session.usage.compactAt).toBe(400_000);
+    });
+
+    await it('applies a changed limit when the agent is restarted', async () => {
+      let limit: number | null = 400_000;
+      // The fixture has one transport, so the second process only gets as far as its command.
+      const h = harness({ command: CLAUDE_COMMAND, contextLimit: () => limit, failAfterFirstOpen: true });
+      await h.session.prompt('hello');
+      limit = 200_000;
+      expect(await h.session.restartAgent()).toBe(true);
+      await h.session.prompt('again');
+      expect(h.opened.length).toBe(2);
+      expect(h.opened[1]?.env?.[CLAUDE_AUTO_COMPACT_ENV]).toBe('200000');
+    });
+
+    await it('passes no variable to an agent without the knob', async () => {
+      const h = harness({ contextLimit: () => 400_000 });
+      await h.session.prompt('hello');
+      expect(h.opened[0]?.env).toBe(OPENCODE_COMMAND.env);
     });
   });
 

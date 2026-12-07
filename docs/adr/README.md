@@ -30,3 +30,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0016](0016-agent-tasks-and-air-extensions.md) | Agent tasks and the AIR extensions | Accepted |
 | [0017](0017-usage-indicator.md) | The usage indicator | Proposed |
 | [0018](0018-agent-slash-commands.md) | Agent slash commands in the composer | Proposed |
+| [0020](0020-context-limit.md) | A context limit per agent | Proposed |

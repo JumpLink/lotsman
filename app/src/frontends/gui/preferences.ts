@@ -27,6 +27,10 @@ import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
 import {
+  CLAUDE_COMMAND,
+  contextLimitChoices,
+  contextLimitProblem,
+  parseTokenCount,
   requestSettings,
   type AgentChoice,
   type ChannelName,
@@ -70,6 +74,18 @@ export interface PreferencesActions {
   readonly loadMessenger: () => MessengerForm;
   /** Persist both; throws like `save`. */
   readonly saveMessenger: (form: MessengerForm) => { readonly backup: string | null };
+  /** The context limit saved for an agent (ADR 0020), `null` for its default. */
+  readonly loadContextLimit: (agentId: string) => number | null;
+  /** Persist it, `null` to return to the default; throws like `save`. */
+  readonly saveContextLimit: (agentId: string, tokens: number | null) => { readonly backup: string | null };
+}
+
+/** What the dialog asks of the chat on screen: the window it last heard of, and a restart. */
+export interface PreferencesChat {
+  /** The context window the agent last reported, `null` before it said. A limit must fit inside it. */
+  readonly contextWindow: () => number | null;
+  /** Restart the chat's agent between turns so it picks up a change; `false` while a turn runs. */
+  readonly restartAgent: () => Promise<boolean>;
 }
 
 export interface MessengerForm {
@@ -118,6 +134,11 @@ const messengerFields = (): readonly { readonly field: MessengerField; readonly 
   { field: 'waitTool', title: _('Wait-for-reply tool') },
 ];
 
+const contextLimitLine = () =>
+  _(
+    'Where Claude Code compacts the conversation on its own. The chat on screen restarts its agent between turns to use it; other chats use it when their agent starts next.',
+  );
+
 const requestsLine = () =>
   _(
     'A message that answers no question starts an agent run, and the answer comes back in the chat. A change applies the next time lotsman listen starts.',
@@ -145,6 +166,10 @@ export class PreferencesDialog {
   #modes: Adw.PreferencesGroup | null = null;
   #messenger: Adw.PreferencesGroup | null = null;
   #requests: Adw.PreferencesGroup | null = null;
+  #limits: Adw.PreferencesGroup | null = null;
+  readonly #chat: PreferencesChat | null;
+  /** A sentence that is not an error: a change that waits for the agent's next start. */
+  #info: string | null = null;
   readonly #modeChecks = new Map<DesktopMode, Gtk.CheckButton>();
   #rendering = false;
   #error: string | null = null;
@@ -155,9 +180,14 @@ export class PreferencesDialog {
   #ready: Promise<void> = Promise.resolve();
 
   /** `extraPages` is asked on every open: a page starts its own server when shown, so it is built fresh. */
-  constructor(actions: PreferencesActions, extraPages: () => Adw.PreferencesPage[] = () => []) {
+  constructor(
+    actions: PreferencesActions,
+    extraPages: () => Adw.PreferencesPage[] = () => [],
+    chat: PreferencesChat | null = null,
+  ) {
     this.#actions = actions;
     this.#extraPages = extraPages;
+    this.#chat = chat;
   }
 
   show(parent: Gtk.Widget): void {
@@ -175,6 +205,7 @@ export class PreferencesDialog {
     const group = new Adw.PreferencesGroup({ title: _('Agent'), description: scopeLine() });
     page.add(noteGroup);
     page.add(group);
+    page.add(this.#contextLimitGroup());
     page.add(this.#modeGroup());
     page.add(this.#messengerGroup());
     page.add(this.#requestsGroup());
@@ -193,6 +224,8 @@ export class PreferencesDialog {
       this.#modes = null;
       this.#messenger = null;
       this.#requests = null;
+      this.#limits = null;
+      this.#info = null;
       this.#modeChecks.clear();
     });
     this.#render();
@@ -288,13 +321,16 @@ export class PreferencesDialog {
     this.#modes?.set_sensitive(!view.readOnly);
     this.#messenger?.set_sensitive(!view.readOnly);
     this.#requests?.set_sensitive(!view.readOnly);
+    this.#limits?.set_sensitive(!view.readOnly);
     this.#modeChecks.get(this.#currentMode())?.set_active(true);
     this.#rendering = false;
     const moved =
       this.#backup === null
         ? null
         : fmt(_('The earlier settings file was moved to {path}.'), { path: this.#backup });
-    const lines = [this.#error, moved, view.note].filter((line): line is string => line !== null);
+    const lines = [this.#error, moved, this.#info, view.note].filter(
+      (line): line is string => line !== null,
+    );
     note.set_label(lines.join('\n'));
     note.set_visible(lines.length > 0);
     note.set_css_classes(['caption', this.#error !== null ? 'error' : 'warning']);
@@ -358,6 +394,95 @@ export class PreferencesDialog {
     }
     this.#messenger = group;
     return group;
+  }
+
+  /**
+   * The context limit for Claude Code, the one agent with a knob for it (ADR 0020): radio rows for the
+   * default and the presets, and an entry for any other value. What the rows say and what a value may be
+   * is `@lotsman/core`'s `context-limit.ts`; this draws it.
+   */
+  #contextLimitGroup(): Adw.PreferencesGroup {
+    const agentId = CLAUDE_COMMAND.id;
+    const group = new Adw.PreferencesGroup({ title: _('Context limit'), description: contextLimitLine() });
+    let current: number | null = null;
+    try {
+      current = this.#actions.loadContextLimit(agentId);
+    } catch {
+      current = null;
+    }
+    const custom = new Adw.EntryRow({
+      title: _('Other limit in tokens, such as 300k'),
+      showApplyButton: true,
+    });
+    let first: Gtk.CheckButton | null = null;
+    let otherCheck: Gtk.CheckButton | null = null;
+    let otherRow: Adw.ActionRow | null = null;
+    for (const choice of contextLimitChoices(current)) {
+      const check = new Gtk.CheckButton({ valign: Gtk.Align.CENTER, active: choice.selected });
+      if (first) check.set_group(first);
+      else first = check;
+      const row = new Adw.ActionRow({
+        title: choice.title,
+        ...(choice.subtitle !== null ? { subtitle: choice.subtitle } : {}),
+        useMarkup: false,
+        activatableWidget: check,
+      });
+      row.add_prefix(check);
+      if (choice.other) {
+        otherCheck = check;
+        otherRow = row;
+      }
+      check.connect('toggled', () => {
+        if (this.#rendering || !check.active) return;
+        // "Other" with no value yet saves nothing: the entry below is where the value comes from.
+        if (choice.other && choice.tokens === null) {
+          custom.grab_focus();
+          return;
+        }
+        void this.#saveContextLimit(agentId, choice.tokens);
+      });
+      group.add(row);
+    }
+    custom.connect('apply', () => {
+      const tokens = parseTokenCount(custom.get_text());
+      if (tokens === undefined) return this.#showError(_('Type a number of tokens, such as 300k.'));
+      const problem = contextLimitProblem(tokens, this.#chat?.contextWindow() ?? null);
+      if (problem !== null) return this.#showError(problem);
+      const shown = contextLimitChoices(tokens).find((choice) => choice.selected);
+      // A typed preset selects its own row; anything else lands in "Other", which then names it.
+      this.#rendering = true;
+      if (shown?.other && otherRow && otherCheck) {
+        otherRow.set_subtitle(shown.subtitle ?? '');
+        otherCheck.set_active(true);
+      }
+      this.#rendering = false;
+      custom.set_text('');
+      void this.#saveContextLimit(agentId, tokens);
+    });
+    group.add(custom);
+    this.#limits = group;
+    return group;
+  }
+
+  /** Save the limit and restart the chat on screen so it uses it (between turns only). */
+  async #saveContextLimit(agentId: string, tokens: number | null): Promise<void> {
+    if (this.#readOnly) return;
+    try {
+      const { backup } = this.#actions.saveContextLimit(agentId, tokens);
+      if (backup !== null) this.#backup = backup;
+      this.#error = null;
+      this.#info = null;
+      if (this.#chat && !(await this.#chat.restartAgent()))
+        this.#info = _('A turn is running: the chat on screen uses the new limit from its next start.');
+    } catch (error) {
+      this.#error = fmt(_('Could not save your choice: {reason}'), {
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+    GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+      if (this.#dialog) this.#render();
+      return GLib.SOURCE_REMOVE;
+    });
   }
 
   #requestsGroup(): Adw.PreferencesGroup {

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-07 10:50+0100\n"
+"POT-Creation-Date: 2026-12-07 11:28+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -66,8 +66,8 @@ msgid "Options"
 msgstr ""
 
 #: packages/core/src/composer-menu.ts:130
-#: packages/core/src/composer-menu.ts:238 packages/widget/src/config-row.ts:274
-#: packages/widget/src/config-row.ts:317
+#: packages/core/src/composer-menu.ts:238 packages/widget/src/config-row.ts:272
+#: packages/widget/src/config-row.ts:315
 msgid "Permissions"
 msgstr ""
 
@@ -87,8 +87,8 @@ msgstr ""
 msgid "Effort"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:244 packages/widget/src/config-row.ts:372
-#: packages/widget/src/config-row.ts:384
+#: packages/core/src/composer-menu.ts:244 packages/widget/src/config-row.ts:370
+#: packages/widget/src/config-row.ts:382
 msgid "More options"
 msgstr ""
 
@@ -190,6 +190,33 @@ msgstr ""
 
 #: packages/core/src/confirmation.ts:304
 msgid "the situation changed"
+msgstr ""
+
+#: packages/core/src/context-limit.ts:44
+msgid "The limit must be at least {min} tokens."
+msgstr ""
+
+#: packages/core/src/context-limit.ts:46
+msgid "The limit must not be larger than the context window ({window} tokens)."
+msgstr ""
+
+#: packages/core/src/context-limit.ts:117
+msgid "Agent default"
+msgstr ""
+
+#: packages/core/src/context-limit.ts:117
+#: packages/core/src/context-limit.ts:128
+msgid "{tokens} tokens"
+msgstr ""
+
+#: packages/core/src/context-limit.ts:124
+#: packages/widget/src/login-dialog.ts:300
+#: packages/widget/src/provider-settings.ts:318
+msgid "Other"
+msgstr ""
+
+#: packages/core/src/context-limit.ts:127
+msgid "Type a limit below"
 msgstr ""
 
 #: packages/core/src/dictation-view.ts:25
@@ -732,126 +759,146 @@ msgid_plural "{n} thoughts"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/usage-state.ts:323
+#: packages/core/src/usage-state.ts:331
 msgid "5 h"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:325
+#: packages/core/src/usage-state.ts:333
 msgid "7 d"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:327
+#: packages/core/src/usage-state.ts:335
 msgid "7 d Opus"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:329
+#: packages/core/src/usage-state.ts:337
 msgid "7 d Sonnet"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:331
+#: packages/core/src/usage-state.ts:339
 msgid "7 d incl. extra"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:333 packages/core/src/usage-state.ts:353
-#: packages/core/src/usage-state.ts:482
+#: packages/core/src/usage-state.ts:341 packages/core/src/usage-state.ts:361
+#: packages/core/src/usage-state.ts:520
 msgid "Extra usage"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:343
+#: packages/core/src/usage-state.ts:351
 msgid "5-hour limit"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:345
+#: packages/core/src/usage-state.ts:353
 msgid "Weekly limit"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:347
+#: packages/core/src/usage-state.ts:355
 msgid "Weekly limit, Opus"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:349
+#: packages/core/src/usage-state.ts:357
 msgid "Weekly limit, Sonnet"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:351
+#: packages/core/src/usage-state.ts:359
 msgid "Weekly limit incl. extra usage"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:370
+#: packages/core/src/usage-state.ts:378
 msgid "resets {time}"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:372
+#: packages/core/src/usage-state.ts:380
 msgid "resets in {n} day"
 msgid_plural "resets in {n} days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/usage-state.ts:408
+#: packages/core/src/usage-state.ts:416
 msgid "out of credits"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:409
+#: packages/core/src/usage-state.ts:417
 msgid "not available"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:432
+#: packages/core/src/usage-state.ts:459
 msgid "{percent} % free"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:436
+#: packages/core/src/usage-state.ts:460
+msgid "{percent} % free until auto-compact"
+msgstr ""
+
+#: packages/core/src/usage-state.ts:464
 msgid "Context"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:437
+#: packages/core/src/usage-state.ts:464
+msgid "Until auto-compact"
+msgstr ""
+
+#: packages/core/src/usage-state.ts:465
 msgid "{free} of {size} free"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:438
+#: packages/core/src/usage-state.ts:466
 msgid "{used} tokens in use"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:454 packages/core/src/usage-state.ts:507
+#: packages/core/src/usage-state.ts:473
+msgid "Context window"
+msgstr ""
+
+#: packages/core/src/usage-state.ts:474
+msgid "{size} tokens"
+msgstr ""
+
+#: packages/core/src/usage-state.ts:475
+msgid "Auto-compact at {limit}, set in Preferences"
+msgstr ""
+
+#: packages/core/src/usage-state.ts:492 packages/core/src/usage-state.ts:545
 msgid "reached"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:455
+#: packages/core/src/usage-state.ts:493
 msgid "no figure"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:456
+#: packages/core/src/usage-state.ts:494
 msgid "{percent} % used"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:487
+#: packages/core/src/usage-state.ts:525
 msgid "in use"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:488
+#: packages/core/src/usage-state.ts:526
 msgid "available"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:509
+#: packages/core/src/usage-state.ts:547
 msgid "{percent} %"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:510
+#: packages/core/src/usage-state.ts:548
 msgid "{limit}: {share}"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:514
+#: packages/core/src/usage-state.ts:552
 msgid "{limit}, {reset}"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:524
+#: packages/core/src/usage-state.ts:562
 msgid "Limit reached"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:530
+#: packages/core/src/usage-state.ts:568
 msgid "Session cost"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:539
+#: packages/core/src/usage-state.ts:577
 msgid "context {free}"
 msgstr ""
 
@@ -931,33 +978,33 @@ msgstr ""
 msgid "Agent"
 msgstr ""
 
-#: packages/widget/src/chat.ts:893 packages/widget/src/chat.ts:915
+#: packages/widget/src/chat.ts:903 packages/widget/src/chat.ts:925
 msgid "Working in {path}"
 msgstr ""
 
-#: packages/widget/src/chat.ts:902
+#: packages/widget/src/chat.ts:912
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:934
+#: packages/widget/src/chat.ts:944
 msgid "Agent for this chat"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1323
+#: packages/widget/src/chat.ts:1346
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1511
+#: packages/widget/src/chat.ts:1534
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1600
+#: packages/widget/src/chat.ts:1623
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1658
+#: packages/widget/src/chat.ts:1681
 msgid "Tap to start a conversation."
 msgstr ""
 
@@ -1014,11 +1061,11 @@ msgstr ""
 msgid "End the conversation"
 msgstr ""
 
-#: packages/widget/src/config-row.ts:344
+#: packages/widget/src/config-row.ts:342
 msgid "Agent mode"
 msgstr ""
 
-#: packages/widget/src/config-row.ts:444
+#: packages/widget/src/config-row.ts:442
 msgid "Search"
 msgstr ""
 
@@ -1186,11 +1233,6 @@ msgstr ""
 
 #: packages/widget/src/login-dialog.ts:299
 msgid "Popular"
-msgstr ""
-
-#: packages/widget/src/login-dialog.ts:300
-#: packages/widget/src/provider-settings.ts:318
-msgid "Other"
 msgstr ""
 
 #: packages/widget/src/permission-card.ts:80
