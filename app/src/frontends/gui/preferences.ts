@@ -32,6 +32,10 @@ import {
   contextLimitProblem,
   parseTokenCount,
   requestSettings,
+  speechNeedsKey,
+  speechSettingsProblem,
+  type SpeechProviderId,
+  type SpeechProviderSettings,
   type AgentChoice,
   type ChannelName,
   type MessengerSettings,
@@ -78,6 +82,16 @@ export interface PreferencesActions {
   readonly loadContextLimit: (agentId: string) => number | null;
   /** Persist it, `null` to return to the default; throws like `save`. */
   readonly saveContextLimit: (agentId: string, tokens: number | null) => { readonly backup: string | null };
+  /** Which voice reads answers aloud (ADR 0022). Absent: no Voice group. */
+  readonly loadSpeech?: () => SpeechProviderSettings;
+  /** Persist it; throws like `save`. */
+  readonly saveSpeech?: (speech: SpeechProviderSettings) => { readonly backup: string | null };
+  /** Where a hosted provider's API key goes: the keyring, never the settings file. */
+  readonly speechKeys?: {
+    lookup(provider: SpeechProviderId): Promise<string | null>;
+    store(provider: SpeechProviderId, key: string): Promise<void>;
+    clear(provider: SpeechProviderId): Promise<void>;
+  };
 }
 
 /** What the dialog asks of the chat on screen: the window it last heard of, and a restart. */
@@ -95,6 +109,29 @@ export interface MessengerForm {
 
 /** What `select` did, so a caller never claims a write that did not happen. */
 export type SelectOutcome = 'chose' | 'unchanged' | 'refused' | 'failed' | 'missing';
+
+const speechLine = () =>
+  _(
+    'Which voice reads the answers aloud. A server receives the text of every answer it speaks; a profile marked local-only always uses the local voice.',
+  );
+
+const speechRows = (): ReadonlyArray<{ provider: SpeechProviderId; title: string; subtitle: string }> => [
+  {
+    provider: 'local',
+    title: _('Local voice'),
+    subtitle: _('Speaks on this computer. Nothing leaves it.'),
+  },
+  {
+    provider: 'pocket',
+    title: _('Pocket server'),
+    subtitle: _('A Kyutai Pocket TTS server you run, at the address below.'),
+  },
+  {
+    provider: 'mistral',
+    title: _('Mistral (hosted)'),
+    subtitle: _('Voxtral TTS. Mistral receives the text of each answer. Needs an API key.'),
+  },
+];
 
 const scopeLine = () => _('A change applies the next time lotsman starts. This window keeps its agent.');
 
@@ -209,6 +246,8 @@ export class PreferencesDialog {
     page.add(this.#modeGroup());
     page.add(this.#messengerGroup());
     page.add(this.#requestsGroup());
+    const speech = this.#speechGroup();
+    if (speech) page.add(speech);
     dialog.add(page);
     for (const extra of this.#extraPages()) dialog.add(extra);
     this.#dialog = dialog;
@@ -572,6 +611,115 @@ export class PreferencesDialog {
     group.add(person);
     this.#requests = group;
     return group;
+  }
+
+  /**
+   * The voice that reads answers aloud (ADR 0022): local, a Pocket server, or Mistral. Choosing a server
+   * is the opt-in the description's one line warns about; the key row writes to the keyring only.
+   */
+  #speechGroup(): Adw.PreferencesGroup | null {
+    const { loadSpeech, saveSpeech, speechKeys } = this.#actions;
+    if (!loadSpeech || !saveSpeech) return null;
+    let current: SpeechProviderSettings;
+    try {
+      current = loadSpeech();
+    } catch {
+      current = { provider: 'local' };
+    }
+    const group = new Adw.PreferencesGroup({ title: _('Voice'), description: speechLine() });
+    const save = (next: SpeechProviderSettings) => {
+      if (this.#readOnly) return;
+      const problem = speechSettingsProblem(next);
+      try {
+        const { backup } = saveSpeech(next);
+        if (backup !== null) this.#backup = backup;
+        current = next;
+        this.#error = problem;
+      } catch (error) {
+        this.#error = fmt(_('Could not save your choice: {reason}'), {
+          reason: error instanceof Error ? error.message : String(error),
+        });
+      }
+      this.#showNoteLater();
+    };
+    let first: Gtk.CheckButton | null = null;
+    for (const choice of speechRows()) {
+      const check = new Gtk.CheckButton({
+        valign: Gtk.Align.CENTER,
+        active: choice.provider === current.provider,
+      });
+      if (first) check.set_group(first);
+      else first = check;
+      const row = new Adw.ActionRow({
+        title: choice.title,
+        subtitle: choice.subtitle,
+        useMarkup: false,
+        activatableWidget: check,
+      });
+      row.add_prefix(check);
+      check.connect('toggled', () => {
+        if (!check.active || current.provider === choice.provider) return;
+        // The voice belongs to one provider: a Pocket voice name means nothing to Mistral.
+        const { voice: _voice, model: _model, ...rest } = current;
+        save({ ...rest, provider: choice.provider });
+      });
+      group.add(row);
+    }
+    const url = new Adw.EntryRow({
+      title: _('Pocket server address, such as http://192.168.1.20:8020'),
+      text: current.url ?? '',
+      showApplyButton: true,
+    });
+    url.connect('apply', () => {
+      const text = url.get_text().trim();
+      const { url: _old, ...rest } = current;
+      save(text === '' ? rest : { ...rest, url: text });
+    });
+    group.add(url);
+    const voice = new Adw.EntryRow({
+      title: _("Voice (empty: the server's default)"),
+      text: current.voice ?? '',
+      showApplyButton: true,
+    });
+    voice.connect('apply', () => {
+      const text = voice.get_text().trim();
+      const { voice: _old, ...rest } = current;
+      save(text === '' ? rest : { ...rest, voice: text });
+    });
+    group.add(voice);
+    if (speechKeys && speechNeedsKey('mistral')) {
+      const key = new Adw.PasswordEntryRow({ title: _('Mistral API key'), showApplyButton: true });
+      void speechKeys.lookup('mistral').then((stored) => {
+        if (stored) key.set_title(_('Mistral API key (stored in the keyring)'));
+      });
+      key.connect('apply', () => {
+        const text = key.get_text().trim();
+        key.set_text('');
+        const done = text === '' ? speechKeys.clear('mistral') : speechKeys.store('mistral', text);
+        done.then(
+          () => {
+            key.set_title(text === '' ? _('Mistral API key') : _('Mistral API key (stored in the keyring)'));
+            this.#error = null;
+            this.#showNoteLater();
+          },
+          (error: unknown) =>
+            this.#showError(
+              fmt(_('Could not store the key in the keyring: {reason}'), {
+                reason: error instanceof Error ? error.message : String(error),
+              }),
+            ),
+        );
+      });
+      group.add(key);
+    }
+    return group;
+  }
+
+  #showNoteLater(): void {
+    GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+      if (this.#dialog) this.#render();
+      return GLib.SOURCE_REMOVE;
+    });
   }
 
   #showError(message: string): void {

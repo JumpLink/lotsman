@@ -106,6 +106,7 @@ import chatPool from './unit/gui/chat-pool.test.ts';
 
 import speakable from './unit/core/speakable.test.ts';
 import readAloud from './unit/core/read-aloud.test.ts';
+import hostedSpeech from './unit/core/hosted-speech.test.ts';
 import voiceSetup from './unit/core/voice-setup.test.ts';
 import pushToTalk from './unit/core/push-to-talk.test.ts';
 import holdGesture from './unit/core/hold-gesture.test.ts';
@@ -218,6 +219,7 @@ run({
   chatPool,
   speakable,
   readAloud,
+  hostedSpeech,
   voiceSetup,
   pushToTalk,
   holdGesture,

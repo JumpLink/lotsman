@@ -78,6 +78,7 @@ import {
   pushToTalk,
   readAloud,
   readAloudOffered,
+  bindSpeech,
   staleDialog,
   VoiceGate,
   voiceUnavailableTooltip,
@@ -703,7 +704,12 @@ export class LotsmanChat extends Adw.Bin {
     // core's one function: an engine from the host, and a `voice` policy that does not say `off`.
     this.#readAloud = readAloudOffered(options.speech, options.profile?.voice ?? null)
       ? readAloud({
-          engine: options.speech,
+          // Bound to this chat: an engine that may speak through a server checks the profile's
+          // `voice` policy itself and reports its fallback here (ADR 0022).
+          engine: bindSpeech(options.speech, {
+            voice: options.profile?.voice ?? null,
+            onNotice: (message) => this.#onNotice(message),
+          }),
           // Code, paths and URLs are shown, not read (ADR 0010 stage 1).
           dropInlineCode: true,
           dropPaths: true,

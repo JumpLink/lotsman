@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-07 17:50+0100\n"
+"POT-Creation-Date: 2026-12-07 18:50+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -372,6 +372,39 @@ msgstr ""
 
 #: packages/core/src/hands-free-view.ts:49
 msgid "Conversation ended after silence."
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:89
+msgid "Type the address of the Pocket server."
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:90
+msgid "The server address must start with http:// or https://."
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:118
+msgid "no API key is stored for Mistral"
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:148
+msgid "the speech server is busy"
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:150
+msgid "the speech server refused the request ({status})"
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:152
+msgid "the speech server answered {status}"
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:160
+#: packages/core/src/hosted-speech.ts:163
+msgid "the speech server sent no audio"
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:341
+msgid "Speaking with the local voice: {reason}."
 msgstr ""
 
 #: packages/core/src/host-tools.ts:156
@@ -773,7 +806,7 @@ msgstr ""
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr ""
 
-#: packages/core/src/transcript-items.ts:394
+#: packages/core/src/transcript-items.ts:440
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] ""
@@ -986,25 +1019,25 @@ msgstr ""
 msgid "Dismiss warning"
 msgstr ""
 
-#: packages/widget/src/chat.ts:970
+#: packages/widget/src/chat.ts:976
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1378
+#: packages/widget/src/chat.ts:1385
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1566
+#: packages/widget/src/chat.ts:1573
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1655
+#: packages/widget/src/chat.ts:1662
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1713
+#: packages/widget/src/chat.ts:1720
 msgid "Tap to start a conversation."
 msgstr ""
 
@@ -1452,11 +1485,11 @@ msgstr ""
 msgid "Running"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:680
+#: packages/widget/src/transcript-view.ts:720
 msgid "Waiting for approval"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:874
+#: packages/widget/src/transcript-view.ts:914
 msgid "Tool call"
 msgstr ""
 

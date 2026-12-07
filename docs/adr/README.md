@@ -33,3 +33,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0019](0019-session-rename-is-local.md) | Renaming a session is local, and the person's name wins | Proposed |
 | [0020](0020-context-limit.md) | A context limit per agent | Proposed |
 | [0021](0021-the-main-session.md) | The main session | Proposed |
+| [0022](0022-speaking-through-a-server.md) | Speaking through a server | Proposed |
