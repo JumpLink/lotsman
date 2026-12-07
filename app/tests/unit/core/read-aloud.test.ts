@@ -199,5 +199,47 @@ export default async () => {
       expect(notices.length).toBe(1);
       expect(notices[0]!.includes('no voice installed')).toBe(true);
     });
+
+    await it('is audible from the first sentence until quiet, and only for its own voice', async () => {
+      const engine = fakeEngine();
+      const aloud = readAloud({ engine });
+      aloud.setEnabled(true);
+      expect(aloud.audible).toBe(false);
+      aloud.feed('Erster Satz. ');
+      expect(aloud.audible).toBe(true);
+      // The engine is between two utterances: still ours, not yet quiet by the engine's word.
+      (engine.synthesis as { cancel(): void }).cancel();
+      expect(aloud.audible).toBe(false);
+      aloud.feed('Zweiter Satz. ');
+      expect(aloud.audible).toBe(true);
+      aloud.stop();
+      expect(aloud.audible).toBe(false);
+    });
+
+    await it('a queued utterance counts as audible, and whenQuiet clears it', async () => {
+      let speaking = false;
+      let pending = true;
+      const engine: SpeechEngine = {
+        utterance: (text: string): SpeechUtteranceLike => ({ text }),
+        synthesis: {
+          speak(): void {},
+          cancel(): void {},
+          get speaking(): boolean {
+            return speaking;
+          },
+          get pending(): boolean {
+            return pending;
+          },
+        },
+      };
+      const aloud = readAloud({ engine });
+      aloud.setEnabled(true);
+      aloud.feed('Ein Satz. ');
+      expect(aloud.audible).toBe(true);
+      pending = false;
+      speaking = false;
+      await aloud.whenQuiet(async () => {});
+      expect(aloud.audible).toBe(false);
+    });
   });
 };

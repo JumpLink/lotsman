@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from '@gjsify/unit';
 import {
+  ECHO_TAIL_MS,
   ENDING_WARNING_SECONDS,
   handsFree,
   handsFreeView,
@@ -38,6 +39,8 @@ function fakeEngine(
     installs: 0,
     endOfTurn: [] as number[],
     recognizerClosed: 0,
+    /** Chunks handed to a recogniser: what was actually listened to. */
+    accepts: 0,
   };
   let listening = 0;
   const engine: ConversationEngine = {
@@ -81,6 +84,7 @@ function fakeEngine(
       let index = 0;
       return {
         accept: () => {
+          log.accepts++;
           const step = script[index++] ?? { text: '' };
           return {
             text: step.text,
@@ -274,6 +278,113 @@ export default async function run(): Promise<void> {
       await tick(100);
       expect(hf.state.kind).toBe('listening');
       expect(sent.join('|')).toBe('dazwischen');
+      hf.stop('tap');
+    });
+
+    await it('its own voice, heard without speechStarted, is dropped and never sent', async () => {
+      // The 6T echo: the answer plays while the microphone is open, and the recogniser hears it.
+      const { engine, log } = fakeEngine([
+        [{ text: 'lotsman' }, { text: 'lotsman sagt' }, { text: 'lotsman sagt etwas' }, ...ended('x')],
+        [...ended('ich')],
+      ]);
+      let voice = false;
+      let release: () => void = () => {};
+      const sent: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: (t) => sent.push(t),
+        speaking: () => voice,
+        whenQuiet: () => new Promise<void>((resolve) => (release = resolve)),
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      await tick(10);
+      voice = true;
+      await tick(40);
+      expect(hf.state.kind).toBe('speaking');
+      expect(hf.microphoneOpen).toBe(false);
+      expect(log.openNow).toBe(0);
+      voice = false;
+      release();
+      await tick(200);
+      expect(hf.state.kind).toBe('listening');
+      expect(sent.join('|')).toBe('ich');
+      hf.stop('tap');
+    });
+
+    await it('a voice during the reload of the recogniser keeps the microphone shut', async () => {
+      const { engine, log } = fakeEngine([[], [], [...ended('danach')]]);
+      let load: () => void = () => {};
+      const open = engine.openRecognizer.bind(engine);
+      let loads = 0;
+      engine.openRecognizer = async (options) => {
+        // The second load (the reopen after the first voice) is slow, like the 6T's ten seconds.
+        if (++loads === 2) await new Promise<void>((resolve) => (load = resolve));
+        return open(options);
+      };
+      const quiet: (() => void)[] = [];
+      const sent: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: (t) => sent.push(t),
+        whenQuiet: () => new Promise<void>((resolve) => quiet.push(resolve)),
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      await tick(20);
+      hf.speechStarted();
+      quiet.shift()!();
+      await tick(20);
+      // Reopening: the source is registered, the recogniser still loads, and the answer starts.
+      hf.speechStarted();
+      expect(hf.state.kind).toBe('speaking');
+      expect(hf.microphoneOpen).toBe(false);
+      load();
+      await tick(40);
+      expect(hf.microphoneOpen).toBe(false);
+      expect(log.openNow).toBe(0);
+      quiet.shift()!();
+      await tick(200);
+      expect(hf.state.kind).toBe('listening');
+      expect(sent.join('|')).toBe('danach');
+      hf.stop('tap');
+    });
+
+    await it('drops exactly the echo tail, in audio time', async () => {
+      const { engine, log } = fakeEngine([[], []]);
+      let chunksAfter = 0;
+      const source = engine.openSource.bind(engine);
+      let opened = 0;
+      engine.openSource = () => {
+        const s = source();
+        if (++opened < 2) return s;
+        return {
+          ...s,
+          read: async () => {
+            const chunk = await s.read();
+            if (chunk && chunksAfter < 10) chunksAfter++;
+            if (chunksAfter >= 10) s.stop();
+            return chunk;
+          },
+        };
+      };
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: () => {},
+        whenQuiet: () => Promise.resolve(),
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      await tick(20);
+      hf.speechStarted();
+      const before = log.accepts;
+      await tick(200);
+      // Ten chunks of 0.1 s read after the voice: the first three (300 ms) are its echo.
+      expect(chunksAfter).toBe(10);
+      expect(log.accepts - before).toBe(10 - ECHO_TAIL_MS / 100);
       hf.stop('tap');
     });
 
