@@ -814,13 +814,39 @@ export {
 } from './profile/resolve.ts';
 export { PROFILES_SCHEMA } from './profile/schema.ts';
 export { isVoicePolicy, narrowVoice, type VoicePolicy } from './voice-policy.ts';
+export {
+  HostedSpeech,
+  LOCAL_SPEECH,
+  MISTRAL_SPEECH_MODEL,
+  MISTRAL_SPEECH_URL,
+  POCKET_SAMPLE_RATE,
+  RETRY_AFTER_MS,
+  SPEECH_PROVIDERS,
+  decodeBase64,
+  hostedSpeechEngine,
+  isSpeechProvider,
+  pcm16ToWav,
+  speechAudio,
+  speechIsLocal,
+  speechNeedsKey,
+  speechRequest,
+  speechRoute,
+  speechSettingsProblem,
+  type HostedSpeechOptions,
+  type SpeechProviderId,
+  type SpeechProviderSettings,
+  type SpeechRequest,
+  type SpeechResponse,
+} from './hosted-speech.ts';
 export { speakableText, type SpeakableOptions } from './speakable.ts';
 export { sentenceChunker, type SentenceChunker, type SentenceChunkerOptions } from './sentence-chunker.ts';
 export {
+  bindSpeech,
   readAloud,
   readAloudOffered,
   type ReadAloud,
   type ReadAloudOptions,
+  type SpeechBinding,
   type SpeechEngine,
   type SpeechSynthesisLike,
   type SpeechUtteranceLike,

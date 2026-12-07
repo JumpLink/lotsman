@@ -54,6 +54,22 @@ export interface SpeechSynthesisLike {
 export interface SpeechEngine {
   readonly synthesis: SpeechSynthesisLike;
   readonly utterance: (text: string) => SpeechUtteranceLike;
+  /**
+   * An engine for one chat, which knows its `voice` policy and where its notices go. Absent: the engine
+   * is used as it is. A host whose engine may leave the machine (`hostedSpeechEngine`) implements it, so
+   * `local-only` is checked by the engine instead of being the host's promise.
+   */
+  readonly bind?: (context: SpeechBinding) => SpeechEngine;
+}
+
+export interface SpeechBinding {
+  readonly voice: VoicePolicy | null;
+  readonly onNotice: (message: string) => void;
+}
+
+/** The engine one chat speaks through: `engine.bind(context)` where the host offers it, else `engine`. */
+export function bindSpeech(engine: SpeechEngine, context: SpeechBinding): SpeechEngine {
+  return engine.bind ? engine.bind(context) : engine;
 }
 
 export interface ReadAloudOptions extends SentenceChunkerOptions {

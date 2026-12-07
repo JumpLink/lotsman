@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-07 11:28+0100\n"
+"POT-Creation-Date: 2026-12-07 17:33+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -207,7 +207,8 @@ msgstr "Das Limit muss mindestens {min} Tokens betragen."
 
 #: packages/core/src/context-limit.ts:46
 msgid "The limit must not be larger than the context window ({window} tokens)."
-msgstr "Das Limit darf nicht größer als das Kontextfenster sein ({window} Tokens)."
+msgstr ""
+"Das Limit darf nicht größer als das Kontextfenster sein ({window} Tokens)."
 
 #: packages/core/src/context-limit.ts:117
 msgid "Agent default"
@@ -406,6 +407,40 @@ msgstr "Gespräch fehlgeschlagen: {message}"
 #: packages/core/src/hands-free-view.ts:49
 msgid "Conversation ended after silence."
 msgstr "Gespräch nach Stille beendet."
+
+#: packages/core/src/hosted-speech.ts:89
+msgid "Type the address of the Pocket server."
+msgstr "Gib die Adresse des Pocket-Servers ein."
+
+#: packages/core/src/hosted-speech.ts:90
+msgid "The server address must start with http:// or https://."
+msgstr "Die Serveradresse muss mit http:// oder https:// beginnen."
+
+#: packages/core/src/hosted-speech.ts:114
+msgid "no API key is stored for Mistral"
+msgstr "für Mistral ist kein API-Schlüssel gespeichert"
+
+#: packages/core/src/hosted-speech.ts:144
+msgid "the speech server is busy"
+msgstr "der Sprachserver ist ausgelastet"
+
+#: packages/core/src/hosted-speech.ts:146
+#
+msgid "the speech server refused the request ({status})"
+msgstr "der Sprachserver hat die Anfrage abgelehnt ({status})"
+
+#: packages/core/src/hosted-speech.ts:148
+msgid "the speech server answered {status}"
+msgstr "der Sprachserver hat mit {status} geantwortet"
+
+#: packages/core/src/hosted-speech.ts:153
+#: packages/core/src/hosted-speech.ts:156
+msgid "the speech server sent no audio"
+msgstr "der Sprachserver hat keinen Ton geschickt"
+
+#: packages/core/src/hosted-speech.ts:325
+msgid "Speaking with the local voice: {reason}."
+msgstr "Es spricht die lokale Stimme: {reason}."
 
 #: packages/core/src/host-tools.ts:156
 msgid ""
@@ -1064,35 +1099,35 @@ msgstr "Arbeitsordner für diesen Chat wählen"
 msgid "Agent"
 msgstr "Agent"
 
-#: packages/widget/src/chat.ts:903 packages/widget/src/chat.ts:925
+#: packages/widget/src/chat.ts:909 packages/widget/src/chat.ts:931
 msgid "Working in {path}"
 msgstr "Arbeitet in {path}"
 
-#: packages/widget/src/chat.ts:912
+#: packages/widget/src/chat.ts:918
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:944
+#: packages/widget/src/chat.ts:950
 msgid "Agent for this chat"
 msgstr "Agent für diesen Chat"
 
-#: packages/widget/src/chat.ts:1346
+#: packages/widget/src/chat.ts:1352
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1534
+#: packages/widget/src/chat.ts:1540
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:1623
+#: packages/widget/src/chat.ts:1629
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
 "Stimme."
 
-#: packages/widget/src/chat.ts:1681
+#: packages/widget/src/chat.ts:1687
 msgid "Tap to start a conversation."
 msgstr "Tippen, um ein Gespräch zu beginnen."
 

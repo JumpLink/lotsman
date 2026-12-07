@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-07 12:18+0100\n"
+"POT-Creation-Date: 2026-12-07 17:33+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -368,6 +368,39 @@ msgstr ""
 
 #: packages/core/src/hands-free-view.ts:49
 msgid "Conversation ended after silence."
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:89
+msgid "Type the address of the Pocket server."
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:90
+msgid "The server address must start with http:// or https://."
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:114
+msgid "no API key is stored for Mistral"
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:144
+msgid "the speech server is busy"
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:146
+msgid "the speech server refused the request ({status})"
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:148
+msgid "the speech server answered {status}"
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:153
+#: packages/core/src/hosted-speech.ts:156
+msgid "the speech server sent no audio"
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:325
+msgid "Speaking with the local voice: {reason}."
 msgstr ""
 
 #: packages/core/src/host-tools.ts:156
@@ -978,33 +1011,33 @@ msgstr ""
 msgid "Agent"
 msgstr ""
 
-#: packages/widget/src/chat.ts:903 packages/widget/src/chat.ts:925
+#: packages/widget/src/chat.ts:909 packages/widget/src/chat.ts:931
 msgid "Working in {path}"
 msgstr ""
 
-#: packages/widget/src/chat.ts:912
+#: packages/widget/src/chat.ts:918
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:944
+#: packages/widget/src/chat.ts:950
 msgid "Agent for this chat"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1346
+#: packages/widget/src/chat.ts:1352
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1534
+#: packages/widget/src/chat.ts:1540
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1623
+#: packages/widget/src/chat.ts:1629
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1681
+#: packages/widget/src/chat.ts:1687
 msgid "Tap to start a conversation."
 msgstr ""
 
