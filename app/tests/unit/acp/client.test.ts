@@ -86,6 +86,23 @@ export default async () => {
     });
   });
 
+  await describe('AcpClient — wire listeners', async () => {
+    await it('a listener that throws costs the next listener nothing', async () => {
+      const fixture = new FixtureAgent();
+      const client = new AcpClient({ transport: fixture.transport });
+      await client.initialize();
+      const seen: string[] = [];
+      client.onWireMessage(() => {
+        throw new Error('the surface failed to draw');
+      });
+      client.onWireMessage((m) => seen.push(m.method));
+      fixture.pushUpdate('ses_fixture_wire', { sessionUpdate: 'fixture_extension_kind' });
+      expect(seen).toStrictEqual(['session/update']);
+      const { sessionId } = await client.newSession({ cwd: '/tmp', mcpServers: [] });
+      expect(typeof sessionId).toBe('string');
+    });
+  });
+
   await describe('AcpClient — session/prompt', async () => {
     await it('streams agent_message_chunk updates in order and settles on stopReason', async () => {
       const fixture = new FixtureAgent({ chunks: ['first', 'second', 'third'] });

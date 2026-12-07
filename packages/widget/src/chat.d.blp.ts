@@ -24,28 +24,26 @@ export declare const GTypeName: 'LotsmanChat';
 export declare const InternalChildren: [
   'stack',
   'closedHost',
+  'newChatCardHost',
   'noAgentHost',
   'transcriptHost',
   'freeModelNotice',
   'freeModelLabel',
   'freeModelDismiss',
+  'usageHost',
   'composerHost',
-  'cwdCaption',
-  'folderButton',
-  'agentRow',
 ];
 
 /** The `_`-prefixed members GJS installs for them. Merge it into the class interface. */
 export interface Children {
   _stack: Gtk.Stack;
   _closedHost: Adw.Bin;
+  _newChatCardHost: Adw.Bin;
   _noAgentHost: Adw.Bin;
   _transcriptHost: Adw.Bin;
   _freeModelNotice: Gtk.Box;
   _freeModelLabel: Gtk.Label;
   _freeModelDismiss: Gtk.Button;
+  _usageHost: Adw.Bin;
   _composerHost: Adw.Bin;
-  _cwdCaption: Gtk.Label;
-  _folderButton: Gtk.Button;
-  _agentRow: Gtk.Box;
 }

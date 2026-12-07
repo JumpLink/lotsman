@@ -28,6 +28,13 @@ export interface SpeakableOptions {
    * dropped by default: a tool line is something to look at, and announcing one is the surface's job.
    */
   readonly keepToolLines?: boolean;
+  /**
+   * Drop inline code (`like this`) instead of reading it. A span is an identifier, a flag or a command:
+   * spelled out by a TTS it is noise. Off by default, so `speakableText` keeps its old reading.
+   */
+  readonly dropInlineCode?: boolean;
+  /** Drop file paths (`src/a.ts`, `~/x`, `/etc/hosts`, `a.ts:12`): nobody wants them spelled out. */
+  readonly dropPaths?: boolean;
 }
 
 /** One tool line as the transcript writes it, or a bare status line. */
@@ -98,8 +105,25 @@ export class BlockState {
   }
 }
 
+const PATH_ROOTED = /^[("'„“]*(?:~|\.{1,2})?(?:\/[^\s/]+)+\/?(?::\d+)*[)"'”“,.;:!?]*$/;
+const PATH_WITH_EXTENSION = /^[("'„“]*[^\s/]+(?:\/[^\s/]+)+\.[A-Za-z0-9]{1,8}(?::\d+)*[)"'”“,.;:!?]*$/;
+
+/** Whether a whitespace-free token is a file path: rooted, or several segments ending in an extension. */
+function isPath(token: string): boolean {
+  return PATH_ROOTED.test(token) || PATH_WITH_EXTENSION.test(token);
+}
+
 /** The text of one paragraph with Markdown's inline syntax taken out. */
-function inline(text: string): string {
+function inline(raw: string, opts: SpeakableOptions = {}): string {
+  let text = raw;
+  if (opts.dropInlineCode) {
+    text = text.replace(/(`+)([^`]*?)\1/g, '').replace(/\[\s*\]\([^)]*\)/g, '');
+  }
+  if (opts.dropPaths) {
+    text = text.replace(/(^|\s)(\S+)/g, (whole, lead: string, token: string) =>
+      isPath(token) ? lead : whole,
+    );
+  }
   return text
     .replace(/<https?:[^>\s]*>/g, ' ')
     .replace(/<\/?[A-Za-z][^>]*>/g, '')
@@ -122,8 +146,8 @@ function inline(text: string): string {
 }
 
 /** Clean one paragraph, and make sure it ends like a sentence. Empty when nothing speakable is left. */
-export function finishSentence(paragraph: string): string {
-  const text = inline(paragraph);
+export function finishSentence(paragraph: string, opts: SpeakableOptions = {}): string {
+  const text = inline(paragraph, opts);
   if (!/[\p{L}\p{N}]/u.test(text)) return '';
   return /[.!?…:;]["'”’»)\]]*$/u.test(text) ? text : `${text}.`;
 }
@@ -175,7 +199,9 @@ export function speakParagraphs(lines: readonly string[], opts: SpeakableOptions
     } else run.push(kind.text);
   }
   close();
-  return paragraphs.map(finishSentence).filter((paragraph) => paragraph !== '');
+  return paragraphs
+    .map((paragraph) => finishSentence(paragraph, opts))
+    .filter((paragraph) => paragraph !== '');
 }
 
 /**

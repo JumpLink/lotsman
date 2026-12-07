@@ -12,7 +12,7 @@
 import {
   DENY_EVERYTHING,
   FileSystemRefusedError,
-  LOTSMAN_CLIENT_CAPABILITIES,
+  clientCapabilities,
   LOTSMAN_IMPLEMENTATION,
   cancelledOutcome,
   selectedOutcome,
@@ -32,6 +32,7 @@ import {
 } from './jsonrpc.ts';
 import { AGENT_METHODS, AGENT_NOTIFICATIONS, CLIENT_METHODS, CLIENT_NOTIFICATIONS } from './methods.ts';
 import { narrowSessionUpdate } from './narrow.ts';
+import { ReceivedCalls } from './received-calls.ts';
 import type { Transport } from './transport.ts';
 import {
   ERROR_CODES,
@@ -93,6 +94,11 @@ export interface AcpClientOptions {
    * gate relies on.
    */
   concurrentPermissions?: boolean;
+  /**
+   * Declare the AIR capabilities in `initialize` (ADR 0016, `air.ts`). Only for a caller that maps child
+   * sessions to their parent and listens after the turn: `AgentSession`. Default off.
+   */
+  airExtensions?: boolean;
 }
 
 interface Pending {
@@ -117,8 +123,12 @@ export class AcpClient {
    */
   #permissionQueue: Promise<void> = Promise.resolve();
   readonly #concurrentPermissions: boolean;
+  readonly #airExtensions: boolean;
   readonly #updateListeners = new Set<SessionUpdateListener>();
   readonly #wireListeners = new Set<WireListener>();
+  readonly #closeListeners = new Set<() => void>();
+  /** Each open tool call as received, so a permission request that leaves its description out is shown whole. */
+  readonly #received = new ReceivedCalls();
   readonly #clientInfo: Implementation;
   readonly #initializeTimeoutMs: number;
   #nextId = 1;
@@ -130,6 +140,7 @@ export class AcpClient {
     this.#gate = options.gate ?? DENY_EVERYTHING;
     this.#clientInfo = options.clientInfo ?? LOTSMAN_IMPLEMENTATION;
     this.#concurrentPermissions = options.concurrentPermissions === true;
+    this.#airExtensions = options.airExtensions === true;
     this.#initializeTimeoutMs = options.initializeTimeoutMs ?? DEFAULT_INITIALIZE_TIMEOUT_MS;
     this.transport.onMessage((data) => this.#receive(data));
     this.transport.onClose((reason) => this.#failAll(reason));
@@ -148,7 +159,7 @@ export class AcpClient {
   async initialize(request: Partial<InitializeRequest> = {}): Promise<InitializeResponse> {
     const params: InitializeRequest = {
       protocolVersion: PROTOCOL_VERSION,
-      clientCapabilities: LOTSMAN_CLIENT_CAPABILITIES,
+      clientCapabilities: clientCapabilities(this.#airExtensions),
       clientInfo: this.#clientInfo,
       ...request,
     };
@@ -407,6 +418,16 @@ export class AcpClient {
     return this.#closed;
   }
 
+  /**
+   * Called once when the connection ends, from either side. For state that lives as long as the agent
+   * does rather than as long as a request — work the agent reported running between turns, which no
+   * pending call would ever reject for. Returns an unsubscribe function.
+   */
+  onClosed(listener: () => void): () => void {
+    this.#closeListeners.add(listener);
+    return () => this.#closeListeners.delete(listener);
+  }
+
   /** Close the connection. Pending requests reject; late agent traffic is ignored, not answered. */
   close(reason = 'lotsman closed the connection'): void {
     if (this.#closed) return;
@@ -492,7 +513,7 @@ export class AcpClient {
       this.#onAgentRequest(message as { id: RequestId; method: string; params?: unknown });
       return;
     }
-    for (const listener of this.#wireListeners) listener({ method: '<unknown>', params: message });
+    this.#toWire({ method: '<unknown>', params: message });
   }
 
   #settle(response: JsonRpcResponse): void {
@@ -515,12 +536,11 @@ export class AcpClient {
       // implements, which is what lets `KnownSessionUpdate` stay a precise union.
       const update = narrowSessionUpdate((params as { update?: unknown } | null)?.update);
       if (!update) {
-        for (const listener of this.#wireListeners) {
-          listener({ method, params });
-        }
+        this.#toWire({ method, params });
         return;
       }
       const notification = { ...(params as object), update } as SessionNotification;
+      this.#received.take(notification);
       for (const listener of this.#updateListeners) {
         try {
           listener(notification);
@@ -532,7 +552,22 @@ export class AcpClient {
       }
       return;
     }
-    for (const listener of this.#wireListeners) listener({ method, params });
+    this.#toWire({ method, params });
+  }
+
+  /**
+   * Hand one message to every wire listener, each guarded like an update listener: a listener that
+   * throws (a surface failing to draw) must not cost the others their message, nor stop the rest of a
+   * batch from being dispatched — a response behind it in the same chunk would never settle its turn.
+   */
+  #toWire(message: { method: string; params: unknown }): void {
+    for (const listener of this.#wireListeners) {
+      try {
+        listener(message);
+      } catch (error) {
+        this.#reportError('a wire listener threw; its message was dropped', error);
+      }
+    }
   }
 
   #onAgentRequest(request: { id: RequestId; method: string; params?: unknown }): void {
@@ -574,7 +609,12 @@ export class AcpClient {
    * The order is arrival order. Reversing it would answer the second question first, which is the
    * one way to get a person's approval for the wrong thing.
    */
-  #enqueuePermission(id: RequestId, params: RequestPermissionRequest): void {
+  #enqueuePermission(id: RequestId, raw: RequestPermissionRequest): void {
+    // Completed from the call's earlier updates on arrival, not when the gate gets to it: a queued request
+    // must be shown with what was known when it came, before the call's end lets go of it.
+    // Every gate alike (dialog, terminal, `listen`): an AIR-shaped request names only the call, and a
+    // person must still see its kind, path and change.
+    const params = this.#received.complete(raw);
     if (this.#concurrentPermissions) {
       void this.#answerPermission(id, params);
       return;
@@ -660,6 +700,16 @@ export class AcpClient {
         pending.reject(new Error(`${pending.method} did not finish: ${reason.message}`, { cause: reason }));
       } else {
         pending.reject(new Error(`${pending.method} did not finish: the agent process ended`));
+      }
+    }
+    // Cleared before the calls, so a second close (the transport's after ours) calls nobody again.
+    const listeners = [...this.#closeListeners];
+    this.#closeListeners.clear();
+    for (const listener of listeners) {
+      try {
+        listener();
+      } catch (error) {
+        this.#reportError('a close listener threw', error);
       }
     }
   }

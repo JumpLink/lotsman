@@ -161,7 +161,7 @@ const HOST_OUTER = [
   // like `/home/alice/.local/bin` is mostly letters. A rejected capture leaves the login PATH in
   // place, which is the honest floor rather than a corrupt one.
   '      case "$__k_path" in',
-  '        */*) PATH="$__k_path" ;;',
+  '        */*) PATH="$__k_path"; LOTSMAN_RC_PATH="$__k_path"; export LOTSMAN_RC_PATH ;;',
   '      esac',
   '    fi',
   '    exec /bin/sh -l -c "$0" "$@"',
@@ -171,17 +171,28 @@ const HOST_OUTER = [
 ].join('\n');
 
 /**
+ * The rc's PATH, put in front again after `sh -l` read the login files. **Debian's `/etc/profile` sets
+ * `PATH` outright** (measured), so the value the outer shell captured from the rc was gone by the time
+ * the program was looked up, and an agent reachable only through `~/.bashrc` was not found. Unset, so
+ * the agent does not inherit a lotsman variable.
+ */
+const RC_PATH_AGAIN =
+  'if [ -n "${LOTSMAN_RC_PATH:-}" ]; then PATH="$LOTSMAN_RC_PATH:$PATH"; export PATH; fi; unset LOTSMAN_RC_PATH';
+
+/**
  * The inner script: POSIX `sh`, run after the rc has been sourced and the pipes fenced.
  *
  * `exec 0<&3 1>&4 3<&- 4>&-` hands the protocol pipes back to the agent and closes the parking fds,
  * so the agent runs with stdin, stdout and stderr and nothing else. It comes FIRST, before the work,
  * so nothing between here and the agent can touch the wire either.
  *
- * `exec -- "$0" "$@"` rather than `exec "$0" "$@"`: the `--` is what makes a program whose name starts
- * with a dash impossible to mistake for an option, and all three of sh, bash and zsh accept it
- * (measured).
+ * `exec -- "$0" "$@"` only for a program whose name starts with a dash: bash and zsh would read it as
+ * an option without the `--`. Every other program gets a plain `exec "$0" "$@"`, because **dash's
+ * `exec` takes no `--`** — it looks the `--` up as the command and exits 127 (measured on a Debian
+ * host, where `/bin/sh` is dash: every agent start failed). dash needs no `--` either, its `exec` has
+ * no options to confuse.
  */
-const HOST_INNER_PRELUDE = 'exec 0<&3 1>&4 3<&- 4>&-\nexec -- "$0" "$@"';
+const HOST_INNER_PRELUDE = `exec 0<&3 1>&4 3<&- 4>&-\n${RC_PATH_AGAIN}\ncase "$0" in -*) exec -- "$0" "$@" ;; esac\nexec "$0" "$@"`;
 
 /** Run the program. */
 const HOST_EXEC = HOST_INNER_PRELUDE;
@@ -193,7 +204,7 @@ const HOST_EXEC = HOST_INNER_PRELUDE;
  * sandbox's and is the only one that can answer honestly. The `--` matches the `exec` above; without
  * it a program called `-x` would be read as an option to `command`.
  */
-const HOST_PROBE = 'exec 0<&3 1>&4 3<&- 4>&-\ncommand -v -- "$0"';
+const HOST_PROBE = `exec 0<&3 1>&4 3<&- 4>&-\n${RC_PATH_AGAIN}\ncommand -v -- "$0"`;
 
 /** `--env=K=V` tokens for `flatpak-spawn`. One argv entry each; no shell ever sees these. */
 /** The inner script of a host question about the directory: what `pwd` says in the host's login shell. */

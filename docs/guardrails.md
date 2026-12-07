@@ -13,7 +13,9 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   name is free, never merges two of them, and keeps using the old one — out loud — when the move
   fails. Every `LOTSMAN_*` knob also answers to its `KURIER_*` spelling (`envKnob`), new name wins,
   and a pinned path turns the move off.
-- There is **no `secret` tier, and adding one needs a reason.** lotsman stores no credential:
+- There is **no `secret` tier, and adding one needs a reason.** The one exception is a hosted speech
+  provider's API key, kept in the desktop keyring and never in a file ([ADR 0022](adr/0022-speaking-through-a-server.md)).
+  Otherwise lotsman stores no credential:
   `lotsman auth` runs the agent's own login. The agent keeps its credentials and lotsman never reads them
   back; a pasted API key (`lotsman login`, login dialog) is held in memory for one call, never written. Do not
   put a token in a session record, in a launcher `env`, or in any file here — there is no file here
@@ -52,6 +54,11 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
    rule** ([ADR 0013](adr/0013-permission-mode-per-chat.md)): only because the person chose it, only
    `allow_once` for read/search/fetch/think/edit/move, never an `*_always`, every answer visible in the
    transcript; execute, delete and unknown kinds are still asked. The mode is never in a session record.
+   **Subagents ([ADR 0016](adr/0016-agent-tasks-and-air-extensions.md)):** a request from a subagent's
+   child session is asked in the parent's chat, labelled with the subagent's name, also outside a turn
+   and never by Auto; one from a session the chat does not hold is answered `cancelled`. An AIR request
+   names only its call, so `AcpClient` completes it from the call's earlier updates before any gate sees
+   it: a person is never shown less of a call than a plain request shows.
 3. **`fs/read_text_file` and `fs/write_text_file` are answered `false`** in the capability
    announcement, and answered a refusal error if an agent asks anyway. The agent gets no file
    access through that channel at all. File access is a decision, not a default — these two may be
@@ -64,6 +71,12 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
    `_meta: {"opencode/child-session-updates": true}` and a `sessionCapabilities.fork` marker the v1
    schema does not define. Unknown `_meta` must never be an error — otherwise every agent with an
    extension lotsman doesn't know breaks.
+   **Note ([ADR 0016](adr/0016-agent-tasks-and-air-extensions.md)):** the chat window's AIR
+   advertisement in `initialize` is lotsman *writing* `_meta`, and the `async_task_*` and `subagent_*`
+   kinds are narrowed by their top-level fields; neither reads the agent's `_meta`.
+   **Amendment ([ADR 0017](adr/0017-usage-indicator.md)):** the usage indicator reads exactly one key of
+   the agent's `_meta`, `_claude/rateLimit`, for display only. Every field is narrowed on its own; a
+   missing, malformed or unknown value is skipped, never an error, and no other key is read.
 
 Plus two more that are in the code, not just the plan: **no central capability registry** (not
 even in gjsify — it would be exactly the gate beifahrer forbids, one level up and worse because it

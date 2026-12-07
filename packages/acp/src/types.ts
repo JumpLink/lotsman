@@ -608,16 +608,31 @@ export interface SessionInfoUpdate extends Extensible {
   title?: string | null;
 }
 
+/** Cumulative session cost; the schema's `Cost`. */
 export interface Cost extends Extensible {
   amount: number;
-  currency?: string;
+  /** ISO 4217 code. Required by the schema; a consumer still reads it defensively. */
+  currency: string;
 }
 
+/**
+ * The context window and the session's cost, as the v1 schema defines `UsageUpdate`.
+ *
+ * **`used` and `size` only, no per-turn token counts.** An earlier draft of the protocol had
+ * `inputTokens`/`outputTokens`/`cacheReadTokens`/`cacheWriteTokens` here; the schema dropped them and
+ * neither agent lotsman runs sends them (claude-agent-acp 0.114, opencode 2.4 — measured), so the type
+ * no longer offers them to read. Both fields are required by the schema; `core/usage-state.ts` still
+ * checks them at runtime, because a type is not a guarantee about bytes off a pipe.
+ *
+ * A Claude rate limit rides in `_meta["_claude/rateLimit"]`; read only by `core/usage-state.ts`
+ * (ADR 0017).
+ */
 export interface UsageUpdate extends Extensible {
-  inputTokens?: number;
-  outputTokens?: number;
-  cacheReadTokens?: number;
-  cacheWriteTokens?: number;
+  /** Tokens currently in context. */
+  used: number;
+  /** Total context window size in tokens. */
+  size: number;
+  /** Cumulative session cost; optional. */
   cost?: Cost | null;
 }
 

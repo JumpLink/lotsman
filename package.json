@@ -20,6 +20,8 @@
     "format:check": "oxfmt --check .",
     "build": "gjsify workspace lotsman-cli build",
     "start": "gjsify workspace lotsman-cli start",
+    "build:app:dev": "gjsify workspace lotsman-cli build:app:dev",
+    "ship:dev": "gjsify workspace lotsman-cli ship:dev",
     "test": "gjsify workspace lotsman-cli test",
     "packaging:validate": "desktop-file-validate data/eu.jumplink.Lotsman.desktop && appstreamcli validate --no-net --explain data/eu.jumplink.Lotsman.metainfo.xml && node scripts/check-metainfo.mjs",
     "packaging:install": "sh scripts/install-packaging.sh"

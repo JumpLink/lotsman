@@ -25,3 +25,12 @@ parts stays **Accepted** and names the record and the parts.
 | [0011](0011-language-first-commands-as-shortcuts.md) | Language first, commands as shortcuts | Accepted |
 | [0012](0012-wake-word-and-hands-free-turns.md) | Wake word and hands-free turns | Proposed |
 | [0013](0013-permission-mode-per-chat.md) | A permission mode per chat | Accepted |
+| [0014](0014-agent-control-of-lotsman.md) | Agent control of Lotsman | Proposed |
+| [0015](0015-parallel-conversations.md) | Parallel conversations | Proposed |
+| [0016](0016-agent-tasks-and-air-extensions.md) | Agent tasks and the AIR extensions | Accepted |
+| [0017](0017-usage-indicator.md) | The usage indicator | Proposed |
+| [0018](0018-agent-slash-commands.md) | Agent slash commands in the composer | Proposed |
+| [0019](0019-session-rename-is-local.md) | Renaming a session is local, and the person's name wins | Proposed |
+| [0020](0020-context-limit.md) | A context limit per agent | Proposed |
+| [0021](0021-the-main-session.md) | The main session | Proposed |
+| [0022](0022-speaking-through-a-server.md) | Speaking through a server | Proposed |

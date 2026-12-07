@@ -54,7 +54,7 @@ body** — the label rule itself, and why the names sit there rather than on a b
 `LOTSMAN_STANDIN_READS=1` sends two concurrent `Read File` permission requests for a path outside the
 working directory (completed and failed updates follow) and then one `fs/read_text_file`, which lotsman
 refuses (guardrail 3): the shape of the phone report in [ADR 0013](adr/0013-permission-mode-per-chat.md).
-`LOTSMAN_APP_MENU=mode` opens the mode sheet. `LOTSMAN_STANDIN_READ_FILE=<path>` names the file for that `fs/read_text_file`: an existing file outside the folder becomes a card, anything else is refused.
+`LOTSMAN_APP_MENU=mode` opens the mode sheet; on a narrow window every page opens inside the one settings sheet. `LOTSMAN_STANDIN_READ_FILE=<path>` names the file for that `fs/read_text_file`: an existing file outside the folder becomes a card, anything else is refused.
 
 Three knobs reach the shapes around this, and **all three are off unless set** (same rule as every other
 hook here):
@@ -168,6 +168,10 @@ LOTSMAN_STANDIN_PROMPT_AUTH=1
 LOTSMAN_STANDIN_USAGE=1
 ```
 
+`LOTSMAN_STANDIN_RICH=1` also sends Claude-shaped usage: context updates, a 5-hour limit in
+`_meta["_claude/rateLimit"]` and a cost, which fill the usage line above the composer
+([ADR 0017](adr/0017-usage-indicator.md)).
+
 ### `LOTSMAN_STANDIN_PROMPT_AUTH=1` — the same error code, a different kind
 
 **The one knob that is not a trap but a misreport.** Measured 2026-10-02 against `opencode acp` 2.0.19
@@ -273,6 +277,9 @@ A real engine here would talk out loud on the machine running the suite. What th
 `frontends/gui/speech-hook.ts`, with `app/tests/unit/gui/speech-hook.test.ts` holding the off case —
 the flag unset must build **no engine at all**, because an engine that merely exists and says nothing
 would show the toggle in a window that cannot speak.
+
+`LOTSMAN_APP_SPEECH_VOICE=download` gives the stand-in a fake 67 MB voice download (first-use dialog and
+progress, nothing fetched); `=unavailable` shows the toggle insensitive with its reason.
 
 ```sh
 # a streamed answer, read sentence by sentence into the log — synthetic store, pinned cwd

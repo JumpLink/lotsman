@@ -150,6 +150,19 @@ export default async () => {
       expect(item?.kind === 'system' ? item.tone : null).toBe('error');
     });
 
+    await it('never merges two prompts, while streamed user chunks still join', async () => {
+      const prompt = (text: string): TranscriptEntry => ({ ...entry('user', text), prompt: true });
+      expect(
+        shape(toTranscriptItems([prompt('Außerdem'), prompt('Lotsman restarted, version v1.')])),
+      ).toStrictEqual([
+        ['user', 'Außerdem'],
+        ['user', 'Lotsman restarted, version v1.'],
+      ]);
+      expect(shape(toTranscriptItems([prompt('why '), entry('user', 'is this slow?')]))).toStrictEqual([
+        ['user', 'why is this slow?'],
+      ]);
+    });
+
     await it('merges thoughts into one disclosure, and counts the chunks in its line', async () => {
       // The count is why the summary is not the word "Thought" every time: a person opening "Thought"
       // twice in a row cannot tell whether they are looking at two thoughts or one.

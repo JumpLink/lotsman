@@ -31,7 +31,9 @@ lotsman agents
   packages named in the package's `Depends`.
 - `gjsify ship` prints a warning when the declared minimum GJS is newer than Debian stable ships. Read
   it before you lower the bound: a lower bound installs fine and fails at start-up on an old GJS.
-- Speech recognition (sherpa) has no arm64 build yet, so the arm64 package ships without it.
+- Speech recognition and reading aloud have arm64 builds: `@gjsify/sherpa-native-linux-arm64` and the
+  `@gjsify/sherpa-tts-linux-arm64` helper. A checkout run (`gjsify install`, then the app) speaks on a
+  OnePlus 6T; whether `gjsify ship` puts the helper into the `.deb` is not verified yet.
 
 ## Install an agent
 
@@ -49,3 +51,10 @@ Lotsman starts a coding agent as a subprocess. Install one:
 
 Sign in with the agent's own flow (`opencode auth login`, or `claude` and its sign-in prompt). Lotsman
 never asks for or stores the credentials; the agent keeps them in its own config directory.
+
+## Run a development build next to the installed app
+
+`gjsify ship --profile development` (or `build:app:dev` in `app/`) makes "Lotsman (Dev)" with the id
+`eu.jumplink.Lotsman.Devel`, so it starts beside the installed Lotsman instead of raising its window,
+and keeps its data in `lotsman-devel`. Copy only `~/.config/lotsman/settings.json` into
+`~/.config/lotsman-devel/` to start with the same agent. See [packaging](packaging.md#the-development-profile-lotsman-dev).

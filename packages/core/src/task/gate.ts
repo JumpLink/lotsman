@@ -22,6 +22,7 @@ import { createHash } from 'node:crypto';
 import { rejectOnce, type PermissionGate } from '@lotsman/acp';
 import type { PermissionOption, RequestPermissionRequest } from '@lotsman/acp';
 
+import { changesText, permissionView } from '../permission.ts';
 import type { ReleasedArea, RightsLevel } from './task.ts';
 import type { QuestionAction } from '../questions/question.ts';
 
@@ -101,6 +102,9 @@ export function describeCall(request: RequestPermissionRequest): string {
   }
   if (call.rawInput !== undefined && call.rawInput !== null)
     lines.push(`input: ${stableJson(call.rawInput)}`);
+  // The change a raw input without the file text does not show (ADR 0016), as the dialog shows it.
+  const changes = changesText(permissionView(request));
+  if (changes !== null) lines.push(changes);
   return lines.join('\n');
 }
 
