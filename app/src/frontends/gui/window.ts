@@ -1321,7 +1321,8 @@ export class MainWindow extends Adw.ApplicationWindow {
     console.log('lotsman: LOTSMAN_APP_PREFERENCES — opening the dialog through app.preferences');
     app.activate_action('preferences', null);
     // `LOTSMAN_APP_SESSION_INFO_SERVER` implies the one page its server lives on, when no page was named.
-    const page = hooks.preferencesPage ?? (hooks.sessionInfoServer !== undefined ? 'session-info' : undefined);
+    const page =
+      hooks.preferencesPage ?? (hooks.sessionInfoServer !== undefined ? 'session-info' : undefined);
     if (page !== undefined) {
       const shown = dialog.showPage(page);
       console.log(`lotsman: LOTSMAN_APP_PREFERENCES_PAGE — ${shown ? `showing ${page}` : `no page ${page}`}`);

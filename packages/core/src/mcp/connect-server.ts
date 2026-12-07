@@ -15,7 +15,13 @@ import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 
 import type { HttpHeader, McpServer } from '@lotsman/acp';
 
-import { connectMcp, wrapClient, DEFAULT_CONNECT_TIMEOUT_MS, type ConnectOptions, type McpTools } from '../messenger/mcp-client.ts';
+import {
+  connectMcp,
+  wrapClient,
+  DEFAULT_CONNECT_TIMEOUT_MS,
+  type ConnectOptions,
+  type McpTools,
+} from '../messenger/mcp-client.ts';
 
 const CLIENT_NAME = 'lotsman';
 const CLIENT_VERSION = '0.3.0';
@@ -27,7 +33,10 @@ function headersOf(headers: readonly HttpHeader[]): Record<string, string> {
 }
 
 /** An http/sse server answered, but not as an MCP one. The transport is torn down before this throws. */
-async function connectRemote(server: McpServer & { type: 'http' | 'sse' }, options: ConnectOptions): Promise<McpTools> {
+async function connectRemote(
+  server: McpServer & { type: 'http' | 'sse' },
+  options: ConnectOptions,
+): Promise<McpTools> {
   const url = new URL(server.url);
   const requestInit: RequestInit = { headers: headersOf(server.headers) };
   const transport: Transport =

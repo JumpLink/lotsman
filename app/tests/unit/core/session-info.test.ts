@@ -4,16 +4,14 @@
  */
 import { describe, expect, it } from '@gjsify/unit';
 
-import {
-  connectMcpServer,
-  describeSessionServers,
-  type McpServer,
-  type McpTools,
-} from '@lotsman/core';
+import { connectMcpServer, describeSessionServers, type McpServer, type McpTools } from '@lotsman/core';
 
 import { withFakeMcp, type FakeMcp } from '../../support/fake-mcp.ts';
 
-function fakeTools(tools: readonly { name: string; inputs: readonly string[] }[]): { tools: McpTools; closed: boolean[] } {
+function fakeTools(tools: readonly { name: string; inputs: readonly string[] }[]): {
+  tools: McpTools;
+  closed: boolean[];
+} {
   const closed: boolean[] = [];
   const toolsClient: McpTools = {
     closed: Promise.resolve(),

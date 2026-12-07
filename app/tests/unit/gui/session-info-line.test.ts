@@ -10,13 +10,28 @@ export default async () => {
   await describe('sessionInfoRow', async () => {
     await it('shows a loading row while that server has no answer yet', async () => {
       const row = sessionInfoRow('curlew', null);
-      expect(row).toStrictEqual({ title: 'curlew', subtitle: 'Connecting…', tone: 'loading', tappable: false });
+      expect(row).toStrictEqual({
+        title: 'curlew',
+        subtitle: 'Connecting…',
+        tone: 'loading',
+        tappable: false,
+      });
     });
 
     await it('shows the error, untappable, when the server could not be reached', async () => {
-      const result: McpServerTools = { server: 'curlew', state: 'error', tools: [], error: 'connection refused' };
+      const result: McpServerTools = {
+        server: 'curlew',
+        state: 'error',
+        tools: [],
+        error: 'connection refused',
+      };
       const row = sessionInfoRow('curlew', result);
-      expect(row).toStrictEqual({ title: 'curlew', subtitle: 'connection refused', tone: 'error', tappable: false });
+      expect(row).toStrictEqual({
+        title: 'curlew',
+        subtitle: 'connection refused',
+        tone: 'error',
+        tappable: false,
+      });
     });
 
     await it('falls back to an empty subtitle when the server failed without a message', async () => {
@@ -31,7 +46,12 @@ export default async () => {
     });
 
     await it('counts the tools, singular and plural, and is tappable once there is at least one', async () => {
-      const one: McpServerTools = { server: 'curlew', state: 'ok', tools: [{ name: 'send', inputs: [] }], error: null };
+      const one: McpServerTools = {
+        server: 'curlew',
+        state: 'ok',
+        tools: [{ name: 'send', inputs: [] }],
+        error: null,
+      };
       expect(sessionInfoRow('curlew', one)).toStrictEqual({
         title: 'curlew',
         subtitle: '1 tool',
