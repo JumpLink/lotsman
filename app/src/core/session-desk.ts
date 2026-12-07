@@ -370,7 +370,7 @@ export class SessionDesk {
   /** Why one more child may not run now, or `null`. Said so a main session can say it aloud. */
   #roomFor(): string | null {
     if (this.#running() >= this.#limits.maxChildren)
-      return `Refused: ${this.#limits.maxChildren} sessions already run, which is the limit. Wait until one is done, or stop one.`;
+      return `Refused: the limit of ${this.#limits.maxChildren} running sessions is reached. Wait until one is done, or stop one.`;
     const free = this.#host.memAvailableKiB();
     if (free === null) return 'Refused: the free memory cannot be read, so no session is started.';
     if (free < MIN_MEM_AVAILABLE_KIB)
