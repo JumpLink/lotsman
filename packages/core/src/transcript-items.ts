@@ -307,6 +307,26 @@ export class TranscriptProjection {
   }
 }
 
+/** How far a call has got. A status not listed here is an agent's own and is taken as it comes. */
+const STATUS_RANK: Readonly<Record<string, number>> = { pending: 0, in_progress: 1, completed: 2, failed: 2 };
+
+/**
+ * The newer status, unless it would move the call backwards. ACP does not order a call's updates
+ * for us: claude-agent-acp sends a progress beat (`in_progress`) for a held call id after the
+ * call's result, so a `run_in_background` command finished, then read "running" or "pending"
+ * again for good. A finished call cannot start again, so a final status is only replaced by
+ * another final one (a `failed` correcting a `completed`), and a running one never falls back
+ * to `pending`.
+ */
+function foldStatus(before: string | undefined, next: string | undefined): string | undefined {
+  if (next === undefined) return before;
+  if (before === undefined) return next;
+  const from = STATUS_RANK[before];
+  const to = STATUS_RANK[next];
+  if (from !== undefined && to !== undefined && to < from) return before;
+  return next;
+}
+
 /**
  * Whether a system line is drawn somewhere other than the transcript, and so is not a row here.
  *
@@ -343,10 +363,12 @@ function foldCall(calls: Map<string, ToolCallView>, entry: TranscriptEntry): Too
     toolCallId: entry.toolCallId ?? null,
     mcp: before?.mcp ?? [],
   };
-  for (const field of ['kind', 'title', 'status'] as const) {
+  for (const field of ['kind', 'title'] as const) {
     const value = record[field] ?? before?.[field];
     if (value !== undefined) next[field] = value;
   }
+  const status = foldStatus(before?.status, record.status);
+  if (status !== undefined) next.status = status;
   // A newer input and a newer "omitted" each replace the other: they are two answers to the same
   // question, and keeping both would claim an input the agent later said was too large, or the
   // reverse.

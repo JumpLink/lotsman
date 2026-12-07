@@ -43,6 +43,13 @@ and also records changes that are not a release of their own.
   both lines.
 - Bumped gjsify to 0.64.65.
 
+### Fixed
+
+- A finished tool call no longer goes back to "Pending" or "Running". Claude Code can send a progress
+  update for a background command after its result, and the row took that newer status. A call's
+  status now only moves forward (pending, running, done or failed); a failure can still replace a
+  "done".
+
 ## 0.7.0 — 2026-11-21
 
 ### Added

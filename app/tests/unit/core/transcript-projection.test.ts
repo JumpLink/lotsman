@@ -84,6 +84,16 @@ export default async () => {
       expect(first?.kind === 'tool' ? first.call?.status : null).toBe('completed');
     });
 
+    await it('a progress beat after the result leaves the row done', async () => {
+      const projection = new TranscriptProjection();
+      projection.push([tool('c1', 'Terminal', 'pending'), tool('c1', 'Terminal', 'completed')]);
+      projection.push([
+        line('tool', 'beat', { toolCallId: 'c1', sessionId: 's1', tool: { status: 'in_progress' } }),
+      ]);
+      const first = projection.items[0];
+      expect(first?.kind === 'tool' ? first.call?.status : null).toBe('completed');
+    });
+
     await it('a blank, usage or title line changes nothing', async () => {
       const projection = new TranscriptProjection();
       projection.push([line('agent', 'a')]);

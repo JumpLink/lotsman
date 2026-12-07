@@ -393,6 +393,62 @@ export default async () => {
       });
     });
 
+    const statusOf = (lines: TranscriptEntry[]) => {
+      const items = toTranscriptItems(lines);
+      expect(items.length).toBe(1);
+      const row = items[0];
+      return row?.kind === 'tool' ? row.call?.status : null;
+    };
+
+    await it('a background command ends done: pending, refinements without a status, then completed', async () => {
+      expect(
+        statusOf([
+          line('Terminal — pending', { kind: 'execute', title: 'Terminal', status: 'pending', rawInput: {} }),
+          line('— refined', { title: 'sleep 1' }),
+          line('— refined', { title: 'sleep 1', rawInput: { command: 'sleep 1', run_in_background: true } }),
+          line('— completed', { status: 'completed' }),
+        ]),
+      ).toBe('completed');
+    });
+
+    await it('a late pending or in_progress after the result does not reopen a finished call', async () => {
+      const start = line('Terminal — pending', { kind: 'execute', title: 'Terminal', status: 'pending' });
+      // A progress beat for a held call id can arrive after its result; so can a repeated tool_call.
+      expect(
+        statusOf([
+          start,
+          line('— completed', { status: 'completed' }),
+          line('— beat', { status: 'in_progress' }),
+        ]),
+      ).toBe('completed');
+      expect(
+        statusOf([
+          start,
+          line('— completed', { status: 'completed' }),
+          line('— again', { status: 'pending' }),
+        ]),
+      ).toBe('completed');
+      expect(
+        statusOf([start, line('— failed', { status: 'failed' }), line('— beat', { status: 'in_progress' })]),
+      ).toBe('failed');
+    });
+
+    await it('a running call does not fall back to pending, and a final status may still correct a final one', async () => {
+      expect(
+        statusOf([
+          line('Terminal — running', { kind: 'execute', title: 'Terminal', status: 'in_progress' }),
+          line('— late tool_call', { status: 'pending' }),
+        ]),
+      ).toBe('in_progress');
+      expect(
+        statusOf([
+          line('Terminal — pending', { kind: 'execute', title: 'Terminal', status: 'pending' }),
+          line('— completed', { status: 'completed' }),
+          line('— failed', { status: 'failed' }),
+        ]),
+      ).toBe('failed');
+    });
+
     await it('lets a later "omitted" replace an earlier input', async () => {
       const items = toTranscriptItems([
         line('write — pending', { title: 'write', rawInput: { a: 1 } }),
