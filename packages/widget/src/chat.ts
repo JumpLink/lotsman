@@ -1134,7 +1134,8 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /**
-   * Lines that just arrived. Drawn as they come, with no batching and no timer.
+   * Lines that just arrived. Handed to the view as they come; it folds them at once and redraws a
+   * streaming bubble on its own throttle (`TranscriptView.appendEntries`).
    *
    * **Appended, never re-projected from the store.** Re-reading the file per chunk would mean a JSON
    * parse and a full rebuild of a thirty-session file for every token, and it would draw the *stored*
