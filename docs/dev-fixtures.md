@@ -168,6 +168,10 @@ LOTSMAN_STANDIN_PROMPT_AUTH=1
 LOTSMAN_STANDIN_USAGE=1
 ```
 
+`LOTSMAN_STANDIN_RICH=1` also sends Claude-shaped usage: context updates, a 5-hour limit in
+`_meta["_claude/rateLimit"]` and a cost, which fill the usage line above the composer
+([ADR 0017](adr/0017-usage-indicator.md)).
+
 ### `LOTSMAN_STANDIN_PROMPT_AUTH=1` — the same error code, a different kind
 
 **The one knob that is not a trap but a misreport.** Measured 2026-10-02 against `opencode acp` 2.0.19

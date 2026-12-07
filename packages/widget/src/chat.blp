@@ -179,6 +179,16 @@ template $LotsmanChat: Adw.Bin {
         }
       }
 
+      // The usage line: context still free, the nearest limit, the cost (`usage-indicator.ts`,
+      // ADR 0017). Above the composer, where the next message's room is the question; hidden until
+      // the agent reports anything.
+      Adw.Clamp {
+        maximum-size: 720;
+        tightening-threshold: 720;
+
+        Adw.Bin usageHost {}
+      }
+
       Adw.Bin composerHost {}
 
       // Where a new chat will run — one dim line, only while a new chat is waiting. `use-markup:

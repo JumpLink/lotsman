@@ -18,6 +18,7 @@ import {
   type AgentCommand,
   type AgentSnapshot,
   type AgentTasksView,
+  type UsageView,
   type ConfigRowView,
   type McpServer,
   type ModelPolicy,
@@ -61,6 +62,7 @@ interface Harness {
   readonly configViews: ConfigRowView[];
   /** Every task view handed to the surface, in order. */
   readonly taskViews: AgentTasksView[];
+  readonly usageViews: UsageView[];
   /** True once `onSpawn`'s closer has been called — the "nothing unowned" assertion. */
   spawnCloserUsed(): boolean;
   /** Let a `slowClose` close finish. */
@@ -135,6 +137,7 @@ function harness(options: HarnessOptions = {}): Harness {
   const notices: string[] = [];
   const configViews: ConfigRowView[] = [];
   const taskViews: AgentTasksView[] = [];
+  const usageViews: UsageView[] = [];
   const created: SessionRecord[] = [];
   const conversations: SessionRecord[] = [];
   const opened: AgentCommand[] = [];
@@ -161,6 +164,7 @@ function harness(options: HarnessOptions = {}): Harness {
       // only way to see *when* it was handed something rather than only what it holds now.
       onConfig: (view) => configViews.push(view),
       onTasks: (view) => taskViews.push(view),
+      onUsage: (view) => usageViews.push(view),
       onConversation: (record) => conversations.push(record),
       // Spread so an absent hook stays absent: `onPermission: undefined` would be a hook that exists
       // and cannot ask, which is not the same thing the CLI has.
@@ -229,6 +233,7 @@ function harness(options: HarnessOptions = {}): Harness {
     finishClose: () => finishClose(),
     configViews,
     taskViews,
+    usageViews,
     spawnCloserUsed: () => spawnCloserUsed,
     flush: async () => {
       // The fixture's turn runs on the microtask queue, so a fixed number of ticks is what "the turn has
@@ -2367,6 +2372,40 @@ export default async () => {
       const h = harness({ configCache, bind: false });
       h.session.startConversation(NEW_CWD);
       expect(h.session.configRow.visible).toBe(false);
+    });
+  });
+
+  await describe('agent-session — usage indicator (ADR 0017)', async () => {
+    const limit = {
+      sessionUpdate: 'usage_update',
+      used: 80_000,
+      size: 200_000,
+      _meta: {
+        '_claude/rateLimit': { status: 'allowed_warning', rateLimitType: 'five_hour', utilization: 0.85 },
+      },
+    };
+
+    await it('shows context and a limit reported after the turn, and keeps the limit across a switch', async () => {
+      const h = harness();
+      await h.session.prompt('hello');
+      expect(h.session.usage.visible).toBe(false);
+      h.agent.pushUpdate(SESSION.id, limit);
+      await h.flush();
+      expect(h.usageViews.at(-1)?.context).toBe('60 % free');
+      expect(h.usageViews.at(-1)?.limitSeverity).toBe('warning');
+      // A limit is the account's: another conversation on the same agent still shows it, without the
+      // first one's context.
+      h.session.bind({ id: 'ses_fixture_other', cwd: '/fixture' });
+      expect(h.usageViews.at(-1)?.context).toBe(null);
+      expect(h.usageViews.at(-1)?.limit).toBe('5 h: 85 %');
+    });
+
+    await it("ignores another session's usage", async () => {
+      const h = harness();
+      await h.session.prompt('hello');
+      h.agent.pushUpdate('ses_fixture_other', limit);
+      await h.flush();
+      expect(h.session.usage.visible).toBe(false);
     });
   });
 

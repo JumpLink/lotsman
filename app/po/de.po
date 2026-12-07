@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-06 21:09+0100\n"
+"POT-Creation-Date: 2026-12-07 05:49+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -700,23 +700,23 @@ msgstr "  {mark} {content}"
 msgid "  mode: {currentModeId}"
 msgstr "  Modus: {currentModeId}"
 
-#: app/src/frontends/cli/output.ts:89
+#: app/src/frontends/cli/output.ts:91
 msgid "  id       {id}"
 msgstr "  ID       {id}"
 
-#: app/src/frontends/cli/output.ts:90
+#: app/src/frontends/cli/output.ts:92
 msgid "  agent    {agent}"
 msgstr "  Agent    {agent}"
 
-#: app/src/frontends/cli/output.ts:91
+#: app/src/frontends/cli/output.ts:93
 msgid "  cwd      {cwd}"
 msgstr "  Ordner   {cwd}"
 
-#: app/src/frontends/cli/output.ts:93
+#: app/src/frontends/cli/output.ts:95
 msgid "  updated  {updatedAt}"
 msgstr "  Geändert {updatedAt}"
 
-#: app/src/frontends/cli/output.ts:94
+#: app/src/frontends/cli/output.ts:96
 msgid "  reattach {reattach}"
 msgstr "  Anbindung {reattach}"
 

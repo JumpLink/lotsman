@@ -566,6 +566,26 @@ export {
   type UserItem,
 } from './transcript-items.ts';
 export { describeUsage, formatCost, formatUsageNumber, USAGE_PREFIX } from './usage.ts';
+export {
+  CLAUDE_RATE_LIMIT_KEY,
+  CONTEXT_FREE_WARNING,
+  foldUsage,
+  LIMIT_WARNING_UTILIZATION,
+  NO_USAGE,
+  NO_USAGE_VIEW,
+  resetPhrase,
+  shortCost,
+  shortTokens,
+  usageView,
+  withLimits,
+  type LimitStatus,
+  type UsageLimit,
+  type UsageOverage,
+  type UsageRow,
+  type UsageSeverity,
+  type UsageState,
+  type UsageView,
+} from './usage-state.ts';
 export { escapeMarkup, markdownToPango } from './markdown.ts';
 export {
   followLanded,

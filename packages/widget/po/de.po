@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-06 22:01+0100\n"
+"POT-Creation-Date: 2026-12-07 05:58+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -795,6 +795,129 @@ msgid_plural "{n} thoughts"
 msgstr[0] "Gedanke"
 msgstr[1] "{n} Gedanken"
 
+#: packages/core/src/usage-state.ts:275
+msgid "5 h"
+msgstr "5 Std."
+
+#: packages/core/src/usage-state.ts:277
+msgid "7 d"
+msgstr "7 T"
+
+#: packages/core/src/usage-state.ts:279
+msgid "7 d Opus"
+msgstr "7 T Opus"
+
+#: packages/core/src/usage-state.ts:281
+msgid "7 d Sonnet"
+msgstr "7 T Sonnet"
+
+#: packages/core/src/usage-state.ts:283
+msgid "7 d incl. extra"
+msgstr "7 T inkl. Extra"
+
+#: packages/core/src/usage-state.ts:285 packages/core/src/usage-state.ts:305
+#: packages/core/src/usage-state.ts:418
+msgid "Extra usage"
+msgstr "Zusatznutzung"
+
+#: packages/core/src/usage-state.ts:295
+msgid "5-hour limit"
+msgstr "5-Stunden-Limit"
+
+#: packages/core/src/usage-state.ts:297
+msgid "Weekly limit"
+msgstr "Wochenlimit"
+
+#: packages/core/src/usage-state.ts:299
+msgid "Weekly limit, Opus"
+msgstr "Wochenlimit, Opus"
+
+#: packages/core/src/usage-state.ts:301
+msgid "Weekly limit, Sonnet"
+msgstr "Wochenlimit, Sonnet"
+
+#: packages/core/src/usage-state.ts:303
+msgid "Weekly limit incl. extra usage"
+msgstr "Wochenlimit inkl. Zusatznutzung"
+
+#: packages/core/src/usage-state.ts:322
+msgid "resets {time}"
+msgstr "frei ab {time}"
+
+#: packages/core/src/usage-state.ts:324
+msgid "resets in {n} day"
+msgid_plural "resets in {n} days"
+msgstr[0] "frei in {n} Tag"
+msgstr[1] "frei in {n} Tagen"
+
+#: packages/core/src/usage-state.ts:344
+msgid "out of credits"
+msgstr "kein Guthaben"
+
+#: packages/core/src/usage-state.ts:345
+msgid "not available"
+msgstr "nicht verfügbar"
+
+#: packages/core/src/usage-state.ts:368
+msgid "{percent} % free"
+msgstr "{percent} % frei"
+
+#: packages/core/src/usage-state.ts:372
+msgid "Context"
+msgstr "Kontext"
+
+#: packages/core/src/usage-state.ts:373
+msgid "{free} of {size} free"
+msgstr "{free} von {size} frei"
+
+#: packages/core/src/usage-state.ts:374
+msgid "{used} tokens in use"
+msgstr "{used} Tokens belegt"
+
+#: packages/core/src/usage-state.ts:390 packages/core/src/usage-state.ts:443
+msgid "reached"
+msgstr "erreicht"
+
+#: packages/core/src/usage-state.ts:391
+msgid "no figure"
+msgstr "kein Wert"
+
+#: packages/core/src/usage-state.ts:392
+msgid "{percent} % used"
+msgstr "{percent} % verbraucht"
+
+#: packages/core/src/usage-state.ts:423
+msgid "in use"
+msgstr "in Gebrauch"
+
+#: packages/core/src/usage-state.ts:424
+msgid "available"
+msgstr "verfügbar"
+
+#: packages/core/src/usage-state.ts:445
+msgid "{percent} %"
+msgstr "{percent} %"
+
+#: packages/core/src/usage-state.ts:446
+msgid "{limit}: {share}"
+msgstr "{limit}: {share}"
+
+#: packages/core/src/usage-state.ts:450
+msgid "{limit}, {reset}"
+msgstr "{limit}, {reset}"
+
+#: packages/core/src/usage-state.ts:460
+msgid "Limit reached"
+msgstr "Limit erreicht"
+
+#: packages/core/src/usage-state.ts:466
+msgid "Session cost"
+msgstr "Sitzungskosten"
+
+#: packages/core/src/usage-state.ts:475
+msgid "context {free}"
+msgstr "Kontext {free}"
+
 #: packages/core/src/voice-setup.ts:46
 msgid "Download the voice?"
 msgstr "Stimme herunterladen?"
@@ -867,47 +990,47 @@ msgstr "Schließen"
 msgid "Dismiss warning"
 msgstr "Warnung schließen"
 
-#: packages/widget/src/chat.blp:220
+#: packages/widget/src/chat.blp:230
 msgid "Choose folder"
 msgstr "Ordner wählen"
 
-#: packages/widget/src/chat.blp:225
+#: packages/widget/src/chat.blp:235
 msgid "Choose the working folder for this chat"
 msgstr "Arbeitsordner für diesen Chat wählen"
 
-#: packages/widget/src/chat.blp:246
+#: packages/widget/src/chat.blp:256
 msgid "Agent"
 msgstr "Agent"
 
-#: packages/widget/src/chat.ts:869 packages/widget/src/chat.ts:891
+#: packages/widget/src/chat.ts:876 packages/widget/src/chat.ts:898
 msgid "Working in {path}"
 msgstr "Arbeitet in {path}"
 
-#: packages/widget/src/chat.ts:878
+#: packages/widget/src/chat.ts:885
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:910
+#: packages/widget/src/chat.ts:917
 msgid "Agent for this chat"
 msgstr "Agent für diesen Chat"
 
-#: packages/widget/src/chat.ts:1299
+#: packages/widget/src/chat.ts:1306
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1485
+#: packages/widget/src/chat.ts:1492
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:1574
+#: packages/widget/src/chat.ts:1581
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
 "Stimme."
 
-#: packages/widget/src/chat.ts:1632
+#: packages/widget/src/chat.ts:1639
 msgid "Tap to start a conversation."
 msgstr "Tippen, um ein Gespräch zu beginnen."
 
@@ -1349,6 +1472,15 @@ msgstr "Wartet auf Freigabe"
 #: packages/widget/src/transcript-view.ts:874
 msgid "Tool call"
 msgstr "Werkzeugaufruf"
+
+#: packages/widget/src/usage-indicator.ts:134
+msgid "Usage: {description}"
+msgstr "Verbrauch: {description}"
+
+#: packages/widget/src/usage-indicator.ts:161
+#: packages/widget/src/usage-indicator.ts:163
+msgid "Usage"
+msgstr "Verbrauch"
 
 #~ msgid "Waiting for the answer. I listen again after it."
 #~ msgstr "Warte auf die Antwort. Danach höre ich wieder zu."

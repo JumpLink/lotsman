@@ -129,6 +129,14 @@ import {
 import { openAgent, runTurn, withAuthHint, type AgentHandle, type OpenAgentOptions } from './run.ts';
 import { fitsInputCap, isJsonValue, toTranscript } from './transcript.ts';
 import {
+  foldUsage,
+  NO_USAGE,
+  usageView,
+  withLimits,
+  type UsageState,
+  type UsageView,
+} from './usage-state.ts';
+import {
   agentExitedEntry,
   agentStatus,
   isEchoOf,
@@ -222,6 +230,12 @@ export interface AgentSessionEvents {
    * ended, which is the case this exists for, so it cannot ride on the turn's snapshot.
    */
   onTasks?(view: AgentTasksView): void;
+  /**
+   * The usage indicator of the chat on screen changed: context left, rate limits, cost
+   * (`usage-state.ts`, ADR 0017). Its own clock: Claude reports a limit between turns, and context
+   * on every streamed message.
+   */
+  onUsage?(view: UsageView): void;
   /**
    * A new conversation got its session and its record (already persisted through `create`). The surface
    * lists it; the user's line it already drew stays where it is.
@@ -489,6 +503,13 @@ export class AgentSession {
    * (ADR 0016). A nested child maps to the same top-level parent. Live state, never persisted.
    */
   readonly #children = new Map<SessionId, { readonly parent: SessionId; readonly name: string }>();
+  /** Each session's context and cost as last reported. Live state, never persisted (ADR 0017). */
+  readonly #usage = new Map<SessionId, UsageState>();
+  /**
+   * The agent's rate limits, for the whole connection: a limit is the account's, not one
+   * conversation's, so it stays on screen across a switch to another session on the same agent.
+   */
+  #limits: UsageState = NO_USAGE;
   /**
    * The agent's own configuration answer, as last reported **for `#agentSession`**.
    *
@@ -617,6 +638,13 @@ export class AgentSession {
     return id === undefined ? NO_TASKS : agentTasksView(this.#tasks.get(id) ?? []);
   }
 
+  /** The usage indicator of the chat on screen; see `onUsage`. */
+  get usage(): UsageView {
+    const id = this.#session?.id;
+    const own = id === undefined ? NO_USAGE : (this.#usage.get(id) ?? NO_USAGE);
+    return usageView(withLimits(own, this.#limits), new Date(this.#now()));
+  }
+
   /**
    * Whether any work of this agent still runs, in any session it holds: a background job or a
    * subagent. A chat with running work is not retired (ADR 0015): ending its agent would end the work.
@@ -732,6 +760,7 @@ export class AgentSession {
     this.#emitConfig();
     this.#emitMcp();
     this.#emitTasks();
+    this.#emitUsage();
   }
 
   /**
@@ -768,6 +797,7 @@ export class AgentSession {
     this.#emitConfig();
     this.#emitMcp();
     this.#emitTasks();
+    this.#emitUsage();
   }
 
   /**
@@ -1296,6 +1326,7 @@ export class AgentSession {
     if (notification.sessionId === sessionId) {
       this.#takeConfigUpdate(notification.update);
       this.#foldCall(sessionId, notification.update);
+      this.#takeUsage(sessionId, notification.update);
     }
     const entries = toTranscript(notification, this.#now()).filter((entry) => {
       // Not ours: an update for another session is another conversation (opencode announces child
@@ -1460,6 +1491,24 @@ export class AgentSession {
 
   #emitTasks(): void {
     this.#events.onTasks?.(this.tasks);
+  }
+
+  /** Fold a `usage_update` of a held session; redraw only when something the view reads moved. */
+  #takeUsage(sessionId: SessionId, update: SessionUpdate): void {
+    if (update.sessionUpdate !== 'usage_update') return;
+    const before = this.#usage.get(sessionId) ?? NO_USAGE;
+    const after = foldUsage(before, update);
+    const limits = foldUsage(this.#limits, { _meta: update._meta ?? null });
+    const limitsMoved = limits !== this.#limits;
+    if (after === before && !limitsMoved) return;
+    this.#usage.set(sessionId, after);
+    this.#limits = limits;
+    // A limit is on every chat's screen; a session's own context only on its own.
+    if (limitsMoved || this.#session?.id === sessionId) this.#emitUsage();
+  }
+
+  #emitUsage(): void {
+    this.#events.onUsage?.(this.usage);
   }
 
   /** Persist, then hand the same lines to the surface. Persistence first: a crash keeps the work. */

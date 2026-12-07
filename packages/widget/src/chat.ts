@@ -116,6 +116,7 @@ import {
 import { Composer } from './composer.ts';
 import { installWidgetCss } from './css.ts';
 import { ConfigRow } from './config-row.ts';
+import { UsageIndicator } from './usage-indicator.ts';
 import { FailureDialog } from './failure-dialog.ts';
 import { LoginDialog } from './login-dialog.ts';
 import { VoiceDialogs } from './voice-dialogs.ts';
@@ -390,6 +391,8 @@ export class LotsmanChat extends Adw.Bin {
   declare readonly _noAgentHost: Adw.Bin;
   declare readonly _transcriptHost: Adw.Bin;
   declare readonly _composerHost: Adw.Bin;
+  /** The usage line above the composer; filled with `#usage.widget`. */
+  declare readonly _usageHost: Adw.Bin;
   /** One dim line under the composer naming the directory a new chat will run in. Hidden otherwise. */
   declare readonly _cwdCaption: Gtk.Label;
   declare readonly _folderButton: Gtk.Button;
@@ -443,6 +446,8 @@ export class LotsmanChat extends Adw.Bin {
    * re-renders when the agent answers about its options.
    */
   readonly #config: ConfigRow;
+  /** Context free, the nearest limit, the cost (ADR 0017). Its own clock again: `onUsage`. */
+  readonly #usage: UsageIndicator = new UsageIndicator(() => this.#agent.usage);
   /**
    * The approval dialog. One per widget, because one question is ever shown at a time —
    * `@lotsman/core`'s `permission.ts` queues the rest, and `PermissionDialog.show` replaces rather
@@ -627,6 +632,7 @@ export class LotsmanChat extends Adw.Bin {
           this.#composer?.setTasks(view);
           this.#hostActivity?.();
         },
+        onUsage: (view) => this.#usage.setView(view),
         onPermissionMode: (mode, chosen) => {
           this.#config.setPermissionMode(mode);
           if (chosen) options.onPermissionMode?.(mode);
@@ -767,6 +773,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#agent.confirmations.subscribe(() => this.#hostActivity?.());
     this._transcriptHost.child = this.#transcript.widget;
     this._composerHost.child = this.#composer.widget;
+    this._usageHost.child = this.#usage.widget;
     this._freeModelLabel.label = _(FREE_MODEL_WARNING);
     this._freeModelDismiss.connect('clicked', () => {
       this.#freeModelDismissed = this.#agent.snapshot.freeModel;
@@ -1893,6 +1900,7 @@ GObject.registerClass(
       'closedHost',
       'noAgentHost',
       'transcriptHost',
+      'usageHost',
       'composerHost',
       'cwdCaption',
       'folderButton',
