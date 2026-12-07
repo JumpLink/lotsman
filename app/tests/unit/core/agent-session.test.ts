@@ -11,6 +11,8 @@ import type { AgentSource, SessionRecord, TranscriptEntry } from '@lotsman/sessi
 
 import {
   AgentSession,
+  LimitMemory,
+  CommandMemory,
   OPENCODE_COMMAND,
   composerView,
   failureNotice,
@@ -18,11 +20,13 @@ import {
   type AgentCommand,
   type AgentSnapshot,
   type AgentTasksView,
+  type UsageView,
   type ConfigRowView,
   type McpServer,
   type ModelPolicy,
   type PermissionQuestion,
   type RecordedResolution,
+  type SlashCommand,
 } from '@lotsman/core';
 import {
   FixtureAgent,
@@ -61,6 +65,9 @@ interface Harness {
   readonly configViews: ConfigRowView[];
   /** Every task view handed to the surface, in order. */
   readonly taskViews: AgentTasksView[];
+  readonly usageViews: UsageView[];
+  /** Every command list handed to the surface, in order. */
+  readonly commandViews: (readonly SlashCommand[])[];
   /** True once `onSpawn`'s closer has been called — the "nothing unowned" assertion. */
   spawnCloserUsed(): boolean;
   /** Let a `slowClose` close finish. */
@@ -111,11 +118,15 @@ interface HarnessOptions extends FixtureAgentOptions {
   modelPolicy?: ModelPolicy;
   /** Where the agent's last-offered options are kept, to cover the new chat's cached row. */
   configCache?: ConfigCache;
+  /** The window's shared rate limits, for tests of two chats on one agent. */
+  limitMemory?: LimitMemory;
   permissionMode?: 'manual' | 'auto';
   /** Per-turn context sent in front of the prompt text. */
   turnContext?: () => string | null;
   /** The bound session's folder, for tests that need a real one. */
   cwd?: string;
+  /** The window's shared command memory, to cover a second chat on the same agent. */
+  commandMemory?: CommandMemory;
 }
 
 /**
@@ -135,6 +146,8 @@ function harness(options: HarnessOptions = {}): Harness {
   const notices: string[] = [];
   const configViews: ConfigRowView[] = [];
   const taskViews: AgentTasksView[] = [];
+  const usageViews: UsageView[] = [];
+  const commandViews: (readonly SlashCommand[])[] = [];
   const created: SessionRecord[] = [];
   const conversations: SessionRecord[] = [];
   const opened: AgentCommand[] = [];
@@ -161,6 +174,8 @@ function harness(options: HarnessOptions = {}): Harness {
       // only way to see *when* it was handed something rather than only what it holds now.
       onConfig: (view) => configViews.push(view),
       onTasks: (view) => taskViews.push(view),
+      onUsage: (view) => usageViews.push(view),
+      onCommands: (commands) => commandViews.push(commands),
       onConversation: (record) => conversations.push(record),
       // Spread so an absent hook stays absent: `onPermission: undefined` would be a hook that exists
       // and cannot ask, which is not the same thing the CLI has.
@@ -182,6 +197,8 @@ function harness(options: HarnessOptions = {}): Harness {
     // the same thing to the controller, and only one of them is what a host that set nothing passes.
     ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
     ...(options.configCache ? { configCache: options.configCache } : {}),
+    ...(options.limitMemory ? { limitMemory: options.limitMemory } : {}),
+    ...(options.commandMemory ? { commandMemory: options.commandMemory } : {}),
     ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
     ...(options.turnContext ? { turnContext: options.turnContext } : {}),
     ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
@@ -229,6 +246,8 @@ function harness(options: HarnessOptions = {}): Harness {
     finishClose: () => finishClose(),
     configViews,
     taskViews,
+    usageViews,
+    commandViews,
     spawnCloserUsed: () => spawnCloserUsed,
     flush: async () => {
       // The fixture's turn runs on the microtask queue, so a fixed number of ticks is what "the turn has
@@ -638,6 +657,14 @@ export default async () => {
       const call = h.agent.calls('session/prompt')[0]!.params as { prompt: { text: string }[] };
       expect(call.prompt[0]!.text).toBe('SPOKEN-STYLE\n\nwie spät ist es?');
       expect(h.entries.filter((e) => e.kind === 'user')[0]!.text).toBe('wie spät ist es?');
+    });
+
+    await it('sends a slash command without the context, so the agent still sees a command', async () => {
+      // ACP runs a command only when the prompt starts with `/name`; hands-free sets a context.
+      const h = harness({ turnContext: () => 'SPOKEN-STYLE' });
+      await h.session.prompt('/compact');
+      const call = h.agent.calls('session/prompt')[0]!.params as { prompt: { text: string }[] };
+      expect(call.prompt[0]!.text).toBe('/compact');
     });
 
     await it('adds nothing when the context is null', async () => {
@@ -2370,6 +2397,55 @@ export default async () => {
     });
   });
 
+  await describe('agent-session — usage indicator (ADR 0017)', async () => {
+    const limit = {
+      sessionUpdate: 'usage_update',
+      used: 80_000,
+      size: 200_000,
+      _meta: {
+        '_claude/rateLimit': { status: 'allowed_warning', rateLimitType: 'five_hour', utilization: 0.85 },
+      },
+    };
+
+    await it('shows context and a limit reported after the turn, and keeps the limit across a switch', async () => {
+      const h = harness();
+      await h.session.prompt('hello');
+      expect(h.session.usage.visible).toBe(false);
+      h.agent.pushUpdate(SESSION.id, limit);
+      await h.flush();
+      expect(h.usageViews.at(-1)?.context).toBe('60 % free');
+      expect(h.usageViews.at(-1)?.limitSeverity).toBe('warning');
+      // A limit is the account's: another conversation on the same agent still shows it, without the
+      // first one's context.
+      h.session.bind({ id: 'ses_fixture_other', cwd: '/fixture' });
+      expect(h.usageViews.at(-1)?.context).toBe(null);
+      expect(h.usageViews.at(-1)?.limit).toBe('5 h: 85 %');
+    });
+
+    await it('shows a limit heard in one chat in every chat on that agent, until a login replaces it', async () => {
+      // Each chat runs its own process (ADR 0015); the limit is the account's.
+      const limitMemory = new LimitMemory();
+      const a = harness({ limitMemory });
+      const b = harness({ limitMemory });
+      await a.session.prompt('hello');
+      a.agent.pushUpdate(SESSION.id, limit);
+      await a.flush();
+      expect(b.usageViews.at(-1)?.limit).toBe('5 h: 85 %');
+      expect(b.session.usage.context).toBe(null);
+      // A login restarts the agent: the old login's limits may be another account's.
+      await a.session.restartAgent();
+      expect(b.usageViews.at(-1)?.limit).toBe(null);
+    });
+
+    await it("ignores another session's usage", async () => {
+      const h = harness();
+      await h.session.prompt('hello');
+      h.agent.pushUpdate('ses_fixture_other', limit);
+      await h.flush();
+      expect(h.session.usage.visible).toBe(false);
+    });
+  });
+
   await describe('agent-session — running tasks (ADR 0016)', async () => {
     const spawned = {
       sessionUpdate: 'async_task_spawned',
@@ -2628,6 +2704,60 @@ export default async () => {
       h.agent.pushUpdate(SESSION.id, CHILD_SPAWNED);
       const outcome = await h.agent.requestPermission(childRequest(CHILD));
       expect(outcome.outcome).toStrictEqual({ outcome: 'cancelled' });
+    });
+  });
+
+  await describe('agent-session — slash commands (ADR 0018)', async () => {
+    const announce = (h: Harness, sessionId: string, names: string[]) =>
+      h.agent.pushUpdate(sessionId, {
+        sessionUpdate: 'available_commands_update',
+        availableCommands: names.map((name) => ({ name, description: `${name} it` })),
+      });
+
+    await it('keeps an announcement that arrives after the turn, outside any turn', async () => {
+      // Claude's adapter announces on a timer after the `session/new` or `session/load` answer, so the
+      // list lands between turns; dropping it there would leave the composer with nothing to offer.
+      const h = harness();
+      await h.session.prompt('hello');
+      announce(h, SESSION.id, ['compact', 'review']);
+      await h.waitUntil(() => h.session.commands.length === 2);
+      expect(h.session.commands.map((command) => command.name)).toStrictEqual(['compact', 'review']);
+      expect(h.commandViews.at(-1)?.map((command) => command.name)).toStrictEqual(['compact', 'review']);
+    });
+
+    await it('shows another session its own list, not the one on screen', async () => {
+      const h = harness();
+      await h.session.prompt('hello');
+      // The other session's first: the transport keeps order, so seeing ours means both arrived.
+      announce(h, 'ses_other_0003', ['init']);
+      announce(h, SESSION.id, ['compact']);
+      await h.waitUntil(() => h.session.commands.length === 1);
+      expect(h.session.commands[0]?.name).toBe('compact');
+      h.session.bind({ id: 'ses_other_0003', cwd: '/fixture' });
+      expect(h.session.commands[0]?.name).toBe('init');
+    });
+
+    await it('offers the agent’s last list in a conversation that was only opened', async () => {
+      // A long, old conversation is where `/compact` is wanted, and opening one starts no agent.
+      const memory = new CommandMemory();
+      const first = harness({ commandMemory: memory });
+      await first.session.prompt('hello');
+      announce(first, SESSION.id, ['compact']);
+      await first.waitUntil(() => first.session.commands.length === 1);
+      const second = harness({ commandMemory: memory, bind: false });
+      second.session.bind({ id: 'ses_fixture_0009', cwd: '/fixture' });
+      expect(second.session.commands.map((command) => command.name)).toStrictEqual(['compact']);
+      expect(second.opened.length).toBe(0);
+      // Another project has other skills: its conversation is not offered this one's list.
+      second.session.bind({ id: 'ses_fixture_0010', cwd: '/elsewhere' });
+      expect(second.session.commands.length).toBe(0);
+    });
+
+    await it('tells the surface nothing when a rebind changes no list', async () => {
+      const h = harness({ bind: false });
+      h.session.bind({ id: 'ses_fixture_0011', cwd: '/fixture' });
+      h.session.bind({ id: 'ses_fixture_0012', cwd: '/fixture' });
+      expect(h.commandViews.length).toBe(0);
     });
   });
 };

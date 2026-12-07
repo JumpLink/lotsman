@@ -19,6 +19,7 @@ import sessionStore from './unit/session/store.test.ts';
 import auth from './unit/core/auth.test.ts';
 import config from './unit/core/config.test.ts';
 import composerMenu from './unit/core/composer-menu.test.ts';
+import slashCommands from './unit/core/slash-commands.test.ts';
 import configCache from './unit/core/config-cache.test.ts';
 import configRow from './unit/core/config-row.test.ts';
 import mcpToggles from './unit/core/mcp-toggles.test.ts';
@@ -28,6 +29,7 @@ import freeModels from './unit/core/free-models.test.ts';
 import modelPolicy from './unit/core/model-policy.test.ts';
 import job from './unit/core/job.test.ts';
 import usage from './unit/core/usage.test.ts';
+import usageState from './unit/core/usage-state.test.ts';
 import markdown from './unit/core/markdown.test.ts';
 import policy from './unit/core/policy.test.ts';
 import interrupt from './unit/core/interrupt.test.ts';
@@ -131,6 +133,7 @@ run({
   auth,
   config,
   composerMenu,
+  slashCommands,
   configCache,
   configRow,
   failure,
@@ -138,6 +141,7 @@ run({
   modelPolicy,
   job,
   usage,
+  usageState,
   markdown,
   policy,
   interrupt,

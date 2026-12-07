@@ -79,6 +79,7 @@ import {
 import { OUTSIDE_ALLOW_ALWAYS, outsideCandidate, outsideReadRequest, readTextSlice } from './outside-read.ts';
 import { autoAllowOption, DEFAULT_PERMISSION_MODE, type PermissionMode } from './permission-mode.ts';
 import { choicesToApply, withChoices, type ConfigCache } from './config-cache.ts';
+import { CommandMemory, NO_COMMANDS, slashCommandsOf, type SlashCommand } from './slash-commands.ts';
 import { findControl, projectConfigOptions, type ConfigControl } from './config.ts';
 import {
   NO_MCP_TOGGLES,
@@ -128,6 +129,14 @@ import {
 } from './confirmation.ts';
 import { openAgent, runTurn, withAuthHint, type AgentHandle, type OpenAgentOptions } from './run.ts';
 import { fitsInputCap, isJsonValue, toTranscript } from './transcript.ts';
+import {
+  foldUsage,
+  LimitMemory,
+  NO_SESSION_USAGE,
+  usageView,
+  type SessionUsage,
+  type UsageView,
+} from './usage-state.ts';
 import {
   agentExitedEntry,
   agentStatus,
@@ -223,6 +232,17 @@ export interface AgentSessionEvents {
    */
   onTasks?(view: AgentTasksView): void;
   /**
+   * The usage indicator of the chat on screen changed: context left, rate limits, cost
+   * (`usage-state.ts`, ADR 0017). Its own clock: Claude reports a limit between turns, and context
+   * on every streamed message.
+   */
+  onUsage?(view: UsageView): void;
+  /**
+   * The slash commands for the chat on screen changed (`slash-commands.ts`, ADR 0018). Its own clock:
+   * the agent announces them after `session/new` or a load has answered, outside any turn.
+   */
+  onCommands?(commands: readonly SlashCommand[]): void;
+  /**
    * A new conversation got its session and its record (already persisted through `create`). The surface
    * lists it; the user's line it already drew stays where it is.
    *
@@ -306,6 +326,17 @@ export interface AgentSessionOptions {
    * new chat shows no options until the agent has started — the old behaviour.
    */
   readonly configCache?: ConfigCache;
+  /**
+   * The rate limits each agent last reported, shared by a window's chats (`LimitMemory`, ADR 0017).
+   * Absent means this controller keeps its own, so a limit shows only in the chat that heard it.
+   */
+  readonly limitMemory?: LimitMemory;
+  /**
+   * The last command list each agent announced, shared by a window's chats (`CommandMemory`). Absent
+   * means this controller keeps its own, so an opened conversation offers commands only once this
+   * chat's agent has announced them.
+   */
+  readonly commandMemory?: CommandMemory;
   /** How a new chat answers permission questions until the person changes it. Default `manual`. */
   readonly permissionMode?: PermissionMode;
   /**
@@ -490,6 +521,15 @@ export class AgentSession {
    */
   readonly #children = new Map<SessionId, { readonly parent: SessionId; readonly name: string }>();
   /**
+   * The context and cost the agent last reported, and for which session. Only the session the agent
+   * holds reports, so one is enough; another session bound shows none until its agent reports. Live
+   * state, never persisted (ADR 0017).
+   */
+  #usage: { readonly sessionId: SessionId; readonly usage: SessionUsage } | null = null;
+  /** The agents' rate limits, shared by a window's chats (`LimitMemory`, ADR 0017). */
+  readonly #limitMemory: LimitMemory;
+  readonly #stopLimits: () => void;
+  /**
    * The agent's own configuration answer, as last reported **for `#agentSession`**.
    *
    * **Held, never derived and never persisted.** `session/new`, `session/load` / `session/resume`, a
@@ -519,6 +559,18 @@ export class AgentSession {
    * to show one.
    */
   readonly #configBySession = new Map<SessionId, SessionConfigOption[]>();
+  /**
+   * The commands each session's agent announced (`available_commands_update`), bounded like the
+   * option lists. **Kept for any session, whenever it arrives**: Claude's adapter announces right after
+   * the `session/new` or `session/load` answer, which can land before `#agentSession` names the session,
+   * and a list dropped then is not sent again until the agent's skills change.
+   */
+  readonly #commandsBySession = new Map<SessionId, readonly SlashCommand[]>();
+  readonly #commandMemory: CommandMemory;
+  /** The folder each session the agent was asked about runs in: what a remembered list is keyed by. */
+  readonly #sessionCwd = new Map<SessionId, string>();
+  /** What `onCommands` last carried, so a bind that changes nothing says nothing. */
+  #shownCommands: readonly SlashCommand[] = NO_COMMANDS;
   /** True while a `session/set_config_option` is in flight, so the row goes insensitive. */
   #configBusy = false;
   /**
@@ -555,6 +607,12 @@ export class AgentSession {
   constructor(options: AgentSessionOptions) {
     this.#command = options.command;
     this.#configCache = options.configCache;
+    this.#limitMemory = options.limitMemory ?? new LimitMemory();
+    // A limit another chat on this agent heard of is this chat's too.
+    this.#stopLimits = this.#limitMemory.subscribe((agentId) => {
+      if (agentId === this.#limitAgent()) this.#emitUsage();
+    });
+    this.#commandMemory = options.commandMemory ?? new CommandMemory();
     this.#inlinePermissions = options.inlinePermissions === true;
     this.#desk = new PermissionDesk({ stack: this.#inlinePermissions });
     this.#permissionMode = options.permissionMode ?? DEFAULT_PERMISSION_MODE;
@@ -615,6 +673,20 @@ export class AgentSession {
   get tasks(): AgentTasksView {
     const id = this.#session?.id;
     return id === undefined ? NO_TASKS : agentTasksView(this.#tasks.get(id) ?? []);
+  }
+
+  /** The usage indicator of the chat on screen; see `onUsage`. */
+  get usage(): UsageView {
+    const own =
+      this.#usage !== null && this.#usage.sessionId === this.#session?.id
+        ? this.#usage.usage
+        : NO_SESSION_USAGE;
+    return usageView({ ...own, ...this.#limitMemory.recall(this.#limitAgent()) }, new Date(this.#now()));
+  }
+
+  /** Whose limits the chat on screen shows: the agent its conversation runs on. */
+  #limitAgent(): string {
+    return this.#session?.agent?.id ?? this.#pending?.agent?.id ?? this.#command.id;
   }
 
   /**
@@ -693,6 +765,19 @@ export class AgentSession {
     return cached === null ? null : withChoices(cached, this.#pendingChoices);
   }
 
+  /**
+   * The slash commands the chat on screen can offer: what its session's agent announced, else what
+   * this agent last announced anywhere (`CommandMemory`), since an opened conversation has no agent yet.
+   * A command is only ever sent as a prompt, so a list that turns out stale costs a refusal, not a run.
+   */
+  get commands(): readonly SlashCommand[] {
+    const own = this.#session ? this.#commandsBySession.get(this.#session.id) : undefined;
+    if (own !== undefined) return own;
+    const agent = this.#session?.agent?.id ?? this.#pending?.agent?.id ?? this.#command.id;
+    const cwd = this.#session?.cwd ?? this.#pending?.cwd;
+    return cwd === undefined ? NO_COMMANDS : this.#commandMemory.recall(agent, cwd);
+  }
+
   /** The config row as last reported, without the per-call projection. For a test that asserts on it. */
   get configOptions(): SessionConfigOption[] | null {
     return this.#configOptions;
@@ -732,6 +817,8 @@ export class AgentSession {
     this.#emitConfig();
     this.#emitMcp();
     this.#emitTasks();
+    this.#emitUsage();
+    this.#emitCommands();
   }
 
   /**
@@ -768,6 +855,8 @@ export class AgentSession {
     this.#emitConfig();
     this.#emitMcp();
     this.#emitTasks();
+    this.#emitUsage();
+    this.#emitCommands();
   }
 
   /**
@@ -781,6 +870,7 @@ export class AgentSession {
     // Another agent offers other options, so a choice made for the first one means nothing here.
     this.#pendingChoices = new Map();
     this.#emitConfig();
+    this.#emitCommands();
   }
 
   /** Name the folder the waiting new chat runs in. An existing chat keeps the folder it was made in. */
@@ -802,6 +892,7 @@ export class AgentSession {
   async restartAgent(): Promise<boolean> {
     if (this.#turn) return false;
     this.#setAttachment({ status: 'none' });
+    this.#forgetLimits();
     await this.#retireAfterPrevious();
     this.#emit();
     return true;
@@ -1029,6 +1120,8 @@ export class AgentSession {
    */
   async shutdown(graceMs = this.#closeGraceMs): Promise<void> {
     this.confirmations.expireAll('session-ended');
+    // A retired chat must not keep redrawing for a window-wide store it no longer shows.
+    this.#stopLimits();
     // A close with a dialog up: same rule as Stop, and it comes first so the dialog is gone before the
     // window's `close-request` handler returns. `window-closed` rather than `turn-cancelled` because
     // the turn is still running when the person closes the window — it is the window that ended, not
@@ -1100,6 +1193,10 @@ export class AgentSession {
       }
       if (current) this.#modeBySession.set(session.id, this.#permissionMode);
       this.#agentSession = session.id;
+      // The announcement may have come in before the window knew this session was its own.
+      this.#sessionCwd.set(session.id, pending.cwd);
+      this.#rememberCommands(session.id);
+      if (current) this.#emitCommands();
       this.#mcpHeld.set(session.id, mcpServerNames(this.#activeMcp(null)));
       if (this.#mcpOffPending.size > 0) this.#mcpOff.set(session.id, this.#mcpOffPending);
       if (current) this.#mcpOffPending = new Set();
@@ -1134,8 +1231,13 @@ export class AgentSession {
     return resolution.agent.command;
   }
 
-  /** The prompt as sent: the host's per-turn context first, the person's words unchanged after it. */
+  /**
+   * The prompt as sent: the host's per-turn context first, the person's words unchanged after it.
+   * **A slash command goes without it**: ACP runs a command only when the prompt *starts* with `/name`,
+   * so the voice instruction in front would turn `/compact` into a sentence about compacting.
+   */
   #withTurnContext(body: string): string {
+    if (body.startsWith('/')) return body;
     const context = this.#turnContext?.();
     return context ? `${context}\n\n${body}` : body;
   }
@@ -1304,6 +1406,7 @@ export class AgentSession {
     if (notification.sessionId === sessionId) {
       this.#takeConfigUpdate(notification.update);
       this.#foldCall(sessionId, notification.update);
+      this.#takeUsage(sessionId, notification.update);
     }
     const entries = toTranscript(notification, this.#now()).filter((entry) => {
       // Not ours: an update for another session is another conversation (opencode announces child
@@ -1336,6 +1439,9 @@ export class AgentSession {
     });
     client.onSessionUpdate((notification) => {
       if (this.#handle !== null && this.#handle.client !== client) return;
+      if (notification.update.sessionUpdate === 'available_commands_update') {
+        this.#takeCommands(notification.sessionId, notification.update.availableCommands);
+      }
       // Inside a turn: the turn's own path, with its echo filter.
       if (this.#turnFeed !== null) {
         this.#turnFeed(notification);
@@ -1470,6 +1576,31 @@ export class AgentSession {
     this.#events.onTasks?.(this.tasks);
   }
 
+  /** Fold a `usage_update` of a held session; redraw only when something the view reads moved. */
+  #takeUsage(sessionId: SessionId, update: SessionUpdate): void {
+    if (update.sessionUpdate !== 'usage_update') return;
+    // Under the command the process was started from: that is the login the limit is about. The
+    // memory tells every subscriber, this chat included, when it changed.
+    this.#limitMemory.take(this.#handleCommand?.id ?? this.#command.id, update);
+    const before = this.#usage?.sessionId === sessionId ? this.#usage.usage : NO_SESSION_USAGE;
+    const after = foldUsage(before, update);
+    if (after === before) return;
+    this.#usage = { sessionId, usage: after };
+    if (this.#session?.id === sessionId) this.#emitUsage();
+  }
+
+  /**
+   * Forget the limits of the agent this chat runs, because the process is replaced on a changed login or
+   * command: a limit the old login reported may belong to another account (subscription vs API key).
+   */
+  #forgetLimits(): void {
+    if (this.#handleCommand) this.#limitMemory.forget(this.#handleCommand.id);
+  }
+
+  #emitUsage(): void {
+    this.#events.onUsage?.(this.usage);
+  }
+
   /** Persist, then hand the same lines to the surface. Persistence first: a crash keeps the work. */
   #record(sessionId: SessionId, entries: TranscriptEntry[]): void {
     if (entries.length === 0) return;
@@ -1495,6 +1626,7 @@ export class AgentSession {
     // A session recorded on the other copy of the agent (host vs bundled) keeps its history in that
     // copy's database, so the live process is replaced rather than prompted about a session it never held.
     if (this.#handle && this.#handleCommand && !sameCommand(this.#handleCommand, command)) {
+      this.#forgetLimits();
       this.#retireAfterPrevious();
     }
     // A loop: a restart may queue another retirement while this one is awaited.
@@ -1956,6 +2088,7 @@ export class AgentSession {
     this.#clearConfigRow();
     this.#emitConfig();
     this.#forgetTasks(session.id);
+    this.#sessionCwd.set(session.id, session.cwd);
     const answer = await withAuthHint('attaching to the session', () =>
       handle.client.reattach(session.id, {
         cwd: session.cwd,
@@ -2346,6 +2479,44 @@ export class AgentSession {
   /** The config row changed. Its own callback, on its own clock — see `onConfig`. */
   #emitConfig(): void {
     this.#events.onConfig?.(this.configRow);
+  }
+
+  /**
+   * An agent announced its commands for `sessionId`. Remembered for the agent too, under the command it
+   * was started from, so the next opened conversation on it can offer them before it starts.
+   */
+  #takeCommands(sessionId: SessionId, raw: unknown): void {
+    const commands = slashCommandsOf(raw);
+    this.#commandsBySession.delete(sessionId);
+    this.#commandsBySession.set(sessionId, commands);
+    for (const oldest of this.#commandsBySession.keys()) {
+      if (this.#commandsBySession.size <= CONFIG_MEMORY_LIMIT) break;
+      if (oldest === sessionId) continue;
+      this.#commandsBySession.delete(oldest);
+    }
+    this.#rememberCommands(sessionId);
+    this.#emitCommands();
+  }
+
+  /**
+   * File a session's list in the window's memory under its agent **and folder**: a list carries the
+   * project's own skills, so another project's conversation must not be offered them. A session whose
+   * folder is not known yet (a new one whose `session/new` answer is still being taken) is filed by
+   * the caller that learns it.
+   */
+  #rememberCommands(sessionId: SessionId): void {
+    const commands = this.#commandsBySession.get(sessionId);
+    const cwd = this.#session?.id === sessionId ? this.#session.cwd : this.#sessionCwd.get(sessionId);
+    if (commands === undefined || commands.length === 0 || cwd === undefined) return;
+    this.#commandMemory.remember(this.#handleCommand?.id ?? this.#command.id, cwd, commands);
+  }
+
+  /** The commands for the chat on screen, when they differ from what the surface was last told. */
+  #emitCommands(): void {
+    const commands = this.commands;
+    if (commands === this.#shownCommands) return;
+    this.#shownCommands = commands;
+    this.#events.onCommands?.(commands);
   }
 
   #after(ms: number): Promise<void> {
