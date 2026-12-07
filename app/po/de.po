@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-07 12:26+0100\n"
+"POT-Creation-Date: 2026-12-07 16:54+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1373,19 +1373,23 @@ msgstr "Wartet auf dich"
 msgid "Rename…"
 msgstr "Umbenennen…"
 
-#: app/src/frontends/gui/session-list.ts:109
+#: app/src/frontends/gui/session-list.ts:119
 msgid "Could not read the sessions"
 msgstr "Die Sitzungen konnten nicht gelesen werden"
 
-#: app/src/frontends/gui/session-list.ts:121
+#: app/src/frontends/gui/session-list.ts:131
 msgid "No sessions yet"
 msgstr "Noch keine Sitzungen"
 
-#: app/src/frontends/gui/speech-engine.ts:42
+#: app/src/frontends/gui/speech-engine.ts:83
+msgid "The download failed or its checksum did not match."
+msgstr "Der Download ist fehlgeschlagen oder die Prüfsumme stimmt nicht."
+
+#: app/src/frontends/gui/speech-engine.ts:102
 msgid "The speech engine is not installed."
 msgstr "Die Sprachausgabe ist nicht installiert."
 
-#: app/src/frontends/gui/speech-engine.ts:54
+#: app/src/frontends/gui/speech-engine.ts:114
 msgid "No voice is installed on this computer."
 msgstr "Auf diesem Computer ist keine Stimme installiert."
 
