@@ -132,17 +132,40 @@ export default async () => {
       ).toStrictEqual([['system', 'plan: [pending] one\nplan: [pending] two']]);
     });
 
-    await it('a newer usage line replaces the one before it, never joins it', async () => {
+    await it('does not draw a usage line: the indicator above the composer shows it (ADR 0017)', async () => {
       const items = toTranscriptItems([
         entry('system', 'usage: in 900, out 100'),
         entry('system', 'usage: reported'),
-        entry('system', 'usage: in 1204, out 268, 0.0679 USD'),
+        entry('system', 'usage: context 88000/1000000, 1.2345 USD'),
       ]);
-      expect(shape(items)).toStrictEqual([['system', 'usage: in 1204, out 268, 0.0679 USD']]);
+      expect(items).toStrictEqual([]);
     });
 
-    await it('a bare legacy "usage: reported" is not shown', async () => {
-      expect(toTranscriptItems([entry('system', 'usage: reported')])).toStrictEqual([]);
+    await it("does not draw the agent's title line: the header shows it (ADR 0019)", async () => {
+      expect(
+        toTranscriptItems([{ ...entry('system', 'title: A greeting'), agentTitle: 'A greeting' }]),
+      ).toStrictEqual([]);
+      // A store written before `agentTitle` existed holds the line alone.
+      expect(toTranscriptItems([entry('system', 'title: A greeting')])).toStrictEqual([]);
+    });
+
+    await it('keeps every other system line around a hidden one', async () => {
+      const items = toTranscriptItems([
+        entry('system', 'mode: plan'),
+        entry('system', 'usage: context 10/100, 0.01 USD'),
+        { ...entry('system', 'title: T'), agentTitle: 'T' },
+        entry('system', 'plan: [pending] one'),
+      ]);
+      expect(shape(items)).toStrictEqual([['system', 'mode: plan\nplan: [pending] one']]);
+    });
+
+    await it('a hidden line inside a streamed answer does not split it into two bubbles', async () => {
+      const items = toTranscriptItems([
+        entry('agent', 'first '),
+        { ...entry('system', 'title: T'), agentTitle: 'T' },
+        entry('agent', 'answer'),
+      ]);
+      expect(shape(items)).toStrictEqual([['agent', 'first answer']]);
     });
 
     await it('marks the agent-exited line as an error', async () => {

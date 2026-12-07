@@ -84,10 +84,17 @@ export default async () => {
       expect(first?.kind === 'tool' ? first.call?.status : null).toBe('completed');
     });
 
-    await it('a blank or legacy usage line changes nothing', async () => {
+    await it('a blank, usage or title line changes nothing', async () => {
       const projection = new TranscriptProjection();
       projection.push([line('agent', 'a')]);
-      expect(projection.push([line('agent', '  '), line('system', 'usage: reported')])).toStrictEqual([]);
+      expect(
+        projection.push([
+          line('agent', '  '),
+          line('system', 'usage: reported'),
+          line('system', 'usage: context 10/100, 0.01 USD'),
+          line('system', 'title: T', { agentTitle: 'T' }),
+        ]),
+      ).toStrictEqual([]);
     });
   });
 
