@@ -186,6 +186,7 @@ export default async () => {
         AT,
       );
       expect(entries[0]?.text).toBe('title: New title');
+      expect(entries[0]?.agentTitle).toBe('New title');
     });
 
     await it('produces nothing when there is no title', async () => {

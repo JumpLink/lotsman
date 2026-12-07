@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-07 11:27+0100\n"
+"POT-Creation-Date: 2026-12-07 12:18+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1104,7 +1104,7 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:249
+#: app/src/frontends/gui/main.ts:255
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1189,7 +1189,10 @@ msgid ""
 "Where Claude Code compacts the conversation on its own. The chat on screen "
 "restarts its agent between turns to use it; other chats use it when their "
 "agent starts next."
-msgstr "Wo Claude Code die Unterhaltung von selbst verdichtet. Der angezeigte Chat startet seinen Agenten zwischen zwei Durchgängen neu, um es zu nutzen; andere Chats nutzen es beim nächsten Start ihres Agenten."
+msgstr ""
+"Wo Claude Code die Unterhaltung von selbst verdichtet. Der angezeigte Chat "
+"startet seinen Agenten zwischen zwei Durchgängen neu, um es zu nutzen; "
+"andere Chats nutzen es beim nächsten Start ihres Agenten."
 
 #: app/src/frontends/gui/preferences.ts:144
 msgid ""
@@ -1273,7 +1276,9 @@ msgstr "Eine Anzahl Tokens eingeben, etwa 300k."
 #: app/src/frontends/gui/preferences.ts:476
 msgid ""
 "A turn is running: the chat on screen uses the new limit from its next start."
-msgstr "Ein Durchgang läuft: Der angezeigte Chat nutzt das neue Limit ab seinem nächsten Start."
+msgstr ""
+"Ein Durchgang läuft: Der angezeigte Chat nutzt das neue Limit ab seinem "
+"nächsten Start."
 
 #: app/src/frontends/gui/preferences.ts:478
 #: app/src/frontends/gui/preferences.ts:598
@@ -1331,23 +1336,48 @@ msgstr ""
 "Wie lange eine Aufgabe wartet, wenn nur du weitermachen kannst. Danach wird "
 "sie zurückgestellt."
 
-#: app/src/frontends/gui/session-list.ts:44
+#: app/src/frontends/gui/rename-dialog.ts:32
+msgid "Session name"
+msgstr "Name der Sitzung"
+
+#: app/src/frontends/gui/rename-dialog.ts:34
+msgid "Rename Session"
+msgstr "Sitzung umbenennen"
+
+#: app/src/frontends/gui/rename-dialog.ts:36
+msgid "Leave it empty to use “{title}” again."
+msgstr "Leer lassen, um wieder „{title}“ zu verwenden."
+
+#: app/src/frontends/gui/rename-dialog.ts:39
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: app/src/frontends/gui/rename-dialog.ts:40
+msgid "Rename"
+msgstr "Umbenennen"
+
+#: app/src/frontends/gui/session-list.ts:51
 msgid "The session you are looking at."
 msgstr "Die Sitzung, die du gerade ansiehst."
 
-#: app/src/frontends/gui/session-list.ts:47
+#: app/src/frontends/gui/session-list.ts:54
 msgid "Running"
 msgstr "Läuft"
 
-#: app/src/frontends/gui/session-list.ts:47
+#: app/src/frontends/gui/session-list.ts:54
 msgid "Waiting for you"
 msgstr "Wartet auf dich"
 
-#: app/src/frontends/gui/session-list.ts:92
+#: app/src/frontends/gui/session-list.ts:56
+#: app/src/frontends/gui/window.blp:264
+msgid "Rename…"
+msgstr "Umbenennen…"
+
+#: app/src/frontends/gui/session-list.ts:103
 msgid "Could not read the sessions"
 msgstr "Die Sitzungen konnten nicht gelesen werden"
 
-#: app/src/frontends/gui/session-list.ts:104
+#: app/src/frontends/gui/session-list.ts:115
 msgid "No sessions yet"
 msgstr "Noch keine Sitzungen"
 
@@ -1380,11 +1410,11 @@ msgstr ""
 msgid "Copy"
 msgstr "Kopieren"
 
-#: app/src/frontends/gui/window.ts:362
+#: app/src/frontends/gui/window.ts:368
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:363
+#: app/src/frontends/gui/window.ts:369
 msgid "Open"
 msgstr "Öffnen"
 

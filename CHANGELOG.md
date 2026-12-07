@@ -21,6 +21,11 @@ and also records changes that are not a release of their own.
   with the reason. Inline code, file paths and URLs are skipped along with code blocks and tool output.
   The app prefers `@gjsify/speech-synthesis` when it is installed and reports a voice; it loads lazily.
 - `LOTSMAN_APP_SPEECH_VOICE=download|unavailable` dev hook for the first-use dialog and the insensitive toggle.
+- **Rename a session** ([ADR 0019](docs/adr/0019-session-rename-is-local.md)): "Rename…" in a sidebar
+  row's menu (right-click, or a long press on touch), in the header menu and on `F2`. The name is kept in
+  lotsman's own record and wins over the agent's title; an empty name brings the agent's back.
+- The agent's own session title (`session_info_update`) now labels the session where the first line of
+  the prompt used to.
 
 ### Changed
 

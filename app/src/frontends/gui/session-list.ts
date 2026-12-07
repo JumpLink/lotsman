@@ -22,6 +22,8 @@
 
 import { _ } from '../../i18n.ts';
 import Adw from '@girs/adw-1';
+import Gdk from '@girs/gdk-4.0';
+import Gio from '@girs/gio-2.0';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
@@ -36,6 +38,11 @@ import { CSS } from './css.ts';
 export interface SessionListOptions {
   /** A row was activated — by click, tap or Enter. Fires again for the row that is already open. */
   readonly onOpen: (record: SessionRecord) => void;
+  /**
+   * "Rename…" in a row's menu (right-click, or a long press on a touch screen). Absent: the rows
+   * have no menu at all, rather than a menu whose one entry does nothing.
+   */
+  readonly onRename?: (record: SessionRecord) => void;
 }
 
 type ListState = 'list' | 'empty' | 'error';
@@ -45,6 +52,8 @@ const openSessionDesc = () => _('The session you are looking at.');
 /** Read with the row, so the mark is never colour or motion alone (ADR 0015). */
 const activityLabel = (activity: RowActivity): string =>
   activity === 'running' ? _('Running') : _('Waiting for you');
+/** The row menu's entry; the window's header menu says the same through `window.blp`. */
+const renameLabel = () => _('Rename…');
 
 export class SessionList {
   /** Pack this. The list, the empty state and the error state are its three children. */
@@ -87,6 +96,8 @@ export class SessionList {
       options.onOpen(record);
     });
 
+    if (options.onRename) this.#installRowMenu(options.onRename);
+
     this.#error = new Adw.StatusPage({
       iconName: 'dialog-warning-symbolic',
       title: _('Could not read the sessions'),
@@ -115,6 +126,61 @@ export class SessionList {
     );
     this.widget.add_named(this.#error, 'error');
     this.#show('empty');
+  }
+
+  /**
+   * The row menu: one `Gtk.PopoverMenu` for the whole list, pointed at the row that was pressed.
+   *
+   * **One popover parented to the list, not one per row**, because the rows are rebuilt on every
+   * `setSessions` and a popover parented to a row would have to be unparented before its row is
+   * dropped — the GTK warning that skipping that step costs is printed at exit, long after the
+   * cause. The menu's one action lives in a `row` group on the list itself, with the session id as
+   * its target, so the menu stays this file's and the window only hears `onRename`.
+   *
+   * Right-click for a pointer, a long press for a finger (the phone has no right button), both
+   * on the list rather than per row so a rebuilt row needs nothing re-attached.
+   */
+  #installRowMenu(onRename: (record: SessionRecord) => void): void {
+    const group = new Gio.SimpleActionGroup();
+    const rename = new Gio.SimpleAction({ name: 'rename', parameterType: new GLib.VariantType('s') });
+    rename.connect('activate', (_action, parameter) => {
+      const id = parameter?.unpack() as string | undefined;
+      const record = this.#records.find((candidate) => candidate.id === id);
+      if (record) onRename(record);
+    });
+    group.add_action(rename);
+    this.#list.insert_action_group('row', group);
+
+    const popover = new Gtk.PopoverMenu({ hasArrow: true });
+    popover.set_parent(this.#list);
+    const popup = (x: number, y: number): boolean => {
+      const row = this.#list.get_row_at_y(y);
+      const record = row ? this.#records[row.get_index()] : undefined;
+      if (!record) return false;
+      const menu = new Gio.Menu();
+      const item = Gio.MenuItem.new(renameLabel(), null);
+      item.set_action_and_target_value('row.rename', GLib.Variant.new_string(record.id));
+      menu.append_item(item);
+      popover.menuModel = menu;
+      popover.set_pointing_to(new Gdk.Rectangle({ x: Math.round(x), y: Math.round(y), width: 1, height: 1 }));
+      popover.popup();
+      return true;
+    };
+
+    const click = new Gtk.GestureClick({ button: Gdk.BUTTON_SECONDARY });
+    click.connect('pressed', (gesture, _n, x, y) => {
+      if (popup(x, y)) gesture.set_state(Gtk.EventSequenceState.CLAIMED);
+    });
+    this.#list.add_controller(click);
+
+    // `touchOnly`: a mouse already has the right button, and a long press with it would fight the
+    // drag-to-scroll and the click that opens the row.
+    const press = new Gtk.GestureLongPress({ touchOnly: true });
+    press.connect('pressed', (gesture, x, y) => {
+      // Claimed, so the release that ends the press does not also activate the row underneath.
+      if (popup(x, y)) gesture.set_state(Gtk.EventSequenceState.CLAIMED);
+    });
+    this.#list.add_controller(press);
   }
 
   /**
