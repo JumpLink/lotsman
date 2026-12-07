@@ -93,6 +93,7 @@ packages/core/src/schema.ts
 packages/core/src/scroll.ts
 packages/core/src/send-queue.ts
 packages/core/src/sentence-chunker.ts
+packages/core/src/slash-commands.ts
 packages/core/src/speakable.ts
 packages/core/src/spoken-reply.ts
 packages/core/src/task/deps.ts
@@ -116,6 +117,7 @@ packages/core/src/voice-policy.ts
 packages/core/src/voice-setup.ts
 packages/widget/src/chat.blp
 packages/widget/src/chat.ts
+packages/widget/src/command-menu.ts
 packages/widget/src/composer.ts
 packages/widget/src/config-row.ts
 packages/widget/src/confirmation-card.ts
