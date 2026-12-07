@@ -6,7 +6,7 @@ that press controls a pointer would, and the probes that measure libadwaita. Mov
 listing belongs in `docs/` and is linked from the rule that needs it. The rules stay in `AGENTS.md`; only
 the tables and the copy-paste lines moved, and nothing was shortened on the way.
 
-The rules that *change behaviour* rather than describe it are deliberately **not** here — they
+The rules that _change behaviour_ rather than describe it are deliberately **not** here — they
 belong beside the code they change, so they live in `AGENTS.md` § Run / build / test: **a hook set to
 `0` or `false` is off**, and **`LOTSMAN_STANDIN_CHUNKS` takes a prefix** of the stand-in's four fixed
 sentences. Everything below is the knob list, the copy-paste line and the measurement behind each one.
@@ -38,11 +38,11 @@ and a stand-in that only sent the `*_once` pair would have let that filter pass.
 them.** Three orders, all measured (`orderOptions` in `packages/core/src/permission.ts` has the reasoning;
 case 9 of `alert-dialog-close.mjs` prints the two GTK facts):
 
-| | order |
-| --- | --- |
-| the stand-in sends | `allow_once`, `allow_always`, `reject_once`, `reject_always` |
-| lotsman **adds** the buttons | `reject_once`, `allow_once`, `allow_always`, `reject_always` |
-| they appear on screen, top to bottom | `Always decline`, `Always allow`, `Allow once`, `Decline` |
+|                                      | order                                                        |
+| ------------------------------------ | ------------------------------------------------------------ |
+| the stand-in sends                   | `allow_once`, `allow_always`, `reject_once`, `reject_always` |
+| lotsman **adds** the buttons         | `reject_once`, `allow_once`, `allow_always`, `reject_always` |
+| they appear on screen, top to bottom | `Always decline`, `Always allow`, `Allow once`, `Decline`    |
 
 The screen order is the reverse of the add order — libadwaita fills the row bottom-up — so the first
 added is the **bottom** button and the last added is the **topmost**, the one a hand reaches first. The
@@ -59,11 +59,11 @@ refuses (guardrail 3): the shape of the phone report in [ADR 0013](adr/0013-perm
 Three knobs reach the shapes around this, and **all three are off unless set** (same rule as every other
 hook here):
 
-| Variable                              | What it sends                                             | Why it is a knob |
-| ------------------------------------- | --------------------------------------------------------- | ---------------- |
-| `LOTSMAN_STANDIN_PERMISSION_ONCE`          | only `allow_once` + `reject_once`                          | what an agent with no lasting grant looks like — the minimal two-button dialog |
-| `LOTSMAN_STANDIN_PERMISSION_ALWAYS_FIRST`  | all four, `*_always` listed **first**                      | the order that used to decide where libadwaita put the focus, so a screenshot can show lotsman's order winning |
-| `LOTSMAN_STANDIN_PERMISSION_NO_REJECT`     | only `allow_once` + `allow_always`                         | **the state with nothing safe to name.** There is no decline, so `default_response` has nothing to point at and libadwaita's fallback lands on `allow_once`; lotsman's own grab in `show()` is the only thing keeping the focus on the diff body (case 10 measures what happens without one). Off by default, because the default keeps a decline available |
+| Variable                                  | What it sends                         | Why it is a knob                                                                                                                                                                                                                                                                                                                                            |
+| ----------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LOTSMAN_STANDIN_PERMISSION_ONCE`         | only `allow_once` + `reject_once`     | what an agent with no lasting grant looks like — the minimal two-button dialog                                                                                                                                                                                                                                                                              |
+| `LOTSMAN_STANDIN_PERMISSION_ALWAYS_FIRST` | all four, `*_always` listed **first** | the order that used to decide where libadwaita put the focus, so a screenshot can show lotsman's order winning                                                                                                                                                                                                                                              |
+| `LOTSMAN_STANDIN_PERMISSION_NO_REJECT`    | only `allow_once` + `allow_always`    | **the state with nothing safe to name.** There is no decline, so `default_response` has nothing to point at and libadwaita's fallback lands on `allow_once`; lotsman's own grab in `show()` is the only thing keeping the focus on the diff body (case 10 measures what happens without one). Off by default, because the default keeps a decline available |
 
 ```sh
 # four buttons — the default, and the dialog to photograph
@@ -78,7 +78,9 @@ LOTSMAN_APP_AGENT=stand-in LOTSMAN_APP_THINKING=1 LOTSMAN_STANDIN_PERMISSION=1 L
 
 **The follow meeting a card, measured.** `app/tests/probes/card-scroll.ts` builds the real `TranscriptView`, appends a card to a long transcript and asserts the Yes button lies inside the viewport, that a decided (shrinking) card keeps the end in view and that a reader who scrolled up is not moved. Build and run it under `headless-run` (command in its header); it exits 1 on a failed case. It is the check for \"the adjustment says end but the screen does not\": `changed` fires inside the viewport's allocation, so the follow writes from an idle.
 
-`LOTSMAN_APP_THINKING=1` sends the prompt, `LOTSMAN_APP_PROMPT=<text>` says which. The two rules about *reading* a
+**The follow meeting a resize, measured.** `app/tests/probes/resize-anchor.ts` (issue #139) shrinks and grows the window under the real `TranscriptView` and asserts the newest end stays anchored: shrink keeps the last message above the input, grow does not jump, a reader near the end (within `isAtBottom`'s band) counts as at the end, and a reader who scrolled up keeps their position. It reads only the scroller's vertical adjustment, so it holds for any scroller a host supplies. Build and run it under `headless-run` (command in its header); it exits 1 on a failed case.
+
+`LOTSMAN_APP_THINKING=1` sends the prompt, `LOTSMAN_APP_PROMPT=<text>` says which. The two rules about _reading_ a
 knob — what `LOTSMAN_STANDIN_CHUNKS` does with a number, and that both spellings of "off" are off — are stated
 once, in `AGENTS.md` § Run / build / test, and the front matter above says why they are not here again.
 What a fixture needs from them is only that the stand-in's `flag()` and lotsman's
@@ -89,12 +91,12 @@ makes the stand-in report a model / effort / mode row and answer `session/set_co
 **full** option list, the way `opencode acp` does — a bare `[]` would empty the row on every pick, which
 is a different state ("this agent has no configuration") dressed up as an answer.
 
-| Variable                   | Default | What it does                                                              |
-| -------------------------- | ------- | ------------------------------------------------------------------------- |
-| `LOTSMAN_STANDIN_CONFIG`        | unset   | Report `model` / `effort` / `mode` and answer a config-option set.          |
-| `LOTSMAN_STANDIN_CONFIG_MODELS` | `3`     | How many models the list holds. `400` is opencode's real size, and the one the dropdown's search field is for. |
-| `LOTSMAN_STANDIN_CONFIG_REFUSE` | unset   | Refuse **every** configuration change — the fail-closed state, which no real agent in reach produces. |
-| `LOTSMAN_STANDIN_CONFIG_PUSH`   | `1`     | Push `config_option_update` after a *model* change. `0` leaves only the answer, so both doors can be exercised. |
+| Variable                        | Default | What it does                                                                                                    |
+| ------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------- |
+| `LOTSMAN_STANDIN_CONFIG`        | unset   | Report `model` / `effort` / `mode` and answer a config-option set.                                              |
+| `LOTSMAN_STANDIN_CONFIG_MODELS` | `3`     | How many models the list holds. `400` is opencode's real size, and the one the dropdown's search field is for.  |
+| `LOTSMAN_STANDIN_CONFIG_REFUSE` | unset   | Refuse **every** configuration change — the fail-closed state, which no real agent in reach produces.           |
+| `LOTSMAN_STANDIN_CONFIG_PUSH`   | `1`     | Push `config_option_update` after a _model_ change. `0` leaves only the answer, so both doors can be exercised. |
 
 **`LOTSMAN_APP_CONFIG` sets an option through the real path, and its format is `configId=valueId`** — both
 halves, because a control id says which option and not to what, and a value id cannot be resolved on
@@ -136,8 +138,8 @@ the widget only renders.
   the model control — on each agent answer. Cheap enough today; if a future agent pushes
   `config_option_update` on every keystroke of a thinking level, that is where it will show.
 - **A notification that lands while a set is in flight is discarded, not merged.** The set's answer wins,
-  because the answer is the state *after* the change and both carry the whole list. The cost is that an
-  agent-side change to a *different* option arriving in that window is not shown until the next answer or
+  because the answer is the state _after_ the change and both carry the whole list. The cost is that an
+  agent-side change to a _different_ option arriving in that window is not shown until the next answer or
   the next `session/load` (`#takeConfigUpdate`). Reached from a real agent? Unmeasured — see
   `config-row.ts` and the fixture knob `holdConfigAnswer`, which is what makes the race testable at all.
 
@@ -208,7 +210,6 @@ whether it reached. `scripts/probes/` has the measurement behind the one call th
 `gtk_drop_down_get_popup()` is not introspectable on GTK 4.22.5, so the widget calls `activate()` —
 see `activateDropdown` in `frontends/gui/config-row.ts`.
 
-
 ## `LOTSMAN_APP_MODEL_POLICY` — the state lotsman's own window cannot reach
 
 **A hook rather than a setting, because this app is the host that has no policy.** `LotsmanChat` takes a
@@ -218,23 +219,23 @@ window carries nobody's data but the person's own conversation, so it passes not
 as it did before the option existed. Without a variable the one state a policy creates would be written,
 tested on both runtimes, and never once seen.
 
-| Value | The policy it builds |
-| --- | --- |
-| unset (or `,`) | **none** — the default path, the widget option absent |
-| `free` | `denyFreeHostedModels`, the ready-made rule over `isFreeModel` (`-free` suffix plus exceptions) |
-| `id[,id…]` | deny exactly those model ids, allow the rest |
+| Value          | The policy it builds                                                                            |
+| -------------- | ----------------------------------------------------------------------------------------------- |
+| unset (or `,`) | **none** — the default path, the widget option absent                                           |
+| `free`         | `denyFreeHostedModels`, the ready-made rule over `isFreeModel` (`-free` suffix plus exceptions) |
+| `id[,id…]`     | deny exactly those model ids, allow the rest                                                    |
 
 Read as a list by `hookList` for `LOTSMAN_APP_SWITCH`'s reason — a variable's syntax is read where every
-variable's syntax is read. What the list *means* is `frontends/gui/model-policy-hook.ts`, which is the
+variable's syntax is read. What the list _means_ is `frontends/gui/model-policy-hook.ts`, which is the
 file a host's own composition root corresponds to.
 
 **An empty list has to mean no policy, and that is a regression test, not a nicety.** `hookList` answers
 an unset variable with `[]`; a `denied.includes(…)` predicate built from it denies nothing, which reads
-like "no rule" and is not one. A policy that is merely *present* makes a model the agent has not reported
+like "no rule" and is not one. A policy that is merely _present_ makes a model the agent has not reported
 yet `unknown`, `modelBlock` fails closed on `unknown` — and lotsman's own window then refused the **first
 turn of every ordinary run** with "This model is not allowed here". The policy's own suite could not catch
 it: every case there passes a policy on purpose. `app/tests/unit/gui/model-policy-hook.test.ts` is where
-the distinction between *absent* and *present and permissive* is now held.
+the distinction between _absent_ and _present and permissive_ is now held.
 
 ```sh
 # the blocked composer: the stand-in's own model denied, the refusal dialog closed behind it
@@ -245,13 +246,13 @@ LOTSMAN_APP_AGENT=stand-in LOTSMAN_STANDIN_CONFIG=1 LOTSMAN_APP_PROMPT=hi LOTSMA
 
 Shot with `shot.sh model-policy` (`docs/design/screenshots/model-policy.png`): the model dropdown reads
 **Choose…**, Send is off, and the composer says the sentence instead of the agent's status. The person's
-own `hi` is in the transcript — the prompt *was* recorded — and nothing after it, because nothing was sent.
+own `hi` is in the transcript — the prompt _was_ recorded — and nothing after it, because nothing was sent.
 
 **`Gtk.DropDown` has no unselected state, and that is why there is a placeholder row.** Measured by
 `scripts/probes/dropdown-no-selection.mjs` on GTK 4.22.5 / GJS 1.88.1: setting `selected` to
 `Gtk.INVALID_LIST_POSITION` leaves it at `0`, both at construction and on assignment, and picking row 0
 out of that state emits **zero** `notify::selected`. So a row whose model a policy removed would show the
-first *allowed* model as though it were in use, and choosing that model would emit nothing at all — a dead
+first _allowed_ model as though it were in use, and choosing that model would emit nothing at all — a dead
 end whenever one allowed model is left. `ConfigRowControl.placeholder` (`'Choose…'`, set exactly when
 `selected < 0`) is prepended as row 0 and `configSelection` subtracts the offset, answering `null` for it.
 
@@ -310,13 +311,13 @@ Five states are unreachable from outside the process, and each has one hook. The
 `readHooks` (`frontends/gui/hooks.ts`) and passed down rather than read at the point of use, so a hook
 cannot be flipped between two states inside one run.
 
-| Variable | What it presses |
-| --- | --- |
-| `LOTSMAN_APP_STOP=1` | the composer's **Stop**, once the turn is running |
-| `LOTSMAN_APP_STOP_ESCAPE=1` | the open permission dialog, the way Escape does |
-| `LOTSMAN_APP_DISMISS_FAILURE=1` | the failure dialog's own **Close** |
-| `LOTSMAN_APP_CHOOSE_MODEL=1` | the `'model'` failure dialog's **Choose another model** (issue #2) |
-| `LOTSMAN_APP_SWITCH=id[,id…]` | `#open` — sessions in turn, once a failure is on screen |
+| Variable                        | What it presses                                                    |
+| ------------------------------- | ------------------------------------------------------------------ |
+| `LOTSMAN_APP_STOP=1`            | the composer's **Stop**, once the turn is running                  |
+| `LOTSMAN_APP_STOP_ESCAPE=1`     | the open permission dialog, the way Escape does                    |
+| `LOTSMAN_APP_DISMISS_FAILURE=1` | the failure dialog's own **Close**                                 |
+| `LOTSMAN_APP_CHOOSE_MODEL=1`    | the `'model'` failure dialog's **Choose another model** (issue #2) |
+| `LOTSMAN_APP_SWITCH=id[,id…]`   | `#open` — sessions in turn, once a failure is on screen            |
 
 `LOTSMAN_APP_STOP_ESCAPE` records a dismissal as `not-answered: dismissed`, sends `cancelled` over the wire,
 and stops nothing else — the two strings are not the same, so the hook passes the reason and not the
@@ -384,7 +385,7 @@ Rows are action rows with radio buttons rather than an `Adw.ComboRow`: a combo r
 
 **The cwd** is `LOTSMAN_CWD` → the directory lotsman was started from (inside a Flatpak: the host shell's, asked once before the window exists, up to 5 s) → `$HOME`; one that is not an absolute existing directory falls through (`packages/core/src/cwd.ts`). The window shows it as one dim line under the composer, home as `~`. The host question is not measured here — this machine is not a Flatpak — only its pure half and the argv are tested.
 
-- `LOTSMAN_APP_NEW_CHAT=1` — press New chat through `win.new-chat`. With a turn running it waits for the turn to end, so `LOTSMAN_APP_THINKING=1 LOTSMAN_APP_PROMPT=… LOTSMAN_APP_NEW_CHAT=1` photographs the empty composer *after* a chat exists. The action is activated with `lookup_action('new-chat').activate(null)`: `this.activate_action('win.new-chat', null)` resolves to `Gio.ActionGroup`'s on a window, takes no prefix, returns nothing and did nothing (measured).
+- `LOTSMAN_APP_NEW_CHAT=1` — press New chat through `win.new-chat`. With a turn running it waits for the turn to end, so `LOTSMAN_APP_THINKING=1 LOTSMAN_APP_PROMPT=… LOTSMAN_APP_NEW_CHAT=1` photographs the empty composer _after_ a chat exists. The action is activated with `lookup_action('new-chat').activate(null)`: `this.activate_action('win.new-chat', null)` resolves to `Gio.ActionGroup`'s on a window, takes no prefix, returns nothing and did nothing (measured).
 - `LOTSMAN_APP_AGENT_CHOICES=1` — with `LOTSMAN_APP_AGENT=stand-in`, offer OpenCode and Claude Code in New chat's agent drop-down, both answered by the stand-in (the picker is hidden with one agent). Combine with `LOTSMAN_APP_NEW_CHAT=1`.
 - `LOTSMAN_APP_NEW_CHAT_MIDTURN=1` — press New chat **while the turn is streaming**: polls (50 ms) until the agent has said something and the turn is still running, then activates `win.new-chat`. New chat stops the turn the way Stop does (`session/cancel`; an open permission settles `cancelled`, `turn-cancelled`), the turn ends `idle` (never `Stopped.` on the new chat), and anything the old turn still says goes to its own record and never to the visible pane — the same holds for opening another row mid-turn (`bind`). After the agent has exited (`gone`), New chat retires the dead handle (awaiting its `close()`) so the next prompt starts a fresh agent; a record that cannot be written after `session/new` says so (`unsavedMessage`: not saved, why, press New chat).
   ```sh
@@ -482,8 +483,8 @@ has the `dbus-run-session`/`mutter --headless` invocation and the numbers that c
 
 ## Probes
 
-**Two kinds of GTK probe, and which is which.** `scripts/probes/` measures *libadwaita* with
-look-alikes (`gjs -m scripts/probes/<name>.mjs`); `app/tests/probes/` measures *lotsman's own widget*,
+**Two kinds of GTK probe, and which is which.** `scripts/probes/` measures _libadwaita_ with
+look-alikes (`gjs -m scripts/probes/<name>.mjs`); `app/tests/probes/` measures _lotsman's own widget_,
 so it is a TypeScript entry that imports the widget and has to be bundled first:
 
 ```sh
@@ -502,13 +503,13 @@ comment — see [the model-policy hook](#lotsman_app_model_policy--the-state-lot
 **The focus case measures both readings of `default_response`.** Case 9 of `alert-dialog-close.mjs`
 builds the dialog twice, `allow_once, reject_once` and `reject_once, allow_once`, because the two
 readings agree on every single-order dialog: measured both ways on libadwaita 1.9.3, the focus follows
-the **first** add — which is *not* what `Adw-1.gir` says ("the last added response will be focused by
+the **first** add — which is _not_ what `Adw-1.gir` says ("the last added response will be focused by
 default"). The same case prints the layout direction from `get_allocation().y` — the row is filled
-**bottom-up from the add order**, so the last added response is the *topmost* button — which is why
+**bottom-up from the add order**, so the last added response is the _topmost_ button — which is why
 `orderOptions` puts a decline in both end slots.
 
 The permission-focus probe carries six cases for this, four of them with the `*_always` kinds, and its
-allow-button test matches the *rendered* label of **any** allowing kind rather than `allow_once` alone: a
+allow-button test matches the _rendered_ label of **any** allowing kind rather than `allow_once` alone: a
 focused "Always allow" answers Enter exactly as a focused "Allow once" does, and also widens the answer.
 It also samples the focus **every main-loop turn until it settles**, not once, so a focus that passes
 through an allow button and lands somewhere safe afterwards cannot pass. The last two cases exist only
@@ -527,7 +528,7 @@ time `permission-focus.ts` has a timer running, lotsman's grab has already happe
 is not observable from outside. The widget probe therefore covers the **settled** focus and the
 turn-by-turn sequence; neither result is stretched to answer the other.
 
-The fourth fact is the failure dialog's: an external `close()` emits `closed` and *then*
+The fourth fact is the failure dialog's: an external `close()` emits `closed` and _then_
 `response("close")` — the same pair, with the same argument, that the one response button produces — so
 on that dialog "the person pressed Close" and "the window closed it" are the same call, and there is
 nothing to simulate. `Adw.AlertDialog` has no callable `response()` at all; the signal is reachable only
@@ -536,14 +537,14 @@ through `emit`, which is what `AdwAlertDialog` does internally.
 **That measurement still holds now that the `'model'` dialog has a second response, and it is why.**
 `FailureDialog` names its dismissal `close`, and `close` is libadwaita's default `close-response` — so
 `close()`, Escape and pressing Close all arrive as `response("close")`, and never as the remedy. So
-`LOTSMAN_APP_DISMISS_FAILURE` still photographs a *dismissed* dialog on the one dialog that has something to
+`LOTSMAN_APP_DISMISS_FAILURE` still photographs a _dismissed_ dialog on the one dialog that has something to
 dismiss, and the window's single `close()` still takes down whichever dialog is up. The rule was "one
 response, so there is one dismissal"; the rule that survives is the stronger one, "the dismissal is the
 response named `close`".
 
-*The GUI run recipe — detached start, `GJSIFY_DEVTOOLS=1`, a synthetic `LOTSMAN_SESSIONS_FILE`,
+_The GUI run recipe — detached start, `GJSIFY_DEVTOOLS=1`, a synthetic `LOTSMAN_SESSIONS_FILE`,
 `LOTSMAN_APP_SESSION` — is in `AGENTS.md` § Run / build / test, where it belongs: it is how the work is
-run, not a fixture.*
+run, not a fixture._
 
 ### GTK Behaviour (moved from AGENTS.md)
 
@@ -554,6 +555,7 @@ screenshot, and `LOTSMAN_APP_SESSION=<id>` to open a session without a pointer. 
 relies on gets a probe in `scripts/probes/` that prints the numbers the comment quotes.
 
 **Three GTK facts behind the permission dialog, measured not read from signal docs:**
+
 - `Adw.Dialog` emits `closed` before `response`, so a dialog that settles on `closed` can never allow anything
 - `force_close()` emits neither signal (so it would hang the turn)
 - With no `default_response` set, libadwaita focuses the **first added** response — contrary to
@@ -563,7 +565,7 @@ relies on gets a probe in `scripts/probes/` that prints the numbers the comment 
 by the agent; the rank is `reject_once`, `allow_once`, `allow_always`, `reject_always`, stable within a
 kind, and the row appears **bottom-up from that**, so the first added is the bottom button and the last
 added is the topmost. Two measured libadwaita facts fix it: with no `default_response` **the focus goes
-to the *first* added response** (not the last — `Adw-1.gir` says otherwise and case 9 measures both
+to the _first_ added response** (not the last — `Adw-1.gir` says otherwise and case 9 measures both
 directions), and the layout is bottom-up from the add order. So the first slot is a decline and the
 topmost button is a decline. `buildDialog` names `default_response` explicitly rather than letting the
 add order choose it, and `show()` grabs the focus — **case 10 builds a look-alike three ways** (grab in
