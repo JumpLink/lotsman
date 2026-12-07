@@ -19,6 +19,7 @@ app/src/core/question-state.ts
 app/src/core/run-inbox.ts
 app/src/core/run-state.ts
 app/src/core/self-control.ts
+app/src/core/session-desk.ts
 app/src/core/session-groups.ts
 app/src/core/settings.ts
 app/src/core/settings-view.ts
