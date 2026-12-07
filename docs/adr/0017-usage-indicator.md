@@ -76,6 +76,8 @@ narrowed on its own and anything missing, malformed or unknown is skipped, never
 - A limit is only as fresh as the agent's last report. Claude Code reports one when a request crosses
   a threshold, so an idle chat can show a figure that is hours old; the reset time beside it says
   when it stops being true, and the row disappears after it.
-- Old stored transcripts keep their `usage: in …, out …` lines; they are text and still render.
+- Old stored transcripts keep their `usage: in …, out …` lines. Since the indicator shows the usage,
+  the chat draws no usage line, old or new (`toTranscriptItems`); the record and `lotsman sessions`
+  still hold every one.
 - `unifiedWindows` (every window on every observation) is not in the SDK's public type. It is read
   when present, so the sheet lists every window once claude-agent-acp passes it through.
