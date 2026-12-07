@@ -58,6 +58,7 @@
  */
 
 import { _n, fmt } from './i18n.ts';
+import { AGENT_TITLE_PREFIX } from './transcript.ts';
 import { AGENT_EXITED_PREFIX } from './turn.ts';
 import { USAGE_PREFIX } from './usage.ts';
 import type { EntryKind, McpCall, TranscriptEntry } from '@lotsman/session';
@@ -263,22 +264,12 @@ export class TranscriptProjection {
       // decide whether there is anything to show at all.
       const chunk = entry.text ?? '';
       if (chunk.trim() === '') continue;
+      if (shownElsewhere(entry, chunk)) continue;
       const last = runs[runs.length - 1];
-      // A legacy `usage: reported` carried nothing; it is not shown, whatever an older store holds.
-      if (entry.kind === 'system' && chunk.trim() === `${USAGE_PREFIX}reported`) continue;
       // A prompt is one whole message: two of them in a row (a queued one cut off by a restart, then the
       // restart's own turn) are two bubbles, never `AußerdemLotsman restarted…`.
       if (last && last.kind === entry.kind && MERGED_KINDS.has(entry.kind) && entry.prompt !== true) {
-        // A usage update is the agent's running total, so a newer one replaces the one before it
-        // instead of being appended to it.
-        const lastChunk = last.chunks[last.chunks.length - 1];
-        if (
-          entry.kind === 'system' &&
-          chunk.startsWith(USAGE_PREFIX) &&
-          lastChunk?.startsWith(USAGE_PREFIX)
-        ) {
-          last.chunks[last.chunks.length - 1] = chunk;
-        } else last.chunks.push(chunk);
+        last.chunks.push(chunk);
         dirty.add(runs.length - 1);
         continue;
       }
@@ -334,6 +325,25 @@ function foldStatus(before: string | undefined, next: string | undefined): strin
   const to = STATUS_RANK[next];
   if (from !== undefined && to !== undefined && to < from) return before;
   return next;
+}
+
+/**
+ * Whether a system line is drawn somewhere other than the transcript, and so is not a row here.
+ *
+ * **The record keeps both lines; only the chat skips them.** The usage line is the turn's account
+ * (`usage: context …, … USD`), and since ADR 0017 the indicator above the composer shows it live; the
+ * agent's title (`title: …`) is the chat header's since ADR 0019. Drawn as notes as well they repeated,
+ * under every turn, what the window already showed. `lotsman sessions` and the store are the record and
+ * still hold every line. A legacy `usage: reported` carried nothing and is skipped the same way.
+ *
+ * A title line is recognised by its `agentTitle` field, or by its prefix in a store written before the
+ * field existed. Both prefixes are lotsman's own (`toTranscript` writes them), not an agent's wording.
+ */
+function shownElsewhere(entry: TranscriptEntry, chunk: string): boolean {
+  if (entry.kind !== 'system') return false;
+  const line = chunk.trimStart();
+  if (entry.agentTitle !== undefined || line.startsWith(AGENT_TITLE_PREFIX)) return true;
+  return line.startsWith(USAGE_PREFIX);
 }
 
 /**
