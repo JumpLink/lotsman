@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-07 06:40+0100\n"
+"POT-Creation-Date: 2026-12-07 10:56+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1306,23 +1306,48 @@ msgstr ""
 msgid "Could not save your choice: {reason}"
 msgstr "Deine Auswahl konnte nicht gespeichert werden: {reason}"
 
-#: app/src/frontends/gui/session-list.ts:44
+#: app/src/frontends/gui/rename-dialog.ts:32
+msgid "Session name"
+msgstr "Name der Sitzung"
+
+#: app/src/frontends/gui/rename-dialog.ts:34
+msgid "Rename Session"
+msgstr "Sitzung umbenennen"
+
+#: app/src/frontends/gui/rename-dialog.ts:36
+msgid "Leave it empty to use “{title}” again."
+msgstr "Leer lassen, um wieder „{title}“ zu verwenden."
+
+#: app/src/frontends/gui/rename-dialog.ts:39
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: app/src/frontends/gui/rename-dialog.ts:40
+msgid "Rename"
+msgstr "Umbenennen"
+
+#: app/src/frontends/gui/session-list.ts:51
 msgid "The session you are looking at."
 msgstr "Die Sitzung, die du gerade ansiehst."
 
-#: app/src/frontends/gui/session-list.ts:47
+#: app/src/frontends/gui/session-list.ts:54
 msgid "Running"
 msgstr "Läuft"
 
-#: app/src/frontends/gui/session-list.ts:47
+#: app/src/frontends/gui/session-list.ts:54
 msgid "Waiting for you"
 msgstr "Wartet auf dich"
 
-#: app/src/frontends/gui/session-list.ts:92
+#: app/src/frontends/gui/session-list.ts:56
+#: app/src/frontends/gui/window.blp:264
+msgid "Rename…"
+msgstr "Umbenennen…"
+
+#: app/src/frontends/gui/session-list.ts:103
 msgid "Could not read the sessions"
 msgstr "Die Sitzungen konnten nicht gelesen werden"
 
-#: app/src/frontends/gui/session-list.ts:104
+#: app/src/frontends/gui/session-list.ts:115
 msgid "No sessions yet"
 msgstr "Noch keine Sitzungen"
 
@@ -1355,11 +1380,11 @@ msgstr ""
 msgid "Copy"
 msgstr "Kopieren"
 
-#: app/src/frontends/gui/window.ts:360
+#: app/src/frontends/gui/window.ts:366
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:361
+#: app/src/frontends/gui/window.ts:367
 msgid "Open"
 msgstr "Öffnen"
 

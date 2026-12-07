@@ -258,6 +258,14 @@ Adw.StatusPage noAgentPage {
 }
 
 menu primary_menu {
+  // `win.rename` exists only when the host can store a name, and is disabled while no session is open.
+  section {
+    item {
+      label: _("Rename…");
+      action: "win.rename";
+    }
+  }
+
   section {
     item {
       label: "Log in to a provider…";

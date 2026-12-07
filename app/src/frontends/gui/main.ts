@@ -27,7 +27,13 @@ import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import { runAdwaitaApp } from '@gjsify/adwaita-app';
 
-import { LOCAL_PRINCIPAL, createSessionStore, forPrincipal, type AgentSource } from '@lotsman/session';
+import {
+  LOCAL_PRINCIPAL,
+  createSessionStore,
+  forPrincipal,
+  withUserTitle,
+  type AgentSource,
+} from '@lotsman/session';
 
 import {
   BUNDLED_AGENTS,
@@ -403,6 +409,8 @@ const status = await runAdwaitaApp({
       createSession: (record) => {
         createSessionStore(paths.sessionsFile).create(record);
       },
+      renameSession: (id, title) =>
+        createSessionStore(paths.sessionsFile).update(id, (record) => withUserTitle(record, title)),
       loadSessions: () => forPrincipal(createSessionStore(paths.sessionsFile).all(), LOCAL_PRINCIPAL),
       // **One store for the window's lifetime, not one per call.** The window reads the file once at
       // startup and appends a batch per streamed chunk; a fresh store per append would re-read and
