@@ -43,6 +43,7 @@ not every agent does (trap 2: check the capability, do not assume it).
 
 - The agent's title is now the label of every session it titled, in the GUI and in
   `lotsman sessions`, where the prompt's first line used to be.
+- The `title: …` line stays in the record but is not drawn in the chat: the header shows the title.
 - The name stays on this machine: another ACP client opening the same agent session sees the
   agent's title, not the person's.
 - A malformed `userTitle` or `agentTitle` in a hand-edited file is dropped on read, never fatal

@@ -132,17 +132,40 @@ export default async () => {
       ).toStrictEqual([['system', 'plan: [pending] one\nplan: [pending] two']]);
     });
 
-    await it('a newer usage line replaces the one before it, never joins it', async () => {
+    await it('does not draw a usage line: the indicator above the composer shows it (ADR 0017)', async () => {
       const items = toTranscriptItems([
         entry('system', 'usage: in 900, out 100'),
         entry('system', 'usage: reported'),
-        entry('system', 'usage: in 1204, out 268, 0.0679 USD'),
+        entry('system', 'usage: context 88000/1000000, 1.2345 USD'),
       ]);
-      expect(shape(items)).toStrictEqual([['system', 'usage: in 1204, out 268, 0.0679 USD']]);
+      expect(items).toStrictEqual([]);
     });
 
-    await it('a bare legacy "usage: reported" is not shown', async () => {
-      expect(toTranscriptItems([entry('system', 'usage: reported')])).toStrictEqual([]);
+    await it("does not draw the agent's title line: the header shows it (ADR 0019)", async () => {
+      expect(
+        toTranscriptItems([{ ...entry('system', 'title: A greeting'), agentTitle: 'A greeting' }]),
+      ).toStrictEqual([]);
+      // A store written before `agentTitle` existed holds the line alone.
+      expect(toTranscriptItems([entry('system', 'title: A greeting')])).toStrictEqual([]);
+    });
+
+    await it('keeps every other system line around a hidden one', async () => {
+      const items = toTranscriptItems([
+        entry('system', 'mode: plan'),
+        entry('system', 'usage: context 10/100, 0.01 USD'),
+        { ...entry('system', 'title: T'), agentTitle: 'T' },
+        entry('system', 'plan: [pending] one'),
+      ]);
+      expect(shape(items)).toStrictEqual([['system', 'mode: plan\nplan: [pending] one']]);
+    });
+
+    await it('a hidden line inside a streamed answer does not split it into two bubbles', async () => {
+      const items = toTranscriptItems([
+        entry('agent', 'first '),
+        { ...entry('system', 'title: T'), agentTitle: 'T' },
+        entry('agent', 'answer'),
+      ]);
+      expect(shape(items)).toStrictEqual([['agent', 'first answer']]);
     });
 
     await it('marks the agent-exited line as an error', async () => {
@@ -368,6 +391,62 @@ export default async () => {
         rawInput: { code: 'tools.probe.probe_echo({})' },
         mcp: [{ server: 'probe', tool: 'probe_echo', source: 'reported', status: 'completed' }],
       });
+    });
+
+    const statusOf = (lines: TranscriptEntry[]) => {
+      const items = toTranscriptItems(lines);
+      expect(items.length).toBe(1);
+      const row = items[0];
+      return row?.kind === 'tool' ? row.call?.status : null;
+    };
+
+    await it('a background command ends done: pending, refinements without a status, then completed', async () => {
+      expect(
+        statusOf([
+          line('Terminal — pending', { kind: 'execute', title: 'Terminal', status: 'pending', rawInput: {} }),
+          line('— refined', { title: 'sleep 1' }),
+          line('— refined', { title: 'sleep 1', rawInput: { command: 'sleep 1', run_in_background: true } }),
+          line('— completed', { status: 'completed' }),
+        ]),
+      ).toBe('completed');
+    });
+
+    await it('a late pending or in_progress after the result does not reopen a finished call', async () => {
+      const start = line('Terminal — pending', { kind: 'execute', title: 'Terminal', status: 'pending' });
+      // A progress beat for a held call id can arrive after its result; so can a repeated tool_call.
+      expect(
+        statusOf([
+          start,
+          line('— completed', { status: 'completed' }),
+          line('— beat', { status: 'in_progress' }),
+        ]),
+      ).toBe('completed');
+      expect(
+        statusOf([
+          start,
+          line('— completed', { status: 'completed' }),
+          line('— again', { status: 'pending' }),
+        ]),
+      ).toBe('completed');
+      expect(
+        statusOf([start, line('— failed', { status: 'failed' }), line('— beat', { status: 'in_progress' })]),
+      ).toBe('failed');
+    });
+
+    await it('a running call does not fall back to pending, and a final status may still correct a final one', async () => {
+      expect(
+        statusOf([
+          line('Terminal — running', { kind: 'execute', title: 'Terminal', status: 'in_progress' }),
+          line('— late tool_call', { status: 'pending' }),
+        ]),
+      ).toBe('in_progress');
+      expect(
+        statusOf([
+          line('Terminal — pending', { kind: 'execute', title: 'Terminal', status: 'pending' }),
+          line('— completed', { status: 'completed' }),
+          line('— failed', { status: 'failed' }),
+        ]),
+      ).toBe('failed');
     });
 
     await it('lets a later "omitted" replace an earlier input', async () => {
