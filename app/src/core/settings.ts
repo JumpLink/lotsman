@@ -31,7 +31,10 @@ import {
   MIN_CONTEXT_LIMIT,
   parseContextLimit,
   parsePermissionMode,
+  isSpeechProvider,
+  LOCAL_SPEECH,
   type AgentChoice,
+  type SpeechProviderSettings,
   type ChannelName,
   type MessengerSettings,
   type PermissionMode,
@@ -85,6 +88,11 @@ export interface Settings {
    * whenever an agent process starts. Absent, or an agent not named: the agent's default.
    */
   readonly contextLimits?: Readonly<Record<string, number>>;
+  /**
+   * Which engine reads answers aloud (ADR 0022): a server instead of the local voice. Absent: the local
+   * voice. The API key a hosted provider needs is in the keyring, never here.
+   */
+  readonly speech?: SpeechProviderSettings;
 }
 
 export const SETTINGS_VERSION = 1;
@@ -147,7 +155,8 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'readAloud' &&
       key !== 'conversationIdleSeconds' &&
       key !== 'conversationEndOfTurnMs' &&
-      key !== 'contextLimits'
+      key !== 'contextLimits' &&
+      key !== 'speech'
     )
       return { problem: unknownField('', key), kind };
   }
@@ -179,6 +188,8 @@ export function parseSettings(raw: string): ParsedSettings {
     return { problem: '"conversationEndOfTurnMs" must be a number of milliseconds', kind };
   const contextLimits = parseContextLimits(value['contextLimits']);
   if (typeof contextLimits === 'string') return { problem: contextLimits, kind };
+  const speech = parseSpeech(value['speech']);
+  if (typeof speech === 'string') return { problem: speech, kind };
   const rawMode = value['permissionMode'];
   const permissionMode = parsePermissionMode(rawMode);
   if (rawMode !== undefined && permissionMode === null)
@@ -195,6 +206,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(idle !== undefined ? { conversationIdleSeconds: idle } : {}),
       ...(endOfTurn !== undefined ? { conversationEndOfTurnMs: endOfTurn } : {}),
       ...(contextLimits ? { contextLimits } : {}),
+      ...(speech ? { speech } : {}),
     },
   });
   const agent = value['agent'];
@@ -228,6 +240,31 @@ function parseContextLimits(value: unknown): Readonly<Record<string, number>> | 
     limits[id] = tokens;
   }
   return Object.keys(limits).length > 0 ? limits : null;
+}
+
+/** `speech`: a provider and its plain-text fields. A key field is unknown, so it is refused as secret-looking. */
+function parseSpeech(value: unknown): SpeechProviderSettings | null | string {
+  if (value === undefined || value === null) return null;
+  if (!isRecord(value)) return '"speech" must be an object with a provider';
+  for (const key of Object.keys(value)) {
+    if (key !== 'provider' && key !== 'url' && key !== 'voice' && key !== 'model')
+      return unknownField('speech.', key);
+  }
+  const { provider, url, voice, model } = value;
+  if (!isSpeechProvider(provider)) return '"speech.provider" must be "local", "pocket" or "mistral"';
+  for (const [name, field] of [
+    ['url', url],
+    ['voice', voice],
+    ['model', model],
+  ] as const) {
+    if (field !== undefined && typeof field !== 'string') return `"speech.${name}" must be text`;
+  }
+  return {
+    provider,
+    ...(typeof url === 'string' && url !== '' ? { url } : {}),
+    ...(typeof voice === 'string' && voice !== '' ? { voice } : {}),
+    ...(typeof model === 'string' && model !== '' ? { model } : {}),
+  };
 }
 
 const MESSENGER_KEYS = [
@@ -472,6 +509,18 @@ export function withContextLimitSetting(
 /** The context limit saved for an agent, `null` for its default. */
 export function contextLimitSetting(settings: Settings, agentId: string): number | null {
   return settings.contextLimits?.[agentId] ?? null;
+}
+
+/** The speech provider setting; the local voice when none is saved. */
+export function speechSetting(settings: Settings): SpeechProviderSettings {
+  return settings.speech ?? LOCAL_SPEECH;
+}
+
+/** `settings` with a speech provider; the local voice with no other field removes the entry. */
+export function withSpeech(settings: Settings, speech: SpeechProviderSettings): Settings {
+  const { speech: _old, ...others } = settings;
+  const plain = speech.provider === 'local' && !speech.url && !speech.voice && !speech.model;
+  return plain ? others : { ...others, speech };
 }
 
 export function withLastCwd(settings: Settings, lastCwd: string): Settings {

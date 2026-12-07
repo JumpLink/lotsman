@@ -26,6 +26,8 @@ import {
   withLastCwd,
   withPermissionMode,
   withReadAloud,
+  speechSetting,
+  withSpeech,
 } from '../../../src/core/settings.ts';
 
 async function withTempDir(run: (dir: string) => Promise<void> | void): Promise<void> {
@@ -162,6 +164,25 @@ export default async () => {
       expect(parsed.settings.readAloud).toBe(true);
       expect(withReadAloud(parsed.settings, false).readAloud).toBe(false);
       expect('problem' in parseSettings('{"version":1,"readAloud":"yes"}')).toBe(true);
+    });
+  });
+
+  await describe('speech', async () => {
+    await it('keeps a provider with its plain fields and defaults to the local voice', async () => {
+      const parsed = parseSettings(
+        '{"version":1,"speech":{"provider":"pocket","url":"http://127.0.0.1:8020","voice":"juergen"}}',
+      );
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(speechSetting(parsed.settings).url).toBe('http://127.0.0.1:8020');
+      expect(speechSetting(DEFAULT_SETTINGS).provider).toBe('local');
+      expect('speech' in withSpeech(parsed.settings, { provider: 'local' })).toBe(false);
+      expect(withSpeech(DEFAULT_SETTINGS, { provider: 'mistral' }).speech?.provider).toBe('mistral');
+    });
+    await it('refuses an API key and an unknown provider', async () => {
+      const keyed = parseSettings('{"version":1,"speech":{"provider":"mistral","apiKey":"x"}}');
+      expect('problem' in keyed && keyed.problem.includes('secret-looking')).toBe(true);
+      expect('problem' in parseSettings('{"version":1,"speech":{"provider":"cloud"}}')).toBe(true);
+      expect('problem' in parseSettings('{"version":1,"speech":{"provider":"pocket","url":3}}')).toBe(true);
     });
   });
 
