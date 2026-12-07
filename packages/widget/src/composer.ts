@@ -783,7 +783,13 @@ export class Composer {
     this.#working.visible = working;
     if (this.#workingPulse) GLib.source_remove(this.#workingPulse);
     this.#workingPulse = 0;
-    if (!working) return;
+    if (!working) {
+      // Out of activity mode, not only hidden: GTK animates a pulsed bar from a tick callback that runs
+      // while the widget is realized, so a hidden bar kept the window at 60 frames a second after the
+      // turn ended. Setting the fraction is what ends activity mode (idle-load probe).
+      this.#working.fraction = 0;
+      return;
+    }
     if (Gtk.Settings.get_default()?.gtkEnableAnimations === false) {
       this.#working.fraction = 1;
       return;
