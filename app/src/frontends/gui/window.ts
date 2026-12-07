@@ -122,6 +122,7 @@ import {
 import { serveSelfControl, type SelfControlHost } from './self-control-host.ts';
 import { APP_VERSION } from './constants.ts';
 import { PreferencesDialog, type PreferencesActions } from './preferences.ts';
+import { showRenameDialog } from './rename-dialog.ts';
 import { SessionList } from './session-list.ts';
 import Template from './window.blp';
 
@@ -215,6 +216,11 @@ export interface MainWindowOptions {
   readonly onPermissionMode?: (mode: PermissionMode) => void;
   /** Write a new conversation's record. `SessionStore.create`. */
   readonly createSession?: (record: SessionRecord) => void;
+  /**
+   * Store the person's name for a session (empty: back to the agent's) and return the record as
+   * written — `SessionStore.update` with `withUserTitle`. Absent: no "Rename…" anywhere.
+   */
+  readonly renameSession?: (id: string, title: string) => SessionRecord;
   /**
    * The agent a stored session names, on the copy that held it — `resolveRecorded`. Left out when
    * `LOTSMAN_APP_AGENT` pins an agent, so a fixture record naming `opencode` is still answered by the stand-in.
@@ -367,6 +373,8 @@ export class MainWindow extends Adw.ApplicationWindow {
    * the *record* (`labelOf` for the content page's title), while the widget exposes the id.
    */
   #openRecord: SessionRecord | null = null;
+  /** `win.rename`, kept so `#setOpenRecord` can switch it with the open session. `null`: no rename. */
+  #renameAction: Gio.SimpleAction | null = null;
   /** The records the sidebar lists, newest first — the list a new conversation is added to. */
   #records: SessionRecord[] = [];
   readonly #loadSessions: () => readonly SessionRecord[];
@@ -444,7 +452,10 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#permissionMode = options.permissionMode;
     this.#readAloud = options.readAloud;
     if (options.runRequests) this.#serveRunRequests(options.runRequests);
-    this.#sessions = new SessionList({ onOpen: (record) => this.#open(record) });
+    this.#sessions = new SessionList({
+      onOpen: (record) => this.#open(record),
+      ...(options.renameSession ? { onRename: (record: SessionRecord) => this.#rename(record.id) } : {}),
+    });
     // **The two TypeScript-built widgets into the template's two hosts.** The session list, and the
     // stack the chats live in. The two idle pages are markup of this file's (`window.blp`), because
     // their copy names this window's sidebar and lotsman's own installer; they are pages of the
@@ -472,6 +483,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (options.preferences) this.#installPreferences(app, options.preferences);
     this.#installNewChat(app);
     this.#installLogin();
+    this.#installRename(app);
     // The voice belongs to the chat on screen: a hold or a listen never reaches a hidden one.
     options.hold?.attach({
       press: () => void this.#pool.visible?.holdPress(() => options.hold?.held === true),
@@ -638,7 +650,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
     // A new chat asked before its session was filed: it has no row to go through.
     this.#awaitedOpen = null;
-    this.#openRecord = null;
+    this.#setOpenRecord(null);
     this.#sessions.clearSelection();
     this.#show(chat);
     this._contentPage.title = APP_NAME;
@@ -733,6 +745,55 @@ export class MainWindow extends Adw.ApplicationWindow {
   }
 
   /**
+   * `win.rename`: the header menu's "Rename…" and `F2`, for the session on screen — disabled while
+   * none is, so the entry is insensitive rather than pointing at nothing. The sidebar's row menu
+   * renames the row it was opened on through `SessionList`'s own action and lands in `#rename` too.
+   */
+  #installRename(app: Adw.Application): void {
+    if (!this.#options.renameSession) return;
+    const action = new Gio.SimpleAction({ name: 'rename', enabled: this.#openRecord !== null });
+    action.connect('activate', () => {
+      if (this.#openRecord) this.#rename(this.#openRecord.id);
+    });
+    this.add_action(action);
+    this.#renameAction = action;
+    app.set_accels_for_action('win.rename', ['F2']);
+  }
+
+  #setOpenRecord(record: SessionRecord | null): void {
+    this.#openRecord = record;
+    if (this.#renameAction) this.#renameAction.enabled = record !== null;
+  }
+
+  /**
+   * Ask for a name and store it. The store's answer replaces the window's copy, so the row, the header
+   * and a later `#open` all read the name that is on disk — not the one that was typed.
+   */
+  #rename(id: string): void {
+    const renameSession = this.#options.renameSession;
+    const listed = this.#records.find((candidate) => candidate.id === id);
+    if (!renameSession || !listed) return;
+    showRenameDialog(this, this.#fresh(listed), (title) => {
+      let renamed: SessionRecord;
+      try {
+        renamed = renameSession(id, title);
+      } catch (error) {
+        // The name stays what it was on disk and on screen; the reason goes where the window's other
+        // store failures go.
+        console.log(`lotsman: rename — ${error instanceof Error ? error.message : String(error)}`);
+        return;
+      }
+      this.#records = this.#records.map((record) => (record.id === id ? renamed : record));
+      this.#sessions.setSessions(this.#records);
+      this.#sessions.setActivity(this.#pool.activity());
+      if (this.#openRecord?.id === id) {
+        this.#setOpenRecord(renamed);
+        this.#nameContent(renamed);
+      }
+    });
+  }
+
+  /**
    * `win.new-chat`: the sidebar button, `<Ctrl>n` and `LOTSMAN_APP_NEW_CHAT` all activate this one action.
    * Window-scoped rather than `app.`: what it resets is this window's composer. Disabled when no
    * directory could be found, so the button is insensitive rather than pointing at nothing.
@@ -760,7 +821,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #startNewChat(): void {
     if (this.#options.newChat === null) return;
     this.#awaitedOpen = null;
-    this.#openRecord = null;
+    this.#setOpenRecord(null);
     this.#sessions.clearSelection();
     if (this.#options.noAgent) this.#showPage('no-agent');
     else {
@@ -791,7 +852,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     // A chat the person has left while its first prompt was on the way gets its row, not the pane.
     if (!current || chat !== this.#pool.visible) return;
     this.#sessions.select(record.id);
-    this.#openRecord = record;
+    this.#setOpenRecord(record);
     this.#nameContent(record);
   }
 
@@ -859,7 +920,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
     this.#awaitedOpen = null;
     const record = this.#fresh(listed);
-    this.#openRecord = record;
+    this.#setOpenRecord(record);
     // A conversation that is still alive is shown as it is — its turn keeps streaming. Otherwise a
     // chat is opened on the stored copy, with any text left unsent when it was retired.
     let chat = this.#pool.find(record.id);

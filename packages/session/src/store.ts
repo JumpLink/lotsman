@@ -84,6 +84,7 @@ export function createSessionStore(file: string): SessionStore {
       // A file that grew an authority field by hand is exactly the case the canary exists for, and
       // it is caught on read rather than on the next write.
       assertScopeIsNotAuthority(record as unknown as Record<string, unknown>);
+      sanitizeTitles(record);
       if (Array.isArray(record?.turns)) record.turns.forEach(sanitizeEntry);
     }
     return parsed;
@@ -172,6 +173,19 @@ function sanitizeEntry(entry: TranscriptEntry): void {
   if (!entry || typeof entry !== 'object') return;
   if ('tool' in entry && !isToolRecord(entry.tool)) delete entry.tool;
   if ('host' in entry && !isHostRecord(entry.host)) delete entry.host;
+  if ('agentTitle' in entry && typeof entry.agentTitle !== 'string') delete entry.agentTitle;
+}
+
+/**
+ * Drop a `userTitle` or `agentTitle` that is not a non-empty string, in place — the same
+ * degrade-never-reject rule as `sanitizeEntry`: a hand-edited name costs the name, and `labelOf`
+ * falls back to the next title down, not the whole file.
+ */
+function sanitizeTitles(record: SessionRecord): void {
+  if (!record || typeof record !== 'object') return;
+  for (const key of ['userTitle', 'agentTitle'] as const) {
+    if (key in record && (typeof record[key] !== 'string' || record[key]?.trim() === '')) delete record[key];
+  }
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>

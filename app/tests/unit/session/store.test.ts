@@ -1,10 +1,16 @@
 import { describe, expect, it } from '@gjsify/unit';
 
-import { mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { createSessionStore, newSession, type TranscriptEntry } from '@lotsman/session';
+import {
+  createSessionStore,
+  labelOf,
+  newSession,
+  withUserTitle,
+  type TranscriptEntry,
+} from '@lotsman/session';
 
 const AT = '2026-09-30T10:00:00.000Z';
 
@@ -203,6 +209,52 @@ export default async () => {
           { kind: 'host', text: 'd', at: AT },
           { kind: 'host', text: 'e', at: AT },
         ]);
+      });
+    });
+  });
+
+  await describe('createSessionStore — session titles', async () => {
+    await it('a rename and an agent title survive a write and a fresh read', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        const store = createSessionStore(file);
+        store.create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT, title: 'prompt' }));
+        store.append('a', [
+          { kind: 'system', text: 'title: Agent title', at: AT, agentTitle: 'Agent title' },
+        ]);
+        store.update('a', (record) => withUserTitle(record, 'My name'));
+        store.append('a', [{ kind: 'system', text: 'title: Later', at: AT, agentTitle: 'Later' }]);
+        const reread = createSessionStore(file).get('a');
+        expect(reread?.userTitle).toBe('My name');
+        expect(reread?.agentTitle).toBe('Later');
+        expect(reread ? labelOf(reread) : '').toBe('My name');
+      });
+    });
+
+    await it('a cleared name leaves no key on disk', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        const store = createSessionStore(file);
+        store.create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
+        store.update('a', (record) => withUserTitle(record, 'Mine'));
+        store.update('a', (record) => withUserTitle(record, ''));
+        expect(readFileSync(file, 'utf8').includes('userTitle')).toBe(false);
+      });
+    });
+
+    await it('a hand-edited title that is not a string is dropped, not fatal', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        const record = {
+          ...newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }),
+          userTitle: 42,
+          agentTitle: '',
+        };
+        writeFileSync(file, JSON.stringify({ version: 1, sessions: [record] }));
+        const reread = createSessionStore(file).get('a');
+        expect(reread?.userTitle).toBe(undefined);
+        expect(reread?.agentTitle).toBe(undefined);
+        expect(reread ? labelOf(reread) : '').toBe('a');
       });
     });
   });

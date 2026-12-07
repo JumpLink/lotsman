@@ -62,7 +62,9 @@ export function toTranscript(notification: SessionNotification, at: string): Tra
     case 'current_mode_update':
       return [{ ...base, kind: 'system', text: `mode: ${update.currentModeId}` }];
     case 'session_info_update':
-      return update.title ? [{ ...base, kind: 'system', text: `title: ${update.title}` }] : [];
+      return update.title
+        ? [{ ...base, kind: 'system', text: `title: ${update.title}`, agentTitle: update.title }]
+        : [];
     case 'usage_update':
       // **The clause is `core/usage.ts`'s, not a template literal here.** A cost arrives as an IEEE
       // double and printing it raw put `0.0014555100000000001 USD` into a person's transcript — a
