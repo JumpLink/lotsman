@@ -43,11 +43,16 @@ export interface UsageOverage {
   readonly inUse: boolean;
 }
 
-export interface UsageState {
+/** What one session's agent reported about that session. */
+export interface SessionUsage {
   /** Tokens in context and the window size, as last reported. */
   readonly context: { readonly used: number; readonly size: number } | null;
   /** The session's cumulative cost. */
   readonly cost: { readonly amount: number; readonly currency: string } | null;
+}
+
+/** What an agent reported about the account's limits; shared by every chat on that agent. */
+export interface UsageLimits {
   /** Whether requests go through at all: the status of the currently limiting window. */
   readonly status: LimitStatus | null;
   /** When the window behind `status` resets; past it, `status` says nothing about now. */
@@ -57,14 +62,14 @@ export interface UsageState {
   readonly overage: UsageOverage | null;
 }
 
-export const NO_USAGE: UsageState = {
-  context: null,
-  cost: null,
-  status: null,
-  statusResetsAt: null,
-  limits: [],
-  overage: null,
-};
+/** What the view is drawn from: a session's own usage and its agent's limits. */
+export type UsageState = SessionUsage & UsageLimits;
+
+export const NO_SESSION_USAGE: SessionUsage = { context: null, cost: null };
+
+export const NO_LIMITS: UsageLimits = { status: null, statusResetsAt: null, limits: [], overage: null };
+
+export const NO_USAGE: UsageState = { ...NO_SESSION_USAGE, ...NO_LIMITS };
 
 /** The `_meta` key claude-agent-acp carries its SDK's `SDKRateLimitInfo` under. */
 export const CLAUDE_RATE_LIMIT_KEY = '_claude/rateLimit';
@@ -111,7 +116,7 @@ function putLimit(limits: readonly UsageLimit[], next: UsageLimit): readonly Usa
  * they become that window's entry. `unifiedWindows` (every window on every observation) is newer and
  * not in the SDK's public type; it is read when present and ignored when not.
  */
-function foldRateLimit(state: UsageState, info: Loose): UsageState {
+function foldRateLimit(state: UsageLimits, info: Loose): UsageLimits {
   let { limits, status, statusResetsAt, overage } = state;
   const top = limitStatus(info['status']);
   if (top !== null) {
@@ -151,17 +156,21 @@ function foldRateLimit(state: UsageState, info: Loose): UsageState {
       inUse,
     };
   }
-  return { ...state, limits, status, statusResetsAt, overage };
+  return { limits, status, statusResetsAt, overage };
 }
 
 /**
- * One `usage_update` (`@lotsman/acp`'s `UsageUpdate`, read as untyped bytes), folded into the state. Returns `state` itself when nothing in the update was
- * usable, so a caller can skip a redraw on identity.
+ * One `usage_update` (`@lotsman/acp`'s `UsageUpdate`, read as untyped bytes), folded into a session's
+ * usage. Returns `state` itself when nothing in the update was usable, so a caller can skip a redraw.
  */
-export function foldUsage(state: UsageState, update: Loose): UsageState {
+export function foldUsage(state: SessionUsage, update: Loose): SessionUsage {
   let next = state;
   const used = count(update['used']);
   const size = count(update['size']);
+  // claude-agent-acp reports `size` as 1M (`DEFAULT_CONTEXT_WINDOW`, Claude Code's own guess for an
+  // unknown model) until a result names the model's real window, so the first turn of a session on a
+  // 200k model can say far more is free than is. Lotsman shows what the agent says; the next result
+  // corrects it.
   // A window of 0 would make every share a division by zero; it says nothing a person could read.
   if (used !== null && size !== null && size > 0) {
     if (next.context?.used !== used || next.context.size !== size)
@@ -175,25 +184,59 @@ export function foldUsage(state: UsageState, update: Loose): UsageState {
       next = { ...next, cost: { amount, currency } };
     }
   }
-  const info = record(record(update['_meta'])?.[CLAUDE_RATE_LIMIT_KEY]);
-  if (info !== null) next = foldRateLimit(next, info);
   return next;
 }
 
 /**
- * A session's own usage with the limits of another state laid over it.
- *
- * A rate limit belongs to the account, not to a conversation: a limit the agent reported while one
- * session was bound still holds when the person switches to another on the same agent.
+ * The rate limit a `usage_update` carries in `_meta`, folded into the agent's limits. Returns `state`
+ * itself when the update carries none.
  */
-export function withLimits(session: UsageState, account: UsageState): UsageState {
-  return {
-    ...session,
-    status: account.status,
-    statusResetsAt: account.statusResetsAt,
-    limits: account.limits,
-    overage: account.overage,
-  };
+export function foldLimits(state: UsageLimits, update: Loose): UsageLimits {
+  const info = record(record(update['_meta'])?.[CLAUDE_RATE_LIMIT_KEY]);
+  return info === null ? state : foldRateLimit(state, info);
+}
+
+/**
+ * The limits each agent last reported, one store for a whole window.
+ *
+ * **Why the window and not the chat.** Each chat runs its own agent process (ADR 0015), but a limit
+ * belongs to the account the agent is logged in to: a refusal Claude reported in one chat holds in
+ * every other chat on that agent, including one whose process has not heard of it yet. So the chats
+ * share this store, keyed by the agent's id, and each redraws when its agent's entry changes.
+ */
+export class LimitMemory {
+  readonly #byAgent = new Map<string, UsageLimits>();
+  readonly #listeners = new Set<(agentId: string) => void>();
+
+  recall(agentId: string): UsageLimits {
+    return this.#byAgent.get(agentId) ?? NO_LIMITS;
+  }
+
+  /** Fold an update's rate limit in; listeners hear only of a change. */
+  take(agentId: string, update: Loose): void {
+    const before = this.recall(agentId);
+    const after = foldLimits(before, update);
+    // `foldRateLimit` builds a new object for every report; a report that repeats what is known is no change.
+    if (after === before || JSON.stringify(after) === JSON.stringify(before)) return;
+    this.#byAgent.set(agentId, after);
+    this.#notify(agentId);
+  }
+
+  /** Forget an agent's limits: its login changed, so they may be another account's. */
+  forget(agentId: string): void {
+    if (!this.#byAgent.delete(agentId)) return;
+    this.#notify(agentId);
+  }
+
+  /** Hear of every change; the returned function stops it. */
+  subscribe(listener: (agentId: string) => void): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
+  #notify(agentId: string): void {
+    for (const listener of this.#listeners) listener(agentId);
+  }
 }
 
 // ─── the view ────────────────────────────────────────────────────────────────────────────────
@@ -231,6 +274,11 @@ export interface UsageView {
   readonly rows: readonly UsageRow[];
   /** The whole indicator in one sentence, for a screen reader and the tooltip. */
   readonly description: string;
+  /**
+   * When this view goes stale (epoch ms): the next reset time still ahead. A window past its reset is
+   * left out and a refusal past it is over, so the surface redraws then. `null` when nothing resets.
+   */
+  readonly refreshAt: number | null;
 }
 
 /** Below this share of free context the indicator warns: compaction or a new chat is close. */
@@ -338,6 +386,22 @@ function limitSeverity(limit: UsageLimit): UsageSeverity {
 /** A window whose reset time has passed says nothing about now; it is left out until reported again. */
 function current(limit: UsageLimit, now: Date): boolean {
   return limit.resetsAt === null || limit.resetsAt * 1000 > now.getTime();
+}
+
+/** The earliest reset time still ahead of `now`, in epoch ms; see `UsageView.refreshAt`. */
+function nextReset(state: UsageLimits, now: Date): number | null {
+  const times = [
+    state.statusResetsAt,
+    state.overage?.resetsAt ?? null,
+    ...state.limits.map((limit) => limit.resetsAt),
+  ];
+  let next: number | null = null;
+  for (const seconds of times) {
+    if (seconds === null) continue;
+    const ms = seconds * 1000;
+    if (ms > now.getTime() && (next === null || ms < next)) next = ms;
+  }
+  return next;
 }
 
 function overageReason(reason: string): string {
@@ -486,6 +550,7 @@ export function usageView(state: UsageState, now: Date): UsageView {
     cost,
     rows,
     description: parts.join(', '),
+    refreshAt: nextReset(state, now),
   };
 }
 
@@ -501,4 +566,5 @@ export const NO_USAGE_VIEW: UsageView = {
   cost: null,
   rows: [],
   description: '',
+  refreshAt: null,
 };

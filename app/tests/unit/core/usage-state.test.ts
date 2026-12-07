@@ -8,13 +8,14 @@ import { describe, expect, it } from '@gjsify/unit';
 
 import {
   CLAUDE_RATE_LIMIT_KEY,
+  foldLimits,
   foldUsage,
+  LimitMemory,
   NO_USAGE,
   resetPhrase,
   shortCost,
   shortTokens,
   usageView,
-  withLimits,
   type UsageState,
 } from '@lotsman/core';
 
@@ -32,8 +33,13 @@ function rateLimit(info: Record<string, unknown>): Record<string, unknown> {
   };
 }
 
+/** Both folds, as a chat combines them: the session's own usage and its agent's limits. */
 function fold(...updates: Record<string, unknown>[]): UsageState {
-  return updates.reduce<UsageState>((state, update) => foldUsage(state, update), NO_USAGE);
+  return updates.reduce<UsageState>((state, update) => {
+    // In turn: `foldLimits` hands back what it was given when the update has no limit.
+    const withUsage = { ...state, ...foldUsage(state, update) };
+    return { ...withUsage, ...foldLimits(withUsage, update) };
+  }, NO_USAGE);
 }
 
 export default async function usageState(): Promise<void> {
@@ -105,16 +111,29 @@ export default async function usageState(): Promise<void> {
     });
 
     await it('returns the same state for an update that changes nothing, so no redraw follows', async () => {
-      const once = fold({ used: 10, size: 100 });
+      const once = foldUsage(NO_USAGE, { used: 10, size: 100 });
       expect(foldUsage(once, { used: 10, size: 100 })).toBe(once);
+      expect(foldLimits(NO_USAGE, { used: 10, size: 100 })).toBe(NO_USAGE);
     });
 
-    await it('lays the account limits over a session of its own', async () => {
-      const account = fold(rateLimit({ status: 'rejected', rateLimitType: 'five_hour', utilization: 1 }));
-      const session = fold({ used: 1, size: 100 });
-      const both = withLimits(session, account);
-      expect(both.context).toStrictEqual({ used: 1, size: 100 });
-      expect(both.status).toBe('rejected');
+    await it("shares an agent's limits through the window's memory, and tells only of a change", async () => {
+      // Each chat runs its own process (ADR 0015); a refusal heard in one holds in all on that agent.
+      const memory = new LimitMemory();
+      const heard: string[] = [];
+      const stop = memory.subscribe((agent) => heard.push(agent));
+      const refused = rateLimit({ status: 'rejected', rateLimitType: 'five_hour', utilization: 1 });
+      memory.take('claude', refused);
+      memory.take('claude', refused);
+      memory.take('claude', { used: 1, size: 100 });
+      expect(heard).toStrictEqual(['claude']);
+      expect(memory.recall('claude').status).toBe('rejected');
+      expect(memory.recall('opencode').limits.length).toBe(0);
+      memory.forget('claude');
+      expect(memory.recall('claude').status).toBe(null);
+      expect(heard).toStrictEqual(['claude', 'claude']);
+      stop();
+      memory.take('claude', refused);
+      expect(heard.length).toBe(2);
     });
   });
 
@@ -250,6 +269,23 @@ export default async function usageState(): Promise<void> {
         new Date(2026, 11, 7, 8, 0),
       );
       expect(view.severity).toBe('normal');
+    });
+
+    await it('says when it goes stale: the next reset still ahead', async () => {
+      const view = usageView(
+        fold(
+          rateLimit({ status: 'allowed', rateLimitType: 'five_hour', utilization: 0.4, resetsAt: SEVEN }),
+          rateLimit({
+            status: 'allowed',
+            rateLimitType: 'seven_day',
+            utilization: 0.2,
+            resetsAt: IN_THREE_DAYS,
+          }),
+        ),
+        NOW,
+      );
+      expect(view.refreshAt).toBe(SEVEN * 1000);
+      expect(usageView(fold({ used: 1, size: 100 }), NOW).refreshAt).toBe(null);
     });
 
     await it('leaves out a window whose reset time has passed', async () => {

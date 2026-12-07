@@ -37,18 +37,26 @@ The only usage line on screen was a transcript line with the cost.
   sentence, the severity and the headline are decided there and unit-tested on both runtimes.
 - **Context** is shown as what is still free: a level bar and "62 % free", rounded down, because
   overstating the room left is the error that costs the person something. Under 20 % free it warns.
+  claude-agent-acp reports a 1M placeholder `size` until a result names the model's real window, so
+  the first turn on a smaller model can overstate what is free; the next result corrects it.
 - **The headline limit** is the worst one, then the fullest: "5 h: 40 %, resets 07:00". It warns at
   `allowed_warning` or 80 % utilization. It is an error when the agent says requests are refused
   (`status: rejected`), or when the limit is reached and extra usage is out of credits. A window
-  whose reset time has passed is left out until it is reported again.
+  whose reset time has passed is left out until it is reported again, and a refusal past its reset
+  is over: the view names its next reset time and the widget redraws then (one GLib timeout,
+  removed when the chat shuts down). The bars in the sheet take the same warning and error colours.
 - **Cost** is shown to the cent ("0.42 USD", "<0.01 USD"); the transcript keeps four places.
 - A tap opens every figure: a popover on a wide window, a bottom sheet on the phone (the config row's
   `openMenu`).
 - **A part the agent did not report is not drawn.** opencode's line has context and cost and no
   limit; nothing is shown before the first report.
-- **Limits are per connection, context and cost per session.** A rate limit belongs to the account,
-  so it stays on screen when the person switches to another conversation on the same agent; the
-  context is that session's own. All of it is live state, never persisted.
+- **Limits are per window and agent, context and cost per session.** Each chat runs its own agent
+  process (ADR 0015), but a rate limit belongs to the account. So the window holds one `LimitMemory`,
+  keyed by the agent's id, and every chat on that agent shows it and redraws when it changes: a
+  refusal heard in one chat shows in all of them. When a chat's agent is restarted after a login, or
+  replaced by another command, that agent's limits are forgotten, because the new login may be
+  another account (a subscription before, an API key after). Context and cost are the session's own:
+  a chat keeps the figures of the session its agent holds. All of it is live state, never persisted.
 - **The transcript records the turn's account only**: an update with a cost becomes
   `usage: context 76000/200000, 0.4213 USD`. Recording every streamed context update would write
   dozens of lines per turn into `sessions.json`.

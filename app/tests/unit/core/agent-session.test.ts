@@ -11,6 +11,7 @@ import type { AgentSource, SessionRecord, TranscriptEntry } from '@lotsman/sessi
 
 import {
   AgentSession,
+  LimitMemory,
   OPENCODE_COMMAND,
   composerView,
   failureNotice,
@@ -113,6 +114,8 @@ interface HarnessOptions extends FixtureAgentOptions {
   modelPolicy?: ModelPolicy;
   /** Where the agent's last-offered options are kept, to cover the new chat's cached row. */
   configCache?: ConfigCache;
+  /** The window's shared rate limits, for tests of two chats on one agent. */
+  limitMemory?: LimitMemory;
   permissionMode?: 'manual' | 'auto';
   /** Per-turn context sent in front of the prompt text. */
   turnContext?: () => string | null;
@@ -186,6 +189,7 @@ function harness(options: HarnessOptions = {}): Harness {
     // the same thing to the controller, and only one of them is what a host that set nothing passes.
     ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
     ...(options.configCache ? { configCache: options.configCache } : {}),
+    ...(options.limitMemory ? { limitMemory: options.limitMemory } : {}),
     ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
     ...(options.turnContext ? { turnContext: options.turnContext } : {}),
     ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
@@ -2398,6 +2402,21 @@ export default async () => {
       h.session.bind({ id: 'ses_fixture_other', cwd: '/fixture' });
       expect(h.usageViews.at(-1)?.context).toBe(null);
       expect(h.usageViews.at(-1)?.limit).toBe('5 h: 85 %');
+    });
+
+    await it('shows a limit heard in one chat in every chat on that agent, until a login replaces it', async () => {
+      // Each chat runs its own process (ADR 0015); the limit is the account's.
+      const limitMemory = new LimitMemory();
+      const a = harness({ limitMemory });
+      const b = harness({ limitMemory });
+      await a.session.prompt('hello');
+      a.agent.pushUpdate(SESSION.id, limit);
+      await a.flush();
+      expect(b.usageViews.at(-1)?.limit).toBe('5 h: 85 %');
+      expect(b.session.usage.context).toBe(null);
+      // A login restarts the agent: the old login's limits may be another account's.
+      await a.session.restartAgent();
+      expect(b.usageViews.at(-1)?.limit).toBe(null);
     });
 
     await it("ignores another session's usage", async () => {

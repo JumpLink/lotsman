@@ -12,18 +12,11 @@
  */
 
 import Adw from '@girs/adw-1';
+import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
 
-import {
-  _,
-  CONTEXT_FREE_WARNING,
-  fmt,
-  NO_USAGE_VIEW,
-  type UsageRow,
-  type UsageSeverity,
-  type UsageView,
-} from '@lotsman/core';
+import { _, fmt, NO_USAGE_VIEW, type UsageRow, type UsageSeverity, type UsageView } from '@lotsman/core';
 
 import { openMenu } from './config-row.ts';
 
@@ -43,15 +36,28 @@ function setSeverity(widget: Gtk.Widget, severity: UsageSeverity): void {
   if (severity !== 'normal') widget.add_css_class(severity);
 }
 
-function levelBar(value: number, warnBelow: number | null): Gtk.LevelBar {
+/** The offset names a bar's block is styled by: Adwaita's `high` (accent), `low` (warning) and ours. */
+const BAR_OFFSETS: Readonly<Record<UsageSeverity, string>> = {
+  normal: Gtk.LEVEL_BAR_OFFSET_HIGH,
+  warning: Gtk.LEVEL_BAR_OFFSET_LOW,
+  error: 'lotsman-error',
+};
+
+/**
+ * Colour a bar by the severity core decided, not by its own thresholds. A level bar names its block
+ * after the first offset at or above the value; with one offset at the top, that is always the one
+ * set here. The bar's defaults would colour a *low* value as a warning, which is right for free
+ * context and wrong for a limit's used share.
+ */
+function paintBar(bar: Gtk.LevelBar, severity: UsageSeverity): void {
+  for (const name of [...Object.values(BAR_OFFSETS), Gtk.LEVEL_BAR_OFFSET_FULL])
+    bar.remove_offset_value(name);
+  bar.add_offset_value(BAR_OFFSETS[severity], 1);
+}
+
+function levelBar(value: number, severity: UsageSeverity): Gtk.LevelBar {
   const bar = new Gtk.LevelBar({ minValue: 0, maxValue: 1, value, valign: Gtk.Align.CENTER });
-  // The defaults colour a *low* value as the warning one, which fits "free context" but not "limit
-  // used"; so each bar gets the offsets of what it measures.
-  bar.remove_offset_value(Gtk.LEVEL_BAR_OFFSET_LOW);
-  bar.remove_offset_value(Gtk.LEVEL_BAR_OFFSET_HIGH);
-  bar.remove_offset_value(Gtk.LEVEL_BAR_OFFSET_FULL);
-  if (warnBelow !== null) bar.add_offset_value(Gtk.LEVEL_BAR_OFFSET_LOW, warnBelow);
-  bar.add_offset_value(Gtk.LEVEL_BAR_OFFSET_HIGH, 1);
+  paintBar(bar, severity);
   return bar;
 }
 
@@ -64,8 +70,7 @@ function rowWidget(row: UsageRow): Gtk.Widget {
   head.append(value);
   box.append(head);
   if (row.level !== null) {
-    // The context row measures what is free; a limit row what is used, so it is never "low".
-    const bar = levelBar(row.level, row.kind === 'context' ? CONTEXT_FREE_WARNING : null);
+    const bar = levelBar(row.level, row.severity);
     bar.update_property([Gtk.AccessibleProperty.LABEL], [`${row.label}: ${row.value}`]);
     box.append(bar);
   }
@@ -85,14 +90,21 @@ function rowWidget(row: UsageRow): Gtk.Widget {
 
 export class UsageIndicator {
   readonly widget: Gtk.Button;
-  readonly #bar = levelBar(0, CONTEXT_FREE_WARNING);
+  readonly #bar = levelBar(0, 'normal');
   readonly #context = caption();
   readonly #limit = caption();
   readonly #cost = caption();
   #view: UsageView = NO_USAGE_VIEW;
+  readonly #current: () => UsageView;
+  /** The redraw at the view's `refreshAt`; 0 when none is pending. */
+  #refresh = 0;
 
-  /** `current` is read again on every open, so a window whose reset has passed is gone from the sheet. */
+  /**
+   * `current` is read again on every open and when a reset time passes, so a window past its reset is
+   * gone from the line and the sheet without waiting for the agent to say anything.
+   */
   constructor(current: () => UsageView) {
+    this.#current = current;
     this.#bar.widthRequest = BAR_WIDTH_PX;
     this.#bar.visible = false;
     this.#limit.ellipsize = Pango.EllipsizeMode.END;
@@ -116,7 +128,7 @@ export class UsageIndicator {
       cssClasses: ['flat'],
     });
     this.widget.connect('clicked', () => {
-      this.setView(current());
+      this.setView(this.#current());
       if (this.#view.visible) this.#open();
     });
   }
@@ -124,16 +136,39 @@ export class UsageIndicator {
   /** Draw a decided view. */
   setView(view: UsageView): void {
     this.#view = view;
+    this.#schedule(view.refreshAt);
     this.widget.visible = view.visible;
     if (!view.visible) return;
     this.#bar.visible = view.contextFree !== null;
     if (view.contextFree !== null) this.#bar.value = view.contextFree;
+    paintBar(this.#bar, view.contextSeverity);
     this.#show(this.#context, view.context, view.contextSeverity);
     this.#show(this.#limit, view.limit, view.limitSeverity);
     this.#show(this.#cost, view.cost, 'normal');
     const label = fmt(_('Usage: {description}'), { description: view.description });
     this.widget.tooltipText = label;
     this.widget.update_property([Gtk.AccessibleProperty.LABEL], [label]);
+  }
+
+  /** Stop the pending redraw. The chat calls it on shutdown, so no timer outlives the widget. */
+  dispose(): void {
+    this.#schedule(null);
+  }
+
+  /** One timer, for the next reset; a new view replaces it. */
+  #schedule(at: number | null): void {
+    if (this.#refresh) {
+      GLib.source_remove(this.#refresh);
+      this.#refresh = 0;
+    }
+    if (at === null) return;
+    // A second past the reset, so the view computed then is already past it; capped to GLib's uint range.
+    const ms = Math.min(Math.max(0, at - Date.now()) + 1000, 2 ** 31 - 1);
+    this.#refresh = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+      this.#refresh = 0;
+      this.setView(this.#current());
+      return GLib.SOURCE_REMOVE;
+    });
   }
 
   /** The view last drawn, for the headless probe. */

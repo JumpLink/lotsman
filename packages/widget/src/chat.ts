@@ -98,6 +98,7 @@ import {
   type ProfileSession,
   type ModelPolicy,
   type ConfigCache,
+  type LimitMemory,
   type PermissionMode,
   type NotAnsweredReason,
   type OnboardingInput,
@@ -151,6 +152,11 @@ export type HostGateAnswer = 'ask' | 'decline';
 export interface LotsmanChatOptions {
   /** Where each agent's last-offered options are kept, so a new chat shows them before the first message. */
   readonly configCache?: ConfigCache;
+  /**
+   * The rate limits each agent last reported, shared by the host's chats so a limit heard in one shows
+   * in all of them (ADR 0017). Absent means each chat knows only its own.
+   */
+  readonly limitMemory?: LimitMemory;
   /** How a new chat answers permission questions at first; the host remembers the last choice. */
   readonly permissionMode?: PermissionMode;
   /** The person chose a mode: the host may remember it as the default for new chats (never per session). */
@@ -573,6 +579,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#agent = new AgentSession({
       command: options.agent,
       ...(options.configCache ? { configCache: options.configCache } : {}),
+      ...(options.limitMemory ? { limitMemory: options.limitMemory } : {}),
       ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
       // A conversation asks the agent for spoken-style answers; read at send time, never stored.
       turnContext: () => (this.#handsFree?.active ? VOICE_TURN_CONTEXT : null),
@@ -1861,6 +1868,7 @@ export class LotsmanChat extends Adw.Bin {
     await this.#probe;
     await this.#agent.shutdown();
     this.#agentClose?.();
+    this.#usage.dispose();
   }
 }
 
