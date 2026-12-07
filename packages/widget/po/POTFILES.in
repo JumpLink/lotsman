@@ -67,6 +67,7 @@ packages/core/src/messenger/source.ts
 packages/core/src/messenger/strings.ts
 packages/core/src/mic-view.ts
 packages/core/src/model-policy.ts
+packages/core/src/new-session.ts
 packages/core/src/notices.ts
 packages/core/src/onboarding.ts
 packages/core/src/outside-read.ts
@@ -106,6 +107,7 @@ packages/core/src/task/run.ts
 packages/core/src/task/session.ts
 packages/core/src/task/skill.ts
 packages/core/src/task/task.ts
+packages/core/src/throttle.ts
 packages/core/src/tool-server.ts
 packages/core/src/transcribe.ts
 packages/core/src/transcript-items.ts
@@ -130,6 +132,7 @@ packages/widget/src/failure-dialog.ts
 packages/widget/src/i18n.ts
 packages/widget/src/index.ts
 packages/widget/src/login-dialog.ts
+packages/widget/src/new-chat-card.ts
 packages/widget/src/onboarding-page.ts
 packages/widget/src/permission-body.blp
 packages/widget/src/permission-card.ts

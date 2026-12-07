@@ -48,6 +48,7 @@ import {
   type PermissionMode,
   type ComposerMenu,
   type ComposerPage,
+  type ComposerSettings,
   type ConfigRowControl,
   type ConfigRowView,
   type McpTogglesView,
@@ -80,6 +81,11 @@ export interface ConfigRowOptions {
   readonly onMcpToggle?: (name: string, on: boolean) => void;
   /** Present when this chat has a permission mode to choose; the button exists only then. */
   readonly onPermissionMode?: (mode: PermissionMode) => void;
+  /**
+   * The rows of the settings sheet changed — what the new chat's card (`new-chat-card.ts`) draws, so
+   * the card and the composer list the same model, effort and permissions without a second reading.
+   */
+  readonly onSettings?: (settings: ComposerSettings) => void;
 }
 
 type Close = () => void;
@@ -99,6 +105,7 @@ export class ConfigRow {
   readonly #onSelect: ConfigRowOptions['onSelect'];
   readonly #onSwitch: NonNullable<ConfigRowOptions['onSwitch']>;
   readonly #onMcpToggle: NonNullable<ConfigRowOptions['onMcpToggle']>;
+  readonly #onSettings: ConfigRowOptions['onSettings'];
   #view: ConfigRowView = emptyConfigRow();
   #mcp: McpTogglesView = NO_MCP_TOGGLES;
   #menu: ComposerMenu = NO_COMPOSER_MENU;
@@ -108,6 +115,7 @@ export class ConfigRow {
     this.#onSelect = options.onSelect;
     this.#onSwitch = options.onSwitch ?? (() => {});
     this.#onMcpToggle = options.onMcpToggle ?? (() => {});
+    this.#onSettings = options.onSettings;
 
     this.#start = new Gtk.Box({
       orientation: Gtk.Orientation.HORIZONTAL,
@@ -220,6 +228,22 @@ export class ConfigRow {
     return true;
   }
 
+  /** The settings sheet's rows as they are now: the model, the effort, the permissions, "more". */
+  settings(): ComposerSettings {
+    return composerSettings(this.#menu, this.#onPermissionMode === undefined ? null : this.#permissionMode);
+  }
+
+  /**
+   * Open one page of the menu over `anchor` — the new chat's card, whose rows are the sheet's rows and
+   * open the very pages the composer's buttons open. `false` when the page does not exist.
+   */
+  openPageAt(page: ComposerPage, anchor: Gtk.Widget): boolean {
+    if (!this.settings().rows.some((row) => row.page === page)) return false;
+    if (page === 'mode') this.#openModeMenu(anchor);
+    else this.#openModelMenu(anchor, page);
+    return true;
+  }
+
   #setCompact(compact: boolean): void {
     this.#compact = compact;
     this.#render();
@@ -242,6 +266,7 @@ export class ConfigRow {
     this.widget.visible = this.#menu.visible || this.#startCount > 0 || hasMode;
     this.#caption.label = this.#view.error ?? '';
     this.#caption.visible = this.#caption.label !== '';
+    this.#onSettings?.(settings);
   }
 
   #openModelMenu(anchor: Gtk.Widget, page: 'model' | 'effort' | 'more' = 'model'): void {

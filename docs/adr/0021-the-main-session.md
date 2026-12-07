@@ -244,6 +244,17 @@ device's reading tools; starting, sending and stopping wait for the unlock.
 1. **Settings in the empty chat.** `NewSessionSettings` in core; the card on the new-chat page with
    agent, model, effort, mode, folder; accessible labels and German strings; validation against the
    agent's answer. Useful on its own, for every chat.
+
+   *As built:* the value is `NewSessionSpec` in `packages/core/src/new-session.ts`, with
+   `validateNewSessionSpec` (the door a stage-2 tool argument comes through) and
+   `defaultNewSessionSpec`. **Opening the empty chat starts no agent.** Model and effort come from
+   the options cache (`~/.cache/lotsman/agent-options.json`) and are applied after `session/new`: an
+   agent process per opened-but-unused chat costs the phone hundreds of MiB for nothing (point 6,
+   ADR 0015), and an agent that has never answered gets a "model and effort offered once it has
+   answered" row instead. New chat remembers the last agent and, per agent, the model and effort the
+   person chose (`settings.json` `newChat`, a preference like `lastCwd`, never a grant); a value the
+   agent's answer no longer offers is not sent and is named in the row's caption. Holding the first
+   message on such a value waits for stage 2, where a tool can name values the person never picked.
 2. **Session tools.** The five tools, the control kinds, the reach rule, the start confirmation on the
    filled card, notices, the child limit and the memory check. Tested against the stand-in agent with
    two launchers, so the cross-provider path is covered from the first test.

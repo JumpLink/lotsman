@@ -30,6 +30,7 @@ import {
   REQUEST_DEFAULTS,
   MIN_CONTEXT_LIMIT,
   parseContextLimit,
+  parseNewSessionMemory,
   parsePermissionMode,
   isSpeechProvider,
   LOCAL_SPEECH,
@@ -37,6 +38,7 @@ import {
   type SpeechProviderSettings,
   type ChannelName,
   type MessengerSettings,
+  type NewSessionMemory,
   type PermissionMode,
   type RequestEnvVariable,
   type RequestMcpServer,
@@ -93,6 +95,11 @@ export interface Settings {
    * voice. The API key a hosted provider needs is in the keyring, never here.
    */
   readonly speech?: SpeechProviderSettings;
+  /**
+   * What New chat starts on (ADR 0021 stage 1): the agent used last and, per agent, the model and
+   * effort picked. A preference like `lastCwd`, never a grant. Absent: the default agent, its defaults.
+   */
+  readonly newChat?: NewSessionMemory;
 }
 
 export const SETTINGS_VERSION = 1;
@@ -156,7 +163,8 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'conversationIdleSeconds' &&
       key !== 'conversationEndOfTurnMs' &&
       key !== 'contextLimits' &&
-      key !== 'speech'
+      key !== 'speech' &&
+      key !== 'newChat'
     )
       return { problem: unknownField('', key), kind };
   }
@@ -190,6 +198,8 @@ export function parseSettings(raw: string): ParsedSettings {
   if (typeof contextLimits === 'string') return { problem: contextLimits, kind };
   const speech = parseSpeech(value['speech']);
   if (typeof speech === 'string') return { problem: speech, kind };
+  const newChat = parseNewSessionMemory(value['newChat']);
+  if (typeof newChat === 'string') return { problem: newChat, kind };
   const rawMode = value['permissionMode'];
   const permissionMode = parsePermissionMode(rawMode);
   if (rawMode !== undefined && permissionMode === null)
@@ -207,6 +217,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(endOfTurn !== undefined ? { conversationEndOfTurnMs: endOfTurn } : {}),
       ...(contextLimits ? { contextLimits } : {}),
       ...(speech ? { speech } : {}),
+      ...(newChat.agent || newChat.byAgent ? { newChat } : {}),
     },
   });
   const agent = value['agent'];
@@ -521,6 +532,11 @@ export function withSpeech(settings: Settings, speech: SpeechProviderSettings): 
   const { speech: _old, ...others } = settings;
   const plain = speech.provider === 'local' && !speech.url && !speech.voice && !speech.model;
   return plain ? others : { ...others, speech };
+}
+
+export function withNewChatMemory(settings: Settings, newChat: NewSessionMemory): Settings {
+  const { newChat: _old, ...rest } = settings;
+  return newChat.agent || newChat.byAgent ? { ...rest, newChat } : rest;
 }
 
 export function withLastCwd(settings: Settings, lastCwd: string): Settings {
