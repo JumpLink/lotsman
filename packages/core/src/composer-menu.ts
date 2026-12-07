@@ -14,6 +14,7 @@ import { _, fmt } from './i18n.ts';
 import { MODEL_CATEGORY } from './config.ts';
 import type { ConfigRowControl, ConfigRowSwitch, ConfigRowView } from './config-row.ts';
 import type { McpToggle, McpTogglesView } from './mcp-toggles.ts';
+import { permissionModeName, type PermissionMode } from './permission-mode.ts';
 
 /** The agent's category for an effort / thinking-level option. */
 export const EFFORT_CATEGORY = 'thought_level';
@@ -94,10 +95,40 @@ export function currentName(control: ConfigRowControl): string | null {
  * nothing; "Plan" or "Accept edits" does, because it changes what the agent will do.
  */
 export function agentModeBadge(control: ConfigRowControl | null): string | null {
+  return unlessDefault(control);
+}
+
+/** The current value's name, or `null` when there is none or it is the agent's `default` value id. */
+function unlessDefault(control: ConfigRowControl | null): string | null {
   if (control === null || control.selected < 0) return null;
   const value = control.values[control.selected];
   if (value === undefined || value.value.toLowerCase() === 'default') return null;
   return value.name;
+}
+
+/**
+ * A button's second word, or `null` when it would only repeat the first. Claude names its own mode
+ * `auto` "Auto", which is also lotsman's permission mode: "Auto Auto" on the button was the result.
+ */
+export function distinctDetail(label: string, detail: string | null): string | null {
+  if (detail === null || detail.trim() === '') return null;
+  return detail.trim().toLowerCase() === label.trim().toLowerCase() ? null : detail;
+}
+
+/** What the permission-mode button says: lotsman's mode, then the agent's own when it adds something. */
+export interface ModeButton {
+  readonly label: string;
+  readonly detail: string | null;
+  readonly tooltip: string;
+}
+
+export function modeButton(mode: PermissionMode, agentMode: ConfigRowControl | null): ModeButton {
+  const label = permissionModeName(mode);
+  return {
+    label,
+    detail: distinctDetail(label, agentModeBadge(agentMode)),
+    tooltip: `${_('Permissions')}: ${label}`,
+  };
 }
 
 function toolRow(toggle: McpToggle, selectable: boolean): ComposerToolRow {
@@ -144,7 +175,9 @@ export function composerMenu(view: ConfigRowView, mcp: McpTogglesView): Composer
     };
   }
   const label = currentName(model) ?? model.placeholder ?? model.name;
-  const detail = effort === null ? null : currentName(effort);
+  // Claude's effort `default` is named "Default", next to a model named "Default (recommended)": the
+  // second word said nothing, so the effort only shows once it is a choice the person made.
+  const detail = distinctDetail(label, unlessDefault(effort));
   return {
     visible: true,
     model,
@@ -154,7 +187,61 @@ export function composerMenu(view: ConfigRowView, mcp: McpTogglesView): Composer
     hasMore,
     label,
     detail,
-    tooltip: detail === null ? `${model.name}: ${label}` : `${model.name}: ${label} · ${detail}`,
+    tooltip:
+      effort === null || currentName(effort) === null
+        ? `${model.name}: ${label}`
+        : `${model.name}: ${label} · ${effort.name}: ${currentName(effort)}`,
     modelOnOwnPage: model.searchable,
   };
+}
+
+/** A page of the composer's menu: what the settings sheet's rows open, and what a hook can ask for. */
+export type ComposerPage = 'model' | 'effort' | 'mode' | 'more';
+
+/** One row of the settings sheet's first page: a name, the current value, and the page it opens. */
+export interface ComposerSettingsRow {
+  readonly page: ComposerPage;
+  readonly title: string;
+  readonly value: string | null;
+}
+
+/**
+ * The narrow window's one settings button. At 360 px the row could not hold the slash, the mic, a model
+ * with its effort and a permission mode, so on a phone all of them sit behind one icon whose first
+ * page lists them; each row opens the page the wide window's buttons open. The rows here are the
+ * whole decision; the widget draws them.
+ */
+export interface ComposerSettings {
+  /** False when there is nothing to set: no button. */
+  readonly visible: boolean;
+  readonly rows: readonly ComposerSettingsRow[];
+  /** The tooltip and accessible name of the icon button. */
+  readonly label: string;
+}
+
+/**
+ * `mode` is `null` for a chat without a permission mode to choose (a host that passes no handler).
+ * The permission row's value is lotsman's mode with the agent's own after it, as on the wide button.
+ */
+export function composerSettings(menu: ComposerMenu, mode: PermissionMode | null): ComposerSettings {
+  const rows: ComposerSettingsRow[] = [];
+  if (menu.model !== null) {
+    rows.push({ page: 'model', title: menu.model.name, value: menu.label });
+  }
+  if (menu.effort !== null) {
+    rows.push({ page: 'effort', title: menu.effort.name, value: currentName(menu.effort) });
+  }
+  if (mode !== null) {
+    const button = modeButton(mode, menu.agentMode);
+    rows.push({
+      page: 'mode',
+      title: _('Permissions'),
+      value: button.detail === null ? button.label : `${button.label} · ${button.detail}`,
+    });
+  }
+  if (menu.hasMore) {
+    // With no model row above it, "more" than what? The same page, named for what it is then.
+    rows.push({ page: 'more', title: menu.model === null ? _('Options') : _('More options'), value: null });
+  }
+  return { visible: rows.length > 0, rows, label: _('Session settings') };
 }

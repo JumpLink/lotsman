@@ -18,6 +18,12 @@ and also records changes that are not a release of their own.
 
 ### Changed
 
+- **On a narrow window the composer row shows one settings button** instead of the model and
+  permission-mode buttons. Its sheet lists the model, effort, permissions and further options, each
+  opening the page the wide window's buttons open. A wide window keeps both text buttons.
+- The composer buttons no longer repeat a word: the effort is left out while it is the agent's
+  default, and the agent's own mode is left out when it has the same name as the permission mode
+  ("Auto Auto").
 - Bumped gjsify to 0.64.65.
 
 ## 0.7.0 — 2026-11-21
