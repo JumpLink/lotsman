@@ -1,121 +1,77 @@
 /**
- * The composer: the message entry and the one button under the conversation.
+ * The composer: the message entry and the buttons under the conversation.
  *
- * **It is a bottom bar, not a child of the transcript.** Plan §3 draws the composer under the
- * conversation and §7 step 4 puts it in "the bottom bar of the per-session view's own
- * `Adw.ToolbarView`". Both are about the same thing and the difference is load-bearing: a bottom bar
- * does not move when the transcript scrolls, so the text being written stays where it was written
- * while the conversation moves under it. It is also one of the three things `createNavShell` cannot
- * host, which is the measured reason the shell is hand-built (`window.ts`'s header).
+ * **It is a bottom bar, not a child of the transcript.** A bottom bar does not move when the
+ * transcript scrolls, so the text being written stays where it was written. It is also one of the
+ * three things `createNavShell` cannot host, which is the measured reason the shell is hand-built
+ * (`window.ts`'s header).
  *
- * **`Gtk.TextView`, not `Gtk.Entry` and not `Adw.Entry`.** A prompt one line tall is a prompt a person
- * cannot write a stack trace into, and a multi-line box that grows to a limit is what every chat
- * surface this window is drawn from does. `Gtk.Entry` cannot wrap at all. Growth is capped by a
- * `Gtk.ScrolledWindow` rather than by the entry's own height, because a `Gtk.TextView` in an
- * unconstrained box asks for its whole natural height — a hundred-line paste would push the transcript
- * and the header bar off the window.
+ * **The field, the Send/Stop button and the rounded bar are gjsify's own**: `ComposerBar`,
+ * `ChatEntry` and `ChatActionButton` from `@gjsify/adwaita-extended`, shared with Curlew. This file
+ * only decides what they show. Read-aloud and push to talk are slot buttons in the bar's end slot;
+ * the agent's settings row sits under the bar.
  *
- * **The rounded frame is a `Gtk.Box` with Adwaita's `card` plus one class of our own, not a
- * `Gtk.Frame`.** `GtkFrame` draws a border and a title gap and nothing in Adwaita turns it into the
- * rounded surface this needs. `card` is the toolkit's own name for an inset surface and brings the
- * background, the shadow and both colour schemes with it; `.lotse-composer-frame` only widens the
- * radius and sets the margins that lift the card off the window's edges. Together with the bottom
- * bar's `flat` style (`window.blp`) that is what makes the composer read as one object floating in
- * the pane rather than as a strip welded to the bottom of the window.
+ * **The button is one widget whose action is swapped, never two widgets shown and hidden.**
+ * `composerView` returns one action and `ChatActionButton.setAction` keeps icon, tooltip and
+ * accessible label in step. The label is never blank: it is the action's own name, plus the reason
+ * when `composerView` has one.
  *
- * **The card has two lines: the entry across the top, then the agent's settings and Send.** The
- * config row used to be its own strip above the composer in a box of the template's; it is now
- * `ComposerOptions.config`, packed inside this card along its bottom edge, which is where the model
- * picker sits in every chat surface this window is drawn from. The win is that there is one object at
- * the bottom of the pane instead of two stacked ones — and the entry gets the card's full width
- * because the button came out of its row. What the move cost is the row's per-control captions, and
- * `config-row.ts` records the measurement that forced that.
+ * **Nothing here is markup.** `ChatEntry` wraps a `Gtk.TextView`, which has no markup rendering, and
+ * the status line is a plain label.
  *
- * **Nothing here is markup, and that is structural rather than a flag.** The Send button's label is
- * our own word. The entry is a `Gtk.TextView`, which has no markup rendering at all — there is no
- * `set_use_markup` anywhere near a typed message. The one label that *could* have taken somebody
- * else's words is `#status`, and it passes `useMarkup: false` **in the constructor**, because Pango
- * parses on assignment: `css.ts` and `transcript-view.ts` both record that a later
- * `set_use_markup(false)` is too late.
- *
- * **The placeholder is a label in a `Gtk.Overlay`, because `Gtk.TextView:placeholder-text` does not
- * exist.** This file used to claim it did on GTK 4.22.5 and set it through a cast past the
- * `@girs/gtk-4.0` typings — and both halves of that were wrong in the same way. In GJS an assignment
- * to a name that is not a GObject property silently creates a plain JS field, so the line did nothing
- * and nothing said so; `scripts/probes/composer-props.mjs` "measured" it by doing exactly that and
- * reading the field back, which is a probe that cannot fail. `GObject.Object.find_property` is the
- * question that has an answer: `placeholder-text` is `null` on `Gtk.TextView` and a real `ParamSpec`
- * on `Gtk.Entry`, on this GTK. So the hint is drawn: one dim label over the entry, `canTarget: false`
- * so a click still lands in the text, hidden by the buffer's own `changed` signal the moment there is
- * anything to read.
- *
- * **The button is one widget whose content is swapped, never two widgets shown and hidden.** Two
- * buttons in one spot means two tab stops, two tooltips and a `Gtk.Stack` to keep in step with the
- * turn state. `composerView` returns one action and the button's own `iconName` is set from it.
- *
- * **It is icon-only and circular, so the word it dropped lives in the tooltip and the accessible
- * name.** Those two were always set from `composerView`'s reason; what changed is that they are now
- * the *only* place the action is named, which is why `#render` falls back to `SEND_LABEL`/`STOP_LABEL`
- * rather than ever assigning an empty string to either.
- *
- * **Two lines under the entry, and only one of them is ever visible at a time.** `ComposerView.reason`
- * explains a *disabled* control and is therefore empty exactly when the button works; `ComposerView.status`
- * says what is happening when there is nothing to disable. One merged label rather than two stacked
- * ones: with a dead agent and no session both have something to say, and two sentences under an entry
- * read as two problems when there is one.
- *
- * **`clearDraft` is a method rather than a side effect of `setState`, for one reason.** Whether a
- * draft survives a state change is a decision, and it lives in `core/composer-state.ts` as
- * `keepsDraft`. A widget that quietly emptied the entry whenever the state changed would put that
- * decision in the widget, where it could not be tested without a display — and the window would have to
- * remember to ask instead of being unable to forget.
+ * **`clearDraft` is a method rather than a side effect of `setState`.** Whether a draft survives a
+ * state change is a decision, and it lives in `core/composer-state.ts` as `keepsDraft`.
  */
 
 import Adw from '@girs/adw-1';
 import Gdk from '@girs/gdk-4.0';
+import GLib from '@girs/glib-2.0';
+import GObject from '@girs/gobject-2.0';
 import Gtk from '@girs/gtk-4.0';
+import { ComposerBar } from '@gjsify/adwaita-extended';
+import type { AgentTasksView, ConversationView, MicView, QueuedMessage, SlashCommand } from '@lotsman/core';
 
-import { _, composerView, type ComposerInput } from '@lotse/core';
-import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
+import {
+  _,
+  commandSuggestions,
+  completionFor,
+  composerView,
+  dictationInsertion,
+  placeCommand,
+  voiceUnavailableTooltip,
+  type ComposerInput,
+  type DictationView,
+} from '@lotsman/core';
+import { CommandStrip, openCommandMenu } from './command-menu.ts';
 import { CSS } from './css.ts';
+import type { ConfigRow } from './config-row.ts';
+import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
+import { TaskStrip } from './task-strip.ts';
 
 /**
- * The Send icon. **`send-symbolic` and `arrow-up-symbolic` do not exist** — both checked with
- * `Gtk.IconTheme.has_icon` and recorded in `scripts/probes/icon-names.mjs`, alongside the names that
- * do: `go-up-symbolic` (used here), `mail-send-symbolic` and `process-stop-symbolic` (used for Stop).
- *
- * **An arrow rather than the paper plane, because the button is now a circle with nothing else in
- * it.** `mail-send-symbolic` is an envelope-and-arrow, which at 16 px inside a 34 px disc is a shape
- * nobody reads as one glyph — and it says *mail*, which this is not. The up arrow is what every
- * surface this composer is drawn from puts in that circle, and it is the one icon that still means
- * "send this" with the word removed.
- *
- * The names are constants rather than inline strings for the reason the probe exists: a name the
- * Adwaita theme does not have renders as a broken-image placeholder, which is exactly what a
- * screenshot then shows as an unexplained gap. Verified on GTK 4.22.5 / libadwaita 1.9.3.
+ * The Send icon. **`send-symbolic` and `arrow-up-symbolic` do not exist** — checked with
+ * `Gtk.IconTheme.has_icon` and recorded in `scripts/probes/icon-names.mjs`. An up arrow rather than
+ * the paper plane: inside a round button an envelope-and-arrow is not read as one glyph.
  */
 const SEND_ICON = 'go-up-symbolic';
 /** The Stop icon. A filled square, which is what stopping a running turn looks like. */
 const STOP_ICON = 'process-stop-symbolic';
-/** Button labels. Functions, not constants: a lookup at module load would run before a translator registers. */
+/** **`speaker-symbolic` does not exist**; `audio-speakers-symbolic` does, and is not a volume control. */
+const READ_ALOUD_ICON = 'audio-speakers-symbolic';
+const DICTATION_ICON = 'audio-input-microphone-symbolic';
+const WORKING_PULSE_MS = 120;
+/** Labels are functions, not constants: a lookup at module load would run before a translator registers. */
+const dictationLabel = () => _('Speak');
 const sendLabel = () => _('Send');
 const stopLabel = () => _('Stop');
-/**
- * Tooltips for the two buttons while they are **working**.
- *
- * Needed because `composerView` returns `''` for a sensitive button, and `''` as a tooltip is no
- * tooltip: without these the Send button is the one control in the window with nothing to say about
- * itself. Translated at use, never at load.
- */
-const sendTooltip = () => _('Send this message to the agent.');
-const stopTooltip = () => _('Stop the running turn.');
-
-/** What the empty entry says. Translated at use, never at load. */
+const readAloudLabel = () => _('Conversation');
+const readAloudTooltip = () => _("Read the agent's answers aloud.");
 const placeholder = () => _('Ask the agent…');
-/** The entry's resting height in logical pixels: two lines, so "write a prompt" is visibly possible. */
-const ENTRY_MIN_HEIGHT = 56;
-/** Where the entry stops growing and starts scrolling. A window's bottom bar has a budget. */
-const ENTRY_MAX_HEIGHT = 180;
+const commandsLabel = () => _('Agent commands');
+
+/** Visible lines of the entry: the resting height and where it stops growing and starts scrolling. */
+const ENTRY_MIN_LINES = 2;
+const ENTRY_MAX_LINES = 7;
 
 export interface ComposerOptions {
   /**
@@ -127,8 +83,37 @@ export interface ComposerOptions {
    * controller knew about a widget it does not own.
    */
   readonly onSend?: (text: string) => void;
+  /** A queued message was removed (its row's button). */
+  readonly onQueueRemove?: (id: number) => void;
+  /** The explicit clear of the whole queue. */
+  readonly onQueueClear?: () => void;
   /** Called when Stop is pressed. Reachable only while a turn runs, so it needs no guard. */
   readonly onStop?: () => void;
+  /** The stop control of the conversation view. */
+  readonly onConversationStop?: () => void;
+  /** A tap on the conversation view: the person is still there. */
+  readonly onConversationTap?: () => void;
+  /**
+   * Called when the read-aloud toggle is flipped by a person.
+   *
+   * **Absent means the toggle is not built at all**, and that is the whole gate: `readAloudOffered`
+   * says whether the host gave a speech engine and whether the `voice` policy allows one, and a
+   * control for a feature that cannot run is worse than no control. Not built rather than built and
+   * disabled, because a disabled toggle is a promise with no way to keep it.
+   */
+  readonly onReadAloud?: (on: boolean) => void;
+  /**
+   * Reading aloud is wanted but this machine has no voice: the toggle is built **insensitive** and its
+   * tooltip says why. A person who looks for the feature finds the reason instead of nothing.
+   */
+  readonly readAloudUnavailable?: string;
+  /**
+   * Push to talk: the microphone button went down / came up. **Absent means no button**, the same
+   * gate as `onReadAloud`. What a press means (record, or install the model) is the host's, from
+   * `DictationView.installs`; the composer only reports the pointer.
+   */
+  readonly onDictationPress?: () => void;
+  readonly onDictationRelease?: () => void;
   /**
    * The render inputs, read once. See `core/composer-state.ts`: every one of them is somebody else's
    * answer (the turn machine, the agent's life, which session is open), which is what makes the composer
@@ -143,175 +128,302 @@ export interface ComposerOptions {
    * (`window.ts`'s field comment). Passing the widget rather than the object is what keeps that true:
    * there is nothing here to call.
    */
-  readonly config: Gtk.Widget;
+  readonly config: ConfigRow;
 }
 
 export class Composer {
   /** Pack this into the `Adw.ToolbarView` as its bottom bar. */
   readonly widget: Gtk.Widget;
 
-  readonly #entry: Gtk.TextView;
-  /** The hint drawn over an empty entry. See the file header on why it is not a property. */
-  readonly #placeholder: Gtk.Label;
-  readonly #button: Gtk.Button;
-  /** The one line under the entry: the reason, or the status, never both. See the file header. */
-  readonly #status: Gtk.Label;
+  readonly #bar: ComposerBar;
+  /** The read-aloud toggle, or `null` when the host offered no speech engine. */
+  readonly #readAloud: Gtk.ToggleButton | null;
+  /** The microphone button, or `null` when the host offered no recogniser. */
+  readonly #dictation: Gtk.Button | null;
+  #dictationView: DictationView | null = null;
+  #dictationSync = 0;
+  #mic: MicView | null = null;
+  /** The entry row and the conversation's level view; one visible at a time (crossfade). */
+  readonly #stack = new Gtk.Stack({
+    transitionType: Gtk.StackTransitionType.CROSSFADE,
+    transitionDuration: 150,
+    hhomogeneous: true,
+    vhomogeneous: false,
+  });
+  readonly #levelBar = new Gtk.LevelBar({
+    minValue: 0,
+    maxValue: 1,
+    hexpand: true,
+    valign: Gtk.Align.CENTER,
+  });
+  readonly #countdown = new Gtk.ProgressBar({ hexpand: true, visible: false, valign: Gtk.Align.CENTER });
+  /**
+   * The working bar: pulses above the composer while the agent answers. Outside the stack, so the
+   * conversation page shows it too; the status line alone was too easy to miss on a phone. Not `osd`:
+   * that style is 2 px on a transparent trough, which is the same easy-to-miss again.
+   */
+  readonly #working = new Gtk.ProgressBar({ hexpand: true, visible: false });
+  #workingPulse = 0;
+  /**
+   * The agent's background jobs and subagents, right under the working bar (`task-strip.ts`). Its own
+   * input, not part of `ComposerInput`: it outlives the turn, which is the case it is there for.
+   */
+  readonly #tasks = new TaskStrip();
+  readonly #onConversationTap: (() => void) | undefined;
+  #countdownTick = 0;
+  readonly #levelLabel = new Gtk.Label({ xalign: 0, hexpand: true, ellipsize: 3, singleLineMode: true });
+  readonly #onConversationStop: (() => void) | undefined;
+  #level = 0;
+  #levelDirty = false;
+  #tick = 0;
+  #conversationView: ConversationView | null = null;
+  #conversationSync = 0;
   readonly #onSend: ((text: string) => void) | undefined;
   readonly #onStop: (() => void) | undefined;
+  readonly #onQueueRemove: ((id: number) => void) | undefined;
+  readonly #onQueueClear: (() => void) | undefined;
+  /** The queued messages, above the entry; hidden when empty. */
+  readonly #queueBox = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2, visible: false });
+  /** The short hint under the bar ("press Esc again"); hidden when empty. */
+  readonly #hint = new Gtk.Label({ xalign: 0, visible: false, cssClasses: ['dim-label', 'caption'] });
+  readonly #onReadAloud: ((on: boolean) => void) | undefined;
+  /** True while `setReadAloud` moves the toggle, so the host is not told about its own change. */
+  #syncingReadAloud = false;
   #input: ComposerInput;
+  /** What the agent announced for this chat (`AgentSession.commands`); `[]` hides both surfaces. */
+  #commands: readonly SlashCommand[] = [];
+  /** The suggestions over the entry while `/name` is typed. */
+  readonly #commandStrip = new CommandStrip((command) => this.#pick(command, 'strip'));
+  /** Esc hid the strip; it stays hidden until the text changes. */
+  #stripDismissed = false;
+  /** The `/` button in the row under the entry, for whoever does not know to type the slash. */
+  readonly #commandButton: Gtk.Button;
 
   constructor(options: ComposerOptions) {
     this.#input = options.input;
     this.#onSend = options.onSend;
     this.#onStop = options.onStop;
+    this.#onQueueRemove = options.onQueueRemove;
+    this.#onConversationStop = options.onConversationStop;
+    this.#onConversationTap = options.onConversationTap;
+    this.#onQueueClear = options.onQueueClear;
+    this.#onReadAloud = options.onReadAloud;
 
-    this.#entry = new Gtk.TextView({
-      // Word *or* character: a long path or a shell command has no spaces to break on, and an
-      // unwrapped line in a 360 px window is a horizontal scroll nobody asked for.
-      wrapMode: Gtk.WrapMode.WORD_CHAR,
-      leftMargin: 8,
-      rightMargin: 8,
-      topMargin: 8,
-      bottomMargin: 8,
-      // `acceptsTab` stays at its default `true`: Tab in a text view inserts a tab character and that
-      // is correct — the person is writing text, and taking Tab away would strand keyboard
-      // navigation inside the composer, which at the 360 px phone floor has nowhere else to go.
-      cssClasses: [CSS.composerEntry],
+    this.#bar = new ComposerBar();
+    this.#bar.entry.setPlaceholder(placeholder());
+    this.#bar.entry.setLines(ENTRY_MIN_LINES, ENTRY_MAX_LINES);
+    // Enter sends, Shift/Ctrl+Enter breaks the line (the entry decides). It goes through the SAME
+    // `#activate()` as the button, so there is one send path rather than two that can disagree.
+    // A signal registered through `registerClass` is not in the generated signatures.
+    (this.#bar.entry as GObject.Object).connect('submit' as never, () => this.#submit());
+    this.#bar.actionButton.connect('clicked', () => this.#activate());
+
+    // Read-aloud and push to talk are slot buttons, and only when there is something to use.
+    this.#readAloud = this.#onReadAloud || options.readAloudUnavailable ? this.#buildReadAloud() : null;
+    if (this.#readAloud && options.readAloudUnavailable)
+      this.setReadAloudUnavailable(options.readAloudUnavailable);
+    if (this.#readAloud) options.config.addStart(this.#readAloud);
+    this.#dictation =
+      options.onDictationPress && options.onDictationRelease
+        ? this.#buildDictation(options.onDictationPress, options.onDictationRelease)
+        : null;
+    if (this.#dictation) options.config.addStart(this.#dictation);
+    // **A slash as the label, not an icon**: it names the thing a person could type instead, and no
+    // symbolic icon in the theme says "commands". Hidden until the agent has announced any.
+    this.#commandButton = new Gtk.Button({
+      label: '/',
+      valign: Gtk.Align.CENTER,
+      visible: false,
+      tooltipText: commandsLabel(),
+      cssClasses: ['flat', CSS.iconButton],
     });
-    // Enter sends, Shift+Enter does not — the convention in every chat surface this window is drawn
-    // from, and without it a multi-line entry is a trap: the person types what looks like a message
-    // and gets a newline instead. It goes through the SAME `#activate()` as the button, so there is
-    // one send path rather than two that can disagree.
-    this.#entry.add_controller(this.#enterToSend());
+    this.#commandButton.update_property([Gtk.AccessibleProperty.LABEL], [commandsLabel()]);
+    this.#commandButton.connect('clicked', () =>
+      openCommandMenu(this.#commandButton, this.#commands, (command) => this.#pick(command, 'menu')),
+    );
+    options.config.addStart(this.#commandButton);
+    this.#bar.entry.textView.get_buffer().connect('changed', () => {
+      this.#stripDismissed = false;
+      this.#showSuggestions();
+    });
+    this.#bar.add_controller(this.#completionKeys());
 
-    const scroller = new Gtk.ScrolledWindow({
-      child: this.#entry,
+    // The bar lifts off the window's edges by margins, bottom larger than top: below it there is only
+    // the window edge, above it the transcript's own margin. The bottom bar is `flat` (`chat.blp`).
+    this.#bar.set_margin_top(6);
+    this.#bar.set_margin_bottom(2);
+    this.#bar.set_margin_start(12);
+    this.#bar.set_margin_end(12);
+
+    // **The slim row under the bar.** Icon buttons on the left, the agent's menu buttons on the right
+    // (`config-row.ts`); the row hides itself when it has neither.
+    const settings = new Gtk.Box({
+      orientation: Gtk.Orientation.HORIZONTAL,
       hexpand: true,
-      // NEVER: a composer that scrolls sideways is a line of text that refused to wrap.
-      hscrollbarPolicy: Gtk.PolicyType.NEVER,
-      minContentHeight: ENTRY_MIN_HEIGHT,
-      maxContentHeight: ENTRY_MAX_HEIGHT,
-      // The point of the two bounds: the scroller grows *with* the text up to the maximum and no
-      // further. Without this both bounds are advisory and the bottom bar is as tall as the longest
-      // message ever pasted into it.
-      propagateNaturalHeight: true,
+      marginStart: 12,
+      marginEnd: 12,
+      marginBottom: 8,
     });
+    settings.append(options.config.widget);
 
-    // The placeholder, over the entry rather than in it — see the file header on the property that
-    // does not exist. The margins are the `Gtk.TextView`'s own text margins, so the hint starts
-    // exactly where the first typed character will.
-    this.#placeholder = new Gtk.Label({
-      // Our own word, but in the constructor like every other label in this window: one rule for
-      // "when is markup decided" beats a rule with an exception for the strings we wrote.
-      useMarkup: false,
-      label: placeholder(),
-      xalign: 0,
-      halign: Gtk.Align.START,
-      valign: Gtk.Align.START,
-      marginStart: 8,
-      marginTop: 8,
-      // Or the hint eats the click that was meant to put the cursor in the entry under it.
-      canTarget: false,
-      cssClasses: [CSS.dim],
-    });
-    const entryArea = new Gtk.Overlay({ child: scroller });
-    entryArea.add_overlay(this.#placeholder);
-    // The buffer's signal and not `#render`: whether there is text is the buffer's fact, and it
-    // changes on every keystroke while `#render` runs on turn-state moves. `clearDraft` goes through
-    // the same buffer, so the hint comes back on its own when the window empties the entry.
-    this.#entry.get_buffer()?.connect('changed', () => this.#syncPlaceholder());
+    const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
+    this.#queueBox.set_margin_start(16);
+    this.#queueBox.set_margin_end(16);
+    this.#hint.set_margin_start(16);
+    this.#working.set_margin_start(16);
+    this.#working.set_margin_end(16);
+    this.#working.set_margin_top(4);
+    column.append(this.#working);
+    this.#tasks.widget.set_margin_start(16);
+    this.#tasks.widget.set_margin_end(16);
+    this.#tasks.widget.set_margin_top(4);
+    column.append(this.#tasks.widget);
+    column.append(this.#queueBox);
+    this.#commandStrip.widget.set_margin_start(12);
+    this.#commandStrip.widget.set_margin_end(12);
+    this.#commandStrip.widget.set_margin_top(4);
+    column.append(this.#commandStrip.widget);
+    this.#stack.add_named(this.#bar, 'entry');
+    this.#stack.add_named(this.#buildConversationPage(), 'conversation');
+    this.#stack.visibleChildName = 'entry';
+    column.append(this.#stack);
+    column.append(this.#hint);
+    column.append(settings);
 
-    this.#button = new Gtk.Button({
-      // **Icon only, in a circle, and the label is gone from the button rather than hidden.** It is
-      // still the *one* widget whose content is swapped (see the file header) — what changed is that
-      // one `iconName` is now the whole swap, where an `Adw.ButtonContent` existed only to carry a
-      // word next to the icon. Removing the word is what makes the control a disc on the card's
-      // bottom line instead of a pill that sets that line's height — and at the 360 px floor it is
-      // the ~60 px that lets three config dropdowns share the line with it at all.
-      //
-      // **The word has to survive somewhere, and it does — in `#render`, as the tooltip and as
-      // `AccessibleProperty.LABEL`.** An icon-only button with neither is a control a screen reader
-      // announces as nothing at all, which is a failure that no screenshot shows.
-      iconName: SEND_ICON,
-      // END, and it means something different than it did beside the entry. The button is on the
-      // card's bottom line now, and that line is one row tall until the config row wraps — at the
-      // 360 px floor it is two. `CENTER` then parks the disc in the gap *between* the two rows of
-      // dropdowns; `END` keeps it on the card's inside corner, which is where it is at every other
-      // width.
-      valign: Gtk.Align.END,
-      // `circular` is Adwaita's own name for the shape, so it follows the theme's metrics rather than
-      // a radius this file would then have to keep in step with the button's padding.
-      cssClasses: ['circular'],
-    });
-    this.#button.connect('clicked', () => this.#activate());
-
-    this.#status = new Gtk.Label({
-      // In the constructor, and the reason is in the file header: Pango parses on assignment, so a
-      // later `set_use_markup(false)` is too late (measured, `css.ts`).
-      useMarkup: false,
-      xalign: 0,
-      wrap: true,
-      label: '',
-      cssClasses: [CSS.composerStatus, 'caption'],
-    });
-
-    // **The card's bottom line: the agent's settings on the left, Send on the right.** The settings
-    // side hexpands and the button does not, so the disc is pinned to the card's inside corner at
-    // every width.
-    //
-    // The wrapper is what makes that true in *both* windows, and it is not decoration: `hexpand` on a
-    // hidden widget buys nothing, and the config row hides itself whenever the agent offers no
-    // settings (`config-row.ts`). Packed directly, it then handed the whole line to the button and the
-    // disc moved from the card's right corner to its left — between two windows that are otherwise
-    // the same composer. The wrapper is always visible, so it holds the space either way.
-    const settings = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, hexpand: true });
-    settings.append(options.config);
-
-    const controls = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 6 });
-    controls.append(settings);
-    controls.append(this.#button);
-
-    // **One inset for the whole card, and the two lines inside it.** Even on all four sides: the card
-    // is the surface, so the inset is the card's padding and a wider left margin than top margin
-    // would read as a text box inside a card rather than as one control. The entry's own 8 px text
-    // margins sit inside this.
-    const inner = new Gtk.Box({
-      orientation: Gtk.Orientation.VERTICAL,
-      spacing: 6,
-      marginTop: 6,
-      marginBottom: 6,
-      marginStart: 6,
-      marginEnd: 6,
-    });
-    inner.append(entryArea);
-    inner.append(controls);
-
-    const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2 });
-    column.append(inner);
-    column.append(this.#status);
-
-    // `append`, not `child:` constructor property: `Gtk.Box` has no such property (only
-    // `Gtk.ScrolledWindow` and `Adw.Clamp` do), and `window.ts`'s `buildSidebar` builds its box the
-    // same way.
-    const frame = new Gtk.Box({
-      orientation: Gtk.Orientation.VERTICAL,
-      cssClasses: ['card', CSS.composerFrame],
-    });
-    frame.append(column);
-
-    // **The same clamp maximum as the transcript, imported rather than written out.** Plan §3 asks for
-    // one maximum line width, and the conversation and the thing you type into it are one column: two
-    // clamps with two constants that happen to be equal is a coincidence that survives exactly until
-    // somebody changes one of them. Below the tightening threshold the clamp hands its child the
-    // pane's full width unchanged, which is what the 360 px phone floor gets; above it, an unconstrained entry
-    // would stretch across an ultrawide and put the cursor nowhere near the answers it is answering.
+    // **The same clamp maximum as the transcript, imported rather than written out**: the
+    // conversation and the thing you type into it are one column.
     this.widget = new Adw.Clamp({
-      child: frame,
+      child: column,
       maximumSize: CONTENT_MAX_WIDTH_PX,
       tighteningThreshold: CONTENT_MAX_WIDTH_PX,
     });
 
     this.#render();
+  }
+
+  /**
+   * Show the queued messages above the entry, each with its own remove button, and one clear button.
+   * Rebuilt rather than diffed: the queue is a handful of lines.
+   */
+  setQueue(items: readonly QueuedMessage[]): void {
+    let child = this.#queueBox.get_first_child();
+    while (child) {
+      const next = child.get_next_sibling();
+      this.#queueBox.remove(child);
+      child = next;
+    }
+    this.#queueBox.visible = items.length > 0;
+    for (const item of items) {
+      const row = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 6 });
+      const label = new Gtk.Label({
+        label: item.text,
+        xalign: 0,
+        hexpand: true,
+        ellipsize: 3,
+        singleLineMode: true,
+        cssClasses: ['dim-label'],
+      });
+      const remove = new Gtk.Button({
+        iconName: 'window-close-symbolic',
+        valign: Gtk.Align.CENTER,
+        tooltipText: _('Remove this message from the queue'),
+        cssClasses: ['flat', 'circular'],
+      });
+      remove.update_property([Gtk.AccessibleProperty.LABEL], [_('Remove this message from the queue')]);
+      remove.connect('clicked', () => this.#onQueueRemove?.(item.id));
+      row.append(new Gtk.Image({ iconName: 'document-send-symbolic', cssClasses: ['dim-label'] }));
+      row.append(label);
+      row.append(remove);
+      this.#queueBox.append(row);
+    }
+    if (items.length > 1) {
+      const clear = new Gtk.Button({
+        label: _('Clear the queue'),
+        halign: Gtk.Align.END,
+        cssClasses: ['flat', 'caption'],
+      });
+      clear.connect('clicked', () => this.#onQueueClear?.());
+      this.#queueBox.append(clear);
+    }
+  }
+
+  /** The agent's commands for this chat changed (`AgentSessionEvents.onCommands`). */
+  setCommands(commands: readonly SlashCommand[]): void {
+    this.#commands = commands;
+    this.#commandButton.visible = commands.length > 0;
+    this.#showSuggestions();
+  }
+
+  /**
+   * Esc while the strip shows: hide it and say so, so the host's Esc does nothing else this time.
+   * `false` when there was no strip to hide.
+   */
+  dismissCommands(): boolean {
+    if (!this.#commandStrip.visible) return false;
+    this.#stripDismissed = true;
+    this.#showSuggestions();
+    return true;
+  }
+
+  #showSuggestions(): void {
+    this.#commandStrip.show(this.#stripDismissed ? [] : commandSuggestions(this.#commands, this.#rawText()));
+  }
+
+  /**
+   * Enter or Tab while the strip shows and the typed name is not a command of its own: take the first
+   * suggestion, as a tap on it would (`completionFor`). **On the bar in the CAPTURE phase**, so it runs
+   * before the entry's own Enter, which would send the half-typed `/comp`.
+   */
+  #completionKeys(): Gtk.EventControllerKey {
+    const controller = new Gtk.EventControllerKey({ propagationPhase: Gtk.PropagationPhase.CAPTURE });
+    controller.connect('key-pressed', (_controller, keyval, _code, state) => {
+      const enter = keyval === Gdk.KEY_Return || keyval === Gdk.KEY_KP_Enter;
+      if (!enter && keyval !== Gdk.KEY_Tab) return Gdk.EVENT_PROPAGATE;
+      // Shift/Ctrl+Enter is a line break in the entry, never a completion.
+      if (enter && (state & (Gdk.ModifierType.SHIFT_MASK | Gdk.ModifierType.CONTROL_MASK)) !== 0)
+        return Gdk.EVENT_PROPAGATE;
+      if (!this.#commandStrip.visible) return Gdk.EVENT_PROPAGATE;
+      const command = completionFor(this.#commands, this.#rawText());
+      if (command === null) return Gdk.EVENT_PROPAGATE;
+      this.#pick(command, 'strip');
+      return Gdk.EVENT_STOP;
+    });
+    return controller;
+  }
+
+  /** The suggestion strip is showing, for the headless probe. */
+  get commandSuggestionsVisible(): boolean {
+    return this.#commandStrip.visible;
+  }
+
+  /**
+   * A command was picked in the strip or the menu. `placeCommand` decides whether it replaces the
+   * entry or keeps a draft, and whether it may be sent now. **Sent through `#submit`, the path Enter
+   * takes**, so a command picked while a turn runs is queued like any message rather than pressing Stop.
+   */
+  #pick(command: SlashCommand, from: 'strip' | 'menu'): void {
+    const view = composerView(this.#input);
+    const canSend = view.action === 'stop' || view.buttonEnabled;
+    const pick = placeCommand(command, this.#rawText(), from, canSend);
+    this.#bar.entry.setText(pick.text);
+    if (pick.sends) {
+      this.#submit();
+      return;
+    }
+    const buffer = this.#bar.entry.textView.get_buffer();
+    buffer.place_cursor(buffer.get_end_iter());
+    this.#bar.entry.grabFocus();
+  }
+
+  /** The entry's text as typed, untrimmed: a trailing space is what ends a command name. */
+  #rawText(): string {
+    return this.#bar.entry.getText();
+  }
+
+  /** A short line under the bar; `''` hides it. */
+  setHint(text: string): void {
+    this.#hint.label = text;
+    this.#hint.visible = text !== '';
   }
 
   /** New render inputs. Renders through `composerView` and nothing else. */
@@ -320,64 +432,312 @@ export class Composer {
     this.#render();
   }
 
-  /**
-   * Press the composer's own button, the way a pointer press does.
-   *
-   * **`emit('clicked')` and not the callback, and that is the point of this method.** The window holds
-   * `onStop` already and could call it; calling *that* would be a second way to press Stop, and the two
-   * would drift the moment the button's handler grew a step — which it has, twice: the dialog teardown
-   * with `turn-cancelled` before the cancel, and the clear-draft that follows. Emitting the signal goes
-   * through the one handler a person's click goes through, so a screenshot of `LOTSE_APP_STOP` is a
-   * screenshot of the surface rather than of a re-implementation of it.
-   *
-   * **A no-op when the button is not Stop.** `LOTSE_APP_STOP` fires on the first tick that finds a running
-   * turn, and the turn may have settled in the meantime; clicking a Send button instead would send a
-   * prompt, which is not what the hook asked for. The action check is the guard, and it is the same
-   * `composerView` answer the button was last rendered from.
-   */
-  stop(): void {
-    if (composerView(this.#input).action !== 'stop') return;
-    this.#button.emit('clicked');
+  /** Whether reading aloud is on. `false` when the toggle was never built. */
+  get readAloudOn(): boolean {
+    return this.#readAloud?.active ?? false;
   }
 
   /**
-   * Show the hint exactly while the entry is empty. Driven by the buffer, not by `#render`.
-   *
-   * `get_char_count`, **not** `text()`: that one trims, so a buffer holding two spaces would count as
-   * empty and the hint would be drawn on top of them. "Is anything there" and "is there anything to
-   * send" are two questions and only the second one trims.
+   * Move the toggle without telling the host about it, so a host that mirrors the toggle has no loop.
    */
-  #syncPlaceholder(): void {
-    this.#placeholder.visible = (this.#entry.get_buffer()?.get_char_count() ?? 0) === 0;
+  setReadAloud(on: boolean): void {
+    if (!this.#readAloud || this.#readAloud.active === on) return;
+    this.#syncingReadAloud = true;
+    this.#readAloud.active = on;
+    this.#syncingReadAloud = false;
+  }
+
+  /**
+   * `reason` makes the toggle insensitive with that explanation in its tooltip; `null` gives the
+   * toggle back its normal tooltip. A toggle that is on is switched off first, silently.
+   */
+  setReadAloudUnavailable(reason: string | null): void {
+    const toggle = this.#readAloud;
+    if (!toggle) return;
+    if (reason !== null) this.setReadAloud(false);
+    toggle.sensitive = reason === null;
+    toggle.tooltipText = reason === null ? readAloudTooltip() : voiceUnavailableTooltip(reason);
+  }
+
+  /**
+   * Render the microphone button and its line from `dictationView`.
+   *
+   * **The button is touched on the next idle, never inside the call.** This runs from the button's own
+   * `pressed`/`released` handler (`#buildDictation`), and `released` moves the state to *transcribing*,
+   * which makes the button insensitive. GTK resets a widget's controllers when it goes insensitive,
+   * freeing the gesture's sequence while the gesture is still dispatching that event; the next read of
+   * the event segfaults in `gdk_event_get_event_sequence` (OnePlus 6T, 2026-12-05).
+   */
+  setDictation(view: DictationView): void {
+    this.#dictationView = view;
+    if (this.#dictation && this.#dictationSync === 0) {
+      this.#dictationSync = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+        this.#dictationSync = 0;
+        this.#applyDictation();
+        return GLib.SOURCE_REMOVE;
+      });
+    }
+    this.#render();
+  }
+
+  /** The mode of the microphone button: icon, accessible label and colour class (next idle). */
+  setMic(view: MicView): void {
+    this.#mic = view;
+    if (this.#dictation && this.#dictationSync === 0) {
+      this.#dictationSync = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+        this.#dictationSync = 0;
+        this.#applyDictation();
+        return GLib.SOURCE_REMOVE;
+      });
+    }
+  }
+
+  #buildConversationPage(): Gtk.Widget {
+    const stop = new Gtk.Button({
+      iconName: 'process-stop-symbolic',
+      valign: Gtk.Align.CENTER,
+      tooltipText: _('End the conversation'),
+      cssClasses: ['circular', 'destructive-action'],
+    });
+    stop.update_property([Gtk.AccessibleProperty.LABEL], [_('End the conversation')]);
+    stop.connect('clicked', () => this.#onConversationStop?.());
+    const text = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4, hexpand: true });
+    text.append(this.#levelLabel);
+    text.append(this.#levelBar);
+    text.append(this.#countdown);
+    const row = new Gtk.Box({
+      orientation: Gtk.Orientation.HORIZONTAL,
+      spacing: 12,
+      cssClasses: [CSS.conversationView, 'card'],
+    });
+    row.append(text);
+    row.append(stop);
+    // A tap anywhere on the view cancels the ending warning (the stop button keeps its own meaning).
+    const tap = new Gtk.GestureClick();
+    tap.connect('released', () => this.#onConversationTap?.());
+    row.add_controller(tap);
+    return row;
+  }
+
+  /** The RMS of the latest chunk; drawn on the next frame, not per chunk. */
+  setLevel(level: number): void {
+    this.#level = Math.max(0, Math.min(1, level * 4));
+    this.#levelDirty = true;
+  }
+
+  /**
+   * Swap the entry row for the conversation view, or back. **Deferred to idle**: it is driven by the
+   * mic gesture's state changes, which must not touch the widget tree inside the event (#144). Back
+   * to the entry, the focus returns to it.
+   */
+  setConversation(view: ConversationView | null): void {
+    this.#conversationView = view;
+    if (this.#conversationSync !== 0) return;
+    this.#conversationSync = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      this.#conversationSync = 0;
+      this.#applyConversation();
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
+  #applyConversation(): void {
+    const view = this.#conversationView;
+    if (view) {
+      this.#levelLabel.label = view.status;
+      this.#levelBar.visible = view.showLevel;
+      if (!view.showLevel) this.#levelBar.value = 0;
+      this.#applyCountdown(view.endsIn);
+      if (this.#stack.visibleChildName !== 'conversation') {
+        this.#stack.visibleChildName = 'conversation';
+        this.#tick = this.#stack.add_tick_callback(() => {
+          if (this.#levelDirty && this.#levelBar.visible) {
+            this.#levelBar.value = this.#level;
+            this.#levelDirty = false;
+          }
+          return GLib.SOURCE_CONTINUE;
+        });
+      }
+      return;
+    }
+    if (this.#stack.visibleChildName === 'conversation') {
+      this.#stack.visibleChildName = 'entry';
+      if (this.#tick) this.#stack.remove_tick_callback(this.#tick);
+      this.#tick = 0;
+      this.#bar.entry.grabFocus();
+    }
+  }
+
+  /**
+   * The draining bar of the last seconds. With animations off it stays full and static: the label
+   * already says it, and a bar that moves only for some people would be the only signal.
+   */
+  #applyCountdown(endsIn: number | undefined): void {
+    if (this.#countdownTick) {
+      this.#countdown.remove_tick_callback(this.#countdownTick);
+      this.#countdownTick = 0;
+    }
+    if (endsIn === undefined) {
+      this.#countdown.visible = false;
+      return;
+    }
+    this.#countdown.visible = true;
+    this.#countdown.fraction = 1;
+    const animate = Gtk.Settings.get_default()?.gtkEnableAnimations !== false;
+    if (!animate) return;
+    const start = GLib.get_monotonic_time();
+    this.#countdownTick = this.#countdown.add_tick_callback(() => {
+      const left = Math.max(0, endsIn - (GLib.get_monotonic_time() - start) / 1e6);
+      this.#countdown.fraction = endsIn > 0 ? left / endsIn : 0;
+      return GLib.SOURCE_CONTINUE;
+    });
+  }
+
+  /** The countdown bar is showing, for the headless probe. */
+  get countdownVisible(): boolean {
+    return this.#countdown.visible;
+  }
+
+  /** Which page is showing, for the headless probe. */
+  get visiblePage(): string {
+    return this.#stack.visibleChildName ?? '';
+  }
+
+  #applyDictation(): void {
+    const view = this.#dictationView;
+    if (!this.#dictation) return;
+    if (view) {
+      this.#dictation.sensitive = view.buttonEnabled;
+      this.#dictation.tooltipText = view.tooltip;
+    }
+    this.#dictation.remove_css_class('destructive-action');
+    const mic = this.#mic;
+    for (const name of [CSS.micConversation, CSS.micSpeaking, CSS.micBusy])
+      this.#dictation.remove_css_class(name);
+    if (mic) {
+      this.#dictation.iconName = mic.icon;
+      this.#dictation.update_property([Gtk.AccessibleProperty.LABEL], [mic.label]);
+      if (mic.mode === 'hold') this.#dictation.add_css_class('destructive-action');
+      if (mic.mode === 'conversation') this.#dictation.add_css_class(CSS.micConversation);
+      if (mic.mode === 'speaking') this.#dictation.add_css_class(CSS.micSpeaking);
+      if (mic.mode === 'busy') this.#dictation.add_css_class(CSS.micBusy);
+    } else if (view?.recording) {
+      this.#dictation.add_css_class('destructive-action');
+    }
+  }
+
+  /**
+   * Put dictated text into the entry at the cursor, for review. **Never sends.** The spacing is
+   * core's `dictationInsertion`, so words do not run together or double a space.
+   */
+  insertAtCursor(text: string): void {
+    const view = this.#bar.entry.textView;
+    const buffer = view.get_buffer();
+    const start = buffer.get_start_iter();
+    const end = buffer.get_end_iter();
+    const cursor = buffer.get_iter_at_mark(buffer.get_insert());
+    const insertion = dictationInsertion(
+      buffer.get_text(start, cursor, false),
+      buffer.get_text(cursor, end, false),
+      text,
+    );
+    if (insertion === '') return;
+    buffer.insert_at_cursor(insertion, -1);
+    this.#bar.entry.grabFocus();
+  }
+
+  /**
+   * Press and hold, not click: a capture-phase gesture on the button, so the button's own `clicked`
+   * (which fires on release) is not the trigger. Keyboard activation does nothing here — the hold
+   * key (chat.ts) is the keyboard path.
+   */
+  #buildDictation(onPress: () => void, onRelease: () => void): Gtk.Button {
+    const button = new Gtk.Button({
+      iconName: DICTATION_ICON,
+      valign: Gtk.Align.CENTER,
+      cssClasses: ['flat', CSS.iconButton],
+    });
+    button.update_property([Gtk.AccessibleProperty.LABEL], [dictationLabel()]);
+    const gesture = new Gtk.GestureClick({ button: 1, propagationPhase: Gtk.PropagationPhase.CAPTURE });
+    // **Pressed feedback is a CSS class and nothing else**: this runs inside the gesture's own
+    // dispatch, where a sensitivity change or a widget swap crashes (#144). The class is on the same
+    // frame as the press, so the button answers before the tap-or-hold decision is made.
+    gesture.connect('pressed', () => {
+      button.add_css_class(CSS.micPressed);
+      onPress();
+    });
+    gesture.connect('released', () => {
+      button.remove_css_class(CSS.micPressed);
+      onRelease();
+    });
+    gesture.connect('cancel', () => {
+      button.remove_css_class(CSS.micPressed);
+      onRelease();
+    });
+    button.add_controller(gesture);
+    return button;
+  }
+
+  /**
+   * The toggle, named in the tooltip and the accessible label: an icon-only button with neither is
+   * announced as nothing at all.
+   */
+  #buildReadAloud(): Gtk.ToggleButton {
+    const toggle = new Gtk.ToggleButton({
+      iconName: READ_ALOUD_ICON,
+      valign: Gtk.Align.CENTER,
+      tooltipText: readAloudTooltip(),
+      cssClasses: ['flat', CSS.iconButton],
+    });
+    toggle.update_property([Gtk.AccessibleProperty.LABEL], [readAloudLabel()]);
+    toggle.connect('toggled', () => {
+      if (this.#syncingReadAloud) return;
+      this.#onReadAloud?.(toggle.active);
+    });
+    return toggle;
+  }
+
+  /**
+   * Press the composer's own button, the way a pointer press does.
+   *
+   * **`emit('clicked')` and not the callback**: calling `onStop` directly would be a second way to
+   * press Stop, and the two would drift the moment the handler grew a step. **A no-op when the button
+   * is not Stop**: the turn may have settled since the hook fired, and clicking Send would send a prompt.
+   */
+  stop(): void {
+    if (composerView(this.#input).action !== 'stop') return;
+    this.#bar.actionButton.emit('clicked');
   }
 
   /** Empty the entry. The *caller* decides whether to — see `keepsDraft`. */
   clearDraft(): void {
-    const buffer = this.#entry.get_buffer();
-    if (!buffer) return;
-    // The explicit length, not the one-argument form: `Gtk.TextBuffer.set_text` has wanted both since
-    // GTK 3 and only the two-argument one is in the `@girs` typings this repo compiles against. An
-    // empty string with length 0 is "replace the whole buffer with nothing", which is what is meant.
-    buffer.set_text('', 0);
+    this.#bar.entry.clear();
   }
 
   /** The entry's text, trimmed. Trimmed here so "did I type anything" has exactly one answer. */
   text(): string {
-    // `get_buffer()`, not `getBuffer()`: the GIR declares the setter and the method, and the property
-    // accessor only for widgets whose bindings generated one — `Gtk.TextView` has neither, so the
-    // camelCase form is a compile error and the snake_case one is what compiles and runs.
-    const buffer = this.#entry.get_buffer();
-    if (!buffer) return '';
-    return buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), false).trim();
+    return this.#bar.entry.getText().trim();
   }
 
   /**
-   * The one send path.
+   * The one send path, reached from the button and from Enter.
    *
-   * Reached from the button and from Enter, and it asks `composerView` again rather than trusting the
-   * last render: a key press can arrive between a cancel going out and the next frame, and a control
-   * that acts on a stale view is the control-this-window-forbids.
+   * It asks `composerView` again rather than trusting the last render: a key press can arrive
+   * between a cancel going out and the next frame, and a control acting on a stale view is the
+   * control this window forbids.
    */
+  /**
+   * Enter in the entry. **While a turn runs, Enter queues** (the button is Stop then, and Enter must
+   * not press it): the text goes to the host, whose queue sends it when the turn ends.
+   */
+  #submit(): void {
+    const view = composerView(this.#input);
+    if (view.action === 'stop') {
+      if (this.text() !== '') this.#onSend?.(this.text());
+      return;
+    }
+    this.#activate();
+  }
+
   #activate(): void {
     const view = composerView(this.#input);
     if (!view.buttonEnabled) return;
@@ -388,79 +748,66 @@ export class Composer {
     this.#onSend?.(this.text());
   }
 
-  /**
-   * Enter sends; Shift+Enter does not.
-   *
-   * `Gtk.EventControllerKey` rather than a window key handler, because GTK4 has no window events and
-   * the controller's return value is what actually suppresses the newline — `EVENT_STOP`, not
-   * `EVENT_PROPAGATE`, or the newline is inserted *and* the turn is sent.
-   *
-   * Both `KEY_ISO_Enter` and `KEY_KP_Enter` are matched: a laptop at 480 px with an external keyboard
-   * is a real configuration and the keypad Enter is the one a person on it presses.
-   */
-  #enterToSend(): Gtk.EventControllerKey {
-    const controller = new Gtk.EventControllerKey();
-    controller.connect('key-pressed', (_controller, keyval, _keycode, state) => {
-      if (keyval !== Gdk.KEY_ISO_Enter && keyval !== Gdk.KEY_KP_Enter) return Gdk.EVENT_PROPAGATE;
-      const shift = (state & Gdk.ModifierType.SHIFT_MASK) !== 0;
-      if (shift) return Gdk.EVENT_PROPAGATE;
-      this.#activate();
-      return Gdk.EVENT_STOP;
-    });
-    return controller;
-  }
-
-  /**
-   * Render the whole composer from `composerView`.
-   *
-   * Rebuilt rather than diffed, for the reason `SessionList.setSessions` and
-   * `TranscriptView.setEntries` both give: three states, one function, and a half-updated button is
-   * the shape of the bug.
-   */
+  /** Render the whole composer from `composerView`; rebuilt rather than diffed. */
   #render(): void {
     const view = composerView(this.#input);
     const isStop = view.action === 'stop';
+    const name = isStop ? stopLabel() : sendLabel();
 
-    this.#button.iconName = isStop ? STOP_ICON : SEND_ICON;
-    // Swapped, not stacked: `.suggested-action` on Stop would accent "end this turn", and
-    // `.destructive-action` on Send would scare a person about posting a message. A `session/cancel`
-    // deletes nothing — `AGENTS.md` calls it "the protocol's cancellation, not a kill" — so Stop is
-    // styled as the alarming thing it is not, in neither direction.
-    this.#button.remove_css_class('suggested-action');
-    this.#button.remove_css_class('destructive-action');
-    this.#button.add_css_class(isStop ? 'destructive-action' : 'suggested-action');
+    // `ChatActionButton` keeps icon, tooltip and accessible label in step. The label is never blank:
+    // `view.reason` is `''` exactly when the button works, so it is the action's own name plus the
+    // reason when there is one. `suggested` is off for Stop; it is styled destructive instead.
+    const button = this.#bar.actionButton;
+    button.setAction({
+      iconName: isStop ? STOP_ICON : SEND_ICON,
+      label: view.reason ? `${name} — ${view.reason}` : name,
+      sensitive: view.buttonEnabled,
+      suggested: !isStop,
+    });
+    button.remove_css_class('destructive-action');
+    if (isStop) button.add_css_class('destructive-action');
 
-    this.#button.sensitive = view.buttonEnabled;
-    // `composerView` returns an **empty** reason for a button that works — a sentence explaining a
-    // button that is fine is noise — so the tooltip has to fall back to the action itself. Passing
-    // `view.reason` straight through would leave the enabled button with no tooltip at all.
-    this.#button.tooltipText = view.reason || (isStop ? stopTooltip() : sendTooltip());
-    // **The accessible name is never blank.** The same empty-reason rule means `view.reason` is `''`
-    // exactly when the button works, and assigning `''` to `AccessibleProperty.LABEL` would leave a
-    // screen reader announcing an unnamed button — the failure mode is invisible in a screenshot and
-    // total for the person it hits. So: the action's own name, plus the reason when there is one.
-    this.#button.update_property(
-      [Gtk.AccessibleProperty.LABEL],
-      [
-        view.reason
-          ? `${isStop ? stopLabel() : sendLabel()} — ${view.reason}`
-          : isStop
-            ? stopLabel()
-            : sendLabel(),
-      ],
-    );
+    // Editable, not insensitive: a read-only entry keeps its text and its colours.
+    this.#bar.entry.textView.editable = view.entryEditable;
+    this.#bar.entry.tooltipText = view.reason;
 
-    this.#entry.editable = view.entryEditable;
-    this.#entry.tooltipText = view.reason;
+    // **On screen, not only on hover.** The reason wins over the status; a reason the page above
+    // already states (`reasonOnPage`) stays in the tooltip and the accessible name only.
+    this.#bar.setStatus((view.reasonOnPage ? '' : view.reason) || this.#dictationView?.status || view.status);
+    this.#applyWorking(this.#input.state === 'thinking');
+  }
 
-    // **On screen, not only on hover.** A reason nobody can see is a reason the surface has not given.
-    // The reason wins over the status: they never both have anything to say (`composerView` returns a
-    // reason only where the button is off), and a disabled control is the more urgent of the two.
-    // The exception is a reason the page above already states (`reasonOnPage`): the tooltip and the
-    // accessible name keep it, the line stays silent.
-    this.#status.label = (view.reasonOnPage ? '' : view.reason) || view.status;
-    // With nothing to explain, the line takes no height: an empty caption under the composer is a gap
-    // that reads as a layout bug.
-    this.#status.visible = this.#status.label !== '';
+  /** With animations off the bar stays full and still: it is a state, and motion is not the only signal. */
+  #applyWorking(working: boolean): void {
+    if (this.#working.visible === working) return;
+    this.#working.visible = working;
+    if (this.#workingPulse) GLib.source_remove(this.#workingPulse);
+    this.#workingPulse = 0;
+    if (!working) return;
+    if (Gtk.Settings.get_default()?.gtkEnableAnimations === false) {
+      this.#working.fraction = 1;
+      return;
+    }
+    this.#working.fraction = 0;
+    this.#working.pulseStep = 0.08;
+    this.#workingPulse = GLib.timeout_add(GLib.PRIORITY_DEFAULT, WORKING_PULSE_MS, () => {
+      this.#working.pulse();
+      return GLib.SOURCE_CONTINUE;
+    });
+  }
+
+  /** The agent's running tasks changed (`AgentSessionEvents.onTasks`). */
+  setTasks(view: AgentTasksView): void {
+    this.#tasks.setView(view);
+  }
+
+  /** The task strip is showing, for the headless probe. */
+  get tasksVisible(): boolean {
+    return this.#tasks.widget.visible;
+  }
+
+  /** The working bar is showing, for the headless probe. */
+  get workingVisible(): boolean {
+    return this.#working.visible;
   }
 }

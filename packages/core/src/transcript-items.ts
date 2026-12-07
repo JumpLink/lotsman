@@ -14,7 +14,7 @@
  * would put two bubbles where the person sent one, and would make an answer's own bubbles
  * indistinguishable from two answers. So a run of adjacent entries of one kind is joined.
  *
- * **2. Joined with nothing between, and trimmed only at the end.** `labelOf` in `@lotse/session`
+ * **2. Joined with nothing between, and trimmed only at the end.** `labelOf` in `@lotsman/session`
  * arrived at this first and says why: trimming each chunk before joining glues words together at the
  * seam (`'first '` + `'answer'` becomes `'firstanswer'`), which is the mid-word artefact both
  * functions exist to remove. A test here asserts the two agree on the same input, so a change to one
@@ -58,7 +58,9 @@
  */
 
 import { _n, fmt } from './i18n.ts';
-import type { EntryKind, McpCall, TranscriptEntry } from '@lotse/session';
+import { AGENT_EXITED_PREFIX } from './turn.ts';
+import { USAGE_PREFIX } from './usage.ts';
+import type { EntryKind, McpCall, TranscriptEntry } from '@lotsman/session';
 
 /**
  * Kinds whose adjacent entries are one message rather than several — see decision 1.
@@ -134,7 +136,7 @@ export interface ThoughtItem extends DisclosureItem {
 
 /**
  * A tool call's state as of one line: every earlier line of the same call folded in, newer fields
- * winning. What a host presenter is handed (`LotseChatOptions.toolPresenter`), so it can recognise
+ * winning. What a host presenter is handed (`LotsmanChatOptions.toolPresenter`), so it can recognise
  * its own MCP call without replaying the stream itself.
  */
 export interface ToolCallView {
@@ -150,7 +152,7 @@ export interface ToolCallView {
 }
 
 /**
- * A tool call, closed by default — and with no body, because lotse records the line and the call's
+ * A tool call, closed by default — and with no body, because lotsman records the line and the call's
  * input, never its output. See the file header; the `detail` a future one would carry is a tool's
  * output, and `TranscriptEntry` is where it would have to arrive.
  */
@@ -165,10 +167,12 @@ export interface SystemItem {
   readonly kind: 'system';
   readonly text: string;
   readonly at: string;
+  /** `'error'` for a line that says something went wrong (the agent exited mid-turn); else `null`. */
+  readonly tone: 'error' | null;
 }
 
 /**
- * A line the embedding application recorded (`LotseChat.appendHostItem`). Never merged: two host
+ * A line the embedding application recorded (`LotsmanChat.appendHostItem`). Never merged: two host
  * lines are two things the host did, and joining them would make one claim out of two.
  */
 export interface HostItem {
@@ -213,32 +217,103 @@ interface Run {
  * the conversation rather than a message.
  */
 export function toTranscriptItems(entries: readonly TranscriptEntry[]): TranscriptItem[] {
-  const runs: Run[] = [];
-  const calls = new Map<string, ToolCallView>();
-  for (const entry of entries) {
-    // Folded before the blank test, so a line with nothing to read still contributes its state to
-    // the next one that has.
-    const call = entry.kind === 'tool' ? foldCall(calls, entry) : null;
-    // The raw chunk, not a trimmed one. An ACP chunk is a stream fragment and can split mid-word
-    // (measured: `RESUME-` then `OK`), so the spaces in it are part of the message — trimming here
-    // is exactly the bug decision 2 is about. The blank test below is on the trimmed value only to
-    // decide whether there is anything to show at all.
-    const chunk = entry.text ?? '';
-    if (chunk.trim() === '') continue;
-    const last = runs[runs.length - 1];
-    if (last && last.kind === entry.kind && MERGED_KINDS.has(entry.kind)) {
-      last.chunks.push(chunk);
-      continue;
-    }
-    runs.push({
-      kind: entry.kind,
-      at: entry.at,
-      chunks: [chunk],
-      entry,
-      call,
-    });
+  const projection = new TranscriptProjection();
+  projection.push(entries);
+  return [...projection.items];
+}
+
+/**
+ * `toTranscriptItems`, kept up to date one batch at a time.
+ *
+ * **Why it exists — measured.** A surface used to re-project the *whole* transcript for every streamed
+ * chunk, to learn whether the chunk extended the last bubble or added a row. On a long conversation
+ * (10,664 entries, 2,869 tool lines) that is 29 ms per chunk on Node on the phone, much of it the
+ * deep-frozen copy of every tool call's state, every time. This keeps the fold's state between batches,
+ * so a chunk costs what it adds, and it says which rows moved: a `tool_call_update` changes the row of
+ * its call, which is often *not* the last one.
+ *
+ * The result is the same as `toTranscriptItems` over all entries pushed so far; a test holds the two
+ * to that on every prefix.
+ */
+export class TranscriptProjection {
+  readonly #runs: Run[] = [];
+  readonly #calls = new Map<string, ToolCallView>();
+  readonly #rowOf = new Map<string, number>();
+  readonly #items: TranscriptItem[] = [];
+
+  /** The items so far. Owned by the projection: copy it to keep a snapshot. */
+  get items(): readonly TranscriptItem[] {
+    return this.#items;
   }
-  return runs.map(toItem);
+
+  /**
+   * Fold `entries` in. Returns the indices of the items that changed or were added, ascending; an index
+   * at or past the previous length is a new row.
+   */
+  push(entries: readonly TranscriptEntry[]): number[] {
+    const runs = this.#runs;
+    const dirty = new Set<number>();
+    for (const entry of entries) {
+      // Folded before the blank test, so a line with nothing to read still contributes its state to
+      // the next one that has.
+      const call = entry.kind === 'tool' ? foldCall(this.#calls, entry) : null;
+      // The raw chunk, not a trimmed one. An ACP chunk is a stream fragment and can split mid-word
+      // (measured: `RESUME-` then `OK`), so the spaces in it are part of the message — trimming here
+      // is exactly the bug decision 2 is about. The blank test below is on the trimmed value only to
+      // decide whether there is anything to show at all.
+      const chunk = entry.text ?? '';
+      if (chunk.trim() === '') continue;
+      const last = runs[runs.length - 1];
+      // A legacy `usage: reported` carried nothing; it is not shown, whatever an older store holds.
+      if (entry.kind === 'system' && chunk.trim() === `${USAGE_PREFIX}reported`) continue;
+      // A prompt is one whole message: two of them in a row (a queued one cut off by a restart, then the
+      // restart's own turn) are two bubbles, never `AußerdemLotsman restarted…`.
+      if (last && last.kind === entry.kind && MERGED_KINDS.has(entry.kind) && entry.prompt !== true) {
+        // A usage update is the agent's running total, so a newer one replaces the one before it
+        // instead of being appended to it.
+        const lastChunk = last.chunks[last.chunks.length - 1];
+        if (
+          entry.kind === 'system' &&
+          chunk.startsWith(USAGE_PREFIX) &&
+          lastChunk?.startsWith(USAGE_PREFIX)
+        ) {
+          last.chunks[last.chunks.length - 1] = chunk;
+        } else last.chunks.push(chunk);
+        dirty.add(runs.length - 1);
+        continue;
+      }
+      // **One call is one row.** `tool_call` and each `tool_call_update` are recorded as lines of
+      // their own; drawn one by one, the "pending" line of a finished call stays on screen beside its
+      // "completed" one, and a call whose update never came looks like a finished one. The row keeps
+      // the call's first position and shows its newest state.
+      const key =
+        call !== null && entry.toolCallId !== undefined
+          ? `${entry.sessionId ?? ''}\u0000${entry.toolCallId}`
+          : null;
+      const seen = key === null ? undefined : this.#rowOf.get(key);
+      const first = seen === undefined ? undefined : runs[seen];
+      if (seen !== undefined && first) {
+        runs[seen] = { kind: 'tool', at: first.at, chunks: [chunk], entry, call };
+        dirty.add(seen);
+        continue;
+      }
+      if (key !== null) this.#rowOf.set(key, runs.length);
+      dirty.add(runs.length);
+      runs.push({
+        kind: entry.kind,
+        at: entry.at,
+        chunks: [chunk],
+        entry,
+        call,
+      });
+    }
+    const changed = [...dirty].sort((a, b) => a - b);
+    for (const index of changed) {
+      const run = runs[index];
+      if (run) this.#items[index] = toItem(run);
+    }
+    return changed;
+  }
 }
 
 /**
@@ -299,14 +374,20 @@ function frozenCopy<T>(value: T): T {
 
 function toItem(run: Run): TranscriptItem {
   // Trimmed exactly once, here, on the finished run — never per chunk.
-  const text = run.chunks.join('').trim();
+  // System lines are whole lines, so they are joined by a newline; stream fragments are not.
+  const text = run.chunks.join(run.kind === 'system' ? '\n' : '').trim();
   switch (run.kind) {
     case 'user':
       return { kind: 'user', text, at: run.at };
     case 'agent':
       return { kind: 'agent', text, at: run.at };
     case 'system':
-      return { kind: 'system', text, at: run.at };
+      return {
+        kind: 'system',
+        text,
+        at: run.at,
+        tone: run.chunks.some((chunk) => chunk.startsWith(AGENT_EXITED_PREFIX)) ? 'error' : null,
+      };
     case 'thought':
       return {
         kind: 'thought',
@@ -335,10 +416,10 @@ function toItem(run: Run): TranscriptItem {
         icon: run.entry.host?.icon || null,
         at: run.at,
       };
-    // A kind a newer lotse wrote. Shown as a note with its text rather than dropped (the person's
+    // A kind a newer lotsman wrote. Shown as a note with its text rather than dropped (the person's
     // history stays whole) or returned as `undefined` (a surface would crash on it).
     default:
-      return { kind: 'system', text: `(${String(run.kind)}) ${text}`, at: run.at };
+      return { kind: 'system', text: `(${String(run.kind)}) ${text}`, at: run.at, tone: null };
   }
 }
 

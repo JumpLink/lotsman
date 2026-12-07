@@ -1,5 +1,6 @@
 /**
- * The receive side of the messenger: long-poll the server's wait tool, read each reply as an answer.
+ * The receive side of the messenger: read each message from a `MessageSource` as an answer or a request.
+ * Where the messages come from is the source's business (`source.ts`); today it is the wait tool's long-poll.
  *
  * - **A cursor survives restarts** (`CursorStore`). First start: now, so an old conversation is not
  *   replayed as answers. It advances after each handled message — at least once: a crash between
@@ -10,29 +11,34 @@
  * - **Request or answer** (with `requests`): a message starting with the prefix is a request; any other
  *   is read as an answer (`parseReply`) and becomes a request only when no question is open — unless it
  *   is a bare yes or no, which then hears that nothing is waiting.
- * - **The server may die.** Any failure drops the link and waits (5 s, doubling to 5 min) before a
+ * - **The server may die.** Any failure resets the source and waits (5 s, doubling to 5 min) before a
  *   fresh start; a success resets the wait. An abort ends the loop wherever it is.
  * - **A reply to a question's message binds to that question** (XEP-0461: the wait tool's `replyToId`
  *   is the id the send tool returned, kept in `refs`). It beats reading the text — a single open question,
  *   several open ones — but not an id the text names itself. A question that is no longer open is said
- *   so, never replaced by another one. The quote the client put before the text is dropped.
- * - **Only the questions the chat may see.** A task whose `channels` leave out the messenger never sent
+ *   so, never replaced by another one. The quote the client put before the text is already gone: the
+ *   wait tool is asked for that (`strip_quotes`), Lotsman strips nothing itself.
+ * - **Only the questions the chat may see.** A profile whose `channels` leave out the messenger never sent
  *   its question here, so a reply cannot answer it — not by plain text, not by its id.
- * - **Every answer is `answerQuestion`** — the same path as `lotse answer` and the dialog — so the
+ * - **Every answer is `answerQuestion`** — the same path as `lotsman answer` and the dialog — so the
  *   first channel to answer wins and the other hears what the runner says: already answered.
  */
 
 import { createHash } from 'node:crypto';
 
-import { deliveryOf } from '../serve/config.ts';
-import { answerQuestion, type AnswerResult, type ServeDeps } from '../serve/runner.ts';
-import { formatQuestionId, openQuestions, parseAnswer } from '../serve/questions.ts';
+import { readConfirmReply, type ConfirmationBook } from '../confirmation.ts';
+import { chatScope } from './confirm.ts';
+import { deliveryOfTask } from '../profile/delivery.ts';
+import { answerQuestion, type AnswerResult } from '../questions/answer.ts';
+import type { RunDeps } from '../task/deps.ts';
+import { formatQuestionId, openQuestions, parseAnswer } from '../questions/question.ts';
 import { localDeadline, sendToPeer, type MessengerChannel } from './channel.ts';
 import type { McpLink } from './link.ts';
-import { listIds, openIds, parseReply, stripQuote } from './reply.ts';
+import { listIds, openIds, parseReply } from './reply.ts';
 import { findRef, memoryRefs, type RefStore } from './refs.ts';
 import { matchPrefix, type ChatRequests } from './requests.ts';
 import type { MessengerSettings } from './settings.ts';
+import { longPollSource, type IncomingMessage, type MessagePage, type MessageSource } from './source.ts';
 import { STRINGS, msg } from './strings.ts';
 
 /**
@@ -79,17 +85,28 @@ export interface CursorStore {
   write(cursor: Cursor): void;
 }
 
+/** The chat commands `/run`, `/tasks`, `/status`: no model call, each returns the text to reply with. */
+export interface ChatCommands {
+  /** `args` is what follows `/run`: a task id and `k=v` pairs. */
+  run(args: string): Promise<string>;
+  tasks(): string;
+  status(): string;
+}
+
 export interface ReceiveOptions {
+  /** Sends the replies; also what `source` reads from unless it is given. */
   readonly link: McpLink;
   readonly settings: MessengerSettings;
-  readonly serve: ServeDeps;
+  /** Where messages come from. Default: the wait tool's long-poll on `link`. */
+  readonly source?: MessageSource;
+  readonly deps: RunDeps;
   readonly cursor: CursorStore;
   readonly signal: AbortSignal;
   /** When given, its unsent questions are retried before each poll while they are still open. */
   readonly channel?: MessengerChannel;
-  /** A line for the person running serve. */
+  /** A line for the person running listen. */
   readonly log?: (line: string) => void;
-  /** Long-poll length the server is asked for. Default 60 s (curlew's maximum is 120). */
+  /** How long one wait lasts. Default 60 s, kept under the server's own limit when it states one. */
   readonly timeoutS?: number;
   /** A poll that returns sooner is followed by a pause up to this long. Default 1 s. */
   readonly minCycleMs?: number;
@@ -100,27 +117,18 @@ export interface ReceiveOptions {
   readonly requests?: ChatRequests | (() => ChatRequests | undefined);
   /**
    * One pass instead of a loop: poll once for `timeoutS` (a poll that waits no longer than that), handle
-   * what is there, return. For `serve --once`, which must end.
+   * what is there, return. For `listen --once`, which must end.
    */
   readonly once?: boolean;
   /** The sent question messages (`messengerChannel`'s `refs`); absent: replies are read by their text. */
   readonly refs?: RefStore;
-}
-
-interface WaitMessage {
-  /** The server's message id; `null` when it gives none. */
-  readonly id: string | null;
-  readonly bodyText: string;
-  /** `null` when the server could not say; the loop then moves the cursor by other means. */
-  readonly sentAt: string | null;
-  readonly fromSelf: boolean;
-  /** The id of the message this one replies to (XEP-0461), if it is a reply. */
-  readonly replyToId: string | null;
-}
-
-interface WaitResult {
-  readonly messages: readonly WaitMessage[];
-  readonly cursor: string | null;
+  /** When given, `/run`, `/tasks` and `/status` are answered from it, before any other reading of a message. */
+  readonly commands?: ChatCommands | (() => ChatCommands | undefined);
+  /**
+   * Where a pending confirmation of this chat (`confirm.ts`) is answered. A plain yes/ja or no/nein
+   * answers it; any other message expires it and is then handled as usual. Absent: nothing to answer.
+   */
+  readonly confirmations?: ConfirmationBook;
 }
 
 export function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
@@ -149,33 +157,9 @@ export function messageKey(message: {
     .slice(0, 16)}`;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** What the wait tool returned; a shape that is not a reply result is an error, not "no messages". */
-export function parseWaitResult(value: unknown): WaitResult {
-  if (!isRecord(value) || (value['status'] !== 'reply' && value['status'] !== 'timeout')) {
-    throw new Error('the wait tool returned something other than {status: "reply" | "timeout"}');
-  }
-  const cursor = typeof value['cursor'] === 'string' ? value['cursor'] : null;
-  const raw = Array.isArray(value['messages']) ? value['messages'] : [];
-  const messages: WaitMessage[] = [];
-  for (const item of raw) {
-    if (!isRecord(item)) continue;
-    messages.push({
-      id: typeof item['id'] === 'string' && item['id'] !== '' ? item['id'] : null,
-      bodyText: typeof item['bodyText'] === 'string' ? item['bodyText'] : '',
-      sentAt: typeof item['sentAt'] === 'string' ? item['sentAt'] : null,
-      fromSelf: item['fromSelf'] === true,
-      replyToId: typeof item['replyToId'] === 'string' && item['replyToId'] !== '' ? item['replyToId'] : null,
-    });
-  }
-  return { messages, cursor };
-}
-
 export async function runReceiveLoop(options: ReceiveOptions): Promise<void> {
-  const { link, settings, serve, signal } = options;
+  const { link, settings, deps, signal } = options;
+  const source = options.source ?? longPollSource(link, settings);
   const log = options.log ?? (() => {});
   const timeoutS = options.timeoutS ?? 60;
   const minCycleMs = options.minCycleMs ?? 1000;
@@ -183,7 +167,7 @@ export async function runReceiveLoop(options: ReceiveOptions): Promise<void> {
   const sleep = options.sleep ?? abortableSleep;
 
   const stored = options.cursor.read();
-  let cursor: Cursor = stored ?? { at: serve.now().toISOString(), seen: [] };
+  let cursor: Cursor = stored ?? { at: deps.now().toISOString(), seen: [] };
   if (stored === null) options.cursor.write(cursor);
   const save = (next: Cursor) => {
     cursor = next;
@@ -201,7 +185,7 @@ export async function runReceiveLoop(options: ReceiveOptions): Promise<void> {
     if (!Number.isNaN(to) && !Number.isNaN(from) && to < from) return;
     save({ at, seen: key === null ? [] : [key] });
   };
-  const isSeen = (message: WaitMessage) =>
+  const isSeen = (message: IncomingMessage) =>
     message.sentAt !== null &&
     Date.parse(message.sentAt) === Date.parse(cursor.at) &&
     cursor.seen.includes(messageKey(message));
@@ -215,14 +199,14 @@ export async function runReceiveLoop(options: ReceiveOptions): Promise<void> {
   };
 
   const inChat = (task: string) => {
-    const { channels } = deliveryOf(serve.config, task);
+    const { channels } = deliveryOfTask(deps, task);
     return !channels || channels.includes('messenger');
   };
 
   // An answer can continue a whole session: it runs beside the loop. `answerQuestion` marks the
   // question answered before its first await, so a second reply to it already reads "answered".
   const answer = (questionId: string, text: string) => {
-    void answerQuestion(questionId, text, serve)
+    void answerQuestion(questionId, text, deps)
       .then((result) => {
         log(`messenger: ${formatQuestionId(questionId)}: ${result.message}`);
         return reply(chatSays(questionId, result));
@@ -234,18 +218,59 @@ export async function runReceiveLoop(options: ReceiveOptions): Promise<void> {
       });
   };
 
+  // A run can take long: it goes beside the loop, like an answer, and its result is the reply.
+  const command = (text: string): boolean => {
+    const commands = typeof options.commands === 'function' ? options.commands() : options.commands;
+    const word = /^\s*(\/run|\/tasks|\/status)(?:\s+([\s\S]*))?$/i.exec(text);
+    if (!commands || !word) return false;
+    const name = word[1]!.toLowerCase();
+    const args = (word[2] ?? '').trim();
+    const said = async () => {
+      if (name === '/tasks') return commands.tasks();
+      if (name === '/status') return commands.status();
+      return commands.run(args);
+    };
+    void said()
+      .then((text) => reply(text))
+      .catch((error: unknown) => {
+        const reason = error instanceof Error ? error.message : String(error);
+        log(`messenger: ${name}: ${reason}`);
+        return reply(msg(STRINGS.commandFailed, { reason }));
+      });
+    return true;
+  };
+
   const refs = options.refs ?? memoryRefs();
 
-  const handle = async (rawText: string, replyToId: string | null) => {
-    const text = replyToId === null ? rawText : stripQuote(rawText);
+  const handle = async (text: string, replyToId: string | null) => {
+    const confirmations = options.confirmations;
+    if (confirmations) {
+      const scope = chatScope(settings);
+      const pending = confirmations.pendingIn(scope);
+      const said = readConfirmReply(text);
+      if (pending && said !== null) {
+        const result = confirmations.answer(pending.id, said);
+        return reply(
+          msg(
+            result.type === 'decided'
+              ? said
+                ? STRINGS.confirmedYes
+                : STRINGS.confirmedNo
+              : STRINGS.confirmLate,
+          ),
+        );
+      }
+      confirmations.expireScope(scope, 'new-message');
+    }
+    if (command(text)) return;
     const requests = typeof options.requests === 'function' ? options.requests() : options.requests;
     if (requests) {
       const asked = matchPrefix(text, requests.prefix);
       if (asked === '') return reply(msg(STRINGS.askWhat, { prefix: requests.prefix }));
       if (asked !== null) return requests.submit(asked, true);
     }
-    const book = serve.questions.read();
-    const open = openQuestions(book, serve.now()).filter((question) => inChat(question.task));
+    const book = deps.questions.read();
+    const open = openQuestions(book, deps.now()).filter((question) => inChat(question.task));
     const ref = replyToId === null ? null : findRef(refs, replyToId);
     const target =
       ref && open.find((question) => question.id === ref.questionId && question.user === ref.user);
@@ -265,6 +290,9 @@ export async function runReceiveLoop(options: ReceiveOptions): Promise<void> {
         return;
       case 'nothing-open':
         // A bare yes or no has nothing to say to an agent: it was meant for a question that is gone.
+        if (options.confirmations?.latestIn(chatScope(settings)) && readConfirmReply(text) !== null) {
+          return reply(msg(STRINGS.confirmLate));
+        }
         if (requests && parseAnswer(text).kind === 'text') return requests.submit(text.trim(), false);
         return reply(msg(STRINGS.noQuestionOpen));
       case 'ambiguous': {
@@ -289,7 +317,7 @@ export async function runReceiveLoop(options: ReceiveOptions): Promise<void> {
   const retryUnsent = async () => {
     if (!options.channel) return;
     const open = new Set(
-      openQuestions(serve.questions.read(), serve.now()).map((question) => `${question.user}/${question.id}`),
+      openQuestions(deps.questions.read(), deps.now()).map((question) => `${question.user}/${question.id}`),
     );
     const delivered = await options.channel.retryUnsent(
       (user, id) => open.has(`${user}/${id}`),
@@ -300,7 +328,7 @@ export async function runReceiveLoop(options: ReceiveOptions): Promise<void> {
           reason,
         });
         log(`messenger: ${text}`);
-        serve.log?.({
+        deps.log?.({
           event: 'error',
           task: '-',
           detail: {
@@ -321,25 +349,11 @@ export async function runReceiveLoop(options: ReceiveOptions): Promise<void> {
     const started = Date.now();
     try {
       await retryUnsent();
-      const tools = await link.acquire();
-      const poll = async (after: string, timeout: number) =>
-        parseWaitResult(
-          await tools.call(
-            settings.waitTool,
-            {
-              account: settings.account,
-              peer: settings.peer,
-              after,
-              timeout_s: timeout,
-              include_bodies: true,
-            },
-            { timeoutMs: (timeout + 20) * 1000, signal },
-          ),
-        );
-      // The wait tool reads `after` strictly. With messages seen at the cursor's millisecond, a look one
+      const poll = (after: string, waitS: number) => source.next(after, { waitS, signal });
+      // The source reads `after` strictly. With messages seen at the cursor's millisecond, a look one
       // millisecond earlier, without waiting, finds one that shares it and was listed late; only when
       // that finds nothing new does the long wait start.
-      let result: WaitResult | null = null;
+      let result: MessagePage | null = null;
       const earlier = new Date(Date.parse(cursor.at) - 1).toISOString();
       if (cursor.seen.length > 0 && !Number.isNaN(Date.parse(cursor.at))) {
         const quick = await poll(earlier, 0);
@@ -352,7 +366,7 @@ export async function runReceiveLoop(options: ReceiveOptions): Promise<void> {
         if (!message.fromSelf) await handle(message.bodyText, message.replyToId);
         // No `sentAt`: the server's cursor, else now. Assumes the message is not seen again — a
         // restart before the write re-reads it, and the second answer is dropped as already answered.
-        remember(message.sentAt ?? result.cursor ?? serve.now().toISOString(), messageKey(message));
+        remember(message.sentAt ?? result.cursor ?? deps.now().toISOString(), messageKey(message));
       }
       if (result.messages.length > 0 && result.cursor) remember(result.cursor, null);
       delay = backoff.initialMs;
@@ -361,7 +375,7 @@ export async function runReceiveLoop(options: ReceiveOptions): Promise<void> {
       if (spent < minCycleMs) await sleep(minCycleMs - spent, signal);
     } catch (error) {
       if (signal.aborted) return;
-      await link.drop();
+      await source.reset();
       if (options.once) {
         log(`messenger: ${error instanceof Error ? error.message : String(error)}`);
         return;

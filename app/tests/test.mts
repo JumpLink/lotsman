@@ -10,42 +10,61 @@ import gate from './unit/acp/gate.test.ts';
 import opencodeShape from './unit/acp/opencode-shape.test.ts';
 import configOptions from './unit/acp/config-options.test.ts';
 import transport from './unit/acp/transport.test.ts';
+import air from './unit/acp/air.test.ts';
+import receivedCalls from './unit/acp/received-calls.test.ts';
 
 import sessionModel from './unit/session/model.test.ts';
 import sessionStore from './unit/session/store.test.ts';
+import turnWriter from './unit/session/turn-writer.test.ts';
 
 import auth from './unit/core/auth.test.ts';
 import config from './unit/core/config.test.ts';
+import composerMenu from './unit/core/composer-menu.test.ts';
+import slashCommands from './unit/core/slash-commands.test.ts';
+import configCache from './unit/core/config-cache.test.ts';
 import configRow from './unit/core/config-row.test.ts';
+import mcpToggles from './unit/core/mcp-toggles.test.ts';
 import failure from './unit/core/failure.test.ts';
 import freeModels from './unit/core/free-models.test.ts';
 import modelPolicy from './unit/core/model-policy.test.ts';
 import job from './unit/core/job.test.ts';
 import usage from './unit/core/usage.test.ts';
+import usageState from './unit/core/usage-state.test.ts';
+import contextLimit from './unit/core/context-limit.test.ts';
+import markdown from './unit/core/markdown.test.ts';
 import policy from './unit/core/policy.test.ts';
 import interrupt from './unit/core/interrupt.test.ts';
 import transcript from './unit/core/transcript.test.ts';
 import composerState from './unit/core/composer-state.test.ts';
 import agents from './unit/core/agents.test.ts';
+import cliClaude from './unit/core/cli-claude.test.ts';
 import sandbox from './unit/core/sandbox.test.ts';
 import catalog from './unit/core/catalog.test.ts';
 import flatpakModule from './unit/core/flatpak-module.test.ts';
 import detect from './unit/core/detect.test.ts';
+import newChat from './unit/core/new-chat.test.ts';
+import newSession from './unit/core/new-session.test.ts';
 import install from './unit/core/install.test.ts';
 import isolation from './unit/core/isolation.test.ts';
 import resolve from './unit/core/resolve.test.ts';
 import devAgent from './unit/core/dev-agent.test.ts';
 import paths from './unit/core/paths.test.ts';
 import migrate from './unit/core/migrate.test.ts';
+import buildProfileTest from './unit/core/build-profile.test.ts';
+import main from './unit/core/main.test.ts';
 import settings from './unit/core/settings.test.ts';
 import settingsView from './unit/core/settings-view.test.ts';
 import scroll from './unit/core/scroll.test.ts';
 import sessionGroups from './unit/core/session-groups.test.ts';
 import transcriptItems from './unit/core/transcript-items.test.ts';
+import transcriptProjection from './unit/core/transcript-projection.test.ts';
 import turn from './unit/core/turn.test.ts';
+import permissionMode from './unit/core/permission-mode.test.ts';
 import permission from './unit/core/permission.test.ts';
+import confirmation from './unit/core/confirmation.test.ts';
 import hostTools from './unit/core/host-tools.test.ts';
 import agentSession from './unit/core/agent-session.test.ts';
+import agentTasks from './unit/core/agent-tasks.test.ts';
 import cwd from './unit/core/cwd.test.ts';
 import conversation from './unit/core/conversation.test.ts';
 import notices from './unit/core/notices.test.ts';
@@ -62,22 +81,41 @@ import questionActions from './unit/core/question-actions.test.ts';
 import answerDialog from './unit/core/answer-dialog.test.ts';
 import answerView from './unit/core/answer-view.test.ts';
 
-import serveConfig from './unit/serve/config.test.ts';
-import serveQuestions from './unit/serve/questions.test.ts';
-import serveGate from './unit/serve/gate.test.ts';
-import serveState from './unit/serve/serve-state.test.ts';
-import serveRunner from './unit/serve/runner.test.ts';
-import servePerson from './unit/serve/person.test.ts';
-import serveMessenger from './unit/serve/messenger.test.ts';
-import serveXmppStyle from './unit/serve/xmpp-style.test.ts';
-import serveRequests from './unit/serve/requests.test.ts';
-import serveReload from './unit/serve/reload.test.ts';
+import users from './unit/listen/users.test.ts';
+import listenQuestions from './unit/listen/questions.test.ts';
+import taskGate from './unit/listen/gate.test.ts';
+import runState from './unit/listen/run-state.test.ts';
+import listenRunner from './unit/listen/runner.test.ts';
+import listenPerson from './unit/listen/person.test.ts';
+import listenMessenger from './unit/listen/messenger.test.ts';
+import listenContract from './unit/listen/contract.test.ts';
+import listenRequests from './unit/listen/requests.test.ts';
+import listenChatText from './unit/listen/chat-text.test.ts';
+import mcpTools from './unit/mcp/tools.test.ts';
+import selfControl from './unit/mcp/self-control.test.ts';
+import task from './unit/task/task.test.ts';
 import profile from './unit/profile/profile.test.ts';
 import profileMigrate from './unit/profile/migrate.test.ts';
 
 import hookValue from './unit/gui/hook-value.test.ts';
 import modelPolicyHook from './unit/gui/model-policy-hook.test.ts';
+import speechHook from './unit/gui/speech-hook.test.ts';
+import speechEngine from './unit/gui/speech-engine.test.ts';
 import toolLine from './unit/gui/tool-line.test.ts';
+import chatPool from './unit/gui/chat-pool.test.ts';
+
+import speakable from './unit/core/speakable.test.ts';
+import readAloud from './unit/core/read-aloud.test.ts';
+import hostedSpeech from './unit/core/hosted-speech.test.ts';
+import voiceSetup from './unit/core/voice-setup.test.ts';
+import pushToTalk from './unit/core/push-to-talk.test.ts';
+import holdGesture from './unit/core/hold-gesture.test.ts';
+import handsFreeTest from './unit/core/hands-free.test.ts';
+import sendQueueTest from './unit/core/send-queue.test.ts';
+import micViewTest from './unit/core/mic-view.test.ts';
+import spokenReply from './unit/core/spoken-reply.test.ts';
+import dictationHook from './unit/gui/dictation-hook.test.ts';
+import dictationEngine from './unit/gui/dictation-engine.test.ts';
 
 import i18n from './unit/i18n.test.ts';
 import smoke from './unit/smoke.test.ts';
@@ -90,40 +128,59 @@ run({
   opencodeShape,
   configOptions,
   transport,
+  air,
+  receivedCalls,
   sessionModel,
   sessionStore,
+  turnWriter,
   auth,
   config,
+  composerMenu,
+  slashCommands,
+  configCache,
   configRow,
   failure,
   freeModels,
   modelPolicy,
   job,
   usage,
+  usageState,
+  contextLimit,
+  markdown,
   policy,
   interrupt,
   transcript,
   composerState,
   agents,
+  cliClaude,
   sandbox,
   catalog,
   flatpakModule,
   detect,
+  newChat,
+  newSession,
   install,
   isolation,
   resolve,
   devAgent,
   paths,
   migrate,
+  buildProfileTest,
+  main,
   settings,
   settingsView,
   scroll,
   sessionGroups,
   transcriptItems,
+  transcriptProjection,
   turn,
   permission,
+  permissionMode,
+  confirmation,
   hostTools,
   agentSession,
+  agentTasks,
+  mcpToggles,
   cwd,
   conversation,
   notices,
@@ -139,21 +196,39 @@ run({
   questionActions,
   answerDialog,
   answerView,
-  serveConfig,
-  serveQuestions,
-  serveGate,
-  serveState,
-  serveRunner,
-  servePerson,
-  serveMessenger,
-  serveXmppStyle,
-  serveRequests,
-  serveReload,
+  users,
+  listenQuestions,
+  taskGate,
+  runState,
+  listenRunner,
+  listenPerson,
+  listenMessenger,
+  listenContract,
+  listenRequests,
+  listenChatText,
+  mcpTools,
+  selfControl,
+  task,
   profile,
   profileMigrate,
   hookValue,
   modelPolicyHook,
+  speechHook,
+  speechEngine,
   toolLine,
+  chatPool,
+  speakable,
+  readAloud,
+  hostedSpeech,
+  voiceSetup,
+  pushToTalk,
+  holdGesture,
+  handsFreeTest,
+  sendQueueTest,
+  micViewTest,
+  spokenReply,
+  dictationHook,
+  dictationEngine,
   i18n,
   smoke,
 });

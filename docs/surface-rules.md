@@ -5,22 +5,22 @@ Moved from `AGENTS.md` (issue #15, context budget). Every rule below still holds
 ## Watching a turn without a model
 
 `scripts/stand-in-agent.mjs` is a real ACP peer over stdio — real framing, real method names, the
-`fork` marker `opencode acp` sends and the v1 schema does not define — and `LOTSE_APP_AGENT=stand-in`
+`fork` marker `opencode acp` sends and the v1 schema does not define — and `LOTSMAN_APP_AGENT=stand-in`
 selects it: it is reachable through the dev hooks and **not** in `LAUNCHERS`, which is the table of
 programs a person installs.
 
 **Every knob, every recipe and every measured GTK fact is in
 [docs/dev-fixtures.md](dev-fixtures.md)** — the stand-in's turn knobs, its three permission-option
 knobs, the config row's four values and its two known limits, the per-session option cache, the failure
-knobs (`LOTSE_STANDIN_AUTH` / `LOTSE_STANDIN_PROMPT_AUTH` / `LOTSE_STANDIN_NO_RESUME` / `LOTSE_STANDIN_USAGE`), and
+knobs (`LOTSMAN_STANDIN_AUTH` / `LOTSMAN_STANDIN_PROMPT_AUTH` / `LOTSMAN_STANDIN_NO_RESUME` / `LOTSMAN_STANDIN_USAGE`), and
 [the two kinds of GTK probe](dev-fixtures.md#probes) with the commands that print the numbers. Two
 rules that change behaviour stay here:
 
-- **`LOTSE_STANDIN_CHUNKS` takes a prefix** of the stand-in's four fixed sentences, so its default is `4`
+- **`LOTSMAN_STANDIN_CHUNKS` takes a prefix** of the stand-in's four fixed sentences, so its default is `4`
   and a value above it is the same four sentences. It is a knob for a *shorter* answer — a reply still
   arriving, where the newest bubble is below the fold — and the default was `5` against a list of four,
   which read as a knob that could grow and could not.
-- **A hook set to `0` or `false` is off**, in lotse and in the stand-in alike, so there is one rule
+- **A hook set to `0` or `false` is off**, in lotsman and in the stand-in alike, so there is one rule
   for "is this on" in the repo. The reading rules are in `frontends/gui/hook-value.ts`, not in
   `hooks.ts`: `readHooks` imports the framework's reader, whose barrel imports `Adw`, so a test that
   imported it could not run on Node at all — and the rules (unset, empty, `0` and `false` are off; a
@@ -30,8 +30,8 @@ rules that change behaviour stay here:
 
 ## The states only a hook can reach
 
-**Five pointer-only controls, and a hook for each** — `LOTSE_APP_STOP`, `LOTSE_APP_STOP_ESCAPE`,
-`LOTSE_APP_DISMISS_FAILURE`, `LOTSE_APP_CHOOSE_MODEL`, `LOTSE_APP_SWITCH=id[,id…]`, what each does and the
+**Five pointer-only controls, and a hook for each** — `LOTSMAN_APP_STOP`, `LOTSMAN_APP_STOP_ESCAPE`,
+`LOTSMAN_APP_DISMISS_FAILURE`, `LOTSMAN_APP_CHOOSE_MODEL`, `LOTSMAN_APP_SWITCH=id[,id…]`, what each does and the
 measurements that forced a hook rather than a pointer are in
 [docs/dev-fixtures.md](dev-fixtures.md#the-five-pointer-only-controls). What stays here is the rule
 they all follow: every one goes **through the surface** (the composer's own `clicked`,
@@ -40,14 +40,14 @@ the same call a sidebar row makes) rather than around it, so a screenshot is of 
 re-implementation.
 
 **Three dialogs, and only three failures earn one.** Plan §6 asks for the auth trap and the reattach
-refusal to be *shown*, and `@lotse/core`'s `failure.ts` is where that is decided: `failureKind` classifies an error
+refusal to be *shown*, and `@lotsman/core`'s `failure.ts` is where that is decided: `failureKind` classifies an error
 by its **type and the turn state** (`RpcError` -32000, `UnsupportedCapabilityError`,
 `FailureContext.promptSent`), never by its wording; `failureNotice` returns a dialog for `auth`, `model`
 and `unsupported` and **`null` for `start`** — a bad command or a handshake timeout is already the
 composer's caption. No failure is written to the transcript: no turn ran, so nothing to record.
 
 **`'auth'` and `'model'` are told apart structurally, because the wire cannot** ([issue
-#2](https://github.com/JumpLink/lotse/issues/2), measured in
+#2](https://github.com/JumpLink/lotsman/issues/2), measured in
 [docs/dev-fixtures.md](dev-fixtures.md#ku_standin_prompt_auth1--the-same-error-code-a-different-kind)):
 a **geo-blocked provider 403** reaches `session/prompt` as the login trap's own `-32000`, so matching the
 message is one reword from wrong and matching the code is *already* wrong. What survives is whether a
@@ -78,16 +78,16 @@ takes a modal down rather than leaving it swallowing the close button. Identity 
 ever shown one" flag, because `AgentSession` builds a **new** attachment per failure and a genuine
 second failure has to be shown.
 
-**Two refusals, two buttons.** `auth` offers **Log in…** (opencode only, `@lotse/core`'s `login/`, [docs/login.md](login.md)): the
-agent's own browser login or an API key (kept by the agent) through a private `opencode serve`, `LoginController` (no widget) under `login-dialog.ts`; lotse
+**Two refusals, two buttons.** `auth` offers **Log in…** (opencode only, `@lotsman/core`'s `login/`, [docs/login.md](login.md)): the
+agent's own browser login or an API key (kept by the agent) through a private `opencode serve`, `LoginController` (no widget) under `login-dialog.ts`; lotsman
 stores no credential, and `restartAgent()` makes the next prompt read the new one. Without that login (another agent,
-a host opencode in a Flatpak) the dialog names `lotse auth`. `'model'`/`'quota'` offer **Choose another model**: it
+a host opencode in a Flatpak) the dialog names `lotsman auth`. `'model'`/`'quota'` offer **Choose another model**: it
 opens the row's dropdown and picks nothing, and `failureAction` withholds either button when the window cannot do it.
 
-**The permission dialog, in two halves.** `LOTSE_STANDIN_PERMISSION=1` is the *agent's* own mid-turn
+**The permission dialog, in two halves.** `LOTSMAN_STANDIN_PERMISSION=1` is the *agent's* own mid-turn
 `session/request_permission`, carried over the real stdio chain, with **all four option kinds on the
-wire** — so a screenshot shows lotse's ordering, labels, styling and focus rules acting on the full
-set the agent offered, `*_always` included. `LOTSE_APP_PERMISSION=1` is lotse's side: it puts a fixture
+wire** — so a screenshot shows lotsman's ordering, labels, styling and focus rules acting on the full
+set the agent offered, `*_always` included. `LOTSMAN_APP_PERMISSION=1` is lotsman's side: it puts a fixture
 request through **the same gate** the agent's requests go through, so a screenshot shows the gate's
 behaviour rather than a dialog built for the screenshot. It is a fallback, not a competitor, and it
 waits by polling for the gate to be asked rather than for a fixed delay (`window.ts`) — a fixed delay
@@ -96,13 +96,13 @@ measured GTK facts behind it are in
 [docs/dev-fixtures.md](dev-fixtures.md#the-permission-dialog); what it does and does not do is
 decided in `packages/core/src/permission.ts` and tested on both runtimes, while the widget only renders.
 
-**Lotse owns the button order** (`orderOptions`): the rank, the three orders it produces and the two
+**Lotsman owns the button order** (`orderOptions`): the rank, the three orders it produces and the two
 measured GTK facts that fix them are in [docs/dev-fixtures.md](dev-fixtures.md#gtk-behaviour-moved-from-agentsmd).
 The rules that survive here: the first added button is the bottom one and the last added is the topmost,
 so **both end slots are a decline**; `buildDialog` names `default_response` explicitly rather than letting
 the add order choose it; and `show()` grabs the focus.
 
-**The button labels** are lotse's four short sentences; the agent's own names are not on them
+**The button labels** are lotsman's four short sentences; the agent's own names are not on them
 (captions moved to the body as `agentNames` in [docs/dev-fixtures.md](dev-fixtures.md#gtk-behaviour-moved-from-agentsmd)). A button label must fit one line.
 
 The phone floor is 360 px (`WINDOW_MIN_WIDTH_PX` in `constants.ts`), and it is the width
@@ -120,7 +120,35 @@ question. Both runtimes, as in curlew and beifahrer:
   inconvenient parts (a `_meta` bag it invented, a mid-turn `request_permission`, a paginated
   `session/list`), so a client that only passes against a polite peer is not tested.
 - **GJS**: one integration test that proves the real stdio chain against a real agent
-  (`lotse-cli test:real-agent`).
+  (`lotsman-cli test:real-agent`).
 
 If a change makes the Node run impossible, the change is in the wrong file — that dual run is the
 entire point of the `packages/acp` ↔ `app` split.
+
+## Queue and Esc
+
+- While a turn runs the entry stays editable and Enter queues; the button stays Stop. Queued messages
+  are rows above the entry, each removable. Cancelling a turn never empties the queue; the next
+  message is sent as soon as the cancelled turn ends. Clearing is its own button.
+- Esc is decided in one place (`EscapeArbiter`): speaking → stop speech only; turn running → first
+  press shows a 1.5 s hint, second cancels; idle with a conversation → end it. Never bind Esc
+  elsewhere for these.
+- A spoken utterance goes into the queue and never into the entry. The microphone is closed only
+  while Lotsman speaks.
+
+## The microphone button
+
+- A press shows its state in the same call: a CSS class only. Never change sensitivity or swap a
+  widget inside a gesture handler (#144); everything else is deferred to idle.
+- Hold = dictation (error colour), tap = conversation (accent colour), working or speaking = neutral.
+  Each mode has its own icon and accessible label; colour is never the only signal.
+- A conversation replaces the entry row with the level view and returns focus to the entry when it
+  ends. Respect `gtk-enable-animations`: no animation-only state.
+- Nothing may block the main loop for more than a frame: the first recogniser open (about 6 s on the
+  phone) is a known exception and an open item, not a pattern.
+
+## Ending a conversation by silence
+
+- The default is 30 s (`conversationIdleSeconds`, 0 = never). The last 5 s show a text and a draining
+  bar; speech or a tap cancels it. Never end a conversation by silence without that warning, and never
+  make the warning a sound or a colour alone.

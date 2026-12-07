@@ -8,15 +8,15 @@ name: Release
 # installed and what "green" means. A release cannot be cut from a commit whose tests, type check
 # or lint did not pass.
 #
-# The four LGPL libraries (`@lotse/{acp,session,core,widget}`) go to npm from the `npm` job below,
+# The four LGPL libraries (`@lotsman/{acp,session,core,widget}`) go to npm from the `npm` job below,
 # by npm Trusted Publishing (OIDC): no NPM_TOKEN exists anywhere. The Trusted Publisher entry of
 # each package on npmjs.com names THIS file, so renaming it breaks the publish. The very first
 # publish of a name cannot be done from here — docs/releasing.md has the manual steps.
 #
 # Three artifacts: `ship-deb-rpm-appimage` (.deb, .rpm, .AppImage — all from `gjsify.ship`, the GUI
-# binary `lotse-app`), `ship-macos-windows` (both macos-app-zips, windows-dir-zip, .msi), and
-# `ship-flatpak` (eu.jumplink.Lotse.flatpak, from the hand-maintained manifest that stages both
-# `lotse` and `lotse-app` and bundles opencode as extra-data).
+# binary `lotsman-app`), `ship-macos-windows` (both macos-app-zips, windows-dir-zip, .msi), and
+# `ship-flatpak` (eu.jumplink.Lotsman.flatpak, from the hand-maintained manifest that stages both
+# `lotsman` and `lotsman-app` and bundles opencode as extra-data).
 on:
   push:
     tags: ['v*']
@@ -59,7 +59,7 @@ jobs:
       contents: read
 
   # ── Packaging (ADR 0024 in gjsify: assembly is not host-bound, only running the payload is).
-  # `gjsify.ship` packages the GUI (`lotse-app`), the one binary with a desktop entry and an
+  # `gjsify.ship` packages the GUI (`lotsman-app`), the one binary with a desktop entry and an
   # App-ID. msitools adds `wixl`, the Linux-side MSI compiler `gjsify ship windows --target msi`
   # needs; appimagetool is downloaded below because no distro packages it.
   ship:
@@ -72,7 +72,7 @@ jobs:
       - name: Install system prerequisites
         run: >
           dnf install -y --setopt=install_weak_deps=False
-          git tar xz findutils gjs gettext msitools squashfs-tools file
+          git tar xz findutils gjs gettext msitools squashfs-tools file gstreamer1 gstreamer1-plugins-base
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -113,10 +113,10 @@ jobs:
         run: gjsify install --immutable
 
       - name: Build the GUI app bundle (GJS, for Linux)
-        run: gjsify workspace lotse-cli build:app
+        run: gjsify workspace lotsman-cli build:app
 
       - name: Build the GUI app bundle (Node, for macOS + Windows)
-        run: gjsify workspace lotse-cli build:app:node
+        run: gjsify workspace lotsman-cli build:app:node
 
       # Pinned by version AND digest, the same shape gjsify's own CI image uses. The RUNTIME pin
       # is the load-bearing half: appimagetool otherwise fetches it per-arch from type2-runtime's
@@ -146,6 +146,18 @@ jobs:
         working-directory: app
         run: gjsify ship linux --skip-build --target deb,rpm,appimage
 
+      # The native prebuilds (http-soup-bridge, sherpa) are per architecture, so the payload is
+      # NOT architecture-independent and the x64 packages above carry the x64 `.so` files. The
+      # arm64 deb is assembled on this x64 host from the arm64 prebuilds: assembly is not
+      # host-bound (ADR 0024), only running the payload is. `bundledTypelibs.linux-arm64` in
+      # app/package.json names the directories; it is a Debian/arm64 phone target (VibeOS).
+      - name: Install the arm64 native prebuilds
+        run: gjsify install --cpu arm64 --immutable
+
+      - name: Package for Linux arm64 (deb)
+        working-directory: app
+        run: gjsify ship linux --arch arm64 --skip-build --target deb
+
       # Names are the ones `utils/ship/formats.ts` in gjsify actually renders, not guesses —
       # `ship` exits 0 after writing nothing when every target is filtered away, so each
       # artifact is asserted by name.
@@ -158,8 +170,9 @@ jobs:
           binary=$(node -p "require('$GITHUB_WORKSPACE/app/package.json').gjsify.ship.binaryName")
           missing=0
           for f in \
-            "${binary}_${version}-1_all.deb" \
-            "${binary}-${version}-1.noarch.rpm" \
+            "${binary}_${version}-1_amd64.deb" \
+            "${binary}_${version}-1_arm64.deb" \
+            "${binary}-${version}-1.x86_64.rpm" \
             "${binary}-${version}-1.x86_64.AppImage"; do
             if [ ! -s "$f" ]; then
               echo "::error::missing or empty artifact: $f"
@@ -246,9 +259,9 @@ jobs:
   # `bwrap`, which a `fedora:44` container without `options: --privileged` refuses ("Can't mount
   # proc on /proc: Permission denied").
   #
-  # Builds from the hand-maintained root `eu.jumplink.Lotse.json` — it stages BOTH `lotse` and
-  # `lotse-app` and carries the bundled opencode (`extra-data` + `apply_extra`), which is not
-  # what `gjsify ship --target flatpak` would produce. That manifest's `lotse` module fetches a
+  # Builds from the hand-maintained root `eu.jumplink.Lotsman.json` — it stages BOTH `lotsman` and
+  # `lotsman-app` and carries the bundled opencode (`extra-data` + `apply_extra`), which is not
+  # what `gjsify ship --target flatpak` would produce. That manifest's `lotsman` module fetches a
   # `git` source at a pinned tag (what Flathub builds); for a release the source is the checkout
   # instead, otherwise v0.2.0's CI would package whatever the manifest's tag says.
   ship-flatpak:
@@ -285,7 +298,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: /var/lib/flatpak
-          key: flatpak-${{ hashFiles('eu.jumplink.Lotse.json', 'gjsify-lock.json', 'gjsify-sources.json') }}
+          key: flatpak-${{ hashFiles('eu.jumplink.Lotsman.json', 'gjsify-lock.json', 'gjsify-sources.json') }}
           restore-keys: flatpak-
 
       # What the bundle must contain, asserted against the manifest the build reads: the network
@@ -295,7 +308,7 @@ jobs:
       - name: Check the manifest carries the bundled opencode
         run: |
           set -eu
-          m=eu.jumplink.Lotse.json
+          m=eu.jumplink.Lotsman.json
           jq -e '.["finish-args"] | index("--share=network")' "$m" >/dev/null \
             || { echo "::error::$m lacks --share=network"; exit 1; }
           jq -e '[.modules[].sources[]? | select(type == "object" and .type == "extra-data")] | length > 0' "$m" >/dev/null \
@@ -315,14 +328,14 @@ jobs:
           flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak remote-modify --enable flathub
           flatpak install --system --noninteractive \
-            org.gnome.Platform//50 \
-            org.gnome.Sdk//50
-          # The SDK extensions live on the freedesktop branch the GNOME SDK is built on (25.08,
-          # 26.08 …), not on the GNOME one: `…Extension.node24//50` does not exist. Read the branch
+            org.gnome.Platform//51 \
+            org.gnome.Sdk//51
+          # The SDK extensions live on the freedesktop branch the GNOME SDK is built on (26.08,
+          # 27.08 …), not on the GNOME one: `…Extension.node24//51` does not exist. Read the branch
           # from the SDK's own extension point, so a GNOME bump cannot silently break this.
-          fdo=$(flatpak info --show-metadata org.gnome.Sdk//50 \
+          fdo=$(flatpak info --show-metadata org.gnome.Sdk//51 \
             | sed -n '/^\[Extension org.freedesktop.Sdk.Extension\]/,/^\[/s/^version *= *//p')
-          test -n "$fdo" || { flatpak info --show-metadata org.gnome.Sdk//50 | grep -a -A4 Extension; exit 1; }
+          test -n "$fdo" || { flatpak info --show-metadata org.gnome.Sdk//51 | grep -a -A4 Extension; exit 1; }
           echo "freedesktop branch for the SDK extensions: $fdo"
           flatpak install --system --noninteractive \
             "org.freedesktop.Sdk.Extension.node24//$fdo" \
@@ -340,34 +353,34 @@ jobs:
       - name: Point the manifest at this checkout
         run: |
           set -eu
-          jq '(.modules[] | select(.name == "lotse") | .sources) |=
+          jq '(.modules[] | select(.name == "lotsman") | .sources) |=
                 map(if type == "object" and .type == "git"
                     then {type: "dir", path: ".", skip: [".git", ".flatpak-builder", "flatpak-build", "repo"]}
                     else . end)' \
-            eu.jumplink.Lotse.json > eu.jumplink.Lotse.ci.json
-          jq -e '[.modules[].sources[]? | select(type == "object" and .type == "git")] | length == 0' eu.jumplink.Lotse.ci.json >/dev/null
+            eu.jumplink.Lotsman.json > eu.jumplink.Lotsman.ci.json
+          jq -e '[.modules[].sources[]? | select(type == "object" and .type == "git")] | length == 0' eu.jumplink.Lotsman.ci.json >/dev/null
 
       # The manifest's build-commands run `gjsify install`/`build`/`build:app` INSIDE the sandbox —
       # no host-side install or build step belongs here.
       - name: Build the Flatpak
         run: |
           set -eu
-          gjsify flatpak build eu.jumplink.Lotse.ci.json \
-            --repo repo --bundle eu.jumplink.Lotse.flatpak
+          gjsify flatpak build eu.jumplink.Lotsman.ci.json \
+            --repo repo --bundle eu.jumplink.Lotsman.flatpak
 
       - name: Assert the bundle arrived
         run: |
           set -eu
-          ls -la eu.jumplink.Lotse.flatpak
-          [ -s eu.jumplink.Lotse.flatpak ] || { echo "::error::missing or empty eu.jumplink.Lotse.flatpak"; exit 1; }
+          ls -la eu.jumplink.Lotsman.flatpak
+          [ -s eu.jumplink.Lotsman.flatpak ] || { echo "::error::missing or empty eu.jumplink.Lotsman.flatpak"; exit 1; }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ship-flatpak
-          path: eu.jumplink.Lotse.flatpak
+          path: eu.jumplink.Lotsman.flatpak
           compression-level: 0
 
-  # ── npm: @lotse/acp, @lotse/session, @lotse/core, @lotse/widget. Publishes in dependency order,
+  # ── npm: @lotsman/acp, @lotsman/session, @lotsman/core, @lotsman/widget. Publishes in dependency order,
   # so any aborted prefix is a resolvable tree. A tag publishes; a dispatch only does what `npm`
   # says. `id-token: write` is the whole credential: the OIDC token npm exchanges for a
   # short-lived publish token, which is also what makes `provenance: true` (in each package.json)
@@ -404,7 +417,7 @@ jobs:
           want=$(node -p "require('./packages/acp/package.json').version")
           for p in acp session core widget; do
             v=$(node -p "require('./packages/$p/package.json').version")
-            [ "$v" = "$want" ] || { echo "::error::@lotse/$p is $v, @lotse/acp is $want"; exit 1; }
+            [ "$v" = "$want" ] || { echo "::error::@lotsman/$p is $v, @lotsman/acp is $want"; exit 1; }
           done
           if [ "$MODE" = publish ] && [ "${GITHUB_REF_TYPE}" != tag ]; then
             echo "::error::publishing needs a tag; run the workflow from the tag, not a branch"; exit 1
@@ -456,6 +469,10 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     steps:
+      # The release notes need `package.json`. The checkout comes FIRST: it cleans the workspace,
+      # and run after the download it deleted `ship/` (v0.6.0 failed on "no assets").
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - name: Fetch the packages
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -463,8 +480,8 @@ jobs:
           path: ship
           merge-multiple: true
 
-      # From the TAG rather than a checkout — this job never checks the repo out. `lotse-app` is
-      # this repo's own public binary name, not a secret.
+      # From the TAG rather than the checkout, which is the ref the run started from. `lotsman-app`
+      # is this repo's own public binary name, not a secret.
       - name: Assert every artifact arrived
         env:
           TAG: ${{ inputs.tag || github.ref_name }}
@@ -472,23 +489,43 @@ jobs:
           set -eu
           ls -la ship
           version="${TAG#v}"
-          binary=lotse-app
+          binary=lotsman-app
           missing=0
           for f in \
-            "${binary}_${version}-1_all.deb" \
-            "${binary}-${version}-1.noarch.rpm" \
+            "${binary}_${version}-1_amd64.deb" \
+            "${binary}_${version}-1_arm64.deb" \
+            "${binary}-${version}-1.x86_64.rpm" \
             "${binary}-${version}-1.x86_64.AppImage" \
             "${binary}-${version}-1.macos.arm64.zip" \
             "${binary}-${version}-1.macos.x86_64.zip" \
             "${binary}-${version}-1.windows.x64.zip" \
             "${binary}-${version}-1.x64.msi" \
-            "eu.jumplink.Lotse.flatpak"; do
+            "eu.jumplink.Lotsman.flatpak"; do
             if [ ! -s "ship/$f" ]; then
               echo "::error::missing or empty artifact: $f"
               missing=1
             fi
           done
           [ "$missing" -eq 0 ]
+
+      # The release body is the same `gjsify.flatpak.releases` entry the metainfo is generated
+      # from: `release-notes` fails loudly when the tag has no entry, so a release cannot publish
+      # an empty body. It needs the checkout for `package.json`, and the pinned CLI only — the
+      # bootstrap is the same one the `npm` job uses, no project dependencies.
+      - name: Set up Node 24 for the release notes
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Generate the release notes
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -eu
+          VERSION=$(node -p "require('./app/package.json').devDependencies['@gjsify/cli']")
+          npm install -g "@gjsify/cli@$VERSION"
+          gjsify release-notes "$TAG" --compare > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
 
       # A tag push creates no release on its own, and `gh release upload` against a tag with none
       # fails with "release not found" after every artifact has already been built. Create it
@@ -507,7 +544,7 @@ jobs:
               --repo "$GITHUB_REPOSITORY" \
               --title "$TAG" \
               --draft \
-              --generate-notes \
+              --notes-file "$RUNNER_TEMP/notes.md" \
               --verify-tag
           fi
           gh release upload "$TAG" ship/* --clobber --repo "$GITHUB_REPOSITORY"

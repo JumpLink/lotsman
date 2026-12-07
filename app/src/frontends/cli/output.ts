@@ -2,16 +2,16 @@
  * Output, in two streams with two jobs.
  *
  * **stdout carries the answer, stderr carries everything about the answer.** An agent's message
- * goes to stdout so `lotse start "…"` pipes into something useful; progress, notices, tool
+ * goes to stdout so `lotsman start "…"` pipes into something useful; progress, notices, tool
  * questions and the agent's own log lines go to stderr so they never contaminate it. A person
  * watching a turn sees both; a script sees one.
  */
 
 import { _, fmt } from '../../i18n.ts';
-import type { SessionNotification } from '@lotse/acp/types';
-import { labelOf, type SessionRecord } from '@lotse/session';
+import type { SessionNotification } from '@lotsman/acp/types';
+import { labelOf, type SessionRecord } from '@lotsman/session';
 
-import { chunkToText, describeUsage } from '@lotse/core';
+import { chunkToText, describeUsage } from '@lotsman/core';
 
 export function out(line = ''): void {
   process.stdout.write(`${line}\n`);
@@ -70,7 +70,9 @@ export function showUpdate(notification: SessionNotification, onText: (text: str
       // own two-field version — input and output tokens and *no cost* — which is how a terminal and a
       // window end up disagreeing about what an agent reported, and it is the version that had no
       // float to round because it never printed the number that has one. One formatter, both surfaces.
-      err(`  usage: ${describeUsage(update)}`);
+      // An update without a cost is a streamed context tick, not the turn's account (see there).
+      const clause = describeUsage(update);
+      if (clause) err(`  usage: ${clause}`);
       return;
     }
     case 'available_commands_update':

@@ -4,7 +4,7 @@
  * **The problem this file exists for.** A coding agent is a *host* program: `opencode` lives in the
  * person's own `~/.opencode/bin`, keeps its credentials and its model config there, and edits the
  * files in the project you are looking at. Inside a Flatpak, `node:child_process` starts a process
- * in the *sandbox*, where none of that exists — so lotse as shipped could not start the one thing
+ * in the *sandbox*, where none of that exists — so lotsman as shipped could not start the one thing
  * it exists to start. The two finish-args in the manifest are what make the crossing possible, and
  * both are honest costs rather than conveniences:
  *
@@ -15,7 +15,7 @@
  *   filesystem sandbox at all — **this manifest is an installer, not isolation**, and any Flathub
  *   reviewer has to be told that rather than left to infer it.
  *
- * lotse's own permission gate still stands, but it governs the *ACP channel*, not the agent process
+ * lotsman's own permission gate still stands, but it governs the *ACP channel*, not the agent process
  * once it is on the host. That is a real limit of the design, not a bug to be papered over.
  *
  * **Everything here is pure.** `isSandboxed` and `toHostCommand` take their one fact as an argument
@@ -59,7 +59,7 @@ export function currentSandboxFacts(): SandboxFacts {
 }
 
 /**
- * Is lotse inside a Flatpak?
+ * Is lotsman inside a Flatpak?
  *
  * **`/.flatpak-info` and nothing else.** The file is written by the sandbox into its own root, so it
  * exists exactly when this process is sandboxed. `FLATPAK_ID` is deliberately NOT consulted, because
@@ -69,7 +69,7 @@ export function currentSandboxFacts(): SandboxFacts {
  * app that already has the host's PATH, actively loses it. The cost of this choice is the reverse
  * case: a hand-rolled sandbox that sets the variable without the file is treated as a desktop
  * install, and its agent fails to be found. That is the cheap direction to be wrong in, and there is
- * no configuration in which lotse is running under such a sandbox today.
+ * no configuration in which lotsman is running under such a sandbox today.
  *
  * Outside a Flatpak the fact is false and every command passes through untouched — see
  * `toHostCommand`.
@@ -82,7 +82,7 @@ export function isSandboxed(facts: SandboxFacts): boolean {
  * The outer wrapper. Runs in `/bin/sh` — POSIX, always present, and the only shell flatpak's runtime
  * is guaranteed to have — and it does three jobs before the person's own shell is involved at all.
  *
- * **1. It fences the protocol pipes off (the reason this layer exists twice over).** lotse talks to
+ * **1. It fences the protocol pipes off (the reason this layer exists twice over).** lotsman talks to
  * the agent over stdio, so the child's fd 0 and fd 1 ARE the JSON-RPC channel. Everything that runs
  * before the agent is started inherits them, and a login shell reads four or five files first:
  * `/etc/profile`, `~/.profile`, `.zshenv`, `.zprofile`, `.zlogin`, `.zshrc`. Any of those may print a
@@ -93,7 +93,7 @@ export function isSandboxed(facts: SandboxFacts): boolean {
  *
  * So the two protocol descriptors are parked on high-numbered fds, which a person's rc has no
  * reason to touch, and the inherited stdin/stdout are pointed somewhere harmless — `/dev/null` and
- * stderr, where output is still visible in `lotse`'s log rather than on the wire:
+ * stderr, where output is still visible in `lotsman`'s log rather than on the wire:
  *
  * ```
  * exec 3<&0 4>&1 0</dev/null 1>&2
@@ -103,7 +103,7 @@ export function isSandboxed(facts: SandboxFacts): boolean {
  * so the agent inherits exactly three descriptors and nothing else. Measured, with a fake HOME whose
  * profile and rc both print to stdout and `read` from stdin: before this, the profile's output
  * appeared on the protocol stream and the program received an empty stdin; after it, stdout is
- * byte-for-byte the program's own output and the program receives what lotse sent.
+ * byte-for-byte the program's own output and the program receives what lotsman sent.
  *
  * **2. It picks the shell, and only zsh and bash are trusted with a config file.** The inner script
  * below is POSIX `sh`, so it must run under `sh`; but a PATH that only exists in an *interactive* rc
@@ -129,14 +129,14 @@ export function isSandboxed(facts: SandboxFacts): boolean {
  * with the stock Debian/Ubuntu guard behaves differently depending on how that guard is written: one
  * that tests `$-` for `i` passes under `-i`, while one that tests whether stdin is a tty (`[ -t 0 ]`)
  * returns early no matter what, because there is no tty here and there never will be. So a person
- * whose agent PATH is set below such a guard gets the login PATH instead, and `lotse agents` says
+ * whose agent PATH is set below such a guard gets the login PATH instead, and `lotsman agents` says
  * NOT FOUND. The answer stays honest rather than becoming a guess, and the fix belongs on the
  * machine: put the PATH in `~/.profile` or `~/.bash_profile`, which a login shell reads without
  * either guard. This is measured and stated, not asserted.
  *
  * **3. An unrecognised `$SHELL` gets the login PATH and nothing more.** fish, nushell and csh are not
  * POSIX, so neither the inner script nor a borrowed rc is theirs to run; their login configuration is
- * left alone and lotse starts with whatever `/etc/profile` and `~/.profile` gave `/bin/sh -l`. That
+ * left alone and lotsman starts with whatever `/etc/profile` and `~/.profile` gave `/bin/sh -l`. That
  * is a real, narrower answer rather than a wrong one, and the same is true when `$SHELL` is unset
  * entirely — the fallback is `/bin/sh`, and `PATH` then comes only from the login files, which is
  * enough for an agent installed in a system-wide directory and not enough for one in `~/.local/bin`.
@@ -153,15 +153,15 @@ const HOST_OUTER = [
   // because the rc is a person and a person may print: the value taken is whatever came out last,
   // and by construction the `printf` is the last thing the child does. Without the `tail` a chatty
   // rc puts its banner at the FRONT of the capture and the `case` below then rejects the whole
-  // thing. The rc path travels in `LOTSE_RC` and not as a positional parameter, because those slots
+  // thing. The rc path travels in `LOTSMAN_RC` and not as a positional parameter, because those slots
   // are already taken — the inner script is this shell's `$0` and the program is `$1`.
-  '      __k_path=$(LOTSE_RC="$__k_rcp" "$__k_sh" -i -c \'. "$LOTSE_RC" >/dev/null 2>&1; printf %s "$PATH"\' 2>/dev/null | tail -n 1)',
+  '      __k_path=$(LOTSMAN_RC="$__k_rcp" "$__k_sh" -i -c \'. "$LOTSMAN_RC" >/dev/null 2>&1; printf %s "$PATH"\' 2>/dev/null | tail -n 1)',
   // Accept only a value that is non-empty AND contains a `/` — i.e. at least one path-shaped entry.
   // Measured: a "is every character `:` or `/`" test rejects a perfectly good PATH, because an entry
   // like `/home/alice/.local/bin` is mostly letters. A rejected capture leaves the login PATH in
   // place, which is the honest floor rather than a corrupt one.
   '      case "$__k_path" in',
-  '        */*) PATH="$__k_path" ;;',
+  '        */*) PATH="$__k_path"; LOTSMAN_RC_PATH="$__k_path"; export LOTSMAN_RC_PATH ;;',
   '      esac',
   '    fi',
   '    exec /bin/sh -l -c "$0" "$@"',
@@ -171,17 +171,28 @@ const HOST_OUTER = [
 ].join('\n');
 
 /**
+ * The rc's PATH, put in front again after `sh -l` read the login files. **Debian's `/etc/profile` sets
+ * `PATH` outright** (measured), so the value the outer shell captured from the rc was gone by the time
+ * the program was looked up, and an agent reachable only through `~/.bashrc` was not found. Unset, so
+ * the agent does not inherit a lotsman variable.
+ */
+const RC_PATH_AGAIN =
+  'if [ -n "${LOTSMAN_RC_PATH:-}" ]; then PATH="$LOTSMAN_RC_PATH:$PATH"; export PATH; fi; unset LOTSMAN_RC_PATH';
+
+/**
  * The inner script: POSIX `sh`, run after the rc has been sourced and the pipes fenced.
  *
  * `exec 0<&3 1>&4 3<&- 4>&-` hands the protocol pipes back to the agent and closes the parking fds,
  * so the agent runs with stdin, stdout and stderr and nothing else. It comes FIRST, before the work,
  * so nothing between here and the agent can touch the wire either.
  *
- * `exec -- "$0" "$@"` rather than `exec "$0" "$@"`: the `--` is what makes a program whose name starts
- * with a dash impossible to mistake for an option, and all three of sh, bash and zsh accept it
- * (measured).
+ * `exec -- "$0" "$@"` only for a program whose name starts with a dash: bash and zsh would read it as
+ * an option without the `--`. Every other program gets a plain `exec "$0" "$@"`, because **dash's
+ * `exec` takes no `--`** — it looks the `--` up as the command and exits 127 (measured on a Debian
+ * host, where `/bin/sh` is dash: every agent start failed). dash needs no `--` either, its `exec` has
+ * no options to confuse.
  */
-const HOST_INNER_PRELUDE = 'exec 0<&3 1>&4 3<&- 4>&-\nexec -- "$0" "$@"';
+const HOST_INNER_PRELUDE = `exec 0<&3 1>&4 3<&- 4>&-\n${RC_PATH_AGAIN}\ncase "$0" in -*) exec -- "$0" "$@" ;; esac\nexec "$0" "$@"`;
 
 /** Run the program. */
 const HOST_EXEC = HOST_INNER_PRELUDE;
@@ -193,7 +204,7 @@ const HOST_EXEC = HOST_INNER_PRELUDE;
  * sandbox's and is the only one that can answer honestly. The `--` matches the `exec` above; without
  * it a program called `-x` would be read as an option to `command`.
  */
-const HOST_PROBE = 'exec 0<&3 1>&4 3<&- 4>&-\ncommand -v -- "$0"';
+const HOST_PROBE = `exec 0<&3 1>&4 3<&- 4>&-\n${RC_PATH_AGAIN}\ncommand -v -- "$0"`;
 
 /** `--env=K=V` tokens for `flatpak-spawn`. One argv entry each; no shell ever sees these. */
 /** The inner script of a host question about the directory: what `pwd` says in the host's login shell. */
@@ -225,7 +236,7 @@ function hostArgv(inner: string, argv: readonly string[], command?: AgentCommand
 }
 
 /**
- * The command that starts `command`'s program **on the host**, or `command` itself when lotse is
+ * The command that starts `command`'s program **on the host**, or `command` itself when lotsman is
  * not sandboxed.
  *
  * The passthrough is the common case and is not an optimisation: a desktop install must behave
@@ -242,31 +253,31 @@ function hostArgv(inner: string, argv: readonly string[], command?: AgentCommand
  * ## How the host process is actually ended — measured, and not what the argv suggests
  *
  * The argv looks like one `exec` chain, and it is tempting to conclude that signalling the child
- * lotse spawned signals the agent. **It does not: the pid lotse holds is the sandbox-side
+ * lotsman spawned signals the agent. **It does not: the pid lotsman holds is the sandbox-side
  * `flatpak-spawn`, and the agent is a different process on the other side of the bus.** Every claim
  * below was measured on this machine, inside a GNOME 50 Flatpak, by starting a host process through
  * `flatpak-spawn --host` and then signalling the carrier from inside the sandbox:
  *
  * ```
  * process tree of the agent      opencode  ←  flatpak-session-helper  ←  systemd --user
- *                                 (not a child of flatpak-spawn, and not in lotse's process group)
+ *                                 (not a child of flatpak-spawn, and not in lotsman's process group)
  *
  * SIGTERM → flatpak-spawn        carrier dies, and the host process ends with it   (forwarded)
  * SIGKILL → flatpak-spawn        carrier dies, and the host process SURVIVES        (orphaned)
- * flatpak kill eu.jumplink.Lotse  no `opencode acp` left on the host
+ * flatpak kill eu.jumplink.Lotsman  no `opencode acp` left on the host
  * ```
  *
  * So: **SIGTERM is forwarded** and does the real work, which is why Stop and a closed window leave
  * nothing behind — verified with a live `opencode acp` turn, gone after `flatpak kill`. **SIGKILL is
  * the sharp edge**: it cannot be forwarded, because a process that cannot be caught cannot forward
- * anything, and the host process is then left running. lotse's `terminate()` escalates to SIGKILL
+ * anything, and the host process is then left running. lotsman's `terminate()` escalates to SIGKILL
  * after `killGraceMs`, so an agent that ignores SIGTERM is the case where the escalation can orphan
- * a host process. That is a property of crossing the sandbox, not of lotse — but it is a claim
- * about a process lotse does not own, so it is written down here rather than assumed, and it is
+ * a host process. That is a property of crossing the sandbox, not of lotsman — but it is a claim
+ * about a process lotsman does not own, so it is written down here rather than assumed, and it is
  * the reason `killGraceMs` defaults to a real 2 s rather than 0.
  */
 export function toHostCommand(command: AgentCommand, facts: SandboxFacts): AgentCommand {
-  // A bundled agent lives in `/app/extra`, which the host cannot see, and runs where lotse runs.
+  // A bundled agent lives in `/app/extra`, which the host cannot see, and runs where lotsman runs.
   if (!isSandboxed(facts) || command.bundled) return command;
   return {
     id: command.id,
@@ -277,7 +288,7 @@ export function toHostCommand(command: AgentCommand, facts: SandboxFacts): Agent
 }
 
 /**
- * The argv that asks the host's shell to resolve `program`, or `null` when lotse is not sandboxed.
+ * The argv that asks the host's shell to resolve `program`, or `null` when lotsman is not sandboxed.
  *
  * `null` and not an empty array, so the caller can tell "there is nothing to ask" from "the answer
  * was nothing" — the difference between a PATH walk that already succeeded and a host that does not
@@ -290,7 +301,7 @@ export function hostProbeArgv(program: string, facts: SandboxFacts): string[] | 
 
 /**
  * The argv that asks the host where its shell is — `flatpak-spawn --host` starts it in the directory
- * lotse was launched from when the host can see it, else in the host's home. `null` when lotse is not
+ * lotsman was launched from when the host can see it, else in the host's home. `null` when lotsman is not
  * sandboxed, for the same reason `hostProbeArgv` answers `null`: there is nothing to ask.
  */
 export function hostCwdArgv(facts: SandboxFacts): string[] | null {

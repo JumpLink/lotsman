@@ -21,9 +21,9 @@
  *
  * **Why `allow_always` and `reject_always` are shown, not filtered.** They used to be dropped here, on
  * the reasoning that a client which keeps no promise must not offer one. That reasoning was backwards:
- * **the agent remembers an "always", not lotse.** ACP has no `allowed_always` outcome and no policy
+ * **the agent remembers an "always", not lotsman.** ACP has no `allowed_always` outcome and no policy
  * handshake — the answer is `selected` plus *the agent's own option id*, and the agent is the party
- * that decides whether to ask again. lotse stores no policy, so it has nothing to store, and passing
+ * that decides whether to ask again. lotsman stores no policy, so it has nothing to store, and passing
  * an id back changes nothing about the wire: the agent already treats that id as permission it granted
  * itself. Hiding the button therefore removed a choice a person had *without* adding a single check —
  * the fail-closed rules below are about who chose, not about how wide a promise they chose.
@@ -36,13 +36,13 @@
  * and the no-timeout rule are what keep that button honest — the word "Always" is on it, and nobody
  * answered anything, so it was never chosen.
  */
-import { _, fmt } from './i18n.ts';
+import { _, _n, fmt } from './i18n.ts';
 import type {
   PermissionOption,
   RequestPermissionRequest,
   RequestPermissionResponse,
   ToolCallUpdate,
-} from '@lotse/acp/types';
+} from '@lotsman/acp/types';
 
 /** Where a request points, flattened into renderable lines. */
 export type PermissionView = {
@@ -55,24 +55,49 @@ export type PermissionView = {
    * widget then says so rather than rendering an empty section.
    */
   locations: string[];
+  /** The agent's id for the call, so a surface can tell which transcript row this question is about. */
+  toolCallId?: string;
   /** The raw input as a *string*, or null when the agent did not report any. */
   rawInput: string | null;
   /**
-   * Every option the agent sent, never augmented and never filtered — in **lotse's** order
+   * The file changes the call's `diff` content holds **and its raw input does not show**, so a request
+   * whose `rawInput` lost the file text (an AIR client's, ADR 0016) still shows what it would write.
+   * Absent when there is none, so a request whose raw input carries its change projects as before.
+   */
+  changes?: PermissionChange[];
+  /** The subagent that asks, when the request came from a child session of this chat (ADR 0016). */
+  subagent?: string;
+  /**
+   * The request named a session this chat cannot place: not its own, not a known subagent's (an opencode
+   * child, a subagent not announced yet). Still asked, labelled, never answered by Auto or a grant.
+   */
+  foreign?: true;
+  /** An edit-like call whose change is in no content the request or the session carries. */
+  changeNotShown?: true;
+  /**
+   * Every option the agent sent, never augmented and never filtered — in **lotsman's** order
    * (`orderOptions`), not the order the agent reported them, because that order is chosen by the agent
    * and the button row is not.
    */
   options: PermissionOption[];
 };
 
+/** One file change a request would make, from a `diff` content item. */
+export type PermissionChange = {
+  readonly path: string;
+  /** `null` for a new file. */
+  readonly oldText: string | null;
+  readonly newText: string;
+};
+
 /**
- * What lotse calls the decision a button carries, in lotse's own words — **one sentence per kind.**
+ * What lotsman calls the decision a button carries, in lotsman's own words — **one sentence per kind.**
  *
- * **This is lotse's sentence and it is built from `kind`, never from the agent's `name`.** An
+ * **This is lotsman's sentence and it is built from `kind`, never from the agent's `name`.** An
  * option's `name` is the agent's to choose, and ACP lets an agent call its `allow_once` option
  * "Decline" — a dialog that printed the name verbatim would then show a suggested-looking button
  * reading "Decline" that allows, and the person would have no way to tell. So the leading word is
- * lotse's, derived from the kind, and the agent's name follows only when it adds something.
+ * lotsman's, derived from the kind, and the agent's name follows only when it adds something.
  *
  * **Four sentences, not two with a suffix.** "Allow once" / "Allow always" as a pair would make the
  * difference a trailing word in a 360 px dialog, and the two buttons sit next to each other — the
@@ -150,7 +175,7 @@ export function initialFocusResponseId(options: readonly PermissionOption[]): st
 }
 
 /**
- * A decision, named. **There is no `allowed-always` variant and none is needed**: lotse did not
+ * A decision, named. **There is no `allowed-always` variant and none is needed**: lotsman did not
  * decide *how long* the permission lasts — it decided which of the agent's own options a person
  * pressed, and that id carries the duration. Splitting the type per duration would be a second place
  * to keep a distinction the protocol does not make.
@@ -171,7 +196,7 @@ export type NotAnsweredReason =
   /** The agent exited, or the transport ended, before answering. */
   | 'agent-gone';
 
-/** The only option kinds ACP v1 defines. Anything else is a message lotse does not understand. */
+/** The only option kinds ACP v1 defines. Anything else is a message lotsman does not understand. */
 const OPTION_KINDS = new Set<PermissionOption['kind']>([
   'allow_once',
   'allow_always',
@@ -182,7 +207,7 @@ const OPTION_KINDS = new Set<PermissionOption['kind']>([
 /**
  * An option is genuine only if ACP v1 names its kind. **Exported because both surfaces need the same
  * answer**: the dialog renders a projection built here, and the terminal gate reads the raw wire
- * options — and there is exactly one way lotse may decide that a thing an agent asked for is one of
+ * options — and there is exactly one way lotsman may decide that a thing an agent asked for is one of
  * the four. A second implementation would be a second door into the same decision, which is the shape
  * of bug this file exists to refuse.
  */
@@ -193,7 +218,7 @@ export function isKnownOptionKind(kind: unknown): kind is PermissionOption['kind
 /**
  * The narrowing for a surface that reads the raw request rather than a projection — the terminal gate.
  *
- * **Returns the options in lotse's order with the unknown kinds dropped**, so the gate decides over
+ * **Returns the options in lotsman's order with the unknown kinds dropped**, so the gate decides over
  * the same set the dialog renders. `permissionView` does this plus the cap and the location filtering,
  * which a terminal line does not need; the shared part is the kind check and the order, and a gate that
  * filtered differently from the window would be two gates.
@@ -213,12 +238,12 @@ export function usableOptions(request: RequestPermissionRequest | undefined): Pe
 /**
  * Project a request into exactly what may be shown.
  *
- * Five things are load-bearing. **Every option the agent sent is shown, and lotse adds none** — no
- * injected "always allow", no synthesised default; a button lotse invented would be a decision
+ * Five things are load-bearing. **Every option the agent sent is shown, and lotsman adds none** — no
+ * injected "always allow", no synthesised default; a button lotsman invented would be a decision
  * nobody offered. **`rawInput` is normalised to `string | null`**, because the widget cannot do that:
  * an agent that omits `rawInput` entirely and an agent that sends `null` mean the same thing here, and
  * both must render as "the agent did not say" rather than as an empty box that looks like an
- * intentionally empty input. **The order is lotse's, and it is the safest reading of the agent's**
+ * intentionally empty input. **The order is lotsman's, and it is the safest reading of the agent's**
  * (`orderOptions`). **Nothing on the wire is trusted to be the shape the schema declares** — the same
  * reason `AcpClient` passes `_meta` through without reading it, and the same reason guardrail 4 exists.
  * A missing or wrong-typed `toolCall` projects to the fallback copy ("unnamed tool", "unknown") and the
@@ -226,7 +251,7 @@ export function usableOptions(request: RequestPermissionRequest | undefined): Pe
  * `kind` is missing, wrong-typed, or a word the schema does not define is **dropped**, because
  * `decideFromView` decides by `startsWith('allow')` and an unknown word must not be allowed to mean
  * "allow" by prefix. Nothing here throws: a gate that throws takes the turn down, and one malformed
- * message from one agent would then look like a crash in lotse.
+ * message from one agent would then look like a crash in lotsman.
  */
 export function permissionView(request: RequestPermissionRequest): PermissionView {
   const call = toolCallOf(request);
@@ -258,15 +283,20 @@ export function permissionView(request: RequestPermissionRequest): PermissionVie
     tool: cap(textOf(call?.title, 'unnamed tool'), LIMITS.tool),
     kind: cap(textOf(call?.kind, 'unknown'), LIMITS.kind),
     locations,
+    ...(typeof call?.toolCallId === 'string' && call.toolCallId !== ''
+      ? { toolCallId: cap(call.toolCallId, LIMITS.tool) }
+      : {}),
     rawInput: rawInputOf(call?.rawInput),
-    // Every option the agent sent, in lotse's order. The order is *not* the agent's because the
+    ...changesOf(call?.content, call?.rawInput),
+
+    // Every option the agent sent, in lotsman's order. The order is *not* the agent's because the
     // agent's order is not chosen with a person's hand in mind — see `orderOptions`.
     options: orderOptions(options),
   };
 }
 
 /**
- * The order the buttons are added in, and it is lotse's rather than the agent's.
+ * The order the buttons are added in, and it is lotsman's rather than the agent's.
  *
  * **Same kind → same rank, so a stable sort keeps the agent's order within a kind.** The agent may
  * repeat a kind (two `allow_once` options for two tools), and neither of them outranks the other.
@@ -280,7 +310,7 @@ export function permissionView(request: RequestPermissionRequest): PermissionVie
  *   is what `Adw-1.gir` says and what this repo's comments used to repeat. Added `A B C D`, focus is
  *   on `A`; added `D C B A`, focus is on `D`. So the *first* added response is the one a stray Enter
  *   can reach in the frame before `show()`'s own `grab_focus` runs, and it is a **decline**. That is
- *   why lotse's fallback and lotse's own choice are the same button: the race is harmless in *both*
+ *   why lotsman's fallback and lotsman's own choice are the same button: the race is harmless in *both*
  *   directions, which is not true of any other order of these four.
  * - **The buttons render bottom-up from the add order**: added `A B C D`, they are laid out
  *   `D C B A` from the top, so the *last* added is the topmost — the one a hand reaches for first. That
@@ -325,7 +355,7 @@ function arrayOf(value: unknown): unknown[] {
 }
 
 /**
- * The text on a button: **lotse's sentence for the kind, and nothing else.**
+ * The text on a button: **lotsman's sentence for the kind, and nothing else.**
  *
  * **The words come from `kind` and the styling comes from `kind` too**, which is what makes the pair
  * impossible to disagree: an agent that names its `allow_once` option "Decline" gets a button that
@@ -335,21 +365,21 @@ function arrayOf(value: unknown): unknown[] {
  * **The agent's name is not on the button, and that is a measurement.** It used to be appended — "Always
  * allow: Always allow in this session" — and a screenshot at 1024 px showed the ellipsis landing in the
  * middle of the agent's half of the sentence, with the same first words twice. At 360 px, which is
- * lotse's own floor (`WINDOW_MIN_WIDTH_PX`), the button was unreadable. A button is the decision; its
+ * lotsman's own floor (`WINDOW_MIN_WIDTH_PX`), the button was unreadable. A button is the decision; its
  * label has to survive a narrow window in one line. The agent's name still reaches the person — in the
  * body's `agentNames` line, where it can wrap and where repeating "Always allow" costs nothing.
  *
  * **`_` is doubled, because `add_response` parses mnemonics.** GTK reads an underscore in a response
  * label as "the next character is the Alt accelerator", so an agent that named its option
- * `Delete_everything` would be choosing lotse's keyboard shortcut. Doubling the underscore escapes it
- * and prints a literal one. Lotse's own sentences carry no underscore, so this is belt-and-braces
+ * `Delete_everything` would be choosing lotsman's keyboard shortcut. Doubling the underscore escapes it
+ * and prints a literal one. Lotsman's own sentences carry no underscore, so this is belt-and-braces
  * against a future wording change — but it stays, and stays tested here, because the widget passes the
  * result through untouched and nothing downstream would catch it.
  */
 export function optionLabel(option: PermissionOption): string {
   // A record the kind is not in would fall through to `undefined` and print "undefined". ACP v1 names
   // exactly four kinds and both surfaces filter to them, but this function is exported and a direct
-  // caller can hold anything the type allows — so the fallback is lotse's own word, never the
+  // caller can hold anything the type allows — so the fallback is lotsman's own word, never the
   // agent's name on its own, which is the one thing this function exists to prevent.
   const ours = kindWords()[option.kind] ?? (option.kind.startsWith('allow') ? _('Allow') : _('Decline'));
   return escapeMnemonic(ours);
@@ -359,8 +389,8 @@ export function optionLabel(option: PermissionOption): string {
  * The agent's own names for its options, as one line for the dialog body — or `null` when there is
  * nothing worth saying.
  *
- * **Why it exists at all:** the button labels are lotse's short sentences (see `optionLabel`), so the
- * agent's wording has to land somewhere or lotse has thrown away information the person was given.
+ * **Why it exists at all:** the button labels are lotsman's short sentences (see `optionLabel`), so the
+ * agent's wording has to land somewhere or lotsman has thrown away information the person was given.
  * **And why it is `null` more often than not:** an agent whose names repeat the kinds — "Allow once",
  * "Decline", which is what most send — adds a line of noise to every question. Only the names that say
  * something the kind does not are listed.
@@ -417,6 +447,75 @@ function rawInputOf(raw: unknown): string | null {
 }
 
 /**
+ * The `diff` items of a call's content that its raw input does not already show, as `{ changes }`, or
+ * `{}` when there are none.
+ *
+ * **"Already shows" is an exact match of the text against a top-level string of the raw input.** A plain
+ * Edit request carries `old_string`/`new_string` and the same two texts in its diff, a Write its
+ * `content`; the dialog shows those in the raw input and nothing changes for them. An AIR request's raw
+ * input has lost them, and then the diff is the only place the change is.
+ */
+function changesOf(content: unknown, rawInput: unknown): { changes?: PermissionChange[] } {
+  const shown = new Set<string>();
+  if (typeof rawInput === 'object' && rawInput !== null && !Array.isArray(rawInput)) {
+    for (const value of Object.values(rawInput)) if (typeof value === 'string') shown.add(value);
+  }
+  const changes: PermissionChange[] = [];
+  for (const item of arrayOf(content)) {
+    if (typeof item !== 'object' || item === null) continue;
+    const { type, path, oldText, newText } = item as Record<string, unknown>;
+    if (type !== 'diff' || typeof path !== 'string' || path === '' || typeof newText !== 'string') continue;
+    const old = typeof oldText === 'string' ? oldText : null;
+    if (shown.has(newText) && (old === null || old === '' || shown.has(old))) continue;
+    changes.push({ path: cap(path, LIMITS.location), oldText: old, newText });
+  }
+  return changes.length > 0 ? { changes } : {};
+}
+
+/** The kinds whose change a person needs to see. */
+const EDIT_LIKE: readonly string[] = ['edit', 'delete', 'move'];
+
+function isDiff(item: unknown): boolean {
+  return typeof item === 'object' && item !== null && (item as { type?: unknown }).type === 'diff';
+}
+
+/**
+ * Whether a request asks about an edit-like call and carries no diff at all, so nothing on a card could
+ * show its change. Not part of `permissionView`'s own projection: a caller that knows the call has no
+ * tool line to show it (a subagent's, ADR 0016) adds `changeNotShown` itself.
+ */
+export function lacksChange(request: RequestPermissionRequest): boolean {
+  const call = toolCallOf(request);
+  return EDIT_LIKE.includes(String(call?.kind)) && !arrayOf(call?.content).some(isDiff);
+}
+
+/**
+ * One change as text for a person: the path, the old lines with `-`, the new ones with `+`. Not a
+ * computed diff: the agent sent the two texts, and both are shown as sent. Uncapped by default, because
+ * the dialog and the card show it in a scroller; a terminal line passes `maxLines`.
+ */
+export function changeText(change: PermissionChange, maxLines = Number.POSITIVE_INFINITY): string {
+  const lines = [`--- ${change.path}`];
+  if (change.oldText !== null && change.oldText !== '') {
+    for (const line of change.oldText.split('\n')) lines.push(`- ${line}`);
+  }
+  for (const line of change.newText.split('\n')) lines.push(`+ ${line}`);
+  if (lines.length <= maxLines + 1) return lines.join('\n');
+  const left = lines.length - 1 - maxLines;
+  return [
+    ...lines.slice(0, maxLines + 1),
+    fmt(_n('… {count} more line', '… {count} more lines', left), { count: left }),
+  ].join('\n');
+}
+
+/** Every change of a view as one text, or `null` when it has none. */
+export function changesText(view: PermissionView, maxLines?: number): string | null {
+  return view.changes === undefined
+    ? null
+    : view.changes.map((change) => changeText(change, maxLines)).join('\n\n');
+}
+
+/**
  * The view, not the request — so the only ids that can be answered are the ones the projection carried.
  * An `allow_always` id the agent sent but the view does not carry (a malformed kind, a duplicate
  * dropped as invalid) is a dismissal here, exactly like `close`.
@@ -459,7 +558,7 @@ export function decideFromView(
  *
  * There is no `allowed_once` in ACP v1, and no `allowed_always`: the outcome is `selected` plus **the
  * option id the agent itself offered**, and what that id means — once or always — is the agent's
- * business. That is why lotse can pass an "always" through without promising anything: the response
+ * business. That is why lotsman can pass an "always" through without promising anything: the response
  * is a *pointer* to the agent's own option, and the agent is the party that remembers it.
  */
 export function answerFor(decision: PermissionDecision): RequestPermissionResponse {
@@ -508,8 +607,21 @@ type QuestionSlot = {
 export class PermissionDesk {
   #open: QuestionSlot | null = null;
   #waiting: QuestionSlot[] = [];
+  /** Every question at once, for a surface that draws them inline (`stack`). */
+  #stacked: QuestionSlot[] = [];
+  readonly #stack: boolean;
   #onShow: (question: PermissionQuestion) => void = () => {};
   #nextId = 1;
+
+  /**
+   * `stack: true` is for a surface that shows every question where it was asked — a card in the
+   * transcript, not a modal. There the one-at-a-time rule above has nothing to protect, and the queue
+   * would do harm: a request that waits behind another is a tool call that stays "pending" with
+   * nothing on screen to answer. Each question is shown on arrival and answered by its own id.
+   */
+  constructor(options: { readonly stack?: boolean } = {}) {
+    this.#stack = options.stack === true;
+  }
 
   /**
    * The one seam: *this question is now the one on screen*. Nothing else, because the desk does not
@@ -540,7 +652,7 @@ export class PermissionDesk {
    *
    * **`narrowed` may only take options away**, which is why it is intersected with the projection
    * rather than used in its place. A caller that has read a host's policy (`host-tools.ts`'s
-   * `scopedOptions` withdraws `allow_always` where lotse cannot keep the promise that narrow) passes
+   * `scopedOptions` withdraws `allow_always` where lotsman cannot keep the promise that narrow) passes
    * the set it is left with; an option the agent never sent cannot enter the dialog through here, and
    * a `narrowed` that empties the list is answered `cancelled` by the rule below, like any question
    * with nothing to press.
@@ -548,8 +660,10 @@ export class PermissionDesk {
   ask(
     request: RequestPermissionRequest,
     narrowed?: readonly PermissionOption[],
+    from?: Pick<PermissionView, 'subagent' | 'foreign' | 'changeNotShown'>,
   ): Promise<PermissionDecision> {
-    const projected = permissionView(request);
+    // Who asks is the caller's to know (it maps child sessions, ADR 0016); a label, not a choice.
+    const projected = { ...permissionView(request), ...from };
     const view =
       narrowed === undefined
         ? projected
@@ -573,9 +687,14 @@ export class PermissionDesk {
         resolve({ type: 'not-answered', reason: 'dismissed' });
         return;
       }
+      if (this.#stack) {
+        this.#stacked.push({ question, settle: resolve });
+        this.#onShow(question);
+        return;
+      }
       if (this.#open !== null) {
         // Never stack, never answer: queue it. The agent asked twice because it is waiting, and
-        // answering the second on the person's behalf would be lotse deciding.
+        // answering the second on the person's behalf would be lotsman deciding.
         this.#waiting.push({ question, settle: resolve });
         return;
       }
@@ -600,6 +719,14 @@ export class PermissionDesk {
    * is the only place that decision is made.
    */
   answer(questionId: string, responseId: string | null | undefined): void {
+    if (this.#stack) {
+      const index = this.#stacked.findIndex((slot) => slot.question.id === questionId);
+      const slot = this.#stacked[index];
+      if (slot === undefined) return;
+      this.#stacked.splice(index, 1);
+      slot.settle(decideFromView(slot.question.view, responseId));
+      return;
+    }
     const open = this.#open;
     if (open === null) return;
     if (open.question.id !== questionId) return;
@@ -611,7 +738,7 @@ export class PermissionDesk {
    * records a fail-closed decision, so a Stop with nothing up records nothing.
    */
   get busy(): boolean {
-    return this.#open !== null || this.#waiting.length > 0;
+    return this.#stacked.length > 0 || this.#open !== null || this.#waiting.length > 0;
   }
 
   /**
@@ -623,9 +750,10 @@ export class PermissionDesk {
    */
   cancel(reason: NotAnsweredReason): void {
     const open = this.#open;
-    const waiting = this.#waiting;
+    const waiting = [...this.#waiting, ...this.#stacked];
     this.#open = null;
     this.#waiting = [];
+    this.#stacked = [];
     if (open !== null) open.settle({ type: 'not-answered', reason });
     for (const slot of waiting) slot.settle({ type: 'not-answered', reason });
   }

@@ -1,8 +1,8 @@
 /**
  * The answer window: one question, a place to type, Send and Later (`core/answer-dialog.ts`).
  *
- * **It answers nothing itself.** Send writes `answerFrame(text)` to stdout and quits; the caller (`lotse
- * answer`, or `serve` after a click) hands the text to `answerQuestion`. Later — the button, Esc, closing
+ * **It answers nothing itself.** Send writes `answerFrame(text)` to stdout and quits; the caller (`lotsman
+ * answer`, or `listen` after a click) hands the text to `answerQuestion`. Later — the button, Esc, closing
  * the window — quits without a frame. What is shown is `core/answer-view.ts`.
  *
  * **Its own application instance** (`NON_UNIQUE`): two questions open two windows, and an open main
@@ -20,21 +20,21 @@ import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
 import { AdwaitaApp, runApplication } from '@gjsify/adwaita-app';
 
-import { findQuestions, normalizeQuestionId, type Question } from '@lotse/core';
+import { findQuestions, normalizeQuestionId, type Question } from '@lotsman/core';
 
 import { answerFrame } from '../../core/answer-dialog.ts';
 import { answerView, type AnswerView } from '../../core/answer-view.ts';
-import { servePaths } from '../../core/paths.ts';
-import { questionBook } from '../../core/serve-state.ts';
+import { listenPaths } from '../../core/paths.ts';
+import { questionBook } from '../../core/question-state.ts';
 import { APP_ID } from './constants.ts';
 
 function readQuestion(idText: string): Question | null {
   const id = normalizeQuestionId(idText);
   if (!id) return null;
   const book = questionBook(
-    servePaths().stateDir,
+    listenPaths().stateDir,
     () => new Date(),
-    (problem) => console.error(`lotse: ${problem}`),
+    (problem) => console.error(`lotsman: ${problem}`),
   );
   // Several users sharing an id is refused by `answerQuestion`; the window does not guess either.
   const found = findQuestions(book.read(), id);
@@ -199,5 +199,5 @@ export function runAnswerWindow(id: string): Promise<number> {
         application.quit();
       }),
   });
-  return runApplication(app, ['lotse-app']);
+  return runApplication(app, ['lotsman-app']);
 }

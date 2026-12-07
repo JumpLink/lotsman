@@ -92,30 +92,34 @@ export function formatCost(cost: { amount?: number; currency?: string } | null |
 }
 
 /**
- * The whole `usage_update`, as the one clause the transcript carries.
+ * The whole `usage_update`, as the one clause the transcript carries: `context 45000/200000, 0.0015 USD`.
  *
- * **Every field printed here is printed when the agent sent it, and one it did not send is not
- * mentioned.** An agent that reports input and output tokens and no cost gets no trailing empty
- * currency; one that reports only a cost gets only the cost. This is the transcript, not a dashboard:
- * it records what was said.
+ * **Only an update with a cost is a record.** claude-agent-acp sends a `usage_update` for every
+ * streamed message of a turn, each with a new `used`; recording every one would write dozens of lines
+ * per turn into `sessions.json` for a number the live indicator (`usage-state.ts`) already shows. The
+ * update that carries the cost is the turn's account (Claude's after its result, opencode's after
+ * the turn), and that one is recorded with the context it ended on. An agent that reports no cost
+ * gets no usage line; its context is still shown live.
  *
- * **`cacheReadTokens` and `cacheWriteTokens` are deliberately still not printed.** The schema has them
- * and this function could say them, and that is exactly why they are named in a comment rather than
- * added: a cost line that grows two more numbers is a change to what the transcript *says*, which is
- * a decision of its own and not the one this file exists to make. The fix here is the float.
+ * **Whole token counts, no `k`.** This is the record, not the glance: the indicator rounds, the
+ * transcript does not.
  *
- * `'reported'` for an update with nothing in it, because the transcript is a record of events and a
- * blank line is not an event. The word is fixed English.
+ * `''` for an update that is not a record: the caller writes no line.
  */
 export function describeUsage(update: {
-  inputTokens?: number;
-  outputTokens?: number;
+  used?: number;
+  size?: number;
   cost?: { amount?: number; currency?: string } | null;
 }): string {
-  const parts: string[] = [];
-  if (typeof update.inputTokens === 'number') parts.push(`in ${formatUsageNumber(update.inputTokens)}`);
-  if (typeof update.outputTokens === 'number') parts.push(`out ${formatUsageNumber(update.outputTokens)}`);
   const cost = formatCost(update.cost);
-  if (cost) parts.push(cost);
-  return parts.join(', ') || 'reported';
+  if (!cost) return '';
+  const parts: string[] = [];
+  if (typeof update.used === 'number' && typeof update.size === 'number') {
+    parts.push(`context ${formatUsageNumber(update.used)}/${formatUsageNumber(update.size)}`);
+  }
+  parts.push(cost);
+  return parts.join(', ');
 }
+
+/** What every usage line starts with; `toTranscriptItems` recognises a usage line by it. */
+export const USAGE_PREFIX = 'usage: ';

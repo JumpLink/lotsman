@@ -2,7 +2,13 @@
 
 import { describe, expect, it } from '@gjsify/unit';
 
-import { createLoginApi, type HttpResponse, type LoginApiError, type Send } from '@lotse/core';
+import {
+  classifyStatus,
+  createLoginApi,
+  type HttpResponse,
+  type LoginApiError,
+  type Send,
+} from '@lotsman/core';
 
 function recorder(...responses: HttpResponse[]) {
   const requests: string[] = [];
@@ -124,6 +130,52 @@ export default async () => {
       const error = await rejection(createLoginApi(recorder({ status: 404, json: null }).send).providers());
       expect(error.httpStatus).toBe(404);
       expect(error.message.includes('no integration API')).toBe(true);
+    });
+
+    await it('classifies 401 and 403 as unauthorized by status, whatever the message says', async () => {
+      for (const status of [401, 403]) {
+        const error = await rejection(
+          createLoginApi(
+            recorder({ status, json: { _tag: 'UnauthorizedError', message: 'x' } }).send,
+          ).providers(),
+        );
+        expect(error.httpStatus).toBe(status);
+        expect(error.kind).toBe('unauthorized');
+      }
+      const odd = await rejection(createLoginApi(recorder({ status: 401, json: null }).send).providers());
+      expect(odd.kind).toBe('unauthorized');
+      expect(classifyStatus(404)).toBe('unsupported');
+      expect(classifyStatus(500)).toBe('http');
+    });
+
+    await it('asks an empty catalog again until it fills, and gives up with an empty list', async () => {
+      const full = {
+        status: 200,
+        json: { data: [{ id: 'openai', name: 'OpenAI', methods: [{ type: 'key' }] }] },
+      };
+      const empty = { status: 200, json: { data: [] } };
+      const slept: number[] = [];
+      const sleep = async (ms: number) => void slept.push(ms);
+      const r = recorder(empty, empty, full);
+      const list = await createLoginApi(r.send, { sleep }).providersWhenReady();
+      expect(list.map((p) => p.id).join()).toBe('openai');
+      expect(r.requests.length).toBe(3);
+      expect(slept.length).toBe(2);
+
+      const never = recorder(empty);
+      const none = await createLoginApi(never.send, {
+        sleep,
+        readyWaitMs: 3_000,
+        readyPollMs: 1_000,
+      }).providersWhenReady();
+      expect(none.length).toBe(0);
+      expect(never.requests.length).toBe(3);
+    });
+
+    await it('does not retry a 401', async () => {
+      const r = recorder({ status: 401, json: null });
+      await rejection(createLoginApi(r.send, { sleep: async () => undefined }).providersWhenReady());
+      expect(r.requests.length).toBe(1);
     });
 
     await it('parses the catalog through the provider policy', async () => {

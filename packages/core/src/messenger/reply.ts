@@ -8,7 +8,7 @@
  * - Plain text with several open → ambiguous: nothing is answered and the person is asked to name one.
  *
  * **A bare `A3` or `#A3` followed by words is an id; `a3` inside a sentence is not.** The id is read only
- * at the start, and without `#` only in lotse's own spelling (`A` and digits), so "A4 paper please" is
+ * at the start, and without `#` only in lotsman's own spelling (`A` and digits), so "A4 paper please" is
  * the one spelling that reads as an id when it was meant as text — a reply that opens with an id-looking
  * word is the price of not asking for `#` every time. The question it would name is then reported as
  * unknown or answered, never silently applied somewhere else.
@@ -17,7 +17,7 @@
  * `parseAnswer`'s; this file only finds *which question* the text belongs to.
  */
 
-import { formatQuestionId, type Question } from '../serve/questions.ts';
+import { formatQuestionId, type Question } from '../questions/question.ts';
 
 export type ReplyIntent =
   /** Answer `questionId` with `text`. */
@@ -66,22 +66,4 @@ export function openIds(questions: readonly Question[]): string[] {
 /** `A1, A2` → `#A1, #A2`. */
 export function listIds(ids: readonly string[]): string {
   return ids.map(formatQuestionId).join(', ');
-}
-
-/**
- * The text of a message-reply without the quote the client put in front of it (XEP-0428 fallback):
- * leading lines that start with `>`, and the blank line after them. curlew already removes the range
- * the fallback element marks; this covers a server that does not. Text without a leading quote is
- * returned as it came, and a message that is only a quote stays as it is.
- */
-export function stripQuote(text: string): string {
-  const lines = text.split('\n');
-  let i = 0;
-  while (i < lines.length && lines[i]!.startsWith('>')) i += 1;
-  if (i === 0) return text;
-  const rest = lines
-    .slice(i)
-    .join('\n')
-    .replace(/^\s*\n/, '');
-  return rest.trim() === '' ? text : rest;
 }

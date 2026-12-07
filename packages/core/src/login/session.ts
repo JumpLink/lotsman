@@ -5,6 +5,7 @@
  * `unavailableReason` from here, so it never imports the server and its tests never start one.
  */
 
+import { CLAUDE_COMMAND, claudeSignInHint } from '../agents/claude.ts';
 import { startServer, whyNoLoginServer } from '../agents/server.ts';
 import { currentSandboxFacts } from '../agents/sandbox.ts';
 import { which } from '../agents/stdio.ts';
@@ -17,9 +18,10 @@ import { createLoginApi } from './api.ts';
 import type { LoginSession } from './controller.ts';
 import { connectionFacts, type ConnectionFacts } from '../onboarding.ts';
 
-/** Only opencode has the HTTP login API lotse drives; another adapter keeps the terminal hint. */
+/** Only opencode has the HTTP login API lotsman drives; another adapter keeps the terminal hint. */
 export function loginUnavailableReason(agent: AgentCommand): string | null {
-  if (agent.id !== 'opencode') return `${agent.title} has no login lotse can run — use its own login`;
+  if (agent.id === CLAUDE_COMMAND.id) return claudeSignInHint();
+  if (agent.id !== 'opencode') return `${agent.title} has no login lotsman can run — use its own login`;
   const reason = whyNoLoginServer(agent, currentSandboxFacts());
   if (reason) return reason;
   if (!which(agent.program)) return `${agent.program} is not on PATH — install it, then try again`;
@@ -32,13 +34,13 @@ export async function openLoginSession(agent: AgentCommand): Promise<LoginSessio
   const api = createLoginApi(server.send);
   const custom = createProviderApi(server.send);
   return {
-    providers: () => api.providers(),
+    providers: () => api.providersWhenReady(),
     connectKey: (providerId, key, answer) => api.connectKey(providerId, key, answer),
     begin: (providerId, methodId, answer) => api.begin(providerId, methodId, answer),
     status: (providerId, attemptId) => api.status(providerId, attemptId),
     complete: (providerId, attemptId, code) => api.complete(providerId, attemptId, code),
     cancel: (providerId, attemptId) => api.cancel(providerId, attemptId),
-    // Which file is lotse's does not matter for a count; the settings group asks `ProviderApi` itself.
+    // Which file is lotsman's does not matter for a count; the settings group asks `ProviderApi` itself.
     customProviders: () => custom.configured(''),
     close: () => server.close(),
   };
@@ -50,7 +52,7 @@ export async function openSettingsSession(agent: AgentCommand): Promise<Settings
   const api = createLoginApi(server.send);
   const custom = createProviderApi(server.send);
   return {
-    providers: () => api.providers(),
+    providers: () => api.providersWhenReady(),
     configured: (ourFile) => custom.configured(ourFile),
     knownIds: () => custom.knownIds(),
     models: () => custom.models(),

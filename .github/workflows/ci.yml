@@ -22,7 +22,7 @@ permissions:
 #
 # `opencode` is deliberately NOT installed here. The real-agent integration test needs a model
 # account, and a test that costs a model call is not a test. It runs locally:
-#   gjsify workspace lotse-cli test:real-agent
+#   gjsify workspace lotsman-cli test:real-agent
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
@@ -31,11 +31,11 @@ jobs:
     steps:
       # gjs only: the test bundle spawns a child process over stdio and nothing else. No GTK, no
       # GI typelib — an ACP client has no widgets in Scheibe 1. libsoup3: the bundle imports Soup at start,
-      # because `serve` hosts the person_needed endpoint on node:http.
+      # because `listen` hosts the person_needed endpoint on node:http.
       - name: Install system prerequisites
         run: >
           dnf install -y --setopt=install_weak_deps=False
-          git tar xz findutils gjs gettext libsoup3
+          git tar xz findutils gjs gettext libsoup3 gstreamer1 gstreamer1-plugins-base
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -74,7 +74,7 @@ jobs:
 
       # The vendored ACP schema against the code. A hand-written copy of a protocol schema drifts,
       # and the drift is silent at runtime: a renamed method is a `-32601` against a live agent, and
-      # a field that became required is an agent that ignores what lotse sent.
+      # a field that became required is an agent that ignores what lotsman sent.
       - name: Check the code against refs/acp/schema.v1.json
         run: node scripts/check-schema.mjs
 
@@ -99,14 +99,14 @@ jobs:
         run: node_modules/.bin/oxfmt --check .
 
       - name: Build the app bundle
-        run: gjsify workspace lotse-cli build
+        run: gjsify workspace lotsman-cli build
 
       # The dual run. If a change makes the Node leg impossible, the change is in the wrong file.
       - name: Unit tests (gjs + node)
-        run: gjsify workspace lotse-cli test
+        run: gjsify workspace lotsman-cli test
 
       # The bundle a person would install has to at least start and print its command table.
       - name: Smoke — the built bundle starts and lists its agents
         run: |
-          gjsify run app/dist/lotse.gjs.mjs agents
-          gjsify run app/dist/lotse.gjs.mjs sessions
+          gjsify run app/dist/lotsman.gjs.mjs agents
+          gjsify run app/dist/lotsman.gjs.mjs sessions

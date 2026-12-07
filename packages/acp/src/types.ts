@@ -22,7 +22,7 @@
 /** ACP `RequestId`: JSON-RPC allows a number or a string (and `null`, which we never send). */
 export type RequestId = number | string;
 
-/** ACP `SessionId`. An opaque string — the agent owns its shape, lotse never parses it. */
+/** ACP `SessionId`. An opaque string — the agent owns its shape, lotsman never parses it. */
 export type SessionId = string;
 
 /** ACP `ProtocolVersion`. Bumped only for breaking changes. */
@@ -33,7 +33,7 @@ export const PROTOCOL_VERSION: ProtocolVersion = 1;
 
 /**
  * The `_meta` bag ACP reserves on every request, response and notification. Implementations
- * MUST NOT assume anything about its contents, and neither does lotse: it is passed through
+ * MUST NOT assume anything about its contents, and neither does lotsman: it is passed through
  * untouched and never read.
  */
 export type Meta = Record<string, unknown> | null;
@@ -72,16 +72,16 @@ export interface AgentAuthCapabilities extends Extensible {
 /**
  * "I can render a boolean config option." An empty object is the whole signal — the schema says
  * supplying `{}` means the agent may include `type: "boolean"` options, and omitting it means the
- * client does not advertise support. See `LOTSE_CLIENT_CAPABILITIES`.
+ * client does not advertise support. See `LOTSMAN_CLIENT_CAPABILITIES`.
  */
 export interface BooleanConfigOptionCapabilities extends Extensible {}
 
 /**
- * Which config-option shapes lotse can act on, announced in
+ * Which config-option shapes lotsman can act on, announced in
  * `clientCapabilities.session.configOptions`.
  *
  * **This is a client capability, not an agent one**, and mistaking it for the other way round is
- * easy: an agent answering without it says nothing about whether it *has* options. lotse omits the
+ * easy: an agent answering without it says nothing about whether it *has* options. lotsman omits the
  * whole `session` key until the surface exists, and the fact that `opencode acp` 2.0.19 sends 400+
  * model options anyway is a reason to announce, not a reason to skip announcing.
  */
@@ -96,8 +96,8 @@ export interface ClientSessionCapabilities extends Extensible {
 export interface ElicitationCapabilities extends Extensible {}
 
 /**
- * What *we* can do, announced in `initialize`. lotse answers `false` to both file-system
- * capabilities on purpose — see `LOTSE_CLIENT_CAPABILITIES` and the reasoning in
+ * What *we* can do, announced in `initialize`. lotsman answers `false` to both file-system
+ * capabilities on purpose — see `LOTSMAN_CLIENT_CAPABILITIES` and the reasoning in
  * `packages/acp/src/gate.ts`.
  */
 export interface ClientCapabilities extends Extensible {
@@ -118,7 +118,7 @@ export interface InitializeRequest extends Extensible {
  * `AuthMethod` in the schema is a tagged union. In practice agents do not always send the tag:
  * `opencode acp` sends `{ id, name, description }` with no `type`, which is the *agent* variant
  * plus a `description` the schema does not define. Both variants therefore land in
- * `AuthMethodInfo`, and `kind` is what lotse *reads* (`terminal` → the agent can run the login
+ * `AuthMethodInfo`, and `kind` is what lotsman *reads* (`terminal` → the agent can run the login
  * itself), not what it trusts.
  */
 export interface AuthMethodInfo extends Extensible {
@@ -212,7 +212,7 @@ export interface McpServerSse extends Extensible {
 
 /**
  * The stdio variant has no `type` in the schema (it is the `anyOf` tail, not a tagged branch).
- * lotse does not care which shape arrived; it forwards the object and never reads past `type`.
+ * lotsman does not care which shape arrived; it forwards the object and never reads past `type`.
  */
 export type McpServer = (McpServerStdio & { type?: 'stdio' }) | McpServerHttp | McpServerSse;
 
@@ -256,7 +256,7 @@ export interface SessionConfigSelect extends Extensible {
  *
  * The counterpart to `SessionConfigSelect`, and it exists for the same reason — the two arms of the
  * `oneOf` disagree about `currentValue`, so they cannot be one type. It is also the whole reason
- * `LOTSE_CLIENT_CAPABILITIES` omits `session.configOptions.boolean`: `opencode acp` 2.0.19 refuses
+ * `LOTSMAN_CLIENT_CAPABILITIES` omits `session.configOptions.boolean`: `opencode acp` 2.0.19 refuses
  * any value that is not a string, so this shape is defined by the schema and unimplemented by the
  * one agent measured.
  */
@@ -387,8 +387,8 @@ export interface LoadSessionRequest extends Extensible {
  * modes and the config options as they stand for this session.
  *
  * That matters more than it looks. Those values are the *agent's* truth about this session, and
- * lotse keeps no copy — so an option row built from anything else would be showing a preference
- * lotse invented. `opencode acp` 2.0.19 sends all three options here as well as on `session/new`.
+ * lotsman keeps no copy — so an option row built from anything else would be showing a preference
+ * lotsman invented. `opencode acp` 2.0.19 sends all three options here as well as on `session/new`.
  */
 export interface SessionStateCarrier extends Extensible {
   modes?: SessionModeState | null;
@@ -494,7 +494,7 @@ export interface BlobResourceContents extends Extensible {
 
 export type ContentBlock = TextContent | ImageContent | AudioContent | ResourceLink | EmbeddedResource;
 
-/** The one content block type lotse itself can put on the wire. */
+/** The one content block type lotsman itself can put on the wire. */
 export function textBlock(text: string): TextContent {
   return { type: 'text', text };
 }
@@ -608,21 +608,36 @@ export interface SessionInfoUpdate extends Extensible {
   title?: string | null;
 }
 
+/** Cumulative session cost; the schema's `Cost`. */
 export interface Cost extends Extensible {
   amount: number;
-  currency?: string;
+  /** ISO 4217 code. Required by the schema; a consumer still reads it defensively. */
+  currency: string;
 }
 
+/**
+ * The context window and the session's cost, as the v1 schema defines `UsageUpdate`.
+ *
+ * **`used` and `size` only, no per-turn token counts.** An earlier draft of the protocol had
+ * `inputTokens`/`outputTokens`/`cacheReadTokens`/`cacheWriteTokens` here; the schema dropped them and
+ * neither agent lotsman runs sends them (claude-agent-acp 0.114, opencode 2.4 — measured), so the type
+ * no longer offers them to read. Both fields are required by the schema; `core/usage-state.ts` still
+ * checks them at runtime, because a type is not a guarantee about bytes off a pipe.
+ *
+ * A Claude rate limit rides in `_meta["_claude/rateLimit"]`; read only by `core/usage-state.ts`
+ * (ADR 0017).
+ */
 export interface UsageUpdate extends Extensible {
-  inputTokens?: number;
-  outputTokens?: number;
-  cacheReadTokens?: number;
-  cacheWriteTokens?: number;
+  /** Tokens currently in context. */
+  used: number;
+  /** Total context window size in tokens. */
+  size: number;
+  /** Cumulative session cost; optional. */
   cost?: Cost | null;
 }
 
 /**
- * The `session/update` payloads lotse understands, discriminated on `sessionUpdate`.
+ * The `session/update` payloads lotsman understands, discriminated on `sessionUpdate`.
  *
  * The schema declares this as a `oneOf` with a `discriminator`, and so do we — deliberately, with
  * **no catch-all branch**. A catch-all arm typed `{ sessionUpdate: string }` overlaps every literal,
@@ -745,7 +760,7 @@ export const ERROR_CODES = {
   INTERNAL_ERROR: -32_603,
   /** `$/cancel_request`. */
   REQUEST_CANCELLED: -32_800,
-  /** The agent wants a human to log in first. Trap 1 of the plan — `lotse auth`. */
+  /** The agent wants a human to log in first. Trap 1 of the plan — `lotsman auth`. */
   AUTH_REQUIRED: -32_000,
   RESOURCE_NOT_FOUND: -32_002,
 } as const;

@@ -12,8 +12,8 @@
 import {
   DENY_EVERYTHING,
   FileSystemRefusedError,
-  LOTSE_CLIENT_CAPABILITIES,
-  LOTSE_IMPLEMENTATION,
+  clientCapabilities,
+  LOTSMAN_IMPLEMENTATION,
   cancelledOutcome,
   selectedOutcome,
   type ClientGate,
@@ -32,6 +32,7 @@ import {
 } from './jsonrpc.ts';
 import { AGENT_METHODS, AGENT_NOTIFICATIONS, CLIENT_METHODS, CLIENT_NOTIFICATIONS } from './methods.ts';
 import { narrowSessionUpdate } from './narrow.ts';
+import { ReceivedCalls } from './received-calls.ts';
 import type { Transport } from './transport.ts';
 import {
   ERROR_CODES,
@@ -86,6 +87,18 @@ export interface AcpClientOptions {
   initializeTimeoutMs?: number;
   /** Names this client in `initialize.clientInfo`; overridable so a UI can introduce itself. */
   clientInfo?: Implementation;
+  /**
+   * Hand every `session/request_permission` to the gate as it arrives instead of one at a time. Only for
+   * a gate that is written for it — one that shows each question where it was asked (an inline card),
+   * so that none can vanish behind another. Default off: the serial contract below is what every other
+   * gate relies on.
+   */
+  concurrentPermissions?: boolean;
+  /**
+   * Declare the AIR capabilities in `initialize` (ADR 0016, `air.ts`). Only for a caller that maps child
+   * sessions to their parent and listens after the turn: `AgentSession`. Default off.
+   */
+  airExtensions?: boolean;
 }
 
 interface Pending {
@@ -109,8 +122,13 @@ export class AcpClient {
    * requests behind it unanswered forever.
    */
   #permissionQueue: Promise<void> = Promise.resolve();
+  readonly #concurrentPermissions: boolean;
+  readonly #airExtensions: boolean;
   readonly #updateListeners = new Set<SessionUpdateListener>();
   readonly #wireListeners = new Set<WireListener>();
+  readonly #closeListeners = new Set<() => void>();
+  /** Each open tool call as received, so a permission request that leaves its description out is shown whole. */
+  readonly #received = new ReceivedCalls();
   readonly #clientInfo: Implementation;
   readonly #initializeTimeoutMs: number;
   #nextId = 1;
@@ -120,7 +138,9 @@ export class AcpClient {
   constructor(options: AcpClientOptions) {
     this.transport = options.transport;
     this.#gate = options.gate ?? DENY_EVERYTHING;
-    this.#clientInfo = options.clientInfo ?? LOTSE_IMPLEMENTATION;
+    this.#clientInfo = options.clientInfo ?? LOTSMAN_IMPLEMENTATION;
+    this.#concurrentPermissions = options.concurrentPermissions === true;
+    this.#airExtensions = options.airExtensions === true;
     this.#initializeTimeoutMs = options.initializeTimeoutMs ?? DEFAULT_INITIALIZE_TIMEOUT_MS;
     this.transport.onMessage((data) => this.#receive(data));
     this.transport.onClose((reason) => this.#failAll(reason));
@@ -132,14 +152,14 @@ export class AcpClient {
    * The `initialize` handshake, and the only call that must come first.
    *
    * The version is checked, and a mismatch is fatal. ACP says the client should disconnect if it
-   * does not support the version the agent answers with, and lotse takes that literally: a v2
+   * does not support the version the agent answers with, and lotsman takes that literally: a v2
    * agent and a v1 client agreeing to muddle along is how a session dies twenty minutes later
    * inside a field that does not exist yet.
    */
   async initialize(request: Partial<InitializeRequest> = {}): Promise<InitializeResponse> {
     const params: InitializeRequest = {
       protocolVersion: PROTOCOL_VERSION,
-      clientCapabilities: LOTSE_CLIENT_CAPABILITIES,
+      clientCapabilities: clientCapabilities(this.#airExtensions),
       clientInfo: this.#clientInfo,
       ...request,
     };
@@ -279,7 +299,7 @@ export class AcpClient {
    * `session/list`, following `nextCursor` to the end.
    *
    * A real answer paginates — `opencode acp` returns an opaque base64 cursor and more sessions
-   * behind it. `lotse sessions` shows the agent's whole history, so it walks the pages; the
+   * behind it. `lotsman sessions` shows the agent's whole history, so it walks the pages; the
    * `maxPages` bound is a stop for a peer that keeps handing back a cursor.
    */
   async listSessions(
@@ -321,10 +341,10 @@ export class AcpClient {
 
   // ─── session configuration ─────────────────────────────────────────────────────────────────
   //
-  // Both of these write a value **inside the agent**, for the lifetime of that session. lotse
+  // Both of these write a value **inside the agent**, for the lifetime of that session. lotsman
   // keeps no copy: the agent's `currentValue` is the truth, and it is re-read on every
   // `session/new`, `session/load` and `config_option_update`. A surface that remembered a preferred
-  // model in a lotse file would be holding configuration authority over the agent — the same
+  // model in a lotsman file would be holding configuration authority over the agent — the same
   // mistake as "always allow" in different clothes.
 
   /**
@@ -398,8 +418,18 @@ export class AcpClient {
     return this.#closed;
   }
 
+  /**
+   * Called once when the connection ends, from either side. For state that lives as long as the agent
+   * does rather than as long as a request — work the agent reported running between turns, which no
+   * pending call would ever reject for. Returns an unsubscribe function.
+   */
+  onClosed(listener: () => void): () => void {
+    this.#closeListeners.add(listener);
+    return () => this.#closeListeners.delete(listener);
+  }
+
   /** Close the connection. Pending requests reject; late agent traffic is ignored, not answered. */
-  close(reason = 'lotse closed the connection'): void {
+  close(reason = 'lotsman closed the connection'): void {
     if (this.#closed) return;
     this.#closed = true;
     this.#failAll(new Error(reason));
@@ -413,9 +443,9 @@ export class AcpClient {
    *
    * **A failed write closes the connection on every path**: a transport that threw once has lost
    * a line, and the next line would arrive at a peer that never saw the one before it. What
-   * differs is the caller. `#send` (lotse's own notifications) throws and `#request` rejects,
+   * differs is the caller. `#send` (lotsman's own notifications) throws and `#request` rejects,
    * because somebody is waiting on the call and has to learn it never went out. `#write` (answers
-   * to the agent) returns quietly, because nobody on lotse's side is waiting for those — the
+   * to the agent) returns quietly, because nobody on lotsman's side is waiting for those — the
    * agent asked, and a closed connection is the only answer it can still get. A closed connection
    * is the same split: `#send` throws, `#request` rejects, `#write` drops the line.
    */
@@ -483,7 +513,7 @@ export class AcpClient {
       this.#onAgentRequest(message as { id: RequestId; method: string; params?: unknown });
       return;
     }
-    for (const listener of this.#wireListeners) listener({ method: '<unknown>', params: message });
+    this.#toWire({ method: '<unknown>', params: message });
   }
 
   #settle(response: JsonRpcResponse): void {
@@ -506,12 +536,11 @@ export class AcpClient {
       // implements, which is what lets `KnownSessionUpdate` stay a precise union.
       const update = narrowSessionUpdate((params as { update?: unknown } | null)?.update);
       if (!update) {
-        for (const listener of this.#wireListeners) {
-          listener({ method, params });
-        }
+        this.#toWire({ method, params });
         return;
       }
       const notification = { ...(params as object), update } as SessionNotification;
+      this.#received.take(notification);
       for (const listener of this.#updateListeners) {
         try {
           listener(notification);
@@ -523,14 +552,29 @@ export class AcpClient {
       }
       return;
     }
-    for (const listener of this.#wireListeners) listener({ method, params });
+    this.#toWire({ method, params });
+  }
+
+  /**
+   * Hand one message to every wire listener, each guarded like an update listener: a listener that
+   * throws (a surface failing to draw) must not cost the others their message, nor stop the rest of a
+   * batch from being dispatched — a response behind it in the same chunk would never settle its turn.
+   */
+  #toWire(message: { method: string; params: unknown }): void {
+    for (const listener of this.#wireListeners) {
+      try {
+        listener(message);
+      } catch (error) {
+        this.#reportError('a wire listener threw; its message was dropped', error);
+      }
+    }
   }
 
   #onAgentRequest(request: { id: RequestId; method: string; params?: unknown }): void {
     switch (request.method) {
       case AGENT_METHODS.readTextFile:
         // Answered, not ignored: a JSON-RPC request that gets no response hangs the agent's turn.
-        this.#respondRefused(request.id, new FileSystemRefusedError(this.#pathOf(request.params)));
+        void this.#answerRead(request.id, request.params as ReadTextFileRequest);
         return;
       case AGENT_METHODS.writeTextFile:
         this.#respondRefused(request.id, new FileSystemRefusedError(this.#pathOf(request.params)));
@@ -545,7 +589,7 @@ export class AcpClient {
         this.#write(
           encodeFailure(request.id, {
             code: ERROR_CODES.METHOD_NOT_FOUND,
-            message: `lotse implements no method "${request.method}"`,
+            message: `lotsman implements no method "${request.method}"`,
           }),
         );
     }
@@ -559,13 +603,22 @@ export class AcpClient {
    * doing parallel tool calls can send two `session/request_permission` requests before it has an
    * answer to the first; a terminal gate happens to survive that because a person reads lines in
    * order, but a modal dialog cannot — it has one window, and the second question either vanishes
-   * behind the first or overwrites it. Serialising here means every gate lotse ever grows,
+   * behind the first or overwrites it. Serialising here means every gate lotsman ever grows,
    * including the GTK one, can be written as "answer this, then that", with no queue of its own.
    *
    * The order is arrival order. Reversing it would answer the second question first, which is the
    * one way to get a person's approval for the wrong thing.
    */
-  #enqueuePermission(id: RequestId, params: RequestPermissionRequest): void {
+  #enqueuePermission(id: RequestId, raw: RequestPermissionRequest): void {
+    // Completed from the call's earlier updates on arrival, not when the gate gets to it: a queued request
+    // must be shown with what was known when it came, before the call's end lets go of it.
+    // Every gate alike (dialog, terminal, `listen`): an AIR-shaped request names only the call, and a
+    // person must still see its kind, path and change.
+    const params = this.#received.complete(raw);
+    if (this.#concurrentPermissions) {
+      void this.#answerPermission(id, params);
+      return;
+    }
     this.#permissionQueue = this.#permissionQueue.then(() => this.#answerPermission(id, params));
   }
 
@@ -581,6 +634,21 @@ export class AcpClient {
       response = cancelledOutcome();
     }
     this.#write(encodeSuccess(id, response));
+  }
+
+  /** A read the gate may serve (`ClientGate.readTextFile`); every other path, and every failure, is the refusal. */
+  async #answerRead(id: RequestId, params: ReadTextFileRequest): Promise<void> {
+    const refuse = (): void => this.#respondRefused(id, new FileSystemRefusedError(this.#pathOf(params)));
+    const read = this.#gate.readTextFile;
+    if (read === undefined) return refuse();
+    try {
+      const content = await read.call(this.#gate, params);
+      if (typeof content !== 'string') return refuse();
+      this.#write(encodeSuccess(id, { content }));
+    } catch (error) {
+      this.#reportError('the read gate threw, and the read was refused', error);
+      refuse();
+    }
   }
 
   #respondRefused(id: RequestId, error: Error): void {
@@ -612,7 +680,7 @@ export class AcpClient {
    */
   #reportError(what: string, error: unknown): void {
     const message = error instanceof Error ? error.message : String(error);
-    console.error(`lotse: ${what}: ${message}`);
+    console.error(`lotsman: ${what}: ${message}`);
   }
 
   /**
@@ -634,6 +702,16 @@ export class AcpClient {
         pending.reject(new Error(`${pending.method} did not finish: the agent process ended`));
       }
     }
+    // Cleared before the calls, so a second close (the transport's after ours) calls nobody again.
+    const listeners = [...this.#closeListeners];
+    this.#closeListeners.clear();
+    for (const listener of listeners) {
+      try {
+        listener();
+      } catch (error) {
+        this.#reportError('a close listener threw', error);
+      }
+    }
   }
 }
 
@@ -646,7 +724,7 @@ export class ProtocolVersionMismatchError extends Error {
   constructor(negotiated: number | undefined, supported: number, agentInfo?: Implementation | null) {
     const who = agentInfo ? `${agentInfo.name} ${agentInfo.version}` : 'the agent';
     super(
-      `${who} speaks ACP version ${negotiated ?? 'none'}, lotse implements version ${supported}. ` +
+      `${who} speaks ACP version ${negotiated ?? 'none'}, lotsman implements version ${supported}. ` +
         'Refusing to continue — a mismatch found halfway through a turn is far more expensive.',
     );
     this.name = 'ProtocolVersionMismatchError';
@@ -667,7 +745,7 @@ export class UnsupportedCapabilityError extends Error {
   }
 }
 
-/** True when the error is ACP's "log in first" — the one that `lotse auth` exists for. */
+/** True when the error is ACP's "log in first" — the one that `lotsman auth` exists for. */
 export function isAuthRequired(error: unknown): boolean {
   return error instanceof RpcError && error.code === ERROR_CODES.AUTH_REQUIRED;
 }

@@ -8,8 +8,8 @@ import type Gtk from 'gi://Gtk?version=4.0';
 declare const xml: string;
 export default xml;
 
-/** The class `template $LotseChat` defines. */
-export declare const GTypeName: 'LotseChat';
+/** The class `template $LotsmanChat` defines. */
+export declare const GTypeName: 'LotsmanChat';
 
 /**
  * Every id inside the template, in source order — what `registerClass` is given.
@@ -24,24 +24,26 @@ export declare const GTypeName: 'LotseChat';
 export declare const InternalChildren: [
   'stack',
   'closedHost',
+  'newChatCardHost',
   'noAgentHost',
   'transcriptHost',
   'freeModelNotice',
   'freeModelLabel',
   'freeModelDismiss',
+  'usageHost',
   'composerHost',
-  'cwdCaption',
 ];
 
 /** The `_`-prefixed members GJS installs for them. Merge it into the class interface. */
 export interface Children {
   _stack: Gtk.Stack;
   _closedHost: Adw.Bin;
+  _newChatCardHost: Adw.Bin;
   _noAgentHost: Adw.Bin;
   _transcriptHost: Adw.Bin;
   _freeModelNotice: Gtk.Box;
   _freeModelLabel: Gtk.Label;
   _freeModelDismiss: Gtk.Button;
+  _usageHost: Adw.Bin;
   _composerHost: Adw.Bin;
-  _cwdCaption: Gtk.Label;
 }

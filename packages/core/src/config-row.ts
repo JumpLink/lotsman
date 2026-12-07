@@ -9,7 +9,7 @@
  * - **a refused set must not move the row** — the person clicked, the agent said no, and a dropdown
  *   still showing the value they chose is a lie about what the agent is doing;
  * - **re-selecting the current value sends nothing** — the row is rebuilt on every answer, and a
- *   rebuild that fires a request turns "lotse showed the model" into "lotse set the model";
+ *   rebuild that fires a request turns "lotsman showed the model" into "lotsman set the model";
  * - **a value the agent did not offer is never sent**, whatever the widget believes is selected.
  *
  * Each of those compiles, each of them runs, and each of them is the bug. `permission.ts` made the
@@ -19,21 +19,24 @@
  * **What is here, in one line:** `configRowInput` (what to draw), `configSelection` (which value a
  * dropdown row means), `configRequest` (what goes on the wire), `configAfterSet` (what the answer did
  * to the row), `isConfigChange` (whether this is a change at all) and `parseConfigOptionSpec` (the one
- * format `LOTSE_APP_CONFIG` is read in).
+ * format `LOTSMAN_APP_CONFIG` is read in).
  *
  * **The agent's `currentValue` is the only truth.** Every view here is built from the last list the
  * agent reported — from `session/new`, from `session/load`/`session/resume`, from a
- * `config_option_update`, and from the answer to a set. Nothing is remembered between sessions and
- * nothing is persisted: lotse keeping a preferred model would be lotse holding configuration
- * authority over the agent, which is the "always allow" mistake in different clothes (see
- * `LOTSE_CLIENT_CAPABILITIES`).
+ * `config_option_update`, and from the answer to a set. lotsman keeps no preference of its own: a
+ * preferred model held by lotsman would be configuration authority over the agent, which is the "always
+ * allow" mistake in different clothes (see `LOTSMAN_CLIENT_CAPABILITIES`). The one thing that is written
+ * down is the agent's own last answer, per agent id, in the XDG cache (`config-cache.ts`): it lets a new
+ * chat show the row before the agent starts, is replaced by the agent's next answer, and a value the
+ * agent no longer offers is dropped.
  *
- * **A `boolean` option is skipped, and that is not an oversight.** lotse announces
- * `session.configOptions: {}` without the `boolean` capability (`gate.ts`), so an agent entitled to
- * believe it has promised no booleans — and the one agent measured (`opencode acp` 2.0.19) refuses a
- * tagged value outright. `projectConfigOptions` still projects them, because the `type` check belongs
- * to the protocol boundary; announcing the capability and drawing the widget go in together, and
- * until then a switch would be a control the agent is not obliged to honour.
+ * **A `boolean` option is a switch, drawn beside the dropdowns.** lotsman announces
+ * `session.configOptions.boolean` (`gate.ts`) together with the widget that draws it, so an agent may
+ * send one. Switches are a list of their own (`ConfigRowView.switches`) rather than a second kind of
+ * `ConfigRowControl`: a dropdown has values, an index and a placeholder, a switch has none of them, and
+ * one shape for both would be a type whose half is always unset. The one agent measured
+ * (`opencode acp` 2.0.19) offers none and refuses a tagged value; agents that do offer them are
+ * answered with the tagged form `configValue` builds.
  */
 import { _, N_ } from './i18n.ts';
 import {
@@ -44,7 +47,7 @@ import {
   type ConfigValue,
 } from './config.ts';
 import { allowedModelValues, type ModelPolicy } from './model-policy.ts';
-import type { SessionConfigOption, SessionUpdate, SetSessionConfigOptionRequest } from '@lotse/acp/types';
+import type { SessionConfigOption, SessionUpdate, SetSessionConfigOptionRequest } from '@lotsman/acp/types';
 
 /** What the row needs that is not the agent's own answer: a set in flight, and a sentence. */
 export interface ConfigRowInput {
@@ -59,13 +62,13 @@ export interface ConfigRowInput {
   readonly error?: string | null;
   /**
    * The host's rule about which models a prompt may reach. Absent means every value the agent offered
-   * is on the row, which is what lotse's own window does.
+   * is on the row, which is what lotsman's own window does.
    *
    * **A denied value is removed from the model dropdown, and that is a departure from two rules in
    * this repo — stated here because it is deliberate.** `free-models.ts` says the hint "never hides",
-   * and the header above says `currentValue` is the only truth. Both are about lotse's *own*
+   * and the header above says `currentValue` is the only truth. Both are about lotsman's *own*
    * judgement, and neither applies to a host's: a row that still offered a model the host will refuse
-   * to send to is a control that points at a refusal, and "a model lotse stopped showing is a model a
+   * to send to is a control that points at a refusal, and "a model lotsman stopped showing is a model a
    * person cannot go back to" is the *intended* outcome when the host has said they may not go there.
    *
    * What the hiding must not do is lie about what is in use, and it does not: a denied *current* value
@@ -122,12 +125,23 @@ export interface ConfigRowControl {
    * value in the list is a *move* and emits. `configSelection` reads it back as "nothing", so the
    * placeholder can never be sent as a value.
    *
-   * Lotse's own word, generic over the control, and no agent text in it — the accessible name is
+   * Lotsman's own word, generic over the control, and no agent text in it — the accessible name is
    * already the control's name, so a screen reader reads "Model, Choose…".
    */
   readonly placeholder: string | null;
   /** Whether the list needs a search field. A fact about the data — decided in `core/config.ts`. */
   readonly searchable: boolean;
+  /** False while a set is in flight: one set at a time, and no queue behind it. */
+  readonly selectable: boolean;
+}
+
+/** One boolean option: on or off, with what a widget needs to label it. */
+export interface ConfigRowSwitch {
+  readonly id: string;
+  readonly name: string;
+  /** The tooltip: the agent's `description` when it sent one, otherwise the name. */
+  readonly description: string;
+  readonly on: boolean;
   /** False while a set is in flight: one set at a time, and no queue behind it. */
   readonly selectable: boolean;
 }
@@ -144,6 +158,8 @@ export interface ConfigRowView {
    */
   readonly visible: boolean;
   readonly controls: readonly ConfigRowControl[];
+  /** The agent's boolean options, in its order. Drawn as switches after the dropdowns. */
+  readonly switches: readonly ConfigRowSwitch[];
   readonly busy: boolean;
   /** The refusal sentence, or `null`. Cleared by the next set and by any new agent answer. */
   readonly error: string | null;
@@ -190,7 +206,7 @@ export const REFUSED = N_('The agent did not change this. Its previous value is 
  * window spends most of its life in, and it should have one name.
  */
 export function emptyConfigRow(): ConfigRowView {
-  return { visible: false, controls: [], busy: false, error: null };
+  return { visible: false, controls: [], switches: [], busy: false, error: null };
 }
 
 /**
@@ -206,10 +222,12 @@ export function configRowInput(input: ConfigRowInput): ConfigRowView {
     ...control,
     selectable: !busy,
   }));
-  if (controls.length === 0) return emptyConfigRow();
+  const switches = projectSwitches(input.options).map((entry) => ({ ...entry, selectable: !busy }));
+  if (controls.length === 0 && switches.length === 0) return emptyConfigRow();
   return {
     visible: true,
     controls,
+    switches,
     busy,
     // While a set is in flight there is nothing to say about the previous one: the row is about to
     // be replaced by the answer, and a refusal that is still being read as the state is a lie.
@@ -224,7 +242,23 @@ export function configRowInput(input: ConfigRowInput): ConfigRowView {
  */
 const choosePlaceholder = () => _('Choose…');
 
-/** Project, and keep only what the row can draw. See the header on why a switch is not that. */
+/** The boolean options, as switches. */
+function projectSwitches(options: SessionConfigOption[] | null): ConfigRowSwitch[] {
+  const switches: ConfigRowSwitch[] = [];
+  for (const control of projectConfigOptions(options)) {
+    if (control.kind !== 'switch') continue;
+    switches.push({
+      id: control.id,
+      name: control.name,
+      description: control.description ?? control.name,
+      on: control.currentValue,
+      selectable: true,
+    });
+  }
+  return switches;
+}
+
+/** Project, and keep only the dropdowns; `projectSwitches` takes the booleans. */
 function projectSelects(
   options: SessionConfigOption[] | null,
   modelPolicy?: ModelPolicy,
@@ -273,7 +307,7 @@ function projectSelects(
  * **`index` is the dropdown's row, which is not the index into `values` when a `placeholder` is
  * drawn** — the placeholder is row 0 and every value moves down one. That offset is exactly the
  * arithmetic this function exists to keep out of the widget: done there it would send the model
- * *above* the one the person picked, on the one row where lotse is already refusing to send.
+ * *above* the one the person picked, on the one row where lotsman is already refusing to send.
  */
 export function configSelection(
   view: ConfigRowView,
@@ -298,8 +332,7 @@ export function configSelection(
  * the agent did not offer is not sent.** A caller that resolved an id from somewhere else (a stale
  * list, a dev hook, a bug) gets `null` here rather than a request the agent will refuse.
  *
- * A `boolean` control is `null` too, and for the same reason `projectSelects` does not put one on the
- * row: nothing may send a tagged boolean while `LOTSE_CLIENT_CAPABILITIES` does not announce it.
+ * A `boolean` control is `null` here: it has no value ids, and `configSwitchRequest` is its door.
  */
 export function configRequest(
   control: ConfigControl,
@@ -308,6 +341,21 @@ export function configRequest(
   if (control.kind !== 'select') return null;
   if (!control.values.some((entry) => entry.value === value)) return null;
   return configValue(control, value);
+}
+
+/** The value payload for setting a switch, or `null` when the control is not one. */
+export function configSwitchRequest(
+  control: ConfigControl,
+  on: boolean,
+): SetSessionConfigOptionRequest['value'] | null {
+  if (control.kind !== 'switch') return null;
+  return configValue(control, on);
+}
+
+/** Whether flipping `controlId` to `on` is a change: an unknown switch and the current state are not. */
+export function isSwitchChange(view: ConfigRowView, controlId: string, on: boolean): boolean {
+  const entry = view.switches.find((candidate) => candidate.id === controlId);
+  return entry !== undefined && entry.on !== on;
 }
 
 /**
@@ -401,7 +449,7 @@ export function applyConfigUpdate(
 const MODE_CONTROL_ID = 'mode';
 
 /**
- * `LOTSE_APP_CONFIG`'s one format: `configId=valueId`.
+ * `LOTSMAN_APP_CONFIG`'s one format: `configId=valueId`.
  *
  * **Both halves are required, and neither is guessed.** A control id alone says which option to set
  * and not to what, and a value id alone cannot be resolved — a hook that picked the other half would

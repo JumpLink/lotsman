@@ -16,7 +16,7 @@
  *
  * **The gate asks a person, and it fails closed.** Every `session/request_permission` is put to the
  * surface through `onPermission`, which shows the modal dialog of plan §7 step 6 and resolves with the
- * id of the button that was pressed — one of the agent's own options, never an id lotse invented. The
+ * id of the button that was pressed — one of the agent's own options, never an id lotsman invented. The
  * decision logic is `core/permission.ts`; this file owns the *timing*: when the turn goes into
  * `waiting-for-you`, when it comes back, and the four paths where nobody chose and the answer has to
  * be `cancelled` — dismissal, Stop, a closing window, an agent that died. There is no surface (the
@@ -29,19 +29,42 @@
  * same rule the CLI's Ctrl-C obeys (`AGENTS.md`).
  */
 
-import type { AcpClient, McpServer, RequestPermissionRequest } from '@lotse/acp';
-import type { ClientGate } from '@lotse/acp/gate';
+import type { AcpClient, McpServer, RequestPermissionRequest } from '@lotsman/acp';
+import {
+  narrowAsyncTaskNotification,
+  narrowSubagentNotification,
+  type SubagentUpdate,
+} from '@lotsman/acp/air';
+import type { ClientGate } from '@lotsman/acp/gate';
 import type {
   PermissionOption,
   RequestPermissionResponse,
   SessionConfigOption,
   SessionId,
+  SessionNotification,
   SessionUpdate,
-} from '@lotse/acp/types';
-import type { AgentSource, HostRecord, SessionRecord, TranscriptEntry } from '@lotse/session';
+  StopReason,
+} from '@lotsman/acp/types';
+import type { AgentSource, HostRecord, SessionRecord, TranscriptEntry } from '@lotsman/session';
 
 import { sameCommand, type RecordedResolution } from './agents/resolve.ts';
 import type { AgentCommand } from './agents/stdio.ts';
+import {
+  NO_TASKS,
+  agentTasksView,
+  endTurn,
+  foldAsyncTask,
+  foldChildStep,
+  foldSubagent,
+  foldToolCall,
+  hasRunningTask,
+  isTaskOver,
+  mergeCallFacts,
+  type CallFacts,
+  stopRunning,
+  type AgentTask,
+  type AgentTasksView,
+} from './agent-tasks.ts';
 import type { TurnState } from './composer-state.ts';
 import {
   applyConfigUpdate,
@@ -49,9 +72,32 @@ import {
   configRequest,
   configRowInput,
   isConfigChange,
+  isSwitchChange,
+  configSwitchRequest,
   type ConfigRowView,
 } from './config-row.ts';
+import { OUTSIDE_ALLOW_ALWAYS, outsideCandidate, outsideReadRequest, readTextSlice } from './outside-read.ts';
+import { autoAllowOption, DEFAULT_PERMISSION_MODE, type PermissionMode } from './permission-mode.ts';
+import { choicesToApply, withChoices, type ConfigCache } from './config-cache.ts';
+import { _, fmt } from './i18n.ts';
+import {
+  specChoices,
+  unofferedWanted,
+  wantedFromChoices,
+  type UnofferedWish,
+  type WantedOptions,
+} from './new-session.ts';
+import { CommandMemory, NO_COMMANDS, slashCommandsOf, type SlashCommand } from './slash-commands.ts';
 import { findControl, projectConfigOptions, type ConfigControl } from './config.ts';
+import {
+  NO_MCP_TOGGLES,
+  activeMcpServers,
+  mcpServerNames,
+  mcpTogglesView,
+  resumePending,
+  toggleMcpServer,
+  type McpTogglesView,
+} from './mcp-toggles.ts';
 import { conversationRecord, unsavedMessage } from './conversation.ts';
 import { failureKind } from './failure.ts';
 import {
@@ -73,6 +119,7 @@ import {
 } from './model-policy.ts';
 import {
   answerFor,
+  lacksChange,
   permissionView,
   PermissionDesk,
   type NotAnsweredReason,
@@ -80,8 +127,25 @@ import {
   type PermissionQuestion,
   type PermissionView,
 } from './permission.ts';
+import {
+  ConfirmationBook,
+  confirmThen,
+  CONFIRMATION_HOST_TYPE,
+  WINDOW_SCOPE,
+  type ConfirmationAction,
+  type ConfirmedRun,
+} from './confirmation.ts';
 import { openAgent, runTurn, withAuthHint, type AgentHandle, type OpenAgentOptions } from './run.ts';
 import { fitsInputCap, isJsonValue, toTranscript } from './transcript.ts';
+import {
+  foldUsage,
+  LimitMemory,
+  NO_SESSION_USAGE,
+  usageView,
+  type SessionUsage,
+  type UsageView,
+} from './usage-state.ts';
+import { contextLimitOf, withContextLimit } from './context-limit.ts';
 import {
   agentExitedEntry,
   agentStatus,
@@ -141,12 +205,12 @@ export interface AgentSessionEvents {
    * Ask the **host** about a tool the host confirms itself (`hostTools.hostConfirmed`).
    *
    * **It answers yes or no, and a yes is worth one call.** The host shows its own dialog — the PIN,
-   * the signature, whatever lotse's dialog could not have asked for — and resolves `true` only if the
-   * person got through it. lotse then answers the agent's own `allow_once` and nothing wider, so the
+   * the signature, whatever lotsman's dialog could not have asked for — and resolves `true` only if the
+   * person got through it. lotsman then answers the agent's own `allow_once` and nothing wider, so the
    * next call asks again; see `hostConfirmDecision`.
    *
    * **Absent is a decline, and so is a throw**, which is the one direction this may fail in: a host
-   * that marked a tool as its own and then has no way to confirm it has not confirmed it. lotse's own
+   * that marked a tool as its own and then has no way to confirm it has not confirmed it. lotsman's own
    * dialog is never shown for such a tool, and `onPermission` is never reached by one.
    */
   onHostConfirm?(question: PermissionQuestion): boolean | Promise<boolean>;
@@ -163,6 +227,30 @@ export interface AgentSessionEvents {
    * that reassembled it from raw options would be a second opinion about what may be drawn.
    */
   onConfig?(view: ConfigRowView): void;
+  /** This chat's permission mode changed; `chosen` is true when the person did it, not a chat switch. */
+  onPermissionMode?(mode: PermissionMode, chosen: boolean): void;
+  /**
+   * The MCP server toggles changed: a switch, a new session, an agent that came or went. Carries a
+   * decided view (`core/mcp-toggles.ts`), on its own clock like `onConfig`.
+   */
+  onMcpToggles?(view: McpTogglesView): void;
+  /**
+   * The agent's running work for the chat on screen changed: background jobs and subagents
+   * (`agent-tasks.ts`, ADR 0016). Its own clock again — a background job reports after the turn has
+   * ended, which is the case this exists for, so it cannot ride on the turn's snapshot.
+   */
+  onTasks?(view: AgentTasksView): void;
+  /**
+   * The usage indicator of the chat on screen changed: context left, rate limits, cost
+   * (`usage-state.ts`, ADR 0017). Its own clock: Claude reports a limit between turns, and context
+   * on every streamed message.
+   */
+  onUsage?(view: UsageView): void;
+  /**
+   * The slash commands for the chat on screen changed (`slash-commands.ts`, ADR 0018). Its own clock:
+   * the agent announces them after `session/new` or a load has answered, outside any turn.
+   */
+  onCommands?(commands: readonly SlashCommand[]): void;
   /**
    * A new conversation got its session and its record (already persisted through `create`). The surface
    * lists it; the user's line it already drew stays where it is.
@@ -213,6 +301,8 @@ export interface BoundSession {
 interface PendingConversation {
   readonly pending: true;
   readonly cwd: string;
+  /** The agent this new chat was told to start on; absent means the window's own. */
+  readonly agent?: { readonly id: string; readonly source: AgentSource };
 }
 
 /**
@@ -221,7 +311,7 @@ interface PendingConversation {
  * **The plan says "cancel, await the turn, then terminate. Never terminate first", and this is the
  * escape hatch that makes that rule survivable.** An agent that has been told to stop and does not stop
  * is a real thing — a stuck provider call, a wedged tool — and a window that cannot be closed because
- * lotse is politely waiting for it is a worse defect than a lost flush. So the wait is bounded: with a
+ * lotsman is politely waiting for it is a worse defect than a lost flush. So the wait is bounded: with a
  * cooperative agent the turn settles in milliseconds and the window closes with its own `cancelled`
  * answer recorded, and only a silent one is terminated — which is what makes the pending
  * `session/prompt` reject, so the turn still settles instead of hanging.
@@ -240,6 +330,29 @@ const CONFIG_MEMORY_LIMIT = 8;
 
 export interface AgentSessionOptions {
   readonly command: AgentCommand;
+  /**
+   * Where the options an agent last offered are kept, per agent id (`config-cache.ts`). Absent means a
+   * new chat shows no options until the agent has started — the old behaviour.
+   */
+  readonly configCache?: ConfigCache;
+  /**
+   * The rate limits each agent last reported, shared by a window's chats (`LimitMemory`, ADR 0017).
+   * Absent means this controller keeps its own, so a limit shows only in the chat that heard it.
+   */
+  readonly limitMemory?: LimitMemory;
+  /**
+   * The last command list each agent announced, shared by a window's chats (`CommandMemory`). Absent
+   * means this controller keeps its own, so an opened conversation offers commands only once this
+   * chat's agent has announced them.
+   */
+  readonly commandMemory?: CommandMemory;
+  /** How a new chat answers permission questions until the person changes it. Default `manual`. */
+  readonly permissionMode?: PermissionMode;
+  /**
+   * The surface shows every permission question where it was asked, so none may wait behind another
+   * (`PermissionDesk` `stack`), and an "always" means this chat: lotsman remembers it itself.
+   */
+  readonly inlinePermissions?: boolean;
   readonly events: AgentSessionEvents;
   /** Persistence. `SessionStore.append`; a surface without a store (a test) leaves it out. */
   readonly append?: (sessionId: SessionId, entries: TranscriptEntry[]) => void;
@@ -250,9 +363,20 @@ export interface AgentSessionOptions {
   /**
    * The agent a stored session names, on the copy that held it (`resolveRecorded`). Asked on the first
    * prompt of such a session, never on selecting it. Absent means every session uses `command` — which
-   * is also how a pinned dev agent (`LOTSE_APP_AGENT`) wins over a fixture record naming another agent.
+   * is also how a pinned dev agent (`LOTSMAN_APP_AGENT`) wins over a fixture record naming another agent.
    */
   readonly resolveAgent?: (id: string, source: AgentSource | undefined) => Promise<RecordedResolution>;
+  /**
+   * The context limit the person set for an agent (ADR 0020), `null` for the agent's default. Asked each
+   * time a process starts, so a change reaches the next start; a running process keeps the limit it was
+   * started with, and `restartAgent` is how a host applies a change to it at once.
+   */
+  readonly contextLimit?: (agentId: string) => number | null;
+  /**
+   * The environment lotsman runs in, which the agent inherits: a context limit exported in the shell is
+   * in effect too, so the indicator measures against it. Absent: none.
+   */
+  readonly inheritedEnv?: Readonly<Record<string, string | undefined>>;
   /** ISO clock, injected so a test can pin the transcript's timestamps. */
   readonly now?: () => string;
   /**
@@ -266,12 +390,12 @@ export interface AgentSessionOptions {
   /**
    * The host's own MCP servers (ACP `McpServer`), sent unchanged in `session/new` and in the reattach
    * of a stored session. Absent means `session/new` carries `[]` and a reattach adds nothing — what the
-   * app and the CLI send. lotse never edits the agent's global config for this.
+   * app and the CLI send. lotsman never edits the agent's global config for this.
    */
   readonly mcpServers?: readonly McpServer[];
   /**
    * The embedding host's rule about which models a prompt may reach (`model-policy.ts`). Absent means
-   * every model the agent offers is allowed, which is lotse's own window and the CLI.
+   * every model the agent offers is allowed, which is lotsman's own window and the CLI.
    *
    * **Held here rather than in the widget, because the refusal has to be in front of the wire.** The
    * widget can hide a value and disable a button; only this controller sends `session/prompt`, and a
@@ -280,13 +404,19 @@ export interface AgentSessionOptions {
    */
   readonly modelPolicy?: ModelPolicy;
   /**
+   * Per-turn context for the agent, sent in front of the prompt text and never written to the
+   * transcript as the person's words. A hands-free conversation uses it for the voice instruction
+   * (ADR 0010, point 2). `null`: nothing is added. It is not a mode: the agent's own options stay put.
+   */
+  readonly turnContext?: () => string | null;
+  /**
    * The embedding host's rules about **tool calls** (`host-tools.ts`): the tools it confirms itself,
    * and whether an always-allow is the agent's to remember or lives one session. Absent, and every
-   * field absent, is lotse's own behaviour — every question to the person, every always the agent's.
+   * field absent, is lotsman's own behaviour — every question to the person, every always the agent's.
    *
    * **Here for the same reason `modelPolicy` is here: this is the file that answers the wire.** A
    * surface can decline to draw a button; only `#gate` writes the `optionId` into
-   * `session/request_permission`'s response, so "lotse never approves a host-confirmed tool" is a
+   * `session/request_permission`'s response, so "lotsman never approves a host-confirmed tool" is a
    * sentence only this controller can keep.
    */
   readonly hostTools?: HostToolPolicy;
@@ -307,20 +437,30 @@ export class AgentSession {
   readonly #create: (record: SessionRecord) => void;
   readonly #source: AgentSource;
   readonly #resolveAgent: AgentSessionOptions['resolveAgent'];
+  readonly #contextLimit: AgentSessionOptions['contextLimit'];
+  readonly #inheritedEnv: Readonly<Record<string, string | undefined>>;
   readonly #now: () => string;
   readonly #open: (options: OpenAgentOptions) => Promise<AgentHandle>;
   readonly #closeGraceMs: number;
   readonly #mcpServers: McpServer[] | undefined;
+  /** Servers switched off, per conversation; `#mcpOffPending` is the one that has no session yet. */
+  readonly #mcpOff = new Map<SessionId, Set<string>>();
+  #mcpOffPending = new Set<string>();
+  /** The server names the agent holds for each session: what `session/new` or the last resume carried. */
+  readonly #mcpHeld = new Map<SessionId, string[]>();
   readonly #modelPolicy: ModelPolicy | undefined;
+  readonly #turnContext: (() => string | null) | undefined;
   readonly #hostTools: HostToolPolicy | undefined;
   /**
    * The always-allows given in this window's sessions, under `hostTools.alwaysAllow: 'session'`.
    *
    * **In memory, keyed by the ACP session id, and never written anywhere** — see `SessionGrants`.
    * Constructed unconditionally because an empty map answers "no" to everything, so a host with no
-   * policy pays one `Map` and gets lotse's own behaviour.
+   * policy pays one `Map` and gets lotsman's own behaviour.
    */
   readonly #grants = new SessionGrants();
+  /** Directories a person allowed reading from "in this chat": in memory, per session, gone with the chat. */
+  readonly #outsideDirs = new Map<SessionId, Set<string>>();
   /** Whether the host's unusable rules have been reported yet — said once, at the first question. */
   #hostToolsReported = false;
   /** Ids for the questions handed to `onHostConfirm`, which the desk never sees. */
@@ -331,7 +471,18 @@ export class AgentSession {
    * and a desk the widget owned would be one the widget could not close on those paths. See
    * `core/permission.ts`.
    */
-  readonly #desk = new PermissionDesk();
+  readonly #desk: PermissionDesk;
+  readonly #inlinePermissions: boolean;
+  /** This chat's mode, in memory only: a session is a scope, not a permission (guardrail 1). */
+  #permissionMode: PermissionMode;
+  /** What a new chat starts with: the last mode the person chose, seeded from the host's setting. */
+  #defaultPermissionMode: PermissionMode;
+  readonly #modeBySession = new Map<SessionId, PermissionMode>();
+  /**
+   * Confirmations of actions Lotsman itself is about to take (ADR 0011, point 3). Separate from the
+   * desk on purpose — see `confirmation.ts`'s header — and in memory only, so a restart resumes none.
+   */
+  readonly confirmations = new ConfirmationBook();
   /** How many asks are in flight, so the state move brackets the wait and not each question. */
   #askDepth = 0;
   /** Whether the gate has been asked anything at all. See `permissionAsked`. */
@@ -376,17 +527,52 @@ export class AgentSession {
    * transcript, are the two ways this goes wrong. The field is cleared when the turn settles.
    */
   #turnSession: SessionId | null = null;
+  /** Where the connection's updates go while a turn runs; `null` between turns. See `#deliver`. */
+  #turnFeed: ((notification: SessionNotification) => void) | null = null;
+  /**
+   * The agent's background jobs and subagents, per session. Live state, never persisted: a stored
+   * session reopened tomorrow has no process behind it, so nothing in it can still be running.
+   */
+  readonly #tasks = new Map<SessionId, readonly AgentTask[]>();
+  /** Each running tool call's fields so far, by session and call id; see `mergeCallFacts`. */
+  readonly #callFacts = new Map<SessionId, Map<string, CallFacts>>();
+  /**
+   * The subagents' child sessions announced in a session this controller holds, by child id: the
+   * parent whose chat shows the child's row and asks its questions, and the name it is labelled with
+   * (ADR 0016). A nested child maps to the same top-level parent. Live state, never persisted.
+   */
+  readonly #children = new Map<SessionId, { readonly parent: SessionId; readonly name: string }>();
+  /**
+   * The context and cost the agent last reported, and for which session. Only the session the agent
+   * holds reports, so one is enough; another session bound shows none until its agent reports. Live
+   * state, never persisted (ADR 0017).
+   */
+  #usage: { readonly sessionId: SessionId; readonly usage: SessionUsage } | null = null;
+  /** The agents' rate limits, shared by a window's chats (`LimitMemory`, ADR 0017). */
+  readonly #limitMemory: LimitMemory;
+  readonly #stopLimits: () => void;
   /**
    * The agent's own configuration answer, as last reported **for `#agentSession`**.
    *
    * **Held, never derived and never persisted.** `session/new`, `session/load` / `session/resume`, a
    * `config_option_update` and the answer to a set all carry the **full** list, so the last one wins
-   * and there is never a merge to get wrong. Nothing about it is written to disk: a model lotse
-   * remembered across a restart would be a preference lotse invented, and the agent's `currentValue`
+   * and there is never a merge to get wrong. Nothing about it is written to disk: a model lotsman
+   * remembered across a restart would be a preference lotsman invented, and the agent's `currentValue`
    * is the truth on every reattach. Before the agent has answered this is `null`, not `[]`, because
    * "nothing yet" and "nothing to offer" must not draw the same thing.
    */
   #configOptions: SessionConfigOption[] | null = null;
+  /** What the person picked on a new chat's cached row; sent after `session/new`, then forgotten. */
+  #pendingChoices = new Map<string, string | boolean>();
+  /**
+   * The model and effort the new chat's card starts on (remembered per agent, or a start's spec), by
+   * value id. A pick on the row (`#pendingChoices`) wins over it; both are checked against the agent's
+   * answer and only what it offers is sent (`specChoices`, ADR 0021 stage 1).
+   */
+  #pendingWanted: WantedOptions = {};
+  /** What the last new chat started with, for the host to remember. See `startedWith`. */
+  #startedWith: WantedOptions = {};
+  readonly #configCache: ConfigCache | undefined;
   /**
    * The same list, kept per session the agent has been asked about, **in memory only**.
    *
@@ -394,7 +580,7 @@ export class AgentSession {
    * starts nothing (plan §6), so the second `bind(B)` must empty the row — but the *agent* is still
    * holding A, so `bind(A)` again has nothing to re-request: `#bindAgent` returns early because the
    * agent's own session never changed. Clearing on the way out and nothing on the way back leaves the
-   * row empty for the rest of the window's life, for a session lotse already knows everything about.
+   * row empty for the rest of the window's life, for a session lotsman already knows everything about.
    *
    * **A cache of what the agent last said, not configuration authority.** Nothing is written down, the
    * values are never merged or reinterpreted, and the agent's `currentValue` still wins on every answer —
@@ -403,6 +589,18 @@ export class AgentSession {
    * to show one.
    */
   readonly #configBySession = new Map<SessionId, SessionConfigOption[]>();
+  /**
+   * The commands each session's agent announced (`available_commands_update`), bounded like the
+   * option lists. **Kept for any session, whenever it arrives**: Claude's adapter announces right after
+   * the `session/new` or `session/load` answer, which can land before `#agentSession` names the session,
+   * and a list dropped then is not sent again until the agent's skills change.
+   */
+  readonly #commandsBySession = new Map<SessionId, readonly SlashCommand[]>();
+  readonly #commandMemory: CommandMemory;
+  /** The folder each session the agent was asked about runs in: what a remembered list is keyed by. */
+  readonly #sessionCwd = new Map<SessionId, string>();
+  /** What `onCommands` last carried, so a bind that changes nothing says nothing. */
+  #shownCommands: readonly SlashCommand[] = NO_COMMANDS;
   /** True while a `session/set_config_option` is in flight, so the row goes insensitive. */
   #configBusy = false;
   /**
@@ -438,17 +636,31 @@ export class AgentSession {
 
   constructor(options: AgentSessionOptions) {
     this.#command = options.command;
+    this.#configCache = options.configCache;
+    this.#limitMemory = options.limitMemory ?? new LimitMemory();
+    // A limit another chat on this agent heard of is this chat's too.
+    this.#stopLimits = this.#limitMemory.subscribe((agentId) => {
+      if (agentId === this.#limitAgent()) this.#emitUsage();
+    });
+    this.#commandMemory = options.commandMemory ?? new CommandMemory();
+    this.#inlinePermissions = options.inlinePermissions === true;
+    this.#desk = new PermissionDesk({ stack: this.#inlinePermissions });
+    this.#permissionMode = options.permissionMode ?? DEFAULT_PERMISSION_MODE;
+    this.#defaultPermissionMode = this.#permissionMode;
     this.#events = options.events;
     this.#append = options.append ?? (() => {});
     this.#persists = options.append !== undefined;
     this.#create = options.create ?? (() => {});
     this.#source = options.source ?? 'host';
     this.#resolveAgent = options.resolveAgent;
+    this.#contextLimit = options.contextLimit;
+    this.#inheritedEnv = options.inheritedEnv ?? {};
     this.#now = options.now ?? (() => new Date().toISOString());
     this.#open = options.open ?? ((openOptions) => openAgent(openOptions));
     this.#closeGraceMs = options.closeGraceMs ?? CLOSE_GRACE_MS;
     this.#mcpServers = options.mcpServers ? [...options.mcpServers] : undefined;
     this.#modelPolicy = options.modelPolicy;
+    this.#turnContext = options.turnContext;
     this.#hostTools = options.hostTools;
     // **Bound in the constructor, not at the first ask.** The desk owns "this question is on screen",
     // and the surface is what is on screen — wiring it lazily would mean the first request of the very
@@ -489,13 +701,63 @@ export class AgentSession {
     return agentStatus(this.#attachment);
   }
 
+  /** The running work of the chat on screen; see `onTasks`. */
+  get tasks(): AgentTasksView {
+    const id = this.#session?.id;
+    return id === undefined ? NO_TASKS : agentTasksView(this.#tasks.get(id) ?? []);
+  }
+
+  /** The usage indicator of the chat on screen; see `onUsage`. */
+  get usage(): UsageView {
+    const own =
+      this.#usage !== null && this.#usage.sessionId === this.#session?.id
+        ? this.#usage.usage
+        : NO_SESSION_USAGE;
+    return usageView(
+      { ...own, ...this.#limitMemory.recall(this.#limitAgent()) },
+      new Date(this.#now()),
+      // The limit of the process that runs, not the setting: a change it has not seen is not in effect.
+      contextLimitOf(this.#handleCommand, this.#inheritedEnv),
+    );
+  }
+
+  /** Whose limits the chat on screen shows: the agent its conversation runs on. */
+  #limitAgent(): string {
+    return this.#session?.agent?.id ?? this.#pending?.agent?.id ?? this.#command.id;
+  }
+
+  /**
+   * Whether any work of this agent still runs, in any session it holds: a background job or a
+   * subagent. A chat with running work is not retired (ADR 0015): ending its agent would end the work.
+   */
+  get tasksRunning(): boolean {
+    for (const tasks of this.#tasks.values()) if (hasRunningTask(tasks)) return true;
+    return false;
+  }
+
+  /**
+   * Whether a permission question waits for the person, inside a turn or outside one. A background
+   * subagent asks after the turn has answered, when the turn state says nothing about it.
+   */
+  get permissionWaiting(): boolean {
+    return this.#desk.busy;
+  }
+
   /** True while a turn is in flight. Stop and the closing window both ask this first. */
   get turnRunning(): boolean {
     return this.#turn !== null;
   }
 
   /**
-   * True once the gate has been asked anything this window — a real request, or `LOTSE_APP_PERMISSION`'s
+   * The session the running turn belongs to, or `null` when none runs (or a new chat has no id yet). Not
+   * the session on screen: after a switch the old turn is still being cancelled while the new one shows.
+   */
+  get turnSessionId(): string | null {
+    return this.#turn !== null ? this.#turnSession : null;
+  }
+
+  /**
+   * True once the gate has been asked anything this window — a real request, or `LOTSMAN_APP_PERMISSION`'s
    * staged one.
    *
    * **A surface needs this and nothing else can give it to the surface.** Whether a question is on
@@ -522,11 +784,41 @@ export class AgentSession {
    */
   get configRow(): ConfigRowView {
     return configRowInput({
-      options: this.#configOptions,
+      options: this.#configOptions ?? this.#cachedForNewChat(),
       busy: this.#configBusy,
       error: this.#configError,
       modelPolicy: this.#modelPolicy,
     });
+  }
+
+  /** The cached options of the agent `pending` starts on, without choices: the ids the row picks were made against. */
+  #cachedForPending(pending: { readonly agent?: { readonly id: string } }): SessionConfigOption[] | null {
+    return this.#configCache?.read(pending.agent?.id ?? this.#command.id) ?? null;
+  }
+
+  /**
+   * A new chat has no agent yet, so its row is what the agent last offered (`config-cache.ts`) with the
+   * person's pending choices shown as current. `null` when there is no new chat or nothing was cached.
+   */
+  #cachedForNewChat(): SessionConfigOption[] | null {
+    const pending = this.#pending;
+    if (!pending || !this.#configCache) return null;
+    const cached = this.#configCache.read(pending.agent?.id ?? this.#command.id);
+    if (cached === null) return null;
+    return withChoices(cached, mergedChoices(cached, this.#pendingWanted, this.#pendingChoices));
+  }
+
+  /**
+   * The slash commands the chat on screen can offer: what its session's agent announced, else what
+   * this agent last announced anywhere (`CommandMemory`), since an opened conversation has no agent yet.
+   * A command is only ever sent as a prompt, so a list that turns out stale costs a refusal, not a run.
+   */
+  get commands(): readonly SlashCommand[] {
+    const own = this.#session ? this.#commandsBySession.get(this.#session.id) : undefined;
+    if (own !== undefined) return own;
+    const agent = this.#session?.agent?.id ?? this.#pending?.agent?.id ?? this.#command.id;
+    const cwd = this.#session?.cwd ?? this.#pending?.cwd;
+    return cwd === undefined ? NO_COMMANDS : this.#commandMemory.recall(agent, cwd);
   }
 
   /** The config row as last reported, without the per-call projection. For a test that asserts on it. */
@@ -545,8 +837,11 @@ export class AgentSession {
   bind(session: BoundSession | null): void {
     // Before the window points anywhere else: the turn that is running belongs to the chat being left.
     this.#leaveTurn(session?.id ?? null);
+    this.confirmations.expireAll('session-ended');
     this.#session = session;
     this.#pending = null;
+    this.#permissionMode = (session && this.#modeBySession.get(session.id)) ?? this.#defaultPermissionMode;
+    this.#events.onPermissionMode?.(this.#permissionMode, false);
     // **The row follows the agent, and the cache makes coming back possible.** The options on screen
     // are what *the agent* reported about *the session it holds*, so a row over another session's
     // conversation is a control pointing at the wrong thing — and the row is emptied when the window
@@ -563,6 +858,10 @@ export class AgentSession {
     }
     this.#emit();
     this.#emitConfig();
+    this.#emitMcp();
+    this.#emitTasks();
+    this.#emitUsage();
+    this.#emitCommands();
   }
 
   /**
@@ -574,11 +873,16 @@ export class AgentSession {
    * the old failure would otherwise disable Send for the rest of the window. A `model` refusal is not
    * (the agent answered, and its dialog has its own button), and neither is an agent that exited.
    */
-  startConversation(cwd: string): void {
+  startConversation(cwd: string, agent?: { readonly id: string; readonly source: AgentSource }): void {
     // A running turn is stopped the way the Stop button stops it, before the pane is emptied.
     this.#leaveTurn(null);
+    this.confirmations.expireAll('session-ended');
     this.#session = null;
-    this.#pending = { pending: true, cwd };
+    this.#pending = { pending: true, cwd, ...(agent ? { agent } : {}) };
+    this.#pendingChoices = new Map();
+    this.#pendingWanted = {};
+    this.#permissionMode = this.#defaultPermissionMode;
+    this.#events.onPermissionMode?.(this.#permissionMode, false);
     this.#clearConfigRow();
     const failed = this.#attachment;
     if (failed.status === 'gone') {
@@ -589,9 +893,58 @@ export class AgentSession {
     } else if (failed.status === 'failed' && failed.kind !== 'model' && failed.kind !== 'quota') {
       this.#attachment = this.#handle ? { status: 'attached', name: this.#agentName } : { status: 'none' };
     }
+    this.#mcpOffPending = new Set();
     this.#state = transition(this.#state, { kind: 'chat-reset' });
     this.#emit();
     this.#emitConfig();
+    this.#emitMcp();
+    this.#emitTasks();
+    this.#emitUsage();
+    this.#emitCommands();
+  }
+
+  /**
+   * Name the agent the waiting new chat starts on, before its first prompt. Does nothing once the
+   * conversation has a session: an existing chat keeps the agent that holds its history.
+   */
+  chooseNewChatAgent(agent: { readonly id: string; readonly source: AgentSource } | null): void {
+    const pending = this.#pending;
+    if (!pending) return;
+    this.#pending = { pending: true, cwd: pending.cwd, ...(agent ? { agent } : {}) };
+    // Another agent offers other options, so a choice made for the first one means nothing here.
+    this.#pendingChoices = new Map();
+    this.#pendingWanted = {};
+    this.#emitConfig();
+    this.#emitCommands();
+  }
+
+  /**
+   * The model and effort the waiting new chat should start on, by value id — what New chat remembered
+   * for this agent, or a start's `NewSessionSpec`. Replaces earlier wishes and drops row picks, so the
+   * card shows exactly this. Sent after `session/new` only as far as the agent offers it; the rest is
+   * said in the row's caption, never silently replaced. Does nothing once the chat has a session.
+   */
+  chooseNewChatOptions(wanted: WantedOptions): void {
+    if (!this.#pending) return;
+    this.#pendingWanted = { ...wanted };
+    this.#pendingChoices = new Map();
+    this.#emitConfig();
+  }
+
+  /**
+   * The model and effort the last new chat of this controller started with, as the person chose them
+   * (a remembered wish or a pick on the card) and the agent offered them. Empty for options the agent
+   * chose itself: those are its default, and remembering them would pin a default the agent may change.
+   */
+  get startedWith(): WantedOptions {
+    return this.#startedWith;
+  }
+
+  /** Name the folder the waiting new chat runs in. An existing chat keeps the folder it was made in. */
+  chooseNewChatFolder(cwd: string): void {
+    const pending = this.#pending;
+    if (!pending) return;
+    this.#pending = { ...pending, cwd };
   }
 
   /**
@@ -606,6 +959,7 @@ export class AgentSession {
   async restartAgent(): Promise<boolean> {
     if (this.#turn) return false;
     this.#setAttachment({ status: 'none' });
+    this.#forgetLimits();
     await this.#retireAfterPrevious();
     this.#emit();
     return true;
@@ -707,6 +1061,24 @@ export class AgentSession {
   }
 
   /**
+   * Put an outward action to the person in the window, and run `run` only on an explicit yes.
+   *
+   * The card is a host line in the transcript (`type: 'confirmation'`), so it is stored with the
+   * session and drawn in order; the widget keeps it live while it is pending. Fails closed: with no
+   * session to record the line in, the question could not be seen, so nothing runs.
+   */
+  confirm<T>(action: ConfirmationAction, run: () => T | Promise<T>): Promise<ConfirmedRun<T>> {
+    return confirmThen(this.confirmations, WINDOW_SCOPE, action, run, (confirmation) => {
+      this.appendHostEntry({
+        type: CONFIRMATION_HOST_TYPE,
+        text: action.summary,
+        data: { id: confirmation.id, action: { ...action, details: [...action.details] } },
+        icon: 'dialog-warning-symbolic',
+      });
+    });
+  }
+
+  /**
    * Send a prompt and run one turn.
    *
    * **The person's own words are recorded before anything is sent.** The prompt is appended to the
@@ -718,6 +1090,8 @@ export class AgentSession {
    * `stop()` and `shutdown()` are what wait on it.
    */
   async prompt(text: string): Promise<void> {
+    // Whatever was waiting for a yes was asked about a situation the person has just left.
+    this.confirmations.expireScope(WINDOW_SCOPE, 'new-message');
     // Exclusive by construction (`bind` clears the one, `startConversation` the other).
     const target = this.#session ?? this.#pending;
     const body = text.trim();
@@ -733,19 +1107,28 @@ export class AgentSession {
     this.#leaving = false;
     if (!('pending' in target)) {
       this.#turnSession = target.id;
-      this.#record(target.id, [{ kind: 'user', text: body, at: this.#now(), sessionId: target.id }]);
+      this.#record(target.id, [
+        { kind: 'user', text: body, at: this.#now(), sessionId: target.id, prompt: true },
+      ]);
     } else {
       // **Drawn now, written when the session exists.** There is no id to file the line under until
       // `session/new` answers, and the person must not watch an empty pane through a cold handshake.
       // `#startConversation` appends the same line to the new record.
-      this.#events.onEntries([{ kind: 'user', text: body, at: this.#now() }]);
+      this.#events.onEntries([{ kind: 'user', text: body, at: this.#now(), prompt: true }]);
     }
     this.#move({ kind: 'prompt' });
 
     const run = 'pending' in target ? this.#runNewConversation(body, target) : this.#runTurn(body, target);
     const turn = run.finally(() => {
+      const ended = this.#turnSession;
       this.#turn = null;
       this.#turnSession = null;
+      // A subagent call belongs to the turn that made it; one the agent never closed must not spin on.
+      // A child session's subagent is left running: a background one outlives the turn (ADR 0016).
+      if (ended !== null) {
+        this.#updateTasks(ended, (tasks) => endTurn(tasks, this.#now));
+        this.#callFacts.delete(ended);
+      }
     });
     this.#turn = turn;
     await turn;
@@ -768,6 +1151,7 @@ export class AgentSession {
    * **no** `stopReason`, and it is reported as a stop because that is what the person asked for.
    */
   stop(): void {
+    this.confirmations.expireScope(WINDOW_SCOPE, 'turn-cancelled');
     if (!this.#turn) return;
     this.#cancelRequested = true;
     // **Stop with a dialog open closes the dialog, and the answer is `cancelled`.** The person pressed
@@ -802,6 +1186,9 @@ export class AgentSession {
    * running agent behind it, which is the orphan `onSpawn` exists to prevent.
    */
   async shutdown(graceMs = this.#closeGraceMs): Promise<void> {
+    this.confirmations.expireAll('session-ended');
+    // A retired chat must not keep redrawing for a window-wide store it no longer shows.
+    this.#stopLimits();
     // A close with a dialog up: same rule as Stop, and it comes first so the dialog is gone before the
     // window's `close-request` handler returns. `window-closed` rather than `turn-cancelled` because
     // the turn is still running when the person closes the window — it is the window that ended, not
@@ -828,19 +1215,26 @@ export class AgentSession {
    */
   async #runNewConversation(body: string, pending: PendingConversation): Promise<void> {
     try {
-      const handle = await this.#connect(this.#command);
+      // A chosen agent is resolved the way a recorded one is (copy and all); a copy that is gone is a
+      // sentence, never a quiet start on the other agent.
+      const chosen = pending.agent && this.#resolveAgent ? pending.agent : null;
+      const command = chosen
+        ? await this.#commandFor({ id: '', cwd: pending.cwd, agent: chosen }, this.#resolveAgent!)
+        : this.#command;
+      const source = chosen ? chosen.source : this.#source;
+      const handle = await this.#connect(command);
       if (this.#cancelRequested) {
         this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: this.#cancelKind() });
         return;
       }
       const answer = await withAuthHint('session/new', () =>
-        handle.client.newSession({ cwd: pending.cwd, mcpServers: this.#mcpServers ?? [] }),
+        handle.client.newSession({ cwd: pending.cwd, mcpServers: this.#activeMcp(null) }),
       );
       const at = this.#now();
       const record = conversationRecord({
         id: answer.sessionId,
-        agent: this.#command.id,
-        agentSource: this.#source,
+        agent: command.id,
+        agentSource: source,
         cwd: pending.cwd,
         prompt: body,
         at,
@@ -855,7 +1249,7 @@ export class AgentSession {
       const session: BoundSession = {
         id: answer.sessionId,
         cwd: pending.cwd,
-        agent: { id: record.agent, source: this.#source },
+        agent: { id: record.agent, source },
       };
       // By identity: a New chat pressed during the handshake replaced `#pending`, and the window is
       // then showing another empty chat that this session must not take over.
@@ -864,13 +1258,44 @@ export class AgentSession {
         this.#session = session;
         this.#pending = null;
       }
+      if (current) this.#modeBySession.set(session.id, this.#permissionMode);
       this.#agentSession = session.id;
+      // The announcement may have come in before the window knew this session was its own.
+      this.#sessionCwd.set(session.id, pending.cwd);
+      this.#rememberCommands(session.id);
+      if (current) this.#emitCommands();
+      this.#mcpHeld.set(session.id, mcpServerNames(this.#activeMcp(null)));
+      if (this.#mcpOffPending.size > 0) this.#mcpOff.set(session.id, this.#mcpOffPending);
+      if (current) this.#mcpOffPending = new Set();
       this.#turnSession = session.id;
       // Persisted only; the surface drew this line before the handshake began.
-      this.#append(session.id, [{ kind: 'user', text: body, at, sessionId: session.id }]);
+      this.#append(session.id, [{ kind: 'user', text: body, at, sessionId: session.id, prompt: true }]);
+      // Only the chat that is still waiting owns the wishes: a New chat pressed during the handshake
+      // has reset them for its own card.
+      const fresh = Array.isArray(answer.configOptions) ? answer.configOptions : null;
+      const wanted = current
+        ? wantedFromChoices(this.#cachedForPending(pending), this.#pendingChoices, this.#pendingWanted)
+        : {};
+      const choices = current ? mergedChoices(fresh, wanted, this.#pendingChoices) : new Map();
+      if (current) {
+        this.#pendingChoices = new Map();
+        this.#pendingWanted = {};
+      }
+      const unoffered = unofferedWanted(fresh, wanted);
+      this.#startedWith = Object.fromEntries(
+        (['model', 'effort'] as const)
+          .filter((field) => wanted[field] !== undefined && !unoffered.some((wish) => wish.field === field))
+          .map((field) => [field, wanted[field]]),
+      ) as WantedOptions;
       this.#takeConfigOptions(answer.configOptions, session.id);
+      await this.#applyChoices(answer.configOptions, choices, session.id);
+      if (unoffered.length > 0 && this.#agentSession === session.id) {
+        this.#configError = unofferedSentence(unoffered);
+        this.#emitConfig();
+      }
       this.#events.onConversation?.(record, current);
       this.#emit();
+      this.#emitMcp();
       if (this.#cancelRequested) {
         this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: this.#cancelKind() });
         return;
@@ -890,6 +1315,17 @@ export class AgentSession {
     // A copy that is gone is a sentence naming why, never a quiet fall to the other one.
     if ('problem' in resolution) throw new Error(resolution.problem);
     return resolution.agent.command;
+  }
+
+  /**
+   * The prompt as sent: the host's per-turn context first, the person's words unchanged after it.
+   * **A slash command goes without it**: ACP runs a command only when the prompt *starts* with `/name`,
+   * so the voice instruction in front would turn `/compact` into a sentence about compacting.
+   */
+  #withTurnContext(body: string): string {
+    if (body.startsWith('/')) return body;
+    const context = this.#turnContext?.();
+    return context ? `${context}\n\n${body}` : body;
   }
 
   async #runTurn(body: string, session: BoundSession): Promise<void> {
@@ -917,17 +1353,86 @@ export class AgentSession {
         this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: this.#cancelKind() });
         return;
       }
+      // Awaited only when a resume is due: an unchanged list must add no tick to the turn, whose
+      // timing the tests measure in microtasks.
+      if (this.#mcpResumeDue(handle, session)) {
+        await this.#resumeMcp(handle, session);
+        if (this.#cancelRequested) {
+          this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: this.#cancelKind() });
+          return;
+        }
+      }
       await this.#deliver(handle, body, session);
     } catch (error) {
       this.#reportFailure(error);
     }
   }
 
+  /**
+   * Put a changed MCP list in front of the agent, before the prompt that should see it.
+   *
+   * **`session/resume` or nothing.** An agent without it keeps the list it has (the toggles are disabled
+   * for it, `mcpTogglesView`); starting a new session instead would lose the conversation. The held list
+   * is only updated on an answer, so a refused resume is retried by the next turn.
+   */
+  #mcpResumeDue(handle: AgentClientHandle, session: BoundSession): boolean {
+    return (
+      handle.client.supportsResumeSession &&
+      resumePending(this.#mcpHeld.get(session.id) ?? null, this.#activeMcp(session.id))
+    );
+  }
+
+  async #resumeMcp(handle: AgentClientHandle, session: BoundSession): Promise<void> {
+    const active = this.#activeMcp(session.id);
+    const answer = await withAuthHint('resuming the session', () =>
+      handle.client.resumeSession({ sessionId: session.id, cwd: session.cwd, mcpServers: active }),
+    );
+    this.#mcpHeld.set(session.id, mcpServerNames(active));
+    if (answer.configOptions) this.#takeConfigOptions(answer.configOptions, session.id);
+    this.#emitMcp();
+  }
+
+  /** The servers a conversation runs with; `null` is the conversation that has no session yet. */
+  #activeMcp(sessionId: SessionId | null): McpServer[] {
+    const off = sessionId === null ? this.#mcpOffPending : (this.#mcpOff.get(sessionId) ?? new Set<string>());
+    return activeMcpServers(this.#mcpServers ?? [], off);
+  }
+
+  /** The toggles for the conversation on screen. */
+  get mcpToggles(): McpTogglesView {
+    const servers = this.#mcpServers ?? [];
+    if (servers.length === 0) return NO_MCP_TOGGLES;
+    const shown = this.#session?.id ?? null;
+    return mcpTogglesView({
+      servers,
+      off: shown === null ? this.#mcpOffPending : (this.#mcpOff.get(shown) ?? new Set<string>()),
+      agentHolds: shown !== null && this.#agentSession === shown,
+      resume: this.#handle ? this.#handle.client.supportsResumeSession : null,
+    });
+  }
+
+  /** Switch one server for the conversation on screen. Applies from the next turn. */
+  setMcpServer(name: string, on: boolean): void {
+    if (!this.mcpToggles.selectable) return;
+    const servers = this.#mcpServers ?? [];
+    const shown = this.#session?.id ?? null;
+    if (shown === null) {
+      this.#mcpOffPending = toggleMcpServer(servers, this.#mcpOffPending, name, on);
+    } else {
+      this.#mcpOff.set(shown, toggleMcpServer(servers, this.#mcpOff.get(shown) ?? new Set(), name, on));
+    }
+    this.#emitMcp();
+  }
+
+  #emitMcp(): void {
+    this.#events.onMcpToggles?.(this.mcpToggles);
+  }
+
   /** Send the prompt and settle the turn. Shared by an opened session and a new conversation. */
   async #deliver(handle: AgentClientHandle, body: string, session: BoundSession): Promise<void> {
     // **The last gate in front of the wire, and the only one that catches `'unknown'`.** By here the
     // handshake is done and `session/new`/`session/load` has answered, so `#configOptions` is the
-    // agent's own word on which model this prompt would reach — which makes "lotse cannot tell" a
+    // agent's own word on which model this prompt would reach — which makes "lotsman cannot tell" a
     // real answer rather than "not yet", and a prompt is not sent to a model nobody named. The
     // composer's own block is the *visible* half and deliberately narrower (`model-policy.ts`); this
     // is the half that holds when a dev hook, another surface or a race gets past it.
@@ -937,11 +1442,20 @@ export class AgentSession {
     // From here a turn exists: if the promise below rejects, the agent went away *during* it, and the
     // transcript line the plan asks for is the honest record. See `#reportFailure`.
     this.#promptSent = true;
-    const { stopReason } = await runTurn(handle.client, {
-      sessionId: session.id,
-      text: body,
-      onUpdate: (notification) => this.#onUpdate(notification, body, session.id),
-    });
+    // The turn's updates go through the connection-lifetime listener (`#watchTasks`), which hands them
+    // to this feed while it is set — up to the moment the turn has settled, so nothing that arrives
+    // between the prompt's answer and this line falls between the turn and the out-of-turn path.
+    this.#turnFeed = (notification) => this.#onUpdate(notification, body, session.id);
+    let stopReason: StopReason;
+    try {
+      ({ stopReason } = await runTurn(handle.client, {
+        sessionId: session.id,
+        text: this.#withTurnContext(body),
+        onUpdate: () => {},
+      }));
+    } finally {
+      this.#turnFeed = null;
+    }
     this.#move({ kind: 'turn-ended', stopReason, cancelledBy: this.#cancelledBy(stopReason) });
   }
 
@@ -967,7 +1481,11 @@ export class AgentSession {
     // …and only for the session the agent holds: a `config_option_update` naming another session is
     // another conversation's configuration (opencode announces child sessions), and applying it would
     // put a model picker showing somebody else's model over this one.
-    if (notification.sessionId === sessionId) this.#takeConfigUpdate(notification.update);
+    if (notification.sessionId === sessionId) {
+      this.#takeConfigUpdate(notification.update);
+      this.#foldCall(sessionId, notification.update);
+      this.#takeUsage(sessionId, notification.update);
+    }
     const entries = toTranscript(notification, this.#now()).filter((entry) => {
       // Not ours: an update for another session is another conversation (opencode announces child
       // sessions), and filing it in this record would make the file disagree with the agent.
@@ -977,6 +1495,188 @@ export class AgentSession {
       return !(entry.kind === 'user' && isEchoOf(entry.text, body));
     });
     this.#record(sessionId, entries);
+  }
+
+  /**
+   * Listen for the agent's async-task updates for as long as the connection lives, not per turn: a
+   * background job's end arrives after the prompt that started it has answered (ADR 0016).
+   *
+   * They come on the wire channel because the v1 schema does not define them; `narrowAsyncTaskNotification`
+   * picks them out of it and leaves every other unknown message alone.
+   */
+  #watchTasks(client: AcpClient): void {
+    client.onWireMessage((message) => {
+      if (message.method !== 'session/update') return;
+      const task = narrowAsyncTaskNotification(message.params);
+      if (task) {
+        this.#updateTasks(task.sessionId, (tasks) => foldAsyncTask(tasks, task.update, this.#now));
+        return;
+      }
+      const subagent = narrowSubagentNotification(message.params);
+      if (subagent) this.#takeSubagent(subagent.sessionId, subagent.update);
+    });
+    client.onSessionUpdate((notification) => {
+      if (this.#handle !== null && this.#handle.client !== client) return;
+      if (notification.update.sessionUpdate === 'available_commands_update') {
+        this.#takeCommands(notification.sessionId, notification.update.availableCommands);
+      }
+      // Inside a turn: the turn's own path, with its echo filter.
+      if (this.#turnFeed !== null) {
+        this.#turnFeed(notification);
+      } else if (notification.sessionId === this.#agentSession) {
+        // **Outside a turn, the held session still speaks** (ADR 0016): with `backgroundSubagents` the
+        // turn ends at its result, and the agent's follow-up to a subagent's report — text, tool calls,
+        // their permission requests — arrives after it. Recorded and drawn like a turn's, with no prompt
+        // to filter an echo of. A load's replay never lands here: `#agentSession` names the new session
+        // only once the load has answered. The adapter announces such a turn as an async task ("Claude is
+        // working"), so the strip shows that the agent works.
+        this.#onUpdate(notification, '', notification.sessionId);
+      }
+      // A child session's own updates: its tool calls move its row. Its transcript is not written into
+      // the parent's record; the row is what the parent's chat shows of it.
+      const child = this.#children.get(notification.sessionId);
+      if (child === undefined) return;
+      const { update } = notification;
+      if (update.sessionUpdate !== 'tool_call' && update.sessionUpdate !== 'tool_call_update') return;
+      const title = update.title;
+      if (typeof title !== 'string' || title.trim() === '') return;
+      this.#updateTasks(child.parent, (tasks) => foldChildStep(tasks, notification.sessionId, title));
+    });
+    // Nothing the process ran survives it, whether it exited, crashed or was closed.
+    client.onClosed(() => {
+      if (this.#handle?.client === client || this.#handle === null) {
+        this.#stopAllTasks();
+        this.#children.clear();
+      }
+    });
+  }
+
+  /** Whether `sessionId` is a session this controller holds on its connection: its own, or its turn's. */
+  #holds(sessionId: SessionId): boolean {
+    return sessionId === this.#agentSession || sessionId === this.#turnSession;
+  }
+
+  /**
+   * A subagent announced or ended. **Only in a session this controller holds**, or in a child of one: a
+   * child of a session nobody here opened has no chat to be shown in, and its questions would have no
+   * person to go to. Kept after it ended, so a late update of it is still recognised as its own.
+   */
+  #takeSubagent(parentId: SessionId, update: SubagentUpdate): void {
+    if (update.sessionUpdate === 'subagent_state_update') {
+      // **By the child, not by the parent's hold**: after a switch to another conversation the parent is
+      // no longer held, and a dropped end would leave the row running and the chat alive for ever.
+      const known = this.#children.get(update.subagentSessionId);
+      if (known === undefined) return;
+      this.#updateTasks(known.parent, (tasks) => foldSubagent(tasks, update, this.#now));
+      // A finished child asks nothing more; its row keeps what the person needs to see.
+      this.#children.delete(update.subagentSessionId);
+      return;
+    }
+    const via = this.#children.get(parentId);
+    const parent = via?.parent ?? (this.#holds(parentId) ? parentId : null);
+    if (parent === null) return;
+    this.#children.set(update.subagentSessionId, { parent, name: update.name });
+    this.#updateTasks(parent, (tasks) => foldSubagent(tasks, update, this.#now));
+  }
+
+  /**
+   * Who a permission request is from: a session this controller holds, a known child (asked in its
+   * parent's chat, labelled with its name), or a session it cannot place (`foreign`: an opencode child,
+   * a subagent whose spawn has not arrived) — asked in this chat all the same, labelled as such.
+   * `owner` is the record the decision is filed in, `null` when this chat holds no session yet.
+   */
+  #requester(sessionId: unknown): {
+    readonly owner: SessionId | null;
+    readonly subagent?: string;
+    readonly foreign?: true;
+  } {
+    const held = this.#agentSession ?? this.#turnSession ?? this.#session?.id ?? null;
+    if (typeof sessionId !== 'string') return { owner: held, foreign: true };
+    const child = this.#children.get(sessionId);
+    if (child !== undefined) return { owner: child.parent, subagent: child.name };
+    return this.#holds(sessionId) ? { owner: sessionId } : { owner: held, foreign: true };
+  }
+
+  #foldCall(sessionId: SessionId, update: SessionUpdate): void {
+    if (update.sessionUpdate !== 'tool_call' && update.sessionUpdate !== 'tool_call_update') return;
+    let calls = this.#callFacts.get(sessionId);
+    if (!calls) this.#callFacts.set(sessionId, (calls = new Map()));
+    const facts = mergeCallFacts(calls.get(update.toolCallId), update);
+    // A finished call is let go of: its task, if it was one, is over, and nothing else needs its fields.
+    if (update.status === 'completed' || update.status === 'failed') calls.delete(update.toolCallId);
+    else if (facts) calls.set(update.toolCallId, facts);
+    this.#updateTasks(sessionId, (tasks) => foldToolCall(tasks, update, this.#now, facts));
+  }
+
+  /**
+   * Forget a session's tasks. The adapter drops its own task list without a word when it reloads a
+   * session or its Claude process dies, while the connection stays open; a list kept across that would
+   * spin for ever. Deleted, not stopped: a task announced again after a reload is a live one.
+   */
+  #forgetTasks(sessionId: SessionId): void {
+    this.#callFacts.delete(sessionId);
+    // **A running child session's row survives.** AIR's form never announces a child again after a
+    // load (`native-subagents.js`), so forgetting it would lose a subagent that still works and may still
+    // ask; its own state update ends it. Every other row goes, as the adapter's own list does.
+    const before = this.#tasks.get(sessionId) ?? [];
+    const kept = before.filter(
+      (task) =>
+        task.childSessionId !== undefined &&
+        !isTaskOver(task.state) &&
+        this.#children.has(task.childSessionId),
+    );
+    for (const [child, known] of [...this.#children]) {
+      if (known.parent === sessionId && !kept.some((task) => task.childSessionId === child)) {
+        this.#children.delete(child);
+      }
+    }
+    if (kept.length === before.length) return;
+    if (kept.length > 0) this.#tasks.set(sessionId, kept);
+    else this.#tasks.delete(sessionId);
+    if (this.#session?.id === sessionId) this.#emitTasks();
+  }
+
+  #updateTasks(sessionId: SessionId, fold: (tasks: readonly AgentTask[]) => readonly AgentTask[]): void {
+    const before = this.#tasks.get(sessionId) ?? [];
+    const after = fold(before);
+    if (after === before) return;
+    this.#tasks.set(sessionId, after);
+    if (this.#session?.id === sessionId) this.#emitTasks();
+  }
+
+  #stopAllTasks(): void {
+    for (const sessionId of [...this.#tasks.keys()]) {
+      this.#updateTasks(sessionId, (tasks) => stopRunning(tasks, null, this.#now));
+    }
+  }
+
+  #emitTasks(): void {
+    this.#events.onTasks?.(this.tasks);
+  }
+
+  /** Fold a `usage_update` of a held session; redraw only when something the view reads moved. */
+  #takeUsage(sessionId: SessionId, update: SessionUpdate): void {
+    if (update.sessionUpdate !== 'usage_update') return;
+    // Under the command the process was started from: that is the login the limit is about. The
+    // memory tells every subscriber, this chat included, when it changed.
+    this.#limitMemory.take(this.#handleCommand?.id ?? this.#command.id, update);
+    const before = this.#usage?.sessionId === sessionId ? this.#usage.usage : NO_SESSION_USAGE;
+    const after = foldUsage(before, update);
+    if (after === before) return;
+    this.#usage = { sessionId, usage: after };
+    if (this.#session?.id === sessionId) this.#emitUsage();
+  }
+
+  /**
+   * Forget the limits of the agent this chat runs, because the process is replaced on a changed login or
+   * command: a limit the old login reported may belong to another account (subscription vs API key).
+   */
+  #forgetLimits(): void {
+    if (this.#handleCommand) this.#limitMemory.forget(this.#handleCommand.id);
+  }
+
+  #emitUsage(): void {
+    this.#events.onUsage?.(this.usage);
   }
 
   /** Persist, then hand the same lines to the surface. Persistence first: a crash keeps the work. */
@@ -994,16 +1694,18 @@ export class AgentSession {
    * One process per window, started on the first prompt, reused for every turn after it.
    *
    * **A failure here is a sentence, not an exception.** `openAgent` rejects for a binary that is not
-   * on PATH, a handshake that times out, a protocol version lotse does not implement, and — through
-   * `withAuthHint` — for `auth_required`, whose remedy is `lotse auth` in a terminal this window does
+   * on PATH, a handshake that times out, a protocol version lotsman does not implement, and — through
+   * `withAuthHint` — for `auth_required`, whose remedy is `lotsman auth` in a terminal this window does
    * not have (plan §6, trap 1). All four become `AgentAttachment: 'failed'` with the message, which is
    * what the composer puts under the entry, so the person reads what to do instead of watching a
    * spinner that will never resolve.
    */
-  async #connect(command: AgentCommand): Promise<AgentClientHandle> {
+  async #connect(launcher: AgentCommand): Promise<AgentClientHandle> {
+    const command = this.#withContextLimit(launcher);
     // A session recorded on the other copy of the agent (host vs bundled) keeps its history in that
     // copy's database, so the live process is replaced rather than prompted about a session it never held.
     if (this.#handle && this.#handleCommand && !sameCommand(this.#handleCommand, command)) {
+      this.#forgetLimits();
       this.#retireAfterPrevious();
     }
     // A loop: a restart may queue another retirement while this one is awaited.
@@ -1019,6 +1721,10 @@ export class AgentSession {
       const handle = await this.#open({
         command,
         gate: this.#gate(),
+        concurrentPermissions: this.#inlinePermissions,
+        // The AIR task and subagent updates (ADR 0016): this controller maps each child session to its
+        // parent chat and listens for the connection's lifetime, which is what declaring them needs.
+        airExtensions: true,
         // The agent's stderr is not a transcript line — it is the agent talking to itself, and
         // `AGENTS.md` keeps it off stdout for the same reason. The notice channel is where it goes.
         onLog: (line) => this.#events.onNotice?.(`[agent] ${line}`),
@@ -1032,6 +1738,7 @@ export class AgentSession {
         },
       });
       this.#handle = { client: handle.client, close: handle.close };
+      this.#watchTasks(handle.client);
       this.#handleCommand = command;
       this.#agentName = handle.agentInfo;
       this.#setAttachment({ status: 'attached', name: handle.agentInfo });
@@ -1056,6 +1763,18 @@ export class AgentSession {
    * and the provider settings, say) would otherwise both return while the first close is still ending,
    * and the next prompt would spawn a process beside the old one; `#connect` waits on `#retiring`.
    */
+  /**
+   * The launcher with the person's context limit in its environment (ADR 0020). **A running process keeps
+   * the limit it started with**: a launcher that differs from the live one only in that limit is the live
+   * one, so a changed setting never restarts a conversation behind the person's back — and never makes
+   * `#connect` forget the agent's rate limits as if its login had changed.
+   */
+  #withContextLimit(launcher: AgentCommand): AgentCommand {
+    const live = this.#handleCommand;
+    if (live && sameCommand(withContextLimit(live, null), withContextLimit(launcher, null))) return live;
+    return withContextLimit(launcher, this.#contextLimit?.(launcher.id) ?? null);
+  }
+
   #retireAfterPrevious(): Promise<void> {
     const previous = this.#retiring;
     const retiring = previous ? previous.then(() => this.#retire()) : this.#retire();
@@ -1074,9 +1793,12 @@ export class AgentSession {
     this.#connecting = null;
     this.#processAlive = false;
     this.#agentSession = null;
+    this.#mcpHeld.clear();
     this.#configBySession.clear();
     this.#clearConfigRow();
     this.#emitConfig();
+    this.#stopAllTasks();
+    this.#children.clear();
     // Awaited, so the replacement does not spawn while the old process is still in SIGTERM → grace
     // with its data directory and locks held. A close that throws is not a reason to refuse the new one.
     try {
@@ -1108,14 +1830,58 @@ export class AgentSession {
    */
   #gate(): ClientGate {
     return {
+      // **A read outside the working folder is a question, never a default** (ADR 0013, guardrail 3).
+      // Always asked: not after Auto, not after a host's rule, not from a stored grant. Null is the
+      // refusal the agent always got; so are no surface to ask, a refusal, a cancel and a failed read.
+      readTextFile: async (request) => {
+        // A subagent's read is the parent chat's question, filed under the parent.
+        const sessionId = this.#requester(request.sessionId).owner ?? request.sessionId;
+        const found = outsideCandidate(request.path, this.#session?.cwd ?? this.#pending?.cwd ?? null);
+        if (found === null) return null;
+        const asked = outsideReadRequest(sessionId, found.file);
+        const record = (decision: PermissionDecision, how?: 'chat'): void =>
+          this.#record(sessionId, [permissionDecisionEntry(asked, sessionId, this.#now(), decision, how)]);
+        if (this.#outsideDirs.get(sessionId)?.has(found.dir)) {
+          record({ type: 'allowed', optionId: OUTSIDE_ALLOW_ALWAYS }, 'chat');
+          return readTextSlice(found.file, request);
+        }
+        if (!this.#events.onPermission) {
+          this.#askedPermissions = true;
+          record({ type: 'not-answered', reason: 'dismissed' });
+          return null;
+        }
+        const decision = await this.#ask(asked);
+        record(
+          decision,
+          decision.type === 'allowed' && decision.optionId === OUTSIDE_ALLOW_ALWAYS ? 'chat' : undefined,
+        );
+        if (decision.type !== 'allowed') return null;
+        if (decision.optionId === OUTSIDE_ALLOW_ALWAYS) {
+          const dirs = this.#outsideDirs.get(sessionId) ?? new Set<string>();
+          dirs.add(found.dir);
+          this.#outsideDirs.set(sessionId, dirs);
+        }
+        return readTextSlice(found.file, request);
+      },
       permission: async (request: RequestPermissionRequest) => {
-        const sessionId = this.#turnSession;
+        // **Whose question it is, from the request's own session id** (ADR 0016). A session this
+        // controller holds asks in its chat; a known subagent's child session asks in its parent's chat,
+        // labelled with the subagent's name; a session it cannot place asks here too, labelled "from
+        // another session". **Only the chat's own sessions may be answered by Auto or a stored grant**:
+        // the person chose those for this conversation's turns, not for work they cannot see.
+        const from = this.#requester(request.sessionId);
+        const sessionId = from.owner;
+        const subagent = from.subagent;
+        const elsewhere = subagent !== undefined || from.foreign === true;
+        const label = from.foreign ? `another session ${String(request.sessionId)}` : subagent;
         // **The gate's return value is an option id or `null`, not a decision.** `PermissionGate` is
         // typed that way and the typing is the guardrail: a gate cannot answer "yes", only "this id
         // the agent offered" or "nothing", and `answerFor` is where that becomes the protocol object.
-        const answer = (decision: PermissionDecision): string | null => {
-          if (sessionId) {
-            this.#record(sessionId, [permissionDecisionEntry(request, sessionId, this.#now(), decision)]);
+        const answer = (decision: PermissionDecision, how?: 'auto'): string | null => {
+          if (sessionId !== null) {
+            this.#record(sessionId, [
+              permissionDecisionEntry(request, sessionId, this.#now(), decision, how, label),
+            ]);
           }
           // `answerFor` is the one place the decision becomes a protocol object. The gate needs the id
           // and not the object, so it is read back out of the `selected` outcome — and a
@@ -1128,15 +1894,22 @@ export class AgentSession {
         // The same projection the desk will make of the same request — one pure function of one
         // message, so there is no second opinion to drift, and `host-tools.ts` decides over exactly
         // the options a dialog could have shown.
-        const view = permissionView(request);
+        const about: Pick<PermissionView, 'subagent' | 'foreign' | 'changeNotShown'> = {
+          ...(subagent !== undefined ? { subagent } : {}),
+          ...(from.foreign ? { foreign: true as const } : {}),
+          // No tool line in this chat shows a subagent's call, so the card says when nothing shows the change.
+          ...(elsewhere && lacksChange(request) ? { changeNotShown: true as const } : {}),
+        };
+        const view: PermissionView = { ...permissionView(request), ...about };
         const gate = toolGate({
           view,
           ref,
           sessionId: sessionId ?? undefined,
-          policy: this.#hostTools,
-          grants: this.#grants,
+          policy: this.#policy(),
+          // A grant is valid for the session that gave it and is never consulted for one from elsewhere.
+          grants: elsewhere ? undefined : this.#grants,
         });
-        // The host owns this one. lotse's dialog is not shown, `onPermission` is not called, and the
+        // The host owns this one. lotsman's dialog is not shown, `onPermission` is not called, and the
         // widest answer that can come back out is the agent's own `allow_once`.
         if (gate.type === 'host-confirm') {
           return answer(await this.#waitingForYou(() => this.#hostConfirm(view)));
@@ -1146,6 +1919,14 @@ export class AgentSession {
         if (gate.type === 'granted') {
           return answer({ type: 'allowed', optionId: gate.optionId });
         }
+        // **Auto answers only what `permission-mode.ts` lists, and only after the host's own rules above.**
+        // Never an `*_always`, never a reject; the answer is a transcript line like any other decision.
+        // A subagent's request is always put to the person: Auto was chosen for the chat's own turns,
+        // and a background subagent asks while nobody watches it.
+        if (this.#permissionMode === 'auto' && !elsewhere) {
+          const optionId = autoAllowOption({ ...view, options: [...gate.options] });
+          if (optionId !== null) return answer({ type: 'allowed', optionId }, 'auto');
+        }
         // No surface can ask: guardrail 2, unchanged. Recorded, because a refusal nobody can see is a
         // policy in the wrong place. `dismissed` rather than a reason of its own, because there was
         // never a dialog for anyone to dismiss — this is the same "nobody chose" as an Escape.
@@ -1153,15 +1934,17 @@ export class AgentSession {
           this.#askedPermissions = true;
           return answer({ type: 'not-answered', reason: 'dismissed' });
         }
-        const decision = await this.#ask(request, gate.options);
+        const decision = await this.#ask(request, gate.options, about);
         if (decision.type !== 'allowed') return answer(decision);
         // **Under `'session'` scope an "always" leaves here as a "once".** `sessionAnswer` swaps the
-        // id, lotse remembers the always itself, and the agent is told about this call only — so the
+        // id, lotsman remembers the always itself, and the agent is told about this call only — so the
         // promise ends with the session and with this process, because the memory does.
-        const chosen = sessionAnswer(view, decision.optionId, this.#hostTools?.alwaysAllow);
+        const chosen = sessionAnswer(view, decision.optionId, this.#policy()?.alwaysAllow);
         // No turn session means no key to remember it under, which is the fail-closed reading: the
-        // narrower id still goes out and the next call asks again.
-        if (chosen.remember && sessionId) this.#grants.allow(sessionId, ref);
+        // narrower id still goes out and the next call asks again. A request from elsewhere is keyed by
+        // its own session id, which no request of this chat's own sessions ever looks up.
+        const grantKey = elsewhere ? request.sessionId : sessionId;
+        if (chosen.remember && typeof grantKey === 'string') this.#grants.allow(grantKey, ref);
         return answer({ type: 'allowed', optionId: chosen.optionId });
       },
     };
@@ -1186,7 +1969,7 @@ export class AgentSession {
    *
    * **Every path that is not an explicit `true` is a decline**: no callback, a throw, a rejected
    * promise, anything that is not the boolean. A host that marked a tool as needing its own
-   * confirmation and cannot confirm it has not confirmed it, and lotse has no dialog to fall back on
+   * confirmation and cannot confirm it has not confirmed it, and lotsman has no dialog to fall back on
    * for such a tool by construction.
    */
   async #hostConfirm(view: PermissionView): Promise<PermissionDecision> {
@@ -1218,13 +2001,14 @@ export class AgentSession {
   async #ask(
     request: RequestPermissionRequest,
     narrowed?: readonly PermissionOption[],
+    from?: Pick<PermissionView, 'subagent' | 'foreign' | 'changeNotShown'>,
   ): Promise<PermissionDecision> {
     this.#askedPermissions = true;
-    return this.#waitingForYou(() => this.#desk.ask(request, narrowed));
+    return this.#waitingForYou(() => this.#desk.ask(request, narrowed, from));
   }
 
   /**
-   * The bracket around a wait for a person — lotse's dialog or the host's, because the window is
+   * The bracket around a wait for a person — lotsman's dialog or the host's, because the window is
    * waiting either way.
    *
    * Factored out of `#ask` when the host's own confirmation arrived: a host dialog that left the turn
@@ -1293,7 +2077,7 @@ export class AgentSession {
   }
 
   /**
-   * Ask the gate a fixture question and answer it, for `LOTSE_APP_PERMISSION`.
+   * Ask the gate a fixture question and answer it, for `LOTSMAN_APP_PERMISSION`.
    *
    * **It goes through `#ask` and `answerFor`, not around them** — same desk, same projection, same
    * decision logic — so a screenshot of the staged dialog is a screenshot of the gate's behaviour. It
@@ -1303,9 +2087,9 @@ export class AgentSession {
    * **The option ids are the schema's own kinds with fixture ids**, because the *kinds* are what the
    * projection reads and a fixture with invented kinds would exercise nothing. All four kinds are on
    * the wire here, which is the point: a dialog photographed with only two buttons would not show that
-   * lotse relays the `*_always` kinds, nor the three things that makes them safe — that they are added
+   * lotsman relays the `*_always` kinds, nor the three things that makes them safe — that they are added
    * in `orderOptions`' order (`reject_once` first, so libadwaita's own focus fallback is a decline),
-   * that only `allow_once` carries `SUGGESTED`, and that the labels are lotse's four short sentences
+   * that only `allow_once` carries `SUGGESTED`, and that the labels are lotsman's four short sentences
    * with the agent's own wording demoted to one caption line in the body.
    *
    * Resolves with the answer that was reached, so a caller can log it; nothing in the window waits on
@@ -1335,6 +2119,29 @@ export class AgentSession {
     return answerFor(await this.#ask(request));
   }
 
+  /** Whether a confirmation card can be shown: it is a transcript line, so it needs a filed session. */
+  get confirmationReady(): boolean {
+    return this.#persists && this.#session !== null;
+  }
+
+  /**
+   * Put a fixture confirmation through the real `confirm`, for `LOTSMAN_APP_CONFIRM`.
+   *
+   * Same rule as `stagePermissionRequest`: the card, the book and the answer are the real ones, so a
+   * screenshot shows the gate and not a picture of it. The caller passes the action, so its words come
+   * from the same code the real `/run` uses. The staged run only reports that it ran; it
+   * runs nothing else, and nothing runs without a yes.
+   */
+  stageConfirmation(action: ConfirmationAction): {
+    readonly id: string;
+    readonly done: Promise<ConfirmedRun<string>>;
+  } {
+    const done = this.confirm(action, () => 'ran');
+    // `confirmThen` proposes synchronously, so the card is already in the book here.
+    const pending = this.confirmations.pendingIn(WINDOW_SCOPE);
+    return { id: pending?.id ?? '', done };
+  }
+
   /**
    * Nobody chose, for a reason this controller knows. **Every fail-closed path is here**, so a new one
    * has nowhere else to go and cannot forget the answer.
@@ -1355,7 +2162,7 @@ export class AgentSession {
    *
    * **The history an agent replays on load is not recorded, and that is deliberate.** Replaying is what
    * `session/load` is for and it arrives as ordinary `session/update` notifications, but this runs
-   * *before* `runTurn` subscribes — and a conversation lotse already has on disk must not be written to
+   * *before* `runTurn` subscribes — and a conversation lotsman already has on disk must not be written to
    * disk a second time. `tests/unit/core/agent-session.test.ts` pins that with the fixture agent,
    * which replays.
    *
@@ -1371,13 +2178,17 @@ export class AgentSession {
     // agent answer to show. The old session's list is not lost, though: `#configBySession` still has it.
     this.#clearConfigRow();
     this.#emitConfig();
+    this.#forgetTasks(session.id);
+    this.#sessionCwd.set(session.id, session.cwd);
     const answer = await withAuthHint('attaching to the session', () =>
       handle.client.reattach(session.id, {
         cwd: session.cwd,
-        ...(this.#mcpServers ? { mcpServers: this.#mcpServers } : {}),
+        ...(this.#mcpServers ? { mcpServers: this.#activeMcp(session.id) } : {}),
       }),
     );
     this.#agentSession = session.id;
+    this.#mcpHeld.set(session.id, mcpServerNames(this.#activeMcp(session.id)));
+    this.#emitMcp();
     this.#takeConfigOptions(answer.configOptions, session.id);
   }
 
@@ -1420,6 +2231,14 @@ export class AgentSession {
    */
   #takeConfigOptions(options: SessionConfigOption[] | null | undefined, sessionId: SessionId | null): void {
     const list = Array.isArray(options) ? options : null;
+    // The agent's own answer is what a new chat shows next time. Written for the command that gave it.
+    if (list !== null && this.#handleCommand && this.#configCache) {
+      try {
+        this.#configCache.write(this.#handleCommand.id, list);
+      } catch (error) {
+        this.#events.onNotice?.(`the options cache could not be written: ${describe(error)}`);
+      }
+    }
     if (sessionId !== null && list !== null) {
       this.#configBySession.delete(sessionId);
       this.#configBySession.set(sessionId, list);
@@ -1446,7 +2265,7 @@ export class AgentSession {
    * Set one option through `session/set_config_option`, and redraw from the answer.
    *
    * **The one door, not two.** The agent can be asked through `session/set_mode` as well, and opencode
-   * keeps the two in step; lotse uses only the option door, because the `mode` option is the one the
+   * keeps the two in step; lotsman uses only the option door, because the `mode` option is the one the
    * row draws and a second path is a second way for the row and the agent to disagree.
    *
    * **Three refusals before anything is sent, and none of them is defensive.**
@@ -1474,7 +2293,75 @@ export class AgentSession {
     // whose loser is whichever answer arrives last, and the person would see a value they did not pick.
     if (view.busy) return;
     if (!isConfigChange(view, controlId, value)) return;
-    const request = configRequest(this.#configControl(controlId), value);
+    if (this.#choosingBeforeStart()) {
+      const control = findControl(projectConfigOptions(this.#cachedForNewChat()), controlId);
+      if (!control || configRequest(control, value) === null) return;
+      this.#pendingChoices.set(controlId, value);
+      this.#emitConfig();
+      return;
+    }
+    await this.#sendConfig(controlId, configRequest(this.#configControl(controlId), value));
+  }
+
+  /** Flip a boolean option (a switch). Same refusals and same single door as `setConfigOption`. */
+  async setConfigSwitch(controlId: string, on: boolean): Promise<void> {
+    const view = this.configRow;
+    if (view.busy) return;
+    if (!isSwitchChange(view, controlId, on)) return;
+    if (this.#choosingBeforeStart()) {
+      this.#pendingChoices.set(controlId, on);
+      this.#emitConfig();
+      return;
+    }
+    await this.#sendConfig(controlId, configSwitchRequest(this.#configControl(controlId), on));
+  }
+
+  get permissionMode(): PermissionMode {
+    return this.#permissionMode;
+  }
+
+  /**
+   * Choose how this chat answers permission questions. Kept for this chat in memory, and as the default
+   * the next new chat starts with — the host persists that default, never the session record.
+   */
+  setPermissionMode(mode: PermissionMode): void {
+    if (mode === this.#permissionMode) return;
+    this.#permissionMode = mode;
+    this.#defaultPermissionMode = mode;
+    if (this.#session) this.#modeBySession.set(this.#session.id, mode);
+    this.#events.onPermissionMode?.(mode, true);
+  }
+
+  /** The host's rules, plus lotsman remembering an "always" itself where the surface says "in this chat". */
+  #policy(): HostToolPolicy | undefined {
+    if (!this.#inlinePermissions || this.#hostTools?.alwaysAllow !== undefined) return this.#hostTools;
+    return { ...this.#hostTools, alwaysAllow: 'session' };
+  }
+
+  /** True while the row on screen is a new chat's cached one: there is no agent to ask yet. */
+  #choosingBeforeStart(): boolean {
+    return this.#pending !== null && this.#configOptions === null && this.#cachedForNewChat() !== null;
+  }
+
+  /** Send what the person picked before the agent existed, as far as the agent still offers it. */
+  async #applyChoices(
+    fresh: SessionConfigOption[] | null | undefined,
+    choices: ReadonlyMap<string, string | boolean>,
+    sessionId: SessionId,
+  ): Promise<void> {
+    if (!Array.isArray(fresh) || choices.size === 0 || this.#agentSession !== sessionId) return;
+    for (const { id, value } of choicesToApply(fresh, choices)) {
+      // Past `setConfigOption`: that one reads "no session yet" off `#pending`, which may by now be a
+      // different new chat. The agent that answered is the one these go to.
+      const control = this.#configControl(id);
+      await this.#sendConfig(
+        id,
+        typeof value === 'boolean' ? configSwitchRequest(control, value) : configRequest(control, value),
+      );
+    }
+  }
+
+  async #sendConfig(controlId: string, request: ReturnType<typeof configRequest>): Promise<void> {
     const handle = this.#handle;
     const sessionId = this.#agentSession;
     if (request === null || !handle || sessionId === null) return;
@@ -1554,20 +2441,20 @@ export class AgentSession {
   }
 
   /**
-   * `LOTSE_APP_CONFIG`: set one option the way a person picking it would, once the agent is bound.
+   * `LOTSMAN_APP_CONFIG`: set one option the way a person picking it would, once the agent is bound.
    *
    * **Through `setConfigOption`, not around it.** The hook exists because the devtools plane cannot
    * operate a dropdown (see `hooks.ts`), so the screenshot has to be of the real path or it proves
    * nothing — same argument as `stagePermissionRequest` and the same gate it goes through.
    *
    * **It sends the prompt first if no turn has run, because there is no agent before one.** The
-   * process starts on the first prompt (plan §6), so `LOTSE_APP_CONFIG` alone would have no agent to ask.
-   * `LOTSE_APP_PROMPT` supplies the prompt, so the hook adds no text of its own.
+   * process starts on the first prompt (plan §6), so `LOTSMAN_APP_CONFIG` alone would have no agent to ask.
+   * `LOTSMAN_APP_PROMPT` supplies the prompt, so the hook adds no text of its own.
    */
   async stageConfigOption(controlId: string, value: string, prompt?: string): Promise<void> {
     if (this.#agentSession === null) {
       if (!this.#session && !this.#pending) {
-        this.#events.onNotice?.('LOTSE_APP_CONFIG: no session is open, so there is no option to set');
+        this.#events.onNotice?.('LOTSMAN_APP_CONFIG: no session is open, so there is no option to set');
         return;
       }
       await this.prompt(prompt ?? 'Answer with one short sentence.');
@@ -1644,7 +2531,7 @@ export class AgentSession {
    * **Everything the `gone` path does is deliberately not done here**, and the list is the design:
    *
    * - **Not `gone`.** The agent handshook, loaded the session and answered; it is a *model* that will
-   *   not answer — or, for `'denied'`, one lotse would not ask. `agentStatus` reads all three kinds as
+   *   not answer — or, for `'denied'`, one lotsman would not ask. `agentStatus` reads all three kinds as
    *   still attached, which is what keeps Send working for the retry this dialog asks for.
    * - **The config row stays, and so does its per-session cache.** `gone` clears both, and rightly:
    *   live dropdowns over a dead process are controls pointing at nothing. Here the process is alive,
@@ -1685,6 +2572,44 @@ export class AgentSession {
     this.#events.onConfig?.(this.configRow);
   }
 
+  /**
+   * An agent announced its commands for `sessionId`. Remembered for the agent too, under the command it
+   * was started from, so the next opened conversation on it can offer them before it starts.
+   */
+  #takeCommands(sessionId: SessionId, raw: unknown): void {
+    const commands = slashCommandsOf(raw);
+    this.#commandsBySession.delete(sessionId);
+    this.#commandsBySession.set(sessionId, commands);
+    for (const oldest of this.#commandsBySession.keys()) {
+      if (this.#commandsBySession.size <= CONFIG_MEMORY_LIMIT) break;
+      if (oldest === sessionId) continue;
+      this.#commandsBySession.delete(oldest);
+    }
+    this.#rememberCommands(sessionId);
+    this.#emitCommands();
+  }
+
+  /**
+   * File a session's list in the window's memory under its agent **and folder**: a list carries the
+   * project's own skills, so another project's conversation must not be offered them. A session whose
+   * folder is not known yet (a new one whose `session/new` answer is still being taken) is filed by
+   * the caller that learns it.
+   */
+  #rememberCommands(sessionId: SessionId): void {
+    const commands = this.#commandsBySession.get(sessionId);
+    const cwd = this.#session?.id === sessionId ? this.#session.cwd : this.#sessionCwd.get(sessionId);
+    if (commands === undefined || commands.length === 0 || cwd === undefined) return;
+    this.#commandMemory.remember(this.#handleCommand?.id ?? this.#command.id, cwd, commands);
+  }
+
+  /** The commands for the chat on screen, when they differ from what the surface was last told. */
+  #emitCommands(): void {
+    const commands = this.commands;
+    if (commands === this.#shownCommands) return;
+    this.#shownCommands = commands;
+    this.#events.onCommands?.(commands);
+  }
+
   #after(ms: number): Promise<void> {
     return new Promise((resolve) => {
       const timer = setTimeout(resolve, ms);
@@ -1693,6 +2618,23 @@ export class AgentSession {
       (timer as { unref?: () => void }).unref?.();
     });
   }
+}
+
+/** Wishes by value id, then the row's picks by control id on top: what goes to the agent once it answers. */
+function mergedChoices(
+  options: readonly SessionConfigOption[] | null,
+  wanted: WantedOptions,
+  picks: ReadonlyMap<string, string | boolean>,
+): Map<string, string | boolean> {
+  const out = new Map<string, string | boolean>(specChoices(options, wanted));
+  for (const [id, value] of picks) out.set(id, value);
+  return out;
+}
+
+/** The row's caption for wishes the agent did not offer. Its own value is in use, and the row shows it. */
+function unofferedSentence(unoffered: readonly UnofferedWish[]): string {
+  const names = unoffered.map((wish) => wish.value).join(', ');
+  return fmt(_('The agent does not offer {values}; its own choice is in use.'), { values: names });
 }
 
 function describe(error: unknown): string {

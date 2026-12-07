@@ -16,7 +16,7 @@
  *   silence.
  * - **Nothing is remembered here either.** A second identical request asks again, whatever the first
  *   answer was: this file holds no policy between calls. An `allow_always` answer is therefore a
- *   promise the *agent* keeps — it is the agent that decides not to ask again — and lotse asking a
+ *   promise the *agent* keeps — it is the agent that decides not to ask again — and lotsman asking a
  *   second time is the fail-closed direction, never the dangerous one.
  * - **`y` picks the narrowest allow on offer, and the prompt says so.** Both `allow_once` and
  *   `allow_always` are choices the agent offered, so neither is filtered; but a single `y` typed into a
@@ -30,10 +30,17 @@
  *   option is.
  */
 
-import type { PermissionGate } from '@lotse/acp/gate';
-import type { ContentBlock, PermissionOption, RequestPermissionRequest } from '@lotse/acp/types';
+import type { PermissionGate } from '@lotsman/acp/gate';
+import type { ContentBlock, PermissionOption, RequestPermissionRequest } from '@lotsman/acp/types';
 
-import { agentNames, initialFocusResponseId, optionLabel, usableOptions } from './permission.ts';
+import {
+  agentNames,
+  changesText,
+  initialFocusResponseId,
+  optionLabel,
+  permissionView,
+  usableOptions,
+} from './permission.ts';
 
 /** The terminal's line source. Injected so a test can drive the gate without a process. */
 export interface Terminal {
@@ -47,7 +54,7 @@ export interface Terminal {
 
 export interface TerminalGateOptions {
   terminal: Terminal;
-  /** Called with one line per decision. `lotse start` writes these to the session transcript. */
+  /** Called with one line per decision. `lotsman start` writes these to the session transcript. */
   onDecision?: (optionId: string | null) => void;
 }
 
@@ -64,7 +71,7 @@ export function terminalGate(options: TerminalGateOptions): PermissionGate {
     const declined = initialFocusResponseId(offered);
 
     if (!terminal.interactive) {
-      // Piped or redirected: the gate cannot ask, so it denies. `lotse start` is documented as
+      // Piped or redirected: the gate cannot ask, so it denies. `lotsman start` is documented as
       // needing a terminal for anything beyond one prompt turn without tool calls. **The narrowest
       // decline, same as the interactive path** — a pipe is not a reason to answer more broadly.
       onDecision?.(declined);
@@ -76,7 +83,7 @@ export function terminalGate(options: TerminalGateOptions): PermissionGate {
     if (allowing.length === 0) {
       // Nothing to allow. There is no decision to collect, so there is no way to say yes — and the
       // answer is the decline the agent offered, not `null`, so the agent learns *which* of its own
-      // options lotse picked. `null` is the last resort, for an agent that offered nothing rejecting.
+      // options lotsman picked. `null` is the last resort, for an agent that offered nothing rejecting.
       terminal.write('  the agent offers no allowing option — declined\n');
       onDecision?.(declined);
       return declined;
@@ -122,8 +129,15 @@ export function describe(request: RequestPermissionRequest): string {
   const lines = [`  tool: ${call.title}${call.kind ? ` (${call.kind})` : ''}`];
   if (where?.path) lines.push(`  file: ${where.path}${where.line ? `:${where.line}` : ''}`);
   if (call.rawInput !== undefined) lines.push(`  input: ${truncate(JSON.stringify(call.rawInput))}`);
+  // The change the raw input does not show (an AIR request's, ADR 0016): the same projection the dialog
+  // makes, so the terminal never shows less than the window.
+  const changes = changesText(permissionView(request), TERMINAL_CHANGE_LINES);
+  if (changes !== null) lines.push(changes.replace(/^/gm, '  '));
   return `${lines.join('\n')}\n`;
 }
+
+/** How many lines of a change a terminal prompt prints. */
+const TERMINAL_CHANGE_LINES = 40;
 
 function truncate(text: string | undefined, limit = 300): string {
   if (!text) return '';

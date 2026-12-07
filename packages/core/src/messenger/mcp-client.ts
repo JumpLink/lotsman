@@ -8,7 +8,7 @@
  * spawns through `cross-spawn`, which knows nothing of the Flatpak sandbox: a curlew on the host is
  * reached through `flatpak-spawn --host` (`toHostCommand`), and that rewrite lives in `StdioChannel`
  * together with the process-group kill and the stdout/stderr end gate. So the SDK supplies the
- * protocol (`Client`) and lotse supplies the pipe, through the SDK's `Transport` seam.
+ * protocol (`Client`) and lotsman supplies the pipe, through the SDK's `Transport` seam.
  *
  * MCP's stdio framing is one JSON message per line, the same as ACP's, which is why `StdioChannel`
  * carries it unchanged.
@@ -18,7 +18,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { JSONRPCMessageSchema, type JSONRPCMessage } from '@modelcontextprotocol/sdk/types.js';
 
-import type { RawChannel } from '@lotse/acp/transport';
+import type { RawChannel } from '@lotsman/acp/transport';
 
 import { StdioChannel, type AgentCommand } from '../agents/stdio.ts';
 
@@ -28,6 +28,12 @@ export interface McpCallOptions {
   readonly signal?: AbortSignal;
 }
 
+/** One tool of `tools/list`: its name and the property names of its input schema. */
+export interface McpToolInfo {
+  readonly name: string;
+  readonly inputs: readonly string[];
+}
+
 /** The part of an MCP server the messenger needs: call a tool, and know when the server is gone. */
 export interface McpTools {
   /**
@@ -35,8 +41,8 @@ export interface McpTools {
    * block parsed as JSON, else that text. A tool error (`isError`) throws `McpToolError`.
    */
   call(tool: string, args: Readonly<Record<string, unknown>>, options?: McpCallOptions): Promise<unknown>;
-  /** The tools the server lists — used to say "this server has no send_message" instead of failing later. */
-  listTools(): Promise<readonly string[]>;
+  /** The tools the server lists, with the names of their inputs — what `negotiateContract` reads. */
+  describeTools(): Promise<readonly McpToolInfo[]>;
   /** Settles when the connection ends, for whatever reason. Never rejects. */
   readonly closed: Promise<void>;
   close(): Promise<void>;
@@ -137,7 +143,7 @@ export async function connectMcp(command: AgentCommand, options: ConnectOptions 
     ...(options.onStderr ? { onStderr: options.onStderr } : {}),
   });
   const transport = new ChannelTransport(channel);
-  const client = new Client({ name: 'lotse', version: '0.3.0' });
+  const client = new Client({ name: 'lotsman', version: '0.3.0' });
   let markClosed: () => void = () => {};
   const closed = new Promise<void>((resolve) => {
     markClosed = resolve;
@@ -166,9 +172,12 @@ export async function connectMcp(command: AgentCommand, options: ConnectOptions 
       })) as ToolResult;
       return resultValue(tool, result);
     },
-    async listTools() {
+    async describeTools() {
       const listed = await client.listTools();
-      return listed.tools.map((tool) => tool.name);
+      return listed.tools.map((tool) => ({
+        name: tool.name,
+        inputs: Object.keys(tool.inputSchema?.properties ?? {}),
+      }));
     },
     async close() {
       await client.close().catch(() => {});

@@ -1,6 +1,6 @@
 # Toolchain traps
 
-The incidents behind the toolchain rules in [AGENTS.md](../AGENTS.md#conventions). The rules stay
+The incidents behind the toolchain rules in [conventions.md](conventions.md). The rules stay
 there; the measurements that produced them live here, so a rule is never "simplified" back into
 the bug.
 
@@ -69,7 +69,7 @@ imports them.
 ## Why `@gjsify/napi` is not pinned
 
 All `@gjsify/*` packages are pinned to the same exact version. One is absent: `@gjsify/napi`,
-which nothing in lotse imports — its rewrite only fires for a compiled `.node` addon inside a
+which nothing in lotsman imports — its rewrite only fires for a compiled `.node` addon inside a
 bundle, and every addon in this tree is build-time tooling that runs under Node. It was also
 unpublishable through 0.53.0 (`packages/napi/**` is not a workspace member — its release leg builds
 a meson prebuild per platform first, and the 0.53.0 tarball never landed); 0.54.0 publishes it

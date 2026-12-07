@@ -1,24 +1,24 @@
 /**
- * What a person chose, kept between runs: which agent to start, and how `lotse serve` puts a question
+ * What a person chose, kept between runs: which agent to start, and how `lotsman listen` puts a question
  * on the desktop (`channel.desktop.mode`).
  *
  * **No secret can live here, by construction.** `parseSettings` is an allowlist — `version`, `agent`
  * (an `id` and a `source`) and `channel.desktop.mode` — so a `token`, `apiKey` or `password` is rejected as an
- * unknown field (and named as secret-looking, so the message says why). lotse stores no credential
+ * unknown field (and named as secret-looking, so the message says why). lotsman stores no credential
  * (AGENTS.md § Privacy); a setting is a preference, and the file is `derived`: choosing again
  * recreates it.
  *
  * **A bad file never stops startup.** `readSettings` returns the defaults plus a `problem` the caller
  * reports; only a write that fails throws, because that one is a person's explicit action.
  *
- * **A file lotse could not read is never destroyed by a save.** `readSettings` also says what kind of
+ * **A file lotsman could not read is never destroyed by a save.** `readSettings` also says what kind of
  * problem it was, and `saveDecision` turns that into one of three answers: write, move the old file to
- * `settings.json.bak` first, or refuse (a newer lotse wrote it, or it could not be read at all — in both
- * cases lotse does not know what is in it). `saveSettings` is the one writer that applies it.
+ * `settings.json.bak` first, or refuse (a newer lotsman wrote it, or it could not be read at all — in both
+ * cases lotsman does not know what is in it). `saveSettings` is the one writer that applies it.
  *
  * `AgentChoice` names a launcher id *and* a source, so "the bundled opencode" and "my opencode" are two
  * different choices: they keep separate logins and histories (`core/agents/isolation.ts`). The choice
- * itself, and `describeChoice`, are in `@lotse/core` with the resolution that reads them; this file is
+ * itself, and `describeChoice`, are in `@lotsman/core` with the resolution that reads them; this file is
  * only the file it is kept in.
  */
 
@@ -28,19 +28,28 @@ import {
   CHANNEL_NAMES,
   MESSENGER_DEFAULTS,
   REQUEST_DEFAULTS,
+  MIN_CONTEXT_LIMIT,
+  parseContextLimit,
+  parseNewSessionMemory,
+  parsePermissionMode,
+  isSpeechProvider,
+  LOCAL_SPEECH,
   type AgentChoice,
+  type SpeechProviderSettings,
   type ChannelName,
   type MessengerSettings,
+  type NewSessionMemory,
+  type PermissionMode,
   type RequestEnvVariable,
   type RequestMcpServer,
   type RequestSettings,
-} from '@lotse/core';
+} from '@lotsman/core';
 
 import { writePrivateFile } from './private-file.ts';
 
 /**
  * How the desktop channel asks: `notification` (a notification whose buttons answer or open the dialog)
- * or `dialog` (the answer window opens as soon as a question arrives). `serve` reads it per question, so
+ * or `dialog` (the answer window opens as soon as a question arrives). `listen` reads it per question, so
  * a change needs no restart.
  */
 export type DesktopMode = 'notification' | 'dialog';
@@ -51,7 +60,7 @@ export const DEFAULT_DESKTOP_MODE: DesktopMode = 'notification';
 
 export interface ChannelSettings {
   readonly desktop: { readonly mode: DesktopMode };
-  /** Which channels `serve` asks on. Absent: the desktop only. Read at start, so a change needs a restart. */
+  /** Which channels `listen` asks on. Absent: the desktop only. Read at start, so a change needs a restart. */
   readonly active?: readonly ChannelName[];
   /** The messenger's MCP server, account and peer. Absent: its defaults (curlew) with no account. */
   readonly messenger?: MessengerSettings;
@@ -64,6 +73,33 @@ export interface Settings {
   readonly agent: AgentChoice | null;
   /** Absent: every channel on its default. */
   readonly channel?: ChannelSettings;
+  /** Whether sessions get Lotsman's own tool server (`lotsman mcp`, ADR 0011). Absent: on. */
+  readonly ownMcp?: boolean;
+  /** The folder the last new chat was started in; a preference, not a secret. Absent: the usual resolution. */
+  readonly lastCwd?: string;
+  /** How a new chat answers permission questions: the last choice, never a per-session grant. Absent: `manual`. */
+  readonly permissionMode?: PermissionMode;
+  /** Whether the agent's answers are read aloud (ADR 0010 stage 1). Absent: off. */
+  readonly readAloud?: boolean;
+  /** Silence in a conversation (agent idle, nothing queued) before it ends; 0 = never. Absent: 30. */
+  readonly conversationIdleSeconds?: number;
+  /** Trailing silence that ends one spoken turn, in ms; below 1200 is raised to 1200. Absent: 1200. */
+  readonly conversationEndOfTurnMs?: number;
+  /**
+   * The context limit per agent id, in tokens (ADR 0020): where the agent compacts on its own. Read
+   * whenever an agent process starts. Absent, or an agent not named: the agent's default.
+   */
+  readonly contextLimits?: Readonly<Record<string, number>>;
+  /**
+   * Which engine reads answers aloud (ADR 0022): a server instead of the local voice. Absent: the local
+   * voice. The API key a hosted provider needs is in the keyring, never here.
+   */
+  readonly speech?: SpeechProviderSettings;
+  /**
+   * What New chat starts on (ADR 0021 stage 1): the agent used last and, per agent, the model and
+   * effort picked. A preference like `lastCwd`, never a grant. Absent: the default agent, its defaults.
+   */
+  readonly newChat?: NewSessionMemory;
 }
 
 export const SETTINGS_VERSION = 1;
@@ -71,7 +107,7 @@ export const SETTINGS_VERSION = 1;
 export const DEFAULT_SETTINGS: Settings = { version: SETTINGS_VERSION, agent: null };
 
 /**
- * What was wrong with a settings file. `newer-version`: a higher `version` number, so a newer lotse wrote
+ * What was wrong with a settings file. `newer-version`: a higher `version` number, so a newer lotsman wrote
  * it. `unreadable`: the file exists and could not be read. `invalid`: anything else — bad JSON, an unknown
  * or secret-looking key, a malformed choice, a version that is not a number above this one.
  */
@@ -110,25 +146,79 @@ export function parseSettings(raw: string): ParsedSettings {
     };
   }
   if (!isRecord(value)) return { problem: 'not a settings object', kind: 'invalid' };
-  // A newer lotse may also have added keys, so the kind is decided by the version alone; the message
+  // A newer lotsman may also have added keys, so the kind is decided by the version alone; the message
   // still names whichever problem comes first.
   const version = value['version'];
   const kind: SettingsProblemKind =
     typeof version === 'number' && version > SETTINGS_VERSION ? 'newer-version' : 'invalid';
   for (const key of Object.keys(value)) {
-    if (key !== 'version' && key !== 'agent' && key !== 'channel')
+    if (
+      key !== 'version' &&
+      key !== 'agent' &&
+      key !== 'channel' &&
+      key !== 'ownMcp' &&
+      key !== 'lastCwd' &&
+      key !== 'permissionMode' &&
+      key !== 'readAloud' &&
+      key !== 'conversationIdleSeconds' &&
+      key !== 'conversationEndOfTurnMs' &&
+      key !== 'contextLimits' &&
+      key !== 'speech' &&
+      key !== 'newChat'
+    )
       return { problem: unknownField('', key), kind };
   }
   if (version !== SETTINGS_VERSION) {
     return {
-      problem: `settings version ${JSON.stringify(version)} is not known (this lotse reads version ${SETTINGS_VERSION})`,
+      problem: `settings version ${JSON.stringify(version)} is not known (this lotsman reads version ${SETTINGS_VERSION})`,
       kind,
     };
   }
   const channel = parseChannel(value['channel']);
   if (typeof channel === 'string') return { problem: channel, kind };
+  const ownMcp = value['ownMcp'];
+  if (ownMcp !== undefined && typeof ownMcp !== 'boolean')
+    return { problem: '"ownMcp" must be true or false', kind };
+  const lastCwd = value['lastCwd'];
+  if (lastCwd !== undefined && (typeof lastCwd !== 'string' || !lastCwd.startsWith('/')))
+    return { problem: '"lastCwd" must be an absolute path', kind };
+  const readAloud = value['readAloud'];
+  if (readAloud !== undefined && typeof readAloud !== 'boolean')
+    return { problem: '"readAloud" must be true or false', kind };
+  const idle = value['conversationIdleSeconds'];
+  if (idle !== undefined && (typeof idle !== 'number' || !Number.isFinite(idle) || idle < 0))
+    return { problem: '"conversationIdleSeconds" must be a number of seconds, 0 or more', kind };
+  const endOfTurn = value['conversationEndOfTurnMs'];
+  if (
+    endOfTurn !== undefined &&
+    (typeof endOfTurn !== 'number' || !Number.isFinite(endOfTurn) || endOfTurn < 0)
+  )
+    return { problem: '"conversationEndOfTurnMs" must be a number of milliseconds', kind };
+  const contextLimits = parseContextLimits(value['contextLimits']);
+  if (typeof contextLimits === 'string') return { problem: contextLimits, kind };
+  const speech = parseSpeech(value['speech']);
+  if (typeof speech === 'string') return { problem: speech, kind };
+  const newChat = parseNewSessionMemory(value['newChat']);
+  if (typeof newChat === 'string') return { problem: newChat, kind };
+  const rawMode = value['permissionMode'];
+  const permissionMode = parsePermissionMode(rawMode);
+  if (rawMode !== undefined && permissionMode === null)
+    return { problem: '"permissionMode" must be "manual" or "auto"', kind };
   const withChannel = (agent: AgentChoice | null): ParsedSettings => ({
-    settings: { version: SETTINGS_VERSION, agent, ...(channel ? { channel } : {}) },
+    settings: {
+      version: SETTINGS_VERSION,
+      agent,
+      ...(channel ? { channel } : {}),
+      ...(ownMcp !== undefined ? { ownMcp } : {}),
+      ...(typeof lastCwd === 'string' ? { lastCwd } : {}),
+      ...(permissionMode ? { permissionMode } : {}),
+      ...(readAloud !== undefined ? { readAloud } : {}),
+      ...(idle !== undefined ? { conversationIdleSeconds: idle } : {}),
+      ...(endOfTurn !== undefined ? { conversationEndOfTurnMs: endOfTurn } : {}),
+      ...(contextLimits ? { contextLimits } : {}),
+      ...(speech ? { speech } : {}),
+      ...(newChat.agent || newChat.byAgent ? { newChat } : {}),
+    },
   });
   const agent = value['agent'];
   if (agent === undefined || agent === null) return withChannel(null);
@@ -140,7 +230,7 @@ export function parseSettings(raw: string): ParsedSettings {
   }
   const { id, source } = agent;
   if (typeof id !== 'string' || !ID_PATTERN.test(id)) {
-    return { problem: '"agent.id" must be a launcher id such as "opencode"', kind };
+    return { problem: '"agent.id" must be a launcher id such as "opencode" or "claude"', kind };
   }
   if (source !== 'host' && source !== 'bundled') {
     return { problem: '"agent.source" must be "host" or "bundled"', kind };
@@ -148,7 +238,56 @@ export function parseSettings(raw: string): ParsedSettings {
   return withChannel({ id, source });
 }
 
-const MESSENGER_KEYS = ['command', 'args', 'account', 'peer', 'sendTool', 'waitTool', 'requests'] as const;
+/** `contextLimits`: launcher ids to a limit each lotsman accepts (`parseContextLimit`). */
+function parseContextLimits(value: unknown): Readonly<Record<string, number>> | null | string {
+  if (value === undefined || value === null) return null;
+  if (!isRecord(value)) return '"contextLimits" must be an object of agent ids to token counts';
+  const limits: Record<string, number> = {};
+  for (const [id, raw] of Object.entries(value)) {
+    if (!ID_PATTERN.test(id)) return `"contextLimits" key "${id}" is not a launcher id`;
+    const tokens = parseContextLimit(raw);
+    if (tokens === undefined || tokens === null)
+      return `"contextLimits.${id}" must be a whole number of tokens, at least ${MIN_CONTEXT_LIMIT}`;
+    limits[id] = tokens;
+  }
+  return Object.keys(limits).length > 0 ? limits : null;
+}
+
+/** `speech`: a provider and its plain-text fields. A key field is unknown, so it is refused as secret-looking. */
+function parseSpeech(value: unknown): SpeechProviderSettings | null | string {
+  if (value === undefined || value === null) return null;
+  if (!isRecord(value)) return '"speech" must be an object with a provider';
+  for (const key of Object.keys(value)) {
+    if (key !== 'provider' && key !== 'url' && key !== 'voice' && key !== 'model')
+      return unknownField('speech.', key);
+  }
+  const { provider, url, voice, model } = value;
+  if (!isSpeechProvider(provider)) return '"speech.provider" must be "local", "pocket" or "mistral"';
+  for (const [name, field] of [
+    ['url', url],
+    ['voice', voice],
+    ['model', model],
+  ] as const) {
+    if (field !== undefined && typeof field !== 'string') return `"speech.${name}" must be text`;
+  }
+  return {
+    provider,
+    ...(typeof url === 'string' && url !== '' ? { url } : {}),
+    ...(typeof voice === 'string' && voice !== '' ? { voice } : {}),
+    ...(typeof model === 'string' && model !== '' ? { model } : {}),
+  };
+}
+
+const MESSENGER_KEYS = [
+  'command',
+  'args',
+  'account',
+  'peer',
+  'sendTool',
+  'waitTool',
+  'capabilitiesTool',
+  'requests',
+] as const;
 
 const REQUEST_KEYS = [
   'enabled',
@@ -183,7 +322,7 @@ function parseRequestServer(value: unknown, index: number): RequestMcpServer | s
   return { name, command, args: args as string[], ...(env.length > 0 ? { env } : {}) };
 }
 
-/** `env` as tasks.json declares it, a list of `{name, value}`; a secret-looking name is refused. */
+/** `env` as ACP declares it, a list of `{name, value}`; a secret-looking name is refused. */
 function parseEnv(value: unknown, path: string): RequestEnvVariable[] | string {
   if (value === undefined) return [];
   if (!Array.isArray(value)) return `"${path}" must be a list of {name, value}`;
@@ -279,6 +418,10 @@ function parseMessenger(value: unknown): MessengerSettings | string {
     if (field === null) return `"channel.messenger.${key}" must be a string`;
     out[key] = field;
   }
+  const capabilitiesTool = value['capabilitiesTool'];
+  if (capabilitiesTool !== undefined && typeof capabilitiesTool !== 'string') {
+    return '"channel.messenger.capabilitiesTool" must be a string';
+  }
   const args = value['args'] === undefined ? MESSENGER_DEFAULTS.args : value['args'];
   if (!Array.isArray(args) || !args.every((arg) => typeof arg === 'string')) {
     return '"channel.messenger.args" must be a list of strings';
@@ -286,6 +429,7 @@ function parseMessenger(value: unknown): MessengerSettings | string {
   return {
     ...(out as unknown as MessengerSettings),
     args: args as string[],
+    ...(typeof capabilitiesTool === 'string' && capabilitiesTool.trim() !== '' ? { capabilitiesTool } : {}),
     ...(requests ? { requests } : {}),
   };
 }
@@ -353,11 +497,57 @@ export function withAgent(settings: Settings, agent: AgentChoice | null): Settin
   return { ...settings, agent };
 }
 
+export function withPermissionMode(settings: Settings, permissionMode: PermissionMode): Settings {
+  return { ...settings, permissionMode };
+}
+
+export function withReadAloud(settings: Settings, readAloud: boolean): Settings {
+  return { ...settings, readAloud };
+}
+
+/** `settings` with one agent's context limit set, or removed by `null` (the agent's default again). */
+export function withContextLimitSetting(
+  settings: Settings,
+  agentId: string,
+  tokens: number | null,
+): Settings {
+  const { [agentId]: _old, ...rest } = settings.contextLimits ?? {};
+  const contextLimits = tokens === null ? rest : { ...rest, [agentId]: tokens };
+  const { contextLimits: _dropped, ...others } = settings;
+  return Object.keys(contextLimits).length > 0 ? { ...others, contextLimits } : others;
+}
+
+/** The context limit saved for an agent, `null` for its default. */
+export function contextLimitSetting(settings: Settings, agentId: string): number | null {
+  return settings.contextLimits?.[agentId] ?? null;
+}
+
+/** The speech provider setting; the local voice when none is saved. */
+export function speechSetting(settings: Settings): SpeechProviderSettings {
+  return settings.speech ?? LOCAL_SPEECH;
+}
+
+/** `settings` with a speech provider; the local voice with no other field removes the entry. */
+export function withSpeech(settings: Settings, speech: SpeechProviderSettings): Settings {
+  const { speech: _old, ...others } = settings;
+  const plain = speech.provider === 'local' && !speech.url && !speech.voice && !speech.model;
+  return plain ? others : { ...others, speech };
+}
+
+export function withNewChatMemory(settings: Settings, newChat: NewSessionMemory): Settings {
+  const { newChat: _old, ...rest } = settings;
+  return newChat.agent || newChat.byAgent ? { ...rest, newChat } : rest;
+}
+
+export function withLastCwd(settings: Settings, lastCwd: string): Settings {
+  return { ...settings, lastCwd };
+}
+
 export function withDesktopMode(settings: Settings, mode: DesktopMode): Settings {
   return { ...settings, channel: { ...settings.channel, desktop: { mode } } };
 }
 
-/** The channels `serve` asks on: the settings' own list, else the desktop alone. */
+/** The channels `listen` asks on: the settings' own list, else the desktop alone. */
 export function activeChannels(settings: Settings): readonly ChannelName[] {
   return settings.channel?.active ?? DEFAULT_ACTIVE_CHANNELS;
 }
@@ -469,7 +659,7 @@ export function withRequests(settings: Settings, requests: RequestSettings): Set
 }
 
 /**
- * `<id>`, `<id>:host`, `<id>:bundled` — the spelling `lotse agents --use` takes. A bare id means the
+ * `<id>`, `<id>:host`, `<id>:bundled` — the spelling `lotsman agents --use` takes. A bare id means the
  * person's own install. `none` clears the choice (the GUI calls that Automatic). `known` limits the ids a person may *write*; the
  * file itself may still name an id this build lacks, and that is reported at resolution, not here.
  */
@@ -526,8 +716,8 @@ export type SaveDecision = 'write' | 'backup-then-write' | 'refuse';
 
 /**
  * What a save may do to the file it finds, from what `readSettings` said about it. Pure, and the whole of
- * the rule: no problem → write; a file lotse read but did not accept → keep a copy, then write; a file it
- * does not understand (written by a newer lotse) or could not read → leave it alone.
+ * the rule: no problem → write; a file lotsman read but did not accept → keep a copy, then write; a file it
+ * does not understand (written by a newer lotsman) or could not read → leave it alone.
  */
 export function saveDecision(kind: SettingsProblemKind | null): SaveDecision {
   if (kind === null) return 'write';
@@ -562,8 +752,8 @@ export function saveSettings(path: string, settings: Settings): { readonly backu
 
 /**
  * Write the settings: a sibling temp file, fsync, rename — the session store's recipe, so a crash leaves
- * the old file or the new one. File `0600`, a directory lotse creates `0700`. An existing directory is
- * left alone: `LOTSE_SETTINGS_FILE` may point into a shared one, and narrowing its mode is not ours to do.
+ * the old file or the new one. File `0600`, a directory lotsman creates `0700`. An existing directory is
+ * left alone: `LOTSMAN_SETTINGS_FILE` may point into a shared one, and narrowing its mode is not ours to do.
  */
 export function writeSettings(path: string, settings: Settings): void {
   writePrivateFile(path, `${JSON.stringify(settings, null, 2)}\n`, 'settings');

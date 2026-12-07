@@ -1,21 +1,21 @@
 {
-  "name": "@lotse/session",
-  "version": "0.5.0",
+  "name": "@lotsman/session",
+  "version": "0.7.0",
   "license": "LGPL-3.0-or-later",
   "type": "module",
-  "description": "What a lotse session IS: the record, the transcript, and the resume binding. Pure model plus a filesystem store — no ACP client, no agent adapter, no gi://. The store takes a path, so a test writes to a temp dir and the app writes to XDG.",
+  "description": "What a lotsman session IS: the record, the transcript, and the resume binding. Pure model plus a filesystem store — no ACP client, no agent adapter, no gi://. The store takes a path, so a test writes to a temp dir and the app writes to XDG.",
   "keywords": [
     "acp",
     "session",
     "coding-agent"
   ],
-  "homepage": "https://github.com/JumpLink/lotse/tree/main/packages/session#readme",
+  "homepage": "https://github.com/JumpLink/lotsman/tree/main/packages/session#readme",
   "bugs": {
-    "url": "https://github.com/JumpLink/lotse/issues"
+    "url": "https://github.com/JumpLink/lotsman/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/JumpLink/lotse.git",
+    "url": "git+https://github.com/JumpLink/lotsman.git",
     "directory": "packages/session"
   },
   "publishConfig": {
@@ -35,6 +35,6 @@
     "README.md"
   ],
   "dependencies": {
-    "@lotse/acp": "^0.5.0"
+    "@lotsman/acp": "^0.7.0"
   }
 }

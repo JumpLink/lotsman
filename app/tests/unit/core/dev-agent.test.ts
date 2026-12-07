@@ -12,15 +12,15 @@ import {
   standInCommand,
   standInScriptPath,
   type ResolvedAgent,
-} from '@lotse/core';
+} from '@lotsman/core';
 
 export default async () => {
   await describe('dev-agent — the stand-in is not a launcher', async () => {
     await it('is absent from the table, and the table is unchanged', async () => {
-      // The reason this file exists rather than one line in `launcher.ts`: `lotse agents` prints that
+      // The reason this file exists rather than one line in `launcher.ts`: `lotsman agents` prints that
       // table as what a person has installed, and a dev fixture next to OpenCode with no marker that it
       // is a fixture is a lie in the one command that is about honesty.
-      expect(launcherIds()).toStrictEqual(['opencode']);
+      expect(launcherIds()).toStrictEqual(['opencode', 'claude']);
       expect(LAUNCHERS.some((entry) => entry.id === STAND_IN_AGENT_ID)).toBe(false);
     });
 
@@ -32,11 +32,11 @@ export default async () => {
     });
 
     await it('takes an override, for a checkout that is not this one', async () => {
-      expect(standInScriptPath({ LOTSE_STANDIN_AGENT: '/tmp/agent.mjs' })).toBe('/tmp/agent.mjs');
+      expect(standInScriptPath({ LOTSMAN_STANDIN_AGENT: '/tmp/agent.mjs' })).toBe('/tmp/agent.mjs');
     });
 
     await it('ignores a blank override rather than spawning nothing', async () => {
-      expect(standInScriptPath({ LOTSE_STANDIN_AGENT: '  ' }).endsWith('stand-in-agent.mjs')).toBe(true);
+      expect(standInScriptPath({ LOTSMAN_STANDIN_AGENT: '  ' }).endsWith('stand-in-agent.mjs')).toBe(true);
     });
 
     await it('builds a command that is a program and nothing else', async () => {
@@ -93,7 +93,7 @@ export default async () => {
     await it('resolves the stand-in and says where it came from', async () => {
       const choice = chooseAgent(STAND_IN_AGENT_ID);
       expect(choice.command.id).toBe(STAND_IN_AGENT_ID);
-      // The note is what stops a screenshot of a fixture run from looking like a screenshot of lotse.
+      // The note is what stops a screenshot of a fixture run from looking like a screenshot of lotsman.
       expect(choice.note).toContain('scripts/stand-in-agent.mjs');
     });
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@gjsify/unit';
 
-import type { SessionNotification, SessionUpdate } from '@lotse/acp/types';
+import type { SessionNotification, SessionUpdate } from '@lotsman/acp/types';
 
-import { fitsInputCap, mcpCallsOf, toTranscript } from '@lotse/core';
+import { fitsInputCap, mcpCallsOf, toTranscript } from '@lotsman/core';
 
 const AT = '2026-09-30T10:00:00.000Z';
 
@@ -140,13 +140,26 @@ export default async () => {
   });
 
   await describe('toTranscript — usage_update', async () => {
-    await it('becomes "usage: in N, out M"', async () => {
+    await it("records the turn's account: the context it ended on, and the cost", async () => {
       const entries = toTranscript(
-        notification({ sessionUpdate: 'usage_update', inputTokens: 120, outputTokens: 45 }),
+        notification({
+          sessionUpdate: 'usage_update',
+          used: 45000,
+          size: 200000,
+          cost: { amount: 0.42, currency: 'USD' },
+        }),
         AT,
       );
       expect(entries[0]?.kind).toBe('system');
-      expect(entries[0]?.text).toBe('usage: in 120, out 45');
+      expect(entries[0]?.text).toBe('usage: context 45000/200000, 0.42 USD');
+    });
+
+    await it('records nothing for an update without a cost', async () => {
+      // claude-agent-acp sends one per streamed message; the live indicator shows them, the record
+      // would only fill up with them.
+      expect(
+        toTranscript(notification({ sessionUpdate: 'usage_update', used: 45000, size: 200000 }), AT),
+      ).toStrictEqual([]);
     });
 
     await it('rounds the cost through core/usage, so a float never reaches a transcript line', async () => {
@@ -156,13 +169,13 @@ export default async () => {
       const entries = toTranscript(
         notification({
           sessionUpdate: 'usage_update',
-          inputTokens: 120,
-          outputTokens: 45,
+          used: 120,
+          size: 1000,
           cost: { amount: 0.0014555100000000001, currency: 'USD' },
         }),
         AT,
       );
-      expect(entries[0]?.text).toBe('usage: in 120, out 45, 0.0015 USD');
+      expect(entries[0]?.text).toBe('usage: context 120/1000, 0.0015 USD');
     });
   });
 
@@ -173,6 +186,7 @@ export default async () => {
         AT,
       );
       expect(entries[0]?.text).toBe('title: New title');
+      expect(entries[0]?.agentTitle).toBe('New title');
     });
 
     await it('produces nothing when there is no title', async () => {

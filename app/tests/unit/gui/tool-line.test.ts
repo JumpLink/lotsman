@@ -1,18 +1,32 @@
-/** `@lotse/widget`'s `tool-line.ts` — a recorded tool line read back into a title, a status and an icon. */
+/** `@lotsman/widget`'s `tool-line.ts` — a recorded tool line read back into a title, a status and an icon. */
 import { describe, expect, it } from '@gjsify/unit';
 
 // Past the barrel, which exports the widget and therefore imports `Adw` — this module imports
 // nothing at all, which is what keeps these assertions running on Node as well as on GJS.
-import type { ToolCallView } from '@lotse/core';
+import type { ToolCallView } from '@lotsman/core';
 import {
   parseToolLine,
+  shortenHome,
   toolIcon,
   toolRow,
   TOOL_FALLBACK_ICON,
   type ToolPresentation,
-} from '@lotse/widget/tool-line';
+} from '@lotsman/widget/tool-line';
 
 export default async () => {
+  await describe('shortenHome', async () => {
+    await it('writes the home directory as ~ at a path boundary only', async () => {
+      expect(shortenHome('Read /home/ann/a.md', '/home/ann')).toBe('Read ~/a.md');
+      expect(shortenHome('Read /home/anna/a.md', '/home/ann')).toBe('Read /home/anna/a.md');
+      expect(shortenHome('cd /home/ann', '/home/ann/')).toBe('cd ~');
+    });
+
+    await it('leaves the text alone without a usable home', async () => {
+      expect(shortenHome('Read /a.md', null)).toBe('Read /a.md');
+      expect(shortenHome('Read /a.md', '/')).toBe('Read /a.md');
+    });
+  });
+
   await describe('parseToolLine', async () => {
     await it('splits the title from a known status', async () => {
       const line = parseToolLine('Read config.json — completed');

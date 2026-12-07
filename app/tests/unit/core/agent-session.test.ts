@@ -1,26 +1,52 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { describe, expect, it } from '@gjsify/unit';
 
-import { AcpClient } from '@lotse/acp/client';
-import type { SessionConfigOption } from '@lotse/acp/types';
-import type { AgentSource, SessionRecord, TranscriptEntry } from '@lotse/session';
+import { AcpClient } from '@lotsman/acp/client';
+import type { SessionConfigOption } from '@lotsman/acp/types';
+import type { ConfigCache } from '@lotsman/core';
+import type { AgentSource, SessionRecord, TranscriptEntry } from '@lotsman/session';
 
 import {
   AgentSession,
+  CLAUDE_AUTO_COMPACT_ENV,
+  CLAUDE_COMMAND,
+  LimitMemory,
+  CommandMemory,
   OPENCODE_COMMAND,
   composerView,
   failureNotice,
   unsavedMessage,
   type AgentCommand,
   type AgentSnapshot,
+  type AgentTasksView,
+  type UsageView,
   type ConfigRowView,
   type McpServer,
   type ModelPolicy,
   type PermissionQuestion,
   type RecordedResolution,
-} from '@lotse/core';
-import { FixtureAgent, type FixtureAgentOptions } from '../../support/fixture-agent.ts';
+  type SlashCommand,
+} from '@lotsman/core';
+import {
+  FixtureAgent,
+  opencodeConfigOptions,
+  type FixtureAgentOptions,
+} from '../../support/fixture-agent.ts';
 
 const SESSION = { id: 'ses_fixture_0001', cwd: '/fixture' };
+/** A subagent's child session, as AIR's nativeSubagentSessions announces it. Synthetic. */
+const CHILD = 'agent_fixture_child_1';
+const CHILD_SPAWNED = {
+  sessionUpdate: 'subagent_spawned',
+  subagentSessionId: CHILD,
+  name: 'Explore',
+  task: 'find the parser',
+  prompt: 'Find where the parser lives.',
+  capabilities: {},
+};
 const AT = '2026-10-01T12:00:00.000Z';
 
 interface Harness {
@@ -39,6 +65,11 @@ interface Harness {
   closed(): number;
   /** Every config view handed to the surface, in order. */
   readonly configViews: ConfigRowView[];
+  /** Every task view handed to the surface, in order. */
+  readonly taskViews: AgentTasksView[];
+  readonly usageViews: UsageView[];
+  /** Every command list handed to the surface, in order. */
+  readonly commandViews: (readonly SlashCommand[])[];
   /** True once `onSpawn`'s closer has been called — the "nothing unowned" assertion. */
   spawnCloserUsed(): boolean;
   /** Let a `slowClose` close finish. */
@@ -83,10 +114,25 @@ interface HarnessOptions extends FixtureAgentOptions {
   /** Leave `append` out, like a host that configured no `appendTurns`. */
   noAppend?: boolean;
   /**
-   * The embedding host's rule about which models a prompt may reach. Absent is lotse's own window,
+   * The embedding host's rule about which models a prompt may reach. Absent is lotsman's own window,
    * which is why every other test in this file says nothing about it.
    */
   modelPolicy?: ModelPolicy;
+  /** Where the agent's last-offered options are kept, to cover the new chat's cached row. */
+  configCache?: ConfigCache;
+  /** The window's shared rate limits, for tests of two chats on one agent. */
+  limitMemory?: LimitMemory;
+  permissionMode?: 'manual' | 'auto';
+  /** Per-turn context sent in front of the prompt text. */
+  turnContext?: () => string | null;
+  /** The bound session's folder, for tests that need a real one. */
+  cwd?: string;
+  /** The window's shared command memory, to cover a second chat on the same agent. */
+  commandMemory?: CommandMemory;
+  /** The window's command; default opencode. */
+  command?: AgentCommand;
+  /** The person's context limit per agent (ADR 0020). */
+  contextLimit?: (agentId: string) => number | null;
 }
 
 /**
@@ -105,6 +151,9 @@ function harness(options: HarnessOptions = {}): Harness {
   const persisted: { sessionId: string; entries: TranscriptEntry[] }[] = [];
   const notices: string[] = [];
   const configViews: ConfigRowView[] = [];
+  const taskViews: AgentTasksView[] = [];
+  const usageViews: UsageView[] = [];
+  const commandViews: (readonly SlashCommand[])[] = [];
   const created: SessionRecord[] = [];
   const conversations: SessionRecord[] = [];
   const opened: AgentCommand[] = [];
@@ -121,7 +170,7 @@ function harness(options: HarnessOptions = {}): Harness {
   };
 
   const session = new AgentSession({
-    command: OPENCODE_COMMAND,
+    command: options.command ?? OPENCODE_COMMAND,
     now: clock,
     events: {
       onSnapshot: (snapshot) => snapshots.push(snapshot),
@@ -130,6 +179,9 @@ function harness(options: HarnessOptions = {}): Harness {
       // The row's own channel, collected like the snapshots: what a surface would be handed, and the
       // only way to see *when* it was handed something rather than only what it holds now.
       onConfig: (view) => configViews.push(view),
+      onTasks: (view) => taskViews.push(view),
+      onUsage: (view) => usageViews.push(view),
+      onCommands: (commands) => commandViews.push(commands),
       onConversation: (record) => conversations.push(record),
       // Spread so an absent hook stays absent: `onPermission: undefined` would be a hook that exists
       // and cannot ask, which is not the same thing the CLI has.
@@ -150,8 +202,14 @@ function harness(options: HarnessOptions = {}): Harness {
     // Spread, like every other optional: `modelPolicy: undefined` and an absent `modelPolicy` mean
     // the same thing to the controller, and only one of them is what a host that set nothing passes.
     ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
+    ...(options.configCache ? { configCache: options.configCache } : {}),
+    ...(options.limitMemory ? { limitMemory: options.limitMemory } : {}),
+    ...(options.commandMemory ? { commandMemory: options.commandMemory } : {}),
+    ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
+    ...(options.turnContext ? { turnContext: options.turnContext } : {}),
     ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
-    // The gate lotse passes is the gate the client answers with, so the refusal assertions are about
+    ...(options.contextLimit ? { contextLimit: options.contextLimit } : {}),
+    // The gate lotsman passes is the gate the client answers with, so the refusal assertions are about
     // the wire and not about a local array — that is what makes guardrail 2 a measurement.
     open: async (openOptions) => {
       opened.push(openOptions.command);
@@ -161,7 +219,11 @@ function harness(options: HarnessOptions = {}): Harness {
       if (options.failWith) throw options.failWith;
       if (options.failAfterFirstOpen && opened.length > 1)
         throw new Error('the second process could not start');
-      const client = new AcpClient({ transport: agent.transport, gate: openOptions.gate });
+      const client = new AcpClient({
+        transport: agent.transport,
+        gate: openOptions.gate,
+        ...(openOptions.airExtensions ? { airExtensions: true } : {}),
+      });
       await client.initialize();
       return {
         client,
@@ -176,7 +238,7 @@ function harness(options: HarnessOptions = {}): Harness {
     },
   });
 
-  if (options.bind !== false) session.bind(SESSION);
+  if (options.bind !== false) session.bind(options.cwd ? { ...SESSION, cwd: options.cwd } : SESSION);
   return {
     session,
     agent,
@@ -190,6 +252,9 @@ function harness(options: HarnessOptions = {}): Harness {
     closed: () => closed,
     finishClose: () => finishClose(),
     configViews,
+    taskViews,
+    usageViews,
+    commandViews,
     spawnCloserUsed: () => spawnCloserUsed,
     flush: async () => {
       // The fixture's turn runs on the microtask queue, so a fixed number of ticks is what "the turn has
@@ -276,6 +341,62 @@ export default async () => {
       expect(h.session.snapshot.sessionId).toBe(null);
       expect(h.session.snapshot.startsConversation).toBe(true);
       expect(h.session.agentRunning).toBe(false);
+      expect(h.opened.length).toBe(0);
+      expect(h.created.length).toBe(0);
+    });
+
+    await it('starts a chosen agent, resolved with its copy, and records that agent and copy', async () => {
+      const CLAUDE: AgentCommand = { id: 'claude', title: 'c', program: '/synthetic/claude', args: [] };
+      const asked: [string, AgentSource | undefined][] = [];
+      const h = fresh({
+        source: 'bundled',
+        resolveAgent: async (id, source) => {
+          asked.push([id, source]);
+          return { agent: { command: CLAUDE, source: 'host', version: null, isolation: null } };
+        },
+      });
+      h.session.chooseNewChatAgent({ id: 'claude', source: 'host' });
+      await h.session.prompt('hello');
+      expect(asked).toStrictEqual([['claude', 'host']]);
+      expect(h.opened).toStrictEqual([CLAUDE]);
+      expect(h.created[0]!.agent).toBe('claude');
+      expect(h.created[0]!.agentSource).toBe('host');
+    });
+
+    await it('starts in the chosen folder and records it', async () => {
+      const h = fresh();
+      h.session.chooseNewChatFolder('/synthetic/other');
+      await h.session.prompt('hello');
+      expect(h.created[0]!.cwd).toBe('/synthetic/other');
+    });
+
+    await it('keeps the folder after the agent is chosen too', async () => {
+      const h = fresh({
+        resolveAgent: async () => ({
+          agent: { command: OPENCODE_COMMAND, source: 'host', version: null, isolation: null },
+        }),
+      });
+      h.session.chooseNewChatFolder('/synthetic/other');
+      h.session.chooseNewChatAgent({ id: OPENCODE_COMMAND.id, source: 'host' });
+      await h.session.prompt('hello');
+      expect(h.created[0]!.cwd).toBe('/synthetic/other');
+    });
+
+    await it('keeps the window agent for a new chat that was never told otherwise', async () => {
+      const h = fresh({
+        source: 'bundled',
+        resolveAgent: async () => ({ problem: 'must not be asked' }),
+      });
+      await h.session.prompt('hello');
+      expect(h.opened).toStrictEqual([OPENCODE_COMMAND]);
+      expect(h.created[0]!.agent).toBe(OPENCODE_COMMAND.id);
+      expect(h.created[0]!.agentSource).toBe('bundled');
+    });
+
+    await it('says why a chosen agent cannot start and writes no record', async () => {
+      const h = fresh({ resolveAgent: async () => ({ problem: 'the chosen copy is gone' }) });
+      h.session.chooseNewChatAgent({ id: 'claude', source: 'host' });
+      await h.session.prompt('hello');
       expect(h.opened.length).toBe(0);
       expect(h.created.length).toBe(0);
     });
@@ -536,6 +657,31 @@ export default async () => {
     });
   });
 
+  await describe('agent-session — turn context', async () => {
+    await it("sends the context in front of the prompt, and records the person's words without it", async () => {
+      const h = harness({ turnContext: () => 'SPOKEN-STYLE' });
+      await h.session.prompt('wie spät ist es?');
+      const call = h.agent.calls('session/prompt')[0]!.params as { prompt: { text: string }[] };
+      expect(call.prompt[0]!.text).toBe('SPOKEN-STYLE\n\nwie spät ist es?');
+      expect(h.entries.filter((e) => e.kind === 'user')[0]!.text).toBe('wie spät ist es?');
+    });
+
+    await it('sends a slash command without the context, so the agent still sees a command', async () => {
+      // ACP runs a command only when the prompt starts with `/name`; hands-free sets a context.
+      const h = harness({ turnContext: () => 'SPOKEN-STYLE' });
+      await h.session.prompt('/compact');
+      const call = h.agent.calls('session/prompt')[0]!.params as { prompt: { text: string }[] };
+      expect(call.prompt[0]!.text).toBe('/compact');
+    });
+
+    await it('adds nothing when the context is null', async () => {
+      const h = harness({ turnContext: () => null });
+      await h.session.prompt('hallo');
+      const call = h.agent.calls('session/prompt')[0]!.params as { prompt: { text: string }[] };
+      expect(call.prompt[0]!.text).toBe('hallo');
+    });
+  });
+
   await describe('agent-session — the stream', async () => {
     await it("records the person's own prompt before anything is sent", async () => {
       // It has to be on screen while the handshake is still running; a prompt that appeared only after
@@ -548,6 +694,8 @@ export default async () => {
         text: 'why is this slow?',
         at: h.entries[0]?.at,
         sessionId: SESSION.id,
+        // One whole message: it never merges into the user line before it.
+        prompt: true,
       });
       await sent;
     });
@@ -607,7 +755,7 @@ export default async () => {
     await it('records the history an agent replays on load exactly once, not twice', async () => {
       // `FixtureAgent.loadSession` replays its chunks as `session/update`, and it uses the same
       // `chunks` list for the prompt turn. So one `load` plus one turn would be **two** occurrences of
-      // the word if lotse recorded the replay — and lotse already has that conversation on disk, so
+      // the word if lotsman recorded the replay — and lotsman already has that conversation on disk, so
       // writing it again is a duplication in the store, not a detail.
       //
       // `reattach` runs before `runTurn` subscribes, which is what makes this one. Measured here rather
@@ -655,6 +803,65 @@ export default async () => {
     });
   });
 
+  await describe('agent-session — MCP server toggles', async () => {
+    const SERVERS: McpServer[] = [
+      { name: 'steuer', command: '/app/bin/steuer', args: ['mcp'], env: [] },
+      { type: 'http', name: 'remote', url: 'https://example.invalid/mcp', headers: [] },
+    ];
+    const resumes = (h: Harness) => h.agent.calls('session/resume');
+
+    await it('resumes with the shorter list before the next prompt, once', async () => {
+      const h = harness({ mcpServers: SERVERS });
+      await h.session.prompt('one');
+      const before = resumes(h).length;
+      h.session.setMcpServer('remote', false);
+      expect(h.session.mcpToggles.toggles.map((t) => t.on)).toEqualArray([true, false]);
+      expect(resumes(h).length).toBe(before);
+      await h.session.prompt('two');
+      expect(resumes(h).length).toBe(before + 1);
+      const sent = resumes(h).at(-1)?.params as { mcpServers: McpServer[] };
+      expect(sent.mcpServers.map((s) => s.name)).toEqualArray(['steuer']);
+      await h.session.prompt('three');
+      expect(resumes(h).length).toBe(before + 1);
+    });
+
+    await it('does not resume when nothing changed, or when a toggle went off and on again', async () => {
+      const h = harness({ mcpServers: SERVERS });
+      await h.session.prompt('one');
+      const before = resumes(h).length;
+      h.session.setMcpServer('remote', false);
+      h.session.setMcpServer('remote', true);
+      await h.session.prompt('two');
+      expect(resumes(h).length).toBe(before);
+    });
+
+    await it('offers no toggles for a host without servers', async () => {
+      const h = harness();
+      expect(h.session.mcpToggles.visible).toBe(false);
+    });
+
+    await it('disables the toggles and never resumes when the agent offers no session/resume', async () => {
+      const h = harness({ mcpServers: SERVERS, capabilities: { sessionCapabilities: {} } });
+      await h.session.prompt('one');
+      expect(h.session.mcpToggles.selectable).toBe(false);
+      h.session.setMcpServer('remote', false);
+      expect(h.session.mcpToggles.toggles.map((t) => t.on)).toEqualArray([true, true]);
+      await h.session.prompt('two');
+      expect(resumes(h).length).toBe(0);
+      expect(h.agent.calls('session/new').length).toBe(0);
+    });
+
+    await it('sends a list chosen before the first prompt with session/new', async () => {
+      const h = harness({ bind: false, mcpServers: SERVERS });
+      h.session.startConversation('/synthetic/project');
+      h.session.setMcpServer('steuer', false);
+      await h.session.prompt('hello');
+      const params = h.agent.calls('session/new')[0]?.params as { mcpServers: McpServer[] };
+      expect(params.mcpServers.map((s) => s.name)).toEqualArray(['remote']);
+      expect(h.session.mcpToggles.toggles.map((t) => t.on)).toEqualArray([false, true]);
+    });
+  });
+
   await describe('agent-session — the gate, with no surface that can ask', async () => {
     const PERMISSION = [
       { optionId: 'allow', name: 'Allow once', kind: 'allow_once' as const },
@@ -674,7 +881,7 @@ export default async () => {
       const h = harness({ permissionOptions: PERMISSION });
       await h.session.prompt('do a thing');
       const outcome = h.agent.permissionOutcomes[0]?.outcome;
-      // `null` is the one answer any gate may give, and it is `cancelled` — not `reject`, because lotse
+      // `null` is the one answer any gate may give, and it is `cancelled` — not `reject`, because lotsman
       // did not pick one of the agent's options on a person's behalf.
       expect(outcome).toStrictEqual({ outcome: 'cancelled' });
     });
@@ -692,6 +899,154 @@ export default async () => {
       // The turn settled rather than waiting for a dialog nobody will show.
       expect(h.session.turnRunning).toBe(false);
       expect(h.snapshots[h.snapshots.length - 1]?.state).toBe('idle');
+    });
+  });
+
+  await describe('agent-session — a read outside the working folder', async () => {
+    const place = (): { cwd: string; outside: string; inside: string } => {
+      const root = mkdtempSync(join(tmpdir(), 'lotsman-read-'));
+      const cwd = join(root, 'project');
+      const memory = join(root, 'memory');
+      mkdirSync(cwd);
+      mkdirSync(memory);
+      writeFileSync(join(memory, 'MEMORY.md'), 'remember this\n');
+      writeFileSync(join(cwd, 'inside.txt'), 'in the folder\n');
+      return { cwd, outside: join(memory, 'MEMORY.md'), inside: join(cwd, 'inside.txt') };
+    };
+
+    await it('asks, and serves the file only after a yes; the question is in the transcript', async () => {
+      const where = place();
+      const asked: string[] = [];
+      const h = harness({
+        cwd: where.cwd,
+        requestFileSystem: 'read',
+        fileSystemPath: where.outside,
+        onPermission: async (question) => {
+          asked.push(question.view.locations[0] ?? '');
+          return 'allow-once';
+        },
+      });
+      await h.session.prompt('read it');
+      await h.waitUntil(() => h.agent.fileSystemAnswers.length > 0);
+      expect(asked.length).toBe(1);
+      expect(h.agent.fileSystemAnswers[0]?.result).toStrictEqual({ content: 'remember this\n' });
+      expect(h.entries.some((entry) => entry.text.startsWith('allowed once:'))).toBe(true);
+    });
+
+    await it('asks in auto mode too — a mode never waves a file outside the folder through', async () => {
+      const where = place();
+      let asked = 0;
+      const h = harness({
+        cwd: where.cwd,
+        permissionMode: 'auto',
+        requestFileSystem: 'read',
+        fileSystemPath: where.outside,
+        onPermission: async () => {
+          asked += 1;
+          return 'reject-once';
+        },
+      });
+      await h.session.prompt('read it');
+      await h.waitUntil(() => h.agent.fileSystemAnswers.length > 0);
+      expect(asked).toBe(1);
+      expect(h.agent.fileSystemAnswers[0]?.error).toBeTruthy();
+    });
+
+    await it('refuses with nobody to ask, and for a path inside the folder, as before', async () => {
+      const where = place();
+      const nobody = harness({ cwd: where.cwd, requestFileSystem: 'read', fileSystemPath: where.outside });
+      await nobody.session.prompt('read it');
+      await nobody.waitUntil(() => nobody.agent.fileSystemAnswers.length > 0);
+      expect(nobody.agent.fileSystemAnswers[0]?.error).toBeTruthy();
+
+      let asked = 0;
+      const inside = harness({
+        cwd: where.cwd,
+        requestFileSystem: 'read',
+        fileSystemPath: where.inside,
+        onPermission: async () => {
+          asked += 1;
+          return 'allow-once';
+        },
+      });
+      await inside.session.prompt('read it');
+      await inside.waitUntil(() => inside.agent.fileSystemAnswers.length > 0);
+      expect(asked).toBe(0);
+      expect(inside.agent.fileSystemAnswers[0]?.error).toBeTruthy();
+    });
+
+    await it('"always in this chat" covers that directory only, and only for this chat', async () => {
+      const where = place();
+      let asked = 0;
+      const h = harness({
+        cwd: where.cwd,
+        requestFileSystem: 'read',
+        fileSystemPath: where.outside,
+        onPermission: async () => {
+          asked += 1;
+          return 'allow-always';
+        },
+      });
+      await h.session.prompt('first');
+      await h.session.prompt('second');
+      await h.waitUntil(() => h.agent.fileSystemAnswers.length > 1);
+      expect(asked).toBe(1);
+      expect(h.agent.fileSystemAnswers.map((answer) => answer.result !== undefined)).toStrictEqual([
+        true,
+        true,
+      ]);
+      expect(JSON.stringify(h.persisted)).not.toContain('allow-always"],');
+    });
+
+    await it('writes outside the folder stay refused, whatever was allowed', async () => {
+      const where = place();
+      const h = harness({
+        cwd: where.cwd,
+        requestFileSystem: 'write',
+        fileSystemPath: where.outside,
+        onPermission: async () => 'allow-always',
+      });
+      await h.session.prompt('write it');
+      await h.waitUntil(() => h.agent.fileSystemAnswers.length > 0);
+      expect(h.agent.fileSystemAnswers[0]?.error).toBeTruthy();
+    });
+  });
+
+  await describe('agent-session — auto permission mode', async () => {
+    const PERMISSION = [
+      { optionId: 'allow', name: 'Allow once', kind: 'allow_once' as const },
+      { optionId: 'always', name: 'Always', kind: 'allow_always' as const },
+      { optionId: 'reject', name: 'Reject', kind: 'reject_once' as const },
+    ];
+
+    await it('answers allow_once itself, never an *_always, and writes it into the transcript', async () => {
+      let asked = 0;
+      const h = harness({
+        permissionOptions: PERMISSION,
+        permissionMode: 'auto',
+        onPermission: async () => {
+          asked += 1;
+          return null;
+        },
+      });
+      await h.session.prompt('do a thing');
+      expect(asked).toBe(0);
+      expect(h.agent.permissionOutcomes[0]).toStrictEqual({
+        outcome: { outcome: 'selected', optionId: 'allow' },
+      });
+      expect(h.entries.some((entry) => entry.text.startsWith('allowed automatically'))).toBe(true);
+    });
+
+    await it('stays manual by default: with nobody to ask the answer is still cancelled', async () => {
+      const h = harness({ permissionOptions: PERMISSION });
+      await h.session.prompt('do a thing');
+      expect(h.agent.permissionOutcomes[0]?.outcome.outcome).toBe('cancelled');
+    });
+
+    await it('the mode is not in the session record (guardrail 1)', async () => {
+      const h = harness({ permissionOptions: PERMISSION, permissionMode: 'auto' });
+      await h.session.prompt('do a thing');
+      expect(JSON.stringify(h.persisted)).not.toContain('permissionMode');
     });
   });
 
@@ -813,7 +1168,7 @@ export default async () => {
     await it('an answer that arrives after the Stop cannot turn cancelled into an allow', async () => {
       // The dialog's promise resolves *after* the Stop, with the allowing id. A surface that does that
       // is not misbehaving — GTK settles a dialog in either order while it is being torn down — so the
-      // question is whether the answer lotse already gave can still be an allow. It cannot: the desk
+      // question is whether the answer lotsman already gave can still be an allow. It cannot: the desk
       // holds no open question, so the late id lands on nothing and the outcome is already `cancelled`.
       let release: (id: string) => void = () => {};
       const asked = new Promise<void>((resolve) => {
@@ -847,7 +1202,7 @@ export default async () => {
       // The transport ends with the question still up: `#reportFailure` is the path that settles it.
       h.agent.vanish();
       await turn;
-      // Nothing goes back over a dead wire — the agent is gone — so the assertion is on lotse's own
+      // Nothing goes back over a dead wire — the agent is gone — so the assertion is on lotsman's own
       // record: the question is settled, and the line says `agent-gone` rather than claiming a person
       // refused anything.
       expect(h.session.snapshot.attachment.status).toBe('gone');
@@ -855,7 +1210,7 @@ export default async () => {
       expect(line?.text).toContain('agent-gone');
     });
 
-    await it('the staged request for LOTSE_APP_PERMISSION goes through the same gate', async () => {
+    await it('the staged request for LOTSMAN_APP_PERMISSION goes through the same gate', async () => {
       // Not a dialog built for a screenshot: the real ask, with all four option kinds on the wire, so
       // what a screenshot shows is the gate's behaviour rather than a fixture's convenience. All four
       // reach the surface, in `orderOptions`' order — the `*_always` kinds are relayed, not filtered.
@@ -872,9 +1227,9 @@ export default async () => {
     });
 
     await it('an "always allow" pressed on the staged request goes back with that exact id', async () => {
-      // The pass-through end to end, through the controller and over the wire: lotse relays the agent's
+      // The pass-through end to end, through the controller and over the wire: lotsman relays the agent's
       // own option id and adds nothing. The agent is what remembers the decision, so this is not a
-      // promise lotse made.
+      // promise lotsman made.
       const h = harness({
         onPermission: async () => 'allow-always',
       });
@@ -1275,9 +1630,9 @@ export default async () => {
       // that went wrong half way through.
       expect(attachment.status).toBe('failed');
       if (attachment.status === 'failed') {
-        // `withAuthHint`'s sentence, which names `lotse auth` — the remedy a window has no terminal
+        // `withAuthHint`'s sentence, which names `lotsman auth` — the remedy a window has no terminal
         // for (plan §6, trap 1).
-        expect(attachment.message).toContain('lotse auth');
+        expect(attachment.message).toContain('lotsman auth');
         // **And the kind, which is what lets a surface tell this from a bad command.** The message
         // alone cannot: both reach the composer as one caption, and only one of them has a command to
         // run elsewhere. `core/failure.ts` decides the rest from this.
@@ -1287,7 +1642,7 @@ export default async () => {
 
     await it('a bad command is a failure to start, and gets no kind that has a dialog', async () => {
       // The other half of the split: if ENOENT also came out as `auth`, every missing binary would
-      // put a modal naming `lotse auth` on screen, which is a remedy for a problem the person does
+      // put a modal naming `lotsman auth` on screen, which is a remedy for a problem the person does
       // not have.
       const h = harness({ failWith: new Error('spawn opencode ENOENT') });
       await h.session.prompt('hello');
@@ -1330,7 +1685,7 @@ export default async () => {
 
   // Issue #2. The same `-32000` as the login trap, but the agent handshook, loaded the session and
   // answered the turn — with a refusal. Nothing on the wire separates it from trap 1 except the prompt
-  // that went out first, and lotse used to show the login dialog here, naming a command that does not
+  // that went out first, and lotsman used to show the login dialog here, naming a command that does not
   // help. See `core/failure.ts`.
   await describe('agent-session — the provider refused the turn', async () => {
     await it('is the `model` kind, not the auth trap, and it earns a dialog', async () => {
@@ -1340,7 +1695,7 @@ export default async () => {
       expect(attachment.status).toBe('failed');
       if (attachment.status === 'failed') {
         expect(attachment.kind).toBe('model');
-        // The dialog a window will put up: a sentence and a button, and **no** `lotse auth` command
+        // The dialog a window will put up: a sentence and a button, and **no** `lotsman auth` command
         // line — the `command` field is what `FailureDialog` renders as "Run this in a terminal".
         const notice = failureNotice(attachment.kind);
         expect(notice).not.toBe(null);
@@ -1395,7 +1750,7 @@ export default async () => {
       expect(attachment.status).toBe('failed');
       if (attachment.status === 'failed') {
         expect(attachment.kind).toBe('auth');
-        expect(failureNotice(attachment.kind)?.command).toBe('lotse auth');
+        expect(failureNotice(attachment.kind)?.command).toBe('lotsman auth');
       }
     });
   });
@@ -1462,7 +1817,7 @@ export default async () => {
 
     await it('refuses when the agent reported no model control at all', async () => {
       // The `'unknown'` cause, and the gate the composer deliberately does not have: the agent
-      // answered, it named no model, so lotse cannot verify where this prompt would go.
+      // answered, it named no model, so lotsman cannot verify where this prompt would go.
       const h = harness({ modelPolicy: denySol, configOptions: [] });
       await h.session.prompt('hello');
       expect(h.agent.calls('session/prompt').length).toBe(0);
@@ -1772,7 +2127,7 @@ export default async () => {
     });
 
     await it('stageConfigOption sends the prompt that starts the agent, then sets through the real path', async () => {
-      // `LOTSE_APP_CONFIG` goes through this, because the process starts on the first prompt (plan §6) and
+      // `LOTSMAN_APP_CONFIG` goes through this, because the process starts on the first prompt (plan §6) and
       // an option cannot be set on an agent that does not exist yet.
       const h = harness();
       await h.session.stageConfigOption('mode', 'plan', 'hi');
@@ -1909,6 +2264,590 @@ export default async () => {
       expect(() => h.session.appendHostEntry({ type: '', text: 'x' })).toThrow(/type/);
       expect(() => h.session.appendHostEntry({ type: 'x', text: '  ' })).toThrow(/text/);
       expect(h.persisted).toStrictEqual([]);
+    });
+  });
+
+  await describe('agent-session — confirming an outward action (ADR 0011)', async () => {
+    const ACTION = {
+      kind: 'run-command',
+      summary: 'Run a command',
+      details: [{ label: 'Command', value: 'echo hi' }],
+    };
+
+    await it('records a card line and runs the action only after a yes', async () => {
+      const h = harness();
+      let ran = 0;
+      const done = h.session.confirm(ACTION, () => ++ran);
+      const pending = h.session.confirmations.pendingIn('window');
+      expect(pending === null).toBe(false);
+      expect(h.entries[0]!.host?.type).toBe('confirmation');
+      expect(ran).toBe(0);
+      h.session.confirmations.answer(pending!.id, true);
+      expect((await done).type).toBe('ran');
+      expect(ran).toBe(1);
+    });
+
+    await it('never runs an unapproved action: a no, a new message, Stop or a closed window', async () => {
+      const closers: Array<(h: Harness, id: string) => void> = [
+        (h, id) => void h.session.confirmations.answer(id, false),
+        (h) => void h.session.prompt('something else'),
+        (h) => h.session.stop(),
+        (h) => void h.session.shutdown(0),
+      ];
+      for (const close of closers) {
+        const h = harness();
+        let ran = 0;
+        const done = h.session.confirm(ACTION, () => ++ran);
+        close(h, h.session.confirmations.pendingIn('window')!.id);
+        const result = await done;
+        expect(result.type).toBe('not-run');
+        expect(ran).toBe(0);
+      }
+    });
+
+    await it('stages a fixture card that runs only after a yes', async () => {
+      const h = harness();
+      expect(h.session.confirmationReady).toBe(true);
+      const { id, done } = h.session.stageConfirmation(ACTION);
+      expect(h.session.confirmations.get(id)?.status).toBe('pending');
+      h.session.confirmations.answer(id, true);
+      const result = await done;
+      expect(result.type === 'ran' && result.value).toBe('ran');
+    });
+
+    await it('fails closed with no session to show the card in', async () => {
+      const h = harness({ bind: false });
+      let ran = 0;
+      const result = await h.session.confirm(ACTION, () => ++ran);
+      expect(result.type).toBe('not-run');
+      expect(ran).toBe(0);
+    });
+  });
+
+  await describe('agent-session — the options cache of a new chat', async () => {
+    const NEW_CWD = '/synthetic/project';
+    const memory = (): ConfigCache & { stored: Map<string, readonly SessionConfigOption[]> } => {
+      const stored = new Map<string, readonly SessionConfigOption[]>();
+      return {
+        stored,
+        read: (id) => (stored.get(id) as SessionConfigOption[] | undefined) ?? null,
+        write: (id, options) => void stored.set(id, options),
+      };
+    };
+
+    await it('stores what the agent offered, per agent id', async () => {
+      const configCache = memory();
+      const h = harness({ configCache });
+      await h.session.prompt('hello');
+      expect(configCache.stored.get('opencode')?.map((option) => option.id)).toEqualArray([
+        'model',
+        'effort',
+        'mode',
+      ]);
+    });
+
+    await it('shows the cached row in a new chat before any agent exists', async () => {
+      const first = memory();
+      const warm = harness({ configCache: first });
+      await warm.session.prompt('hello');
+      const h = harness({ configCache: first, bind: false });
+      h.session.startConversation(NEW_CWD);
+      expect(h.session.configRow.visible).toBe(true);
+      expect(h.session.configRow.controls.map((control) => control.id)).toEqualArray([
+        'model',
+        'effort',
+        'mode',
+      ]);
+      expect(h.agent.calls('session/set_config_option').length).toBe(0);
+    });
+
+    await it('holds a pick made before the first message and sends it after session/new', async () => {
+      const first = memory();
+      await harness({ configCache: first }).session.prompt('warm');
+      const h = harness({ configCache: first, bind: false });
+      h.session.startConversation(NEW_CWD);
+      await h.session.setConfigOption('model', 'github-copilot/gpt-5.5-codex');
+      // Shown at once, sent to no one: there is no agent to ask yet.
+      expect(h.session.configRow.controls[0]?.selected).toBe(2);
+      expect(h.agent.configSets).toStrictEqual([]);
+      await h.session.prompt('hello');
+      expect(h.agent.configSets).toStrictEqual([
+        { configId: 'model', value: 'github-copilot/gpt-5.5-codex' },
+      ]);
+      expect(h.session.configRow.controls[0]?.selected).toBe(2);
+      // The cache now holds the agent's answer, which carries the chosen model.
+      expect(first.stored.get('opencode')?.find((option) => option.id === 'model')?.currentValue).toBe(
+        'github-copilot/gpt-5.5-codex',
+      );
+    });
+
+    await it('drops a pick the agent no longer offers and shows the agent’s own value', async () => {
+      const first = memory();
+      await harness({ configCache: first }).session.prompt('warm');
+      const h = harness({
+        configCache: first,
+        bind: false,
+        configOptions: opencodeConfigOptions().filter((option) => option.id !== 'effort'),
+      });
+      h.session.startConversation(NEW_CWD);
+      await h.session.setConfigOption('effort', 'high');
+      await h.session.prompt('hello');
+      expect(h.agent.configSets).toStrictEqual([]);
+      expect(h.session.configRow.controls.map((control) => control.id)).toEqualArray(['model', 'mode']);
+    });
+
+    await it('shows nothing for a corrupt cache entry, and does not throw', async () => {
+      const configCache: ConfigCache = { read: () => null, write: () => {} };
+      const h = harness({ configCache, bind: false });
+      h.session.startConversation(NEW_CWD);
+      expect(h.session.configRow.visible).toBe(false);
+    });
+
+    await it('shows a remembered model on the cached row and sends it after session/new', async () => {
+      const first = memory();
+      await harness({ configCache: first }).session.prompt('warm');
+      const h = harness({ configCache: first, bind: false });
+      h.session.startConversation(NEW_CWD);
+      h.session.chooseNewChatOptions({ model: 'github-copilot/gpt-5.5-codex', effort: 'high' });
+      expect(h.session.configRow.controls[0]?.selected).toBe(2);
+      expect(h.agent.configSets).toStrictEqual([]);
+      await h.session.prompt('hello');
+      expect(h.agent.configSets).toStrictEqual([
+        { configId: 'model', value: 'github-copilot/gpt-5.5-codex' },
+        { configId: 'effort', value: 'high' },
+      ]);
+      expect(h.session.startedWith).toStrictEqual({ model: 'github-copilot/gpt-5.5-codex', effort: 'high' });
+    });
+
+    await it('applies a remembered model without a cache, once the agent has answered', async () => {
+      const h = harness({ bind: false });
+      h.session.startConversation(NEW_CWD);
+      h.session.chooseNewChatOptions({ model: 'github-copilot/gpt-5.5-codex' });
+      await h.session.prompt('hello');
+      expect(h.agent.configSets).toStrictEqual([
+        { configId: 'model', value: 'github-copilot/gpt-5.5-codex' },
+      ]);
+    });
+
+    await it('says so on the row when the agent does not offer a remembered model', async () => {
+      const h = harness({ bind: false });
+      h.session.startConversation(NEW_CWD);
+      h.session.chooseNewChatOptions({ model: 'synthetic/gone' });
+      await h.session.prompt('hello');
+      expect(h.agent.configSets).toStrictEqual([]);
+      expect(h.session.configRow.error?.includes('synthetic/gone')).toBe(true);
+      expect(h.session.startedWith).toStrictEqual({});
+    });
+
+    await it('a pick on the row wins over the remembered value, and another agent forgets both', async () => {
+      const first = memory();
+      await harness({ configCache: first }).session.prompt('warm');
+      const h = harness({ configCache: first, bind: false });
+      h.session.startConversation(NEW_CWD);
+      h.session.chooseNewChatOptions({ model: 'github-copilot/gpt-5.5-codex' });
+      await h.session.setConfigOption('model', 'openrouter/anthropic/claude-sonnet-5.5');
+      expect(h.session.configRow.controls[0]?.selected).toBe(1);
+      h.session.chooseNewChatAgent({ id: 'opencode', source: 'host' });
+      expect(h.session.configRow.controls[0]?.selected).not.toBe(1);
+    });
+  });
+
+  await describe('agent-session — usage indicator (ADR 0017)', async () => {
+    const limit = {
+      sessionUpdate: 'usage_update',
+      used: 80_000,
+      size: 200_000,
+      _meta: {
+        '_claude/rateLimit': { status: 'allowed_warning', rateLimitType: 'five_hour', utilization: 0.85 },
+      },
+    };
+
+    await it('shows context and a limit reported after the turn, and keeps the limit across a switch', async () => {
+      const h = harness();
+      await h.session.prompt('hello');
+      expect(h.session.usage.visible).toBe(false);
+      h.agent.pushUpdate(SESSION.id, limit);
+      await h.flush();
+      expect(h.usageViews.at(-1)?.context).toBe('60 % free');
+      expect(h.usageViews.at(-1)?.limitSeverity).toBe('warning');
+      // A limit is the account's: another conversation on the same agent still shows it, without the
+      // first one's context.
+      h.session.bind({ id: 'ses_fixture_other', cwd: '/fixture' });
+      expect(h.usageViews.at(-1)?.context).toBe(null);
+      expect(h.usageViews.at(-1)?.limit).toBe('5 h: 85 %');
+    });
+
+    await it('shows a limit heard in one chat in every chat on that agent, until a login replaces it', async () => {
+      // Each chat runs its own process (ADR 0015); the limit is the account's.
+      const limitMemory = new LimitMemory();
+      const a = harness({ limitMemory });
+      const b = harness({ limitMemory });
+      await a.session.prompt('hello');
+      a.agent.pushUpdate(SESSION.id, limit);
+      await a.flush();
+      expect(b.usageViews.at(-1)?.limit).toBe('5 h: 85 %');
+      expect(b.session.usage.context).toBe(null);
+      // A login restarts the agent: the old login's limits may be another account's.
+      await a.session.restartAgent();
+      expect(b.usageViews.at(-1)?.limit).toBe(null);
+    });
+
+    await it("ignores another session's usage", async () => {
+      const h = harness();
+      await h.session.prompt('hello');
+      h.agent.pushUpdate('ses_fixture_other', limit);
+      await h.flush();
+      expect(h.session.usage.visible).toBe(false);
+    });
+  });
+
+  await describe('agent-session — context limit (ADR 0020)', async () => {
+    await it('starts Claude Code with the limit and measures free context to it', async () => {
+      let limit: number | null = 400_000;
+      const h = harness({ command: CLAUDE_COMMAND, contextLimit: () => limit });
+      await h.session.prompt('hello');
+      expect(h.opened[0]?.env?.[CLAUDE_AUTO_COMPACT_ENV]).toBe('400000');
+      h.agent.pushUpdate(SESSION.id, { sessionUpdate: 'usage_update', used: 100_000, size: 1_000_000 });
+      await h.flush();
+      expect(h.usageViews.at(-1)?.context).toBe('75 % free');
+      // A changed setting does not restart the running process: the next turn keeps it and its limit.
+      limit = null;
+      await h.session.prompt('again');
+      expect(h.opened.length).toBe(1);
+      expect(h.session.usage.compactAt).toBe(400_000);
+    });
+
+    await it('applies a changed limit when the agent is restarted', async () => {
+      let limit: number | null = 400_000;
+      // The fixture has one transport, so the second process only gets as far as its command.
+      const h = harness({ command: CLAUDE_COMMAND, contextLimit: () => limit, failAfterFirstOpen: true });
+      await h.session.prompt('hello');
+      limit = 200_000;
+      expect(await h.session.restartAgent()).toBe(true);
+      await h.session.prompt('again');
+      expect(h.opened.length).toBe(2);
+      expect(h.opened[1]?.env?.[CLAUDE_AUTO_COMPACT_ENV]).toBe('200000');
+    });
+
+    await it('passes no variable to an agent without the knob', async () => {
+      const h = harness({ contextLimit: () => 400_000 });
+      await h.session.prompt('hello');
+      expect(h.opened[0]?.env).toBe(OPENCODE_COMMAND.env);
+    });
+  });
+
+  await describe('agent-session — running tasks (ADR 0016)', async () => {
+    const spawned = {
+      sessionUpdate: 'async_task_spawned',
+      asyncTaskId: 'task_fixture',
+      name: 'run the suite',
+      taskType: 'bash',
+    };
+    const finished = {
+      sessionUpdate: 'async_task_state_update',
+      asyncTaskId: 'task_fixture',
+      state: 'completed',
+    };
+
+    await it('shows a background job after the turn has ended, and hides it when the job ends', async () => {
+      // The key case: the prompt answered, the work did not stop.
+      const h = harness();
+      await h.session.prompt('start the tests in the background');
+      expect(h.session.turnRunning).toBe(false);
+      h.agent.pushUpdate(SESSION.id, spawned);
+      await h.flush();
+      expect(h.session.tasks.visible).toBe(true);
+      expect(h.taskViews.at(-1)?.summary).toBe('1 task running');
+      h.agent.pushUpdate(SESSION.id, finished);
+      await h.flush();
+      expect(h.taskViews.at(-1)?.visible).toBe(false);
+    });
+
+    await it("keeps another session's tasks off the screen until that session is bound", async () => {
+      const h = harness();
+      await h.session.prompt('hello');
+      h.agent.pushUpdate('ses_fixture_other', spawned);
+      await h.flush();
+      expect(h.session.tasks.visible).toBe(false);
+      h.session.bind({ id: 'ses_fixture_other', cwd: '/fixture' });
+      expect(h.taskViews.at(-1)?.visible).toBe(true);
+    });
+
+    await it('stops every task when the agent goes away', async () => {
+      const h = harness();
+      await h.session.prompt('hello');
+      h.agent.pushUpdate(SESSION.id, spawned);
+      await h.flush();
+      expect(h.session.tasks.visible).toBe(true);
+      h.agent.vanish();
+      expect(h.session.tasks.visible).toBe(false);
+    });
+
+    await it('shows a background subagent after the turn, with its steps, until its state update', async () => {
+      // AIR's nativeSubagentSessions + backgroundSubagents: the turn answered, the child works on.
+      const h = harness();
+      await h.session.prompt('look into it in the background');
+      h.agent.pushUpdate(SESSION.id, CHILD_SPAWNED);
+      await h.flush();
+      expect(h.session.tasks.running.map((task) => task.title)).toStrictEqual(['Explore']);
+      expect(h.session.tasksRunning).toBe(true);
+      h.agent.pushUpdate(CHILD, {
+        sessionUpdate: 'tool_call',
+        toolCallId: 'call_c1',
+        title: 'Read src/a.ts',
+        kind: 'read',
+      });
+      await h.flush();
+      expect(h.session.tasks.running[0]?.lastStep).toBe('Read src/a.ts');
+      h.agent.pushUpdate(SESSION.id, {
+        sessionUpdate: 'subagent_state_update',
+        subagentSessionId: CHILD,
+        state: 'completed',
+      });
+      await h.flush();
+      expect(h.session.tasks.visible).toBe(false);
+      expect(h.session.tasksRunning).toBe(false);
+    });
+
+    await it("leaves a background subagent running when the parent's turn ends", async () => {
+      const h = harness({ holdTurn: true });
+      const turn = h.session.prompt('delegate and finish');
+      await h.waitUntil(() => h.agent.turnRunning);
+      h.agent.pushUpdate(SESSION.id, CHILD_SPAWNED);
+      await h.flush();
+      h.agent.releaseTurn();
+      await turn;
+      expect(h.session.turnRunning).toBe(false);
+      expect(h.session.tasks.running.map((task) => task.state)).toStrictEqual(['running']);
+    });
+
+    await it("records and draws the held session's updates that arrive after the turn", async () => {
+      // backgroundSubagents: the agent's follow-up to a subagent's report comes outside any turn.
+      const h = harness();
+      await h.session.prompt('delegate in the background');
+      h.agent.pushUpdate(SESSION.id, {
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text: 'the subagent found it' },
+      });
+      await h.flush();
+      expect(h.entries.some((entry) => entry.text.includes('the subagent found it'))).toBe(true);
+      const recorded = h.persisted.flatMap((batch) => (batch.sessionId === SESSION.id ? batch.entries : []));
+      expect(recorded.some((entry) => entry.text.includes('the subagent found it'))).toBe(true);
+    });
+
+    await it("ends a child's row after a switch to another conversation", async () => {
+      const h = harness();
+      await h.session.prompt('delegate');
+      h.agent.pushUpdate(SESSION.id, CHILD_SPAWNED);
+      await h.flush();
+      h.session.bind({ id: 'ses_fixture_b', cwd: '/fixture' });
+      await h.session.prompt('something else');
+      h.agent.pushUpdate(SESSION.id, {
+        sessionUpdate: 'subagent_state_update',
+        subagentSessionId: CHILD,
+        state: 'completed',
+      });
+      await h.flush();
+      expect(h.session.tasksRunning).toBe(false);
+    });
+
+    await it('keeps a running child across a switch away and back', async () => {
+      // AIR never announces a child again after a load.
+      const h = harness();
+      await h.session.prompt('delegate');
+      h.agent.pushUpdate(SESSION.id, CHILD_SPAWNED);
+      await h.flush();
+      h.session.bind({ id: 'ses_fixture_b', cwd: '/fixture' });
+      await h.session.prompt('something else');
+      h.session.bind(SESSION);
+      await h.session.prompt('back again');
+      expect(h.session.tasks.running.map((task) => task.title)).toStrictEqual(['Explore']);
+      h.agent.pushUpdate(SESSION.id, {
+        sessionUpdate: 'subagent_state_update',
+        subagentSessionId: CHILD,
+        state: 'completed',
+      });
+      await h.flush();
+      expect(h.session.tasks.visible).toBe(false);
+    });
+
+    await it('ignores a subagent announced in a session it does not hold', async () => {
+      const h = harness();
+      await h.session.prompt('hello');
+      h.agent.pushUpdate('ses_fixture_stranger', CHILD_SPAWNED);
+      await h.flush();
+      expect(h.session.tasksRunning).toBe(false);
+    });
+
+    await it('writes no transcript line for a task update', async () => {
+      const h = harness();
+      await h.session.prompt('hello');
+      const before = h.entries.length;
+      h.agent.pushUpdate(SESSION.id, spawned);
+      await h.flush();
+      expect(h.entries.length).toBe(before);
+    });
+  });
+
+  await describe("agent-session — a subagent's permission (ADR 0016, guardrail 2)", async () => {
+    const OPTIONS = [
+      { optionId: 'yes', name: 'Allow', kind: 'allow_once' },
+      { optionId: 'no', name: 'Reject', kind: 'reject_once' },
+    ];
+    const childRequest = (sessionId: string) => ({
+      sessionId,
+      toolCall: { toolCallId: 'call_child_edit', title: 'Edit src/a.ts' },
+      options: OPTIONS,
+    });
+
+    /** A surface that keeps each question open until the test answers it. */
+    function surface(): {
+      questions: PermissionQuestion[];
+      answer: (id: string | null) => void;
+      onPermission: (question: PermissionQuestion) => Promise<string | null>;
+    } {
+      const questions: PermissionQuestion[] = [];
+      const pending: ((id: string | null) => void)[] = [];
+      return {
+        questions,
+        answer: (id) => pending.shift()?.(id),
+        onPermission: (question) =>
+          new Promise<string | null>((resolve) => {
+            questions.push(question);
+            pending.push(resolve);
+          }),
+      };
+    }
+
+    await it("asks a known child's request in the parent chat, labelled, after the turn ended", async () => {
+      const person = surface();
+      // Auto mode too: a subagent's request is still put to the person.
+      const h = harness({ onPermission: person.onPermission, permissionMode: 'auto' });
+      await h.session.prompt('delegate in the background');
+      h.agent.pushUpdate(SESSION.id, CHILD_SPAWNED);
+      h.agent.pushUpdate(CHILD, {
+        sessionUpdate: 'tool_call',
+        toolCallId: 'call_child_edit',
+        title: 'Edit src/a.ts',
+        kind: 'edit',
+        locations: [{ path: '/fixture/src/a.ts' }],
+        content: [{ type: 'diff', path: '/fixture/src/a.ts', oldText: 'a', newText: 'b' }],
+      });
+      const outcome = h.agent.requestPermission(childRequest(CHILD));
+      await h.waitUntil(() => person.questions.length === 1);
+      const view = person.questions[0]!.view;
+      expect(view.subagent).toBe('Explore');
+      expect(view.kind).toBe('edit');
+      expect(view.locations).toStrictEqual(['/fixture/src/a.ts']);
+      expect(view.changes?.length).toBe(1);
+      // Outside a turn the turn state says nothing; the chat must still count as waiting.
+      expect(h.session.turnRunning).toBe(false);
+      expect(h.session.permissionWaiting).toBe(true);
+      person.answer('yes');
+      expect((await outcome).outcome).toStrictEqual({ outcome: 'selected', optionId: 'yes' });
+      expect(h.session.permissionWaiting).toBe(false);
+      const line = h.persisted
+        .flatMap((batch) => (batch.sessionId === SESSION.id ? batch.entries : []))
+        .at(-1);
+      expect(line?.text).toContain('(subagent: Explore)');
+    });
+
+    await it('asks a request from a session it cannot place, labelled, and Auto does not answer it', async () => {
+      // An opencode child, a subagent whose spawn has not arrived: not cancelled, put to the person.
+      const person = surface();
+      const h = harness({ onPermission: person.onPermission, permissionMode: 'auto' });
+      await h.session.prompt('hello');
+      const outcome = h.agent.requestPermission({
+        sessionId: 'ses_fixture_stranger',
+        toolCall: { toolCallId: 'call_stranger', title: 'Read a file', kind: 'read' },
+        options: OPTIONS,
+      });
+      await h.waitUntil(() => person.questions.length === 1);
+      expect(person.questions[0]!.view.foreign).toBe(true);
+      expect(person.questions[0]!.view.subagent).toBe(undefined);
+      person.answer('no');
+      expect((await outcome).outcome).toStrictEqual({ outcome: 'selected', optionId: 'no' });
+      const line = h.persisted
+        .flatMap((batch) => (batch.sessionId === SESSION.id ? batch.entries : []))
+        .at(-1);
+      expect(line?.text).toContain('another session ses_fixture_stranger');
+    });
+
+    await it('marks a subagent edit whose change nobody sent', async () => {
+      const person = surface();
+      const h = harness({ onPermission: person.onPermission });
+      await h.session.prompt('delegate');
+      h.agent.pushUpdate(SESSION.id, CHILD_SPAWNED);
+      void h.agent.requestPermission({
+        sessionId: CHILD,
+        toolCall: { toolCallId: 'call_child_bare', title: 'Edit src/b.ts', kind: 'edit' },
+        options: OPTIONS,
+      });
+      await h.waitUntil(() => person.questions.length === 1);
+      expect(person.questions[0]!.view.changeNotShown).toBe(true);
+      person.answer(null);
+    });
+
+    await it("never answers a known child's request when no surface can ask: cancelled, recorded", async () => {
+      const h = harness();
+      await h.session.prompt('delegate');
+      h.agent.pushUpdate(SESSION.id, CHILD_SPAWNED);
+      const outcome = await h.agent.requestPermission(childRequest(CHILD));
+      expect(outcome.outcome).toStrictEqual({ outcome: 'cancelled' });
+    });
+  });
+
+  await describe('agent-session — slash commands (ADR 0018)', async () => {
+    const announce = (h: Harness, sessionId: string, names: string[]) =>
+      h.agent.pushUpdate(sessionId, {
+        sessionUpdate: 'available_commands_update',
+        availableCommands: names.map((name) => ({ name, description: `${name} it` })),
+      });
+
+    await it('keeps an announcement that arrives after the turn, outside any turn', async () => {
+      // Claude's adapter announces on a timer after the `session/new` or `session/load` answer, so the
+      // list lands between turns; dropping it there would leave the composer with nothing to offer.
+      const h = harness();
+      await h.session.prompt('hello');
+      announce(h, SESSION.id, ['compact', 'review']);
+      await h.waitUntil(() => h.session.commands.length === 2);
+      expect(h.session.commands.map((command) => command.name)).toStrictEqual(['compact', 'review']);
+      expect(h.commandViews.at(-1)?.map((command) => command.name)).toStrictEqual(['compact', 'review']);
+    });
+
+    await it('shows another session its own list, not the one on screen', async () => {
+      const h = harness();
+      await h.session.prompt('hello');
+      // The other session's first: the transport keeps order, so seeing ours means both arrived.
+      announce(h, 'ses_other_0003', ['init']);
+      announce(h, SESSION.id, ['compact']);
+      await h.waitUntil(() => h.session.commands.length === 1);
+      expect(h.session.commands[0]?.name).toBe('compact');
+      h.session.bind({ id: 'ses_other_0003', cwd: '/fixture' });
+      expect(h.session.commands[0]?.name).toBe('init');
+    });
+
+    await it('offers the agent’s last list in a conversation that was only opened', async () => {
+      // A long, old conversation is where `/compact` is wanted, and opening one starts no agent.
+      const memory = new CommandMemory();
+      const first = harness({ commandMemory: memory });
+      await first.session.prompt('hello');
+      announce(first, SESSION.id, ['compact']);
+      await first.waitUntil(() => first.session.commands.length === 1);
+      const second = harness({ commandMemory: memory, bind: false });
+      second.session.bind({ id: 'ses_fixture_0009', cwd: '/fixture' });
+      expect(second.session.commands.map((command) => command.name)).toStrictEqual(['compact']);
+      expect(second.opened.length).toBe(0);
+      // Another project has other skills: its conversation is not offered this one's list.
+      second.session.bind({ id: 'ses_fixture_0010', cwd: '/elsewhere' });
+      expect(second.session.commands.length).toBe(0);
+    });
+
+    await it('tells the surface nothing when a rebind changes no list', async () => {
+      const h = harness({ bind: false });
+      h.session.bind({ id: 'ses_fixture_0011', cwd: '/fixture' });
+      h.session.bind({ id: 'ses_fixture_0012', cwd: '/fixture' });
+      expect(h.commandViews.length).toBe(0);
     });
   });
 };

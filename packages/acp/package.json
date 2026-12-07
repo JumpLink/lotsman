@@ -1,6 +1,6 @@
 {
-  "name": "@lotse/acp",
-  "version": "0.5.0",
+  "name": "@lotsman/acp",
+  "version": "0.7.0",
   "license": "LGPL-3.0-or-later",
   "type": "module",
   "description": "Agent Client Protocol, layer 1: the protocol types against refs/acp/schema.v1.json, the JSON-RPC 2.0 codec, and the client session lifecycle. NO spawn, NO gi://, NO dependencies — the transport is an injected interface, so every byte of protocol lives here and is unit-testable on both runtimes.",
@@ -10,13 +10,13 @@
     "json-rpc",
     "coding-agent"
   ],
-  "homepage": "https://github.com/JumpLink/lotse/tree/main/packages/acp#readme",
+  "homepage": "https://github.com/JumpLink/lotsman/tree/main/packages/acp#readme",
   "bugs": {
-    "url": "https://github.com/JumpLink/lotse/issues"
+    "url": "https://github.com/JumpLink/lotsman/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/JumpLink/lotse.git",
+    "url": "git+https://github.com/JumpLink/lotsman.git",
     "directory": "packages/acp"
   },
   "publishConfig": {
@@ -25,11 +25,13 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./air": "./src/air.ts",
     "./client": "./src/client.ts",
     "./gate": "./src/gate.ts",
     "./jsonrpc": "./src/jsonrpc.ts",
     "./methods": "./src/methods.ts",
     "./narrow": "./src/narrow.ts",
+    "./received-calls": "./src/received-calls.ts",
     "./transport": "./src/transport.ts",
     "./types": "./src/types.ts"
   },

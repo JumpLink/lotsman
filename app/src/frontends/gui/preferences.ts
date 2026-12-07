@@ -1,5 +1,5 @@
 /**
- * The preferences dialog: which agent lotse connects to, how `lotse serve` asks, and which chat requests
+ * The preferences dialog: which agent lotsman connects to, how `lotsman listen` asks, and which chat requests
  * it takes.
  *
  * **Action rows with radio check buttons, not an `Adw.ComboRow`.** A combo row shows one line per item
@@ -11,7 +11,7 @@
  * What is listed is decided in `core/settings-view.ts`; this file renders it and passes a choice back.
  * **An unavailable row is selectable**: the choice may be for an install that is coming, and the note says
  * what runs meanwhile. A write that fails is shown here, and the rows are re-read so they show what the
- * file really holds. A settings file lotse must not overwrite locks the rows (`ChoicesView.readOnly`).
+ * file really holds. A settings file lotsman must not overwrite locks the rows (`ChoicesView.readOnly`).
  *
  * **The dialog opens before the host has answered.** `load(null)` is the cheap view; where a host question
  * exists (a Flatpak) `detect()` runs it asynchronously, and the rows are drawn again from its result. A
@@ -27,13 +27,21 @@ import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
 import {
+  CLAUDE_COMMAND,
+  contextLimitChoices,
+  contextLimitProblem,
+  parseTokenCount,
   requestSettings,
+  speechNeedsKey,
+  speechSettingsProblem,
+  type SpeechProviderId,
+  type SpeechProviderSettings,
   type AgentChoice,
   type ChannelName,
   type MessengerSettings,
   type RequestSettings,
   type ResolveContext,
-} from '@lotse/core';
+} from '@lotsman/core';
 import {
   formatEnvSpecs,
   formatServerSpecs,
@@ -70,6 +78,28 @@ export interface PreferencesActions {
   readonly loadMessenger: () => MessengerForm;
   /** Persist both; throws like `save`. */
   readonly saveMessenger: (form: MessengerForm) => { readonly backup: string | null };
+  /** The context limit saved for an agent (ADR 0020), `null` for its default. */
+  readonly loadContextLimit: (agentId: string) => number | null;
+  /** Persist it, `null` to return to the default; throws like `save`. */
+  readonly saveContextLimit: (agentId: string, tokens: number | null) => { readonly backup: string | null };
+  /** Which voice reads answers aloud (ADR 0022). Absent: no Voice group. */
+  readonly loadSpeech?: () => SpeechProviderSettings;
+  /** Persist it; throws like `save`. */
+  readonly saveSpeech?: (speech: SpeechProviderSettings) => { readonly backup: string | null };
+  /** Where a hosted provider's API key goes: the keyring, never the settings file. */
+  readonly speechKeys?: {
+    lookup(provider: SpeechProviderId): Promise<string | null>;
+    store(provider: SpeechProviderId, key: string): Promise<void>;
+    clear(provider: SpeechProviderId): Promise<void>;
+  };
+}
+
+/** What the dialog asks of the chat on screen: the window it last heard of, and a restart. */
+export interface PreferencesChat {
+  /** The context window the agent last reported, `null` before it said. A limit must fit inside it. */
+  readonly contextWindow: () => number | null;
+  /** Restart the chat's agent between turns so it picks up a change; `false` while a turn runs. */
+  readonly restartAgent: () => Promise<boolean>;
 }
 
 export interface MessengerForm {
@@ -80,10 +110,33 @@ export interface MessengerForm {
 /** What `select` did, so a caller never claims a write that did not happen. */
 export type SelectOutcome = 'chose' | 'unchanged' | 'refused' | 'failed' | 'missing';
 
-const scopeLine = () => _('A change applies the next time lotse starts. This window keeps its agent.');
+const speechLine = () =>
+  _(
+    'Which voice reads the answers aloud. A server receives the text of every answer it speaks; a profile marked local-only always uses the local voice.',
+  );
+
+const speechRows = (): ReadonlyArray<{ provider: SpeechProviderId; title: string; subtitle: string }> => [
+  {
+    provider: 'local',
+    title: _('Local voice'),
+    subtitle: _('Speaks on this computer. Nothing leaves it.'),
+  },
+  {
+    provider: 'pocket',
+    title: _('Pocket server'),
+    subtitle: _('A Kyutai Pocket TTS server you run, at the address below.'),
+  },
+  {
+    provider: 'mistral',
+    title: _('Mistral (hosted)'),
+    subtitle: _('Voxtral TTS. Mistral receives the text of each answer. Needs an API key.'),
+  },
+];
+
+const scopeLine = () => _('A change applies the next time lotsman starts. This window keeps its agent.');
 
 const modeLine = () =>
-  _('How lotse serve shows a question an agent asks. A change applies to the next question.');
+  _('How lotsman listen shows a question an agent asks. A change applies to the next question.');
 
 const modeRows = (): readonly {
   readonly mode: DesktopMode;
@@ -104,7 +157,7 @@ const modeRows = (): readonly {
 
 const messengerLine = () =>
   _(
-    'Also ask in a chat, through an MCP server such as curlew, and read the reply as the answer. The first answer wins. A change applies within a minute to a running lotse serve; runs under way finish as they were.',
+    'Also ask in a chat, through an MCP server such as curlew, and read the reply as the answer. The first answer wins. A change applies within a minute to a running lotsman listen; runs under way finish as they were.',
   );
 
 type MessengerField = 'command' | 'args' | 'account' | 'peer' | 'sendTool' | 'waitTool';
@@ -118,16 +171,21 @@ const messengerFields = (): readonly { readonly field: MessengerField; readonly 
   { field: 'waitTool', title: _('Wait-for-reply tool') },
 ];
 
+const contextLimitLine = () =>
+  _(
+    'Where Claude Code compacts the conversation on its own. The chat on screen restarts its agent between turns to use it; other chats use it when their agent starts next.',
+  );
+
 const requestsLine = () =>
   _(
-    'A message that answers no question starts an agent run, and the answer comes back in the chat. A change applies the next time lotse serve starts.',
+    'A message that answers no question starts an agent run, and the answer comes back in the chat. A change applies the next time lotsman listen starts.',
   );
 
 type RequestField = 'prefix' | 'profile' | 'preamble' | 'cwd' | 'mcpServers' | 'mcpEnv';
 
 const requestFields = (): readonly { readonly field: RequestField; readonly title: string }[] => [
   { field: 'prefix', title: _('Prefix that always starts a request') },
-  { field: 'profile', title: _('Profile (from tasks.json)') },
+  { field: 'profile', title: _('Profile (from profiles.json)') },
   { field: 'preamble', title: _('Preamble for a new session') },
   { field: 'cwd', title: _('Working directory (empty: home)') },
   { field: 'mcpServers', title: _('MCP servers (name=command args; …)') },
@@ -145,6 +203,10 @@ export class PreferencesDialog {
   #modes: Adw.PreferencesGroup | null = null;
   #messenger: Adw.PreferencesGroup | null = null;
   #requests: Adw.PreferencesGroup | null = null;
+  #limits: Adw.PreferencesGroup | null = null;
+  readonly #chat: PreferencesChat | null;
+  /** A sentence that is not an error: a change that waits for the agent's next start. */
+  #info: string | null = null;
   readonly #modeChecks = new Map<DesktopMode, Gtk.CheckButton>();
   #rendering = false;
   #error: string | null = null;
@@ -155,9 +217,14 @@ export class PreferencesDialog {
   #ready: Promise<void> = Promise.resolve();
 
   /** `extraPages` is asked on every open: a page starts its own server when shown, so it is built fresh. */
-  constructor(actions: PreferencesActions, extraPages: () => Adw.PreferencesPage[] = () => []) {
+  constructor(
+    actions: PreferencesActions,
+    extraPages: () => Adw.PreferencesPage[] = () => [],
+    chat: PreferencesChat | null = null,
+  ) {
     this.#actions = actions;
     this.#extraPages = extraPages;
+    this.#chat = chat;
   }
 
   show(parent: Gtk.Widget): void {
@@ -175,9 +242,12 @@ export class PreferencesDialog {
     const group = new Adw.PreferencesGroup({ title: _('Agent'), description: scopeLine() });
     page.add(noteGroup);
     page.add(group);
+    page.add(this.#contextLimitGroup());
     page.add(this.#modeGroup());
     page.add(this.#messengerGroup());
     page.add(this.#requestsGroup());
+    const speech = this.#speechGroup();
+    if (speech) page.add(speech);
     dialog.add(page);
     for (const extra of this.#extraPages()) dialog.add(extra);
     this.#dialog = dialog;
@@ -193,6 +263,8 @@ export class PreferencesDialog {
       this.#modes = null;
       this.#messenger = null;
       this.#requests = null;
+      this.#limits = null;
+      this.#info = null;
       this.#modeChecks.clear();
     });
     this.#render();
@@ -228,7 +300,7 @@ export class PreferencesDialog {
   }
 
   /**
-   * Choose a row by key, the way a click on it does — `LOTSE_APP_PREFERENCES_AGENT` calls this. Only
+   * Choose a row by key, the way a click on it does — `LOTSMAN_APP_PREFERENCES_AGENT` calls this. Only
    * `'chose'` means a write happened.
    */
   select(key: string): SelectOutcome {
@@ -284,17 +356,18 @@ export class PreferencesDialog {
       this.#rows.push(row);
       this.#checks.set(entry.key, check);
     }
-    // One file holds both choices, so a file lotse must not overwrite locks both groups.
+    // One file holds both choices, so a file lotsman must not overwrite locks both groups.
     this.#modes?.set_sensitive(!view.readOnly);
     this.#messenger?.set_sensitive(!view.readOnly);
     this.#requests?.set_sensitive(!view.readOnly);
+    this.#limits?.set_sensitive(!view.readOnly);
     this.#modeChecks.get(this.#currentMode())?.set_active(true);
     this.#rendering = false;
     const moved =
       this.#backup === null
         ? null
         : fmt(_('The earlier settings file was moved to {path}.'), { path: this.#backup });
-    const lines = [this.#error, moved, view.note].filter((line): line is string => line !== null);
+    const lines = [this.#error, moved, this.#info, view.note].filter((line): line is string => line !== null);
     note.set_label(lines.join('\n'));
     note.set_visible(lines.length > 0);
     note.set_css_classes(['caption', this.#error !== null ? 'error' : 'warning']);
@@ -358,6 +431,95 @@ export class PreferencesDialog {
     }
     this.#messenger = group;
     return group;
+  }
+
+  /**
+   * The context limit for Claude Code, the one agent with a knob for it (ADR 0020): radio rows for the
+   * default and the presets, and an entry for any other value. What the rows say and what a value may be
+   * is `@lotsman/core`'s `context-limit.ts`; this draws it.
+   */
+  #contextLimitGroup(): Adw.PreferencesGroup {
+    const agentId = CLAUDE_COMMAND.id;
+    const group = new Adw.PreferencesGroup({ title: _('Context limit'), description: contextLimitLine() });
+    let current: number | null = null;
+    try {
+      current = this.#actions.loadContextLimit(agentId);
+    } catch {
+      current = null;
+    }
+    const custom = new Adw.EntryRow({
+      title: _('Other limit in tokens, such as 300k'),
+      showApplyButton: true,
+    });
+    let first: Gtk.CheckButton | null = null;
+    let otherCheck: Gtk.CheckButton | null = null;
+    let otherRow: Adw.ActionRow | null = null;
+    for (const choice of contextLimitChoices(current)) {
+      const check = new Gtk.CheckButton({ valign: Gtk.Align.CENTER, active: choice.selected });
+      if (first) check.set_group(first);
+      else first = check;
+      const row = new Adw.ActionRow({
+        title: choice.title,
+        ...(choice.subtitle !== null ? { subtitle: choice.subtitle } : {}),
+        useMarkup: false,
+        activatableWidget: check,
+      });
+      row.add_prefix(check);
+      if (choice.other) {
+        otherCheck = check;
+        otherRow = row;
+      }
+      check.connect('toggled', () => {
+        if (this.#rendering || !check.active) return;
+        // "Other" with no value yet saves nothing: the entry below is where the value comes from.
+        if (choice.other && choice.tokens === null) {
+          custom.grab_focus();
+          return;
+        }
+        void this.#saveContextLimit(agentId, choice.tokens);
+      });
+      group.add(row);
+    }
+    custom.connect('apply', () => {
+      const tokens = parseTokenCount(custom.get_text());
+      if (tokens === undefined) return this.#showError(_('Type a number of tokens, such as 300k.'));
+      const problem = contextLimitProblem(tokens, this.#chat?.contextWindow() ?? null);
+      if (problem !== null) return this.#showError(problem);
+      const shown = contextLimitChoices(tokens).find((choice) => choice.selected);
+      // A typed preset selects its own row; anything else lands in "Other", which then names it.
+      this.#rendering = true;
+      if (shown?.other && otherRow && otherCheck) {
+        otherRow.set_subtitle(shown.subtitle ?? '');
+        otherCheck.set_active(true);
+      }
+      this.#rendering = false;
+      custom.set_text('');
+      void this.#saveContextLimit(agentId, tokens);
+    });
+    group.add(custom);
+    this.#limits = group;
+    return group;
+  }
+
+  /** Save the limit and restart the chat on screen so it uses it (between turns only). */
+  async #saveContextLimit(agentId: string, tokens: number | null): Promise<void> {
+    if (this.#readOnly) return;
+    try {
+      const { backup } = this.#actions.saveContextLimit(agentId, tokens);
+      if (backup !== null) this.#backup = backup;
+      this.#error = null;
+      this.#info = null;
+      if (this.#chat && !(await this.#chat.restartAgent()))
+        this.#info = _('A turn is running: the chat on screen uses the new limit from its next start.');
+    } catch (error) {
+      this.#error = fmt(_('Could not save your choice: {reason}'), {
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+    GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+      if (this.#dialog) this.#render();
+      return GLib.SOURCE_REMOVE;
+    });
   }
 
   #requestsGroup(): Adw.PreferencesGroup {
@@ -449,6 +611,115 @@ export class PreferencesDialog {
     group.add(person);
     this.#requests = group;
     return group;
+  }
+
+  /**
+   * The voice that reads answers aloud (ADR 0022): local, a Pocket server, or Mistral. Choosing a server
+   * is the opt-in the description's one line warns about; the key row writes to the keyring only.
+   */
+  #speechGroup(): Adw.PreferencesGroup | null {
+    const { loadSpeech, saveSpeech, speechKeys } = this.#actions;
+    if (!loadSpeech || !saveSpeech) return null;
+    let current: SpeechProviderSettings;
+    try {
+      current = loadSpeech();
+    } catch {
+      current = { provider: 'local' };
+    }
+    const group = new Adw.PreferencesGroup({ title: _('Voice'), description: speechLine() });
+    const save = (next: SpeechProviderSettings) => {
+      if (this.#readOnly) return;
+      const problem = speechSettingsProblem(next);
+      try {
+        const { backup } = saveSpeech(next);
+        if (backup !== null) this.#backup = backup;
+        current = next;
+        this.#error = problem;
+      } catch (error) {
+        this.#error = fmt(_('Could not save your choice: {reason}'), {
+          reason: error instanceof Error ? error.message : String(error),
+        });
+      }
+      this.#showNoteLater();
+    };
+    let first: Gtk.CheckButton | null = null;
+    for (const choice of speechRows()) {
+      const check = new Gtk.CheckButton({
+        valign: Gtk.Align.CENTER,
+        active: choice.provider === current.provider,
+      });
+      if (first) check.set_group(first);
+      else first = check;
+      const row = new Adw.ActionRow({
+        title: choice.title,
+        subtitle: choice.subtitle,
+        useMarkup: false,
+        activatableWidget: check,
+      });
+      row.add_prefix(check);
+      check.connect('toggled', () => {
+        if (!check.active || current.provider === choice.provider) return;
+        // The voice belongs to one provider: a Pocket voice name means nothing to Mistral.
+        const { voice: _voice, model: _model, ...rest } = current;
+        save({ ...rest, provider: choice.provider });
+      });
+      group.add(row);
+    }
+    const url = new Adw.EntryRow({
+      title: _('Pocket server address, such as http://192.168.1.20:8020'),
+      text: current.url ?? '',
+      showApplyButton: true,
+    });
+    url.connect('apply', () => {
+      const text = url.get_text().trim();
+      const { url: _old, ...rest } = current;
+      save(text === '' ? rest : { ...rest, url: text });
+    });
+    group.add(url);
+    const voice = new Adw.EntryRow({
+      title: _("Voice (empty: the server's default)"),
+      text: current.voice ?? '',
+      showApplyButton: true,
+    });
+    voice.connect('apply', () => {
+      const text = voice.get_text().trim();
+      const { voice: _old, ...rest } = current;
+      save(text === '' ? rest : { ...rest, voice: text });
+    });
+    group.add(voice);
+    if (speechKeys && speechNeedsKey('mistral')) {
+      const key = new Adw.PasswordEntryRow({ title: _('Mistral API key'), showApplyButton: true });
+      void speechKeys.lookup('mistral').then((stored) => {
+        if (stored) key.set_title(_('Mistral API key (stored in the keyring)'));
+      });
+      key.connect('apply', () => {
+        const text = key.get_text().trim();
+        key.set_text('');
+        const done = text === '' ? speechKeys.clear('mistral') : speechKeys.store('mistral', text);
+        done.then(
+          () => {
+            key.set_title(text === '' ? _('Mistral API key') : _('Mistral API key (stored in the keyring)'));
+            this.#error = null;
+            this.#showNoteLater();
+          },
+          (error: unknown) =>
+            this.#showError(
+              fmt(_('Could not store the key in the keyring: {reason}'), {
+                reason: error instanceof Error ? error.message : String(error),
+              }),
+            ),
+        );
+      });
+      group.add(key);
+    }
+    return group;
+  }
+
+  #showNoteLater(): void {
+    GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+      if (this.#dialog) this.#render();
+      return GLib.SOURCE_REMOVE;
+    });
   }
 
   #showError(message: string): void {

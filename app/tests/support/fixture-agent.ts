@@ -23,9 +23,14 @@ import {
   encodeNotification,
   encodeSuccess,
   type JsonRpcMessage,
-} from '@lotse/acp/jsonrpc';
-import { AGENT_METHODS, AGENT_NOTIFICATIONS, CLIENT_METHODS, CLIENT_NOTIFICATIONS } from '@lotse/acp/methods';
-import type { CloseListener, Transport, TransportListener } from '@lotse/acp/transport';
+} from '@lotsman/acp/jsonrpc';
+import {
+  AGENT_METHODS,
+  AGENT_NOTIFICATIONS,
+  CLIENT_METHODS,
+  CLIENT_NOTIFICATIONS,
+} from '@lotsman/acp/methods';
+import type { CloseListener, Transport, TransportListener } from '@lotsman/acp/transport';
 import {
   ERROR_CODES,
   PROTOCOL_VERSION,
@@ -41,7 +46,7 @@ import {
   type SessionNotification,
   type SessionUpdate,
   type StopReason,
-} from '@lotse/acp/types';
+} from '@lotsman/acp/types';
 
 /**
  * The three options `opencode acp` 2.0.19 reports, with the shape it reports them in.
@@ -251,6 +256,8 @@ export interface FixtureAgentOptions {
    * agent, and `opencode` 2.0.19 already refuses anything it does not recognise.
    */
   refuseConfigOptions?: string[];
+  /** Take `{type:'boolean'}` values, like an agent that implements boolean options. Default: refuse them. */
+  acceptBooleans?: boolean;
   /**
    * Push a `config_option_update` after a successful set, the way opencode does when the **model**
    * changes (it does not for `effort` or `mode`). Defaults to true.
@@ -299,11 +306,15 @@ export interface FixtureAgentOptions {
   holdConfigAnswer?: boolean;
   /** Ask for a file the client refused to answer, mid-turn. */
   requestFileSystem?: 'read' | 'write';
+  /** The path `requestFileSystem` asks for. Default `/etc/shadow`. */
+  fileSystemPath?: string;
   /** Send a method the client has never heard of, right after the handshake. */
   sendUnknownMethod?: string;
 }
 
-type PermissionOutcome = { outcome: { outcome: 'cancelled' } | { outcome: 'selected'; optionId: string } };
+export type PermissionOutcome = {
+  outcome: { outcome: 'cancelled' } | { outcome: 'selected'; optionId: string };
+};
 
 /** What the agent said when it refused to set something. The `about` keys vary per refusal. */
 export type ConfigRefusal = { message: string } & Record<string, unknown>;
@@ -317,6 +328,9 @@ export class FixtureAgent {
   readonly permissionAsked: PermissionOption[][] = [];
   /** The outcome the client chose for each permission request, in order. */
   readonly permissionOutcomes: (PermissionOutcome | undefined)[] = [];
+  /** What the client answered to the file-system requests this fixture sent: a result or an error. */
+  readonly fileSystemAnswers: { result?: unknown; error?: unknown }[] = [];
+  readonly #fileSystemIds = new Set<RequestId>();
   /** Every error response the fixture sent back, for the "agent keeps talking" assertions. */
   readonly refused: { path: string }[] = [];
   /** Every value the client set, in order — the assertion surface for a config option. */
@@ -375,6 +389,15 @@ export class FixtureAgent {
     });
   }
 
+  /**
+   * Push any `session/update` payload, typed or not, at any time — inside a turn or after it. An
+   * extension update the schema does not define (AIR's `async_task_*`, ADR 0016) arrives exactly like
+   * this from a real agent, and a background job's end comes after the prompt has answered.
+   */
+  pushUpdate(sessionId: string, update: Record<string, unknown>): void {
+    this.#update({ sessionId, update } as unknown as SessionNotification);
+  }
+
   /** The options as the fixture currently stands — what a surface would have to re-read. */
   get configOptions(): SessionConfigOption[] {
     return this.#configOptions;
@@ -422,6 +445,10 @@ export class FixtureAgent {
 
   #handle(message: JsonRpcMessage): void {
     if (!('method' in message)) {
+      if (this.#fileSystemIds.delete(message.id)) {
+        this.fileSystemAnswers.push(message as { result?: unknown; error?: unknown });
+        return;
+      }
       this.#settlePermission(message.id, (message as { result?: PermissionOutcome }).result);
       return;
     }
@@ -651,12 +678,18 @@ export class FixtureAgent {
 
   #askFileSystem(sessionId: string, kind: 'read' | 'write'): boolean {
     const method = kind === 'read' ? AGENT_METHODS.readTextFile : AGENT_METHODS.writeTextFile;
+    const requestId = this.#nextRequestId++;
+    this.#fileSystemIds.add(requestId);
     this.#send(
       JSON.stringify({
         jsonrpc: '2.0',
-        id: this.#nextRequestId++,
+        id: requestId,
         method,
-        params: { sessionId, path: '/etc/shadow', ...(kind === 'write' ? { content: 'x' } : {}) },
+        params: {
+          sessionId,
+          path: this.#options.fileSystemPath ?? '/etc/shadow',
+          ...(kind === 'write' ? { content: 'x' } : {}),
+        },
       }),
     );
     return true;
@@ -687,6 +720,22 @@ export class FixtureAgent {
         },
       }),
     );
+    return answer;
+  }
+
+  /**
+   * Send one `session/request_permission` with exactly these params, at any time — inside a turn or
+   * after it, for any session id. For the shapes the built-in turn does not make: an AIR request that
+   * names only the call, a subagent's request from its child session, one that arrives after the turn.
+   */
+  requestPermission(params: Record<string, unknown>): Promise<PermissionOutcome> {
+    const id = this.#nextRequestId++;
+    let settle!: (outcome: PermissionOutcome) => void;
+    const answer = new Promise<PermissionOutcome>((resolve) => {
+      settle = resolve;
+    });
+    this.#pendingPermissions.set(id, settle);
+    this.#send(JSON.stringify({ jsonrpc: '2.0', id, method: AGENT_METHODS.requestPermission, params }));
     return answer;
   }
 
@@ -771,7 +820,7 @@ export class FixtureAgent {
    *
    * - **A non-string value is refused outright.** opencode 2.0.19 answers
    *   `InvalidConfigOptionError` for `typeof value !== "string"`, so it implements no boolean
-   *   options at all. That is the measurement behind `LOTSE_CLIENT_CAPABILITIES` omitting
+   *   options at all. That is the measurement behind `LOTSMAN_CLIENT_CAPABILITIES` omitting
    *   `session.configOptions.boolean`: announcing a shape the agent refuses is a promise the agent
    *   is entitled to break.
    * - **The answer is the full list, and it is the truth.** An unknown `configId` or a value outside
@@ -781,6 +830,21 @@ export class FixtureAgent {
   #setConfigOption(id: RequestId | undefined, params: Record<string, unknown> | undefined): void {
     const configId = String(params?.['configId'] ?? '');
     const value = params?.['value'];
+    if (
+      this.#options.acceptBooleans === true &&
+      typeof value === 'object' &&
+      value !== null &&
+      (value as { type?: unknown }).type === 'boolean'
+    ) {
+      const index = this.#configOptions.findIndex((option) => option.id === configId);
+      if (index === -1) return this.#configInvalid(id, 'no such config option', { configId });
+      const on = (value as { value?: unknown }).value === true;
+      this.configSets.push({ configId, value: on });
+      this.#configOptions = this.#configOptions.map((option, at) =>
+        at === index ? ({ ...option, currentValue: on } as SessionConfigOption) : option,
+      );
+      return this.#replyWithOptions(id, params, false);
+    }
     if (typeof value !== 'string') {
       return this.#configInvalid(id, 'this agent takes a value id, not a tagged value', { configId });
     }

@@ -1,0 +1,225 @@
+/**
+ * Reading a streamed agent reply aloud, sentence by sentence — ADR 0009 points 11 and 12, the first
+ * half of conversation mode: lotsman speaks, nobody listens yet.
+ *
+ * The engine is the host's: a minimal structural type shaped like the W3C `speechSynthesis`, so a
+ * browser passes `window.speechSynthesis`, a GNOME app passes `@gjsify/speech-synthesis`, and a test
+ * passes a fake that records what it was told to say. Core imports none of the three.
+ *
+ * ```ts
+ * const aloud = readAloud({ engine: { synthesis, utterance: (text) => new SpeechSynthesisUtterance(text) } });
+ * aloud.setEnabled(true);
+ * for await (const delta of agentMessageChunks) aloud.feed(delta);
+ * aloud.end();
+ * ```
+ *
+ * **No queue of its own.** `speak()` appends to the engine's queue and `cancel()` empties it, so
+ * stopping is `cancel()` plus a fresh chunker — which also drops the half-built sentence that has not
+ * been spoken yet. Nothing here waits for an utterance to finish; the engine keeps the order.
+ *
+ * **`off` is the only policy this can enforce.** `readAloudOffered` hides the feature when the
+ * effective `voice` policy says `off`. Whether a given engine is local or cloud cannot be read off a
+ * `speechSynthesis`-shaped object, so `local-only` is the host's promise when it picks the engine, not
+ * a check made here.
+ *
+ * Pure and platform-free like `speakable.ts` and `sentence-chunker.ts`, whose cleaning it inherits:
+ * the chunker already drops code blocks and tables, so what reaches `speak()` is what a person would
+ * say.
+ */
+
+import { sentenceChunker, type SentenceChunker, type SentenceChunkerOptions } from './sentence-chunker.ts';
+import type { VoicePolicy } from './voice-policy.ts';
+
+/** The part of `SpeechSynthesisUtterance` this needs: the text that will be spoken. */
+export interface SpeechUtteranceLike {
+  readonly text: string;
+}
+
+/** The part of `speechSynthesis` this needs. `speak` queues, `cancel` empties the queue. */
+export interface SpeechSynthesisLike {
+  speak(utterance: SpeechUtteranceLike): void;
+  cancel(): void;
+  readonly speaking: boolean;
+  /** Utterances waiting behind the one being spoken (the spec's `pending`). Absent: only `speaking` counts. */
+  readonly pending?: boolean;
+}
+
+/**
+ * A host's speech engine: the synthesiser plus a way to make an utterance for it.
+ *
+ * The factory exists because `SpeechSynthesisUtterance` is a class and a class cannot be called
+ * without `new`. One line on the host's side — `(text) => new SpeechSynthesisUtterance(text)` — and
+ * core needs no runtime branch over how the utterance is built.
+ */
+export interface SpeechEngine {
+  readonly synthesis: SpeechSynthesisLike;
+  readonly utterance: (text: string) => SpeechUtteranceLike;
+  /**
+   * An engine for one chat, which knows its `voice` policy and where its notices go. Absent: the engine
+   * is used as it is. A host whose engine may leave the machine (`hostedSpeechEngine`) implements it, so
+   * `local-only` is checked by the engine instead of being the host's promise.
+   */
+  readonly bind?: (context: SpeechBinding) => SpeechEngine;
+}
+
+export interface SpeechBinding {
+  readonly voice: VoicePolicy | null;
+  readonly onNotice: (message: string) => void;
+}
+
+/** The engine one chat speaks through: `engine.bind(context)` where the host offers it, else `engine`. */
+export function bindSpeech(engine: SpeechEngine, context: SpeechBinding): SpeechEngine {
+  return engine.bind ? engine.bind(context) : engine;
+}
+
+export interface ReadAloudOptions extends SentenceChunkerOptions {
+  readonly engine: SpeechEngine;
+  /** An engine failure, in the host's own words. Like `AgentSessionEvents.onNotice`. */
+  onNotice?: (message: string) => void;
+  /** The first sentence of an answer goes to the engine: a conversation closes its microphone now. */
+  onSpeechStart?: () => void;
+}
+
+/**
+ * Whether a surface may offer reading aloud at all: it needs an engine, and the effective `voice`
+ * policy must not be `off`. `null` is no limit, so it offers.
+ */
+export function readAloudOffered(
+  engine: SpeechEngine | null | undefined,
+  voice: VoicePolicy | null,
+): engine is SpeechEngine {
+  return engine != null && voice !== 'off';
+}
+
+export class ReadAloud {
+  readonly #opts: ReadAloudOptions;
+  readonly #engine: SpeechEngine;
+  #chunker: SentenceChunker;
+  #enabled = false;
+  /** A hands-free conversation is on: answers are spoken whatever the toggle says. */
+  #conversation = false;
+  /** Something of ours may still be in the engine's queue, so `stop()` has a reason to cancel. */
+  #spoken = false;
+
+  constructor(opts: ReadAloudOptions) {
+    this.#opts = opts;
+    this.#engine = opts.engine;
+    this.#chunker = sentenceChunker(opts);
+  }
+
+  get enabled(): boolean {
+    return this.#enabled;
+  }
+
+  /** The engine's own answer: whether an utterance is being spoken right now. */
+  get speaking(): boolean {
+    return this.#engine.synthesis.speaking;
+  }
+
+  /** Turning it off stops what is playing; turning it on starts with the next `feed`. */
+  setEnabled(on: boolean): void {
+    if (on === this.#enabled) return;
+    this.#enabled = on;
+    if (!on) this.stop();
+  }
+
+  /** Whether answers are spoken: the toggle, or a hands-free conversation. */
+  get #active(): boolean {
+    return this.#enabled || this.#conversation;
+  }
+
+  /**
+   * A hands-free conversation answers with a voice **regardless of the toggle**, which stays for typed
+   * chats. Leaving the conversation silences whatever is still being spoken: a tap or Esc is the person
+   * saying they are done listening.
+   */
+  setConversation(on: boolean): void {
+    if (on === this.#conversation) return;
+    this.#conversation = on;
+    if (!on) this.stop();
+  }
+
+  /**
+   * Resolves once nothing of ours is being spoken or queued, for two polls in a row (the engine hands
+   * from one utterance to the next without a gap, but a poll can land between the two). The
+   * half-duplex seam of hands-free: the microphone opens only after this. `wait` is the host's timer, so
+   * a test runs with none. Resolves at once when nothing was spoken, and when `stop()` cleared it.
+   */
+  async whenQuiet(wait: (ms: number) => Promise<void>, pollMs = 150): Promise<void> {
+    let quiet = 0;
+    while (this.#spoken && quiet < 2) {
+      await wait(pollMs);
+      const synthesis = this.#engine.synthesis;
+      quiet = synthesis.speaking || synthesis.pending === true ? 0 : quiet + 1;
+    }
+    // The next sentence is a new speech: a conversation closes its microphone for it again.
+    this.#spoken = false;
+  }
+
+  /** Streamed Markdown from the agent. Each sentence goes to the engine as soon as it is complete. */
+  feed(markdown: string): void {
+    if (!this.#active) return;
+    this.#say(this.#chunker.feed(markdown));
+  }
+
+  /**
+   * A short phrase, queued ahead of whatever `feed` says next: hands-free's acknowledgement (ADR 0010
+   * point 2). Gated like every other voice here: a person who reads the answer does not hear a filler.
+   */
+  acknowledge(text: string): void {
+    if (!this.#active) return;
+    this.#say([text]);
+  }
+
+  /** The reply is over: speak the tail that has no sentence end of its own. */
+  end(): void {
+    if (!this.#active) return;
+    this.#say(this.#chunker.flush());
+  }
+
+  /**
+   * Silence now: empty the engine's queue and drop the sentence being built.
+   *
+   * **`cancel()` is not gated on `speaking`** — per spec that is false while utterances are merely
+   * pending, so gating it would leave the queue to play on. It is gated on having spoken something,
+   * because the engine may be the host's and shared, and cancelling speech we never started is not
+   * ours to do.
+   */
+  stop(): void {
+    this.#chunker = sentenceChunker(this.#opts);
+    if (!this.#spoken) return;
+    this.#spoken = false;
+    try {
+      this.#engine.synthesis.cancel();
+    } catch (error) {
+      this.#opts.onNotice?.(`reading aloud could not be stopped: ${describe(error)}`);
+    }
+  }
+
+  /** A failing engine switches the feature off rather than throwing into the caller's event handler. */
+  #say(sentences: readonly string[]): void {
+    for (const sentence of sentences) {
+      try {
+        const first = !this.#spoken;
+        this.#engine.synthesis.speak(this.#engine.utterance(sentence));
+        this.#spoken = true;
+        if (first && this.#conversation) this.#opts.onSpeechStart?.();
+      } catch (error) {
+        this.#enabled = false;
+        this.#conversation = false;
+        this.#chunker = sentenceChunker(this.#opts);
+        this.#opts.onNotice?.(`reading aloud is off: the speech engine failed (${describe(error)})`);
+        return;
+      }
+    }
+  }
+}
+
+/** A driver for one conversation. `setEnabled` to arm it; see the file comment. */
+export function readAloud(opts: ReadAloudOptions): ReadAloud {
+  return new ReadAloud(opts);
+}
+
+function describe(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

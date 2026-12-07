@@ -1,10 +1,10 @@
 {
-  "name": "lotse-cli",
-  "version": "0.5.0",
+  "name": "lotsman-cli",
+  "version": "0.7.0",
   "license": "AGPL-3.0-or-later",
   "private": true,
   "type": "module",
-  "description": "Lotse app: the `lotse` binary \u2014 a CLI over @lotse/acp and @lotse/session, bundled to a single .gjs.mjs and run on GJS via gjsify.",
+  "description": "Lotsman app: the `lotsman` binary \u2014 a CLI over @lotsman/acp and @lotsman/session, bundled to a single .gjs.mjs and run on GJS via gjsify.",
   "main": "src/index.ts",
   "exports": {
     ".": "./src/index.ts"
@@ -19,13 +19,17 @@
     "lint": "gjsify lint .",
     "lint:fix": "gjsify lint --fix .",
     "build": "gjsify run i18n:compile && gjsify run build:gjs",
-    "build:gjs": "gjsify build src/index.ts --app gjs --outfile dist/lotse.gjs.mjs",
-    "build:app": "gjsify run i18n:compile && gjsify build src/frontends/gui/main.ts --app gjs --outfile dist/lotse-app.gjs.mjs",
-    "build:app:node": "gjsify build src/frontends/gui/main.ts --app node --outfile dist/lotse-app.node.mjs",
-    "start": "gjsify run dist/lotse.gjs.mjs",
-    "start:app": "gjsify run dist/lotse-app.gjs.mjs",
+    "build:gjs": "gjsify build src/index.ts --app gjs --outfile dist/lotsman.gjs.mjs",
+    "build:app": "gjsify run i18n:compile && gjsify build src/frontends/gui/main.ts --app gjs --outfile dist/lotsman-app.gjs.mjs",
+    "build:app:dev": "gjsify run i18n:compile && gjsify build src/frontends/gui/main.ts --app gjs --profile development --outfile dist/lotsman-app-dev.gjs.mjs",
+    "build:app:node": "gjsify build src/frontends/gui/main.ts --app node --outfile dist/lotsman-app.node.mjs",
+    "start": "gjsify run dist/lotsman.gjs.mjs",
+    "start:app": "gjsify run dist/lotsman-app.gjs.mjs",
+    "start:app:dev": "gjsify run dist/lotsman-app-dev.gjs.mjs",
+    "ship:dev": "gjsify ship --profile development",
     "dev": "gjsify run build:gjs && gjsify run start",
     "dev:app": "gjsify run build:app && gjsify run start:app",
+    "dev:app:dev": "gjsify run build:app:dev && gjsify run start:app:dev",
     "test": "gjsify test",
     "test:real-agent": "gjsify build tests/integration/acp-real-agent.ts --app gjs --outfile dist/acp-real-agent.gjs.mjs && gjsify run dist/acp-real-agent.gjs.mjs",
     "test:i18n": "gjsify run i18n:compile && gjsify build tests/probes/i18n-de.ts --app gjs --outfile dist/i18n-de.gjs.mjs && LANGUAGE=de LANG=de_DE.UTF-8 gjsify run dist/i18n-de.gjs.mjs",
@@ -41,21 +45,38 @@
       ]
     },
     "ship": {
-      "appId": "eu.jumplink.Lotse",
-      "binaryName": "lotse-app",
+      "appId": "eu.jumplink.Lotsman",
+      "binaryName": "lotsman-app",
       "kind": "app",
-      "name": "Lotse",
+      "name": "Lotsman",
       "bundle": {
-        "linux": "dist/lotse-app.gjs.mjs",
-        "darwin": "dist/lotse-app.node.mjs",
-        "win32": "dist/lotse-app.node.mjs"
+        "linux": "dist/lotsman-app.gjs.mjs",
+        "darwin": "dist/lotsman-app.node.mjs",
+        "win32": "dist/lotsman-app.node.mjs"
       },
       "app": {
         "darwin": "node",
         "win32": "node"
       },
+      "executables": [
+        {
+          "name": "lotsman",
+          "entry": "dist/lotsman.gjs.mjs",
+          "gui": false
+        }
+      ],
+      "bundledTypelibs": {
+        "linux-x64": [
+          "../node_modules/@gjsify/http-soup-bridge-linux-x64/prebuilds/linux-x64",
+          "../node_modules/@gjsify/sherpa-native-linux-x64/prebuilds/linux-x64"
+        ],
+        "linux-arm64": [
+          "../node_modules/@gjsify/http-soup-bridge-linux-arm64/prebuilds/linux-arm64",
+          "../node_modules/@gjsify/sherpa-native-linux-arm64/prebuilds/linux-arm64"
+        ]
+      },
       "localeDir": "dist/locale",
-      "icon": "../data/icons/hicolor/scalable/apps/eu.jumplink.Lotse.svg",
+      "icon": "../data/icons/hicolor/scalable/apps/eu.jumplink.Lotsman.svg",
       "categories": [
         "Development",
         "GTK"
@@ -78,10 +99,26 @@
       "license": {
         "project": "AGPL-3.0-or-later"
       },
-      "description": "Lotse is a client for the Agent Client Protocol (ACP). It starts an agent such as OpenCode as a subprocess, keeps the conversation, and shows what the agent says while it works. The agent and the model behind it are not part of Lotse.",
-      "homepageUrl": "https://github.com/JumpLink/lotse",
-      "bugtrackerUrl": "https://github.com/JumpLink/lotse/issues",
-      "vcsBrowserUrl": "https://github.com/JumpLink/lotse",
+      "description": "Lotsman is a client for the Agent Client Protocol (ACP). It starts an agent such as OpenCode as a subprocess, keeps the conversation, and shows what the agent says while it works. The agent and the model behind it are not part of Lotsman.",
+      "homepageUrl": "https://github.com/JumpLink/lotsman",
+      "bugtrackerUrl": "https://github.com/JumpLink/lotsman/issues",
+      "vcsBrowserUrl": "https://github.com/JumpLink/lotsman",
+      "typelibPackages": {
+        "GstApp-1.0": {
+          "deb": "gir1.2-gst-plugins-base-1.0",
+          "rpm": "gstreamer1-plugins-base"
+        }
+      },
+      "depends": {
+        "deb": [
+          "gstreamer1.0-plugins-base",
+          "gstreamer1.0-pipewire"
+        ],
+        "rpm": [
+          "gstreamer1-plugins-base",
+          "pipewire-gstreamer"
+        ]
+      },
       "flatpak": {
         "finishArgs": [
           "--device=dri",
@@ -89,6 +126,7 @@
           "--share=network",
           "--socket=fallback-x11",
           "--socket=wayland",
+          "--socket=pulseaudio",
           "--talk-name=org.freedesktop.Flatpak",
           "--filesystem=host"
         ]
@@ -96,24 +134,27 @@
     }
   },
   "dependencies": {
-    "@lotse/acp": "^0.5.0",
-    "@lotse/core": "^0.5.0",
-    "@lotse/session": "^0.5.0",
-    "@lotse/widget": "^0.5.0",
+    "@gjsify/media-capture": "0.64.65",
+    "@gjsify/speech-recognition": "0.64.65",
+    "@gjsify/speech-synthesis": "0.64.65",
+    "@lotsman/acp": "^0.7.0",
+    "@lotsman/core": "^0.7.0",
+    "@lotsman/session": "^0.7.0",
+    "@lotsman/widget": "^0.7.0",
     "yargs": "^18.1.0"
   },
   "devDependencies": {
-    "@gjsify/cli": "0.64.11",
-    "@gjsify/node-globals": "0.64.11",
-    "@gjsify/rolldown-native": "0.64.11",
-    "@gjsify/runtime": "0.64.11",
-    "@gjsify/unit": "0.64.11",
-    "@gjsify/ws": "0.64.11",
+    "@gjsify/cli": "0.64.65",
+    "@gjsify/node-globals": "0.64.65",
+    "@gjsify/rolldown-native": "0.64.65",
+    "@gjsify/runtime": "0.64.65",
+    "@gjsify/unit": "0.64.65",
+    "@gjsify/ws": "0.64.65",
     "@types/node": "^26.6.5",
     "@types/yargs": "^17.0.35",
     "oxfmt": "^0.74.0",
     "oxlint": "^1.89.0",
     "typescript": "^6.0.3",
-    "@gjsify/adwaita-app": "0.64.11"
+    "@gjsify/adwaita-app": "0.64.65"
   }
 }

@@ -4,10 +4,10 @@ using Adw 1;
 /**
  * The window's shell — the whole widget tree that is the *app* rather than the conversation.
  *
- * **What is left here after `@lotse/widget`.** The two panes, their header bars, the primary menu
- * and the privacy banner: everything that names lotse rather than a chat. The conversation itself —
+ * **What is left here after `@lotsman/widget`.** The two panes, their header bars, the primary menu
+ * and the privacy banner: everything that names lotsman rather than a chat. The conversation itself —
  * the five states, the transcript and the composer under them — is `packages/widget/src/chat.blp`,
- * slotted into `chatHost`, and `docs/adr/0001-lotse-as-an-embeddable-widget.md` draws that line.
+ * slotted into `chatHost`, and `docs/adr/0001-lotsman-as-an-embeddable-widget.md` draws that line.
  * This window is now one host among possible others, which is why the split is worth the two files.
  *
  * The session list is still built in TypeScript and slotted into `sidebarHost`, for the reason the
@@ -18,7 +18,7 @@ using Adw 1;
  * for; the titles themselves are applied from `constants.ts` in the constructor, so there is one
  * place that spells the app's name.
  */
-template $LotseMainWindow: Adw.ApplicationWindow {
+template $LotsmanMainWindow: Adw.ApplicationWindow {
   content: Adw.NavigationSplitView split {
     min-sidebar-width: 260;
     max-sidebar-width: 340;
@@ -56,7 +56,7 @@ template $LotseMainWindow: Adw.ApplicationWindow {
           };
 
           // **New chat lives in the sidebar's bar, where the list it adds to is.** `win.new-chat` is the
-          // one entry point: this button, `<Ctrl>n` and `LOTSE_APP_NEW_CHAT` all activate the action that
+          // one entry point: this button, `<Ctrl>n` and `LOTSMAN_APP_NEW_CHAT` all activate the action that
           // `MainWindow` installs, so a screenshot of the hook is a screenshot of the button's own path.
           [start]
           Gtk.Button {
@@ -96,6 +96,8 @@ template $LotseMainWindow: Adw.ApplicationWindow {
         // collapsed window was missing was never a button; it was `MainWindow.#open`.
         Adw.HeaderBar contentHeader {
           show-title: false;
+          // Title and a compact subtitle: the folder the open chat's agent works in.
+          title-widget: Adw.WindowTitle contentTitle {};
 
           // The primary menu holds the app-level actions; `app.preferences` is installed by
           // `MainWindow.#installPreferences`, which also binds `<Ctrl>comma`.
@@ -129,9 +131,9 @@ template $LotseMainWindow: Adw.ApplicationWindow {
 /**
  * The two idle pages, declared OUTSIDE the template — and that placement is the point.
  *
- * `LotseChat`'s `closed` and `no-agent` states are `Adw.Bin` slots, because the copy on them can
+ * `LotsmanChat`'s `closed` and `no-agent` states are `Adw.Bin` slots, because the copy on them can
  * only be written by something that knows what surrounds the chat: "pick a session from the list"
- * names this window's sidebar, and the remedy for a missing agent names lotse's own installer and
+ * names this window's sidebar, and the remedy for a missing agent names lotsman's own installer and
  * its Preferences dialog. So these two pages are the app's, they live here as markup like every
  * other static tree, and `MainWindow` parents them into the widget's slots.
  *
@@ -144,7 +146,7 @@ Adw.StatusPage closedPage {
   icon-name: "mail-send-receive-symbolic";
   title: _("No session open");
   // Not "on the left": on a narrow window the list is a page of its own. The wording is about
-  // lotse rather than about the agent — no agent is running yet, and copy that implies
+  // lotsman rather than about the agent — no agent is running yet, and copy that implies
   // otherwise is a small lie in the first screen anybody sees. "Start a new chat" names the
   // button in the sidebar's header bar, which exists now.
   description: _("Pick a session from the list, or start a new chat. The agent starts when you send your first message.");
@@ -154,7 +156,7 @@ Adw.StatusPage closedPage {
 
   styles [
     "compact",
-    "lotse-calm",
+    "lotsman-calm",
   ]
 
   // The one action of the page. `win.new-chat` is the same action as the sidebar's `+` and
@@ -179,7 +181,7 @@ Adw.StatusPage noAgentPage {
 
   styles [
     "compact",
-    "lotse-calm",
+    "lotsman-calm",
   ]
 
   child: Gtk.Box {
@@ -256,6 +258,14 @@ Adw.StatusPage noAgentPage {
 }
 
 menu primary_menu {
+  // `win.rename` exists only when the host can store a name, and is disabled while no session is open.
+  section {
+    item {
+      label: _("Rename…");
+      action: "win.rename";
+    }
+  }
+
   section {
     item {
       label: "Log in to a provider…";

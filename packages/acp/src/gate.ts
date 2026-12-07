@@ -1,5 +1,5 @@
 /**
- * The client half of ACP: what lotse is willing to do when the agent asks, and what it
+ * The client half of ACP: what lotsman is willing to do when the agent asks, and what it
  * advertises up front.
  *
  * This file is where the plan's guardrails (§5) become code rather than intentions. Three of them
@@ -10,12 +10,13 @@
  * - **`session/request_permission` fails closed.** `denyAll` is the default gate, and the type
  *   system is arranged so that replacing it requires naming a `PermissionGate` — a human or a
  *   policy that answers. There is no "allow because the agent asked" path in this file, and
- *   `lotse` adds none.
+ *   `lotsman` adds none.
  * - **A session is a scope, not a permission.** Nothing here is stored with a session: there is
  *   no allow-list to persist, therefore none to hand on. `assertScopeIsNotAuthority` is a runtime
  *   canary over the persisted record, so a future field cannot quietly reintroduce the key.
  */
 
+import { LOTSMAN_AIR_META } from './air.ts';
 import type {
   AuthMethodInfo,
   ClientCapabilities,
@@ -27,34 +28,50 @@ import type {
   WriteTextFileRequest,
 } from './types.ts';
 
-/** What lotse calls itself in `initialize.clientInfo`. */
-export const LOTSE_IMPLEMENTATION: Implementation = { name: 'lotse', version: '0.3.0' };
+/** What lotsman calls itself in `initialize.clientInfo`. */
+export const LOTSMAN_IMPLEMENTATION: Implementation = { name: 'lotsman', version: '0.3.0' };
 
 /**
- * The capabilities lotse announces. Both file-system flags are `false` and `terminal` is
- * `false`: the agent gets no channel to lotse's file system and no channel to a shell. A later
+ * The capabilities lotsman announces. Both file-system flags are `false` and `terminal` is
+ * `false`: the agent gets no channel to lotsman's file system and no channel to a shell. A later
  * slice may add one, but it has to be added *here*, visibly, next to the reasoning.
  *
- * `session.configOptions` announces that lotse can **act on** a session's configuration — the
+ * `session.configOptions` announces that lotsman can **act on** a session's configuration — the
  * model, the thought level, the mode. Two things about it are deliberate:
  *
- * - **It is a client capability.** It sits under `ClientCapabilities.session`, so it is lotse
+ * - **It is a client capability.** It sits under `ClientCapabilities.session`, so it is lotsman
  *   saying what it can do, not a record of what the agent offered. Measured against
  *   `opencode acp` 2.0.19: the agent answers `session/new` with 400+ models, 6 thought levels and
- *   2 modes whether lotse announces this or not — which is a reason to announce, not a reason to
+ *   2 modes whether lotsman announces this or not — which is a reason to announce, not a reason to
  *   believe the announcement made the options appear.
- * - **`boolean` is omitted, so it will not be sent.** `{}` there means "I can render a switch";
- *   leaving it out means the agent must not include `type: "boolean"` options. The surface does not
- *   exist yet, and a capability announced before it is implemented is a promise the agent is
- *   entitled to act on. It goes in when the switch goes in — next to this line, not in a later
- *   commit that leaves no trace of why.
+ * - **`boolean` is announced, because the row draws switches.** `{}` there means "I can render a
+ *   switch", so an agent may send `type: "boolean"` options and be answered with the tagged value
+ *   `configValue` builds. It went in together with the widget (`ConfigRow`), as the earlier note here
+ *   promised.
+ *
+ * No `_meta`: the AIR capabilities (`air.ts`, ADR 0016) are declared only by a client that asks for
+ * them (`AcpClientOptions.airExtensions`, see `clientCapabilities`). lotsman only *writes* that value
+ * and reads none back, so guardrail 4 holds either way.
  */
-export const LOTSE_CLIENT_CAPABILITIES: ClientCapabilities = {
+export const LOTSMAN_CLIENT_CAPABILITIES: ClientCapabilities = {
   fs: { readTextFile: false, writeTextFile: false },
   terminal: false,
   auth: { terminal: false },
-  session: { configOptions: {} },
+  session: { configOptions: { boolean: {} } },
 };
+
+/**
+ * The capabilities one client announces: lotsman's own, plus the AIR advertisement when `air` is set.
+ *
+ * **Only the chat window sets it** (`AgentSession`). It maps a subagent's child session to its parent
+ * chat and listens for the connection's lifetime; `lotsman start` and `listen` do neither, and with
+ * `backgroundSubagents` the turn they wait for would end while a subagent still works.
+ */
+export function clientCapabilities(air: boolean): ClientCapabilities {
+  return air && LOTSMAN_AIR_META
+    ? { ...LOTSMAN_CLIENT_CAPABILITIES, _meta: LOTSMAN_AIR_META }
+    : LOTSMAN_CLIENT_CAPABILITIES;
+}
 
 /**
  * Answers a `session/request_permission`.
@@ -99,7 +116,16 @@ export function selectedOutcome(optionId: string): RequestPermissionResponse {
 export interface ClientGate {
   /** Fail-closed by default. See `denyAll` and the note on `PermissionGate`. */
   readonly permission: PermissionGate;
-  /** Advisory only — lotse never refuses a request because of it. */
+  /**
+   * **The one file the agent may read through `fs/read_text_file`, and only because a person said yes.**
+   * Absent (the default), every read is refused, guardrail 3 unchanged. A gate that has it answers with
+   * the file's text, or `null` for a refusal; anything it throws is a refusal too. Writes have no such
+   * door: `fs/write_text_file` is always refused. The capability announcement stays `false`, so an
+   * agent that asks anyway is one that reads outside what it was given (`~/.claude/…`), and this is the
+   * place that turns that into a question instead of a silent "failed".
+   */
+  readTextFile?(request: ReadTextFileRequest): Promise<string | null> | string | null;
+  /** Advisory only — lotsman never refuses a request because of it. */
   describe?(request: CreateElicitationRequest): Promise<string | null> | string | null;
 }
 
@@ -115,7 +141,7 @@ export function writeTextFileRefused(request: WriteTextFileRequest): never {
 }
 
 /**
- * The error lotse returns for a file-system request it does not answer. It is a *refusal*, not
+ * The error lotsman returns for a file-system request it does not answer. It is a *refusal*, not
  * a failure: the agent is expected to carry on without that capability, and a good one will.
  */
 export class FileSystemRefusedError extends Error {
@@ -123,7 +149,7 @@ export class FileSystemRefusedError extends Error {
 
   constructor(path: string) {
     super(
-      `lotse does not expose a file system to agents: ${path} was refused on principle, not by accident.`,
+      `lotsman does not expose a file system to agents: ${path} was refused on principle, not by accident.`,
     );
     this.name = 'FileSystemRefusedError';
     this.path = path;
@@ -133,12 +159,12 @@ export class FileSystemRefusedError extends Error {
 // ─── authentication: trap 1 of the plan ─────────────────────────────────────────────────────
 
 /**
- * The auth methods an agent advertises, split by what lotse can do about them.
+ * The auth methods an agent advertises, split by what lotsman can do about them.
  *
  * `opencode acp` advertises `{ id: "opencode-login", name: "Login with opencode", description:
  * "Run `opencode auth login` in the terminal" }` — no `type`, and a description that is not in
  * the schema. Read as the protocol's *agent* auth method it means "the client is expected to
- * arrange the login itself", which is what `lotse auth` does: it runs the command the agent's
+ * arrange the login itself", which is what `lotsman auth` does: it runs the command the agent's
  * own `authenticate` would have run, outside the ACP channel. Dying on a missing
  * `opencode auth login` is trap 1 of the plan, and this classification is the first half of the
  * fix.
@@ -146,7 +172,7 @@ export class FileSystemRefusedError extends Error {
 export interface ClassifiedAuthMethods {
   /** The agent can run the login itself, in the terminal it already owns. */
   terminal: AuthMethodInfo[];
-  /** lotse has to arrange the login, or the session cannot start. */
+  /** lotsman has to arrange the login, or the session cannot start. */
   agent: AuthMethodInfo[];
   /** Nothing to do. The agent wants no authentication. */
   none: boolean;
@@ -188,7 +214,7 @@ export function assertScopeIsNotAuthority(record: Record<string, unknown>): void
   for (const key of AUTHORITY_KEYS) {
     if (key in record) {
       throw new Error(
-        `a lotse session may not carry "${key}": a session says what is reachable, not what is ` +
+        `a lotsman session may not carry "${key}": a session says what is reachable, not what is ` +
           'allowed. Grant per call, in the gate — never here.',
       );
     }

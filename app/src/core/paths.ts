@@ -1,5 +1,5 @@
 /**
- * Where lotse keeps things — this app's answer, resolved from the environment.
+ * Where lotsman keeps things — this app's answer, resolved from the environment.
  *
  * The one promise: **nothing is ever written inside the repository.** A session file holds the text
  * of a person's conversations with an agent, and this repository is public — a stray session file
@@ -9,18 +9,23 @@
  * Every function takes the environment as an argument, so a test says "with `XDG_DATA_HOME` set to
  * this" instead of mutating the world to find out where the code writes.
  *
- * The `LotsePaths` shape itself, and `lotsePathsUnder(root)` for a host that hands lotse a
- * directory, are in `@lotse/core`: core takes the paths and never resolves them, and XDG plus the
- * `LOTSE_*` overrides are a decision only an app gets to make.
+ * The `LotsmanPaths` shape itself, and `lotsmanPathsUnder(root)` for a host that hands lotsman a
+ * directory, are in `@lotsman/core`: core takes the paths and never resolves them, and XDG plus the
+ * `LOTSMAN_*` overrides are a decision only an app gets to make.
  *
- * Every override is read with `envKnob`, so the `LOTSE_*` name a machine was set up with before
- * the rename still works and the `LOTSE_*` one wins.
+ * **The directory name is the build profile's** (`lotsman`, or `lotsman-devel` for `--profile development`,
+ * `build-profile.ts`); every function takes it as a last argument so a test can say which build it is.
+ *
+ * Every override is read with `envKnob`, so the `LOTSMAN_*` name a machine was set up with before
+ * the rename still works and the `LOTSMAN_*` one wins.
  */
 
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import { envKnob, type LotsePaths } from '@lotse/core';
+import { envKnob, type LotsmanPaths } from '@lotsman/core';
+
+import { DIR_NAME_NOW } from './build-profile.ts';
 
 /** `$XDG_DATA_HOME`, or the XDG default. An explicit value must be absolute, per the spec. */
 export function xdgDataHome(env: NodeJS.ProcessEnv = process.env): string {
@@ -28,17 +33,17 @@ export function xdgDataHome(env: NodeJS.ProcessEnv = process.env): string {
   return explicit && explicit.startsWith('/') ? explicit : join(homedir(), '.local', 'share');
 }
 
-/** The per-user data directory. `LOTSE_DATA_DIR` overrides it — for a test, or a second install. */
-export function dataDir(env: NodeJS.ProcessEnv = process.env): string {
-  return envKnob(env, 'DATA_DIR') || join(xdgDataHome(env), 'lotse');
+/** The per-user data directory. `LOTSMAN_DATA_DIR` overrides it — for a test, or a second install. */
+export function dataDir(env: NodeJS.ProcessEnv = process.env, name: string = DIR_NAME_NOW): string {
+  return envKnob(env, 'DATA_DIR') || join(xdgDataHome(env), name);
 }
 
 /**
  * The session file. Mode `0600`, in a `0700` directory — set explicitly by the store, not
  * inherited from an umask that belongs to whoever started the process.
  */
-export function sessionsFile(env: NodeJS.ProcessEnv = process.env): string {
-  return envKnob(env, 'SESSIONS_FILE') || join(dataDir(env), 'sessions.json');
+export function sessionsFile(env: NodeJS.ProcessEnv = process.env, name: string = DIR_NAME_NOW): string {
+  return envKnob(env, 'SESSIONS_FILE') || join(dataDir(env, name), 'sessions.json');
 }
 
 /** `$XDG_CONFIG_HOME`, or the XDG default. An explicit value must be absolute, per the spec. */
@@ -48,23 +53,37 @@ export function xdgConfigHome(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /** The per-user config directory. Named here rather than inlined, because the migration moves it. */
-export function configDir(env: NodeJS.ProcessEnv = process.env): string {
-  return join(xdgConfigHome(env), 'lotse');
+export function configDir(env: NodeJS.ProcessEnv = process.env, name: string = DIR_NAME_NOW): string {
+  return join(xdgConfigHome(env), name);
 }
 
 /**
  * The settings file: a preference, so config rather than data. Mode `0600` in a `0700` directory, like
  * the session file, though it holds no credential and no conversation (`core/settings.ts`).
  */
-export function settingsFile(env: NodeJS.ProcessEnv = process.env): string {
-  return envKnob(env, 'SETTINGS_FILE') || join(configDir(env), 'settings.json');
+export function settingsFile(env: NodeJS.ProcessEnv = process.env, name: string = DIR_NAME_NOW): string {
+  return envKnob(env, 'SETTINGS_FILE') || join(configDir(env, name), 'settings.json');
+}
+
+/** `$XDG_CACHE_HOME`, or the XDG default. An explicit value must be absolute, per the spec. */
+export function xdgCacheHome(env: NodeJS.ProcessEnv = process.env): string {
+  const explicit = env['XDG_CACHE_HOME']?.trim();
+  return explicit && explicit.startsWith('/') ? explicit : join(homedir(), '.cache');
 }
 
 /**
- * The dismissed-notices file: ids only, in the data directory. `LOTSE_NOTICES_FILE` overrides it.
+ * The agents' last-offered options: a cache, so regenerable and under `$XDG_CACHE_HOME`.
+ * `LOTSMAN_CONFIG_CACHE_FILE` overrides it.
  */
-export function noticesFile(env: NodeJS.ProcessEnv = process.env): string {
-  return envKnob(env, 'NOTICES_FILE') || join(dataDir(env), 'notices.json');
+export function configCacheFile(env: NodeJS.ProcessEnv = process.env, name: string = DIR_NAME_NOW): string {
+  return envKnob(env, 'CONFIG_CACHE_FILE') || join(xdgCacheHome(env), name, 'agent-options.json');
+}
+
+/**
+ * The dismissed-notices file: ids only, in the data directory. `LOTSMAN_NOTICES_FILE` overrides it.
+ */
+export function noticesFile(env: NodeJS.ProcessEnv = process.env, name: string = DIR_NAME_NOW): string {
+  return envKnob(env, 'NOTICES_FILE') || join(dataDir(env, name), 'notices.json');
 }
 
 /** `$XDG_STATE_HOME`, or the XDG default. An explicit value must be absolute, per the spec. */
@@ -73,31 +92,40 @@ export function xdgStateHome(env: NodeJS.ProcessEnv = process.env): string {
   return explicit && explicit.startsWith('/') ? explicit : join(homedir(), '.local', 'state');
 }
 
-/** Where `lotse serve` keeps its question store, run state, action log and locks (ADR 0003 §7). */
-export interface ServePaths {
+/** Where `lotsman listen` keeps its question store, run state, action log and locks (ADR 0003 §7). */
+export interface ListenPaths {
   readonly stateDir: string;
-  /** The task configuration: private, outside the repository, read once at start. */
-  readonly tasksFile: string;
-  /** The profiles every host shares (ADR 0007). Optional: without it the profiles of tasks.json apply. */
+  /** The people `listen` works for: private, outside the repository, read once at start. */
+  readonly usersFile: string;
+  /** The profiles every host shares (ADR 0007), read once at start. */
   readonly profilesFile: string;
+  /** The legacy file users, profiles and tasks used to share. Only the one-shot migration reads it. */
+  readonly tasksFile: string;
+  /** One directory per task, each with a SKILL.md (ADR 0007 §6). */
+  readonly tasksDir: string;
 }
 
-/** `LOTSE_STATE_DIR`, `LOTSE_TASKS_FILE` and `LOTSE_PROFILES_FILE` override the XDG defaults. */
-export function servePaths(env: NodeJS.ProcessEnv = process.env): ServePaths {
+/** `LOTSMAN_STATE_DIR`, `LOTSMAN_USERS_FILE`, `LOTSMAN_PROFILES_FILE`, `LOTSMAN_TASKS_DIR` and `LOTSMAN_TASKS_FILE` (the legacy file) override the XDG defaults. */
+export function listenPaths(env: NodeJS.ProcessEnv = process.env, name: string = DIR_NAME_NOW): ListenPaths {
   return {
-    stateDir: envKnob(env, 'STATE_DIR') || join(xdgStateHome(env), 'lotse'),
-    tasksFile: envKnob(env, 'TASKS_FILE') || join(configDir(env), 'tasks.json'),
-    profilesFile: envKnob(env, 'PROFILES_FILE') || join(configDir(env), 'profiles.json'),
+    stateDir: envKnob(env, 'STATE_DIR') || join(xdgStateHome(env), name),
+    usersFile: envKnob(env, 'USERS_FILE') || join(configDir(env, name), 'users.json'),
+    profilesFile: envKnob(env, 'PROFILES_FILE') || join(configDir(env, name), 'profiles.json'),
+    tasksDir: envKnob(env, 'TASKS_DIR') || join(configDir(env, name), 'tasks'),
+    tasksFile: envKnob(env, 'TASKS_FILE') || join(configDir(env, name), 'tasks.json'),
   };
 }
 
-/** The app's defaults: XDG, with the `LOTSE_*` overrides, exactly as the functions above resolve them. */
-export function lotsePaths(env: NodeJS.ProcessEnv = process.env): LotsePaths {
+/** The app's defaults: XDG, with the `LOTSMAN_*` overrides, exactly as the functions above resolve them. */
+export function lotsmanPaths(
+  env: NodeJS.ProcessEnv = process.env,
+  name: string = DIR_NAME_NOW,
+): LotsmanPaths {
   return {
-    dataDir: dataDir(env),
-    configDir: configDir(env),
-    sessionsFile: sessionsFile(env),
-    settingsFile: settingsFile(env),
-    noticesFile: noticesFile(env),
+    dataDir: dataDir(env, name),
+    configDir: configDir(env, name),
+    sessionsFile: sessionsFile(env, name),
+    settingsFile: settingsFile(env, name),
+    noticesFile: noticesFile(env, name),
   };
 }

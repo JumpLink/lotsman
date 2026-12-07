@@ -23,10 +23,16 @@ import {
   type SettingsProblemKind,
   withAgent,
   withDesktopMode,
+  withLastCwd,
+  withNewChatMemory,
+  withPermissionMode,
+  withReadAloud,
+  speechSetting,
+  withSpeech,
 } from '../../../src/core/settings.ts';
 
 async function withTempDir(run: (dir: string) => Promise<void> | void): Promise<void> {
-  const dir = mkdtempSync(join(tmpdir(), 'lotse-settings-'));
+  const dir = mkdtempSync(join(tmpdir(), 'lotsman-settings-'));
   try {
     await run(dir);
   } finally {
@@ -123,6 +129,87 @@ export default async () => {
       if (!('settings' in parsed)) throw new Error('expected settings');
       expect(Object.keys(parsed.settings).sort()).toStrictEqual(['agent', 'version']);
       expect(Object.keys(parsed.settings.agent!).sort()).toStrictEqual(['id', 'source']);
+    });
+  });
+
+  await describe('permissionMode', async () => {
+    await it('keeps a known default for new chats and rejects anything else', async () => {
+      const parsed = parseSettings('{"version":1,"permissionMode":"auto"}');
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(parsed.settings.permissionMode).toBe('auto');
+      expect('problem' in parseSettings('{"version":1,"permissionMode":"bypass"}')).toBe(true);
+      expect(withPermissionMode(parsed.settings, 'manual').permissionMode).toBe('manual');
+    });
+  });
+
+  await describe('conversation timings', async () => {
+    await it('reads the idle seconds (0 = never) and the end-of-turn ms', async () => {
+      const parsed = parseSettings(
+        '{"version":1,"conversationIdleSeconds":0,"conversationEndOfTurnMs":1500}',
+      );
+      if (!('settings' in parsed)) throw new Error('rejected');
+      expect(parsed.settings.conversationIdleSeconds).toBe(0);
+      expect(parsed.settings.conversationEndOfTurnMs).toBe(1500);
+    });
+
+    await it('rejects a negative or non-numeric value', async () => {
+      expect('problem' in parseSettings('{"version":1,"conversationIdleSeconds":-1}')).toBe(true);
+      expect('problem' in parseSettings('{"version":1,"conversationEndOfTurnMs":"x"}')).toBe(true);
+    });
+  });
+
+  await describe('readAloud', async () => {
+    await it('is remembered as a boolean and nothing else', async () => {
+      const parsed = parseSettings('{"version":1,"readAloud":true}');
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(parsed.settings.readAloud).toBe(true);
+      expect(withReadAloud(parsed.settings, false).readAloud).toBe(false);
+      expect('problem' in parseSettings('{"version":1,"readAloud":"yes"}')).toBe(true);
+    });
+  });
+
+  await describe('speech', async () => {
+    await it('keeps a provider with its plain fields and defaults to the local voice', async () => {
+      const parsed = parseSettings(
+        '{"version":1,"speech":{"provider":"pocket","url":"http://127.0.0.1:8020","voice":"juergen"}}',
+      );
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(speechSetting(parsed.settings).url).toBe('http://127.0.0.1:8020');
+      expect(speechSetting(DEFAULT_SETTINGS).provider).toBe('local');
+      expect('speech' in withSpeech(parsed.settings, { provider: 'local' })).toBe(false);
+      expect(withSpeech(DEFAULT_SETTINGS, { provider: 'mistral' }).speech?.provider).toBe('mistral');
+    });
+    await it('refuses an API key and an unknown provider', async () => {
+      const keyed = parseSettings('{"version":1,"speech":{"provider":"mistral","apiKey":"x"}}');
+      expect('problem' in keyed && keyed.problem.includes('secret-looking')).toBe(true);
+      expect('problem' in parseSettings('{"version":1,"speech":{"provider":"cloud"}}')).toBe(true);
+      expect('problem' in parseSettings('{"version":1,"speech":{"provider":"pocket","url":3}}')).toBe(true);
+    });
+  });
+
+  await describe('lastCwd', async () => {
+    await it('keeps an absolute folder and writes it back unchanged', async () => {
+      const parsed = parseSettings('{"version":1,"lastCwd":"/synthetic/project"}');
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(parsed.settings.lastCwd).toBe('/synthetic/project');
+      expect(withLastCwd(parsed.settings, '/synthetic/other').lastCwd).toBe('/synthetic/other');
+    });
+
+    await it('rejects a relative or non-string folder', async () => {
+      expect('problem' in parseSettings('{"version":1,"lastCwd":"project"}')).toBe(true);
+      expect('problem' in parseSettings('{"version":1,"lastCwd":3}')).toBe(true);
+    });
+  });
+
+  await describe('newChat', async () => {
+    await it('keeps the remembered agent and per-agent options, and drops an empty memory', async () => {
+      const parsed = parseSettings(
+        '{"version":1,"newChat":{"agent":{"id":"claude","source":"host"},"byAgent":{"claude":{"model":"m"}}}}',
+      );
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(parsed.settings.newChat?.byAgent?.['claude']?.model).toBe('m');
+      expect('newChat' in withNewChatMemory(parsed.settings, {})).toBe(false);
+      expect('problem' in parseSettings('{"version":1,"newChat":{"grants":[]}}')).toBe(true);
     });
   });
 
@@ -269,7 +356,7 @@ export default async () => {
 
     await it('the file is 0600 and a directory it creates is 0700', async () => {
       await withTempDir(async (dir) => {
-        const sub = join(dir, 'fresh', 'lotse');
+        const sub = join(dir, 'fresh', 'lotsman');
         const file = join(sub, 'settings.json');
         writeSettings(file, BUNDLED);
         expect(statSync(file).mode & 0o777).toBe(0o600);
@@ -326,7 +413,7 @@ export default async () => {
   });
 
   await describe('the problem kind', async () => {
-    await it('a higher version number is newer-version, even with keys this lotse lacks', async () => {
+    await it('a higher version number is newer-version, even with keys this lotsman lacks', async () => {
       expect(kindOf('{"version":2,"agent":null}')).toBe('newer-version');
       expect(kindOf('{"version":9,"theme":"dark"}')).toBe('newer-version');
       expect(kindOf('{"version":9,"token":"x"}')).toBe('newer-version');

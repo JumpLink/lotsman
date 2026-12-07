@@ -15,29 +15,37 @@ import {
   requireLauncher,
   resolveDefaultWithNote,
   resolveRecorded,
-  type LotsePaths,
+  withContextLimit,
+  type LotsmanPaths,
   type ResolvedAgent,
   type ResolvedSource,
-} from '@lotse/core';
-import { readSettings } from '../../core/settings.ts';
+} from '@lotsman/core';
+import { contextLimitSetting, readSettings } from '../../core/settings.ts';
 
 import { err } from './output.ts';
 
-function announce(agent: ResolvedAgent): ResolvedAgent {
+/**
+ * Announce the agent, and give its launcher the person's context limit (ADR 0020), the same one the
+ * window passes: `start` and `resume` then compact where a chat in the window would.
+ */
+function announce(paths: LotsmanPaths, agent: ResolvedAgent): ResolvedAgent {
   const line = describeResolved(agent);
   if (line) err(fmt(_('  {line}'), { line }));
-  return agent;
+  const limit = contextLimitSetting(readSettings(paths.settingsFile).settings, agent.command.id);
+  return { ...agent, command: withContextLimit(agent.command, limit) };
 }
 
 /** An agent for a new session, or for `auth`: the explicit launcher, else the default resolution. */
-export function agentForNew(paths: LotsePaths, explicit: string | undefined): ResolvedAgent | null {
+export function agentForNew(paths: LotsmanPaths, explicit: string | undefined): ResolvedAgent | null {
   if (explicit) {
-    return { command: requireLauncher(explicit), source: 'host', version: null, isolation: null };
+    const command = requireLauncher(explicit);
+    const limit = contextLimitSetting(readSettings(paths.settingsFile).settings, command.id);
+    return { command: withContextLimit(command, limit), source: 'host', version: null, isolation: null };
   }
   const { settings, problem } = readSettings(paths.settingsFile);
   if (problem) err(fmt(_('  {problem}'), { problem }));
   const { agent: found, note } = resolveDefaultWithNote(
-    { ...gatherResolveContext(paths), remedy: `choose again with \`lotse agents --use\`` },
+    { ...gatherResolveContext(paths), remedy: `choose again with \`lotsman agents --use\`` },
     settings.agent,
   );
   if (note) err(fmt(_('  {note}'), { note }));
@@ -46,7 +54,7 @@ export function agentForNew(paths: LotsePaths, explicit: string | undefined): Re
     process.exitCode = 1;
     return null;
   }
-  return announce(found);
+  return announce(paths, found);
 }
 
 /**
@@ -54,7 +62,7 @@ export function agentForNew(paths: LotsePaths, explicit: string | undefined): Re
  * id gets its menu; a copy that is gone prints why and sets the exit code.
  */
 export function agentForRecorded(
-  paths: LotsePaths,
+  paths: LotsmanPaths,
   id: string,
   source: ResolvedSource | undefined,
 ): ResolvedAgent | null {
@@ -65,5 +73,5 @@ export function agentForRecorded(
     process.exitCode = 1;
     return null;
   }
-  return announce(found.agent);
+  return announce(paths, found.agent);
 }

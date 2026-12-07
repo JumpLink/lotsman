@@ -9,7 +9,9 @@
  * goes in the **constructor**: the parse happens on assignment, so a later `set_use_markup(false)` is
  * too late (measured, and `css.ts` carries the same warning about a different property). Every label
  * in this file is built by the one function that does it, which is why there is no second place to
- * forget.
+ * forget. **The one exception is the agent's answer**, whose label is Pango markup from
+ * `markdownToPango`: it escapes every agent byte before it adds a tag of its own, so the rule's
+ * point (agent text is never parsed as markup) still holds.
  *
  * **The disclosure is a `Gtk.Expander`, and it is that because of a measurement, not a preference.**
  * The first version built the same line by hand — a flat `Gtk.Button` plus a `Gtk.Revealer` — which
@@ -37,7 +39,7 @@
  * own argument: a bubble suits a line somebody typed, and the answer is the body text of the page. An
  * answer carries a caption above it — the agent's name and the time the message was recorded — and a
  * tool call is a card (icon, title, status capsule). Both are read from what the record holds; a line
- * older lotse wrote has no kind, so see `tool-line.ts` for what the icon is then a guess from, and for
+ * older lotsman wrote has no kind, so see `tool-line.ts` for what the icon is then a guess from, and for
  * how a host's `toolPresenter` may retitle its own calls. A host line is a plain row. No copy button, no per-item controls. Everything on screen is
  * something the transcript actually holds; a control that points at nothing is the one thing this
  * window's own header forbids.
@@ -48,23 +50,38 @@ import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
 
-import type { TranscriptEntry } from '@lotse/session';
+import type { TranscriptEntry } from '@lotsman/session';
 
 import {
+  markdownToPango,
+  CONFIRMATION_HOST_TYPE,
+  confirmationForCard,
+  type Confirmation,
+  type ConfirmationBook,
   _,
   followLanded,
   followTarget,
   isAtBottom,
   resolveFollow,
   shouldRetryFollow,
-  toTranscriptItems,
+  createThrottle,
+  TranscriptProjection,
   type AdjustmentSignal,
+  type Throttle,
   type DisclosureItem,
   type TranscriptItem,
-} from '@lotse/core';
+} from '@lotsman/core';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
+import { buildConfirmationCard } from './confirmation-card.ts';
 import { CSS } from './css.ts';
-import { toolRow, TOOL_FALLBACK_ICON, type ToolLine, type ToolPresenter, type ToolRow } from './tool-line.ts';
+import {
+  shortenHome,
+  toolRow,
+  TOOL_FALLBACK_ICON,
+  type ToolLine,
+  type ToolPresenter,
+  type ToolRow,
+} from './tool-line.ts';
 
 /**
  * The conversation's measure is `CONTENT_MAX_WIDTH_PX`, not a constant of this file.
@@ -80,7 +97,7 @@ import { toolRow, TOOL_FALLBACK_ICON, type ToolLine, type ToolPresenter, type To
  * Gap between two items in the column, in logical pixels.
  *
  * **Larger than any item's own internal padding, and it is the only gap there is.** It was 4 px
- * against a 10 px `margin-bottom` on `.lotse-bubble`, which made the rhythm the sum of two numbers
+ * against a 10 px `margin-bottom` on `.lotsman-bubble`, which made the rhythm the sum of two numbers
  * in two files — and only bubbles paid the margin, so the space under an answer and the space under
  * a tool card were different for no reason anybody chose. The margin is gone (`css.ts`) and this is
  * the whole measure: one turn should read as one block with air around it, which at this text size
@@ -107,8 +124,31 @@ export class TranscriptView {
    * `setEntries` was given, so there is one source of truth rather than a widget list that has to be
    * diffed against a record it no longer holds.
    */
-  #entries: readonly TranscriptEntry[] = [];
-  #items: readonly TranscriptItem[] = [];
+  #projection = new TranscriptProjection();
+  /** The projection's items; the same array, updated in place by each `push`. */
+  #items: readonly TranscriptItem[] = this.#projection.items;
+  /**
+   * Rows whose item changed and whose widget is not rebuilt yet, by index.
+   *
+   * **Rebuilt on a throttle, not per chunk.** A streamed answer extends its bubble with every chunk, and
+   * a rebuild is a new label whose whole text Pango lays out again. `#redraw` coalesces them to one per
+   * `REDRAW_INTERVAL_MS`; the items (and so `hasToolLine`) are always current, only the widgets lag.
+   */
+  readonly #stale = new Set<number>();
+  /** Whether the next redraw owes a follow to the end — sampled when the chunks arrived. */
+  #followOwed = false;
+  readonly #redraw: Throttle = createThrottle(
+    () => this.#drawStale(),
+    (run, delayMs) => {
+      const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delayMs, () => {
+        run();
+        return GLib.SOURCE_REMOVE;
+      });
+      return () => GLib.source_remove(id);
+    },
+  );
+  /** Tool calls whose permission card is open: their row says so rather than "pending". */
+  #waiting: ReadonlySet<string> = new Set();
   /** Who the agent bubbles are captioned with; set from the open record, before its entries. */
   #agentName = '';
   /**
@@ -123,7 +163,7 @@ export class TranscriptView {
    * `changed` synchronously, so a follow that lands short can install its own retry idle from inside the
    * previous one, and a removal that leaves the number behind is the next `source_remove`'s target. GLib
    * is loud about that — `Source ID 21 was not found when attempting to remove it`, measured on a
-   * stand-in turn at `LOTSE_STANDIN_DELAY_MS=50`, before `#scrollToEnd` started clearing the field.
+   * stand-in turn at `LOTSMAN_STANDIN_DELAY_MS=50`, before `#scrollToEnd` started clearing the field.
    */
   #scrollSource: number | null = null;
   /**
@@ -131,7 +171,7 @@ export class TranscriptView {
    *
    * **This is the flag that fixes the defect, and it exists because the previous version's comment
    * promised a retry that nothing performed.** `setEntries` runs from the window's constructor —
-   * `#applyDevHooks` opens `LOTSE_APP_SESSION`, and a click can land before the first frame — so the
+   * `#applyDevHooks` opens `LOTSMAN_APP_SESSION`, and a click can land before the first frame — so the
    * scrolled window is not allocated yet, `upper` and `page_size` are both `0`, and the one idle that
    * used to do the scrolling read them, found no end, and gave up silently.
    *
@@ -193,8 +233,12 @@ export class TranscriptView {
    * in the constructor.
    */
   #lastValue = 0;
-  /** The host's hook for its own tool calls (`LotseChatOptions.toolPresenter`), or none. */
+  /** The host's hook for its own tool calls (`LotsmanChatOptions.toolPresenter`), or none. */
   readonly #toolPresenter: ToolPresenter | undefined;
+  #book: ConfirmationBook | null = null;
+  #unsubscribe: (() => void) | null = null;
+  /** The source that refreshes pending cards' age, or 0. */
+  #ageTick = 0;
 
   constructor(options: { readonly toolPresenter?: ToolPresenter } = {}) {
     this.#toolPresenter = options.toolPresenter;
@@ -305,10 +349,36 @@ export class TranscriptView {
       this.#followPending = true;
       this.#followAttempts = 0;
     }
-    if (update.attemptFollow) this.#tryFollow();
+    if (update.attemptFollow) this.#followAfterAllocation();
   }
 
   /** The name above each agent bubble. Takes effect for rows built after it, so set it before `setEntries`. */
+  /**
+   * Where confirmation cards read their state and send their answers (`AgentSession.confirmations`).
+   * The view keeps a card live: every change to the book rebuilds the row it belongs to in place, and
+   * while one is pending the age under it is refreshed once a minute.
+   */
+  setConfirmations(book: ConfirmationBook): void {
+    this.#unsubscribe?.();
+    this.#book = book;
+    this.#unsubscribe = book.subscribe((confirmation) => this.#refreshCard(confirmation));
+  }
+
+  #refreshCard(confirmation: Confirmation): void {
+    this.#items.forEach((item, index) => {
+      if (item.kind === 'host' && cardId(item.data, item.type) === confirmation.id) this.#replaceRow(index);
+    });
+    if (this.#book?.pending().length && this.#ageTick === 0) {
+      this.#ageTick = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 60, () => {
+        const waiting = this.#book?.pending() ?? [];
+        for (const pending of waiting) this.#refreshCard(pending);
+        if (waiting.length > 0) return GLib.SOURCE_CONTINUE;
+        this.#ageTick = 0;
+        return GLib.SOURCE_REMOVE;
+      });
+    }
+  }
+
   setAgentName(name: string): void {
     this.#agentName = name;
   }
@@ -323,7 +393,7 @@ export class TranscriptView {
    * An empty transcript draws nothing, and that is a decision to correct once. The first version
    * justified it with "the window already has an empty state" — true for a window with **no session
    * open**, which is `Adw.StatusPage` in `window.ts`, and false for a session that *is* open and holds
-   * no turns (`lotse start` with no prompt does exactly that, so it is not hypothetical). There the
+   * no turns (`lotsman start` with no prompt does exactly that, so it is not hypothetical). There the
    * pane is blank, which reads as a load failure rather than as a conversation that has not started.
    * `window.ts` now puts a sentence in that case; this file stays out of it, because the empty state
    * and the empty *transcript* are two different questions and only the window knows which pane is
@@ -334,10 +404,14 @@ export class TranscriptView {
    * open is not a request at all — see `appendEntries`.
    */
   setEntries(entries: readonly TranscriptEntry[]): void {
-    this.#entries = entries;
+    this.#redraw.cancel();
+    this.#stale.clear();
+    this.#followOwed = false;
     for (const row of this.#rows) this.#column.remove(row);
     this.#rows = [];
-    this.#items = toTranscriptItems(entries);
+    this.#projection = new TranscriptProjection();
+    this.#projection.push(entries);
+    this.#items = this.#projection.items;
     for (const item of this.#items) this.#appendRow(item);
     // Opening a session *is* a request to see its newest entry, so it re-arms the follow the resize
     // path reads. Without this, opening a session at a narrow width while `#following` was false from
@@ -350,9 +424,11 @@ export class TranscriptView {
    * Add entries that just arrived, and do not steal the view.
    *
    * **Two cases, and the difference is not cosmetic.** An arriving chunk usually *extends* the last
-   * bubble (that is what `toTranscriptItems`' merging means), so this rebuilds the last row in place;
-   * a `plan` update or a tool call adds rows, and those are appended. Either way the row for a
-   * *finished* message is never touched, so an open disclosure does not collapse under the reader.
+   * bubble (that is what `toTranscriptItems`' merging means), so this rebuilds that row in place — on
+   * the `#redraw` throttle, not per chunk; a `plan` update or a tool call adds rows, and those are
+   * appended at once. Only rows the projection reports as changed are rebuilt: the streaming one, and
+   * the row of a tool call an update moved on. A *finished* message is never touched, so an open
+   * disclosure does not collapse under the reader.
    *
    * **Whether to follow is decided before anything is appended**, because the question is "where was
    * the view a moment ago" and after the append it is unanswerable — the newest row has already moved
@@ -365,31 +441,73 @@ export class TranscriptView {
     // Sampled into the field the resize path reads, so a reader who was following keeps following
     // across a re-wrap and a reader who scrolled up stays where they are. See `#following`.
     this.#following = follow;
-    this.#entries = [...this.#entries, ...entries];
-    const items = toTranscriptItems(this.#entries);
-    const previous = this.#items.length;
-    this.#items = items;
-    if (items.length === previous) {
-      // The chunk merged into the run that was already there — one message, one bubble, more text.
-      this.#replaceLastRow();
+    const previous = this.#rows.length;
+    const changed = this.#projection.push(entries);
+    if (changed.length === 0) return;
+    // A changed row that already exists is redrawn on the throttle: usually the streaming bubble, or the
+    // row of a tool call an update finished. A new row is appended now, so the column's order and
+    // `#rows` always match the items; the projection merges runs, it never splits or reorders them.
+    for (const index of changed) if (index < previous) this.#stale.add(index);
+    const added = this.#items.length > previous;
+    if (added) {
+      // The row before a new one is finished: draw it before the new row lands under it.
+      this.#redraw.flush();
+      this.#drawStale();
+      for (const item of this.#items.slice(previous)) this.#appendRow(item);
       if (follow) this.#scrollToEnd();
       return;
     }
-    // More items than before, which is the only other thing that can happen to an append-only list: the
-    // projection merges runs, it never splits them or reorders them.
-    for (const item of items.slice(previous)) this.#appendRow(item);
-    if (follow) this.#scrollToEnd();
+    if (follow) this.#followOwed = true;
+    this.#redraw.request();
+  }
+
+  /** Rebuild every row whose item changed since the last redraw, then pay an owed follow. */
+  #drawStale(): void {
+    for (const index of this.#stale) this.#replaceRow(index);
+    this.#stale.clear();
+    if (this.#followOwed) {
+      this.#followOwed = false;
+      this.#scrollToEnd();
+    }
+  }
+
+  /**
+   * Put a card at the end of the column and follow it, for a question that waits on the person
+   * (`permission-card.ts`). Not an item: it is not part of the record, and it goes away when answered.
+   * Returns what takes it down again.
+   */
+  addCard(card: Gtk.Widget): () => void {
+    this.#column.append(card);
+    this.#scrollToEnd();
+    return () => {
+      if (card.get_parent() === this.#column) this.#column.remove(card);
+    };
+  }
+
+  /** Whether a tool line for this call is in the transcript (`CardHost.hasToolLine`). */
+  hasToolLine(toolCallId: string): boolean {
+    return this.#items.some((item) => item.kind === 'tool' && item.call?.toolCallId === toolCallId);
+  }
+
+  /** The calls a permission card is open for; a call that waits on the person must not read as stuck. */
+  setWaiting(toolCallIds: ReadonlySet<string>): void {
+    const before = this.#waiting;
+    this.#waiting = toolCallIds;
+    this.#items.forEach((item, index) => {
+      const id = item.kind === 'tool' ? item.call?.toolCallId : null;
+      if (id && before.has(id) !== toolCallIds.has(id)) this.#replaceRow(index);
+    });
   }
 
   /** Add one item as a new row at the end of the column. */
   #appendRow(item: TranscriptItem): void {
-    const row = buildItem(item, this.#agentName, this.#toolPresenter);
+    const row = buildItem(item, this.#agentName, this.#toolPresenter, this.#book, this.#waiting);
     this.#rows.push(row);
     this.#column.append(row);
   }
 
   /**
-   * Rebuild the last row from the current items.
+   * Rebuild one row from the current items.
    *
    * **`insert_child_after` rather than remove-and-append**, because the row has to land back at the
    * *same index*: appending would move that line to the bottom of the conversation every time a chunk
@@ -400,12 +518,12 @@ export class TranscriptView {
    * GTK 4 removed `gtk_box_reorder_child`, so there is no "move" call to reach for here; the insertion
    * point is the whole mechanism.
    */
-  #replaceLastRow(): void {
-    const index = this.#rows.length - 1;
+  #replaceRow(index: number): void {
     const previous = this.#rows[index];
     const item = this.#items[index];
     if (!previous || !item) return;
-    const row = buildItem(item, this.#agentName, this.#toolPresenter);
+    this.#stale.delete(index);
+    const row = buildItem(item, this.#agentName, this.#toolPresenter, this.#book, this.#waiting);
     const sibling = this.#rows[index - 1] ?? null;
     this.#column.insert_child_after(row, sibling);
     this.#column.remove(previous);
@@ -488,6 +606,30 @@ export class TranscriptView {
   }
 
   /**
+   * Pay an owed follow on an idle, never from inside the notification.
+   *
+   * **`changed` is emitted by the viewport from inside its own `size_allocate`, and a `set_value` made
+   * there is lost to the screen.** The adjustment takes the value — `get_value()` reads the end — but the
+   * viewport's `queue_allocate` for it lands while that very allocation is running and is dropped, so the
+   * content keeps the old offset until something else allocates. Measured on a confirmation card
+   * appended at the end (`app/tests/probes/card-scroll.ts`): `value 544 / upper 1064 / page 520`, the
+   * buttons still 221 px below the pane, for as long as nothing else moved. A card is the case that shows
+   * it because its height settles after the append, so the first `changed` it causes is the one that
+   * matters; a growing bubble was rescued by the next chunk's own allocation.
+   *
+   * An idle runs after the allocation has finished, so the write is a scroll like any other. One at a
+   * time, for the ownership reason `#scrollSource` documents.
+   */
+  #followAfterAllocation(): void {
+    if (!this.#followPending || this.#scrollSource !== null) return;
+    this.#scrollSource = GLib.idle_add(GLib.PRIORITY_LOW, () => {
+      this.#scrollSource = null;
+      this.#tryFollow();
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
+  /**
    * Put the view on the end, if the adjustment will say where it is.
    *
    * **`null` from `followTarget` is not a failure, it is "not measurable yet"** — and it is the only
@@ -540,7 +682,7 @@ export class TranscriptView {
 /**
  * The kind icon in front of a tool or thought row — one size for all of them, including the
  * status-only row, which used to be a step smaller. The three row shapes share an icon column
- * (`.lotse-tool-status` pads to the card's own inset), and a column only reads as one if the things
+ * (`.lotsman-tool-status` pads to the card's own inset), and a column only reads as one if the things
  * in it are the same width.
  */
 const ROW_ICON_PX = 16;
@@ -549,6 +691,8 @@ function buildItem(
   item: TranscriptItem,
   agentName: string,
   presenter: ToolPresenter | undefined,
+  book: ConfirmationBook | null,
+  waiting: ReadonlySet<string>,
 ): Gtk.Widget {
   switch (item.kind) {
     case 'user':
@@ -562,20 +706,34 @@ function buildItem(
     // `Gtk.IconTheme.has_icon`, like every icon name in this repo.
     case 'thought':
       // Proportional and dim: the body of a thought is commentary on the answer, and a command is
-      // not prose. See `.lotse-thought` and the `monospace` name class.
+      // not prose. See `.lotsman-thought` and the `monospace` name class.
       return buildThoughtCard(buildDisclosure('dialog-information-symbolic', item, CSS.thought));
     case 'tool': {
       // A payload is what the disclosure opens onto, so a line without one is not a disclosure.
       if (item.detail !== null) return buildDisclosure(TOOL_FALLBACK_ICON, item, CSS.mono);
       // The structured record where the line has one, the text where it does not, and the host's
       // presentation over either — `toolRow` decides all three, so Node tests what is drawn.
-      const row = toolRow(item.summary, item.call, presenter, warnPresenter);
+      const shown = toolRow(item.summary, item.call, presenter, warnPresenter);
+      const asked = item.call?.toolCallId != null && waiting.has(item.call.toolCallId);
+      const row =
+        asked && shown.status?.tone === 'running'
+          ? { ...shown, status: { label: _('Waiting for approval'), tone: shown.status.tone } }
+          : shown;
       return row.title === '' ? buildToolStatus(row.status) : buildToolCard(row);
     }
     case 'system':
-      return buildNote(item.text);
-    case 'host':
+      return buildNote(item.text, item.tone);
+    case 'host': {
+      if (item.type === CONFIRMATION_HOST_TYPE) {
+        const confirmation = confirmationForCard(item.data, item.at, book);
+        if (confirmation !== null) {
+          return buildConfirmationCard(confirmation, new Date(), (id, approve) => {
+            book?.answer(id, approve);
+          });
+        }
+      }
       return buildHostRow(item.text, item.icon);
+    }
     // Unreachable for what `toTranscriptItems` returns; a note rather than `undefined` if an item
     // from a newer core ever gets here, so `append` never gets a missing widget.
     default:
@@ -583,9 +741,9 @@ function buildItem(
   }
 }
 
-/** A presenter failure, on stderr beside the widget's other `lotse:` lines (`LotseChat.#onNotice`). */
+/** A presenter failure, on stderr beside the widget's other `lotsman:` lines (`LotsmanChat.#onNotice`). */
 function warnPresenter(message: string): void {
-  console.warn(`lotse: ${message}`);
+  console.warn(`lotsman: ${message}`);
 }
 
 /**
@@ -615,7 +773,7 @@ function buildBubble(text: string, align: Gtk.Align, speaker: string): Gtk.Widge
  * **Unboxed, at the column's full width, and that is the asymmetry the surface is built on.** A
  * bubble is right for a line somebody typed and wrong for the thing the person came here to read: an
  * answer is this window's body text, and a box around it costs the measure its two side paddings
- * while adding an edge the eye crosses on every paragraph. `.lotse-agent-text` is therefore line
+ * while adding an edge the eye crosses on every paragraph. `.lotsman-agent-text` is therefore line
  * spacing and nothing else (`css.ts`), and `halign` stays at `buildLabel`'s `FILL` — the label takes
  * the column, so one answer wraps at one width however long it gets.
  *
@@ -628,7 +786,12 @@ function buildBubble(text: string, align: Gtk.Align, speaker: string): Gtk.Widge
 function buildAgentMessage(text: string, at: string, agentName: string): Gtk.Widget {
   const time = GLib.DateTime.new_from_iso8601(at, null)?.to_local()?.format('%R') ?? null;
   const caption = [agentName, time].filter((part): part is string => !!part).join(' · ');
-  const body = buildLabel({ text, xalign: 0, cssClasses: [CSS.agentText, CSS.transcriptText] });
+  const body = buildLabel({
+    text: markdownToPango(text),
+    markup: true,
+    xalign: 0,
+    cssClasses: [CSS.agentText, CSS.transcriptText],
+  });
   if (caption === '') return body;
   const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4 });
   column.append(
@@ -639,39 +802,81 @@ function buildAgentMessage(text: string, at: string, agentName: string): Gtk.Wid
 }
 
 /**
- * A tool call as a card: icon, title, status capsule.
+ * A tool call as one slim line: icon, the title with its path ellipsized in the middle, and the status
+ * as a small icon — or dim text while it is still going.
  *
- * The title is `.lotse-tool-title`, not Adwaita's `heading`, and `css.ts` says why: a tool's name
- * at full size and full weight outranked the answer it belongs to.
- *
- * A line with no recognisable status gets no capsule rather than an invented one. A subtitle is only
- * ever a host presenter's (`toolRow`), drawn as a dim caption under the title.
+ * **The home directory is `~`.** An agent's title carries absolute paths, and `/home/<name>/…` is the
+ * longest and least informative part of one; the full text stays in the tooltip. The middle is what an
+ * ellipsis cuts, because a path's start (the project) and its end (the file) are what a person reads.
+ * A subtitle is only ever a host presenter's (`toolRow`), drawn as a dim caption under the title.
  */
 function buildToolCard(line: ToolRow): Gtk.Widget {
   const card = new Gtk.Box({
     orientation: Gtk.Orientation.HORIZONTAL,
-    spacing: 10,
+    spacing: 8,
     cssClasses: ['card', CSS.toolCard],
   });
-  card.append(new Gtk.Image({ iconName: line.icon, pixelSize: ROW_ICON_PX }));
-  const title = buildLabel({ text: line.title, xalign: 0, cssClasses: [CSS.toolTitle] });
+  card.append(new Gtk.Image({ iconName: line.icon, pixelSize: ROW_ICON_PX, cssClasses: [CSS.dim] }));
+  const title = buildToolTitle(line.title);
   if (line.subtitle === null) {
-    title.set_hexpand(true);
     card.append(title);
   } else {
     const text = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2, hexpand: true });
     text.append(title);
-    text.append(buildLabel({ text: line.subtitle, xalign: 0, cssClasses: [CSS.dim, 'caption'] }));
+    text.append(
+      new Gtk.Label({
+        label: line.subtitle,
+        useMarkup: false,
+        xalign: 0,
+        ellipsize: Pango.EllipsizeMode.END,
+        cssClasses: [CSS.dim, 'caption'],
+      }),
+    );
     card.append(text);
   }
-  if (line.status !== null) card.append(buildTonePill(line.status));
+  if (line.status !== null) card.append(buildStatusMark(line.status));
   return card;
 }
 
+/** The title on one line, `$HOME` shortened, the middle ellipsized, the whole text on hover. */
+function buildToolTitle(text: string): Gtk.Label {
+  const short = shortenHome(text, GLib.get_home_dir());
+  return new Gtk.Label({
+    label: short,
+    useMarkup: false,
+    xalign: 0,
+    hexpand: true,
+    ellipsize: Pango.EllipsizeMode.MIDDLE,
+    tooltipText: text,
+    cssClasses: [CSS.toolTitle],
+  });
+}
+
+/** A status as a small mark: a check, an error sign, or the word while the call is running. */
+function buildStatusMark(status: NonNullable<ToolLine['status']>): Gtk.Widget {
+  if (status.tone === 'running') {
+    return new Gtk.Label({
+      label: status.label,
+      useMarkup: false,
+      valign: Gtk.Align.CENTER,
+      cssClasses: [CSS.dim, 'caption'],
+    });
+  }
+  const done = status.tone === 'done';
+  const mark = new Gtk.Image({
+    iconName: done ? 'object-select-symbolic' : 'dialog-error-symbolic',
+    pixelSize: 14,
+    tooltipText: status.label,
+    cssClasses: [done ? 'success' : 'error'],
+  });
+  mark.update_property([Gtk.AccessibleProperty.LABEL], [status.label]);
+  return mark;
+}
+
 /**
- * A line the host recorded (`LotseChat.appendHostItem`): its text, after its icon if it named one.
+ * A line the host recorded (`LotsmanChat.appendHostItem`): its text, after its icon if it named one.
  *
- * The status row's geometry (`.lotse-tool-status`) rather than a card, so the icon sits in the
+ * The status row's geometry (`.lotsman-tool-status`) rather than a card, so the icon sits in the
  * column the tool rows put theirs in, and full-contrast text rather than a note: a host line is
  * something that happened in the conversation — an order placed — not the conversation's own
  * bookkeeping, and `buildNote`'s centred dim line would rank it below a mode change.
@@ -698,40 +903,33 @@ function buildHostRow(text: string, icon: string | null): Gtk.Widget {
  * heading the agent never sent, and the line belongs to the call above it anyway.
  */
 function buildToolStatus(status: ToolLine['status']): Gtk.Widget {
-  // No card, but the card's geometry: `.lotse-tool-status` carries the same horizontal inset and
-  // the spacing matches `buildToolCard`'s, so the icon and the pill sit in the columns the calls
-  // above and below put theirs in.
   const row = new Gtk.Box({
     orientation: Gtk.Orientation.HORIZONTAL,
-    spacing: 10,
+    spacing: 8,
     cssClasses: [CSS.toolStatus],
   });
   row.append(new Gtk.Image({ iconName: TOOL_FALLBACK_ICON, pixelSize: ROW_ICON_PX, cssClasses: [CSS.dim] }));
   row.append(
     status === null
       ? buildLabel({ text: _('Tool call'), xalign: 0, cssClasses: [CSS.dim, 'caption'] })
-      : buildTonePill(status),
+      : buildStatusMark(status),
   );
   return row;
-}
-
-/** A status word in its tone's capsule, on a label (Adwaita's `pill` is a button shape). */
-function buildTonePill(status: NonNullable<ToolLine['status']>): Gtk.Label {
-  const tone = { running: 'accent', done: 'success', failed: 'error' }[status.tone];
-  return new Gtk.Label({
-    label: status.label,
-    useMarkup: false,
-    valign: Gtk.Align.CENTER,
-    cssClasses: [CSS.pill, tone],
-  });
 }
 
 /**
  * A centred system note. Quiet, because it is not a speaker: a mode change is the conversation's own
  * bookkeeping and must not outrank the messages around it.
  */
-function buildNote(text: string): Gtk.Widget {
-  return buildLabel({ text, xalign: 0.5, align: Gtk.Align.CENTER, cssClasses: [CSS.note] });
+function buildNote(text: string, tone: 'error' | null = null): Gtk.Widget {
+  // An error is the one note that must be read, so it drops the dimming and takes Adwaita's own
+  // `error` text colour, which the theme keeps readable on light and dark.
+  return buildLabel({
+    text,
+    xalign: 0.5,
+    align: Gtk.Align.CENTER,
+    cssClasses: tone === 'error' ? [CSS.note, CSS.noteError, 'error'] : [CSS.note],
+  });
 }
 
 /**
@@ -743,7 +941,7 @@ function buildNote(text: string): Gtk.Widget {
  * the same head is returned as a plain row and no chevron is drawn at all — a disclosure that opens
  * onto nothing is a control that points at nothing, and this file's own header forbids those.
  */
-/** A thought in the tool cards' frame, one step quieter (`.lotse-thought-card`); still the same disclosure. */
+/** A thought in the tool cards' frame, one step quieter (`.lotsman-thought-card`); still the same disclosure. */
 function buildThoughtCard(disclosure: Gtk.Widget): Gtk.Widget {
   const card = new Gtk.Box({
     orientation: Gtk.Orientation.VERTICAL,
@@ -771,7 +969,7 @@ function buildDisclosure(iconName: string, item: DisclosureItem, bodyClass: stri
 
   // The class goes on the row here and on the expander below, never on both: `font-size` multiplies
   // down the tree rather than being inherited as a computed value, so a head inside an expander that
-  // already carries `.lotse-disclosure` would render the summary at 0.81em. See `css.ts`.
+  // already carries `.lotsman-disclosure` would render the summary at 0.81em. See `css.ts`.
   if (item.detail === null) {
     head.add_css_class(CSS.disclosure);
     return head;
@@ -796,6 +994,8 @@ interface LabelSpec {
   readonly text: string;
   /** Text alignment inside the label's own width. 0 hugs the start, 0.5 centres. */
   readonly xalign: number;
+  /** The text is Pango markup built by `markdownToPango`, which escaped every agent byte first. */
+  readonly markup?: boolean;
   readonly cssClasses: readonly string[];
   /** Where the label sits in the column. Defaults to filling it — a bubble overrides it. */
   readonly align?: Gtk.Align;
@@ -814,7 +1014,7 @@ interface LabelSpec {
 function buildLabel(spec: LabelSpec): Gtk.Label {
   return new Gtk.Label({
     label: spec.text,
-    useMarkup: false,
+    useMarkup: spec.markup === true,
     wrap: true,
     selectable: true,
     xalign: spec.xalign,
@@ -822,4 +1022,11 @@ function buildLabel(spec: LabelSpec): Gtk.Label {
     halign: spec.align ?? Gtk.Align.FILL,
     cssClasses: [...spec.cssClasses],
   });
+}
+
+/** The confirmation id a host line carries, or `null` when it is some other host's line. */
+function cardId(data: unknown, type: string): string | null {
+  if (type !== CONFIRMATION_HOST_TYPE || typeof data !== 'object' || data === null) return null;
+  const { id } = data as { id?: unknown };
+  return typeof id === 'string' ? id : null;
 }

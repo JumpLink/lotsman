@@ -15,42 +15,44 @@
  *
  * **The framing is newline-delimited JSON, not `Content-Length` headers.** Worth stating because LSP
  * uses the headers and a reader skimming for them will reach for them: ACP's stdio transport is one
- * JSON value per line — `jsonrpc.ts`'s file header says so, and `MessageReader` is the parser lotse
+ * JSON value per line — `jsonrpc.ts`'s file header says so, and `MessageReader` is the parser lotsman
  * uses against real agents. So this script appends `\n` and nothing else.
  *
  * It speaks `initialize`, `session/new`, `session/load`, `session/resume`, `session/set_mode`,
  * `session/set_config_option`, `session/prompt` and `session/cancel`, and pushes `session/update`.
- * Anything else gets the protocol's own "method not found", which is what an agent lotse has never
+ * Anything else gets the protocol's own "method not found", which is what an agent lotsman has never
  * heard of deserves.
  *
  * ## Switches — all from the environment, all defaulting to a turn that finishes normally
  *
  * | Variable                   | Default | What it does                                                         |
  * | -------------------------- | ------- | -------------------------------------------------------------------- |
- * | `LOTSE_STANDIN_DELAY_MS`      | `350`   | Pause between streamed notifications. `0` makes a turn instant.       |
- * | `LOTSE_STANDIN_CHUNKS`        | `4`     | How many of the answer's 4 sentences to stream. More is not more.     |
- * | `LOTSE_STANDIN_ECHO`          | `1`     | Echo the prompt as `user_message_chunk`, as every real agent does.     |
- * | `LOTSE_STANDIN_HANG`          | unset   | **Never** end the turn on its own — Stop has something to stop.       |
- * | `LOTSE_STANDIN_EXIT_MID_TURN` | unset   | **Exit the process** partway through, answering nothing.               |
- * | `LOTSE_STANDIN_PERMISSION`    | unset   | **Ask** `session/request_permission` mid-turn, and wait for the answer. |
- * | `LOTSE_STANDIN_CONFIG`        | unset   | Report a model / effort / mode row and answer `session/set_config_option`. |
- * | `LOTSE_STANDIN_CONFIG_MODELS` | `3`     | How many models the list holds. `400` is the real size, and needs search.  |
- * | `LOTSE_STANDIN_CONFIG_REFUSE`  | unset   | Refuse every configuration change — the fail-closed state.                  |
- * | `LOTSE_STANDIN_CONFIG_PUSH`    | `1`     | Push `config_option_update` after a *model* change, as `opencode` does.    |
- * | `LOTSE_STANDIN_CONFIG_FREE`    | unset   | Put a free model (`opencode/big-pickle`) first and in use — the warning.   |
- * | `LOTSE_STANDIN_USAGE`          | unset   | Push a `usage_update` after the answer, cost and all.                     |
- * | `LOTSE_STANDIN_AUTH`           | unset   | Refuse `session/load` with `-32000` — trap 1, the auth dialog.        |
- * | `LOTSE_STANDIN_PROMPT_AUTH`    | unset   | Refuse `session/prompt` with the same `-32000` — issue #2, the model dialog. |
- * | `LOTSE_STANDIN_NO_RESUME`      | unset   | Offer neither `loadSession` nor `resume` — trap 2, the refusal dialog. |
+ * | `LOTSMAN_STANDIN_DELAY_MS`      | `350`   | Pause between streamed notifications. `0` makes a turn instant.       |
+ * | `LOTSMAN_STANDIN_CHUNKS`        | `4`     | How many of the answer's 4 sentences to stream. More is not more.     |
+ * | `LOTSMAN_STANDIN_ECHO`          | `1`     | Echo the prompt as `user_message_chunk`, as every real agent does.     |
+ * | `LOTSMAN_STANDIN_HANG`          | unset   | **Never** end the turn on its own — Stop has something to stop.       |
+ * | `LOTSMAN_STANDIN_EXIT_MID_TURN` | unset   | **Exit the process** partway through, answering nothing.               |
+ * | `LOTSMAN_STANDIN_PERMISSION`    | unset   | **Ask** `session/request_permission` mid-turn, and wait for the answer. |
+ * | `LOTSMAN_STANDIN_READS`         | unset   | **Two reads outside the working folder**, asked at once, then one `fs/read_text_file` — what `claude-agent-acp` sends for `~/.claude/…/MEMORY.md`. |
+ * | `LOTSMAN_STANDIN_CONFIG`        | unset   | Report a model / effort / mode row and answer `session/set_config_option`. |
+ * | `LOTSMAN_STANDIN_CONFIG_MODELS` | `3`     | How many models the list holds. `400` is the real size, and needs search.  |
+ * | `LOTSMAN_STANDIN_CONFIG_REFUSE`  | unset   | Refuse every configuration change — the fail-closed state.                  |
+ * | `LOTSMAN_STANDIN_CONFIG_PUSH`    | `1`     | Push `config_option_update` after a *model* change, as `opencode` does.    |
+ * | `LOTSMAN_STANDIN_CONFIG_FREE`    | unset   | Put a free model (`opencode/big-pickle`) first and in use — the warning.   |
+ * | `LOTSMAN_STANDIN_USAGE`          | unset   | Push a `usage_update` after the answer, cost and all.                     |
+ * | `LOTSMAN_STANDIN_RICH`           | unset   | Config row of three selects and two switches, Claude-shaped `usage_update`s (context, a 5-hour limit, a cost), and an answer with markdown. |
+ * | `LOTSMAN_STANDIN_AUTH`           | unset   | Refuse `session/load` with `-32000` — trap 1, the auth dialog.        |
+ * | `LOTSMAN_STANDIN_PROMPT_AUTH`    | unset   | Refuse `session/prompt` with the same `-32000` — issue #2, the model dialog. |
+ * | `LOTSMAN_STANDIN_NO_RESUME`      | unset   | Offer neither `loadSession` nor `resume` — trap 2, the refusal dialog. |
  *
  * ```sh
- * LOTSE_SESSIONS_FILE=<file> LOTSE_APP_SESSION=<id> LOTSE_APP_AGENT=stand-in \
- *   ./node_modules/.bin/gjsify workspace lotse-cli start:app
+ * LOTSMAN_SESSIONS_FILE=<file> LOTSMAN_APP_SESSION=<id> LOTSMAN_APP_AGENT=stand-in \
+ *   ./node_modules/.bin/gjsify workspace lotsman-cli start:app
  *
  * # the configuration row, and the three states only this fixture can produce
- * LOTSE_STANDIN_CONFIG=1 LOTSE_STANDIN_CONFIG_MODELS=400 LOTSE_APP_CONFIG=model=openrouter/vendor/model-012
- * LOTSE_STANDIN_CONFIG=1 LOTSE_APP_CONFIG=effort=high        # the push arm: no update, the answer carries it
- * LOTSE_STANDIN_CONFIG=1 LOTSE_STANDIN_CONFIG_REFUSE=1 LOTSE_APP_CONFIG=mode=plan   # the refusal
+ * LOTSMAN_STANDIN_CONFIG=1 LOTSMAN_STANDIN_CONFIG_MODELS=400 LOTSMAN_APP_CONFIG=model=openrouter/vendor/model-012
+ * LOTSMAN_STANDIN_CONFIG=1 LOTSMAN_APP_CONFIG=effort=high        # the push arm: no update, the answer carries it
+ * LOTSMAN_STANDIN_CONFIG=1 LOTSMAN_STANDIN_CONFIG_REFUSE=1 LOTSMAN_APP_CONFIG=mode=plan   # the refusal
  * ```
  *
  * Exit code 0 on a normal shutdown, 3 for the deliberate mid-turn exit, so a test can tell them apart.
@@ -58,7 +60,7 @@
 
 import { createInterface } from 'node:readline';
 
-const DELAY_MS = number('LOTSE_STANDIN_DELAY_MS', 350);
+const DELAY_MS = number('LOTSMAN_STANDIN_DELAY_MS', 350);
 /**
  * How many of the answer's four sentences to stream. Default 4, i.e. all of them.
  *
@@ -68,25 +70,29 @@ const DELAY_MS = number('LOTSE_STANDIN_DELAY_MS', 350);
  * The knob is for a *shorter* reply: a turn that is still arriving, where the newest bubble is below
  * the fold. It was 5 against a list of four, which read as a knob that grew and could not.
  */
-const CHUNKS = number('LOTSE_STANDIN_CHUNKS', 4);
-const HANG = flag('LOTSE_STANDIN_HANG');
-const EXIT_MID_TURN = flag('LOTSE_STANDIN_EXIT_MID_TURN');
-const PERMISSION = flag('LOTSE_STANDIN_PERMISSION');
-const ECHO = flag('LOTSE_STANDIN_ECHO', true);
-const CONFIG = flag('LOTSE_STANDIN_CONFIG');
-const CONFIG_MODELS = number('LOTSE_STANDIN_CONFIG_MODELS', 3);
-const CONFIG_REFUSE = flag('LOTSE_STANDIN_CONFIG_REFUSE');
-const CONFIG_PUSH = flag('LOTSE_STANDIN_CONFIG_PUSH', true);
-const CONFIG_FREE = flag('LOTSE_STANDIN_CONFIG_FREE');
-const USAGE = flag('LOTSE_STANDIN_USAGE');
-const AUTH = flag('LOTSE_STANDIN_AUTH');
-const PROMPT_AUTH = flag('LOTSE_STANDIN_PROMPT_AUTH');
-const NO_RESUME = flag('LOTSE_STANDIN_NO_RESUME');
+const CHUNKS = number('LOTSMAN_STANDIN_CHUNKS', 4);
+const HANG = flag('LOTSMAN_STANDIN_HANG');
+const EXIT_MID_TURN = flag('LOTSMAN_STANDIN_EXIT_MID_TURN');
+const PERMISSION = flag('LOTSMAN_STANDIN_PERMISSION');
+const READS = flag('LOTSMAN_STANDIN_READS');
+const ECHO = flag('LOTSMAN_STANDIN_ECHO', true);
+const CONFIG = flag('LOTSMAN_STANDIN_CONFIG');
+const CONFIG_MODELS = number('LOTSMAN_STANDIN_CONFIG_MODELS', 3);
+const CONFIG_REFUSE = flag('LOTSMAN_STANDIN_CONFIG_REFUSE');
+const CONFIG_PUSH = flag('LOTSMAN_STANDIN_CONFIG_PUSH', true);
+const CONFIG_FREE = flag('LOTSMAN_STANDIN_CONFIG_FREE');
+const USAGE = flag('LOTSMAN_STANDIN_USAGE');
+// A phone-sized agent: claude-agent-acp's shape — three selects and two switches — and an answer with
+// markdown, so the surface's compact config row and its markdown rendering can be looked at.
+const RICH = flag('LOTSMAN_STANDIN_RICH');
+const AUTH = flag('LOTSMAN_STANDIN_AUTH');
+const PROMPT_AUTH = flag('LOTSMAN_STANDIN_PROMPT_AUTH');
+const NO_RESUME = flag('LOTSMAN_STANDIN_NO_RESUME');
 
 /**
  * The configuration this script offers, built once here and then rewritten by every set.
  *
- * **`null` when `LOTSE_STANDIN_CONFIG` is unset, and that is a state worth having.** An agent with no
+ * **`null` when `LOTSMAN_STANDIN_CONFIG` is unset, and that is a state worth having.** An agent with no
  * configuration answers `session/new` with `configOptions: null` rather than an empty list, and the row
  * has to draw nothing for both. Assigned at the top rather than in a handler: `let` has a temporal dead
  * zone, and building it further down meant the first `session/new` could land before it existed.
@@ -131,7 +137,7 @@ const AGENT_INFO = {
   // No `authMethods`: this fixture never demands a login, because a turn that just works is the point.
   // The unauthenticated case is `FixtureAgent({ requireAuth: true })` in the unit suite.
   authMethods: [],
-  agentInfo: { name: 'LotseStandIn', version: '0.1.0' },
+  agentInfo: { name: 'LotsmanStandIn', version: '0.1.0' },
 };
 
 /**
@@ -155,6 +161,13 @@ const ANSWER = [
   'Everything it says is fixed text — which is the point: two runs produce two comparable screenshots.',
 ];
 
+const RICH_ANSWER = [
+  '> **MCP server "lotsman" failed to start:** Its tools are unavailable.\n\n',
+  'This is *the stand-in*, with `inline code`, a [link](https://example.org) and a list:\n\n',
+  '- first item\n- second item with **bold**\n\n',
+  '```\nlet a = b < c && d;\n```',
+];
+
 /** The notifications a client sends without an id, so an unknown one is not answered as a request. */
 const CLIENT_NOTIFICATIONS = new Set(['session/cancel']);
 
@@ -173,16 +186,25 @@ let nextRequestId = 1_000_000;
  * Ask the client to run a tool, and wait for what it says.
  *
  * **A request the agent makes of the client, in the direction the schema has it.** The options are
- * every `session/request_permission` kind lotse can show, by default all four: a fixture that only
+ * every `session/request_permission` kind lotsman can show, by default all four: a fixture that only
  * offered `allow_once`/`reject_once` would let a dialog that renders `allow_always` — and the ordering,
  * styling and focus rules that go with it — pass against a stand-in that never sent one.
  *
  * Resolves with whatever came back, `null` for an error answer — **including a `cancelled` outcome,
- * which is a real answer and not a failure here.** That is the point: `LOTSE_STANDIN_PERMISSION=1` plus
+ * which is a real answer and not a failure here.** That is the point: `LOTSMAN_STANDIN_PERMISSION=1` plus
  * an Escape on the dialog must end the turn cleanly, and a fixture that treated `cancelled` as an
  * error would hide exactly the behaviour this exists to look at.
  */
-function askPermission(sessionId) {
+function requestClient(method, params) {
+  const id = nextRequestId++;
+  const answer = new Promise((resolve) => {
+    pending.set(id, resolve);
+  });
+  send({ jsonrpc: '2.0', id, method, params });
+  return answer;
+}
+
+function askPermission(sessionId, toolCall) {
   const id = nextRequestId++;
   const answer = new Promise((resolve) => {
     pending.set(id, resolve);
@@ -193,7 +215,7 @@ function askPermission(sessionId) {
     method: 'session/request_permission',
     params: {
       sessionId,
-      toolCall: {
+      toolCall: toolCall ?? {
         toolCallId: `${TOOL_CALL_ID}_write`,
         status: 'pending',
         title: 'Write src/greeting.ts',
@@ -213,17 +235,17 @@ function askPermission(sessionId) {
 /**
  * The options this permission request carries, on the wire in the order a real agent would send them.
  *
- * **The knob is for the *order* and for the *set*, not for whether "always" exists.** `LOTSE_STANDIN_PERMISSION_ONCE=1`
+ * **The knob is for the *order* and for the *set*, not for whether "always" exists.** `LOTSMAN_STANDIN_PERMISSION_ONCE=1`
  * sends only the two `*_once` kinds — which is what an agent that offers no lasting grant looks like,
- * and the one shape lotse's dialog has no `reject` to fall back on in a two-allow list. `LOTSE_STANDIN_PERMISSION_ALWAYS_FIRST=1`
+ * and the one shape lotsman's dialog has no `reject` to fall back on in a two-allow list. `LOTSMAN_STANDIN_PERMISSION_ALWAYS_FIRST=1`
  * lists the two `*_always` options *first*, the order that used to decide where libadwaita put the
- * focus, so a screenshot can show lotse's order winning rather than the agent's.
+ * focus, so a screenshot can show lotsman's order winning rather than the agent's.
  *
  * Default all four, in the order a real agent sends them (`opencode acp` included), so the plain
- * `LOTSE_STANDIN_PERMISSION=1` photographs the dialog lotse actually shows. `reject_always` never goes
+ * `LOTSMAN_STANDIN_PERMISSION=1` photographs the dialog lotsman actually shows. `reject_always` never goes
  * missing from the default: without a rejecting option the dialog has nothing safe to focus, and that
- * is a state worth being able to reach — which is what `LOTSE_STANDIN_PERMISSION_ONCE=1` plus
- * `LOTSE_STANDIN_PERMISSION_NO_REJECT=1` is for.
+ * is a state worth being able to reach — which is what `LOTSMAN_STANDIN_PERMISSION_ONCE=1` plus
+ * `LOTSMAN_STANDIN_PERMISSION_NO_REJECT=1` is for.
  */
 function permissionOptions() {
   const allowOnce = { optionId: 'allow_once', name: 'Allow once', kind: 'allow_once' };
@@ -238,11 +260,11 @@ function permissionOptions() {
     name: 'Always decline in this session',
     kind: 'reject_always',
   };
-  if (flag('LOTSE_STANDIN_PERMISSION_ONCE')) return [allowOnce, rejectOnce];
-  if (flag('LOTSE_STANDIN_PERMISSION_ALWAYS_FIRST')) {
+  if (flag('LOTSMAN_STANDIN_PERMISSION_ONCE')) return [allowOnce, rejectOnce];
+  if (flag('LOTSMAN_STANDIN_PERMISSION_ALWAYS_FIRST')) {
     return [allowAlways, rejectAlways, allowOnce, rejectOnce];
   }
-  if (flag('LOTSE_STANDIN_PERMISSION_NO_REJECT')) return [allowOnce, allowAlways];
+  if (flag('LOTSMAN_STANDIN_PERMISSION_NO_REJECT')) return [allowOnce, allowAlways];
   return [allowOnce, allowAlways, rejectOnce, rejectAlways];
 }
 
@@ -288,17 +310,17 @@ input.on('line', (line) => {
       return reply(id, sessionState(newSessionId()));
     case 'session/load':
     case 'session/resume':
-      // **Trap 1, in the shape a real unauthenticated agent has it.** `-32000` is the code lotse's
-      // `isAuthRequired` matches and `withAuthHint` turns into a `lotse auth` sentence, and it is
+      // **Trap 1, in the shape a real unauthenticated agent has it.** `-32000` is the code lotsman's
+      // `isAuthRequired` matches and `withAuthHint` turns into a `lotsman auth` sentence, and it is
       // refused *after* `initialize` succeeded — which is the point: the handshake works and the
       // session does not, so the failure cannot be caught anywhere earlier than the reattach.
       if (AUTH) return replyError(id, -32_000, 'Authentication required: run `opencode auth login`');
-      // The id the client asked for: lotse prompts the session its store holds, not this script's.
-      // No history is replayed — a real agent does, and lotse deliberately does not record that
+      // The id the client asked for: lotsman prompts the session its store holds, not this script's.
+      // No history is replayed — a real agent does, and lotsman deliberately does not record that
       // replay; see `AgentSession.#bindAgent`.
       return reply(id, sessionState(String(params.sessionId ?? SESSION_ID)));
     case 'session/set_mode':
-      // `session/set_mode` is the *other* door to the mode, and lotse does not use it (the config row
+      // `session/set_mode` is the *other* door to the mode, and lotsman does not use it (the config row
       // sets `mode` as a config option, see `core/config-row.ts`). It is answered by moving the mode
       // option anyway, so the two doors a real agent keeps in step stay in step here too — otherwise a
       // future caller of this door would see a mode that never changed.
@@ -307,7 +329,7 @@ input.on('line', (line) => {
       return setConfigOption(String(params.sessionId ?? SESSION_ID), params, id);
     case 'session/cancel':
       // A notification, so nothing comes back: the schema says a client that sends it must answer the
-      // turn itself, and this script does that in `runTurn` when it wakes up. That is also why lotse's
+      // turn itself, and this script does that in `runTurn` when it wakes up. That is also why lotsman's
       // Stop is "send the notification, then wait for the answer" and never a signal.
       cancelTurn();
       return;
@@ -334,7 +356,7 @@ async function runTurn(id, sessionId, prompt) {
       // against `opencode acp` 2.0.19 with no login: the anonymous default model
       // `opencode/fledge-alpha-free` is geo-blocked from Germany (HTTP 403), and opencode reports any
       // provider 403 on `session/prompt` as `-32000 "Authentication required: provider authentication
-      // required"` — the same class and the same code as the login trap this script's `LOTSE_STANDIN_AUTH`
+      // required"` — the same class and the same code as the login trap this script's `LOTSMAN_STANDIN_AUTH`
       // produces at `session/load`. Nothing on the wire distinguishes them except that one has a prompt
       // behind it, which is what `failureKind`'s `promptSent` reads.
       //
@@ -346,7 +368,7 @@ async function runTurn(id, sessionId, prompt) {
       return replyError(id, -32_000, 'Authentication required: provider authentication required');
     }
     if (ECHO) {
-      // Real agents echo the prompt back as `user_message_chunk`, and lotse drops its own echo: the
+      // Real agents echo the prompt back as `user_message_chunk`, and lotsman drops its own echo: the
       // surface draws the prompt the instant Send is pressed. Echoing here keeps that path exercised.
       const first = Array.isArray(prompt) ? prompt[0] : undefined;
       notify(sessionId, {
@@ -355,13 +377,14 @@ async function runTurn(id, sessionId, prompt) {
       });
     }
 
-    const script = [...OPENING, ...ANSWER.slice(0, Math.max(1, CHUNKS)).map((text) => ({ text }))];
+    const answer = RICH ? RICH_ANSWER : ANSWER.slice(0, Math.max(1, CHUNKS));
+    const script = [...OPENING, ...answer.map((text) => ({ text }))];
     for (const [index, step] of script.entries()) {
       await pause(DELAY_MS);
       if (token.cancelled) break;
       if (EXIT_MID_TURN && index === 2) {
         // One last useful thing on stderr, the way a real agent gives one, and then vanish without
-        // answering the request. The transport's EOF is the whole event: lotse has no stop reason to
+        // answering the request. The transport's EOF is the whole event: lotsman has no stop reason to
         // report and must not invent one.
         process.stderr.write('stand-in: leaving mid-turn\n');
         await flushStdout();
@@ -380,6 +403,8 @@ async function runTurn(id, sessionId, prompt) {
       process.stderr.write(`stand-in: permission answered with ${JSON.stringify(answer?.outcome ?? null)}\n`);
     }
 
+    if (READS && !token.cancelled) await readOutsideCwd(sessionId);
+
     if (HANG && !token.cancelled) {
       // Never answer on our own. The turn stays open until `session/cancel` ends it, which is what makes
       // Stop and a screenshot of a running turn reachable without racing a model.
@@ -388,25 +413,102 @@ async function runTurn(id, sessionId, prompt) {
       });
     }
 
+    if (RICH && !token.cancelled) {
+      // What claude-agent-acp sends in one turn: a context update per streamed message, a rate limit
+      // in `_meta["_claude/rateLimit"]` that the later updates do not repeat, and the result's cost.
+      const resetsAt = Math.floor(Date.now() / 1000) + 3 * 3600;
+      notify(sessionId, { sessionUpdate: 'usage_update', used: 61_000, size: 200_000 });
+      notify(sessionId, {
+        sessionUpdate: 'usage_update',
+        used: 61_000,
+        size: 200_000,
+        _meta: {
+          '_claude/rateLimit': { status: 'allowed', rateLimitType: 'five_hour', utilization: 0.4, resetsAt },
+        },
+      });
+      notify(sessionId, {
+        sessionUpdate: 'usage_update',
+        used: 76_000,
+        size: 200_000,
+        cost: { amount: 0.4213, currency: 'USD' },
+      });
+    }
+
     if (USAGE && !token.cancelled) {
       // **A cost with the float an agent really sends.** `0.0014555100000000001` is not a typo: it is
-      // what a double looks like after a division, and it is the value lotse's transcript used to
+      // what a double looks like after a division, and it is the value lotsman's transcript used to
       // print verbatim. Sending it here is what makes the rounded line photographable rather than
       // asserted.
       notify(sessionId, {
         sessionUpdate: 'usage_update',
-        inputTokens: 1204,
-        outputTokens: 268,
+        used: 1472,
+        size: 200_000,
         cost: { amount: 0.0014555100000000001, currency: 'USD' },
       });
     }
 
     // `cancelled` when this script was told to stop, `end_turn` otherwise — the two answers the schema
-    // defines, and the difference lotse's state machine reads to decide `stopped` from `idle`.
+    // defines, and the difference lotsman's state machine reads to decide `stopped` from `idle`.
     reply(id, { stopReason: token.cancelled ? 'cancelled' : 'end_turn' });
   } finally {
     turn = null;
   }
+}
+
+/**
+ * `LOTSMAN_STANDIN_READS=1`: what `claude-agent-acp` does for a file outside the working folder.
+ *
+ * Two `Read File` calls are announced as `pending` and asked about **at the same time** — the agent does
+ * not wait for the first answer — and each ends `completed` when allowed and `failed` otherwise. A
+ * third read goes through `fs/read_text_file` (the file `LOTSMAN_STANDIN_READ_FILE` names, else the
+ * memory path): a path that does not exist, or is inside the working folder, is refused (guardrail 3),
+ * and the agent reports that one `failed`; an existing file outside it becomes a question. A call nobody answered stays `pending`, which is the state a person
+ * must be able to see the reason for.
+ */
+async function readOutsideCwd(sessionId) {
+  const memory = '/home/user/.claude/projects/-home-user-Projects-werkstatt/memory/MEMORY.md';
+  const calls = [memory, '/home/user/.claude/projects/-home-user-Projects-werkstatt/memory/notes.md'].map(
+    (path, index) => ({
+      toolCallId: `${TOOL_CALL_ID}_outside_${index}`,
+      title: 'Read File',
+      kind: 'read',
+      status: 'pending',
+      locations: [{ path }],
+      rawInput: { file_path: path },
+    }),
+  );
+  for (const call of calls) notify(sessionId, { sessionUpdate: 'tool_call', ...call });
+  const answers = await Promise.all(
+    calls.map(async (call) => {
+      const answer = await askPermission(sessionId, call);
+      const chosen = answer?.outcome?.outcome === 'selected' ? answer.outcome.optionId : null;
+      const ok = chosen !== null && chosen.startsWith('allow');
+      notify(sessionId, {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: call.toolCallId,
+        status: ok ? 'completed' : 'failed',
+      });
+      return chosen;
+    }),
+  );
+  process.stderr.write(`stand-in: reads answered with ${JSON.stringify(answers)}\n`);
+  const third = `${TOOL_CALL_ID}_fs`;
+  notify(sessionId, {
+    sessionUpdate: 'tool_call',
+    toolCallId: third,
+    title: 'Read File',
+    kind: 'read',
+    status: 'pending',
+    locations: [{ path: memory }],
+  });
+  const target = process.env.LOTSMAN_STANDIN_READ_FILE || memory;
+  const refused = await requestClient('fs/read_text_file', { sessionId, path: target });
+  process.stderr.write(`stand-in: fs/read_text_file ${refused === null ? 'refused' : 'served'}\n`);
+  notify(sessionId, {
+    sessionUpdate: 'tool_call_update',
+    toolCallId: third,
+    status: refused === null ? 'failed' : 'completed',
+  });
 }
 
 /** One scripted step into one `session/update` payload. */
@@ -433,11 +535,12 @@ function updateFor(step) {
  * The three options this script offers: a model, a thought level, a mode.
  *
  * **The measured three, because a fixture that offered one option would leave the row's hard cases
- * untested.** `LOTSE_STANDIN_CONFIG_MODELS` sets how many models the list holds: 3 keeps a screenshot
+ * untested.** `LOTSMAN_STANDIN_CONFIG_MODELS` sets how many models the list holds: 3 keeps a screenshot
  * readable, and 400 is the size `opencode acp` 2.0.19 actually reports and the one the dropdown's
  * search field exists for.
  */
 function buildConfigOptions() {
+  if (RICH) return richConfigOptions();
   const models = Array.from({ length: Math.max(1, CONFIG_MODELS) }, (_, index) => ({
     value: `openrouter/vendor/model-${String(index).padStart(3, '0')}`,
     name: `model-${String(index).padStart(3, '0')}`,
@@ -514,25 +617,27 @@ function modeId() {
  *
  * **Three refusals, all of them real behaviours an agent has:**
  *
- * - `LOTSE_STANDIN_CONFIG_REFUSE=1` answers an error for every set, which is the state that is otherwise
+ * - `LOTSMAN_STANDIN_CONFIG_REFUSE=1` answers an error for every set, which is the state that is otherwise
  *   unreachable against a real agent and the one the "a refusal does not move the row" rule is about;
  * - an unknown `configId` or a value outside the option's list is an error, as `opencode` 2.0.19 does;
  * - a non-string value is refused, because `opencode` implements no boolean options — which is why
- *   lotse does not announce the capability (see `LOTSE_CLIENT_CAPABILITIES`).
+ *   lotsman does not announce the capability (see `LOTSMAN_CLIENT_CAPABILITIES`).
  */
 function setConfigOption(sessionId, params, id) {
   if (CONFIG_REFUSE) {
     return replyError(id, -326_02, `this agent refuses every configuration change: ${params.configId}`);
   }
   const configId = String(params.configId ?? '');
-  const value = params.value;
-  if (typeof value !== 'string') {
-    return replyError(id, -326_02, 'this agent takes a value id, not a tagged value');
-  }
   if (configOptions === null) configOptions = buildConfigOptions();
   const index = configOptions.findIndex((option) => option.id === configId);
   if (index === -1) return replyError(id, -326_02, `no such config option: ${configId}`);
   const option = configOptions[index];
+  // A boolean option arrives tagged (`{type:'boolean', value}`), a select as the bare value id.
+  const value =
+    option.type === 'boolean' && typeof params.value === 'object' ? params.value?.value : params.value;
+  if (typeof value !== (option.type === 'boolean' ? 'boolean' : 'string')) {
+    return replyError(id, -326_02, `this option does not take that kind of value: ${configId}`);
+  }
   if (option.type === 'select' && !option.options.some((entry) => entry.value === value)) {
     return replyError(id, -326_02, `that value is not one of the offered ones: ${value}`);
   }
@@ -543,7 +648,7 @@ function setConfigOption(sessionId, params, id) {
   ];
   reply(id, { configOptions });
   // The push is the same split the real agent makes: opencode announces a *model* change with a
-  // `config_option_update` and answers the rest with the list. `LOTSE_STANDIN_CONFIG_PUSH=0` turns it off,
+  // `config_option_update` and answers the rest with the list. `LOTSMAN_STANDIN_CONFIG_PUSH=0` turns it off,
   // so a surface that only listened for the answer and one that only listened for the notification can
   // both be exercised — the row must work either way, because which one an agent sends is not ours to
   // choose.
@@ -614,4 +719,47 @@ function flag(key, fallback = false) {
   const raw = process.env[key];
   if (raw === undefined || raw.trim() === '') return fallback;
   return raw !== '0' && raw.toLowerCase() !== 'false';
+}
+
+/** claude-agent-acp's row: three selects, two switches. Names as that agent sends them. */
+function richConfigOptions() {
+  const select = (id, name, category, current, values) => ({
+    id,
+    name,
+    category,
+    type: 'select',
+    currentValue: current,
+    options: values.map(([value, label, description]) => ({
+      value,
+      name: label,
+      ...(description ? { description } : {}),
+    })),
+  });
+  // Shaped like claude-agent-acp's: the model with a sentence each, the effort, the agent's own mode.
+  return [
+    select('model', 'Model', 'model', 'opus-4-8', [
+      ['opus-4-8', 'Opus 4.8', 'Most capable, for complex work'],
+      ['sonnet-4-6', 'Sonnet 4.6', 'Balanced, for everyday tasks'],
+      ['haiku-4-5', 'Haiku 4.5', 'Fastest, for quick answers'],
+    ]),
+    select('effort', 'Effort', 'thought_level', 'medium', [
+      ['low', 'Low', 'Quick, little thinking'],
+      ['medium', 'Medium', 'Balanced'],
+      ['high', 'High', 'Thinks longer before it answers'],
+      ['xhigh', 'Extra high', 'Maximum thinking'],
+    ]),
+    select('mode', 'Agent mode', 'mode', 'default', [
+      ['default', 'Default', 'Asks before it changes anything'],
+      ['acceptEdits', 'Accept edits', 'Edits files without asking'],
+      ['plan', 'Plan', 'Plans only, changes nothing'],
+    ]),
+    {
+      id: 'ultracode',
+      name: 'Ultracode',
+      description: 'Longer, deeper code runs',
+      type: 'boolean',
+      currentValue: false,
+    },
+    { id: 'fast', name: 'Fast mode', type: 'boolean', currentValue: false },
+  ];
 }

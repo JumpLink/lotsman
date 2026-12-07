@@ -1,8 +1,8 @@
 /**
- * The first `ServeChannel`: a desktop notification over `org.freedesktop.Notifications`.
+ * The first `QuestionChannel`: a desktop notification over `org.freedesktop.Notifications`.
  *
- * Gio D-Bus rather than GNotification, because `serve` is not a `GApplication` and has no desktop
- * file to attach one to. Imported lazily by `serve` (`await import`), so nothing that merely lists
+ * Gio D-Bus rather than GNotification, because `listen` is not a `GApplication` and has no desktop
+ * file to attach one to. Imported lazily by `listen` (`await import`), so nothing that merely lists
  * or answers questions loads GI, and a session without a notification daemon falls back to stderr
  * instead of failing the run that wanted to ask (`stderr-channel.ts`).
  *
@@ -15,7 +15,7 @@
 import Gio from '@girs/gio-2.0';
 import GLib from '@girs/glib-2.0';
 
-import type { ServeChannel, ServeMessage, ServeUser } from '@lotse/core';
+import type { QuestionChannel, QuestionMessage, User } from '@lotsman/core';
 
 import {
   deliveryFor,
@@ -35,7 +35,7 @@ export interface DesktopChannelOptions {
   readonly mode: () => DesktopMode;
   /** Whether the answer window can open here (`dialogCommand`). Without it: no "Answer…", no dialog mode. */
   readonly dialog: boolean;
-  /** A quick reply: answer the question with this text, as `lotse answer` would. */
+  /** A quick reply: answer the question with this text, as `lotsman answer` would. */
   readonly onAnswer: (questionId: string, text: string) => void;
   /** Open the answer window for the question. */
   readonly onDialog: (questionId: string) => void;
@@ -60,7 +60,7 @@ function capabilitiesOf(bus: Gio.DBusConnection): string[] {
   }
 }
 
-export function desktopChannel(options: DesktopChannelOptions): ServeChannel {
+export function desktopChannel(options: DesktopChannelOptions): QuestionChannel {
   const bus = Gio.bus_get_sync(Gio.BusType.SESSION, null);
   const capabilities = capabilitiesOf(bus);
   const registry = new NotificationRegistry();
@@ -78,7 +78,7 @@ export function desktopChannel(options: DesktopChannelOptions): ServeChannel {
 
   return {
     name: 'desktop',
-    send: (user: ServeUser, message: ServeMessage) => {
+    send: (user: User, message: QuestionMessage) => {
       const { questionId, asks } = message;
       if (questionId && deliveryFor(options.mode(), asks, options.dialog) === 'dialog') {
         options.onDialog(questionId);
@@ -93,7 +93,7 @@ export function desktopChannel(options: DesktopChannelOptions): ServeChannel {
           NAME,
           'Notify',
           new GLib.Variant('(susssasa{sv}i)', [
-            'Lotse',
+            'Lotsman',
             0,
             // Only used when the shell finds no app for the desktop entry; the symbolic names exist in Adwaita.
             questionId ? 'dialog-question-symbolic' : 'dialog-information-symbolic',

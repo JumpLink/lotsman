@@ -7,8 +7,8 @@ import type Adw from 'gi://Adw?version=1';
 declare const xml: string;
 export default xml;
 
-/** The class `template $LotseMainWindow` defines. */
-export declare const GTypeName: 'LotseMainWindow';
+/** The class `template $LotsmanMainWindow` defines. */
+export declare const GTypeName: 'LotsmanMainWindow';
 
 /**
  * Every id inside the template, in source order — what `registerClass` is given.
@@ -28,6 +28,7 @@ export declare const InternalChildren: [
   'contentPage',
   'chatHost',
   'contentHeader',
+  'contentTitle',
   'noticeBanner',
 ];
 
@@ -40,5 +41,6 @@ export interface Children {
   _contentPage: Adw.NavigationPage;
   _chatHost: Adw.Bin;
   _contentHeader: Adw.HeaderBar;
+  _contentTitle: Adw.WindowTitle;
   _noticeBanner: Adw.Banner;
 }

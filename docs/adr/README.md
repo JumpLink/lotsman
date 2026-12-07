@@ -12,11 +12,25 @@ parts stays **Accepted** and names the record and the parts.
 
 | # | Title | Status |
 |---|---|---|
-| [0001](0001-lotse-as-an-embeddable-widget.md) | lotse as an embeddable widget | Accepted |
+| [0001](0001-lotsman-as-an-embeddable-widget.md) | lotsman as an embeddable widget | Accepted |
 | [0002](0002-assistant-in-continuous-operation.md) | The assistant in continuous operation | Accepted |
-| [0003](0003-serve-tasks-questions-channel.md) | `lotse serve`: tasks, questions and the channel seam | Accepted |
-| [0004](0004-headless-job-api.md) | A headless job API in `@lotse/core` | Accepted |
+| [0003](0003-serve-tasks-questions-channel.md) | `lotsman serve`: tasks, questions and the channel seam | Accepted |
+| [0004](0004-headless-job-api.md) | A headless job API in `@lotsman/core` | Accepted |
 | [0005](0005-two-gettext-domains.md) | Two gettext domains: the app's and the library's | Accepted |
 | [0006](0006-per-user-agent-install.md) | A per-user install of the pinned agent, on request | Accepted |
 | [0007](0007-profiles-tasks-triggers.md) | Profiles, tasks and triggers | Accepted |
 | [0008](0008-messenger-channel-as-mcp-contract.md) | The messenger channel as an MCP contract | Accepted |
+| [0009](0009-voice-as-a-surface.md) | Voice as a surface | Proposed |
+| [0010](0010-conversation-mode.md) | Conversation mode | Proposed |
+| [0011](0011-language-first-commands-as-shortcuts.md) | Language first, commands as shortcuts | Accepted |
+| [0012](0012-wake-word-and-hands-free-turns.md) | Wake word and hands-free turns | Proposed |
+| [0013](0013-permission-mode-per-chat.md) | A permission mode per chat | Accepted |
+| [0014](0014-agent-control-of-lotsman.md) | Agent control of Lotsman | Proposed |
+| [0015](0015-parallel-conversations.md) | Parallel conversations | Proposed |
+| [0016](0016-agent-tasks-and-air-extensions.md) | Agent tasks and the AIR extensions | Accepted |
+| [0017](0017-usage-indicator.md) | The usage indicator | Proposed |
+| [0018](0018-agent-slash-commands.md) | Agent slash commands in the composer | Proposed |
+| [0019](0019-session-rename-is-local.md) | Renaming a session is local, and the person's name wins | Proposed |
+| [0020](0020-context-limit.md) | A context limit per agent | Proposed |
+| [0021](0021-the-main-session.md) | The main session | Proposed |
+| [0022](0022-speaking-through-a-server.md) | Speaking through a server | Proposed |

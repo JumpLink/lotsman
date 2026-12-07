@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@gjsify/unit';
 
-import { labelOf, newSession, type TranscriptEntry } from '@lotse/session';
+import { labelOf, newSession, type TranscriptEntry } from '@lotsman/session';
 
-import { toTranscriptItems, type TranscriptItem } from '@lotse/core';
+import { toTranscriptItems, type TranscriptItem } from '@lotsman/core';
 
 const AT = '2026-09-30T10:00:00.000Z';
 const LATER = '2026-09-30T10:00:01.000Z';
@@ -60,7 +60,7 @@ export default async () => {
       expect(thought.expanded).toBe(false);
       const tool = items[1];
       if (tool?.kind !== 'tool') throw new Error('expected a tool item');
-      // `null`, and this is the assertion that says so: lotse holds a tool call's title and status
+      // `null`, and this is the assertion that says so: lotsman holds a tool call's title and status
       // and no payload (`toTranscript` keeps neither `rawInput` nor `rawOutput`), so a body could
       // only be the summary repeated, the agent's internal id and a raw timestamp.
       expect(tool.detail).toBeNull();
@@ -110,7 +110,7 @@ export default async () => {
 
     await it('keeps the space that was inside a chunk instead of trimming each one', async () => {
       // `'first '` + `'answer'` is `'first answer'`. Trimming per chunk gives `'firstanswer'`, which
-      // is the mid-word glue `labelOf` in `@lotse/session` also refuses to do.
+      // is the mid-word glue `labelOf` in `@lotsman/session` also refuses to do.
       expect(textOf(toTranscriptItems([entry('agent', 'first '), entry('agent', 'answer')])[0])).toBe(
         'first answer',
       );
@@ -129,7 +129,38 @@ export default async () => {
         shape(
           toTranscriptItems([entry('system', 'plan: [pending] one'), entry('system', 'plan: [pending] two')]),
         ),
-      ).toStrictEqual([['system', 'plan: [pending] oneplan: [pending] two']]);
+      ).toStrictEqual([['system', 'plan: [pending] one\nplan: [pending] two']]);
+    });
+
+    await it('a newer usage line replaces the one before it, never joins it', async () => {
+      const items = toTranscriptItems([
+        entry('system', 'usage: in 900, out 100'),
+        entry('system', 'usage: reported'),
+        entry('system', 'usage: in 1204, out 268, 0.0679 USD'),
+      ]);
+      expect(shape(items)).toStrictEqual([['system', 'usage: in 1204, out 268, 0.0679 USD']]);
+    });
+
+    await it('a bare legacy "usage: reported" is not shown', async () => {
+      expect(toTranscriptItems([entry('system', 'usage: reported')])).toStrictEqual([]);
+    });
+
+    await it('marks the agent-exited line as an error', async () => {
+      const [item] = toTranscriptItems([entry('system', 'the agent exited during this turn — x')]);
+      expect(item?.kind === 'system' ? item.tone : null).toBe('error');
+    });
+
+    await it('never merges two prompts, while streamed user chunks still join', async () => {
+      const prompt = (text: string): TranscriptEntry => ({ ...entry('user', text), prompt: true });
+      expect(
+        shape(toTranscriptItems([prompt('Außerdem'), prompt('Lotsman restarted, version v1.')])),
+      ).toStrictEqual([
+        ['user', 'Außerdem'],
+        ['user', 'Lotsman restarted, version v1.'],
+      ]);
+      expect(shape(toTranscriptItems([prompt('why '), entry('user', 'is this slow?')]))).toStrictEqual([
+        ['user', 'why is this slow?'],
+      ]);
     });
 
     await it('merges thoughts into one disclosure, and counts the chunks in its line', async () => {
@@ -325,9 +356,9 @@ export default async () => {
           mcp: [{ server: 'probe', tool: 'probe_echo', source: 'reported', status: 'completed' }],
         }),
       ]);
-      // Still one row per line: the fold is beside the rows, not instead of them.
-      expect(items.length).toBe(3);
-      const last = items[2];
+      // One row per call: its three lines are one row, at the first one's place, in the newest state.
+      expect(items.length).toBe(1);
+      const last = items[0];
       if (last?.kind !== 'tool') throw new Error('expected a tool item');
       expect(last.call).toStrictEqual({
         toolCallId: 'call_1',
@@ -337,11 +368,6 @@ export default async () => {
         rawInput: { code: 'tools.probe.probe_echo({})' },
         mcp: [{ server: 'probe', tool: 'probe_echo', source: 'reported', status: 'completed' }],
       });
-      // The first row's view is the state as of that row, not the final one.
-      const first = items[0];
-      if (first?.kind !== 'tool') throw new Error('expected a tool item');
-      expect(first.call?.status).toBe('pending');
-      expect(first.call?.mcp).toStrictEqual([]);
     });
 
     await it('lets a later "omitted" replace an earlier input', async () => {
@@ -349,7 +375,7 @@ export default async () => {
         line('write — pending', { title: 'write', rawInput: { a: 1 } }),
         line('write — completed', { status: 'completed', rawInputOmitted: true }),
       ]);
-      const last = items[1];
+      const last = items[0];
       if (last?.kind !== 'tool') throw new Error('expected a tool item');
       expect(last.call?.rawInput).toBe(undefined);
       expect(last.call?.rawInputOmitted).toBe(true);
@@ -374,6 +400,19 @@ export default async () => {
       expect(items[1].call?.title).toBe(undefined);
     });
 
+    await it('shows a call that never got its update as the one row it is, still pending', async () => {
+      const items = toTranscriptItems([
+        line('read a.ts — pending', { title: 'read a.ts', status: 'pending' }, 'call_1'),
+        line('read b.ts — pending', { title: 'read b.ts', status: 'pending' }, 'call_2'),
+        line('— completed', { status: 'completed' }, 'call_1'),
+      ]);
+      expect(items.length).toBe(2);
+      expect(items.map((item) => (item.kind === 'tool' ? item.call?.status : ''))).toStrictEqual([
+        'completed',
+        'pending',
+      ]);
+    });
+
     await it('does not fold a line with no id into anything', async () => {
       const items = toTranscriptItems([
         { ...entry('tool', 'a'), tool: { title: 'a' } },
@@ -394,7 +433,9 @@ export default async () => {
     await it('turns a kind it does not know into a system note carrying the text', async () => {
       const unknown = { ...entry('user', 'from the future'), kind: 'bookmark' } as unknown as TranscriptEntry;
       const items = toTranscriptItems([unknown]);
-      expect(items).toStrictEqual([{ kind: 'system', text: '(bookmark) from the future', at: AT }]);
+      expect(items).toStrictEqual([
+        { kind: 'system', text: '(bookmark) from the future', at: AT, tone: null },
+      ]);
     });
 
     await it('hands out a view a presenter cannot use to rewrite the stored entries', async () => {
@@ -413,7 +454,7 @@ export default async () => {
       }).toThrow();
       expect(entries[0]?.tool?.rawInput).toStrictEqual({ a: { b: 1 } });
       expect(entries[0]?.tool?.mcp?.[0]?.tool).toBe('t');
-      const again = toTranscriptItems(entries)[1];
+      const again = toTranscriptItems(entries)[0];
       if (again?.kind !== 'tool') throw new Error('expected a tool item');
       expect(again.call?.rawInput).toStrictEqual({ a: { b: 1 } });
     });
@@ -423,7 +464,7 @@ export default async () => {
         tool({ mcp: [{ server: 's', tool: 't', source: 'reported', status: 'completed' }] }),
         tool({ mcp: [{ server: 's', tool: 't', source: 'code' }] }, LATER),
       ]);
-      const last = items[1];
+      const last = items[0];
       if (last?.kind !== 'tool') throw new Error('expected a tool item');
       expect(last.call?.mcp).toStrictEqual([
         { server: 's', tool: 't', source: 'reported', status: 'completed' },

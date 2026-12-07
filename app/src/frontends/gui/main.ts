@@ -1,19 +1,19 @@
 /**
  * The native GNOME front-end — entry point.
  *
- * A third surface on the same kernel as `lotse start` and the MCP server: it builds an `AcpClient`
+ * A third surface on the same kernel as `lotsman start` and the MCP server: it builds an `AcpClient`
  * and calls the same `app/src/core` actions, and it renders every sentence about a session from the
  * transcript the core produced. Nothing about ACP, about permissions or about a config option is
  * decided in here.
  *
  * **Its own bundle, not a subcommand of the CLI.** `import Gtk from '@girs/gtk-4.0'` becomes a
- * top-level `gi://Gtk` in the bundle, so folding this into `lotse.gjs.mjs` would make every
- * `lotse sessions` in a terminal — including over SSH, where there is no display at all — load GTK
+ * top-level `gi://Gtk` in the bundle, so folding this into `lotsman.gjs.mjs` would make every
+ * `lotsman sessions` in a terminal — including over SSH, where there is no display at all — load GTK
  * and libadwaita and die. Two entry points, one kernel. Verified by the build: `gi://Adw` and
  * `gi://Gtk` appear 0× in the CLI bundle and ≥1× in this one.
  *
- *   build: gjsify workspace lotse-cli build:app    (→ dist/lotse-app.gjs.mjs)
- *   run:   gjsify workspace lotse-cli start:app
+ *   build: gjsify workspace lotsman-cli build:app    (→ dist/lotsman-app.gjs.mjs)
+ *   run:   gjsify workspace lotsman-cli start:app
  *
  * The shell is `@gjsify/adwaita-app`'s `runAdwaitaApp`, which owns the `runAsync` lifecycle — never
  * the synchronous `run()`, which starves the promise-job queue, so an awaited agent answer never
@@ -27,7 +27,14 @@ import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import { runAdwaitaApp } from '@gjsify/adwaita-app';
 
-import { LOCAL_PRINCIPAL, createSessionStore, forPrincipal } from '@lotse/session';
+import {
+  LOCAL_PRINCIPAL,
+  createSessionStore,
+  createTurnWriter,
+  forPrincipal,
+  withUserTitle,
+  type AgentSource,
+} from '@lotsman/session';
 
 import {
   BUNDLED_AGENTS,
@@ -38,12 +45,19 @@ import {
   gatherCwdFacts,
   gatherResolveContext,
   gatherResolveContextAsync,
+  holdGesture,
+  listenSwitch,
   isSandboxed,
+  needsPicker,
+  newChatAgents,
   noticeView,
   resolveCwd,
   resolveDefaultWithNote,
   resolveRecorded,
-} from '@lotse/core';
+  type NewChatAgent,
+  type NewSessionMemory,
+  type PermissionMode,
+} from '@lotsman/core';
 import { answerArg } from '../../core/answer-dialog.ts';
 import { migratedPaths } from '../../core/migrate.ts';
 import { markSeen, readNotices, writeNotices } from '../../core/notices.ts';
@@ -52,9 +66,17 @@ import {
   desktopMode,
   readSettings,
   saveSettings,
+  contextLimitSetting,
   withAgent,
+  withContextLimitSetting,
   withDesktopMode,
+  withLastCwd,
+  withNewChatMemory,
+  withPermissionMode,
+  withReadAloud,
   withMessenger,
+  speechSetting,
+  withSpeech,
   activeChannels,
   messengerSettings,
 } from '../../core/settings.ts';
@@ -63,8 +85,19 @@ import { runAnswerWindow } from './answer-window.ts';
 import { APP_CSS } from './css.ts';
 import { readHooks } from './hooks.ts';
 import { modelPolicyFromHook } from './model-policy-hook.ts';
+import { dictationFromHook } from './dictation-hook.ts';
+import { installHoldActions, installListenAction } from './hold-actions.ts';
+import { realDictation } from './dictation-engine.ts';
+import { appSpeechFromHook } from './speech-hook.ts';
+import { realSpeech, withHostedSpeech } from './speech-engine.ts';
+import { cachedKeyring } from './speech-keyring.ts';
 import { MainWindow } from './window.ts';
+import { mcpServersFor } from '../../core/own-mcp.ts';
+import { fileConfigCache } from '../../core/config-cache.ts';
+import { configCacheFile, listenPaths } from '../../core/paths.ts';
+import { runRequestHost } from './run-requests.ts';
 import { APP_ID, APP_NAME, APP_VERSION } from './constants.ts';
+import { selfControlHost } from './self-control-host.ts';
 
 // Pin GTK 4 before libadwaita pulls it in; keep the import referenced. Without this the import looks
 // unused to the linter, and the version pin it documents is the thing that actually matters when
@@ -85,13 +118,13 @@ if (answering !== null) process.exit(await runAnswerWindow(answering));
 const hooks = readHooks();
 
 /**
- * The paths — and, on the first run after the rename, the move from the ones lotse wrote
+ * The paths — and, on the first run after the rename, the move from the ones lotsman wrote
  * (`core/migrate.ts`). A note per directory that was not already in place, printed like the
  * settings notes below, because a person whose conversations just moved deserves to be told, and a
  * person whose move *failed* deserves to be told more.
  */
 const { paths, notes: migrationNotes } = migratedPaths();
-for (const note of migrationNotes) console.log(`lotse: ${note}`);
+for (const note of migrationNotes) console.log(`lotsman: ${note}`);
 
 /**
  * What the settings said about themselves: an unreadable file, or a choice that is not available here.
@@ -104,64 +137,79 @@ const settingsNotes: string[] = [];
  * Which agent this window will start on its first prompt.
  *
  * **Resolved once, here, and handed to the window as an `AgentCommand`.** The alternative — the window
- * reading `LOTSE_APP_AGENT` itself — would put an environment lookup and a fallback rule in a widget file,
+ * reading `LOTSMAN_APP_AGENT` itself — would put an environment lookup and a fallback rule in a widget file,
  * and `hooks.ts` exists precisely so that every environment read happens once at startup and can be
  * reasoned about as a whole. An unknown id prints its line here, where a person watching the terminal
  * will see it, and falls back rather than refusing to start. With no hook the agent is resolved as the CLI
  * resolves it: the saved setting if it is available, else the bundled copy, else the person's own install.
  */
 let nothingFound = false;
+/** What the startup probe found, kept so the New chat picker reads the same answer instead of probing again. */
+let startupChoices: NewChatAgent[] = [];
 const agent = chooseAgent(hooks.agent, () => {
   const { settings, problem } = readSettings(paths.settingsFile);
   if (problem) settingsNotes.push(problem);
   // No `--version` spawn. Inside a Flatpak this still asks the host, synchronously (up to 5 s per
   // launcher), before the window exists — only the preferences dialog is asynchronous (see below).
-  const { agent: found, note } = resolveDefaultWithNote(gatherResolveContext(paths, false), settings.agent);
+  const context = gatherResolveContext(paths, false);
+  startupChoices = newChatAgents(context, settings.agent);
+  const { agent: found, note } = resolveDefaultWithNote(context, settings.agent);
   if (note) settingsNotes.push(note);
   if (!found || hooks.noAgent) {
     nothingFound = true;
-    console.log(`lotse: ${NO_AGENT_MESSAGE}`);
+    console.log(`lotsman: ${NO_AGENT_MESSAGE}`);
     return null;
   }
   return found;
 });
-// `LOTSE_APP_NO_AGENT` beats `LOTSE_APP_AGENT`: it forces the nothing-found resolution for the empty state.
+// `LOTSMAN_APP_NO_AGENT` beats `LOTSMAN_APP_AGENT`: it forces the nothing-found resolution for the empty state.
 const noAgent = hooks.noAgent === true || nothingFound;
 const emptyView = noAgent ? emptyStateView({ agent: null }) : null;
 
 /**
  * The bundled-agent notice, read once: nothing seen yet (or a file that could not be read, which shows it
- * again) and the copy that runs. `LOTSE_APP_NOTICE` forces the bundled condition — the copy does not exist
+ * again) and the copy that runs. `LOTSMAN_APP_NOTICE` forces the bundled condition — the copy does not exist
  * outside a Flatpak.
  */
 const noticesPath = paths.noticesFile;
 const noticesRead = readNotices(noticesPath);
-if (noticesRead.problem) console.log(`lotse: ${noticesRead.problem}`);
+if (noticesRead.problem) console.log(`lotsman: ${noticesRead.problem}`);
 const notice = noAgent
   ? null
   : noticeView(hooks.notice === true ? 'bundled' : agent.source, noticesRead.notices.seen);
-for (const note of settingsNotes) console.log(`lotse: ${note}`);
-if (agent.note) console.log(`lotse: ${agent.note}`);
+for (const note of settingsNotes) console.log(`lotsman: ${note}`);
+if (agent.note) console.log(`lotsman: ${agent.note}`);
 
 const sandboxed = isSandboxed(currentSandboxFacts());
 
+const STAND_IN_CHOICES: NewChatAgent[] = [
+  { id: 'opencode', source: 'host', label: 'OpenCode' },
+  { id: 'claude', source: 'host', label: 'Claude Code' },
+];
+
 /**
- * Where a new chat runs. `LOTSE_APP_CWD` is the dev hook that pins it (a screenshot must not show a real
- * directory name), `LOTSE_CWD` is the same override for a person; `resolveCwd` decides the rest.
+ * Where a new chat runs. `LOTSMAN_APP_CWD` is the dev hook that pins it (a screenshot must not show a real
+ * directory name), `LOTSMAN_CWD` is the same override for a person; `resolveCwd` decides the rest.
  */
 const facts = gatherCwdFacts(process.env);
-const cwd = resolveCwd({ ...process.env, ...(hooks.cwd ? { LOTSE_CWD: hooks.cwd } : {}) }, facts);
+const cwd = resolveCwd({ ...process.env, ...(hooks.cwd ? { LOTSMAN_CWD: hooks.cwd } : {}) }, facts);
+/** The folder the last new chat ran in (settings), if it is still there and no hook or `LOTSMAN_CWD` pins one. */
+const savedCwd = readSettings(paths.settingsFile).settings.lastCwd;
+/** What New chat remembered (ADR 0021 stage 1): the agent used last, per agent its model and effort. */
+const savedNewChat = readSettings(paths.settingsFile).settings.newChat;
+const rememberedCwd =
+  !hooks.cwd && !process.env['LOTSMAN_CWD'] && savedCwd && facts.exists(savedCwd) ? savedCwd : null;
 
 /**
  * The host's model rule — **and this app is the host that has none.**
  *
- * `LotseChat` takes a `modelPolicy` so that an app embedding it beside data of its own can say where
- * that data may travel (`packages/core/src/model-policy.ts`). lotse's own window carries nobody's
+ * `LotsmanChat` takes a `modelPolicy` so that an app embedding it beside data of its own can say where
+ * that data may travel (`packages/core/src/model-policy.ts`). lotsman's own window carries nobody's
  * data but the person's own conversation, and the agent's model list is the person's own choice, so
  * the honest value here is `undefined` and the composer behaves exactly as it did before the option
  * existed.
  *
- * `LOTSE_APP_MODEL_POLICY` is therefore a dev hook and not a setting: it exists so the blocked state
+ * `LOTSMAN_APP_MODEL_POLICY` is therefore a dev hook and not a setting: it exists so the blocked state
  * can be photographed and so this file shows what a real host writes — a predicate of its own, over
  * ids it knows, rather than a rule borrowed from a core helper. What the list means is
  * `model-policy-hook.ts`, next door: the empty list has to mean *no policy*, and that case needed a
@@ -169,23 +217,75 @@ const cwd = resolveCwd({ ...process.env, ...(hooks.cwd ? { LOTSE_CWD: hooks.cwd 
  */
 const modelPolicy = modelPolicyFromHook(hooks.modelPolicy ?? []);
 
+/**
+ * The host's speech engine — **and this app ships none**, so the honest value is `undefined` and no
+ * Conversation toggle appears. `LOTSMAN_APP_SPEECH` stands in for one for the same reason
+ * `LOTSMAN_APP_MODEL_POLICY` stands in for a policy, and what it builds is silent: `speech-hook.ts`.
+ */
+/**
+ * The speech provider (ADR 0022): the local voice unless Preferences names a server. Kept in a variable
+ * and read per sentence, so a change applies to the next sentence; the key stays in the keyring. A
+ * dev hook's silent engine is never wrapped: a test run must not reach a server.
+ */
+let speechProvider = speechSetting(readSettings(paths.settingsFile).settings);
+const speechKeys = cachedKeyring();
+const hookSpeech = appSpeechFromHook(hooks.speech ?? false, hooks.speechVoice);
+const speech =
+  hookSpeech ??
+  withHostedSpeech(await realSpeech(), {
+    settings: () => speechProvider,
+    key: (settings) => speechKeys.lookup(settings.provider),
+  });
+/**
+ * Push to talk: the real engine (`dictation-engine.ts`: gjsify recognition plus microphone); where the
+ * sherpa backend or model is missing the button is offered disabled with the reason in its tooltip.
+ * `LOTSMAN_APP_DICTATION` swaps in a silent fake (`0`/`false` leaves the real engine).
+ */
+const dictation = hooks.dictation ? dictationFromHook(true) : await realDictation();
+
+// Dev hook only: inert stdio entries, named after `LOTSMAN_APP_MCP`, to show the per-conversation toggles.
+const mcpServers = mcpServersFor(
+  paths.settingsFile,
+  (hooks.mcp ?? []).map((name) => ({ name, command: 'true', args: [], env: [] })),
+);
+
+// Where an agent's `lotsman_run` lands: the window asks the person, then runs the task (run-requests.ts).
+const runRequests = runRequestHost(listenPaths(), { argv: process.argv, execPath: process.execPath });
+
+// Where an agent's `lotsman_screenshot` / `lotsman_restart` land, and the restart this copy resumes from.
+const selfControl = selfControlHost(listenPaths());
+
+const hold = holdGesture();
+const listen = listenSwitch();
+
+// **One store and one turn writer for the window's lifetime.** Streamed lines are batched by the writer
+// (`@lotsman/session` turn-writer.ts says why: a write per chunk saturated the main loop and hung the
+// window once a second chat streamed). Every other read or write flushes it first, so the window never
+// reads a file that is missing lines it has already drawn.
+const sessionStore = createSessionStore(paths.sessionsFile);
+const turnWriter = createTurnWriter(sessionStore);
+
 const status = await runAdwaitaApp({
   applicationId: APP_ID,
+  onStartup: (app) => {
+    installHoldActions(app, hold);
+    installListenAction(app, listen);
+  },
   css: APP_CSS,
   about: {
     applicationName: APP_NAME,
     applicationIcon: APP_ID,
     developerName: 'JumpLink / Art+Code Studio',
     version: APP_VERSION,
-    website: 'https://github.com/JumpLink/lotse',
+    website: 'https://github.com/JumpLink/lotsman',
     license: 'AGPL-3.0-or-later',
     comments: _(
       'An ACP client for GNOME: start a coding agent as a subprocess, watch it work, and answer ' +
         'the questions it asks. The agent brings its own model, its own tools and its own login — ' +
-        'lotse shows what it offers and asks before it acts. The same kernel as the command line.',
+        'lotsman shows what it offers and asks before it acts. The same kernel as the command line.',
     ),
   },
-  // The same read `lotse sessions` does, principal filter included: two surfaces listing different
+  // The same read `lotsman sessions` does, principal filter included: two surfaces listing different
   // sessions from one file would make one of them wrong, and nobody could say which.
   createWindow: (app) =>
     new MainWindow(app, {
@@ -201,16 +301,93 @@ const status = await runAdwaitaApp({
                 writeNotices(noticesPath, markSeen(readNotices(noticesPath).notices, id));
               } catch (error) {
                 console.log(
-                  `lotse: could not remember the notice — ${error instanceof Error ? error.message : String(error)}`,
+                  `lotsman: could not remember the notice — ${error instanceof Error ? error.message : String(error)}`,
                 );
               }
             },
           }
         : {}),
-      newChat: cwd ? { cwd, home: facts.home } : null,
+      permissionMode: readSettings(paths.settingsFile).settings.permissionMode ?? 'manual',
+      onPermissionMode: (mode: PermissionMode) => {
+        try {
+          saveSettings(
+            paths.settingsFile,
+            withPermissionMode(readSettings(paths.settingsFile).settings, mode),
+          );
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember the permission mode — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
+      newChat: cwd ? { cwd: rememberedCwd ?? cwd, home: facts.home } : null,
+      ...(savedNewChat ? { newSessionMemory: savedNewChat } : {}),
+      onNewSessionMemory: (memory: NewSessionMemory) => {
+        try {
+          saveSettings(
+            paths.settingsFile,
+            withNewChatMemory(readSettings(paths.settingsFile).settings, memory),
+          );
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember the new chat's settings — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
+      onFolderUsed: (used: string) => {
+        try {
+          saveSettings(paths.settingsFile, withLastCwd(readSettings(paths.settingsFile).settings, used));
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember the folder — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
       ...(modelPolicy ? { modelPolicy } : {}),
-      // **Only when no agent is pinned.** `LOTSE_APP_AGENT` means "this agent, for everything in this window"
+      configCache: fileConfigCache(configCacheFile()),
+      ...(speech.engine ? { speech: speech.engine } : {}),
+      ...(speech.setup ? { speechSetup: speech.setup } : {}),
+      ...(speech.unavailable ? { speechUnavailable: speech.unavailable } : {}),
+      readAloud: readSettings(paths.settingsFile).settings.readAloud === true,
+      ...(readSettings(paths.settingsFile).settings.conversationIdleSeconds !== undefined
+        ? { conversationIdleSeconds: readSettings(paths.settingsFile).settings.conversationIdleSeconds! }
+        : {}),
+      ...(readSettings(paths.settingsFile).settings.conversationEndOfTurnMs !== undefined
+        ? { conversationEndOfTurnMs: readSettings(paths.settingsFile).settings.conversationEndOfTurnMs! }
+        : {}),
+      onReadAloud: (on: boolean) => {
+        try {
+          saveSettings(paths.settingsFile, withReadAloud(readSettings(paths.settingsFile).settings, on));
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember reading aloud — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
+      dictation,
+      hold,
+      listen,
+      ...(mcpServers.length > 0 ? { mcpServers } : {}),
+      ...(runRequests ? { runRequests } : {}),
+      selfControl,
+      // **Only when no agent is pinned.** `LOTSMAN_APP_AGENT` means "this agent, for everything in this window"
       // — a fixture record naming `opencode` must be answered by the stand-in, not start a real one.
+      // **`LOTSMAN_APP_AGENT_CHOICES` is the one case a pinned stand-in resolves recorded agents**, and it
+      // answers every id with the stand-in, so the picker can be photographed without a real second agent.
+      ...(hooks.agent && hooks.agentChoices
+        ? {
+            newChatAgents: STAND_IN_CHOICES,
+            resolveAgent: async (id: string, source: AgentSource | undefined) => ({
+              agent: {
+                command: { ...agent.command, id },
+                source: source ?? 'host',
+                version: null,
+                isolation: null,
+              },
+            }),
+          }
+        : {}),
+      ...(!hooks.agent && needsPicker(startupChoices) ? { newChatAgents: startupChoices } : {}),
       ...(hooks.agent
         ? {}
         : {
@@ -271,20 +448,54 @@ const status = await runAdwaitaApp({
             paths.settingsFile,
             withMessenger(readSettings(paths.settingsFile).settings, active, messenger),
           ),
+        loadContextLimit: (agentId) =>
+          contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
+        saveContextLimit: (agentId, tokens) =>
+          saveSettings(
+            paths.settingsFile,
+            withContextLimitSetting(readSettings(paths.settingsFile).settings, agentId, tokens),
+          ),
+        loadSpeech: () => speechSetting(readSettings(paths.settingsFile).settings),
+        saveSpeech: (next) => {
+          const result = saveSettings(
+            paths.settingsFile,
+            withSpeech(readSettings(paths.settingsFile).settings, next),
+          );
+          speechProvider = next;
+          return result;
+        },
+        speechKeys,
       },
+      // Read whenever an agent process starts, so a saved change reaches the next start (ADR 0020).
+      contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
       createSession: (record) => {
-        createSessionStore(paths.sessionsFile).create(record);
+        turnWriter.flush();
+        sessionStore.create(record);
       },
-      loadSessions: () => forPrincipal(createSessionStore(paths.sessionsFile).all(), LOCAL_PRINCIPAL),
-      // **One store for the window's lifetime, not one per call.** The window reads the file once at
-      // startup and appends a batch per streamed chunk; a fresh store per append would re-read and
-      // re-parse a file that may hold thirty conversations, for every token an agent emits. The store is
-      // a synchronous JSON file with no cache of its own, so this is the only place that can be improved,
-      // and "improve it" is a change to `@lotse/session` rather than a decision for a surface.
-      appendTurns: (sessionId, entries) => {
-        createSessionStore(paths.sessionsFile).append(sessionId, entries);
+      renameSession: (id, title) => {
+        turnWriter.flush();
+        return sessionStore.update(id, (record) => withUserTitle(record, title));
       },
+      loadSessions: () => {
+        turnWriter.flush();
+        return forPrincipal(sessionStore.all(), LOCAL_PRINCIPAL);
+      },
+      appendTurns: (sessionId, entries) => turnWriter.append(sessionId, entries),
     }),
 });
 
+// Lines still waiting for their batch; the window is gone, so a failure can only be logged.
+try {
+  turnWriter.flush();
+} catch (error) {
+  console.log(`lotsman: transcript write — ${error instanceof Error ? error.message : String(error)}`);
+}
+
+// The app ended without crashing. A quit (Ctrl+Q, the app menu) skips the window's close-request, which
+// is where a clean close clears the interrupted-turn marker; a turn the person quit was ended, not lost.
+try {
+  selfControl.marker.clear();
+} catch (error) {
+  console.log(`lotsman: turn marker — ${error instanceof Error ? error.message : String(error)}`);
+}
 process.exit(status);

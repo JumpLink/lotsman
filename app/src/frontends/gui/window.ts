@@ -1,21 +1,21 @@
 /**
- * The window: the app around a conversation, and the wiring between the shell and `LotseChat`.
+ * The window: the app around a conversation, and the wiring between the shell and `LotsmanChat`.
  *
  * **The tree is in `window.blp`; this file is what happens to it.** Every pane, header bar and
  * status page that does not depend on a running agent is declared once, in the template, and read
  * back here as an internal child. What stays in TypeScript is the session list — whose content is a
  * running agent's — the chat widget, and every decision the window makes about the two.
  *
- * **The conversation is no longer this file's.** `@lotse/widget`'s `LotseChat` owns the
+ * **The conversation is no longer this file's.** `@lotsman/widget`'s `LotsmanChat` owns the
  * transcript, the composer, the config row, the three dialogs and the agent behind them;
- * `docs/adr/0001-lotse-as-an-embeddable-widget.md` draws the line and this window is now one host
- * among possible others. What is left here is what names *lotse*: the sidebar and its list, the
+ * `docs/adr/0001-lotsman-as-an-embeddable-widget.md` draws the line and this window is now one host
+ * among possible others. What is left here is what names *lotsman*: the sidebar and its list, the
  * primary menu, Preferences, the privacy banner, the window's own actions and the dev hooks that
  * photograph them. Every one of those reaches the conversation through the widget's own methods
  * rather than around them, which is the same rule the hooks already followed for the composer.
  *
  * **This file decides nothing.** Every question it answers — may Send be pressed, what does the
- * status line say, where does the scroll go — is answered by `@lotse/core`, and the window's job is
+ * status line say, where does the scroll go — is answered by `@lotsman/core`, and the window's job is
  * to pass the answer to a widget and to hand the widget's events back.
  *
  * **Two panes, two header bars, and that is not the thing being avoided.** An
@@ -33,7 +33,7 @@
  * the one control that belongs under the conversation rather than in it. The breakpoint is copied
  * from it verbatim.
  *
- * The gap is upstream, and the honest move is both: build the shell lotse needs, and file the
+ * The gap is upstream, and the honest move is both: build the shell lotsman needs, and file the
  * feature request — https://github.com/gjsify/gjsify/issues/1911. A slice is not hostage to somebody
  * else's release train, and a workaround that ossifies is worse than a small local one that is
  * honestly labelled.
@@ -61,34 +61,48 @@
  * property on `AdwNavigationSplitView` to hide the separator at all — only `collapsed`, `content`,
  * `min_/max_sidebar_width`.
  *
- * **One agent subprocess for this whole window, and it is the widget's.** `LotseChat` owns the
- * process and the turns; this file asks it questions and never reaches past it. It is the reason a
- * person can click through thirty sessions without spawning thirty `opencode`s, and the reason the
- * close path below is the only place the window has an opinion about a running turn at all.
+ * **One `LotsmanChat` per live conversation, each with its own agent (ADR 0015).** Switching shows
+ * another chat in `#stack` and never cancels a turn; the one that is not on screen keeps running and
+ * its sidebar row says so. A hidden chat with nothing running, asked or queued is shut down
+ * (`chat-pool.ts` decides which), so clicking through thirty sessions still leaves at most the
+ * running ones and the visible one alive. Everything the window does with "the chat" goes to the
+ * visible one; only the close path speaks to all of them.
  */
 
+import { _ } from '../../i18n.ts';
 import Adw from '@girs/adw-1';
 import Gdk from '@girs/gdk-4.0';
 import Gio from '@girs/gio-2.0';
 import GLib from '@girs/glib-2.0';
 import GObject from '@girs/gobject-2.0';
-// Type-only, and the `import type` says so: the labels, boxes and buttons of the no-agent page are
-// the only `Gtk` this file names now, and the template is what builds them. The widgets that used to
-// be constructed here travelled to `@lotse/widget`.
-import type Gtk from '@girs/gtk-4.0';
+// The no-agent page's widgets are the template's; the one `Gtk` this file builds is the stack that
+// holds the chats and the two idle pages.
+import Gtk from '@girs/gtk-4.0';
 
-import { labelOf, type AgentSource, type SessionRecord, type TranscriptEntry } from '@lotse/session';
+import { labelOf, type AgentSource, type SessionRecord, type TranscriptEntry } from '@lotsman/session';
 
 import {
+  PERSON_NEEDED_OFF,
+  CommandMemory,
+  displayCwd,
+  LimitMemory,
+  loginUnavailableReason,
   parseConfigOptionSpec,
   type AgentCommand,
+  type ConfirmationAction,
   type EmptyStateView,
   type McpServer,
   type ModelPolicy,
+  type NewChatAgent,
+  type NewSessionMemory,
+  EMPTY_NEW_SESSION_MEMORY,
+  rememberNewSession,
   type NoticeView,
   type RecordedResolution,
-} from '@lotse/core';
-import { LotseChat } from '@lotse/widget';
+  type SkillTask,
+} from '@lotsman/core';
+import type { ConfigCache, HoldGesture, ListenSwitch, PermissionMode } from '@lotsman/core';
+import { LotsmanChat, type SpeechEngine, type VoiceSetup } from '@lotsman/widget';
 import {
   APP_NAME,
   COLLAPSE_WIDTH_PX,
@@ -96,19 +110,33 @@ import {
   WINDOW_MIN_WIDTH_PX,
   WINDOW_WIDTH,
 } from './constants.ts';
-import type { LotseHooks } from './hooks.ts';
+import type { AppDictation } from './dictation-hook.ts';
+import type { LotsmanHooks } from './hooks.ts';
+import { notRunText, runAction } from '../cli/task-commands.ts';
+import type { RunRequestHost } from './run-requests.ts';
+import { buildProfile } from '../../core/build-profile.ts';
+import { ChatPool, type ChatFacts } from './chat-pool.ts';
+import {
+  interruptedText,
+  resumeAction,
+  resumeNeedsConfirmation,
+  resumeText,
+} from '../../core/self-control.ts';
+import { serveSelfControl, type SelfControlHost } from './self-control-host.ts';
+import { APP_VERSION } from './constants.ts';
 import { PreferencesDialog, type PreferencesActions } from './preferences.ts';
+import { showRenameDialog } from './rename-dialog.ts';
 import { SessionList } from './session-list.ts';
 import Template from './window.blp';
 
 /**
- * How often `LOTSE_APP_PERMISSION` reconsiders, and how long it waits for a real request before it
+ * How often `LOTSMAN_APP_PERMISSION` reconsiders, and how long it waits for a real request before it
  * stages one of its own.
  *
  * **A poll, not a single timeout, because "has a real request arrived yet" is not knowable in
  * advance.** The agent's own question lands somewhere after the prompt goes out, and where depends on
- * the agent: against the stand-in it is `LOTSE_STANDIN_DELAY_MS × (chunks + the opening beats)` — over
- * three seconds at the defaults, and longer the moment somebody sets `LOTSE_STANDIN_DELAY_MS=900`. A
+ * the agent: against the stand-in it is `LOTSMAN_STANDIN_DELAY_MS × (chunks + the opening beats)` — over
+ * three seconds at the defaults, and longer the moment somebody sets `LOTSMAN_STANDIN_DELAY_MS=900`. A
  * fixed delay either fires before the real question (and the fixture is what gets photographed) or
  * far after it. Polling is what makes "the agent's question wins" true rather than approximately true,
  * and the cost is one timer that says nothing.
@@ -120,6 +148,12 @@ import Template from './window.blp';
  */
 const PERMISSION_STAGE_POLL_MS = 250;
 const PERMISSION_STAGE_DEADLINE_MS = 8_000;
+/** `LOTSMAN_APP_CONFIRM`: how often to ask whether a session is filed yet, how long to wait, and the pause before settling. */
+const CONFIRM_STAGE_POLL_MS = 500;
+const CONFIRM_STAGE_DEADLINE_MS = 30_000;
+const CONFIRM_SETTLE_DELAY_MS = 2_000;
+/** How often the window looks in the run inbox. A request waits for a conversation to show its card in. */
+const RUN_REQUEST_POLL_MS = 1_000;
 
 /**
  * How often the failure-dialog hooks reconsiders, and what one step buys them.
@@ -143,10 +177,10 @@ const MIDTURN_HOOK_STEP_MS = 50;
  * What the window needs in order to host a conversation.
  *
  * **Flat, and it stays flat on purpose.** Most of these fields are the widget's — the agent, the
- * callbacks, the no-agent view — and the window could have taken a `LotseChatOptions` whole and
+ * callbacks, the no-agent view — and the window could have taken a `LotsmanChatOptions` whole and
  * passed it through. It does not, because `main.ts` is what fills this in and a nested shape would
  * make the app's one composition root know the widget's option names in order to pass them along. The
- * window assembles `LotseChatOptions` itself, in its constructor, which is the one place that knows
+ * window assembles `LotsmanChatOptions` itself, in its constructor, which is the one place that knows
  * both halves.
  *
  * **`appendTurns` is a separate argument from `loadSessions` rather than one store passed whole**,
@@ -155,15 +189,19 @@ const MIDTURN_HOOK_STEP_MS = 50;
  * A `SessionStore` would drag `create`/`update`/`remove` in beside them.
  */
 export interface MainWindowOptions {
+  /** Requests an agent filed with `lotsman_run`: asked about in the open conversation, run after a yes. */
+  readonly runRequests?: RunRequestHost;
+  /** `lotsman_screenshot` / `lotsman_restart`, and the restart this copy resumes from (ADR 0014). */
+  readonly selfControl?: SelfControlHost;
   /** Read once at startup. See `hooks.ts` — a state only a click can reach is a state untested. */
-  readonly hooks: LotseHooks;
+  readonly hooks: LotsmanHooks;
   /**
    * The records to list, already filtered to the principal this window is for. A function rather
    * than an array so a failure to read is the window's to *show* — thrown here, it lands on the
    * error page instead of killing the app before there is a window to say why.
    */
   readonly loadSessions: () => readonly SessionRecord[];
-  /** Which agent to start on the first prompt. Resolved in `main.ts`: `LOTSE_APP_AGENT`, else the available setting, else the bundled copy, else a host install. */
+  /** Which agent to start on the first prompt. Resolved in `main.ts`: `LOTSMAN_APP_AGENT`, else the available setting, else the bundled copy, else a host install. */
   readonly agent: AgentCommand;
   /** Which copy `agent` is — what a new conversation's record names. */
   readonly agentSource?: AgentSource;
@@ -172,17 +210,35 @@ export interface MainWindowOptions {
    * found at all: then there is no New chat and the window opens on the session list alone.
    */
   readonly newChat: { readonly cwd: string; readonly home: string | null } | null;
+  /** The agents New chat offers, the default first; see `LotsmanChatOptions.newChatAgents`. */
+  readonly newChatAgents?: readonly NewChatAgent[];
+  /** Called with the folder a new conversation was made in, so the host can remember it. */
+  readonly onFolderUsed?: (cwd: string) => void;
+  /** What New chat remembered at startup: the agent used last and, per agent, model and effort. */
+  readonly newSessionMemory?: NewSessionMemory;
+  /** The memory after a new conversation started, for the host to persist. */
+  readonly onNewSessionMemory?: (memory: NewSessionMemory) => void;
+  /** The permission mode a new chat starts with, and where a choice is remembered; handed to the widget. */
+  readonly permissionMode?: PermissionMode;
+  readonly onPermissionMode?: (mode: PermissionMode) => void;
   /** Write a new conversation's record. `SessionStore.create`. */
   readonly createSession?: (record: SessionRecord) => void;
   /**
+   * Store the person's name for a session (empty: back to the agent's) and return the record as
+   * written — `SessionStore.update` with `withUserTitle`. Absent: no "Rename…" anywhere.
+   */
+  readonly renameSession?: (id: string, title: string) => SessionRecord;
+  /**
    * The agent a stored session names, on the copy that held it — `resolveRecorded`. Left out when
-   * `LOTSE_APP_AGENT` pins an agent, so a fixture record naming `opencode` is still answered by the stand-in.
+   * `LOTSMAN_APP_AGENT` pins an agent, so a fixture record naming `opencode` is still answered by the stand-in.
    */
   readonly resolveAgent?: (id: string, source: AgentSource | undefined) => Promise<RecordedResolution>;
+  /** The context limit saved for an agent (ADR 0020), read whenever an agent process starts. */
+  readonly contextLimit?: (agentId: string) => number | null;
   /**
    * The app's own MCP servers, handed to the widget and forwarded to `session/new` unchanged.
    *
-   * Nothing passes any today — `lotse serve` is the step that wires the suite's servers in (ADR
+   * Nothing passes any today — `lotsman listen` is the step that wires the suite's servers in (ADR
    * 0002) — and the pass-through is here rather than added later because the widget already takes it
    * and a host that cannot reach the option would be the reason to edit two files instead of one.
    */
@@ -200,19 +256,43 @@ export interface MainWindowOptions {
   /**
    * The host's rule about which models a prompt may reach, handed to the widget unchanged.
    *
-   * Absent in lotse's own window — the app has no data of its own to protect, and `main.ts` says why
+   * Absent in lotsman's own window — the app has no data of its own to protect, and `main.ts` says why
    * — so this travels the same way `mcpServers` does: the widget takes it, the window forwards it,
    * and the one place that decides whether there is a rule at all is the composition root.
    */
   readonly modelPolicy?: ModelPolicy;
+  /** Where an agent's last-offered options are kept, handed to the widget unchanged. */
+  readonly configCache?: ConfigCache;
+  /**
+   * The host's speech engine, handed to the widget unchanged. Absent: no Conversation toggle.
+   *
+   * Travels the way `modelPolicy` does, and absent in lotsman's own window for the same reason — the
+   * app ships no engine, and `main.ts` owns the choice. `LOTSMAN_APP_SPEECH` passes a silent one.
+   */
+  readonly speech?: SpeechEngine;
+  /** The voice's one-time download and the reason there is none, handed to the widget unchanged. */
+  readonly speechSetup?: VoiceSetup;
+  readonly speechUnavailable?: string;
+  /** The remembered toggle, and where a change is remembered. */
+  readonly readAloud?: boolean;
+  readonly onReadAloud?: (on: boolean) => void;
+  /** The conversation's two timings from settings.json (ADR 0010). */
+  readonly conversationIdleSeconds?: number;
+  readonly conversationEndOfTurnMs?: number;
+  /** Push to talk's recogniser and microphone, handed to the widget unchanged. `main.ts` owns the choice. */
+  readonly dictation?: AppDictation;
+  /** The power-key hold (`app.hold`, `app.hold-cancel`): bound to this window's push to talk once it exists. */
+  readonly hold?: HoldGesture;
+  /** `app.listen`: the one entry point to hands-free (mic tap, F8, later a hardware key). */
+  readonly listen?: ListenSwitch;
   /** The clock, injected so a screenshot run is the only place a real one is used. */
   readonly now?: () => string;
 }
 
 export class MainWindow extends Adw.ApplicationWindow {
-  // The GType name is also the template's `template $LotseMainWindow` — the two must agree, and
+  // The GType name is also the template's `template $LotsmanMainWindow` — the two must agree, and
   // `window.blp` is where the tree is.
-  static readonly GTypeName = 'LotseMainWindow';
+  static readonly GTypeName = 'LotsmanMainWindow';
 
   /** The split view, and the breakpoint target. `window.blp` owns the widths. */
   declare readonly _split: Adw.NavigationSplitView;
@@ -231,12 +311,13 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** Retitled when a session opens — which is also what turns the content header's title on. */
   declare readonly _contentPage: Adw.NavigationPage;
   declare readonly _contentHeader: Adw.HeaderBar;
-  /** Holds `LotseChat`, and is the whole of the window's side of the split. */
+  declare readonly _contentTitle: Adw.WindowTitle;
+  /** Holds `LotsmanChat`, and is the whole of the window's side of the split. */
   declare readonly _chatHost: Adw.Bin;
   declare readonly _noticeBanner: Adw.Banner;
   /**
    * The two idle pages, declared beside the template and handed to the widget as its `closed` and
-   * `no-agent` slots. `window.blp` says why the app writes them; `LotseChat` decides when they show.
+   * `no-agent` slots. `window.blp` says why the app writes them; `LotsmanChat` decides when they show.
    */
   declare readonly _closedPage: Adw.StatusPage;
   declare readonly _noAgentPage: Adw.StatusPage;
@@ -249,30 +330,76 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   readonly #sessions: SessionList;
   /**
-   * The conversation, and everything behind it.
+   * The live conversations, one `LotsmanChat` each, and which one is on screen (ADR 0015).
    *
-   * **One field where there were nine.** The transcript, the composer, the config row, the
-   * permission, failure and login dialogs, the shown-failure memory, the streamed count and the
-   * `AgentSession` itself are all `LotseChat`'s now (ADR 0001 step 5). What this window keeps is the
-   * questions it has to ask that widget — `turnRunning` to hold a close, `hasChat` before a hook
-   * sends, `failureShown` before a hook dismisses — and nothing it could answer differently.
+   * Each chat owns its transcript, composer, dialogs and `AgentSession` (ADR 0001 step 5). What the
+   * window keeps is which ones are alive and the questions it asks the visible one — `turnRunning` to
+   * hold a close, `hasChat` before a hook sends, `failureShown` before a hook dismisses.
    */
-  readonly #chat: LotseChat;
+  readonly #pool = new ChatPool<LotsmanChat>(factsOf);
+  /**
+   * The content pane: the `closed` and `no-agent` pages, then one child per live chat. Not
+   * homogeneous, so only the visible chat is measured: a hidden one streaming a long answer would
+   * otherwise resize the pane it is not on, and its width would count against the 360 px floor.
+   */
+  readonly #stack = new Gtk.Stack({ vexpand: true, hhomogeneous: false, vhomogeneous: false });
+  readonly #options: MainWindowOptions;
+  /** The folder, permission mode and read-aloud choice a chat made last: what the next chat starts with. */
+  #lastCwd: string | null = null;
+  /**
+   * The slash commands each agent last announced, one for all chats in the pool: a chat is retired when
+   * hidden and idle (ADR 0015), and a fresh one should not forget what its agent offers (ADR 0018).
+   */
+  readonly #commandMemory = new CommandMemory();
+  #permissionMode: PermissionMode | undefined;
+  #newSessionMemory: NewSessionMemory;
+  #readAloud: boolean | undefined;
+  /**
+   * The rate limits each agent last reported, one for all chats in the pool: each chat runs its own
+   * process (ADR 0015), but a limit is the account's, so all chats on that agent show it (ADR 0017).
+   */
+  readonly #limitMemory = new LimitMemory();
+  /** The unsent text of a retired conversation, put back when it is opened again. */
+  readonly #drafts = new Map<string, string>();
+  /** Retired chats whose agent is still being shut down; a close waits for them. */
+  readonly #retiring = new Map<LotsmanChat, Promise<void>>();
+  #sweepSource: number | null = null;
+  /** One idle callback per burst of chat activity: a streamed answer moves the state on every chunk. */
+  #activitySource: number | null = null;
+  /** The conversation `#open` waits for while its retired chat still shuts down. */
+  #awaitedOpen: string | null = null;
+  /**
+   * "Another conversation is waiting for you", above the chat. The sidebar marks the row too, but on a
+   * collapsed window (the phone) the sidebar is a page of its own and the mark is out of sight.
+   */
+  readonly #waitingBanner = new Adw.Banner({
+    title: _('Another conversation is waiting for you'),
+    buttonLabel: _('Open'),
+    revealed: false,
+    useMarkup: false,
+  });
   /**
    * The session on screen, or `null` while none is. The window's own copy, because what it needs is
    * the *record* (`labelOf` for the content page's title), while the widget exposes the id.
    */
   #openRecord: SessionRecord | null = null;
+  /** `win.rename`, kept so `#setOpenRecord` can switch it with the open session. `null`: no rename. */
+  #renameAction: Gio.SimpleAction | null = null;
   /** The records the sidebar lists, newest first — the list a new conversation is added to. */
   #records: SessionRecord[] = [];
   readonly #loadSessions: () => readonly SessionRecord[];
-  /** The `LOTSE_APP_NEW_CHAT` poll, so a close cannot fire it into a window that is gone. */
+  /** The `LOTSMAN_APP_NEW_CHAT` poll, so a close cannot fire it into a window that is gone. */
   #newChatSource: number | null = null;
   #midTurnSource: number | null = null;
   /** True between "a close was requested" and "the agent has ended", so a second close is not blocked. */
   #closing = false;
-  /** The `LOTSE_APP_PERMISSION` staging timer, so a close cannot fire it into a window that is gone. */
+  /** The `LOTSMAN_APP_PERMISSION` staging timer, so a close cannot fire it into a window that is gone. */
   #permissionSource: number | null = null;
+  /** The `LOTSMAN_APP_CONFIRM` timers (poll, then settle); both die with the window. */
+  #confirmSources = new Set<number>();
+  #runRequestSource: number | null = null;
+  #selfControlSource: number | null = null;
+  #selfControl: SelfControlHost | null = null;
   /** How many times the staging poll has fired. See `PERMISSION_STAGE_POLL_MS`. */
   #permissionTicks = 0;
   #preferences: PreferencesDialog | null = null;
@@ -280,7 +407,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #rememberNotice: ((id: NoticeView['id']) => void) | undefined;
 
   /**
-   * `LOTSE_APP_DISMISS_FAILURE`, `LOTSE_APP_CHOOSE_MODEL` and `LOTSE_APP_SWITCH`, and the one timer that runs all
+   * `LOTSMAN_APP_DISMISS_FAILURE`, `LOTSMAN_APP_CHOOSE_MODEL` and `LOTSMAN_APP_SWITCH`, and the one timer that runs all
    * three.
    *
    * **One state object and one timer for the failure-dialog hooks, because they are one photograph.**
@@ -331,35 +458,28 @@ export class MainWindow extends Adw.ApplicationWindow {
     this._sidebarTitle.title = APP_NAME;
 
     this.#loadSessions = options.loadSessions;
-    this.#sessions = new SessionList({ onOpen: (record) => this.#open(record) });
-    // **The widget, built from this window's own options.** The two idle pages travel with it as
-    // `closed` and `no-agent` slots — they are markup of this file's (`window.blp`) because their
-    // copy names this window's sidebar and lotse's own installer, and the widget parents them into
-    // its stack. `onConversation` is the host half of a new chat: the row, the selection and the
-    // title, run *before* the widget shows the conversation, which is the order a person reads in.
-    this.#chat = new LotseChat({
-      agent: options.agent,
-      newChat: options.newChat,
-      closedPage: this._closedPage,
-      noAgentPage: this._noAgentPage,
-      ...(options.agentSource ? { agentSource: options.agentSource } : {}),
-      ...(options.createSession ? { createSession: options.createSession } : {}),
-      ...(options.appendTurns ? { appendTurns: options.appendTurns } : {}),
-      ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
-      ...(options.mcpServers ? { mcpServers: options.mcpServers } : {}),
-      ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
-      // lotse's own window: the person's own servers are theirs to add (#17).
-      allowCustomProviders: true,
-      ...(options.noAgent ? { noAgent: options.noAgent } : {}),
-      ...(options.now ? { now: options.now } : {}),
-      onConversation: (record, current) => this.#onConversation(record, current),
+    this.#options = options;
+    this.#permissionMode = options.permissionMode;
+    this.#newSessionMemory = options.newSessionMemory ?? EMPTY_NEW_SESSION_MEMORY;
+    this.#readAloud = options.readAloud;
+    if (options.runRequests) this.#serveRunRequests(options.runRequests);
+    this.#sessions = new SessionList({
+      onOpen: (record) => this.#open(record),
+      ...(options.renameSession ? { onRename: (record: SessionRecord) => this.#rename(record.id) } : {}),
     });
-    // **The two TypeScript-built widgets into the template's two hosts, and nothing else.** The
-    // shell is markup; a session list and a conversation are code, and code cannot be written into a
-    // template. Each `Adw.Bin` is a placeholder with exactly one child, so this is a substitution
-    // rather than a nesting — the tree that renders is the tree `window.blp` draws.
+    // **The two TypeScript-built widgets into the template's two hosts.** The session list, and the
+    // stack the chats live in. The two idle pages are markup of this file's (`window.blp`), because
+    // their copy names this window's sidebar and lotsman's own installer; they are pages of the
+    // window's stack rather than slots of one chat, so no chat has to own them.
+    this.#stack.add_named(this._closedPage, 'closed');
+    this.#stack.add_named(this._noAgentPage, 'no-agent');
+    this.#stack.visibleChildName = 'closed';
+    this.#waitingBanner.connect('button-clicked', () => this.#openWaiting());
+    const content = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
+    content.append(this.#waitingBanner);
+    content.append(this.#stack);
     this._sidebarHost.child = this.#sessions.widget;
-    this._chatHost.child = this.#chat;
+    this._chatHost.child = content;
 
     // **After** the content, and the order is load-bearing. The content is the template's, so it is
     // already in place — but the breakpoint still has to come after `super()` returned, and it is
@@ -374,7 +494,16 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (options.preferences) this.#installPreferences(app, options.preferences);
     this.#installNewChat(app);
     this.#installLogin();
+    this.#installRename(app);
+    // The voice belongs to the chat on screen: a hold or a listen never reaches a hidden one.
+    options.hold?.attach({
+      press: () => void this.#pool.visible?.holdPress(() => options.hold?.held === true),
+      release: () => this.#pool.visible?.holdRelease(),
+      cancel: () => this.#pool.visible?.holdCancel(),
+    });
+    options.listen?.attach(() => this.#pool.visible?.toggleListening());
     this.#load(options.loadSessions);
+    if (options.selfControl) this.#startSelfControl(options.selfControl);
     this.#applyDevHooks(options.hooks);
     this.#watchCloseRequest();
   }
@@ -382,7 +511,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   /**
    * The nothing-found page: what `emptyStateView` said, on screen, with the commands selectable.
    *
-   * **The page is filled here and shown by the widget.** The copy names lotse's own install command
+   * **The page is filled here and shown by the widget.** The copy names lotsman's own install command
    * and its Preferences dialog, so writing it is the app's; deciding that `no-agent` is the state the
    * conversation is in belongs to the widget, which is why the last line is a call rather than a
    * `visibleChildName` assignment.
@@ -399,7 +528,184 @@ export class MainWindow extends Adw.ApplicationWindow {
     this._noAgentDocs.label = view.docsUrl;
     this._noAgentDocs.uri = view.docsUrl;
     this._noAgentPreferences.visible = hasPreferences;
-    this.#chat.showNoAgent();
+    this.#showPage('no-agent');
+  }
+
+  /**
+   * The chat the window's own controls and hooks speak to: the visible one, else a chat that was
+   * never opened (built once, kept hidden, reused by the next open). A login or a settings page needs
+   * a chat even while the `closed` page shows.
+   */
+  get #chat(): LotsmanChat {
+    return this.#pool.visible ?? this.#pool.blank() ?? this.#buildChat();
+  }
+
+  /**
+   * One more chat, hidden until `#show`. Built from the window's options, with what earlier chats
+   * chose since startup — the folder, the permission mode, the read-aloud toggle — so a new chat
+   * starts where the last one left off, as the single chat did.
+   */
+  #buildChat(): LotsmanChat {
+    const options = this.#options;
+    const newChat = options.newChat
+      ? { cwd: this.#lastCwd ?? options.newChat.cwd, home: options.newChat.home }
+      : null;
+    // Assigned right below; the callbacks only run once the agent has something to say.
+    let chat: LotsmanChat | null = null;
+    const built = new LotsmanChat({
+      agent: options.agent,
+      newChat,
+      ...(options.agentSource ? { agentSource: options.agentSource } : {}),
+      ...(options.createSession ? { createSession: options.createSession } : {}),
+      ...(options.appendTurns ? { appendTurns: options.appendTurns } : {}),
+      ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
+      ...(options.contextLimit ? { contextLimit: options.contextLimit, inheritedEnv: process.env } : {}),
+      ...(options.newChatAgents ? { newChatAgents: options.newChatAgents } : {}),
+      onFolderUsed: (cwd) => {
+        this.#lastCwd = cwd;
+        options.onFolderUsed?.(cwd);
+      },
+      // One memory for the window's chats, so the next New chat in any of them starts where this one did.
+      newSessionMemory: () => this.#newSessionMemory,
+      onNewSessionUsed: (spec) => {
+        this.#newSessionMemory = rememberNewSession(this.#newSessionMemory, spec);
+        options.onNewSessionMemory?.(this.#newSessionMemory);
+      },
+      ...(this.#permissionMode ? { permissionMode: this.#permissionMode } : {}),
+      onPermissionMode: (mode) => {
+        this.#permissionMode = mode;
+        options.onPermissionMode?.(mode);
+      },
+      ...(options.mcpServers ? { mcpServers: options.mcpServers } : {}),
+      ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
+      ...(options.configCache ? { configCache: options.configCache } : {}),
+      limitMemory: this.#limitMemory,
+      commandMemory: this.#commandMemory,
+      ...(options.speech ? { speech: options.speech } : {}),
+      ...(options.speechSetup ? { speechSetup: options.speechSetup } : {}),
+      ...(options.speechUnavailable ? { speechUnavailable: options.speechUnavailable } : {}),
+      ...(this.#readAloud !== undefined ? { readAloud: this.#readAloud } : {}),
+      onReadAloud: (on) => {
+        this.#readAloud = on;
+        options.onReadAloud?.(on);
+      },
+      ...(options.dictation ? { dictation: options.dictation } : {}),
+      ...(options.dictation?.conversation
+        ? {
+            conversation: {
+              engine: options.dictation.conversation,
+              ...(options.conversationIdleSeconds !== undefined
+                ? { silenceSeconds: options.conversationIdleSeconds }
+                : {}),
+              ...(options.conversationEndOfTurnMs !== undefined
+                ? { endOfTurnMs: options.conversationEndOfTurnMs }
+                : {}),
+            },
+          }
+        : {}),
+      // lotsman's own window: the person's own servers are theirs to add (#17).
+      allowCustomProviders: true,
+      ...(options.noAgent ? { noAgent: options.noAgent } : {}),
+      ...(options.now ? { now: options.now } : {}),
+      onConversation: (record, current) => {
+        if (chat) this.#onConversation(chat, record, current);
+      },
+      onActivity: () => this.#onActivity(),
+    });
+    chat = built;
+    built.setForeground(false);
+    this.#stack.add_child(built);
+    this.#pool.add(built);
+    return built;
+  }
+
+  /** Put `chat` on screen; the one it replaces goes quiet and keeps running. */
+  #show(chat: LotsmanChat): void {
+    const previous = this.#pool.visible;
+    if (previous && previous !== chat) previous.setForeground(false);
+    this.#pool.show(chat);
+    this.#stack.visibleChild = chat;
+    chat.setForeground(true);
+    // A chat built before the toggle moved in another one still has the old setting.
+    if (this.#readAloud !== undefined && chat.readAloudOffered && chat.readAloudOn !== this.#readAloud)
+      chat.setReadAloud(this.#readAloud);
+    this.#onActivity();
+  }
+
+  /** One of the window's own pages instead of a chat. */
+  #showPage(name: 'closed' | 'no-agent'): void {
+    this.#pool.visible?.setForeground(false);
+    this.#pool.hide();
+    this.#stack.visibleChildName = name;
+    this.#onActivity();
+  }
+
+  /**
+   * A chat's turn, queue or question moved, or another chat came to the front: redraw the sidebar
+   * marks and the banner and look for chats to retire — once per burst, on idle, because a streamed
+   * answer reports a state move on every chunk.
+   */
+  #onActivity(): void {
+    if (this.#activitySource !== null || this.#closing) return;
+    this.#activitySource = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      this.#activitySource = null;
+      this.#sessions.setActivity(this.#pool.activity());
+      this.#waitingBanner.revealed = this.#pool.waitingHidden() !== undefined;
+      this.#scheduleSweep();
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
+  /** The banner's Open: show the hidden chat that waits, the way its sidebar row would. */
+  #openWaiting(): void {
+    const chat = this.#pool.waitingHidden();
+    if (!chat) return;
+    const id = chat.openSessionId;
+    const record = id === null ? undefined : this.#sessions.select(id);
+    if (record) {
+      this.#open(record);
+      return;
+    }
+    // A new chat asked before its session was filed: it has no row to go through.
+    this.#awaitedOpen = null;
+    this.#setOpenRecord(null);
+    this.#sessions.clearSelection();
+    this.#show(chat);
+    this._contentPage.title = APP_NAME;
+    this._contentHeader.showTitle = false;
+    this._split.showContent = true;
+  }
+
+  /**
+   * Retire the hidden idle chats, on idle rather than inside the chat's own callback: the queue drains
+   * on idle too, and shutting a chat down from inside its own snapshot handler would end the agent
+   * under the call that reported it.
+   */
+  #scheduleSweep(): void {
+    if (this.#sweepSource !== null || this.#closing) return;
+    this.#sweepSource = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      this.#sweepSource = null;
+      for (const chat of this.#pool.retirable()) this.#retire(chat);
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
+  /** Shut a hidden chat's agent down and drop the widget, keeping its unsent text for the next open. */
+  #retire(chat: LotsmanChat): void {
+    this.#pool.remove(chat);
+    const id = chat.openSessionId;
+    const draft = chat.unsent;
+    if (id !== null && draft.trim() !== '') this.#drafts.set(id, draft);
+    const done = chat
+      .shutdown()
+      .catch((error: unknown) =>
+        console.log(`lotsman: retiring a chat — ${error instanceof Error ? error.message : String(error)}`),
+      )
+      .finally(() => {
+        this.#retiring.delete(chat);
+        this.#stack.remove(chat);
+      });
+    this.#retiring.set(chat, done);
   }
 
   #showNotice(view: NoticeView, remember: ((id: NoticeView['id']) => void) | undefined): void {
@@ -421,11 +727,16 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /**
    * The Preferences entry: `app.preferences`, `<Ctrl>comma`, and a primary menu in the content header.
-   * The action is the one entry point, so the menu, the accelerator and `LOTSE_APP_PREFERENCES` all run the
+   * The action is the one entry point, so the menu, the accelerator and `LOTSMAN_APP_PREFERENCES` all run the
    * same call.
    */
   #installPreferences(app: Adw.Application, actions: PreferencesActions): void {
-    const dialog = new PreferencesDialog(actions, () => [this.#chat.providerSettingsPage()]);
+    // The visible chat's agent is the one a provider change restarts; the others pick it up on their next start.
+    // A context limit is checked against the visible chat's window and applied to it by a restart (ADR 0020).
+    const dialog = new PreferencesDialog(actions, () => [this.#chat.providerSettingsPage()], {
+      contextWindow: () => this.#chat.usage.contextSize,
+      restartAgent: () => this.#chat.restartAgent(),
+    });
     this.#preferences = dialog;
     // Installed once: the window is the app's only one (`AdwaitaApp` memoises `createWindow`), so this
     // constructor runs once per process and the action and its accelerator are never added twice.
@@ -442,22 +753,75 @@ export class MainWindow extends Adw.ApplicationWindow {
    *
    * **Whether it could say yes is the widget's answer, not this file's.** The login is the
    * conversation's — it is the agent behind the transcript that gets the credential — so
-   * `loginUnavailableReason` is read inside `LotseChat` and reaches here as one boolean. The menu
+   * `loginUnavailableReason` is read inside `LotsmanChat` and reaches here as one boolean. The menu
    * entry stays the app's, because the primary menu is.
    */
   #installLogin(): void {
-    const action = new Gio.SimpleAction({ name: 'login', enabled: this.#chat.hasLogin });
+    // Asked of the agent rather than of a chat, so no chat is built at startup just to answer it.
+    const action = new Gio.SimpleAction({
+      name: 'login',
+      enabled: loginUnavailableReason(this.#options.agent) === null,
+    });
     action.connect('activate', () => this.#chat.openLogin());
     this.add_action(action);
   }
 
   /**
-   * `win.new-chat`: the sidebar button, `<Ctrl>n` and `LOTSE_APP_NEW_CHAT` all activate this one action.
+   * `win.rename`: the header menu's "Rename…" and `F2`, for the session on screen — disabled while
+   * none is, so the entry is insensitive rather than pointing at nothing. The sidebar's row menu
+   * renames the row it was opened on through `SessionList`'s own action and lands in `#rename` too.
+   */
+  #installRename(app: Adw.Application): void {
+    if (!this.#options.renameSession) return;
+    const action = new Gio.SimpleAction({ name: 'rename', enabled: this.#openRecord !== null });
+    action.connect('activate', () => {
+      if (this.#openRecord) this.#rename(this.#openRecord.id);
+    });
+    this.add_action(action);
+    this.#renameAction = action;
+    app.set_accels_for_action('win.rename', ['F2']);
+  }
+
+  #setOpenRecord(record: SessionRecord | null): void {
+    this.#openRecord = record;
+    if (this.#renameAction) this.#renameAction.enabled = record !== null;
+  }
+
+  /**
+   * Ask for a name and store it. The store's answer replaces the window's copy, so the row, the header
+   * and a later `#open` all read the name that is on disk — not the one that was typed.
+   */
+  #rename(id: string): void {
+    const renameSession = this.#options.renameSession;
+    const listed = this.#records.find((candidate) => candidate.id === id);
+    if (!renameSession || !listed) return;
+    showRenameDialog(this, this.#fresh(listed), (title) => {
+      let renamed: SessionRecord;
+      try {
+        renamed = renameSession(id, title);
+      } catch (error) {
+        // The name stays what it was on disk and on screen; the reason goes where the window's other
+        // store failures go.
+        console.log(`lotsman: rename — ${error instanceof Error ? error.message : String(error)}`);
+        return;
+      }
+      this.#records = this.#records.map((record) => (record.id === id ? renamed : record));
+      this.#sessions.setSessions(this.#records);
+      this.#sessions.setActivity(this.#pool.activity());
+      if (this.#openRecord?.id === id) {
+        this.#setOpenRecord(renamed);
+        this.#nameContent(renamed);
+      }
+    });
+  }
+
+  /**
+   * `win.new-chat`: the sidebar button, `<Ctrl>n` and `LOTSMAN_APP_NEW_CHAT` all activate this one action.
    * Window-scoped rather than `app.`: what it resets is this window's composer. Disabled when no
    * directory could be found, so the button is insensitive rather than pointing at nothing.
    */
   #installNewChat(app: Adw.Application): void {
-    const action = new Gio.SimpleAction({ name: 'new-chat', enabled: this.#chat.hasNewChat });
+    const action = new Gio.SimpleAction({ name: 'new-chat', enabled: this.#options.newChat !== null });
     action.connect('activate', () => this.#startNewChat());
     this.add_action(action);
     app.set_accels_for_action('win.new-chat', ['<Ctrl>n']);
@@ -472,16 +836,23 @@ export class MainWindow extends Adw.ApplicationWindow {
    * sidebar's own header.
    *
    * **The order is the window's half first, the widget's second, and it is the order a person reads
-   * in.** Clearing the selection is what the sidebar shows; `LotseChat.newChat()` is what the
-   * conversation shows — including the dialogs it takes down and the turn it stops. Both halves
-   * together are one event, and the guard is the widget's `hasNewChat` so the two cannot disagree
-   * about whether there is a directory to run in.
+   * in.** Clearing the selection is what the sidebar shows; `LotsmanChat.newChat()` is what the
+   * conversation shows. Both halves together are one event. Since ADR 0015 New chat stops nothing:
+   * the chat that was on screen keeps its turn running behind the new one.
    */
   #startNewChat(): void {
-    if (!this.#chat.hasNewChat) return;
-    this.#openRecord = null;
+    if (this.#options.newChat === null) return;
+    this.#awaitedOpen = null;
+    this.#setOpenRecord(null);
     this.#sessions.clearSelection();
-    this.#chat.newChat();
+    if (this.#options.noAgent) this.#showPage('no-agent');
+    else {
+      // A new chat that has not sent yet is reused — its draft is found again — and any other chat,
+      // running or not, is left where it is (ADR 0015).
+      const chat = this.#pool.forNewChat() ?? this.#buildChat();
+      chat.newChat();
+      this.#show(chat);
+    }
     this._contentPage.title = APP_NAME;
     this._contentHeader.showTitle = false;
     this._split.showContent = true;
@@ -492,17 +863,25 @@ export class MainWindow extends Adw.ApplicationWindow {
    * person is still in that chat, marks it open — the transcript already shows what they sent, so this
    * does not go through `#open`, which would replace it with the (empty) stored copy.
    *
-   * **This runs before the widget shows the conversation.** `LotseChat` calls it from its own
+   * **This runs before the widget shows the conversation.** `LotsmanChat` calls it from its own
    * `onConversation` handler and then switches its stack, so the row, the selection and the title
    * are in place by the time the transcript is what fills the pane.
    */
-  #onConversation(record: SessionRecord, current: boolean): void {
+  #onConversation(chat: LotsmanChat, record: SessionRecord, current: boolean): void {
     this.#records = [record, ...this.#records.filter((existing) => existing.id !== record.id)];
     this.#sessions.setSessions(this.#records);
-    if (!current) return;
+    this.#sessions.setActivity(this.#pool.activity());
+    // A chat the person has left while its first prompt was on the way gets its row, not the pane.
+    if (!current || chat !== this.#pool.visible) return;
     this.#sessions.select(record.id);
-    this.#openRecord = record;
+    this.#setOpenRecord(record);
+    this.#nameContent(record);
+  }
+
+  #nameContent(record: SessionRecord): void {
     this._contentPage.title = labelOf(record);
+    this._contentTitle.title = labelOf(record);
+    this._contentTitle.subtitle = displayCwd(record.cwd, GLib.get_home_dir());
     this._contentHeader.showTitle = true;
   }
 
@@ -543,18 +922,44 @@ export class MainWindow extends Adw.ApplicationWindow {
    * **The freshness read stays here and the showing goes to the widget.** `#fresh` is the *store's*
    * question — this window is the half that read the list at startup and therefore the half that knows
    * its copy may be stale — while binding the agent, loading the transcript and choosing between
-   * `open` and `empty` are all the conversation's. `LotseChat.open` is handed the record this file
+   * `open` and `empty` are all the conversation's. `LotsmanChat.open` is handed the record this file
    * decided on, which is why the title below and the transcript beside it cannot name two different
    * sessions.
    */
   #open(listed: SessionRecord): void {
+    // A retired chat of this conversation may still be shutting its agent down. Binding a second chat
+    // now would let a prompt start a second agent on the same session, so the open waits for it; a
+    // later open or New chat supersedes the wait.
+    const retiring = [...this.#retiring].find(([chat]) => chat.openSessionId === listed.id);
+    if (retiring && !this.#pool.find(listed.id)) {
+      this.#awaitedOpen = listed.id;
+      void retiring[1].then(() => {
+        if (this.#awaitedOpen !== listed.id || this.#closing) return;
+        this.#awaitedOpen = null;
+        this.#open(listed);
+      });
+      return;
+    }
+    this.#awaitedOpen = null;
     const record = this.#fresh(listed);
-    this.#openRecord = record;
-    this.#chat.open(record);
-    this._contentPage.title = labelOf(record);
+    this.#setOpenRecord(record);
+    // A conversation that is still alive is shown as it is — its turn keeps streaming. Otherwise a
+    // chat is opened on the stored copy, with any text left unsent when it was retired.
+    let chat = this.#pool.find(record.id);
+    if (!chat) {
+      chat = this.#pool.blank() ?? this.#buildChat();
+      chat.open(record);
+      const draft = this.#drafts.get(record.id);
+      if (draft !== undefined) {
+        this.#drafts.delete(record.id);
+        chat.restoreDraft(draft);
+      }
+    }
+    this.#show(chat);
+    this.#selfControl?.noteOpen(record.id);
     // The title can be shown now: it names the session, not the app, so it is no longer the
     // double title the template's content header hides it against.
-    this._contentHeader.showTitle = true;
+    this.#nameContent(record);
     this._split.showContent = true;
   }
 
@@ -592,7 +997,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    * running at all, so the common case — a window somebody opened, read and closed — does not go
    * through an async path.
    *
-   * **The dialogs and the shutdown are the widget's; the timers are this file's.** `LotseChat` owns
+   * **The dialogs and the shutdown are the widget's; the timers are this file's.** `LotsmanChat` owns
    * the permission, failure and login dialogs and the agent behind them, so the ordering that matters
    * — name the reason, then take the dialog down — lives there as `dismissPermission` followed by
    * `closePermission`. What is left here is the hook timers, which are armed by this file and must die
@@ -609,13 +1014,17 @@ export class MainWindow extends Adw.ApplicationWindow {
       // `dismissPermission` settles the question, and only then does `closePermission` make the dialog
       // report a dismissal — which would land on nothing, because there is no longer an open question.
       // Both answers are `cancelled` over the wire, and only one of them says which ending this was.
-      this.#chat.dismissPermission('window-closed');
-      this.#chat.closePermission();
-      // A failure dialog is the same case: it is modal, so a close-request it swallowed would leave a
-      // window that cannot be closed. Nothing is waiting on it, so taking it down before the async
-      // close path costs nothing.
-      this.#chat.closeFailure();
-      this.#chat.closeLogin();
+      // Every live chat, not just the visible one: a hidden chat's question is just as open.
+      const chats = [...this.#pool.all];
+      for (const chat of chats) {
+        chat.dismissPermission('window-closed');
+        chat.closePermission();
+        // A failure dialog is the same case: it is modal, so a close-request it swallowed would leave
+        // a window that cannot be closed. Nothing is waiting on it, so taking it down before the async
+        // close path costs nothing.
+        chat.closeFailure();
+        chat.closeLogin();
+      }
       // The staging timer dies with the window. `source_remove` is only reached for a timer that has
       // not fired yet — the callback clears the field before it returns, so an already-fired id is
       // never removed twice.
@@ -623,6 +1032,18 @@ export class MainWindow extends Adw.ApplicationWindow {
         GLib.source_remove(this.#permissionSource);
         this.#permissionSource = null;
       }
+      if (this.#selfControlSource !== null) {
+        GLib.source_remove(this.#selfControlSource);
+        this.#selfControlSource = null;
+      }
+      // A clean close ends whatever ran: the next start must not continue it as interrupted.
+      this.#selfControl?.marker.clear();
+      if (this.#runRequestSource !== null) {
+        GLib.source_remove(this.#runRequestSource);
+        this.#runRequestSource = null;
+      }
+      for (const source of this.#confirmSources) GLib.source_remove(source);
+      this.#confirmSources.clear();
       // Same for the failure-dialog hooks: a window closed between arming them and the failure
       // arriving would otherwise be called back into — and the walk opens sessions, which is the last
       // thing a closing window should do.
@@ -638,10 +1059,31 @@ export class MainWindow extends Adw.ApplicationWindow {
         GLib.source_remove(this.#midTurnSource);
         this.#midTurnSource = null;
       }
-      if (!this.#chat.turnRunning && !this.#chat.agentRunning) return false;
+      for (const source of [this.#sweepSource, this.#activitySource]) {
+        if (source !== null) GLib.source_remove(source);
+      }
+      this.#sweepSource = null;
+      this.#activitySource = null;
+      // Unsent text lives in the chats and is not written anywhere on a close; a restart has already
+      // taken the one it carries. Said, so a lost draft is at least on the log.
+      const drafts = chats.filter((chat) => chat.unsent.trim() !== '').length + this.#drafts.size;
+      if (drafts > 0) console.log(`lotsman: closing — unsent text in ${drafts} conversation(s) is not kept`);
+      const busy = chats.some((chat) => chat.turnRunning || chat.agentRunning);
+      if (!busy && this.#retiring.size === 0) return false;
       this.#closing = true;
       void (async () => {
-        await this.#chat.shutdown();
+        // Settled, not all: one agent that fails to stop must not keep the window open.
+        const results = await Promise.allSettled([
+          ...chats.map((chat) => chat.shutdown()),
+          ...this.#retiring.values(),
+        ]);
+        for (const result of results)
+          if (result.status === 'rejected')
+            console.log(
+              `lotsman: closing — a chat did not shut down cleanly: ${
+                result.reason instanceof Error ? result.reason.message : String(result.reason)
+              }`,
+            );
         this.#closing = false;
         this.close();
       })();
@@ -663,32 +1105,34 @@ export class MainWindow extends Adw.ApplicationWindow {
    * through the widget's own method rather than around it, which is the same rule they already followed
    * for the composer: a screenshot is of the surface, never of a re-implementation of it.
    *
-   * `LOTSE_APP_SESSION` is the first one acted on: it opens the session exactly as a click would, so
+   * `LOTSMAN_APP_SESSION` is the first one acted on: it opens the session exactly as a click would, so
    * the collapsed content pane and its back button are reachable without a pointer.
    */
-  #applyDevHooks(hooks: LotseHooks): void {
+  #applyDevHooks(hooks: LotsmanHooks): void {
     if (hooks.session !== undefined) {
       const record = this.#sessions.select(hooks.session);
       if (record) this.#open(record);
-      else console.log(`lotse: LOTSE_APP_SESSION=${hooks.session} — no such session in the list`);
+      else console.log(`lotsman: LOTSMAN_APP_SESSION=${hooks.session} — no such session in the list`);
     }
     if (hooks.config !== undefined) {
       const spec = parseConfigOptionSpec(hooks.config);
       if (!spec) {
         // A hook that cannot be parsed is a typo, and a typo that silently did nothing is how a surface
         // ends up with a screenshot nobody can account for. Named loudly, with the format.
-        console.log(`lotse: LOTSE_APP_CONFIG=${hooks.config} — not in "configId=valueId" form, not acted on`);
+        console.log(
+          `lotsman: LOTSMAN_APP_CONFIG=${hooks.config} — not in "configId=valueId" form, not acted on`,
+        );
       } else if (!this.#chat.hasChat) {
-        console.log('lotse: LOTSE_APP_CONFIG — no session is open, so there is no agent to ask');
+        console.log('lotsman: LOTSMAN_APP_CONFIG — no session is open, so there is no agent to ask');
       } else {
         console.log(
-          `lotse: LOTSE_APP_CONFIG — setting ${spec.controlId} to ${spec.value} through the real path`,
+          `lotsman: LOTSMAN_APP_CONFIG — setting ${spec.controlId} to ${spec.value} through the real path`,
         );
         // Through `stageConfigOption`, so the prompt that starts the agent, the `session/load` that
         // binds it and the `session/set_config_option` that sets the value are all the real ones. A hook
         // that set the option itself would photograph a state the window cannot reach.
         //
-        // **Applied before `LOTSE_APP_THINKING`, and that order decides what happens when both are set.**
+        // **Applied before `LOTSMAN_APP_THINKING`, and that order decides what happens when both are set.**
         // `stageConfigOption` starts the agent itself when there is none — an option can only be set on
         // a live agent, and the agent starts on the first prompt (plan §6). So this hook sends the
         // prompt, and the `thinking` hook below finds a turn already in flight and does nothing. That is
@@ -696,13 +1140,23 @@ export class MainWindow extends Adw.ApplicationWindow {
         void this.#chat.stageConfigOption(spec.controlId, spec.value, hooks.prompt);
       }
     }
+    if (hooks.menu !== undefined) {
+      const page = hooks.menu;
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2500, () => {
+        const opened = this.#chat.openComposerMenu(page);
+        console.log(
+          `lotsman: LOTSMAN_APP_MENU=${page} — ${opened ? 'opened' : 'no such page for this agent'}`,
+        );
+        return GLib.SOURCE_REMOVE;
+      });
+    }
     if (hooks.permission === true) {
       // **A poll, not a straight call, and the wait is the point.** A real request — the stand-in
       // agent's own mid-turn question, or a real agent's — is the better thing to photograph, and it
       // arrives a moment after the prompt goes out. So this asks again every
       // `PERMISSION_STAGE_POLL_MS` and only stages its fixture request if the gate has not been asked
-      // by then; with `LOTSE_STANDIN_PERMISSION=1` the agent's question wins and this one never appears.
-      // Staging straight away would mean the fixture always won, which would make `LOTSE_APP_PERMISSION`
+      // by then; with `LOTSMAN_STANDIN_PERMISSION=1` the agent's question wins and this one never appears.
+      // Staging straight away would mean the fixture always won, which would make `LOTSMAN_APP_PERMISSION`
       // untestable against a real agent.
       // A GLib timeout rather than `setTimeout`: the staging must happen on the GTK main loop, and a
       // pending timer must die with the window instead of firing into a window that is gone.
@@ -726,16 +1180,30 @@ export class MainWindow extends Adw.ApplicationWindow {
         return GLib.SOURCE_CONTINUE;
       });
     }
+    if (hooks.confirm !== undefined) this.#stageConfirmation(hooks.confirm);
     if (hooks.noticeDismiss === true) {
       if (this.#notice) {
-        console.log('lotse: LOTSE_APP_NOTICE_DISMISS — pressing the banner’s Got it');
+        console.log('lotsman: LOTSMAN_APP_NOTICE_DISMISS — pressing the banner’s Got it');
         this._noticeBanner.emit('button-clicked');
       } else {
-        console.log('lotse: LOTSE_APP_NOTICE_DISMISS — no notice is showing, nothing to dismiss');
+        console.log('lotsman: LOTSMAN_APP_NOTICE_DISMISS — no notice is showing, nothing to dismiss');
       }
     }
-    if (hooks.debug) console.log('lotse: verbose dev logging on');
-    // `LOTSE_APP_THINKING` sends a prompt, because this is the step that has a turn to send. It is a real
+    if (hooks.debug) console.log('lotsman: verbose dev logging on');
+    // `LOTSMAN_APP_SPEECH` presses the Conversation toggle, the way `LOTSMAN_APP_STOP` presses Stop —
+    // through the widget's own `setReadAloud`, so the button moves with it. **Before `THINKING`**:
+    // the point is to see the streamed answer go through the chunker, and a toggle flipped after the
+    // turn started would read nothing until the next one. The engine is the silent stand-in
+    // `main.ts` built, so this logs the sentences rather than saying them.
+    if (hooks.speech === true) {
+      if (this.#chat.readAloudOffered) {
+        console.log('lotsman: LOTSMAN_APP_SPEECH — switching the Conversation toggle on');
+        this.#chat.setReadAloud(true);
+      } else {
+        console.log('lotsman: LOTSMAN_APP_SPEECH — not offered here, so there is no toggle to press');
+      }
+    }
+    // `LOTSMAN_APP_THINKING` sends a prompt, because this is the step that has a turn to send. It is a real
     // turn against whatever agent was selected — no staged fake stream — because a fake one would test
     // the staging code instead of the window. The prompt defaults to a fixture sentence rather than to
     // anything from the session file: a screenshot must not carry a real conversation out of it.
@@ -745,12 +1213,12 @@ export class MainWindow extends Adw.ApplicationWindow {
       if (unavailable) {
         // The composer refuses to send here, so the hook does too: a hook that could send where a person
         // cannot would photograph a window that does not exist.
-        console.log(`lotse: LOTSE_APP_THINKING — not sent: ${unavailable}`);
+        console.log(`lotsman: LOTSMAN_APP_THINKING — not sent: ${unavailable}`);
       } else if (!this.#chat.hasChat) {
-        console.log('lotse: LOTSE_APP_THINKING — no session is open, so there is nowhere to send it');
+        console.log('lotsman: LOTSMAN_APP_THINKING — no session is open, so there is nowhere to send it');
       } else {
         console.log(
-          `lotse: LOTSE_APP_THINKING — sending to ${this.#openRecord?.id ?? 'a new chat, which this creates'}`,
+          `lotsman: LOTSMAN_APP_THINKING — sending to ${this.#openRecord?.id ?? 'a new chat, which this creates'}`,
         );
         this.#chat.clearDraft();
         this.#chat.prompt(prompt);
@@ -762,32 +1230,32 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#applyFailureHooks(hooks);
     this.#applyPreferencesHooks(hooks);
     if (hooks.onboarding === true) {
-      console.log('lotse: LOTSE_APP_ONBOARDING — staging the provider onboarding page');
+      console.log('lotsman: LOTSMAN_APP_ONBOARDING — staging the provider onboarding page');
       this.#chat.stageOnboarding();
     }
     if (hooks.login === true) {
-      console.log('lotse: LOTSE_APP_LOGIN — opening the login dialog');
+      console.log('lotsman: LOTSMAN_APP_LOGIN — opening the login dialog');
       this.#chat.openLogin();
     }
   }
 
   /**
-   * `LOTSE_APP_NEW_CHAT`: press New chat — through `win.new-chat`, the action the button and `<Ctrl>n` run.
+   * `LOTSMAN_APP_NEW_CHAT`: press New chat — through `win.new-chat`, the action the button and `<Ctrl>n` run.
    *
-   * **After the running turn, not during it.** Combined with `LOTSE_APP_THINKING` the point is to photograph
+   * **After the running turn, not during it.** Combined with `LOTSMAN_APP_THINKING` the point is to photograph
    * the empty composer *after* a chat exists, and a New chat in the middle of the first answer would
    * photograph a half-streamed one. Nothing running: it fires at once.
    */
-  #applyNewChatHook(hooks: LotseHooks): void {
+  #applyNewChatHook(hooks: LotsmanHooks): void {
     if (hooks.newChat !== true) return;
     const press = (): void => {
-      console.log('lotse: LOTSE_APP_NEW_CHAT — activating win.new-chat');
+      console.log('lotsman: LOTSMAN_APP_NEW_CHAT — activating win.new-chat');
       // The action itself, not `this.activate_action(…)`: on a window GJS resolves that name to
       // `Gio.ActionGroup`'s, which takes the name *without* the `win.` prefix and returns nothing — the
       // prefixed spelling is a silent no-op (measured: the first version of this hook did nothing and
       // logged success). `activate` on the action is what the button's `action-name` ends up calling.
       const action = this.lookup_action('new-chat');
-      if (!action) console.log('lotse: LOTSE_APP_NEW_CHAT — no such action on this window');
+      if (!action) console.log('lotsman: LOTSMAN_APP_NEW_CHAT — no such action on this window');
       else action.activate(null);
     };
     if (!this.#chat.turnRunning) {
@@ -803,25 +1271,27 @@ export class MainWindow extends Adw.ApplicationWindow {
   }
 
   /**
-   * `LOTSE_APP_NEW_CHAT_MIDTURN`: press New chat once the running turn has streamed something and is still
+   * `LOTSMAN_APP_NEW_CHAT_MIDTURN`: press New chat once the running turn has streamed something and is still
    * going — the one-keystroke path that used to leave the old answer streaming into the empty pane.
    * Through the same action as the button. Polls, because the turn starts a moment after the hook runs.
    */
-  #applyNewChatMidTurnHook(hooks: LotseHooks): void {
+  #applyNewChatMidTurnHook(hooks: LotsmanHooks): void {
     if (hooks.newChatMidTurn !== true) return;
     this.#midTurnSource = GLib.timeout_add(GLib.PRIORITY_DEFAULT, MIDTURN_HOOK_STEP_MS, () => {
       if (!this.#chat.turnRunning || this.#chat.streamed === 0) return GLib.SOURCE_CONTINUE;
       this.#midTurnSource = null;
-      console.log('lotse: LOTSE_APP_NEW_CHAT_MIDTURN — activating win.new-chat with the turn still running');
+      console.log(
+        'lotsman: LOTSMAN_APP_NEW_CHAT_MIDTURN — activating win.new-chat with the turn still running',
+      );
       const action = this.lookup_action('new-chat');
-      if (!action) console.log('lotse: LOTSE_APP_NEW_CHAT_MIDTURN — no such action on this window');
+      if (!action) console.log('lotsman: LOTSMAN_APP_NEW_CHAT_MIDTURN — no such action on this window');
       else action.activate(null);
       return GLib.SOURCE_REMOVE;
     });
   }
 
-  /** `LOTSE_APP_PREFERENCES` opens the dialog through its action; `LOTSE_APP_PREFERENCES_AGENT` also chooses a row. */
-  #applyPreferencesHooks(hooks: LotseHooks): void {
+  /** `LOTSMAN_APP_PREFERENCES` opens the dialog through its action; `LOTSMAN_APP_PREFERENCES_AGENT` also chooses a row. */
+  #applyPreferencesHooks(hooks: LotsmanHooks): void {
     if (
       hooks.preferences !== true &&
       hooks.preferencesAgent === undefined &&
@@ -831,15 +1301,15 @@ export class MainWindow extends Adw.ApplicationWindow {
     const dialog = this.#preferences;
     const app = this.application;
     if (!dialog || !app) {
-      console.log('lotse: LOTSE_APP_PREFERENCES — this window has no preferences dialog');
+      console.log('lotsman: LOTSMAN_APP_PREFERENCES — this window has no preferences dialog');
       return;
     }
-    console.log('lotse: LOTSE_APP_PREFERENCES — opening the dialog through app.preferences');
+    console.log('lotsman: LOTSMAN_APP_PREFERENCES — opening the dialog through app.preferences');
     app.activate_action('preferences', null);
     const page = hooks.preferencesPage;
     if (page !== undefined) {
       const shown = dialog.showPage(page);
-      console.log(`lotse: LOTSE_APP_PREFERENCES_PAGE — ${shown ? `showing ${page}` : `no page ${page}`}`);
+      console.log(`lotsman: LOTSMAN_APP_PREFERENCES_PAGE — ${shown ? `showing ${page}` : `no page ${page}`}`);
     }
     const key = hooks.preferencesAgent;
     if (key === undefined) return;
@@ -853,12 +1323,12 @@ export class MainWindow extends Adw.ApplicationWindow {
         failed: `choosing ${key} did not save — see the dialog`,
         missing: `no row ${key} in the dialog`,
       };
-      console.log(`lotse: LOTSE_APP_PREFERENCES_AGENT — ${said[outcome]}`);
+      console.log(`lotsman: LOTSMAN_APP_PREFERENCES_AGENT — ${said[outcome]}`);
     });
   }
 
   /**
-   * Arm `LOTSE_APP_DISMISS_FAILURE`, `LOTSE_APP_CHOOSE_MODEL` and `LOTSE_APP_SWITCH`.
+   * Arm `LOTSMAN_APP_DISMISS_FAILURE`, `LOTSMAN_APP_CHOOSE_MODEL` and `LOTSMAN_APP_SWITCH`.
    *
    * **All three are about controls that nothing outside the process can press.** `ActivateWidget` on the
    * failure dialog's response button reports `true` and dismisses nothing, `Adw.AlertDialog` has no
@@ -872,7 +1342,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    * startup, so a run that sets these hooks and never fails is a run that did what it was asked and
    * said nothing, rather than a run that switched sessions for no reason.
    */
-  #applyFailureHooks(hooks: LotseHooks): void {
+  #applyFailureHooks(hooks: LotsmanHooks): void {
     const switchTo = hooks.switchTo ?? [];
     if (hooks.dismissFailure !== true && hooks.chooseModel !== true && switchTo.length === 0) return;
     this.#failureHooks.dismiss = hooks.dismissFailure === true;
@@ -899,7 +1369,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    * button produces. That is still right on the `'model'` dialog, which has a second response: the
    * dismissal reports `"close"` and never the remedy.
    *
-   * **The other arm is a press, and it goes through the dialog too.** `LOTSE_APP_CHOOSE_MODEL` reaches
+   * **The other arm is a press, and it goes through the dialog too.** `LOTSMAN_APP_CHOOSE_MODEL` reaches
    * `FailureDialog.chooseModel()` through the widget, which emits the `response` signal libadwaita's
    * own handler answers to — so the modal takes itself down and the dropdown opens in libadwaita's
    * order. Opening the dropdown directly would photograph a popover with the modal still up, which is
@@ -912,7 +1382,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       if (!this.#chat.failureShown) return GLib.SOURCE_CONTINUE;
       hooks.waiting = false;
       if (hooks.dismiss) {
-        console.log('lotse: LOTSE_APP_DISMISS_FAILURE — closing the failure dialog');
+        console.log('lotsman: LOTSMAN_APP_DISMISS_FAILURE — closing the failure dialog');
         hooks.dismiss = false;
         this.#chat.closeFailure();
         // **A step of its own, so the walk starts only after the dismissal has had a frame.** The
@@ -924,16 +1394,16 @@ export class MainWindow extends Adw.ApplicationWindow {
       if (hooks.chooseModel) {
         // **One press, and the log says whether it happened.** `chooseModelInDialog` answers `false` for
         // a dialog that is not up or that carries no such response — which is the state this run *should*
-        // be in with `LOTSE_STANDIN_CONFIG` unset, and a screenshot in that state has to be recognisable
+        // be in with `LOTSMAN_STANDIN_CONFIG` unset, and a screenshot in that state has to be recognisable
         // as "the button was never offered" rather than as a broken fixture.
         const pressed = this.#chat.chooseModelInDialog();
         console.log(
-          `lotse: LOTSE_APP_CHOOSE_MODEL — ${
+          `lotsman: LOTSMAN_APP_CHOOSE_MODEL — ${
             pressed ? 'pressing Choose another model' : 'the dialog offers no such button'
           }`,
         );
         hooks.chooseModel = false;
-        // **The timer stops here**, so a `LOTSE_APP_SWITCH` walk in the same run is not photographed over
+        // **The timer stops here**, so a `LOTSMAN_APP_SWITCH` walk in the same run is not photographed over
         // an open popover: one press is the whole photograph, and the walk would close the session the
         // dropdown is standing in. The popover appears inside that call and paints on the next frame.
         if (pressed) {
@@ -949,44 +1419,44 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
     const record = this.#sessions.select(next);
     if (record === undefined) {
-      console.log(`lotse: LOTSE_APP_SWITCH=${next} — no such session in the list, not opened`);
+      console.log(`lotsman: LOTSMAN_APP_SWITCH=${next} — no such session in the list, not opened`);
     } else {
       // `#open`, because that is what a row click does — `SessionList`'s `onOpen` is a closure over
       // this method. A hook that called the widget's agent directly would skip the window's own half
       // and photograph a session the window did not open.
-      console.log(`lotse: LOTSE_APP_SWITCH — opening ${next}`);
+      console.log(`lotsman: LOTSMAN_APP_SWITCH — opening ${next}`);
       this.#open(record);
     }
     return GLib.SOURCE_CONTINUE;
   }
 
   /**
-   * Press Stop once the turn is running, for `LOTSE_APP_STOP`.
+   * Press Stop once the turn is running, for `LOTSMAN_APP_STOP`.
    *
    * **Once, synchronously, because the turn already exists.** `AgentSession.prompt()` assigns `#turn`
    * *before its first `await`* (`agent-session.ts`; every statement above that one is synchronous),
-   * and `LOTSE_APP_THINKING` calls it immediately above this one — so there is nothing to wait for, and a
+   * and `LOTSMAN_APP_THINKING` calls it immediately above this one — so there is nothing to wait for, and a
    * poll over an already-set field either fires on its first tick or has already missed the turn.
    *
    * **Through the composer's handler, not the controller.** See `hooks.ts`: the ordering the screenshot
    * has to show — the permission dialog dismissed with `turn-cancelled` first, then the cancel sent — is
-   * the *surface's* contribution, and bypassing it would photograph the controller. `LotseChat.stop()`
+   * the *surface's* contribution, and bypassing it would photograph the controller. `LotsmanChat.stop()`
    * is the composer's own Stop, which is why this is still a press rather than a cancel.
    */
-  #applyStopHook(hooks: LotseHooks): void {
+  #applyStopHook(hooks: LotsmanHooks): void {
     if (hooks.stop !== true && hooks.stopEscape !== true) return;
     if (!this.#chat.hasChat) {
-      console.log('lotse: LOTSE_APP_STOP — no session is open, so there is no turn to stop');
+      console.log('lotsman: LOTSMAN_APP_STOP — no session is open, so there is no turn to stop');
       return;
     }
     // **No timer, and the earlier version had one that could not do anything.** `AgentSession.prompt()`
     // assigns `#turn` *before its first `await`* (`agent-session.ts`, and every statement above that
-    // is synchronous), so by the time `LOTSE_APP_THINKING` has called it — and it is the statement right
+    // is synchronous), so by the time `LOTSMAN_APP_THINKING` has called it — and it is the statement right
     // above this one — `turnRunning` is already true. A poll over that either fires on its first tick
     // or has already missed the turn, which is why the version this replaces gave up on tick 2 and left
     // its own deadline unreachable. One check, and the log says what it did.
     if (!this.#chat.turnRunning) {
-      console.log('lotse: LOTSE_APP_STOP — no turn is running, so nothing was stopped');
+      console.log('lotsman: LOTSMAN_APP_STOP — no turn is running, so nothing was stopped');
       return;
     }
     if (hooks.stopEscape === true) {
@@ -994,18 +1464,18 @@ export class MainWindow extends Adw.ApplicationWindow {
       // id `'close'`, `decideFromView` maps that to `not-answered: dismissed`, and `answerFor` sends
       // `cancelled` — so `dismissPermission('dismissed')` is literally what Escape does, and the turn
       // keeps running afterwards, which is the difference from Stop that `dismissed` names.
-      console.log('lotse: LOTSE_APP_STOP_ESCAPE — dismissing the open permission dialog as Escape does');
+      console.log('lotsman: LOTSMAN_APP_STOP_ESCAPE — dismissing the open permission dialog as Escape does');
       this.#chat.dismissPermission('dismissed');
       this.#chat.closePermission();
     }
     if (hooks.stop === true) {
-      console.log('lotse: LOTSE_APP_STOP — pressing Stop');
+      console.log('lotsman: LOTSMAN_APP_STOP — pressing Stop');
       this.#chat.stop();
     }
   }
 
   /**
-   * Put a fixture permission request through the **real** gate, for `LOTSE_APP_PERMISSION`.
+   * Put a fixture permission request through the **real** gate, for `LOTSMAN_APP_PERMISSION`.
    *
    * **Nothing here builds a dialog.** It asks the same `AgentSession` the agent's own requests go
    * through, which means what a screenshot shows is the gate's behaviour and not a picture of one: the
@@ -1024,14 +1494,195 @@ export class MainWindow extends Adw.ApplicationWindow {
    */
   #stagePermission(): void {
     if (!this.#chat.hasChat) {
-      console.log('lotse: LOTSE_APP_PERMISSION — no session is open, so there is nothing to ask about');
+      console.log('lotsman: LOTSMAN_APP_PERMISSION — no session is open, so there is nothing to ask about');
       return;
     }
-    console.log('lotse: LOTSE_APP_PERMISSION — staging a fixture request through the real gate');
+    console.log('lotsman: LOTSMAN_APP_PERMISSION — staging a fixture request through the real gate');
     void this.#chat.stagePermissionRequest().then((answer) => {
-      console.log(`lotse: LOTSE_APP_PERMISSION — the staged question was answered ${JSON.stringify(answer)}`);
+      console.log(
+        `lotsman: LOTSMAN_APP_PERMISSION — the staged question was answered ${JSON.stringify(answer)}`,
+      );
     });
   }
+
+  /**
+   * Serve `lotsman_screenshot` and `lotsman_restart`, and, when this copy is the result of a restart, put
+   * the conversation back: open it and send the one automatic turn (the agent binds with `session/load`).
+   */
+  #startSelfControl(host: SelfControlHost): void {
+    this.#selfControl = host;
+    this.#selfControlSource = serveSelfControl(host, {
+      widget: this,
+      // The conversation an agent restarting Lotsman talks through: the one running chat, else the
+      // visible one (ADR 0015).
+      openSessionId: () => this.#pool.selfControlChat()?.openSessionId ?? null,
+      // One marker for several turns: the visible chat's, else any (ADR 0015).
+      turnSessionId: () => this.#pool.turnSessionId((chat) => chat.turnSessionId),
+      unsent: {
+        read: () => this.#pool.selfControlChat()?.unsent ?? '',
+        drop: () => this.#pool.selfControlChat()?.dropUnsent(),
+      },
+      // Never through `#chat`: with no conversation on screen that builds a hidden chat, and a card
+      // nobody can see would hold the request forever. Refused instead, as a run request waits.
+      confirm: (action, run) => {
+        const chat = this.#pool.selfControlChat();
+        if (chat?.confirmationReady) return chat.confirm(action, run);
+        console.log('lotsman: self-control — no conversation to ask in, not run');
+        return Promise.resolve({
+          type: 'not-run',
+          outcome: { type: 'expired', reason: 'session-ended' },
+        } as const);
+      },
+      close: () => this.close(),
+    });
+    const resume = host.takeResume();
+    const id = resume?.sessionId;
+    const record = id ? this.#records.find((candidate) => candidate.id === id) : undefined;
+    if (!resume || !record) {
+      // Nothing to continue: the development copy still goes back to where it was, so a test restart
+      // needs no tap. Opening binds nothing new and sends nothing.
+      const last = resume?.sessionId ? null : host.lastOpen();
+      const previous = last ? this.#records.find((candidate) => candidate.id === last) : undefined;
+      if (previous) this.#open(previous);
+      // The unsent words need a composer on screen; without a conversation that is a new chat.
+      if (resume?.unsent) {
+        if (!this.#pool.visible) this.#startNewChat();
+        const chat = this.#pool.visible;
+        if (chat) chat.restoreDraft(resume.unsent);
+        else console.log('lotsman: resume — no composer to put the unsent text into, dropped');
+      }
+      return;
+    }
+    this.#open(record);
+    // Held, not looked up again: the person may have opened another conversation by the time the
+    // idle callback below runs, and the resume belongs to this one.
+    const chat = this.#chat;
+    const send = () => {
+      const unavailable = chat.sendReason;
+      if (unavailable) console.log(`lotsman: ${resume.reason} resume — not sent: ${unavailable}`);
+      else {
+        if (resume.reason === 'interrupted') host.marker.continuing(record.id);
+        chat.prompt(resume.reason === 'restart' ? resumeText(APP_VERSION) : interruptedText(APP_VERSION));
+      }
+      // After the prompt, which empties the entry: the person's unsent words wait there, unsent.
+      if (resume.unsent) chat.restoreDraft(resume.unsent);
+    };
+    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      // The card is a transcript line, so it is asked after the conversation is open.
+      if (resumeNeedsConfirmation(buildProfile, resume.reason))
+        void chat.confirm(resumeAction(APP_VERSION), send);
+      else send();
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
+  /**
+   * Ask about, and run, what an agent filed with `lotsman_run`.
+   *
+   * Takes nothing until a conversation is open: the card is a transcript line, and a request taken with
+   * nowhere to show it would be lost rather than asked about. Each one goes through the chat's
+   * `confirm`, so it is the same card, book and rule as every other outward action, and the task runs
+   * only after a yes; the outcome is written into the transcript beside the card.
+   */
+  #serveRunRequests(host: RunRequestHost): void {
+    this.#runRequestSource = GLib.timeout_add(GLib.PRIORITY_DEFAULT, RUN_REQUEST_POLL_MS, () => {
+      // Asked in the conversation on screen, and answered in that same one even if the person moves on.
+      const chat = this.#pool.visible;
+      if (!chat?.confirmationReady) return GLib.SOURCE_CONTINUE;
+      for (const request of host.take()) {
+        const note = (text: string) =>
+          void chat.appendHostItem({ type: 'run-result', text, icon: 'system-run-symbolic' }).catch(() => {});
+        let action: ConfirmationAction;
+        try {
+          action = host.action(request);
+        } catch (error) {
+          note(error instanceof Error ? error.message : String(error));
+          continue;
+        }
+        void chat
+          .confirm(action, () => host.run(request))
+          .then((done) => note(done.type === 'ran' ? done.value : notRunText(done.outcome)))
+          .catch((error: unknown) => note(error instanceof Error ? error.message : String(error)));
+      }
+      return GLib.SOURCE_CONTINUE;
+    });
+  }
+
+  /**
+   * Put a fixture confirmation through the real `AgentSession.confirm`, for `LOTSMAN_APP_CONFIRM`.
+   *
+   * Waits for a filed session (the card is a transcript line), then proposes; `approved`, `declined` and
+   * `expired` are then settled after `CONFIRM_SETTLE_DELAY_MS` through the book's own `answer` / `expire`,
+   * so the card is seen rebuilding in place. `pending` is left open for the age refresh.
+   */
+  #stageConfirmation(how: string): void {
+    if (how !== 'pending' && how !== 'approved' && how !== 'declined' && how !== 'expired') {
+      console.log(
+        `lotsman: LOTSMAN_APP_CONFIRM=${how} — expected pending, approved, declined or expired, not acted on`,
+      );
+      return;
+    }
+    let waitedMs = 0;
+    const poll = GLib.timeout_add(GLib.PRIORITY_DEFAULT, CONFIRM_STAGE_POLL_MS, () => {
+      waitedMs += CONFIRM_STAGE_POLL_MS;
+      if (!this.#chat.confirmationReady) {
+        if (waitedMs < CONFIRM_STAGE_DEADLINE_MS) return GLib.SOURCE_CONTINUE;
+        console.log('lotsman: LOTSMAN_APP_CONFIRM — no session was filed in time, nothing to ask about');
+      } else {
+        const { id, done } = this.#chat.stageConfirmation(stagedAction());
+        console.log(`lotsman: LOTSMAN_APP_CONFIRM — staged ${id}, ending as ${how}`);
+        void done.then((run) => {
+          console.log(`lotsman: LOTSMAN_APP_CONFIRM — ${id} ${run.type === 'ran' ? 'ran' : 'did not run'}`);
+        });
+        if (how !== 'pending') {
+          const settle = GLib.timeout_add(GLib.PRIORITY_DEFAULT, CONFIRM_SETTLE_DELAY_MS, () => {
+            this.#confirmSources.delete(settle);
+            this.#chat.settleConfirmation(id, how);
+            return GLib.SOURCE_REMOVE;
+          });
+          this.#confirmSources.add(settle);
+        }
+      }
+      this.#confirmSources.delete(poll);
+      return GLib.SOURCE_REMOVE;
+    });
+    this.#confirmSources.add(poll);
+  }
+}
+
+/** What `ChatPool` reads of a chat, fresh on every question. */
+function factsOf(chat: LotsmanChat): ChatFacts {
+  return {
+    sessionId: chat.openSessionId,
+    running: chat.turnRunning,
+    waiting: chat.awaitingPerson,
+    queued: chat.queued,
+    draft: chat.unsent.trim() !== '',
+    started: chat.hasChat,
+    unseenFailure: chat.failureUnseen,
+    tasks: chat.tasksRunning,
+  };
+}
+
+/**
+ * The action a staged card asks about, built by the same `runAction` a real `/run` uses, from a
+ * fixture task. The words on the card therefore come from the app's own catalogue, translated or not,
+ * exactly as they would for a person; a hand-written copy here would stay English in every locale.
+ */
+function stagedAction(): ConfirmationAction {
+  const fixture: SkillTask = {
+    id: 'tests',
+    description: '',
+    allowedTools: null,
+    profile: null,
+    rights: 'confirm',
+    params: [],
+    precheck: null,
+    personNeeded: PERSON_NEEDED_OFF,
+    cwd: '/tmp/lotsman-demo',
+    body: 'Run the tests',
+  };
+  return runAction((id) => (id === fixture.id ? fixture : null), fixture.id, {});
 }
 
 GObject.registerClass(
@@ -1039,7 +1690,7 @@ GObject.registerClass(
     GTypeName: MainWindow.GTypeName,
     Template,
     // **The children the constructor fills and the methods that act on the shell.** The two `*Host`
-    // bins are where the TypeScript-built widgets go — the session list and `LotseChat` — and the
+    // bins are where the TypeScript-built widgets go — the session list and `LotsmanChat` — and the
     // rest is the shell itself, named here so a method can reach it without searching the markup for
     // the right nesting.
     //
@@ -1058,6 +1709,7 @@ GObject.registerClass(
       'sidebarHost',
       'contentPage',
       'contentHeader',
+      'contentTitle',
       'chatHost',
       'noticeBanner',
       'closedPage',

@@ -1,7 +1,7 @@
 /**
  * The login dialog's logic, with no widget in it.
  *
- * A window cannot print a URL and wait on stdin the way `lotse login` does, so this holds the same
+ * A window cannot print a URL and wait on stdin the way `lotsman login` does, so this holds the same
  * steps as a state a dialog can draw: the providers on offer, the fields a method still asks for, the
  * URL and code to show, the pasted code to collect, and the end. The dialog only renders `state` and
  * calls the methods below; every decision lives here, where a test can drive it without a display.
@@ -21,6 +21,7 @@ import {
   type LoginResult,
 } from './flow.ts';
 import type { ConfiguredProvider } from '../custom/api.ts';
+import { LoginApiError } from './api.ts';
 
 import type { LoginField, LoginMethod, LoginProvider } from './providers.ts';
 
@@ -51,10 +52,12 @@ export type LoginState =
   | { readonly step: 'key'; readonly provider: LoginProvider; readonly method: LoginMethod }
   /** The provider is being asked to begin. */
   | { readonly step: 'beginning'; readonly provider: LoginProvider }
-  /** `prompt.mode` says whether lotse polls (`auto`) or the person pastes a code (`code`). */
+  /** `prompt.mode` says whether lotsman polls (`auto`) or the person pastes a code (`code`). */
   | { readonly step: 'waiting'; readonly provider: LoginProvider; readonly prompt: LoginPrompt }
   | { readonly step: 'connected'; readonly provider: LoginProvider }
   | { readonly step: 'failed'; readonly message: string }
+  /** The server refused the request as unauthenticated (HTTP 401/403): classified by status, shown as its own text. */
+  | { readonly step: 'denied'; readonly status: number }
   | { readonly step: 'expired' }
   | { readonly step: 'closed' };
 
@@ -143,11 +146,15 @@ export class LoginController {
       return;
     }
     this.#session = session;
-    try {
-      this.#set({ step: 'providers', providers: await this.#offered(session) });
-    } catch (error) {
-      this.#set({ step: 'failed', message: `could not read the provider list: ${messageOf(error)}` });
+    await this.showProviders();
+  }
+
+  #listFailed(error: unknown): void {
+    if (error instanceof LoginApiError && error.kind === 'unauthorized') {
+      this.#set({ step: 'denied', status: error.httpStatus });
+      return;
     }
+    this.#set({ step: 'failed', message: `could not read the provider list: ${messageOf(error)}` });
   }
 
   async #offered(session: LoginSession): Promise<LoginProvider[]> {
@@ -272,7 +279,7 @@ export class LoginController {
     try {
       this.#set({ step: 'providers', providers: await this.#offered(session) });
     } catch (error) {
-      this.#set({ step: 'failed', message: `could not read the provider list: ${messageOf(error)}` });
+      this.#listFailed(error);
     }
   }
 

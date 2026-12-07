@@ -4,12 +4,14 @@ import {
   LOCAL_PRINCIPAL,
   appendTurns,
   byRecency,
+  defaultLabelOf,
   forPrincipal,
   labelOf,
   newSession,
   type SessionRecord,
   type TranscriptEntry,
-} from '@lotse/session';
+  withUserTitle,
+} from '@lotsman/session';
 
 const AT = '2026-09-30T10:00:00.000Z';
 
@@ -183,6 +185,68 @@ export default async () => {
     await it('falls back to the id when there is no title and no agent turn', async () => {
       const record = newSession({ id: 'ses_1', agent: 'x', cwd: '/tmp', at: AT });
       expect(labelOf(record)).toBe('ses_1');
+    });
+  });
+
+  await describe('session titles — the person > the agent > the prompt', async () => {
+    const base = () => newSession({ id: 'ses_1', agent: 'x', cwd: '/tmp', at: AT, title: 'From the prompt' });
+    const titled = (title: string): TranscriptEntry => ({
+      kind: 'system',
+      text: `title: ${title}`,
+      at: AT,
+      agentTitle: title,
+    });
+
+    await it("the agent's title wins over the prompt's", async () => {
+      expect(labelOf(appendTurns(base(), [titled('Agent title')]))).toBe('Agent title');
+    });
+
+    await it("the person's name wins over the agent's", async () => {
+      const record = withUserTitle(appendTurns(base(), [titled('Agent title')]), 'My name');
+      expect(labelOf(record)).toBe('My name');
+    });
+
+    await it("a later agent title does not overwrite the person's name", async () => {
+      const renamed = withUserTitle(base(), 'My name');
+      const record = appendTurns(renamed, [titled('Newer agent title')]);
+      expect(record.userTitle).toBe('My name');
+      expect(record.agentTitle).toBe('Newer agent title');
+      expect(labelOf(record)).toBe('My name');
+    });
+
+    await it('the last agent title in a batch wins', async () => {
+      expect(appendTurns(base(), [titled('first'), titled('second')]).agentTitle).toBe('second');
+    });
+
+    await it('a blank agent title is ignored', async () => {
+      expect(appendTurns(base(), [titled('  ')]).agentTitle).toBe(undefined);
+    });
+
+    await it('trims the name', async () => {
+      expect(withUserTitle(base(), '  My name  ').userTitle).toBe('My name');
+    });
+
+    await it('an empty name reverts to the agent title, and drops the key', async () => {
+      const record = withUserTitle(
+        withUserTitle(appendTurns(base(), [titled('Agent title')]), 'Mine'),
+        '   ',
+      );
+      expect('userTitle' in record).toBe(false);
+      expect(labelOf(record)).toBe('Agent title');
+    });
+
+    await it('an empty name with no agent title reverts to the prompt title', async () => {
+      expect(labelOf(withUserTitle(withUserTitle(base(), 'Mine'), ''))).toBe('From the prompt');
+    });
+
+    await it('a rename leaves updatedAt alone, so the row keeps its place', async () => {
+      expect(withUserTitle(base(), 'Mine').updatedAt).toBe(AT);
+    });
+
+    await it("defaultLabelOf is the label without the person's name", async () => {
+      const record = withUserTitle(appendTurns(base(), [titled('Agent title')]), 'Mine');
+      expect(defaultLabelOf(record)).toBe('Agent title');
+      expect(defaultLabelOf(withUserTitle(base(), 'Mine'))).toBe('From the prompt');
     });
   });
 };

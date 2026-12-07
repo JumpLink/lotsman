@@ -1,5 +1,5 @@
 /**
- * `@lotse/acp` — Agent Client Protocol, layer 1.
+ * `@lotsman/acp` — Agent Client Protocol, layer 1.
  *
  * Everything the protocol needs and nothing about how it is carried: the types against
  * `refs/acp/schema.v1.json`, the JSON-RPC codec, the transport seam, the client session
@@ -12,6 +12,8 @@
 export * from './types.ts';
 export * from './methods.ts';
 export * from './narrow.ts';
+export * from './air.ts';
+export * from './received-calls.ts';
 export * from './jsonrpc.ts';
 export * from './transport.ts';
 export * from './gate.ts';

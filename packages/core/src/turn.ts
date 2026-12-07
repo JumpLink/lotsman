@@ -26,8 +26,8 @@
  * renders as "the turn is not finished".
  */
 
-import type { RequestPermissionRequest, SessionId, StopReason } from '@lotse/acp/types';
-import type { TranscriptEntry } from '@lotse/session';
+import type { RequestPermissionRequest, SessionId, StopReason } from '@lotsman/acp/types';
+import type { TranscriptEntry } from '@lotsman/session';
 
 import type { TurnState } from './composer-state.ts';
 import type { FailureKind } from './failure.ts';
@@ -47,7 +47,7 @@ export type { FailureKind, TurnState };
  * - `agent`: the agent answered `cancelled` and nobody asked it to. An agent that abandons a turn on
  *   its own — the model gave up, a provider dropped the stream — is *not* something a person stopped,
  *   and rendering "Stopped" for it would put a word into their mouth.
- * - `none`: no `stopReason` exists at all. Only reachable when lotse never sent the prompt (Stop
+ * - `none`: no `stopReason` exists at all. Only reachable when lotsman never sent the prompt (Stop
  *   during the handshake), because an agent that dies mid-turn takes the `agent-gone` path instead and
  *   must never be dressed up as a finished turn.
  * - `left`: the person moved to another chat and the controller stopped the turn for them (New chat, a
@@ -66,7 +66,7 @@ export type TurnEvent =
   /**
    * The turn settled.
    *
-   * `stopReason` is `null` only for "lotse never sent the prompt". A turn the agent abandoned
+   * `stopReason` is `null` only for "lotsman never sent the prompt". A turn the agent abandoned
    * *after* receiving it always has a stop reason, and a turn the agent never answered at all is the
    * `agent-gone` event, not this one: a dying agent must not produce a completion.
    */
@@ -118,7 +118,7 @@ export function transition(state: TurnState, event: TurnEvent): TurnState {
       if (state === 'gone') return 'gone';
       if (event.cancelledBy !== 'window') return 'idle';
       // Stop was pressed and the cancel was ours. Two answers count as a stop, and the second is the
-      // only one that is not the agent's own: `null`, which means lotse never got as far as sending the
+      // only one that is not the agent's own: `null`, which means lotsman never got as far as sending the
       // prompt — the Stop landed during the handshake, so there was nothing to stop and the turn ends
       // where it began. Reporting `idle` there would put "the turn finished" on a turn that never ran.
       if (event.stopReason === null || event.stopReason === 'cancelled') return 'stopped';
@@ -174,7 +174,7 @@ export function isOnScreen(sessionId: SessionId, shown: SessionId | null): boole
  * started yet, and the handshake is in flight — a cold `opencode acp` takes *seconds*, and silence
  * during that is what makes a window look broken); `gone` and `failed` are two different failures that
  * need two different sentences: the agent ran and ended, versus the agent never got going at all
- * (bad command, handshake failure, `auth_required` — trap 1, whose remedy is `lotse auth`).
+ * (bad command, handshake failure, `auth_required` — trap 1, whose remedy is `lotsman auth`).
  */
 export type AgentAttachment =
   /** Nothing has been started. The first prompt starts it — see `agent-session.ts`. */
@@ -187,7 +187,7 @@ export type AgentAttachment =
    * The agent never came up — **or refused the turn.**
    *
    * **`kind` is the whole reason this is not just a `message`.** Four failures land here and three of
-   * them need something a person must do somewhere else — an auth trap (`lotse auth`, trap 1), a
+   * them need something a person must do somewhere else — an auth trap (`lotsman auth`, trap 1), a
    * provider refusal after a prompt was sent (issue #2), and a reattach refusal (trap 2, which leaves
    * the window empty) — so the surface has to be able to tell them from "the binary is not on PATH".
    * Classified by `failureKind` in `core/failure.ts`, which is where the four ways of reading it are
@@ -293,13 +293,15 @@ export function isEchoOf(chunkText: string, promptSent: string): boolean {
  * during this turn'), not a fabricated completion". So there is no `stopReason` in this function's
  * output and no way to pass one in — a completion cannot even be spelled here.
  */
+export const AGENT_EXITED_PREFIX = 'the agent exited during this turn';
+
 export function agentExitedEntry(sessionId: SessionId, at: string, reason: string): TranscriptEntry {
   const why = reason ? ` (${reason})` : '';
   return {
     kind: 'system',
     at,
     sessionId,
-    text: `the agent exited during this turn${why} — the turn was never answered`,
+    text: `${AGENT_EXITED_PREFIX}${why} — the turn was never answered`,
   };
 }
 
@@ -328,12 +330,22 @@ export function permissionDecisionEntry(
   sessionId: SessionId,
   at: string,
   outcome: PermissionDecision,
+  how?: 'auto' | 'chat',
+  subagent?: string,
 ): TranscriptEntry {
   const call = request.toolCall;
-  const what = call.title || (call.kind ? `a ${call.kind} tool call` : 'a tool call');
+  const named = call.title || (call.kind ? `a ${call.kind} tool call` : 'a tool call');
+  // A subagent's question is filed in its parent's record (ADR 0016), so the line says whose it was.
+  const what = subagent === undefined ? named : `${named} (subagent: ${subagent})`;
   let text: string;
   if (outcome.type === 'allowed') {
-    text = `allowed once: ${what} (${outcome.optionId})`;
+    const way =
+      how === 'auto'
+        ? 'allowed automatically (auto mode)'
+        : how === 'chat'
+          ? 'allowed (always in this chat)'
+          : 'allowed once';
+    text = `${way}: ${what} (${outcome.optionId})`;
   } else if (outcome.type === 'declined') {
     text = `declined: ${what} (${outcome.optionId})`;
   } else {
