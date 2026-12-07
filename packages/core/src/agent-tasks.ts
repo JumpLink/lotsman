@@ -373,6 +373,19 @@ export function agentTasksView(tasks: readonly AgentTask[]): AgentTasksView {
   };
 }
 
+/**
+ * The icon for one task's state: a still one, never a spinner.
+ *
+ * **A background task can run for hours, and anything that moves while it does redraws the window at
+ * 60 frames a second.** Each frame costs the renderer a walk over the whole transcript, about 10 ms
+ * with 1,750 rows on the phone, so the strip's spinner alone held one core at about 60 % while
+ * nothing else happened (`app/tests/probes/idle-load.ts`). The summary and the caption already say
+ * "running"; motion was the one signal that cost anything.
+ */
+export function taskIcon(task: AgentTask): string {
+  return task.state === 'paused' ? 'media-playback-pause-symbolic' : 'system-run-symbolic';
+}
+
 /** The words for one task's state, for a row's caption and its accessible label. */
 export function taskStateLabel(task: AgentTask): string {
   switch (task.state) {

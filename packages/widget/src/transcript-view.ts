@@ -49,6 +49,7 @@ import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
+import System from 'system';
 
 import type { TranscriptEntry } from '@lotsman/session';
 
@@ -104,6 +105,8 @@ import {
  * is about one blank line.
  */
 const ITEM_SPACING = 16;
+/** How long after a session switch the dropped transcript is collected (`#collectDropped`). */
+const COLLECT_AFTER_MS = 1000;
 
 /**
  * What the transcript needs of its scroller: a widget that holds one child and has a vertical
@@ -142,6 +145,17 @@ export class TranscriptView {
   readonly #column: Gtk.Box;
   /** Rows currently in the column, in order, so the last one can be replaced in place. */
   #rows: Gtk.Widget[] = [];
+  /**
+   * A collection is queued for the rows the last `setEntries` dropped.
+   *
+   * **GJS frees a dropped widget only when the JS garbage collector runs**, and that collector counts
+   * only its own heap, not the GTK memory behind each wrapper. Switching chats drops a whole transcript
+   * (about 35 MB for 1,750 synthetic rows), so six or seven switches piled up before a collection came,
+   * and glibc kept the high-water mark after it: the dev window sat at 1.1 GB, 900 MB of it malloc
+   * heap. Collecting once after each switch keeps it flat (`LOTSMAN_PROBE_CHURN=1` in the idle-load
+   * probe). It costs about 165 ms on the phone, on top of an open that builds every row anyway.
+   */
+  #collectQueued = 0;
   /**
    * The entries behind those rows, and the items they projected to.
    *
@@ -447,6 +461,7 @@ export class TranscriptView {
     this.#stale.clear();
     this.#followOwed = false;
     for (const row of this.#rows) this.#column.remove(row);
+    if (this.#rows.length > 0) this.#collectDropped();
     this.#rows = [];
     this.#projection = new TranscriptProjection();
     this.#projection.push(entries);
@@ -457,6 +472,20 @@ export class TranscriptView {
     // a previous session's scroll would leave the newest bubble below the fold on purpose.
     this.#following = true;
     this.#scrollToEnd();
+  }
+
+  /**
+   * One second after the switch, at default priority. **Not a low-priority idle**: that was starved by
+   * the open's own frames and the scroll to the end, and in one probe run it never came before the next
+   * switch, so six re-opens grew 215 MB as if nothing collected. A second is past the open's frames.
+   */
+  #collectDropped(): void {
+    if (this.#collectQueued) return;
+    this.#collectQueued = GLib.timeout_add(GLib.PRIORITY_DEFAULT, COLLECT_AFTER_MS, () => {
+      this.#collectQueued = 0;
+      System.gc();
+      return GLib.SOURCE_REMOVE;
+    });
   }
 
   /**
