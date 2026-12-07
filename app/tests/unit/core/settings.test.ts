@@ -24,7 +24,9 @@ import {
   withAgent,
   withDesktopMode,
   withLastCwd,
+  withNewChatMemory,
   withPermissionMode,
+  withReadAloud,
 } from '../../../src/core/settings.ts';
 
 async function withTempDir(run: (dir: string) => Promise<void> | void): Promise<void> {
@@ -138,6 +140,32 @@ export default async () => {
     });
   });
 
+  await describe('conversation timings', async () => {
+    await it('reads the idle seconds (0 = never) and the end-of-turn ms', async () => {
+      const parsed = parseSettings(
+        '{"version":1,"conversationIdleSeconds":0,"conversationEndOfTurnMs":1500}',
+      );
+      if (!('settings' in parsed)) throw new Error('rejected');
+      expect(parsed.settings.conversationIdleSeconds).toBe(0);
+      expect(parsed.settings.conversationEndOfTurnMs).toBe(1500);
+    });
+
+    await it('rejects a negative or non-numeric value', async () => {
+      expect('problem' in parseSettings('{"version":1,"conversationIdleSeconds":-1}')).toBe(true);
+      expect('problem' in parseSettings('{"version":1,"conversationEndOfTurnMs":"x"}')).toBe(true);
+    });
+  });
+
+  await describe('readAloud', async () => {
+    await it('is remembered as a boolean and nothing else', async () => {
+      const parsed = parseSettings('{"version":1,"readAloud":true}');
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(parsed.settings.readAloud).toBe(true);
+      expect(withReadAloud(parsed.settings, false).readAloud).toBe(false);
+      expect('problem' in parseSettings('{"version":1,"readAloud":"yes"}')).toBe(true);
+    });
+  });
+
   await describe('lastCwd', async () => {
     await it('keeps an absolute folder and writes it back unchanged', async () => {
       const parsed = parseSettings('{"version":1,"lastCwd":"/synthetic/project"}');
@@ -149,6 +177,18 @@ export default async () => {
     await it('rejects a relative or non-string folder', async () => {
       expect('problem' in parseSettings('{"version":1,"lastCwd":"project"}')).toBe(true);
       expect('problem' in parseSettings('{"version":1,"lastCwd":3}')).toBe(true);
+    });
+  });
+
+  await describe('newChat', async () => {
+    await it('keeps the remembered agent and per-agent options, and drops an empty memory', async () => {
+      const parsed = parseSettings(
+        '{"version":1,"newChat":{"agent":{"id":"claude","source":"host"},"byAgent":{"claude":{"model":"m"}}}}',
+      );
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(parsed.settings.newChat?.byAgent?.['claude']?.model).toBe('m');
+      expect('newChat' in withNewChatMemory(parsed.settings, {})).toBe(false);
+      expect('problem' in parseSettings('{"version":1,"newChat":{"grants":[]}}')).toBe(true);
     });
   });
 

@@ -64,8 +64,10 @@ import {
   isAtBottom,
   resolveFollow,
   shouldRetryFollow,
-  toTranscriptItems,
+  createThrottle,
+  TranscriptProjection,
   type AdjustmentSignal,
+  type Throttle,
   type DisclosureItem,
   type TranscriptItem,
 } from '@lotsman/core';
@@ -151,8 +153,29 @@ export class TranscriptView {
    * `setEntries` was given, so there is one source of truth rather than a widget list that has to be
    * diffed against a record it no longer holds.
    */
-  #entries: readonly TranscriptEntry[] = [];
-  #items: readonly TranscriptItem[] = [];
+  #projection = new TranscriptProjection();
+  /** The projection's items; the same array, updated in place by each `push`. */
+  #items: readonly TranscriptItem[] = this.#projection.items;
+  /**
+   * Rows whose item changed and whose widget is not rebuilt yet, by index.
+   *
+   * **Rebuilt on a throttle, not per chunk.** A streamed answer extends its bubble with every chunk, and
+   * a rebuild is a new label whose whole text Pango lays out again. `#redraw` coalesces them to one per
+   * `REDRAW_INTERVAL_MS`; the items (and so `hasToolLine`) are always current, only the widgets lag.
+   */
+  readonly #stale = new Set<number>();
+  /** Whether the next redraw owes a follow to the end — sampled when the chunks arrived. */
+  #followOwed = false;
+  readonly #redraw: Throttle = createThrottle(
+    () => this.#drawStale(),
+    (run, delayMs) => {
+      const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delayMs, () => {
+        run();
+        return GLib.SOURCE_REMOVE;
+      });
+      return () => GLib.source_remove(id);
+    },
+  );
   /** Tool calls whose permission card is open: their row says so rather than "pending". */
   #waiting: ReadonlySet<string> = new Set();
   /** Who the agent bubbles are captioned with; set from the open record, before its entries. */
@@ -420,10 +443,14 @@ export class TranscriptView {
    * open is not a request at all — see `appendEntries`.
    */
   setEntries(entries: readonly TranscriptEntry[]): void {
-    this.#entries = entries;
+    this.#redraw.cancel();
+    this.#stale.clear();
+    this.#followOwed = false;
     for (const row of this.#rows) this.#column.remove(row);
     this.#rows = [];
-    this.#items = toTranscriptItems(entries);
+    this.#projection = new TranscriptProjection();
+    this.#projection.push(entries);
+    this.#items = this.#projection.items;
     for (const item of this.#items) this.#appendRow(item);
     // Opening a session *is* a request to see its newest entry, so it re-arms the follow the resize
     // path reads. Without this, opening a session at a narrow width while `#following` was false from
@@ -436,9 +463,11 @@ export class TranscriptView {
    * Add entries that just arrived, and do not steal the view.
    *
    * **Two cases, and the difference is not cosmetic.** An arriving chunk usually *extends* the last
-   * bubble (that is what `toTranscriptItems`' merging means), so this rebuilds the last row in place;
-   * a `plan` update or a tool call adds rows, and those are appended. Either way the row for a
-   * *finished* message is never touched, so an open disclosure does not collapse under the reader.
+   * bubble (that is what `toTranscriptItems`' merging means), so this rebuilds that row in place — on
+   * the `#redraw` throttle, not per chunk; a `plan` update or a tool call adds rows, and those are
+   * appended at once. Only rows the projection reports as changed are rebuilt: the streaming one, and
+   * the row of a tool call an update moved on. A *finished* message is never touched, so an open
+   * disclosure does not collapse under the reader.
    *
    * **Whether to follow is decided before anything is appended**, because the question is "where was
    * the view a moment ago" and after the append it is unanswerable — the newest row has already moved
@@ -451,20 +480,34 @@ export class TranscriptView {
     // Sampled into the field the resize path reads, so a reader who was following keeps following
     // across a re-wrap and a reader who scrolled up stays where they are. See `#following`.
     this.#following = follow;
-    this.#entries = [...this.#entries, ...entries];
-    const items = toTranscriptItems(this.#entries);
-    const previous = this.#items.length;
-    this.#items = items;
-    if (items.length === previous) {
-      // The chunk merged into the run that was already there — one message, one bubble, more text.
-      this.#replaceLastRow();
+    const previous = this.#rows.length;
+    const changed = this.#projection.push(entries);
+    if (changed.length === 0) return;
+    // A changed row that already exists is redrawn on the throttle: usually the streaming bubble, or the
+    // row of a tool call an update finished. A new row is appended now, so the column's order and
+    // `#rows` always match the items; the projection merges runs, it never splits or reorders them.
+    for (const index of changed) if (index < previous) this.#stale.add(index);
+    const added = this.#items.length > previous;
+    if (added) {
+      // The row before a new one is finished: draw it before the new row lands under it.
+      this.#redraw.flush();
+      this.#drawStale();
+      for (const item of this.#items.slice(previous)) this.#appendRow(item);
       if (follow) this.#scrollToEnd();
       return;
     }
-    // More items than before, which is the only other thing that can happen to an append-only list: the
-    // projection merges runs, it never splits them or reorders them.
-    for (const item of items.slice(previous)) this.#appendRow(item);
-    if (follow) this.#scrollToEnd();
+    if (follow) this.#followOwed = true;
+    this.#redraw.request();
+  }
+
+  /** Rebuild every row whose item changed since the last redraw, then pay an owed follow. */
+  #drawStale(): void {
+    for (const index of this.#stale) this.#replaceRow(index);
+    this.#stale.clear();
+    if (this.#followOwed) {
+      this.#followOwed = false;
+      this.#scrollToEnd();
+    }
   }
 
   /**
@@ -479,6 +522,11 @@ export class TranscriptView {
     return () => {
       if (card.get_parent() === this.#column) this.#column.remove(card);
     };
+  }
+
+  /** Whether a tool line for this call is in the transcript (`CardHost.hasToolLine`). */
+  hasToolLine(toolCallId: string): boolean {
+    return this.#items.some((item) => item.kind === 'tool' && item.call?.toolCallId === toolCallId);
   }
 
   /** The calls a permission card is open for; a call that waits on the person must not read as stuck. */
@@ -500,7 +548,7 @@ export class TranscriptView {
   }
 
   /**
-   * Rebuild the last row from the current items.
+   * Rebuild one row from the current items.
    *
    * **`insert_child_after` rather than remove-and-append**, because the row has to land back at the
    * *same index*: appending would move that line to the bottom of the conversation every time a chunk
@@ -511,14 +559,11 @@ export class TranscriptView {
    * GTK 4 removed `gtk_box_reorder_child`, so there is no "move" call to reach for here; the insertion
    * point is the whole mechanism.
    */
-  #replaceLastRow(): void {
-    this.#replaceRow(this.#rows.length - 1);
-  }
-
   #replaceRow(index: number): void {
     const previous = this.#rows[index];
     const item = this.#items[index];
     if (!previous || !item) return;
+    this.#stale.delete(index);
     const row = buildItem(item, this.#agentName, this.#toolPresenter, this.#book, this.#waiting);
     const sibling = this.#rows[index - 1] ?? null;
     this.#column.insert_child_after(row, sibling);

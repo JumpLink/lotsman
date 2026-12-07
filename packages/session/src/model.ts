@@ -111,6 +111,17 @@ export interface TranscriptEntry {
   tool?: ToolCallRecord;
   /** The host's own payload, for `kind: 'host'`. */
   host?: HostRecord;
+  /**
+   * The title a `session_info_update` carried, beside its `title: …` line. `appendTurns` folds it
+   * into `SessionRecord.agentTitle`, so the record learns the agent's name for the session through
+   * the same write that records the line — no second store call to forget.
+   */
+  agentTitle?: string;
+  /**
+   * `true` on the `user` line of a prompt lotsman sent, which is one whole message: it always starts a
+   * bubble of its own, where streamed `user_message_chunk` fragments join the one before them.
+   */
+  prompt?: true;
 }
 
 /**
@@ -140,7 +151,20 @@ export interface SessionRecord {
   boundTo: string | null;
   createdAt: string;
   updatedAt: string;
+  /** The first line of the first prompt, cut at 72 characters (`titleFromPrompt`). */
   title: string | null;
+  /**
+   * The last title the agent gave the session (`session_info_update`). Absent until one arrives, so a
+   * record older lotsman wrote reads back byte-identical.
+   */
+  agentTitle?: string;
+  /**
+   * The name the person chose. **Wins over every other title** and nothing but a rename changes
+   * it — an agent's later `session_info_update` lands in `agentTitle` and stays out of sight
+   * ([ADR 0019](../../../docs/adr/0019-session-rename-is-local.md)). Absent: never renamed, or
+   * renamed back to the agent's.
+   */
+  userTitle?: string;
   /** How this session is put back in front of an agent. Recorded, then honoured on resume. */
   reattach: 'load' | 'resume' | null;
   turns: TranscriptEntry[];
@@ -185,7 +209,34 @@ export function newSession(input: NewSession): SessionRecord {
 export function appendTurns(record: SessionRecord, entries: TranscriptEntry[]): SessionRecord {
   if (entries.length === 0) return record;
   const at = entries[entries.length - 1]?.at ?? record.updatedAt;
-  return { ...record, turns: [...record.turns, ...entries], updatedAt: at };
+  const next: SessionRecord = { ...record, turns: [...record.turns, ...entries], updatedAt: at };
+  // The last one in the batch wins, as it would have one batch later. `userTitle` is not touched:
+  // that the agent renamed its session is recorded, and the person's name still wins in `labelOf`.
+  for (const entry of entries) {
+    if (typeof entry.agentTitle === 'string' && entry.agentTitle.trim() !== '')
+      next.agentTitle = entry.agentTitle;
+  }
+  return next;
+}
+
+/**
+ * Rename a session: `title` becomes the person's name for it, and an empty one (after trimming)
+ * removes that name, so the agent's title — or the prompt's — is shown again.
+ *
+ * **`updatedAt` is left alone.** The list is ordered by it and grouped by day; a rename is not
+ * something that happened in the conversation, and a row that jumped to "Today" because it was
+ * renamed would be the list lying about when the person last talked to that agent.
+ */
+export function withUserTitle(record: SessionRecord, title: string): SessionRecord {
+  const trimmed = title.trim();
+  const { userTitle: _previous, ...rest } = record;
+  return trimmed === '' ? rest : { ...rest, userTitle: trimmed };
+}
+
+/** What `labelOf` would say if the person had never renamed the session — what a cleared name falls back to. */
+export function defaultLabelOf(record: SessionRecord): string {
+  const { userTitle: _ignored, ...rest } = record;
+  return labelOf(rest);
 }
 
 /**
@@ -209,7 +260,8 @@ export function forPrincipal(records: SessionRecord[], principal: Principal): Se
 }
 
 /**
- * The label a human sees: the title, else the agent's opening answer, else the id.
+ * The label a human sees: the person's own name for the session (`userTitle`), else the agent's
+ * (`agentTitle`), else the prompt's (`title`), else the agent's opening answer, else the id.
  *
  * "Opening answer" means the **whole run of leading agent turns**, not the first one. An agent's
  * reply arrives as `session/update` chunks and a stream boundary lands wherever the model happened
@@ -218,6 +270,8 @@ export function forPrincipal(records: SessionRecord[], principal: Principal): Se
  * sentence rather than a fragment of one.
  */
 export function labelOf(record: SessionRecord): string {
+  if (record.userTitle) return record.userTitle;
+  if (record.agentTitle) return record.agentTitle;
   if (record.title) return record.title;
   const parts: string[] = [];
   for (const turn of record.turns) {

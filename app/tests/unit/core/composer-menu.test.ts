@@ -10,7 +10,10 @@ import {
   NO_MCP_TOGGLES,
   agentModeBadge,
   composerMenu,
+  composerSettings,
   configRowInput,
+  distinctDetail,
+  modeButton,
   type McpTogglesView,
 } from '@lotsman/core';
 import type { SessionConfigOption } from '@lotsman/acp/types';
@@ -106,6 +109,111 @@ export default async () => {
       );
       expect(plain.hasMore).toBe(false);
       expect(plain.detail).toBeNull();
+    });
+  });
+
+  await describe('the row never says the same word twice', async () => {
+    // Claude's real shape: a model named "Default (recommended)", an effort named "Default", and an
+    // own mode `auto` named "Auto" — which is also lotsman's permission mode.
+    const claude = (effort: string, mode: string) =>
+      composerMenu(
+        configRowInput({
+          options: [
+            select('model', 'model', 'default', ['default', 'opus']),
+            select('effort', 'thought_level', effort, ['default', 'high']),
+            {
+              id: 'mode',
+              name: 'Mode',
+              category: 'mode',
+              type: 'select',
+              currentValue: mode,
+              options: [
+                { value: 'default', name: 'Manual' },
+                { value: 'auto', name: 'Auto' },
+                { value: 'plan', name: 'Plan' },
+              ],
+            } as SessionConfigOption,
+          ],
+        }),
+        NO_MCP_TOGGLES,
+      );
+
+    await it('drops the effort while it is the agent default', async () => {
+      expect(claude('default', 'default').detail).toBeNull();
+      expect(claude('high', 'default').detail).toBe('HIGH');
+    });
+
+    await it("drops the agent mode when it is lotsman's word too", async () => {
+      expect(modeButton('auto', claude('default', 'auto').agentMode).detail).toBeNull();
+      expect(modeButton('manual', claude('default', 'auto').agentMode).detail).toBe('Auto');
+      expect(modeButton('auto', claude('default', 'plan').agentMode).detail).toBe('Plan');
+      expect(modeButton('manual', null)).toStrictEqual({
+        label: 'Manual',
+        detail: null,
+        tooltip: 'Permissions: Manual',
+      });
+    });
+
+    await it('compares without case or edge spaces, and treats empty as nothing', async () => {
+      expect(distinctDetail('Auto', ' auto ')).toBeNull();
+      expect(distinctDetail('Auto', '')).toBeNull();
+      expect(distinctDetail('Auto', null)).toBeNull();
+      expect(distinctDetail('Opus', 'High')).toBe('High');
+    });
+  });
+
+  await describe("composerSettings — the narrow window's one button", async () => {
+    await it('lists model, effort, permissions and more, each with its current value', async () => {
+      const menu = composerMenu(
+        configRowInput({
+          options: [
+            select('m', 'model', 'a', ['a', 'b']),
+            select('e', 'thought_level', 'high', ['low', 'high']),
+            select('mode', 'mode', 'plan', ['default', 'plan']),
+          ],
+        }),
+        lotsman,
+      );
+      const settings = composerSettings(menu, 'auto');
+      expect(settings.visible).toBe(true);
+      expect(settings.label).toBe('Session settings');
+      expect(settings.rows).toStrictEqual([
+        { page: 'model', title: 'm', value: 'A' },
+        { page: 'effort', title: 'Effort', value: 'HIGH' },
+        { page: 'mode', title: 'Permissions', value: 'Auto · PLAN' },
+        { page: 'more', title: 'More options', value: null },
+      ]);
+    });
+
+    await it('shows the effort even at its default, where the row has room to name it', async () => {
+      const menu = composerMenu(
+        configRowInput({
+          options: [select('m', 'model', 'a', ['a']), select('e', 'thought_level', 'default', ['default'])],
+        }),
+        NO_MCP_TOGGLES,
+      );
+      expect(composerSettings(menu, null).rows).toStrictEqual([
+        { page: 'model', title: 'm', value: 'A' },
+        { page: 'effort', title: 'Effort', value: 'DEFAULT' },
+      ]);
+    });
+
+    await it('names "more" plainly for an agent without a model', async () => {
+      const menu = composerMenu(
+        configRowInput({ options: [select('a', undefined, 'x', ['x'])] }),
+        NO_MCP_TOGGLES,
+      );
+      expect(composerSettings(menu, 'manual').rows).toStrictEqual([
+        { page: 'mode', title: 'Permissions', value: 'Manual' },
+        { page: 'more', title: 'Options', value: null },
+      ]);
+    });
+
+    await it('is hidden when there is nothing to set', async () => {
+      const settings = composerSettings(NO_COMPOSER_MENU, null);
+      expect(settings.visible).toBe(false);
+      expect(settings.rows).toStrictEqual([]);
+      expect(composerSettings(NO_COMPOSER_MENU, 'manual').visible).toBe(true);
     });
   });
 };

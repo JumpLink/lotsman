@@ -22,6 +22,8 @@
 
 import { _ } from '../../i18n.ts';
 import Adw from '@girs/adw-1';
+import Gdk from '@girs/gdk-4.0';
+import Gio from '@girs/gio-2.0';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
@@ -30,6 +32,7 @@ import { basename } from 'node:path';
 import { labelOf, type SessionRecord } from '@lotsman/session';
 
 import { groupTitles, groupByDate, groupOf, timeLabelOf } from '../../core/session-groups.ts';
+import type { RowActivity } from './chat-pool.ts';
 import { CSS } from './css.ts';
 import type { PrielKit, PrielRefreshView } from './priel.ts';
 
@@ -40,12 +43,22 @@ export interface SessionListOptions {
   readonly priel?: PrielKit;
   /** The pull to refresh asked for a re-read. The host calls `endRefresh` when it is done. */
   readonly onRefresh?: () => void;
+  /**
+   * "Rename…" in a row's menu (right-click, or a long press on a touch screen). Absent: the rows
+   * have no menu at all, rather than a menu whose one entry does nothing.
+   */
+  readonly onRename?: (record: SessionRecord) => void;
 }
 
 type ListState = 'list' | 'empty' | 'error';
 
 /** Read after the row's name, which is where "the one you are looking at" belongs. See `#mark`. */
 const openSessionDesc = () => _('The session you are looking at.');
+/** Read with the row, so the mark is never colour or motion alone (ADR 0015). */
+const activityLabel = (activity: RowActivity): string =>
+  activity === 'running' ? _('Running') : _('Waiting for you');
+/** The row menu's entry; the window's header menu says the same through `window.blp`. */
+const renameLabel = () => _('Rename…');
 
 export class SessionList {
   /** Pack this. The list, the empty state and the error state are its three children. */
@@ -62,6 +75,20 @@ export class SessionList {
   /** The row carrying the mark, so `select` can take the old one off. Not a lookup by id. */
   #marked: Gtk.ListBoxRow | null = null;
   #refresh: PrielRefreshView | null = null;
+  /** Each row's running / waiting slot, in row order. Rebuilt with the rows. */
+  #slots: Gtk.Stack[] = [];
+  /**
+   * The rows themselves, so a rebuild can remove exactly these and nothing else.
+   *
+   * **Not `#list.remove_all()`.** The row menu's one `Gtk.PopoverMenu` is parented to `#list`
+   * itself (`#installRowMenu`), so it is a widget-tree child of the list without being a row —
+   * `remove_all()` walks every child, including it, and GTK has no graceful way to tell it "not a
+   * row": measured, it logs "Tried to remove non-child" and never advances past it, spinning the
+   * main thread. Removing only the rows this file actually appended leaves the popover alone.
+   */
+  #rows: Gtk.ListBoxRow[] = [];
+  /** Which conversations run or wait, by id; kept across a rebuild of the rows. */
+  #activity: ReadonlyMap<string, RowActivity> = new Map();
 
   constructor(options: SessionListOptions) {
     // `NONE`, and not `SINGLE`. Measured on GTK 4.22.5: in `SINGLE` mode activating a row selects it
@@ -84,6 +111,8 @@ export class SessionList {
       this.select(record.id);
       options.onOpen(record);
     });
+
+    if (options.onRename) this.#installRowMenu(options.onRename);
 
     this.#error = new Adw.StatusPage({
       iconName: 'dialog-warning-symbolic',
@@ -135,6 +164,61 @@ export class SessionList {
   }
 
   /**
+   * The row menu: one `Gtk.PopoverMenu` for the whole list, pointed at the row that was pressed.
+   *
+   * **One popover parented to the list, not one per row**, because the rows are rebuilt on every
+   * `setSessions` and a popover parented to a row would have to be unparented before its row is
+   * dropped — the GTK warning that skipping that step costs is printed at exit, long after the
+   * cause. The menu's one action lives in a `row` group on the list itself, with the session id as
+   * its target, so the menu stays this file's and the window only hears `onRename`.
+   *
+   * Right-click for a pointer, a long press for a finger (the phone has no right button), both
+   * on the list rather than per row so a rebuilt row needs nothing re-attached.
+   */
+  #installRowMenu(onRename: (record: SessionRecord) => void): void {
+    const group = new Gio.SimpleActionGroup();
+    const rename = new Gio.SimpleAction({ name: 'rename', parameterType: new GLib.VariantType('s') });
+    rename.connect('activate', (_action, parameter) => {
+      const id = parameter?.unpack() as string | undefined;
+      const record = this.#records.find((candidate) => candidate.id === id);
+      if (record) onRename(record);
+    });
+    group.add_action(rename);
+    this.#list.insert_action_group('row', group);
+
+    const popover = new Gtk.PopoverMenu({ hasArrow: true });
+    popover.set_parent(this.#list);
+    const popup = (x: number, y: number): boolean => {
+      const row = this.#list.get_row_at_y(y);
+      const record = row ? this.#records[row.get_index()] : undefined;
+      if (!record) return false;
+      const menu = new Gio.Menu();
+      const item = Gio.MenuItem.new(renameLabel(), null);
+      item.set_action_and_target_value('row.rename', GLib.Variant.new_string(record.id));
+      menu.append_item(item);
+      popover.menuModel = menu;
+      popover.set_pointing_to(new Gdk.Rectangle({ x: Math.round(x), y: Math.round(y), width: 1, height: 1 }));
+      popover.popup();
+      return true;
+    };
+
+    const click = new Gtk.GestureClick({ button: Gdk.BUTTON_SECONDARY });
+    click.connect('pressed', (gesture, _n, x, y) => {
+      if (popup(x, y)) gesture.set_state(Gtk.EventSequenceState.CLAIMED);
+    });
+    this.#list.add_controller(click);
+
+    // `touchOnly`: a mouse already has the right button, and a long press with it would fight the
+    // drag-to-scroll and the click that opens the row.
+    const press = new Gtk.GestureLongPress({ touchOnly: true });
+    press.connect('pressed', (gesture, x, y) => {
+      // Claimed, so the release that ends the press does not also activate the row underneath.
+      if (popup(x, y)) gesture.set_state(Gtk.EventSequenceState.CLAIMED);
+    });
+    this.#list.add_controller(press);
+  }
+
+  /**
    * Replace the whole list.
    *
    * Rebuilt rather than diffed: the record count is a person's own history, not a feed, and a
@@ -143,16 +227,23 @@ export class SessionList {
   setSessions(records: readonly SessionRecord[], now: Date = new Date()): void {
     this.#now = now;
     // **Rows first, then `#records`** — and that order is load-bearing.
-    // GTK calls the header func for rows it is removing as well: measured, `remove_all` over a
-    // three-row list calls it three times, each time for the row left at index 0. The func reads
+    // GTK calls the header func for rows it is removing as well: measured, removing a three-row
+    // list this way calls it three times, each time for the row left at index 0. The func reads
     // `#records[row.get_index()]`, so with the new array already in place it would read record *n*
     // of the new list for row *n* of the old one — a wrong group header on a row already on its way
     // out. Emptying the list first means every one of those calls sees the array the rows were built
     // from.
-    this.#list.remove_all();
+    for (const row of this.#rows) this.#list.remove(row);
+    this.#rows = [];
     this.#marked = null;
     this.#records = groupByDate(records, now).flatMap((group) => [...group.records]);
-    for (const record of this.#records) this.#list.append(buildRow(record, now));
+    this.#slots = [];
+    for (const record of this.#records) {
+      const { row, slot } = buildRow(record, now);
+      this.#rows.push(row);
+      this.#slots.push(slot);
+      this.#list.append(row);
+    }
     // The header func again, over every row: `append` evaluates only the row it inserted (measured
     // — appending a fifth row calls it for index 4 alone), so this is what makes each header a
     // function of the finished list rather than of the order the rows arrived in. One call, where
@@ -163,7 +254,47 @@ export class SessionList {
     const open = this.#rowOf(this.#openId);
     this.#openId = open ? this.#openId : null;
     this.#mark(open);
+    this.#records.forEach((_record, index) => this.#applyActivity(index));
     this.#show(this.#records.length === 0 ? 'empty' : 'list');
+  }
+
+  /**
+   * Which conversations have a turn running or wait for the person. Replaces the whole set: the
+   * window computes it from every live chat on each change, so a row absent here is idle.
+   */
+  setActivity(activity: ReadonlyMap<string, RowActivity>): void {
+    const before = this.#activity;
+    this.#activity = new Map(activity);
+    this.#records.forEach((record, index) => {
+      if (before.get(record.id) !== activity.get(record.id)) this.#applyActivity(index);
+    });
+  }
+
+  /** Draw one row's slot and say it to a screen reader. */
+  #applyActivity(index: number): void {
+    const record = this.#records[index];
+    const slot = this.#slots[index];
+    if (!record || !slot) return;
+    const activity = this.#activity.get(record.id) ?? null;
+    slot.visibleChildName = activity ?? 'none';
+    const spinner = slot.get_child_by_name('running');
+    // A spinner left spinning on a hidden page still costs frames on the phone.
+    if (spinner instanceof Gtk.Spinner) spinner.spinning = activity === 'running';
+    slot.visible = activity !== null;
+    slot.tooltipText = activity === null ? null : activityLabel(activity);
+    const row = this.#list.get_row_at_index(index);
+    if (row) this.#describe(row);
+  }
+
+  /** The row's accessible description: the open mark and the activity, whichever apply. */
+  #describe(row: Gtk.ListBoxRow): void {
+    const record = this.#records[row.get_index()];
+    const activity = record ? (this.#activity.get(record.id) ?? null) : null;
+    const parts = [
+      ...(row === this.#marked ? [openSessionDesc()] : []),
+      ...(activity === null ? [] : [activityLabel(activity)]),
+    ];
+    row.update_property([Gtk.AccessibleProperty.DESCRIPTION], [parts.join(' ')]);
   }
 
   /** The file exists but could not be read or parsed. Its message is shown as it is. */
@@ -215,14 +346,15 @@ export class SessionList {
    * that class of defect upstream rather than working around it silently — this comment is that note.
    */
   #mark(row: Gtk.ListBoxRow | null): void {
-    if (this.#marked) {
-      this.#marked.remove_css_class(CSS.openRow);
-      this.#marked.update_property([Gtk.AccessibleProperty.DESCRIPTION], ['']);
-    }
+    const previous = this.#marked;
     this.#marked = row;
+    if (previous) {
+      previous.remove_css_class(CSS.openRow);
+      this.#describe(previous);
+    }
     if (!row) return;
     row.add_css_class(CSS.openRow);
-    row.update_property([Gtk.AccessibleProperty.DESCRIPTION], [openSessionDesc()]);
+    this.#describe(row);
   }
 
   #rowOf(id: string | null): Gtk.ListBoxRow | null {
@@ -273,14 +405,24 @@ export class SessionList {
  * the label here is the agent's own words — an answer containing `<` or `&` would render as nothing,
  * or as something else. A plain label has no markup unless asked for.
  */
-function buildRow(record: SessionRecord, now: Date): Gtk.ListBoxRow {
+function buildRow(record: SessionRecord, now: Date): { row: Gtk.ListBoxRow; slot: Gtk.Stack } {
   const title = new Gtk.Label({
     label: labelOf(record),
     xalign: 0,
+    hexpand: true,
     // Ellipsized, not wrapped — see `.lotsman-session-title`.
     ellipsize: Pango.EllipsizeMode.END,
     cssClasses: [CSS.sessionTitle],
   });
+  // The activity mark at the end of the title line: a spinner while a turn runs, the accent
+  // question icon while it waits for the person. Hidden while idle, so an idle row is unchanged.
+  const slot = new Gtk.Stack({ visible: false, valign: Gtk.Align.CENTER });
+  slot.add_named(new Gtk.Box(), 'none');
+  slot.add_named(new Gtk.Spinner({ widthRequest: 16, heightRequest: 16 }), 'running');
+  slot.add_named(new Gtk.Image({ iconName: 'dialog-question-symbolic', cssClasses: ['accent'] }), 'waiting');
+  const head = new Gtk.Box({ spacing: 6 });
+  head.append(title);
+  head.append(slot);
   const where = new Gtk.Label({
     // Only the parts that are there: a record with no usable `cwd` reads "opencode", not
     // "opencode · " — a dangling separator is the only thing on screen, which is the worst of both.
@@ -304,13 +446,13 @@ function buildRow(record: SessionRecord, now: Date): Gtk.ListBoxRow {
     marginTop: 6,
     marginBottom: 6,
   });
-  box.append(title);
+  box.append(head);
   box.append(meta);
 
   const row = new Gtk.ListBoxRow({ child: box });
   // The accessible name is the label, not "label, agent, dir, time" read as one run-on sentence.
   row.update_property([Gtk.AccessibleProperty.LABEL], [labelOf(record)]);
-  return row;
+  return { row, slot };
 }
 
 /**

@@ -82,11 +82,14 @@ Incidents and full wording: [docs/guardrails.md](docs/guardrails.md).
    `SUGGESTED`; there is **no timeout**. `lotsman listen` narrows this further
    ([ADR 0002](docs/adr/0002-assistant-in-continuous-operation.md),
    [ADR 0003](docs/adr/0003-serve-tasks-questions-channel.md)): it strips `*_always`, mints a
-   single-use token for a yes, and never stores a grant.
+   single-use token for a yes, and never stores a grant. A subagent's request, or one from a session
+   the chat cannot place, is asked in the chat, labelled; Auto and stored grants never answer it
+   ([ADR 0016](docs/adr/0016-agent-tasks-and-air-extensions.md)).
 3. **`fs/read_text_file` and `fs/write_text_file` are answered `false`** in the capability
    announcement and refused if asked anyway. File access is a decision, not a default.
 4. **`_meta` is passed through, never parsed.** Unknown `_meta` and unknown capability keys must
-   never be errors ([measured handshake](refs/acp/SOURCE.md#what-one-real-agent-answers)).
+   never be errors ([measured handshake](refs/acp/SOURCE.md#what-one-real-agent-answers)). One
+   exception, display only: `_claude/rateLimit` for the usage line ([ADR 0017](docs/adr/0017-usage-indicator.md)).
 
 Plus: **no central capability registry**, and **MCP is passed through, not known** (`newSession`
 forwards `mcpServers` as opaque objects and only reads `type`).

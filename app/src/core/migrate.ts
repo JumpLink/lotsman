@@ -25,6 +25,7 @@ import { dirname, join } from 'node:path';
 
 import { envKnob, type LotsmanPaths } from '@lotsman/core';
 
+import { buildProfile, dirNameFor, type BuildProfile } from './build-profile.ts';
 import { lotsmanPaths, xdgConfigHome, xdgDataHome } from './paths.ts';
 
 /** The directory kurier used, under the same XDG home as the lotsman one. */
@@ -72,15 +73,20 @@ export interface MigratedPaths {
  * and the window call this instead of `lotsmanPaths()` so that a first run after the rename finds the
  * conversations that are already on the disk.
  */
-export function migratedPaths(env: NodeJS.ProcessEnv = process.env): MigratedPaths {
-  const paths = lotsmanPaths(env);
+export function migratedPaths(
+  env: NodeJS.ProcessEnv = process.env,
+  profile: BuildProfile = buildProfile,
+): MigratedPaths {
+  const paths = lotsmanPaths(env, dirNameFor(profile));
   const pinned = Boolean(
     envKnob(env, 'DATA_DIR') ||
     envKnob(env, 'SESSIONS_FILE') ||
     envKnob(env, 'SETTINGS_FILE') ||
     envKnob(env, 'NOTICES_FILE'),
   );
-  if (pinned) return { paths, notes: [] };
+  // The kurier directories are the DEFAULT app's history; a development build is a second app with its
+  // own data and must never move them.
+  if (pinned || profile === 'development') return { paths, notes: [] };
 
   const data = adoptLegacyDir(paths.dataDir, join(xdgDataHome(env), LEGACY_DIR_NAME));
   const config = adoptLegacyDir(paths.configDir, join(xdgConfigHome(env), LEGACY_DIR_NAME));

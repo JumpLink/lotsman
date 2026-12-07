@@ -148,6 +148,17 @@ export const WIDGET_CSS = `
   font-size: 0.9em;
   opacity: 0.8;
 }
+.lotsman-mic-pressed {
+  background: alpha(@accent_color, 0.2);
+  animation: lotsman-mic-fill 350ms linear forwards;
+}
+@keyframes lotsman-mic-fill {
+  from { box-shadow: inset 0 0 0 0 @error_color; }
+  to { box-shadow: inset 0 0 0 3px @error_color; }
+}
+.lotsman-mic-conversation { color: @accent_color; background: alpha(@accent_color, 0.15); opacity: 1; }
+.lotsman-mic-speaking, .lotsman-mic-busy { opacity: 1; background: alpha(currentColor, 0.1); }
+.lotsman-conversation-view { padding: 6px 12px; }
 .lotsman-icon-button {
   padding: 4px 8px;
   min-height: 0;
@@ -249,6 +260,12 @@ export const WIDGET_CSS = `
 .lotsman-tool-status {
   padding: 2px 10px;
 }
+
+/* A usage bar at a refused limit (usage-indicator.ts). Adwaita styles the \`low\` and \`high\` offsets
+   (warning, accent) and has no error one, so this names it with the theme's own colour. */
+levelbar block.lotsman-error {
+  background-color: @error_bg_color;
+}
 `.trim();
 
 /** Class names the widget's files use, exported so a typo is a compile error rather than plain text. */
@@ -265,6 +282,11 @@ export const CSS = {
   thought: 'lotsman-thought',
   menuButton: 'lotsman-menu-button',
   iconButton: 'lotsman-icon-button',
+  micPressed: 'lotsman-mic-pressed',
+  micConversation: 'lotsman-mic-conversation',
+  micSpeaking: 'lotsman-mic-speaking',
+  micBusy: 'lotsman-mic-busy',
+  conversationView: 'lotsman-conversation-view',
   menuDetail: 'lotsman-menu-detail',
   pill: 'lotsman-pill',
   toolCard: 'lotsman-tool-card',

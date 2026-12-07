@@ -276,6 +276,17 @@ export default async () => {
       expect(ownMcpServer({ argv: ['node'], execPath: 'node', exists: present })).toBe(null);
     });
 
+    await it('finds the CLI beside the development GUI bundle', async () => {
+      const cli = '/x/dist/lotsman.gjs.mjs';
+      expect(
+        ownMcpServer({
+          argv: ['gjs', '/x/dist/lotsman-app-dev.gjs.mjs'],
+          execPath: '/usr/bin/gjs',
+          exists: (path) => path === cli,
+        })?.args,
+      ).toStrictEqual(['-m', cli, 'mcp']);
+    });
+
     await it('is merged with the configured servers, and theirs wins on a clash', async () => {
       const own = { name: 'lotsman', command: 'a', args: ['mcp'], env: [] };
       const theirs = { name: 'curlew', command: 'c', args: [], env: [] };
