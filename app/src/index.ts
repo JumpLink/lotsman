@@ -37,6 +37,7 @@ import {
   sessionsCommand,
   startCommand,
 } from './frontends/cli/index.ts';
+import { builtVersion } from './core/build-profile.ts';
 import { gjsMainLoop, runMain } from './core/main.ts';
 import { migratedPaths } from './core/migrate.ts';
 import { listenPaths } from './core/paths.ts';
@@ -75,6 +76,9 @@ const parseArgs = () =>
     .demandCommand(1, 'Please provide a command — `lotsman --help` lists them all.')
     .strictCommands()
     .scriptName('lotsman')
+    // yargs otherwise reads `version` from a package.json found by walking up from the bundle; an
+    // installed package has none there, so `--version` printed "unknown". The CLI bakes the version in.
+    .version(builtVersion ?? 'unknown')
     .locale('en')
     .help()
     .fail(false)
