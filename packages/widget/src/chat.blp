@@ -59,13 +59,18 @@ template $LotsmanChat: Adw.Bin {
 
       StackPage {
         name: "new";
-        // The first-run page: no session exists yet and the composer below is live. It says what
-        // happens on Send rather than pointing at a control, because the control is right there.
+        // The new chat: no session exists yet and the composer below is live. Under the title, the
+        // settings card (`new-chat-card.ts`, ADR 0021 stage 1): agent, model, effort, permissions and
+        // folder, set before the first message. `Adw.StatusPage` scrolls, so the card fits a phone
+        // with the keyboard up.
         child: Adw.StatusPage {
           icon-name: "mail-send-receive-symbolic";
           title: _("New chat");
           description: _("Write a message below. The agent starts when you send it.");
           vexpand: true;
+
+          child: Adw.Bin newChatCardHost {};
+
           styles [
             "compact",
             "lotsman-calm",
@@ -112,7 +117,9 @@ template $LotsmanChat: Adw.Bin {
       }
     };
 
-    // **The bar is a vertical box of [composer, cwd line].** The config row used to be a third
+    // **The bar is a vertical box of [warning, usage, composer].** The folder line and the agent
+    // drop-down that used to sit under the composer moved to the new chat's settings card.
+    // Earlier still, the config row was a third
     // `Adw.Bin` at the top of this box, because `Adw.ToolbarView` has exactly one bottom bar and the
     // composer owns it — but stacking it here gave the bottom of the pane two surfaces that read as
     // two panes. It is now inside the composer's card (`composer.ts`, `ComposerOptions.config`),
@@ -190,80 +197,6 @@ template $LotsmanChat: Adw.Bin {
       }
 
       Adw.Bin composerHost {}
-
-      // Where a new chat will run — one dim line, only while a new chat is waiting. `use-markup:
-      // false` is in the template so it holds before the first label is assigned: the path is the
-      // person's directory name, and Pango would parse a `&` in it. The clamp is the composer's own
-      // (`CONTENT_MAX_WIDTH_PX`, 720 — a template cannot import it), so the line sits under the
-      // frame's left edge instead of under the pane's.
-      Adw.Clamp {
-        maximum-size: 720;
-        tightening-threshold: 720;
-
-        Gtk.Box {
-          orientation: vertical;
-
-          // The folder row: the path (shortened, middle-ellipsized so it fits 360 px) and the button
-          // that opens the folder chooser. Both are hidden together, only while a new chat waits.
-          Gtk.Box {
-            spacing: 4;
-
-            Gtk.Label cwdCaption {
-              visible: false;
-              hexpand: true;
-              use-markup: false;
-              xalign: 0;
-              ellipsize: middle;
-              margin-start: 16;
-              margin-top: 4;
-              margin-bottom: 4;
-
-              styles [
-                "dim-label",
-                "caption",
-              ]
-            }
-
-            Gtk.Button folderButton {
-              visible: false;
-              icon-name: "folder-open-symbolic";
-              tooltip-text: _("Choose folder");
-              valign: center;
-              margin-end: 8;
-
-              accessibility {
-                label: _("Choose the working folder for this chat");
-              }
-
-              styles [
-                "flat",
-                "circular",
-              ]
-            }
-          }
-
-          // Which agent a new chat starts on. Hidden unless there is more than one to choose from;
-          // the drop-down itself is built in `chat.ts`, from the host's list. One short row, so it
-          // fits the 360 px floor next to its label.
-          Gtk.Box agentRow {
-            visible: false;
-            spacing: 8;
-            margin-start: 16;
-            margin-end: 16;
-            margin-bottom: 12;
-
-            Gtk.Label {
-              label: _("Agent");
-              use-markup: false;
-
-              styles [
-                "dim-label",
-                "caption",
-              ]
-            }
-          }
-        }
-      }
     }
   };
 }

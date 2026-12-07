@@ -30,10 +30,12 @@ import {
   REQUEST_DEFAULTS,
   MIN_CONTEXT_LIMIT,
   parseContextLimit,
+  parseNewSessionMemory,
   parsePermissionMode,
   type AgentChoice,
   type ChannelName,
   type MessengerSettings,
+  type NewSessionMemory,
   type PermissionMode,
   type RequestEnvVariable,
   type RequestMcpServer,
@@ -85,6 +87,11 @@ export interface Settings {
    * whenever an agent process starts. Absent, or an agent not named: the agent's default.
    */
   readonly contextLimits?: Readonly<Record<string, number>>;
+  /**
+   * What New chat starts on (ADR 0021 stage 1): the agent used last and, per agent, the model and
+   * effort picked. A preference like `lastCwd`, never a grant. Absent: the default agent, its defaults.
+   */
+  readonly newChat?: NewSessionMemory;
 }
 
 export const SETTINGS_VERSION = 1;
@@ -147,7 +154,8 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'readAloud' &&
       key !== 'conversationIdleSeconds' &&
       key !== 'conversationEndOfTurnMs' &&
-      key !== 'contextLimits'
+      key !== 'contextLimits' &&
+      key !== 'newChat'
     )
       return { problem: unknownField('', key), kind };
   }
@@ -179,6 +187,8 @@ export function parseSettings(raw: string): ParsedSettings {
     return { problem: '"conversationEndOfTurnMs" must be a number of milliseconds', kind };
   const contextLimits = parseContextLimits(value['contextLimits']);
   if (typeof contextLimits === 'string') return { problem: contextLimits, kind };
+  const newChat = parseNewSessionMemory(value['newChat']);
+  if (typeof newChat === 'string') return { problem: newChat, kind };
   const rawMode = value['permissionMode'];
   const permissionMode = parsePermissionMode(rawMode);
   if (rawMode !== undefined && permissionMode === null)
@@ -195,6 +205,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(idle !== undefined ? { conversationIdleSeconds: idle } : {}),
       ...(endOfTurn !== undefined ? { conversationEndOfTurnMs: endOfTurn } : {}),
       ...(contextLimits ? { contextLimits } : {}),
+      ...(newChat.agent || newChat.byAgent ? { newChat } : {}),
     },
   });
   const agent = value['agent'];
@@ -472,6 +483,11 @@ export function withContextLimitSetting(
 /** The context limit saved for an agent, `null` for its default. */
 export function contextLimitSetting(settings: Settings, agentId: string): number | null {
   return settings.contextLimits?.[agentId] ?? null;
+}
+
+export function withNewChatMemory(settings: Settings, newChat: NewSessionMemory): Settings {
+  const { newChat: _old, ...rest } = settings;
+  return newChat.agent || newChat.byAgent ? { ...rest, newChat } : rest;
 }
 
 export function withLastCwd(settings: Settings, lastCwd: string): Settings {

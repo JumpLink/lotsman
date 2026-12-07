@@ -22,8 +22,13 @@ export interface NewChatAgent {
 /** Short names for the picker; an unknown launcher id is shown as it is. */
 const SHORT_NAMES: Readonly<Record<string, string>> = { opencode: 'OpenCode', claude: 'Claude Code' };
 
+/** The short name of a launcher, for a row or a spoken summary. */
+export function agentLabel(id: string): string {
+  return SHORT_NAMES[id] ?? id;
+}
+
 export function newChatAgents(context: ResolveContext, setting: AgentChoice | null): NewChatAgent[] {
-  const label = (id: string) => SHORT_NAMES[id] ?? id;
+  const label = agentLabel;
   const list: NewChatAgent[] = [];
   const first = resolveDefault(context, setting);
   if (first) list.push({ id: first.command.id, source: first.source, label: label(first.command.id) });

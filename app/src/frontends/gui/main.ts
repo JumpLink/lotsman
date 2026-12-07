@@ -54,6 +54,7 @@ import {
   resolveDefaultWithNote,
   resolveRecorded,
   type NewChatAgent,
+  type NewSessionMemory,
   type PermissionMode,
 } from '@lotsman/core';
 import { answerArg } from '../../core/answer-dialog.ts';
@@ -69,6 +70,7 @@ import {
   withContextLimitSetting,
   withDesktopMode,
   withLastCwd,
+  withNewChatMemory,
   withPermissionMode,
   withReadAloud,
   withMessenger,
@@ -189,6 +191,8 @@ const facts = gatherCwdFacts(process.env);
 const cwd = resolveCwd({ ...process.env, ...(hooks.cwd ? { LOTSMAN_CWD: hooks.cwd } : {}) }, facts);
 /** The folder the last new chat ran in (settings), if it is still there and no hook or `LOTSMAN_CWD` pins one. */
 const savedCwd = readSettings(paths.settingsFile).settings.lastCwd;
+/** What New chat remembered (ADR 0021 stage 1): the agent used last, per agent its model and effort. */
+const savedNewChat = readSettings(paths.settingsFile).settings.newChat;
 const rememberedCwd =
   !hooks.cwd && !process.env['LOTSMAN_CWD'] && savedCwd && facts.exists(savedCwd) ? savedCwd : null;
 
@@ -293,6 +297,19 @@ const status = await runAdwaitaApp({
         }
       },
       newChat: cwd ? { cwd: rememberedCwd ?? cwd, home: facts.home } : null,
+      ...(savedNewChat ? { newSessionMemory: savedNewChat } : {}),
+      onNewSessionMemory: (memory: NewSessionMemory) => {
+        try {
+          saveSettings(
+            paths.settingsFile,
+            withNewChatMemory(readSettings(paths.settingsFile).settings, memory),
+          );
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember the new chat's settings — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
       onFolderUsed: (used: string) => {
         try {
           saveSettings(paths.settingsFile, withLastCwd(readSettings(paths.settingsFile).settings, used));

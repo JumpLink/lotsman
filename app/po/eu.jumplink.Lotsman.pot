@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-07 16:37+0100\n"
+"POT-Creation-Date: 2026-12-07 17:50+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1013,7 +1013,7 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:255
+#: app/src/frontends/gui/main.ts:259
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1255,23 +1255,23 @@ msgstr ""
 msgid "Rename…"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:103
+#: app/src/frontends/gui/session-list.ts:113
 msgid "Could not read the sessions"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:115
+#: app/src/frontends/gui/session-list.ts:125
 msgid "No sessions yet"
 msgstr ""
 
-#: app/src/frontends/gui/speech-engine.ts:82
+#: app/src/frontends/gui/speech-engine.ts:83
 msgid "The download failed or its checksum did not match."
 msgstr ""
 
-#: app/src/frontends/gui/speech-engine.ts:101
+#: app/src/frontends/gui/speech-engine.ts:102
 msgid "The speech engine is not installed."
 msgstr ""
 
-#: app/src/frontends/gui/speech-engine.ts:113
+#: app/src/frontends/gui/speech-engine.ts:114
 msgid "No voice is installed on this computer."
 msgstr ""
 
@@ -1294,10 +1294,10 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:368
+#: app/src/frontends/gui/window.ts:376
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:369
+#: app/src/frontends/gui/window.ts:377
 msgid "Open"
 msgstr ""
