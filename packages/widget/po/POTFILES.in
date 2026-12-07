@@ -40,6 +40,7 @@ packages/core/src/free-models.ts
 packages/core/src/hands-free.ts
 packages/core/src/hands-free-view.ts
 packages/core/src/hold-gesture.ts
+packages/core/src/hosted-speech.ts
 packages/core/src/host-tools.ts
 packages/core/src/i18n.ts
 packages/core/src/index.ts

@@ -75,6 +75,8 @@ import {
   withPermissionMode,
   withReadAloud,
   withMessenger,
+  speechSetting,
+  withSpeech,
   activeChannels,
   messengerSettings,
 } from '../../core/settings.ts';
@@ -87,7 +89,8 @@ import { dictationFromHook } from './dictation-hook.ts';
 import { installHoldActions, installListenAction } from './hold-actions.ts';
 import { realDictation } from './dictation-engine.ts';
 import { appSpeechFromHook } from './speech-hook.ts';
-import { realSpeech } from './speech-engine.ts';
+import { realSpeech, withHostedSpeech } from './speech-engine.ts';
+import { cachedKeyring } from './speech-keyring.ts';
 import { loadPriel } from './priel.ts';
 import { MainWindow } from './window.ts';
 import { mcpServersFor } from '../../core/own-mcp.ts';
@@ -220,7 +223,20 @@ const modelPolicy = modelPolicyFromHook(hooks.modelPolicy ?? []);
  * Conversation toggle appears. `LOTSMAN_APP_SPEECH` stands in for one for the same reason
  * `LOTSMAN_APP_MODEL_POLICY` stands in for a policy, and what it builds is silent: `speech-hook.ts`.
  */
-const speech = appSpeechFromHook(hooks.speech ?? false, hooks.speechVoice) ?? (await realSpeech());
+/**
+ * The speech provider (ADR 0022): the local voice unless Preferences names a server. Kept in a variable
+ * and read per sentence, so a change applies to the next sentence; the key stays in the keyring. A
+ * dev hook's silent engine is never wrapped: a test run must not reach a server.
+ */
+let speechProvider = speechSetting(readSettings(paths.settingsFile).settings);
+const speechKeys = cachedKeyring();
+const hookSpeech = appSpeechFromHook(hooks.speech ?? false, hooks.speechVoice);
+const speech =
+  hookSpeech ??
+  withHostedSpeech(await realSpeech(), {
+    settings: () => speechProvider,
+    key: (settings) => speechKeys.lookup(settings.provider),
+  });
 /**
  * Push to talk: the real engine (`dictation-engine.ts`: gjsify recognition plus microphone); where the
  * sherpa backend or model is missing the button is offered disabled with the reason in its tooltip.
@@ -445,6 +461,16 @@ const status = await runAdwaitaApp({
             paths.settingsFile,
             withContextLimitSetting(readSettings(paths.settingsFile).settings, agentId, tokens),
           ),
+        loadSpeech: () => speechSetting(readSettings(paths.settingsFile).settings),
+        saveSpeech: (next) => {
+          const result = saveSettings(
+            paths.settingsFile,
+            withSpeech(readSettings(paths.settingsFile).settings, next),
+          );
+          speechProvider = next;
+          return result;
+        },
+        speechKeys,
       },
       // Read whenever an agent process starts, so a saved change reaches the next start (ADR 0020).
       contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
