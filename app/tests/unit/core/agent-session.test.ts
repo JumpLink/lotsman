@@ -11,6 +11,7 @@ import type { AgentSource, SessionRecord, TranscriptEntry } from '@lotsman/sessi
 
 import {
   AgentSession,
+  LimitMemory,
   CommandMemory,
   OPENCODE_COMMAND,
   composerView,
@@ -19,6 +20,7 @@ import {
   type AgentCommand,
   type AgentSnapshot,
   type AgentTasksView,
+  type UsageView,
   type ConfigRowView,
   type McpServer,
   type ModelPolicy,
@@ -63,6 +65,7 @@ interface Harness {
   readonly configViews: ConfigRowView[];
   /** Every task view handed to the surface, in order. */
   readonly taskViews: AgentTasksView[];
+  readonly usageViews: UsageView[];
   /** Every command list handed to the surface, in order. */
   readonly commandViews: (readonly SlashCommand[])[];
   /** True once `onSpawn`'s closer has been called — the "nothing unowned" assertion. */
@@ -115,6 +118,8 @@ interface HarnessOptions extends FixtureAgentOptions {
   modelPolicy?: ModelPolicy;
   /** Where the agent's last-offered options are kept, to cover the new chat's cached row. */
   configCache?: ConfigCache;
+  /** The window's shared rate limits, for tests of two chats on one agent. */
+  limitMemory?: LimitMemory;
   permissionMode?: 'manual' | 'auto';
   /** Per-turn context sent in front of the prompt text. */
   turnContext?: () => string | null;
@@ -141,6 +146,7 @@ function harness(options: HarnessOptions = {}): Harness {
   const notices: string[] = [];
   const configViews: ConfigRowView[] = [];
   const taskViews: AgentTasksView[] = [];
+  const usageViews: UsageView[] = [];
   const commandViews: (readonly SlashCommand[])[] = [];
   const created: SessionRecord[] = [];
   const conversations: SessionRecord[] = [];
@@ -168,6 +174,7 @@ function harness(options: HarnessOptions = {}): Harness {
       // only way to see *when* it was handed something rather than only what it holds now.
       onConfig: (view) => configViews.push(view),
       onTasks: (view) => taskViews.push(view),
+      onUsage: (view) => usageViews.push(view),
       onCommands: (commands) => commandViews.push(commands),
       onConversation: (record) => conversations.push(record),
       // Spread so an absent hook stays absent: `onPermission: undefined` would be a hook that exists
@@ -190,6 +197,7 @@ function harness(options: HarnessOptions = {}): Harness {
     // the same thing to the controller, and only one of them is what a host that set nothing passes.
     ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
     ...(options.configCache ? { configCache: options.configCache } : {}),
+    ...(options.limitMemory ? { limitMemory: options.limitMemory } : {}),
     ...(options.commandMemory ? { commandMemory: options.commandMemory } : {}),
     ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
     ...(options.turnContext ? { turnContext: options.turnContext } : {}),
@@ -238,6 +246,7 @@ function harness(options: HarnessOptions = {}): Harness {
     finishClose: () => finishClose(),
     configViews,
     taskViews,
+    usageViews,
     commandViews,
     spawnCloserUsed: () => spawnCloserUsed,
     flush: async () => {
@@ -2385,6 +2394,55 @@ export default async () => {
       const h = harness({ configCache, bind: false });
       h.session.startConversation(NEW_CWD);
       expect(h.session.configRow.visible).toBe(false);
+    });
+  });
+
+  await describe('agent-session — usage indicator (ADR 0017)', async () => {
+    const limit = {
+      sessionUpdate: 'usage_update',
+      used: 80_000,
+      size: 200_000,
+      _meta: {
+        '_claude/rateLimit': { status: 'allowed_warning', rateLimitType: 'five_hour', utilization: 0.85 },
+      },
+    };
+
+    await it('shows context and a limit reported after the turn, and keeps the limit across a switch', async () => {
+      const h = harness();
+      await h.session.prompt('hello');
+      expect(h.session.usage.visible).toBe(false);
+      h.agent.pushUpdate(SESSION.id, limit);
+      await h.flush();
+      expect(h.usageViews.at(-1)?.context).toBe('60 % free');
+      expect(h.usageViews.at(-1)?.limitSeverity).toBe('warning');
+      // A limit is the account's: another conversation on the same agent still shows it, without the
+      // first one's context.
+      h.session.bind({ id: 'ses_fixture_other', cwd: '/fixture' });
+      expect(h.usageViews.at(-1)?.context).toBe(null);
+      expect(h.usageViews.at(-1)?.limit).toBe('5 h: 85 %');
+    });
+
+    await it('shows a limit heard in one chat in every chat on that agent, until a login replaces it', async () => {
+      // Each chat runs its own process (ADR 0015); the limit is the account's.
+      const limitMemory = new LimitMemory();
+      const a = harness({ limitMemory });
+      const b = harness({ limitMemory });
+      await a.session.prompt('hello');
+      a.agent.pushUpdate(SESSION.id, limit);
+      await a.flush();
+      expect(b.usageViews.at(-1)?.limit).toBe('5 h: 85 %');
+      expect(b.session.usage.context).toBe(null);
+      // A login restarts the agent: the old login's limits may be another account's.
+      await a.session.restartAgent();
+      expect(b.usageViews.at(-1)?.limit).toBe(null);
+    });
+
+    await it("ignores another session's usage", async () => {
+      const h = harness();
+      await h.session.prompt('hello');
+      h.agent.pushUpdate('ses_fixture_other', limit);
+      await h.flush();
+      expect(h.session.usage.visible).toBe(false);
     });
   });
 

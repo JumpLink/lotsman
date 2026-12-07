@@ -109,6 +109,7 @@ packages/core/src/transcribe.ts
 packages/core/src/transcript-items.ts
 packages/core/src/transcript.ts
 packages/core/src/turn.ts
+packages/core/src/usage-state.ts
 packages/core/src/usage.ts
 packages/core/src/users/schema.ts
 packages/core/src/users/users.ts
@@ -136,4 +137,5 @@ packages/widget/src/task-strip.ts
 packages/widget/src/tool-line.ts
 packages/widget/src/transcript-view.ts
 packages/widget/src/types/blp.d.ts
+packages/widget/src/usage-indicator.ts
 packages/widget/src/voice-dialogs.ts

@@ -580,6 +580,31 @@ export {
   type UserItem,
 } from './transcript-items.ts';
 export { describeUsage, formatCost, formatUsageNumber, USAGE_PREFIX } from './usage.ts';
+export {
+  CLAUDE_RATE_LIMIT_KEY,
+  CONTEXT_FREE_WARNING,
+  foldUsage,
+  LIMIT_WARNING_UTILIZATION,
+  LimitMemory,
+  foldLimits,
+  NO_LIMITS,
+  NO_SESSION_USAGE,
+  NO_USAGE,
+  NO_USAGE_VIEW,
+  resetPhrase,
+  shortCost,
+  shortTokens,
+  usageView,
+  type LimitStatus,
+  type UsageLimit,
+  type UsageOverage,
+  type UsageRow,
+  type UsageSeverity,
+  type SessionUsage,
+  type UsageLimits,
+  type UsageState,
+  type UsageView,
+} from './usage-state.ts';
 export { escapeMarkup, markdownToPango } from './markdown.ts';
 export {
   followLanded,

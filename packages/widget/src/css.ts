@@ -260,6 +260,12 @@ export const WIDGET_CSS = `
 .lotsman-tool-status {
   padding: 2px 10px;
 }
+
+/* A usage bar at a refused limit (usage-indicator.ts). Adwaita styles the \`low\` and \`high\` offsets
+   (warning, accent) and has no error one, so this names it with the theme's own colour. */
+levelbar block.lotsman-error {
+  background-color: @error_bg_color;
+}
 `.trim();
 
 /** Class names the widget's files use, exported so a typo is a compile error rather than plain text. */

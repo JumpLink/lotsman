@@ -85,6 +85,7 @@ import {
   PERSON_NEEDED_OFF,
   CommandMemory,
   displayCwd,
+  LimitMemory,
   loginUnavailableReason,
   parseConfigOptionSpec,
   type AgentCommand,
@@ -337,6 +338,11 @@ export class MainWindow extends Adw.ApplicationWindow {
   readonly #commandMemory = new CommandMemory();
   #permissionMode: PermissionMode | undefined;
   #readAloud: boolean | undefined;
+  /**
+   * The rate limits each agent last reported, one for all chats in the pool: each chat runs its own
+   * process (ADR 0015), but a limit is the account's, so all chats on that agent show it (ADR 0017).
+   */
+  readonly #limitMemory = new LimitMemory();
   /** The unsent text of a retired conversation, put back when it is opened again. */
   readonly #drafts = new Map<string, string>();
   /** Retired chats whose agent is still being shut down; a close waits for them. */
@@ -543,6 +549,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.mcpServers ? { mcpServers: options.mcpServers } : {}),
       ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
       ...(options.configCache ? { configCache: options.configCache } : {}),
+      limitMemory: this.#limitMemory,
       commandMemory: this.#commandMemory,
       ...(options.speech ? { speech: options.speech } : {}),
       ...(options.speechSetup ? { speechSetup: options.speechSetup } : {}),

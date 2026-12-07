@@ -130,6 +130,14 @@ import {
 import { openAgent, runTurn, withAuthHint, type AgentHandle, type OpenAgentOptions } from './run.ts';
 import { fitsInputCap, isJsonValue, toTranscript } from './transcript.ts';
 import {
+  foldUsage,
+  LimitMemory,
+  NO_SESSION_USAGE,
+  usageView,
+  type SessionUsage,
+  type UsageView,
+} from './usage-state.ts';
+import {
   agentExitedEntry,
   agentStatus,
   isEchoOf,
@@ -224,6 +232,12 @@ export interface AgentSessionEvents {
    */
   onTasks?(view: AgentTasksView): void;
   /**
+   * The usage indicator of the chat on screen changed: context left, rate limits, cost
+   * (`usage-state.ts`, ADR 0017). Its own clock: Claude reports a limit between turns, and context
+   * on every streamed message.
+   */
+  onUsage?(view: UsageView): void;
+  /**
    * The slash commands for the chat on screen changed (`slash-commands.ts`, ADR 0018). Its own clock:
    * the agent announces them after `session/new` or a load has answered, outside any turn.
    */
@@ -312,6 +326,11 @@ export interface AgentSessionOptions {
    * new chat shows no options until the agent has started — the old behaviour.
    */
   readonly configCache?: ConfigCache;
+  /**
+   * The rate limits each agent last reported, shared by a window's chats (`LimitMemory`, ADR 0017).
+   * Absent means this controller keeps its own, so a limit shows only in the chat that heard it.
+   */
+  readonly limitMemory?: LimitMemory;
   /**
    * The last command list each agent announced, shared by a window's chats (`CommandMemory`). Absent
    * means this controller keeps its own, so an opened conversation offers commands only once this
@@ -502,6 +521,15 @@ export class AgentSession {
    */
   readonly #children = new Map<SessionId, { readonly parent: SessionId; readonly name: string }>();
   /**
+   * The context and cost the agent last reported, and for which session. Only the session the agent
+   * holds reports, so one is enough; another session bound shows none until its agent reports. Live
+   * state, never persisted (ADR 0017).
+   */
+  #usage: { readonly sessionId: SessionId; readonly usage: SessionUsage } | null = null;
+  /** The agents' rate limits, shared by a window's chats (`LimitMemory`, ADR 0017). */
+  readonly #limitMemory: LimitMemory;
+  readonly #stopLimits: () => void;
+  /**
    * The agent's own configuration answer, as last reported **for `#agentSession`**.
    *
    * **Held, never derived and never persisted.** `session/new`, `session/load` / `session/resume`, a
@@ -579,6 +607,11 @@ export class AgentSession {
   constructor(options: AgentSessionOptions) {
     this.#command = options.command;
     this.#configCache = options.configCache;
+    this.#limitMemory = options.limitMemory ?? new LimitMemory();
+    // A limit another chat on this agent heard of is this chat's too.
+    this.#stopLimits = this.#limitMemory.subscribe((agentId) => {
+      if (agentId === this.#limitAgent()) this.#emitUsage();
+    });
     this.#commandMemory = options.commandMemory ?? new CommandMemory();
     this.#inlinePermissions = options.inlinePermissions === true;
     this.#desk = new PermissionDesk({ stack: this.#inlinePermissions });
@@ -640,6 +673,20 @@ export class AgentSession {
   get tasks(): AgentTasksView {
     const id = this.#session?.id;
     return id === undefined ? NO_TASKS : agentTasksView(this.#tasks.get(id) ?? []);
+  }
+
+  /** The usage indicator of the chat on screen; see `onUsage`. */
+  get usage(): UsageView {
+    const own =
+      this.#usage !== null && this.#usage.sessionId === this.#session?.id
+        ? this.#usage.usage
+        : NO_SESSION_USAGE;
+    return usageView({ ...own, ...this.#limitMemory.recall(this.#limitAgent()) }, new Date(this.#now()));
+  }
+
+  /** Whose limits the chat on screen shows: the agent its conversation runs on. */
+  #limitAgent(): string {
+    return this.#session?.agent?.id ?? this.#pending?.agent?.id ?? this.#command.id;
   }
 
   /**
@@ -770,6 +817,7 @@ export class AgentSession {
     this.#emitConfig();
     this.#emitMcp();
     this.#emitTasks();
+    this.#emitUsage();
     this.#emitCommands();
   }
 
@@ -807,6 +855,7 @@ export class AgentSession {
     this.#emitConfig();
     this.#emitMcp();
     this.#emitTasks();
+    this.#emitUsage();
     this.#emitCommands();
   }
 
@@ -843,6 +892,7 @@ export class AgentSession {
   async restartAgent(): Promise<boolean> {
     if (this.#turn) return false;
     this.#setAttachment({ status: 'none' });
+    this.#forgetLimits();
     await this.#retireAfterPrevious();
     this.#emit();
     return true;
@@ -1070,6 +1120,8 @@ export class AgentSession {
    */
   async shutdown(graceMs = this.#closeGraceMs): Promise<void> {
     this.confirmations.expireAll('session-ended');
+    // A retired chat must not keep redrawing for a window-wide store it no longer shows.
+    this.#stopLimits();
     // A close with a dialog up: same rule as Stop, and it comes first so the dialog is gone before the
     // window's `close-request` handler returns. `window-closed` rather than `turn-cancelled` because
     // the turn is still running when the person closes the window — it is the window that ended, not
@@ -1346,6 +1398,7 @@ export class AgentSession {
     if (notification.sessionId === sessionId) {
       this.#takeConfigUpdate(notification.update);
       this.#foldCall(sessionId, notification.update);
+      this.#takeUsage(sessionId, notification.update);
     }
     const entries = toTranscript(notification, this.#now()).filter((entry) => {
       // Not ours: an update for another session is another conversation (opencode announces child
@@ -1515,6 +1568,31 @@ export class AgentSession {
     this.#events.onTasks?.(this.tasks);
   }
 
+  /** Fold a `usage_update` of a held session; redraw only when something the view reads moved. */
+  #takeUsage(sessionId: SessionId, update: SessionUpdate): void {
+    if (update.sessionUpdate !== 'usage_update') return;
+    // Under the command the process was started from: that is the login the limit is about. The
+    // memory tells every subscriber, this chat included, when it changed.
+    this.#limitMemory.take(this.#handleCommand?.id ?? this.#command.id, update);
+    const before = this.#usage?.sessionId === sessionId ? this.#usage.usage : NO_SESSION_USAGE;
+    const after = foldUsage(before, update);
+    if (after === before) return;
+    this.#usage = { sessionId, usage: after };
+    if (this.#session?.id === sessionId) this.#emitUsage();
+  }
+
+  /**
+   * Forget the limits of the agent this chat runs, because the process is replaced on a changed login or
+   * command: a limit the old login reported may belong to another account (subscription vs API key).
+   */
+  #forgetLimits(): void {
+    if (this.#handleCommand) this.#limitMemory.forget(this.#handleCommand.id);
+  }
+
+  #emitUsage(): void {
+    this.#events.onUsage?.(this.usage);
+  }
+
   /** Persist, then hand the same lines to the surface. Persistence first: a crash keeps the work. */
   #record(sessionId: SessionId, entries: TranscriptEntry[]): void {
     if (entries.length === 0) return;
@@ -1540,6 +1618,7 @@ export class AgentSession {
     // A session recorded on the other copy of the agent (host vs bundled) keeps its history in that
     // copy's database, so the live process is replaced rather than prompted about a session it never held.
     if (this.#handle && this.#handleCommand && !sameCommand(this.#handleCommand, command)) {
+      this.#forgetLimits();
       this.#retireAfterPrevious();
     }
     // A loop: a restart may queue another retirement while this one is awaited.

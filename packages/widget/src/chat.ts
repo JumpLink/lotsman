@@ -98,6 +98,7 @@ import {
   type ProfileSession,
   type ModelPolicy,
   type ConfigCache,
+  type LimitMemory,
   type CommandMemory,
   type PermissionMode,
   type NotAnsweredReason,
@@ -117,6 +118,7 @@ import {
 import { Composer } from './composer.ts';
 import { installWidgetCss } from './css.ts';
 import { ConfigRow } from './config-row.ts';
+import { UsageIndicator } from './usage-indicator.ts';
 import { FailureDialog } from './failure-dialog.ts';
 import { LoginDialog } from './login-dialog.ts';
 import { VoiceDialogs } from './voice-dialogs.ts';
@@ -151,6 +153,11 @@ export type HostGateAnswer = 'ask' | 'decline';
 export interface LotsmanChatOptions {
   /** Where each agent's last-offered options are kept, so a new chat shows them before the first message. */
   readonly configCache?: ConfigCache;
+  /**
+   * The rate limits each agent last reported, shared by the host's chats so a limit heard in one shows
+   * in all of them (ADR 0017). Absent means each chat knows only its own.
+   */
+  readonly limitMemory?: LimitMemory;
   /**
    * The last slash commands each agent announced, shared by a host's chats so an opened conversation
    * offers them before its agent has started (`CommandMemory`, ADR 0018). Absent: each chat keeps its own.
@@ -396,6 +403,8 @@ export class LotsmanChat extends Adw.Bin {
   declare readonly _noAgentHost: Adw.Bin;
   declare readonly _transcriptHost: Adw.Bin;
   declare readonly _composerHost: Adw.Bin;
+  /** The usage line above the composer; filled with `#usage.widget`. */
+  declare readonly _usageHost: Adw.Bin;
   /** One dim line under the composer naming the directory a new chat will run in. Hidden otherwise. */
   declare readonly _cwdCaption: Gtk.Label;
   declare readonly _folderButton: Gtk.Button;
@@ -449,6 +458,8 @@ export class LotsmanChat extends Adw.Bin {
    * re-renders when the agent answers about its options.
    */
   readonly #config: ConfigRow;
+  /** Context free, the nearest limit, the cost (ADR 0017). Its own clock again: `onUsage`. */
+  readonly #usage: UsageIndicator = new UsageIndicator(() => this.#agent.usage);
   /**
    * The approval dialog. One per widget, because one question is ever shown at a time —
    * `@lotsman/core`'s `permission.ts` queues the rest, and `PermissionDialog.show` replaces rather
@@ -574,6 +585,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#agent = new AgentSession({
       command: options.agent,
       ...(options.configCache ? { configCache: options.configCache } : {}),
+      ...(options.limitMemory ? { limitMemory: options.limitMemory } : {}),
       ...(options.commandMemory ? { commandMemory: options.commandMemory } : {}),
       ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
       // A conversation asks the agent for spoken-style answers; read at send time, never stored.
@@ -634,6 +646,7 @@ export class LotsmanChat extends Adw.Bin {
           this.#composer?.setTasks(view);
           this.#hostActivity?.();
         },
+        onUsage: (view) => this.#usage.setView(view),
         // The agent's slash commands, on their own clock: announced after a session answer, outside turns.
         onCommands: (commands) => this.#composer?.setCommands(commands),
         onPermissionMode: (mode, chosen) => {
@@ -777,6 +790,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#agent.confirmations.subscribe(() => this.#hostActivity?.());
     this._transcriptHost.child = this.#transcript.widget;
     this._composerHost.child = this.#composer.widget;
+    this._usageHost.child = this.#usage.widget;
     this._freeModelLabel.label = _(FREE_MODEL_WARNING);
     this._freeModelDismiss.connect('clicked', () => {
       this.#freeModelDismissed = this.#agent.snapshot.freeModel;
@@ -1866,6 +1880,7 @@ export class LotsmanChat extends Adw.Bin {
     await this.#probe;
     await this.#agent.shutdown();
     this.#agentClose?.();
+    this.#usage.dispose();
   }
 }
 
@@ -1905,6 +1920,7 @@ GObject.registerClass(
       'closedHost',
       'noAgentHost',
       'transcriptHost',
+      'usageHost',
       'composerHost',
       'cwdCaption',
       'folderButton',
