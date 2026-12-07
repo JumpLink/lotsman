@@ -7,8 +7,11 @@ import { describe, expect, it } from '@gjsify/unit';
 
 import {
   CommandMemory,
+  NO_COMMANDS,
   SUGGESTION_LIMIT,
   commandSuggestions,
+  completionFor,
+  placeCommand,
   matchCommands,
   pickCommand,
   slashCommandsOf,
@@ -132,12 +135,53 @@ export default async () => {
     });
   });
 
-  await describe('CommandMemory — the last list per agent', async () => {
-    await it('recalls what an agent announced and nothing for another', async () => {
+  await describe('placeCommand — a pick and the draft in the entry', async () => {
+    const init = cmd('init');
+    const compact = cmd('compact', '', 'instructions');
+
+    await it('replaces the /query from the strip and sends a command without a hint', async () => {
+      expect(placeCommand(init, '/in', 'strip', true)).toStrictEqual({ text: '/init', sends: true });
+    });
+
+    await it('replaces an empty entry or a /query from the menu too', async () => {
+      expect(placeCommand(init, '', 'menu', true)).toStrictEqual({ text: '/init', sends: true });
+      expect(placeCommand(compact, '/x', 'menu', true)).toStrictEqual({ text: '/compact ', sends: false });
+    });
+
+    await it('keeps a draft from the menu: the command goes in front and nothing is sent', async () => {
+      expect(placeCommand(init, 'half a thought', 'menu', true)).toStrictEqual({
+        text: '/init half a thought',
+        sends: false,
+      });
+    });
+
+    await it('never sends when it cannot', async () => {
+      expect(placeCommand(init, '', 'menu', false)).toStrictEqual({ text: '/init', sends: false });
+      expect(placeCommand(init, '/i', 'strip', false)).toStrictEqual({ text: '/init', sends: false });
+    });
+  });
+
+  await describe('completionFor — what Enter or Tab takes', async () => {
+    const list = [cmd('compact'), cmd('compact-x'), cmd('context')];
+
+    await it('takes the first suggestion for a partial name', async () => {
+      expect(completionFor(list, '/con')?.name).toBe('context');
+    });
+
+    await it('takes nothing when the typed name is a command itself, or nothing is typed as one', async () => {
+      expect(completionFor(list, '/compact')).toBe(null);
+      expect(completionFor(list, 'hello')).toBe(null);
+      expect(completionFor(list, '/zzz')).toBe(null);
+    });
+  });
+
+  await describe('CommandMemory — the last list per agent and folder', async () => {
+    await it('recalls what an agent announced in that folder only', async () => {
       const memory = new CommandMemory();
-      memory.remember('claude', [cmd('compact')]);
-      expect(memory.recall('claude')).toStrictEqual([cmd('compact')]);
-      expect(memory.recall('opencode')).toStrictEqual([]);
+      memory.remember('claude', '/project-a', [cmd('compact'), cmd('a-skill')]);
+      expect(memory.recall('claude', '/project-a')).toStrictEqual([cmd('compact'), cmd('a-skill')]);
+      expect(memory.recall('claude', '/project-b')).toBe(NO_COMMANDS);
+      expect(memory.recall('opencode', '/project-a')).toBe(NO_COMMANDS);
     });
   });
 };

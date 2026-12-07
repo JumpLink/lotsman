@@ -79,7 +79,7 @@ import {
 import { OUTSIDE_ALLOW_ALWAYS, outsideCandidate, outsideReadRequest, readTextSlice } from './outside-read.ts';
 import { autoAllowOption, DEFAULT_PERMISSION_MODE, type PermissionMode } from './permission-mode.ts';
 import { choicesToApply, withChoices, type ConfigCache } from './config-cache.ts';
-import { CommandMemory, slashCommandsOf, type SlashCommand } from './slash-commands.ts';
+import { CommandMemory, NO_COMMANDS, slashCommandsOf, type SlashCommand } from './slash-commands.ts';
 import { findControl, projectConfigOptions, type ConfigControl } from './config.ts';
 import {
   NO_MCP_TOGGLES,
@@ -224,7 +224,7 @@ export interface AgentSessionEvents {
    */
   onTasks?(view: AgentTasksView): void;
   /**
-   * The slash commands for the chat on screen changed (`slash-commands.ts`, ADR 0017). Its own clock:
+   * The slash commands for the chat on screen changed (`slash-commands.ts`, ADR 0018). Its own clock:
    * the agent announces them after `session/new` or a load has answered, outside any turn.
    */
   onCommands?(commands: readonly SlashCommand[]): void;
@@ -539,8 +539,10 @@ export class AgentSession {
    */
   readonly #commandsBySession = new Map<SessionId, readonly SlashCommand[]>();
   readonly #commandMemory: CommandMemory;
+  /** The folder each session the agent was asked about runs in: what a remembered list is keyed by. */
+  readonly #sessionCwd = new Map<SessionId, string>();
   /** What `onCommands` last carried, so a bind that changes nothing says nothing. */
-  #shownCommands: readonly SlashCommand[] = [];
+  #shownCommands: readonly SlashCommand[] = NO_COMMANDS;
   /** True while a `session/set_config_option` is in flight, so the row goes insensitive. */
   #configBusy = false;
   /**
@@ -725,7 +727,8 @@ export class AgentSession {
     const own = this.#session ? this.#commandsBySession.get(this.#session.id) : undefined;
     if (own !== undefined) return own;
     const agent = this.#session?.agent?.id ?? this.#pending?.agent?.id ?? this.#command.id;
-    return this.#commandMemory.recall(agent);
+    const cwd = this.#session?.cwd ?? this.#pending?.cwd;
+    return cwd === undefined ? NO_COMMANDS : this.#commandMemory.recall(agent, cwd);
   }
 
   /** The config row as last reported, without the per-call projection. For a test that asserts on it. */
@@ -1139,6 +1142,8 @@ export class AgentSession {
       if (current) this.#modeBySession.set(session.id, this.#permissionMode);
       this.#agentSession = session.id;
       // The announcement may have come in before the window knew this session was its own.
+      this.#sessionCwd.set(session.id, pending.cwd);
+      this.#rememberCommands(session.id);
       if (current) this.#emitCommands();
       this.#mcpHeld.set(session.id, mcpServerNames(this.#activeMcp(null)));
       if (this.#mcpOffPending.size > 0) this.#mcpOff.set(session.id, this.#mcpOffPending);
@@ -1174,8 +1179,13 @@ export class AgentSession {
     return resolution.agent.command;
   }
 
-  /** The prompt as sent: the host's per-turn context first, the person's words unchanged after it. */
+  /**
+   * The prompt as sent: the host's per-turn context first, the person's words unchanged after it.
+   * **A slash command goes without it**: ACP runs a command only when the prompt *starts* with `/name`,
+   * so the voice instruction in front would turn `/compact` into a sentence about compacting.
+   */
   #withTurnContext(body: string): string {
+    if (body.startsWith('/')) return body;
     const context = this.#turnContext?.();
     return context ? `${context}\n\n${body}` : body;
   }
@@ -1991,6 +2001,7 @@ export class AgentSession {
     this.#clearConfigRow();
     this.#emitConfig();
     this.#forgetTasks(session.id);
+    this.#sessionCwd.set(session.id, session.cwd);
     const answer = await withAuthHint('attaching to the session', () =>
       handle.client.reattach(session.id, {
         cwd: session.cwd,
@@ -2396,9 +2407,21 @@ export class AgentSession {
       if (oldest === sessionId) continue;
       this.#commandsBySession.delete(oldest);
     }
-    const agent = this.#handleCommand?.id ?? this.#command.id;
-    if (commands.length > 0) this.#commandMemory.remember(agent, commands);
+    this.#rememberCommands(sessionId);
     this.#emitCommands();
+  }
+
+  /**
+   * File a session's list in the window's memory under its agent **and folder**: a list carries the
+   * project's own skills, so another project's conversation must not be offered them. A session whose
+   * folder is not known yet (a new one whose `session/new` answer is still being taken) is filed by
+   * the caller that learns it.
+   */
+  #rememberCommands(sessionId: SessionId): void {
+    const commands = this.#commandsBySession.get(sessionId);
+    const cwd = this.#session?.id === sessionId ? this.#session.cwd : this.#sessionCwd.get(sessionId);
+    if (commands === undefined || commands.length === 0 || cwd === undefined) return;
+    this.#commandMemory.remember(this.#handleCommand?.id ?? this.#command.id, cwd, commands);
   }
 
   /** The commands for the chat on screen, when they differ from what the surface was last told. */

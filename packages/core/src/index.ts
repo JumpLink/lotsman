@@ -501,6 +501,9 @@ export {
 export {
   CommandMemory,
   commandSuggestions,
+  completionFor,
+  NO_COMMANDS,
+  placeCommand,
   matchCommands,
   pickCommand,
   slashCommandsOf,

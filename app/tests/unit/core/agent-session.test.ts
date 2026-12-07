@@ -650,6 +650,14 @@ export default async () => {
       expect(h.entries.filter((e) => e.kind === 'user')[0]!.text).toBe('wie spät ist es?');
     });
 
+    await it('sends a slash command without the context, so the agent still sees a command', async () => {
+      // ACP runs a command only when the prompt starts with `/name`; hands-free sets a context.
+      const h = harness({ turnContext: () => 'SPOKEN-STYLE' });
+      await h.session.prompt('/compact');
+      const call = h.agent.calls('session/prompt')[0]!.params as { prompt: { text: string }[] };
+      expect(call.prompt[0]!.text).toBe('/compact');
+    });
+
     await it('adds nothing when the context is null', async () => {
       const h = harness({ turnContext: () => null });
       await h.session.prompt('hallo');
@@ -2641,7 +2649,7 @@ export default async () => {
     });
   });
 
-  await describe('agent-session — slash commands (ADR 0017)', async () => {
+  await describe('agent-session — slash commands (ADR 0018)', async () => {
     const announce = (h: Harness, sessionId: string, names: string[]) =>
       h.agent.pushUpdate(sessionId, {
         sessionUpdate: 'available_commands_update',
@@ -2682,6 +2690,16 @@ export default async () => {
       second.session.bind({ id: 'ses_fixture_0009', cwd: '/fixture' });
       expect(second.session.commands.map((command) => command.name)).toStrictEqual(['compact']);
       expect(second.opened.length).toBe(0);
+      // Another project has other skills: its conversation is not offered this one's list.
+      second.session.bind({ id: 'ses_fixture_0010', cwd: '/elsewhere' });
+      expect(second.session.commands.length).toBe(0);
+    });
+
+    await it('tells the surface nothing when a rebind changes no list', async () => {
+      const h = harness({ bind: false });
+      h.session.bind({ id: 'ses_fixture_0011', cwd: '/fixture' });
+      h.session.bind({ id: 'ses_fixture_0012', cwd: '/fixture' });
+      expect(h.commandViews.length).toBe(0);
     });
   });
 };
