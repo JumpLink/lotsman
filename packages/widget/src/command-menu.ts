@@ -4,7 +4,7 @@
  *
  * **This file draws; `core/slash-commands.ts` decides** what matches, in what order, and whether a tap
  * sends or fills the entry. Both surfaces hand the picked command back and do nothing with it
- * themselves: the composer owns the entry and the one send path. ADR 0017.
+ * themselves: the composer owns the entry and the one send path. ADR 0018.
  *
  * **Every label says `useMarkup: false`**: names and descriptions are the agent's words, and Pango
  * would read a `<target>` in a hint as a tag.

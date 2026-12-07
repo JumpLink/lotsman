@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-07 06:02+0100\n"
+"POT-Creation-Date: 2026-12-07 06:06+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -554,7 +554,7 @@ msgstr ""
 msgid "Keep holding to dictate, let go to start a conversation."
 msgstr ""
 
-#: packages/core/src/mic-view.ts:67 packages/widget/src/composer.ts:62
+#: packages/core/src/mic-view.ts:67 packages/widget/src/composer.ts:64
 msgid "Speak"
 msgstr ""
 
@@ -811,15 +811,15 @@ msgstr ""
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1495
+#: packages/widget/src/chat.ts:1497
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1584
+#: packages/widget/src/chat.ts:1586
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1642
+#: packages/widget/src/chat.ts:1644
 msgid "Tap to start a conversation."
 msgstr ""
 
@@ -832,7 +832,7 @@ msgid "Puts the command into the message field"
 msgstr ""
 
 #: packages/widget/src/command-menu.ts:55
-#: packages/widget/src/command-menu.ts:114 packages/widget/src/composer.ts:68
+#: packages/widget/src/command-menu.ts:114 packages/widget/src/composer.ts:70
 msgid "Agent commands"
 msgstr ""
 
@@ -844,35 +844,35 @@ msgstr ""
 msgid "No matching command"
 msgstr ""
 
-#: packages/widget/src/composer.ts:63
+#: packages/widget/src/composer.ts:65
 msgid "Send"
 msgstr ""
 
-#: packages/widget/src/composer.ts:64
+#: packages/widget/src/composer.ts:66
 msgid "Stop"
 msgstr ""
 
-#: packages/widget/src/composer.ts:65
+#: packages/widget/src/composer.ts:67
 msgid "Conversation"
 msgstr ""
 
-#: packages/widget/src/composer.ts:66
+#: packages/widget/src/composer.ts:68
 msgid "Read the agent's answers aloud."
 msgstr ""
 
-#: packages/widget/src/composer.ts:67
+#: packages/widget/src/composer.ts:69
 msgid "Ask the agent…"
 msgstr ""
 
-#: packages/widget/src/composer.ts:323 packages/widget/src/composer.ts:326
+#: packages/widget/src/composer.ts:329 packages/widget/src/composer.ts:332
 msgid "Remove this message from the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:335
+#: packages/widget/src/composer.ts:341
 msgid "Clear the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:454 packages/widget/src/composer.ts:457
+#: packages/widget/src/composer.ts:499 packages/widget/src/composer.ts:502
 msgid "End the conversation"
 msgstr ""
 

@@ -332,7 +332,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #lastCwd: string | null = null;
   /**
    * The slash commands each agent last announced, one for all chats in the pool: a chat is retired when
-   * hidden and idle (ADR 0015), and a fresh one should not forget what its agent offers (ADR 0017).
+   * hidden and idle (ADR 0015), and a fresh one should not forget what its agent offers (ADR 0018).
    */
   readonly #commandMemory = new CommandMemory();
   #permissionMode: PermissionMode | undefined;

@@ -153,7 +153,7 @@ export interface LotsmanChatOptions {
   readonly configCache?: ConfigCache;
   /**
    * The last slash commands each agent announced, shared by a host's chats so an opened conversation
-   * offers them before its agent has started (`CommandMemory`, ADR 0017). Absent: each chat keeps its own.
+   * offers them before its agent has started (`CommandMemory`, ADR 0018). Absent: each chat keeps its own.
    */
   readonly commandMemory?: CommandMemory;
   /** How a new chat answers permission questions at first; the host remembers the last choice. */
@@ -1477,6 +1477,8 @@ export class LotsmanChat extends Adw.Bin {
    * Dictation in progress is dropped first, as before.
    */
   #onEscape(): void {
+    // The command suggestions are the nearest thing Esc can close; then it means nothing more.
+    if (this.#composer.dismissCommands()) return;
     this.#dictationKeyHeld = false;
     const wasRecording = this.#dictation?.state.kind === 'recording';
     this.#dictation?.cancel();

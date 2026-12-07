@@ -24,6 +24,7 @@
  */
 
 import Adw from '@girs/adw-1';
+import Gdk from '@girs/gdk-4.0';
 import GLib from '@girs/glib-2.0';
 import GObject from '@girs/gobject-2.0';
 import Gtk from '@girs/gtk-4.0';
@@ -33,9 +34,10 @@ import type { AgentTasksView, ConversationView, MicView, QueuedMessage, SlashCom
 import {
   _,
   commandSuggestions,
+  completionFor,
   composerView,
   dictationInsertion,
-  pickCommand,
+  placeCommand,
   voiceUnavailableTooltip,
   type ComposerInput,
   type DictationView,
@@ -191,7 +193,9 @@ export class Composer {
   /** What the agent announced for this chat (`AgentSession.commands`); `[]` hides both surfaces. */
   #commands: readonly SlashCommand[] = [];
   /** The suggestions over the entry while `/name` is typed. */
-  readonly #commandStrip = new CommandStrip((command) => this.#pick(command));
+  readonly #commandStrip = new CommandStrip((command) => this.#pick(command, 'strip'));
+  /** Esc hid the strip; it stays hidden until the text changes. */
+  #stripDismissed = false;
   /** The `/` button in the row under the entry, for whoever does not know to type the slash. */
   readonly #commandButton: Gtk.Button;
 
@@ -235,12 +239,14 @@ export class Composer {
     });
     this.#commandButton.update_property([Gtk.AccessibleProperty.LABEL], [commandsLabel()]);
     this.#commandButton.connect('clicked', () =>
-      openCommandMenu(this.#commandButton, this.#commands, (command) => this.#pick(command)),
+      openCommandMenu(this.#commandButton, this.#commands, (command) => this.#pick(command, 'menu')),
     );
     options.config.addStart(this.#commandButton);
-    this.#bar.entry.textView
-      .get_buffer()
-      .connect('changed', () => this.#commandStrip.show(commandSuggestions(this.#commands, this.#rawText())));
+    this.#bar.entry.textView.get_buffer().connect('changed', () => {
+      this.#stripDismissed = false;
+      this.#showSuggestions();
+    });
+    this.#bar.add_controller(this.#completionKeys());
 
     // The bar lifts off the window's edges by margins, bottom larger than top: below it there is only
     // the window edge, above it the transcript's own margin. The bottom bar is `flat` (`chat.blp`).
@@ -345,7 +351,44 @@ export class Composer {
   setCommands(commands: readonly SlashCommand[]): void {
     this.#commands = commands;
     this.#commandButton.visible = commands.length > 0;
-    this.#commandStrip.show(commandSuggestions(commands, this.#rawText()));
+    this.#showSuggestions();
+  }
+
+  /**
+   * Esc while the strip shows: hide it and say so, so the host's Esc does nothing else this time.
+   * `false` when there was no strip to hide.
+   */
+  dismissCommands(): boolean {
+    if (!this.#commandStrip.visible) return false;
+    this.#stripDismissed = true;
+    this.#showSuggestions();
+    return true;
+  }
+
+  #showSuggestions(): void {
+    this.#commandStrip.show(this.#stripDismissed ? [] : commandSuggestions(this.#commands, this.#rawText()));
+  }
+
+  /**
+   * Enter or Tab while the strip shows and the typed name is not a command of its own: take the first
+   * suggestion, as a tap on it would (`completionFor`). **On the bar in the CAPTURE phase**, so it runs
+   * before the entry's own Enter, which would send the half-typed `/comp`.
+   */
+  #completionKeys(): Gtk.EventControllerKey {
+    const controller = new Gtk.EventControllerKey({ propagationPhase: Gtk.PropagationPhase.CAPTURE });
+    controller.connect('key-pressed', (_controller, keyval, _code, state) => {
+      const enter = keyval === Gdk.KEY_Return || keyval === Gdk.KEY_KP_Enter;
+      if (!enter && keyval !== Gdk.KEY_Tab) return Gdk.EVENT_PROPAGATE;
+      // Shift/Ctrl+Enter is a line break in the entry, never a completion.
+      if (enter && (state & (Gdk.ModifierType.SHIFT_MASK | Gdk.ModifierType.CONTROL_MASK)) !== 0)
+        return Gdk.EVENT_PROPAGATE;
+      if (!this.#commandStrip.visible) return Gdk.EVENT_PROPAGATE;
+      const command = completionFor(this.#commands, this.#rawText());
+      if (command === null) return Gdk.EVENT_PROPAGATE;
+      this.#pick(command, 'strip');
+      return Gdk.EVENT_STOP;
+    });
+    return controller;
   }
 
   /** The suggestion strip is showing, for the headless probe. */
@@ -354,12 +397,14 @@ export class Composer {
   }
 
   /**
-   * A command was tapped, in the strip or in the menu. Its text replaces the entry's, which held at
-   * most the `/na` being typed. **Sent through `#submit`, the path Enter takes**, so a command picked
-   * while a turn runs is queued like any message rather than pressing Stop.
+   * A command was picked in the strip or the menu. `placeCommand` decides whether it replaces the
+   * entry or keeps a draft, and whether it may be sent now. **Sent through `#submit`, the path Enter
+   * takes**, so a command picked while a turn runs is queued like any message rather than pressing Stop.
    */
-  #pick(command: SlashCommand): void {
-    const pick = pickCommand(command);
+  #pick(command: SlashCommand, from: 'strip' | 'menu'): void {
+    const view = composerView(this.#input);
+    const canSend = view.action === 'stop' || view.buttonEnabled;
+    const pick = placeCommand(command, this.#rawText(), from, canSend);
     this.#bar.entry.setText(pick.text);
     if (pick.sends) {
       this.#submit();
