@@ -258,6 +258,42 @@ device's reading tools; starting, sending and stopping wait for the unlock.
 2. **Session tools.** The five tools, the control kinds, the reach rule, the start confirmation on the
    filled card, notices, the child limit and the memory check. Tested against the stand-in agent with
    two launchers, so the cross-provider path is covered from the first test.
+
+   *As built:* `SessionDesk` (`app/src/core/session-desk.ts`) is the engine, pure over a
+   `SessionHost`; the window is that host (`window.ts`), the tools are in `lotsman mcp`
+   (`frontends/cli/tools.ts`), and `handleControl` refuses the five kinds when no desk is wired.
+   Tested in `tests/unit/mcp/session-tools.test.ts` and against real stand-in subprocesses on two
+   launchers in `tests/probes/session-tools.ts`. Where this ADR left a point open, the stricter
+   reading was taken:
+
+   - **The token is minted in stage 3.** Until then the window's desk has token `null` and refuses
+     every session request; the wiring is in place. A request carries `proofOf(token, id)` (SHA-256),
+     never the token, so the inbox file never holds it (point 5).
+   - **Start answers `started` with the id** only when no question is needed and the session has an
+     id within 20 s; otherwise `pending`. An asked start is always `pending`, and the main session
+     learns of the child from `lotsman_sessions_list` and the "finished" notice. A child is seen as
+     running from the moment it has an id, so a first turn that ended before that still notifies.
+   - **The proposed start is its own chat**, shown with the card filled and the prompt in the entry,
+     captioned as proposed by the main session; nothing runs until the person sends. New chat over
+     it, its retirement or the window closing counts as declined. Its mode is for that chat only
+     (`chooseNewChatMode`) and never becomes the next new chat's default. A spec without a mode is
+     Manual, never the person's default (point 4: a child inherits no Auto). `spec.title` is not
+     applied yet; the record's title comes from the first message.
+   - **The child limit counts held live children plus starts not yet settled**, an open card
+     included. A send that reopens a retired child checks the limit and memory again.
+   - **1 GB is 1 GiB of `MemAvailable`**; an unreadable value refuses.
+   - **Unknown means strict.** The window cannot yet tell the agent's own mode, the main session's
+     model or a session's data tier: an unknown agent mode asks, an unknown model counts as free, and
+     `read` withholds the text unless the tier is known public. Bypass modes are found by rule
+     (`isBypassMode`), not by a list. The rights condition does not arise: a spec has no profile yet.
+   - **Read returns the last 4 KiB** of the latest answer, with a leading "…" when cut.
+   - **`stop` with `end`** shuts the child's agent down, keeps its record, and marks it ended in
+     memory: later sends are refused and it raises no notices.
+   - **Notices** are English templates, one line per session (the latest wins), taken by the
+     window when the main session is idle; waking a retired main session is stage 3. Hand-over and
+     subscribe exist on the desk only; their controls come with the main page.
+   - **Settings:** `mainSession.default` until profiles exist; `roots` are never inferred.
+   - The stand-in agent learned `LOTSMAN_STANDIN_SESSION_ID`, so two launchers give two session ids.
 3. **The main session.** Pin, role instruction, Preferences, the token, retirement and reopening, the
    reply-length check.
 4. **The main page.** The main session as the app's main page with its children's status, the

@@ -95,6 +95,7 @@ import {
   type ModelPolicy,
   type NewChatAgent,
   type NewSessionMemory,
+  type NewSessionSpec,
   EMPTY_NEW_SESSION_MEMORY,
   rememberNewSession,
   type NoticeView,
@@ -123,6 +124,13 @@ import {
   resumeText,
 } from '../../core/self-control.ts';
 import { serveSelfControl, type SelfControlHost } from './self-control-host.ts';
+import {
+  mainSessionLimits,
+  memAvailableFrom,
+  SessionDesk,
+  type LiveSession,
+  type SessionHost,
+} from '../../core/session-desk.ts';
 import { APP_VERSION } from './constants.ts';
 import { PreferencesDialog, type PreferencesActions } from './preferences.ts';
 import { showRenameDialog } from './rename-dialog.ts';
@@ -366,6 +374,17 @@ export class MainWindow extends Adw.ApplicationWindow {
   #sweepSource: number | null = null;
   /** One idle callback per burst of chat activity: a streamed answer moves the state on every chunk. */
   #activitySource: number | null = null;
+  /**
+   * The session tools' desk (ADR 0021). Its token is `null` until stage 3 mints one for the main
+   * session's `lotsman mcp`, so until then every session request is refused; the wiring is in place.
+   */
+  readonly #desk = new SessionDesk({
+    host: this.#sessionHost(),
+    token: null,
+    limits: mainSessionLimits(undefined),
+  });
+  /** Starts the desk filed that have no session yet, by chat: settled with its id, or `null`. */
+  readonly #proposed = new Map<LotsmanChat, (id: string | null) => void>();
   /** The conversation `#open` waits for while its retired chat still shuts down. */
   #awaitedOpen: string | null = null;
   /**
@@ -650,6 +669,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#activitySource = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
       this.#activitySource = null;
       this.#sessions.setActivity(this.#pool.activity());
+      for (const chat of this.#pool.all) if (chat.openSessionId) this.#desk.observe(chat.openSessionId);
       this.#waitingBanner.revealed = this.#pool.waitingHidden() !== undefined;
       this.#scheduleSweep();
       return GLib.SOURCE_REMOVE;
@@ -693,6 +713,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** Shut a hidden chat's agent down and drop the widget, keeping its unsent text for the next open. */
   #retire(chat: LotsmanChat): void {
     this.#pool.remove(chat);
+    this.#settleProposal(chat, null);
     const id = chat.openSessionId;
     const draft = chat.unsent;
     if (id !== null && draft.trim() !== '') this.#drafts.set(id, draft);
@@ -706,6 +727,122 @@ export class MainWindow extends Adw.ApplicationWindow {
         this.#stack.remove(chat);
       });
     this.#retiring.set(chat, done);
+  }
+
+  // ─── the session tools (ADR 0021 stage 2) ────────────────────────────────────────────────────
+
+  /** What the desk may do here: every session tool goes through one of these, and nothing else. */
+  #sessionHost(): SessionHost {
+    return {
+      records: () => {
+        try {
+          return this.#loadSessions();
+        } catch {
+          return this.#records;
+        }
+      },
+      live: (id) => {
+        const chat = this.#pool.find(id);
+        return chat ? liveOf(chat) : null;
+      },
+      specContext: () => ({
+        agents: this.#options.newChatAgents ?? [],
+        // Never the person's default: a child inherits no Auto (ADR 0021, point 4).
+        defaultMode: 'manual',
+        defaultCwd: this.#lastCwd ?? this.#options.newChat?.cwd ?? GLib.get_home_dir(),
+        exists: (path) => GLib.file_test(path, GLib.FileTest.IS_DIR),
+      }),
+      start: (spec, prompt, ask) => this.#proposeStart(spec, prompt, ask),
+      send: (id, text) => this.#sendTo(id, text),
+      cancel: (id) => {
+        const chat = this.#pool.find(id);
+        if (!chat?.turnRunning) return false;
+        chat.stop();
+        return true;
+      },
+      end: (id) => this.#endSession(id),
+      memAvailableKiB: () => {
+        try {
+          const [ok, bytes] = GLib.file_get_contents('/proc/meminfo');
+          return ok ? memAvailableFrom(new TextDecoder().decode(bytes)) : null;
+        } catch {
+          return null;
+        }
+      },
+      // Stage 2 cannot tell these yet, and each `null` is the strict answer: an unknown agent mode
+      // asks, an unknown model counts as free, an unknown tier withholds the text.
+      agentMode: () => null,
+      mainModel: () => null,
+      dataTier: () => null,
+    };
+  }
+
+  /**
+   * A start from the desk: a chat of its own with the spec on its card and the prompt as its first
+   * message. Asked, it is shown, and runs only when the person sends it; not asked, it starts hidden
+   * and shows up in the list like any other conversation. Resolves with the session id, or `null` when
+   * it could not be filled, or the person set it aside (New chat over it, retired, window closed).
+   */
+  #proposeStart(spec: NewSessionSpec, prompt: string, ask: boolean): Promise<string | null> {
+    if (this.#options.newChat === null || this.#options.noAgent || this.#closing)
+      return Promise.resolve(null);
+    const chat = this.#buildChat();
+    const settled = new Promise<string | null>((resolve) => this.#proposed.set(chat, resolve));
+    if (!chat.proposeNewChat(spec, prompt, !ask)) {
+      this.#settleProposal(chat, null);
+      this.#pool.remove(chat);
+      this.#stack.remove(chat);
+      return settled;
+    }
+    if (ask) {
+      this.#awaitedOpen = null;
+      this.#setOpenRecord(null);
+      this.#sessions.clearSelection();
+      this.#show(chat);
+      this._contentPage.title = APP_NAME;
+      this._contentHeader.showTitle = false;
+      this._split.showContent = true;
+    }
+    return settled;
+  }
+
+  #settleProposal(chat: LotsmanChat, id: string | null): void {
+    const resolve = this.#proposed.get(chat);
+    if (!resolve) return;
+    this.#proposed.delete(chat);
+    resolve(id);
+  }
+
+  /** Send for the desk: to the live chat, or to a retired one reopened hidden (`session/load`). */
+  #sendTo(id: string, text: string): 'sent' | 'queued' {
+    let chat = this.#pool.find(id);
+    if (!chat) {
+      if ([...this.#retiring.keys()].some((retiring) => retiring.openSessionId === id))
+        throw new Error('Refused: that session is still shutting down. Try again in a moment.');
+      const record = this.#sessionHost()
+        .records()
+        .find((candidate) => candidate.id === id);
+      if (!record) throw new Error(`Refused: no session ${id}.`);
+      chat = this.#pool.blank() ?? this.#buildChat();
+      chat.open(record);
+      const draft = this.#drafts.get(id);
+      if (draft !== undefined) {
+        this.#drafts.delete(id);
+        chat.restoreDraft(draft);
+      }
+    }
+    const sent = chat.send(text);
+    if (sent === 'ignored') throw new Error('Refused: that session cannot take a message now.');
+    return sent;
+  }
+
+  /** End a session for the desk: its chat goes, its agent is shut down, its record stays. */
+  async #endSession(id: string): Promise<void> {
+    const chat = this.#pool.find(id);
+    if (!chat) return;
+    if (chat === this.#pool.visible) this.#showPage('closed');
+    this.#retire(chat);
+    await this.#retiring.get(chat);
   }
 
   #showNotice(view: NoticeView, remember: ((id: NoticeView['id']) => void) | undefined): void {
@@ -850,6 +987,8 @@ export class MainWindow extends Adw.ApplicationWindow {
       // A new chat that has not sent yet is reused — its draft is found again — and any other chat,
       // running or not, is left where it is (ADR 0015).
       const chat = this.#pool.forNewChat() ?? this.#buildChat();
+      // New chat over a proposed card is the person setting the proposal aside: the start is declined.
+      this.#settleProposal(chat, null);
       chat.newChat();
       this.#show(chat);
     }
@@ -868,6 +1007,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    * are in place by the time the transcript is what fills the pane.
    */
   #onConversation(chat: LotsmanChat, record: SessionRecord, current: boolean): void {
+    this.#settleProposal(chat, record.id);
     this.#records = [record, ...this.#records.filter((existing) => existing.id !== record.id)];
     this.#sessions.setSessions(this.#records);
     this.#sessions.setActivity(this.#pool.activity());
@@ -1068,6 +1208,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       // taken the one it carries. Said, so a lost draft is at least on the log.
       const drafts = chats.filter((chat) => chat.unsent.trim() !== '').length + this.#drafts.size;
       if (drafts > 0) console.log(`lotsman: closing — unsent text in ${drafts} conversation(s) is not kept`);
+      for (const chat of Array.from(this.#proposed.keys())) this.#settleProposal(chat, null);
       const busy = chats.some((chat) => chat.turnRunning || chat.agentRunning);
       if (!busy && this.#retiring.size === 0) return false;
       this.#closing = true;
@@ -1534,6 +1675,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         } as const);
       },
       close: () => this.close(),
+      sessions: (request) => this.#desk.handle(request),
     });
     const resume = host.takeResume();
     const id = resume?.sessionId;
@@ -1648,6 +1790,15 @@ export class MainWindow extends Adw.ApplicationWindow {
     });
     this.#confirmSources.add(poll);
   }
+}
+
+/** A chat's state as the session desk reads it. A failed attachment wins over the turn state. */
+function liveOf(chat: LotsmanChat): LiveSession {
+  const attachment = chat.snapshot.attachment;
+  if (attachment.status === 'failed') return { status: 'failed', failure: attachment.kind };
+  if (chat.awaitingPerson) return { status: 'waiting' };
+  if (chat.turnRunning) return { status: 'running' };
+  return { status: 'idle' };
 }
 
 /** What `ChatPool` reads of a chat, fresh on every question. */

@@ -100,7 +100,22 @@ export interface Settings {
    * effort picked. A preference like `lastCwd`, never a grant. Absent: the default agent, its defaults.
    */
   readonly newChat?: NewSessionMemory;
+  /**
+   * The main session per profile id (ADR 0021 point 1); `default` when no profile applies. Stage 2 reads
+   * `roots` and `maxChildren`; `cwd` is its working folder. A preference, never a grant: a root only
+   * spares the person a question on a start that is Manual anyway. Absent: no roots, two children.
+   */
+  readonly mainSession?: Readonly<Record<string, MainSessionSettings>>;
 }
+
+export interface MainSessionSettings {
+  readonly cwd?: string;
+  readonly roots?: readonly string[];
+  readonly maxChildren?: number;
+}
+
+/** The profile key `mainSession` uses when the window has no profile. */
+export const DEFAULT_MAIN_SESSION_KEY = 'default';
 
 export const SETTINGS_VERSION = 1;
 
@@ -164,7 +179,8 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'conversationEndOfTurnMs' &&
       key !== 'contextLimits' &&
       key !== 'speech' &&
-      key !== 'newChat'
+      key !== 'newChat' &&
+      key !== 'mainSession'
     )
       return { problem: unknownField('', key), kind };
   }
@@ -200,6 +216,8 @@ export function parseSettings(raw: string): ParsedSettings {
   if (typeof speech === 'string') return { problem: speech, kind };
   const newChat = parseNewSessionMemory(value['newChat']);
   if (typeof newChat === 'string') return { problem: newChat, kind };
+  const mainSession = parseMainSession(value['mainSession']);
+  if (typeof mainSession === 'string') return { problem: mainSession, kind };
   const rawMode = value['permissionMode'];
   const permissionMode = parsePermissionMode(rawMode);
   if (rawMode !== undefined && permissionMode === null)
@@ -218,6 +236,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(contextLimits ? { contextLimits } : {}),
       ...(speech ? { speech } : {}),
       ...(newChat.agent || newChat.byAgent ? { newChat } : {}),
+      ...(mainSession ? { mainSession } : {}),
     },
   });
   const agent = value['agent'];
@@ -251,6 +270,40 @@ function parseContextLimits(value: unknown): Readonly<Record<string, number>> | 
     limits[id] = tokens;
   }
   return Object.keys(limits).length > 0 ? limits : null;
+}
+
+/** `mainSession`: per profile id, a folder, roots (absolute paths) and a child limit. */
+function parseMainSession(value: unknown): Readonly<Record<string, MainSessionSettings>> | null | string {
+  if (value === undefined || value === null) return null;
+  if (!isRecord(value)) return '"mainSession" must be an object of profile ids';
+  const out: Record<string, MainSessionSettings> = {};
+  for (const [id, raw] of Object.entries(value)) {
+    if (!ID_PATTERN.test(id)) return `"mainSession" key "${id}" is not a profile id`;
+    if (!isRecord(raw)) return `"mainSession.${id}" must be an object`;
+    for (const key of Object.keys(raw)) {
+      if (key !== 'cwd' && key !== 'roots' && key !== 'maxChildren')
+        return unknownField(`mainSession.${id}.`, key);
+    }
+    const { cwd, roots, maxChildren } = raw;
+    if (cwd !== undefined && (typeof cwd !== 'string' || !cwd.startsWith('/')))
+      return `"mainSession.${id}.cwd" must be an absolute path`;
+    if (
+      roots !== undefined &&
+      (!Array.isArray(roots) || roots.some((root) => typeof root !== 'string' || !root.startsWith('/')))
+    )
+      return `"mainSession.${id}.roots" must be a list of absolute paths`;
+    if (
+      maxChildren !== undefined &&
+      (typeof maxChildren !== 'number' || !Number.isInteger(maxChildren) || maxChildren < 0)
+    )
+      return `"mainSession.${id}.maxChildren" must be a whole number, 0 or more`;
+    out[id] = {
+      ...(typeof cwd === 'string' ? { cwd } : {}),
+      ...(Array.isArray(roots) ? { roots: roots as string[] } : {}),
+      ...(typeof maxChildren === 'number' ? { maxChildren } : {}),
+    };
+  }
+  return Object.keys(out).length > 0 ? out : null;
 }
 
 /** `speech`: a provider and its plain-text fields. A key field is unknown, so it is refused as secret-looking. */
