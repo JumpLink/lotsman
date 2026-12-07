@@ -68,9 +68,11 @@ app/src/frontends/gui/self-control-host.ts
 app/src/frontends/gui/session-list.ts
 app/src/frontends/gui/speech-engine.ts
 app/src/frontends/gui/speech-hook.ts
+app/src/frontends/gui/speech-keyring.ts
 app/src/frontends/gui/window.blp
 app/src/frontends/gui/window.ts
 app/src/i18n-gettext.ts
 app/src/i18n.ts
 app/src/index.ts
 app/src/types/blp.d.ts
+app/src/types/secret.d.ts

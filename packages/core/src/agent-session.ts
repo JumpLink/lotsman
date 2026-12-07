@@ -79,6 +79,14 @@ import {
 import { OUTSIDE_ALLOW_ALWAYS, outsideCandidate, outsideReadRequest, readTextSlice } from './outside-read.ts';
 import { autoAllowOption, DEFAULT_PERMISSION_MODE, type PermissionMode } from './permission-mode.ts';
 import { choicesToApply, withChoices, type ConfigCache } from './config-cache.ts';
+import { _, fmt } from './i18n.ts';
+import {
+  specChoices,
+  unofferedWanted,
+  wantedFromChoices,
+  type UnofferedWish,
+  type WantedOptions,
+} from './new-session.ts';
 import { CommandMemory, NO_COMMANDS, slashCommandsOf, type SlashCommand } from './slash-commands.ts';
 import { findControl, projectConfigOptions, type ConfigControl } from './config.ts';
 import {
@@ -556,6 +564,14 @@ export class AgentSession {
   #configOptions: SessionConfigOption[] | null = null;
   /** What the person picked on a new chat's cached row; sent after `session/new`, then forgotten. */
   #pendingChoices = new Map<string, string | boolean>();
+  /**
+   * The model and effort the new chat's card starts on (remembered per agent, or a start's spec), by
+   * value id. A pick on the row (`#pendingChoices`) wins over it; both are checked against the agent's
+   * answer and only what it offers is sent (`specChoices`, ADR 0021 stage 1).
+   */
+  #pendingWanted: WantedOptions = {};
+  /** What the last new chat started with, for the host to remember. See `startedWith`. */
+  #startedWith: WantedOptions = {};
   readonly #configCache: ConfigCache | undefined;
   /**
    * The same list, kept per session the agent has been asked about, **in memory only**.
@@ -775,6 +791,11 @@ export class AgentSession {
     });
   }
 
+  /** The cached options of the agent `pending` starts on, without choices: the ids the row picks were made against. */
+  #cachedForPending(pending: { readonly agent?: { readonly id: string } }): SessionConfigOption[] | null {
+    return this.#configCache?.read(pending.agent?.id ?? this.#command.id) ?? null;
+  }
+
   /**
    * A new chat has no agent yet, so its row is what the agent last offered (`config-cache.ts`) with the
    * person's pending choices shown as current. `null` when there is no new chat or nothing was cached.
@@ -783,7 +804,8 @@ export class AgentSession {
     const pending = this.#pending;
     if (!pending || !this.#configCache) return null;
     const cached = this.#configCache.read(pending.agent?.id ?? this.#command.id);
-    return cached === null ? null : withChoices(cached, this.#pendingChoices);
+    if (cached === null) return null;
+    return withChoices(cached, mergedChoices(cached, this.#pendingWanted, this.#pendingChoices));
   }
 
   /**
@@ -858,6 +880,7 @@ export class AgentSession {
     this.#session = null;
     this.#pending = { pending: true, cwd, ...(agent ? { agent } : {}) };
     this.#pendingChoices = new Map();
+    this.#pendingWanted = {};
     this.#permissionMode = this.#defaultPermissionMode;
     this.#events.onPermissionMode?.(this.#permissionMode, false);
     this.#clearConfigRow();
@@ -890,8 +913,31 @@ export class AgentSession {
     this.#pending = { pending: true, cwd: pending.cwd, ...(agent ? { agent } : {}) };
     // Another agent offers other options, so a choice made for the first one means nothing here.
     this.#pendingChoices = new Map();
+    this.#pendingWanted = {};
     this.#emitConfig();
     this.#emitCommands();
+  }
+
+  /**
+   * The model and effort the waiting new chat should start on, by value id — what New chat remembered
+   * for this agent, or a start's `NewSessionSpec`. Replaces earlier wishes and drops row picks, so the
+   * card shows exactly this. Sent after `session/new` only as far as the agent offers it; the rest is
+   * said in the row's caption, never silently replaced. Does nothing once the chat has a session.
+   */
+  chooseNewChatOptions(wanted: WantedOptions): void {
+    if (!this.#pending) return;
+    this.#pendingWanted = { ...wanted };
+    this.#pendingChoices = new Map();
+    this.#emitConfig();
+  }
+
+  /**
+   * The model and effort the last new chat of this controller started with, as the person chose them
+   * (a remembered wish or a pick on the card) and the agent offered them. Empty for options the agent
+   * chose itself: those are its default, and remembering them would pin a default the agent may change.
+   */
+  get startedWith(): WantedOptions {
+    return this.#startedWith;
   }
 
   /** Name the folder the waiting new chat runs in. An existing chat keeps the folder it was made in. */
@@ -1224,10 +1270,29 @@ export class AgentSession {
       this.#turnSession = session.id;
       // Persisted only; the surface drew this line before the handshake began.
       this.#append(session.id, [{ kind: 'user', text: body, at, sessionId: session.id, prompt: true }]);
-      const choices = new Map(this.#pendingChoices);
-      this.#pendingChoices = new Map();
+      // Only the chat that is still waiting owns the wishes: a New chat pressed during the handshake
+      // has reset them for its own card.
+      const fresh = Array.isArray(answer.configOptions) ? answer.configOptions : null;
+      const wanted = current
+        ? wantedFromChoices(this.#cachedForPending(pending), this.#pendingChoices, this.#pendingWanted)
+        : {};
+      const choices = current ? mergedChoices(fresh, wanted, this.#pendingChoices) : new Map();
+      if (current) {
+        this.#pendingChoices = new Map();
+        this.#pendingWanted = {};
+      }
+      const unoffered = unofferedWanted(fresh, wanted);
+      this.#startedWith = Object.fromEntries(
+        (['model', 'effort'] as const)
+          .filter((field) => wanted[field] !== undefined && !unoffered.some((wish) => wish.field === field))
+          .map((field) => [field, wanted[field]]),
+      ) as WantedOptions;
       this.#takeConfigOptions(answer.configOptions, session.id);
       await this.#applyChoices(answer.configOptions, choices, session.id);
+      if (unoffered.length > 0 && this.#agentSession === session.id) {
+        this.#configError = unofferedSentence(unoffered);
+        this.#emitConfig();
+      }
       this.#events.onConversation?.(record, current);
       this.#emit();
       this.#emitMcp();
@@ -2561,6 +2626,23 @@ export class AgentSession {
       (timer as { unref?: () => void }).unref?.();
     });
   }
+}
+
+/** Wishes by value id, then the row's picks by control id on top: what goes to the agent once it answers. */
+function mergedChoices(
+  options: readonly SessionConfigOption[] | null,
+  wanted: WantedOptions,
+  picks: ReadonlyMap<string, string | boolean>,
+): Map<string, string | boolean> {
+  const out = new Map<string, string | boolean>(specChoices(options, wanted));
+  for (const [id, value] of picks) out.set(id, value);
+  return out;
+}
+
+/** The row's caption for wishes the agent did not offer. Its own value is in use, and the row shows it. */
+function unofferedSentence(unoffered: readonly UnofferedWish[]): string {
+  const names = unoffered.map((wish) => wish.value).join(', ');
+  return fmt(_('The agent does not offer {values}; its own choice is in use.'), { values: names });
 }
 
 function describe(error: unknown): string {

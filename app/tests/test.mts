@@ -15,6 +15,7 @@ import receivedCalls from './unit/acp/received-calls.test.ts';
 
 import sessionModel from './unit/session/model.test.ts';
 import sessionStore from './unit/session/store.test.ts';
+import turnWriter from './unit/session/turn-writer.test.ts';
 
 import auth from './unit/core/auth.test.ts';
 import config from './unit/core/config.test.ts';
@@ -43,6 +44,7 @@ import catalog from './unit/core/catalog.test.ts';
 import flatpakModule from './unit/core/flatpak-module.test.ts';
 import detect from './unit/core/detect.test.ts';
 import newChat from './unit/core/new-chat.test.ts';
+import newSession from './unit/core/new-session.test.ts';
 import install from './unit/core/install.test.ts';
 import isolation from './unit/core/isolation.test.ts';
 import resolve from './unit/core/resolve.test.ts';
@@ -56,6 +58,7 @@ import settingsView from './unit/core/settings-view.test.ts';
 import scroll from './unit/core/scroll.test.ts';
 import sessionGroups from './unit/core/session-groups.test.ts';
 import transcriptItems from './unit/core/transcript-items.test.ts';
+import transcriptProjection from './unit/core/transcript-projection.test.ts';
 import turn from './unit/core/turn.test.ts';
 import permissionMode from './unit/core/permission-mode.test.ts';
 import permission from './unit/core/permission.test.ts';
@@ -106,6 +109,7 @@ import chatPool from './unit/gui/chat-pool.test.ts';
 
 import speakable from './unit/core/speakable.test.ts';
 import readAloud from './unit/core/read-aloud.test.ts';
+import hostedSpeech from './unit/core/hosted-speech.test.ts';
 import voiceSetup from './unit/core/voice-setup.test.ts';
 import pushToTalk from './unit/core/push-to-talk.test.ts';
 import holdGesture from './unit/core/hold-gesture.test.ts';
@@ -131,6 +135,7 @@ run({
   receivedCalls,
   sessionModel,
   sessionStore,
+  turnWriter,
   auth,
   config,
   composerMenu,
@@ -156,6 +161,7 @@ run({
   flatpakModule,
   detect,
   newChat,
+  newSession,
   install,
   isolation,
   resolve,
@@ -169,6 +175,7 @@ run({
   scroll,
   sessionGroups,
   transcriptItems,
+  transcriptProjection,
   turn,
   permission,
   permissionMode,
@@ -218,6 +225,7 @@ run({
   chatPool,
   speakable,
   readAloud,
+  hostedSpeech,
   voiceSetup,
   pushToTalk,
   holdGesture,

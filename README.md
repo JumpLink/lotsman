@@ -8,9 +8,6 @@ Lotsman has no agent of its own and no model of its own. It runs on **GJS** (GNO
 runtime) via [gjsify](https://github.com/gjsify/gjsify), like [curlew](../curlew/README.md) and
 [beifahrer](../beifahrer/README.md).
 
-The name is Russian *лоцман*: the pilot who comes aboard and steers a ship through unfamiliar
-water.
-
 > **Formerly Kurier.** Everything up to and including 0.1.1 was released under that name. See
 > [CHANGELOG.md](CHANGELOG.md).
 

@@ -2402,6 +2402,54 @@ export default async () => {
       h.session.startConversation(NEW_CWD);
       expect(h.session.configRow.visible).toBe(false);
     });
+
+    await it('shows a remembered model on the cached row and sends it after session/new', async () => {
+      const first = memory();
+      await harness({ configCache: first }).session.prompt('warm');
+      const h = harness({ configCache: first, bind: false });
+      h.session.startConversation(NEW_CWD);
+      h.session.chooseNewChatOptions({ model: 'github-copilot/gpt-5.5-codex', effort: 'high' });
+      expect(h.session.configRow.controls[0]?.selected).toBe(2);
+      expect(h.agent.configSets).toStrictEqual([]);
+      await h.session.prompt('hello');
+      expect(h.agent.configSets).toStrictEqual([
+        { configId: 'model', value: 'github-copilot/gpt-5.5-codex' },
+        { configId: 'effort', value: 'high' },
+      ]);
+      expect(h.session.startedWith).toStrictEqual({ model: 'github-copilot/gpt-5.5-codex', effort: 'high' });
+    });
+
+    await it('applies a remembered model without a cache, once the agent has answered', async () => {
+      const h = harness({ bind: false });
+      h.session.startConversation(NEW_CWD);
+      h.session.chooseNewChatOptions({ model: 'github-copilot/gpt-5.5-codex' });
+      await h.session.prompt('hello');
+      expect(h.agent.configSets).toStrictEqual([
+        { configId: 'model', value: 'github-copilot/gpt-5.5-codex' },
+      ]);
+    });
+
+    await it('says so on the row when the agent does not offer a remembered model', async () => {
+      const h = harness({ bind: false });
+      h.session.startConversation(NEW_CWD);
+      h.session.chooseNewChatOptions({ model: 'synthetic/gone' });
+      await h.session.prompt('hello');
+      expect(h.agent.configSets).toStrictEqual([]);
+      expect(h.session.configRow.error?.includes('synthetic/gone')).toBe(true);
+      expect(h.session.startedWith).toStrictEqual({});
+    });
+
+    await it('a pick on the row wins over the remembered value, and another agent forgets both', async () => {
+      const first = memory();
+      await harness({ configCache: first }).session.prompt('warm');
+      const h = harness({ configCache: first, bind: false });
+      h.session.startConversation(NEW_CWD);
+      h.session.chooseNewChatOptions({ model: 'github-copilot/gpt-5.5-codex' });
+      await h.session.setConfigOption('model', 'openrouter/anthropic/claude-sonnet-5.5');
+      expect(h.session.configRow.controls[0]?.selected).toBe(1);
+      h.session.chooseNewChatAgent({ id: 'opencode', source: 'host' });
+      expect(h.session.configRow.controls[0]?.selected).not.toBe(1);
+    });
   });
 
   await describe('agent-session — usage indicator (ADR 0017)', async () => {

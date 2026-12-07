@@ -1,9 +1,15 @@
 /** Engine selection: the real `@gjsify/speech-synthesis` when it has a voice, else a reason. Silent fakes only. */
+import { Buffer } from 'node:buffer';
+import { createServer } from 'node:http';
+
 import { describe, expect, it } from '@gjsify/unit';
 
 import {
   gjsifyVoiceSetup,
+  hostedSynthesize,
   realSpeech,
+  withHostedSpeech,
+  type FetchLike,
   type SynthesisModule,
   type SynthesisPackage,
 } from '../../../src/frontends/gui/speech-engine.ts';
@@ -150,6 +156,102 @@ export default async () => {
       expect(result?.setup instanceof FakeVoiceSetup).toBe(true);
       const availability = await result!.setup!.availability();
       expect(availability.kind).toBe('needs-voice');
+    });
+  });
+
+  await describe('hostedSynthesize', async () => {
+    const pocket = { provider: 'pocket' as const, url: 'http://pocket.test' };
+    await it('posts the sentence and turns Pocket PCM into WAV', async () => {
+      const calls: Array<{ url: string; body: string }> = [];
+      const fetchFn: FetchLike = async (url, init) => {
+        calls.push({ url, body: init.body });
+        return {
+          status: 200,
+          headers: { get: (name) => (name === 'x-sample-rate' ? '24000' : 'application/octet-stream') },
+          arrayBuffer: async () => new Uint8Array([0, 0, 1, 0]).buffer,
+        };
+      };
+      const wav = await hostedSynthesize(fetchFn, async () => null)(
+        pocket,
+        'Hallo.',
+        new AbortController().signal,
+      );
+      expect(calls[0]!.url).toBe('http://pocket.test/tts');
+      expect(JSON.parse(calls[0]!.body).text).toBe('Hallo.');
+      expect(new TextDecoder().decode(wav.subarray(0, 4))).toBe('RIFF');
+    });
+    await it('gives up on a server that does not answer', async () => {
+      const fetchFn: FetchLike = (_url, init) =>
+        new Promise((_resolve, reject) =>
+          init.signal.addEventListener('abort', () => reject(new Error('aborted'))),
+        );
+      let message = '';
+      try {
+        await hostedSynthesize(fetchFn, async () => null, 5)(pocket, 'Hallo.', new AbortController().signal);
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message.includes('in time')).toBe(true);
+    });
+  });
+
+  await describe('hostedSynthesize against a local HTTP server', async () => {
+    await it('speaks Pocket over real HTTP: PCM in, WAV out, 503 named', async () => {
+      const seen: string[] = [];
+      let busy = false;
+      const server = createServer((request, response) => {
+        let body = '';
+        request.on('data', (chunk: Uint8Array | string) => (body += chunk.toString()));
+        request.on('end', () => {
+          seen.push(`${request.method} ${request.url} ${body}`);
+          if (busy) {
+            response.writeHead(503);
+            response.end();
+            return;
+          }
+          response.writeHead(200, { 'Content-Type': 'application/octet-stream', 'X-Sample-Rate': '16000' });
+          response.end(Buffer.from([1, 0, 2, 0]));
+        });
+      });
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+      try {
+        const { port } = server.address() as { port: number };
+        const settings = { provider: 'pocket' as const, url: `http://127.0.0.1:${port}` };
+        const synthesize = hostedSynthesize(
+          (url, init) => fetch(url, init),
+          async () => null,
+        );
+        const wav = await synthesize(settings, 'Hallo.', new AbortController().signal);
+        expect(seen[0]).toBe('POST /tts {"text":"Hallo."}');
+        expect(wav.length).toBe(48);
+        expect(new DataView(wav.buffer, wav.byteOffset).getUint32(24, true)).toBe(16000);
+        busy = true;
+        let message = '';
+        try {
+          await synthesize(settings, 'Zwei.', new AbortController().signal);
+        } catch (error) {
+          message = (error as Error).message;
+        }
+        expect(message.includes('busy')).toBe(true);
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
+    });
+  });
+
+  await describe('withHostedSpeech', async () => {
+    const deps = { settings: () => ({ provider: 'local' as const }), key: async () => null };
+    await it('wraps a local engine so each chat can bind its own', async () => {
+      const result = await realSpeech(async () => fakeModule(1));
+      const wrapped = withHostedSpeech(result, { ...deps, play: async () => undefined });
+      expect(typeof wrapped.engine!.bind).toBe('function');
+      expect(wrapped.engine!.synthesis).toBe(result.engine!.synthesis);
+    });
+    await it('leaves speech without an engine or a player as it is', async () => {
+      const none = { unavailable: 'x' };
+      expect(withHostedSpeech(none, { ...deps, play: async () => undefined })).toBe(none);
+      const result = await realSpeech(async () => fakeModule(1));
+      expect(withHostedSpeech(result, { ...deps, play: null })).toBe(result);
     });
   });
 };

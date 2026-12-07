@@ -13,7 +13,9 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   name is free, never merges two of them, and keeps using the old one — out loud — when the move
   fails. Every `LOTSMAN_*` knob also answers to its `KURIER_*` spelling (`envKnob`), new name wins,
   and a pinned path turns the move off.
-- There is **no `secret` tier, and adding one needs a reason.** lotsman stores no credential:
+- There is **no `secret` tier, and adding one needs a reason.** The one exception is a hosted speech
+  provider's API key, kept in the desktop keyring and never in a file ([ADR 0022](adr/0022-speaking-through-a-server.md)).
+  Otherwise lotsman stores no credential:
   `lotsman auth` runs the agent's own login. The agent keeps its credentials and lotsman never reads them
   back; a pasted API key (`lotsman login`, login dialog) is held in memory for one call, never written. Do not
   put a token in a session record, in a launcher `env`, or in any file here — there is no file here

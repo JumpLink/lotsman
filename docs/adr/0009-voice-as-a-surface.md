@@ -1,7 +1,8 @@
 # 9. Voice as a surface
 
 - Status: **Proposed**; points 3 (local STT), 8 and steps 5–7 amended by
-  [ADR 0010](0010-conversation-mode.md)
+  [ADR 0010](0010-conversation-mode.md); points 3, 6 and step 4 (`pocket`, `mistral`) carried out by
+  [ADR 0022](0022-speaking-through-a-server.md)
 - Date: 2026-10-26
 - Deciders: Pascal Garber
 - Related: [vision](../vision.md), [ADR 0007](0007-profiles-tasks-triggers.md) (profiles),

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-07 12:27+0100\n"
+"POT-Creation-Date: 2026-12-07 18:56+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -23,6 +23,10 @@ msgid ""
 "Claude Code signs in through its own flow: run `claude` in a terminal and "
 "sign in there, or set ANTHROPIC_API_KEY (the documented way for tools built "
 "on the Agent SDK). lotsman never handles a Claude login."
+msgstr ""
+
+#: packages/core/src/agent-session.ts:2645
+msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
 #: packages/core/src/agent-tasks.ts:230
@@ -66,8 +70,8 @@ msgid "Options"
 msgstr ""
 
 #: packages/core/src/composer-menu.ts:130
-#: packages/core/src/composer-menu.ts:238 packages/widget/src/config-row.ts:272
-#: packages/widget/src/config-row.ts:315
+#: packages/core/src/composer-menu.ts:238 packages/widget/src/config-row.ts:297
+#: packages/widget/src/config-row.ts:340
 msgid "Permissions"
 msgstr ""
 
@@ -87,8 +91,8 @@ msgstr ""
 msgid "Effort"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:244 packages/widget/src/config-row.ts:370
-#: packages/widget/src/config-row.ts:382
+#: packages/core/src/composer-menu.ts:244 packages/widget/src/config-row.ts:395
+#: packages/widget/src/config-row.ts:407
 msgid "More options"
 msgstr ""
 
@@ -370,6 +374,39 @@ msgstr ""
 msgid "Conversation ended after silence."
 msgstr ""
 
+#: packages/core/src/hosted-speech.ts:89
+msgid "Type the address of the Pocket server."
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:90
+msgid "The server address must start with http:// or https://."
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:118
+msgid "no API key is stored for Mistral"
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:148
+msgid "the speech server is busy"
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:150
+msgid "the speech server refused the request ({status})"
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:152
+msgid "the speech server answered {status}"
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:160
+#: packages/core/src/hosted-speech.ts:163
+msgid "the speech server sent no audio"
+msgstr ""
+
+#: packages/core/src/hosted-speech.ts:341
+msgid "Speaking with the local voice: {reason}."
+msgstr ""
+
 #: packages/core/src/host-tools.ts:156
 msgid ""
 "Host-confirmed tool rule {index} names neither a tool nor a kind, so it "
@@ -623,6 +660,22 @@ msgid ""
 "lotsman cannot tell which model this agent would use, so nothing was sent."
 msgstr ""
 
+#: packages/core/src/new-session.ts:368
+msgid "Model and effort"
+msgstr ""
+
+#: packages/core/src/new-session.ts:369
+msgid "Offered once this agent has answered for the first time"
+msgstr ""
+
+#: packages/core/src/new-session.ts:373
+msgid "Folder"
+msgstr ""
+
+#: packages/core/src/new-session.ts:379
+msgid "in {folder}"
+msgstr ""
+
 #: packages/core/src/onboarding.ts:80
 msgid "{n} provider"
 msgid_plural "{n} providers"
@@ -753,7 +806,7 @@ msgstr ""
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr ""
 
-#: packages/core/src/transcript-items.ts:394
+#: packages/core/src/transcript-items.ts:440
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] ""
@@ -942,69 +995,49 @@ msgstr ""
 msgid "Reading aloud is not available here: {reason}"
 msgstr ""
 
-#: packages/widget/src/chat.blp:66
+#: packages/widget/src/chat.blp:68
 msgid "New chat"
 msgstr ""
 
-#: packages/widget/src/chat.blp:67
+#: packages/widget/src/chat.blp:69
 msgid "Write a message below. The agent starts when you send it."
 msgstr ""
 
-#: packages/widget/src/chat.blp:104
+#: packages/widget/src/chat.blp:109
 msgid "Nothing here yet"
 msgstr ""
 
-#: packages/widget/src/chat.blp:105
+#: packages/widget/src/chat.blp:110
 msgid "No prompt has been sent in this session yet. The first one starts it."
 msgstr ""
 
-#: packages/widget/src/chat.blp:166
+#: packages/widget/src/chat.blp:173
 msgid "Dismiss"
 msgstr ""
 
-#: packages/widget/src/chat.blp:171
+#: packages/widget/src/chat.blp:178
 msgid "Dismiss warning"
 msgstr ""
 
-#: packages/widget/src/chat.blp:230
-msgid "Choose folder"
-msgstr ""
-
-#: packages/widget/src/chat.blp:235
-msgid "Choose the working folder for this chat"
-msgstr ""
-
-#: packages/widget/src/chat.blp:256
-msgid "Agent"
-msgstr ""
-
-#: packages/widget/src/chat.ts:918 packages/widget/src/chat.ts:940
-msgid "Working in {path}"
-msgstr ""
-
-#: packages/widget/src/chat.ts:927
+#: packages/widget/src/chat.ts:991
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:959
-msgid "Agent for this chat"
-msgstr ""
-
-#: packages/widget/src/chat.ts:1361
+#: packages/widget/src/chat.ts:1400
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1569
+#: packages/widget/src/chat.ts:1608
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1658
+#: packages/widget/src/chat.ts:1697
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1716
+#: packages/widget/src/chat.ts:1755
 msgid "Tap to start a conversation."
 msgstr ""
 
@@ -1061,11 +1094,11 @@ msgstr ""
 msgid "End the conversation"
 msgstr ""
 
-#: packages/widget/src/config-row.ts:342
+#: packages/widget/src/config-row.ts:367
 msgid "Agent mode"
 msgstr ""
 
-#: packages/widget/src/config-row.ts:442
+#: packages/widget/src/config-row.ts:467
 msgid "Search"
 msgstr ""
 
@@ -1233,6 +1266,24 @@ msgstr ""
 
 #: packages/widget/src/login-dialog.ts:299
 msgid "Popular"
+msgstr ""
+
+#: packages/widget/src/new-chat-card.ts:49
+msgid "Settings for this chat"
+msgstr ""
+
+#: packages/widget/src/new-chat-card.ts:50
+msgid ""
+"Set them before the first message. Model and effort can still change later."
+msgstr ""
+
+#: packages/widget/src/new-chat-card.ts:103
+#: packages/widget/src/new-chat-card.ts:114
+msgid "Agent"
+msgstr ""
+
+#: packages/widget/src/new-chat-card.ts:139
+msgid "Choose the working folder for this chat"
 msgstr ""
 
 #: packages/widget/src/permission-card.ts:80
@@ -1464,11 +1515,11 @@ msgstr ""
 msgid "Running"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:727
+#: packages/widget/src/transcript-view.ts:767
 msgid "Waiting for approval"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:921
+#: packages/widget/src/transcript-view.ts:961
 msgid "Tool call"
 msgstr ""
 

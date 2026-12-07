@@ -94,6 +94,9 @@ import {
   type McpServer,
   type ModelPolicy,
   type NewChatAgent,
+  type NewSessionMemory,
+  EMPTY_NEW_SESSION_MEMORY,
+  rememberNewSession,
   type NoticeView,
   type RecordedResolution,
   type SkillTask,
@@ -215,6 +218,10 @@ export interface MainWindowOptions {
   readonly newChatAgents?: readonly NewChatAgent[];
   /** Called with the folder a new conversation was made in, so the host can remember it. */
   readonly onFolderUsed?: (cwd: string) => void;
+  /** What New chat remembered at startup: the agent used last and, per agent, model and effort. */
+  readonly newSessionMemory?: NewSessionMemory;
+  /** The memory after a new conversation started, for the host to persist. */
+  readonly onNewSessionMemory?: (memory: NewSessionMemory) => void;
   /** The permission mode a new chat starts with, and where a choice is remembered; handed to the widget. */
   readonly permissionMode?: PermissionMode;
   readonly onPermissionMode?: (mode: PermissionMode) => void;
@@ -352,6 +359,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    */
   readonly #commandMemory = new CommandMemory();
   #permissionMode: PermissionMode | undefined;
+  #newSessionMemory: NewSessionMemory;
   #readAloud: boolean | undefined;
   /**
    * The rate limits each agent last reported, one for all chats in the pool: each chat runs its own
@@ -461,6 +469,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#loadSessions = options.loadSessions;
     this.#options = options;
     this.#permissionMode = options.permissionMode;
+    this.#newSessionMemory = options.newSessionMemory ?? EMPTY_NEW_SESSION_MEMORY;
     this.#readAloud = options.readAloud;
     if (options.runRequests) this.#serveRunRequests(options.runRequests);
     this.#sessions = new SessionList({
@@ -565,6 +574,12 @@ export class MainWindow extends Adw.ApplicationWindow {
       onFolderUsed: (cwd) => {
         this.#lastCwd = cwd;
         options.onFolderUsed?.(cwd);
+      },
+      // One memory for the window's chats, so the next New chat in any of them starts where this one did.
+      newSessionMemory: () => this.#newSessionMemory,
+      onNewSessionUsed: (spec) => {
+        this.#newSessionMemory = rememberNewSession(this.#newSessionMemory, spec);
+        options.onNewSessionMemory?.(this.#newSessionMemory);
       },
       ...(this.#permissionMode ? { permissionMode: this.#permissionMode } : {}),
       onPermissionMode: (mode) => {
