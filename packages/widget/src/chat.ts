@@ -45,7 +45,6 @@ import type { AgentSource, SessionRecord, TranscriptEntry } from '@lotsman/sessi
 
 import {
   _,
-  fmt,
   AgentSession,
   LoginController,
   agentStatus,
@@ -92,9 +91,15 @@ import {
   type EmptyStateView,
   type FailureNotice,
   type HostToolPolicy,
-  needsPicker,
+  agentLabel,
+  defaultAgentIndex,
+  EMPTY_NEW_SESSION_MEMORY,
+  newChatCard,
+  rememberedFor,
   type McpServer,
   type NewChatAgent,
+  type NewSessionMemory,
+  type NewSessionSpec,
   type ProfileSession,
   type ModelPolicy,
   type ConfigCache,
@@ -119,6 +124,7 @@ import {
 import { Composer } from './composer.ts';
 import { installWidgetCss } from './css.ts';
 import { ConfigRow } from './config-row.ts';
+import { NewChatCardView } from './new-chat-card.ts';
 import { UsageIndicator } from './usage-indicator.ts';
 import { FailureDialog } from './failure-dialog.ts';
 import { LoginDialog } from './login-dialog.ts';
@@ -185,6 +191,16 @@ export interface LotsmanChatOptions {
   readonly newChat: { readonly cwd: string; readonly home: string | null } | null;
   /** The folder a conversation was just made in, so a host can remember it as the next default. */
   readonly onFolderUsed?: (cwd: string) => void;
+  /**
+   * What New chat remembers (the agent used last, per agent the model and effort), read each time a
+   * new chat opens so several chats of one host share it. Absent: every new chat on the defaults.
+   */
+  readonly newSessionMemory?: () => NewSessionMemory;
+  /**
+   * A new conversation started with these settings (ADR 0021's `NewSessionSpec`): the host may
+   * remember them for the next New chat. The model and effort are only the ones the person chose.
+   */
+  readonly onNewSessionUsed?: (spec: NewSessionSpec) => void;
   /** Write a new conversation's record. `SessionStore.create`. */
   readonly createSession?: (record: SessionRecord) => void;
   /** Persist streamed transcript lines. Called once per arriving batch, in order. */
@@ -413,11 +429,8 @@ export class LotsmanChat extends Adw.Bin {
   declare readonly _composerHost: Adw.Bin;
   /** The usage line above the composer; filled with `#usage.widget`. */
   declare readonly _usageHost: Adw.Bin;
-  /** One dim line under the composer naming the directory a new chat will run in. Hidden otherwise. */
-  declare readonly _cwdCaption: Gtk.Label;
-  declare readonly _folderButton: Gtk.Button;
-  /** Holds the agent drop-down of a new chat; hidden unless there is a choice. */
-  declare readonly _agentRow: Gtk.Box;
+  /** Holds the settings card of a new chat (`new-chat-card.ts`). */
+  declare readonly _newChatCardHost: Adw.Bin;
   /** The free-model warning above the composer. Shown by `#renderFreeModelNotice` only. */
   declare readonly _freeModelNotice: Gtk.Box;
   declare readonly _freeModelLabel: Gtk.Label;
@@ -514,8 +527,12 @@ export class LotsmanChat extends Adw.Bin {
   /** The folder the waiting new chat will run in. */
   #waitingCwd: string | null = null;
   readonly #onFolderUsed: LotsmanChatOptions['onFolderUsed'];
-  #agentPicker: Gtk.DropDown | null = null;
-  #pickingAgent = false;
+  readonly #newSessionMemory: () => NewSessionMemory;
+  readonly #onNewSessionUsed: LotsmanChatOptions['onNewSessionUsed'];
+  /** The agent the waiting new chat runs on: an index into `#newChatAgents`, or the host's one agent. */
+  #newChatAgentIndex = 0;
+  /** The settings card on the empty new chat (ADR 0021 stage 1). */
+  readonly #card: NewChatCardView;
   /** Lines from the agent (not the person's own) drawn so far; a host's mid-turn hook waits for one. */
   #streamed = 0;
   /**
@@ -546,7 +563,16 @@ export class LotsmanChat extends Adw.Bin {
     this.#unavailable = options.noAgent?.sendReason;
     this.#newChat = options.newChat;
     this.#onFolderUsed = options.onFolderUsed;
-    this._folderButton.connect('clicked', () => this.#chooseFolder());
+    this.#newSessionMemory = options.newSessionMemory ?? (() => EMPTY_NEW_SESSION_MEMORY);
+    this.#onNewSessionUsed = options.onNewSessionUsed;
+    this.#card = new NewChatCardView({
+      onAgent: (index) => this.#chooseNewChatAgent(index),
+      onPage: (page, anchor) => {
+        this.#config.openPageAt(page, anchor);
+      },
+      onFolder: () => this.#chooseFolder(),
+    });
+    this._newChatCardHost.child = this.#card.widget;
     this.#newChatAgents = options.resolveAgent && options.newChatAgents ? options.newChatAgents : [];
     this.#gate = options.gate;
     this.#hostConversation = options.onConversation;
@@ -589,6 +615,8 @@ export class LotsmanChat extends Adw.Bin {
         void this.#agent.setConfigSwitch(controlId, on);
       },
       onMcpToggle: (name, on) => this.#agent.setMcpServer(name, on),
+      // The card lists the sheet's rows, so it is redrawn whenever they are.
+      onSettings: () => this.#renderCard(),
     });
     this.#agent = new AgentSession({
       command: options.agent,
@@ -846,10 +874,7 @@ export class LotsmanChat extends Adw.Bin {
     // same lie the stale failure dialog below is closed for, with no way to see where it came from.
     this.#readAloud?.stop();
     this.#openRecord = record;
-    this._cwdCaption.visible = false;
-    this._folderButton.visible = false;
     this.#waitingCwd = null;
-    this._agentRow.visible = false;
     this.#freeModelDismissed = null;
     // **A session switch takes the failure dialog down, and keeps `#shownFailure`.** The dialog is
     // about the widget, not about the session — but a person who opened another conversation while a
@@ -896,13 +921,46 @@ export class LotsmanChat extends Adw.Bin {
     const cwd = this.#lastCwd ?? chat.cwd;
     this.#waitingCwd = cwd;
     this.#agent.startConversation(cwd);
-    this.#showAgentPicker();
+    // The card starts on what New chat remembered: the agent used last (while it is still offered)
+    // and that agent's model and effort, which the agent's answer still has to confirm.
+    const memory = this.#newSessionMemory();
+    const agents = this.#newChatAgents;
+    this.#newChatAgentIndex = defaultAgentIndex(agents, memory);
+    const chosen = agents[this.#newChatAgentIndex];
+    if (chosen) this.#agent.chooseNewChatAgent({ id: chosen.id, source: chosen.source });
+    this.#agent.chooseNewChatOptions(rememberedFor(memory, chosen?.id ?? this.#loginAgent.id));
+    this.#card.setAgents(
+      agents.length > 0 ? agents.map((entry) => entry.label) : [agentLabel(this.#loginAgent.id)],
+      this.#newChatAgentIndex,
+    );
+    this.#renderCard();
     this.#permissions.close();
     this.#transcript.setEntries([]);
     this._stack.visibleChildName = this.#unavailable ? 'no-agent' : this.#newPage();
-    this._cwdCaption.label = fmt(_('Working in {path}'), { path: displayCwd(cwd, chat.home) });
-    this._cwdCaption.visible = !this.#unavailable;
-    this._folderButton.visible = !this.#unavailable;
+  }
+
+  /** The person picked another agent on the card: its own remembered model and effort come with it. */
+  #chooseNewChatAgent(index: number): void {
+    const chosen = this.#newChatAgents[index];
+    if (!chosen || this.#waitingCwd === null) return;
+    this.#newChatAgentIndex = index;
+    this.#agent.chooseNewChatAgent({ id: chosen.id, source: chosen.source });
+    this.#agent.chooseNewChatOptions(rememberedFor(this.#newSessionMemory(), chosen.id));
+    this.#renderCard();
+  }
+
+  /** Redraw the card from the composer's sheet as it stands. Only while a new chat is waiting. */
+  #renderCard(): void {
+    // Called from the config row's own constructor, before the card exists.
+    if (this.#card === undefined || this.#waitingCwd === null || !this.#newChat) return;
+    const chosen = this.#newChatAgents[this.#newChatAgentIndex];
+    this.#card.update(
+      newChatCard({
+        settings: this.#config.settings(),
+        agentLabel: chosen?.label ?? agentLabel(this.#loginAgent.id),
+        folder: displayCwd(this.#waitingCwd, this.#newChat.home),
+      }),
+    );
   }
 
   /** Ask for a folder through `Gtk.FileDialog` (a portal inside a Flatpak) and move the waiting chat there. */
@@ -922,37 +980,8 @@ export class LotsmanChat extends Adw.Bin {
       if (!path || this.#waitingCwd === null) return;
       this.#waitingCwd = path;
       this.#agent.chooseNewChatFolder(path);
-      this._cwdCaption.label = fmt(_('Working in {path}'), { path: displayCwd(path, chat.home) });
+      this.#renderCard();
     });
-  }
-
-  /**
-   * Draw the agent drop-down for the chat that is waiting, or hide the row. Rebuilt on the default each
-   * time, so an earlier choice never leaks into the next chat. `#pickingAgent` keeps the reset's own
-   * `selected` change from being read as a choice.
-   */
-  #showAgentPicker(): void {
-    const agents = this.#newChatAgents;
-    const show = needsPicker(agents) && !this.#unavailable;
-    this._agentRow.visible = show;
-    if (!show) return;
-    if (this.#agentPicker === null) {
-      const picker = new Gtk.DropDown({
-        model: new Gtk.StringList({ strings: agents.map((entry) => entry.label) }),
-        hexpand: true,
-      });
-      picker.update_property([Gtk.AccessibleProperty.LABEL], [_('Agent for this chat')]);
-      picker.connect('notify::selected', () => {
-        if (this.#pickingAgent) return;
-        const chosen = agents[picker.selected];
-        if (chosen) this.#agent.chooseNewChatAgent({ id: chosen.id, source: chosen.source });
-      });
-      this._agentRow.append(picker);
-      this.#agentPicker = picker;
-    }
-    this.#pickingAgent = true;
-    this.#agentPicker.selected = 0;
-    this.#pickingAgent = false;
   }
 
   /** Whether a new chat has a directory to run in. A host with `false` disables its own control. */
@@ -1146,9 +1175,12 @@ export class LotsmanChat extends Adw.Bin {
     this.#lastCwd = record.cwd;
     this.#waitingCwd = null;
     this.#onFolderUsed?.(record.cwd);
-    this._cwdCaption.visible = false;
-    this._folderButton.visible = false;
-    this._agentRow.visible = false;
+    this.#onNewSessionUsed?.({
+      agent: record.agentSource ? { id: record.agent, source: record.agentSource } : { id: record.agent },
+      ...this.#agent.startedWith,
+      mode: this.#agent.permissionMode,
+      cwd: record.cwd,
+    });
     this._stack.visibleChildName = 'open';
   }
 
@@ -1945,9 +1977,7 @@ GObject.registerClass(
       'transcriptHost',
       'usageHost',
       'composerHost',
-      'cwdCaption',
-      'folderButton',
-      'agentRow',
+      'newChatCardHost',
       'freeModelNotice',
       'freeModelLabel',
       'freeModelDismiss',

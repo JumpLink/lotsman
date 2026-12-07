@@ -114,7 +114,29 @@ export {
   type ResolvedAgent,
   type ResolvedSource,
 } from './agents/resolve.ts';
-export { needsPicker, newChatAgents, type NewChatAgent } from './agents/new-chat.ts';
+export { agentLabel, needsPicker, newChatAgents, type NewChatAgent } from './agents/new-chat.ts';
+export {
+  defaultAgentIndex,
+  defaultNewSessionSpec,
+  EMPTY_NEW_SESSION_MEMORY,
+  newChatCard,
+  parseNewSessionMemory,
+  rememberedFor,
+  rememberNewSession,
+  specChoices,
+  unofferedWanted,
+  validateNewSessionSpec,
+  wantedFromChoices,
+  type NewChatCard,
+  type NewChatCardRow,
+  type NewSessionAgent,
+  type NewSessionMemory,
+  type NewSessionSpec,
+  type SpecContext,
+  type SpecValidation,
+  type UnofferedWish,
+  type WantedOptions,
+} from './new-session.ts';
 export {
   currentSandboxFacts,
   FLATPAK_SPAWN,

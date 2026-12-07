@@ -42,6 +42,7 @@ import catalog from './unit/core/catalog.test.ts';
 import flatpakModule from './unit/core/flatpak-module.test.ts';
 import detect from './unit/core/detect.test.ts';
 import newChat from './unit/core/new-chat.test.ts';
+import newSession from './unit/core/new-session.test.ts';
 import install from './unit/core/install.test.ts';
 import isolation from './unit/core/isolation.test.ts';
 import resolve from './unit/core/resolve.test.ts';
@@ -153,6 +154,7 @@ run({
   flatpakModule,
   detect,
   newChat,
+  newSession,
   install,
   isolation,
   resolve,

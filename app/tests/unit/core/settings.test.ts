@@ -24,6 +24,7 @@ import {
   withAgent,
   withDesktopMode,
   withLastCwd,
+  withNewChatMemory,
   withPermissionMode,
   withReadAloud,
 } from '../../../src/core/settings.ts';
@@ -176,6 +177,18 @@ export default async () => {
     await it('rejects a relative or non-string folder', async () => {
       expect('problem' in parseSettings('{"version":1,"lastCwd":"project"}')).toBe(true);
       expect('problem' in parseSettings('{"version":1,"lastCwd":3}')).toBe(true);
+    });
+  });
+
+  await describe('newChat', async () => {
+    await it('keeps the remembered agent and per-agent options, and drops an empty memory', async () => {
+      const parsed = parseSettings(
+        '{"version":1,"newChat":{"agent":{"id":"claude","source":"host"},"byAgent":{"claude":{"model":"m"}}}}',
+      );
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(parsed.settings.newChat?.byAgent?.['claude']?.model).toBe('m');
+      expect('newChat' in withNewChatMemory(parsed.settings, {})).toBe(false);
+      expect('problem' in parseSettings('{"version":1,"newChat":{"grants":[]}}')).toBe(true);
     });
   });
 
