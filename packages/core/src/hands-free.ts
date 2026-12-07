@@ -15,7 +15,11 @@
  * time, not with a timer, so the whole loop runs against fakes with no clock and makes no sound.
  *
  * **Half duplex only while speaking.** The host calls `speechStarted()`; the microphone closes, and
- * reopens once `whenQuiet` resolves (or at once on `interruptSpeech()`).
+ * reopens once `whenQuiet` resolves (or at once on `interruptSpeech()`). Lotsman's own voice must never
+ * come back as the person's turn (the 6T echo): `speaking` is asked for every chunk, so a voice that
+ * started without a `speechStarted()` — or during the seconds a recogniser takes to load — still
+ * closes the microphone and drops the half-heard text; and the first `echoTailMs` of audio after a
+ * voice ends are not heard at all, because the room still rings with it.
  *
  * **The silence timeout counts only while nothing is busy** (`busy`: a turn runs or messages wait).
  *
@@ -28,6 +32,8 @@ import { _ } from './i18n.ts';
 import type { RecognitionAvailability } from './transcribe.ts';
 import type { VoicePolicy } from './voice-policy.ts';
 
+/** Audio after Lotsman stopped speaking that is not listened to: the room's echo of its own voice. */
+export const ECHO_TAIL_MS = 300;
 /** A press shorter than this is a tap (conversation); a longer one is a hold (dictation). */
 export const TAP_MAX_MS = 350;
 /** Silence after which the mode is left and the microphone closed, unless the host says otherwise. */
@@ -113,6 +119,13 @@ export interface HandsFreeOptions {
   readonly onState?: (state: HandsFreeState) => void;
   /** Resolves when Lotsman is not speaking. The read-aloud seam; absent means always quiet. */
   readonly whenQuiet?: () => Promise<void>;
+  /**
+   * Whether Lotsman's voice is audible now (speaking or queued). Asked for every chunk: while true,
+   * nothing heard counts, the microphone closes and reopens through `whenQuiet`. Absent: never.
+   */
+  readonly speaking?: () => boolean;
+  /** Audio dropped after a voice ends, in ms, so its echo is not heard. Default `ECHO_TAIL_MS`. */
+  readonly echoTailMs?: number;
   /** Silence (agent idle, nothing queued) after which the mode ends; 0 = never. Default 30. */
   readonly silenceSeconds?: number;
   /** Trailing silence that ends an utterance, in ms. Default and floor 1200 (the model's own rule). */
@@ -234,7 +247,9 @@ export class HandsFree {
    * nothing is spoken. Only while listening; a speech that begins during a download changes nothing.
    */
   speechStarted(): void {
-    if (this.#state.kind !== 'listening') return;
+    // `speaking` too: a reopen may be loading its recogniser, and it must not open into this voice.
+    const kind = this.#state.kind;
+    if (kind !== 'listening' && kind !== 'speaking') return;
     const generation = ++this.#generation;
     this.#closeMicrophone();
     this.#set({ kind: 'speaking' });
@@ -244,7 +259,7 @@ export class HandsFree {
   /** A tap while Lotsman speaks: the host has stopped the voice, listen at once. */
   interruptSpeech(): void {
     if (this.#state.kind !== 'speaking') return;
-    void this.#listen(++this.#generation);
+    void this.#listen(++this.#generation, true);
   }
 
   /** A tap on the conversation view: the person is still there, the silence timer starts over. */
@@ -264,10 +279,19 @@ export class HandsFree {
       // A speech engine that fails must not strand the mode with a closed microphone.
     }
     if (generation !== this.#generation || this.#state.kind !== 'speaking') return;
-    await this.#listen(generation);
+    await this.#listen(generation, true);
   }
 
-  async #listen(generation: number): Promise<void> {
+  #voiceAudible(): boolean {
+    try {
+      return this.#opts.speaking?.() === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** `afterSpeech`: Lotsman's voice just ended, so the first `echoTailMs` of audio are its echo. */
+  async #listen(generation: number, afterSpeech = false): Promise<void> {
     const { engine } = this.#opts;
     const silenceLimit = this.#opts.silenceSeconds ?? DEFAULT_SILENCE_SECONDS;
     const endOfTurnMs = Math.max(this.#opts.endOfTurnMs ?? DEFAULT_END_OF_TURN_MS, DEFAULT_END_OF_TURN_MS);
@@ -303,6 +327,10 @@ export class HandsFree {
     // Audio time since the text last changed: the trailing silence the person has left.
     let stableSeconds = 0;
     let warned = false;
+    // In samples, not seconds: a float countdown can skip one chunk too many.
+    let echoSamples = afterSpeech
+      ? Math.round((engine.sampleRate * Math.max(0, this.#opts.echoTailMs ?? ECHO_TAIL_MS)) / 1000)
+      : 0;
     try {
       while (generation === this.#generation) {
         const chunk = await source.read();
@@ -314,8 +342,18 @@ export class HandsFree {
           this.stop('silence');
           return;
         }
-        this.#opts.onLevel?.(rms(chunk));
+        if (this.#voiceAudible()) {
+          // Lotsman is talking: what was heard so far may be its own voice, so it is dropped with the
+          // recogniser, and the microphone waits for quiet like after `speechStarted()`.
+          this.speechStarted();
+          return;
+        }
+        if (echoSamples > 0) {
+          echoSamples -= chunk.length;
+          continue;
+        }
         const seconds = chunk.length / engine.sampleRate;
+        this.#opts.onLevel?.(rms(chunk));
         const frame = recognizer.accept(chunk);
         const current = frame.text.trim();
         if (current !== partial) stableSeconds = 0;

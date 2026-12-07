@@ -928,6 +928,7 @@ export { HoldGesture, holdGesture, type HoldTarget } from './hold-gesture.ts';
 export {
   DEFAULT_END_OF_TURN_MS,
   DEFAULT_SILENCE_SECONDS,
+  ECHO_TAIL_MS,
   ENDING_WARNING_SECONDS,
   HandsFree,
   ListenSwitch,

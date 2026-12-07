@@ -2340,6 +2340,18 @@ export class AgentSession {
     this.#events.onPermissionMode?.(mode, true);
   }
 
+  /**
+   * The mode a waiting new chat starts in, for that chat only: unlike `setPermissionMode` it never
+   * becomes the default the next new chat starts with, and the host is told it was not chosen, so it
+   * persists nothing. A main session's proposed start sets it (ADR 0021); the person may still change
+   * it on the card. Does nothing once the chat has a session.
+   */
+  chooseNewChatMode(mode: PermissionMode): void {
+    if (!this.#pending || mode === this.#permissionMode) return;
+    this.#permissionMode = mode;
+    this.#events.onPermissionMode?.(mode, false);
+  }
+
   /** The host's rules, plus lotsman remembering an "always" itself where the surface says "in this chat". */
   #policy(): HostToolPolicy | undefined {
     if (!this.#inlinePermissions || this.#hostTools?.alwaysAllow !== undefined) return this.#hostTools;

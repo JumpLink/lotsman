@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-07 18:56+0100\n"
+"POT-Creation-Date: 2026-12-08 00:43+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -112,7 +112,7 @@ msgstr "Aktuelle Version"
 msgid "Restart Lotsman. The conversation continues afterwards."
 msgstr "Lotsman neu starten. Das Gespräch geht danach weiter."
 
-#: app/src/core/self-control.ts:405
+#: app/src/core/self-control.ts:410
 msgid "A screenshot of the Lotsman window."
 msgstr "Ein Bildschirmfoto des Lotsman-Fensters."
 
@@ -1485,11 +1485,11 @@ msgstr ""
 msgid "Copy"
 msgstr "Kopieren"
 
-#: app/src/frontends/gui/window.ts:383
+#: app/src/frontends/gui/window.ts:402
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:384
+#: app/src/frontends/gui/window.ts:403
 msgid "Open"
 msgstr "Öffnen"
 

@@ -390,10 +390,15 @@ export interface ControlDeps {
   /** The window's shared confirmation (`LotsmanChat.confirm`): runs `run` only after a yes. */
   readonly confirm: <T>(action: ConfirmationAction, run: () => T) => Promise<ConfirmedRun<T>>;
   readonly respond: (id: string, response: ControlResponse) => void;
+  /**
+   * The session kinds (ADR 0021), served by the window's `SessionDesk`, which checks the token, the reach
+   * rule and the limits. Absent: every session request is refused.
+   */
+  readonly sessions?: (request: ControlRequest) => Promise<ControlResponse>;
 }
 
 /**
- * Serve one request from the agent. **Two kinds, nothing else** (`CONTROL_KINDS`): the match is closed, so a
+ * Serve one request from the agent. **The kinds of `CONTROL_KINDS`, nothing else**: the match is closed, so a
  * new kind that presses or approves anything is a compile error here and a rule broken in the ADR.
  */
 export async function handleControl(request: ControlRequest, deps: ControlDeps): Promise<void> {
@@ -416,5 +421,21 @@ export async function handleControl(request: ControlRequest, deps: ControlDeps):
       }
       await deps.confirm(restartAction(deps.version), deps.restart);
       return;
+    case 'session_start':
+    case 'session_send':
+    case 'session_read':
+    case 'sessions_list':
+    case 'session_stop':
+      deps.respond(
+        request.id,
+        deps.sessions
+          ? await deps.sessions(request)
+          : { ok: false, text: 'Refused: no main session holds the session tools in this Lotsman.' },
+      );
+      return;
+    default: {
+      const never: never = request.kind;
+      throw new Error(`unknown control kind ${String(never)}`);
+    }
   }
 }

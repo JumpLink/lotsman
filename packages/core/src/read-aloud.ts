@@ -116,6 +116,17 @@ export class ReadAloud {
     return this.#engine.synthesis.speaking;
   }
 
+  /**
+   * Our voice can be heard now or is about to be: something of ours went to the engine and it is
+   * speaking or still has utterances queued. The echo seam: no microphone counts what it hears then.
+   * Cleared with `whenQuiet` and `stop()`, so it agrees with when hands-free reopens.
+   */
+  get audible(): boolean {
+    if (!this.#spoken) return false;
+    const synthesis = this.#engine.synthesis;
+    return synthesis.speaking || synthesis.pending === true;
+  }
+
   /** Turning it off stops what is playing; turning it on starts with the next `feed`. */
   setEnabled(on: boolean): void {
     if (on === this.#enabled) return;
