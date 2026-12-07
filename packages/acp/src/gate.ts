@@ -16,6 +16,7 @@
  *   canary over the persisted record, so a future field cannot quietly reintroduce the key.
  */
 
+import { LOTSMAN_AIR_META } from './air.ts';
 import type {
   AuthMethodInfo,
   ClientCapabilities,
@@ -47,6 +48,10 @@ export const LOTSMAN_IMPLEMENTATION: Implementation = { name: 'lotsman', version
  *   switch", so an agent may send `type: "boolean"` options and be answered with the tagged value
  *   `configValue` builds. It went in together with the widget (`ConfigRow`), as the earlier note here
  *   promised.
+ *
+ * No `_meta`: the AIR capabilities (`air.ts`, ADR 0016) are declared only by a client that asks for
+ * them (`AcpClientOptions.airExtensions`, see `clientCapabilities`). lotsman only *writes* that value
+ * and reads none back, so guardrail 4 holds either way.
  */
 export const LOTSMAN_CLIENT_CAPABILITIES: ClientCapabilities = {
   fs: { readTextFile: false, writeTextFile: false },
@@ -54,6 +59,19 @@ export const LOTSMAN_CLIENT_CAPABILITIES: ClientCapabilities = {
   auth: { terminal: false },
   session: { configOptions: { boolean: {} } },
 };
+
+/**
+ * The capabilities one client announces: lotsman's own, plus the AIR advertisement when `air` is set.
+ *
+ * **Only the chat window sets it** (`AgentSession`). It maps a subagent's child session to its parent
+ * chat and listens for the connection's lifetime; `lotsman start` and `listen` do neither, and with
+ * `backgroundSubagents` the turn they wait for would end while a subagent still works.
+ */
+export function clientCapabilities(air: boolean): ClientCapabilities {
+  return air && LOTSMAN_AIR_META
+    ? { ...LOTSMAN_CLIENT_CAPABILITIES, _meta: LOTSMAN_AIR_META }
+    : LOTSMAN_CLIENT_CAPABILITIES;
+}
 
 /**
  * Answers a `session/request_permission`.

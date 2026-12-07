@@ -981,10 +981,52 @@
   },
   {
     "type": "file",
+    "url": "https://registry.npmjs.org/@gjsify/sherpa-tts-linux-arm64/-/sherpa-tts-linux-arm64-0.64.65.tgz",
+    "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/71",
+    "dest-filename": "7167f1da9b4ea324185641e252eabfabb7f611c65e349ff657d406bc8806049254e8b695b67af57aad6902fb20a0bde71eee970a019a5089bd667d83e7301b62.tgz",
+    "sha512": "7167f1da9b4ea324185641e252eabfabb7f611c65e349ff657d406bc8806049254e8b695b67af57aad6902fb20a0bde71eee970a019a5089bd667d83e7301b62"
+  },
+  {
+    "type": "file",
+    "url": "https://registry.npmjs.org/@gjsify/sherpa-tts-linux-x64/-/sherpa-tts-linux-x64-0.64.65.tgz",
+    "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/34",
+    "dest-filename": "347374b1af63723c367c853677cf3ae4f257e1020324c46cba0b3ad4d6543b317461403aac02ab7ada3c7bcba2b20eb362a3b20e9e484d46777fa9530b34d534.tgz",
+    "sha512": "347374b1af63723c367c853677cf3ae4f257e1020324c46cba0b3ad4d6543b317461403aac02ab7ada3c7bcba2b20eb362a3b20e9e484d46777fa9530b34d534"
+  },
+  {
+    "type": "file",
     "url": "https://registry.npmjs.org/@gjsify/speech-recognition/-/speech-recognition-0.64.65.tgz",
     "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/68",
     "dest-filename": "680a645004840c41e19a970171c9d41a92de42a36c42fdc9172119ab06358c17c06ce09b5ec1343029844e025105cf8bbf8b39e4fdafe19c179e40c5e5e0ee24.tgz",
     "sha512": "680a645004840c41e19a970171c9d41a92de42a36c42fdc9172119ab06358c17c06ce09b5ec1343029844e025105cf8bbf8b39e4fdafe19c179e40c5e5e0ee24"
+  },
+  {
+    "type": "file",
+    "url": "https://registry.npmjs.org/@gjsify/speech-synthesis/-/speech-synthesis-0.64.65.tgz",
+    "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/25",
+    "dest-filename": "2586336969c1c357f7a857b67b0aafd2b5b068b94d9d74717a32b2978a8904c536bb29f164629009e7dd2b0f7db6bedc996c7345e44abb3f7ba523c1d836ed75.tgz",
+    "sha512": "2586336969c1c357f7a857b67b0aafd2b5b068b94d9d74717a32b2978a8904c536bb29f164629009e7dd2b0f7db6bedc996c7345e44abb3f7ba523c1d836ed75"
+  },
+  {
+    "type": "file",
+    "url": "https://registry.npmjs.org/@gjsify/spiel-native-linux-arm64/-/spiel-native-linux-arm64-0.64.65.tgz",
+    "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/27",
+    "dest-filename": "27731dfc8bfa02acde85d9687080316491fe1fd7a202ccee5f6623bcfce1f654bcb7c642bc8dbde37a151ce50d8ae725f7081796ba13d838ead745b1682cc928.tgz",
+    "sha512": "27731dfc8bfa02acde85d9687080316491fe1fd7a202ccee5f6623bcfce1f654bcb7c642bc8dbde37a151ce50d8ae725f7081796ba13d838ead745b1682cc928"
+  },
+  {
+    "type": "file",
+    "url": "https://registry.npmjs.org/@gjsify/spiel-native-linux-x64/-/spiel-native-linux-x64-0.64.65.tgz",
+    "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/e2",
+    "dest-filename": "e2ebd4618e535e0eca3c60f5d93f693d6cf35debbbc4b99134273efbbf2475701af3627a84bb361cca0f1e2e638f63e7de202e96049aeadbbe4fe33dc41cbe88.tgz",
+    "sha512": "e2ebd4618e535e0eca3c60f5d93f693d6cf35debbbc4b99134273efbbf2475701af3627a84bb361cca0f1e2e638f63e7de202e96049aeadbbe4fe33dc41cbe88"
+  },
+  {
+    "type": "file",
+    "url": "https://registry.npmjs.org/@gjsify/spiel-native/-/spiel-native-0.64.65.tgz",
+    "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/08",
+    "dest-filename": "089eaafb58a4c77f5e0948a778fa9425fef7461952287740e2f553a3ee5bc3c86302a0c3e2b342583593c248c9e886e87cd5403a67054d5744fa5dffcbbc409c.tgz",
+    "sha512": "089eaafb58a4c77f5e0948a778fa9425fef7461952287740e2f553a3ee5bc3c86302a0c3e2b342583593c248c9e886e87cd5403a67054d5744fa5dffcbbc409c"
   },
   {
     "type": "file",

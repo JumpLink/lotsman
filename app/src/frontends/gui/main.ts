@@ -27,7 +27,14 @@ import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import { runAdwaitaApp } from '@gjsify/adwaita-app';
 
-import { LOCAL_PRINCIPAL, createSessionStore, forPrincipal, type AgentSource } from '@lotsman/session';
+import {
+  LOCAL_PRINCIPAL,
+  createSessionStore,
+  createTurnWriter,
+  forPrincipal,
+  withUserTitle,
+  type AgentSource,
+} from '@lotsman/session';
 
 import {
   BUNDLED_AGENTS,
@@ -48,6 +55,7 @@ import {
   resolveDefaultWithNote,
   resolveRecorded,
   type NewChatAgent,
+  type NewSessionMemory,
   type PermissionMode,
 } from '@lotsman/core';
 import { answerArg } from '../../core/answer-dialog.ts';
@@ -58,12 +66,17 @@ import {
   desktopMode,
   readSettings,
   saveSettings,
+  contextLimitSetting,
   withAgent,
+  withContextLimitSetting,
   withDesktopMode,
   withLastCwd,
+  withNewChatMemory,
   withPermissionMode,
   withReadAloud,
   withMessenger,
+  speechSetting,
+  withSpeech,
   activeChannels,
   messengerSettings,
 } from '../../core/settings.ts';
@@ -76,7 +89,8 @@ import { dictationFromHook } from './dictation-hook.ts';
 import { installHoldActions, installListenAction } from './hold-actions.ts';
 import { realDictation } from './dictation-engine.ts';
 import { appSpeechFromHook } from './speech-hook.ts';
-import { realSpeech } from './speech-engine.ts';
+import { realSpeech, withHostedSpeech } from './speech-engine.ts';
+import { cachedKeyring } from './speech-keyring.ts';
 import { MainWindow } from './window.ts';
 import { mcpServersFor } from '../../core/own-mcp.ts';
 import { fileConfigCache } from '../../core/config-cache.ts';
@@ -181,6 +195,8 @@ const facts = gatherCwdFacts(process.env);
 const cwd = resolveCwd({ ...process.env, ...(hooks.cwd ? { LOTSMAN_CWD: hooks.cwd } : {}) }, facts);
 /** The folder the last new chat ran in (settings), if it is still there and no hook or `LOTSMAN_CWD` pins one. */
 const savedCwd = readSettings(paths.settingsFile).settings.lastCwd;
+/** What New chat remembered (ADR 0021 stage 1): the agent used last, per agent its model and effort. */
+const savedNewChat = readSettings(paths.settingsFile).settings.newChat;
 const rememberedCwd =
   !hooks.cwd && !process.env['LOTSMAN_CWD'] && savedCwd && facts.exists(savedCwd) ? savedCwd : null;
 
@@ -206,7 +222,20 @@ const modelPolicy = modelPolicyFromHook(hooks.modelPolicy ?? []);
  * Conversation toggle appears. `LOTSMAN_APP_SPEECH` stands in for one for the same reason
  * `LOTSMAN_APP_MODEL_POLICY` stands in for a policy, and what it builds is silent: `speech-hook.ts`.
  */
-const speech = appSpeechFromHook(hooks.speech ?? false, hooks.speechVoice) ?? (await realSpeech());
+/**
+ * The speech provider (ADR 0022): the local voice unless Preferences names a server. Kept in a variable
+ * and read per sentence, so a change applies to the next sentence; the key stays in the keyring. A
+ * dev hook's silent engine is never wrapped: a test run must not reach a server.
+ */
+let speechProvider = speechSetting(readSettings(paths.settingsFile).settings);
+const speechKeys = cachedKeyring();
+const hookSpeech = appSpeechFromHook(hooks.speech ?? false, hooks.speechVoice);
+const speech =
+  hookSpeech ??
+  withHostedSpeech(await realSpeech(), {
+    settings: () => speechProvider,
+    key: (settings) => speechKeys.lookup(settings.provider),
+  });
 /**
  * Push to talk: the real engine (`dictation-engine.ts`: gjsify recognition plus microphone); where the
  * sherpa backend or model is missing the button is offered disabled with the reason in its tooltip.
@@ -228,6 +257,13 @@ const selfControl = selfControlHost(listenPaths());
 
 const hold = holdGesture();
 const listen = listenSwitch();
+
+// **One store and one turn writer for the window's lifetime.** Streamed lines are batched by the writer
+// (`@lotsman/session` turn-writer.ts says why: a write per chunk saturated the main loop and hung the
+// window once a second chat streamed). Every other read or write flushes it first, so the window never
+// reads a file that is missing lines it has already drawn.
+const sessionStore = createSessionStore(paths.sessionsFile);
+const turnWriter = createTurnWriter(sessionStore);
 
 const status = await runAdwaitaApp({
   applicationId: APP_ID,
@@ -285,6 +321,19 @@ const status = await runAdwaitaApp({
         }
       },
       newChat: cwd ? { cwd: rememberedCwd ?? cwd, home: facts.home } : null,
+      ...(savedNewChat ? { newSessionMemory: savedNewChat } : {}),
+      onNewSessionMemory: (memory: NewSessionMemory) => {
+        try {
+          saveSettings(
+            paths.settingsFile,
+            withNewChatMemory(readSettings(paths.settingsFile).settings, memory),
+          );
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember the new chat's settings — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
       onFolderUsed: (used: string) => {
         try {
           saveSettings(paths.settingsFile, withLastCwd(readSettings(paths.settingsFile).settings, used));
@@ -399,20 +448,54 @@ const status = await runAdwaitaApp({
             paths.settingsFile,
             withMessenger(readSettings(paths.settingsFile).settings, active, messenger),
           ),
+        loadContextLimit: (agentId) =>
+          contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
+        saveContextLimit: (agentId, tokens) =>
+          saveSettings(
+            paths.settingsFile,
+            withContextLimitSetting(readSettings(paths.settingsFile).settings, agentId, tokens),
+          ),
+        loadSpeech: () => speechSetting(readSettings(paths.settingsFile).settings),
+        saveSpeech: (next) => {
+          const result = saveSettings(
+            paths.settingsFile,
+            withSpeech(readSettings(paths.settingsFile).settings, next),
+          );
+          speechProvider = next;
+          return result;
+        },
+        speechKeys,
       },
+      // Read whenever an agent process starts, so a saved change reaches the next start (ADR 0020).
+      contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
       createSession: (record) => {
-        createSessionStore(paths.sessionsFile).create(record);
+        turnWriter.flush();
+        sessionStore.create(record);
       },
-      loadSessions: () => forPrincipal(createSessionStore(paths.sessionsFile).all(), LOCAL_PRINCIPAL),
-      // **One store for the window's lifetime, not one per call.** The window reads the file once at
-      // startup and appends a batch per streamed chunk; a fresh store per append would re-read and
-      // re-parse a file that may hold thirty conversations, for every token an agent emits. The store is
-      // a synchronous JSON file with no cache of its own, so this is the only place that can be improved,
-      // and "improve it" is a change to `@lotsman/session` rather than a decision for a surface.
-      appendTurns: (sessionId, entries) => {
-        createSessionStore(paths.sessionsFile).append(sessionId, entries);
+      renameSession: (id, title) => {
+        turnWriter.flush();
+        return sessionStore.update(id, (record) => withUserTitle(record, title));
       },
+      loadSessions: () => {
+        turnWriter.flush();
+        return forPrincipal(sessionStore.all(), LOCAL_PRINCIPAL);
+      },
+      appendTurns: (sessionId, entries) => turnWriter.append(sessionId, entries),
     }),
 });
 
+// Lines still waiting for their batch; the window is gone, so a failure can only be logged.
+try {
+  turnWriter.flush();
+} catch (error) {
+  console.log(`lotsman: transcript write — ${error instanceof Error ? error.message : String(error)}`);
+}
+
+// The app ended without crashing. A quit (Ctrl+Q, the app menu) skips the window's close-request, which
+// is where a clean close clears the interrupted-turn marker; a turn the person quit was ended, not lost.
+try {
+  selfControl.marker.clear();
+} catch (error) {
+  console.log(`lotsman: turn marker — ${error instanceof Error ? error.message : String(error)}`);
+}
 process.exit(status);

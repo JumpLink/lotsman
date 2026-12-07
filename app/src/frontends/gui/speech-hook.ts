@@ -3,10 +3,9 @@
  * sound**.
  *
  * `LotsmanChat` takes an optional `speech` engine from its host (`packages/widget/src/chat.ts`), and
- * lotsman's own window passes none: the app ships no speech engine, so the Conversation toggle is not
- * offered there. Without a stand-in, the toggle and the sentences it would speak are the only part
- * of the composer that is written, tested on both runtimes, and never once seen — the same reason
- * `model-policy-hook.ts` exists next door.
+ * lotsman's own window passes the real one from `speech-engine.ts`, which talks out loud. Without a
+ * silent stand-in, a headless run could not show the toggle and the sentences it would speak — the
+ * same reason `model-policy-hook.ts` exists next door.
  *
  * **Silent on purpose, and the only engine any test or screenshot run may use.** It records what it
  * was asked to say and prints each line, so a headless run shows the sentence boundaries the

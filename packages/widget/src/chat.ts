@@ -45,7 +45,6 @@ import type { AgentSource, SessionRecord, TranscriptEntry } from '@lotsman/sessi
 
 import {
   _,
-  fmt,
   AgentSession,
   LoginController,
   agentStatus,
@@ -79,6 +78,7 @@ import {
   pushToTalk,
   readAloud,
   readAloudOffered,
+  bindSpeech,
   staleDialog,
   VoiceGate,
   voiceUnavailableTooltip,
@@ -92,12 +92,20 @@ import {
   type EmptyStateView,
   type FailureNotice,
   type HostToolPolicy,
-  needsPicker,
+  agentLabel,
+  defaultAgentIndex,
+  EMPTY_NEW_SESSION_MEMORY,
+  newChatCard,
+  rememberedFor,
   type McpServer,
   type NewChatAgent,
+  type NewSessionMemory,
+  type NewSessionSpec,
   type ProfileSession,
   type ModelPolicy,
   type ConfigCache,
+  type LimitMemory,
+  type CommandMemory,
   type PermissionMode,
   type NotAnsweredReason,
   type OnboardingInput,
@@ -109,6 +117,7 @@ import {
   type Recorder,
   type Transcriber,
   type RecordedResolution,
+  type UsageView,
   type SpeechEngine,
   type VoiceSetup,
 } from '@lotsman/core';
@@ -116,6 +125,8 @@ import {
 import { Composer } from './composer.ts';
 import { installWidgetCss } from './css.ts';
 import { ConfigRow } from './config-row.ts';
+import { NewChatCardView } from './new-chat-card.ts';
+import { UsageIndicator } from './usage-indicator.ts';
 import { FailureDialog } from './failure-dialog.ts';
 import { LoginDialog } from './login-dialog.ts';
 import { VoiceDialogs } from './voice-dialogs.ts';
@@ -151,6 +162,16 @@ export type HostGateAnswer = 'ask' | 'decline';
 export interface LotsmanChatOptions {
   /** Where each agent's last-offered options are kept, so a new chat shows them before the first message. */
   readonly configCache?: ConfigCache;
+  /**
+   * The rate limits each agent last reported, shared by the host's chats so a limit heard in one shows
+   * in all of them (ADR 0017). Absent means each chat knows only its own.
+   */
+  readonly limitMemory?: LimitMemory;
+  /**
+   * The last slash commands each agent announced, shared by a host's chats so an opened conversation
+   * offers them before its agent has started (`CommandMemory`, ADR 0018). Absent: each chat keeps its own.
+   */
+  readonly commandMemory?: CommandMemory;
   /** How a new chat answers permission questions at first; the host remembers the last choice. */
   readonly permissionMode?: PermissionMode;
   /** The person chose a mode: the host may remember it as the default for new chats (never per session). */
@@ -172,6 +193,16 @@ export interface LotsmanChatOptions {
   readonly newChat: { readonly cwd: string; readonly home: string | null } | null;
   /** The folder a conversation was just made in, so a host can remember it as the next default. */
   readonly onFolderUsed?: (cwd: string) => void;
+  /**
+   * What New chat remembers (the agent used last, per agent the model and effort), read each time a
+   * new chat opens so several chats of one host share it. Absent: every new chat on the defaults.
+   */
+  readonly newSessionMemory?: () => NewSessionMemory;
+  /**
+   * A new conversation started with these settings (ADR 0021's `NewSessionSpec`): the host may
+   * remember them for the next New chat. The model and effort are only the ones the person chose.
+   */
+  readonly onNewSessionUsed?: (spec: NewSessionSpec) => void;
   /** Write a new conversation's record. `SessionStore.create`. */
   readonly createSession?: (record: SessionRecord) => void;
   /** Persist streamed transcript lines. Called once per arriving batch, in order. */
@@ -181,6 +212,13 @@ export interface LotsmanChatOptions {
    * host pins one agent for everything, so a fixture record naming another is still answered by it.
    */
   readonly resolveAgent?: (id: string, source: AgentSource | undefined) => Promise<RecordedResolution>;
+  /**
+   * The context limit the person set for an agent (ADR 0020), asked whenever an agent process starts;
+   * `null` is the agent's default. Absent: always the default.
+   */
+  readonly contextLimit?: (agentId: string) => number | null;
+  /** The environment the agent inherits, so a limit exported in the shell is drawn too. */
+  readonly inheritedEnv?: Readonly<Record<string, string | undefined>>;
   /**
    * The host's own MCP servers, forwarded to `session/new` unchanged.
    *
@@ -359,6 +397,11 @@ export interface LotsmanChatOptions {
   readonly onConversation?: (record: SessionRecord, current: boolean) => void;
   /** A line from the agent that is not a transcript entry. The widget also logs it — see `#onNotice`. */
   readonly onNotice?: (message: string) => void;
+  /**
+   * Something a host showing several chats lists may have changed: the turn state, the queue, or a
+   * confirmation. Read `turnRunning`, `awaitingPerson` and `queued` afterwards (ADR 0015).
+   */
+  readonly onActivity?: () => void;
   /** The clock, injected so a screenshot run is the only place a real one is used. */
   readonly now?: () => string;
 }
@@ -386,11 +429,10 @@ export class LotsmanChat extends Adw.Bin {
   declare readonly _noAgentHost: Adw.Bin;
   declare readonly _transcriptHost: Adw.Bin;
   declare readonly _composerHost: Adw.Bin;
-  /** One dim line under the composer naming the directory a new chat will run in. Hidden otherwise. */
-  declare readonly _cwdCaption: Gtk.Label;
-  declare readonly _folderButton: Gtk.Button;
-  /** Holds the agent drop-down of a new chat; hidden unless there is a choice. */
-  declare readonly _agentRow: Gtk.Box;
+  /** The usage line above the composer; filled with `#usage.widget`. */
+  declare readonly _usageHost: Adw.Bin;
+  /** Holds the settings card of a new chat (`new-chat-card.ts`). */
+  declare readonly _newChatCardHost: Adw.Bin;
   /** The free-model warning above the composer. Shown by `#renderFreeModelNotice` only. */
   declare readonly _freeModelNotice: Gtk.Box;
   declare readonly _freeModelLabel: Gtk.Label;
@@ -419,7 +461,10 @@ export class LotsmanChat extends Adw.Bin {
   /** Messages typed or spoken while a turn runs; FIFO, one turn each (ADR 0010, "The queue"). */
   readonly #queue: SendQueue = sendQueue({
     send: (text, queued) => this.#startTurn(text, queued),
-    onChange: (items) => this.#composer?.setQueue(items),
+    onChange: (items) => {
+      this.#composer?.setQueue(items);
+      this.#hostActivity?.();
+    },
   });
   /** Double Esc: the first press arms the cancel, a second inside the window cancels. */
   readonly #escape: EscapeArbiter = escapeArbiter(() => GLib.get_monotonic_time() / 1000);
@@ -436,6 +481,8 @@ export class LotsmanChat extends Adw.Bin {
    * re-renders when the agent answers about its options.
    */
   readonly #config: ConfigRow;
+  /** Context free, the nearest limit, the cost (ADR 0017). Its own clock again: `onUsage`. */
+  readonly #usage: UsageIndicator = new UsageIndicator(() => this.#agent.usage);
   /**
    * The approval dialog. One per widget, because one question is ever shown at a time —
    * `@lotsman/core`'s `permission.ts` queues the rest, and `PermissionDialog.show` replaces rather
@@ -486,8 +533,12 @@ export class LotsmanChat extends Adw.Bin {
   /** The folder the waiting new chat will run in. */
   #waitingCwd: string | null = null;
   readonly #onFolderUsed: LotsmanChatOptions['onFolderUsed'];
-  #agentPicker: Gtk.DropDown | null = null;
-  #pickingAgent = false;
+  readonly #newSessionMemory: () => NewSessionMemory;
+  readonly #onNewSessionUsed: LotsmanChatOptions['onNewSessionUsed'];
+  /** The agent the waiting new chat runs on: an index into `#newChatAgents`, or the host's one agent. */
+  #newChatAgentIndex = 0;
+  /** The settings card on the empty new chat (ADR 0021 stage 1). */
+  readonly #card: NewChatCardView;
   /** Lines from the agent (not the person's own) drawn so far; a host's mid-turn hook waits for one. */
   #streamed = 0;
   /**
@@ -504,6 +555,9 @@ export class LotsmanChat extends Adw.Bin {
   readonly #gate: LotsmanChatOptions['gate'];
   readonly #hostConversation: LotsmanChatOptions['onConversation'];
   readonly #hostNotice: LotsmanChatOptions['onNotice'];
+  readonly #hostActivity: LotsmanChatOptions['onActivity'];
+  /** Hidden behind another chat in the host: silent, and a failure waits to be shown. */
+  #background = false;
   readonly #modelPolicy: ModelPolicy | undefined;
   readonly #confirmTool: LotsmanChatOptions['confirmTool'];
   readonly #allowCustomProviders: boolean;
@@ -515,11 +569,21 @@ export class LotsmanChat extends Adw.Bin {
     this.#unavailable = options.noAgent?.sendReason;
     this.#newChat = options.newChat;
     this.#onFolderUsed = options.onFolderUsed;
-    this._folderButton.connect('clicked', () => this.#chooseFolder());
+    this.#newSessionMemory = options.newSessionMemory ?? (() => EMPTY_NEW_SESSION_MEMORY);
+    this.#onNewSessionUsed = options.onNewSessionUsed;
+    this.#card = new NewChatCardView({
+      onAgent: (index) => this.#chooseNewChatAgent(index),
+      onPage: (page, anchor) => {
+        this.#config.openPageAt(page, anchor);
+      },
+      onFolder: () => this.#chooseFolder(),
+    });
+    this._newChatCardHost.child = this.#card.widget;
     this.#newChatAgents = options.resolveAgent && options.newChatAgents ? options.newChatAgents : [];
     this.#gate = options.gate;
     this.#hostConversation = options.onConversation;
     this.#hostNotice = options.onNotice;
+    this.#hostActivity = options.onActivity;
     this.#loginAgent = options.agent;
     this.#providerOnboarding = options.providerOnboarding === true;
     this.#modelPolicy = options.modelPolicy;
@@ -557,10 +621,14 @@ export class LotsmanChat extends Adw.Bin {
         void this.#agent.setConfigSwitch(controlId, on);
       },
       onMcpToggle: (name, on) => this.#agent.setMcpServer(name, on),
+      // The card lists the sheet's rows, so it is redrawn whenever they are.
+      onSettings: () => this.#renderCard(),
     });
     this.#agent = new AgentSession({
       command: options.agent,
       ...(options.configCache ? { configCache: options.configCache } : {}),
+      ...(options.limitMemory ? { limitMemory: options.limitMemory } : {}),
+      ...(options.commandMemory ? { commandMemory: options.commandMemory } : {}),
       ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
       // A conversation asks the agent for spoken-style answers; read at send time, never stored.
       turnContext: () => (this.#handsFree?.active ? VOICE_TURN_CONTEXT : null),
@@ -569,6 +637,8 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.createSession ? { create: options.createSession } : {}),
       ...(options.agentSource ? { source: options.agentSource } : {}),
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
+      ...(options.contextLimit ? { contextLimit: options.contextLimit } : {}),
+      ...(options.inheritedEnv ? { inheritedEnv: options.inheritedEnv } : {}),
       // Forwarded as the host gave them. `@lotsman/core` passes them to `session/new` and never reads
       // past `type`, so a host wires its own servers in without a line of widget-specific code.
       ...(options.mcpServers || options.profile
@@ -613,6 +683,16 @@ export class LotsmanChat extends Adw.Bin {
         // worse, still offering to send to one they just picked. Read from `snapshot` again rather
         // than threaded through: the controller is the only honest source for it.
         onMcpToggles: (view) => this.#config.setMcpToggles(view),
+        // The agent's background jobs and subagents, on their own clock: a job's end arrives after the
+        // turn has answered, so the snapshot cannot carry it (ADR 0016).
+        // Also an activity: a chat whose work still runs is not retired, and one whose work ended may be.
+        onTasks: (view) => {
+          this.#composer?.setTasks(view);
+          this.#hostActivity?.();
+        },
+        onUsage: (view) => this.#usage.setView(view),
+        // The agent's slash commands, on their own clock: announced after a session answer, outside turns.
+        onCommands: (commands) => this.#composer?.setCommands(commands),
         onPermissionMode: (mode, chosen) => {
           this.#config.setPermissionMode(mode);
           if (chosen) options.onPermissionMode?.(mode);
@@ -629,7 +709,12 @@ export class LotsmanChat extends Adw.Bin {
     // core's one function: an engine from the host, and a `voice` policy that does not say `off`.
     this.#readAloud = readAloudOffered(options.speech, options.profile?.voice ?? null)
       ? readAloud({
-          engine: options.speech,
+          // Bound to this chat: an engine that may speak through a server checks the profile's
+          // `voice` policy itself and reports its fallback here (ADR 0022).
+          engine: bindSpeech(options.speech, {
+            voice: options.profile?.voice ?? null,
+            onNotice: (message) => this.#onNotice(message),
+          }),
           // Code, paths and URLs are shown, not read (ADR 0010 stage 1).
           dropInlineCode: true,
           dropPaths: true,
@@ -736,6 +821,7 @@ export class LotsmanChat extends Adw.Bin {
           }
         : {}),
     });
+    this.#composer.setCommands(this.#agent.commands);
     if (this.#handsFree) void this.#handsFree.refresh();
     if (this.#dictation) {
       this.add_controller(this.#dictationKeys());
@@ -749,8 +835,11 @@ export class LotsmanChat extends Adw.Bin {
     // The two TypeScript-built widgets into the template's hosts, and the host's two pages into its
     // slots. Each `Adw.Bin` is a placeholder with exactly one child, so this is a substitution
     // rather than a nesting — the tree that renders is the tree `chat.blp` draws.
+    // A confirmation card opening or closing moves no turn state, so a host's list hears it here.
+    this.#agent.confirmations.subscribe(() => this.#hostActivity?.());
     this._transcriptHost.child = this.#transcript.widget;
     this._composerHost.child = this.#composer.widget;
+    this._usageHost.child = this.#usage.widget;
     this._freeModelLabel.label = _(FREE_MODEL_WARNING);
     this._freeModelDismiss.connect('clicked', () => {
       this.#freeModelDismissed = this.#agent.snapshot.freeModel;
@@ -796,10 +885,7 @@ export class LotsmanChat extends Adw.Bin {
     // same lie the stale failure dialog below is closed for, with no way to see where it came from.
     this.#readAloud?.stop();
     this.#openRecord = record;
-    this._cwdCaption.visible = false;
-    this._folderButton.visible = false;
     this.#waitingCwd = null;
-    this._agentRow.visible = false;
     this.#freeModelDismissed = null;
     // **A session switch takes the failure dialog down, and keeps `#shownFailure`.** The dialog is
     // about the widget, not about the session — but a person who opened another conversation while a
@@ -846,13 +932,46 @@ export class LotsmanChat extends Adw.Bin {
     const cwd = this.#lastCwd ?? chat.cwd;
     this.#waitingCwd = cwd;
     this.#agent.startConversation(cwd);
-    this.#showAgentPicker();
+    // The card starts on what New chat remembered: the agent used last (while it is still offered)
+    // and that agent's model and effort, which the agent's answer still has to confirm.
+    const memory = this.#newSessionMemory();
+    const agents = this.#newChatAgents;
+    this.#newChatAgentIndex = defaultAgentIndex(agents, memory);
+    const chosen = agents[this.#newChatAgentIndex];
+    if (chosen) this.#agent.chooseNewChatAgent({ id: chosen.id, source: chosen.source });
+    this.#agent.chooseNewChatOptions(rememberedFor(memory, chosen?.id ?? this.#loginAgent.id));
+    this.#card.setAgents(
+      agents.length > 0 ? agents.map((entry) => entry.label) : [agentLabel(this.#loginAgent.id)],
+      this.#newChatAgentIndex,
+    );
+    this.#renderCard();
     this.#permissions.close();
     this.#transcript.setEntries([]);
     this._stack.visibleChildName = this.#unavailable ? 'no-agent' : this.#newPage();
-    this._cwdCaption.label = fmt(_('Working in {path}'), { path: displayCwd(cwd, chat.home) });
-    this._cwdCaption.visible = !this.#unavailable;
-    this._folderButton.visible = !this.#unavailable;
+  }
+
+  /** The person picked another agent on the card: its own remembered model and effort come with it. */
+  #chooseNewChatAgent(index: number): void {
+    const chosen = this.#newChatAgents[index];
+    if (!chosen || this.#waitingCwd === null) return;
+    this.#newChatAgentIndex = index;
+    this.#agent.chooseNewChatAgent({ id: chosen.id, source: chosen.source });
+    this.#agent.chooseNewChatOptions(rememberedFor(this.#newSessionMemory(), chosen.id));
+    this.#renderCard();
+  }
+
+  /** Redraw the card from the composer's sheet as it stands. Only while a new chat is waiting. */
+  #renderCard(): void {
+    // Called from the config row's own constructor, before the card exists.
+    if (this.#card === undefined || this.#waitingCwd === null || !this.#newChat) return;
+    const chosen = this.#newChatAgents[this.#newChatAgentIndex];
+    this.#card.update(
+      newChatCard({
+        settings: this.#config.settings(),
+        agentLabel: chosen?.label ?? agentLabel(this.#loginAgent.id),
+        folder: displayCwd(this.#waitingCwd, this.#newChat.home),
+      }),
+    );
   }
 
   /** Ask for a folder through `Gtk.FileDialog` (a portal inside a Flatpak) and move the waiting chat there. */
@@ -872,37 +991,8 @@ export class LotsmanChat extends Adw.Bin {
       if (!path || this.#waitingCwd === null) return;
       this.#waitingCwd = path;
       this.#agent.chooseNewChatFolder(path);
-      this._cwdCaption.label = fmt(_('Working in {path}'), { path: displayCwd(path, chat.home) });
+      this.#renderCard();
     });
-  }
-
-  /**
-   * Draw the agent drop-down for the chat that is waiting, or hide the row. Rebuilt on the default each
-   * time, so an earlier choice never leaks into the next chat. `#pickingAgent` keeps the reset's own
-   * `selected` change from being read as a choice.
-   */
-  #showAgentPicker(): void {
-    const agents = this.#newChatAgents;
-    const show = needsPicker(agents) && !this.#unavailable;
-    this._agentRow.visible = show;
-    if (!show) return;
-    if (this.#agentPicker === null) {
-      const picker = new Gtk.DropDown({
-        model: new Gtk.StringList({ strings: agents.map((entry) => entry.label) }),
-        hexpand: true,
-      });
-      picker.update_property([Gtk.AccessibleProperty.LABEL], [_('Agent for this chat')]);
-      picker.connect('notify::selected', () => {
-        if (this.#pickingAgent) return;
-        const chosen = agents[picker.selected];
-        if (chosen) this.#agent.chooseNewChatAgent({ id: chosen.id, source: chosen.source });
-      });
-      this._agentRow.append(picker);
-      this.#agentPicker = picker;
-    }
-    this.#pickingAgent = true;
-    this.#agentPicker.selected = 0;
-    this.#pickingAgent = false;
   }
 
   /** Whether a new chat has a directory to run in. A host with `false` disables its own control. */
@@ -976,6 +1066,7 @@ export class LotsmanChat extends Adw.Bin {
     });
     this.#showFailure(snapshot);
     this.#renderFreeModelNotice();
+    this.#hostActivity?.();
   }
 
   /**
@@ -1035,6 +1126,9 @@ export class LotsmanChat extends Adw.Bin {
    * still the same object.
    */
   #showFailure(snapshot: AgentSnapshot): void {
+    // A modal about a chat the person is not looking at would lie about the one they are; it waits
+    // for `setForeground(true)`.
+    if (this.#background) return;
     const attachment = snapshot.attachment;
     if (staleDialog(this.#shownFailure, attachment)) this.#failures.close();
     const notice: FailureNotice | null = failureToShow(attachment, this.#shownFailure);
@@ -1051,7 +1145,8 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /**
-   * Lines that just arrived. Drawn as they come, with no batching and no timer.
+   * Lines that just arrived. Handed to the view as they come; it folds them at once and redraws a
+   * streaming bubble on its own throttle (`TranscriptView.appendEntries`).
    *
    * **Appended, never re-projected from the store.** Re-reading the file per chunk would mean a JSON
    * parse and a full rebuild of a thirty-session file for every token, and it would draw the *stored*
@@ -1064,7 +1159,8 @@ export class LotsmanChat extends Adw.Bin {
     // narrated them would read a tool's arguments out over the answer they were for. Each chunk is
     // its own entry and entries are appended rather than mutated (`core/transcript.ts`), so the
     // texts of a batch, in order, are exactly the deltas as they arrived.
-    for (const entry of entries) if (entry.kind === SPOKEN_KIND) this.#readAloud?.feed(entry.text);
+    if (!this.#background)
+      for (const entry of entries) if (entry.kind === SPOKEN_KIND) this.#readAloud?.feed(entry.text);
     // Neither the person's own lines nor the host's: `streamed` counts what the *agent* said.
     this.#streamed += entries.filter((entry) => entry.kind !== 'user' && entry.kind !== 'host').length;
     // A session that was showing `'empty'` has just said something. Left as it is, the pane keeps
@@ -1084,15 +1180,19 @@ export class LotsmanChat extends Adw.Bin {
    * `open()`, which would replace the transcript on screen with the (empty) stored copy.
    */
   #onConversation(record: SessionRecord, current: boolean): void {
+    // Before the host is told, so a host that reads `openSessionId` for its list sees this session.
+    if (current) this.#openRecord = record;
     this.#hostConversation?.(record, current);
     if (!current) return;
-    this.#openRecord = record;
     this.#lastCwd = record.cwd;
     this.#waitingCwd = null;
     this.#onFolderUsed?.(record.cwd);
-    this._cwdCaption.visible = false;
-    this._folderButton.visible = false;
-    this._agentRow.visible = false;
+    this.#onNewSessionUsed?.({
+      agent: record.agentSource ? { id: record.agent, source: record.agentSource } : { id: record.agent },
+      ...this.#agent.startedWith,
+      mode: this.#agent.permissionMode,
+      cwd: record.cwd,
+    });
     this._stack.visibleChildName = 'open';
   }
 
@@ -1120,6 +1220,17 @@ export class LotsmanChat extends Adw.Bin {
    * answers `cancelled`. A host whose policy code broke has not approved anything (guardrail 2).
    */
   async #ask(question: PermissionQuestion): Promise<string | null> {
+    // A question outside a turn moves no turn state, so the host hears of it here: the sidebar marks the
+    // chat as waiting and the pool keeps it alive until it is answered.
+    this.#hostActivity?.();
+    try {
+      return await this.#askSurface(question);
+    } finally {
+      this.#hostActivity?.();
+    }
+  }
+
+  async #askSurface(question: PermissionQuestion): Promise<string | null> {
     const gate = this.#gate;
     if (gate !== undefined) {
       let answer: HostGateAnswer | null = null;
@@ -1261,6 +1372,19 @@ export class LotsmanChat extends Adw.Bin {
     }).page;
   }
 
+  /**
+   * Restart this chat's agent between turns, so it starts again with what changed (a context limit,
+   * ADR 0020). `false` while a turn runs: it is left alone and picks the change up on its next start.
+   */
+  restartAgent(): Promise<boolean> {
+    return this.#agent.restartAgent();
+  }
+
+  /** What the usage indicator shows now; a host reads the reported window off it (`contextSize`). */
+  get usage(): UsageView {
+    return this.#agent.usage;
+  }
+
   /** The same page in a dialog of its own, for a host without a preferences dialog to put it in. */
   openProviderSettings(): void {
     const dialog = new Adw.PreferencesDialog({ title: _('Providers') });
@@ -1357,6 +1481,27 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /**
+   * What the person queued or typed and has not sent, oldest first, one per paragraph; `''` when
+   * nothing. Read before a restart, so it can come back into the next copy's entry.
+   */
+  get unsent(): string {
+    return [...this.#queue.items.map((item) => item.text), this.#composer.text()]
+      .filter((text) => text !== '')
+      .join('\n\n');
+  }
+
+  /** Empty the queue and the entry, so nothing is drained into an agent that is being shut down. */
+  dropUnsent(): void {
+    this.#queue.clear();
+    this.#composer.clearDraft();
+  }
+
+  /** Put text back into the entry for review. **Never sends.** */
+  restoreDraft(text: string): void {
+    this.#composer.insertAtCursor(text);
+  }
+
+  /**
    * Whether the chat offers reading aloud at all: a host gave an engine and the `voice` policy allows
    * it. A host with its own menu item asks this before drawing one.
    */
@@ -1433,6 +1578,8 @@ export class LotsmanChat extends Adw.Bin {
    * Dictation in progress is dropped first, as before.
    */
   #onEscape(): void {
+    // The command suggestions are the nearest thing Esc can close; then it means nothing more.
+    if (this.#composer.dismissCommands()) return;
     this.#dictationKeyHeld = false;
     const wasRecording = this.#dictation?.state.kind === 'recording';
     this.#dictation?.cancel();
@@ -1532,12 +1679,12 @@ export class LotsmanChat extends Adw.Bin {
       handsFree.toggle();
       return;
     }
-    // **A conversation answers with a voice, so the voice must exist before it starts.** A missing one
-    // shows the download dialog once; declined or unavailable, the conversation still runs, in text,
-    // and says so rather than staying mute without a word.
+    // **The mode reacts to the tap at once; the voice is confirmed after.** Gating the toggle on
+    // `ensure()` made the button wait on the availability check before showing anything. A missing
+    // voice still answers in text — the notice below, once, never holds up the mic's own feedback.
+    handsFree.toggle();
     void this.#voice.ensure().then((ready) => {
       if (!ready) this.#onNotice(_('The answers will not be spoken: there is no voice on this computer.'));
-      handsFree.toggle();
     });
   }
 
@@ -1712,6 +1859,53 @@ export class LotsmanChat extends Adw.Bin {
     return this.#agent.stageConfigOption(controlId, value, prompt);
   }
 
+  /**
+   * Whether this chat is the one on screen, for a host that shows several (ADR 0015). A hidden chat
+   * keeps its turn running but does not speak, listen or raise a failure dialog; shown again, it puts
+   * up a failure it held back.
+   */
+  setForeground(on: boolean): void {
+    if (this.#background === !on) return;
+    this.#background = !on;
+    if (on) {
+      this.#showFailure(this.#agent.snapshot);
+      return;
+    }
+    this.#readAloud?.stop();
+    this.#dictation?.cancel();
+    this.#handsFree?.stop('cancelled');
+    this.#clearHint();
+  }
+
+  /**
+   * A failure this chat held back while hidden: it is shown on `setForeground(true)`, so a host must
+   * not drop the chat before then.
+   */
+  get failureUnseen(): boolean {
+    return this.#background && failureToShow(this.#agent.snapshot.attachment, this.#shownFailure) !== null;
+  }
+
+  /** Messages queued behind the running turn. */
+  get queued(): number {
+    return this.#queue.size;
+  }
+
+  /** A permission, question or confirmation waits for the person. */
+  get awaitingPerson(): boolean {
+    // `permissionWaiting` too: a background subagent asks after its turn answered, when the turn state
+    // is idle and says nothing about the card on screen (ADR 0016).
+    return (
+      this.#agent.snapshot.state === 'waiting-for-you' ||
+      this.#agent.permissionWaiting ||
+      this.#agent.confirmations.pending().length > 0
+    );
+  }
+
+  /** Background jobs or subagents of this chat's agent still run; see `AgentSession.tasksRunning`. */
+  get tasksRunning(): boolean {
+    return this.#agent.tasksRunning;
+  }
+
   /** Whether the gate has been asked anything at all. */
   get permissionAsked(): boolean {
     return this.#agent.permissionAsked;
@@ -1719,6 +1913,11 @@ export class LotsmanChat extends Adw.Bin {
 
   get turnRunning(): boolean {
     return this.#agent.turnRunning;
+  }
+
+  /** The session of the running turn, or `null`; see `AgentSession.turnSessionId`. */
+  get turnSessionId(): string | null {
+    return this.#agent.turnSessionId;
   }
 
   get agentRunning(): boolean {
@@ -1768,6 +1967,7 @@ export class LotsmanChat extends Adw.Bin {
     await this.#probe;
     await this.#agent.shutdown();
     this.#agentClose?.();
+    this.#usage.dispose();
   }
 }
 
@@ -1807,10 +2007,9 @@ GObject.registerClass(
       'closedHost',
       'noAgentHost',
       'transcriptHost',
+      'usageHost',
       'composerHost',
-      'cwdCaption',
-      'folderButton',
-      'agentRow',
+      'newChatCardHost',
       'freeModelNotice',
       'freeModelLabel',
       'freeModelDismiss',

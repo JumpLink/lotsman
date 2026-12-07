@@ -70,7 +70,9 @@ export function showUpdate(notification: SessionNotification, onText: (text: str
       // own two-field version — input and output tokens and *no cost* — which is how a terminal and a
       // window end up disagreeing about what an agent reported, and it is the version that had no
       // float to round because it never printed the number that has one. One formatter, both surfaces.
-      err(`  usage: ${describeUsage(update)}`);
+      // An update without a cost is a streamed context tick, not the turn's account (see there).
+      const clause = describeUsage(update);
+      if (clause) err(`  usage: ${clause}`);
       return;
     }
     case 'available_commands_update':

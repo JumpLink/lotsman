@@ -8,16 +8,36 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Context limit** for Claude Code ([ADR 0020](docs/adr/0020-context-limit.md)): Preferences → Agent →
+  Context limit (Agent default, 200k, 400k, or another value of at least 100k) is passed as
+  `CLAUDE_CODE_AUTO_COMPACT_WINDOW` when the agent starts. Saved per agent in `settings.json`
+  (`contextLimits`). The chat on screen restarts its agent between turns to use it. The usage
+  indicator then shows "X % free until auto-compact", and its popover lists the window and the
+  compaction point.
 - **Read aloud** ([ADR 0010](docs/adr/0010-conversation-mode.md), stage 1): the Conversation toggle in the composer
   row reads each finished sentence of an answer aloud. Off by default and remembered in `settings.json`
   (`readAloud`). The first switch-on explains the one-time voice download and its size, shows a progress
   that can be cancelled, and only then turns on. Without a usable engine the toggle is shown insensitive
   with the reason. Inline code, file paths and URLs are skipped along with code blocks and tool output.
-  The app prefers `@gjsify/speech-synthesis` when it is installed and reports a voice; it loads lazily.
+  The engine is `@gjsify/speech-synthesis`: libspiel when the host has a Spiel provider, else Piper's
+  German voice (Thorsten) through the `@gjsify/sherpa-tts-linux-<arch>` helper, x64 and arm64. Its
+  63 MB voice is the one-time download. On a OnePlus 6T the first sentence starts about 3.4 s after
+  the request (model load included) and synthesis runs at a real-time factor of about 0.18.
 - `LOTSMAN_APP_SPEECH_VOICE=download|unavailable` dev hook for the first-use dialog and the insensitive toggle.
+- **Rename a session** ([ADR 0019](docs/adr/0019-session-rename-is-local.md)): "Rename…" in a sidebar
+  row's menu (right-click, or a long press on touch), in the header menu and on `F2`. The name is kept in
+  lotsman's own record and wins over the agent's title; an empty name brings the agent's back.
+- The agent's own session title (`session_info_update`) now labels the session where the first line of
+  the prompt used to.
 
 ### Changed
 
+- **On a narrow window the composer row shows one settings button** instead of the model and
+  permission-mode buttons. Its sheet lists the model, effort, permissions and further options, each
+  opening the page the wide window's buttons open. A wide window keeps both text buttons.
+- The composer buttons no longer repeat a word: the effort is left out while it is the agent's
+  default, and the agent's own mode is left out when it has the same name as the permission mode
+  ("Auto Auto").
 - Bumped gjsify to 0.64.65.
 
 ## 0.7.0 — 2026-11-21

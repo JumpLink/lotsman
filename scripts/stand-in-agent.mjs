@@ -40,7 +40,7 @@
  * | `LOTSMAN_STANDIN_CONFIG_PUSH`    | `1`     | Push `config_option_update` after a *model* change, as `opencode` does.    |
  * | `LOTSMAN_STANDIN_CONFIG_FREE`    | unset   | Put a free model (`opencode/big-pickle`) first and in use — the warning.   |
  * | `LOTSMAN_STANDIN_USAGE`          | unset   | Push a `usage_update` after the answer, cost and all.                     |
- * | `LOTSMAN_STANDIN_RICH`           | unset   | Config row of three selects and two switches, an empty and three costed `usage_update`s, and an answer with markdown. |
+ * | `LOTSMAN_STANDIN_RICH`           | unset   | Config row of three selects and two switches, Claude-shaped `usage_update`s (context, a 5-hour limit, a cost), and an answer with markdown. |
  * | `LOTSMAN_STANDIN_AUTH`           | unset   | Refuse `session/load` with `-32000` — trap 1, the auth dialog.        |
  * | `LOTSMAN_STANDIN_PROMPT_AUTH`    | unset   | Refuse `session/prompt` with the same `-32000` — issue #2, the model dialog. |
  * | `LOTSMAN_STANDIN_NO_RESUME`      | unset   | Offer neither `loadSession` nor `resume` — trap 2, the refusal dialog. |
@@ -414,14 +414,23 @@ async function runTurn(id, sessionId, prompt) {
     }
 
     if (RICH && !token.cancelled) {
-      // Several updates in one turn, the first with nothing in it: what claude-agent-acp sends.
-      notify(sessionId, { sessionUpdate: 'usage_update' });
-      notify(sessionId, { sessionUpdate: 'usage_update', inputTokens: 900, outputTokens: 100 });
+      // What claude-agent-acp sends in one turn: a context update per streamed message, a rate limit
+      // in `_meta["_claude/rateLimit"]` that the later updates do not repeat, and the result's cost.
+      const resetsAt = Math.floor(Date.now() / 1000) + 3 * 3600;
+      notify(sessionId, { sessionUpdate: 'usage_update', used: 61_000, size: 200_000 });
       notify(sessionId, {
         sessionUpdate: 'usage_update',
-        inputTokens: 1204,
-        outputTokens: 268,
-        cost: { amount: 0.0679, currency: 'USD' },
+        used: 61_000,
+        size: 200_000,
+        _meta: {
+          '_claude/rateLimit': { status: 'allowed', rateLimitType: 'five_hour', utilization: 0.4, resetsAt },
+        },
+      });
+      notify(sessionId, {
+        sessionUpdate: 'usage_update',
+        used: 76_000,
+        size: 200_000,
+        cost: { amount: 0.4213, currency: 'USD' },
       });
     }
 
@@ -432,8 +441,8 @@ async function runTurn(id, sessionId, prompt) {
       // asserted.
       notify(sessionId, {
         sessionUpdate: 'usage_update',
-        inputTokens: 1204,
-        outputTokens: 268,
+        used: 1472,
+        size: 200_000,
         cost: { amount: 0.0014555100000000001, currency: 'USD' },
       });
     }

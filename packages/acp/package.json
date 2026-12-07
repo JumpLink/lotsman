@@ -25,11 +25,13 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./air": "./src/air.ts",
     "./client": "./src/client.ts",
     "./gate": "./src/gate.ts",
     "./jsonrpc": "./src/jsonrpc.ts",
     "./methods": "./src/methods.ts",
     "./narrow": "./src/narrow.ts",
+    "./received-calls": "./src/received-calls.ts",
     "./transport": "./src/transport.ts",
     "./types": "./src/types.ts"
   },

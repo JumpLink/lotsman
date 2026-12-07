@@ -10,13 +10,17 @@ import gate from './unit/acp/gate.test.ts';
 import opencodeShape from './unit/acp/opencode-shape.test.ts';
 import configOptions from './unit/acp/config-options.test.ts';
 import transport from './unit/acp/transport.test.ts';
+import air from './unit/acp/air.test.ts';
+import receivedCalls from './unit/acp/received-calls.test.ts';
 
 import sessionModel from './unit/session/model.test.ts';
 import sessionStore from './unit/session/store.test.ts';
+import turnWriter from './unit/session/turn-writer.test.ts';
 
 import auth from './unit/core/auth.test.ts';
 import config from './unit/core/config.test.ts';
 import composerMenu from './unit/core/composer-menu.test.ts';
+import slashCommands from './unit/core/slash-commands.test.ts';
 import configCache from './unit/core/config-cache.test.ts';
 import configRow from './unit/core/config-row.test.ts';
 import mcpToggles from './unit/core/mcp-toggles.test.ts';
@@ -26,6 +30,8 @@ import freeModels from './unit/core/free-models.test.ts';
 import modelPolicy from './unit/core/model-policy.test.ts';
 import job from './unit/core/job.test.ts';
 import usage from './unit/core/usage.test.ts';
+import usageState from './unit/core/usage-state.test.ts';
+import contextLimit from './unit/core/context-limit.test.ts';
 import markdown from './unit/core/markdown.test.ts';
 import policy from './unit/core/policy.test.ts';
 import interrupt from './unit/core/interrupt.test.ts';
@@ -38,6 +44,7 @@ import catalog from './unit/core/catalog.test.ts';
 import flatpakModule from './unit/core/flatpak-module.test.ts';
 import detect from './unit/core/detect.test.ts';
 import newChat from './unit/core/new-chat.test.ts';
+import newSession from './unit/core/new-session.test.ts';
 import install from './unit/core/install.test.ts';
 import isolation from './unit/core/isolation.test.ts';
 import resolve from './unit/core/resolve.test.ts';
@@ -51,12 +58,14 @@ import settingsView from './unit/core/settings-view.test.ts';
 import scroll from './unit/core/scroll.test.ts';
 import sessionGroups from './unit/core/session-groups.test.ts';
 import transcriptItems from './unit/core/transcript-items.test.ts';
+import transcriptProjection from './unit/core/transcript-projection.test.ts';
 import turn from './unit/core/turn.test.ts';
 import permissionMode from './unit/core/permission-mode.test.ts';
 import permission from './unit/core/permission.test.ts';
 import confirmation from './unit/core/confirmation.test.ts';
 import hostTools from './unit/core/host-tools.test.ts';
 import agentSession from './unit/core/agent-session.test.ts';
+import agentTasks from './unit/core/agent-tasks.test.ts';
 import cwd from './unit/core/cwd.test.ts';
 import conversation from './unit/core/conversation.test.ts';
 import notices from './unit/core/notices.test.ts';
@@ -95,9 +104,11 @@ import speechHook from './unit/gui/speech-hook.test.ts';
 import speechEngine from './unit/gui/speech-engine.test.ts';
 import toolLine from './unit/gui/tool-line.test.ts';
 import sessionInfoLine from './unit/gui/session-info-line.test.ts';
+import chatPool from './unit/gui/chat-pool.test.ts';
 
 import speakable from './unit/core/speakable.test.ts';
 import readAloud from './unit/core/read-aloud.test.ts';
+import hostedSpeech from './unit/core/hosted-speech.test.ts';
 import voiceSetup from './unit/core/voice-setup.test.ts';
 import pushToTalk from './unit/core/push-to-talk.test.ts';
 import holdGesture from './unit/core/hold-gesture.test.ts';
@@ -119,11 +130,15 @@ run({
   opencodeShape,
   configOptions,
   transport,
+  air,
+  receivedCalls,
   sessionModel,
   sessionStore,
+  turnWriter,
   auth,
   config,
   composerMenu,
+  slashCommands,
   configCache,
   configRow,
   failure,
@@ -131,6 +146,8 @@ run({
   modelPolicy,
   job,
   usage,
+  usageState,
+  contextLimit,
   markdown,
   policy,
   interrupt,
@@ -143,6 +160,7 @@ run({
   flatpakModule,
   detect,
   newChat,
+  newSession,
   install,
   isolation,
   resolve,
@@ -156,12 +174,14 @@ run({
   scroll,
   sessionGroups,
   transcriptItems,
+  transcriptProjection,
   turn,
   permission,
   permissionMode,
   confirmation,
   hostTools,
   agentSession,
+  agentTasks,
   mcpToggles,
   sessionInfo,
   cwd,
@@ -200,8 +220,10 @@ run({
   speechEngine,
   toolLine,
   sessionInfoLine,
+  chatPool,
   speakable,
   readAloud,
+  hostedSpeech,
   voiceSetup,
   pushToTalk,
   holdGesture,

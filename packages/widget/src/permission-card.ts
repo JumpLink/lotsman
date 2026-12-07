@@ -14,7 +14,7 @@ import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
 
-import { _, type PermissionQuestion } from '@lotsman/core';
+import { _, changesText, fmt, type PermissionQuestion } from '@lotsman/core';
 
 import { CSS } from './css.ts';
 import { shortenHome, toolIcon } from './tool-line.ts';
@@ -31,10 +31,39 @@ function text(label: string, cssClasses: readonly string[]): Gtk.Label {
   });
 }
 
+/** How tall a card's input or change may grow before it scrolls, in pixels: a 360 px phone. */
+const PREVIEW_MAX_HEIGHT = 240;
+/** How much of a raw input a card shows; the rest is cut with a note. */
+const INPUT_CHARS = 8000;
+
+function capInput(input: string): string {
+  return input.length <= INPUT_CHARS ? input : `${input.slice(0, INPUT_CHARS)}\n…`;
+}
+
+/** Agent text in a monospace label that scrolls once it is taller than `PREVIEW_MAX_HEIGHT`. */
+function scrolled(body: string): Gtk.Widget {
+  const label = new Gtk.Label({
+    label: body,
+    useMarkup: false,
+    xalign: 0,
+    yalign: 0,
+    wrap: true,
+    wrapMode: Pango.WrapMode.WORD_CHAR,
+    cssClasses: [CSS.mono, 'caption'],
+  });
+  return new Gtk.ScrolledWindow({
+    child: label,
+    hscrollbarPolicy: Gtk.PolicyType.NEVER,
+    propagateNaturalHeight: true,
+    maxContentHeight: PREVIEW_MAX_HEIGHT,
+  });
+}
+
 /** What the card offers: allow once, allow always (this chat), decline. Missing kinds are simply absent. */
 export function buildPermissionCard(
   question: PermissionQuestion,
   onAnswer: (optionId: string | null) => void,
+  showInput = false,
 ): Gtk.Widget {
   const { view } = question;
   const card = new Gtk.Box({
@@ -46,11 +75,31 @@ export function buildPermissionCard(
   head.append(new Gtk.Image({ iconName: toolIcon(view.kind), pixelSize: 16 }));
   head.append(text(view.tool, [CSS.toolTitle]));
   card.append(head);
+  // A subagent's question is asked here, in its parent's chat (ADR 0016): say whose it is.
+  if (view.subagent !== undefined) {
+    card.append(text(fmt(_('Subagent: {name}'), { name: view.subagent }), [CSS.dim, 'caption']));
+  } else if (view.foreign === true) {
+    card.append(text(_('From another session'), [CSS.dim, 'caption']));
+  }
 
   const home = GLib.get_home_dir();
   const where = view.locations[0];
   if (where !== undefined) {
     card.append(text(shortenHome(where, home), [CSS.dim, CSS.mono, 'caption']));
+  }
+  // **The raw input, when no tool line shows the call** (guardrail 2): a subagent's or another
+  // session's call has no line in this transcript, and an MCP or fetch call must not be approved on its
+  // title alone. Capped, in a scroller.
+  if (showInput) {
+    const input = view.rawInput === null ? _('The agent did not send the input.') : capInput(view.rawInput);
+    card.append(scrolled(input));
+  }
+  // The change, whole, in a scroller: for a subagent no tool line has the rest, and an AIR request's
+  // raw input has lost the file text.
+  const changes = changesText(view);
+  if (changes !== null) card.append(scrolled(changes));
+  else if (showInput && view.changeNotShown === true) {
+    card.append(text(_('The change is not shown: the agent did not send it.'), [CSS.dim, 'caption']));
   }
 
   const once = view.options.find((option) => option.kind === 'allow_once');
@@ -84,6 +133,8 @@ export function buildPermissionCard(
 /** Where cards go: the transcript's column, in place of the old modal. Same shape as `PermissionDialog`. */
 export interface CardHost {
   addCard(card: Gtk.Widget): () => void;
+  /** Whether the transcript has a tool line for this call, which then shows its input and change. */
+  hasToolLine?(toolCallId: string): boolean;
 }
 
 export class PermissionCards {
@@ -116,7 +167,10 @@ export class PermissionCards {
         this.#report();
         resolve(id);
       };
-      remove = this.#host.addCard(buildPermissionCard(question, finish));
+      const { view } = question;
+      const lined = view.toolCallId !== undefined && this.#host.hasToolLine?.(view.toolCallId) === true;
+      const showInput = view.subagent !== undefined || view.foreign === true || !lined;
+      remove = this.#host.addCard(buildPermissionCard(question, finish, showInput));
       this.#open.set(question.id, () => finish(null));
       if (question.view.toolCallId !== undefined) this.#calls.set(question.id, question.view.toolCallId);
       this.#report();

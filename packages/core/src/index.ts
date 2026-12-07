@@ -114,7 +114,29 @@ export {
   type ResolvedAgent,
   type ResolvedSource,
 } from './agents/resolve.ts';
-export { needsPicker, newChatAgents, type NewChatAgent } from './agents/new-chat.ts';
+export { agentLabel, needsPicker, newChatAgents, type NewChatAgent } from './agents/new-chat.ts';
+export {
+  defaultAgentIndex,
+  defaultNewSessionSpec,
+  EMPTY_NEW_SESSION_MEMORY,
+  newChatCard,
+  parseNewSessionMemory,
+  rememberedFor,
+  rememberNewSession,
+  specChoices,
+  unofferedWanted,
+  validateNewSessionSpec,
+  wantedFromChoices,
+  type NewChatCard,
+  type NewChatCardRow,
+  type NewSessionAgent,
+  type NewSessionMemory,
+  type NewSessionSpec,
+  type SpecContext,
+  type SpecValidation,
+  type UnofferedWish,
+  type WantedOptions,
+} from './new-session.ts';
 export {
   currentSandboxFacts,
   FLATPAK_SPAWN,
@@ -390,16 +412,20 @@ export {
 export {
   agentNames,
   answerFor,
+  changesText,
+  changeText,
   decideFromView,
   escapeMnemonic,
   initialFocusResponseId,
   isKnownOptionKind,
+  lacksChange,
   optionLabel,
   orderOptions,
   PermissionDesk,
   permissionView,
   usableOptions,
   type NotAnsweredReason,
+  type PermissionChange,
   type PermissionDecision,
   type PermissionQuestion,
   type PermissionView,
@@ -487,13 +513,34 @@ export {
 export {
   agentModeBadge,
   composerMenu,
+  composerSettings,
   currentName,
+  distinctDetail,
+  modeButton,
   EFFORT_CATEGORY,
   NO_COMPOSER_MENU,
   type ComposerMenu,
   type ComposerMore,
+  type ComposerPage,
+  type ComposerSettings,
+  type ComposerSettingsRow,
+  type ModeButton,
   type ComposerToolRow,
 } from './composer-menu.ts';
+export {
+  CommandMemory,
+  commandSuggestions,
+  completionFor,
+  NO_COMMANDS,
+  placeCommand,
+  matchCommands,
+  pickCommand,
+  slashCommandsOf,
+  slashQuery,
+  SUGGESTION_LIMIT,
+  type CommandPick,
+  type SlashCommand,
+} from './slash-commands.ts';
 export {
   NO_MCP_TOGGLES,
   activeMcpServers,
@@ -528,9 +575,30 @@ export {
   type ModelPolicy,
 } from './model-policy.ts';
 export { fitsInputCap, mcpCallsOf, toTranscript } from './transcript.ts';
+export {
+  FINISHED_TASKS_KEPT,
+  NO_TASKS,
+  agentTasksView,
+  endTurn,
+  foldAsyncTask,
+  foldChildStep,
+  foldSubagent,
+  foldToolCall,
+  hasRunningTask,
+  mergeCallFacts,
+  isTaskOver,
+  stopRunning,
+  taskStateLabel,
+  type AgentTask,
+  type AgentTaskKind,
+  type AgentTaskState,
+  type CallFacts,
+  type AgentTasksView,
+} from './agent-tasks.ts';
 export type { HostRecord, McpCall, ToolCallRecord } from '@lotsman/session';
 export {
   toTranscriptItems,
+  TranscriptProjection,
   type AgentItem,
   type DisclosureItem,
   type HostItem,
@@ -542,6 +610,45 @@ export {
   type UserItem,
 } from './transcript-items.ts';
 export { describeUsage, formatCost, formatUsageNumber, USAGE_PREFIX } from './usage.ts';
+export {
+  CLAUDE_RATE_LIMIT_KEY,
+  CONTEXT_FREE_WARNING,
+  effectiveContextSize,
+  foldUsage,
+  LIMIT_WARNING_UTILIZATION,
+  LimitMemory,
+  foldLimits,
+  NO_LIMITS,
+  NO_SESSION_USAGE,
+  NO_USAGE,
+  NO_USAGE_VIEW,
+  resetPhrase,
+  shortCost,
+  shortTokens,
+  usageView,
+  type LimitStatus,
+  type UsageLimit,
+  type UsageOverage,
+  type UsageRow,
+  type UsageSeverity,
+  type SessionUsage,
+  type UsageLimits,
+  type UsageState,
+  type UsageView,
+} from './usage-state.ts';
+export {
+  CLAUDE_AUTO_COMPACT_ENV,
+  CONTEXT_LIMIT_PRESETS,
+  contextLimitChoices,
+  contextLimitOf,
+  contextLimitProblem,
+  contextLimitSupported,
+  MIN_CONTEXT_LIMIT,
+  parseContextLimit,
+  parseTokenCount,
+  withContextLimit,
+  type ContextLimitChoice,
+} from './context-limit.ts';
 export { escapeMarkup, markdownToPango } from './markdown.ts';
 export {
   followLanded,
@@ -554,6 +661,7 @@ export {
   type FollowInput,
   type FollowUpdate,
 } from './scroll.ts';
+export { createThrottle, REDRAW_INTERVAL_MS, type Throttle, type ThrottleSchedule } from './throttle.ts';
 
 // ── What the window says when there is no agent, or a notice is owed ─────────────────────────────
 export {
@@ -732,13 +840,39 @@ export {
 } from './profile/resolve.ts';
 export { PROFILES_SCHEMA } from './profile/schema.ts';
 export { isVoicePolicy, narrowVoice, type VoicePolicy } from './voice-policy.ts';
+export {
+  HostedSpeech,
+  LOCAL_SPEECH,
+  MISTRAL_SPEECH_MODEL,
+  MISTRAL_SPEECH_URL,
+  POCKET_SAMPLE_RATE,
+  RETRY_AFTER_MS,
+  SPEECH_PROVIDERS,
+  decodeBase64,
+  hostedSpeechEngine,
+  isSpeechProvider,
+  pcm16ToWav,
+  speechAudio,
+  speechIsLocal,
+  speechNeedsKey,
+  speechRequest,
+  speechRoute,
+  speechSettingsProblem,
+  type HostedSpeechOptions,
+  type SpeechProviderId,
+  type SpeechProviderSettings,
+  type SpeechRequest,
+  type SpeechResponse,
+} from './hosted-speech.ts';
 export { speakableText, type SpeakableOptions } from './speakable.ts';
 export { sentenceChunker, type SentenceChunker, type SentenceChunkerOptions } from './sentence-chunker.ts';
 export {
+  bindSpeech,
   readAloud,
   readAloudOffered,
   type ReadAloud,
   type ReadAloudOptions,
+  type SpeechBinding,
   type SpeechEngine,
   type SpeechSynthesisLike,
   type SpeechUtteranceLike,

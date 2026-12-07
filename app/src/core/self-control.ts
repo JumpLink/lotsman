@@ -21,7 +21,7 @@ import { basename, dirname, join } from 'node:path';
 
 import type { ConfirmationAction, ConfirmedRun } from '@lotsman/core';
 
-import { _ } from '../i18n.ts';
+import { _, fmt } from '../i18n.ts';
 import type { BuildProfile } from './build-profile.ts';
 import type { ControlRequest, ControlResponse } from './control-inbox.ts';
 import { ensureDir, writePrivateFile } from './private-file.ts';
@@ -66,11 +66,38 @@ const SCOPE_OR_PLAIN =
   'if systemd-run --user --scope --quiet true 2>/dev/null; then exec systemd-run --user --scope --quiet ' +
   '--collect --description="Lotsman (restarted)" "$@"; fi; exec "$@"';
 
-/** What starts this very app: the entry that is running now, with its interpreter when it is a `.mjs`. */
+/** How many directories above the bundle are searched for the project's `node_modules/.bin/gjsify`. */
+const LAUNCHER_LOOKS = 3;
+
+/**
+ * The project's gjsify launcher above a bundle, or `null` (an installed build has none). **Why it matters:**
+ * the old process's environment is what the wrapper inherits, and its `GI_TYPELIB_PATH` /
+ * `LD_LIBRARY_PATH` were computed when it started. A native package installed since (a speech engine,
+ * say) would be missing from the new copy; `gjsify run` scans `node_modules` again.
+ */
+function projectLauncher(entry: string, exists: (path: string) => boolean): string | null {
+  let dir = dirname(entry);
+  for (let look = 0; look < LAUNCHER_LOOKS; look++) {
+    const candidate = join(dir, 'node_modules', '.bin', 'gjsify');
+    if (exists(candidate)) return candidate;
+    const up = dirname(dir);
+    if (up === dir) break;
+    dir = up;
+  }
+  return null;
+}
+
+/**
+ * What starts this very app: the entry that is running now — through the project's `gjsify run` when the
+ * bundle sits in a checkout, else with its interpreter when it is a `.mjs`.
+ */
 function selfCommand(facts: RelaunchFacts): string[] | null {
+  const exists = facts.exists ?? existsSync;
   const entry = facts.argv[1];
-  if (!entry || !(facts.exists ?? existsSync)(entry)) return null;
+  if (!entry || !exists(entry)) return null;
   if (!/[.]m?js$/.test(entry)) return [entry];
+  const launcher = projectLauncher(entry, exists);
+  if (launcher) return [launcher, 'run', entry];
   const interpreter = basename(facts.execPath);
   const isGjs = interpreter === 'gjs' || interpreter === 'gjs-console';
   return [facts.execPath, ...(isGjs ? ['-m'] : []), entry];
@@ -95,11 +122,30 @@ export function relaunchCommand(facts: RelaunchFacts): string[] | null {
 export interface ResumeRecord {
   /** The conversation that was open, or `null` when none was (nothing to resume then). */
   readonly sessionId: string | null;
-  /** The version that asked for the restart. */
+  /** The version that asked for the restart, or that was running the interrupted turn. */
   readonly from: string;
   /** Epoch ms. */
   readonly at: number;
+  /** What the person had queued or typed and not sent, put back into the entry, never sent. */
+  readonly unsent?: string;
+  /** The interrupted turn was itself the automatic continuation: it is not continued again. */
+  readonly continued?: boolean;
 }
+
+/**
+ * Why this copy resumes a conversation: a `lotsman_restart`, or a turn that was still running when the last
+ * copy ended without closing (a crash, a kill, the phone going down).
+ */
+export type ResumeReason = 'restart' | 'interrupted';
+
+export type Resume = ResumeRecord & { readonly reason: ResumeReason };
+
+/**
+ * An interrupted turn older than this is not continued. A day covers a phone that went down overnight; past
+ * that the checkout, the branch and the person's plans have likely moved on, and an agent picking up
+ * unprompted would surprise more than help.
+ */
+export const INTERRUPTED_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export function resumeFile(stateDir: string): string {
   return join(stateDir, 'restart-resume.json');
@@ -112,7 +158,11 @@ export function writeResume(stateDir: string, record: ResumeRecord): void {
 
 /** Read and delete the record: a resume happens once. A stale or malformed one is dropped. */
 export function takeResume(stateDir: string, now: number = Date.now()): ResumeRecord | null {
-  const file = resumeFile(stateDir);
+  return takeRecord(resumeFile(stateDir), now, RESUME_MAX_AGE_MS);
+}
+
+/** Read and delete a record file; `null` for none, a stale one or a malformed one. */
+function takeRecord(file: string, now: number, maxAge: number): ResumeRecord | null {
   if (!existsSync(file)) return null;
   let text: string;
   try {
@@ -123,13 +173,161 @@ export function takeResume(stateDir: string, now: number = Date.now()): ResumeRe
   try {
     const value: unknown = JSON.parse(text);
     if (typeof value !== 'object' || value === null) return null;
-    const { sessionId, from, at } = value as Record<string, unknown>;
+    const { sessionId, from, at, unsent, continued } = value as Record<string, unknown>;
     if ((typeof sessionId !== 'string' && sessionId !== null) || typeof from !== 'string') return null;
-    if (typeof at !== 'number' || now - at > RESUME_MAX_AGE_MS) return null;
-    return { sessionId, from, at };
+    if (typeof at !== 'number') return null;
+    const words = typeof unsent === 'string' && unsent !== '' ? { unsent } : {};
+    // Too old to act on, but the person's unsent words are still theirs: they come back, nothing reopens.
+    if (now - at > maxAge) return 'unsent' in words ? { sessionId: null, from, at, ...words } : null;
+    return { sessionId, from, at, ...words, ...(continued === true ? { continued: true } : {}) };
   } catch {
     return null;
   }
+}
+
+// ─── the interrupted turn ─────────────────────────────────────────────────────────────────────
+
+/**
+ * The marker a running turn leaves: which conversation and since when, never what was asked. A clean close
+ * and the end of the turn remove it; a copy that dies keeps it, and the next start continues that session.
+ * **A scope, not a grant** (guardrail 1): it names what to reopen, and every call after it is checked again.
+ */
+export function turnMarkerFile(stateDir: string): string {
+  return join(stateDir, 'turn-running.json');
+}
+
+/** Keeps the marker in step with the window, writing only when the running session changes. */
+export class TurnMarker {
+  readonly #stateDir: string;
+  readonly #version: string;
+  #current: string | null = null;
+  #continuation: string | null = null;
+
+  constructor(stateDir: string, version: string) {
+    this.#stateDir = stateDir;
+    this.#version = version;
+  }
+
+  /** The session whose turn is running now, or `null` when none is. */
+  sync(sessionId: string | null, now: number = Date.now()): void {
+    // A marker that vanished under a running turn is written again: a second copy started by the
+    // launcher, or anyone else, may have taken it.
+    if (sessionId === this.#current && (sessionId === null || existsSync(turnMarkerFile(this.#stateDir))))
+      return;
+    this.#current = sessionId;
+    if (sessionId === null) {
+      this.#continuation = null;
+      rmSync(turnMarkerFile(this.#stateDir), { force: true });
+      return;
+    }
+    ensureDir(this.#stateDir);
+    const record: ResumeRecord = {
+      sessionId,
+      from: this.#version,
+      at: now,
+      ...(sessionId === this.#continuation ? { continued: true } : {}),
+    };
+    writePrivateFile(turnMarkerFile(this.#stateDir), `${JSON.stringify(record)}\n`, 'turn');
+  }
+
+  /**
+   * The next turn in `sessionId` is the automatic continuation of an interrupted one. If that one dies too,
+   * the next start does not continue it again: a turn that crashes the app every time would otherwise
+   * prompt the agent on every start.
+   */
+  continuing(sessionId: string): void {
+    this.#continuation = sessionId;
+  }
+
+  /** A clean close: whatever ran, the person ended it. */
+  clear(): void {
+    this.sync(null);
+  }
+}
+
+/**
+ * `takeAnyResume`, deferred to the first call and remembered. **Only the copy that builds a window may
+ * take the records**: a second launch hands over to the running instance and exits, and taking them at
+ * process start let that short-lived copy delete the marker of a turn still running in the first.
+ */
+export function resumeOnce(
+  stateDir: string,
+  take: (stateDir: string) => Resume | null = takeAnyResume,
+): () => Resume | null {
+  let taken: { readonly resume: Resume | null } | null = null;
+  return () => (taken ??= { resume: take(stateDir) }).resume;
+}
+
+/**
+ * What this copy resumes, taken once at start. **Both files are always taken**, so a leftover marker never
+ * fires later; a restart record wins, because a restart is the newer, deliberate ending.
+ */
+export function takeAnyResume(stateDir: string, now: number = Date.now()): Resume | null {
+  const restart = takeResume(stateDir, now);
+  const interrupted = takeRecord(turnMarkerFile(stateDir), now, INTERRUPTED_MAX_AGE_MS);
+  if (restart?.sessionId) return { ...restart, reason: 'restart' };
+  // A stale restart record still carries the unsent words; they ride along with whatever else is found.
+  const unsent = restart?.unsent ? { unsent: restart.unsent } : {};
+  if (interrupted?.sessionId && !interrupted.continued)
+    return { ...interrupted, ...unsent, reason: 'interrupted' };
+  // Nothing to continue: a restart without a conversation, or only its unsent words.
+  return restart ? { ...restart, reason: 'restart' } : null;
+}
+
+/** Whether the person is asked before an interrupted turn is continued. Same rule as the restart. */
+export function resumeNeedsConfirmation(profile: BuildProfile, reason: ResumeReason): boolean {
+  return reason === 'interrupted' && restartNeedsConfirmation(profile);
+}
+
+// ─── the last open conversation (development profile only) ────────────────────────────────────
+
+/**
+ * Whether a plain start opens the conversation that was open last. Only the development copy does: it is
+ * restarted many times while testing, and going back to the list each time costs a tap the agent driving
+ * the test cannot make. The installed app starts on the list, as the person left it.
+ */
+export function reopensLastConversation(profile: BuildProfile): boolean {
+  return profile === 'development';
+}
+
+export function lastOpenFile(stateDir: string): string {
+  return join(stateDir, 'last-open.json');
+}
+
+/** Remember which conversation is open. Only its id, never its text. */
+export function rememberOpen(stateDir: string, sessionId: string): void {
+  writePrivateFile(lastOpenFile(stateDir), `${JSON.stringify({ sessionId })}\n`, 'last-open');
+}
+
+/** The conversation open last, or `null` for none or a malformed file. Read, not taken: it stays. */
+export function readLastOpen(stateDir: string): string | null {
+  try {
+    const value: unknown = JSON.parse(readFileSync(lastOpenFile(stateDir), 'utf8'));
+    if (typeof value !== 'object' || value === null) return null;
+    const { sessionId } = value as Record<string, unknown>;
+    return typeof sessionId === 'string' && sessionId !== '' ? sessionId : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The automatic turn after an interruption. It is the person's message in the transcript, so it is translated. */
+export function interruptedText(version: string): string {
+  return fmt(
+    _(
+      'Lotsman was started again after it ended while you were working (version {version}). Your last turn did not finish; continue where you left off.',
+    ),
+    { version },
+  );
+}
+
+/** What the person is asked before an interrupted turn is continued (default profile). */
+export function resumeAction(version: string): ConfirmationAction {
+  return {
+    kind: 'resume-interrupted',
+    summary: _('Continue the conversation that was interrupted when Lotsman last ended.'),
+    details: [{ label: _('Version now'), value: version }],
+  };
 }
 
 // ─── the orchestration ────────────────────────────────────────────────────────────────────────
@@ -139,6 +337,11 @@ export interface RestartDeps {
   readonly sessionId: string | null;
   readonly version: string;
   readonly now: () => number;
+  /**
+   * What is queued or typed and not sent. Read into the record, then dropped once the new copy is on
+   * its way: a queue left full is drained into the agent being shut down, and that message is lost.
+   */
+  readonly unsent?: { read(): string; drop(): void };
   /** Start the new copy, detached. Throws when it cannot. */
   readonly relaunch: () => void;
   /** End this copy, the way a close does (the agent is shut down first). */
@@ -150,13 +353,20 @@ export interface RestartDeps {
  * copy running and the record removed, so nothing later "resumes" a restart that did not happen.
  */
 export function performRestart(deps: RestartDeps): string {
-  writeResume(deps.stateDir, { sessionId: deps.sessionId, from: deps.version, at: deps.now() });
+  const unsent = deps.unsent?.read() ?? '';
+  writeResume(deps.stateDir, {
+    sessionId: deps.sessionId,
+    from: deps.version,
+    at: deps.now(),
+    ...(unsent ? { unsent } : {}),
+  });
   try {
     deps.relaunch();
   } catch (error) {
     rmSync(resumeFile(deps.stateDir), { force: true });
     throw error;
   }
+  deps.unsent?.drop();
   deps.quit();
   return `Restarting Lotsman (version ${deps.version}).`;
 }

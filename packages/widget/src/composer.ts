@@ -24,23 +24,29 @@
  */
 
 import Adw from '@girs/adw-1';
+import Gdk from '@girs/gdk-4.0';
 import GLib from '@girs/glib-2.0';
 import GObject from '@girs/gobject-2.0';
 import Gtk from '@girs/gtk-4.0';
 import { ComposerBar } from '@gjsify/adwaita-extended';
-import type { ConversationView, MicView, QueuedMessage } from '@lotsman/core';
+import type { AgentTasksView, ConversationView, MicView, QueuedMessage, SlashCommand } from '@lotsman/core';
 
 import {
   _,
+  commandSuggestions,
+  completionFor,
   composerView,
   dictationInsertion,
+  placeCommand,
   voiceUnavailableTooltip,
   type ComposerInput,
   type DictationView,
 } from '@lotsman/core';
+import { CommandStrip, openCommandMenu } from './command-menu.ts';
 import { CSS } from './css.ts';
 import type { ConfigRow } from './config-row.ts';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
+import { TaskStrip } from './task-strip.ts';
 
 /**
  * The Send icon. **`send-symbolic` and `arrow-up-symbolic` do not exist** — checked with
@@ -53,6 +59,7 @@ const STOP_ICON = 'process-stop-symbolic';
 /** **`speaker-symbolic` does not exist**; `audio-speakers-symbolic` does, and is not a volume control. */
 const READ_ALOUD_ICON = 'audio-speakers-symbolic';
 const DICTATION_ICON = 'audio-input-microphone-symbolic';
+const WORKING_PULSE_MS = 120;
 /** Labels are functions, not constants: a lookup at module load would run before a translator registers. */
 const dictationLabel = () => _('Speak');
 const sendLabel = () => _('Send');
@@ -60,6 +67,7 @@ const stopLabel = () => _('Stop');
 const readAloudLabel = () => _('Conversation');
 const readAloudTooltip = () => _("Read the agent's answers aloud.");
 const placeholder = () => _('Ask the agent…');
+const commandsLabel = () => _('Agent commands');
 
 /** Visible lines of the entry: the resting height and where it stops growing and starts scrolling. */
 const ENTRY_MIN_LINES = 2;
@@ -149,6 +157,18 @@ export class Composer {
     valign: Gtk.Align.CENTER,
   });
   readonly #countdown = new Gtk.ProgressBar({ hexpand: true, visible: false, valign: Gtk.Align.CENTER });
+  /**
+   * The working bar: pulses above the composer while the agent answers. Outside the stack, so the
+   * conversation page shows it too; the status line alone was too easy to miss on a phone. Not `osd`:
+   * that style is 2 px on a transparent trough, which is the same easy-to-miss again.
+   */
+  readonly #working = new Gtk.ProgressBar({ hexpand: true, visible: false });
+  #workingPulse = 0;
+  /**
+   * The agent's background jobs and subagents, right under the working bar (`task-strip.ts`). Its own
+   * input, not part of `ComposerInput`: it outlives the turn, which is the case it is there for.
+   */
+  readonly #tasks = new TaskStrip();
   readonly #onConversationTap: (() => void) | undefined;
   #countdownTick = 0;
   readonly #levelLabel = new Gtk.Label({ xalign: 0, hexpand: true, ellipsize: 3, singleLineMode: true });
@@ -170,6 +190,14 @@ export class Composer {
   /** True while `setReadAloud` moves the toggle, so the host is not told about its own change. */
   #syncingReadAloud = false;
   #input: ComposerInput;
+  /** What the agent announced for this chat (`AgentSession.commands`); `[]` hides both surfaces. */
+  #commands: readonly SlashCommand[] = [];
+  /** The suggestions over the entry while `/name` is typed. */
+  readonly #commandStrip = new CommandStrip((command) => this.#pick(command, 'strip'));
+  /** Esc hid the strip; it stays hidden until the text changes. */
+  #stripDismissed = false;
+  /** The `/` button in the row under the entry, for whoever does not know to type the slash. */
+  readonly #commandButton: Gtk.Button;
 
   constructor(options: ComposerOptions) {
     this.#input = options.input;
@@ -200,6 +228,25 @@ export class Composer {
         ? this.#buildDictation(options.onDictationPress, options.onDictationRelease)
         : null;
     if (this.#dictation) options.config.addStart(this.#dictation);
+    // **A slash as the label, not an icon**: it names the thing a person could type instead, and no
+    // symbolic icon in the theme says "commands". Hidden until the agent has announced any.
+    this.#commandButton = new Gtk.Button({
+      label: '/',
+      valign: Gtk.Align.CENTER,
+      visible: false,
+      tooltipText: commandsLabel(),
+      cssClasses: ['flat', CSS.iconButton],
+    });
+    this.#commandButton.update_property([Gtk.AccessibleProperty.LABEL], [commandsLabel()]);
+    this.#commandButton.connect('clicked', () =>
+      openCommandMenu(this.#commandButton, this.#commands, (command) => this.#pick(command, 'menu')),
+    );
+    options.config.addStart(this.#commandButton);
+    this.#bar.entry.textView.get_buffer().connect('changed', () => {
+      this.#stripDismissed = false;
+      this.#showSuggestions();
+    });
+    this.#bar.add_controller(this.#completionKeys());
 
     // The bar lifts off the window's edges by margins, bottom larger than top: below it there is only
     // the window edge, above it the transcript's own margin. The bottom bar is `flat` (`chat.blp`).
@@ -223,7 +270,19 @@ export class Composer {
     this.#queueBox.set_margin_start(16);
     this.#queueBox.set_margin_end(16);
     this.#hint.set_margin_start(16);
+    this.#working.set_margin_start(16);
+    this.#working.set_margin_end(16);
+    this.#working.set_margin_top(4);
+    column.append(this.#working);
+    this.#tasks.widget.set_margin_start(16);
+    this.#tasks.widget.set_margin_end(16);
+    this.#tasks.widget.set_margin_top(4);
+    column.append(this.#tasks.widget);
     column.append(this.#queueBox);
+    this.#commandStrip.widget.set_margin_start(12);
+    this.#commandStrip.widget.set_margin_end(12);
+    this.#commandStrip.widget.set_margin_top(4);
+    column.append(this.#commandStrip.widget);
     this.#stack.add_named(this.#bar, 'entry');
     this.#stack.add_named(this.#buildConversationPage(), 'conversation');
     this.#stack.visibleChildName = 'entry';
@@ -286,6 +345,79 @@ export class Composer {
       clear.connect('clicked', () => this.#onQueueClear?.());
       this.#queueBox.append(clear);
     }
+  }
+
+  /** The agent's commands for this chat changed (`AgentSessionEvents.onCommands`). */
+  setCommands(commands: readonly SlashCommand[]): void {
+    this.#commands = commands;
+    this.#commandButton.visible = commands.length > 0;
+    this.#showSuggestions();
+  }
+
+  /**
+   * Esc while the strip shows: hide it and say so, so the host's Esc does nothing else this time.
+   * `false` when there was no strip to hide.
+   */
+  dismissCommands(): boolean {
+    if (!this.#commandStrip.visible) return false;
+    this.#stripDismissed = true;
+    this.#showSuggestions();
+    return true;
+  }
+
+  #showSuggestions(): void {
+    this.#commandStrip.show(this.#stripDismissed ? [] : commandSuggestions(this.#commands, this.#rawText()));
+  }
+
+  /**
+   * Enter or Tab while the strip shows and the typed name is not a command of its own: take the first
+   * suggestion, as a tap on it would (`completionFor`). **On the bar in the CAPTURE phase**, so it runs
+   * before the entry's own Enter, which would send the half-typed `/comp`.
+   */
+  #completionKeys(): Gtk.EventControllerKey {
+    const controller = new Gtk.EventControllerKey({ propagationPhase: Gtk.PropagationPhase.CAPTURE });
+    controller.connect('key-pressed', (_controller, keyval, _code, state) => {
+      const enter = keyval === Gdk.KEY_Return || keyval === Gdk.KEY_KP_Enter;
+      if (!enter && keyval !== Gdk.KEY_Tab) return Gdk.EVENT_PROPAGATE;
+      // Shift/Ctrl+Enter is a line break in the entry, never a completion.
+      if (enter && (state & (Gdk.ModifierType.SHIFT_MASK | Gdk.ModifierType.CONTROL_MASK)) !== 0)
+        return Gdk.EVENT_PROPAGATE;
+      if (!this.#commandStrip.visible) return Gdk.EVENT_PROPAGATE;
+      const command = completionFor(this.#commands, this.#rawText());
+      if (command === null) return Gdk.EVENT_PROPAGATE;
+      this.#pick(command, 'strip');
+      return Gdk.EVENT_STOP;
+    });
+    return controller;
+  }
+
+  /** The suggestion strip is showing, for the headless probe. */
+  get commandSuggestionsVisible(): boolean {
+    return this.#commandStrip.visible;
+  }
+
+  /**
+   * A command was picked in the strip or the menu. `placeCommand` decides whether it replaces the
+   * entry or keeps a draft, and whether it may be sent now. **Sent through `#submit`, the path Enter
+   * takes**, so a command picked while a turn runs is queued like any message rather than pressing Stop.
+   */
+  #pick(command: SlashCommand, from: 'strip' | 'menu'): void {
+    const view = composerView(this.#input);
+    const canSend = view.action === 'stop' || view.buttonEnabled;
+    const pick = placeCommand(command, this.#rawText(), from, canSend);
+    this.#bar.entry.setText(pick.text);
+    if (pick.sends) {
+      this.#submit();
+      return;
+    }
+    const buffer = this.#bar.entry.textView.get_buffer();
+    buffer.place_cursor(buffer.get_end_iter());
+    this.#bar.entry.grabFocus();
+  }
+
+  /** The entry's text as typed, untrimmed: a trailing space is what ends a command name. */
+  #rawText(): string {
+    return this.#bar.entry.getText();
   }
 
   /** A short line under the bar; `''` hides it. */
@@ -642,5 +774,40 @@ export class Composer {
     // **On screen, not only on hover.** The reason wins over the status; a reason the page above
     // already states (`reasonOnPage`) stays in the tooltip and the accessible name only.
     this.#bar.setStatus((view.reasonOnPage ? '' : view.reason) || this.#dictationView?.status || view.status);
+    this.#applyWorking(this.#input.state === 'thinking');
+  }
+
+  /** With animations off the bar stays full and still: it is a state, and motion is not the only signal. */
+  #applyWorking(working: boolean): void {
+    if (this.#working.visible === working) return;
+    this.#working.visible = working;
+    if (this.#workingPulse) GLib.source_remove(this.#workingPulse);
+    this.#workingPulse = 0;
+    if (!working) return;
+    if (Gtk.Settings.get_default()?.gtkEnableAnimations === false) {
+      this.#working.fraction = 1;
+      return;
+    }
+    this.#working.fraction = 0;
+    this.#working.pulseStep = 0.08;
+    this.#workingPulse = GLib.timeout_add(GLib.PRIORITY_DEFAULT, WORKING_PULSE_MS, () => {
+      this.#working.pulse();
+      return GLib.SOURCE_CONTINUE;
+    });
+  }
+
+  /** The agent's running tasks changed (`AgentSessionEvents.onTasks`). */
+  setTasks(view: AgentTasksView): void {
+    this.#tasks.setView(view);
+  }
+
+  /** The task strip is showing, for the headless probe. */
+  get tasksVisible(): boolean {
+    return this.#tasks.widget.visible;
+  }
+
+  /** The working bar is showing, for the headless probe. */
+  get workingVisible(): boolean {
+    return this.#working.visible;
   }
 }
