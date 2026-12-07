@@ -19,7 +19,10 @@ and also records changes that are not a release of their own.
   (`readAloud`). The first switch-on explains the one-time voice download and its size, shows a progress
   that can be cancelled, and only then turns on. Without a usable engine the toggle is shown insensitive
   with the reason. Inline code, file paths and URLs are skipped along with code blocks and tool output.
-  The app prefers `@gjsify/speech-synthesis` when it is installed and reports a voice; it loads lazily.
+  The engine is `@gjsify/speech-synthesis`: libspiel when the host has a Spiel provider, else Piper's
+  German voice (Thorsten) through the `@gjsify/sherpa-tts-linux-<arch>` helper, x64 and arm64. Its
+  63 MB voice is the one-time download. On a OnePlus 6T the first sentence starts about 3.4 s after
+  the request (model load included) and synthesis runs at a real-time factor of about 0.18.
 - `LOTSMAN_APP_SPEECH_VOICE=download|unavailable` dev hook for the first-use dialog and the insensitive toggle.
 - **Rename a session** ([ADR 0019](docs/adr/0019-session-rename-is-local.md)): "Rename…" in a sidebar
   row's menu (right-click, or a long press on touch), in the header menu and on `F2`. The name is kept in

@@ -1,16 +1,24 @@
 /**
  * `frontends/gui/speech-engine.ts` — which engine reads the answers aloud (ADR 0010 stage 1).
  *
- * **Pluggable, and the real one is preferred.** `@gjsify/speech-synthesis` (sherpa-onnx + Piper, run as a
- * separate helper process) is loaded lazily; it is not released yet, so a host without it gets
- * "unavailable" with a reason and the Conversation toggle is shown insensitive. The module is named
- * through a variable so the bundler does not try to resolve a package that may not be installed.
+ * **Pluggable, and the real one is preferred.** `@gjsify/speech-synthesis` speaks through libspiel when
+ * the host has a Spiel provider, else through its `sherpa` route: Piper's German voice (Thorsten) in a
+ * helper process from `@gjsify/sherpa-tts-linux-<arch>`, played with `pw-play`. It is imported by a
+ * literal specifier like `@gjsify/speech-recognition` in `dictation-engine.ts`: GJS cannot resolve a
+ * bare specifier at run time, so a name hidden in a variable never loaded and the toggle stayed off.
  *
  * The module's shape is the W3C one plus an optional `voiceSetup` (availability and first-use install),
  * which is `VoiceSetup` from core. Without `voiceSetup`, a usable engine is one that lists a voice.
  */
 
-import type { SpeechEngine, SpeechSynthesisLike, SpeechUtteranceLike, VoiceSetup } from '@lotsman/core';
+import type {
+  SpeechEngine,
+  SpeechSynthesisLike,
+  SpeechUtteranceLike,
+  VoiceAvailability,
+  VoiceProgress,
+  VoiceSetup,
+} from '@lotsman/core';
 
 import { _ } from '../../i18n.ts';
 
@@ -27,11 +35,63 @@ export interface AppSpeech {
   readonly unavailable?: string;
 }
 
-const MODULE = '@gjsify/speech-synthesis';
+/** The part of `@gjsify/speech-synthesis` the voice setup reads; a fake in the tests. */
+export interface SynthesisPackage {
+  findSherpaHelper(): string | null;
+  /** `available` | `downloadable` | `downloading` | `unavailable`; never downloads. */
+  synthesisModelAvailability(): string;
+  installSynthesisModel(options: {
+    onProgress?: (progress: { received: number; total: number }) => void;
+    signal?: AbortSignal;
+  }): Promise<boolean>;
+  hasSpeechSynthesisBackend(): Promise<boolean>;
+  describeSpeechSynthesisBackend(): Promise<string>;
+  readonly DEFAULT_SYNTHESIS_MODEL: string;
+  readonly SYNTHESIS_MODELS: ReadonlyArray<{
+    readonly id: string;
+    readonly voiceName: string;
+    readonly files: ReadonlyArray<{ readonly bytes: number }>;
+  }>;
+}
+
+/**
+ * Ready when the local voice is there, or when Spiel can speak; else the one download the `sherpa`
+ * route needs. The local voice is asked first because it costs a few file checks, while the Spiel
+ * probe is a D-Bus round trip whose answer the package caches for the process.
+ */
+export function gjsifyVoiceSetup(pkg: SynthesisPackage): VoiceSetup {
+  const model = pkg.SYNTHESIS_MODELS.find((m) => m.id === pkg.DEFAULT_SYNTHESIS_MODEL);
+  return {
+    async availability(): Promise<VoiceAvailability> {
+      const helper = pkg.findSherpaHelper() !== null;
+      const local = pkg.synthesisModelAvailability();
+      if (helper && local === 'available') return { kind: 'ready' };
+      if (await pkg.hasSpeechSynthesisBackend()) return { kind: 'ready' };
+      if (helper && model && (local === 'downloadable' || local === 'downloading')) {
+        const bytes = model.files.reduce((sum, file) => sum + file.bytes, 0);
+        return { kind: 'needs-voice', voice: model.voiceName, bytes };
+      }
+      return { kind: 'unavailable', reason: await pkg.describeSpeechSynthesisBackend() };
+    },
+    async install(onProgress: (progress: VoiceProgress) => void, signal?: AbortSignal): Promise<void> {
+      const ok = await pkg.installSynthesisModel({
+        onProgress: ({ received, total }) => onProgress({ done: received, total: total > 0 ? total : null }),
+        ...(signal ? { signal } : {}),
+      });
+      if (signal?.aborted)
+        throw Object.assign(new Error('The voice download was cancelled.'), { name: 'AbortError' });
+      if (!ok) throw new Error(_('The download failed or its checksum did not match.'));
+    },
+  };
+}
 
 export async function loadSynthesis(): Promise<SynthesisModule> {
-  const name = MODULE;
-  return (await import(name)) as SynthesisModule;
+  const pkg = await import('@gjsify/speech-synthesis');
+  return {
+    speechSynthesis: pkg.speechSynthesis,
+    SpeechSynthesisUtterance: pkg.SpeechSynthesisUtterance,
+    voiceSetup: gjsifyVoiceSetup(pkg),
+  };
 }
 
 export async function realSpeech(load: () => Promise<SynthesisModule> = loadSynthesis): Promise<AppSpeech> {

@@ -136,6 +136,7 @@
   "dependencies": {
     "@gjsify/media-capture": "0.64.65",
     "@gjsify/speech-recognition": "0.64.65",
+    "@gjsify/speech-synthesis": "0.64.65",
     "@lotsman/acp": "^0.7.0",
     "@lotsman/core": "^0.7.0",
     "@lotsman/session": "^0.7.0",

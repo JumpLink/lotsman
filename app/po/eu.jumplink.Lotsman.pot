@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-07 12:18+0100\n"
+"POT-Creation-Date: 2026-12-07 16:37+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1134,87 +1134,87 @@ msgstr ""
 msgid "The earlier settings file was moved to {path}."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:340
+#: app/src/frontends/gui/preferences.ts:338
 msgid "Questions"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:366
+#: app/src/frontends/gui/preferences.ts:364
 msgid "Messenger"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:370
+#: app/src/frontends/gui/preferences.ts:368
 msgid "Ask on the desktop"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:370
+#: app/src/frontends/gui/preferences.ts:368
 msgid "Ask in the messenger"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:406
+#: app/src/frontends/gui/preferences.ts:404
 msgid "Context limit"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:414
+#: app/src/frontends/gui/preferences.ts:412
 msgid "Other limit in tokens, such as 300k"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:448
+#: app/src/frontends/gui/preferences.ts:446
 msgid "Type a number of tokens, such as 300k."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:476
+#: app/src/frontends/gui/preferences.ts:474
 msgid ""
 "A turn is running: the chat on screen uses the new limit from its next start."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:478
-#: app/src/frontends/gui/preferences.ts:598
-#: app/src/frontends/gui/preferences.ts:623
-#: app/src/frontends/gui/preferences.ts:642
+#: app/src/frontends/gui/preferences.ts:476
+#: app/src/frontends/gui/preferences.ts:596
+#: app/src/frontends/gui/preferences.ts:621
+#: app/src/frontends/gui/preferences.ts:640
 msgid "Could not save your choice: {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:490
+#: app/src/frontends/gui/preferences.ts:488
 msgid "Requests from the chat"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:500
+#: app/src/frontends/gui/preferences.ts:498
 msgid "Start a run for a chat message"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:535
+#: app/src/frontends/gui/preferences.ts:533
 msgid "MCP server environment: {problem}"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:538
+#: app/src/frontends/gui/preferences.ts:536
 msgid "The prefix must not be empty."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:544
+#: app/src/frontends/gui/preferences.ts:542
 msgid "Ask before a write"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:545
+#: app/src/frontends/gui/preferences.ts:543
 msgid "Off: a request may only read, and every permission request is declined."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:553
+#: app/src/frontends/gui/preferences.ts:551
 msgid "Follow-up window (minutes)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:554
+#: app/src/frontends/gui/preferences.ts:552
 msgid "A message this soon after an answer continues that session. 0: never."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:561
+#: app/src/frontends/gui/preferences.ts:559
 msgid "Runs at the same time"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:568
+#: app/src/frontends/gui/preferences.ts:566
 msgid "Wait for you (minutes)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:569
+#: app/src/frontends/gui/preferences.ts:567
 msgid "How long a task waits when only you can go on. Then it is deferred."
 msgstr ""
 
@@ -1263,11 +1263,15 @@ msgstr ""
 msgid "No sessions yet"
 msgstr ""
 
-#: app/src/frontends/gui/speech-engine.ts:42
+#: app/src/frontends/gui/speech-engine.ts:82
+msgid "The download failed or its checksum did not match."
+msgstr ""
+
+#: app/src/frontends/gui/speech-engine.ts:101
 msgid "The speech engine is not installed."
 msgstr ""
 
-#: app/src/frontends/gui/speech-engine.ts:54
+#: app/src/frontends/gui/speech-engine.ts:113
 msgid "No voice is installed on this computer."
 msgstr ""
 

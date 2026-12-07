@@ -31,7 +31,9 @@ lotsman agents
   packages named in the package's `Depends`.
 - `gjsify ship` prints a warning when the declared minimum GJS is newer than Debian stable ships. Read
   it before you lower the bound: a lower bound installs fine and fails at start-up on an old GJS.
-- Speech recognition (sherpa) has no arm64 build yet, so the arm64 package ships without it.
+- Speech recognition and reading aloud have arm64 builds: `@gjsify/sherpa-native-linux-arm64` and the
+  `@gjsify/sherpa-tts-linux-arm64` helper. A checkout run (`gjsify install`, then the app) speaks on a
+  OnePlus 6T; whether `gjsify ship` puts the helper into the `.deb` is not verified yet.
 
 ## Install an agent
 
