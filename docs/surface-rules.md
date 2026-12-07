@@ -147,6 +147,17 @@ entire point of the `packages/acp` ↔ `app` split.
 - Nothing may block the main loop for more than a frame: the first recogniser open (about 6 s on the
   phone) is a known exception and an open item, not a pattern.
 
+## Motion costs a whole frame
+
+- Anything that moves (a spinner, a pulsing bar) redraws the window at 60 frames a second, and every
+  frame walks the whole transcript in the renderer: about 10 ms with 1,750 rows on the phone, so one
+  spinner held a core at about 60 % while nothing else happened. Measured with
+  `app/tests/probes/idle-load.ts`, which reports CPU, frames and layouts per state.
+- So nothing that can stay on screen for minutes moves: the task strip draws still icons
+  (`taskIcon`), and the working bar is a full, still bar with the turn's clock (`workingElapsed`),
+  which changes once a second. A turn runs most of the time the app is in use, so it may cost no more
+  than a still window plus one frame a second; the probe fails above 2 frames a second.
+
 ## Ending a conversation by silence
 
 - The default is 30 s (`conversationIdleSeconds`, 0 = never). The last 5 s show a text and a draining

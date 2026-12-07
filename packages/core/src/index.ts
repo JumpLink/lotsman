@@ -462,6 +462,7 @@ export {
   type ComposerInput,
   type ComposerView,
   type TurnState,
+  workingElapsed,
 } from './composer-state.ts';
 export {
   configValue,
@@ -588,6 +589,7 @@ export {
   mergeCallFacts,
   isTaskOver,
   stopRunning,
+  taskIcon,
   taskStateLabel,
   type AgentTask,
   type AgentTaskKind,
