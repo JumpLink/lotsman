@@ -1,0 +1,550 @@
+/**
+ * The window's half of the five session tools (ADR 0021 point 3, stage 2): who may reach which session,
+ * when a start asks the person, the child limit and the memory check, and the notices a main session gets.
+ *
+ * **Pure, and generic over the window.** The desk reads and drives sessions only through `SessionHost`,
+ * which the window implements with its chat pool and a test implements with agent sessions on the
+ * stand-in fixture. So the rules run under `@gjsify/unit` on Node and GJS without a widget, and the
+ * cross-provider path (a main session on one launcher starting a child on another) is the same code in
+ * both.
+ *
+ * **Every call is checked again (guardrail 1).** What the main session *holds* lives here, in memory, and
+ * nowhere else: never in a record, never in a file, gone with the process. Holding a session is a scope:
+ * it says which sessions `send` and `stop` may name, never what the session may do. A start is still
+ * asked of the person unless every condition of point 4 holds, and a child's own permission requests go
+ * to the person in its chat, never through here.
+ *
+ * **The token (point 5).** A request is served only when it carries the proof of the token this desk was
+ * given (`proofOf` in `control-inbox.ts`); without a token every session request is refused. Stage 3
+ * mints the token for the main session; until then nothing holds one, and the tools refuse.
+ *
+ * The answers are for a model, in English and not translated, like the tool descriptions.
+ */
+
+import { realpathSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+import {
+  isFreeModel,
+  validateNewSessionSpec,
+  type FailureKind,
+  type NewSessionSpec,
+  type SpecContext,
+} from '@lotsman/core';
+import { labelOf, type SessionRecord } from '@lotsman/session';
+
+import { proofMatches, type ControlRequest, type ControlResponse } from './control-inbox.ts';
+import type { MainSessionSettings } from './settings.ts';
+
+/** What `lotsman_session_read` and `lotsman_sessions_list` say a session is doing. */
+export type SessionStatus = 'idle' | 'running' | 'waiting' | 'failed' | 'ended';
+
+/** What the window knows of a live session: one with a chat (and so maybe an agent process) right now. */
+export interface LiveSession {
+  readonly status: Exclude<SessionStatus, 'ended'>;
+  /** Why it failed, for the notice; only with `status: 'failed'`. */
+  readonly failure?: FailureKind;
+}
+
+/** How a start ended, as the window reports it. `null`: nothing started (declined, abandoned, failed). */
+export type StartOutcome = string | null;
+
+/** What the desk asks of the window. Everything a session tool does goes through one of these. */
+export interface SessionHost {
+  /** The sessions the window lists, freshly read: the person's own and the main session's children. */
+  records(): readonly SessionRecord[];
+  /** The live state of a session, or `null` when no chat holds it (never opened, or retired). */
+  live(id: string): LiveSession | null;
+  /** What a start's settings are checked against: the launchers here and the defaults. */
+  specContext(): SpecContext;
+  /**
+   * Open a new chat with `spec` on its settings card and `prompt` as its first message. With `ask`, the
+   * card waits for the person, who may change any row before starting; without, the window starts it.
+   * Resolves with the new session's id once it has one, or `null` when nothing started.
+   */
+  start(spec: NewSessionSpec, prompt: string, ask: boolean): Promise<StartOutcome>;
+  /** Send to a session: queued behind a running turn, reopened with `session/load` when retired. */
+  send(id: string, text: string): 'sent' | 'queued';
+  /** Cancel the running turn; `false` when none ran. */
+  cancel(id: string): boolean;
+  /** End the session: cancel what runs and shut its agent down. Its record stays. */
+  end(id: string): Promise<void>;
+  /** `MemAvailable` in KiB, or `null` when it cannot be read. */
+  memAvailableKiB(): number | null;
+  /**
+   * The mode the agent's own mode option would start a child in (its cached current value), or `null`
+   * when the window cannot tell. Only read to decide whether a start asks.
+   */
+  agentMode(spec: NewSessionSpec): string | null;
+  /** The model the main session runs on, or `null` when unknown. For the data tier of `read`. */
+  mainModel(): string | null;
+  /** The data tier of a session's profile, or `null` when it has none the window knows. */
+  dataTier(id: string): 'private' | 'public' | null;
+}
+
+/** `settings.json` `mainSession.<profile id>`, as far as stage 2 reads it. */
+export interface MainSessionLimits {
+  /** Folders a start may use without asking. Never inferred: only what is written in the list. */
+  readonly roots: readonly string[];
+  /** At most this many children run at once. */
+  readonly maxChildren: number;
+}
+
+export const DEFAULT_MAX_CHILDREN = 2;
+
+/** The limits from a `mainSession` entry; absent: no roots, `DEFAULT_MAX_CHILDREN`. */
+export function mainSessionLimits(entry: MainSessionSettings | undefined): MainSessionLimits {
+  return { roots: entry?.roots ?? [], maxChildren: entry?.maxChildren ?? DEFAULT_MAX_CHILDREN };
+}
+/** A start is refused below this much `MemAvailable`: 1 GiB, in KiB. */
+export const MIN_MEM_AVAILABLE_KIB = 1024 * 1024;
+/** `lotsman_session_read` returns at most this many bytes of the latest answer. */
+export const READ_CAP_BYTES = 4096;
+/** The longest message `send` and `start` take, in characters. */
+export const MAX_MESSAGE_LENGTH = 64 * 1024;
+/** How long a start that asks nobody waits for the new session's id before it answers "pending". */
+export const START_ANSWER_MS = 20_000;
+
+/**
+ * Agent mode values that switch the agent's own permission questions off. A rule, not a list of
+ * agents: anything that reads as a bypass is one, so a launcher's new spelling of "yolo" still asks.
+ */
+const BYPASS_MODE = /bypass|yolo|danger|skip.?perm|full.?access|no.?confirm|accept.?all|unsafe/i;
+
+export function isBypassMode(mode: string): boolean {
+  return BYPASS_MODE.test(mode);
+}
+
+/** The canonical path, or the plain resolved one when it does not exist. */
+function canonical(path: string, realpath: (path: string) => string): string {
+  try {
+    return realpath(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+/** Whether `cwd` is one of `roots` or inside one. Symlinks are followed on both sides. */
+export function insideRoots(
+  cwd: string,
+  roots: readonly string[],
+  realpath: (path: string) => string = realpathSync,
+): boolean {
+  const target = canonical(cwd, realpath);
+  return roots.some((root) => {
+    const base = canonical(root, realpath).replace(/\/+$/, '') || '/';
+    return target === base || target.startsWith(base === '/' ? '/' : `${base}/`);
+  });
+}
+
+/**
+ * Whether starting a child asks the person (ADR 0021 point 4). It does not only when **all** hold: the
+ * folder is inside a root, the permission mode is Manual, and the agent's own mode is known and not a
+ * bypass mode. A mode the window cannot read asks, because "unknown" is not "safe". The fourth condition
+ * of point 4, rights, does not arise in stage 2: a spec carries no profile, so a child has none.
+ */
+export function startAsksPerson(
+  spec: NewSessionSpec,
+  facts: {
+    readonly roots: readonly string[];
+    readonly agentMode: string | null;
+    readonly realpath?: (path: string) => string;
+  },
+): boolean {
+  if (spec.mode !== 'manual') return true;
+  if (facts.agentMode === null || isBypassMode(facts.agentMode)) return true;
+  return !insideRoots(spec.cwd, facts.roots, facts.realpath);
+}
+
+/** `MemAvailable` from `/proc/meminfo`, in KiB, or `null` when the text has none. */
+export function memAvailableFrom(meminfo: string): number | null {
+  const match = /^MemAvailable:\s+(\d+)\s*kB/m.exec(meminfo);
+  return match ? Number(match[1]) : null;
+}
+
+/** The text of the latest answer: the agent lines after the last prompt, chunks joined, runs apart. */
+export function latestAnswer(record: SessionRecord): string {
+  let start = 0;
+  record.turns.forEach((turn, index) => {
+    if (turn.kind === 'user') start = index + 1;
+  });
+  const runs: string[] = [];
+  let run: string[] = [];
+  for (const turn of record.turns.slice(start)) {
+    if (turn.kind === 'agent') run.push(turn.text);
+    else if (run.length > 0) {
+      runs.push(run.join(''));
+      run = [];
+    }
+  }
+  if (run.length > 0) runs.push(run.join(''));
+  return runs
+    .map((text) => text.trim())
+    .filter((text) => text !== '')
+    .join('\n\n');
+}
+
+/**
+ * `text` cut to its last `maxBytes` bytes of UTF-8, at a character boundary, with a leading "…" when
+ * cut. The end is kept: a child's answer ends with its result.
+ */
+export function capTail(text: string, maxBytes: number): { text: string; truncated: boolean } {
+  const encoder = new TextEncoder();
+  if (encoder.encode(text).length <= maxBytes) return { text, truncated: false };
+  const chars = Array.from(text);
+  let bytes = encoder.encode('…').length;
+  let from = chars.length;
+  while (from > 0) {
+    const size = encoder.encode(chars[from - 1] ?? '').length;
+    if (bytes + size > maxBytes) break;
+    bytes += size;
+    from--;
+  }
+  return { text: `…${chars.slice(from).join('')}`, truncated: true };
+}
+
+/** The one line a notice says about a session. Templates: no child text ever goes in. */
+export function noticeLine(title: string, event: NoticeEvent): string {
+  switch (event.type) {
+    case 'finished':
+      return `Session ${title}: finished.`;
+    case 'waiting':
+      return `Session ${title}: waiting for the person.`;
+    case 'failed':
+      return `Session ${title}: failed: ${event.kind}.`;
+  }
+}
+
+export type NoticeEvent =
+  | { readonly type: 'finished' }
+  | { readonly type: 'waiting' }
+  | { readonly type: 'failed'; readonly kind: FailureKind | 'unknown' };
+
+/** What a status change means for a notice; `null` when it means nothing. */
+export function noticeFor(before: SessionStatus | undefined, after: LiveSession | null): NoticeEvent | null {
+  const now = after?.status ?? 'idle';
+  if (now === before) return null;
+  if (now === 'waiting') return { type: 'waiting' };
+  if (now === 'failed') return { type: 'failed', kind: after?.failure ?? 'unknown' };
+  if (now === 'idle' && (before === 'running' || before === 'waiting')) return { type: 'finished' };
+  return null;
+}
+
+const refused = (text: string): ControlResponse => ({ ok: false, text });
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function onlyKeys(args: Record<string, unknown>, keys: readonly string[]): string | null {
+  const unknown = Object.keys(args).find((key) => !keys.includes(key));
+  return unknown === undefined ? null : `unknown argument "${unknown}"`;
+}
+
+function messageOf(value: unknown, name: string): string {
+  if (typeof value !== 'string' || value.trim() === '') throw new Error(`"${name}" must be non-empty text`);
+  if (value.length > MAX_MESSAGE_LENGTH)
+    throw new Error(`"${name}" is longer than ${MAX_MESSAGE_LENGTH} characters`);
+  return value;
+}
+
+export interface SessionDeskOptions {
+  readonly host: SessionHost;
+  /** The token of the main session's `lotsman mcp`; `null`: no main session, every request refused. */
+  readonly token: string | null;
+  readonly limits: MainSessionLimits;
+  /** Waits `ms`; a test makes it instant or never. */
+  readonly sleep?: (ms: number) => Promise<void>;
+  readonly realpath?: (path: string) => string;
+  /** Called when a notice is ready to be taken (`takeNotices`), so the window can deliver it on idle. */
+  readonly onNotice?: () => void;
+}
+
+/**
+ * The session tools, served. One per window; the state it keeps (held, subscribed, ended, the notices
+ * not yet delivered) is in memory only.
+ */
+export class SessionDesk {
+  readonly #host: SessionHost;
+  readonly #token: string | null;
+  readonly #limits: MainSessionLimits;
+  readonly #sleep: (ms: number) => Promise<void>;
+  readonly #realpath: ((path: string) => string) | undefined;
+  readonly #onNotice: (() => void) | undefined;
+  readonly #held = new Set<string>();
+  readonly #subscribed = new Set<string>();
+  readonly #ended = new Set<string>();
+  /** The last status each interested session was seen in, for the transitions a notice reports. */
+  readonly #seen = new Map<string, SessionStatus>();
+  /** Notices waiting for the main session's next idle moment: one line per session, the latest wins. */
+  readonly #notices = new Map<string, string>();
+  /** Starts filed and not yet settled: they count against the child limit. */
+  #pendingStarts = 0;
+
+  constructor(options: SessionDeskOptions) {
+    this.#host = options.host;
+    this.#token = options.token;
+    this.#limits = options.limits;
+    this.#sleep = options.sleep ?? ((ms) => new Promise<void>((done) => setTimeout(done, ms)));
+    this.#realpath = options.realpath;
+    this.#onNotice = options.onNotice;
+  }
+
+  /** Whether the main session holds `id`: it started it, or the person handed it over. */
+  holds(id: string): boolean {
+    return this.#held.has(id);
+  }
+
+  /** The person hands a session to the main session ("give this one to the computer"). */
+  handOver(id: string): void {
+    this.#held.add(id);
+    this.#seen.set(id, this.#host.live(id)?.status ?? 'idle');
+  }
+
+  /** The person asks to be told when a session is done, without handing it over. */
+  subscribe(id: string): void {
+    this.#subscribed.add(id);
+    this.#seen.set(id, this.#host.live(id)?.status ?? 'idle');
+  }
+
+  #interested(id: string): boolean {
+    return this.#held.has(id) || this.#subscribed.has(id);
+  }
+
+  /**
+   * A session's state may have moved. Only a session the main session is interested in can raise a
+   * notice; the person's other sessions never do, even when the main session has read them.
+   */
+  observe(id: string): void {
+    if (!this.#interested(id) || this.#ended.has(id)) return;
+    const live = this.#host.live(id);
+    const event = noticeFor(this.#seen.get(id), live);
+    this.#seen.set(id, live?.status ?? 'idle');
+    if (event === null) return;
+    const record = this.#host.records().find((candidate) => candidate.id === id);
+    this.#notices.set(id, noticeLine(record ? labelOf(record) : id, event));
+    this.#onNotice?.();
+  }
+
+  /** The notices since the last take, as one message, or `null`. The window sends it when the main session is idle. */
+  takeNotices(): string | null {
+    if (this.#notices.size === 0) return null;
+    const text = [...this.#notices.values()].join('\n');
+    this.#notices.clear();
+    return text;
+  }
+
+  /** Serve one request from the control inbox. Never throws: every problem is an answer. */
+  async handle(request: ControlRequest): Promise<ControlResponse> {
+    if (this.#token === null)
+      return refused('Refused: no main session holds the session tools in this Lotsman.');
+    if (!proofMatches(this.#token, request))
+      return refused('Refused: this session does not hold the session tools.');
+    const args = request.args ?? {};
+    try {
+      switch (request.kind) {
+        case 'session_start':
+          return await this.#start(args);
+        case 'session_send':
+          return this.#send(args);
+        case 'session_read':
+          return this.#read(args);
+        case 'sessions_list':
+          return this.#list(args);
+        case 'session_stop':
+          return await this.#stop(args);
+        default:
+          return refused(`Refused: "${request.kind}" is not a session request.`);
+      }
+    } catch (error) {
+      return refused(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** How many children run now: held sessions with a live chat, and starts not yet settled. */
+  #running(): number {
+    let count = this.#pendingStarts;
+    for (const id of this.#held) if (!this.#ended.has(id) && this.#host.live(id) !== null) count++;
+    return count;
+  }
+
+  /** Why one more child may not run now, or `null`. Said so a main session can say it aloud. */
+  #roomFor(): string | null {
+    if (this.#running() >= this.#limits.maxChildren)
+      return `Refused: ${this.#limits.maxChildren} sessions already run, which is the limit. Wait until one is done, or stop one.`;
+    const free = this.#host.memAvailableKiB();
+    if (free === null) return 'Refused: the free memory cannot be read, so no session is started.';
+    if (free < MIN_MEM_AVAILABLE_KIB)
+      return `Refused: only ${Math.floor(free / 1024)} MiB of memory are free; a session needs at least 1 GiB.`;
+    return null;
+  }
+
+  async #start(args: Record<string, unknown>): Promise<ControlResponse> {
+    const extra = onlyKeys(args, ['settings', 'prompt']);
+    if (extra) return refused(extra);
+    const prompt = messageOf(args['prompt'], 'prompt');
+    const checked = validateNewSessionSpec(args['settings'] ?? {}, this.#host.specContext());
+    if (!checked.ok) return refused(`Refused: ${checked.problems.join('; ')}.`);
+    const room = this.#roomFor();
+    if (room) return refused(room);
+    const spec = checked.spec;
+    const ask = startAsksPerson(spec, {
+      roots: this.#limits.roots,
+      agentMode: this.#host.agentMode(spec),
+      ...(this.#realpath ? { realpath: this.#realpath } : {}),
+    });
+    this.#pendingStarts++;
+    let settled = false;
+    const started = this.#host.start(spec, prompt, ask).then(
+      (id) => {
+        settled = true;
+        this.#pendingStarts--;
+        if (id !== null) {
+          // A started child's first turn runs from the moment it has an id. Seen as running, then
+          // observed: a turn that already ended before the id came back still raises "finished".
+          this.#held.add(id);
+          this.#seen.set(id, 'running');
+          this.observe(id);
+        }
+        return id;
+      },
+      () => {
+        settled = true;
+        this.#pendingStarts--;
+        return null;
+      },
+    );
+    const pending: ControlResponse = {
+      ok: true,
+      text: ask
+        ? 'Pending: the person was shown the settings and the first message, and the session starts only ' +
+          'when they start it. Nothing has run yet. Once started, it is listed as held by you, and you ' +
+          'get a notice when its first turn ends. Do not call this again.'
+        : 'Pending: the session is starting. It is listed as held by you once it has an id, and you get ' +
+          'a notice when its first turn ends. Do not call this again.',
+      data: { status: 'pending', asked: ask },
+    };
+    if (ask) return pending;
+    const id = await Promise.race([started, this.#sleep(START_ANSWER_MS).then(() => undefined)]);
+    if (id === undefined && !settled) return pending;
+    if (id === null || id === undefined) return refused('The session did not start.');
+    return { ok: true, text: `Started session ${id}.`, data: { status: 'started', id } };
+  }
+
+  #idOf(args: Record<string, unknown>, keys: readonly string[]): string {
+    const extra = onlyKeys(args, keys);
+    if (extra) throw new Error(extra);
+    const id = args['id'];
+    if (typeof id !== 'string' || id === '') throw new Error('"id" must be a session id');
+    return id;
+  }
+
+  /** The reach rule for `send` and `stop`: only a session it holds, and not one it ended. */
+  #holdOrRefuse(id: string): void {
+    if (!this.#held.has(id))
+      throw new Error(
+        `Refused: session ${id} is not held by you. You may read the person's sessions, never send to or stop them.`,
+      );
+  }
+
+  #send(args: Record<string, unknown>): ControlResponse {
+    const id = this.#idOf(args, ['id', 'message']);
+    const message = messageOf(args['message'], 'message');
+    this.#holdOrRefuse(id);
+    if (this.#ended.has(id)) return refused(`Refused: session ${id} was ended.`);
+    // A retired child is reopened, which starts its agent again: the same limit and check as a start.
+    if (this.#host.live(id) === null) {
+      const room = this.#roomFor();
+      if (room) return refused(room);
+    }
+    const how = this.#host.send(id, message);
+    this.observe(id);
+    return {
+      ok: true,
+      text:
+        how === 'queued'
+          ? `Queued: session ${id} is busy; the message follows its turn.`
+          : `Sent to session ${id}.`,
+      data: { status: how, id },
+    };
+  }
+
+  #status(id: string): SessionStatus {
+    if (this.#ended.has(id)) return 'ended';
+    return this.#host.live(id)?.status ?? 'idle';
+  }
+
+  /**
+   * Status, title and the latest answer. The answer is withheld when the session's data tier is not
+   * known to be public and the main session's model is free or unknown (point 3, the data tier).
+   */
+  #read(args: Record<string, unknown>): ControlResponse {
+    const id = this.#idOf(args, ['id']);
+    const record = this.#host.records().find((candidate) => candidate.id === id);
+    if (!record) return refused(`No session ${id} in this Lotsman.`);
+    const status = this.#status(id);
+    const title = labelOf(record);
+    const model = this.#host.mainModel();
+    const withheld = this.#host.dataTier(id) !== 'public' && (model === null || isFreeModel(model));
+    const head = `Session ${title} (${id}): ${status}.`;
+    if (withheld)
+      return {
+        ok: true,
+        text: `${head} Its text is withheld: the session may hold private data and you run on a free or unknown model.`,
+        data: { id, title, status, held: this.#held.has(id), withheld: true },
+      };
+    const answer = capTail(latestAnswer(record), READ_CAP_BYTES);
+    return {
+      ok: true,
+      text: answer.text === '' ? `${head} No answer yet.` : `${head} Latest answer:\n${answer.text}`,
+      data: {
+        id,
+        title,
+        status,
+        held: this.#held.has(id),
+        answer: answer.text,
+        truncated: answer.truncated,
+      },
+    };
+  }
+
+  #list(args: Record<string, unknown>): ControlResponse {
+    const extra = onlyKeys(args, []);
+    if (extra) return refused(extra);
+    const sessions = this.#host.records().map((record) => ({
+      id: record.id,
+      title: labelOf(record),
+      agent: record.agent,
+      status: this.#status(record.id),
+      held: this.#held.has(record.id),
+    }));
+    const text =
+      sessions.length === 0
+        ? 'No sessions.'
+        : sessions
+            .map((row) => `${row.id}  ${row.status}  ${row.agent}${row.held ? '  held' : ''}  ${row.title}`)
+            .join('\n');
+    return { ok: true, text, data: { sessions } };
+  }
+
+  async #stop(args: Record<string, unknown>): Promise<ControlResponse> {
+    const id = this.#idOf(args, ['id', 'end']);
+    const end = args['end'];
+    if (end !== undefined && typeof end !== 'boolean') return refused('"end" must be true or false');
+    this.#holdOrRefuse(id);
+    if (this.#ended.has(id))
+      return { ok: true, text: `Session ${id} was already ended.`, data: { id, status: 'ended' } };
+    if (end === true) {
+      // Marked first, so the end's own state moves raise no notice.
+      this.#ended.add(id);
+      this.#notices.delete(id);
+      await this.#host.end(id);
+      return { ok: true, text: `Ended session ${id}.`, data: { id, status: 'ended' } };
+    }
+    const cancelled = this.#host.cancel(id);
+    return {
+      ok: true,
+      text: cancelled ? `Cancelled the running turn of session ${id}.` : `Session ${id} ran no turn.`,
+      data: { id, status: cancelled ? 'cancelled' : 'idle' },
+    };
+  }
+}
