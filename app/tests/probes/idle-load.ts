@@ -7,7 +7,7 @@
  * 8 s) each:
  *
  * - `idle`: no turn, no task, usage hidden;
- * - `working`: a turn runs, so the working bar pulses;
+ * - `working`: a turn runs with nothing streaming, so the working bar shows and its clock counts;
  * - `tasks`: no turn, one background task, so the strip's spinner turns;
  * - `usage`: the usage line shows;
  * - `all`: the three at once, the state the person reported.
@@ -17,7 +17,8 @@
  * time per frame; once: the resident memory before and after the transcript, per row and per widget.
  * `LOTSMAN_PROBE_CHURN=1` adds a streamed answer and six re-opens, for where memory goes over time.
  *
- * **Exits 1 when a phase with nothing moving draws more than `STILL_FPS` frames a second.** Every frame
+ * **Exits 1 when any phase draws more than `MAX_FPS` frames a second**, a running turn included:
+ * nothing streams here, so the clock's one frame a second is all a turn may draw. Every frame
  * walks the whole transcript in the renderer, about 10 ms at 1,750 rows on the phone, so anything that
  * keeps the frame clock running costs a core (docs/surface-rules.md, "Motion costs a whole frame").
  *
@@ -177,8 +178,8 @@ const PHASES: readonly Phase[] = [
   { name: 'usage', working: false, tasks: false, usage: true },
   { name: 'all', working: true, tasks: true, usage: true },
 ];
-/** A phase with nothing moving may draw this many frames a second at most (a tooltip, a fade). */
-const STILL_FPS = 2;
+/** Any phase may draw this many frames a second at most: a turn's clock ticks once, plus a tooltip or a fade. */
+const MAX_FPS = 2;
 let failures = 0;
 
 async function measure(phase: Phase): Promise<string> {
@@ -211,8 +212,7 @@ async function measure(phase: Phase): Promise<string> {
   if (painted !== undefined) clock?.disconnect(painted);
   if (started !== undefined) clock?.disconnect(started);
   const fps = frames / seconds;
-  const still = !phase.working;
-  const failed = still && fps > STILL_FPS;
+  const failed = fps > MAX_FPS;
   if (failed) failures++;
   return (
     `${failed ? 'FAIL ' : ''}${phase.name.padEnd(8)} cpu=${(cpu * 100).toFixed(1)}% frames=${fps.toFixed(1)}/s ` +
@@ -264,6 +264,10 @@ async function main(): Promise<void> {
       `${(((after - before) * 1024 * 1024) / widgets).toFixed(0)} B/widget)`,
   );
   if (GLib.getenv('LOTSMAN_PROBE_CHURN') === '1') await churn();
+  // The compositor's own start (gnome-shell's, where there is no mutter binary) still sends the window
+  // a few frames' worth of events for some seconds; measured without this, the first phase read 4 frames
+  // a second and the same phase a minute later 0.6.
+  await pause(SETTLE_MS * 4);
   const only = GLib.getenv('LOTSMAN_PROBE_PHASES')?.split(',');
   for (const phase of PHASES) if (!only || only.includes(phase.name)) print(await measure(phase));
 }
