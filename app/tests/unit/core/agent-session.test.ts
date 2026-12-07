@@ -11,6 +11,7 @@ import type { AgentSource, SessionRecord, TranscriptEntry } from '@lotsman/sessi
 
 import {
   AgentSession,
+  CommandMemory,
   OPENCODE_COMMAND,
   composerView,
   failureNotice,
@@ -23,6 +24,7 @@ import {
   type ModelPolicy,
   type PermissionQuestion,
   type RecordedResolution,
+  type SlashCommand,
 } from '@lotsman/core';
 import {
   FixtureAgent,
@@ -61,6 +63,8 @@ interface Harness {
   readonly configViews: ConfigRowView[];
   /** Every task view handed to the surface, in order. */
   readonly taskViews: AgentTasksView[];
+  /** Every command list handed to the surface, in order. */
+  readonly commandViews: (readonly SlashCommand[])[];
   /** True once `onSpawn`'s closer has been called — the "nothing unowned" assertion. */
   spawnCloserUsed(): boolean;
   /** Let a `slowClose` close finish. */
@@ -116,6 +120,8 @@ interface HarnessOptions extends FixtureAgentOptions {
   turnContext?: () => string | null;
   /** The bound session's folder, for tests that need a real one. */
   cwd?: string;
+  /** The window's shared command memory, to cover a second chat on the same agent. */
+  commandMemory?: CommandMemory;
 }
 
 /**
@@ -135,6 +141,7 @@ function harness(options: HarnessOptions = {}): Harness {
   const notices: string[] = [];
   const configViews: ConfigRowView[] = [];
   const taskViews: AgentTasksView[] = [];
+  const commandViews: (readonly SlashCommand[])[] = [];
   const created: SessionRecord[] = [];
   const conversations: SessionRecord[] = [];
   const opened: AgentCommand[] = [];
@@ -161,6 +168,7 @@ function harness(options: HarnessOptions = {}): Harness {
       // only way to see *when* it was handed something rather than only what it holds now.
       onConfig: (view) => configViews.push(view),
       onTasks: (view) => taskViews.push(view),
+      onCommands: (commands) => commandViews.push(commands),
       onConversation: (record) => conversations.push(record),
       // Spread so an absent hook stays absent: `onPermission: undefined` would be a hook that exists
       // and cannot ask, which is not the same thing the CLI has.
@@ -182,6 +190,7 @@ function harness(options: HarnessOptions = {}): Harness {
     // the same thing to the controller, and only one of them is what a host that set nothing passes.
     ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
     ...(options.configCache ? { configCache: options.configCache } : {}),
+    ...(options.commandMemory ? { commandMemory: options.commandMemory } : {}),
     ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
     ...(options.turnContext ? { turnContext: options.turnContext } : {}),
     ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
@@ -229,6 +238,7 @@ function harness(options: HarnessOptions = {}): Harness {
     finishClose: () => finishClose(),
     configViews,
     taskViews,
+    commandViews,
     spawnCloserUsed: () => spawnCloserUsed,
     flush: async () => {
       // The fixture's turn runs on the microtask queue, so a fixed number of ticks is what "the turn has
@@ -2628,6 +2638,50 @@ export default async () => {
       h.agent.pushUpdate(SESSION.id, CHILD_SPAWNED);
       const outcome = await h.agent.requestPermission(childRequest(CHILD));
       expect(outcome.outcome).toStrictEqual({ outcome: 'cancelled' });
+    });
+  });
+
+  await describe('agent-session — slash commands (ADR 0017)', async () => {
+    const announce = (h: Harness, sessionId: string, names: string[]) =>
+      h.agent.pushUpdate(sessionId, {
+        sessionUpdate: 'available_commands_update',
+        availableCommands: names.map((name) => ({ name, description: `${name} it` })),
+      });
+
+    await it('keeps an announcement that arrives after the turn, outside any turn', async () => {
+      // Claude's adapter announces on a timer after the `session/new` or `session/load` answer, so the
+      // list lands between turns; dropping it there would leave the composer with nothing to offer.
+      const h = harness();
+      await h.session.prompt('hello');
+      announce(h, SESSION.id, ['compact', 'review']);
+      await h.waitUntil(() => h.session.commands.length === 2);
+      expect(h.session.commands.map((command) => command.name)).toStrictEqual(['compact', 'review']);
+      expect(h.commandViews.at(-1)?.map((command) => command.name)).toStrictEqual(['compact', 'review']);
+    });
+
+    await it('shows another session its own list, not the one on screen', async () => {
+      const h = harness();
+      await h.session.prompt('hello');
+      // The other session's first: the transport keeps order, so seeing ours means both arrived.
+      announce(h, 'ses_other_0003', ['init']);
+      announce(h, SESSION.id, ['compact']);
+      await h.waitUntil(() => h.session.commands.length === 1);
+      expect(h.session.commands[0]?.name).toBe('compact');
+      h.session.bind({ id: 'ses_other_0003', cwd: '/fixture' });
+      expect(h.session.commands[0]?.name).toBe('init');
+    });
+
+    await it('offers the agent’s last list in a conversation that was only opened', async () => {
+      // A long, old conversation is where `/compact` is wanted, and opening one starts no agent.
+      const memory = new CommandMemory();
+      const first = harness({ commandMemory: memory });
+      await first.session.prompt('hello');
+      announce(first, SESSION.id, ['compact']);
+      await first.waitUntil(() => first.session.commands.length === 1);
+      const second = harness({ commandMemory: memory, bind: false });
+      second.session.bind({ id: 'ses_fixture_0009', cwd: '/fixture' });
+      expect(second.session.commands.map((command) => command.name)).toStrictEqual(['compact']);
+      expect(second.opened.length).toBe(0);
     });
   });
 };

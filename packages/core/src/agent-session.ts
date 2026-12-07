@@ -79,6 +79,7 @@ import {
 import { OUTSIDE_ALLOW_ALWAYS, outsideCandidate, outsideReadRequest, readTextSlice } from './outside-read.ts';
 import { autoAllowOption, DEFAULT_PERMISSION_MODE, type PermissionMode } from './permission-mode.ts';
 import { choicesToApply, withChoices, type ConfigCache } from './config-cache.ts';
+import { CommandMemory, slashCommandsOf, type SlashCommand } from './slash-commands.ts';
 import { findControl, projectConfigOptions, type ConfigControl } from './config.ts';
 import {
   NO_MCP_TOGGLES,
@@ -223,6 +224,11 @@ export interface AgentSessionEvents {
    */
   onTasks?(view: AgentTasksView): void;
   /**
+   * The slash commands for the chat on screen changed (`slash-commands.ts`, ADR 0017). Its own clock:
+   * the agent announces them after `session/new` or a load has answered, outside any turn.
+   */
+  onCommands?(commands: readonly SlashCommand[]): void;
+  /**
    * A new conversation got its session and its record (already persisted through `create`). The surface
    * lists it; the user's line it already drew stays where it is.
    *
@@ -306,6 +312,12 @@ export interface AgentSessionOptions {
    * new chat shows no options until the agent has started — the old behaviour.
    */
   readonly configCache?: ConfigCache;
+  /**
+   * The last command list each agent announced, shared by a window's chats (`CommandMemory`). Absent
+   * means this controller keeps its own, so an opened conversation offers commands only once this
+   * chat's agent has announced them.
+   */
+  readonly commandMemory?: CommandMemory;
   /** How a new chat answers permission questions until the person changes it. Default `manual`. */
   readonly permissionMode?: PermissionMode;
   /**
@@ -519,6 +531,16 @@ export class AgentSession {
    * to show one.
    */
   readonly #configBySession = new Map<SessionId, SessionConfigOption[]>();
+  /**
+   * The commands each session's agent announced (`available_commands_update`), bounded like the
+   * option lists. **Kept for any session, whenever it arrives**: Claude's adapter announces right after
+   * the `session/new` or `session/load` answer, which can land before `#agentSession` names the session,
+   * and a list dropped then is not sent again until the agent's skills change.
+   */
+  readonly #commandsBySession = new Map<SessionId, readonly SlashCommand[]>();
+  readonly #commandMemory: CommandMemory;
+  /** What `onCommands` last carried, so a bind that changes nothing says nothing. */
+  #shownCommands: readonly SlashCommand[] = [];
   /** True while a `session/set_config_option` is in flight, so the row goes insensitive. */
   #configBusy = false;
   /**
@@ -555,6 +577,7 @@ export class AgentSession {
   constructor(options: AgentSessionOptions) {
     this.#command = options.command;
     this.#configCache = options.configCache;
+    this.#commandMemory = options.commandMemory ?? new CommandMemory();
     this.#inlinePermissions = options.inlinePermissions === true;
     this.#desk = new PermissionDesk({ stack: this.#inlinePermissions });
     this.#permissionMode = options.permissionMode ?? DEFAULT_PERMISSION_MODE;
@@ -693,6 +716,18 @@ export class AgentSession {
     return cached === null ? null : withChoices(cached, this.#pendingChoices);
   }
 
+  /**
+   * The slash commands the chat on screen can offer: what its session's agent announced, else what
+   * this agent last announced anywhere (`CommandMemory`), since an opened conversation has no agent yet.
+   * A command is only ever sent as a prompt, so a list that turns out stale costs a refusal, not a run.
+   */
+  get commands(): readonly SlashCommand[] {
+    const own = this.#session ? this.#commandsBySession.get(this.#session.id) : undefined;
+    if (own !== undefined) return own;
+    const agent = this.#session?.agent?.id ?? this.#pending?.agent?.id ?? this.#command.id;
+    return this.#commandMemory.recall(agent);
+  }
+
   /** The config row as last reported, without the per-call projection. For a test that asserts on it. */
   get configOptions(): SessionConfigOption[] | null {
     return this.#configOptions;
@@ -732,6 +767,7 @@ export class AgentSession {
     this.#emitConfig();
     this.#emitMcp();
     this.#emitTasks();
+    this.#emitCommands();
   }
 
   /**
@@ -768,6 +804,7 @@ export class AgentSession {
     this.#emitConfig();
     this.#emitMcp();
     this.#emitTasks();
+    this.#emitCommands();
   }
 
   /**
@@ -781,6 +818,7 @@ export class AgentSession {
     // Another agent offers other options, so a choice made for the first one means nothing here.
     this.#pendingChoices = new Map();
     this.#emitConfig();
+    this.#emitCommands();
   }
 
   /** Name the folder the waiting new chat runs in. An existing chat keeps the folder it was made in. */
@@ -1100,6 +1138,8 @@ export class AgentSession {
       }
       if (current) this.#modeBySession.set(session.id, this.#permissionMode);
       this.#agentSession = session.id;
+      // The announcement may have come in before the window knew this session was its own.
+      if (current) this.#emitCommands();
       this.#mcpHeld.set(session.id, mcpServerNames(this.#activeMcp(null)));
       if (this.#mcpOffPending.size > 0) this.#mcpOff.set(session.id, this.#mcpOffPending);
       if (current) this.#mcpOffPending = new Set();
@@ -1328,6 +1368,9 @@ export class AgentSession {
     });
     client.onSessionUpdate((notification) => {
       if (this.#handle !== null && this.#handle.client !== client) return;
+      if (notification.update.sessionUpdate === 'available_commands_update') {
+        this.#takeCommands(notification.sessionId, notification.update.availableCommands);
+      }
       // Inside a turn: the turn's own path, with its echo filter.
       if (this.#turnFeed !== null) {
         this.#turnFeed(notification);
@@ -2338,6 +2381,32 @@ export class AgentSession {
   /** The config row changed. Its own callback, on its own clock — see `onConfig`. */
   #emitConfig(): void {
     this.#events.onConfig?.(this.configRow);
+  }
+
+  /**
+   * An agent announced its commands for `sessionId`. Remembered for the agent too, under the command it
+   * was started from, so the next opened conversation on it can offer them before it starts.
+   */
+  #takeCommands(sessionId: SessionId, raw: unknown): void {
+    const commands = slashCommandsOf(raw);
+    this.#commandsBySession.delete(sessionId);
+    this.#commandsBySession.set(sessionId, commands);
+    for (const oldest of this.#commandsBySession.keys()) {
+      if (this.#commandsBySession.size <= CONFIG_MEMORY_LIMIT) break;
+      if (oldest === sessionId) continue;
+      this.#commandsBySession.delete(oldest);
+    }
+    const agent = this.#handleCommand?.id ?? this.#command.id;
+    if (commands.length > 0) this.#commandMemory.remember(agent, commands);
+    this.#emitCommands();
+  }
+
+  /** The commands for the chat on screen, when they differ from what the surface was last told. */
+  #emitCommands(): void {
+    const commands = this.commands;
+    if (commands === this.#shownCommands) return;
+    this.#shownCommands = commands;
+    this.#events.onCommands?.(commands);
   }
 
   #after(ms: number): Promise<void> {

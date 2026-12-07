@@ -499,6 +499,17 @@ export {
   type ComposerToolRow,
 } from './composer-menu.ts';
 export {
+  CommandMemory,
+  commandSuggestions,
+  matchCommands,
+  pickCommand,
+  slashCommandsOf,
+  slashQuery,
+  SUGGESTION_LIMIT,
+  type CommandPick,
+  type SlashCommand,
+} from './slash-commands.ts';
+export {
   NO_MCP_TOGGLES,
   activeMcpServers,
   mcpServerNames,
