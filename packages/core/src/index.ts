@@ -462,6 +462,7 @@ export {
   type ComposerInput,
   type ComposerView,
   type TurnState,
+  workingElapsed,
 } from './composer-state.ts';
 export {
   configValue,

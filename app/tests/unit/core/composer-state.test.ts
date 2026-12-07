@@ -8,6 +8,7 @@ import {
   type AgentAttachment,
   type ComposerInput,
   type TurnState,
+  workingElapsed,
 } from '@lotsman/core';
 
 const ALL: readonly TurnState[] = ['idle', 'thinking', 'waiting-for-you', 'stopped', 'gone'];
@@ -289,6 +290,18 @@ export default async () => {
       const view = composerView({ ...at('thinking'), unavailable: 'No agent found.' });
       expect(view.action).toBe('stop');
       expect(view.buttonEnabled).toBe(true);
+    });
+  });
+  await describe('the working clock', async () => {
+    await it('counts minutes and seconds, then hours', async () => {
+      expect(workingElapsed(0)).toBe('0:00');
+      expect(workingElapsed(7_400)).toBe('0:07');
+      expect(workingElapsed(750_000)).toBe('12:30');
+      expect(workingElapsed(3_723_000)).toBe('1:02:03');
+    });
+
+    await it('never runs backwards past zero', async () => {
+      expect(workingElapsed(-500)).toBe('0:00');
     });
   });
 };
