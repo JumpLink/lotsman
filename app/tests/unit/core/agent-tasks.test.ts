@@ -13,6 +13,7 @@ import {
   hasRunningTask,
   mergeCallFacts,
   stopRunning,
+  taskIcon,
   type AgentTask,
 } from '@lotsman/core';
 
@@ -296,6 +297,14 @@ export default async () => {
       expect(view.visible).toBe(true);
       expect(view.summary).toBe('2 tasks running');
       expect(agentTasksView(fold([spawn('a')])).summary).toBe('1 task running');
+    });
+
+    // A spinner for a task that runs for hours redrew the window at 60 frames a second (idle-load probe).
+    await it('draws every state with a still icon, a pause apart', async () => {
+      const [running] = fold([spawn('a')]);
+      expect(taskIcon(running!)).toBe('system-run-symbolic');
+      expect(taskIcon({ ...running!, state: 'paused' })).toBe('media-playback-pause-symbolic');
+      expect(taskIcon({ ...running!, state: 'completed' })).toBe('system-run-symbolic');
     });
   });
 };

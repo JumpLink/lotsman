@@ -588,6 +588,7 @@ export {
   mergeCallFacts,
   isTaskOver,
   stopRunning,
+  taskIcon,
   taskStateLabel,
   type AgentTask,
   type AgentTaskKind,
