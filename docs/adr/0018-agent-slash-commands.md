@@ -1,4 +1,4 @@
-# 17. Agent slash commands in the composer
+# 18. Agent slash commands in the composer
 
 - Status: **Proposed** (implemented; not yet checked in a running window)
 - Date: 2026-12-07
@@ -39,16 +39,26 @@ can still be typed.
 - **State in core.** `AgentSession` keeps the list per session (bounded like the option lists) and
   emits `onCommands` for the chat on screen. It takes an announcement for any session at any time,
   because Claude's can arrive before the controller knows the new session is its own.
-- **A window-wide memory per agent** (`CommandMemory`). Opening a stored conversation starts no agent
-  (plan §6), so it has heard no announcement. Until it does, it offers what the same agent last
-  announced in any chat. The memory is in memory only. A stale entry costs a refusal from the agent,
-  never an action.
+- **A window-wide memory per agent and folder** (`CommandMemory`). Opening a stored conversation
+  starts no agent (plan §6), so it has heard no announcement. Until it does, it offers what the same
+  agent last announced for the same folder. The folder is part of the key because the list includes
+  the project's own skills. The memory is in memory only. A stale entry costs a refusal from the
+  agent, never an action.
 - **Two ways in, one send path.** Typing `/` in the first column shows up to six matches above the
   entry. They are inline, not in a popover, because a popover takes the focus and closes the phone's
   keyboard. A `/` button in the row under the entry opens the full, searchable list, as a popover
   on a wide window and as a bottom sheet on the phone. In both, a command without an input hint is
   sent at once. A command with a hint is put into the entry as `/name ` for the person to finish. Both go
   through the composer's Enter path, so a command picked while a turn runs is queued like any message.
+- **A pick never loses a draft** (`placeCommand`). The strip replaces the `/query` it was opened for.
+  The menu replaces only an empty entry or a `/query`. Any other draft is kept, with `/name ` put in
+  front and nothing sent. While the composer cannot send, a pick only fills the entry.
+- **Keys.** While the strip shows, Enter or Tab takes the first match unless the typed name is a
+  command itself (`completionFor`); Shift/Ctrl+Enter stays a line break. Esc hides the strip until the
+  text changes and does nothing else that time.
+- **No turn context in front of a command.** Hands-free puts a voice instruction before each prompt,
+  and the agent runs a command only when the prompt starts with `/name`. A prompt starting with `/` is
+  sent without it.
 - **Matching is core's** (`matchCommands`): a name that starts with the query, then a part after a
   `:` (a plugin skill), then a name that contains it, then the description. A second `/` makes it a
   path, not a command.
