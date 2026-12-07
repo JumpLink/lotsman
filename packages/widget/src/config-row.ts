@@ -13,6 +13,12 @@
  * whichever shell holds it. Neither shell has a root header: the sheet has its own handle and the
  * popover is anchored to what opened it; a sub-page gets a header because it needs a way back.
  *
+ * **A narrow row is one icon.** Below `COMPACT_ROW_PX` the two text buttons give way to a single
+ * settings button whose first page lists the model, the effort, the permission mode and "more" — each
+ * row opens the page the wide buttons open (`core/composer-menu.ts`'s `composerSettings` decides the
+ * rows). An `Adw.BreakpointBin` measures the row itself, so the framework owns the switch; the shell
+ * (popover or sheet) is still chosen by the window's width when a menu opens.
+ *
  * **Every label that could carry an agent's words says `useMarkup: false` in the constructor.** Pango
  * parses on assignment, so setting it afterwards is too late — and `a < b` is a plausible model name.
  *
@@ -27,11 +33,12 @@ import Pango from '@girs/pango-1.0';
 
 import {
   _,
-  agentModeBadge,
   composerMenu,
+  composerSettings,
   configSelection,
   emptyConfigRow,
   isConfigChange,
+  modeButton,
   NO_COMPOSER_MENU,
   NO_MCP_TOGGLES,
   DEFAULT_PERMISSION_MODE,
@@ -40,6 +47,7 @@ import {
   permissionModeName,
   type PermissionMode,
   type ComposerMenu,
+  type ComposerPage,
   type ConfigRowControl,
   type ConfigRowView,
   type McpTogglesView,
@@ -48,6 +56,12 @@ import { CSS } from './css.ts';
 
 /** From this window width up the menu is a popover; below it, a bottom sheet. */
 const WIDE_WINDOW_PX = 600;
+/**
+ * Below this the row shows one settings icon instead of the two text buttons. It is the row's own
+ * width, which at the 600 px window breakpoint is that minus the composer's 12 px margins.
+ */
+const COMPACT_ROW_PX = WIDE_WINDOW_PX - 24;
+const SETTINGS_ICON = 'emblem-system-symbolic';
 const MENU_WIDTH_PX = 340;
 /** The tallest a list gets before it scrolls. */
 const LIST_MAX_HEIGHT_PX = 360;
@@ -74,10 +88,11 @@ export class ConfigRow {
   /** Hand this to `Composer`. Hidden while there is neither a button nor an icon to show. */
   readonly widget: Gtk.Widget;
 
-  readonly #root: Gtk.Box;
   readonly #start: Gtk.Box;
   readonly #model: MenuButton;
   readonly #mode: MenuButton;
+  readonly #settings: Gtk.Button;
+  #compact = false;
   readonly #onPermissionMode: ConfigRowOptions['onPermissionMode'];
   #permissionMode: PermissionMode = DEFAULT_PERMISSION_MODE;
   readonly #caption: Gtk.Label;
@@ -103,13 +118,29 @@ export class ConfigRow {
     this.#model = new MenuButton((anchor) => this.#openModelMenu(anchor));
     this.#mode = new MenuButton((anchor) => this.#openModeMenu(anchor));
     this.#mode.widget.visible = this.#onPermissionMode !== undefined;
+    this.#settings = new Gtk.Button({
+      iconName: SETTINGS_ICON,
+      valign: Gtk.Align.CENTER,
+      visible: false,
+      cssClasses: ['flat', CSS.iconButton],
+    });
+    this.#settings.connect('clicked', () => this.#openSettingsMenu(this.#settings));
     const spacer = new Gtk.Box({ hexpand: true });
     const line = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 2, hexpand: true });
     line.append(this.#start);
     line.append(spacer);
     line.append(this.#mode.widget);
     line.append(this.#model.widget);
-    this.#root = line;
+    line.append(this.#settings);
+    // A breakpoint bin needs a minimum size of its own; the row's natural size is what it gets.
+    const bin = new Adw.BreakpointBin({ child: line, hexpand: true, widthRequest: 120, heightRequest: 24 });
+    const condition = Adw.BreakpointCondition.parse(`max-width: ${COMPACT_ROW_PX}px`);
+    if (condition) {
+      const breakpoint = new Adw.Breakpoint({ condition });
+      breakpoint.connect('apply', () => this.#setCompact(true));
+      breakpoint.connect('unapply', () => this.#setCompact(false));
+      bin.add_breakpoint(breakpoint);
+    }
 
     this.#caption = new Gtk.Label({
       useMarkup: false,
@@ -119,7 +150,7 @@ export class ConfigRow {
       cssClasses: ['caption'],
     });
     const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4, hexpand: true });
-    column.append(line);
+    column.append(bin);
     column.append(this.#caption);
     this.widget = column;
     this.#render();
@@ -157,7 +188,8 @@ export class ConfigRow {
   /** Open the model menu. `false` when there is no model button to open. */
   openModelMenu(): boolean {
     if (this.#menu.model === null) return false;
-    this.#model.activate();
+    if (this.#compact) this.#openSettingsMenu(this.#settings, 'model');
+    else this.#model.activate();
     return true;
   }
 
@@ -165,7 +197,16 @@ export class ConfigRow {
    * Open the menu at one of its pages — for a screenshot run, which has no pointer to press the
    * button and the row. `false` when that page does not exist for this agent.
    */
-  openPage(page: 'model' | 'effort' | 'more' | 'mode'): boolean {
+  openPage(page: ComposerPage): boolean {
+    if (this.#compact) {
+      const settings = composerSettings(
+        this.#menu,
+        this.#onPermissionMode === undefined ? null : this.#permissionMode,
+      );
+      if (!settings.rows.some((row) => row.page === page)) return false;
+      this.#openSettingsMenu(this.#settings, page);
+      return true;
+    }
     if (page === 'mode') {
       if (this.#onPermissionMode === undefined) return false;
       this.#openModeMenu(this.#mode.widget);
@@ -179,16 +220,26 @@ export class ConfigRow {
     return true;
   }
 
+  #setCompact(compact: boolean): void {
+    this.#compact = compact;
+    this.#render();
+  }
+
   #render(): void {
     this.#menu = composerMenu(this.#view, this.#mcp);
-    this.#model.widget.visible = this.#menu.visible;
+    const hasMode = this.#onPermissionMode !== undefined;
+    this.#model.widget.visible = !this.#compact && this.#menu.visible;
+    this.#mode.widget.visible = !this.#compact && hasMode;
     if (this.#menu.visible) this.#model.set(this.#menu.label, this.#menu.detail, this.#menu.tooltip);
-    if (this.#onPermissionMode !== undefined) {
-      const mode = permissionModeName(this.#permissionMode);
-      const agent = agentModeBadge(this.#menu.agentMode);
-      this.#mode.set(mode, agent, `${_('Permissions')}: ${mode}`);
+    if (hasMode) {
+      const button = modeButton(this.#permissionMode, this.#menu.agentMode);
+      this.#mode.set(button.label, button.detail, button.tooltip);
     }
-    this.widget.visible = this.#menu.visible || this.#startCount > 0 || this.#onPermissionMode !== undefined;
+    const settings = composerSettings(this.#menu, hasMode ? this.#permissionMode : null);
+    this.#settings.visible = this.#compact && settings.visible;
+    this.#settings.tooltipText = settings.label;
+    this.#settings.update_property([Gtk.AccessibleProperty.LABEL], [settings.label]);
+    this.widget.visible = this.#menu.visible || this.#startCount > 0 || hasMode;
     this.#caption.label = this.#view.error ?? '';
     this.#caption.visible = this.#caption.label !== '';
   }
@@ -224,31 +275,74 @@ export class ConfigRow {
           cssClasses: ['heading'],
         }),
       );
-      const list = boxedList();
-      for (const mode of PERMISSION_MODES) {
-        const row = choiceRow(
-          permissionModeName(mode),
-          permissionModeDescription(mode),
-          mode === this.#permissionMode,
-        );
-        row.set_subtitle_lines(2);
-        row.connect('activated', () => {
-          close();
-          if (mode !== this.#permissionMode) this.#onPermissionMode?.(mode);
-        });
-        list.append(row);
-      }
-      body.append(list);
-      const agent = menu.agentMode;
-      if (agent !== null) {
-        const rest = boxedList();
-        rest.append(
-          navRow(_('Agent mode'), valueName(agent), () => nav.push(this.#choicePage(agent, close, nav))),
-        );
-        body.append(rest);
-      }
+      this.#fillModeBody(body, menu, close, nav);
       nav.add(rootPage(body));
     });
+  }
+
+  /**
+   * The narrow window's one menu: a row per setting, each opening the page the wide buttons open.
+   * `page` pushes one of them straight away, for a hook or the failure dialog's "choose a model".
+   */
+  #openSettingsMenu(anchor: Gtk.Widget, page: ComposerPage | null = null): void {
+    const menu = this.#menu;
+    const settings = composerSettings(
+      menu,
+      this.#onPermissionMode === undefined ? null : this.#permissionMode,
+    );
+    openMenu(anchor, (close, nav) => {
+      const open = (target: ComposerPage) => nav.push(this.#settingsPage(menu, target, close, nav));
+      const list = boxedList();
+      for (const row of settings.rows) list.append(navRow(row.title, row.value, () => open(row.page)));
+      const body = column();
+      body.append(list);
+      nav.add(rootPage(body));
+      if (page !== null && settings.rows.some((row) => row.page === page)) open(page);
+    });
+  }
+
+  #settingsPage(
+    menu: ComposerMenu,
+    page: ComposerPage,
+    close: Close,
+    nav: Adw.NavigationView,
+  ): Adw.NavigationPage {
+    if (page === 'model' && menu.model !== null) return this.#choicePage(menu.model, close, nav);
+    if (page === 'effort' && menu.effort !== null) return this.#choicePage(menu.effort, close, nav);
+    if (page === 'mode') {
+      const body = column();
+      this.#fillModeBody(body, menu, close, nav);
+      return subPage(_('Permissions'), body);
+    }
+    const more = composerSettings(menu, null).rows.find((row) => row.page === 'more');
+    return this.#morePage(menu, close, nav, true, more?.title);
+  }
+
+  /** Lotsman's permission modes, then the agent's own mode as a row that opens its list. */
+  #fillModeBody(body: Gtk.Box, menu: ComposerMenu, close: Close, nav: Adw.NavigationView): void {
+    const list = boxedList();
+    for (const mode of PERMISSION_MODES) {
+      const row = choiceRow(
+        permissionModeName(mode),
+        permissionModeDescription(mode),
+        mode === this.#permissionMode,
+      );
+      row.set_subtitle_lines(2);
+      row.connect('activated', () => {
+        close();
+        if (mode !== this.#permissionMode) this.#onPermissionMode?.(mode);
+      });
+      list.append(row);
+    }
+    body.append(list);
+    const agent = menu.agentMode;
+    if (agent !== null) {
+      const rest = boxedList();
+      rest.append(
+        navRow(_('Agent mode'), valueName(agent), () => nav.push(this.#choicePage(agent, close, nav))),
+      );
+      body.append(rest);
+    }
   }
 
   #modelPage(
@@ -280,7 +374,13 @@ export class ConfigRow {
   }
 
   /** The other options: selects as rows that open a page, switches as switches, the tools last. */
-  #morePage(menu: ComposerMenu, close: Close, nav: Adw.NavigationView, sub: boolean): Adw.NavigationPage {
+  #morePage(
+    menu: ComposerMenu,
+    close: Close,
+    nav: Adw.NavigationView,
+    sub: boolean,
+    title = _('More options'),
+  ): Adw.NavigationPage {
     const list = boxedList();
     for (const control of menu.more.selects) {
       list.append(
@@ -307,7 +407,7 @@ export class ConfigRow {
     }
     const body = column();
     body.append(list);
-    return sub ? subPage(_('More options'), body) : rootPage(body);
+    return sub ? subPage(title, body) : rootPage(body);
   }
 
   /** One select's values on a page of their own. */
