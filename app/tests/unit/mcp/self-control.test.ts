@@ -258,6 +258,25 @@ export default async () => {
       expect(responses[0]).toStrictEqual({ ok: false, text: 'no size' });
     });
 
+    await it('a screenshot that waits for the next frame is answered once it is drawn', async () => {
+      const { deps, responses } = fakeDeps('default', 'declined');
+      await handleControl(
+        { id: ID, kind: 'screenshot', at: 0 },
+        { ...deps, screenshot: () => Promise.resolve('UE5H') },
+      );
+      expect(responses[0]!.ok).toBe(true);
+      expect(responses[0]!.png).toBe('UE5H');
+    });
+
+    await it('a screenshot whose wait for a frame fails is answered as an error', async () => {
+      const { deps, responses } = fakeDeps('default', 'declined');
+      await handleControl(
+        { id: ID, kind: 'screenshot', at: 0 },
+        { ...deps, screenshot: () => Promise.reject(new Error('did not repaint')) },
+      );
+      expect(responses[0]).toStrictEqual({ ok: false, text: 'did not repaint' });
+    });
+
     await it('the question names the action and the version', () => {
       const action = restartAction('v1-2-gabc');
       expect(action.kind).toBe('restart-lotsman');
