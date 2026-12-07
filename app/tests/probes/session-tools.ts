@@ -91,8 +91,13 @@ async function main(): Promise<void> {
     const notice = desk.takeNotices();
     check('one finished notice', notice === 'Session Probe the second launcher.: finished.', String(notice));
 
-    const second = await tool(TOOL_SESSION_START)
-      .run({ settings: { agent: 'stand-in', cwd: root, mode: 'manual' }, prompt: 'One too many.' })
+    const second = await Promise.resolve()
+      .then(() =>
+        tool(TOOL_SESSION_START).run({
+          settings: { agent: 'stand-in', cwd: root, mode: 'manual' },
+          prompt: 'One too many.',
+        }),
+      )
       .then(
         () => 'started',
         (error: Error) => error.message,
