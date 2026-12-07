@@ -2509,7 +2509,7 @@ export default async () => {
       expect(h.opened[0]?.env?.[CLAUDE_AUTO_COMPACT_ENV]).toBe('400000');
       h.agent.pushUpdate(SESSION.id, { sessionUpdate: 'usage_update', used: 100_000, size: 1_000_000 });
       await h.flush();
-      expect(h.usageViews.at(-1)?.context).toBe('75 % free until auto-compact');
+      expect(h.usageViews.at(-1)?.context).toBe('75 % free');
       // A changed setting does not restart the running process: the next turn keeps it and its limit.
       limit = null;
       await h.session.prompt('again');
