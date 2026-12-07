@@ -15,7 +15,8 @@
  * Reported per phase: the process CPU time (all threads, from `/proc/self/stat`) as a share of one core,
  * frames and layouts per second, how often the transcript itself was snapshotted, and the main loop's
  * time per frame; once: the resident memory before and after the transcript, per row and per widget.
- * `LOTSMAN_PROBE_CHURN=1` adds a streamed answer and six re-opens, for where memory goes over time.
+ * `LOTSMAN_PROBE_CHURN=1` adds a streamed answer and six re-opens, for where memory goes over time;
+ * it fails when the six grow resident memory by more than `CHURN_MIB`.
  *
  * **Exits 1 when any phase draws more than `MAX_FPS` frames a second**, a running turn included:
  * nothing streams here, so the clock's one frame a second is all a turn may draw. Every frame
@@ -46,6 +47,8 @@ const loop = new GLib.MainLoop(null, false);
 const TURNS = Number(GLib.getenv('LOTSMAN_PROBE_TURNS') ?? '250');
 const PHASE_MS = Number(GLib.getenv('LOTSMAN_PROBE_PHASE_MS') ?? '8000');
 const SETTLE_MS = 1500;
+/** Six re-opens may grow resident memory this much: one transcript's worth, not six. */
+const CHURN_MIB = 60;
 const AT = '2026-09-30T10:00:00.000Z';
 const ANSWER =
   'A synthetic answer with **bold** words, `inline code` and a [link](https://example.org), long enough ' +
@@ -234,15 +237,21 @@ async function churn(): Promise<void> {
   }
   await pause(SETTLE_MS);
   let line = `churn: after ${seconds} s of chunks rss=${rssMiB().toFixed(0)}MiB`;
-  for (let open = 1; open <= 6; open++) {
+  const first = rssMiB();
+  let open = 0;
+  for (open = 1; open <= 6; open++) {
+    const start = GLib.get_monotonic_time();
     view.setEntries(history);
+    const ms = (GLib.get_monotonic_time() - start) / 1000;
     await pause(SETTLE_MS);
-    // GJS frees a dropped widget only when its wrapper is collected.
-    imports.system.gc();
-    await pause(SETTLE_MS);
-    line += `, reopen ${open} rss=${rssMiB().toFixed(0)}MiB`;
+    line += `, reopen ${open} rss=${rssMiB().toFixed(0)}MiB (${ms.toFixed(0)} ms)`;
   }
   print(line);
+  // Each re-open drops a whole transcript; the view collects after it, so six of them stay near one.
+  if (rssMiB() - first > CHURN_MIB) {
+    failures++;
+    print(`FAIL churn: rss grew ${(rssMiB() - first).toFixed(0)} MiB over six re-opens (limit ${CHURN_MIB})`);
+  }
 }
 
 async function main(): Promise<void> {
