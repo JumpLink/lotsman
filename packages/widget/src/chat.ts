@@ -741,6 +741,12 @@ export class LotsmanChat extends Adw.Bin {
           ...(options.dictation!.lang ? { lang: options.dictation!.lang } : {}),
           onState: () => this.#renderDictation(),
           onAvailability: () => this.#renderDictation(),
+          // Dictating over Lotsman's own voice would type that voice into the entry: a press silences it.
+          silenceSpeech: () => {
+            const audible = this.#readAloud?.audible === true;
+            if (audible) this.#readAloud?.stop();
+            return audible;
+          },
           onText: (text) => this.#composer.insertAtCursor(text),
         })
       : null;
@@ -751,6 +757,8 @@ export class LotsmanChat extends Adw.Bin {
           // Half duplex: the microphone reopens only after the last sentence has been spoken.
           whenQuiet: () =>
             options.conversation!.whenQuiet?.() ?? this.#readAloud?.whenQuiet(sleep) ?? Promise.resolve(),
+          // Asked for every chunk heard: Lotsman's own voice never comes back as the person's turn.
+          speaking: () => this.#readAloud?.audible === true,
           ...(options.conversation!.silenceSeconds !== undefined
             ? { silenceSeconds: options.conversation!.silenceSeconds }
             : {}),
