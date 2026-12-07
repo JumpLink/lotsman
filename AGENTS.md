@@ -62,7 +62,8 @@ Full text: [docs/guardrails.md](docs/guardrails.md).
   **never** in the repository. Through 0.1.1 the directory was `kurier`; `migratedPaths()` renames
   each old directory once if free, loudly on failure. Every
   `LOTSMAN_*` knob also answers to `KURIER_*` (`envKnob`).
-- There is **no `secret` tier**. lotsman stores no credential: `lotsman auth` runs the agent's own login;
+- There is **no `secret` tier** in files. The one secret: a hosted speech key, in the keyring only
+  ([ADR 0022](docs/adr/0022-speaking-through-a-server.md)). Otherwise lotsman stores no credential: `lotsman auth` runs the agent's own login;
   `lotsman login` holds an API key in memory for one call only. Never put a token in a session record,
   launcher `env`, or file here.
 - Test fixtures are **synthetic only**. A real session id, prompt or reply never goes into a test.
