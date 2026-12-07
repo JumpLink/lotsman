@@ -383,8 +383,8 @@ export function restartAction(version: string): ConfirmationAction {
 export interface ControlDeps {
   readonly profile: BuildProfile;
   readonly version: string;
-  /** A PNG of the main window, base64; throws when there is nothing to draw. */
-  readonly screenshot: () => string;
+  /** A PNG of the main window, base64; throws (or rejects) when there is nothing to draw. */
+  readonly screenshot: () => string | Promise<string>;
   /** `performRestart` over the real effects. */
   readonly restart: () => string;
   /** The window's shared confirmation (`LotsmanChat.confirm`): runs `run` only after a yes. */
@@ -403,7 +403,7 @@ export async function handleControl(request: ControlRequest, deps: ControlDeps):
         deps.respond(request.id, {
           ok: true,
           text: _('A screenshot of the Lotsman window.'),
-          png: deps.screenshot(),
+          png: await deps.screenshot(),
         });
       } catch (error) {
         deps.respond(request.id, { ok: false, text: error instanceof Error ? error.message : String(error) });
