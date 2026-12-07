@@ -83,6 +83,7 @@ import { labelOf, type AgentSource, type SessionRecord, type TranscriptEntry } f
 
 import {
   PERSON_NEEDED_OFF,
+  CommandMemory,
   displayCwd,
   loginUnavailableReason,
   parseConfigOptionSpec,
@@ -329,6 +330,11 @@ export class MainWindow extends Adw.ApplicationWindow {
   readonly #options: MainWindowOptions;
   /** The folder, permission mode and read-aloud choice a chat made last: what the next chat starts with. */
   #lastCwd: string | null = null;
+  /**
+   * The slash commands each agent last announced, one for all chats in the pool: a chat is retired when
+   * hidden and idle (ADR 0015), and a fresh one should not forget what its agent offers (ADR 0017).
+   */
+  readonly #commandMemory = new CommandMemory();
   #permissionMode: PermissionMode | undefined;
   #readAloud: boolean | undefined;
   /** The unsent text of a retired conversation, put back when it is opened again. */
@@ -537,6 +543,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.mcpServers ? { mcpServers: options.mcpServers } : {}),
       ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
       ...(options.configCache ? { configCache: options.configCache } : {}),
+      commandMemory: this.#commandMemory,
       ...(options.speech ? { speech: options.speech } : {}),
       ...(options.speechSetup ? { speechSetup: options.speechSetup } : {}),
       ...(options.speechUnavailable ? { speechUnavailable: options.speechUnavailable } : {}),

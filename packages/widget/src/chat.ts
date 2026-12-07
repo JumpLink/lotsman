@@ -98,6 +98,7 @@ import {
   type ProfileSession,
   type ModelPolicy,
   type ConfigCache,
+  type CommandMemory,
   type PermissionMode,
   type NotAnsweredReason,
   type OnboardingInput,
@@ -150,6 +151,11 @@ export type HostGateAnswer = 'ask' | 'decline';
 export interface LotsmanChatOptions {
   /** Where each agent's last-offered options are kept, so a new chat shows them before the first message. */
   readonly configCache?: ConfigCache;
+  /**
+   * The last slash commands each agent announced, shared by a host's chats so an opened conversation
+   * offers them before its agent has started (`CommandMemory`, ADR 0017). Absent: each chat keeps its own.
+   */
+  readonly commandMemory?: CommandMemory;
   /** How a new chat answers permission questions at first; the host remembers the last choice. */
   readonly permissionMode?: PermissionMode;
   /** The person chose a mode: the host may remember it as the default for new chats (never per session). */
@@ -568,6 +574,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#agent = new AgentSession({
       command: options.agent,
       ...(options.configCache ? { configCache: options.configCache } : {}),
+      ...(options.commandMemory ? { commandMemory: options.commandMemory } : {}),
       ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
       // A conversation asks the agent for spoken-style answers; read at send time, never stored.
       turnContext: () => (this.#handsFree?.active ? VOICE_TURN_CONTEXT : null),
@@ -627,6 +634,8 @@ export class LotsmanChat extends Adw.Bin {
           this.#composer?.setTasks(view);
           this.#hostActivity?.();
         },
+        // The agent's slash commands, on their own clock: announced after a session answer, outside turns.
+        onCommands: (commands) => this.#composer?.setCommands(commands),
         onPermissionMode: (mode, chosen) => {
           this.#config.setPermissionMode(mode);
           if (chosen) options.onPermissionMode?.(mode);
@@ -750,6 +759,7 @@ export class LotsmanChat extends Adw.Bin {
           }
         : {}),
     });
+    this.#composer.setCommands(this.#agent.commands);
     if (this.#handsFree) void this.#handsFree.refresh();
     if (this.#dictation) {
       this.add_controller(this.#dictationKeys());
