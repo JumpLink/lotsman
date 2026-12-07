@@ -17,11 +17,11 @@ import type { ListenPaths } from '../../core/paths.ts';
 import { controlInbox } from '../../core/control-inbox.ts';
 import { runInbox } from '../../core/run-inbox.ts';
 import { migrateConfig } from './listen-deps.ts';
-import { lotsmanTools } from './tools.ts';
+import { lotsmanTools, MAIN_TOKEN_ENV } from './tools.ts';
 
 export const MCP_SERVER_NAME = 'lotsman';
 /** The version of the tool surface, not of the app: bump it when a tool's name or arguments change. */
-const MCP_SERVER_VERSION = '1';
+const MCP_SERVER_VERSION = '2';
 
 const command = (_paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
   command: 'mcp',
@@ -32,7 +32,15 @@ const command = (_paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     const server = createToolServer({
       name: MCP_SERVER_NAME,
       version: MCP_SERVER_VERSION,
-      tools: lotsmanTools(listen, runInbox(listen.stateDir), controlInbox(listen.stateDir)),
+      // Only the main session's server is started with a token (ADR 0021 point 5); every other one lists
+      // no session tools.
+      tools: lotsmanTools(
+        listen,
+        runInbox(listen.stateDir),
+        controlInbox(listen.stateDir),
+        {},
+        process.env[MAIN_TOKEN_ENV]?.trim() || null,
+      ),
     });
     const lines = createInterface({ input: process.stdin });
     const pending = new Set<Promise<void>>();
