@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-07 06:41+0100\n"
+"POT-Creation-Date: 2026-12-07 10:50+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -63,25 +63,40 @@ msgstr "Fehlgeschlagen"
 msgid "Stopped"
 msgstr "Gestoppt"
 
-#: packages/core/src/composer-menu.ts:83
+#: packages/core/src/composer-menu.ts:84 packages/core/src/composer-menu.ts:244
 msgid "Options"
 msgstr "Optionen"
 
-#: packages/core/src/composer-menu.ts:107
+#: packages/core/src/composer-menu.ts:130
+#: packages/core/src/composer-menu.ts:238 packages/widget/src/config-row.ts:274
+#: packages/widget/src/config-row.ts:317
+msgid "Permissions"
+msgstr "Berechtigungen"
+
+#: packages/core/src/composer-menu.ts:138
 msgid "Lotsman tools"
 msgstr "Lotsman-Werkzeuge"
 
-#: packages/core/src/composer-menu.ts:107
+#: packages/core/src/composer-menu.ts:138
 msgid "Tools: {name}"
 msgstr "Werkzeuge: {name}"
 
-#: packages/core/src/composer-menu.ts:108
+#: packages/core/src/composer-menu.ts:139
 msgid "Lets the agent use them in this chat."
 msgstr "Der Agent darf sie in diesem Chat nutzen."
 
-#: packages/core/src/composer-menu.ts:121
+#: packages/core/src/composer-menu.ts:152
 msgid "Effort"
 msgstr "Aufwand"
+
+#: packages/core/src/composer-menu.ts:244 packages/widget/src/config-row.ts:372
+#: packages/widget/src/config-row.ts:384
+msgid "More options"
+msgstr "Weitere Optionen"
+
+#: packages/core/src/composer-menu.ts:246
+msgid "Session settings"
+msgstr "Sitzungseinstellungen"
 
 #: packages/core/src/composer-state.ts:100
 msgid ""
@@ -1087,19 +1102,11 @@ msgstr "Warteschlange leeren"
 msgid "End the conversation"
 msgstr "Gespräch beenden"
 
-#: packages/widget/src/config-row.ts:189 packages/widget/src/config-row.ts:221
-msgid "Permissions"
-msgstr "Berechtigungen"
-
-#: packages/widget/src/config-row.ts:246
+#: packages/widget/src/config-row.ts:344
 msgid "Agent mode"
 msgstr "Agent-Modus"
 
-#: packages/widget/src/config-row.ts:276 packages/widget/src/config-row.ts:310
-msgid "More options"
-msgstr "Weitere Optionen"
-
-#: packages/widget/src/config-row.ts:342
+#: packages/widget/src/config-row.ts:444
 msgid "Search"
 msgstr "Suchen"
 

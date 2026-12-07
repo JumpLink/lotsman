@@ -491,11 +491,18 @@ export {
 export {
   agentModeBadge,
   composerMenu,
+  composerSettings,
   currentName,
+  distinctDetail,
+  modeButton,
   EFFORT_CATEGORY,
   NO_COMPOSER_MENU,
   type ComposerMenu,
   type ComposerMore,
+  type ComposerPage,
+  type ComposerSettings,
+  type ComposerSettingsRow,
+  type ModeButton,
   type ComposerToolRow,
 } from './composer-menu.ts';
 export {
