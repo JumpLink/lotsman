@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-07 12:18+0100\n"
+"POT-Creation-Date: 2026-12-07 16:37+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1245,92 +1245,92 @@ msgstr "Die Einstellungen konnten nicht gelesen werden: {reason}"
 msgid "The earlier settings file was moved to {path}."
 msgstr "Die frühere Einstellungsdatei wurde nach {path} verschoben."
 
-#: app/src/frontends/gui/preferences.ts:340
+#: app/src/frontends/gui/preferences.ts:338
 msgid "Questions"
 msgstr "Fragen"
 
-#: app/src/frontends/gui/preferences.ts:366
+#: app/src/frontends/gui/preferences.ts:364
 msgid "Messenger"
 msgstr "Messenger"
 
-#: app/src/frontends/gui/preferences.ts:370
+#: app/src/frontends/gui/preferences.ts:368
 msgid "Ask on the desktop"
 msgstr "Auf dem Desktop fragen"
 
-#: app/src/frontends/gui/preferences.ts:370
+#: app/src/frontends/gui/preferences.ts:368
 msgid "Ask in the messenger"
 msgstr "Im Messenger fragen"
 
-#: app/src/frontends/gui/preferences.ts:406
+#: app/src/frontends/gui/preferences.ts:404
 msgid "Context limit"
 msgstr "Kontextlimit"
 
-#: app/src/frontends/gui/preferences.ts:414
+#: app/src/frontends/gui/preferences.ts:412
 msgid "Other limit in tokens, such as 300k"
 msgstr "Anderes Limit in Tokens, etwa 300k"
 
-#: app/src/frontends/gui/preferences.ts:448
+#: app/src/frontends/gui/preferences.ts:446
 msgid "Type a number of tokens, such as 300k."
 msgstr "Eine Anzahl Tokens eingeben, etwa 300k."
 
-#: app/src/frontends/gui/preferences.ts:476
+#: app/src/frontends/gui/preferences.ts:474
 msgid ""
 "A turn is running: the chat on screen uses the new limit from its next start."
 msgstr ""
 "Ein Durchgang läuft: Der angezeigte Chat nutzt das neue Limit ab seinem "
 "nächsten Start."
 
-#: app/src/frontends/gui/preferences.ts:478
-#: app/src/frontends/gui/preferences.ts:598
-#: app/src/frontends/gui/preferences.ts:623
-#: app/src/frontends/gui/preferences.ts:642
+#: app/src/frontends/gui/preferences.ts:476
+#: app/src/frontends/gui/preferences.ts:596
+#: app/src/frontends/gui/preferences.ts:621
+#: app/src/frontends/gui/preferences.ts:640
 msgid "Could not save your choice: {reason}"
 msgstr "Deine Auswahl konnte nicht gespeichert werden: {reason}"
 
-#: app/src/frontends/gui/preferences.ts:490
+#: app/src/frontends/gui/preferences.ts:488
 msgid "Requests from the chat"
 msgstr "Anfragen aus dem Chat"
 
-#: app/src/frontends/gui/preferences.ts:500
+#: app/src/frontends/gui/preferences.ts:498
 msgid "Start a run for a chat message"
 msgstr "Für eine Chat-Nachricht einen Lauf starten"
 
-#: app/src/frontends/gui/preferences.ts:535
+#: app/src/frontends/gui/preferences.ts:533
 msgid "MCP server environment: {problem}"
 msgstr "MCP-Server-Umgebung: {problem}"
 
-#: app/src/frontends/gui/preferences.ts:538
+#: app/src/frontends/gui/preferences.ts:536
 msgid "The prefix must not be empty."
 msgstr "Das Präfix darf nicht leer sein."
 
-#: app/src/frontends/gui/preferences.ts:544
+#: app/src/frontends/gui/preferences.ts:542
 msgid "Ask before a write"
 msgstr "Vor dem Schreiben fragen"
 
-#: app/src/frontends/gui/preferences.ts:545
+#: app/src/frontends/gui/preferences.ts:543
 msgid "Off: a request may only read, and every permission request is declined."
 msgstr ""
 "Aus: Eine Anfrage darf nur lesen, und jede Berechtigungsanfrage wird "
 "abgelehnt."
 
-#: app/src/frontends/gui/preferences.ts:553
+#: app/src/frontends/gui/preferences.ts:551
 msgid "Follow-up window (minutes)"
 msgstr "Folgefenster (Minuten)"
 
-#: app/src/frontends/gui/preferences.ts:554
+#: app/src/frontends/gui/preferences.ts:552
 msgid "A message this soon after an answer continues that session. 0: never."
 msgstr ""
 "Eine Nachricht kurz nach einer Antwort setzt diese Sitzung fort. 0: nie."
 
-#: app/src/frontends/gui/preferences.ts:561
+#: app/src/frontends/gui/preferences.ts:559
 msgid "Runs at the same time"
 msgstr "Gleichzeitige Läufe"
 
-#: app/src/frontends/gui/preferences.ts:568
+#: app/src/frontends/gui/preferences.ts:566
 msgid "Wait for you (minutes)"
 msgstr "Auf dich warten (Minuten)"
 
-#: app/src/frontends/gui/preferences.ts:569
+#: app/src/frontends/gui/preferences.ts:567
 msgid "How long a task waits when only you can go on. Then it is deferred."
 msgstr ""
 "Wie lange eine Aufgabe wartet, wenn nur du weitermachen kannst. Danach wird "
@@ -1381,11 +1381,15 @@ msgstr "Die Sitzungen konnten nicht gelesen werden"
 msgid "No sessions yet"
 msgstr "Noch keine Sitzungen"
 
-#: app/src/frontends/gui/speech-engine.ts:42
+#: app/src/frontends/gui/speech-engine.ts:82
+msgid "The download failed or its checksum did not match."
+msgstr "Der Download ist fehlgeschlagen oder die Prüfsumme stimmt nicht."
+
+#: app/src/frontends/gui/speech-engine.ts:101
 msgid "The speech engine is not installed."
 msgstr "Die Sprachausgabe ist nicht installiert."
 
-#: app/src/frontends/gui/speech-engine.ts:54
+#: app/src/frontends/gui/speech-engine.ts:113
 msgid "No voice is installed on this computer."
 msgstr "Auf diesem Computer ist keine Stimme installiert."
 

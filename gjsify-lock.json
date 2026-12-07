@@ -3,6 +3,7 @@
   "requested": [
     "@gjsify/media-capture@0.64.65",
     "@gjsify/speech-recognition@0.64.65",
+    "@gjsify/speech-synthesis@0.64.65",
     "yargs@^18.1.0",
     "@gjsify/cli@0.64.65",
     "@gjsify/node-globals@0.64.65",
@@ -2603,6 +2604,36 @@
         "@girs/glib-2.0": "^5.4.0"
       }
     },
+    "node_modules/@gjsify/sherpa-tts-linux-arm64": {
+      "version": "0.64.65",
+      "resolved": "https://registry.npmjs.org/@gjsify/sherpa-tts-linux-arm64/-/sherpa-tts-linux-arm64-0.64.65.tgz",
+      "integrity": "sha512-cWfx2ptOoyQYVkHiUuq/q7f2EcZeNJ/2V9QGvIgGBJJU6LaVtnr1eq1pAvsgoL3nHu6XCgGaUIm9Zn2D5zAbYg==",
+      "os": [
+        "linux"
+      ],
+      "cpu": [
+        "arm64"
+      ],
+      "libc": [
+        "glibc"
+      ],
+      "optional": true
+    },
+    "node_modules/@gjsify/sherpa-tts-linux-x64": {
+      "version": "0.64.65",
+      "resolved": "https://registry.npmjs.org/@gjsify/sherpa-tts-linux-x64/-/sherpa-tts-linux-x64-0.64.65.tgz",
+      "integrity": "sha512-NHN0sa9jcjw2fIU2d8865PJX4QIDJMRsugs61NZUOzF0YUA6rAKreto8e8uisg6zYqOyDp5ITUZ3f6lTCzTVNA==",
+      "os": [
+        "linux"
+      ],
+      "cpu": [
+        "x64"
+      ],
+      "libc": [
+        "glibc"
+      ],
+      "optional": true
+    },
     "node_modules/@gjsify/speech-recognition": {
       "version": "0.64.65",
       "resolved": "https://registry.npmjs.org/@gjsify/speech-recognition/-/speech-recognition-0.64.65.tgz",
@@ -2615,6 +2646,87 @@
         "@gjsify/node-globals": "0.64.65",
         "@gjsify/media-capture": "0.64.65",
         "@gjsify/sherpa-native": "0.64.65"
+      }
+    },
+    "node_modules/@gjsify/speech-synthesis": {
+      "version": "0.64.65",
+      "resolved": "https://registry.npmjs.org/@gjsify/speech-synthesis/-/speech-synthesis-0.64.65.tgz",
+      "integrity": "sha512-JYYzaWnBw1f3qFe2ewqv0rWwaLlNnXRxejKyl4qJBMU2uynxZGKQCefdKw99tr7cmWxzReRKuz97pSPB2DbtdQ==",
+      "dependencies": {
+        "@gjsify/fs": "0.64.65",
+        "@gjsify/os": "0.64.65",
+        "@gjsify/path": "0.64.65",
+        "@gjsify/utils": "0.64.65",
+        "@gjsify/process": "0.64.65",
+        "@gjsify/dom-events": "0.64.65",
+        "@gjsify/model-store": "0.64.65",
+        "@gjsify/node-globals": "0.64.65",
+        "@gjsify/spiel-native": "0.64.65",
+        "@gjsify/child_process": "0.64.65"
+      },
+      "optionalDependencies": {
+        "@gjsify/sherpa-tts-linux-x64": "0.64.65",
+        "@gjsify/sherpa-tts-linux-arm64": "0.64.65"
+      }
+    },
+    "node_modules/@gjsify/spiel-native": {
+      "version": "0.64.65",
+      "resolved": "https://registry.npmjs.org/@gjsify/spiel-native/-/spiel-native-0.64.65.tgz",
+      "integrity": "sha512-CJ6q+1ikx39eCUinePqUJf73RhlSKHdA4vVTo+5bw8hjAqDD4rNCWDWTwkjJ6IbofNVAOmcFTVdE+l3/y7xAnA==",
+      "dependencies": {
+        "@girs/gjs": "5.4.0",
+        "@gjsify/utils": "0.64.65",
+        "@girs/glib-2.0": "5.4.0",
+        "@girs/gobject-2.0": "5.4.0"
+      },
+      "optionalDependencies": {
+        "@gjsify/spiel-native-linux-x64": "0.64.65",
+        "@gjsify/spiel-native-linux-arm64": "0.64.65"
+      }
+    },
+    "node_modules/@gjsify/spiel-native-linux-arm64": {
+      "version": "0.64.65",
+      "resolved": "https://registry.npmjs.org/@gjsify/spiel-native-linux-arm64/-/spiel-native-linux-arm64-0.64.65.tgz",
+      "integrity": "sha512-J3Md/Iv6AqzehdlocIAxZJH+H9eiAszuX2YjvPzh9lS8t8ZCvI2943oVHOUNiucl9wgXlroT2Djq10WxaCzJKA==",
+      "os": [
+        "linux"
+      ],
+      "cpu": [
+        "arm64"
+      ],
+      "libc": [
+        "glibc"
+      ],
+      "optional": true
+    },
+    "node_modules/@gjsify/spiel-native-linux-x64": {
+      "version": "0.64.65",
+      "resolved": "https://registry.npmjs.org/@gjsify/spiel-native-linux-x64/-/spiel-native-linux-x64-0.64.65.tgz",
+      "integrity": "sha512-4uvUYY5TXg7KPGD12T9pPWzzXeu7xLmRNCc++78kdXAa82J6hLs2HMoPHi5jj2Pn3iAulgSa6tu+T+M9xBy+iA==",
+      "os": [
+        "linux"
+      ],
+      "cpu": [
+        "x64"
+      ],
+      "optional": true
+    },
+    "node_modules/@gjsify/spiel-native/node_modules/@girs/glib-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/glib-2.0/-/glib-2.0-5.4.0.tgz",
+      "integrity": "sha512-8n+bsqZIAPivdrZrqc1m0IaE5TXOrV3UYigqHh95saJIDRQilzVahx2iJhd9Pp/CAYSYWY7Qgg9h6kV4ymY/Xw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
+      }
+    },
+    "node_modules/@gjsify/spiel-native/node_modules/@girs/gobject-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gobject-2.0/-/gobject-2.0-5.4.0.tgz",
+      "integrity": "sha512-aFCpQvl7zAQ6ZZmXpLjlnSlD2wLxWGQsqFYXHMjVEbbwxuADB/+fFkJEKBTVJBzJVxdJlQthe0s/uZ7d9bW6ig==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0"
       }
     },
     "node_modules/@gjsify/sqlite": {
