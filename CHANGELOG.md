@@ -40,6 +40,12 @@ and also records changes that are not a release of their own.
   ("Auto Auto").
 - Bumped gjsify to 0.64.65.
 
+### Fixed
+
+- `lotsman login` and `lotsman provider` end on their own on GJS. Before, a child process kept the main
+  loop alive; the fix is in gjsify ([#2388](https://github.com/gjsify/gjsify/pull/2388)), so the
+  forced `process.exit` after 50 ms is gone.
+
 ## 0.7.0 — 2026-11-21
 
 ### Added
