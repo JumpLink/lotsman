@@ -30,6 +30,7 @@ import { runAdwaitaApp } from '@gjsify/adwaita-app';
 import {
   LOCAL_PRINCIPAL,
   createSessionStore,
+  createTurnWriter,
   forPrincipal,
   withUserTitle,
   type AgentSource,
@@ -241,6 +242,13 @@ const selfControl = selfControlHost(listenPaths());
 const hold = holdGesture();
 const listen = listenSwitch();
 
+// **One store and one turn writer for the window's lifetime.** Streamed lines are batched by the writer
+// (`@lotsman/session` turn-writer.ts says why: a write per chunk saturated the main loop and hung the
+// window once a second chat streamed). Every other read or write flushes it first, so the window never
+// reads a file that is missing lines it has already drawn.
+const sessionStore = createSessionStore(paths.sessionsFile);
+const turnWriter = createTurnWriter(sessionStore);
+
 const status = await runAdwaitaApp({
   applicationId: APP_ID,
   onStartup: (app) => {
@@ -435,21 +443,27 @@ const status = await runAdwaitaApp({
       // Read whenever an agent process starts, so a saved change reaches the next start (ADR 0020).
       contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
       createSession: (record) => {
-        createSessionStore(paths.sessionsFile).create(record);
+        turnWriter.flush();
+        sessionStore.create(record);
       },
-      renameSession: (id, title) =>
-        createSessionStore(paths.sessionsFile).update(id, (record) => withUserTitle(record, title)),
-      loadSessions: () => forPrincipal(createSessionStore(paths.sessionsFile).all(), LOCAL_PRINCIPAL),
-      // **One store for the window's lifetime, not one per call.** The window reads the file once at
-      // startup and appends a batch per streamed chunk; a fresh store per append would re-read and
-      // re-parse a file that may hold thirty conversations, for every token an agent emits. The store is
-      // a synchronous JSON file with no cache of its own, so this is the only place that can be improved,
-      // and "improve it" is a change to `@lotsman/session` rather than a decision for a surface.
-      appendTurns: (sessionId, entries) => {
-        createSessionStore(paths.sessionsFile).append(sessionId, entries);
+      renameSession: (id, title) => {
+        turnWriter.flush();
+        return sessionStore.update(id, (record) => withUserTitle(record, title));
       },
+      loadSessions: () => {
+        turnWriter.flush();
+        return forPrincipal(sessionStore.all(), LOCAL_PRINCIPAL);
+      },
+      appendTurns: (sessionId, entries) => turnWriter.append(sessionId, entries),
     }),
 });
+
+// Lines still waiting for their batch; the window is gone, so a failure can only be logged.
+try {
+  turnWriter.flush();
+} catch (error) {
+  console.log(`lotsman: transcript write — ${error instanceof Error ? error.message : String(error)}`);
+}
 
 // The app ended without crashing. A quit (Ctrl+Q, the app menu) skips the window's close-request, which
 // is where a clean close clears the interrupted-turn marker; a turn the person quit was ended, not lost.

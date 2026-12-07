@@ -15,6 +15,7 @@ import receivedCalls from './unit/acp/received-calls.test.ts';
 
 import sessionModel from './unit/session/model.test.ts';
 import sessionStore from './unit/session/store.test.ts';
+import turnWriter from './unit/session/turn-writer.test.ts';
 
 import auth from './unit/core/auth.test.ts';
 import config from './unit/core/config.test.ts';
@@ -129,6 +130,7 @@ run({
   receivedCalls,
   sessionModel,
   sessionStore,
+  turnWriter,
   auth,
   config,
   composerMenu,
