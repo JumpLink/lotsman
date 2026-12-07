@@ -1048,6 +1048,19 @@ export default async () => {
       await h.session.prompt('do a thing');
       expect(JSON.stringify(h.persisted)).not.toContain('permissionMode');
     });
+
+    await it('a mode proposed for a new chat is that chat’s only, never the default (ADR 0021)', async () => {
+      const h = harness({ permissionOptions: PERMISSION });
+      h.session.chooseNewChatMode('auto');
+      expect(h.session.permissionMode).toBe('manual');
+      h.session.startConversation('/synthetic/project');
+      h.session.chooseNewChatMode('auto');
+      expect(h.session.permissionMode).toBe('auto');
+      await h.session.prompt('do a thing');
+      expect(h.agent.permissionOutcomes[0]?.outcome.outcome).toBe('selected');
+      h.session.startConversation('/synthetic/project');
+      expect(h.session.permissionMode).toBe('manual');
+    });
   });
 
   await describe('agent-session — the gate, with a surface that asks', async () => {
