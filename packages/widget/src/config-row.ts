@@ -419,7 +419,7 @@ function column(): Gtk.Box {
   return new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 12 });
 }
 
-function boxedList(): Gtk.ListBox {
+export function boxedList(): Gtk.ListBox {
   return new Gtk.ListBox({ selectionMode: Gtk.SelectionMode.NONE, cssClasses: ['boxed-list'] });
 }
 
@@ -437,7 +437,7 @@ function scrolled(body: Gtk.Widget): Gtk.ScrolledWindow {
 }
 
 /** A page with no header: the first one, which the sheet's handle or the popover's anchor already frames. */
-function rootPage(body: Gtk.Widget): Adw.NavigationPage {
+export function rootPage(body: Gtk.Widget): Adw.NavigationPage {
   return new Adw.NavigationPage({ child: scrolled(body), title: '', tag: 'root' });
 }
 

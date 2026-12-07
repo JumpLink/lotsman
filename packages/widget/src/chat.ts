@@ -99,6 +99,7 @@ import {
   type ModelPolicy,
   type ConfigCache,
   type LimitMemory,
+  type CommandMemory,
   type PermissionMode,
   type NotAnsweredReason,
   type OnboardingInput,
@@ -157,6 +158,11 @@ export interface LotsmanChatOptions {
    * in all of them (ADR 0017). Absent means each chat knows only its own.
    */
   readonly limitMemory?: LimitMemory;
+  /**
+   * The last slash commands each agent announced, shared by a host's chats so an opened conversation
+   * offers them before its agent has started (`CommandMemory`, ADR 0018). Absent: each chat keeps its own.
+   */
+  readonly commandMemory?: CommandMemory;
   /** How a new chat answers permission questions at first; the host remembers the last choice. */
   readonly permissionMode?: PermissionMode;
   /** The person chose a mode: the host may remember it as the default for new chats (never per session). */
@@ -580,6 +586,7 @@ export class LotsmanChat extends Adw.Bin {
       command: options.agent,
       ...(options.configCache ? { configCache: options.configCache } : {}),
       ...(options.limitMemory ? { limitMemory: options.limitMemory } : {}),
+      ...(options.commandMemory ? { commandMemory: options.commandMemory } : {}),
       ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
       // A conversation asks the agent for spoken-style answers; read at send time, never stored.
       turnContext: () => (this.#handsFree?.active ? VOICE_TURN_CONTEXT : null),
@@ -640,6 +647,8 @@ export class LotsmanChat extends Adw.Bin {
           this.#hostActivity?.();
         },
         onUsage: (view) => this.#usage.setView(view),
+        // The agent's slash commands, on their own clock: announced after a session answer, outside turns.
+        onCommands: (commands) => this.#composer?.setCommands(commands),
         onPermissionMode: (mode, chosen) => {
           this.#config.setPermissionMode(mode);
           if (chosen) options.onPermissionMode?.(mode);
@@ -763,6 +772,7 @@ export class LotsmanChat extends Adw.Bin {
           }
         : {}),
     });
+    this.#composer.setCommands(this.#agent.commands);
     if (this.#handsFree) void this.#handsFree.refresh();
     if (this.#dictation) {
       this.add_controller(this.#dictationKeys());
@@ -1481,6 +1491,8 @@ export class LotsmanChat extends Adw.Bin {
    * Dictation in progress is dropped first, as before.
    */
   #onEscape(): void {
+    // The command suggestions are the nearest thing Esc can close; then it means nothing more.
+    if (this.#composer.dismissCommands()) return;
     this.#dictationKeyHeld = false;
     const wasRecording = this.#dictation?.state.kind === 'recording';
     this.#dictation?.cancel();

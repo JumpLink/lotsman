@@ -19,6 +19,7 @@ import sessionStore from './unit/session/store.test.ts';
 import auth from './unit/core/auth.test.ts';
 import config from './unit/core/config.test.ts';
 import composerMenu from './unit/core/composer-menu.test.ts';
+import slashCommands from './unit/core/slash-commands.test.ts';
 import configCache from './unit/core/config-cache.test.ts';
 import configRow from './unit/core/config-row.test.ts';
 import mcpToggles from './unit/core/mcp-toggles.test.ts';
@@ -129,6 +130,7 @@ run({
   auth,
   config,
   composerMenu,
+  slashCommands,
   configCache,
   configRow,
   failure,
