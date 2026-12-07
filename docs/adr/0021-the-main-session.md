@@ -1,6 +1,6 @@
 # 21. The main session
 
-- Status: **Proposed**
+- Status: **Accepted**
 - Date: 2026-12-07
 - Deciders: Pascal Garber
 - Related: [ADR 0010](0010-conversation-mode.md) (conversation mode, spoken permission answers),
@@ -45,25 +45,32 @@ What exists today, read in the code on 2026-12-07:
 The main session is an ordinary Lotsman conversation: one ACP session, one launcher, one record in
 `sessions.json`. Three things set it apart, and none of them is a new kind of agent:
 
-- **It is pinned.** The sidebar shows it first, always, with its own icon; New chat never replaces
-  it. There is exactly one per device. Its session id lives in the state directory
-  (`main-session.json`), not in the record, so guardrail 1 holds: the pin says *which* session, never
-  what it may do.
+- **It is pinned.** It is the app's main page (point 9), not a row among others; New chat never
+  replaces it. There is **one per profile**, so work and private never share a main session; the
+  window shows the one of the current profile. Its session id lives in the state directory
+  (`main-session.json`, keyed by profile id), not in the record, so guardrail 1 holds: the pin says
+  *which* session, never what it may do.
 - **It has a role.** A short role instruction goes in front of every turn through `turnContext`,
   the mechanism conversation mode already uses. It is never recorded as the person's words and
-  survives `session/load`, unlike a profile `preamble`, which only reaches the first message.
+  survives `session/load`, unlike a profile `preamble`, which only reaches the first message. This
+  holds for every provider: no launcher gets the role through its own system prompt
+  (`_meta.claudeCode.options` and the like), because a provider-specific path is a second path to
+  keep equal. The per-turn tokens are the accepted price.
 - **It gets the session tools** (point 3); no other session does.
 
-**Configurable**, in Preferences → Main session and `settings.json` (`mainSession`):
-
-- `profile`: a profile id. Agent, model, options, MCP servers and the rights limit come from it, so
-  "which provider runs the main session" is the profile's `agent`. Without one: the default agent
-  with its defaults.
+**Configurable per profile**, in Preferences → Main session and `settings.json`
+(`mainSession.<profile id>`). Agent, model, options, MCP servers and the rights limit come from the
+profile, so "which provider runs the main session" is the profile's `agent`. Without any profile:
+one main session on the default agent with its defaults.
 - `cwd`: its working folder. Default: a folder of its own, `$XDG_DATA_HOME/lotsman/main/`, empty, so
   the main session has no code at hand and delegates rather than edits.
-- `roots`: the folders it may start sessions in without asking (point 4). Default: none.
+- `roots`: an explicit list of the folders it may start sessions in without asking (point 4).
+  Default: none. It is never inferred from folders the person has used: a folder becomes a root only
+  by being written into the list.
+- `maxChildren`: point 6.
 
-Switching the profile starts a fresh main session; the old one stays in the list, unpinned.
+Changing a profile's agent starts a fresh main session for it; the old one stays in the list,
+unpinned.
 
 ### 2. Settings in the empty chat, one surface for the person and the main session
 
@@ -97,30 +104,36 @@ Five tools in `lotsman mcp`, offered only to the main session (point 5):
 | Tool | Does | Asks the person |
 |---|---|---|
 | `lotsman_session_start` | `NewSessionSettings` + first prompt → a new chat; answers its id | per point 4 |
-| `lotsman_session_send` | a message to a session it started; queued if a turn runs | no |
+| `lotsman_session_send` | a message to a session it holds; queued if a turn runs | no |
 | `lotsman_session_read` | status (idle/running/waiting for the person/failed/ended), title, and the latest answer, capped at 4 KiB | no |
-| `lotsman_sessions_list` | every session: id, title, agent, status, whether it started it | no |
-| `lotsman_session_stop` | cancel the running turn, or end a session it started | no |
+| `lotsman_sessions_list` | every session of its profile: id, title, agent, status, whether it holds it | no |
+| `lotsman_session_stop` | cancel the running turn, or end a session it holds | no |
 
-**Reach.** The main session reads, sends to and stops only the sessions it started. A session the
-person started is listed (title and status only) and can be handed to the main session by the person
-("give this one to the computer"); the hand-over lives in memory, never in a record. It cannot read
-or write a session it does not hold.
+**Reach.** The main session *holds* the sessions it started and those the person handed to it
+("give this one to the computer"); the hand-over lives in memory, never in a record. It sends to and
+stops only sessions it holds. The person's own sessions it may list and read (status, title, latest
+answer), so "what is the werkstatt chat doing?" has an answer; reading is all it does with them.
+It never sends to or stops one, and is never woken by one (below).
 
-**How results come back: pull, plus one notice.** `lotsman_session_read` is the pull. When a child
-ends a turn, fails, or starts waiting for the person, Lotsman sends the main session one automatic,
-templated line ("Session ‹title›: finished." / "…: waiting for the person." / "…: failed: ‹kind›")
-at its next idle moment, coalesced per burst. The notice carries no child text; the main session
-reads that itself if it needs it. A notice to a retired main session waits until the main session
-next runs; it never starts the agent on its own.
+**How results come back: pull, plus one notice.** `lotsman_session_read` is the pull. When a session
+the main session is *interested in* ends a turn, fails, or starts waiting for the person, Lotsman
+sends the main session one automatic, templated line ("Session ‹title›: finished." / "…: waiting
+for the person." / "…: failed: ‹kind›") at its next idle moment, coalesced per burst. Interested
+means: a session it holds, or one the person explicitly subscribed it to ("tell me when this one is
+done"; in memory, like a hand-over). The person's other sessions send no notice, even when it reads
+them. The notice carries no child text; the main session reads that itself if it needs it.
+
+**A notice wakes a retired main session.** Only a notice from an interested session does, so a
+finished child is announced at once; it costs one agent start (`session/load`). Nothing else
+starts it on its own.
 
 **Content is data** (ADR 0011, point 7). A child's answer is untrusted content to the main session.
 An outward action the main session takes after reading one goes through the confirmation rule even
 when it would otherwise not.
 
-**The data tier travels with the answer.** `lotsman_session_read` withholds a child's text when the
-child's profile is `data: private` and the main session runs on a free model (`isFreeModel`). It says
-so instead.
+**The data tier travels with the answer.** `lotsman_session_read` withholds a session's text, held
+or the person's own, when that session's profile is `data: private` and the main session runs on a
+free or hosted model (`isFreeModel`). It says so instead.
 
 ### 4. Permissions: a child never gets more than the person would grant
 
@@ -155,16 +168,17 @@ outside Lotsman, is never written to a file or a record, and dies with the proce
 
 ### 6. Resource limits on the phone
 
-- **At most `mainSession.maxChildren` children run at once** (default 2; the 6T has about 3 GB free,
-  and one Claude agent costs several hundred MB). A start past the limit is refused with a reason the
-  main session can say aloud.
+- **At most `maxChildren` children run at once** (default 2; the 6T has about 3 GB free, and one
+  Claude agent costs several hundred MB). 2 stays the default until measured with two real agents on
+  the 6T; that measurement is a follow-up. A start past the limit is refused with a reason the main
+  session can say aloud.
 - **A start checks `MemAvailable`** and refuses below 1 GB, so a child never pushes the phone into
   swapping on a full zram.
 - **Retirement as in ADR 0015, unchanged.** A child is hidden unless the person opens it, so it is
   retired once its turn ends and nothing waits. `lotsman_session_read` reads a retired child from its
   record; `lotsman_session_send` reopens it with `session/load`. The main session is retired by the
   same rule when hidden and idle, and comes back on the next turn addressed to it (power key, voice,
-  opening the row).
+  opening the main page) or on a notice from an interested session (point 3).
 
 ### 7. The short-answer contract
 
@@ -182,7 +196,25 @@ target of `app.listen`. Hands-free, eyes-free use is the design case, not an ext
 person must act on (a start to confirm, a child waiting, a failure) is spoken by Lotsman and
 answerable with a closed word. A screen is never required to approve, deny or stop.
 
-### 9. The device MCP server
+### 9. The main page
+
+The main session stands out visually: it is the app's **main page**, and the session list moves one
+level down.
+
+- **The main page is the main session's conversation**, voice-first: a big talk affordance (hold to
+  speak, the same action as the power-key hold), short answers in large type, and below them the
+  list of its running children with their status (running, waiting for the person, failed). A child
+  row opens that child's chat.
+- **The session list** (the person's own sessions and the main session's children) is a sub-page,
+  reached by navigation from the main page. On a wide window it may be a sidebar beside the main page
+  instead.
+- A child waiting for the person is marked on the main page as well as in the list, so the person
+  never has to open the list to see that something waits.
+
+The detailed layout (adaptive breakpoints, the talk control, what a child row shows) is a follow-up
+design, not part of this ADR.
+
+### 10. The device MCP server
 
 The device MCP server (W5) is an MCP server like Curlew: the main session's profile lists it in
 `mcpServers`. Reading tools (battery, network, volume) run freely; toggles that change state ask per
@@ -201,6 +233,11 @@ device's reading tools; starting, sending and stopping wait for the unlock.
 - Restart and crash recovery (ADR 0014) remember one running turn; children running at a restart are
   cancelled, and the main session learns that from their notices after the restart.
 - Five new control kinds and a token check are surface Lotsman must keep tested.
+- The main session can see what the person's own sessions are doing, but a private-profile session's
+  text never reaches a main session on a free or hosted model, and none of them can wake it.
+- Every wake by a notice is an agent start; on the phone that is memory and battery, accepted for an
+  immediate announcement.
+- The main page changes the app's navigation: the session list is no longer the first thing shown.
 
 ## Order of work
 
@@ -212,16 +249,13 @@ device's reading tools; starting, sending and stopping wait for the unlock.
    two launchers, so the cross-provider path is covered from the first test.
 3. **The main session.** Pin, role instruction, Preferences, the token, retirement and reopening, the
    reply-length check.
-4. **Voice and the blind loop.** Spoken notices and spoken permission requests from children; the
+4. **The main page.** The main session as the app's main page with its children's status, the
+   session list as a sub-page (sidebar on wide windows). Needs the follow-up layout design first.
+5. **Voice and the blind loop.** Spoken notices and spoken permission requests from children; the
    power-key hold opens the main session. Depends on ADR 0010 stage 3 and the phone TTS work.
-5. **Device MCP server** (W5) in the main session's profile, with the locked-phone narrowing.
+6. **Device MCP server** (W5) in the main session's profile, with the locked-phone narrowing.
 
-## Open questions
+## Follow-ups
 
-1. Whether a notice should wake a retired main session in conversation mode, so a finished child is
-   announced at once, at the cost of one agent start.
-2. Whether `roots` should be a list in settings or follow the folders the person has used before.
-3. Whether the role instruction moves into the agent's system prompt where a launcher offers one
-   (`_meta.claudeCode.options`), which would cost fewer tokens per turn but is provider-specific.
-4. One main session per device, or one per profile (work and private)?
-5. How many children the 6T actually holds: 2 is a guess until measured with two real agents.
+1. The detailed layout of the main page (point 9).
+2. Measuring how many children the 6T holds with two real agents; `maxChildren` changes only then.
