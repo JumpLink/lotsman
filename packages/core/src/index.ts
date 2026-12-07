@@ -576,6 +576,7 @@ export {
 export type { HostRecord, McpCall, ToolCallRecord } from '@lotsman/session';
 export {
   toTranscriptItems,
+  TranscriptProjection,
   type AgentItem,
   type DisclosureItem,
   type HostItem,
@@ -638,6 +639,7 @@ export {
   type FollowInput,
   type FollowUpdate,
 } from './scroll.ts';
+export { createThrottle, REDRAW_INTERVAL_MS, type Throttle, type ThrottleSchedule } from './throttle.ts';
 
 // ── What the window says when there is no agent, or a notice is owed ─────────────────────────────
 export {

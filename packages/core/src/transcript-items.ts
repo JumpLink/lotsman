@@ -217,57 +217,103 @@ interface Run {
  * the conversation rather than a message.
  */
 export function toTranscriptItems(entries: readonly TranscriptEntry[]): TranscriptItem[] {
-  const runs: Run[] = [];
-  const calls = new Map<string, ToolCallView>();
-  const rowOf = new Map<string, number>();
-  for (const entry of entries) {
-    // Folded before the blank test, so a line with nothing to read still contributes its state to
-    // the next one that has.
-    const call = entry.kind === 'tool' ? foldCall(calls, entry) : null;
-    // The raw chunk, not a trimmed one. An ACP chunk is a stream fragment and can split mid-word
-    // (measured: `RESUME-` then `OK`), so the spaces in it are part of the message — trimming here
-    // is exactly the bug decision 2 is about. The blank test below is on the trimmed value only to
-    // decide whether there is anything to show at all.
-    const chunk = entry.text ?? '';
-    if (chunk.trim() === '') continue;
-    const last = runs[runs.length - 1];
-    // A legacy `usage: reported` carried nothing; it is not shown, whatever an older store holds.
-    if (entry.kind === 'system' && chunk.trim() === `${USAGE_PREFIX}reported`) continue;
-    // A prompt is one whole message: two of them in a row (a queued one cut off by a restart, then the
-    // restart's own turn) are two bubbles, never `AußerdemLotsman restarted…`.
-    if (last && last.kind === entry.kind && MERGED_KINDS.has(entry.kind) && entry.prompt !== true) {
-      // A usage update is the agent's running total, so a newer one replaces the one before it
-      // instead of being appended to it.
-      const lastChunk = last.chunks[last.chunks.length - 1];
-      if (entry.kind === 'system' && chunk.startsWith(USAGE_PREFIX) && lastChunk?.startsWith(USAGE_PREFIX)) {
-        last.chunks[last.chunks.length - 1] = chunk;
-      } else last.chunks.push(chunk);
-      continue;
-    }
-    // **One call is one row.** `tool_call` and each `tool_call_update` are recorded as lines of
-    // their own; drawn one by one, the "pending" line of a finished call stays on screen beside its
-    // "completed" one, and a call whose update never came looks like a finished one. The row keeps
-    // the call's first position and shows its newest state.
-    const key =
-      call !== null && entry.toolCallId !== undefined
-        ? `${entry.sessionId ?? ''}\u0000${entry.toolCallId}`
-        : null;
-    const seen = key === null ? undefined : rowOf.get(key);
-    const first = seen === undefined ? undefined : runs[seen];
-    if (seen !== undefined && first) {
-      runs[seen] = { kind: 'tool', at: first.at, chunks: [chunk], entry, call };
-      continue;
-    }
-    if (key !== null) rowOf.set(key, runs.length);
-    runs.push({
-      kind: entry.kind,
-      at: entry.at,
-      chunks: [chunk],
-      entry,
-      call,
-    });
+  const projection = new TranscriptProjection();
+  projection.push(entries);
+  return [...projection.items];
+}
+
+/**
+ * `toTranscriptItems`, kept up to date one batch at a time.
+ *
+ * **Why it exists — measured.** A surface used to re-project the *whole* transcript for every streamed
+ * chunk, to learn whether the chunk extended the last bubble or added a row. On a long conversation
+ * (10,664 entries, 2,869 tool lines) that is 29 ms per chunk on Node on the phone, much of it the
+ * deep-frozen copy of every tool call's state, every time. This keeps the fold's state between batches,
+ * so a chunk costs what it adds, and it says which rows moved: a `tool_call_update` changes the row of
+ * its call, which is often *not* the last one.
+ *
+ * The result is the same as `toTranscriptItems` over all entries pushed so far; a test holds the two
+ * to that on every prefix.
+ */
+export class TranscriptProjection {
+  readonly #runs: Run[] = [];
+  readonly #calls = new Map<string, ToolCallView>();
+  readonly #rowOf = new Map<string, number>();
+  readonly #items: TranscriptItem[] = [];
+
+  /** The items so far. Owned by the projection: copy it to keep a snapshot. */
+  get items(): readonly TranscriptItem[] {
+    return this.#items;
   }
-  return runs.map(toItem);
+
+  /**
+   * Fold `entries` in. Returns the indices of the items that changed or were added, ascending; an index
+   * at or past the previous length is a new row.
+   */
+  push(entries: readonly TranscriptEntry[]): number[] {
+    const runs = this.#runs;
+    const dirty = new Set<number>();
+    for (const entry of entries) {
+      // Folded before the blank test, so a line with nothing to read still contributes its state to
+      // the next one that has.
+      const call = entry.kind === 'tool' ? foldCall(this.#calls, entry) : null;
+      // The raw chunk, not a trimmed one. An ACP chunk is a stream fragment and can split mid-word
+      // (measured: `RESUME-` then `OK`), so the spaces in it are part of the message — trimming here
+      // is exactly the bug decision 2 is about. The blank test below is on the trimmed value only to
+      // decide whether there is anything to show at all.
+      const chunk = entry.text ?? '';
+      if (chunk.trim() === '') continue;
+      const last = runs[runs.length - 1];
+      // A legacy `usage: reported` carried nothing; it is not shown, whatever an older store holds.
+      if (entry.kind === 'system' && chunk.trim() === `${USAGE_PREFIX}reported`) continue;
+      // A prompt is one whole message: two of them in a row (a queued one cut off by a restart, then the
+      // restart's own turn) are two bubbles, never `AußerdemLotsman restarted…`.
+      if (last && last.kind === entry.kind && MERGED_KINDS.has(entry.kind) && entry.prompt !== true) {
+        // A usage update is the agent's running total, so a newer one replaces the one before it
+        // instead of being appended to it.
+        const lastChunk = last.chunks[last.chunks.length - 1];
+        if (
+          entry.kind === 'system' &&
+          chunk.startsWith(USAGE_PREFIX) &&
+          lastChunk?.startsWith(USAGE_PREFIX)
+        ) {
+          last.chunks[last.chunks.length - 1] = chunk;
+        } else last.chunks.push(chunk);
+        dirty.add(runs.length - 1);
+        continue;
+      }
+      // **One call is one row.** `tool_call` and each `tool_call_update` are recorded as lines of
+      // their own; drawn one by one, the "pending" line of a finished call stays on screen beside its
+      // "completed" one, and a call whose update never came looks like a finished one. The row keeps
+      // the call's first position and shows its newest state.
+      const key =
+        call !== null && entry.toolCallId !== undefined
+          ? `${entry.sessionId ?? ''}\u0000${entry.toolCallId}`
+          : null;
+      const seen = key === null ? undefined : this.#rowOf.get(key);
+      const first = seen === undefined ? undefined : runs[seen];
+      if (seen !== undefined && first) {
+        runs[seen] = { kind: 'tool', at: first.at, chunks: [chunk], entry, call };
+        dirty.add(seen);
+        continue;
+      }
+      if (key !== null) this.#rowOf.set(key, runs.length);
+      dirty.add(runs.length);
+      runs.push({
+        kind: entry.kind,
+        at: entry.at,
+        chunks: [chunk],
+        entry,
+        call,
+      });
+    }
+    const changed = [...dirty].sort((a, b) => a - b);
+    for (const index of changed) {
+      const run = runs[index];
+      if (run) this.#items[index] = toItem(run);
+    }
+    return changed;
+  }
 }
 
 /**

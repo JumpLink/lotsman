@@ -55,6 +55,7 @@ import settingsView from './unit/core/settings-view.test.ts';
 import scroll from './unit/core/scroll.test.ts';
 import sessionGroups from './unit/core/session-groups.test.ts';
 import transcriptItems from './unit/core/transcript-items.test.ts';
+import transcriptProjection from './unit/core/transcript-projection.test.ts';
 import turn from './unit/core/turn.test.ts';
 import permissionMode from './unit/core/permission-mode.test.ts';
 import permission from './unit/core/permission.test.ts';
@@ -166,6 +167,7 @@ run({
   scroll,
   sessionGroups,
   transcriptItems,
+  transcriptProjection,
   turn,
   permission,
   permissionMode,
