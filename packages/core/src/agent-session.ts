@@ -137,6 +137,7 @@ import {
   type SessionUsage,
   type UsageView,
 } from './usage-state.ts';
+import { contextLimitOf, withContextLimit } from './context-limit.ts';
 import {
   agentExitedEntry,
   agentStatus,
@@ -357,6 +358,17 @@ export interface AgentSessionOptions {
    * is also how a pinned dev agent (`LOTSMAN_APP_AGENT`) wins over a fixture record naming another agent.
    */
   readonly resolveAgent?: (id: string, source: AgentSource | undefined) => Promise<RecordedResolution>;
+  /**
+   * The context limit the person set for an agent (ADR 0020), `null` for the agent's default. Asked each
+   * time a process starts, so a change reaches the next start; a running process keeps the limit it was
+   * started with, and `restartAgent` is how a host applies a change to it at once.
+   */
+  readonly contextLimit?: (agentId: string) => number | null;
+  /**
+   * The environment lotsman runs in, which the agent inherits: a context limit exported in the shell is
+   * in effect too, so the indicator measures against it. Absent: none.
+   */
+  readonly inheritedEnv?: Readonly<Record<string, string | undefined>>;
   /** ISO clock, injected so a test can pin the transcript's timestamps. */
   readonly now?: () => string;
   /**
@@ -417,6 +429,8 @@ export class AgentSession {
   readonly #create: (record: SessionRecord) => void;
   readonly #source: AgentSource;
   readonly #resolveAgent: AgentSessionOptions['resolveAgent'];
+  readonly #contextLimit: AgentSessionOptions['contextLimit'];
+  readonly #inheritedEnv: Readonly<Record<string, string | undefined>>;
   readonly #now: () => string;
   readonly #open: (options: OpenAgentOptions) => Promise<AgentHandle>;
   readonly #closeGraceMs: number;
@@ -623,6 +637,8 @@ export class AgentSession {
     this.#create = options.create ?? (() => {});
     this.#source = options.source ?? 'host';
     this.#resolveAgent = options.resolveAgent;
+    this.#contextLimit = options.contextLimit;
+    this.#inheritedEnv = options.inheritedEnv ?? {};
     this.#now = options.now ?? (() => new Date().toISOString());
     this.#open = options.open ?? ((openOptions) => openAgent(openOptions));
     this.#closeGraceMs = options.closeGraceMs ?? CLOSE_GRACE_MS;
@@ -681,7 +697,12 @@ export class AgentSession {
       this.#usage !== null && this.#usage.sessionId === this.#session?.id
         ? this.#usage.usage
         : NO_SESSION_USAGE;
-    return usageView({ ...own, ...this.#limitMemory.recall(this.#limitAgent()) }, new Date(this.#now()));
+    return usageView(
+      { ...own, ...this.#limitMemory.recall(this.#limitAgent()) },
+      new Date(this.#now()),
+      // The limit of the process that runs, not the setting: a change it has not seen is not in effect.
+      contextLimitOf(this.#handleCommand, this.#inheritedEnv),
+    );
   }
 
   /** Whose limits the chat on screen shows: the agent its conversation runs on. */
@@ -1622,7 +1643,8 @@ export class AgentSession {
    * what the composer puts under the entry, so the person reads what to do instead of watching a
    * spinner that will never resolve.
    */
-  async #connect(command: AgentCommand): Promise<AgentClientHandle> {
+  async #connect(launcher: AgentCommand): Promise<AgentClientHandle> {
+    const command = this.#withContextLimit(launcher);
     // A session recorded on the other copy of the agent (host vs bundled) keeps its history in that
     // copy's database, so the live process is replaced rather than prompted about a session it never held.
     if (this.#handle && this.#handleCommand && !sameCommand(this.#handleCommand, command)) {
@@ -1684,6 +1706,18 @@ export class AgentSession {
    * and the provider settings, say) would otherwise both return while the first close is still ending,
    * and the next prompt would spawn a process beside the old one; `#connect` waits on `#retiring`.
    */
+  /**
+   * The launcher with the person's context limit in its environment (ADR 0020). **A running process keeps
+   * the limit it started with**: a launcher that differs from the live one only in that limit is the live
+   * one, so a changed setting never restarts a conversation behind the person's back — and never makes
+   * `#connect` forget the agent's rate limits as if its login had changed.
+   */
+  #withContextLimit(launcher: AgentCommand): AgentCommand {
+    const live = this.#handleCommand;
+    if (live && sameCommand(withContextLimit(live, null), withContextLimit(launcher, null))) return live;
+    return withContextLimit(launcher, this.#contextLimit?.(launcher.id) ?? null);
+  }
+
   #retireAfterPrevious(): Promise<void> {
     const previous = this.#retiring;
     const retiring = previous ? previous.then(() => this.#retire()) : this.#retire();

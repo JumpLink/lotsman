@@ -167,10 +167,11 @@ export function foldUsage(state: SessionUsage, update: Loose): SessionUsage {
   let next = state;
   const used = count(update['used']);
   const size = count(update['size']);
-  // claude-agent-acp reports `size` as 1M (`DEFAULT_CONTEXT_WINDOW`, Claude Code's own guess for an
-  // unknown model) until a result names the model's real window, so the first turn of a session on a
-  // 200k model can say far more is free than is. Lotsman shows what the agent says; the next result
-  // corrects it.
+  // claude-agent-acp starts from a 1M placeholder (`DEFAULT_CONTEXT_WINDOW`) and asks Claude Code for
+  // the real window (`getContextUsage().rawMaxTokens`) right after `session/new`; that answer usually
+  // arrives about half a second later, before the first result, so the placeholder is rarely drawn.
+  // Lotsman shows what the agent says either way. The agent never reports its auto-compact point: that
+  // is lotsman's own setting (`context-limit.ts`), handed to `usageView` as `compactAt`.
   // A window of 0 would make every share a division by zero; it says nothing a person could read.
   if (used !== null && size !== null && size > 0) {
     if (next.context?.used !== used || next.context.size !== size)
@@ -244,8 +245,11 @@ export class LimitMemory {
 export type UsageSeverity = 'normal' | 'warning' | 'error';
 
 export interface UsageRow {
-  /** What the row measures; a context bar shows what is free, a limit bar what is used. */
-  readonly kind: 'context' | 'limit' | 'extra' | 'cost';
+  /**
+   * What the row measures; a context bar shows what is free, a limit bar what is used. `window` is the
+   * model's whole context window, listed on its own only when a context limit ends the room earlier.
+   */
+  readonly kind: 'context' | 'window' | 'limit' | 'extra' | 'cost';
   readonly label: string;
   readonly value: string;
   /** A second line: when a limit resets, why extra usage is off. */
@@ -262,8 +266,12 @@ export interface UsageView {
   readonly severity: UsageSeverity;
   /** The share of the context window still free, 0–1, for the level bar; `null` when unreported. */
   readonly contextFree: number | null;
-  /** "62 % free". */
+  /** "62 % free", or "62 % free until auto-compact" under a context limit. */
   readonly context: string | null;
+  /** The context window the agent last reported, in tokens; `null` when unreported. */
+  readonly contextSize: number | null;
+  /** The context limit the shares are measured against, when one is in effect and below the window. */
+  readonly compactAt: number | null;
   readonly contextSeverity: UsageSeverity;
   /** The most relevant limit, "5 h: 40 %, resets 07:00". */
   readonly limit: string | null;
@@ -410,12 +418,24 @@ function overageReason(reason: string): string {
 }
 
 /**
+ * The tokens the free share is measured against: the context limit when it ends the room before the
+ * window does, else the window. A limit at or above the window changes nothing, so it is not drawn.
+ */
+export function effectiveContextSize(size: number, compactAt: number | null): number {
+  return compactAt !== null && compactAt > 0 && compactAt < size ? compactAt : size;
+}
+
+/**
  * What the indicator draws. Every sentence is decided here, so the widget only places it.
  *
  * The headline limit is the worst one, then the fullest one: the limit a person is about to hit is
  * the one worth the room on a 360 px line.
+ *
+ * `compactAt` is the context limit the chat's process runs with (`contextLimitOf`), `null` for the
+ * agent's default. Below the window it is where the room ends: the agent compacts there, so "free" is
+ * measured to it, and the popover lists the window as a second row.
  */
-export function usageView(state: UsageState, now: Date): UsageView {
+export function usageView(state: UsageState, now: Date, compactAt: number | null = null): UsageView {
   const rows: UsageRow[] = [];
   // A refusal whose window has reset is over: the next request would go through.
   const status =
@@ -423,22 +443,40 @@ export function usageView(state: UsageState, now: Date): UsageView {
   let contextFree: number | null = null;
   let context: string | null = null;
   let contextSeverity: UsageSeverity = 'normal';
+  let contextSize: number | null = null;
+  let limitedAt: number | null = null;
   if (state.context !== null) {
     const { used, size } = state.context;
-    const free = Math.max(0, size - used);
-    contextFree = Math.min(1, free / size);
+    contextSize = size;
+    const room = effectiveContextSize(size, compactAt);
+    limitedAt = room < size ? room : null;
+    const free = Math.max(0, room - used);
+    contextFree = Math.min(1, free / room);
     // Rounded down: overstating the room left is the one error that costs the person something.
     const freePercent = Math.floor(contextFree * 100);
-    context = fmt(_('{percent} % free'), { percent: freePercent });
+    context =
+      limitedAt === null
+        ? fmt(_('{percent} % free'), { percent: freePercent })
+        : fmt(_('{percent} % free until auto-compact'), { percent: freePercent });
     contextSeverity = contextFree < CONTEXT_FREE_WARNING ? 'warning' : 'normal';
     rows.push({
       kind: 'context',
-      label: _('Context'),
-      value: fmt(_('{free} of {size} free'), { free: shortTokens(free), size: shortTokens(size) }),
+      label: limitedAt === null ? _('Context') : _('Until auto-compact'),
+      value: fmt(_('{free} of {size} free'), { free: shortTokens(free), size: shortTokens(room) }),
       detail: fmt(_('{used} tokens in use'), { used: shortTokens(used) }),
       severity: contextSeverity,
       level: contextFree,
     });
+    if (limitedAt !== null) {
+      rows.push({
+        kind: 'window',
+        label: _('Context window'),
+        value: fmt(_('{size} tokens'), { size: shortTokens(size) }),
+        detail: fmt(_('Auto-compact at {limit}, set in Preferences'), { limit: shortTokens(limitedAt) }),
+        severity: 'normal',
+        level: null,
+      });
+    }
   }
 
   const limits = state.limits.filter((limit) => current(limit, now));
@@ -544,6 +582,8 @@ export function usageView(state: UsageState, now: Date): UsageView {
     severity: worst(contextSeverity, limitPart),
     contextFree,
     context,
+    contextSize,
+    compactAt: limitedAt,
     contextSeverity,
     limit,
     limitSeverity: limitPart,
@@ -560,6 +600,8 @@ export const NO_USAGE_VIEW: UsageView = {
   severity: 'normal',
   contextFree: null,
   context: null,
+  contextSize: null,
+  compactAt: null,
   contextSeverity: 'normal',
   limit: null,
   limitSeverity: 'normal',

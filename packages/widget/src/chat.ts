@@ -111,6 +111,7 @@ import {
   type Recorder,
   type Transcriber,
   type RecordedResolution,
+  type UsageView,
   type SpeechEngine,
   type VoiceSetup,
 } from '@lotsman/core';
@@ -194,6 +195,13 @@ export interface LotsmanChatOptions {
    * host pins one agent for everything, so a fixture record naming another is still answered by it.
    */
   readonly resolveAgent?: (id: string, source: AgentSource | undefined) => Promise<RecordedResolution>;
+  /**
+   * The context limit the person set for an agent (ADR 0020), asked whenever an agent process starts;
+   * `null` is the agent's default. Absent: always the default.
+   */
+  readonly contextLimit?: (agentId: string) => number | null;
+  /** The environment the agent inherits, so a limit exported in the shell is drawn too. */
+  readonly inheritedEnv?: Readonly<Record<string, string | undefined>>;
   /**
    * The host's own MCP servers, forwarded to `session/new` unchanged.
    *
@@ -610,6 +618,8 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.createSession ? { create: options.createSession } : {}),
       ...(options.agentSource ? { source: options.agentSource } : {}),
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
+      ...(options.contextLimit ? { contextLimit: options.contextLimit } : {}),
+      ...(options.inheritedEnv ? { inheritedEnv: options.inheritedEnv } : {}),
       // Forwarded as the host gave them. `@lotsman/core` passes them to `session/new` and never reads
       // past `type`, so a host wires its own servers in without a line of widget-specific code.
       ...(options.mcpServers || options.profile
@@ -1331,6 +1341,19 @@ export class LotsmanChat extends Adw.Bin {
           throw new Error('a turn is still running — it uses the change from the next start');
       },
     }).page;
+  }
+
+  /**
+   * Restart this chat's agent between turns, so it starts again with what changed (a context limit,
+   * ADR 0020). `false` while a turn runs: it is left alone and picks the change up on its next start.
+   */
+  restartAgent(): Promise<boolean> {
+    return this.#agent.restartAgent();
+  }
+
+  /** What the usage indicator shows now; a host reads the reported window off it (`contextSize`). */
+  get usage(): UsageView {
+    return this.#agent.usage;
   }
 
   /** The same page in a dialog of its own, for a host without a preferences dialog to put it in. */

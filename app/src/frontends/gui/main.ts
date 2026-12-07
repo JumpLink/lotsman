@@ -27,7 +27,13 @@ import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import { runAdwaitaApp } from '@gjsify/adwaita-app';
 
-import { LOCAL_PRINCIPAL, createSessionStore, forPrincipal, type AgentSource } from '@lotsman/session';
+import {
+  LOCAL_PRINCIPAL,
+  createSessionStore,
+  forPrincipal,
+  withUserTitle,
+  type AgentSource,
+} from '@lotsman/session';
 
 import {
   BUNDLED_AGENTS,
@@ -58,7 +64,9 @@ import {
   desktopMode,
   readSettings,
   saveSettings,
+  contextLimitSetting,
   withAgent,
+  withContextLimitSetting,
   withDesktopMode,
   withLastCwd,
   withPermissionMode,
@@ -405,10 +413,21 @@ const status = await runAdwaitaApp({
             paths.settingsFile,
             withMessenger(readSettings(paths.settingsFile).settings, active, messenger),
           ),
+        loadContextLimit: (agentId) =>
+          contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
+        saveContextLimit: (agentId, tokens) =>
+          saveSettings(
+            paths.settingsFile,
+            withContextLimitSetting(readSettings(paths.settingsFile).settings, agentId, tokens),
+          ),
       },
+      // Read whenever an agent process starts, so a saved change reaches the next start (ADR 0020).
+      contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
       createSession: (record) => {
         createSessionStore(paths.sessionsFile).create(record);
       },
+      renameSession: (id, title) =>
+        createSessionStore(paths.sessionsFile).update(id, (record) => withUserTitle(record, title)),
       loadSessions: () => forPrincipal(createSessionStore(paths.sessionsFile).all(), LOCAL_PRINCIPAL),
       // **One store for the window's lifetime, not one per call.** The window reads the file once at
       // startup and appends a batch per streamed chunk; a fresh store per append would re-read and

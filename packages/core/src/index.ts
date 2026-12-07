@@ -590,6 +590,7 @@ export { describeUsage, formatCost, formatUsageNumber, USAGE_PREFIX } from './us
 export {
   CLAUDE_RATE_LIMIT_KEY,
   CONTEXT_FREE_WARNING,
+  effectiveContextSize,
   foldUsage,
   LIMIT_WARNING_UTILIZATION,
   LimitMemory,
@@ -612,6 +613,19 @@ export {
   type UsageState,
   type UsageView,
 } from './usage-state.ts';
+export {
+  CLAUDE_AUTO_COMPACT_ENV,
+  CONTEXT_LIMIT_PRESETS,
+  contextLimitChoices,
+  contextLimitOf,
+  contextLimitProblem,
+  contextLimitSupported,
+  MIN_CONTEXT_LIMIT,
+  parseContextLimit,
+  parseTokenCount,
+  withContextLimit,
+  type ContextLimitChoice,
+} from './context-limit.ts';
 export { escapeMarkup, markdownToPango } from './markdown.ts';
 export {
   followLanded,
