@@ -71,6 +71,16 @@ export class SessionList {
   #marked: Gtk.ListBoxRow | null = null;
   /** Each row's running / waiting slot, in row order. Rebuilt with the rows. */
   #slots: Gtk.Stack[] = [];
+  /**
+   * The rows themselves, so a rebuild can remove exactly these and nothing else.
+   *
+   * **Not `#list.remove_all()`.** The row menu's one `Gtk.PopoverMenu` is parented to `#list`
+   * itself (`#installRowMenu`), so it is a widget-tree child of the list without being a row —
+   * `remove_all()` walks every child, including it, and GTK has no graceful way to tell it "not a
+   * row": measured, it logs "Tried to remove non-child" and never advances past it, spinning the
+   * main thread. Removing only the rows this file actually appended leaves the popover alone.
+   */
+  #rows: Gtk.ListBoxRow[] = [];
   /** Which conversations run or wait, by id; kept across a rebuild of the rows. */
   #activity: ReadonlyMap<string, RowActivity> = new Map();
 
@@ -192,18 +202,20 @@ export class SessionList {
   setSessions(records: readonly SessionRecord[], now: Date = new Date()): void {
     this.#now = now;
     // **Rows first, then `#records`** — and that order is load-bearing.
-    // GTK calls the header func for rows it is removing as well: measured, `remove_all` over a
-    // three-row list calls it three times, each time for the row left at index 0. The func reads
+    // GTK calls the header func for rows it is removing as well: measured, removing a three-row
+    // list this way calls it three times, each time for the row left at index 0. The func reads
     // `#records[row.get_index()]`, so with the new array already in place it would read record *n*
     // of the new list for row *n* of the old one — a wrong group header on a row already on its way
     // out. Emptying the list first means every one of those calls sees the array the rows were built
     // from.
-    this.#list.remove_all();
+    for (const row of this.#rows) this.#list.remove(row);
+    this.#rows = [];
     this.#marked = null;
     this.#records = groupByDate(records, now).flatMap((group) => [...group.records]);
     this.#slots = [];
     for (const record of this.#records) {
       const { row, slot } = buildRow(record, now);
+      this.#rows.push(row);
       this.#slots.push(slot);
       this.#list.append(row);
     }
