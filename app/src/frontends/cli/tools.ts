@@ -35,8 +35,7 @@ export const TOOL_SESSION_READ = 'lotsman_session_read';
 export const TOOL_SESSIONS_LIST = 'lotsman_sessions_list';
 export const TOOL_SESSION_STOP = 'lotsman_session_stop';
 
-/** The environment variable that carries the main session's token to its `lotsman mcp` (ADR 0021 point 5). */
-export const MAIN_TOKEN_ENV = 'LOTSMAN_MAIN_TOKEN';
+export { MAIN_TOKEN_ENV } from '../../core/control-inbox.ts';
 
 /** The tools. Two read; `lotsman_run` only proposes — nothing here runs a task, sends a message or changes a file. */
 export function lotsmanTools(

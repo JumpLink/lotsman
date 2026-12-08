@@ -227,6 +227,11 @@ export interface LotsmanChatOptions {
    */
   readonly mcpServers?: readonly McpServer[];
   /**
+   * The host's own instruction in front of every turn, read at send time and never recorded as the
+   * person's words: a role (ADR 0021's main session). The voice instruction of a conversation follows it.
+   */
+  readonly turnContext?: () => string | null;
+  /**
    * A resolved profile (`resolveProfile`). Its `mcpServers` seed the conversation's toggles; an explicit
    * `mcpServers` wins, so a host that passes only that keeps working unchanged.
    */
@@ -626,7 +631,11 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.commandMemory ? { commandMemory: options.commandMemory } : {}),
       ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
       // A conversation asks the agent for spoken-style answers; read at send time, never stored.
-      turnContext: () => (this.#handsFree?.active ? VOICE_TURN_CONTEXT : null),
+      turnContext: () => {
+        const voice = this.#handsFree?.active ? VOICE_TURN_CONTEXT : null;
+        const host = options.turnContext?.() ?? null;
+        return host && voice ? `${host}\n\n${voice}` : (host ?? voice);
+      },
       inlinePermissions: true,
       ...(options.appendTurns ? { append: options.appendTurns } : {}),
       ...(options.createSession ? { create: options.createSession } : {}),
@@ -1962,6 +1971,11 @@ export class LotsmanChat extends Adw.Bin {
 
   get agentRunning(): boolean {
     return this.#agent.agentRunning;
+  }
+
+  /** The agent's options as it last reported them, raw; `null` before it said. */
+  get configOptions(): AgentSession['configOptions'] {
+    return this.#agent.configOptions;
   }
 
   get snapshot(): AgentSnapshot {

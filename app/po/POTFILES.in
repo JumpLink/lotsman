@@ -7,6 +7,7 @@ app/src/core/config-files.ts
 app/src/core/control-inbox.ts
 app/src/core/desktop-channel.ts
 app/src/core/legacy-migration.ts
+app/src/core/main-session.ts
 app/src/core/main.ts
 app/src/core/messenger-state.ts
 app/src/core/migrate.ts

@@ -58,6 +58,9 @@ export interface ControlRequest {
   readonly proof?: string;
 }
 
+/** The environment variable that carries the main session's token to its `lotsman mcp` (ADR 0021 point 5). */
+export const MAIN_TOKEN_ENV = 'LOTSMAN_MAIN_TOKEN';
+
 /**
  * The proof a request carries that its filer holds `token`: a SHA-256 over the token and the request id.
  * The token itself never reaches a file (ADR 0021 point 5); the proof is good for this one request only.
