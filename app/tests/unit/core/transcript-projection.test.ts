@@ -94,6 +94,14 @@ export default async () => {
       expect(first?.kind === 'tool' ? first.call?.status : null).toBe('completed');
     });
 
+    await it('an answer after a usage line in a later batch is a new row', async () => {
+      const projection = new TranscriptProjection();
+      projection.push([line('agent', 'First.')]);
+      projection.push([line('system', 'usage: reported')]);
+      expect(projection.push([line('agent', 'Second.')])).toStrictEqual([1]);
+      expect(projection.items.length).toBe(2);
+    });
+
     await it('a blank, usage or title line changes nothing', async () => {
       const projection = new TranscriptProjection();
       projection.push([line('agent', 'a')]);
