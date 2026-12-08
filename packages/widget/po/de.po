@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-08 08:31+0100\n"
+"POT-Creation-Date: 2026-12-08 11:42+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1107,31 +1107,31 @@ msgstr "Schließen"
 msgid "Dismiss warning"
 msgstr "Warnung schließen"
 
-#: packages/widget/src/chat.ts:1006
+#: packages/widget/src/chat.ts:1007
 msgid "Proposed by the main session. Nothing runs until you send it."
 msgstr "Von der Hauptsitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1040
+#: packages/widget/src/chat.ts:1041
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1449
+#: packages/widget/src/chat.ts:1450
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1647
+#: packages/widget/src/chat.ts:1656
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:1736
+#: packages/widget/src/chat.ts:1745
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
 "Stimme."
 
-#: packages/widget/src/chat.ts:1794
+#: packages/widget/src/chat.ts:1803
 msgid "Tap to start a conversation."
 msgstr "Tippen, um ein Gespräch zu beginnen."
 
@@ -1594,11 +1594,15 @@ msgstr "Ausstehend"
 msgid "Running"
 msgstr "Läuft"
 
-#: packages/widget/src/transcript-view.ts:749
+#: packages/widget/src/transcript-view.ts:299
+msgid "Show earlier messages"
+msgstr "Frühere Nachrichten anzeigen"
+
+#: packages/widget/src/transcript-view.ts:874
 msgid "Waiting for approval"
 msgstr "Wartet auf Freigabe"
 
-#: packages/widget/src/transcript-view.ts:943
+#: packages/widget/src/transcript-view.ts:1068
 msgid "Tool call"
 msgstr "Werkzeugaufruf"
 

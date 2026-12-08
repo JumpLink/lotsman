@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-08 08:31+0100\n"
+"POT-Creation-Date: 2026-12-08 11:42+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1019,29 +1019,29 @@ msgstr ""
 msgid "Dismiss warning"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1006
+#: packages/widget/src/chat.ts:1007
 msgid "Proposed by the main session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1040
+#: packages/widget/src/chat.ts:1041
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1449
+#: packages/widget/src/chat.ts:1450
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1647
+#: packages/widget/src/chat.ts:1656
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1736
+#: packages/widget/src/chat.ts:1745
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1794
+#: packages/widget/src/chat.ts:1803
 msgid "Tap to start a conversation."
 msgstr ""
 
@@ -1489,11 +1489,15 @@ msgstr ""
 msgid "Running"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:749
+#: packages/widget/src/transcript-view.ts:299
+msgid "Show earlier messages"
+msgstr ""
+
+#: packages/widget/src/transcript-view.ts:874
 msgid "Waiting for approval"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:943
+#: packages/widget/src/transcript-view.ts:1068
 msgid "Tool call"
 msgstr ""
 

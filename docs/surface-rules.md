@@ -157,6 +157,12 @@ entire point of the `packages/acp` ↔ `app` split.
   (`taskIcon`), and the working bar is a full, still bar with the turn's clock (`workingElapsed`),
   which changes once a second. A turn runs most of the time the app is in use, so it may cost no more
   than a still window plus one frame a second; the probe fails above 2 frames a second.
+- Every built row costs every changed frame, on screen or not, so the transcript builds a window: the
+  newest 150 items on open, 50 older ones per step when the reader rests near the top or presses "Show
+  earlier messages", and a following view drops its oldest rows again once it holds 200
+  (`core/transcript-window.ts`). Nothing is filtered: every item is reachable by scrolling. At 5,000
+  entries this took a streamed chunk's frame from 63 to 9 ms and the open from 0.9 s + a 4 s first
+  frame to 0.1 s + 0.3 s (`app/tests/probes/long-transcript.ts`).
 
 ## Ending a conversation by silence
 
