@@ -664,6 +664,16 @@ export {
   type FollowInput,
   type FollowUpdate,
 } from './scroll.ts';
+export {
+  anchoredValue,
+  earlierWindowStart,
+  openWindowStart,
+  trimmedWindowStart,
+  wantsEarlier,
+  TRANSCRIPT_PAGE_SIZE,
+  TRANSCRIPT_TRIM_SLACK,
+  TRANSCRIPT_WINDOW_SIZE,
+} from './transcript-window.ts';
 export { createThrottle, REDRAW_INTERVAL_MS, type Throttle, type ThrottleSchedule } from './throttle.ts';
 
 // ── What the window says when there is no agent, or a notice is owed ─────────────────────────────
