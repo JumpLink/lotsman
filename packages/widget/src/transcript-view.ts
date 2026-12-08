@@ -155,11 +155,12 @@ export class TranscriptView {
   readonly #textGuard: TextGuard | undefined;
 
   /**
-   * The scroller for a helper that keeps its end anchored (the keyboard inset), when it is a
-   * `Gtk.ScrolledWindow`. A host's phone-style scroll view is not one, and then there is none.
+   * The scroller, for a helper that keeps its end anchored (the keyboard inset): a
+   * `Gtk.ScrolledWindow`, or the host's phone-style scroll view. Whether the helper can take the
+   * latter is `keyboard-inset.ts`'s question, not this view's.
    */
-  get scroller(): Gtk.ScrolledWindow | null {
-    return this.#scroller instanceof Gtk.ScrolledWindow ? this.#scroller : null;
+  get scroller(): TranscriptScroller {
+    return this.#scroller;
   }
   readonly #column: Gtk.Box;
   /**
