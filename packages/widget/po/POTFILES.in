@@ -135,6 +135,9 @@ packages/widget/src/i18n.ts
 packages/widget/src/index.ts
 packages/widget/src/keyboard-inset.ts
 packages/widget/src/login-dialog.ts
+packages/widget/src/media-preview.ts
+packages/widget/src/media-refs.ts
+packages/widget/src/media-zoom.ts
 packages/widget/src/message-bar.ts
 packages/widget/src/new-chat-card.ts
 packages/widget/src/onboarding-page.ts
@@ -142,6 +145,7 @@ packages/widget/src/permission-body.blp
 packages/widget/src/permission-card.ts
 packages/widget/src/permission-dialog.ts
 packages/widget/src/provider-settings.ts
+packages/widget/src/scroll-area.ts
 packages/widget/src/task-strip.ts
 packages/widget/src/tool-line.ts
 packages/widget/src/transcript-view.ts
