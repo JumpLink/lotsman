@@ -106,6 +106,7 @@ import speechHook from './unit/gui/speech-hook.test.ts';
 import speechEngine from './unit/gui/speech-engine.test.ts';
 import toolLine from './unit/gui/tool-line.test.ts';
 import priel from './unit/gui/priel.test.ts';
+import rowActions from './unit/gui/row-actions.test.ts';
 import chatPool from './unit/gui/chat-pool.test.ts';
 import keyboardInset from './unit/gui/keyboard-inset.test.ts';
 
@@ -226,6 +227,7 @@ run({
   speechEngine,
   toolLine,
   priel,
+  rowActions,
   chatPool,
   keyboardInset,
   speakable,

@@ -1,0 +1,63 @@
+/**
+ * Which actions a session row offers, and which of them a swipe reaches.
+ *
+ * One answer for the row's menu and its swipe sides, so the two cannot disagree: a swipe that opened
+ * on a row whose menu does not offer the same action would be an action with no other way to it.
+ * Pure, so both runtimes test it without a display.
+ */
+
+/** The `row.*` actions `SessionList` installs, by their action names. */
+export type RowAction = 'rename' | 'hand-over' | 'subscribe';
+
+/** The main session's interest in a row (ADR 0021); `null` when it has none. */
+export type RowInterest = 'main' | 'held' | 'subscribed' | null;
+
+/** Which handlers the host gave the list. An action without one is never offered. */
+export interface RowHandlers {
+  readonly rename: boolean;
+  readonly handOver: boolean;
+  readonly subscribe: boolean;
+}
+
+/**
+ * The row's actions, in menu order.
+ *
+ * Hand over and subscribe are offered only while a main session is pinned, never on its own row,
+ * and not on a row it already holds: a held session tells it everything a subscription would. A
+ * row it already subscribed to keeps hand over, which is the stronger of the two.
+ */
+export function rowActionsOf(handlers: RowHandlers, mainPinned: boolean, interest: RowInterest): RowAction[] {
+  const actions: RowAction[] = [];
+  if (handlers.rename) actions.push('rename');
+  const effective = mainPinned ? interest : 'main';
+  if (effective !== 'main' && effective !== 'held') {
+    if (handlers.handOver) actions.push('hand-over');
+    if (handlers.subscribe && effective !== 'subscribed') actions.push('subscribe');
+  }
+  return actions;
+}
+
+/** A swipe side per action, or none. Priel's swipe bin holds one action per side. */
+export interface SwipeSides {
+  /** Revealed by moving the row towards the end (rightwards in a left-to-right locale). */
+  readonly start: RowAction | null;
+  /** Revealed by moving the row towards the start. */
+  readonly end: RowAction | null;
+}
+
+/**
+ * Rename at the end, hand over (or else subscribe) at the start.
+ *
+ * **Rename at the end** because it applies to every row, and Priel gives up the start side on a page
+ * that can be navigated back from, where a swipe from the start edge goes back (swipe-bin.md: "Put
+ * the action people need on every page at the end"). The main-session actions take the start side,
+ * one of them: hand over when it applies, since it includes what a subscription would tell; the
+ * other stays in the menu.
+ */
+export function swipeSidesOf(actions: readonly RowAction[]): SwipeSides {
+  const has = (action: RowAction): boolean => actions.includes(action);
+  return {
+    start: has('hand-over') ? 'hand-over' : has('subscribe') ? 'subscribe' : null,
+    end: has('rename') ? 'rename' : null,
+  };
+}

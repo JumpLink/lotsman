@@ -1,0 +1,64 @@
+/**
+ * `frontends/gui/row-actions.ts` — which actions a session row offers, and which swipe side holds
+ * which. Pure, so it runs on both runtimes without a display.
+ */
+import { describe, expect, it } from '@gjsify/unit';
+
+import { rowActionsOf, swipeSidesOf } from '../../../src/frontends/gui/row-actions.ts';
+
+const all = { rename: true, handOver: true, subscribe: true };
+
+export default async function run(): Promise<void> {
+  await describe('row actions', async () => {
+    await it('offers only rename while no main session is pinned', async () => {
+      expect(rowActionsOf(all, false, null).join()).toBe('rename');
+      expect(rowActionsOf(all, false, 'subscribed').join()).toBe('rename');
+    });
+
+    await it('offers hand over and subscribe on a row the main session has no interest in', async () => {
+      expect(rowActionsOf(all, true, null).join()).toBe('rename,hand-over,subscribe');
+    });
+
+    await it('offers neither on the main row or a held one', async () => {
+      expect(rowActionsOf(all, true, 'main').join()).toBe('rename');
+      expect(rowActionsOf(all, true, 'held').join()).toBe('rename');
+    });
+
+    await it('keeps hand over but not subscribe on a subscribed row', async () => {
+      expect(rowActionsOf(all, true, 'subscribed').join()).toBe('rename,hand-over');
+    });
+
+    await it('never offers an action without a handler', async () => {
+      const none = { rename: false, handOver: false, subscribe: false };
+      expect(rowActionsOf(none, true, null).length).toBe(0);
+      expect(rowActionsOf({ rename: false, handOver: false, subscribe: true }, true, null).join()).toBe(
+        'subscribe',
+      );
+    });
+  });
+
+  await describe('swipe sides', async () => {
+    await it('puts rename at the end and hand over at the start', async () => {
+      const sides = swipeSidesOf(['rename', 'hand-over', 'subscribe']);
+      expect(sides.end).toBe('rename');
+      expect(sides.start).toBe('hand-over');
+    });
+
+    await it('falls back to subscribe at the start without hand over', async () => {
+      expect(swipeSidesOf(['subscribe']).start).toBe('subscribe');
+      expect(swipeSidesOf(['subscribe']).end).toBe(null);
+    });
+
+    await it('leaves the start side shut on a row with rename only', async () => {
+      const sides = swipeSidesOf(['rename']);
+      expect(sides.start).toBe(null);
+      expect(sides.end).toBe('rename');
+    });
+
+    await it('opens no side for a row without actions', async () => {
+      const sides = swipeSidesOf([]);
+      expect(sides.start).toBe(null);
+      expect(sides.end).toBe(null);
+    });
+  });
+}
