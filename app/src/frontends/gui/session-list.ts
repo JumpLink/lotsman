@@ -36,6 +36,9 @@ import type { RowActivity } from './chat-pool.ts';
 import { CSS } from './css.ts';
 import type { PrielKit, PrielRefreshView } from './priel.ts';
 
+/** Wraps a row's content so the row has a menu: Priel's context bin. */
+type RowMenuWrap = (content: Gtk.Widget, menu: Gio.MenuModel) => Gtk.Widget;
+
 export interface SessionListOptions {
   /** A row was activated — by click, tap or Enter. Fires again for the row that is already open. */
   readonly onOpen: (record: SessionRecord) => void;
@@ -75,6 +78,8 @@ export class SessionList {
   /** The row carrying the mark, so `select` can take the old one off. Not a lookup by id. */
   #marked: Gtk.ListBoxRow | null = null;
   #refresh: PrielRefreshView | null = null;
+  /** Set when each row carries its own menu (Priel); `null` when the list-wide popover serves them. */
+  readonly #rowMenuWrap: RowMenuWrap | null;
   /** Each row's running / waiting slot, in row order. Rebuilt with the rows. */
   #slots: Gtk.Stack[] = [];
   /**
@@ -112,7 +117,8 @@ export class SessionList {
       options.onOpen(record);
     });
 
-    if (options.onRename) this.#installRowMenu(options.onRename);
+    this.#rowMenuWrap = options.onRename ? (options.priel?.newContextBin ?? null) : null;
+    if (options.onRename) this.#installRowMenu(options.onRename, this.#rowMenuWrap === null);
 
     this.#error = new Adw.StatusPage({
       iconName: 'dialog-warning-symbolic',
@@ -174,8 +180,13 @@ export class SessionList {
    *
    * Right-click for a pointer, a long press for a finger (the phone has no right button), both
    * on the list rather than per row so a rebuilt row needs nothing re-attached.
+   *
+   * **With Priel, each row is a context bin instead** (`setSessions`), and `listWide` is false: the
+   * bin arbitrates the long press against the scroll and the pull to refresh, buzzes when the menu
+   * opens, and adds the Menu key. The action group stays here either way; the bin's menu finds it
+   * up the widget tree.
    */
-  #installRowMenu(onRename: (record: SessionRecord) => void): void {
+  #installRowMenu(onRename: (record: SessionRecord) => void, listWide: boolean): void {
     const group = new Gio.SimpleActionGroup();
     const rename = new Gio.SimpleAction({ name: 'rename', parameterType: new GLib.VariantType('s') });
     rename.connect('activate', (_action, parameter) => {
@@ -185,6 +196,7 @@ export class SessionList {
     });
     group.add_action(rename);
     this.#list.insert_action_group('row', group);
+    if (!listWide) return;
 
     const popover = new Gtk.PopoverMenu({ hasArrow: true });
     popover.set_parent(this.#list);
@@ -192,11 +204,7 @@ export class SessionList {
       const row = this.#list.get_row_at_y(y);
       const record = row ? this.#records[row.get_index()] : undefined;
       if (!record) return false;
-      const menu = new Gio.Menu();
-      const item = Gio.MenuItem.new(renameLabel(), null);
-      item.set_action_and_target_value('row.rename', GLib.Variant.new_string(record.id));
-      menu.append_item(item);
-      popover.menuModel = menu;
+      popover.menuModel = rowMenu(record);
       popover.set_pointing_to(new Gdk.Rectangle({ x: Math.round(x), y: Math.round(y), width: 1, height: 1 }));
       popover.popup();
       return true;
@@ -238,8 +246,9 @@ export class SessionList {
     this.#marked = null;
     this.#records = groupByDate(records, now).flatMap((group) => [...group.records]);
     this.#slots = [];
+    const wrap = this.#rowMenuWrap;
     for (const record of this.#records) {
-      const { row, slot } = buildRow(record, now);
+      const { row, slot } = buildRow(record, now, wrap ? (content) => wrap(content, rowMenu(record)) : null);
       this.#rows.push(row);
       this.#slots.push(slot);
       this.#list.append(row);
@@ -405,7 +414,20 @@ export class SessionList {
  * the label here is the agent's own words — an answer containing `<` or `&` would render as nothing,
  * or as something else. A plain label has no markup unless asked for.
  */
-function buildRow(record: SessionRecord, now: Date): { row: Gtk.ListBoxRow; slot: Gtk.Stack } {
+/** A row's menu, its one entry aimed at this record. */
+function rowMenu(record: SessionRecord): Gio.Menu {
+  const menu = new Gio.Menu();
+  const item = Gio.MenuItem.new(renameLabel(), null);
+  item.set_action_and_target_value('row.rename', GLib.Variant.new_string(record.id));
+  menu.append_item(item);
+  return menu;
+}
+
+function buildRow(
+  record: SessionRecord,
+  now: Date,
+  wrap: ((content: Gtk.Widget) => Gtk.Widget) | null,
+): { row: Gtk.ListBoxRow; slot: Gtk.Stack } {
   const title = new Gtk.Label({
     label: labelOf(record),
     xalign: 0,
@@ -449,7 +471,8 @@ function buildRow(record: SessionRecord, now: Date): { row: Gtk.ListBoxRow; slot
   box.append(head);
   box.append(meta);
 
-  const row = new Gtk.ListBoxRow({ child: box });
+  // The bin goes directly into the row, as Priel's context bin asks, so the row is what it marks.
+  const row = new Gtk.ListBoxRow({ child: wrap ? wrap(box) : box });
   // The accessible name is the label, not "label, agent, dir, time" read as one run-on sentence.
   row.update_property([Gtk.AccessibleProperty.LABEL], [labelOf(record)]);
   return { row, slot };
