@@ -113,6 +113,11 @@ export class TranscriptView {
   readonly widget: Gtk.Widget;
 
   readonly #scroller: Gtk.ScrolledWindow;
+
+  /** The same scroller as `widget`, typed: for a helper that keeps its end anchored (the keyboard inset). */
+  get scroller(): Gtk.ScrolledWindow {
+    return this.#scroller;
+  }
   readonly #column: Gtk.Box;
   /** Rows currently in the column, in order, so the last one can be replaced in place. */
   #rows: Gtk.Widget[] = [];
