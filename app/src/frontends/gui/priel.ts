@@ -22,6 +22,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import type Gio from '@girs/gio-2.0';
+import type GLib from '@girs/glib-2.0';
 import type Gtk from '@girs/gtk-4.0';
 import type { ScrollAreaOptions } from '@lotsman/widget';
 
@@ -59,6 +60,26 @@ export interface PrielContextBin extends Gtk.Widget {
   menuModel: Gio.MenuModel | null;
 }
 
+/** The colour of a swipe strip: Priel's `SwipeRole`, by name. */
+export type PrielSwipeRole = 'accent' | 'destructive' | 'success' | 'warning';
+
+/** One side of a swipe: what it says, shows, and which `GAction` it activates with which target. */
+export interface PrielSwipeSpec {
+  /** The announcement, and the item in the bin's own menu model. */
+  readonly title: string;
+  readonly iconName: string;
+  /** A detailed-less action name, such as `row.rename`, found up the widget tree from the bin. */
+  readonly actionName: string;
+  readonly target: GLib.Variant;
+  readonly role: PrielSwipeRole;
+}
+
+/** The two sides of a swipe bin; a side without a spec does not open, and its touch scrolls. */
+export interface PrielSwipeSides {
+  readonly start: PrielSwipeSpec | null;
+  readonly end: PrielSwipeSpec | null;
+}
+
 /** `Gtk.PolicyType.NEVER`. `Gtk` is a type here: this file loads, and is tested, without GTK. */
 const POLICY_NEVER = 2;
 
@@ -71,6 +92,12 @@ export interface PrielKit {
   newScrollArea(child: Gtk.Widget, options: ScrollAreaOptions): PrielScrollView | null;
   /** A row's context menu with touch arbitration and a haptic; `null` in a Priel without one. */
   readonly newContextBin: ((child: Gtk.Widget, menu: Gio.MenuModel) => PrielContextBin) | null;
+  /**
+   * A row's swipe actions, one per side; `null` in a Priel without a swipe bin. With a context menu
+   * the swipe bin goes inside the context bin (row, context bin, swipe bin, content), so the menu
+   * belongs to the whole row and its popover points at a widget that does not slide.
+   */
+  readonly newSwipeBin: ((child: Gtk.Widget, sides: PrielSwipeSides) => Gtk.Widget) | null;
   newRefreshView(child: Gtk.Widget): PrielRefreshView;
   /** A finger scrolls over this selectable label; a long press selects. Priel's `text_guard_attach`. */
   guardText(label: Gtk.Label): void;
@@ -82,6 +109,10 @@ export interface PrielNamespace {
   RefreshView: new (properties?: Record<string, unknown>) => PrielRefreshView;
   /** Absent before Priel's context bin landed. */
   ContextBin?: new (properties?: Record<string, unknown>) => PrielContextBin;
+  /** Absent before Priel's swipe bin landed; the three come together. */
+  SwipeBin?: new (properties?: Record<string, unknown>) => Gtk.Widget;
+  SwipeAction?: new (properties?: Record<string, unknown>) => object;
+  SwipeRole?: Readonly<Record<'ACCENT' | 'DESTRUCTIVE' | 'SUCCESS' | 'WARNING', number>>;
   text_guard_attach?(label: Gtk.Label): void;
 }
 
@@ -101,6 +132,27 @@ function isContentBounds(widget: unknown): widget is ContentBounds {
 
 function contextBinOf(ContextBin: PrielNamespace['ContextBin']): PrielKit['newContextBin'] {
   return ContextBin ? (child, menu) => new ContextBin({ child, menuModel: menu }) : null;
+}
+
+/** `PrielSwipeRole`'s values in C order, for a namespace whose enum GJS did not expose. */
+const SWIPE_ROLES: readonly PrielSwipeRole[] = ['accent', 'destructive', 'success', 'warning'];
+
+function swipeBinOf(namespace: PrielNamespace): PrielKit['newSwipeBin'] {
+  const { SwipeBin, SwipeAction, SwipeRole } = namespace;
+  if (!SwipeBin || !SwipeAction) return null;
+  const roleOf = (role: PrielSwipeRole): number =>
+    SwipeRole?.[role.toUpperCase() as keyof typeof SwipeRole] ?? SWIPE_ROLES.indexOf(role);
+  const actionOf = (spec: PrielSwipeSpec | null): object | null =>
+    spec &&
+    new SwipeAction({
+      title: spec.title,
+      iconName: spec.iconName,
+      actionName: spec.actionName,
+      actionTarget: spec.target,
+      role: roleOf(spec.role),
+    });
+  return (child, sides) =>
+    new SwipeBin({ child, startAction: actionOf(sides.start), endAction: actionOf(sides.end) });
 }
 
 export function kitOf(namespace: PrielNamespace): PrielKit {
@@ -130,6 +182,7 @@ export function kitOf(namespace: PrielNamespace): PrielKit {
       return view;
     },
     newContextBin: contextBinOf(namespace.ContextBin),
+    newSwipeBin: swipeBinOf(namespace),
     newRefreshView: (child) => {
       const view = new namespace.RefreshView({ child });
       view.onRefreshRequested = (handler) =>
