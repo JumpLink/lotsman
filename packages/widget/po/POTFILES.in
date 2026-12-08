@@ -17,6 +17,7 @@ packages/core/src/agents/server.ts
 packages/core/src/agents/stdio.ts
 packages/core/src/agent-tasks.ts
 packages/core/src/auth.ts
+packages/core/src/barge-in.ts
 packages/core/src/composer-menu.ts
 packages/core/src/composer-state.ts
 packages/core/src/config-cache.ts

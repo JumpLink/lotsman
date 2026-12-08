@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-08 00:43+0100\n"
+"POT-Creation-Date: 2026-12-08 01:15+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -338,15 +338,15 @@ msgid ""
 "it to try things out."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:193
+#: packages/core/src/hands-free.ts:244
 msgid "The voice policy allows only engines on this machine."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:228
+#: packages/core/src/hands-free.ts:280
 msgid "No speech model."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:412
+#: packages/core/src/hands-free.ts:549
 msgid "Mmh…"
 msgstr ""
 
@@ -362,15 +362,19 @@ msgstr ""
 msgid "Tap to interrupt and speak."
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:38 packages/core/src/mic-view.ts:90
+#: packages/core/src/hands-free-view.ts:39
+msgid "Speaking… talk to interrupt."
+msgstr ""
+
+#: packages/core/src/hands-free-view.ts:39 packages/core/src/mic-view.ts:90
 msgid "Speaking…"
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:45
+#: packages/core/src/hands-free-view.ts:46
 msgid "Conversation failed: {message}"
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:49
+#: packages/core/src/hands-free-view.ts:50
 msgid "Conversation ended after silence."
 msgstr ""
 
@@ -1015,29 +1019,29 @@ msgstr ""
 msgid "Dismiss warning"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1009
+#: packages/widget/src/chat.ts:1012
 msgid "Proposed by the main session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1043
+#: packages/widget/src/chat.ts:1046
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1452
+#: packages/widget/src/chat.ts:1455
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1670
+#: packages/widget/src/chat.ts:1673
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1759
+#: packages/widget/src/chat.ts:1762
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1817
+#: packages/widget/src/chat.ts:1820
 msgid "Tap to start a conversation."
 msgstr ""
 

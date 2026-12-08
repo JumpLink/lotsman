@@ -120,6 +120,7 @@ import micViewTest from './unit/core/mic-view.test.ts';
 import spokenReply from './unit/core/spoken-reply.test.ts';
 import dictationHook from './unit/gui/dictation-hook.test.ts';
 import dictationEngine from './unit/gui/dictation-engine.test.ts';
+import echoCancel from './unit/gui/echo-cancel.test.ts';
 
 import i18n from './unit/i18n.test.ts';
 import smoke from './unit/smoke.test.ts';
@@ -237,6 +238,7 @@ run({
   spokenReply,
   dictationHook,
   dictationEngine,
+  echoCancel,
   i18n,
   smoke,
 });

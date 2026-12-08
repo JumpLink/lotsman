@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-08 00:43+0100\n"
+"POT-Creation-Date: 2026-12-08 01:15+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -376,15 +376,15 @@ msgstr ""
 "speichern und damit trainieren. Für vertrauliche Daten wie Steuer- oder "
 "Kundendaten nicht geeignet, nur zum Ausprobieren empfohlen."
 
-#: packages/core/src/hands-free.ts:193
+#: packages/core/src/hands-free.ts:244
 msgid "The voice policy allows only engines on this machine."
 msgstr "Die Sprachrichtlinie erlaubt nur Engines auf diesem Rechner."
 
-#: packages/core/src/hands-free.ts:228
+#: packages/core/src/hands-free.ts:280
 msgid "No speech model."
 msgstr "Kein Sprachmodell."
 
-#: packages/core/src/hands-free.ts:412
+#: packages/core/src/hands-free.ts:549
 msgid "Mmh…"
 msgstr "Mmh…"
 
@@ -400,15 +400,19 @@ msgstr "Ich höre zu … sprich, ich sende, sobald du aufhörst."
 msgid "Tap to interrupt and speak."
 msgstr "Tippen, um zu unterbrechen und zu sprechen."
 
-#: packages/core/src/hands-free-view.ts:38 packages/core/src/mic-view.ts:90
+#: packages/core/src/hands-free-view.ts:39
+msgid "Speaking… talk to interrupt."
+msgstr "Spricht … einfach dazwischenreden."
+
+#: packages/core/src/hands-free-view.ts:39 packages/core/src/mic-view.ts:90
 msgid "Speaking…"
 msgstr "Spricht …"
 
-#: packages/core/src/hands-free-view.ts:45
+#: packages/core/src/hands-free-view.ts:46
 msgid "Conversation failed: {message}"
 msgstr "Gespräch fehlgeschlagen: {message}"
 
-#: packages/core/src/hands-free-view.ts:49
+#: packages/core/src/hands-free-view.ts:50
 msgid "Conversation ended after silence."
 msgstr "Gespräch nach Stille beendet."
 
@@ -1103,31 +1107,31 @@ msgstr "Schließen"
 msgid "Dismiss warning"
 msgstr "Warnung schließen"
 
-#: packages/widget/src/chat.ts:1009
+#: packages/widget/src/chat.ts:1012
 msgid "Proposed by the main session. Nothing runs until you send it."
 msgstr "Von der Hauptsitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1043
+#: packages/widget/src/chat.ts:1046
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1452
+#: packages/widget/src/chat.ts:1455
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1670
+#: packages/widget/src/chat.ts:1673
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:1759
+#: packages/widget/src/chat.ts:1762
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
 "Stimme."
 
-#: packages/widget/src/chat.ts:1817
+#: packages/widget/src/chat.ts:1820
 msgid "Tap to start a conversation."
 msgstr "Tippen, um ein Gespräch zu beginnen."
 
