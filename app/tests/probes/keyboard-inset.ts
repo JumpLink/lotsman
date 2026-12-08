@@ -124,6 +124,28 @@ async function following(label: string, mode: Keyboard): Promise<void> {
   );
   await rig.keyboard(false);
   check(`${label}: keyboard closes, still at the end`, gap(adjustment) <= TOLERANCE, numbers(adjustment));
+  await rig.keyboard(true);
+  check(`${label}: keyboard opens again, still follows`, gap(adjustment) <= TOLERANCE, numbers(adjustment));
+  rig.window.destroy();
+}
+
+async function nearTheEnd(label: string, mode: Keyboard): Promise<void> {
+  const rig = build(mode);
+  await pause(SETTLE_MS);
+  const { adjustment } = rig;
+  // Inside the end band but not on the end: still counts as following.
+  adjustment.set_value(adjustment.get_upper() - adjustment.get_page_size() - 10);
+  await pause(200);
+  if (!(await rig.keyboard(true))) {
+    skip(`${label}: near the end, keyboard opens`, `the viewport did not change (${numbers(adjustment)})`);
+    rig.window.destroy();
+    return;
+  }
+  check(
+    `${label}: a reader near the end counts as at the end`,
+    gap(adjustment) <= TOLERANCE,
+    numbers(adjustment),
+  );
   rig.window.destroy();
 }
 
@@ -153,6 +175,7 @@ async function main(): Promise<void> {
   for (const mode of ['inset', 'resize'] as const) {
     await following(`gtk/${mode}`, mode);
     await reading(`gtk/${mode}`, mode);
+    await nearTheEnd(`gtk/${mode}`, mode);
   }
   print(failures === 0 ? `\nall cases passed (${skipped} skipped)` : `\n${failures} case(s) failed`);
   loop.quit();
