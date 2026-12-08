@@ -32,10 +32,11 @@ export function handsFreeView(state: HandsFreeState): HandsFreeView | null {
       };
     case 'speaking':
       return {
-        listening: false,
+        listening: state.listening === true,
         active: true,
         tooltip: _('Tap to interrupt and speak.'),
-        status: _('Speaking…'),
+        // An echo-cancelled microphone stays open: saying something is enough to interrupt.
+        status: state.listening === true ? _('Speaking… talk to interrupt.') : _('Speaking…'),
       };
     case 'error':
       return {
