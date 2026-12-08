@@ -55,6 +55,7 @@ import main from './unit/core/main.test.ts';
 import settings from './unit/core/settings.test.ts';
 import settingsView from './unit/core/settings-view.test.ts';
 import scroll from './unit/core/scroll.test.ts';
+import transcriptWindow from './unit/core/transcript-window.test.ts';
 import sessionGroups from './unit/core/session-groups.test.ts';
 import transcriptItems from './unit/core/transcript-items.test.ts';
 import transcriptProjection from './unit/core/transcript-projection.test.ts';
@@ -174,6 +175,7 @@ run({
   settings,
   settingsView,
   scroll,
+  transcriptWindow,
   sessionGroups,
   transcriptItems,
   transcriptProjection,
