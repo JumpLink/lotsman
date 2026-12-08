@@ -213,6 +213,21 @@ export const WIDGET_CSS = `
   background-color: alpha(@window_fg_color, 0.05);
 }
 
+/* The previews of the local media a row names (media-preview.ts). A tile is a flat button around either
+   a thumbnail or an icon-and-name card; the button's own padding goes, so the thumbnail's edge is the
+   tile's. The thumbnail takes the theme's card radius; \`overflow: hidden\` on the picture clips to it. */
+.lotsman-media-tile {
+  padding: 0;
+}
+.lotsman-media-thumb {
+  border-radius: 12px;
+}
+.lotsman-media-file {
+  padding: 8px 12px;
+  box-shadow: none;
+  background-color: alpha(@window_fg_color, 0.05);
+}
+
 /* A confirmation card (ADR 0011): the tool card's frame, tinted so a question that waits for a yes is
    not mistaken for a finished tool call. Once decided it drops back to the tool card's own quiet. */
 .lotsman-confirm-card {
@@ -290,6 +305,10 @@ export const CSS = {
   menuDetail: 'lotsman-menu-detail',
   pill: 'lotsman-pill',
   toolCard: 'lotsman-tool-card',
+  mediaStrip: 'lotsman-media-strip',
+  mediaTile: 'lotsman-media-tile',
+  mediaThumb: 'lotsman-media-thumb',
+  mediaFile: 'lotsman-media-file',
   toolTitle: 'lotsman-tool-title',
   toolStatus: 'lotsman-tool-status',
   confirmCard: 'lotsman-confirm-card',

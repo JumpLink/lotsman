@@ -21,6 +21,8 @@
     "@gjsify/adwaita-extended@0.64.65",
     "@girs/adw-1@5.5.0",
     "@girs/gdk-4.0@5.5.0",
+    "@girs/gdkpixbuf-2.0@5.5.0",
+    "@girs/gio-2.0@5.5.0",
     "@girs/glib-2.0@5.5.0",
     "@girs/gobject-2.0@5.5.0",
     "@girs/gtk-4.0@5.5.0",
@@ -92,17 +94,6 @@
         "@girs/pangocairo-1.0": "^5.5.0"
       }
     },
-    "node_modules/@girs/adw-1/node_modules/@girs/gio-2.0": {
-      "version": "5.5.0",
-      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.5.0.tgz",
-      "integrity": "sha512-sByCFfHorgK0s3MY18WnLOPR8tioa611q/vJxQXTy0UHU5pAIe/30EtpRLl1OGaBmatiJyUqRUF9osS6V/Fx7Q==",
-      "dependencies": {
-        "@girs/gjs": "^5.5.0",
-        "@girs/glib-2.0": "^5.5.0",
-        "@girs/gmodule-2.0": "^5.5.0",
-        "@girs/gobject-2.0": "^5.5.0"
-      }
-    },
     "node_modules/@girs/adw-1/node_modules/@girs/gjs": {
       "version": "5.5.0",
       "resolved": "https://registry.npmjs.org/@girs/gjs/-/gjs-5.5.0.tgz",
@@ -135,17 +126,6 @@
         "@girs/gobject-2.0": "^5.5.0"
       }
     },
-    "node_modules/@girs/cairo-1.0/node_modules/@girs/gjs/node_modules/@girs/gio-2.0": {
-      "version": "5.5.0",
-      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.5.0.tgz",
-      "integrity": "sha512-sByCFfHorgK0s3MY18WnLOPR8tioa611q/vJxQXTy0UHU5pAIe/30EtpRLl1OGaBmatiJyUqRUF9osS6V/Fx7Q==",
-      "dependencies": {
-        "@girs/gjs": "^5.5.0",
-        "@girs/glib-2.0": "^5.5.0",
-        "@girs/gmodule-2.0": "^5.5.0",
-        "@girs/gobject-2.0": "^5.5.0"
-      }
-    },
     "node_modules/@girs/freetype2-2.0": {
       "version": "5.5.0",
       "resolved": "https://registry.npmjs.org/@girs/freetype2-2.0/-/freetype2-2.0-5.5.0.tgz",
@@ -166,17 +146,6 @@
         "@girs/gobject-2.0": "^5.5.0"
       }
     },
-    "node_modules/@girs/freetype2-2.0/node_modules/@girs/gjs/node_modules/@girs/gio-2.0": {
-      "version": "5.5.0",
-      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.5.0.tgz",
-      "integrity": "sha512-sByCFfHorgK0s3MY18WnLOPR8tioa611q/vJxQXTy0UHU5pAIe/30EtpRLl1OGaBmatiJyUqRUF9osS6V/Fx7Q==",
-      "dependencies": {
-        "@girs/gjs": "^5.5.0",
-        "@girs/glib-2.0": "^5.5.0",
-        "@girs/gmodule-2.0": "^5.5.0",
-        "@girs/gobject-2.0": "^5.5.0"
-      }
-    },
     "node_modules/@girs/gdk-4.0": {
       "version": "5.5.0",
       "resolved": "https://registry.npmjs.org/@girs/gdk-4.0/-/gdk-4.0-5.5.0.tgz",
@@ -193,17 +162,6 @@
         "@girs/freetype2-2.0": "^5.5.0",
         "@girs/gdkpixbuf-2.0": "^5.5.0",
         "@girs/pangocairo-1.0": "^5.5.0"
-      }
-    },
-    "node_modules/@girs/gdk-4.0/node_modules/@girs/gio-2.0": {
-      "version": "5.5.0",
-      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.5.0.tgz",
-      "integrity": "sha512-sByCFfHorgK0s3MY18WnLOPR8tioa611q/vJxQXTy0UHU5pAIe/30EtpRLl1OGaBmatiJyUqRUF9osS6V/Fx7Q==",
-      "dependencies": {
-        "@girs/gjs": "^5.5.0",
-        "@girs/glib-2.0": "^5.5.0",
-        "@girs/gmodule-2.0": "^5.5.0",
-        "@girs/gobject-2.0": "^5.5.0"
       }
     },
     "node_modules/@girs/gdk-4.0/node_modules/@girs/gjs": {
@@ -229,17 +187,6 @@
         "@girs/gobject-2.0": "^5.5.0"
       }
     },
-    "node_modules/@girs/gdkpixbuf-2.0/node_modules/@girs/gio-2.0": {
-      "version": "5.5.0",
-      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.5.0.tgz",
-      "integrity": "sha512-sByCFfHorgK0s3MY18WnLOPR8tioa611q/vJxQXTy0UHU5pAIe/30EtpRLl1OGaBmatiJyUqRUF9osS6V/Fx7Q==",
-      "dependencies": {
-        "@girs/gjs": "^5.5.0",
-        "@girs/glib-2.0": "^5.5.0",
-        "@girs/gmodule-2.0": "^5.5.0",
-        "@girs/gobject-2.0": "^5.5.0"
-      }
-    },
     "node_modules/@girs/gdkpixbuf-2.0/node_modules/@girs/gjs": {
       "version": "5.5.0",
       "resolved": "https://registry.npmjs.org/@girs/gjs/-/gjs-5.5.0.tgz",
@@ -252,14 +199,25 @@
       }
     },
     "node_modules/@girs/gio-2.0": {
-      "version": "5.4.0",
-      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
-      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "version": "5.5.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.5.0.tgz",
+      "integrity": "sha512-sByCFfHorgK0s3MY18WnLOPR8tioa611q/vJxQXTy0UHU5pAIe/30EtpRLl1OGaBmatiJyUqRUF9osS6V/Fx7Q==",
       "dependencies": {
-        "@girs/gjs": "^5.4.0",
-        "@girs/glib-2.0": "^5.4.0",
-        "@girs/gmodule-2.0": "^5.4.0",
-        "@girs/gobject-2.0": "^5.4.0"
+        "@girs/gjs": "^5.5.0",
+        "@girs/glib-2.0": "^5.5.0",
+        "@girs/gmodule-2.0": "^5.5.0",
+        "@girs/gobject-2.0": "^5.5.0"
+      }
+    },
+    "node_modules/@girs/gio-2.0/node_modules/@girs/gjs": {
+      "version": "5.5.0",
+      "resolved": "https://registry.npmjs.org/@girs/gjs/-/gjs-5.5.0.tgz",
+      "integrity": "sha512-qj4XtXgQ3ObmgRnHjtQcEfMtBrgNu46ntjp/oYdmzFaKREXXkmeViwRjp8e7x7xNy49BGHXZPA95A7oY59JlmQ==",
+      "dependencies": {
+        "@girs/gio-2.0": "^5.5.0",
+        "@girs/glib-2.0": "^5.5.0",
+        "@girs/cairo-1.0": "^5.5.0",
+        "@girs/gobject-2.0": "^5.5.0"
       }
     },
     "node_modules/@girs/giounix-2.0": {
@@ -305,17 +263,6 @@
         "@girs/gobject-2.0": "^5.5.0"
       }
     },
-    "node_modules/@girs/glib-2.0/node_modules/@girs/gjs/node_modules/@girs/gio-2.0": {
-      "version": "5.5.0",
-      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.5.0.tgz",
-      "integrity": "sha512-sByCFfHorgK0s3MY18WnLOPR8tioa611q/vJxQXTy0UHU5pAIe/30EtpRLl1OGaBmatiJyUqRUF9osS6V/Fx7Q==",
-      "dependencies": {
-        "@girs/gjs": "^5.5.0",
-        "@girs/glib-2.0": "^5.5.0",
-        "@girs/gmodule-2.0": "^5.5.0",
-        "@girs/gobject-2.0": "^5.5.0"
-      }
-    },
     "node_modules/@girs/gmodule-2.0": {
       "version": "5.5.0",
       "resolved": "https://registry.npmjs.org/@girs/gmodule-2.0/-/gmodule-2.0-5.5.0.tgz",
@@ -337,17 +284,6 @@
         "@girs/gobject-2.0": "^5.5.0"
       }
     },
-    "node_modules/@girs/gmodule-2.0/node_modules/@girs/gjs/node_modules/@girs/gio-2.0": {
-      "version": "5.5.0",
-      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.5.0.tgz",
-      "integrity": "sha512-sByCFfHorgK0s3MY18WnLOPR8tioa611q/vJxQXTy0UHU5pAIe/30EtpRLl1OGaBmatiJyUqRUF9osS6V/Fx7Q==",
-      "dependencies": {
-        "@girs/gjs": "^5.5.0",
-        "@girs/glib-2.0": "^5.5.0",
-        "@girs/gmodule-2.0": "^5.5.0",
-        "@girs/gobject-2.0": "^5.5.0"
-      }
-    },
     "node_modules/@girs/gobject-2.0": {
       "version": "5.5.0",
       "resolved": "https://registry.npmjs.org/@girs/gobject-2.0/-/gobject-2.0-5.5.0.tgz",
@@ -365,17 +301,6 @@
         "@girs/gio-2.0": "^5.5.0",
         "@girs/glib-2.0": "^5.5.0",
         "@girs/cairo-1.0": "^5.5.0",
-        "@girs/gobject-2.0": "^5.5.0"
-      }
-    },
-    "node_modules/@girs/gobject-2.0/node_modules/@girs/gjs/node_modules/@girs/gio-2.0": {
-      "version": "5.5.0",
-      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.5.0.tgz",
-      "integrity": "sha512-sByCFfHorgK0s3MY18WnLOPR8tioa611q/vJxQXTy0UHU5pAIe/30EtpRLl1OGaBmatiJyUqRUF9osS6V/Fx7Q==",
-      "dependencies": {
-        "@girs/gjs": "^5.5.0",
-        "@girs/glib-2.0": "^5.5.0",
-        "@girs/gmodule-2.0": "^5.5.0",
         "@girs/gobject-2.0": "^5.5.0"
       }
     },
@@ -400,17 +325,6 @@
         "@girs/gobject-2.0": "^5.5.0"
       }
     },
-    "node_modules/@girs/graphene-1.0/node_modules/@girs/gjs/node_modules/@girs/gio-2.0": {
-      "version": "5.5.0",
-      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.5.0.tgz",
-      "integrity": "sha512-sByCFfHorgK0s3MY18WnLOPR8tioa611q/vJxQXTy0UHU5pAIe/30EtpRLl1OGaBmatiJyUqRUF9osS6V/Fx7Q==",
-      "dependencies": {
-        "@girs/gjs": "^5.5.0",
-        "@girs/glib-2.0": "^5.5.0",
-        "@girs/gmodule-2.0": "^5.5.0",
-        "@girs/gobject-2.0": "^5.5.0"
-      }
-    },
     "node_modules/@girs/gsk-4.0": {
       "version": "5.5.0",
       "resolved": "https://registry.npmjs.org/@girs/gsk-4.0/-/gsk-4.0-5.5.0.tgz",
@@ -429,17 +343,6 @@
         "@girs/freetype2-2.0": "^5.5.0",
         "@girs/gdkpixbuf-2.0": "^5.5.0",
         "@girs/pangocairo-1.0": "^5.5.0"
-      }
-    },
-    "node_modules/@girs/gsk-4.0/node_modules/@girs/gio-2.0": {
-      "version": "5.5.0",
-      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.5.0.tgz",
-      "integrity": "sha512-sByCFfHorgK0s3MY18WnLOPR8tioa611q/vJxQXTy0UHU5pAIe/30EtpRLl1OGaBmatiJyUqRUF9osS6V/Fx7Q==",
-      "dependencies": {
-        "@girs/gjs": "^5.5.0",
-        "@girs/glib-2.0": "^5.5.0",
-        "@girs/gmodule-2.0": "^5.5.0",
-        "@girs/gobject-2.0": "^5.5.0"
       }
     },
     "node_modules/@girs/gsk-4.0/node_modules/@girs/gjs": {
@@ -483,17 +386,6 @@
         "@girs/freetype2-2.0": "^5.5.0",
         "@girs/gdkpixbuf-2.0": "^5.5.0",
         "@girs/pangocairo-1.0": "^5.5.0"
-      }
-    },
-    "node_modules/@girs/gtk-4.0/node_modules/@girs/gio-2.0": {
-      "version": "5.5.0",
-      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.5.0.tgz",
-      "integrity": "sha512-sByCFfHorgK0s3MY18WnLOPR8tioa611q/vJxQXTy0UHU5pAIe/30EtpRLl1OGaBmatiJyUqRUF9osS6V/Fx7Q==",
-      "dependencies": {
-        "@girs/gjs": "^5.5.0",
-        "@girs/glib-2.0": "^5.5.0",
-        "@girs/gmodule-2.0": "^5.5.0",
-        "@girs/gobject-2.0": "^5.5.0"
       }
     },
     "node_modules/@girs/gtk-4.0/node_modules/@girs/gjs": {
@@ -551,17 +443,6 @@
         "@girs/gobject-2.0": "^5.5.0"
       }
     },
-    "node_modules/@girs/harfbuzz-0.0/node_modules/@girs/gjs/node_modules/@girs/gio-2.0": {
-      "version": "5.5.0",
-      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.5.0.tgz",
-      "integrity": "sha512-sByCFfHorgK0s3MY18WnLOPR8tioa611q/vJxQXTy0UHU5pAIe/30EtpRLl1OGaBmatiJyUqRUF9osS6V/Fx7Q==",
-      "dependencies": {
-        "@girs/gjs": "^5.5.0",
-        "@girs/glib-2.0": "^5.5.0",
-        "@girs/gmodule-2.0": "^5.5.0",
-        "@girs/gobject-2.0": "^5.5.0"
-      }
-    },
     "node_modules/@girs/javascriptcore-6.0": {
       "version": "5.4.0",
       "resolved": "https://registry.npmjs.org/@girs/javascriptcore-6.0/-/javascriptcore-6.0-5.4.0.tgz",
@@ -585,17 +466,6 @@
         "@girs/gobject-2.0": "^5.5.0",
         "@girs/harfbuzz-0.0": "^5.5.0",
         "@girs/freetype2-2.0": "^5.5.0"
-      }
-    },
-    "node_modules/@girs/pango-1.0/node_modules/@girs/gio-2.0": {
-      "version": "5.5.0",
-      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.5.0.tgz",
-      "integrity": "sha512-sByCFfHorgK0s3MY18WnLOPR8tioa611q/vJxQXTy0UHU5pAIe/30EtpRLl1OGaBmatiJyUqRUF9osS6V/Fx7Q==",
-      "dependencies": {
-        "@girs/gjs": "^5.5.0",
-        "@girs/glib-2.0": "^5.5.0",
-        "@girs/gmodule-2.0": "^5.5.0",
-        "@girs/gobject-2.0": "^5.5.0"
       }
     },
     "node_modules/@girs/pango-1.0/node_modules/@girs/gjs": {
@@ -623,17 +493,6 @@
         "@girs/gobject-2.0": "^5.5.0",
         "@girs/harfbuzz-0.0": "^5.5.0",
         "@girs/freetype2-2.0": "^5.5.0"
-      }
-    },
-    "node_modules/@girs/pangocairo-1.0/node_modules/@girs/gio-2.0": {
-      "version": "5.5.0",
-      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.5.0.tgz",
-      "integrity": "sha512-sByCFfHorgK0s3MY18WnLOPR8tioa611q/vJxQXTy0UHU5pAIe/30EtpRLl1OGaBmatiJyUqRUF9osS6V/Fx7Q==",
-      "dependencies": {
-        "@girs/gjs": "^5.5.0",
-        "@girs/glib-2.0": "^5.5.0",
-        "@girs/gmodule-2.0": "^5.5.0",
-        "@girs/gobject-2.0": "^5.5.0"
       }
     },
     "node_modules/@girs/pangocairo-1.0/node_modules/@girs/gjs": {
@@ -668,17 +527,6 @@
         "@girs/freetype2-2.0": "^5.5.0",
         "@girs/gdkpixbuf-2.0": "^5.5.0",
         "@girs/pangocairo-1.0": "^5.5.0"
-      }
-    },
-    "node_modules/@girs/priel-0/node_modules/@girs/gio-2.0": {
-      "version": "5.5.0",
-      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.5.0.tgz",
-      "integrity": "sha512-sByCFfHorgK0s3MY18WnLOPR8tioa611q/vJxQXTy0UHU5pAIe/30EtpRLl1OGaBmatiJyUqRUF9osS6V/Fx7Q==",
-      "dependencies": {
-        "@girs/gjs": "^5.5.0",
-        "@girs/glib-2.0": "^5.5.0",
-        "@girs/gmodule-2.0": "^5.5.0",
-        "@girs/gobject-2.0": "^5.5.0"
       }
     },
     "node_modules/@girs/priel-0/node_modules/@girs/gjs": {
@@ -818,6 +666,17 @@
         "@girs/pangocairo-1.0": "^5.4.0"
       }
     },
+    "node_modules/@gjsify/adwaita-app/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
+      }
+    },
     "node_modules/@gjsify/adwaita-app/node_modules/@girs/glib-2.0": {
       "version": "5.4.0",
       "resolved": "https://registry.npmjs.org/@girs/glib-2.0/-/glib-2.0-5.4.0.tgz",
@@ -915,6 +774,17 @@
         "@girs/freetype2-2.0": "^5.4.0",
         "@girs/gdkpixbuf-2.0": "^5.4.0",
         "@girs/pangocairo-1.0": "^5.4.0"
+      }
+    },
+    "node_modules/@gjsify/adwaita-extended/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
       }
     },
     "node_modules/@gjsify/adwaita-extended/node_modules/@girs/glib-2.0": {
@@ -1025,6 +895,17 @@
         "@girs/pangocairo-1.0": "^5.4.0"
       }
     },
+    "node_modules/@gjsify/blueprint/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
+      }
+    },
     "node_modules/@gjsify/blueprint/node_modules/@girs/gobject-2.0": {
       "version": "5.4.0",
       "resolved": "https://registry.npmjs.org/@girs/gobject-2.0/-/gobject-2.0-5.4.0.tgz",
@@ -1128,6 +1009,17 @@
         "@girs/gobject-2.0": "^5.4.0"
       }
     },
+    "node_modules/@gjsify/canvas2d-core/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
+      }
+    },
     "node_modules/@gjsify/canvas2d-core/node_modules/@girs/glib-2.0": {
       "version": "5.4.0",
       "resolved": "https://registry.npmjs.org/@girs/glib-2.0/-/glib-2.0-5.4.0.tgz",
@@ -1189,6 +1081,17 @@
         "@gjsify/events": "0.64.65",
         "@gjsify/sab-native": "0.64.65",
         "@gjsify/ipc-channel": "0.64.65"
+      }
+    },
+    "node_modules/@gjsify/child_process/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
       }
     },
     "node_modules/@gjsify/child_process/node_modules/@girs/glib-2.0": {
@@ -1367,6 +1270,17 @@
         "@girs/pangocairo-1.0": "^5.4.0"
       }
     },
+    "node_modules/@gjsify/devtools/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
+      }
+    },
     "node_modules/@gjsify/devtools/node_modules/@girs/glib-2.0": {
       "version": "5.4.0",
       "resolved": "https://registry.npmjs.org/@girs/glib-2.0/-/glib-2.0-5.4.0.tgz",
@@ -1428,6 +1342,17 @@
         "@gjsify/events": "0.64.65"
       }
     },
+    "node_modules/@gjsify/dgram/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
+      }
+    },
     "node_modules/@gjsify/dgram/node_modules/@girs/glib-2.0": {
       "version": "5.4.0",
       "resolved": "https://registry.npmjs.org/@girs/glib-2.0/-/glib-2.0-5.4.0.tgz",
@@ -1451,6 +1376,17 @@
         "@girs/gio-2.0": "5.4.0",
         "@gjsify/utils": "0.64.65",
         "@girs/glib-2.0": "5.4.0"
+      }
+    },
+    "node_modules/@gjsify/dns/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
       }
     },
     "node_modules/@gjsify/dns/node_modules/@girs/glib-2.0": {
@@ -1560,6 +1496,17 @@
         "@gjsify/dom-events": "0.64.65"
       }
     },
+    "node_modules/@gjsify/fetch/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
+      }
+    },
     "node_modules/@gjsify/fetch/node_modules/@girs/glib-2.0": {
       "version": "5.4.0",
       "resolved": "https://registry.npmjs.org/@girs/glib-2.0/-/glib-2.0-5.4.0.tgz",
@@ -1587,6 +1534,17 @@
         "@gjsify/events": "0.64.65",
         "@gjsify/stream": "0.64.65",
         "@girs/giounix-2.0": "5.4.0"
+      }
+    },
+    "node_modules/@gjsify/fs/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
       }
     },
     "node_modules/@gjsify/fs/node_modules/@girs/glib-2.0": {
@@ -1845,6 +1803,17 @@
       ],
       "optional": true
     },
+    "node_modules/@gjsify/http-soup-bridge/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
+      }
+    },
     "node_modules/@gjsify/http-soup-bridge/node_modules/@girs/glib-2.0": {
       "version": "5.4.0",
       "resolved": "https://registry.npmjs.org/@girs/glib-2.0/-/glib-2.0-5.4.0.tgz",
@@ -1861,6 +1830,17 @@
       "dependencies": {
         "@girs/gjs": "^5.4.0",
         "@girs/glib-2.0": "^5.4.0"
+      }
+    },
+    "node_modules/@gjsify/http/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
       }
     },
     "node_modules/@gjsify/http/node_modules/@girs/glib-2.0": {
@@ -2011,6 +1991,17 @@
         "@girs/glib-2.0": "^5.4.0"
       }
     },
+    "node_modules/@gjsify/http2/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
+      }
+    },
     "node_modules/@gjsify/http2/node_modules/@girs/glib-2.0": {
       "version": "5.4.0",
       "resolved": "https://registry.npmjs.org/@girs/glib-2.0/-/glib-2.0-5.4.0.tgz",
@@ -2053,6 +2044,17 @@
         "@girs/glib-2.0": "5.4.0",
         "@gjsify/sab-native": "0.64.65",
         "@gjsify/message-channel": "0.64.65"
+      }
+    },
+    "node_modules/@gjsify/ipc-channel/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
       }
     },
     "node_modules/@gjsify/ipc-channel/node_modules/@girs/glib-2.0": {
@@ -2104,6 +2106,17 @@
         "@girs/glib-2.0": "5.4.0"
       }
     },
+    "node_modules/@gjsify/module/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
+      }
+    },
     "node_modules/@gjsify/module/node_modules/@girs/glib-2.0": {
       "version": "5.4.0",
       "resolved": "https://registry.npmjs.org/@girs/glib-2.0/-/glib-2.0-5.4.0.tgz",
@@ -2124,6 +2137,17 @@
         "@gjsify/buffer": "0.64.65",
         "@gjsify/events": "0.64.65",
         "@gjsify/stream": "0.64.65"
+      }
+    },
+    "node_modules/@gjsify/net/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
       }
     },
     "node_modules/@gjsify/net/node_modules/@girs/glib-2.0": {
@@ -2216,6 +2240,17 @@
         "@girs/gio-2.0": "5.4.0",
         "@gjsify/utils": "0.64.65",
         "@girs/glib-2.0": "5.4.0"
+      }
+    },
+    "node_modules/@gjsify/os/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
       }
     },
     "node_modules/@gjsify/os/node_modules/@girs/glib-2.0": {
@@ -2566,6 +2601,17 @@
         "musl"
       ],
       "optional": true
+    },
+    "node_modules/@gjsify/sab-native/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
+      }
     },
     "node_modules/@gjsify/sab-native/node_modules/@girs/glib-2.0": {
       "version": "5.4.0",
@@ -3222,6 +3268,17 @@
         "@girs/glib-2.0": "^5.4.0"
       }
     },
+    "node_modules/@gjsify/tls/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
+      }
+    },
     "node_modules/@gjsify/tls/node_modules/@girs/glib-2.0": {
       "version": "5.4.0",
       "resolved": "https://registry.npmjs.org/@girs/glib-2.0/-/glib-2.0-5.4.0.tgz",
@@ -3325,6 +3382,17 @@
         "@girs/pango-1.0": "5.4.0",
         "@girs/giounix-2.0": "5.4.0",
         "@girs/pangocairo-1.0": "5.4.0"
+      }
+    },
+    "node_modules/@gjsify/utils/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
       }
     },
     "node_modules/@gjsify/utils/node_modules/@girs/glib-2.0": {
@@ -3528,6 +3596,17 @@
         "@gjsify/dom-events": "0.64.65"
       }
     },
+    "node_modules/@gjsify/websocket/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
+      }
+    },
     "node_modules/@gjsify/websocket/node_modules/@girs/glib-2.0": {
       "version": "5.4.0",
       "resolved": "https://registry.npmjs.org/@girs/glib-2.0/-/glib-2.0-5.4.0.tgz",
@@ -3554,6 +3633,17 @@
         "@gjsify/sab-native": "0.64.65",
         "@gjsify/ipc-channel": "0.64.65",
         "@gjsify/message-channel": "0.64.65"
+      }
+    },
+    "node_modules/@gjsify/worker_threads/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
       }
     },
     "node_modules/@gjsify/worker_threads/node_modules/@girs/glib-2.0": {
@@ -3588,6 +3678,17 @@
         "@gjsify/websocket": "0.64.65"
       }
     },
+    "node_modules/@gjsify/ws/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
+      }
+    },
     "node_modules/@gjsify/ws/node_modules/@girs/glib-2.0": {
       "version": "5.4.0",
       "resolved": "https://registry.npmjs.org/@girs/glib-2.0/-/glib-2.0-5.4.0.tgz",
@@ -3608,6 +3709,17 @@
         "@girs/glib-2.0": "5.4.0"
       }
     },
+    "node_modules/@gjsify/xmlhttprequest/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
+      }
+    },
     "node_modules/@gjsify/xmlhttprequest/node_modules/@girs/glib-2.0": {
       "version": "5.4.0",
       "resolved": "https://registry.npmjs.org/@girs/glib-2.0/-/glib-2.0-5.4.0.tgz",
@@ -3625,6 +3737,17 @@
         "@girs/gio-2.0": "5.4.0",
         "@girs/glib-2.0": "5.4.0",
         "@gjsify/stream": "0.64.65"
+      }
+    },
+    "node_modules/@gjsify/zlib/node_modules/@girs/gio-2.0": {
+      "version": "5.4.0",
+      "resolved": "https://registry.npmjs.org/@girs/gio-2.0/-/gio-2.0-5.4.0.tgz",
+      "integrity": "sha512-g7ODsw46o9Svk0Htvyrwv6MSOYmoJZRh8ngcKhXhUkrr7pK9JHUK+DAxJuaadTzKw9Dstlvpk8VyAQcdYjeFXw==",
+      "dependencies": {
+        "@girs/gjs": "^5.4.0",
+        "@girs/glib-2.0": "^5.4.0",
+        "@girs/gmodule-2.0": "^5.4.0",
+        "@girs/gobject-2.0": "^5.4.0"
       }
     },
     "node_modules/@gjsify/zlib/node_modules/@girs/glib-2.0": {
