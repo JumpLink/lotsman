@@ -185,5 +185,37 @@ export default async function run(): Promise<void> {
       const bin = kit.newContextBin?.({} as never, menu) as unknown as { props: Record<string, unknown> };
       expect(bin.props.menuModel).toBe(menu);
     });
+
+    await it('has a swipe bin only when the library has one, with an action per given side', async () => {
+      expect(kitOf(namespace).newSwipeBin).toBe(null);
+      const Fake = class {
+        constructor(public props: Record<string, unknown> = {}) {}
+      };
+      const kit = kitOf({
+        ScrollView: namespace.ScrollView,
+        RefreshView: namespace.RefreshView,
+        SwipeBin: Fake,
+        SwipeAction: Fake,
+      } as unknown as PrielNamespace);
+      const child = {} as never;
+      const target = {} as never;
+      const bin = kit.newSwipeBin?.(child, {
+        start: null,
+        end: {
+          title: 'Rename…',
+          iconName: 'document-edit-symbolic',
+          actionName: 'row.rename',
+          target,
+          role: 'success',
+        },
+      }) as unknown as { props: Record<string, { props: Record<string, unknown> } | null> };
+      expect(bin.props.child as unknown).toBe(child);
+      expect(bin.props.startAction).toBe(null);
+      const end = bin.props.endAction?.props ?? {};
+      expect(end.actionName).toBe('row.rename');
+      expect(end.actionTarget).toBe(target);
+      // No `SwipeRole` in the namespace: the C order, where success is 2.
+      expect(end.role).toBe(2);
+    });
   });
 }
