@@ -40,11 +40,15 @@ Terminal=false
 Type=Application
 Categories=Development;GTK;
 StartupNotify=true
+X-Vibeos-Keyboard=fit
 ```
 
 Desktop entries do not expand `~`, so write the absolute path in `Path`, and an absolute path to
 `gjsify` in `Exec` if it is not on the session's `PATH` (for example `~/.local/bin/gjsify`, spelled
-out). `StartupWMClass` has to match the app id, or the shell shows a second, generic icon. Rebuild
+out). `StartupWMClass` has to match the app id, or the shell shows a second, generic icon.
+`X-Vibeos-Keyboard=fit` makes VibeOS shrink the window above the on-screen keyboard instead of
+sliding it up under it, so the composer and the end of the transcript stay in view; other shells
+ignore the key. Rebuild
 with `gjsify run build:app:dev` after a change; the entry always starts the newest bundle.
 
 ## Install the arm64 deb without dpkg
