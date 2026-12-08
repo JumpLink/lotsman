@@ -18,6 +18,7 @@ import type Priel from '@girs/priel-0';
 import { ComposerBar } from '@gjsify/adwaita-extended';
 
 import type { ConfigRow } from './config-row.ts';
+import { createKeyboardInset, type KeyboardInset } from './keyboard-inset.ts';
 
 export type PrielNamespace = typeof Priel;
 
@@ -60,6 +61,14 @@ export function usePriel(namespace: PrielNamespace | null): void {
 /** Whether new composers get Priel's bar. */
 export function prielInUse(): boolean {
   return priel !== null;
+}
+
+/**
+ * Priel's keyboard inset helper for `window`, from the namespace `usePriel` was given; `null` without
+ * Priel or with a libpriel that predates the helper (`keyboard-inset.ts`).
+ */
+export function keyboardInsetFor(window: Gtk.Window): KeyboardInset | null {
+  return createKeyboardInset(window, priel);
 }
 
 /** `gi://` is assembled at run time so the bundler does not list libpriel as a hard dependency. */

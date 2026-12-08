@@ -109,7 +109,13 @@ import {
   type ListenSwitch,
   type PermissionMode,
 } from '@lotsman/core';
-import { LotsmanChat, type SpeechEngine, type VoiceSetup } from '@lotsman/widget';
+import {
+  keyboardInsetFor,
+  LotsmanChat,
+  type KeyboardInset,
+  type SpeechEngine,
+  type VoiceSetup,
+} from '@lotsman/widget';
 import {
   APP_NAME,
   COLLAPSE_WIDTH_PX,
@@ -464,6 +470,11 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** The `LOTSMAN_APP_SESSION_INFO_SERVER` poll, so a close cannot fire it into a window that is gone. */
   #sessionInfoSource: number | null = null;
   #notice: NoticeView | null = null;
+  /**
+   * Priel's keyboard inset helper, held for the window's life; `null` without a libpriel that has one,
+   * and then nothing moves (`keyboard-inset.ts`). It follows the chat on screen.
+   */
+  readonly #keyboardInset: KeyboardInset | null;
   #rememberNotice: ((id: NoticeView['id']) => void) | undefined;
 
   /**
@@ -560,6 +571,8 @@ export class MainWindow extends Adw.ApplicationWindow {
     content.append(this.#stack);
     this._sidebarHost.child = this.#sessions.widget;
     this._chatHost.child = content;
+    // Before any chat is shown, so the first `#show` already points it at that chat's composer.
+    this.#keyboardInset = keyboardInsetFor(this);
 
     // **After** the content, and the order is load-bearing. The content is the template's, so it is
     // already in place — but the breakpoint still has to come after `super()` returned, and it is
@@ -722,6 +735,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (previous && previous !== chat) previous.setForeground(false);
     this.#pool.show(chat);
     this.#stack.visibleChild = chat;
+    this.#keyboardInset?.follow(chat.keyboardTargets);
     chat.setForeground(true);
     // A chat built before the toggle moved in another one still has the old setting.
     if (this.#readAloud !== undefined && chat.readAloudOffered && chat.readAloudOn !== this.#readAloud)
@@ -734,6 +748,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#pool.visible?.setForeground(false);
     this.#pool.hide();
     this.#stack.visibleChildName = name;
+    this.#keyboardInset?.follow(null);
     this.#onActivity();
   }
 

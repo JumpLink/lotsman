@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-08 08:49+0100\n"
+"POT-Creation-Date: 2026-12-08 10:50+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1260,7 +1260,7 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:638
 #: app/src/frontends/gui/session-list.ts:74
-#: app/src/frontends/gui/window.blp:265 app/src/frontends/gui/window.ts:993
+#: app/src/frontends/gui/window.blp:265 app/src/frontends/gui/window.ts:1008
 msgid "Main session"
 msgstr ""
 
@@ -1398,10 +1398,10 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:434
+#: app/src/frontends/gui/window.ts:440
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:435
+#: app/src/frontends/gui/window.ts:441
 msgid "Open"
 msgstr ""

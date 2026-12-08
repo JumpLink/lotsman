@@ -142,6 +142,14 @@ export class TranscriptView {
 
   readonly #scroller: TranscriptScroller;
   readonly #textGuard: TextGuard | undefined;
+
+  /**
+   * The scroller for a helper that keeps its end anchored (the keyboard inset), when it is a
+   * `Gtk.ScrolledWindow`. A host's phone-style scroll view is not one, and then there is none.
+   */
+  get scroller(): Gtk.ScrolledWindow | null {
+    return this.#scroller instanceof Gtk.ScrolledWindow ? this.#scroller : null;
+  }
   readonly #column: Gtk.Box;
   /** Rows currently in the column, in order, so the last one can be replaced in place. */
   #rows: Gtk.Widget[] = [];
