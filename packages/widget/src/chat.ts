@@ -135,6 +135,7 @@ import { PermissionCards } from './permission-card.ts';
 import { createProviderSettingsPage } from './provider-settings.ts';
 import type { ToolPresenter } from './tool-line.ts';
 import { TranscriptView } from './transcript-view.ts';
+import type { KeyboardInsetTargets } from './keyboard-inset.ts';
 import Template from './chat.blp';
 
 /**
@@ -1548,6 +1549,14 @@ export class LotsmanChat extends Adw.Bin {
   /** Put text back into the entry for review. **Never sends.** */
   restoreDraft(text: string): void {
     this.#composer.insertAtCursor(text);
+  }
+
+  /**
+   * What a window's keyboard inset helper moves for this chat: the composer, and the transcript it keeps
+   * anchored (`keyboardInsetFor`). The host owns the helper, because there is one per window.
+   */
+  get keyboardTargets(): KeyboardInsetTargets {
+    return { bottom: this.#composer.widget, scroller: this.#transcript.scroller };
   }
 
   /**
