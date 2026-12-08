@@ -26,7 +26,7 @@ import { _ } from '../../i18n.ts';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import { runAdwaitaApp } from '@gjsify/adwaita-app';
-import { loadPriel, usePriel } from '@lotsman/widget';
+import { loadPriel as loadPrielBar, usePriel } from '@lotsman/widget';
 
 import {
   LOCAL_PRINCIPAL,
@@ -276,7 +276,7 @@ const sessionStore = createSessionStore(paths.sessionsFile);
 const turnWriter = createTurnWriter(sessionStore);
 
 // Priel is optional: without libpriel (or with LOTSMAN_PRIEL=0) the composer keeps gjsify's bar.
-usePriel((await loadPriel(process.env)).namespace);
+usePriel((await loadPrielBar(process.env)).namespace);
 
 const status = await runAdwaitaApp({
   applicationId: APP_ID,
