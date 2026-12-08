@@ -46,6 +46,7 @@ import { CommandStrip, openCommandMenu } from './command-menu.ts';
 import { CSS } from './css.ts';
 import type { ConfigRow } from './config-row.ts';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
+import type { ScrollAreaFactory } from './scroll-area.ts';
 import { TaskStrip } from './task-strip.ts';
 
 /**
@@ -129,6 +130,8 @@ export interface ComposerOptions {
    * there is nothing here to call.
    */
   readonly config: ConfigRow;
+  /** The host's touch scroller for the task strip's open list (`scroll-area.ts`). */
+  readonly scrollArea?: ScrollAreaFactory;
 }
 
 export class Composer {
@@ -168,7 +171,7 @@ export class Composer {
    * The agent's background jobs and subagents, right under the working bar (`task-strip.ts`). Its own
    * input, not part of `ComposerInput`: it outlives the turn, which is the case it is there for.
    */
-  readonly #tasks = new TaskStrip();
+  readonly #tasks: TaskStrip;
   readonly #onConversationTap: (() => void) | undefined;
   #countdownTick = 0;
   readonly #levelLabel = new Gtk.Label({ xalign: 0, hexpand: true, ellipsize: 3, singleLineMode: true });
@@ -208,6 +211,7 @@ export class Composer {
     this.#onConversationTap = options.onConversationTap;
     this.#onQueueClear = options.onQueueClear;
     this.#onReadAloud = options.onReadAloud;
+    this.#tasks = new TaskStrip(options.scrollArea);
 
     this.#bar = new ComposerBar();
     this.#bar.entry.setPlaceholder(placeholder());

@@ -110,7 +110,8 @@ void Gtk;
  * migrates paths or resolves an agent the window has no use for.
  */
 const answering = answerArg(process.argv.slice(2));
-if (answering !== null) process.exit(await runAnswerWindow(answering));
+// Priel too: the question scrolls under a finger like the main window's transcript.
+if (answering !== null) process.exit(await runAnswerWindow(answering, (await loadPriel()).kit));
 
 /**
  * Read the dev hooks **once**, before the window exists — see `hooks.ts` for why each one has to

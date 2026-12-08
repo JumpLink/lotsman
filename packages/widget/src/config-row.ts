@@ -54,6 +54,7 @@ import {
   type McpTogglesView,
 } from '@lotsman/core';
 import { CSS } from './css.ts';
+import { scrollArea, type ScrollAreaFactory } from './scroll-area.ts';
 
 /** From this window width up the menu is a popover; below it, a bottom sheet. */
 const WIDE_WINDOW_PX = 600;
@@ -86,6 +87,8 @@ export interface ConfigRowOptions {
    * the card and the composer list the same model, effort and permissions without a second reading.
    */
   readonly onSettings?: (settings: ComposerSettings) => void;
+  /** The host's touch scroller for the menu pages (`scroll-area.ts`); absent, `Gtk.ScrolledWindow`. */
+  readonly scrollArea?: ScrollAreaFactory;
 }
 
 type Close = () => void;
@@ -106,6 +109,7 @@ export class ConfigRow {
   readonly #onSwitch: NonNullable<ConfigRowOptions['onSwitch']>;
   readonly #onMcpToggle: NonNullable<ConfigRowOptions['onMcpToggle']>;
   readonly #onSettings: ConfigRowOptions['onSettings'];
+  readonly #scrollArea: ScrollAreaFactory | undefined;
   #view: ConfigRowView = emptyConfigRow();
   #mcp: McpTogglesView = NO_MCP_TOGGLES;
   #menu: ComposerMenu = NO_COMPOSER_MENU;
@@ -116,6 +120,7 @@ export class ConfigRow {
     this.#onSwitch = options.onSwitch ?? (() => {});
     this.#onMcpToggle = options.onMcpToggle ?? (() => {});
     this.#onSettings = options.onSettings;
+    this.#scrollArea = options.scrollArea;
 
     this.#start = new Gtk.Box({
       orientation: Gtk.Orientation.HORIZONTAL,
@@ -301,7 +306,7 @@ export class ConfigRow {
         }),
       );
       this.#fillModeBody(body, menu, close, nav);
-      nav.add(rootPage(body));
+      nav.add(rootPage(body, this.#scrollArea));
     });
   }
 
@@ -321,7 +326,7 @@ export class ConfigRow {
       for (const row of settings.rows) list.append(navRow(row.title, row.value, () => open(row.page)));
       const body = column();
       body.append(list);
-      nav.add(rootPage(body));
+      nav.add(rootPage(body, this.#scrollArea));
       if (page !== null && settings.rows.some((row) => row.page === page)) open(page);
     });
   }
@@ -337,7 +342,7 @@ export class ConfigRow {
     if (page === 'mode') {
       const body = column();
       this.#fillModeBody(body, menu, close, nav);
-      return subPage(_('Permissions'), body);
+      return subPage(_('Permissions'), body, this.#scrollArea);
     }
     const more = composerSettings(menu, null).rows.find((row) => row.page === 'more');
     return this.#morePage(menu, close, nav, true, more?.title);
@@ -395,7 +400,7 @@ export class ConfigRow {
       rest.append(navRow(_('More options'), null, () => nav.push(this.#morePage(menu, close, nav, true))));
     }
     if (rest.get_first_child() !== null) body.append(rest);
-    return rootPage(body);
+    return rootPage(body, this.#scrollArea);
   }
 
   /** The other options: selects as rows that open a page, switches as switches, the tools last. */
@@ -432,7 +437,7 @@ export class ConfigRow {
     }
     const body = column();
     body.append(list);
-    return sub ? subPage(title, body) : rootPage(body);
+    return sub ? subPage(title, body, this.#scrollArea) : rootPage(body, this.#scrollArea);
   }
 
   /** One select's values on a page of their own. */
@@ -440,7 +445,7 @@ export class ConfigRow {
     void nav;
     const body = column();
     body.append(this.#choiceList(control, close, control.searchable));
-    return subPage(control.name, body);
+    return subPage(control.name, body, this.#scrollArea);
   }
 
   /** The values of one select as checkable rows, with a search field when the list is long. */
@@ -548,27 +553,22 @@ export function boxedList(): Gtk.ListBox {
   return new Gtk.ListBox({ selectionMode: Gtk.SelectionMode.NONE, cssClasses: ['boxed-list'] });
 }
 
-function scrolled(body: Gtk.Widget): Gtk.ScrolledWindow {
+function scrolled(body: Gtk.Widget, scroller?: ScrollAreaFactory): Gtk.Widget {
   body.set_margin_top(12);
   body.set_margin_bottom(12);
   body.set_margin_start(12);
   body.set_margin_end(12);
-  return new Gtk.ScrolledWindow({
-    child: body,
-    hscrollbarPolicy: Gtk.PolicyType.NEVER,
-    propagateNaturalHeight: true,
-    maxContentHeight: LIST_MAX_HEIGHT_PX,
-  });
+  return scrollArea(scroller, body, { propagateNaturalHeight: true, maxContentHeight: LIST_MAX_HEIGHT_PX });
 }
 
 /** A page with no header: the first one, which the sheet's handle or the popover's anchor already frames. */
-export function rootPage(body: Gtk.Widget): Adw.NavigationPage {
-  return new Adw.NavigationPage({ child: scrolled(body), title: '', tag: 'root' });
+export function rootPage(body: Gtk.Widget, scroller?: ScrollAreaFactory): Adw.NavigationPage {
+  return new Adw.NavigationPage({ child: scrolled(body, scroller), title: '', tag: 'root' });
 }
 
 /** A page with a header, whose back button is what the navigation view draws for it. */
-function subPage(title: string, body: Gtk.Widget): Adw.NavigationPage {
-  const view = new Adw.ToolbarView({ content: scrolled(body) });
+function subPage(title: string, body: Gtk.Widget, scroller?: ScrollAreaFactory): Adw.NavigationPage {
+  const view = new Adw.ToolbarView({ content: scrolled(body, scroller) });
   const header = new Adw.HeaderBar({ showStartTitleButtons: false, showEndTitleButtons: false });
   header.set_title_widget(new Adw.WindowTitle({ title, subtitle: '' }));
   view.add_top_bar(header);

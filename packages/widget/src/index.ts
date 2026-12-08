@@ -33,6 +33,7 @@ export { LotsmanChat, type HostGateAnswer, type LotsmanChatOptions } from './cha
 // The host's say over how its own tool calls are drawn, and what it is handed to decide.
 export type { ToolPresentation, ToolPresenter } from './tool-line.ts';
 export type { ScrollerFactory, TextGuard, TranscriptScroller } from './transcript-view.ts';
+export { scrollArea, type ScrollAreaFactory, type ScrollAreaOptions } from './scroll-area.ts';
 export type { HostItem, McpCall, ToolCallView } from '@lotsman/core';
 // The policy-side helpers a host may want next to `modelPolicy` and `allowCustomProviders`.
 export { providerOffered, type ModelPolicy } from '@lotsman/core';
