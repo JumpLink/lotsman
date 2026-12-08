@@ -37,6 +37,9 @@ import { CSS } from './css.ts';
 import type { PrielKit, PrielRefreshView, PrielSwipeSpec } from './priel.ts';
 import { rowActionsOf, swipeSidesOf, type RowAction } from './row-actions.ts';
 
+/** Priel's list class for rows that hand their padding to the bin inside (`docs/design/swipe-bin.md`). */
+const FLUSH_ROWS = 'flush-rows';
+
 /** Wraps a row's content so the row has a menu: Priel's context bin. */
 type RowMenuWrap = (content: Gtk.Widget, menu: Gio.MenuModel) => Gtk.Widget;
 
@@ -153,6 +156,10 @@ export class SessionList {
     this.#rowMenuWrap = hasMenu ? (options.priel?.newContextBin ?? null) : null;
     this.#swipeWrap = hasMenu ? (options.priel?.newSwipeBin ?? null) : null;
     if (hasMenu) this.#installRowMenu(options, this.#rowMenuWrap === null);
+    // Priel's `flush-rows`: the row drops its own padding and Priel's bins put it back on their
+    // child, so a swipe strip reaches the row's rounded edge instead of stopping 8 px short with
+    // square corners. Only with Priel's bins: the plain list keeps libadwaita's row as it is.
+    if (this.#rowMenuWrap || this.#swipeWrap) this.#list.add_css_class(FLUSH_ROWS);
 
     this.#error = new Adw.StatusPage({
       iconName: 'dialog-warning-symbolic',

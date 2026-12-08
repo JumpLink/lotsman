@@ -80,6 +80,8 @@ import {
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
 import { buildConfirmationCard } from './confirmation-card.ts';
 import { CSS } from './css.ts';
+import { buildMediaStrip } from './media-preview.ts';
+import { mediaRefsInText, mediaRefsOfInput, type MediaRef } from './media-refs.ts';
 import {
   shortenHome,
   toolRow,
@@ -904,7 +906,10 @@ function buildItem(
     case 'user':
       return buildBubble(item.text, Gtk.Align.END, CSS.bubbleUser);
     case 'agent':
-      return buildAgentMessage(item.text, item.at, agentName);
+      return withMedia(
+        buildAgentMessage(item.text, item.at, agentName),
+        mediaRefsInText(item.text, GLib.get_home_dir()),
+      );
     // `dialog-information-symbolic`, and not because a thought is information. Adwaita has no icon
     // for reasoning: `chat-symbolic` and `lightbulb-symbolic` are not in the theme at all, and
     // `dialog-question-symbolic` — the name the first version used — is a "?" in a diamond that
@@ -925,7 +930,11 @@ function buildItem(
         asked && shown.status?.tone === 'running'
           ? { ...shown, status: { label: _('Waiting for approval'), tone: shown.status.tone } }
           : shown;
-      return row.title === '' ? buildToolStatus(row.status) : buildToolCard(row);
+      const line = row.title === '' ? buildToolStatus(row.status) : buildToolCard(row);
+      // Once the call is over: the screenshot a command writes exists only then, and a running row is
+      // rebuilt on every update.
+      if (row.status?.tone === 'running' || item.call?.rawInput === undefined) return line;
+      return withMedia(line, mediaRefsOfInput(item.call.rawInput, GLib.get_home_dir()));
     }
     case 'system':
       return buildNote(item.text, item.tone);
@@ -945,6 +954,20 @@ function buildItem(
     default:
       return buildNote(String((item as { text?: unknown }).text ?? ''));
   }
+}
+
+/**
+ * `row` with previews of the local media it names under it (`media-preview.ts`), or `row` alone. The
+ * row and its previews are one item, so the transcript's spacing and its rebuild of a changed row treat
+ * them as one.
+ */
+function withMedia(row: Gtk.Widget, refs: readonly MediaRef[]): Gtk.Widget {
+  const strip = buildMediaStrip(refs);
+  if (strip === null) return row;
+  const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 8 });
+  column.append(row);
+  column.append(strip);
+  return column;
 }
 
 /** A presenter failure, on stderr beside the widget's other `lotsman:` lines (`LotsmanChat.#onNotice`). */

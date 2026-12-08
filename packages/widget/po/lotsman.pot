@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-08 16:13+0100\n"
+"POT-Creation-Date: 2026-12-08 22:55+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1272,6 +1272,39 @@ msgstr ""
 msgid "Popular"
 msgstr ""
 
+#: packages/widget/src/media-preview.ts:56
+msgid "Open image {name}"
+msgstr ""
+
+#: packages/widget/src/media-preview.ts:58
+msgid "Play video {name}"
+msgstr ""
+
+#: packages/widget/src/media-preview.ts:60
+msgid "Play recording {name}"
+msgstr ""
+
+#: packages/widget/src/media-preview.ts:62
+msgid "Open document {name}"
+msgstr ""
+
+#: packages/widget/src/media-preview.ts:270
+#: packages/widget/src/media-preview.ts:272
+msgid "Open in Another App"
+msgstr ""
+
+#: packages/widget/src/media-preview.ts:324
+msgid "Could not load the picture"
+msgstr ""
+
+#: packages/widget/src/media-preview.ts:331
+msgid "Zoom Out"
+msgstr ""
+
+#: packages/widget/src/media-preview.ts:332
+msgid "Zoom In"
+msgstr ""
+
 #: packages/widget/src/new-chat-card.ts:49
 msgid "Settings for this chat"
 msgstr ""
@@ -1519,15 +1552,15 @@ msgstr ""
 msgid "Running"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:339
+#: packages/widget/src/transcript-view.ts:341
 msgid "Show earlier messages"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:926
+#: packages/widget/src/transcript-view.ts:931
 msgid "Waiting for approval"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1120
+#: packages/widget/src/transcript-view.ts:1143
 msgid "Tool call"
 msgstr ""
 

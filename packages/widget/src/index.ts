@@ -13,14 +13,16 @@
  * answered one layer down. A rule added to this package that is not about drawing belongs in core.
  *
  * **One door, and it is this file** — the same rule as `@lotsman/core`'s barrel: `package.json`
- * exports `.` plus two deliberate reach-ins, so what a host may construct is a decision made here
- * rather than whatever a consumer could resolve. The two exceptions exist for measurements, not for
+ * exports `.` plus a few deliberate reach-ins, so what a host may construct is a decision made here
+ * rather than whatever a consumer could resolve. The exceptions exist for measurements, not for
  * hosts, and each is one file with no widget in its import graph:
  *
  * - `@lotsman/widget/tool-line` — `tool-line.ts` has no runtime imports (one `import type` from core,
  *   erased before it runs), so lotsman's unit test for it and for the host presenter's fallback
  *   runs on **Node** as well as GJS. Reaching it through this barrel would pull `Adw` in and the
  *   Node half of the dual run would be gone, which is the split `AGENTS.md` calls the entire point.
+ * - `@lotsman/widget/media-refs` and `@lotsman/widget/media-zoom` — which media a row names, and the
+ *   viewer's zoom arithmetic; no runtime imports, tested on Node and GJS for the same reason.
  * - `@lotsman/widget/permission-dialog` — `app/tests/probes/permission-focus.ts` measures where GTK
  *   puts the keyboard focus **on this very widget**, which a look-alike built from `Adw.AlertDialog`
  *   cannot answer (the probe's own header records the time the two disagreed). A host has no use for
@@ -36,6 +38,9 @@ export type { KeyboardInset, KeyboardInsetTargets } from './keyboard-inset.ts';
 // The host's say over how its own tool calls are drawn, and what it is handed to decide.
 export type { ToolPresentation, ToolPresenter } from './tool-line.ts';
 export type { ScrollerFactory, TextGuard, TranscriptScroller } from './transcript-view.ts';
+// The transcript draws these under a row itself; a host may open the same viewer for its own media.
+export { buildMediaStrip, openMedia, presentMediaViewer } from './media-preview.ts';
+export type { MediaKind, MediaRef } from './media-refs.ts';
 export { scrollArea, type ScrollAreaFactory, type ScrollAreaOptions } from './scroll-area.ts';
 export type { HostItem, McpCall, ToolCallView } from '@lotsman/core';
 // The policy-side helpers a host may want next to `modelPolicy` and `allowCustomProviders`.

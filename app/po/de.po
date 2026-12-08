@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-08 21:28+0100\n"
+"POT-Creation-Date: 2026-12-08 22:54+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1386,7 +1386,7 @@ msgstr ""
 "sie zurückgestellt."
 
 #: app/src/frontends/gui/preferences.ts:638
-#: app/src/frontends/gui/session-list.ts:90
+#: app/src/frontends/gui/session-list.ts:93
 #: app/src/frontends/gui/window.blp:265 app/src/frontends/gui/window.ts:1015
 msgid "Main session"
 msgstr "Hauptsitzung"
@@ -1459,36 +1459,36 @@ msgstr "Abbrechen"
 msgid "Rename"
 msgstr "Umbenennen"
 
-#: app/src/frontends/gui/session-list.ts:69
+#: app/src/frontends/gui/session-list.ts:72
 msgid "The session you are looking at."
 msgstr "Die Sitzung, die du gerade ansiehst."
 
-#: app/src/frontends/gui/session-list.ts:72
+#: app/src/frontends/gui/session-list.ts:75
 msgid "Running"
 msgstr "Läuft"
 
-#: app/src/frontends/gui/session-list.ts:72
+#: app/src/frontends/gui/session-list.ts:75
 msgid "Waiting for you"
 msgstr "Wartet auf dich"
 
-#: app/src/frontends/gui/session-list.ts:74
+#: app/src/frontends/gui/session-list.ts:77
 #: app/src/frontends/gui/window.blp:273
 msgid "Rename…"
 msgstr "Umbenennen…"
 
-#: app/src/frontends/gui/session-list.ts:75
+#: app/src/frontends/gui/session-list.ts:78
 msgid "Hand over to the main session"
 msgstr "An die Hauptsitzung übergeben"
 
-#: app/src/frontends/gui/session-list.ts:76
+#: app/src/frontends/gui/session-list.ts:79
 msgid "Tell the main session when it is done"
 msgstr "Der Hauptsitzung Bescheid geben, wenn sie fertig ist"
 
-#: app/src/frontends/gui/session-list.ts:159
+#: app/src/frontends/gui/session-list.ts:166
 msgid "Could not read the sessions"
 msgstr "Die Sitzungen konnten nicht gelesen werden"
 
-#: app/src/frontends/gui/session-list.ts:171
+#: app/src/frontends/gui/session-list.ts:178
 msgid "No sessions yet"
 msgstr "Noch keine Sitzungen"
 
