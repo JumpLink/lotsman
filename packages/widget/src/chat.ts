@@ -759,6 +759,9 @@ export class LotsmanChat extends Adw.Bin {
             options.conversation!.whenQuiet?.() ?? this.#readAloud?.whenQuiet(sleep) ?? Promise.resolve(),
           // Asked for every chunk heard: Lotsman's own voice never comes back as the person's turn.
           speaking: () => this.#readAloud?.audible === true,
+          // Barge-in, only where the engine cancels the echo: the person talked over the answer, so
+          // the rest of it is not read.
+          interruptVoice: () => this.#readAloud?.interrupt(),
           ...(options.conversation!.silenceSeconds !== undefined
             ? { silenceSeconds: options.conversation!.silenceSeconds }
             : {}),

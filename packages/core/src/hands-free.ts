@@ -21,6 +21,13 @@
  * closes the microphone and drops the half-heard text; and the first `echoTailMs` of audio after a
  * voice ends are not heard at all, because the room still rings with it.
  *
+ * **Full duplex with echo cancellation (barge-in).** When the engine offers `echoCancel` and it opens,
+ * the microphone hears an echo-cancelled signal and stays open while Lotsman speaks. What it hears
+ * then is never a turn: it only feeds the barge-in rule (`barge-in.ts`). Once the person is talking,
+ * `interruptVoice` silences Lotsman and their words become the turn; a voice that ends with nobody
+ * talking over it drops what the recogniser made of its residue. Without echo cancellation, or when
+ * it fails to open, the half duplex above stands.
+ *
  * **The silence timeout counts only while nothing is busy** (`busy`: a turn runs or messages wait).
  *
  * **It acknowledges.** `acknowledge` fires once per finished turn, at the endpoint and before
@@ -28,6 +35,7 @@
  * a turn that ends empty, was cancelled, or is dropped by `stop()`.
  */
 
+import { BargeInDetector, type BargeInOptions } from './barge-in.ts';
 import { _ } from './i18n.ts';
 import type { RecognitionAvailability } from './transcribe.ts';
 import type { VoicePolicy } from './voice-policy.ts';
@@ -80,6 +88,25 @@ export interface StreamingRecognizer {
   close(): void;
 }
 
+/**
+ * Acoustic echo cancellation for the microphone, opened for the length of one conversation. The host
+ * decides how (PipeWire's echo-cancel module, a DSP); hands-free only decides what follows from it.
+ */
+export interface EchoCancel {
+  /**
+   * Start cancelling Lotsman's voice out of the microphone. `true`: every `openSource()` from now on
+   * yields the cancelled signal. `false` (nothing to cancel with): the microphone stays half duplex.
+   */
+  open(): Promise<boolean>;
+  /**
+   * Still cancelling. A canceller that died mid-conversation (its process gone) answers `false`, and
+   * the next listening is half duplex again: a raw microphone must never stay open over the voice.
+   */
+  readonly running: boolean;
+  /** The conversation ended. Idempotent; undoes everything `open` did. */
+  close(): void;
+}
+
 /** What a host gives for hands-free: ports only, nothing here opens a device by itself. */
 export interface ConversationEngine {
   availability(): Promise<RecognitionAvailability>;
@@ -93,6 +120,8 @@ export interface ConversationEngine {
   openRecognizer(options: { readonly endOfTurnMs: number }): Promise<StreamingRecognizer>;
   readonly sampleRate: number;
   readonly engine: string;
+  /** Absent: no echo cancellation here, the microphone closes while Lotsman speaks. */
+  readonly echoCancel?: EchoCancel;
 }
 
 export type HandsFreeState =
@@ -104,8 +133,11 @@ export type HandsFreeState =
       /** Seconds until the silence timeout ends the mode; set only in the final warning window. */
       readonly endsIn?: number;
     }
-  /** Lotsman is speaking: the one phase in which the microphone is closed. */
-  | { readonly kind: 'speaking' }
+  /**
+   * Lotsman is speaking. The microphone is closed, unless `listening`: an echo-cancelled microphone
+   * stays open and the person can talk over the voice (barge-in).
+   */
+  | { readonly kind: 'speaking'; readonly listening?: boolean }
   | { readonly kind: 'ended'; readonly reason: HandsFreeEnd }
   | { readonly kind: 'error'; readonly message: string };
 
@@ -139,6 +171,13 @@ export interface HandsFreeOptions {
   readonly busy?: () => boolean;
   /** The RMS (0..1) of each chunk heard, for the level view. Called on the loop, not per frame. */
   readonly onLevel?: (level: number) => void;
+  /**
+   * The person talked over Lotsman (barge-in, echo cancellation only): silence the voice now. Must
+   * make `speaking` false. Absent: no barge-in, an echo-cancelled microphone still stays half duplex.
+   */
+  readonly interruptVoice?: () => void;
+  /** Thresholds of the barge-in rule; the defaults are in `barge-in.ts`. */
+  readonly bargeIn?: BargeInOptions;
 }
 
 export class HandsFree {
@@ -151,6 +190,8 @@ export class HandsFree {
   #recognizer: StreamingRecognizer | null = null;
   #abort: AbortController | null = null;
   #alive = false;
+  /** The engine's echo cancellation is open for this conversation. */
+  #echoCancelled = false;
 
   constructor(opts: HandsFreeOptions) {
     this.#opts = opts;
@@ -173,6 +214,16 @@ export class HandsFree {
   /** Whether the microphone is open right now. The one thing tests ask after every step. */
   get microphoneOpen(): boolean {
     return this.#source !== null;
+  }
+
+  /** The microphone stays open while Lotsman speaks, and talking interrupts it. */
+  get fullDuplex(): boolean {
+    return (
+      this.#echoCancelled &&
+      this.#opts.engine.echoCancel?.running === true &&
+      this.#opts.speaking !== undefined &&
+      this.#opts.interruptVoice !== undefined
+    );
   }
 
   async refresh(): Promise<RecognitionAvailability> {
@@ -221,6 +272,7 @@ export class HandsFree {
       }
       if (generation !== this.#generation) return;
     }
+    if (this.#availability.kind === 'ready' && !(await this.#openEchoCancel(generation))) return;
     if (this.#availability.kind !== 'ready') {
       this.#set({
         kind: 'error',
@@ -239,6 +291,7 @@ export class HandsFree {
     this.#abort?.abort();
     this.#abort = null;
     this.#closeMicrophone();
+    this.#closeEchoCancel();
     if (wasActive) this.#set({ kind: 'ended', reason });
   }
 
@@ -250,6 +303,11 @@ export class HandsFree {
     // `speaking` too: a reopen may be loading its recogniser, and it must not open into this voice.
     const kind = this.#state.kind;
     if (kind !== 'listening' && kind !== 'speaking') return;
+    if (this.fullDuplex && this.#source !== null) {
+      // The cancelled microphone stays open; the loop hears the voice and applies the barge-in rule.
+      if (kind === 'listening') this.#set({ kind: 'speaking', listening: true });
+      return;
+    }
     const generation = ++this.#generation;
     this.#closeMicrophone();
     this.#set({ kind: 'speaking' });
@@ -259,6 +317,11 @@ export class HandsFree {
   /** A tap while Lotsman speaks: the host has stopped the voice, listen at once. */
   interruptSpeech(): void {
     if (this.#state.kind !== 'speaking') return;
+    if (this.#source !== null) {
+      // Full duplex: the microphone is open already; the loop drops what it heard of the voice.
+      this.#set({ kind: 'listening', partial: '' });
+      return;
+    }
     void this.#listen(++this.#generation, true);
   }
 
@@ -328,9 +391,15 @@ export class HandsFree {
     let stableSeconds = 0;
     let warned = false;
     // In samples, not seconds: a float countdown can skip one chunk too many.
-    let echoSamples = afterSpeech
-      ? Math.round((engine.sampleRate * Math.max(0, this.#opts.echoTailMs ?? ECHO_TAIL_MS)) / 1000)
-      : 0;
+    const echoTail = Math.round(
+      (engine.sampleRate * Math.max(0, this.#opts.echoTailMs ?? ECHO_TAIL_MS)) / 1000,
+    );
+    let echoSamples = afterSpeech ? echoTail : 0;
+    // Full duplex: the voice is being heard (through the echo canceller) and nobody has talked over it.
+    let overVoice = false;
+    // The person talked over the voice; until it is silent, what is heard is their turn.
+    let bargedIn = false;
+    const bargeIn = new BargeInDetector(this.#opts.bargeIn);
     try {
       while (generation === this.#generation) {
         const chunk = await source.read();
@@ -342,17 +411,52 @@ export class HandsFree {
           this.stop('silence');
           return;
         }
-        if (this.#voiceAudible()) {
-          // Lotsman is talking: what was heard so far may be its own voice, so it is dropped with the
-          // recogniser, and the microphone waits for quiet like after `speechStarted()`.
-          this.speechStarted();
-          return;
+        const seconds = chunk.length / engine.sampleRate;
+        const audible = this.#voiceAudible();
+        if (!audible) bargedIn = false;
+        if (audible && !bargedIn) {
+          if (!this.fullDuplex) {
+            // Lotsman is talking: what was heard so far may be its own voice, so it is dropped with
+            // the recogniser, and the microphone waits for quiet like after `speechStarted()`.
+            this.speechStarted();
+            return;
+          }
+          if (!overVoice) {
+            overVoice = true;
+            bargeIn.reset();
+            if (this.#state.kind !== 'speaking') this.#set({ kind: 'speaking', listening: true });
+          }
+          const level = rms(chunk);
+          this.#opts.onLevel?.(level);
+          const heard = recognizer.accept(chunk).text.trim();
+          if (bargeIn.hear({ level, ms: seconds * 1000, text: heard })) {
+            // The person is talking: Lotsman stops, and what they said so far opens their turn.
+            overVoice = false;
+            bargedIn = true;
+            this.#interruptVoice();
+            if (generation !== this.#generation) return;
+            partial = heard;
+            stableSeconds = 0;
+            quietSeconds = 0;
+            this.#set({ kind: 'listening', partial });
+          }
+          continue;
+        }
+        if (overVoice) {
+          // The voice ended (or a tap stopped it) with nobody talking over it: what the recogniser
+          // made of it is the residue of Lotsman's own voice, never the person's turn.
+          overVoice = false;
+          partial = '';
+          stableSeconds = 0;
+          echoSamples = echoTail;
+          recognizer = await this.#freshRecognizer(recognizer, endOfTurnMs, generation);
+          if (generation !== this.#generation) return;
+          this.#set({ kind: 'listening', partial: '' });
         }
         if (echoSamples > 0) {
           echoSamples -= chunk.length;
           continue;
         }
-        const seconds = chunk.length / engine.sampleRate;
         this.#opts.onLevel?.(rms(chunk));
         const frame = recognizer.accept(chunk);
         const current = frame.text.trim();
@@ -405,6 +509,39 @@ export class HandsFree {
     } catch (error) {
       if (generation === this.#generation) this.#fail(error);
     }
+  }
+
+  #interruptVoice(): void {
+    try {
+      this.#opts.interruptVoice?.();
+    } catch {
+      // A voice that fails to stop must not cost the person their turn.
+    }
+  }
+
+  /** Opens the engine's echo cancellation; `false` when a stop() came in meanwhile. Never throws. */
+  async #openEchoCancel(generation: number): Promise<boolean> {
+    const echoCancel = this.#opts.engine.echoCancel;
+    if (!echoCancel || this.#echoCancelled) return true;
+    let open = false;
+    try {
+      open = await echoCancel.open();
+    } catch {
+      // No echo cancellation is the half duplex this mode always had, not an error.
+    }
+    if (generation !== this.#generation) {
+      if (open) closeQuietly(echoCancel);
+      return false;
+    }
+    this.#echoCancelled = open;
+    return true;
+  }
+
+  #closeEchoCancel(): void {
+    if (!this.#echoCancelled) return;
+    this.#echoCancelled = false;
+    const echoCancel = this.#opts.engine.echoCancel;
+    if (echoCancel) closeQuietly(echoCancel);
   }
 
   #acknowledge(): void {
@@ -464,6 +601,7 @@ export class HandsFree {
   #fail(error: unknown): void {
     this.#generation++;
     this.#closeMicrophone();
+    this.#closeEchoCancel();
     this.#set({ kind: 'error', message: describe(error) });
   }
 
@@ -510,6 +648,14 @@ export class ListenSwitch {
 
 export function listenSwitch(): ListenSwitch {
   return new ListenSwitch();
+}
+
+function closeQuietly(echoCancel: EchoCancel): void {
+  try {
+    echoCancel.close();
+  } catch {
+    // Closing must never throw into a key or gesture handler.
+  }
 }
 
 function rms(chunk: Float32Array): number {
