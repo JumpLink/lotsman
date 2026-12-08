@@ -1048,6 +1048,19 @@ export default async () => {
       await h.session.prompt('do a thing');
       expect(JSON.stringify(h.persisted)).not.toContain('permissionMode');
     });
+
+    await it('a mode proposed for a new chat is that chat’s only, never the default (ADR 0021)', async () => {
+      const h = harness({ permissionOptions: PERMISSION });
+      h.session.chooseNewChatMode('auto');
+      expect(h.session.permissionMode).toBe('manual');
+      h.session.startConversation('/synthetic/project');
+      h.session.chooseNewChatMode('auto');
+      expect(h.session.permissionMode).toBe('auto');
+      await h.session.prompt('do a thing');
+      expect(h.agent.permissionOutcomes[0]?.outcome.outcome).toBe('selected');
+      h.session.startConversation('/synthetic/project');
+      expect(h.session.permissionMode).toBe('manual');
+    });
   });
 
   await describe('agent-session — the gate, with a surface that asks', async () => {
@@ -2509,7 +2522,7 @@ export default async () => {
       expect(h.opened[0]?.env?.[CLAUDE_AUTO_COMPACT_ENV]).toBe('400000');
       h.agent.pushUpdate(SESSION.id, { sessionUpdate: 'usage_update', used: 100_000, size: 1_000_000 });
       await h.flush();
-      expect(h.usageViews.at(-1)?.context).toBe('75 % free until auto-compact');
+      expect(h.usageViews.at(-1)?.context).toBe('75 % free');
       // A changed setting does not restart the running process: the next turn keeps it and its limit.
       limit = null;
       await h.session.prompt('again');

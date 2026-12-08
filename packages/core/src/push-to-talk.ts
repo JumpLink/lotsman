@@ -10,16 +10,22 @@
  *
  * **The `voice` policy is checked before the microphone opens**, not after: with `local-only` a cloud
  * engine is refused up front, so speech is never captured for an engine that may not hear it.
+ *
+ * **A press silences Lotsman first.** The person wants to talk; a recording that runs over Lotsman's
+ * own voice would put that voice into the entry. `silenceSpeech` stops it before the microphone opens,
+ * and when it was speaking, the first `ECHO_TAIL_MS` of the recording (the room's echo) are cut.
  */
 
 import {
   dictationOffered,
   formatBytes,
   termsToPhrases,
+  type PcmAudio,
   type RecognitionAvailability,
   type Recorder,
   type Transcriber,
 } from './transcribe.ts';
+import { ECHO_TAIL_MS } from './hands-free.ts';
 import type { VoicePolicy } from './voice-policy.ts';
 
 export type PushToTalkState =
@@ -42,6 +48,13 @@ export interface PushToTalkOptions {
   readonly minSeconds?: number;
   readonly onState?: (state: PushToTalkState) => void;
   readonly onAvailability?: (availability: RecognitionAvailability) => void;
+  /**
+   * Stop Lotsman's voice before the microphone opens; true when it was audible. Absent: nothing is
+   * spoken here. A true answer cuts the first `echoTailMs` of the recording.
+   */
+  readonly silenceSpeech?: () => boolean;
+  /** Audio cut from the start after a silenced voice, in ms. Default `ECHO_TAIL_MS`. */
+  readonly echoTailMs?: number;
   /** The transcript, non-empty, to be inserted for review. */
   readonly onText: (text: string) => void;
 }
@@ -54,6 +67,8 @@ export class PushToTalk {
   #generation = 0;
   #starting: Promise<void> = Promise.resolve();
   #abort: AbortController | null = null;
+  /** The recording began over Lotsman's voice, so its start is echo. */
+  #afterSpeech = false;
 
   constructor(opts: PushToTalkOptions) {
     this.#opts = opts;
@@ -116,6 +131,7 @@ export class PushToTalk {
   press(): void {
     if (!this.ready) return;
     const generation = ++this.#generation;
+    this.#afterSpeech = this.#silence();
     this.#set({ kind: 'recording' });
     this.#starting = this.#opts.recorder.start().catch((error: unknown) => {
       if (generation !== this.#generation) return;
@@ -134,7 +150,10 @@ export class PushToTalk {
 
     const abort = (this.#abort = new AbortController());
     try {
-      const audio = await this.#opts.recorder.stop();
+      const audio = withoutEcho(
+        await this.#opts.recorder.stop(),
+        this.#afterSpeech ? (this.#opts.echoTailMs ?? ECHO_TAIL_MS) : 0,
+      );
       if (generation !== this.#generation) return;
       const minSamples = Math.floor(audio.sampleRate * (this.#opts.minSeconds ?? 0.1));
       if (audio.samples.length === 0 || audio.samples.length < minSamples) {
@@ -176,6 +195,15 @@ export class PushToTalk {
     this.#set(kind === 'installing' ? { kind: 'idle' } : { kind: 'cancelled' });
   }
 
+  #silence(): boolean {
+    try {
+      return this.#opts.silenceSpeech?.() === true;
+    } catch {
+      // A failing voice must not cost the person their recording.
+      return false;
+    }
+  }
+
   #idleLike(): boolean {
     const kind = this.#state.kind;
     return kind === 'idle' || kind === 'done' || kind === 'error' || kind === 'cancelled';
@@ -201,6 +229,12 @@ export function modelNeedParts(
 }
 
 export { dictationOffered };
+
+/** The audio without its first `ms`: the echo of a voice that was just silenced. */
+function withoutEcho(audio: PcmAudio, ms: number): PcmAudio {
+  const cut = Math.min(audio.samples.length, Math.floor((audio.sampleRate * Math.max(0, ms)) / 1000));
+  return cut === 0 ? audio : { ...audio, samples: audio.samples.subarray(cut) };
+}
 
 function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

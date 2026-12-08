@@ -103,7 +103,7 @@ export default async function contextLimit(): Promise<void> {
     await it('measures free context until auto-compact under a smaller limit', async () => {
       const view = usageView(context(250_000, 1_000_000), NOW, 400_000);
       // 150k of 400k free = 37.5 %, rounded down.
-      expect(view.context).toBe('37 % free until auto-compact');
+      expect(view.context).toBe('37 % free');
       expect(view.contextFree).toBe(0.375);
       expect(view.compactAt).toBe(400_000);
       expect(view.rows[0]?.label).toBe('Until auto-compact');
@@ -122,7 +122,7 @@ export default async function contextLimit(): Promise<void> {
     await it('says nothing is free past the limit', async () => {
       const view = usageView(context(450_000, 1_000_000), NOW, 400_000);
       expect(view.contextFree).toBe(0);
-      expect(view.context).toBe('0 % free until auto-compact');
+      expect(view.context).toBe('0 % free');
     });
 
     await it('ignores a limit at or above the window', async () => {

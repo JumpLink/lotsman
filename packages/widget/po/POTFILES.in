@@ -17,6 +17,7 @@ packages/core/src/agents/server.ts
 packages/core/src/agents/stdio.ts
 packages/core/src/agent-tasks.ts
 packages/core/src/auth.ts
+packages/core/src/barge-in.ts
 packages/core/src/composer-menu.ts
 packages/core/src/composer-state.ts
 packages/core/src/config-cache.ts
@@ -112,6 +113,7 @@ packages/core/src/tool-server.ts
 packages/core/src/transcribe.ts
 packages/core/src/transcript-items.ts
 packages/core/src/transcript.ts
+packages/core/src/transcript-window.ts
 packages/core/src/turn.ts
 packages/core/src/usage-state.ts
 packages/core/src/usage.ts
@@ -131,7 +133,9 @@ packages/widget/src/css.ts
 packages/widget/src/failure-dialog.ts
 packages/widget/src/i18n.ts
 packages/widget/src/index.ts
+packages/widget/src/keyboard-inset.ts
 packages/widget/src/login-dialog.ts
+packages/widget/src/message-bar.ts
 packages/widget/src/new-chat-card.ts
 packages/widget/src/onboarding-page.ts
 packages/widget/src/permission-body.blp

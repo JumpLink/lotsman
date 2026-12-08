@@ -55,6 +55,7 @@ import main from './unit/core/main.test.ts';
 import settings from './unit/core/settings.test.ts';
 import settingsView from './unit/core/settings-view.test.ts';
 import scroll from './unit/core/scroll.test.ts';
+import transcriptWindow from './unit/core/transcript-window.test.ts';
 import sessionGroups from './unit/core/session-groups.test.ts';
 import transcriptItems from './unit/core/transcript-items.test.ts';
 import transcriptProjection from './unit/core/transcript-projection.test.ts';
@@ -93,6 +94,8 @@ import listenRequests from './unit/listen/requests.test.ts';
 import listenChatText from './unit/listen/chat-text.test.ts';
 import mcpTools from './unit/mcp/tools.test.ts';
 import selfControl from './unit/mcp/self-control.test.ts';
+import sessionTools from './unit/mcp/session-tools.test.ts';
+import mainSession from './unit/mcp/main-session.test.ts';
 import task from './unit/task/task.test.ts';
 import profile from './unit/profile/profile.test.ts';
 import profileMigrate from './unit/profile/migrate.test.ts';
@@ -104,6 +107,7 @@ import speechEngine from './unit/gui/speech-engine.test.ts';
 import toolLine from './unit/gui/tool-line.test.ts';
 import priel from './unit/gui/priel.test.ts';
 import chatPool from './unit/gui/chat-pool.test.ts';
+import keyboardInset from './unit/gui/keyboard-inset.test.ts';
 
 import speakable from './unit/core/speakable.test.ts';
 import readAloud from './unit/core/read-aloud.test.ts';
@@ -117,6 +121,7 @@ import micViewTest from './unit/core/mic-view.test.ts';
 import spokenReply from './unit/core/spoken-reply.test.ts';
 import dictationHook from './unit/gui/dictation-hook.test.ts';
 import dictationEngine from './unit/gui/dictation-engine.test.ts';
+import echoCancel from './unit/gui/echo-cancel.test.ts';
 
 import i18n from './unit/i18n.test.ts';
 import smoke from './unit/smoke.test.ts';
@@ -171,6 +176,7 @@ run({
   settings,
   settingsView,
   scroll,
+  transcriptWindow,
   sessionGroups,
   transcriptItems,
   transcriptProjection,
@@ -209,6 +215,8 @@ run({
   listenChatText,
   mcpTools,
   selfControl,
+  sessionTools,
+  mainSession,
   task,
   profile,
   profileMigrate,
@@ -219,6 +227,7 @@ run({
   toolLine,
   priel,
   chatPool,
+  keyboardInset,
   speakable,
   readAloud,
   hostedSpeech,
@@ -231,6 +240,7 @@ run({
   spokenReply,
   dictationHook,
   dictationEngine,
+  echoCancel,
   i18n,
   smoke,
 });

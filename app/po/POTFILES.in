@@ -7,6 +7,7 @@ app/src/core/config-files.ts
 app/src/core/control-inbox.ts
 app/src/core/desktop-channel.ts
 app/src/core/legacy-migration.ts
+app/src/core/main-session.ts
 app/src/core/main.ts
 app/src/core/messenger-state.ts
 app/src/core/migrate.ts
@@ -19,6 +20,7 @@ app/src/core/question-state.ts
 app/src/core/run-inbox.ts
 app/src/core/run-state.ts
 app/src/core/self-control.ts
+app/src/core/session-desk.ts
 app/src/core/session-groups.ts
 app/src/core/settings.ts
 app/src/core/settings-view.ts
@@ -55,6 +57,7 @@ app/src/frontends/gui/constants.ts
 app/src/frontends/gui/css.ts
 app/src/frontends/gui/dictation-engine.ts
 app/src/frontends/gui/dictation-hook.ts
+app/src/frontends/gui/echo-cancel.ts
 app/src/frontends/gui/hold-actions.ts
 app/src/frontends/gui/hooks.ts
 app/src/frontends/gui/hook-value.ts

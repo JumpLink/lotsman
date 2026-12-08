@@ -100,6 +100,8 @@ export class ReadAloud {
   #conversation = false;
   /** Something of ours may still be in the engine's queue, so `stop()` has a reason to cancel. */
   #spoken = false;
+  /** The person talked over this reply (`interrupt`): the rest of it is not read. */
+  #interrupted = false;
 
   constructor(opts: ReadAloudOptions) {
     this.#opts = opts;
@@ -114,6 +116,17 @@ export class ReadAloud {
   /** The engine's own answer: whether an utterance is being spoken right now. */
   get speaking(): boolean {
     return this.#engine.synthesis.speaking;
+  }
+
+  /**
+   * Our voice can be heard now or is about to be: something of ours went to the engine and it is
+   * speaking or still has utterances queued. The echo seam: no microphone counts what it hears then.
+   * Cleared with `whenQuiet` and `stop()`, so it agrees with when hands-free reopens.
+   */
+  get audible(): boolean {
+    if (!this.#spoken) return false;
+    const synthesis = this.#engine.synthesis;
+    return synthesis.speaking || synthesis.pending === true;
   }
 
   /** Turning it off stops what is playing; turning it on starts with the next `feed`. */
@@ -158,7 +171,7 @@ export class ReadAloud {
 
   /** Streamed Markdown from the agent. Each sentence goes to the engine as soon as it is complete. */
   feed(markdown: string): void {
-    if (!this.#active) return;
+    if (!this.#active || this.#interrupted) return;
     this.#say(this.#chunker.feed(markdown));
   }
 
@@ -173,8 +186,24 @@ export class ReadAloud {
 
   /** The reply is over: speak the tail that has no sentence end of its own. */
   end(): void {
+    if (this.#interrupted) {
+      // The reply the person talked over is over; the next one is read again.
+      this.#interrupted = false;
+      this.#chunker = sentenceChunker(this.#opts);
+      return;
+    }
     if (!this.#active) return;
     this.#say(this.#chunker.flush());
+  }
+
+  /**
+   * The person talked over the voice (hands-free barge-in): silence now, and leave the rest of this
+   * reply unread, so a voice that resumes with the next streamed sentence does not talk over them
+   * again. `end()` or `stop()` lifts it: the next reply is read.
+   */
+  interrupt(): void {
+    this.stop();
+    this.#interrupted = true;
   }
 
   /**
@@ -187,6 +216,7 @@ export class ReadAloud {
    */
   stop(): void {
     this.#chunker = sentenceChunker(this.#opts);
+    this.#interrupted = false;
     if (!this.#spoken) return;
     this.#spoken = false;
     try {
