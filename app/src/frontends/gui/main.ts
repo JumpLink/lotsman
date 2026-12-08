@@ -26,6 +26,7 @@ import { _ } from '../../i18n.ts';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import { runAdwaitaApp } from '@gjsify/adwaita-app';
+import { loadPriel as loadPrielBar, usePriel } from '@lotsman/widget';
 
 import {
   LOCAL_PRINCIPAL,
@@ -79,7 +80,10 @@ import {
   withSpeech,
   activeChannels,
   messengerSettings,
+  withMainSession,
+  DEFAULT_MAIN_SESSION_KEY,
 } from '../../core/settings.ts';
+import { MAIN_PIN_FILE } from '../../core/main-session.ts';
 import { settingsChoicesView } from '../../core/settings-view.ts';
 import { runAnswerWindow } from './answer-window.ts';
 import { APP_CSS } from './css.ts';
@@ -95,6 +99,7 @@ import { loadPriel } from './priel.ts';
 import { MainWindow } from './window.ts';
 import { mcpServersFor } from '../../core/own-mcp.ts';
 import { fileConfigCache } from '../../core/config-cache.ts';
+import { join } from 'node:path';
 import { configCacheFile, listenPaths } from '../../core/paths.ts';
 import { runRequestHost } from './run-requests.ts';
 import { APP_ID, APP_NAME, APP_VERSION } from './constants.ts';
@@ -270,6 +275,9 @@ const turnWriter = createTurnWriter(sessionStore);
 // Priel's touch widgets, if installed. Absent is normal: the app is whole without them.
 const priel = await loadPriel();
 if (process.env.LOTSMAN_PRIEL_LOG) console.log(`lotsman: ${priel.note}`);
+
+// Priel is optional: without libpriel (or with LOTSMAN_PRIEL=0) the composer keeps gjsify's bar.
+usePriel((await loadPrielBar(process.env)).namespace);
 
 const status = await runAdwaitaApp({
   applicationId: APP_ID,
@@ -472,6 +480,19 @@ const status = await runAdwaitaApp({
           return result;
         },
         speechKeys,
+        loadMainSession: () =>
+          readSettings(paths.settingsFile).settings.mainSession?.[DEFAULT_MAIN_SESSION_KEY] ?? {},
+        saveMainSession: (entry) =>
+          saveSettings(
+            paths.settingsFile,
+            withMainSession(readSettings(paths.settingsFile).settings, DEFAULT_MAIN_SESSION_KEY, entry),
+          ),
+      },
+      // The main session (ADR 0021): the pin in the state directory, its settings read per request.
+      mainSession: {
+        pinFile: join(listenPaths().stateDir, MAIN_PIN_FILE),
+        dataDir: paths.dataDir,
+        settings: () => readSettings(paths.settingsFile).settings.mainSession?.[DEFAULT_MAIN_SESSION_KEY],
       },
       // Read whenever an agent process starts, so a saved change reaches the next start (ADR 0020).
       contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),

@@ -136,6 +136,7 @@ import { PermissionCards } from './permission-card.ts';
 import { createProviderSettingsPage } from './provider-settings.ts';
 import type { ToolPresenter } from './tool-line.ts';
 import { TranscriptView, type ScrollerFactory, type TextGuard } from './transcript-view.ts';
+import type { KeyboardInsetTargets } from './keyboard-inset.ts';
 import Template from './chat.blp';
 
 /**
@@ -227,6 +228,11 @@ export interface LotsmanChatOptions {
    * without a line of widget-specific code.
    */
   readonly mcpServers?: readonly McpServer[];
+  /**
+   * The host's own instruction in front of every turn, read at send time and never recorded as the
+   * person's words: a role (ADR 0021's main session). The voice instruction of a conversation follows it.
+   */
+  readonly turnContext?: () => string | null;
   /**
    * A resolved profile (`resolveProfile`). Its `mcpServers` seed the conversation's toggles; an explicit
    * `mcpServers` wins, so a host that passes only that keeps working unchanged.
@@ -644,7 +650,11 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.commandMemory ? { commandMemory: options.commandMemory } : {}),
       ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
       // A conversation asks the agent for spoken-style answers; read at send time, never stored.
-      turnContext: () => (this.#handsFree?.active ? VOICE_TURN_CONTEXT : null),
+      turnContext: () => {
+        const voice = this.#handsFree?.active ? VOICE_TURN_CONTEXT : null;
+        const host = options.turnContext?.() ?? null;
+        return host && voice ? `${host}\n\n${voice}` : (host ?? voice);
+      },
       inlinePermissions: true,
       ...(options.appendTurns ? { append: options.appendTurns } : {}),
       ...(options.createSession ? { create: options.createSession } : {}),
@@ -759,6 +769,12 @@ export class LotsmanChat extends Adw.Bin {
           ...(options.dictation!.lang ? { lang: options.dictation!.lang } : {}),
           onState: () => this.#renderDictation(),
           onAvailability: () => this.#renderDictation(),
+          // Dictating over Lotsman's own voice would type that voice into the entry: a press silences it.
+          silenceSpeech: () => {
+            const audible = this.#readAloud?.audible === true;
+            if (audible) this.#readAloud?.stop();
+            return audible;
+          },
           onText: (text) => this.#composer.insertAtCursor(text),
         })
       : null;
@@ -769,6 +785,11 @@ export class LotsmanChat extends Adw.Bin {
           // Half duplex: the microphone reopens only after the last sentence has been spoken.
           whenQuiet: () =>
             options.conversation!.whenQuiet?.() ?? this.#readAloud?.whenQuiet(sleep) ?? Promise.resolve(),
+          // Asked for every chunk heard: Lotsman's own voice never comes back as the person's turn.
+          speaking: () => this.#readAloud?.audible === true,
+          // Barge-in, only where the engine cancels the echo: the person talked over the answer, so
+          // the rest of it is not read.
+          interruptVoice: () => this.#readAloud?.interrupt(),
           ...(options.conversation!.silenceSeconds !== undefined
             ? { silenceSeconds: options.conversation!.silenceSeconds }
             : {}),
@@ -946,6 +967,7 @@ export class LotsmanChat extends Adw.Bin {
     const cwd = this.#lastCwd ?? chat.cwd;
     this.#waitingCwd = cwd;
     this.#agent.startConversation(cwd);
+    this.#card.setProposal(null);
     // The card starts on what New chat remembered: the agent used last (while it is still offered)
     // and that agent's model and effort, which the agent's answer still has to confirm.
     const memory = this.#newSessionMemory();
@@ -962,6 +984,49 @@ export class LotsmanChat extends Adw.Bin {
     this.#permissions.close();
     this.#transcript.setEntries([]);
     this._stack.visibleChildName = this.#unavailable ? 'no-agent' : this.#newPage();
+  }
+
+  /**
+   * A new chat filled from a main session's spec (ADR 0021): agent, model, effort, folder and mode
+   * on the card, the first message in the entry. With `send` false **nothing runs**: the card says
+   * the main session proposed it and the person starts it by sending, or changes anything first.
+   * With `send` true the first message goes at once; the host only does that when no question was
+   * needed. The mode is this chat's only (`chooseNewChatMode`), never the next new chat's default.
+   *
+   * `false` when no new chat can be made here, or the spec names an agent this chat does not offer;
+   * then nothing changed beyond what `newChat` itself does.
+   */
+  proposeNewChat(spec: NewSessionSpec, prompt: string, send: boolean): boolean {
+    if (!this.#newChat || this.#unavailable) return false;
+    const index = this.#newChatAgents.findIndex((entry) => entry.id === spec.agent.id);
+    if (index < 0 && spec.agent.id !== this.#loginAgent.id) return false;
+    this.newChat();
+    if (this.#waitingCwd === null) return false;
+    if (index >= 0) {
+      const chosen = this.#newChatAgents[index]!;
+      this.#newChatAgentIndex = index;
+      this.#agent.chooseNewChatAgent({ id: chosen.id, source: chosen.source });
+      this.#card.setAgents(
+        this.#newChatAgents.map((entry) => entry.label),
+        index,
+      );
+    }
+    this.#agent.chooseNewChatOptions({
+      ...(spec.model !== undefined ? { model: spec.model } : {}),
+      ...(spec.effort !== undefined ? { effort: spec.effort } : {}),
+    });
+    this.#waitingCwd = spec.cwd;
+    this.#agent.chooseNewChatFolder(spec.cwd);
+    this.#agent.chooseNewChatMode(spec.mode);
+    this.#renderCard();
+    if (send) {
+      this.prompt(prompt);
+      return true;
+    }
+    this.#card.setProposal(_('Proposed by the main session. Nothing runs until you send it.'));
+    this.#composer.clearDraft();
+    this.restoreDraft(prompt);
+    return true;
   }
 
   /** The person picked another agent on the card: its own remembered model and effort come with it. */
@@ -1469,6 +1534,16 @@ export class LotsmanChat extends Adw.Bin {
     return Promise.resolve();
   }
 
+  /**
+   * Send `text` as the entry would: now when no turn runs, queued behind the running one otherwise.
+   * For a host sending on someone's behalf (a main session's `lotsman_session_send`, ADR 0021); the
+   * person's own draft is left alone. `'ignored'` for an empty text or an agent that is gone.
+   */
+  send(text: string): 'sent' | 'queued' | 'ignored' {
+    if (this.#unavailable) return 'ignored';
+    return this.#queue.submit(text, this.#agent.snapshot.state);
+  }
+
   /** Empty the entry. */
   clearDraft(): void {
     this.#composer.clearDraft();
@@ -1493,6 +1568,14 @@ export class LotsmanChat extends Adw.Bin {
   /** Put text back into the entry for review. **Never sends.** */
   restoreDraft(text: string): void {
     this.#composer.insertAtCursor(text);
+  }
+
+  /**
+   * What a window's keyboard inset helper moves for this chat: the composer, and the transcript it keeps
+   * anchored (`keyboardInsetFor`). The host owns the helper, because there is one per window.
+   */
+  get keyboardTargets(): KeyboardInsetTargets {
+    return { bottom: this.#composer.widget, scroller: this.#transcript.scroller };
   }
 
   /**
@@ -1916,6 +1999,11 @@ export class LotsmanChat extends Adw.Bin {
 
   get agentRunning(): boolean {
     return this.#agent.agentRunning;
+  }
+
+  /** The agent's options as it last reported them, raw; `null` before it said. */
+  get configOptions(): AgentSession['configOptions'] {
+    return this.#agent.configOptions;
   }
 
   get snapshot(): AgentSnapshot {

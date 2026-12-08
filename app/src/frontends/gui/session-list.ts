@@ -51,6 +51,15 @@ export interface SessionListOptions {
    * have no menu at all, rather than a menu whose one entry does nothing.
    */
   readonly onRename?: (record: SessionRecord) => void;
+  /**
+   * The main session's interest in a row (ADR 0021): `'main'` for the main session itself, else
+   * whether it holds the session or waits for its end. Absent: no main session, no such entries.
+   */
+  readonly interest?: (id: string) => 'main' | 'held' | 'subscribed' | null;
+  /** "Hand over to the main session": it gets a notice on every finished turn and may steer it. */
+  readonly onHandOver?: (record: SessionRecord) => void;
+  /** "Tell the main session when it is done": one notice when the session goes idle or fails. */
+  readonly onSubscribe?: (record: SessionRecord) => void;
 }
 
 type ListState = 'list' | 'empty' | 'error';
@@ -62,6 +71,10 @@ const activityLabel = (activity: RowActivity): string =>
   activity === 'running' ? _('Running') : _('Waiting for you');
 /** The row menu's entry; the window's header menu says the same through `window.blp`. */
 const renameLabel = () => _('Rename…');
+const handOverLabel = () => _('Hand over to the main session');
+const subscribeLabel = () => _('Tell the main session when it is done');
+/** The header above the pinned row, which stands outside the date groups. */
+const mainHeader = () => _('Main session');
 
 export class SessionList {
   /** Pack this. The list, the empty state and the error state are its three children. */
@@ -80,6 +93,7 @@ export class SessionList {
   #refresh: PrielRefreshView | null = null;
   /** Set when each row carries its own menu (Priel); `null` when the list-wide popover serves them. */
   readonly #rowMenuWrap: RowMenuWrap | null;
+  readonly #menuOptions: SessionListOptions;
   /** Each row's running / waiting slot, in row order. Rebuilt with the rows. */
   #slots: Gtk.Stack[] = [];
   /**
@@ -94,6 +108,8 @@ export class SessionList {
   #rows: Gtk.ListBoxRow[] = [];
   /** Which conversations run or wait, by id; kept across a rebuild of the rows. */
   #activity: ReadonlyMap<string, RowActivity> = new Map();
+  /** The pinned main session: its row goes first, under a header of its own. */
+  #mainId: string | null = null;
 
   constructor(options: SessionListOptions) {
     // `NONE`, and not `SINGLE`. Measured on GTK 4.22.5: in `SINGLE` mode activating a row selects it
@@ -117,8 +133,10 @@ export class SessionList {
       options.onOpen(record);
     });
 
-    this.#rowMenuWrap = options.onRename ? (options.priel?.newContextBin ?? null) : null;
-    if (options.onRename) this.#installRowMenu(options.onRename, this.#rowMenuWrap === null);
+    const hasMenu = Boolean(options.onRename || options.onHandOver || options.onSubscribe);
+    this.#menuOptions = options;
+    this.#rowMenuWrap = hasMenu ? (options.priel?.newContextBin ?? null) : null;
+    if (hasMenu) this.#installRowMenu(options, this.#rowMenuWrap === null);
 
     this.#error = new Adw.StatusPage({
       iconName: 'dialog-warning-symbolic',
@@ -186,15 +204,43 @@ export class SessionList {
    * opens, and adds the Menu key. The action group stays here either way; the bin's menu finds it
    * up the widget tree.
    */
-  #installRowMenu(onRename: (record: SessionRecord) => void, listWide: boolean): void {
+  /** The row's context menu, or null when none of its entries applies. */
+  #rowMenu(record: SessionRecord): Gio.Menu | null {
+    const options = this.#menuOptions;
+    const menu = new Gio.Menu();
+    const add = (label: string, action: string): void => {
+      const item = Gio.MenuItem.new(label, null);
+      item.set_action_and_target_value(`row.${action}`, GLib.Variant.new_string(record.id));
+      menu.append_item(item);
+    };
+    if (options.onRename) add(renameLabel(), 'rename');
+    // Offered only while a main session is pinned, never on its own row, and not twice: a held
+    // session already tells it everything a subscription would.
+    const interest = this.#mainId === null ? 'main' : (options.interest?.(record.id) ?? 'main');
+    if (interest !== 'main' && interest !== 'held') {
+      if (options.onHandOver) add(handOverLabel(), 'hand-over');
+      if (options.onSubscribe && interest !== 'subscribed') add(subscribeLabel(), 'subscribe');
+    }
+    return menu.get_n_items() === 0 ? null : menu;
+  }
+
+  #installRowMenu(options: SessionListOptions, listWide: boolean): void {
     const group = new Gio.SimpleActionGroup();
-    const rename = new Gio.SimpleAction({ name: 'rename', parameterType: new GLib.VariantType('s') });
-    rename.connect('activate', (_action, parameter) => {
-      const id = parameter?.unpack() as string | undefined;
-      const record = this.#records.find((candidate) => candidate.id === id);
-      if (record) onRename(record);
-    });
-    group.add_action(rename);
+    const handlers = {
+      rename: options.onRename,
+      'hand-over': options.onHandOver,
+      subscribe: options.onSubscribe,
+    };
+    for (const [name, handler] of Object.entries(handlers)) {
+      if (!handler) continue;
+      const action = new Gio.SimpleAction({ name, parameterType: new GLib.VariantType('s') });
+      action.connect('activate', (_action, parameter) => {
+        const id = parameter?.unpack() as string | undefined;
+        const record = this.#records.find((candidate) => candidate.id === id);
+        if (record) handler(record);
+      });
+      group.add_action(action);
+    }
     this.#list.insert_action_group('row', group);
     if (!listWide) return;
 
@@ -204,7 +250,9 @@ export class SessionList {
       const row = this.#list.get_row_at_y(y);
       const record = row ? this.#records[row.get_index()] : undefined;
       if (!record) return false;
-      popover.menuModel = rowMenu(record);
+      const menu = this.#rowMenu(record);
+      if (!menu) return false;
+      popover.menuModel = menu;
       popover.set_pointing_to(new Gdk.Rectangle({ x: Math.round(x), y: Math.round(y), width: 1, height: 1 }));
       popover.popup();
       return true;
@@ -244,11 +292,15 @@ export class SessionList {
     for (const row of this.#rows) this.#list.remove(row);
     this.#rows = [];
     this.#marked = null;
-    this.#records = groupByDate(records, now).flatMap((group) => [...group.records]);
+    const main = records.find((record) => record.id === this.#mainId);
+    const rest = main ? records.filter((record) => record !== main) : records;
+    this.#records = groupByDate(rest, now).flatMap((group) => [...group.records]);
+    if (main) this.#records.unshift(main);
     this.#slots = [];
     const wrap = this.#rowMenuWrap;
     for (const record of this.#records) {
-      const { row, slot } = buildRow(record, now, wrap ? (content) => wrap(content, rowMenu(record)) : null);
+      const menu = wrap ? this.#rowMenu(record) : null;
+      const { row, slot } = buildRow(record, now, wrap && menu ? (content) => wrap(content, menu) : null);
       this.#rows.push(row);
       this.#slots.push(slot);
       this.#list.append(row);
@@ -265,6 +317,14 @@ export class SessionList {
     this.#mark(open);
     this.#records.forEach((_record, index) => this.#applyActivity(index));
     this.#show(this.#records.length === 0 ? 'empty' : 'list');
+  }
+
+  /**
+   * Which session is the main one. Its row moves to the top on the next `setSessions`, under its own
+   * header, so a long history never buries it.
+   */
+  setMainId(id: string | null): void {
+    this.#mainId = id;
   }
 
   /**
@@ -389,17 +449,24 @@ export class SessionList {
     if (!record) return;
     const group = groupOf(record.updatedAt, this.#now);
     const previous = before ? this.#records[before.get_index()] : undefined;
-    if (previous && groupOf(previous.updatedAt, this.#now) === group) {
+    const isMain = record.id === this.#mainId;
+    if (
+      !isMain &&
+      previous &&
+      previous.id !== this.#mainId &&
+      groupOf(previous.updatedAt, this.#now) === group
+    ) {
       row.set_header(null);
       return;
     }
+    const title = isMain ? mainHeader() : groupTitles()[group];
     // Rebuilt only when it changes: GTK calls this on every invalidation, and a new label each time
     // would churn widgets for a header that says the same word.
     const current = row.get_header();
-    if (current instanceof Gtk.Label && current.label === groupTitles()[group]) return;
+    if (current instanceof Gtk.Label && current.label === title) return;
     row.set_header(
       new Gtk.Label({
-        label: groupTitles()[group],
+        label: title,
         xalign: 0,
         cssClasses: [CSS.dateHeader, CSS.dim],
       }),
@@ -414,14 +481,6 @@ export class SessionList {
  * the label here is the agent's own words — an answer containing `<` or `&` would render as nothing,
  * or as something else. A plain label has no markup unless asked for.
  */
-/** A row's menu, its one entry aimed at this record. */
-function rowMenu(record: SessionRecord): Gio.Menu {
-  const menu = new Gio.Menu();
-  const item = Gio.MenuItem.new(renameLabel(), null);
-  item.set_action_and_target_value('row.rename', GLib.Variant.new_string(record.id));
-  menu.append_item(item);
-  return menu;
-}
 
 function buildRow(
   record: SessionRecord,

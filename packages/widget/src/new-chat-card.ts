@@ -47,7 +47,7 @@ export class NewChatCardView {
     this.#options = options;
     this.#group = new Adw.PreferencesGroup({
       title: _('Settings for this chat'),
-      description: _('Set them before the first message. Model and effort can still change later.'),
+      description: NewChatCardView.#plainCaption(),
     });
     this.widget = new Adw.Clamp({
       child: this.#group,
@@ -78,6 +78,19 @@ export class NewChatCardView {
       this.#agentRow.selected = Math.max(0, selected);
       this.#selecting = false;
     }
+  }
+
+  static #plainCaption(): string {
+    return _('Set them before the first message. Model and effort can still change later.');
+  }
+
+  /**
+   * Say who filled the card: a main session's proposed start (ADR 0021) names itself, so the person
+   * knows the settings and the first message are not their own and that nothing runs until they send
+   * it. `null` goes back to the plain caption, which every new chat starts on.
+   */
+  setProposal(text: string | null): void {
+    this.#group.description = text ?? NewChatCardView.#plainCaption();
   }
 
   update(card: NewChatCard): void {

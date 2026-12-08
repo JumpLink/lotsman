@@ -4,43 +4,30 @@
  * **Why it exists.** A backgrounded command is `completed` as a tool call the moment it detaches, and a
  * subagent is one dim "Running" word in the transcript; once the turn has ended the working bar is gone
  * too, so nothing on screen said the agent was still at work. The strip says it — "2 tasks running" —
- * and opens to one row per task: the agent's title, its last step, a spinner.
+ * and opens to one row per task: the agent's title, its last step, a still icon.
  *
  * **It only renders.** What runs, what the summary says and what a state is called are decided in
  * `@lotsman/core`'s `agent-tasks.ts`; this file draws an `AgentTasksView`.
  *
  * A `Gtk.Expander` for the same reason the transcript's disclosures are one: keyboard handling and the
- * accessible expanded state come with it. Reduced animations get a still icon instead of a spinner, as
- * the working bar stays full and still; the words carry the state either way.
+ * accessible expanded state come with it. Nothing in it moves: a task outlives a turn, and a spinner
+ * that turns for as long as it runs kept the window redrawing at 60 frames a second (`taskIcon`).
  */
 
 import Gtk from '@girs/gtk-4.0';
-import { _, fmt, taskStateLabel, type AgentTask, type AgentTasksView } from '@lotsman/core';
+import { _, fmt, taskIcon, taskStateLabel, type AgentTask, type AgentTasksView } from '@lotsman/core';
 
 import { scrollArea, type ScrollAreaFactory } from './scroll-area.ts';
 
 const ICON_PX = 16;
-/** A task that runs without motion: the same icon a tool line without a better one gets. */
-const STILL_ICON = 'system-run-symbolic';
 
-function animationsOn(): boolean {
-  return Gtk.Settings.get_default()?.gtkEnableAnimations !== false;
-}
-
-/** A spinner, or with animations off a still icon. Hidden from assistive tech: the row's label says it. */
+/**
+ * A still icon, never a spinner: `taskIcon` says why. Hidden from assistive tech: the row's label says it.
+ * `accessibleRole` is construct-only, so it goes in here rather than being set afterwards.
+ */
 function activity(task: AgentTask): Gtk.Widget {
-  if (task.state === 'running' && animationsOn()) {
-    // `accessibleRole` is construct-only, so it goes in here rather than being set afterwards.
-    return new Gtk.Spinner({
-      spinning: true,
-      widthRequest: ICON_PX,
-      heightRequest: ICON_PX,
-      valign: Gtk.Align.CENTER,
-      accessibleRole: Gtk.AccessibleRole.PRESENTATION,
-    });
-  }
   return new Gtk.Image({
-    iconName: task.state === 'paused' ? 'media-playback-pause-symbolic' : STILL_ICON,
+    iconName: taskIcon(task),
     pixelSize: ICON_PX,
     valign: Gtk.Align.CENTER,
     cssClasses: ['dim-label'],

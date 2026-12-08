@@ -259,6 +259,14 @@ export function freeModelInUse(options: SessionConfigOption[] | null | undefined
   return isFreeModel(control.currentValue) ? control.currentValue : null;
 }
 
+/** The model in use, free or not, from the agent's raw options; `null` when it reports no model control. */
+export function modelInUse(options: SessionConfigOption[] | null | undefined): string | null {
+  const control = projectConfigOptions(options ?? null).find(
+    (candidate) => candidate.category === MODEL_CATEGORY && candidate.kind === 'select',
+  );
+  return control?.kind === 'select' ? control.currentValue : null;
+}
+
 /**
  * What `#deliver` throws instead of sending a prompt.
  *

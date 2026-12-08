@@ -49,6 +49,7 @@ import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
+import System from 'system';
 
 import type { TranscriptEntry } from '@lotsman/session';
 
@@ -66,6 +67,11 @@ import {
   shouldRetryFollow,
   createThrottle,
   TranscriptProjection,
+  anchoredValue,
+  earlierWindowStart,
+  openWindowStart,
+  trimmedWindowStart,
+  wantsEarlier,
   type AdjustmentSignal,
   type Throttle,
   type DisclosureItem,
@@ -104,6 +110,14 @@ import {
  * is about one blank line.
  */
 const ITEM_SPACING = 16;
+/** How long after a session switch the dropped transcript is collected (`#collectDropped`). */
+const COLLECT_AFTER_MS = 1000;
+/**
+ * How long the scroll position must rest near the top before the older page is built. A kinetic scroll
+ * sets the position from its own tracker on every tick, so an anchor written mid-fling would be
+ * overwritten and the text would jump; waiting for it to settle keeps the anchor.
+ */
+const EARLIER_SETTLE_MS = 150;
 
 /**
  * What the transcript needs of its scroller: a widget that holds one child and has a vertical
@@ -139,9 +153,39 @@ export class TranscriptView {
 
   readonly #scroller: TranscriptScroller;
   readonly #textGuard: TextGuard | undefined;
+
+  /**
+   * The scroller, for a helper that keeps its end anchored (the keyboard inset): a
+   * `Gtk.ScrolledWindow`, or the host's phone-style scroll view. Whether the helper can take the
+   * latter is `keyboard-inset.ts`'s question, not this view's.
+   */
+  get scroller(): TranscriptScroller {
+    return this.#scroller;
+  }
   readonly #column: Gtk.Box;
-  /** Rows currently in the column, in order, so the last one can be replaced in place. */
+  /**
+   * Rows currently in the column, in order, so the last one can be replaced in place: the items from
+   * `#first` to the end. Older items have no widget until the reader asks for them (`showEarlier`); the
+   * window's rules and the measurements behind it are in `core/transcript-window.ts`.
+   */
   #rows: Gtk.Widget[] = [];
+  /** The index of the item `#rows[0]` draws. */
+  #first = 0;
+  /** "Show earlier messages", the column's first child, shown while `#first > 0`. */
+  readonly #earlier: Gtk.Button;
+  /** The pending near-the-top check (`EARLIER_SETTLE_MS`), or 0. */
+  #earlierTimer = 0;
+  /**
+   * A collection is queued for the rows the last `setEntries` dropped.
+   *
+   * **GJS frees a dropped widget only when the JS garbage collector runs**, and that collector counts
+   * only its own heap, not the GTK memory behind each wrapper. Switching chats drops a whole transcript
+   * (about 35 MB for 1,750 synthetic rows), so six or seven switches piled up before a collection came,
+   * and glibc kept the high-water mark after it: the dev window sat at 1.1 GB, 900 MB of it malloc
+   * heap. Collecting once after each switch keeps it flat (`LOTSMAN_PROBE_CHURN=1` in the idle-load
+   * probe). It costs about 165 ms on the phone, on top of an open that builds every row anyway.
+   */
+  #collectQueued = 0;
   /**
    * The entries behind those rows, and the items they projected to.
    *
@@ -291,6 +335,14 @@ export class TranscriptView {
       marginStart: 12,
       marginEnd: 12,
     });
+    this.#earlier = new Gtk.Button({
+      label: _('Show earlier messages'),
+      halign: Gtk.Align.CENTER,
+      visible: false,
+      cssClasses: ['flat', CSS.dim],
+    });
+    this.#earlier.connect('clicked', () => this.showEarlier());
+    this.#column.append(this.#earlier);
 
     const clamp = new Adw.Clamp({
       child: this.#column,
@@ -349,7 +401,64 @@ export class TranscriptView {
     // continuous "following" state, and the next chunk would yank them back down.
     this.#scroller.get_vadjustment()?.connect('value-changed', () => {
       this.#onAdjustment('value-changed');
+      if (!this.#selfScrolling && this.#first > 0) this.#checkEarlierSoon();
     });
+  }
+
+  /** Build the older page once the reader has come to rest near the top (`wantsEarlier`). */
+  #checkEarlierSoon(): void {
+    if (this.#earlierTimer) GLib.source_remove(this.#earlierTimer);
+    this.#earlierTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, EARLIER_SETTLE_MS, () => {
+      this.#earlierTimer = 0;
+      const adjustment = this.#scroller.get_vadjustment();
+      if (adjustment && wantsEarlier(this.#first, adjustment.get_value(), adjustment.get_page_size()))
+        this.showEarlier();
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
+  /**
+   * Build the next older page of rows above the ones on screen, and keep the text the reader is looking
+   * at where it is.
+   *
+   * **The new rows are measured before the frame, not corrected after it.** Their height for the
+   * column's current width is added to the adjustment in the same call, so the first frame that draws
+   * them already has the old text at the old place; a correction on the next `changed` would show one
+   * frame of the new rows where the old text was, and the follow path documents that a `set_value`
+   * made inside that allocation is lost to the screen anyway.
+   */
+  showEarlier(): void {
+    const next = earlierWindowStart(this.#first);
+    if (next === this.#first) return;
+    const width = this.#column.get_width();
+    // The button goes away with the last page, and its height with it.
+    let added = next === 0 && this.#earlier.visible ? -(this.#earlier.get_height() + ITEM_SPACING) : 0;
+    const built: Gtk.Widget[] = [];
+    let sibling: Gtk.Widget = this.#earlier;
+    for (let index = next; index < this.#first; index++) {
+      const item = this.#items[index];
+      if (!item) continue;
+      const row = buildItem(item, this.#agentName, this.#toolPresenter, this.#book, this.#waiting);
+      this.#column.insert_child_after(row, sibling);
+      this.#guardText(row);
+      sibling = row;
+      built.push(row);
+      if (width > 0) added += row.measure(Gtk.Orientation.VERTICAL, width)[0] + ITEM_SPACING;
+    }
+    this.#rows = built.concat(this.#rows);
+    this.#first = next;
+    this.#earlier.visible = next > 0;
+    const adjustment = this.#scroller.get_vadjustment();
+    if (!adjustment || width <= 0) return;
+    const upper = adjustment.get_upper() + added;
+    const pageSize = adjustment.get_page_size();
+    this.#selfScrolling = true;
+    try {
+      adjustment.set_upper(upper);
+      adjustment.set_value(anchoredValue(adjustment.get_value(), added, upper, pageSize));
+    } finally {
+      this.#selfScrolling = false;
+    }
   }
 
   /**
@@ -404,9 +513,11 @@ export class TranscriptView {
   }
 
   #refreshCard(confirmation: Confirmation): void {
-    this.#items.forEach((item, index) => {
-      if (item.kind === 'host' && cardId(item.data, item.type) === confirmation.id) this.#replaceRow(index);
-    });
+    // Built rows only: an older card is drawn from the book's current state when its page is built.
+    for (let index = this.#first; index < this.#items.length; index++) {
+      const item = this.#items[index];
+      if (item?.kind === 'host' && cardId(item.data, item.type) === confirmation.id) this.#replaceRow(index);
+    }
     if (this.#book?.pending().length && this.#ageTick === 0) {
       this.#ageTick = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 60, () => {
         const waiting = this.#book?.pending() ?? [];
@@ -446,17 +557,40 @@ export class TranscriptView {
     this.#redraw.cancel();
     this.#stale.clear();
     this.#followOwed = false;
+    if (this.#earlierTimer) GLib.source_remove(this.#earlierTimer);
+    this.#earlierTimer = 0;
     for (const row of this.#rows) this.#column.remove(row);
+    if (this.#rows.length > 0) this.#collectDropped();
     this.#rows = [];
     this.#projection = new TranscriptProjection();
     this.#projection.push(entries);
     this.#items = this.#projection.items;
-    for (const item of this.#items) this.#appendRow(item);
+    // The newest window only; the rest is built a page at a time when the reader scrolls up.
+    this.#first = openWindowStart(this.#items.length);
+    this.#earlier.visible = this.#first > 0;
+    for (let index = this.#first; index < this.#items.length; index++) {
+      const item = this.#items[index];
+      if (item) this.#appendRow(item);
+    }
     // Opening a session *is* a request to see its newest entry, so it re-arms the follow the resize
     // path reads. Without this, opening a session at a narrow width while `#following` was false from
     // a previous session's scroll would leave the newest bubble below the fold on purpose.
     this.#following = true;
     this.#scrollToEnd();
+  }
+
+  /**
+   * One second after the switch, at default priority. **Not a low-priority idle**: that was starved by
+   * the open's own frames and the scroll to the end, and in one probe run it never came before the next
+   * switch, so six re-opens grew 215 MB as if nothing collected. A second is past the open's frames.
+   */
+  #collectDropped(): void {
+    if (this.#collectQueued) return;
+    this.#collectQueued = GLib.timeout_add(GLib.PRIORITY_DEFAULT, COLLECT_AFTER_MS, () => {
+      this.#collectQueued = 0;
+      System.gc();
+      return GLib.SOURCE_REMOVE;
+    });
   }
 
   /**
@@ -480,24 +614,45 @@ export class TranscriptView {
     // Sampled into the field the resize path reads, so a reader who was following keeps following
     // across a re-wrap and a reader who scrolled up stays where they are. See `#following`.
     this.#following = follow;
-    const previous = this.#rows.length;
+    const previous = this.#first + this.#rows.length;
     const changed = this.#projection.push(entries);
     if (changed.length === 0) return;
     // A changed row that already exists is redrawn on the throttle: usually the streaming bubble, or the
     // row of a tool call an update finished. A new row is appended now, so the column's order and
-    // `#rows` always match the items; the projection merges runs, it never splits or reorders them.
-    for (const index of changed) if (index < previous) this.#stale.add(index);
+    // `#rows` always match the items; the projection merges runs, it never splits or reorders them. A
+    // changed item older than the window has no row; it is drawn current when its page is built.
+    for (const index of changed) if (index < previous && index >= this.#first) this.#stale.add(index);
     const added = this.#items.length > previous;
     if (added) {
       // The row before a new one is finished: draw it before the new row lands under it.
       this.#redraw.flush();
       this.#drawStale();
-      for (const item of this.#items.slice(previous)) this.#appendRow(item);
-      if (follow) this.#scrollToEnd();
+      for (let index = previous; index < this.#items.length; index++) {
+        const item = this.#items[index];
+        if (item) this.#appendRow(item);
+      }
+      if (follow) {
+        this.#trim();
+        this.#scrollToEnd();
+      }
       return;
     }
     if (follow) this.#followOwed = true;
     this.#redraw.request();
+  }
+
+  /**
+   * Drop the oldest rows once a following view has outgrown its window (`trimmedWindowStart`), so a
+   * conversation that streams all day keeps the cost of a fresh open. At the end nothing on screen moves:
+   * GTK clamps the scroll position to the shorter column's end. The widgets go with the next collection.
+   */
+  #trim(): void {
+    const next = trimmedWindowStart(this.#first, this.#items.length, true);
+    if (next === this.#first) return;
+    for (const row of this.#rows.splice(0, next - this.#first)) this.#column.remove(row);
+    for (const index of this.#stale) if (index < next) this.#stale.delete(index);
+    this.#first = next;
+    this.#earlier.visible = true;
   }
 
   /** Rebuild every row whose item changed since the last redraw, then pay an owed follow. */
@@ -533,10 +688,11 @@ export class TranscriptView {
   setWaiting(toolCallIds: ReadonlySet<string>): void {
     const before = this.#waiting;
     this.#waiting = toolCallIds;
-    this.#items.forEach((item, index) => {
-      const id = item.kind === 'tool' ? item.call?.toolCallId : null;
+    for (let index = this.#first; index < this.#items.length; index++) {
+      const item = this.#items[index];
+      const id = item?.kind === 'tool' ? item.call?.toolCallId : null;
       if (id && before.has(id) !== toolCallIds.has(id)) this.#replaceRow(index);
-    });
+    }
   }
 
   /** Add one item as a new row at the end of the column. */
@@ -554,21 +710,24 @@ export class TranscriptView {
    * *same index*: appending would move that line to the bottom of the conversation every time a chunk
    * arrived, so a turn whose last thing was a tool call would shuffle it downwards with each chunk of the
    * answer above it. `insert_child_after(row, sibling)` with the row before it puts the replacement
-   * exactly where the old one was, and `null` puts it first — which is what an only-row column needs.
+   * exactly where the old one was, and the "Show earlier messages" button, always the column's first
+   * child, is the sibling of the first row.
    *
    * GTK 4 removed `gtk_box_reorder_child`, so there is no "move" call to reach for here; the insertion
    * point is the whole mechanism.
    */
   #replaceRow(index: number): void {
-    const previous = this.#rows[index];
+    const local = index - this.#first;
+    const previous = this.#rows[local];
     const item = this.#items[index];
-    if (!previous || !item) return;
     this.#stale.delete(index);
+    if (!previous || !item) return;
     const row = buildItem(item, this.#agentName, this.#toolPresenter, this.#book, this.#waiting);
-    const sibling = this.#rows[index - 1] ?? null;
+    // The button is always the column's first child, so the first row goes right after it.
+    const sibling = this.#rows[local - 1] ?? this.#earlier;
     this.#column.insert_child_after(row, sibling);
     this.#column.remove(previous);
-    this.#rows[index] = row;
+    this.#rows[local] = row;
     this.#guardText(row);
   }
 
