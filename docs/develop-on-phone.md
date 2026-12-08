@@ -40,12 +40,42 @@ Terminal=false
 Type=Application
 Categories=Development;GTK;
 StartupNotify=true
+X-Vibeos-Keyboard=fit
 ```
 
 Desktop entries do not expand `~`, so write the absolute path in `Path`, and an absolute path to
 `gjsify` in `Exec` if it is not on the session's `PATH` (for example `~/.local/bin/gjsify`, spelled
-out). `StartupWMClass` has to match the app id, or the shell shows a second, generic icon. Rebuild
+out). `StartupWMClass` has to match the app id, or the shell shows a second, generic icon.
+`X-Vibeos-Keyboard=fit` makes VibeOS shrink the window above the on-screen keyboard instead of
+sliding it up under it, so the composer and the end of the transcript stay in view; other shells
+ignore the key. Rebuild
 with `gjsify run build:app:dev` after a change; the entry always starts the newest bundle.
+
+## The on-screen keyboard
+
+With a libpriel that has `PrielKeyboardInset` (JumpLink/priel#8), each window creates one and points
+it at the composer and the transcript of the chat on screen (`keyboard-inset.ts` in the widget). It
+is feature-detected: an older libpriel, or none, means no helper and no change.
+
+**The desktop key stays `fit`, and the helper is inert under it, on purpose.** VibeOS sends
+`KeyboardOverlap` and `KeyboardMotion` only to an app whose desktop file says
+`X-Vibeos-Keyboard=overlay`; a fitted window reads 0. The key is static, the helper is not: an
+`overlay` Lotsman started without Priel, or with an older one, would have nothing that makes room,
+and the keys would cover the composer. Two runtime routes were checked and ruled out:
+
+- **Registering at runtime.** The shell reads the key from the app's `DesktopAppInfo` on every
+  keyboard show, and `vibeos.Shell`'s `keyboard-fit-apps` live too, but that list can only *add*
+  fitting (`keyboardFits` in the shell's `keyboard.js`); there is no setting that means overlay. The
+  reverse (ship `overlay`, add the app id to `keyboard-fit-apps` when the helper is missing) writes
+  the person's settings and leaves the entry behind after a crash.
+- **Making room without Priel.** Reading `KeyboardOverlap` here and setting a bottom margin would
+  duplicate the helper's jump path for the one case it exists to avoid.
+
+The switch to `overlay` waits for one of: a shell-side opt-in a window sends at runtime ("this
+window handles the keyboard", proposed for pulpoff/vibeos alongside #58), or a libpriel with the
+helper that every Lotsman install can rely on (the Flatpak bundles one). Until then, try the slide
+by hand: build Priel's branch into a private prefix, set `X-Vibeos-Keyboard=overlay` in the Dev
+launcher only, and start it with `GI_TYPELIB_PATH` and `LD_LIBRARY_PATH` pointing at that prefix.
 
 ## Install the arm64 deb without dpkg
 

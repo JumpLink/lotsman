@@ -95,14 +95,27 @@ import {
   type ModelPolicy,
   type NewChatAgent,
   type NewSessionMemory,
+  type NewSessionSpec,
   EMPTY_NEW_SESSION_MEMORY,
   rememberNewSession,
   type NoticeView,
   type RecordedResolution,
   type SkillTask,
 } from '@lotsman/core';
-import type { ConfigCache, HoldGesture, ListenSwitch, PermissionMode } from '@lotsman/core';
-import { LotsmanChat, type SpeechEngine, type VoiceSetup } from '@lotsman/widget';
+import {
+  modelInUse,
+  type ConfigCache,
+  type HoldGesture,
+  type ListenSwitch,
+  type PermissionMode,
+} from '@lotsman/core';
+import {
+  keyboardInsetFor,
+  LotsmanChat,
+  type KeyboardInset,
+  type SpeechEngine,
+  type VoiceSetup,
+} from '@lotsman/widget';
 import {
   APP_NAME,
   COLLAPSE_WIDTH_PX,
@@ -123,6 +136,24 @@ import {
   resumeText,
 } from '../../core/self-control.ts';
 import { serveSelfControl, type SelfControlHost } from './self-control-host.ts';
+import {
+  agentModeOf,
+  MAIN_SESSION_ROLE,
+  mainSessionCwd,
+  mintMainToken,
+  noticeDelivery,
+  readMainPins,
+  withMainToken,
+  writeMainPin,
+} from '../../core/main-session.ts';
+import { DEFAULT_MAIN_SESSION_KEY, type MainSessionSettings } from '../../core/settings.ts';
+import {
+  mainSessionLimits,
+  memAvailableFrom,
+  SessionDesk,
+  type LiveSession,
+  type SessionHost,
+} from '../../core/session-desk.ts';
 import { APP_VERSION } from './constants.ts';
 import { PreferencesDialog, type PreferencesActions } from './preferences.ts';
 import { showRenameDialog } from './rename-dialog.ts';
@@ -243,6 +274,16 @@ export interface MainWindowOptions {
    * and a host that cannot reach the option would be the reason to edit two files instead of one.
    */
   readonly mcpServers?: readonly McpServer[];
+  /**
+   * The main session (ADR 0021): where its pin is kept, the data directory its own folder goes under,
+   * and its settings, read on every request. Absent: no main session, and every session request is
+   * refused.
+   */
+  readonly mainSession?: {
+    readonly pinFile: string;
+    readonly dataDir: string;
+    readonly settings: () => MainSessionSettings | undefined;
+  };
   /** What the preferences dialog reads and writes. Absent: no Preferences entry. */
   readonly preferences?: PreferencesActions;
   /** Nothing could be resolved: the content pane says so and Send is off. Absent: an agent exists. */
@@ -336,7 +377,12 @@ export class MainWindow extends Adw.ApplicationWindow {
    * window keeps is which ones are alive and the questions it asks the visible one — `turnRunning` to
    * hold a close, `hasChat` before a hook sends, `failureShown` before a hook dismisses.
    */
-  readonly #pool = new ChatPool<LotsmanChat>(factsOf);
+  readonly #pool = new ChatPool<LotsmanChat>((chat) => factsOf(chat, this.#mainChats.has(chat)));
+  /**
+   * The chats built as the main session: the role on every turn, the token in their `lotsman mcp`.
+   * Reserved in the pool, so New chat or another open never reuses one for an ordinary session.
+   */
+  readonly #mainChats = new WeakSet<LotsmanChat>();
   /**
    * The content pane: the `closed` and `no-agent` pages, then one child per live chat. Not
    * homogeneous, so only the visible chat is measured: a hidden one streaming a long answer would
@@ -366,6 +412,17 @@ export class MainWindow extends Adw.ApplicationWindow {
   #sweepSource: number | null = null;
   /** One idle callback per burst of chat activity: a streamed answer moves the state on every chunk. */
   #activitySource: number | null = null;
+  /**
+   * The main session's token (ADR 0021): minted once per window, in memory only, handed to the main
+   * chat's `lotsman mcp` through its environment. `null` without a main session: every request is refused.
+   */
+  #mainToken: string | null = null;
+  /** The pinned main session's id, as `main-session.json` said at startup or as this window wrote it. */
+  #mainPin: string | null = null;
+  /** The session tools' desk (ADR 0021); built in the constructor, once the token is known. */
+  readonly #desk: SessionDesk;
+  /** Starts the desk filed that have no session yet, by chat: settled with its id, or `null`. */
+  readonly #proposed = new Map<LotsmanChat, (id: string | null) => void>();
   /** The conversation `#open` waits for while its retired chat still shuts down. */
   #awaitedOpen: string | null = null;
   /**
@@ -404,6 +461,11 @@ export class MainWindow extends Adw.ApplicationWindow {
   #permissionTicks = 0;
   #preferences: PreferencesDialog | null = null;
   #notice: NoticeView | null = null;
+  /**
+   * Priel's keyboard inset helper, held for the window's life; `null` without a libpriel that has one,
+   * and then nothing moves (`keyboard-inset.ts`). It follows the chat on screen.
+   */
+  readonly #keyboardInset: KeyboardInset | null;
   #rememberNotice: ((id: NoticeView['id']) => void) | undefined;
 
   /**
@@ -462,11 +524,30 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#permissionMode = options.permissionMode;
     this.#newSessionMemory = options.newSessionMemory ?? EMPTY_NEW_SESSION_MEMORY;
     this.#readAloud = options.readAloud;
+    if (options.mainSession) {
+      this.#mainToken = mintMainToken();
+      this.#mainPin = readMainPins(options.mainSession.pinFile)[DEFAULT_MAIN_SESSION_KEY] ?? null;
+    }
+    this.#desk = new SessionDesk({
+      host: this.#sessionHost(),
+      token: this.#mainToken,
+      limits: () => mainSessionLimits(options.mainSession?.settings()),
+      mainId: () => this.#mainPin,
+      onNotice: () => this.#onActivity(),
+    });
     if (options.runRequests) this.#serveRunRequests(options.runRequests);
     this.#sessions = new SessionList({
       onOpen: (record) => this.#open(record),
       ...(options.renameSession ? { onRename: (record: SessionRecord) => this.#rename(record.id) } : {}),
+      ...(options.mainSession
+        ? {
+            interest: (id: string) => (id === this.#mainPin ? 'main' : this.#desk.interest(id)),
+            onHandOver: (record: SessionRecord) => this.#desk.handOver(record.id),
+            onSubscribe: (record: SessionRecord) => this.#desk.subscribe(record.id),
+          }
+        : {}),
     });
+    this.#sessions.setMainId(this.#mainPin);
     // **The two TypeScript-built widgets into the template's two hosts.** The session list, and the
     // stack the chats live in. The two idle pages are markup of this file's (`window.blp`), because
     // their copy names this window's sidebar and lotsman's own installer; they are pages of the
@@ -480,6 +561,8 @@ export class MainWindow extends Adw.ApplicationWindow {
     content.append(this.#stack);
     this._sidebarHost.child = this.#sessions.widget;
     this._chatHost.child = content;
+    // Before any chat is shown, so the first `#show` already points it at that chat's composer.
+    this.#keyboardInset = keyboardInsetFor(this);
 
     // **After** the content, and the order is load-bearing. The content is the template's, so it is
     // already in place — but the breakpoint still has to come after `super()` returned, and it is
@@ -495,6 +578,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#installNewChat(app);
     this.#installLogin();
     this.#installRename(app);
+    this.#installMainSession();
     // The voice belongs to the chat on screen: a hold or a listen never reaches a hidden one.
     options.hold?.attach({
       press: () => void this.#pool.visible?.holdPress(() => options.hold?.held === true),
@@ -545,11 +629,17 @@ export class MainWindow extends Adw.ApplicationWindow {
    * chose since startup — the folder, the permission mode, the read-aloud toggle — so a new chat
    * starts where the last one left off, as the single chat did.
    */
-  #buildChat(): LotsmanChat {
+  #buildChat(main = false): LotsmanChat {
     const options = this.#options;
+    const mainCwd = main ? this.#mainCwd() : null;
     const newChat = options.newChat
-      ? { cwd: this.#lastCwd ?? options.newChat.cwd, home: options.newChat.home }
+      ? { cwd: mainCwd ?? this.#lastCwd ?? options.newChat.cwd, home: options.newChat.home }
       : null;
+    // The main session's own server list carries the token; every other chat's never does.
+    const mcpServers =
+      main && this.#mainToken !== null && options.mcpServers
+        ? withMainToken(options.mcpServers, this.#mainToken)
+        : options.mcpServers;
     // Assigned right below; the callbacks only run once the agent has something to say.
     let chat: LotsmanChat | null = null;
     const built = new LotsmanChat({
@@ -561,22 +651,26 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
       ...(options.contextLimit ? { contextLimit: options.contextLimit, inheritedEnv: process.env } : {}),
       ...(options.newChatAgents ? { newChatAgents: options.newChatAgents } : {}),
+      // The main session's folder is its own: it never becomes the person's next default.
       onFolderUsed: (cwd) => {
+        if (main) return;
         this.#lastCwd = cwd;
         options.onFolderUsed?.(cwd);
       },
       // One memory for the window's chats, so the next New chat in any of them starts where this one did.
       newSessionMemory: () => this.#newSessionMemory,
       onNewSessionUsed: (spec) => {
+        if (main) return;
         this.#newSessionMemory = rememberNewSession(this.#newSessionMemory, spec);
         options.onNewSessionMemory?.(this.#newSessionMemory);
       },
+      ...(main ? { turnContext: () => MAIN_SESSION_ROLE } : {}),
       ...(this.#permissionMode ? { permissionMode: this.#permissionMode } : {}),
       onPermissionMode: (mode) => {
         this.#permissionMode = mode;
         options.onPermissionMode?.(mode);
       },
-      ...(options.mcpServers ? { mcpServers: options.mcpServers } : {}),
+      ...(mcpServers ? { mcpServers } : {}),
       ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
       ...(options.configCache ? { configCache: options.configCache } : {}),
       limitMemory: this.#limitMemory,
@@ -608,11 +702,13 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.noAgent ? { noAgent: options.noAgent } : {}),
       ...(options.now ? { now: options.now } : {}),
       onConversation: (record, current) => {
+        if (main) this.#pinMain(record.id);
         if (chat) this.#onConversation(chat, record, current);
       },
       onActivity: () => this.#onActivity(),
     });
     chat = built;
+    if (main) this.#mainChats.add(built);
     built.setForeground(false);
     this.#stack.add_child(built);
     this.#pool.add(built);
@@ -625,6 +721,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (previous && previous !== chat) previous.setForeground(false);
     this.#pool.show(chat);
     this.#stack.visibleChild = chat;
+    this.#keyboardInset?.follow(chat.keyboardTargets);
     chat.setForeground(true);
     // A chat built before the toggle moved in another one still has the old setting.
     if (this.#readAloud !== undefined && chat.readAloudOffered && chat.readAloudOn !== this.#readAloud)
@@ -637,6 +734,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#pool.visible?.setForeground(false);
     this.#pool.hide();
     this.#stack.visibleChildName = name;
+    this.#keyboardInset?.follow(null);
     this.#onActivity();
   }
 
@@ -650,6 +748,8 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#activitySource = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
       this.#activitySource = null;
       this.#sessions.setActivity(this.#pool.activity());
+      for (const chat of this.#pool.all) if (chat.openSessionId) this.#desk.observe(chat.openSessionId);
+      this.#deliverNotices();
       this.#waitingBanner.revealed = this.#pool.waitingHidden() !== undefined;
       this.#scheduleSweep();
       return GLib.SOURCE_REMOVE;
@@ -693,6 +793,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** Shut a hidden chat's agent down and drop the widget, keeping its unsent text for the next open. */
   #retire(chat: LotsmanChat): void {
     this.#pool.remove(chat);
+    this.#settleProposal(chat, null);
     const id = chat.openSessionId;
     const draft = chat.unsent;
     if (id !== null && draft.trim() !== '') this.#drafts.set(id, draft);
@@ -706,6 +807,215 @@ export class MainWindow extends Adw.ApplicationWindow {
         this.#stack.remove(chat);
       });
     this.#retiring.set(chat, done);
+  }
+
+  // ─── the session tools (ADR 0021 stage 2) ────────────────────────────────────────────────────
+
+  /** What the desk may do here: every session tool goes through one of these, and nothing else. */
+  #sessionHost(): SessionHost {
+    return {
+      records: () => {
+        try {
+          return this.#loadSessions();
+        } catch {
+          return this.#records;
+        }
+      },
+      live: (id) => {
+        const chat = this.#pool.find(id);
+        return chat ? liveOf(chat) : null;
+      },
+      specContext: () => ({
+        agents: this.#options.newChatAgents ?? [],
+        // Never the person's default: a child inherits no Auto (ADR 0021, point 4).
+        defaultMode: 'manual',
+        defaultCwd: this.#lastCwd ?? this.#options.newChat?.cwd ?? GLib.get_home_dir(),
+        exists: (path) => GLib.file_test(path, GLib.FileTest.IS_DIR),
+      }),
+      start: (spec, prompt, ask) => this.#proposeStart(spec, prompt, ask),
+      send: (id, text) => this.#sendTo(id, text),
+      cancel: (id) => {
+        const chat = this.#pool.find(id);
+        if (!chat?.turnRunning) return false;
+        chat.stop();
+        return true;
+      },
+      end: (id) => this.#endSession(id),
+      memAvailableKiB: () => {
+        try {
+          const [ok, bytes] = GLib.file_get_contents('/proc/meminfo');
+          return ok ? memAvailableFrom(new TextDecoder().decode(bytes)) : null;
+        } catch {
+          return null;
+        }
+      },
+      // The mode the agent last offered as current, from the cache the New chat card reads. None known
+      // asks: the strict answer.
+      agentMode: (spec) => agentModeOf(this.#options.configCache?.read(spec.agent.id) ?? null),
+      // The model the live main chat runs. A retired one's is not known, and unknown counts as free.
+      mainModel: () => {
+        const main = this.#mainPin === null ? undefined : this.#pool.find(this.#mainPin);
+        return main ? modelInUse(main.configOptions) : null;
+      },
+      // A window session has no profile, so none is public: a free main model never reads its text.
+      dataTier: () => 'private',
+    };
+  }
+
+  /**
+   * A start from the desk: a chat of its own with the spec on its card and the prompt as its first
+   * message. Asked, it is shown, and runs only when the person sends it; not asked, it starts hidden
+   * and shows up in the list like any other conversation. Resolves with the session id, or `null` when
+   * it could not be filled, or the person set it aside (New chat over it, retired, window closed).
+   */
+  #proposeStart(spec: NewSessionSpec, prompt: string, ask: boolean): Promise<string | null> {
+    if (this.#options.newChat === null || this.#options.noAgent || this.#closing)
+      return Promise.resolve(null);
+    const chat = this.#buildChat();
+    const settled = new Promise<string | null>((resolve) => this.#proposed.set(chat, resolve));
+    if (!chat.proposeNewChat(spec, prompt, !ask)) {
+      this.#settleProposal(chat, null);
+      this.#pool.remove(chat);
+      this.#stack.remove(chat);
+      return settled;
+    }
+    if (ask) {
+      this.#awaitedOpen = null;
+      this.#setOpenRecord(null);
+      this.#sessions.clearSelection();
+      this.#show(chat);
+      this._contentPage.title = APP_NAME;
+      this._contentHeader.showTitle = false;
+      this._split.showContent = true;
+    }
+    return settled;
+  }
+
+  #settleProposal(chat: LotsmanChat, id: string | null): void {
+    const resolve = this.#proposed.get(chat);
+    if (!resolve) return;
+    this.#proposed.delete(chat);
+    resolve(id);
+  }
+
+  /** Send for the desk: to the live chat, or to a retired one reopened hidden (`session/load`). */
+  #sendTo(id: string, text: string): 'sent' | 'queued' {
+    let chat = this.#pool.find(id);
+    if (!chat) {
+      if ([...this.#retiring.keys()].some((retiring) => retiring.openSessionId === id))
+        throw new Error('Refused: that session is still shutting down. Try again in a moment.');
+      const record = this.#sessionHost()
+        .records()
+        .find((candidate) => candidate.id === id);
+      if (!record) throw new Error(`Refused: no session ${id}.`);
+      chat = this.#chatFor(record.id);
+      chat.open(record);
+      const draft = this.#drafts.get(id);
+      if (draft !== undefined) {
+        this.#drafts.delete(id);
+        chat.restoreDraft(draft);
+      }
+    }
+    const sent = chat.send(text);
+    if (sent === 'ignored') throw new Error('Refused: that session cannot take a message now.');
+    return sent;
+  }
+
+  /** End a session for the desk: its chat goes, its agent is shut down, its record stays. */
+  async #endSession(id: string): Promise<void> {
+    const chat = this.#pool.find(id);
+    if (!chat) return;
+    if (chat === this.#pool.visible) this.#showPage('closed');
+    this.#retire(chat);
+    await this.#retiring.get(chat);
+  }
+
+  // ─── the main session (ADR 0021 stage 3) ────────────────────────────────────────────────────
+
+  /** A chat to open `id` in: the main session gets one built as the main one, any other a plain one. */
+  #chatFor(id: string): LotsmanChat {
+    if (id === this.#mainPin && this.#options.mainSession) return this.#buildChat(true);
+    return this.#pool.blank() ?? this.#buildChat();
+  }
+
+  /** The main session's folder, created on first use so its agent can start in it. */
+  #mainCwd(): string | null {
+    const main = this.#options.mainSession;
+    if (!main) return null;
+    const cwd = mainSessionCwd(main.settings(), main.dataDir);
+    GLib.mkdir_with_parents(cwd, 0o700);
+    return cwd;
+  }
+
+  /** The main chat filed its session: that is the main session now, for this window and the next. */
+  #pinMain(id: string): void {
+    const main = this.#options.mainSession;
+    if (!main || id === this.#mainPin) return;
+    try {
+      writeMainPin(main.pinFile, DEFAULT_MAIN_SESSION_KEY, id);
+    } catch (error) {
+      console.log(`lotsman: main session pin — ${error instanceof Error ? error.message : String(error)}`);
+    }
+    this.#mainPin = id;
+    this.#sessions.setMainId(id);
+  }
+
+  /**
+   * `win.main-session`: the header menu's "Main session". Opens the pinned one, or starts a new one in
+   * its own folder when nothing is pinned or the pinned record is gone; its first prompt pins it.
+   */
+  #installMainSession(): void {
+    if (!this.#options.mainSession) return;
+    const action = new Gio.SimpleAction({ name: 'main-session', enabled: this.#options.newChat !== null });
+    action.connect('activate', () => this.#openMain());
+    this.add_action(action);
+  }
+
+  #openMain(): void {
+    if (this.#options.noAgent) return;
+    const pin = this.#mainPin;
+    const record =
+      pin === null
+        ? undefined
+        : this.#sessionHost()
+            .records()
+            .find((r) => r.id === pin);
+    if (record) {
+      this.#sessions.select(record.id);
+      this.#open(record);
+      return;
+    }
+    this.#awaitedOpen = null;
+    this.#setOpenRecord(null);
+    this.#sessions.clearSelection();
+    const chat = this.#buildChat(true);
+    chat.newChat();
+    this.#show(chat);
+    this._contentPage.title = _('Main session');
+    this._contentHeader.showTitle = false;
+    this._split.showContent = true;
+  }
+
+  /**
+   * Hand the desk's notices to the main session: sent while it is idle, kept while it works or waits
+   * for the person, and a retired one is reopened hidden to take them (ADR 0021: only a notice from an
+   * interested session wakes it). Runs on the activity tick, so a kept notice goes with the next one.
+   */
+  #deliverNotices(): void {
+    const id = this.#mainPin;
+    if (id === null || !this.#desk.noticesPending || this.#closing) return;
+    const chat = this.#pool.find(id);
+    if (noticeDelivery(chat ? liveOf(chat) : null) === 'wait') return;
+    const text = this.#desk.takeNotices();
+    if (text === null) return;
+    try {
+      if (chat) chat.send(text);
+      else this.#sendTo(id, text);
+    } catch (error) {
+      console.log(
+        `lotsman: notice to the main session — ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   #showNotice(view: NoticeView, remember: ((id: NoticeView['id']) => void) | undefined): void {
@@ -850,6 +1160,8 @@ export class MainWindow extends Adw.ApplicationWindow {
       // A new chat that has not sent yet is reused — its draft is found again — and any other chat,
       // running or not, is left where it is (ADR 0015).
       const chat = this.#pool.forNewChat() ?? this.#buildChat();
+      // New chat over a proposed card is the person setting the proposal aside: the start is declined.
+      this.#settleProposal(chat, null);
       chat.newChat();
       this.#show(chat);
     }
@@ -868,6 +1180,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    * are in place by the time the transcript is what fills the pane.
    */
   #onConversation(chat: LotsmanChat, record: SessionRecord, current: boolean): void {
+    this.#settleProposal(chat, record.id);
     this.#records = [record, ...this.#records.filter((existing) => existing.id !== record.id)];
     this.#sessions.setSessions(this.#records);
     this.#sessions.setActivity(this.#pool.activity());
@@ -947,7 +1260,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     // chat is opened on the stored copy, with any text left unsent when it was retired.
     let chat = this.#pool.find(record.id);
     if (!chat) {
-      chat = this.#pool.blank() ?? this.#buildChat();
+      chat = this.#chatFor(record.id);
       chat.open(record);
       const draft = this.#drafts.get(record.id);
       if (draft !== undefined) {
@@ -1068,6 +1381,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       // taken the one it carries. Said, so a lost draft is at least on the log.
       const drafts = chats.filter((chat) => chat.unsent.trim() !== '').length + this.#drafts.size;
       if (drafts > 0) console.log(`lotsman: closing — unsent text in ${drafts} conversation(s) is not kept`);
+      for (const chat of Array.from(this.#proposed.keys())) this.#settleProposal(chat, null);
       const busy = chats.some((chat) => chat.turnRunning || chat.agentRunning);
       if (!busy && this.#retiring.size === 0) return false;
       this.#closing = true;
@@ -1534,6 +1848,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         } as const);
       },
       close: () => this.close(),
+      sessions: (request) => this.#desk.handle(request),
     });
     const resume = host.takeResume();
     const id = resume?.sessionId;
@@ -1650,9 +1965,19 @@ export class MainWindow extends Adw.ApplicationWindow {
   }
 }
 
+/** A chat's state as the session desk reads it. A failed attachment wins over the turn state. */
+function liveOf(chat: LotsmanChat): LiveSession {
+  const attachment = chat.snapshot.attachment;
+  if (attachment.status === 'failed') return { status: 'failed', failure: attachment.kind };
+  if (chat.awaitingPerson) return { status: 'waiting' };
+  if (chat.turnRunning) return { status: 'running' };
+  return { status: 'idle' };
+}
+
 /** What `ChatPool` reads of a chat, fresh on every question. */
-function factsOf(chat: LotsmanChat): ChatFacts {
+function factsOf(chat: LotsmanChat, reserved: boolean): ChatFacts {
   return {
+    reserved,
     sessionId: chat.openSessionId,
     running: chat.turnRunning,
     waiting: chat.awaitingPerson,

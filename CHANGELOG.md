@@ -38,6 +38,9 @@ and also records changes that are not a release of their own.
 - The composer buttons no longer repeat a word: the effort is left out while it is the agent's
   default, and the agent's own mode is left out when it has the same name as the permission mode
   ("Auto Auto").
+- The chat no longer draws the `usage: …` and `title: …` lines as notes. The usage indicator above
+  the composer and the chat header already show them; the session record and `lotsman sessions` keep
+  both lines.
 - Bumped gjsify to 0.64.65.
 
 ### Fixed
@@ -45,6 +48,10 @@ and also records changes that are not a release of their own.
 - `lotsman login` and `lotsman provider` end on their own on GJS. Before, a child process kept the main
   loop alive; the fix is in gjsify ([#2388](https://github.com/gjsify/gjsify/pull/2388)), so the
   forced `process.exit` after 50 ms is gone.
+- A finished tool call no longer goes back to "Pending" or "Running". Claude Code can send a progress
+  update for a background command after its result, and the row took that newer status. A call's
+  status now only moves forward (pending, running, done or failed); a failure can still replace a
+  "done".
 
 ## 0.7.0 — 2026-11-21
 

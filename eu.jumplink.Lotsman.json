@@ -63,6 +63,23 @@
       ]
     },
     {
+      "name": "priel",
+      "buildsystem": "meson",
+      "config-opts": [
+        "-Dintrospection=enabled",
+        "-Ddocumentation=false",
+        "-Dtests=false",
+        "-Dexamples=false"
+      ],
+      "sources": [
+        {
+          "type": "git",
+          "url": "https://github.com/JumpLink/priel.git",
+          "commit": "a2186d9fdbfa51ea68226f095279e17bfe649184"
+        }
+      ]
+    },
+    {
       "name": "lotsman",
       "buildsystem": "simple",
       "build-commands": [

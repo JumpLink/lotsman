@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-07 19:04+0100\n"
+"POT-Creation-Date: 2026-12-08 11:42+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -27,7 +27,7 @@ msgstr ""
 "dokumentierte Weg für Werkzeuge auf dem Agent SDK). lotsman übernimmt nie "
 "eine Claude-Anmeldung."
 
-#: packages/core/src/agent-session.ts:2637
+#: packages/core/src/agent-session.ts:2649
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr "Der Agent bietet {values} nicht an; seine eigene Wahl gilt."
 
@@ -41,29 +41,29 @@ msgid_plural "{count} tasks running"
 msgstr[0] "{count} Aufgabe läuft"
 msgstr[1] "{count} Aufgaben laufen"
 
-#: packages/core/src/agent-tasks.ts:380
+#: packages/core/src/agent-tasks.ts:393
 msgid "Subagent running"
 msgstr "Subagent läuft"
 
-#: packages/core/src/agent-tasks.ts:380
+#: packages/core/src/agent-tasks.ts:393
 msgid "Running in the background"
 msgstr "Läuft im Hintergrund"
 
-#: packages/core/src/agent-tasks.ts:382
+#: packages/core/src/agent-tasks.ts:395
 msgid "Paused"
 msgstr "Pausiert"
 
-#: packages/core/src/agent-tasks.ts:384 packages/widget/src/login-dialog.ts:215
+#: packages/core/src/agent-tasks.ts:397 packages/widget/src/login-dialog.ts:215
 #: packages/widget/src/provider-settings.ts:405
 #: packages/widget/src/tool-line.ts:31
 msgid "Done"
 msgstr "Fertig"
 
-#: packages/core/src/agent-tasks.ts:386 packages/widget/src/tool-line.ts:32
+#: packages/core/src/agent-tasks.ts:399 packages/widget/src/tool-line.ts:32
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
-#: packages/core/src/agent-tasks.ts:388
+#: packages/core/src/agent-tasks.ts:401
 msgid "Stopped"
 msgstr "Gestoppt"
 
@@ -376,15 +376,15 @@ msgstr ""
 "speichern und damit trainieren. Für vertrauliche Daten wie Steuer- oder "
 "Kundendaten nicht geeignet, nur zum Ausprobieren empfohlen."
 
-#: packages/core/src/hands-free.ts:180
+#: packages/core/src/hands-free.ts:244
 msgid "The voice policy allows only engines on this machine."
 msgstr "Die Sprachrichtlinie erlaubt nur Engines auf diesem Rechner."
 
-#: packages/core/src/hands-free.ts:215
+#: packages/core/src/hands-free.ts:280
 msgid "No speech model."
 msgstr "Kein Sprachmodell."
 
-#: packages/core/src/hands-free.ts:374
+#: packages/core/src/hands-free.ts:549
 msgid "Mmh…"
 msgstr "Mmh…"
 
@@ -400,15 +400,19 @@ msgstr "Ich höre zu … sprich, ich sende, sobald du aufhörst."
 msgid "Tap to interrupt and speak."
 msgstr "Tippen, um zu unterbrechen und zu sprechen."
 
-#: packages/core/src/hands-free-view.ts:38 packages/core/src/mic-view.ts:90
+#: packages/core/src/hands-free-view.ts:39
+msgid "Speaking… talk to interrupt."
+msgstr "Spricht … einfach dazwischenreden."
+
+#: packages/core/src/hands-free-view.ts:39 packages/core/src/mic-view.ts:90
 msgid "Speaking…"
 msgstr "Spricht …"
 
-#: packages/core/src/hands-free-view.ts:45
+#: packages/core/src/hands-free-view.ts:46
 msgid "Conversation failed: {message}"
 msgstr "Gespräch fehlgeschlagen: {message}"
 
-#: packages/core/src/hands-free-view.ts:49
+#: packages/core/src/hands-free-view.ts:50
 msgid "Conversation ended after silence."
 msgstr "Gespräch nach Stille beendet."
 
@@ -705,7 +709,7 @@ msgstr "Diktat läuft. Loslassen zum Umwandeln."
 msgid "Keep holding to dictate, let go to start a conversation."
 msgstr "Halten zum Diktieren, loslassen für ein Gespräch."
 
-#: packages/core/src/mic-view.ts:67 packages/widget/src/composer.ts:64
+#: packages/core/src/mic-view.ts:67 packages/widget/src/composer.ts:63
 msgid "Speak"
 msgstr "Sprechen"
 
@@ -886,7 +890,7 @@ msgstr "Aufgabe „{id}“ hat keinen Parameter „{name}“"
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr "Aufgabe „{id}“ braucht den Parameter „{name}“"
 
-#: packages/core/src/transcript-items.ts:440
+#: packages/core/src/transcript-items.ts:472
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] "Gedanke"
@@ -1103,27 +1107,31 @@ msgstr "Schließen"
 msgid "Dismiss warning"
 msgstr "Warnung schließen"
 
-#: packages/widget/src/chat.ts:976
+#: packages/widget/src/chat.ts:1007
+msgid "Proposed by the main session. Nothing runs until you send it."
+msgstr "Von der Hauptsitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
+
+#: packages/widget/src/chat.ts:1041
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1385
+#: packages/widget/src/chat.ts:1450
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1573
+#: packages/widget/src/chat.ts:1656
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:1662
+#: packages/widget/src/chat.ts:1745
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
 "Stimme."
 
-#: packages/widget/src/chat.ts:1720
+#: packages/widget/src/chat.ts:1803
 msgid "Tap to start a conversation."
 msgstr "Tippen, um ein Gespräch zu beginnen."
 
@@ -1136,7 +1144,7 @@ msgid "Puts the command into the message field"
 msgstr "Setzt den Befehl ins Nachrichtenfeld"
 
 #: packages/widget/src/command-menu.ts:55
-#: packages/widget/src/command-menu.ts:114 packages/widget/src/composer.ts:70
+#: packages/widget/src/command-menu.ts:114 packages/widget/src/composer.ts:69
 msgid "Agent commands"
 msgstr "Agent-Befehle"
 
@@ -1148,35 +1156,35 @@ msgstr "Befehle suchen"
 msgid "No matching command"
 msgstr "Kein passender Befehl"
 
-#: packages/widget/src/composer.ts:65
+#: packages/widget/src/composer.ts:64
 msgid "Send"
 msgstr "Senden"
 
-#: packages/widget/src/composer.ts:66
+#: packages/widget/src/composer.ts:65
 msgid "Stop"
 msgstr "Stopp"
 
-#: packages/widget/src/composer.ts:67
+#: packages/widget/src/composer.ts:66
 msgid "Conversation"
 msgstr "Gespräch"
 
-#: packages/widget/src/composer.ts:68
+#: packages/widget/src/composer.ts:67
 msgid "Read the agent's answers aloud."
 msgstr "Die Antworten des Agenten vorlesen."
 
-#: packages/widget/src/composer.ts:69
+#: packages/widget/src/composer.ts:68
 msgid "Ask the agent…"
 msgstr "Den Agenten fragen…"
 
-#: packages/widget/src/composer.ts:329 packages/widget/src/composer.ts:332
+#: packages/widget/src/composer.ts:333 packages/widget/src/composer.ts:336
 msgid "Remove this message from the queue"
 msgstr "Diese Nachricht aus der Warteschlange entfernen"
 
-#: packages/widget/src/composer.ts:341
+#: packages/widget/src/composer.ts:345
 msgid "Clear the queue"
 msgstr "Warteschlange leeren"
 
-#: packages/widget/src/composer.ts:499 packages/widget/src/composer.ts:502
+#: packages/widget/src/composer.ts:503 packages/widget/src/composer.ts:506
 msgid "End the conversation"
 msgstr "Gespräch beenden"
 
@@ -1367,19 +1375,19 @@ msgstr "Beliebt"
 msgid "Settings for this chat"
 msgstr "Einstellungen für diesen Chat"
 
-#: packages/widget/src/new-chat-card.ts:50
+#: packages/widget/src/new-chat-card.ts:84
 msgid ""
 "Set them before the first message. Model and effort can still change later."
 msgstr ""
 "Vor der ersten Nachricht festlegen. Modell und Aufwand lassen sich später "
 "noch ändern."
 
-#: packages/widget/src/new-chat-card.ts:103
-#: packages/widget/src/new-chat-card.ts:114
+#: packages/widget/src/new-chat-card.ts:116
+#: packages/widget/src/new-chat-card.ts:127
 msgid "Agent"
 msgstr "Agent"
 
-#: packages/widget/src/new-chat-card.ts:139
+#: packages/widget/src/new-chat-card.ts:152
 msgid "Choose the working folder for this chat"
 msgstr "Arbeitsordner für diesen Chat wählen"
 
@@ -1570,11 +1578,11 @@ msgstr "Verwenden"
 msgid "Saved."
 msgstr "Gespeichert."
 
-#: packages/widget/src/task-strip.ts:78
+#: packages/widget/src/task-strip.ts:65
 msgid "{title}: {state}"
 msgstr "{title}: {state}"
 
-#: packages/widget/src/task-strip.ts:79
+#: packages/widget/src/task-strip.ts:66
 msgid "{title}: {state}, {step}"
 msgstr "{title}: {state}, {step}"
 
@@ -1586,11 +1594,15 @@ msgstr "Ausstehend"
 msgid "Running"
 msgstr "Läuft"
 
-#: packages/widget/src/transcript-view.ts:720
+#: packages/widget/src/transcript-view.ts:299
+msgid "Show earlier messages"
+msgstr "Frühere Nachrichten anzeigen"
+
+#: packages/widget/src/transcript-view.ts:874
 msgid "Waiting for approval"
 msgstr "Wartet auf Freigabe"
 
-#: packages/widget/src/transcript-view.ts:914
+#: packages/widget/src/transcript-view.ts:1068
 msgid "Tool call"
 msgstr "Werkzeugaufruf"
 

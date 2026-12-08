@@ -21,6 +21,12 @@ import { TOOL_INPUT_MAX, type McpCall, type ToolCallRecord, type TranscriptEntry
 import { chunkToText } from './policy.ts';
 import { describeUsage, USAGE_PREFIX } from './usage.ts';
 
+/**
+ * What the line of a `session_info_update` starts with. `toTranscriptItems` recognises an agent title by
+ * it in a store written before the line carried `agentTitle`.
+ */
+export const AGENT_TITLE_PREFIX = 'title: ';
+
 /** One notification becomes zero or more lines; a `plan` update is several. */
 export function toTranscript(notification: SessionNotification, at: string): TranscriptEntry[] {
   const update = notification.update;
@@ -63,7 +69,14 @@ export function toTranscript(notification: SessionNotification, at: string): Tra
       return [{ ...base, kind: 'system', text: `mode: ${update.currentModeId}` }];
     case 'session_info_update':
       return update.title
-        ? [{ ...base, kind: 'system', text: `title: ${update.title}`, agentTitle: update.title }]
+        ? [
+            {
+              ...base,
+              kind: 'system',
+              text: `${AGENT_TITLE_PREFIX}${update.title}`,
+              agentTitle: update.title,
+            },
+          ]
         : [];
     case 'usage_update':
       // **The clause is `core/usage.ts`'s, not a template literal here.** A cost arrives as an IEEE

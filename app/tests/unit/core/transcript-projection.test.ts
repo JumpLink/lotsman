@@ -84,10 +84,35 @@ export default async () => {
       expect(first?.kind === 'tool' ? first.call?.status : null).toBe('completed');
     });
 
-    await it('a blank or legacy usage line changes nothing', async () => {
+    await it('a progress beat after the result leaves the row done', async () => {
+      const projection = new TranscriptProjection();
+      projection.push([tool('c1', 'Terminal', 'pending'), tool('c1', 'Terminal', 'completed')]);
+      projection.push([
+        line('tool', 'beat', { toolCallId: 'c1', sessionId: 's1', tool: { status: 'in_progress' } }),
+      ]);
+      const first = projection.items[0];
+      expect(first?.kind === 'tool' ? first.call?.status : null).toBe('completed');
+    });
+
+    await it('an answer after a usage line in a later batch is a new row', async () => {
+      const projection = new TranscriptProjection();
+      projection.push([line('agent', 'First.')]);
+      projection.push([line('system', 'usage: reported')]);
+      expect(projection.push([line('agent', 'Second.')])).toStrictEqual([1]);
+      expect(projection.items.length).toBe(2);
+    });
+
+    await it('a blank, usage or title line changes nothing', async () => {
       const projection = new TranscriptProjection();
       projection.push([line('agent', 'a')]);
-      expect(projection.push([line('agent', '  '), line('system', 'usage: reported')])).toStrictEqual([]);
+      expect(
+        projection.push([
+          line('agent', '  '),
+          line('system', 'usage: reported'),
+          line('system', 'usage: context 10/100, 0.01 USD'),
+          line('system', 'title: T', { agentTitle: 'T' }),
+        ]),
+      ).toStrictEqual([]);
     });
   });
 

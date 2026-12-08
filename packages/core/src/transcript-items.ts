@@ -23,7 +23,8 @@
  *
  * **3. A run ends at anything that is not the same kind.** A `thought` or a `tool` line *between*
  * two chunks ends the answer: concatenating across it would splice "reading the file" into a
- * sentence that never contained it. `labelOf` breaks on the same boundary, for the same reason.
+ * sentence that never contained it. `labelOf` breaks on the same boundary, for the same reason. A
+ * usage line ends a run too, though it is not drawn: the agent sends it when a message is finished.
  *
  * **4. Order is the record's, not the clock's.** Nothing is sorted. The transcript is a record of
  * what happened in the order it was appended; a surface that re-sorted it by timestamp would be
@@ -58,6 +59,7 @@
  */
 
 import { _n, fmt } from './i18n.ts';
+import { AGENT_TITLE_PREFIX } from './transcript.ts';
 import { AGENT_EXITED_PREFIX } from './turn.ts';
 import { USAGE_PREFIX } from './usage.ts';
 import type { EntryKind, McpCall, TranscriptEntry } from '@lotsman/session';
@@ -240,6 +242,8 @@ export class TranscriptProjection {
   readonly #calls = new Map<string, ToolCallView>();
   readonly #rowOf = new Map<string, number>();
   readonly #items: TranscriptItem[] = [];
+  /** A usage line was the last thing seen, so the next entry starts a run of its own. See `push`. */
+  #sealed = false;
 
   /** The items so far. Owned by the projection: copy it to keep a snapshot. */
   get items(): readonly TranscriptItem[] {
@@ -263,22 +267,30 @@ export class TranscriptProjection {
       // decide whether there is anything to show at all.
       const chunk = entry.text ?? '';
       if (chunk.trim() === '') continue;
+      if (shownElsewhere(entry, chunk)) {
+        if (isUsageLine(chunk)) this.#sealed = true;
+        continue;
+      }
+      // **A usage line ends a message, though it is not drawn.** The agent reports usage when it has
+      // finished one, and the next answer can follow with no user line between: an agent that takes a
+      // second turn of its own answers twice to one prompt. Measured on the phone, 26 of 26 agent lines
+      // on both sides of a usage line were two messages, never one split mid-sentence, and joined they
+      // read `…30 seconds.Hello, I can hear you…` in one bubble. System notes are left joining across it:
+      // they are a block of bookkeeping, not a message. A title line does not seal: it can arrive while
+      // an answer streams.
+      const sealed = this.#sealed && entry.kind !== 'system';
+      this.#sealed = false;
       const last = runs[runs.length - 1];
-      // A legacy `usage: reported` carried nothing; it is not shown, whatever an older store holds.
-      if (entry.kind === 'system' && chunk.trim() === `${USAGE_PREFIX}reported`) continue;
       // A prompt is one whole message: two of them in a row (a queued one cut off by a restart, then the
       // restart's own turn) are two bubbles, never `AußerdemLotsman restarted…`.
-      if (last && last.kind === entry.kind && MERGED_KINDS.has(entry.kind) && entry.prompt !== true) {
-        // A usage update is the agent's running total, so a newer one replaces the one before it
-        // instead of being appended to it.
-        const lastChunk = last.chunks[last.chunks.length - 1];
-        if (
-          entry.kind === 'system' &&
-          chunk.startsWith(USAGE_PREFIX) &&
-          lastChunk?.startsWith(USAGE_PREFIX)
-        ) {
-          last.chunks[last.chunks.length - 1] = chunk;
-        } else last.chunks.push(chunk);
+      if (
+        last &&
+        !sealed &&
+        last.kind === entry.kind &&
+        MERGED_KINDS.has(entry.kind) &&
+        entry.prompt !== true
+      ) {
+        last.chunks.push(chunk);
         dirty.add(runs.length - 1);
         continue;
       }
@@ -316,6 +328,50 @@ export class TranscriptProjection {
   }
 }
 
+/** How far a call has got. A status not listed here is an agent's own and is taken as it comes. */
+const STATUS_RANK: Readonly<Record<string, number>> = { pending: 0, in_progress: 1, completed: 2, failed: 2 };
+
+/**
+ * The newer status, unless it would move the call backwards. ACP does not order a call's updates
+ * for us: claude-agent-acp sends a progress beat (`in_progress`) for a held call id after the
+ * call's result, so a `run_in_background` command finished, then read "running" or "pending"
+ * again for good. A finished call cannot start again, so a final status is only replaced by
+ * another final one (a `failed` correcting a `completed`), and a running one never falls back
+ * to `pending`.
+ */
+function foldStatus(before: string | undefined, next: string | undefined): string | undefined {
+  if (next === undefined) return before;
+  if (before === undefined) return next;
+  const from = STATUS_RANK[before];
+  const to = STATUS_RANK[next];
+  if (from !== undefined && to !== undefined && to < from) return before;
+  return next;
+}
+
+/**
+ * Whether a system line is drawn somewhere other than the transcript, and so is not a row here.
+ *
+ * **The record keeps both lines; only the chat skips them.** The usage line is the turn's account
+ * (`usage: context …, … USD`), and since ADR 0017 the indicator above the composer shows it live; the
+ * agent's title (`title: …`) is the chat header's since ADR 0019. Drawn as notes as well they repeated,
+ * under every turn, what the window already showed. `lotsman sessions` and the store are the record and
+ * still hold every line. A legacy `usage: reported` carried nothing and is skipped the same way.
+ *
+ * A title line is recognised by its `agentTitle` field, or by its prefix in a store written before the
+ * field existed. Both prefixes are lotsman's own (`toTranscript` writes them), not an agent's wording.
+ */
+function shownElsewhere(entry: TranscriptEntry, chunk: string): boolean {
+  if (entry.kind !== 'system') return false;
+  const line = chunk.trimStart();
+  if (entry.agentTitle !== undefined || line.startsWith(AGENT_TITLE_PREFIX)) return true;
+  return isUsageLine(chunk);
+}
+
+/** A `usage_update` line: the agent's account of a finished message. */
+function isUsageLine(chunk: string): boolean {
+  return chunk.trimStart().startsWith(USAGE_PREFIX);
+}
+
 /**
  * Fold one tool line into the state of its call, and return that state as of this line.
  *
@@ -333,10 +389,12 @@ function foldCall(calls: Map<string, ToolCallView>, entry: TranscriptEntry): Too
     toolCallId: entry.toolCallId ?? null,
     mcp: before?.mcp ?? [],
   };
-  for (const field of ['kind', 'title', 'status'] as const) {
+  for (const field of ['kind', 'title'] as const) {
     const value = record[field] ?? before?.[field];
     if (value !== undefined) next[field] = value;
   }
+  const status = foldStatus(before?.status, record.status);
+  if (status !== undefined) next.status = status;
   // A newer input and a newer "omitted" each replace the other: they are two answers to the same
   // question, and keeping both would claim an input the agent later said was too large, or the
   // reverse.
