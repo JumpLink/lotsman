@@ -94,6 +94,7 @@ import listenChatText from './unit/listen/chat-text.test.ts';
 import mcpTools from './unit/mcp/tools.test.ts';
 import selfControl from './unit/mcp/self-control.test.ts';
 import sessionTools from './unit/mcp/session-tools.test.ts';
+import mainSession from './unit/mcp/main-session.test.ts';
 import task from './unit/task/task.test.ts';
 import profile from './unit/profile/profile.test.ts';
 import profileMigrate from './unit/profile/migrate.test.ts';
@@ -211,6 +212,7 @@ run({
   mcpTools,
   selfControl,
   sessionTools,
+  mainSession,
   task,
   profile,
   profileMigrate,

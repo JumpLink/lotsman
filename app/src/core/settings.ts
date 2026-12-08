@@ -592,6 +592,14 @@ export function withNewChatMemory(settings: Settings, newChat: NewSessionMemory)
   return newChat.agent || newChat.byAgent ? { ...rest, newChat } : rest;
 }
 
+/** `settings` with one profile's main-session entry replaced; an empty entry removes it. */
+export function withMainSession(settings: Settings, profile: string, entry: MainSessionSettings): Settings {
+  const { [profile]: _old, ...rest } = settings.mainSession ?? {};
+  const kept = Object.keys(entry).length > 0 ? { ...rest, [profile]: entry } : rest;
+  const { mainSession: _dropped, ...others } = settings;
+  return Object.keys(kept).length > 0 ? { ...others, mainSession: kept } : others;
+}
+
 export function withLastCwd(settings: Settings, lastCwd: string): Settings {
   return { ...settings, lastCwd };
 }

@@ -15,8 +15,8 @@
  * to the person in its chat, never through here.
  *
  * **The token (point 5).** A request is served only when it carries the proof of the token this desk was
- * given (`proofOf` in `control-inbox.ts`); without a token every session request is refused. Stage 3
- * mints the token for the main session; until then nothing holds one, and the tools refuse.
+ * given (`proofOf` in `control-inbox.ts`); without a token every session request is refused. The window
+ * mints the token when it starts and hands it only to the main session's `lotsman mcp` (`main-session.ts`).
  *
  * The answers are for a model, in English and not translated, like the tool descriptions.
  */
@@ -251,7 +251,10 @@ export interface SessionDeskOptions {
   readonly host: SessionHost;
   /** The token of the main session's `lotsman mcp`; `null`: no main session, every request refused. */
   readonly token: string | null;
-  readonly limits: MainSessionLimits;
+  /** The limits, or how to read them: a function is read on every call, so a Preferences change applies at once. */
+  readonly limits: MainSessionLimits | (() => MainSessionLimits);
+  /** The main session's own id, or `null` before it has one. It is never handed over or subscribed to itself. */
+  readonly mainId?: () => string | null;
   /** Waits `ms`; a test makes it instant or never. */
   readonly sleep?: (ms: number) => Promise<void>;
   readonly realpath?: (path: string) => string;
@@ -266,7 +269,8 @@ export interface SessionDeskOptions {
 export class SessionDesk {
   readonly #host: SessionHost;
   readonly #token: string | null;
-  readonly #limits: MainSessionLimits;
+  readonly #limitsOf: () => MainSessionLimits;
+  readonly #mainId: () => string | null;
   readonly #sleep: (ms: number) => Promise<void>;
   readonly #realpath: ((path: string) => string) | undefined;
   readonly #onNotice: (() => void) | undefined;
@@ -283,7 +287,9 @@ export class SessionDesk {
   constructor(options: SessionDeskOptions) {
     this.#host = options.host;
     this.#token = options.token;
-    this.#limits = options.limits;
+    const limits = options.limits;
+    this.#limitsOf = typeof limits === 'function' ? limits : () => limits;
+    this.#mainId = options.mainId ?? (() => null);
     this.#sleep = options.sleep ?? ((ms) => new Promise<void>((done) => setTimeout(done, ms)));
     this.#realpath = options.realpath;
     this.#onNotice = options.onNotice;
@@ -294,14 +300,27 @@ export class SessionDesk {
     return this.#held.has(id);
   }
 
+  get #limits(): MainSessionLimits {
+    return this.#limitsOf();
+  }
+
+  /** What the main session has of `id`: it holds it, is told about it, or neither. */
+  interest(id: string): 'held' | 'subscribed' | null {
+    if (this.#held.has(id)) return 'held';
+    return this.#subscribed.has(id) ? 'subscribed' : null;
+  }
+
   /** The person hands a session to the main session ("give this one to the computer"). */
   handOver(id: string): void {
+    if (id === this.#mainId()) return;
+    this.#subscribed.delete(id);
     this.#held.add(id);
     this.#seen.set(id, this.#host.live(id)?.status ?? 'idle');
   }
 
   /** The person asks to be told when a session is done, without handing it over. */
   subscribe(id: string): void {
+    if (id === this.#mainId() || this.#held.has(id)) return;
     this.#subscribed.add(id);
     this.#seen.set(id, this.#host.live(id)?.status ?? 'idle');
   }
@@ -323,6 +342,11 @@ export class SessionDesk {
     const record = this.#host.records().find((candidate) => candidate.id === id);
     this.#notices.set(id, noticeLine(record ? labelOf(record) : id, event));
     this.#onNotice?.();
+  }
+
+  /** Whether notices wait to be taken. */
+  get noticesPending(): boolean {
+    return this.#notices.size > 0;
   }
 
   /** The notices since the last take, as one message, or `null`. The window sends it when the main session is idle. */
