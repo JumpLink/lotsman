@@ -258,6 +258,15 @@ Adw.StatusPage noAgentPage {
 }
 
 menu primary_menu {
+  // `win.main-session` (ADR 0021) opens the pinned main session, or starts one. A host without a main
+  // session installs no such action, and the entry shows insensitive.
+  section {
+    item {
+      label: _("Main session");
+      action: "win.main-session";
+    }
+  }
+
   // `win.rename` exists only when the host can store a name, and is disabled while no session is open.
   section {
     item {
