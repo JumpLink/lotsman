@@ -24,6 +24,7 @@ import slashCommands from './unit/core/slash-commands.test.ts';
 import configCache from './unit/core/config-cache.test.ts';
 import configRow from './unit/core/config-row.test.ts';
 import mcpToggles from './unit/core/mcp-toggles.test.ts';
+import sessionInfo from './unit/core/session-info.test.ts';
 import failure from './unit/core/failure.test.ts';
 import freeModels from './unit/core/free-models.test.ts';
 import modelPolicy from './unit/core/model-policy.test.ts';
@@ -106,6 +107,7 @@ import speechHook from './unit/gui/speech-hook.test.ts';
 import speechEngine from './unit/gui/speech-engine.test.ts';
 import toolLine from './unit/gui/tool-line.test.ts';
 import priel from './unit/gui/priel.test.ts';
+import sessionInfoLine from './unit/gui/session-info-line.test.ts';
 import chatPool from './unit/gui/chat-pool.test.ts';
 import keyboardInset from './unit/gui/keyboard-inset.test.ts';
 
@@ -188,6 +190,7 @@ run({
   agentSession,
   agentTasks,
   mcpToggles,
+  sessionInfo,
   cwd,
   conversation,
   notices,
@@ -226,6 +229,7 @@ run({
   speechEngine,
   toolLine,
   priel,
+  sessionInfoLine,
   chatPool,
   keyboardInset,
   speakable,

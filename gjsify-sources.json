@@ -470,6 +470,13 @@
   },
   {
     "type": "file",
+    "url": "https://registry.npmjs.org/@gjsify/empty/-/empty-0.64.65.tgz",
+    "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/a4",
+    "dest-filename": "a41e0c2bb3a128efba30c82eca4dfa829d967cbbfa8bad72fd6ed29a34e3b8381dc2e918c60e4120bf935e2178e65f84c45e79b55ee64250f11d89c58537af26.tgz",
+    "sha512": "a41e0c2bb3a128efba30c82eca4dfa829d967cbbfa8bad72fd6ed29a34e3b8381dc2e918c60e4120bf935e2178e65f84c45e79b55ee64250f11d89c58537af26"
+  },
+  {
+    "type": "file",
     "url": "https://registry.npmjs.org/@gjsify/events/-/events-0.64.65.tgz",
     "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/68",
     "dest-filename": "6871d19c6515e36dce576799f2cb1068bc8287f684e298e9eb29f2d5d943d3f0ce4322c90491f38fa452c19d40f90b8e5cfcfe8d52d9d5665eeec8bbd2e6332b.tgz",

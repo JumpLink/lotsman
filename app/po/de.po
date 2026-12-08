@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-08 13:39+0100\n"
+"POT-Creation-Date: 2026-12-08 14:32+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1044,27 +1044,27 @@ msgstr "die ausführbaren Aufgaben auflisten"
 msgid "print the tasks as JSON"
 msgstr "die Aufgaben als JSON ausgeben"
 
-#: app/src/frontends/gui/answer-window.ts:45
+#: app/src/frontends/gui/answer-window.ts:47
 msgid "Close"
 msgstr "Schließen"
 
-#: app/src/frontends/gui/answer-window.ts:49
+#: app/src/frontends/gui/answer-window.ts:51
 msgid "Nothing to answer"
 msgstr "Nichts zu beantworten"
 
-#: app/src/frontends/gui/answer-window.ts:76
+#: app/src/frontends/gui/answer-window.ts:83
 msgid "Later"
 msgstr "Später"
 
-#: app/src/frontends/gui/answer-window.ts:130
+#: app/src/frontends/gui/answer-window.ts:137
 msgid "Your answer"
 msgstr "Deine Antwort"
 
-#: app/src/frontends/gui/answer-window.ts:133
+#: app/src/frontends/gui/answer-window.ts:140
 msgid "Send"
 msgstr "Senden"
 
-#: app/src/frontends/gui/answer-window.ts:150
+#: app/src/frontends/gui/answer-window.ts:157
 msgid "Ctrl+Enter sends, Esc answers later."
 msgstr "Strg+Eingabe sendet, Esc antwortet später."
 
@@ -1104,7 +1104,7 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:296
+#: app/src/frontends/gui/main.ts:297
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1386,8 +1386,8 @@ msgstr ""
 "sie zurückgestellt."
 
 #: app/src/frontends/gui/preferences.ts:638
-#: app/src/frontends/gui/session-list.ts:74
-#: app/src/frontends/gui/window.blp:265 app/src/frontends/gui/window.ts:1002
+#: app/src/frontends/gui/session-list.ts:77
+#: app/src/frontends/gui/window.blp:265 app/src/frontends/gui/window.ts:1015
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -1459,36 +1459,36 @@ msgstr "Abbrechen"
 msgid "Rename"
 msgstr "Umbenennen"
 
-#: app/src/frontends/gui/session-list.ts:65
+#: app/src/frontends/gui/session-list.ts:68
 msgid "The session you are looking at."
 msgstr "Die Sitzung, die du gerade ansiehst."
 
-#: app/src/frontends/gui/session-list.ts:68
+#: app/src/frontends/gui/session-list.ts:71
 msgid "Running"
 msgstr "Läuft"
 
-#: app/src/frontends/gui/session-list.ts:68
+#: app/src/frontends/gui/session-list.ts:71
 msgid "Waiting for you"
 msgstr "Wartet auf dich"
 
-#: app/src/frontends/gui/session-list.ts:70
+#: app/src/frontends/gui/session-list.ts:73
 #: app/src/frontends/gui/window.blp:273
 msgid "Rename…"
 msgstr "Umbenennen…"
 
-#: app/src/frontends/gui/session-list.ts:71
+#: app/src/frontends/gui/session-list.ts:74
 msgid "Hand over to the main session"
 msgstr "An die Hauptsitzung übergeben"
 
-#: app/src/frontends/gui/session-list.ts:72
+#: app/src/frontends/gui/session-list.ts:75
 msgid "Tell the main session when it is done"
 msgstr "Der Hauptsitzung Bescheid geben, wenn sie fertig ist"
 
-#: app/src/frontends/gui/session-list.ts:134
+#: app/src/frontends/gui/session-list.ts:143
 msgid "Could not read the sessions"
 msgstr "Die Sitzungen konnten nicht gelesen werden"
 
-#: app/src/frontends/gui/session-list.ts:146
+#: app/src/frontends/gui/session-list.ts:155
 msgid "No sessions yet"
 msgstr "Noch keine Sitzungen"
 
@@ -1530,11 +1530,11 @@ msgstr ""
 msgid "Copy"
 msgstr "Kopieren"
 
-#: app/src/frontends/gui/window.ts:436
+#: app/src/frontends/gui/window.ts:440
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:437
+#: app/src/frontends/gui/window.ts:441
 msgid "Open"
 msgstr "Öffnen"
 

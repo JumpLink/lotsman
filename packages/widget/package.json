@@ -30,7 +30,8 @@
     ".": "./src/index.ts",
     "./tool-line": "./src/tool-line.ts",
     "./keyboard-inset": "./src/keyboard-inset.ts",
-    "./permission-dialog": "./src/permission-dialog.ts"
+    "./permission-dialog": "./src/permission-dialog.ts",
+    "./session-info-line": "./src/session-info-line.ts"
   },
   "scripts": {
     "check": "gjsify tsc --noEmit --project tsconfig.json"
