@@ -102,7 +102,7 @@ import {
   type SkillTask,
 } from '@lotsman/core';
 import type { ConfigCache, HoldGesture, ListenSwitch, PermissionMode } from '@lotsman/core';
-import { LotsmanChat, type SpeechEngine, type VoiceSetup } from '@lotsman/widget';
+import { LotsmanChat, type ScrollAreaOptions, type SpeechEngine, type VoiceSetup } from '@lotsman/widget';
 import {
   APP_NAME,
   COLLAPSE_WIDTH_PX,
@@ -613,6 +613,13 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.priel ? { scroller: (child: Gtk.Widget) => options.priel!.newScrollView(child) } : {}),
       // On touch a drag over a word scrolls and a long press selects, as on GNOME Mobile.
       ...(options.priel ? { textGuard: (label: Gtk.Label) => options.priel!.guardText(label) } : {}),
+      // The settings sheets, the task strip and the login list scroll like the transcript.
+      ...(options.priel
+        ? {
+            scrollArea: (child: Gtk.Widget, bounds: ScrollAreaOptions) =>
+              options.priel!.newScrollArea(child, bounds),
+          }
+        : {}),
       ...(options.noAgent ? { noAgent: options.noAgent } : {}),
       ...(options.now ? { now: options.now } : {}),
       onConversation: (record, current) => {

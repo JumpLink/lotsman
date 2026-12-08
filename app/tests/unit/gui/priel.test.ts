@@ -6,6 +6,7 @@
 import { describe, expect, it } from '@gjsify/unit';
 
 import {
+  kitOf,
   loadPriel,
   locatePriel,
   type PrielDeps,
@@ -126,6 +127,63 @@ export default async function run(): Promise<void> {
       );
       expect(result.kit).toBe(null);
       expect(imported).toBe(false);
+    });
+  });
+
+  await describe('the kit', async () => {
+    /** A scroll view whose one child node either takes content bounds or does not. */
+    function scrollViewWith(inner: object | null) {
+      const built: Array<Record<string, unknown>> = [];
+      const ScrollView = class {
+        child: unknown = null;
+        constructor(public props: Record<string, unknown> = {}) {
+          built.push(props);
+        }
+        get_first_child(): object | null {
+          return inner;
+        }
+      };
+      return { built, ScrollView };
+    }
+
+    await it("puts a bounded area's cap on the scrolled window inside the view", async () => {
+      const bounds: Record<string, number> = {};
+      const inner = {
+        set_min_content_height: (height: number) => (bounds.min = height),
+        set_max_content_height: (height: number) => (bounds.max = height),
+      };
+      const { built, ScrollView } = scrollViewWith(inner);
+      const kit = kitOf({ ScrollView, RefreshView: namespace.RefreshView } as unknown as PrielNamespace);
+      const child = {} as never;
+      const view = kit.newScrollArea(child, { propagateNaturalHeight: true, maxContentHeight: 160 });
+      expect(view?.child).toBe(child);
+      expect(bounds.max).toBe(160);
+      expect(bounds.min).toBe(undefined);
+      expect(built[0]?.propagateNaturalHeight).toBe(true);
+      expect(built[0]?.vexpand).toBe(false);
+    });
+
+    await it('declines a bounded area it cannot cap, so the caller builds a stock one', async () => {
+      const { ScrollView } = scrollViewWith({});
+      const kit = kitOf({ ScrollView, RefreshView: namespace.RefreshView } as unknown as PrielNamespace);
+      expect(kit.newScrollArea({} as never, { maxContentHeight: 160 })).toBe(null);
+      // Unbounded needs nothing of the inner window.
+      expect(kit.newScrollArea({} as never, { vexpand: true }) !== null).toBe(true);
+    });
+
+    await it('has a context bin only when the library has one', async () => {
+      expect(kitOf(namespace).newContextBin).toBe(null);
+      const ContextBin = class {
+        constructor(public props: Record<string, unknown> = {}) {}
+      };
+      const kit = kitOf({
+        ScrollView: namespace.ScrollView,
+        RefreshView: namespace.RefreshView,
+        ContextBin,
+      } as unknown as PrielNamespace);
+      const menu = {} as never;
+      const bin = kit.newContextBin?.({} as never, menu) as unknown as { props: Record<string, unknown> };
+      expect(bin.props.menuModel).toBe(menu);
     });
   });
 }

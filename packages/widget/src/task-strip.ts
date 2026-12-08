@@ -17,6 +17,8 @@
 import Gtk from '@girs/gtk-4.0';
 import { _, fmt, taskStateLabel, type AgentTask, type AgentTasksView } from '@lotsman/core';
 
+import { scrollArea, type ScrollAreaFactory } from './scroll-area.ts';
+
 const ICON_PX = 16;
 /** A task that runs without motion: the same icon a tool line without a better one gets. */
 const STILL_ICON = 'system-run-symbolic';
@@ -97,20 +99,19 @@ export class TaskStrip {
   });
   #view: AgentTasksView | null = null;
 
-  constructor() {
+  /** `scroller`: the host's touch scroller for the open list; absent, a `Gtk.ScrolledWindow`. */
+  constructor(scroller?: ScrollAreaFactory) {
     const head = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 8 });
     head.append(this.#headIcon);
     head.append(this.#summary);
     // Capped, so five subagents opened on a 360 px phone cannot push the composer off the screen.
-    const scroller = new Gtk.ScrolledWindow({
-      child: this.#rows,
-      hscrollbarPolicy: Gtk.PolicyType.NEVER,
+    const list = scrollArea(scroller, this.#rows, {
       propagateNaturalHeight: true,
       maxContentHeight: TASK_LIST_MAX_HEIGHT_PX,
     });
     this.widget = new Gtk.Expander({
       labelWidget: head,
-      child: scroller,
+      child: list,
       expanded: false,
       visible: false,
       // A strip that resized the window would move what the pointer was aiming at, as in the transcript.

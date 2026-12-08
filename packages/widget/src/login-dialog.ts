@@ -18,6 +18,8 @@ import Gtk from '@girs/gtk-4.0';
 
 import type { LoginController, LoginField, LoginMethod, LoginProvider, LoginState } from '@lotsman/core';
 
+import { scrollArea, type ScrollAreaFactory } from './scroll-area.ts';
+
 const CLAMP_PX = 420;
 
 /** `selectable` only where a person copies something (the code, an error): a selectable label takes focus. */
@@ -49,6 +51,12 @@ export class LoginDialog {
   #content: Gtk.Box | null = null;
   /** Read by `ready()`: the step the dialog is showing. A dev hook waits on it. */
   #step: LoginState['step'] = 'starting';
+  readonly #scrollArea: ScrollAreaFactory | undefined;
+
+  /** `scroller`: the host's touch scroller for the provider list; absent, a `Gtk.ScrolledWindow`. */
+  constructor(scroller?: ScrollAreaFactory) {
+    this.#scrollArea = scroller;
+  }
 
   get open(): boolean {
     return this.#dialog !== null;
@@ -317,9 +325,7 @@ export class LoginDialog {
       for (const { group, rows } of groups) group.set_visible(rows.some((row) => row.get_visible()));
     });
     content.append(
-      new Gtk.ScrolledWindow({
-        child: list,
-        hscrollbarPolicy: Gtk.PolicyType.NEVER,
+      scrollArea(this.#scrollArea, list, {
         propagateNaturalHeight: true,
         // The floor matters in a small window: without it the dialog is squeezed to a one-row sliver.
         minContentHeight: 240,

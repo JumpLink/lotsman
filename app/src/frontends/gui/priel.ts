@@ -21,7 +21,9 @@
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
+import type Gio from '@girs/gio-2.0';
 import type Gtk from '@girs/gtk-4.0';
+import type { ScrollAreaOptions } from '@lotsman/widget';
 
 /**
  * `gi://` specifiers are assembled at run time so `gjsify ship` does not list them as hard runtime
@@ -51,8 +53,24 @@ export interface PrielRefreshView extends Gtk.Widget {
   onRefreshRequested(handler: () => void): number;
 }
 
+/** A bin that opens a menu on a secondary click, a long press with a finger, and the Menu key. */
+export interface PrielContextBin extends Gtk.Widget {
+  child: Gtk.Widget | null;
+  menuModel: Gio.MenuModel | null;
+}
+
+/** `Gtk.PolicyType.NEVER`. `Gtk` is a type here: this file loads, and is tested, without GTK. */
+const POLICY_NEVER = 2;
+
 export interface PrielKit {
   newScrollView(child: Gtk.Widget): PrielScrollView;
+  /**
+   * A scroll view for a bounded area (`@lotsman/widget`'s `ScrollAreaFactory`), or `null` when its
+   * bounds cannot be honoured and the caller should build a `Gtk.ScrolledWindow` instead.
+   */
+  newScrollArea(child: Gtk.Widget, options: ScrollAreaOptions): PrielScrollView | null;
+  /** A row's context menu with touch arbitration and a haptic; `null` in a Priel without one. */
+  readonly newContextBin: ((child: Gtk.Widget, menu: Gio.MenuModel) => PrielContextBin) | null;
   newRefreshView(child: Gtk.Widget): PrielRefreshView;
   /** A finger scrolls over this selectable label; a long press selects. Priel's `text_guard_attach`. */
   guardText(label: Gtk.Label): void;
@@ -62,7 +80,27 @@ export interface PrielKit {
 export interface PrielNamespace {
   ScrollView: new (properties?: Record<string, unknown>) => PrielScrollView;
   RefreshView: new (properties?: Record<string, unknown>) => PrielRefreshView;
+  /** Absent before Priel's context bin landed. */
+  ContextBin?: new (properties?: Record<string, unknown>) => PrielContextBin;
   text_guard_attach?(label: Gtk.Label): void;
+}
+
+/** What `newScrollArea` sets on the scrolled window inside the view; see there. */
+interface ContentBounds {
+  set_min_content_height(height: number): void;
+  set_max_content_height(height: number): void;
+}
+
+function isContentBounds(widget: unknown): widget is ContentBounds {
+  const candidate = widget as Partial<ContentBounds> | null;
+  return (
+    typeof candidate?.set_min_content_height === 'function' &&
+    typeof candidate.set_max_content_height === 'function'
+  );
+}
+
+function contextBinOf(ContextBin: PrielNamespace['ContextBin']): PrielKit['newContextBin'] {
+  return ContextBin ? (child, menu) => new ContextBin({ child, menuModel: menu }) : null;
 }
 
 export function kitOf(namespace: PrielNamespace): PrielKit {
@@ -70,6 +108,28 @@ export function kitOf(namespace: PrielNamespace): PrielKit {
     // An older Priel without the call leaves labels as GTK builds them.
     guardText: (label) => namespace.text_guard_attach?.(label),
     newScrollView: (child) => new namespace.ScrollView({ child, hexpand: true, vexpand: true }),
+    newScrollArea: (child, options) => {
+      const view = new namespace.ScrollView({
+        hscrollbarPolicy: POLICY_NEVER,
+        propagateNaturalHeight: options.propagateNaturalHeight ?? false,
+        vexpand: options.vexpand ?? false,
+        cssClasses: Array.from(options.cssClasses ?? []),
+      });
+      // Priel 0 has no min/max-content-height (scroll-view.md: "additive later"). The view measures
+      // through the `scrolledwindow` it documents as its one child node, so the bounds go there. A
+      // view built otherwise gets no child and `null`: a list without its cap would push the
+      // composer off a phone screen, which is worse than a stock scroller.
+      const bounded = options.minContentHeight !== undefined || options.maxContentHeight !== undefined;
+      const inner = view.get_first_child();
+      if (bounded && !isContentBounds(inner)) return null;
+      if (isContentBounds(inner)) {
+        if (options.maxContentHeight !== undefined) inner.set_max_content_height(options.maxContentHeight);
+        if (options.minContentHeight !== undefined) inner.set_min_content_height(options.minContentHeight);
+      }
+      view.child = child;
+      return view;
+    },
+    newContextBin: contextBinOf(namespace.ContextBin),
     newRefreshView: (child) => {
       const view = new namespace.RefreshView({ child });
       view.onRefreshRequested = (handler) =>
