@@ -104,7 +104,8 @@ export class SessionInfoPage {
   #openTools(name: string, result: McpServerTools): void {
     const dialog = new Adw.Dialog({ title: name, contentWidth: TOOLS_DIALOG_WIDTH_PX });
     const list = new Gtk.ListBox({ selectionMode: Gtk.SelectionMode.NONE, cssClasses: ['boxed-list'] });
-    for (const tool of result.tools) list.append(new Adw.ActionRow({ title: toolDetail(tool), useMarkup: false }));
+    for (const tool of result.tools)
+      list.append(new Adw.ActionRow({ title: toolDetail(tool), useMarkup: false }));
     const content = new Gtk.Box({
       orientation: Gtk.Orientation.VERTICAL,
       marginTop: 18,

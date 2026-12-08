@@ -118,9 +118,12 @@ async function main(): Promise<void> {
   );
   if (!inset) return;
 
-  const adjustment = view.scroller.get_vadjustment();
+  const scroller = view.scroller;
+  if (!scroller)
+    throw new Error('the probe builds a plain transcript, whose scroller is a Gtk.ScrolledWindow');
+  const adjustment = scroller.get_vadjustment();
   const pageBefore = adjustment.get_page_size();
-  inset.follow({ bottom: composer, scroller: view.scroller });
+  inset.follow({ bottom: composer, scroller });
   await pause(SETTLE_MS);
   check(
     'no vibeos.Shell: composer and transcript untouched',
