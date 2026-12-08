@@ -565,6 +565,7 @@ export {
   allowOnlyProviders,
   denyFreeHostedModels,
   freeModelInUse,
+  modelInUse,
   MODEL_DENIED_REASON,
   MODEL_UNKNOWN_REASON,
   modelAllowed,
