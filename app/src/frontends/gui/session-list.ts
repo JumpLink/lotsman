@@ -36,6 +36,9 @@ import type { RowActivity } from './chat-pool.ts';
 import { CSS } from './css.ts';
 import type { PrielKit, PrielRefreshView } from './priel.ts';
 
+/** Wraps a row's content so the row has a menu: Priel's context bin. */
+type RowMenuWrap = (content: Gtk.Widget, menu: Gio.MenuModel) => Gtk.Widget;
+
 export interface SessionListOptions {
   /** A row was activated — by click, tap or Enter. Fires again for the row that is already open. */
   readonly onOpen: (record: SessionRecord) => void;
@@ -88,6 +91,9 @@ export class SessionList {
   /** The row carrying the mark, so `select` can take the old one off. Not a lookup by id. */
   #marked: Gtk.ListBoxRow | null = null;
   #refresh: PrielRefreshView | null = null;
+  /** Set when each row carries its own menu (Priel); `null` when the list-wide popover serves them. */
+  readonly #rowMenuWrap: RowMenuWrap | null;
+  readonly #menuOptions: SessionListOptions;
   /** Each row's running / waiting slot, in row order. Rebuilt with the rows. */
   #slots: Gtk.Stack[] = [];
   /**
@@ -127,7 +133,10 @@ export class SessionList {
       options.onOpen(record);
     });
 
-    if (options.onRename || options.onHandOver || options.onSubscribe) this.#installRowMenu(options);
+    const hasMenu = Boolean(options.onRename || options.onHandOver || options.onSubscribe);
+    this.#menuOptions = options;
+    this.#rowMenuWrap = hasMenu ? (options.priel?.newContextBin ?? null) : null;
+    if (hasMenu) this.#installRowMenu(options, this.#rowMenuWrap === null);
 
     this.#error = new Adw.StatusPage({
       iconName: 'dialog-warning-symbolic',
@@ -189,8 +198,33 @@ export class SessionList {
    *
    * Right-click for a pointer, a long press for a finger (the phone has no right button), both
    * on the list rather than per row so a rebuilt row needs nothing re-attached.
+   *
+   * **With Priel, each row is a context bin instead** (`setSessions`), and `listWide` is false: the
+   * bin arbitrates the long press against the scroll and the pull to refresh, buzzes when the menu
+   * opens, and adds the Menu key. The action group stays here either way; the bin's menu finds it
+   * up the widget tree.
    */
-  #installRowMenu(options: SessionListOptions): void {
+  /** The row's context menu, or null when none of its entries applies. */
+  #rowMenu(record: SessionRecord): Gio.Menu | null {
+    const options = this.#menuOptions;
+    const menu = new Gio.Menu();
+    const add = (label: string, action: string): void => {
+      const item = Gio.MenuItem.new(label, null);
+      item.set_action_and_target_value(`row.${action}`, GLib.Variant.new_string(record.id));
+      menu.append_item(item);
+    };
+    if (options.onRename) add(renameLabel(), 'rename');
+    // Offered only while a main session is pinned, never on its own row, and not twice: a held
+    // session already tells it everything a subscription would.
+    const interest = this.#mainId === null ? 'main' : (options.interest?.(record.id) ?? 'main');
+    if (interest !== 'main' && interest !== 'held') {
+      if (options.onHandOver) add(handOverLabel(), 'hand-over');
+      if (options.onSubscribe && interest !== 'subscribed') add(subscribeLabel(), 'subscribe');
+    }
+    return menu.get_n_items() === 0 ? null : menu;
+  }
+
+  #installRowMenu(options: SessionListOptions, listWide: boolean): void {
     const group = new Gio.SimpleActionGroup();
     const handlers = {
       rename: options.onRename,
@@ -208,6 +242,7 @@ export class SessionList {
       group.add_action(action);
     }
     this.#list.insert_action_group('row', group);
+    if (!listWide) return;
 
     const popover = new Gtk.PopoverMenu({ hasArrow: true });
     popover.set_parent(this.#list);
@@ -215,21 +250,8 @@ export class SessionList {
       const row = this.#list.get_row_at_y(y);
       const record = row ? this.#records[row.get_index()] : undefined;
       if (!record) return false;
-      const menu = new Gio.Menu();
-      const add = (label: string, action: string): void => {
-        const item = Gio.MenuItem.new(label, null);
-        item.set_action_and_target_value(`row.${action}`, GLib.Variant.new_string(record.id));
-        menu.append_item(item);
-      };
-      if (options.onRename) add(renameLabel(), 'rename');
-      // Offered only while a main session is pinned, never on its own row, and not twice: a held
-      // session already tells it everything a subscription would.
-      const interest = this.#mainId === null ? 'main' : (options.interest?.(record.id) ?? 'main');
-      if (interest !== 'main' && interest !== 'held') {
-        if (options.onHandOver) add(handOverLabel(), 'hand-over');
-        if (options.onSubscribe && interest !== 'subscribed') add(subscribeLabel(), 'subscribe');
-      }
-      if (menu.get_n_items() === 0) return false;
+      const menu = this.#rowMenu(record);
+      if (!menu) return false;
       popover.menuModel = menu;
       popover.set_pointing_to(new Gdk.Rectangle({ x: Math.round(x), y: Math.round(y), width: 1, height: 1 }));
       popover.popup();
@@ -275,8 +297,10 @@ export class SessionList {
     this.#records = groupByDate(rest, now).flatMap((group) => [...group.records]);
     if (main) this.#records.unshift(main);
     this.#slots = [];
+    const wrap = this.#rowMenuWrap;
     for (const record of this.#records) {
-      const { row, slot } = buildRow(record, now);
+      const menu = wrap ? this.#rowMenu(record) : null;
+      const { row, slot } = buildRow(record, now, wrap && menu ? (content) => wrap(content, menu) : null);
       this.#rows.push(row);
       this.#slots.push(slot);
       this.#list.append(row);
@@ -457,7 +481,12 @@ export class SessionList {
  * the label here is the agent's own words — an answer containing `<` or `&` would render as nothing,
  * or as something else. A plain label has no markup unless asked for.
  */
-function buildRow(record: SessionRecord, now: Date): { row: Gtk.ListBoxRow; slot: Gtk.Stack } {
+
+function buildRow(
+  record: SessionRecord,
+  now: Date,
+  wrap: ((content: Gtk.Widget) => Gtk.Widget) | null,
+): { row: Gtk.ListBoxRow; slot: Gtk.Stack } {
   const title = new Gtk.Label({
     label: labelOf(record),
     xalign: 0,
@@ -501,7 +530,8 @@ function buildRow(record: SessionRecord, now: Date): { row: Gtk.ListBoxRow; slot
   box.append(head);
   box.append(meta);
 
-  const row = new Gtk.ListBoxRow({ child: box });
+  // The bin goes directly into the row, as Priel's context bin asks, so the row is what it marks.
+  const row = new Gtk.ListBoxRow({ child: wrap ? wrap(box) : box });
   // The accessible name is the label, not "label, agent, dir, time" read as one run-on sentence.
   row.update_property([Gtk.AccessibleProperty.LABEL], [labelOf(record)]);
   return { row, slot };

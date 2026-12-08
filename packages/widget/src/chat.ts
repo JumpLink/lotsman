@@ -129,6 +129,7 @@ import { NewChatCardView } from './new-chat-card.ts';
 import { UsageIndicator } from './usage-indicator.ts';
 import { FailureDialog } from './failure-dialog.ts';
 import { LoginDialog } from './login-dialog.ts';
+import type { ScrollAreaFactory } from './scroll-area.ts';
 import { VoiceDialogs } from './voice-dialogs.ts';
 import { createOnboardingPage, type OnboardingPage } from './onboarding-page.ts';
 import { PermissionCards } from './permission-card.ts';
@@ -339,6 +340,11 @@ export interface LotsmanChatOptions {
   /** A touch host's hook so a finger scrolls over transcript text and a long press selects it. */
   readonly textGuard?: TextGuard;
   /**
+   * The host's scroller for the bounded areas: the settings sheets, the task strip, the login
+   * dialog's provider list (`scroll-area.ts`). Absent, or `null` from it: a `Gtk.ScrolledWindow`.
+   */
+  readonly scrollArea?: ScrollAreaFactory;
+  /**
    * The host's speech engine, which is what lets the chat read the agent's answers aloud.
    *
    * **A structural type shaped like the W3C `speechSynthesis`, and the widget imports no engine at
@@ -504,7 +510,7 @@ export class LotsmanChat extends Adw.Bin {
   readonly #permissions: PermissionCards;
   /** The modal a failure earns. Only ever raised from `#onSnapshot`; `failure.ts` decides what it says. */
   readonly #failures: FailureDialog;
-  readonly #login = new LoginDialog();
+  readonly #login: LoginDialog;
   #providerOnboarding: boolean;
   #connection: ConnectionFacts = { kind: 'unknown' };
   #onboardingDismissed = false;
@@ -574,6 +580,7 @@ export class LotsmanChat extends Adw.Bin {
   constructor(options: LotsmanChatOptions) {
     super();
     installWidgetCss();
+    this.#login = new LoginDialog(options.scrollArea);
 
     this.#unavailable = options.noAgent?.sendReason;
     this.#newChat = options.newChat;
@@ -621,6 +628,7 @@ export class LotsmanChat extends Adw.Bin {
     // field, so a controller that emitted a config view from its own constructor would reach a
     // `#config` that does not exist yet.
     this.#config = new ConfigRow({
+      scrollArea: options.scrollArea,
       // One path out of the row and into the protocol. The widget does not check the value, does not
       // look the control up, and does not decide whether this is a change — the controller does all
       // of that (`setConfigOption`), and a widget-level check would be a second opinion with no tests.
@@ -820,6 +828,7 @@ export class LotsmanChat extends Adw.Bin {
       // bottom bar and that one belongs to the composer. The *row* is still this file's (`#config`,
       // its own clock); only its widget travels.
       config: this.#config,
+      scrollArea: options.scrollArea,
       onSend: (text) => this.#onSend(text),
       onQueueRemove: (id) => this.#queue.remove(id),
       onQueueClear: () => this.#queue.clear(),
