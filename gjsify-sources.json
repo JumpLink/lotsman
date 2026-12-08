@@ -246,6 +246,13 @@
   },
   {
     "type": "file",
+    "url": "https://registry.npmjs.org/@girs/priel-0/-/priel-0-5.5.0.tgz",
+    "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/28",
+    "dest-filename": "286c49a488c6fb24b8e87a0632d1753e4dae8d0fb0dc1e55b5900f009c6c75208e96f4c4d4316a6df09e2dfbb0328179ffd77306882377d139d1e66095eb554f.tgz",
+    "sha512": "286c49a488c6fb24b8e87a0632d1753e4dae8d0fb0dc1e55b5900f009c6c75208e96f4c4d4316a6df09e2dfbb0328179ffd77306882377d139d1e66095eb554f"
+  },
+  {
+    "type": "file",
     "url": "https://registry.npmjs.org/@girs/shumate-1.0/-/shumate-1.0-5.4.0.tgz",
     "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/dd",
     "dest-filename": "dd309117cac8055044836439d122459ac63cd6cf7e81de9f2b182ef76b08aeccf181ef2e2a44b392d234ef17d4f37088ea49d3df4105c82a2f68bf14b1207ed6.tgz",

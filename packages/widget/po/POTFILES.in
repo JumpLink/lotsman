@@ -133,6 +133,7 @@ packages/widget/src/failure-dialog.ts
 packages/widget/src/i18n.ts
 packages/widget/src/index.ts
 packages/widget/src/login-dialog.ts
+packages/widget/src/message-bar.ts
 packages/widget/src/new-chat-card.ts
 packages/widget/src/onboarding-page.ts
 packages/widget/src/permission-body.blp

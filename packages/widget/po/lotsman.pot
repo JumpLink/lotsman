@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-08 08:02+0100\n"
+"POT-Creation-Date: 2026-12-08 08:31+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -637,7 +637,7 @@ msgstr ""
 msgid "Keep holding to dictate, let go to start a conversation."
 msgstr ""
 
-#: packages/core/src/mic-view.ts:67 packages/widget/src/composer.ts:64
+#: packages/core/src/mic-view.ts:67 packages/widget/src/composer.ts:63
 msgid "Speak"
 msgstr ""
 
@@ -1054,7 +1054,7 @@ msgid "Puts the command into the message field"
 msgstr ""
 
 #: packages/widget/src/command-menu.ts:55
-#: packages/widget/src/command-menu.ts:114 packages/widget/src/composer.ts:70
+#: packages/widget/src/command-menu.ts:114 packages/widget/src/composer.ts:69
 msgid "Agent commands"
 msgstr ""
 
@@ -1066,35 +1066,35 @@ msgstr ""
 msgid "No matching command"
 msgstr ""
 
-#: packages/widget/src/composer.ts:65
+#: packages/widget/src/composer.ts:64
 msgid "Send"
 msgstr ""
 
-#: packages/widget/src/composer.ts:66
+#: packages/widget/src/composer.ts:65
 msgid "Stop"
 msgstr ""
 
-#: packages/widget/src/composer.ts:67
+#: packages/widget/src/composer.ts:66
 msgid "Conversation"
 msgstr ""
 
-#: packages/widget/src/composer.ts:68
+#: packages/widget/src/composer.ts:67
 msgid "Read the agent's answers aloud."
 msgstr ""
 
-#: packages/widget/src/composer.ts:69
+#: packages/widget/src/composer.ts:68
 msgid "Ask the agent…"
 msgstr ""
 
-#: packages/widget/src/composer.ts:340 packages/widget/src/composer.ts:343
+#: packages/widget/src/composer.ts:333 packages/widget/src/composer.ts:336
 msgid "Remove this message from the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:352
+#: packages/widget/src/composer.ts:345
 msgid "Clear the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:510 packages/widget/src/composer.ts:513
+#: packages/widget/src/composer.ts:503 packages/widget/src/composer.ts:506
 msgid "End the conversation"
 msgstr ""
 

@@ -26,9 +26,7 @@
 import Adw from '@girs/adw-1';
 import Gdk from '@girs/gdk-4.0';
 import GLib from '@girs/glib-2.0';
-import GObject from '@girs/gobject-2.0';
 import Gtk from '@girs/gtk-4.0';
-import { ComposerBar } from '@gjsify/adwaita-extended';
 import type { AgentTasksView, ConversationView, MicView, QueuedMessage, SlashCommand } from '@lotsman/core';
 
 import {
@@ -47,6 +45,7 @@ import { CommandStrip, openCommandMenu } from './command-menu.ts';
 import { CSS } from './css.ts';
 import type { ConfigRow } from './config-row.ts';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
+import { createMessageBar, type MessageBar } from './message-bar.ts';
 import { TaskStrip } from './task-strip.ts';
 
 /**
@@ -68,10 +67,6 @@ const readAloudLabel = () => _('Conversation');
 const readAloudTooltip = () => _("Read the agent's answers aloud.");
 const placeholder = () => _('Ask the agent…');
 const commandsLabel = () => _('Agent commands');
-
-/** Visible lines of the entry: the resting height and where it stops growing and starts scrolling. */
-const ENTRY_MIN_LINES = 2;
-const ENTRY_MAX_LINES = 7;
 
 export interface ComposerOptions {
   /**
@@ -135,7 +130,7 @@ export class Composer {
   /** Pack this into the `Adw.ToolbarView` as its bottom bar. */
   readonly widget: Gtk.Widget;
 
-  readonly #bar: ComposerBar;
+  readonly #bar: MessageBar;
   /** The read-aloud toggle, or `null` when the host offered no speech engine. */
   readonly #readAloud: Gtk.ToggleButton | null;
   /** The microphone button, or `null` when the host offered no recogniser. */
@@ -218,25 +213,23 @@ export class Composer {
     this.#onQueueClear = options.onQueueClear;
     this.#onReadAloud = options.onReadAloud;
 
-    this.#bar = new ComposerBar();
-    this.#bar.entry.setPlaceholder(placeholder());
-    this.#bar.entry.setLines(ENTRY_MIN_LINES, ENTRY_MAX_LINES);
+    this.#bar = createMessageBar(options.config);
+    this.#bar.setHint(placeholder());
     // Enter sends, Shift/Ctrl+Enter breaks the line (the entry decides). It goes through the SAME
     // `#activate()` as the button, so there is one send path rather than two that can disagree.
-    // A signal registered through `registerClass` is not in the generated signatures.
-    (this.#bar.entry as GObject.Object).connect('submit' as never, () => this.#submit());
-    this.#bar.actionButton.connect('clicked', () => this.#activate());
+    this.#bar.onSubmit(() => this.#submit());
+    this.#bar.onAction(() => this.#activate());
 
     // Read-aloud and push to talk are slot buttons, and only when there is something to use.
     this.#readAloud = this.#onReadAloud || options.readAloudUnavailable ? this.#buildReadAloud() : null;
     if (this.#readAloud && options.readAloudUnavailable)
       this.setReadAloudUnavailable(options.readAloudUnavailable);
-    if (this.#readAloud) options.config.addStart(this.#readAloud);
+    if (this.#readAloud) this.#bar.addStart(this.#readAloud);
     this.#dictation =
       options.onDictationPress && options.onDictationRelease
         ? this.#buildDictation(options.onDictationPress, options.onDictationRelease)
         : null;
-    if (this.#dictation) options.config.addStart(this.#dictation);
+    if (this.#dictation) this.#bar.addStart(this.#dictation);
     // **A slash as the label, not an icon**: it names the thing a person could type instead, and no
     // symbolic icon in the theme says "commands". Hidden until the agent has announced any.
     this.#commandButton = new Gtk.Button({
@@ -250,19 +243,19 @@ export class Composer {
     this.#commandButton.connect('clicked', () =>
       openCommandMenu(this.#commandButton, this.#commands, (command) => this.#pick(command, 'menu')),
     );
-    options.config.addStart(this.#commandButton);
-    this.#bar.entry.textView.get_buffer().connect('changed', () => {
+    this.#bar.addStart(this.#commandButton);
+    this.#bar.buffer.connect('changed', () => {
       this.#stripDismissed = false;
       this.#showSuggestions();
     });
-    this.#bar.add_controller(this.#completionKeys());
+    this.#bar.widget.add_controller(this.#completionKeys());
 
     // The bar lifts off the window's edges by margins, bottom larger than top: below it there is only
     // the window edge, above it the transcript's own margin. The bottom bar is `flat` (`chat.blp`).
-    this.#bar.set_margin_top(6);
-    this.#bar.set_margin_bottom(2);
-    this.#bar.set_margin_start(12);
-    this.#bar.set_margin_end(12);
+    this.#bar.widget.set_margin_top(6);
+    this.#bar.widget.set_margin_bottom(2);
+    this.#bar.widget.set_margin_start(12);
+    this.#bar.widget.set_margin_end(12);
 
     // **The slim row under the bar.** Icon buttons on the left, the agent's menu buttons on the right
     // (`config-row.ts`); the row hides itself when it has neither.
@@ -294,7 +287,7 @@ export class Composer {
     this.#commandStrip.widget.set_margin_end(12);
     this.#commandStrip.widget.set_margin_top(4);
     column.append(this.#commandStrip.widget);
-    this.#stack.add_named(this.#bar, 'entry');
+    this.#stack.add_named(this.#bar.widget, 'entry');
     this.#stack.add_named(this.#buildConversationPage(), 'conversation');
     this.#stack.visibleChildName = 'entry';
     column.append(this.#stack);
@@ -416,19 +409,19 @@ export class Composer {
     const view = composerView(this.#input);
     const canSend = view.action === 'stop' || view.buttonEnabled;
     const pick = placeCommand(command, this.#rawText(), from, canSend);
-    this.#bar.entry.setText(pick.text);
+    this.#bar.setText(pick.text);
     if (pick.sends) {
       this.#submit();
       return;
     }
-    const buffer = this.#bar.entry.textView.get_buffer();
+    const buffer = this.#bar.buffer;
     buffer.place_cursor(buffer.get_end_iter());
-    this.#bar.entry.grabFocus();
+    this.#bar.grabFocus();
   }
 
   /** The entry's text as typed, untrimmed: a trailing space is what ends a command name. */
   #rawText(): string {
-    return this.#bar.entry.getText();
+    return this.#bar.getText();
   }
 
   /** A short line under the bar; `''` hides it. */
@@ -574,7 +567,7 @@ export class Composer {
       this.#stack.visibleChildName = 'entry';
       if (this.#tick) this.#stack.remove_tick_callback(this.#tick);
       this.#tick = 0;
-      this.#bar.entry.grabFocus();
+      this.#bar.grabFocus();
     }
   }
 
@@ -641,8 +634,7 @@ export class Composer {
    * core's `dictationInsertion`, so words do not run together or double a space.
    */
   insertAtCursor(text: string): void {
-    const view = this.#bar.entry.textView;
-    const buffer = view.get_buffer();
+    const buffer = this.#bar.buffer;
     const start = buffer.get_start_iter();
     const end = buffer.get_end_iter();
     const cursor = buffer.get_iter_at_mark(buffer.get_insert());
@@ -653,7 +645,7 @@ export class Composer {
     );
     if (insertion === '') return;
     buffer.insert_at_cursor(insertion, -1);
-    this.#bar.entry.grabFocus();
+    this.#bar.grabFocus();
   }
 
   /**
@@ -716,17 +708,17 @@ export class Composer {
    */
   stop(): void {
     if (composerView(this.#input).action !== 'stop') return;
-    this.#bar.actionButton.emit('clicked');
+    this.#activate();
   }
 
   /** Empty the entry. The *caller* decides whether to — see `keepsDraft`. */
   clearDraft(): void {
-    this.#bar.entry.clear();
+    this.#bar.setText('');
   }
 
   /** The entry's text, trimmed. Trimmed here so "did I type anything" has exactly one answer. */
   text(): string {
-    return this.#bar.entry.getText().trim();
+    return this.#bar.getText().trim();
   }
 
   /**
@@ -765,22 +757,16 @@ export class Composer {
     const isStop = view.action === 'stop';
     const name = isStop ? stopLabel() : sendLabel();
 
-    // `ChatActionButton` keeps icon, tooltip and accessible label in step. The label is never blank:
-    // `view.reason` is `''` exactly when the button works, so it is the action's own name plus the
-    // reason when there is one. `suggested` is off for Stop; it is styled destructive instead.
-    const button = this.#bar.actionButton;
-    button.setAction({
+    // The label is never blank: `view.reason` is `''` exactly when the button works, so it is the
+    // action's own name plus the reason when there is one. Stop is destructive, Send suggested.
+    this.#bar.setAction({
       iconName: isStop ? STOP_ICON : SEND_ICON,
       label: view.reason ? `${name} — ${view.reason}` : name,
       sensitive: view.buttonEnabled,
-      suggested: !isStop,
+      destructive: isStop,
     });
-    button.remove_css_class('destructive-action');
-    if (isStop) button.add_css_class('destructive-action');
 
-    // Editable, not insensitive: a read-only entry keeps its text and its colours.
-    this.#bar.entry.textView.editable = view.entryEditable;
-    this.#bar.entry.tooltipText = view.reason;
+    this.#bar.setEditable(view.entryEditable, view.reason);
 
     // **On screen, not only on hover.** The reason wins over the status; a reason the page above
     // already states (`reasonOnPage`) stays in the tooltip and the accessible name only.
