@@ -129,6 +129,14 @@ export default async () => {
       expect(p.blank()).toBe(blank);
     });
 
+    await it("never reuses the main session's reserved chat", async () => {
+      const main = chat('main', { reserved: true });
+      const p = pool(main);
+      p.show(main);
+      expect(p.blank()).toBe(undefined);
+      expect(p.forNewChat()).toBe(undefined);
+    });
+
     await it('marks running and waiting conversations, not new chats', async () => {
       const p = pool(
         chat('a', { sessionId: 'A', running: true }),

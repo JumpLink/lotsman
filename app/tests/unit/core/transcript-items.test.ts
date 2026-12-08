@@ -168,6 +168,35 @@ export default async () => {
       expect(shape(items)).toStrictEqual([['agent', 'first answer']]);
     });
 
+    await it('starts a new bubble after a usage line: the agent ended a message there', async () => {
+      // Two answers to one prompt, as an agent sends them when it takes a second turn of its own:
+      // each ends with its usage, and no user line comes between them.
+      const items = toTranscriptItems([
+        entry('user', 'a prompt'),
+        entry('agent', 'First answer.'),
+        entry('system', 'usage: context 10/100, 0.01 USD'),
+        entry('agent', 'Second answer.'),
+        entry('system', 'usage: context 20/100, 0.02 USD'),
+      ]);
+      expect(shape(items)).toStrictEqual([
+        ['user', 'a prompt'],
+        ['agent', 'First answer.'],
+        ['agent', 'Second answer.'],
+      ]);
+    });
+
+    await it('a usage line also ends a thought, but system notes still join across it', async () => {
+      const items = toTranscriptItems([
+        entry('thought', 'one'),
+        entry('system', 'usage: reported'),
+        entry('thought', 'two'),
+        entry('system', 'mode: plan'),
+        entry('system', 'usage: reported'),
+        entry('system', 'plan: [pending] a'),
+      ]);
+      expect(shape(items).map(([kind]) => kind)).toStrictEqual(['thought', 'thought', 'system']);
+    });
+
     await it('marks the agent-exited line as an error', async () => {
       const [item] = toTranscriptItems([entry('system', 'the agent exited during this turn — x')]);
       expect(item?.kind === 'system' ? item.tone : null).toBe('error');

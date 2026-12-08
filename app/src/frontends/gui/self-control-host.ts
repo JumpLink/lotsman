@@ -16,7 +16,12 @@ import Gtk from '@girs/gtk-4.0';
 import type { ConfirmationAction, ConfirmedRun } from '@lotsman/core';
 
 import { buildProfile } from '../../core/build-profile.ts';
-import { controlInbox, type ControlInbox } from '../../core/control-inbox.ts';
+import {
+  controlInbox,
+  type ControlInbox,
+  type ControlRequest,
+  type ControlResponse,
+} from '../../core/control-inbox.ts';
 import type { ListenPaths } from '../../core/paths.ts';
 import {
   handleControl,
@@ -57,6 +62,8 @@ export interface SelfControlSurface {
   confirm<T>(action: ConfirmationAction, run: () => T): Promise<ConfirmedRun<T>>;
   /** Close the window the way the close button does (the agent is shut down first). */
   close(): void;
+  /** The session tools' desk (ADR 0021); absent, a session request is refused. */
+  readonly sessions?: (request: ControlRequest) => Promise<ControlResponse>;
 }
 
 export function selfControlHost(listen: ListenPaths): SelfControlHost {
@@ -178,6 +185,7 @@ export function serveSelfControl(host: SelfControlHost, surface: SelfControlSurf
     confirm: <T>(action: ConfirmationAction, run: () => T) => surface.confirm(action, run),
     respond: (id: string, response: Parameters<ControlInbox['respond']>[1]) =>
       host.inbox.respond(id, response),
+    ...(surface.sessions ? { sessions: surface.sessions } : {}),
     restart: () =>
       performRestart({
         stateDir: host.stateDir,

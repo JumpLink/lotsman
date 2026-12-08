@@ -33,6 +33,11 @@ export interface ChatFacts {
    * still ask the person; retiring the chat would end its agent and the work with it.
    */
   readonly tasks: boolean;
+  /**
+   * Built for one conversation only: the main session's chat (ADR 0021), which carries its role and its
+   * token. Never reused for New chat or for opening another conversation. Absent: false.
+   */
+  readonly reserved?: boolean;
 }
 
 /** The sidebar's mark for one conversation. `waiting` wins: a question is what needs the person. */
@@ -107,7 +112,9 @@ export class ChatPool<T> {
   forNewChat(): T | undefined {
     const free = (chat: T) => {
       const facts = this.#facts(chat);
-      return facts.sessionId === null && !facts.running && !facts.waiting && facts.queued === 0;
+      return (
+        facts.sessionId === null && !facts.reserved && !facts.running && !facts.waiting && facts.queued === 0
+      );
     };
     if (this.#visible !== null && free(this.#visible)) return this.#visible;
     return this.#chats.find(free);
@@ -119,6 +126,7 @@ export class ChatPool<T> {
       const facts = this.#facts(chat);
       return (
         facts.sessionId === null &&
+        !facts.reserved &&
         !facts.started &&
         !facts.draft &&
         !facts.running &&

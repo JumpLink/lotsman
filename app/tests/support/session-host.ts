@@ -1,0 +1,223 @@
+/**
+ * A `SessionHost` over real `AgentSession`s, for the session-tool tests and the stand-in probe.
+ *
+ * **The window's job, without the window.** The real host is the GTK window with its chat pool; this one
+ * keeps one `AgentSession` per child, records what `create`/`append` write, and reports a child's status
+ * from its snapshot the way the window does. Each child runs on the launcher its spec names, while the
+ * controller is built with the main session's command, so a start on another launcher goes through
+ * `resolveAgent` exactly as a New chat on another agent does: the cross-provider path.
+ *
+ * `open` is the seam: a unit test passes a `FixtureAgent` transport per child, the probe passes nothing
+ * and a real subprocess (the stand-in) starts.
+ */
+
+import {
+  AgentSession,
+  openAgent,
+  type AgentCommand,
+  type AgentHandle,
+  type NewSessionSpec,
+  type OpenAgentOptions,
+  type SpecContext,
+} from '@lotsman/core';
+import { appendTurns, type SessionRecord } from '@lotsman/session';
+
+import type { LiveSession, SessionDesk, SessionHost } from '../../src/core/session-desk.ts';
+
+/** A start the desk asked the person about: the filled card, waiting for a Start or a dismissal. */
+export interface AskedStart {
+  readonly spec: NewSessionSpec;
+  readonly prompt: string;
+  /** The person starts it (maybe after changing a row): resolves with the new id. */
+  confirm(): Promise<string | null>;
+  /** The person dismisses the card. */
+  decline(): void;
+}
+
+export interface TestSessionHostOptions {
+  /** Launchers by id. The first is the main session's own. */
+  readonly launchers: Readonly<Record<string, AgentCommand>>;
+  /** The connection for the `index`-th child; absent: a real subprocess. */
+  readonly open?: (
+    command: AgentCommand,
+    index: number,
+  ) => (options: OpenAgentOptions) => Promise<AgentHandle>;
+  /** The person's own sessions, already in the store. */
+  readonly records?: readonly SessionRecord[];
+  readonly defaultCwd: string;
+  readonly exists?: (path: string) => boolean;
+  readonly memAvailableKiB?: number | null;
+  readonly agentMode?: string | null;
+  readonly mainModel?: string | null;
+  readonly dataTier?: (id: string) => 'private' | 'public' | null;
+  readonly now?: () => string;
+}
+
+interface Child {
+  readonly session: AgentSession;
+  readonly command: AgentCommand;
+  turn: Promise<void>;
+}
+
+export class TestSessionHost implements SessionHost {
+  readonly #options: TestSessionHostOptions;
+  readonly #records: SessionRecord[];
+  readonly #children = new Map<string, Child>();
+  readonly asked: AskedStart[] = [];
+  /** The command each child's process was opened with, in order. */
+  readonly opened: AgentCommand[] = [];
+  readonly sent: { id: string; text: string }[] = [];
+  desk: SessionDesk | null = null;
+  memAvailable: number | null;
+  #started = 0;
+
+  constructor(options: TestSessionHostOptions) {
+    this.#options = options;
+    this.#records = [...(options.records ?? [])];
+    this.memAvailable = options.memAvailableKiB === undefined ? 4 * 1024 * 1024 : options.memAvailableKiB;
+  }
+
+  records(): readonly SessionRecord[] {
+    return this.#records;
+  }
+
+  child(id: string): AgentSession | undefined {
+    return this.#children.get(id)?.session;
+  }
+
+  live(id: string): LiveSession | null {
+    const child = this.#children.get(id);
+    if (!child) return null;
+    const snapshot = child.session.snapshot;
+    if (snapshot.attachment.status === 'failed')
+      return { status: 'failed', failure: snapshot.attachment.kind };
+    if (snapshot.state === 'thinking') return { status: 'running' };
+    if (snapshot.state === 'waiting-for-you') return { status: 'waiting' };
+    return { status: 'idle' };
+  }
+
+  specContext(): SpecContext {
+    return {
+      agents: Object.keys(this.#options.launchers).map((id) => ({ id, source: 'host' as const, label: id })),
+      defaultMode: 'manual',
+      defaultCwd: this.#options.defaultCwd,
+      exists: this.#options.exists ?? (() => true),
+    };
+  }
+
+  start(spec: NewSessionSpec, prompt: string, ask: boolean): Promise<string | null> {
+    if (!ask) return this.#open(spec, prompt);
+    return new Promise((resolve) => {
+      this.asked.push({
+        spec,
+        prompt,
+        confirm: async () => {
+          const id = await this.#open(spec, prompt);
+          resolve(id);
+          return id;
+        },
+        decline: () => resolve(null),
+      });
+    });
+  }
+
+  async #open(spec: NewSessionSpec, prompt: string): Promise<string | null> {
+    const launchers = this.#options.launchers;
+    const main = Object.values(launchers)[0]!;
+    const command = launchers[spec.agent.id];
+    if (!command) return null;
+    const index = this.#started++;
+    const open = this.#options.open?.(command, index);
+    let id: string | null = null;
+    const session = new AgentSession({
+      // Built with the main session's command, like the window's chat: the child's launcher comes in
+      // through `resolveAgent`, so a start on another launcher is the New-chat path, not a second one.
+      command: main,
+      now: this.#options.now ?? (() => new Date().toISOString()),
+      permissionMode: spec.mode,
+      events: {
+        onSnapshot: (snapshot) => {
+          if (snapshot.sessionId !== null) id = snapshot.sessionId;
+          if (id !== null) this.desk?.observe(id);
+        },
+        onEntries: () => {},
+        onNotice: () => {},
+      },
+      create: (record) => {
+        this.#records.push(record);
+      },
+      append: (sessionId, entries) => {
+        const at = this.#records.findIndex((record) => record.id === sessionId);
+        if (at >= 0) this.#records[at] = appendTurns(this.#records[at]!, entries);
+      },
+      resolveAgent: async (agentId) => {
+        const resolved = launchers[agentId];
+        return resolved
+          ? { agent: { command: resolved, source: 'host', version: null, isolation: null } }
+          : { problem: `no launcher ${agentId}` };
+      },
+      open: async (options) => {
+        this.opened.push(options.command);
+        return open ? open(options) : openAgent(options);
+      },
+    });
+    session.startConversation(spec.cwd);
+    session.chooseNewChatAgent({ id: spec.agent.id, source: 'host' });
+    const turn = session.prompt(prompt);
+    for (let i = 0; i < 5_000 && session.snapshot.sessionId === null; i += 1) {
+      if (session.snapshot.attachment.status === 'failed') return null;
+      await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+    const started = session.snapshot.sessionId;
+    if (started === null) return null;
+    this.#children.set(started, { session, command, turn });
+    return started;
+  }
+
+  send(id: string, text: string): 'sent' | 'queued' {
+    const child = this.#children.get(id);
+    if (!child) throw new Error(`no live chat for ${id}`);
+    this.sent.push({ id, text });
+    if (child.session.snapshot.state === 'thinking') {
+      child.turn = child.turn.then(() => child.session.prompt(text));
+      return 'queued';
+    }
+    child.turn = child.session.prompt(text);
+    return 'sent';
+  }
+
+  cancel(id: string): boolean {
+    const child = this.#children.get(id);
+    if (!child || child.session.snapshot.state !== 'thinking') return false;
+    child.session.stop();
+    return true;
+  }
+
+  async end(id: string): Promise<void> {
+    const child = this.#children.get(id);
+    if (!child) return;
+    await child.session.shutdown(50);
+    this.#children.delete(id);
+  }
+
+  /** Let a child's running turn settle. */
+  async settle(id: string): Promise<void> {
+    await this.#children.get(id)?.turn;
+  }
+
+  memAvailableKiB(): number | null {
+    return this.memAvailable;
+  }
+
+  agentMode(): string | null {
+    return this.#options.agentMode === undefined ? 'build' : this.#options.agentMode;
+  }
+
+  mainModel(): string | null {
+    return this.#options.mainModel ?? null;
+  }
+
+  dataTier(id: string): 'private' | 'public' | null {
+    return this.#options.dataTier?.(id) ?? null;
+  }
+}

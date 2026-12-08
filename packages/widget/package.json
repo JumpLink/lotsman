@@ -29,6 +29,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./tool-line": "./src/tool-line.ts",
+    "./keyboard-inset": "./src/keyboard-inset.ts",
     "./permission-dialog": "./src/permission-dialog.ts",
     "./session-info-line": "./src/session-info-line.ts"
   },
@@ -54,7 +55,8 @@
     "@girs/glib-2.0": "^5.5.0",
     "@girs/gobject-2.0": "^5.5.0",
     "@girs/gtk-4.0": "^5.5.0",
-    "@girs/pango-1.0": "^5.5.0"
+    "@girs/pango-1.0": "^5.5.0",
+    "@girs/priel-0": "^5.5.0"
   },
   "devDependencies": {
     "@girs/adw-1": "5.5.0",
@@ -62,6 +64,7 @@
     "@girs/glib-2.0": "5.5.0",
     "@girs/gobject-2.0": "5.5.0",
     "@girs/gtk-4.0": "5.5.0",
-    "@girs/pango-1.0": "5.5.0"
+    "@girs/pango-1.0": "5.5.0",
+    "@girs/priel-0": "5.5.0"
   }
 }

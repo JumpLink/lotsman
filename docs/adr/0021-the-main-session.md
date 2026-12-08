@@ -258,8 +258,76 @@ device's reading tools; starting, sending and stopping wait for the unlock.
 2. **Session tools.** The five tools, the control kinds, the reach rule, the start confirmation on the
    filled card, notices, the child limit and the memory check. Tested against the stand-in agent with
    two launchers, so the cross-provider path is covered from the first test.
+
+   *As built:* `SessionDesk` (`app/src/core/session-desk.ts`) is the engine, pure over a
+   `SessionHost`; the window is that host (`window.ts`), the tools are in `lotsman mcp`
+   (`frontends/cli/tools.ts`), and `handleControl` refuses the five kinds when no desk is wired.
+   Tested in `tests/unit/mcp/session-tools.test.ts` and against real stand-in subprocesses on two
+   launchers in `tests/probes/session-tools.ts`. Where this ADR left a point open, the stricter
+   reading was taken:
+
+   - **The token is minted in stage 3.** Until then the window's desk had token `null` and refused
+     every session request. A request carries `proofOf(token, id)` (SHA-256),
+     never the token, so the inbox file never holds it (point 5).
+   - **Start answers `started` with the id** only when no question is needed and the session has an
+     id within 20 s; otherwise `pending`. An asked start is always `pending`, and the main session
+     learns of the child from `lotsman_sessions_list` and the "finished" notice. A child is seen as
+     running from the moment it has an id, so a first turn that ended before that still notifies.
+   - **The proposed start is its own chat**, shown with the card filled and the prompt in the entry,
+     captioned as proposed by the main session; nothing runs until the person sends. New chat over
+     it, its retirement or the window closing counts as declined. Its mode is for that chat only
+     (`chooseNewChatMode`) and never becomes the next new chat's default. A spec without a mode is
+     Manual, never the person's default (point 4: a child inherits no Auto). `spec.title` is not
+     applied yet; the record's title comes from the first message.
+   - **The child limit counts held live children plus starts not yet settled**, an open card
+     included. A send that reopens a retired child checks the limit and memory again.
+   - **1 GB is 1 GiB of `MemAvailable`**; an unreadable value refuses.
+   - **Unknown means strict.** The window cannot yet tell the agent's own mode, the main session's
+     model or a session's data tier: an unknown agent mode asks, an unknown model counts as free, and
+     `read` withholds the text unless the tier is known public. Bypass modes are found by rule
+     (`isBypassMode`), not by a list. The rights condition does not arise: a spec has no profile yet.
+   - **Read returns the last 4 KiB** of the latest answer, with a leading "…" when cut.
+   - **`stop` with `end`** shuts the child's agent down, keeps its record, and marks it ended in
+     memory: later sends are refused and it raises no notices.
+   - **Notices** are English templates, one line per session (the latest wins), taken by the
+     window when the main session is idle; waking a retired main session is stage 3. Hand-over and
+     subscribe exist on the desk only; their controls come with the main page.
+   - **Settings:** `mainSession.default` until profiles exist; `roots` are never inferred.
+   - The stand-in agent learned `LOTSMAN_STANDIN_SESSION_ID`, so two launchers give two session ids.
 3. **The main session.** Pin, role instruction, Preferences, the token, retirement and reopening, the
    reply-length check.
+
+   *As built:* the pure half is `app/src/core/main-session.ts`, the wiring is the window's, and both
+   are tested in `tests/unit/mcp/main-session.test.ts`. Decisions where this ADR left room:
+
+   - **One main session, keyed `default`.** The window has no profiles yet, so the pin file
+     (`main-session.json` in the state directory, `0600`) holds `{ version, sessions: { default: id } }`
+     and nothing else. "Changing a profile's agent starts a fresh one" waits for profiles.
+   - **One token per window run.** Minted when the window is built, added only to the main chat's
+     own `lotsman` stdio server as `LOTSMAN_MAIN_TOKEN` (`withMainToken`), never written anywhere.
+     Every other chat gets the server list without it, so its `lotsman mcp` lists no session tools.
+   - **The main session is a chat built as the main one**, not a flag on the record: the role as the
+     widget's new `turnContext` option (before the voice instruction, every turn), the token, and a
+     folder of its own (`mainSession.cwd`, else `<data dir>/main`, created on first use). Its folder
+     and its card choices never become the person's next defaults. The pool treats it as reserved, so
+     New chat never reuses it; any open of the pinned id builds a main chat. Its first filed session
+     is pinned.
+   - **Entry points:** "Main session" in the primary menu (`win.main-session`) opens the pinned one,
+     or starts a new one when nothing is pinned or its record is gone. The pinned row is listed first
+     under a "Main session" header.
+   - **Hand-over and subscribe** are in a session row's menu, offered only while a main session is
+     pinned, never on its own row, and not for a session it already holds. They last for the window's
+     run, like the desk.
+   - **Notices** go on the window's activity tick: sent when the main session is idle or failed, kept
+     while it runs or waits for the person, and a retired main session is reopened hidden
+     (`session/load`) to take them. They are sent as a message, so they show in its transcript.
+   - **The real facts:** the agent's mode is the current value of its mode control in the config
+     cache (`agentModeOf`); the main model is the live main chat's model control (`modelInUse`),
+     unknown once it is retired; a window session's data tier is `private`, so `read` returns text
+     only to a main session on a known non-free model.
+   - **Limits** come from `mainSession.default` and are read on every request, so the Preferences
+     group (folder, roots, children at once) applies without a restart. An empty entry is removed.
+   - **Not built:** the reply-length check.
 4. **The main page.** The main session as the app's main page with its children's status, the
    session list as a sub-page (sidebar on wide windows). Needs the follow-up layout design first.
 5. **Voice and the blind loop.** Spoken notices and spoken permission requests from children; the
