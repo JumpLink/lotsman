@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-07 19:46+0100\n"
+"POT-Creation-Date: 2026-12-08 08:02+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -25,7 +25,7 @@ msgid ""
 "on the Agent SDK). lotsman never handles a Claude login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2637
+#: packages/core/src/agent-session.ts:2649
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
@@ -39,29 +39,29 @@ msgid_plural "{count} tasks running"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/agent-tasks.ts:380
+#: packages/core/src/agent-tasks.ts:393
 msgid "Subagent running"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:380
+#: packages/core/src/agent-tasks.ts:393
 msgid "Running in the background"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:382
+#: packages/core/src/agent-tasks.ts:395
 msgid "Paused"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:384 packages/widget/src/login-dialog.ts:215
+#: packages/core/src/agent-tasks.ts:397 packages/widget/src/login-dialog.ts:215
 #: packages/widget/src/provider-settings.ts:405
 #: packages/widget/src/tool-line.ts:31
 msgid "Done"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:386 packages/widget/src/tool-line.ts:32
+#: packages/core/src/agent-tasks.ts:399 packages/widget/src/tool-line.ts:32
 msgid "Failed"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:388
+#: packages/core/src/agent-tasks.ts:401
 msgid "Stopped"
 msgstr ""
 
@@ -338,15 +338,15 @@ msgid ""
 "it to try things out."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:180
+#: packages/core/src/hands-free.ts:244
 msgid "The voice policy allows only engines on this machine."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:215
+#: packages/core/src/hands-free.ts:280
 msgid "No speech model."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:374
+#: packages/core/src/hands-free.ts:549
 msgid "Mmh…"
 msgstr ""
 
@@ -362,15 +362,19 @@ msgstr ""
 msgid "Tap to interrupt and speak."
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:38 packages/core/src/mic-view.ts:90
+#: packages/core/src/hands-free-view.ts:39
+msgid "Speaking… talk to interrupt."
+msgstr ""
+
+#: packages/core/src/hands-free-view.ts:39 packages/core/src/mic-view.ts:90
 msgid "Speaking…"
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:45
+#: packages/core/src/hands-free-view.ts:46
 msgid "Conversation failed: {message}"
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:49
+#: packages/core/src/hands-free-view.ts:50
 msgid "Conversation ended after silence."
 msgstr ""
 
@@ -806,7 +810,7 @@ msgstr ""
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr ""
 
-#: packages/core/src/transcript-items.ts:450
+#: packages/core/src/transcript-items.ts:472
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] ""
@@ -1015,25 +1019,29 @@ msgstr ""
 msgid "Dismiss warning"
 msgstr ""
 
-#: packages/widget/src/chat.ts:976
+#: packages/widget/src/chat.ts:1006
+msgid "Proposed by the main session. Nothing runs until you send it."
+msgstr ""
+
+#: packages/widget/src/chat.ts:1040
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1385
+#: packages/widget/src/chat.ts:1449
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1573
+#: packages/widget/src/chat.ts:1647
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1662
+#: packages/widget/src/chat.ts:1736
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1720
+#: packages/widget/src/chat.ts:1794
 msgid "Tap to start a conversation."
 msgstr ""
 
@@ -1078,15 +1086,15 @@ msgstr ""
 msgid "Ask the agent…"
 msgstr ""
 
-#: packages/widget/src/composer.ts:329 packages/widget/src/composer.ts:332
+#: packages/widget/src/composer.ts:340 packages/widget/src/composer.ts:343
 msgid "Remove this message from the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:341
+#: packages/widget/src/composer.ts:352
 msgid "Clear the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:499 packages/widget/src/composer.ts:502
+#: packages/widget/src/composer.ts:510 packages/widget/src/composer.ts:513
 msgid "End the conversation"
 msgstr ""
 
@@ -1268,17 +1276,17 @@ msgstr ""
 msgid "Settings for this chat"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:50
+#: packages/widget/src/new-chat-card.ts:84
 msgid ""
 "Set them before the first message. Model and effort can still change later."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:103
-#: packages/widget/src/new-chat-card.ts:114
+#: packages/widget/src/new-chat-card.ts:116
+#: packages/widget/src/new-chat-card.ts:127
 msgid "Agent"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:139
+#: packages/widget/src/new-chat-card.ts:152
 msgid "Choose the working folder for this chat"
 msgstr ""
 
@@ -1465,11 +1473,11 @@ msgstr ""
 msgid "Saved."
 msgstr ""
 
-#: packages/widget/src/task-strip.ts:78
+#: packages/widget/src/task-strip.ts:65
 msgid "{title}: {state}"
 msgstr ""
 
-#: packages/widget/src/task-strip.ts:79
+#: packages/widget/src/task-strip.ts:66
 msgid "{title}: {state}, {step}"
 msgstr ""
 
@@ -1481,11 +1489,11 @@ msgstr ""
 msgid "Running"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:720
+#: packages/widget/src/transcript-view.ts:749
 msgid "Waiting for approval"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:914
+#: packages/widget/src/transcript-view.ts:943
 msgid "Tool call"
 msgstr ""
 

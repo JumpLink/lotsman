@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-07 18:53+0100\n"
+"POT-Creation-Date: 2026-12-08 01:08+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -107,7 +107,7 @@ msgstr ""
 msgid "Restart Lotsman. The conversation continues afterwards."
 msgstr ""
 
-#: app/src/core/self-control.ts:405
+#: app/src/core/self-control.ts:410
 msgid "A screenshot of the Lotsman window."
 msgstr ""
 
@@ -979,33 +979,33 @@ msgstr ""
 msgid "Ctrl+Enter sends, Esc answers later."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:155
-#: app/src/frontends/gui/dictation-engine.ts:301
-#: app/src/frontends/gui/dictation-engine.ts:339
+#: app/src/frontends/gui/dictation-engine.ts:169
+#: app/src/frontends/gui/dictation-engine.ts:323
+#: app/src/frontends/gui/dictation-engine.ts:364
 msgid "Speech recognition is not available here: {detail}"
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:168
-#: app/src/frontends/gui/dictation-engine.ts:314
+#: app/src/frontends/gui/dictation-engine.ts:182
+#: app/src/frontends/gui/dictation-engine.ts:336
 msgid "The speech model is being downloaded. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:171
-#: app/src/frontends/gui/dictation-engine.ts:317
+#: app/src/frontends/gui/dictation-engine.ts:185
+#: app/src/frontends/gui/dictation-engine.ts:339
 msgid "No speech model fits this machine."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:176
-#: app/src/frontends/gui/dictation-engine.ts:321
+#: app/src/frontends/gui/dictation-engine.ts:190
+#: app/src/frontends/gui/dictation-engine.ts:343
 msgid "The speech model could not be installed."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:181
+#: app/src/frontends/gui/dictation-engine.ts:195
 msgid "Expected {rate} Hz audio."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:229
-#: app/src/frontends/gui/dictation-engine.ts:266
+#: app/src/frontends/gui/dictation-engine.ts:243
+#: app/src/frontends/gui/dictation-engine.ts:280
 msgid "No microphone could be opened."
 msgstr ""
 
@@ -1356,10 +1356,10 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:376
+#: app/src/frontends/gui/window.ts:395
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:377
+#: app/src/frontends/gui/window.ts:396
 msgid "Open"
 msgstr ""

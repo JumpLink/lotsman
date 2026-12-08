@@ -565,6 +565,7 @@ export {
   allowOnlyProviders,
   denyFreeHostedModels,
   freeModelInUse,
+  modelInUse,
   MODEL_DENIED_REASON,
   MODEL_UNKNOWN_REASON,
   modelAllowed,
@@ -926,6 +927,7 @@ export { HoldGesture, holdGesture, type HoldTarget } from './hold-gesture.ts';
 export {
   DEFAULT_END_OF_TURN_MS,
   DEFAULT_SILENCE_SECONDS,
+  ECHO_TAIL_MS,
   ENDING_WARNING_SECONDS,
   HandsFree,
   ListenSwitch,
@@ -935,6 +937,7 @@ export {
   isTap,
   listenSwitch,
   type ConversationEngine,
+  type EchoCancel,
   type HandsFreeEnd,
   type HandsFreeOptions,
   type HandsFreeState,
@@ -943,6 +946,15 @@ export {
   type StreamingRecognizer,
 } from './hands-free.ts';
 export { handsFreeView, type HandsFreeView } from './hands-free-view.ts';
+export {
+  BARGE_IN_GAP_MS,
+  BARGE_IN_LEVEL,
+  BARGE_IN_SPEECH_MS,
+  BargeInDetector,
+  bargeInDetector,
+  type BargeInChunk,
+  type BargeInOptions,
+} from './barge-in.ts';
 export {
   conversationView,
   micView,

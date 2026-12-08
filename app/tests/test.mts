@@ -93,6 +93,8 @@ import listenRequests from './unit/listen/requests.test.ts';
 import listenChatText from './unit/listen/chat-text.test.ts';
 import mcpTools from './unit/mcp/tools.test.ts';
 import selfControl from './unit/mcp/self-control.test.ts';
+import sessionTools from './unit/mcp/session-tools.test.ts';
+import mainSession from './unit/mcp/main-session.test.ts';
 import task from './unit/task/task.test.ts';
 import profile from './unit/profile/profile.test.ts';
 import profileMigrate from './unit/profile/migrate.test.ts';
@@ -116,6 +118,7 @@ import micViewTest from './unit/core/mic-view.test.ts';
 import spokenReply from './unit/core/spoken-reply.test.ts';
 import dictationHook from './unit/gui/dictation-hook.test.ts';
 import dictationEngine from './unit/gui/dictation-engine.test.ts';
+import echoCancel from './unit/gui/echo-cancel.test.ts';
 
 import i18n from './unit/i18n.test.ts';
 import smoke from './unit/smoke.test.ts';
@@ -208,6 +211,8 @@ run({
   listenChatText,
   mcpTools,
   selfControl,
+  sessionTools,
+  mainSession,
   task,
   profile,
   profileMigrate,
@@ -229,6 +234,7 @@ run({
   spokenReply,
   dictationHook,
   dictationEngine,
+  echoCancel,
   i18n,
   smoke,
 });
