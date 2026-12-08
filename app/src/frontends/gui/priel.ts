@@ -9,9 +9,10 @@
  * **Structural types, on purpose.** The kit lists only the members the app calls. Priel's generated
  * types are not part of this repository, and `gjsify tsc` must pass with or without them.
  *
- * **Where it looks.** A user-prefix install (`make install` with `--prefix=$HOME/.local`) puts the
- * typelib in `~/.local/lib/girepository-1.0` and the library in `~/.local/lib/<multiarch>`, neither of
- * which GJS or the dynamic loader search. The launcher cannot be relied on to add them, so this file
+ * **Where it looks.** A user-prefix install (`meson setup --prefix=$HOME/.local`) puts the library and
+ * the typelib under the libdir: `~/.local/lib/<multiarch>` on Debian-like systems, where Meson picks the
+ * multiarch libdir by default, `~/.local/lib` with `--libdir=lib`. GJS and the dynamic loader search
+ * neither. The launcher cannot be relied on to add them, so this file
  * does it: it prepends the typelib directory to GIRepository's search path and loads the library by its
  * full path first (a library already loaded under its soname satisfies the typelib's later `dlopen`).
  * `LOTSMAN_PRIEL=0` (or `false`) turns the whole thing off.
@@ -98,11 +99,16 @@ export function locatePriel(
 ): PrielLocation | null {
   const prefix = env.LOTSMAN_PRIEL_PREFIX || (env.HOME ? join(env.HOME, '.local') : '');
   if (prefix === '') return null;
-  const typelibDir = join(prefix, 'lib', 'girepository-1.0');
-  if (!exists(join(typelibDir, TYPELIB))) return null;
+  // The typelib next to its own library comes first, so a stale copy elsewhere never pairs with a
+  // newer library; `lib/girepository-1.0` stays the fallback for a library in a multiarch libdir.
+  const shared = join(prefix, 'lib', 'girepository-1.0');
   for (const arch of MULTIARCH) {
-    const library = join(prefix, 'lib', arch, LIBRARY);
-    if (exists(library)) return { typelibDir, library };
+    const libdir = join(prefix, 'lib', arch);
+    const library = join(libdir, LIBRARY);
+    if (!exists(library)) continue;
+    for (const typelibDir of [join(libdir, 'girepository-1.0'), shared]) {
+      if (exists(join(typelibDir, TYPELIB))) return { typelibDir, library };
+    }
   }
   return null;
 }

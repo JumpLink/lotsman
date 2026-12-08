@@ -42,6 +42,35 @@ export default async function run(): Promise<void> {
       expect(found?.library).toBe('/home/x/.local/lib/aarch64-linux-gnu/libpriel-0.so.0');
     });
 
+    await it('finds the typelib in the multiarch libdir, as Meson installs it on Debian', async () => {
+      const present = new Set([
+        '/home/x/.local/lib/aarch64-linux-gnu/girepository-1.0/Priel-0.typelib',
+        '/home/x/.local/lib/aarch64-linux-gnu/libpriel-0.so.0',
+      ]);
+      const found = locatePriel({ HOME: '/home/x' }, (path) => present.has(path));
+      expect(found?.typelibDir).toBe('/home/x/.local/lib/aarch64-linux-gnu/girepository-1.0');
+      expect(found?.library).toBe('/home/x/.local/lib/aarch64-linux-gnu/libpriel-0.so.0');
+    });
+
+    await it('prefers the typelib beside its library over a stale shared copy', async () => {
+      const present = new Set([
+        '/home/x/.local/lib/girepository-1.0/Priel-0.typelib',
+        '/home/x/.local/lib/aarch64-linux-gnu/girepository-1.0/Priel-0.typelib',
+        '/home/x/.local/lib/aarch64-linux-gnu/libpriel-0.so.0',
+      ]);
+      const found = locatePriel({ HOME: '/home/x' }, (path) => present.has(path));
+      expect(found?.typelibDir).toBe('/home/x/.local/lib/aarch64-linux-gnu/girepository-1.0');
+    });
+
+    await it('finds a --libdir=lib install', async () => {
+      const present = new Set([
+        '/home/x/.local/lib/girepository-1.0/Priel-0.typelib',
+        '/home/x/.local/lib/libpriel-0.so.0',
+      ]);
+      const found = locatePriel({ HOME: '/home/x' }, (path) => present.has(path));
+      expect(found?.library).toBe('/home/x/.local/lib/libpriel-0.so.0');
+    });
+
     await it('is nothing without the typelib, the library or a home', async () => {
       expect(locatePriel({ HOME: '/home/x' }, () => false)).toBe(null);
       expect(locatePriel({}, () => true)).toBe(null);
