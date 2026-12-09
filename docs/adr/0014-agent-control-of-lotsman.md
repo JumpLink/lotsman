@@ -82,8 +82,9 @@ The development copy is restarted many times while testing. It remembers the ope
 
 `gjsify debug` / `@gjsify/devtools-mcp` (D-Bus `org.gjsify.Devtools`: screenshot, actions, keys, tree,
 properties, CSS, gsettings) are used **only** against "Lotsman (Dev)" (`eu.jumplink.Lotsman.Devel`,
-`GJSIFY_DEVTOOLS=1`), **from a session in a different instance**, never the agent's own. Tracked in a
-follow-up issue.
+`GJSIFY_DEVTOOLS=1`), **from a session in a different instance**, never the agent's own. Enforced since
+#151: the window lists its own bus name in `GJSIFY_DEVTOOLS_DENY` before any agent starts, and the
+bridge refuses it (gjsify ADR 0154). Recipe: [dev-fixtures.md](../dev-fixtures.md#driving-lotsman-dev-from-an-agent--and-never-its-own-window).
 
 ## Consequences
 
