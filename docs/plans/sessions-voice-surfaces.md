@@ -43,6 +43,28 @@ tools, a Pi session starts *any* agent as a visible Lotsman session instead. An 
 extension (`lotsman-pi`, shipped in this repo, opt-in) maps Pi's `subagent` tool onto
 `lotsman_session_start`, so Pi's own workflow and Lotsman's tree agree.
 
+## 1a. MCP servers and tools chosen before a session starts
+
+**Today.** The new-chat card starts with every server of the host/profile on; a server can be switched
+off per conversation (`mcp-toggles.ts`, applied with `session/resume`), and a pick made before the
+first message is held (`#mcpOffPending`). Only whole servers, and only the person.
+
+**Change.**
+- **The new-chat card lists every available server** (host, profile, workspace `.mcp.json`) as a
+  switch, before the agent starts. The choice is remembered per agent in `newChat` memory, like
+  model and effort.
+- **Per tool, not only per server.** Expanding a server lists its tools (Lotsman asks the server for
+  `tools/list` once, cached like the options cache). Lotsman passes the server on unchanged and
+  filters through a thin proxy (`lotsman mcp-filter <server> --allow a,b`) that answers `tools/list`
+  with the allowed subset and refuses calls to the rest. Servers stay opaque: only names are read.
+- **An agent picks too.** `lotsman_session_start` takes `mcp: { <server>: true | false | [tools] }`.
+  The rule of § 1 applies: a child gets at most what its parent has (minimum along the path), so an
+  agent can only narrow, never add a server the person did not give it. Adding one is a question to
+  the person on the filled-in card.
+- **Shown on the session**: the active servers and tools (#149's session info) on the card and in
+  `lotsman_session_read`.
+- Tests: subset filtering, refusal of a filtered tool call, the minimum rule, remembered choice.
+
 ## 2. The main session as the voice assistant (ADR 0024)
 
 Its distinction is the surface and the toolset:
@@ -114,7 +136,7 @@ a WebView inside its own process.
 
 ## Order of work
 
-1. ADR 0023 + desk token per session + tree in the session record + limits + sidebar tree. Tests:
+1. ADR 0023 + § 1a (MCP choice per server and tool, for the person and the agent) + desk token per session + tree in the session record + limits + sidebar tree. Tests:
    depth/child limits, subtree access, rights as minimum over the path, the approval-name test.
 2. ADR 0025 stage 1 (SVG, Markdown inline) with the MCP tool and the event path. Screenshot under
    `headless-run`.
