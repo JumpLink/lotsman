@@ -177,10 +177,10 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'lastCwd' &&
       key !== 'permissionMode' &&
       key !== 'readAloud' &&
+      key !== 'voiceMode' &&
       key !== 'conversationIdleSeconds' &&
       key !== 'conversationEndOfTurnMs' &&
       key !== 'contextLimits' &&
-      key !== 'voiceMode' &&
       key !== 'speech' &&
       key !== 'newChat' &&
       key !== 'mainSession'
@@ -204,12 +204,12 @@ export function parseSettings(raw: string): ParsedSettings {
   const readAloud = value['readAloud'];
   if (readAloud !== undefined && typeof readAloud !== 'boolean')
     return { problem: '"readAloud" must be true or false', kind };
-  const idle = value['conversationIdleSeconds'];
-  if (idle !== undefined && (typeof idle !== 'number' || !Number.isFinite(idle) || idle < 0))
-    return { problem: '"conversationIdleSeconds" must be a number of seconds, 0 or more', kind };
   const voiceMode = value['voiceMode'];
   if (voiceMode !== undefined && voiceMode !== 'push-to-talk' && voiceMode !== 'hands-free')
     return { problem: '"voiceMode" must be "push-to-talk" or "hands-free"', kind };
+  const idle = value['conversationIdleSeconds'];
+  if (idle !== undefined && (typeof idle !== 'number' || !Number.isFinite(idle) || idle < 0))
+    return { problem: '"conversationIdleSeconds" must be a number of seconds, 0 or more', kind };
   const endOfTurn = value['conversationEndOfTurnMs'];
   if (
     endOfTurn !== undefined &&
@@ -237,10 +237,10 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(typeof lastCwd === 'string' ? { lastCwd } : {}),
       ...(permissionMode ? { permissionMode } : {}),
       ...(readAloud !== undefined ? { readAloud } : {}),
+      ...(voiceMode !== undefined ? { voiceMode } : {}),
       ...(idle !== undefined ? { conversationIdleSeconds: idle } : {}),
       ...(endOfTurn !== undefined ? { conversationEndOfTurnMs: endOfTurn } : {}),
       ...(contextLimits ? { contextLimits } : {}),
-      ...(voiceMode !== undefined ? { voiceMode } : {}),
       ...(speech ? { speech } : {}),
       ...(newChat.agent || newChat.byAgent ? { newChat } : {}),
       ...(mainSession ? { mainSession } : {}),
@@ -561,16 +561,16 @@ export function withPermissionMode(settings: Settings, permissionMode: Permissio
   return { ...settings, permissionMode };
 }
 
+export function withVoiceMode(settings: Settings, voiceMode: 'push-to-talk' | 'hands-free'): Settings {
+  return { ...settings, voiceMode };
+}
+
 export function withReadAloud(settings: Settings, readAloud: boolean): Settings {
   return { ...settings, readAloud };
 }
 
 /** `settings` with one agent's context limit set, or removed by `null` (the agent's default again). */
 export function withContextLimitSetting(
-export function withVoiceMode(settings: Settings, voiceMode: 'push-to-talk' | 'hands-free'): Settings {
-  return { ...settings, voiceMode };
-}
-
   settings: Settings,
   agentId: string,
   tokens: number | null,
