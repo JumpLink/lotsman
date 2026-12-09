@@ -1618,6 +1618,14 @@ export class MainWindow extends Adw.ApplicationWindow {
       if (this.#chat.readAloudOffered) {
         console.log('lotsman: LOTSMAN_APP_SPEECH — switching the Conversation toggle on');
         this.#chat.setReadAloud(true);
+    if (hooks.draft !== undefined) {
+      const draft = hooks.draft;
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2500, () => {
+        this.#chat.restoreDraft(draft);
+        console.log('lotsman: LOTSMAN_APP_DRAFT — text in the entry, nothing sent');
+        return GLib.SOURCE_REMOVE;
+      });
+    }
       } else {
         console.log('lotsman: LOTSMAN_APP_SPEECH — not offered here, so there is no toggle to press');
       }
