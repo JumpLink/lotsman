@@ -115,6 +115,7 @@ import {
   type KeyboardInset,
   type ScrollAreaOptions,
   type SpeechEngine,
+  type VoiceMode,
   type VoiceSetup,
 } from '@lotsman/widget';
 import {
@@ -328,6 +329,9 @@ export interface MainWindowOptions {
   /** The remembered toggle, and where a change is remembered. */
   readonly readAloud?: boolean;
   readonly onReadAloud?: (on: boolean) => void;
+  /** The remembered mode of the voice button, and where a change is remembered. */
+  readonly voiceMode?: VoiceMode;
+  readonly onVoiceMode?: (mode: VoiceMode) => void;
   /** The conversation's two timings from settings.json (ADR 0010). */
   readonly conversationIdleSeconds?: number;
   readonly conversationEndOfTurnMs?: number;
@@ -413,6 +417,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   #permissionMode: PermissionMode | undefined;
   #newSessionMemory: NewSessionMemory;
   #readAloud: boolean | undefined;
+  /** The voice button's mode, kept here so the next chat opens in the one the last was left in. */
+  #voiceMode: VoiceMode | undefined;
   /**
    * The rate limits each agent last reported, one for all chats in the pool: each chat runs its own
    * process (ADR 0015), but a limit is the account's, so all chats on that agent show it (ADR 0017).
@@ -546,6 +552,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#desk = new SessionDesk({
       host: this.#sessionHost(),
       token: this.#mainToken,
+    this.#voiceMode = options.voiceMode;
       limits: () => mainSessionLimits(options.mainSession?.settings()),
       mainId: () => this.#mainPin,
       mint: mintMainToken,
@@ -720,6 +727,11 @@ export class MainWindow extends Adw.ApplicationWindow {
             },
           }
         : {}),
+      ...(this.#voiceMode !== undefined ? { voiceMode: this.#voiceMode } : {}),
+      onVoiceMode: (mode) => {
+        this.#voiceMode = mode;
+        options.onVoiceMode?.(mode);
+      },
       // lotsman's own window: the person's own servers are theirs to add (#17).
       allowCustomProviders: true,
       // A phone scroll view keeps the end when the on-screen keyboard resizes the window.
