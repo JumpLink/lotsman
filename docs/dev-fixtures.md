@@ -54,7 +54,7 @@ body** — the label rule itself, and why the names sit there rather than on a b
 `LOTSMAN_STANDIN_READS=1` sends two concurrent `Read File` permission requests for a path outside the
 working directory (completed and failed updates follow) and then one `fs/read_text_file`, which lotsman
 refuses (guardrail 3): the shape of the phone report in [ADR 0013](adr/0013-permission-mode-per-chat.md).
-`LOTSMAN_APP_MENU=mode` opens the mode sheet; on a narrow window every page opens inside the one settings sheet. `LOTSMAN_STANDIN_READ_FILE=<path>` names the file for that `fs/read_text_file`: an existing file outside the folder becomes a card, anything else is refused.
+`LOTSMAN_APP_MENU=mode` opens the mode sheet, `LOTSMAN_APP_MENU=options` the whole options sheet, and `LOTSMAN_APP_DRAFT=<text>` puts a draft into the entry without sending (the action button is Send only then); on a narrow window every page opens inside the one settings sheet. `LOTSMAN_STANDIN_READ_FILE=<path>` names the file for that `fs/read_text_file`: an existing file outside the folder becomes a card, anything else is refused.
 
 Three knobs reach the shapes around this, and **all three are off unless set** (same rule as every other
 hook here):

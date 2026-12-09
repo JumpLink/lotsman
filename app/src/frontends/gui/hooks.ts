@@ -93,11 +93,19 @@ export interface LotsmanHooks extends FrameworkHooks {
   config?: string;
 
   /**
-   * `LOTSMAN_APP_MENU` — open the composer's menu at `model`, `effort`, `more` or `mode`, once the agent's options
+   * `LOTSMAN_APP_MENU` — open the composer's menu at `model`, `effort`, `more` or `mode`, or the
+   * whole `options` sheet, once the agent's options
    * are on the row (send a prompt too: `LOTSMAN_APP_THINKING=1`). The menu is a sheet over a pointer-only
    * button, which the devtools plane cannot press, so a screenshot needs this to see it.
    */
   menu?: string;
+
+  /**
+   * `LOTSMAN_APP_DRAFT` — put this text into the entry and send nothing, at the point
+   * `LOTSMAN_APP_MENU` runs. The action button is Send only while there is a draft, and typing is
+   * pointer and keyboard only, so a screenshot of that state needs this.
+   */
+  draft?: string;
 
   /**
    * `LOTSMAN_APP_STOP` — press Stop once the turn is running, at the point `LOTSMAN_APP_THINKING` runs.
@@ -398,5 +406,6 @@ export function readHooks(env: Record<string, string | undefined> = process.env)
     thinking: hookFlag(env, 'THINKING'),
     prompt: hookValue(env, 'PROMPT'),
     menu: hookValue(env, 'MENU'),
+    draft: hookValue(env, 'DRAFT'),
   };
 }
