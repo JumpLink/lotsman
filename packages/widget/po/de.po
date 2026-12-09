@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-08 22:54+0100\n"
+"POT-Creation-Date: 2026-12-09 20:16+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -27,7 +27,7 @@ msgstr ""
 "dokumentierte Weg für Werkzeuge auf dem Agent SDK). lotsman übernimmt nie "
 "eine Claude-Anmeldung."
 
-#: packages/core/src/agent-session.ts:2657
+#: packages/core/src/agent-session.ts:2662
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr "Der Agent bietet {values} nicht an; seine eigene Wahl gilt."
 
@@ -72,8 +72,8 @@ msgid "Options"
 msgstr "Optionen"
 
 #: packages/core/src/composer-menu.ts:130
-#: packages/core/src/composer-menu.ts:238 packages/widget/src/config-row.ts:302
-#: packages/widget/src/config-row.ts:345
+#: packages/core/src/composer-menu.ts:238 packages/widget/src/config-row.ts:325
+#: packages/widget/src/config-row.ts:376
 msgid "Permissions"
 msgstr "Berechtigungen"
 
@@ -93,8 +93,8 @@ msgstr "Der Agent darf sie in diesem Chat nutzen."
 msgid "Effort"
 msgstr "Aufwand"
 
-#: packages/core/src/composer-menu.ts:244 packages/widget/src/config-row.ts:400
-#: packages/widget/src/config-row.ts:412
+#: packages/core/src/composer-menu.ts:244 packages/widget/src/config-row.ts:431
+#: packages/widget/src/config-row.ts:443
 msgid "More options"
 msgstr "Weitere Optionen"
 
@@ -243,12 +243,12 @@ msgstr ""
 msgid "Listening… release to transcribe, Esc cancels."
 msgstr "Ich höre zu … Loslassen zum Umschreiben, Esc bricht ab."
 
-#: packages/core/src/dictation-view.ts:41 packages/core/src/mic-view.ts:57
+#: packages/core/src/dictation-view.ts:41 packages/core/src/mic-view.ts:41
 msgid "Transcribing…"
 msgstr "Wird umgeschrieben …"
 
 #: packages/core/src/dictation-view.ts:49
-#: packages/core/src/hands-free-view.ts:25 packages/core/src/mic-view.ts:88
+#: packages/core/src/hands-free-view.ts:25 packages/core/src/mic-view.ts:65
 msgid "Downloading the speech model…"
 msgstr "Das Sprachmodell wird geladen …"
 
@@ -376,15 +376,15 @@ msgstr ""
 "speichern und damit trainieren. Für vertrauliche Daten wie Steuer- oder "
 "Kundendaten nicht geeignet, nur zum Ausprobieren empfohlen."
 
-#: packages/core/src/hands-free.ts:244
+#: packages/core/src/hands-free.ts:257
 msgid "The voice policy allows only engines on this machine."
 msgstr "Die Sprachrichtlinie erlaubt nur Engines auf diesem Rechner."
 
-#: packages/core/src/hands-free.ts:280
+#: packages/core/src/hands-free.ts:298
 msgid "No speech model."
 msgstr "Kein Sprachmodell."
 
-#: packages/core/src/hands-free.ts:549
+#: packages/core/src/hands-free.ts:613
 msgid "Mmh…"
 msgstr "Mmh…"
 
@@ -404,7 +404,7 @@ msgstr "Tippen, um zu unterbrechen und zu sprechen."
 msgid "Speaking… talk to interrupt."
 msgstr "Spricht … einfach dazwischenreden."
 
-#: packages/core/src/hands-free-view.ts:39 packages/core/src/mic-view.ts:90
+#: packages/core/src/hands-free-view.ts:39 packages/core/src/mic-view.ts:67
 msgid "Speaking…"
 msgstr "Spricht …"
 
@@ -689,39 +689,23 @@ msgstr ""
 msgid "{id} needs \"done\"{orCode}."
 msgstr "{id} braucht „erledigt“{orCode}."
 
-#: packages/core/src/mic-view.ts:39
-msgid "Conversation: listening. Tap to stop."
-msgstr "Gespräch: hört zu. Tippen zum Beenden."
-
-#: packages/core/src/mic-view.ts:44
-msgid "Conversation: speaking. Tap to interrupt."
-msgstr "Gespräch: spricht. Tippen zum Unterbrechen."
-
-#: packages/core/src/mic-view.ts:47
-msgid "Conversation: preparing. Tap to stop."
-msgstr "Gespräch: wird vorbereitet. Tippen zum Beenden."
-
-#: packages/core/src/mic-view.ts:54
+#: packages/core/src/mic-view.ts:38
 msgid "Dictating. Release to transcribe."
 msgstr "Diktat läuft. Loslassen zum Umwandeln."
 
-#: packages/core/src/mic-view.ts:65
-msgid "Keep holding to dictate, let go to start a conversation."
-msgstr "Halten zum Diktieren, loslassen für ein Gespräch."
-
-#: packages/core/src/mic-view.ts:67 packages/widget/src/composer.ts:64
+#: packages/core/src/mic-view.ts:43
 msgid "Speak"
 msgstr "Sprechen"
 
-#: packages/core/src/mic-view.ts:96
+#: packages/core/src/mic-view.ts:73
 msgid "About to stop listening"
 msgstr "Hört gleich auf zuzuhören"
 
-#: packages/core/src/mic-view.ts:101
+#: packages/core/src/mic-view.ts:78
 msgid "Thinking… you can keep talking."
 msgstr "Denkt nach … du kannst weitersprechen."
 
-#: packages/core/src/mic-view.ts:102
+#: packages/core/src/mic-view.ts:79
 msgid "Listening…"
 msgstr "Hört zu …"
 
@@ -740,19 +724,19 @@ msgstr ""
 "lotsman kann nicht erkennen, welches Modell dieser Agent verwenden würde, "
 "daher wurde nichts gesendet."
 
-#: packages/core/src/new-session.ts:368
+#: packages/core/src/new-session.ts:439
 msgid "Model and effort"
 msgstr "Modell und Aufwand"
 
-#: packages/core/src/new-session.ts:369
+#: packages/core/src/new-session.ts:440
 msgid "Offered once this agent has answered for the first time"
 msgstr "Wählbar, sobald dieser Agent zum ersten Mal geantwortet hat"
 
-#: packages/core/src/new-session.ts:373
+#: packages/core/src/new-session.ts:444
 msgid "Folder"
 msgstr "Ordner"
 
-#: packages/core/src/new-session.ts:379
+#: packages/core/src/new-session.ts:450
 msgid "in {folder}"
 msgstr "in {folder}"
 
@@ -1107,33 +1091,29 @@ msgstr "Schließen"
 msgid "Dismiss warning"
 msgstr "Warnung schließen"
 
-#: packages/widget/src/chat.ts:1031
+#: packages/widget/src/chat.ts:1043
 msgid "Proposed by the main session. Nothing runs until you send it."
 msgstr "Von der Hauptsitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1065
+#: packages/widget/src/chat.ts:1077
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1474
+#: packages/widget/src/chat.ts:1486
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1700
+#: packages/widget/src/chat.ts:1712
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:1789
+#: packages/widget/src/chat.ts:1801
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
 "Stimme."
-
-#: packages/widget/src/chat.ts:1847
-msgid "Tap to start a conversation."
-msgstr "Tippen, um ein Gespräch zu beginnen."
 
 #: packages/widget/src/command-menu.ts:33
 msgid "Runs the command"
@@ -1144,7 +1124,7 @@ msgid "Puts the command into the message field"
 msgstr "Setzt den Befehl ins Nachrichtenfeld"
 
 #: packages/widget/src/command-menu.ts:55
-#: packages/widget/src/command-menu.ts:114 packages/widget/src/composer.ts:70
+#: packages/widget/src/command-menu.ts:114 packages/widget/src/composer.ts:99
 msgid "Agent commands"
 msgstr "Agent-Befehle"
 
@@ -1156,43 +1136,72 @@ msgstr "Befehle suchen"
 msgid "No matching command"
 msgstr "Kein passender Befehl"
 
-#: packages/widget/src/composer.ts:65
+#: packages/widget/src/composer.ts:96
 msgid "Send"
 msgstr "Senden"
 
-#: packages/widget/src/composer.ts:66
+#: packages/widget/src/composer.ts:97
 msgid "Stop"
 msgstr "Stopp"
 
-#: packages/widget/src/composer.ts:67
-msgid "Conversation"
-msgstr "Gespräch"
+#: packages/widget/src/composer.ts:98
+msgid "Read answers aloud"
+msgstr "Antworten vorlesen"
 
-#: packages/widget/src/composer.ts:68
-msgid "Read the agent's answers aloud."
-msgstr "Die Antworten des Agenten vorlesen."
-
-#: packages/widget/src/composer.ts:69
+#: packages/widget/src/composer.ts:100
 msgid "Ask the agent…"
 msgstr "Den Agenten fragen…"
 
-#: packages/widget/src/composer.ts:337 packages/widget/src/composer.ts:340
+#: packages/widget/src/composer.ts:101
+msgid "Push to talk: hold to speak."
+msgstr "Push-to-Talk: Gedrückt halten, um zu sprechen."
+
+#: packages/widget/src/composer.ts:102
+msgid "Push to talk: hold to speak. Tap to switch to hands-free."
+msgstr ""
+"Push-to-Talk: Gedrückt halten, um zu sprechen. Tippen, um zu Freihändig zu "
+"wechseln."
+
+#: packages/widget/src/composer.ts:103
+msgid "Hands-free conversation"
+msgstr "Freihändiges Gespräch"
+
+#: packages/widget/src/composer.ts:104
+msgid ""
+"Hands-free: hold to start a conversation. Tap to switch to push to talk."
+msgstr ""
+"Freihändig: Gedrückt halten, um ein Gespräch zu beginnen. Tippen, um zu Push-"
+"to-Talk zu wechseln."
+
+#: packages/widget/src/composer.ts:105
+msgid "Hold the button to speak"
+msgstr "Taste halten, um zu sprechen"
+
+#: packages/widget/src/composer.ts:106
+msgid "Hold the button for a conversation"
+msgstr "Taste halten für ein Gespräch"
+
+#: packages/widget/src/composer.ts:424 packages/widget/src/composer.ts:427
 msgid "Remove this message from the queue"
 msgstr "Diese Nachricht aus der Warteschlange entfernen"
 
-#: packages/widget/src/composer.ts:349
+#: packages/widget/src/composer.ts:436
 msgid "Clear the queue"
 msgstr "Warteschlange leeren"
 
-#: packages/widget/src/composer.ts:507 packages/widget/src/composer.ts:510
+#: packages/widget/src/composer.ts:582 packages/widget/src/composer.ts:585
 msgid "End the conversation"
 msgstr "Gespräch beenden"
 
-#: packages/widget/src/config-row.ts:372
+#: packages/widget/src/config-row.ts:74
+msgid "Chat options"
+msgstr "Chat-Optionen"
+
+#: packages/widget/src/config-row.ts:403
 msgid "Agent mode"
 msgstr "Agent-Modus"
 
-#: packages/widget/src/config-row.ts:472
+#: packages/widget/src/config-row.ts:503
 msgid "Search"
 msgstr "Suchen"
 
@@ -1677,6 +1686,24 @@ msgstr "Verbrauch: {description}"
 #: packages/widget/src/usage-indicator.ts:201
 msgid "Usage"
 msgstr "Verbrauch"
+
+#~ msgid "Conversation"
+#~ msgstr "Gespräch"
+
+#~ msgid "Tap to start a hands-free conversation."
+#~ msgstr "Tippen, um ein freihändiges Gespräch zu beginnen."
+
+#~ msgid "Conversation: listening. Tap to stop."
+#~ msgstr "Gespräch: hört zu. Tippen zum Beenden."
+
+#~ msgid "Conversation: speaking. Tap to interrupt."
+#~ msgstr "Gespräch: spricht. Tippen zum Unterbrechen."
+
+#~ msgid "Conversation: preparing. Tap to stop."
+#~ msgstr "Gespräch: wird vorbereitet. Tippen zum Beenden."
+
+#~ msgid "Keep holding to dictate, let go to start a conversation."
+#~ msgstr "Halten zum Diktieren, loslassen für ein Gespräch."
 
 #~ msgid "{percent} % free until auto-compact"
 #~ msgstr "{percent} % frei bis zur automatischen Verdichtung"
