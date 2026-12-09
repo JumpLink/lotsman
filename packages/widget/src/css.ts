@@ -240,10 +240,33 @@ button.lotsman-tool-row-opens {
 /* A confirmation card (ADR 0011): the tool card's frame, tinted so a question that waits for a yes is
    not mistaken for a finished tool call. Once decided it drops back to the tool card's own quiet. */
 .lotsman-confirm-card {
+  padding: 14px;
+  border-radius: 18px;
   background-color: alpha(@accent_bg_color, 0.12);
 }
+/* A question is the one thing in the column that wants an answer, so its title is a title — the tool
+   rows' quiet 0.9em would make it the least readable line on the card — and its answers are full
+   44 px targets. The radius follows the message bubbles: a card is a whole message tall. */
+.lotsman-confirm-card .lotsman-tool-title {
+  font-size: 1em;
+  font-weight: 600;
+}
+.lotsman-confirm-card button {
+  min-height: 44px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-radius: 12px;
+}
+.lotsman-card-quiet-action {
+  font-weight: normal;
+}
 .lotsman-confirm-card.lotsman-confirm-closed {
+  padding: 8px 12px;
   background-color: alpha(@window_fg_color, 0.05);
+}
+.lotsman-confirm-card.lotsman-confirm-closed .lotsman-tool-title {
+  font-size: 0.9em;
+  font-weight: normal;
 }
 .lotsman-confirm-detail {
   font-size: 0.9em;
@@ -313,6 +336,7 @@ export const CSS = {
   toolTitle: 'lotsman-tool-title',
   toolStatus: 'lotsman-tool-status',
   confirmCard: 'lotsman-confirm-card',
+  cardQuietAction: 'lotsman-card-quiet-action',
   confirmClosed: 'lotsman-confirm-closed',
   confirmDetail: 'lotsman-confirm-detail',
   calm: 'lotsman-calm',
