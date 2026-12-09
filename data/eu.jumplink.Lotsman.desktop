@@ -9,3 +9,5 @@ Categories=Development;GTK;
 Keywords=ACP;agent;coding assistant;AI;session;Adwaita;GNOME;
 StartupNotify=true
 StartupWMClass=eu.jumplink.Lotsman
+# VibeOS shrinks the window above its on-screen keyboard instead of sliding it under it (#139)
+X-Vibeos-Keyboard=fit

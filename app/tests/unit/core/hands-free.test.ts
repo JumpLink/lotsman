@@ -6,19 +6,26 @@
 
 import { describe, expect, it } from '@gjsify/unit';
 import {
+  ECHO_TAIL_MS,
   ENDING_WARNING_SECONDS,
   handsFree,
   handsFreeView,
   isTap,
   listenSwitch,
   TAP_MAX_MS,
+  BARGE_IN_SPEECH_MS,
+  bargeInDetector,
   type ConversationEngine,
+  type EchoCancel,
   type RecognitionAvailability,
   type StreamingRecognizer,
 } from '@lotsman/core';
 
-/** One scripted step per chunk of 0.1 s: what the recogniser reports for it. */
-type Step = { text: string; endpoint?: boolean; endpointSource?: 'vad' | 'model' };
+/**
+ * One scripted step per chunk of 0.1 s: what the recogniser reports for it, and the chunk's level
+ * (RMS; default silence) for the barge-in rule.
+ */
+type Step = { text: string; endpoint?: boolean; endpointSource?: 'vad' | 'model'; level?: number };
 
 /** An utterance that is said and then left alone for the end-of-turn silence (1.2 s), then the endpoint. */
 const ended = (text: string): Step[] => [
@@ -29,8 +36,13 @@ const ended = (text: string): Step[] => [
 function fakeEngine(
   scripts: Step[][],
   availability: RecognitionAvailability = { kind: 'ready', local: true },
+  echo?: { readonly opens: boolean | Promise<boolean> },
 ) {
   const log = {
+    /** Scripted chunks read from a source so far: the test's audio clock. */
+    reads: 0,
+    echoOpens: 0,
+    echoCloses: 0,
     opens: 0,
     closes: 0,
     openNow: 0,
@@ -38,6 +50,8 @@ function fakeEngine(
     installs: 0,
     endOfTurn: [] as number[],
     recognizerClosed: 0,
+    /** Chunks handed to a recogniser: what was actually listened to. */
+    accepts: 0,
   };
   let listening = 0;
   const engine: ConversationEngine = {
@@ -63,8 +77,9 @@ function fakeEngine(
             // (an endless microtask loop would starve the main loop and the test timeout with it).
             return stopped || ++padding > 3000 ? null : chunk;
           }
-          index++;
-          return chunk;
+          const level = script[index++]?.level ?? 0;
+          log.reads++;
+          return level === 0 ? chunk : new Float32Array(1600).fill(level);
         },
         stop() {
           if (!stopped) {
@@ -81,6 +96,7 @@ function fakeEngine(
       let index = 0;
       return {
         accept: () => {
+          log.accepts++;
           const step = script[index++] ?? { text: '' };
           return {
             text: step.text,
@@ -96,6 +112,23 @@ function fakeEngine(
       };
     },
   };
+  if (echo) {
+    let running = false;
+    (engine as { echoCancel?: EchoCancel }).echoCancel = {
+      async open() {
+        log.echoOpens++;
+        running = await echo.opens;
+        return running;
+      },
+      get running() {
+        return running;
+      },
+      close() {
+        running = false;
+        log.echoCloses++;
+      },
+    };
+  }
   return { engine, log };
 }
 
@@ -274,6 +307,113 @@ export default async function run(): Promise<void> {
       await tick(100);
       expect(hf.state.kind).toBe('listening');
       expect(sent.join('|')).toBe('dazwischen');
+      hf.stop('tap');
+    });
+
+    await it('its own voice, heard without speechStarted, is dropped and never sent', async () => {
+      // The 6T echo: the answer plays while the microphone is open, and the recogniser hears it.
+      const { engine, log } = fakeEngine([
+        [{ text: 'lotsman' }, { text: 'lotsman sagt' }, { text: 'lotsman sagt etwas' }, ...ended('x')],
+        [...ended('ich')],
+      ]);
+      let voice = false;
+      let release: () => void = () => {};
+      const sent: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: (t) => sent.push(t),
+        speaking: () => voice,
+        whenQuiet: () => new Promise<void>((resolve) => (release = resolve)),
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      await tick(10);
+      voice = true;
+      await tick(40);
+      expect(hf.state.kind).toBe('speaking');
+      expect(hf.microphoneOpen).toBe(false);
+      expect(log.openNow).toBe(0);
+      voice = false;
+      release();
+      await tick(200);
+      expect(hf.state.kind).toBe('listening');
+      expect(sent.join('|')).toBe('ich');
+      hf.stop('tap');
+    });
+
+    await it('a voice during the reload of the recogniser keeps the microphone shut', async () => {
+      const { engine, log } = fakeEngine([[], [], [...ended('danach')]]);
+      let load: () => void = () => {};
+      const open = engine.openRecognizer.bind(engine);
+      let loads = 0;
+      engine.openRecognizer = async (options) => {
+        // The second load (the reopen after the first voice) is slow, like the 6T's ten seconds.
+        if (++loads === 2) await new Promise<void>((resolve) => (load = resolve));
+        return open(options);
+      };
+      const quiet: (() => void)[] = [];
+      const sent: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: (t) => sent.push(t),
+        whenQuiet: () => new Promise<void>((resolve) => quiet.push(resolve)),
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      await tick(20);
+      hf.speechStarted();
+      quiet.shift()!();
+      await tick(20);
+      // Reopening: the source is registered, the recogniser still loads, and the answer starts.
+      hf.speechStarted();
+      expect(hf.state.kind).toBe('speaking');
+      expect(hf.microphoneOpen).toBe(false);
+      load();
+      await tick(40);
+      expect(hf.microphoneOpen).toBe(false);
+      expect(log.openNow).toBe(0);
+      quiet.shift()!();
+      await tick(200);
+      expect(hf.state.kind).toBe('listening');
+      expect(sent.join('|')).toBe('danach');
+      hf.stop('tap');
+    });
+
+    await it('drops exactly the echo tail, in audio time', async () => {
+      const { engine, log } = fakeEngine([[], []]);
+      let chunksAfter = 0;
+      const source = engine.openSource.bind(engine);
+      let opened = 0;
+      engine.openSource = () => {
+        const s = source();
+        if (++opened < 2) return s;
+        return {
+          ...s,
+          read: async () => {
+            const chunk = await s.read();
+            if (chunk && chunksAfter < 10) chunksAfter++;
+            if (chunksAfter >= 10) s.stop();
+            return chunk;
+          },
+        };
+      };
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: () => {},
+        whenQuiet: () => Promise.resolve(),
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      await tick(20);
+      hf.speechStarted();
+      const before = log.accepts;
+      await tick(200);
+      // Ten chunks of 0.1 s read after the voice: the first three (300 ms) are its echo.
+      expect(chunksAfter).toBe(10);
+      expect(log.accepts - before).toBe(10 - ECHO_TAIL_MS / 100);
       hf.stop('tap');
     });
 
@@ -506,6 +646,193 @@ export default async function run(): Promise<void> {
       expect(log.openNow).toBe(0);
     });
 
+    await it('barge-in: talking over the echo-cancelled voice stops it and becomes the turn', async () => {
+      // One listening throughout: chunks 3.. are Lotsman's voice, and from chunk 4 the person talks.
+      const talk = { text: 'stopp', level: 0.1 };
+      const { engine, log } = fakeEngine(
+        [[{ text: '' }, { text: '' }, { text: '' }, talk, talk, talk, ...ended('stopp bitte')]],
+        undefined,
+        { opens: true },
+      );
+      let voice = true;
+      let interrupts = 0;
+      const states: string[] = [];
+      const sent: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: (t) => sent.push(t),
+        speaking: () => voice && log.reads >= 3,
+        interruptVoice: () => {
+          interrupts++;
+          voice = false;
+        },
+        onState: (state) => states.push(state.kind),
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      await tick(300);
+      expect(hf.fullDuplex).toBe(true);
+      expect(interrupts).toBe(1);
+      expect(sent.join('|')).toBe('stopp bitte');
+      expect(states.includes('speaking')).toBe(true);
+      expect(hf.state.kind).toBe('listening');
+      // The microphone never closed for the voice.
+      expect(log.opens).toBe(1);
+      expect(hf.microphoneOpen).toBe(true);
+      hf.stop('tap');
+      expect(log.echoCloses).toBe(1);
+      expect(log.openNow).toBe(0);
+    });
+
+    await it('barge-in: a voice nobody talked over keeps the microphone open and drops its residue', async () => {
+      // The canceller leaves a quiet residue the recogniser turns into words; it must not be sent.
+      const residue = { text: 'lotsman sagt', level: 0.001 };
+      const { engine, log } = fakeEngine(
+        [[{ text: '' }, ...Array.from({ length: 6 }, () => residue), ...ended('ich')]],
+        undefined,
+        { opens: true },
+      );
+      let interrupts = 0;
+      let duringVoice: { kind: string; mic: boolean; listening: boolean } | null = null;
+      const sent: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: (t) => sent.push(t),
+        speaking: () => {
+          const on = log.reads >= 2 && log.reads <= 7;
+          if (on && log.reads === 5) {
+            const state = hf.state;
+            duringVoice = {
+              kind: state.kind,
+              mic: hf.microphoneOpen,
+              listening: state.kind === 'speaking' && state.listening === true,
+            };
+          }
+          return on;
+        },
+        interruptVoice: () => void interrupts++,
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      await tick(300);
+      expect(JSON.stringify(duringVoice)).toBe(
+        JSON.stringify({ kind: 'speaking', mic: true, listening: true }),
+      );
+      expect(interrupts).toBe(0);
+      expect(sent.join('|')).toBe('ich');
+      expect(log.opens).toBe(1);
+      hf.stop('tap');
+    });
+
+    await it('barge-in: without echo cancellation the microphone shuts while speaking', async () => {
+      const { engine, log } = fakeEngine([[{ text: '' }, { text: 'x', level: 0.2 }]], undefined, {
+        opens: false,
+      });
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: () => {},
+        speaking: () => true,
+        whenQuiet: () => new Promise<void>(() => {}),
+        interruptVoice: () => {},
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      await tick(60);
+      expect(log.echoOpens).toBe(1);
+      expect(hf.fullDuplex).toBe(false);
+      expect(hf.state.kind).toBe('speaking');
+      expect(hf.microphoneOpen).toBe(false);
+      hf.stop('tap');
+      // Nothing was opened, so nothing is closed.
+      expect(log.echoCloses).toBe(0);
+    });
+
+    await it('barge-in: a host that cannot silence the voice stays half duplex', async () => {
+      const { engine } = fakeEngine([[{ text: '' }]], undefined, { opens: true });
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: () => {},
+        speaking: () => false,
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      await tick(40);
+      expect(hf.fullDuplex).toBe(false);
+      hf.speechStarted();
+      expect(hf.microphoneOpen).toBe(false);
+      hf.stop('tap');
+    });
+
+    await it('barge-in: a stop while the canceller loads closes it once it is up', async () => {
+      let up: (ok: boolean) => void = () => {};
+      const opens = new Promise<boolean>((resolve) => (up = resolve));
+      const { engine, log } = fakeEngine([[]], undefined, { opens });
+      const hf = handsFree({ engine, voice: null, onSend: () => {}, speaking: () => false });
+      void hf.start();
+      await tick(10);
+      hf.stop('tap');
+      up(true);
+      await tick(20);
+      expect(log.echoCloses).toBe(1);
+      expect(log.opens).toBe(0);
+      expect(hf.microphoneOpen).toBe(false);
+    });
+
+    await it('barge-in: a tap while the cancelled microphone hears the voice drops what it heard', async () => {
+      const residue = { text: 'antwort', level: 0.001 };
+      const { engine, log } = fakeEngine(
+        [[{ text: '' }, residue, residue, residue, ...ended('frage')]],
+        undefined,
+        { opens: true },
+      );
+      let voice = true;
+      const sent: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: (t) => sent.push(t),
+        speaking: () => voice && log.reads >= 2,
+        interruptVoice: () => {},
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      // Run until the voice is being heard, then tap: the host silences it and calls interruptSpeech.
+      for (let i = 0; i < 50 && log.reads < 3; i++) await tick(1);
+      expect(hf.state.kind).toBe('speaking');
+      voice = false;
+      hf.interruptSpeech();
+      expect(hf.state.kind).toBe('listening');
+      await tick(300);
+      expect(sent.join('|')).toBe('frage');
+      expect(log.opens).toBe(1);
+      hf.stop('tap');
+    });
+
+    await it('the barge-in rule needs level, length and words together', async () => {
+      const chunk = (level: number, text = 'ja') => ({ level, ms: 100, text });
+      const rule = bargeInDetector();
+      const loudChunks = BARGE_IN_SPEECH_MS / 100;
+      // Loud enough and long enough, but no words: a noise, not a turn.
+      for (let i = 0; i < loudChunks + 2; i++) expect(rule.hear(chunk(0.2, ''))).toBe(false);
+      expect(rule.hear(chunk(0.2))).toBe(true);
+      // Words in a quiet residue never count.
+      rule.reset();
+      for (let i = 0; i < 20; i++) expect(rule.hear(chunk(0.001))).toBe(false);
+      // A short burst, then a long gap: the count starts over.
+      rule.reset();
+      for (let i = 0; i < loudChunks - 1; i++) expect(rule.hear(chunk(0.2))).toBe(false);
+      for (let i = 0; i < 3; i++) expect(rule.hear(chunk(0.001))).toBe(false);
+      expect(rule.hear(chunk(0.2))).toBe(false);
+      // Thresholds are the host's to tune.
+      const tuned = bargeInDetector({ level: 0.5, speechMs: 100 });
+      expect(tuned.hear(chunk(0.4))).toBe(false);
+      expect(tuned.hear(chunk(0.6))).toBe(true);
+    });
+
     await it('tells a tap from a hold', async () => {
       expect(isTap(TAP_MAX_MS - 1)).toBe(true);
       expect(isTap(TAP_MAX_MS)).toBe(false);
@@ -516,6 +843,7 @@ export default async function run(): Promise<void> {
       expect(handsFreeView({ kind: 'listening', partial: 'hallo' })?.status).toBe('hallo');
       expect(handsFreeView({ kind: 'speaking' })?.listening).toBe(false);
       expect(handsFreeView({ kind: 'speaking' })?.active).toBe(true);
+      expect(handsFreeView({ kind: 'speaking', listening: true })?.listening).toBe(true);
       expect(handsFreeView({ kind: 'idle' })).toBe(null);
       expect(handsFreeView({ kind: 'ended', reason: 'tap' })).toBe(null);
       expect(handsFreeView({ kind: 'ended', reason: 'silence' })?.active).toBe(false);

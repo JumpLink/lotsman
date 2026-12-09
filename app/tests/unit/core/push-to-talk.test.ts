@@ -7,6 +7,7 @@
 import { describe, expect, it } from '@gjsify/unit';
 
 import {
+  ECHO_TAIL_MS,
   dictationInsertion,
   dictationOffered,
   dictationView,
@@ -69,6 +70,54 @@ export default async function run(): Promise<void> {
       ptt.press();
       await ptt.release();
       same(seen, ['recording', 'transcribing', 'done']);
+      same(log.inserted, ['hallo welt']);
+    });
+
+    await it('a press silences Lotsman first and cuts the echo from the recording', async () => {
+      for (const audible of [true, false]) {
+        const events: string[] = [];
+        const heard: number[] = [];
+        const recorder: Recorder = {
+          start: async () => void events.push('start'),
+          stop: async () => audio(1),
+          cancel: () => {},
+        };
+        const transcriber: Transcriber = {
+          availability: async () => ({ kind: 'ready', local: true }),
+          transcribe: async (input) => (
+            heard.push(typeof input === 'string' ? -1 : input.samples.length),
+            { text: 'hallo', language: 'de-DE', engine: 'fake' }
+          ),
+        };
+        const ptt = pushToTalk({
+          recorder,
+          transcriber,
+          voice: null,
+          silenceSpeech: () => (events.push('silence'), audible),
+          onText: () => {},
+        });
+        await ptt.refresh();
+        ptt.press();
+        await ptt.release();
+        same(events, ['silence', 'start']);
+        same(heard, [audible ? 16000 - (16000 * ECHO_TAIL_MS) / 1000 : 16000]);
+      }
+    });
+
+    await it('a throwing silenceSpeech still records', async () => {
+      const { log, recorder, transcriber } = fakes();
+      const ptt = pushToTalk({
+        recorder,
+        transcriber,
+        voice: null,
+        silenceSpeech: () => {
+          throw new Error('voice gone');
+        },
+        onText: (t) => log.inserted.push(t),
+      });
+      await ptt.refresh();
+      ptt.press();
+      await ptt.release();
       same(log.inserted, ['hallo welt']);
     });
 

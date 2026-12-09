@@ -5,11 +5,13 @@ packages/core/src/agents/detect.ts
 packages/core/src/agents/dev-agent.ts
 packages/core/src/agent-session.ts
 packages/core/src/agents/flatpak-module.ts
+packages/core/src/agents/host-agents.ts
 packages/core/src/agents/install.ts
 packages/core/src/agents/isolation.ts
 packages/core/src/agents/launcher.ts
 packages/core/src/agents/new-chat.ts
 packages/core/src/agents/opencode.ts
+packages/core/src/agents/pi.ts
 packages/core/src/agents/probe.ts
 packages/core/src/agents/resolve.ts
 packages/core/src/agents/sandbox.ts
@@ -17,6 +19,7 @@ packages/core/src/agents/server.ts
 packages/core/src/agents/stdio.ts
 packages/core/src/agent-tasks.ts
 packages/core/src/auth.ts
+packages/core/src/barge-in.ts
 packages/core/src/composer-menu.ts
 packages/core/src/composer-state.ts
 packages/core/src/config-cache.ts
@@ -112,6 +115,7 @@ packages/core/src/tool-server.ts
 packages/core/src/transcribe.ts
 packages/core/src/transcript-items.ts
 packages/core/src/transcript.ts
+packages/core/src/transcript-window.ts
 packages/core/src/turn.ts
 packages/core/src/usage-state.ts
 packages/core/src/usage.ts
@@ -131,7 +135,9 @@ packages/widget/src/css.ts
 packages/widget/src/failure-dialog.ts
 packages/widget/src/i18n.ts
 packages/widget/src/index.ts
+packages/widget/src/keyboard-inset.ts
 packages/widget/src/login-dialog.ts
+packages/widget/src/message-bar.ts
 packages/widget/src/new-chat-card.ts
 packages/widget/src/onboarding-page.ts
 packages/widget/src/permission-body.blp

@@ -13,6 +13,7 @@
 
 import type {
   ConversationEngine,
+  EchoCancel,
   PcmAudio,
   PcmSource,
   Recorder,
@@ -23,6 +24,7 @@ import type {
 
 import { _, fmt } from '../../i18n.ts';
 import { syntheticAudio, unavailableDictation, type AppDictation } from './dictation-hook.ts';
+import { pipewireEchoCancel } from './echo-cancel.ts';
 
 /** What the engine needs from the offline model: 16 kHz mono, the id the gjsify manifest names. */
 export const DICTATION_SAMPLE_RATE = 16_000;
@@ -58,7 +60,14 @@ export interface MicrophoneSession {
 }
 
 export interface MicrophoneApi {
-  open(): MicrophoneSession;
+  /** `deviceId`: a PipeWire node name (the echo-cancelled source); absent, the default input. */
+  open(deviceId?: string): MicrophoneSession;
+}
+
+/** Echo cancellation as the conversation engine needs it: the port, and the node to capture from. */
+export interface EchoCancelSource extends EchoCancel {
+  /** The cancelled source while open, else `null` (the default input). */
+  readonly target: string | null;
 }
 
 /** The streaming German model (ADR 0010 stage 3), ended by a voice-activity detector at Lotsman's silence. */
@@ -139,7 +148,12 @@ export async function loadGjsify(): Promise<GjsifyApis> {
         }),
     },
     microphone: {
-      open: () => capture.openPcmSource({ sampleRate: DICTATION_SAMPLE_RATE, format: 'F32LE' }),
+      open: (deviceId) =>
+        capture.openPcmSource({
+          sampleRate: DICTATION_SAMPLE_RATE,
+          format: 'F32LE',
+          ...(deviceId ? { deviceId } : {}),
+        }),
     },
   };
 }
@@ -255,12 +269,12 @@ export function gjsifyRecorder(api: MicrophoneApi): Recorder {
 }
 
 /** A capture as `Float32Array` chunks. A chunk of any byte alignment is joined to whole samples. */
-export function gjsifyPcmSource(api: MicrophoneApi): PcmSource {
+export function gjsifyPcmSource(api: MicrophoneApi, deviceId?: string): PcmSource {
   let session: MicrophoneSession | null = null;
   let carry = new Uint8Array(0);
   return {
     start() {
-      const source = api.open();
+      const source = api.open(deviceId);
       if (source.synthetic) {
         source.stop();
         throw new Error(_('No microphone could be opened.'));
@@ -288,9 +302,17 @@ export function gjsifyPcmSource(api: MicrophoneApi): PcmSource {
   };
 }
 
-/** `ConversationEngine` over the streaming model and the microphone. The source opens only per listening. */
-export function gjsifyConversation(streaming: StreamingApi, microphone: MicrophoneApi): ConversationEngine {
+/**
+ * `ConversationEngine` over the streaming model and the microphone. The source opens only per listening,
+ * on the echo-cancelled node while `echoCancel` runs.
+ */
+export function gjsifyConversation(
+  streaming: StreamingApi,
+  microphone: MicrophoneApi,
+  echoCancel?: EchoCancelSource | null,
+): ConversationEngine {
   return {
+    ...(echoCancel ? { echoCancel } : {}),
     sampleRate: DICTATION_SAMPLE_RATE,
     engine: streaming.model().id,
     async availability(): Promise<RecognitionAvailability> {
@@ -320,19 +342,22 @@ export function gjsifyConversation(streaming: StreamingApi, microphone: Micropho
     async install(signal?: AbortSignal): Promise<void> {
       if (!(await streaming.install(signal))) throw new Error(_('The speech model could not be installed.'));
     },
-    openSource: () => gjsifyPcmSource(microphone),
+    openSource: () => gjsifyPcmSource(microphone, echoCancel?.target ?? undefined),
     openRecognizer: (options) => streaming.open(options),
   };
 }
 
 /** The real engine, or the clean "unavailable" when the packages or their native parts do not load. */
-export async function realDictation(load: () => Promise<GjsifyApis> = loadGjsify): Promise<AppDictation> {
+export async function realDictation(
+  load: () => Promise<GjsifyApis> = loadGjsify,
+  echoCancel: () => EchoCancelSource | null = pipewireEchoCancel,
+): Promise<AppDictation> {
   try {
     const { recognition, microphone, streaming } = await load();
     return {
       transcriber: gjsifyTranscriber(recognition),
       recorder: gjsifyRecorder(microphone),
-      ...(streaming ? { conversation: gjsifyConversation(streaming, microphone) } : {}),
+      ...(streaming ? { conversation: gjsifyConversation(streaming, microphone, echoCancel()) } : {}),
     };
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);

@@ -38,7 +38,17 @@ and also records changes that are not a release of their own.
 - The composer buttons no longer repeat a word: the effort is left out while it is the agent's
   default, and the agent's own mode is left out when it has the same name as the permission mode
   ("Auto Auto").
-- Bumped gjsify to 0.64.65.
+- The chat no longer draws the `usage: …` and `title: …` lines as notes. The usage indicator above
+  the composer and the chat header already show them; the session record and `lotsman sessions` keep
+  both lines.
+- Bumped gjsify to 0.64.67.
+
+### Fixed
+
+- A finished tool call no longer goes back to "Pending" or "Running". Claude Code can send a progress
+  update for a background command after its result, and the row took that newer status. A call's
+  status now only moves forward (pending, running, done or failed); a failure can still replace a
+  "done".
 
 ## 0.7.0 — 2026-11-21
 

@@ -10,12 +10,18 @@
 import type Gdk from '@girs/gdk-4.0';
 import Gio from '@girs/gio-2.0';
 import GLib from '@girs/glib-2.0';
+import type Gsk from '@girs/gsk-4.0';
 import Gtk from '@girs/gtk-4.0';
 
 import type { ConfirmationAction, ConfirmedRun } from '@lotsman/core';
 
 import { buildProfile } from '../../core/build-profile.ts';
-import { controlInbox, type ControlInbox } from '../../core/control-inbox.ts';
+import {
+  controlInbox,
+  type ControlInbox,
+  type ControlRequest,
+  type ControlResponse,
+} from '../../core/control-inbox.ts';
 import type { ListenPaths } from '../../core/paths.ts';
 import {
   handleControl,
@@ -56,6 +62,8 @@ export interface SelfControlSurface {
   confirm<T>(action: ConfirmationAction, run: () => T): Promise<ConfirmedRun<T>>;
   /** Close the window the way the close button does (the agent is shut down first). */
   close(): void;
+  /** The session tools' desk (ADR 0021); absent, a session request is refused. */
+  readonly sessions?: (request: ControlRequest) => Promise<ControlResponse>;
 }
 
 export function selfControlHost(listen: ListenPaths): SelfControlHost {
@@ -78,26 +86,90 @@ export function selfControlHost(listen: ListenPaths): SelfControlHost {
   };
 }
 
-/** The window as a PNG, base64. Rendered in this process, so it works headless; throws when nothing can be drawn. */
-export function windowPngBase64(widget: Gtk.Widget): string {
-  const width = widget.get_width();
-  const height = widget.get_height();
-  if (width <= 0 || height <= 0) throw new Error('The Lotsman window has no size yet: it is not shown.');
+/** How long a screenshot waits for the window's next frame when its last picture was thrown away. */
+const REPAINT_WAIT_MS = 3000;
+
+/**
+ * The window as a PNG, base64. Rendered in this process, so it works headless; rejects when nothing can
+ * be drawn.
+ *
+ * **Why it may wait for a frame.** A `Gtk.WidgetPaintable` does not draw the widget: it hands back the
+ * render node GTK cached at the last frame. Every `queue_draw` (a streamed reply, a tool card, a label
+ * that changed) drops that cache, and only the next frame's paint builds a new one. A request served in
+ * that gap found the window mapped, sized and on screen, and still got no node. The gap lasts until the
+ * compositor sends the next frame callback, which on a phone redrawing a busy or oversized window is
+ * long enough to be hit again and again. So on a miss this waits for the frame clock's `after-paint`,
+ * where the node was just rebuilt, and takes the picture there.
+ */
+export async function windowPngBase64(widget: Gtk.Widget, repaintWaitMs = REPAINT_WAIT_MS): Promise<string> {
+  assertDrawable(widget);
+  const node = cachedNode(widget) ?? (await nodeAfterNextPaint(widget, repaintWaitMs));
+  if (!node)
+    throw new Error(
+      `The Lotsman window has drawn nothing yet: it did not repaint within ${repaintWaitMs / 1000} s; try again.`,
+    );
+  const renderer = widget.get_native()?.get_renderer();
+  if (!renderer) throw new Error('The Lotsman window cannot be drawn: no renderer.');
+  const texture: Gdk.Texture = renderer.render_texture(node, null);
+  return GLib.base64_encode(texture.save_to_png_bytes().toArray());
+}
+
+/** The honest refusals, a window with no size and one that is not on screen; checked again after a wait. */
+function assertDrawable(widget: Gtk.Widget): void {
+  if (widget.get_width() <= 0 || widget.get_height() <= 0)
+    throw new Error('The Lotsman window has no size yet: it is not shown.');
   // An unmapped window draws nothing: on a phone that is any moment another app is in front or the
   // screen is off or locked. Said as such, so the agent does not take it for a bug.
   if (!widget.get_mapped())
     throw new Error(
       'The Lotsman window is not on screen right now (another app is in front, or the screen is off or locked); try again when it is shown.',
     );
-  const paintable = new Gtk.WidgetPaintable({ widget });
+}
+
+/** The node GTK cached at the last frame, or `null` when a `queue_draw` since then dropped it. */
+function cachedNode(widget: Gtk.Widget): Gsk.RenderNode | null {
   const snapshot = new Gtk.Snapshot();
-  paintable.snapshot(snapshot, width, height);
-  const node = snapshot.to_node();
-  if (!node) throw new Error('The Lotsman window has drawn nothing yet.');
-  const renderer = widget.get_native()?.get_renderer();
-  if (!renderer) throw new Error('The Lotsman window cannot be drawn: no renderer.');
-  const texture: Gdk.Texture = renderer.render_texture(node, null);
-  return GLib.base64_encode(texture.save_to_png_bytes().toArray());
+  new Gtk.WidgetPaintable({ widget }).snapshot(snapshot, widget.get_width(), widget.get_height());
+  return snapshot.to_node();
+}
+
+/**
+ * Ask for a frame and read the node right after it painted; `null` when no frame brought one within the
+ * bound (the compositor sends no frame callbacks, or something drops the node again before each paint ends).
+ */
+function nodeAfterNextPaint(widget: Gtk.Widget, timeoutMs: number): Promise<Gsk.RenderNode | null> {
+  const clock = widget.get_frame_clock();
+  if (!clock) return Promise.resolve(null);
+  return new Promise((resolve, reject) => {
+    let timer = 0;
+    const handler = clock.connect('after-paint', () => {
+      let node: Gsk.RenderNode | null;
+      try {
+        assertDrawable(widget);
+        node = cachedNode(widget);
+      } catch (error) {
+        settle();
+        reject(error);
+        return;
+      }
+      if (node) {
+        settle();
+        resolve(node);
+      }
+    });
+    const settle = (): void => {
+      clock.disconnect(handler);
+      if (timer) GLib.source_remove(timer);
+      timer = 0;
+    };
+    timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, timeoutMs, () => {
+      timer = 0;
+      settle();
+      resolve(null);
+      return GLib.SOURCE_REMOVE;
+    });
+    widget.queue_draw();
+  });
 }
 
 function spawnDetached(argv: string[]): void {
@@ -113,6 +185,7 @@ export function serveSelfControl(host: SelfControlHost, surface: SelfControlSurf
     confirm: <T>(action: ConfirmationAction, run: () => T) => surface.confirm(action, run),
     respond: (id: string, response: Parameters<ControlInbox['respond']>[1]) =>
       host.inbox.respond(id, response),
+    ...(surface.sessions ? { sessions: surface.sessions } : {}),
     restart: () =>
       performRestart({
         stateDir: host.stateDir,

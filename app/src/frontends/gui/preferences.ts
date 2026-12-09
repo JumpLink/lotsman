@@ -50,7 +50,10 @@ import {
   parseServerSpecs,
   withServerEnv,
   type DesktopMode,
+  type MainSessionSettings,
 } from '../../core/settings.ts';
+import { formatRoots, parseRootsText } from '../../core/main-session.ts';
+import { DEFAULT_MAX_CHILDREN } from '../../core/session-desk.ts';
 import { choiceFromKey, type ChoicesView } from '../../core/settings-view.ts';
 
 /** What the host detection found; the part of a `ResolveContext` the rows are built from. */
@@ -92,6 +95,10 @@ export interface PreferencesActions {
     store(provider: SpeechProviderId, key: string): Promise<void>;
     clear(provider: SpeechProviderId): Promise<void>;
   };
+  /** The main session's folder, roots and child limit (ADR 0021). Absent: no Main session group. */
+  readonly loadMainSession?: () => MainSessionSettings;
+  /** Persist it; throws like `save`. An empty entry removes it. */
+  readonly saveMainSession?: (entry: MainSessionSettings) => { readonly backup: string | null };
 }
 
 /** What the dialog asks of the chat on screen: the window it last heard of, and a restart. */
@@ -176,6 +183,11 @@ const contextLimitLine = () =>
     'Where Claude Code compacts the conversation on its own. The chat on screen restarts its agent between turns to use it; other chats use it when their agent starts next.',
   );
 
+const mainSessionLine = () =>
+  _(
+    'The session you talk to and that hands work to others. It may start sessions only in these folders, and only this many at once. A change applies to its next request.',
+  );
+
 const requestsLine = () =>
   _(
     'A message that answers no question starts an agent run, and the answer comes back in the chat. A change applies the next time lotsman listen starts.',
@@ -248,6 +260,8 @@ export class PreferencesDialog {
     page.add(this.#requestsGroup());
     const speech = this.#speechGroup();
     if (speech) page.add(speech);
+    const main = this.#mainSessionGroup();
+    if (main) page.add(main);
     dialog.add(page);
     for (const extra of this.#extraPages()) dialog.add(extra);
     this.#dialog = dialog;
@@ -610,6 +624,73 @@ export class PreferencesDialog {
     });
     group.add(person);
     this.#requests = group;
+    return group;
+  }
+
+  /**
+   * The main session (ADR 0021): its own folder, the roots it may start children in, and how many at
+   * once. Read on every request, so a change here applies without a restart.
+   */
+  #mainSessionGroup(): Adw.PreferencesGroup | null {
+    const load = this.#actions.loadMainSession;
+    const store = this.#actions.saveMainSession;
+    if (!load || !store) return null;
+    const group = new Adw.PreferencesGroup({ title: _('Main session'), description: mainSessionLine() });
+    const current = (): MainSessionSettings => {
+      try {
+        return load();
+      } catch {
+        return {};
+      }
+    };
+    const save = (change: (entry: MainSessionSettings) => MainSessionSettings): void => {
+      if (this.#readOnly) return;
+      try {
+        const { backup } = store(change(current()));
+        if (backup !== null) this.#backup = backup;
+        this.#error = null;
+      } catch (error) {
+        this.#error = fmt(_('Could not save your choice: {reason}'), {
+          reason: error instanceof Error ? error.message : String(error),
+        });
+      }
+      GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+        if (this.#dialog) this.#render();
+        return GLib.SOURCE_REMOVE;
+      });
+    };
+    const entry = current();
+    const folder = new Adw.EntryRow({ title: _('Folder'), text: entry.cwd ?? '', showApplyButton: true });
+    folder.connect('apply', () => {
+      const value = folder.get_text().trim();
+      if (value !== '' && !value.startsWith('/'))
+        return this.#showError(_('The folder must be an absolute path.'));
+      save(({ cwd: _old, ...rest }) => (value === '' ? rest : { ...rest, cwd: value }));
+    });
+    group.add(folder);
+    const roots = new Adw.EntryRow({
+      title: _('Folders it may start sessions in (separated by :)'),
+      text: formatRoots(entry.roots ?? []),
+      showApplyButton: true,
+    });
+    roots.connect('apply', () => {
+      const parsed = parseRootsText(roots.get_text());
+      if ('problem' in parsed)
+        return this.#showError(fmt(_('Not an absolute path: {path}'), { path: parsed.problem }));
+      save(({ roots: _old, ...rest }) => (parsed.length === 0 ? rest : { ...rest, roots: parsed }));
+    });
+    group.add(roots);
+    const children = Adw.SpinRow.new_with_range(0, 16, 1);
+    children.set_title(_('Sessions it may run at once'));
+    children.set_value(entry.maxChildren ?? DEFAULT_MAX_CHILDREN);
+    children.connect('notify::value', () => {
+      if (this.#rendering) return;
+      const value = Math.round(children.get_value());
+      save(({ maxChildren: _old, ...rest }) =>
+        value === DEFAULT_MAX_CHILDREN ? rest : { ...rest, maxChildren: value },
+      );
+    });
+    group.add(children);
     return group;
   }
 

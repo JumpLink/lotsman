@@ -101,7 +101,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       return fail(
         fmt(
           _(
-            'custom providers work only with opencode; {title} takes its models from your Claude sign-in or ANTHROPIC_API_KEY',
+            'custom providers work only with opencode; {title} signs in and picks its models through its own tools',
           ),
           { title: agent.title },
         ),

@@ -32,6 +32,7 @@ export default async () => {
       if (view.kind !== 'no-agent') return;
       expect(view.title).toBe('No agent found');
       expect(view.body.includes('Flatpak')).toBe(true);
+      expect(view.body.includes('pi-acp')).toBe(true);
       expect(view.commands[0]).toBe(INSTALL_COMMAND);
       expect(view.docsUrl).toBe(DOCS_URL);
       expect(view.sendReason.length > 0).toBe(true);
@@ -41,6 +42,7 @@ export default async () => {
       expect(NO_AGENT_MESSAGE.includes(INSTALL_COMMAND)).toBe(true);
       expect(NO_AGENT_MESSAGE.includes(DOCS_URL)).toBe(true);
       expect(NO_AGENT_MESSAGE.includes('Flatpak')).toBe(true);
+      expect(NO_AGENT_MESSAGE.includes('pi-acp')).toBe(true);
     });
   });
 

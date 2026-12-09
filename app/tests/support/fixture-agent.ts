@@ -278,6 +278,8 @@ export interface FixtureAgentOptions {
    * reproducible in a unit test.
    */
   holdTurn?: boolean;
+  /** The id `session/new` answers. Default `ses_fixture_0001`; two fixtures in one test need two. */
+  sessionId?: string;
   /**
    * Park the `session/load` reply until `releaseLoad()` is called.
    *
@@ -487,11 +489,12 @@ export class FixtureAgent {
         if (!this.#authenticated) return this.#authRequired(id);
         const cwd = String(params?.['cwd'] ?? '');
         const mcpServers = (params?.['mcpServers'] ?? []) as McpServer[];
-        this.#sessions.set(SESSION_ID, { cwd, mcpServers });
-        this.#reply(id, { sessionId: SESSION_ID, ...this.#sessionState(), ...this.#meta() });
+        const created = this.#options.sessionId ?? SESSION_ID;
+        this.#sessions.set(created, { cwd, mcpServers });
+        this.#reply(id, { sessionId: created, ...this.#sessionState(), ...this.#meta() });
         // A real agent announces its slash commands unprompted, before the first prompt turn.
         this.#update({
-          sessionId: SESSION_ID,
+          sessionId: created,
           update: {
             sessionUpdate: 'available_commands_update',
             availableCommands: [{ name: 'init', description: 'guided AGENTS.md setup' }],
