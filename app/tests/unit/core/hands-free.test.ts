@@ -141,6 +141,85 @@ const tick = async (n = 40) => {
 };
 
 export default async function run(): Promise<void> {
+  await describe('hands-free and a slow model', async () => {
+    await it('hears what was said while the model was still loading, in order', async () => {
+      // Each chunk carries its own number, so the test sees which ones reached the recogniser.
+      const heard: number[] = [];
+      let produced = 0;
+      let stopped = false;
+      let started = 0;
+      let loaded!: (recognizer: StreamingRecognizer) => void;
+      const engine: ConversationEngine = {
+        sampleRate: 16000,
+        engine: 'fake-stream',
+        availability: async () => ({ kind: 'ready', local: true }),
+        openSource: () => ({
+          start: () => void started++,
+          async read() {
+            await Promise.resolve();
+            return stopped || produced >= 12 ? null : new Float32Array(1600).fill(++produced);
+          },
+          stop: () => void (stopped = true),
+        }),
+        openRecognizer: () => new Promise<StreamingRecognizer>((resolve) => (loaded = resolve)),
+      };
+      const states: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        silenceSeconds: 600,
+        onState: (s) => states.push(s.kind),
+        onSend: () => {},
+      });
+      void hf.start();
+      await tick(200);
+      // The model is not there, and the microphone has run dry meanwhile: all twelve chunks are held.
+      expect(started).toBe(1);
+      expect(produced).toBe(12);
+      expect(heard.length).toBe(0);
+      expect(states.includes('listening')).toBe(false);
+      loaded({
+        accept: (chunk) => (heard.push(chunk[0] ?? 0), { text: '', endpoint: false }),
+        finish: () => ({ text: '' }),
+        reset() {},
+        close() {},
+      });
+      await tick(200);
+      expect(heard.join()).toBe('1,2,3,4,5,6,7,8,9,10,11,12');
+      hf.stop('cancelled');
+    });
+
+    await it('a stop during the load closes the microphone that was already running', async () => {
+      let stops = 0;
+      let closed = 0;
+      let loaded!: (recognizer: StreamingRecognizer) => void;
+      const engine: ConversationEngine = {
+        sampleRate: 16000,
+        engine: 'fake-stream',
+        availability: async () => ({ kind: 'ready', local: true }),
+        openSource: () => ({
+          start() {},
+          read: () => new Promise<Float32Array | null>(() => {}),
+          stop: () => void stops++,
+        }),
+        openRecognizer: () => new Promise<StreamingRecognizer>((resolve) => (loaded = resolve)),
+      };
+      const hf = handsFree({ engine, voice: null, silenceSeconds: 600, onSend: () => {} });
+      void hf.start();
+      await tick();
+      hf.stop('cancelled');
+      expect(stops > 0).toBe(true);
+      loaded({
+        accept: () => ({ text: '', endpoint: false }),
+        finish: () => ({ text: '' }),
+        reset() {},
+        close: () => void closed++,
+      });
+      await tick();
+      expect(closed).toBe(1);
+    });
+  });
+
   await describe('hands-free conversation', async () => {
     await it('sends each finished utterance and keeps the microphone open', async () => {
       const { engine, log } = fakeEngine([
