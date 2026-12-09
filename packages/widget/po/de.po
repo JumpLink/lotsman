@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-08 16:08+0100\n"
+"POT-Creation-Date: 2026-12-08 22:14+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -63,7 +63,7 @@ msgstr "Läuft im Hintergrund"
 msgid "Paused"
 msgstr "Pausiert"
 
-#: packages/core/src/agent-tasks.ts:397 packages/widget/src/login-dialog.ts:215
+#: packages/core/src/agent-tasks.ts:397 packages/widget/src/login-dialog.ts:223
 #: packages/widget/src/provider-settings.ts:405
 #: packages/widget/src/tool-line.ts:31
 msgid "Done"
@@ -82,8 +82,8 @@ msgid "Options"
 msgstr "Optionen"
 
 #: packages/core/src/composer-menu.ts:130
-#: packages/core/src/composer-menu.ts:238 packages/widget/src/config-row.ts:297
-#: packages/widget/src/config-row.ts:340
+#: packages/core/src/composer-menu.ts:238 packages/widget/src/config-row.ts:302
+#: packages/widget/src/config-row.ts:345
 msgid "Permissions"
 msgstr "Berechtigungen"
 
@@ -103,8 +103,8 @@ msgstr "Der Agent darf sie in diesem Chat nutzen."
 msgid "Effort"
 msgstr "Aufwand"
 
-#: packages/core/src/composer-menu.ts:244 packages/widget/src/config-row.ts:395
-#: packages/widget/src/config-row.ts:407
+#: packages/core/src/composer-menu.ts:244 packages/widget/src/config-row.ts:400
+#: packages/widget/src/config-row.ts:412
 msgid "More options"
 msgstr "Weitere Optionen"
 
@@ -234,7 +234,7 @@ msgid "{tokens} tokens"
 msgstr "{tokens} Tokens"
 
 #: packages/core/src/context-limit.ts:124
-#: packages/widget/src/login-dialog.ts:300
+#: packages/widget/src/login-dialog.ts:308
 #: packages/widget/src/provider-settings.ts:318
 msgid "Other"
 msgstr "Andere"
@@ -287,9 +287,9 @@ msgid ""
 msgstr ""
 "lotsman startet einen Coding-Agenten, hat aber auf diesem Rechner keinen "
 "gefunden. Installiere opencode mit dem Befehl unten, installiere den Claude-"
-"Code-Adapter (claude-agent-acp) oder Pi mit seinem Adapter (pi-acp) mit "
-"npm, oder installiere lotsman aus Flatpak, das einen mitbringt. Starte "
-"lotsman danach erneut."
+"Code-Adapter (claude-agent-acp) oder Pi mit seinem Adapter (pi-acp) mit npm, "
+"oder installiere lotsman aus Flatpak, das einen mitbringt. Starte lotsman "
+"danach erneut."
 
 #: packages/core/src/empty-state.ts:48
 msgid "No agent found, so there is nothing to send to."
@@ -720,7 +720,7 @@ msgstr "Diktat läuft. Loslassen zum Umwandeln."
 msgid "Keep holding to dictate, let go to start a conversation."
 msgstr "Halten zum Diktieren, loslassen für ein Gespräch."
 
-#: packages/core/src/mic-view.ts:67 packages/widget/src/composer.ts:63
+#: packages/core/src/mic-view.ts:67 packages/widget/src/composer.ts:64
 msgid "Speak"
 msgstr "Sprechen"
 
@@ -773,11 +773,11 @@ msgid_plural "{n} providers"
 msgstr[0] "{n} Anbieter"
 msgstr[1] "{n} Anbieter"
 
-#: packages/core/src/onboarding.ts:88 packages/widget/src/login-dialog.ts:250
+#: packages/core/src/onboarding.ts:88 packages/widget/src/login-dialog.ts:258
 msgid "Browser login"
 msgstr "Browser-Login"
 
-#: packages/core/src/onboarding.ts:89 packages/widget/src/login-dialog.ts:250
+#: packages/core/src/onboarding.ts:89 packages/widget/src/login-dialog.ts:258
 msgid "API key"
 msgstr "API-Schlüssel"
 
@@ -1118,31 +1118,31 @@ msgstr "Schließen"
 msgid "Dismiss warning"
 msgstr "Warnung schließen"
 
-#: packages/widget/src/chat.ts:1007
+#: packages/widget/src/chat.ts:1026
 msgid "Proposed by the main session. Nothing runs until you send it."
 msgstr "Von der Hauptsitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1041
+#: packages/widget/src/chat.ts:1060
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1450
+#: packages/widget/src/chat.ts:1469
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1656
+#: packages/widget/src/chat.ts:1675
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:1745
+#: packages/widget/src/chat.ts:1764
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
 "Stimme."
 
-#: packages/widget/src/chat.ts:1803
+#: packages/widget/src/chat.ts:1822
 msgid "Tap to start a conversation."
 msgstr "Tippen, um ein Gespräch zu beginnen."
 
@@ -1155,7 +1155,7 @@ msgid "Puts the command into the message field"
 msgstr "Setzt den Befehl ins Nachrichtenfeld"
 
 #: packages/widget/src/command-menu.ts:55
-#: packages/widget/src/command-menu.ts:114 packages/widget/src/composer.ts:69
+#: packages/widget/src/command-menu.ts:114 packages/widget/src/composer.ts:70
 msgid "Agent commands"
 msgstr "Agent-Befehle"
 
@@ -1167,43 +1167,43 @@ msgstr "Befehle suchen"
 msgid "No matching command"
 msgstr "Kein passender Befehl"
 
-#: packages/widget/src/composer.ts:64
+#: packages/widget/src/composer.ts:65
 msgid "Send"
 msgstr "Senden"
 
-#: packages/widget/src/composer.ts:65
+#: packages/widget/src/composer.ts:66
 msgid "Stop"
 msgstr "Stopp"
 
-#: packages/widget/src/composer.ts:66
+#: packages/widget/src/composer.ts:67
 msgid "Conversation"
 msgstr "Gespräch"
 
-#: packages/widget/src/composer.ts:67
+#: packages/widget/src/composer.ts:68
 msgid "Read the agent's answers aloud."
 msgstr "Die Antworten des Agenten vorlesen."
 
-#: packages/widget/src/composer.ts:68
+#: packages/widget/src/composer.ts:69
 msgid "Ask the agent…"
 msgstr "Den Agenten fragen…"
 
-#: packages/widget/src/composer.ts:333 packages/widget/src/composer.ts:336
+#: packages/widget/src/composer.ts:337 packages/widget/src/composer.ts:340
 msgid "Remove this message from the queue"
 msgstr "Diese Nachricht aus der Warteschlange entfernen"
 
-#: packages/widget/src/composer.ts:345
+#: packages/widget/src/composer.ts:349
 msgid "Clear the queue"
 msgstr "Warteschlange leeren"
 
-#: packages/widget/src/composer.ts:503 packages/widget/src/composer.ts:506
+#: packages/widget/src/composer.ts:507 packages/widget/src/composer.ts:510
 msgid "End the conversation"
 msgstr "Gespräch beenden"
 
-#: packages/widget/src/config-row.ts:367
+#: packages/widget/src/config-row.ts:372
 msgid "Agent mode"
 msgstr "Agent-Modus"
 
-#: packages/widget/src/config-row.ts:467
+#: packages/widget/src/config-row.ts:472
 msgid "Search"
 msgstr "Suchen"
 
@@ -1216,10 +1216,10 @@ msgid "Yes"
 msgstr "Ja"
 
 #: packages/widget/src/failure-dialog.ts:19
-#: packages/widget/src/login-dialog.ts:132
-#: packages/widget/src/login-dialog.ts:220
-#: packages/widget/src/login-dialog.ts:236
-#: packages/widget/src/login-dialog.ts:290
+#: packages/widget/src/login-dialog.ts:140
+#: packages/widget/src/login-dialog.ts:228
+#: packages/widget/src/login-dialog.ts:244
+#: packages/widget/src/login-dialog.ts:298
 msgid "Close"
 msgstr "Schließen"
 
@@ -1239,95 +1239,95 @@ msgstr "Oder führe `{command}` in einem Terminal aus."
 msgid "Run `{command}` in a terminal."
 msgstr "Führe `{command}` in einem Terminal aus."
 
-#: packages/widget/src/login-dialog.ts:63
+#: packages/widget/src/login-dialog.ts:71
 msgid "Log in"
 msgstr "Anmelden"
 
-#: packages/widget/src/login-dialog.ts:124
+#: packages/widget/src/login-dialog.ts:132
 msgid "Starting the login…"
 msgstr "Anmeldung wird gestartet…"
 
-#: packages/widget/src/login-dialog.ts:125
+#: packages/widget/src/login-dialog.ts:133
 msgid "Contacting {provider}…"
 msgstr "{provider} wird kontaktiert…"
 
-#: packages/widget/src/login-dialog.ts:130
+#: packages/widget/src/login-dialog.ts:138
 msgid "Logging in from this window is not possible"
 msgstr "Anmelden aus diesem Fenster ist nicht möglich"
 
-#: packages/widget/src/login-dialog.ts:139
+#: packages/widget/src/login-dialog.ts:147
 msgid "How do you want to log in to {provider}?"
 msgstr "Wie möchtest du dich bei {provider} anmelden?"
 
-#: packages/widget/src/login-dialog.ts:147
+#: packages/widget/src/login-dialog.ts:155
 msgid "Paste a key from the provider’s console"
 msgstr "Füge einen Schlüssel aus der Konsole des Anbieters ein"
 
-#: packages/widget/src/login-dialog.ts:148
+#: packages/widget/src/login-dialog.ts:156
 msgid "Log in in the browser"
 msgstr "Im Browser anmelden"
 
-#: packages/widget/src/login-dialog.ts:157
-#: packages/widget/src/login-dialog.ts:350
-#: packages/widget/src/login-dialog.ts:394
+#: packages/widget/src/login-dialog.ts:165
+#: packages/widget/src/login-dialog.ts:356
+#: packages/widget/src/login-dialog.ts:400
 msgid "Back"
 msgstr "Zurück"
 
-#: packages/widget/src/login-dialog.ts:168
+#: packages/widget/src/login-dialog.ts:176
 msgid "Log in to {provider}"
 msgstr "Bei {provider} anmelden"
 
-#: packages/widget/src/login-dialog.ts:174
+#: packages/widget/src/login-dialog.ts:182
 msgid "Open the login page"
 msgstr "Anmeldeseite öffnen"
 
-#: packages/widget/src/login-dialog.ts:182
+#: packages/widget/src/login-dialog.ts:190
 msgid "Copy the link"
 msgstr "Link kopieren"
 
-#: packages/widget/src/login-dialog.ts:188
+#: packages/widget/src/login-dialog.ts:196
 msgid "Copied"
 msgstr "Kopiert"
 
-#: packages/widget/src/login-dialog.ts:192
+#: packages/widget/src/login-dialog.ts:200
 msgid "Code from the page"
 msgstr "Code von der Seite"
 
-#: packages/widget/src/login-dialog.ts:198
-#: packages/widget/src/login-dialog.ts:345
+#: packages/widget/src/login-dialog.ts:206
+#: packages/widget/src/login-dialog.ts:351
 msgid "Continue"
 msgstr "Weiter"
 
-#: packages/widget/src/login-dialog.ts:202
+#: packages/widget/src/login-dialog.ts:210
 msgid "Waiting until you are done in the browser…"
 msgstr "Warten, bis du im Browser fertig bist…"
 
-#: packages/widget/src/login-dialog.ts:205
+#: packages/widget/src/login-dialog.ts:213
 #: packages/widget/src/provider-settings.ts:127
 #: packages/widget/src/voice-dialogs.ts:70
 msgid "Cancel"
 msgstr "Abbrechen"
 
-#: packages/widget/src/login-dialog.ts:210
+#: packages/widget/src/login-dialog.ts:218
 msgid "Logged in to {provider}."
 msgstr "Bei {provider} angemeldet."
 
-#: packages/widget/src/login-dialog.ts:213
+#: packages/widget/src/login-dialog.ts:221
 msgid ""
 "Send your prompt again; the agent has been restarted with the new login."
 msgstr ""
 "Sende deinen Prompt erneut; der Agent wurde mit dem neuen Login neu "
 "gestartet."
 
-#: packages/widget/src/login-dialog.ts:218
+#: packages/widget/src/login-dialog.ts:226
 msgid "The login did not work"
 msgstr "Die Anmeldung hat nicht funktioniert"
 
-#: packages/widget/src/login-dialog.ts:223
+#: packages/widget/src/login-dialog.ts:231
 msgid "The login server refused the request"
 msgstr "Der Login-Server hat die Anfrage abgelehnt"
 
-#: packages/widget/src/login-dialog.ts:228
+#: packages/widget/src/login-dialog.ts:236
 msgid ""
 "opencode answered {status}: it wants a password lotsman does not have. Close "
 "this and try again; if it stays, update lotsman and opencode."
@@ -1336,25 +1336,25 @@ msgstr ""
 "hat. Schließe das Fenster und versuche es erneut; bleibt es dabei, "
 "aktualisiere lotsman und opencode."
 
-#: packages/widget/src/login-dialog.ts:239
+#: packages/widget/src/login-dialog.ts:247
 msgid "The login ran out of time"
 msgstr "Bei der Anmeldung ist die Zeit abgelaufen"
 
-#: packages/widget/src/login-dialog.ts:240
-#: packages/widget/src/login-dialog.ts:289
+#: packages/widget/src/login-dialog.ts:248
+#: packages/widget/src/login-dialog.ts:297
 #: packages/widget/src/provider-settings.ts:205
 msgid "Try again"
 msgstr "Erneut versuchen"
 
-#: packages/widget/src/login-dialog.ts:254
+#: packages/widget/src/login-dialog.ts:262
 msgid "Logged in"
 msgstr "Angemeldet"
 
-#: packages/widget/src/login-dialog.ts:255
+#: packages/widget/src/login-dialog.ts:263
 msgid "Europe"
 msgstr "Europa"
 
-#: packages/widget/src/login-dialog.ts:276
+#: packages/widget/src/login-dialog.ts:284
 msgid ""
 "Use your own subscription, account or API key. lotsman stores nothing: the "
 "agent keeps it."
@@ -1362,11 +1362,11 @@ msgstr ""
 "Nutze dein eigenes Abo, Konto oder deinen eigenen API-Schlüssel. lotsman "
 "speichert nichts: Der Agent behält es."
 
-#: packages/widget/src/login-dialog.ts:281
+#: packages/widget/src/login-dialog.ts:289
 msgid "No providers available"
 msgstr "Keine Anbieter verfügbar"
 
-#: packages/widget/src/login-dialog.ts:285
+#: packages/widget/src/login-dialog.ts:293
 msgid ""
 "opencode returned an empty provider list. It may still be starting or has no "
 "internet; try again in a moment."
@@ -1374,13 +1374,46 @@ msgstr ""
 "opencode hat eine leere Anbieterliste geliefert. Es startet vielleicht noch "
 "oder hat kein Internet; versuche es gleich noch einmal."
 
-#: packages/widget/src/login-dialog.ts:293
+#: packages/widget/src/login-dialog.ts:301
 msgid "Search providers"
 msgstr "Anbieter suchen"
 
-#: packages/widget/src/login-dialog.ts:299
+#: packages/widget/src/login-dialog.ts:307
 msgid "Popular"
 msgstr "Beliebt"
+
+#: packages/widget/src/media-preview.ts:56
+msgid "Open image {name}"
+msgstr "Bild {name} öffnen"
+
+#: packages/widget/src/media-preview.ts:58
+msgid "Play video {name}"
+msgstr "Video {name} abspielen"
+
+#: packages/widget/src/media-preview.ts:60
+msgid "Play recording {name}"
+msgstr "Aufnahme {name} abspielen"
+
+#: packages/widget/src/media-preview.ts:62
+msgid "Open document {name}"
+msgstr "Dokument {name} öffnen"
+
+#: packages/widget/src/media-preview.ts:270
+#: packages/widget/src/media-preview.ts:272
+msgid "Open in Another App"
+msgstr "In anderer App öffnen"
+
+#: packages/widget/src/media-preview.ts:324
+msgid "Could not load the picture"
+msgstr "Das Bild konnte nicht geladen werden"
+
+#: packages/widget/src/media-preview.ts:331
+msgid "Zoom Out"
+msgstr "Verkleinern"
+
+#: packages/widget/src/media-preview.ts:332
+msgid "Zoom In"
+msgstr "Vergrößern"
 
 #: packages/widget/src/new-chat-card.ts:49
 msgid "Settings for this chat"
@@ -1589,11 +1622,11 @@ msgstr "Verwenden"
 msgid "Saved."
 msgstr "Gespeichert."
 
-#: packages/widget/src/task-strip.ts:65
+#: packages/widget/src/task-strip.ts:67
 msgid "{title}: {state}"
 msgstr "{title}: {state}"
 
-#: packages/widget/src/task-strip.ts:66
+#: packages/widget/src/task-strip.ts:68
 msgid "{title}: {state}, {step}"
 msgstr "{title}: {state}, {step}"
 
@@ -1605,15 +1638,15 @@ msgstr "Ausstehend"
 msgid "Running"
 msgstr "Läuft"
 
-#: packages/widget/src/transcript-view.ts:299
+#: packages/widget/src/transcript-view.ts:341
 msgid "Show earlier messages"
 msgstr "Frühere Nachrichten anzeigen"
 
-#: packages/widget/src/transcript-view.ts:874
+#: packages/widget/src/transcript-view.ts:931
 msgid "Waiting for approval"
 msgstr "Wartet auf Freigabe"
 
-#: packages/widget/src/transcript-view.ts:1068
+#: packages/widget/src/transcript-view.ts:1143
 msgid "Tool call"
 msgstr "Werkzeugaufruf"
 
@@ -1625,6 +1658,17 @@ msgstr "Verbrauch: {description}"
 #: packages/widget/src/usage-indicator.ts:201
 msgid "Usage"
 msgstr "Verbrauch"
+
+#~ msgid ""
+#~ "lotsman starts a coding agent but found none on this machine. Install "
+#~ "opencode with the command below, or install the Claude Code adapter with "
+#~ "npm (claude-agent-acp), or install lotsman from Flatpak, which bundles "
+#~ "one. Then start lotsman again."
+#~ msgstr ""
+#~ "lotsman startet einen Coding-Agenten, hat aber auf diesem Rechner keinen "
+#~ "gefunden. Installiere opencode mit dem Befehl unten, installiere den "
+#~ "Claude-Code-Adapter mit npm (claude-agent-acp) oder installiere lotsman "
+#~ "aus Flatpak, das einen mitbringt. Starte lotsman danach erneut."
 
 #~ msgid "{percent} % free until auto-compact"
 #~ msgstr "{percent} % frei bis zur automatischen Verdichtung"

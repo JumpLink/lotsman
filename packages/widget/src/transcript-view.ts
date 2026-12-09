@@ -80,6 +80,8 @@ import {
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
 import { buildConfirmationCard } from './confirmation-card.ts';
 import { CSS } from './css.ts';
+import { buildMediaStrip } from './media-preview.ts';
+import { mediaRefsInText, mediaRefsOfInput, type MediaRef } from './media-refs.ts';
 import {
   shortenHome,
   toolRow,
@@ -119,14 +121,47 @@ const COLLECT_AFTER_MS = 1000;
  */
 const EARLIER_SETTLE_MS = 150;
 
+/**
+ * What the transcript needs of its scroller: a widget that holds one child and has a vertical
+ * adjustment. `Gtk.ScrolledWindow` is one; a host on a touch screen may hand over a phone-style
+ * scroll view with the same two members.
+ */
+export interface TranscriptScroller extends Gtk.Widget {
+  child: Gtk.Widget | null;
+  get_vadjustment(): Gtk.Adjustment | null;
+}
+
+/** Builds the scroller around the clamped column. The host owns the policy; the view owns the follow. */
+export type ScrollerFactory = (child: Gtk.Widget) => TranscriptScroller;
+
+/**
+ * Makes one selectable label scroll under a finger instead of selecting (a touch host's hook). A host
+ * with a touch library passes its own; absent, labels stay as GTK builds them.
+ */
+export type TextGuard = (label: Gtk.Label) => void;
+
+/** Every selectable label at or below `widget`. */
+function selectableLabels(widget: Gtk.Widget, into: Gtk.Label[] = []): Gtk.Label[] {
+  if (widget instanceof Gtk.Label && widget.selectable) into.push(widget);
+  for (let child = widget.get_first_child(); child; child = child.get_next_sibling()) {
+    selectableLabels(child, into);
+  }
+  return into;
+}
+
 export class TranscriptView {
   /** Pack this where the conversation goes. A `Gtk.ScrolledWindow` around a clamped column. */
   readonly widget: Gtk.Widget;
 
-  readonly #scroller: Gtk.ScrolledWindow;
+  readonly #scroller: TranscriptScroller;
+  readonly #textGuard: TextGuard | undefined;
 
-  /** The same scroller as `widget`, typed: for a helper that keeps its end anchored (the keyboard inset). */
-  get scroller(): Gtk.ScrolledWindow {
+  /**
+   * The scroller, for a helper that keeps its end anchored (the keyboard inset): a
+   * `Gtk.ScrolledWindow`, or the host's phone-style scroll view. Whether the helper can take the
+   * latter is `keyboard-inset.ts`'s question, not this view's.
+   */
+  get scroller(): TranscriptScroller {
     return this.#scroller;
   }
   readonly #column: Gtk.Box;
@@ -280,7 +315,14 @@ export class TranscriptView {
   /** The source that refreshes pending cards' age, or 0. */
   #ageTick = 0;
 
-  constructor(options: { readonly toolPresenter?: ToolPresenter } = {}) {
+  constructor(
+    options: {
+      readonly toolPresenter?: ToolPresenter;
+      readonly scroller?: ScrollerFactory;
+      readonly textGuard?: TextGuard;
+    } = {},
+  ) {
+    this.#textGuard = options.textGuard;
     this.#toolPresenter = options.toolPresenter;
     this.#column = new Gtk.Box({
       orientation: Gtk.Orientation.VERTICAL,
@@ -304,19 +346,22 @@ export class TranscriptView {
     this.#earlier.connect('clicked', () => this.showEarlier());
     this.#column.append(this.#earlier);
 
-    this.#scroller = new Gtk.ScrolledWindow({
-      child: new Adw.Clamp({
-        child: this.#column,
-        maximumSize: CONTENT_MAX_WIDTH_PX,
-        tighteningThreshold: CONTENT_MAX_WIDTH_PX,
-      }),
-      hexpand: true,
-      vexpand: true,
-      // `hscrollbarPolicy: NEVER`, not `AUTOMATIC`. The column can never be wider than the clamp,
-      // so a horizontal bar can only mean a layout bug — and a bug is better seen as clipped text,
-      // which is obvious, than as a scrollbar a person tries to use.
-      hscrollbarPolicy: Gtk.PolicyType.NEVER,
+    const clamp = new Adw.Clamp({
+      child: this.#column,
+      maximumSize: CONTENT_MAX_WIDTH_PX,
+      tighteningThreshold: CONTENT_MAX_WIDTH_PX,
     });
+    this.#scroller =
+      options.scroller?.(clamp) ??
+      new Gtk.ScrolledWindow({
+        child: clamp,
+        hexpand: true,
+        vexpand: true,
+        // `hscrollbarPolicy: NEVER`, not `AUTOMATIC`. The column can never be wider than the clamp,
+        // so a horizontal bar can only mean a layout bug — and a bug is better seen as clipped text,
+        // which is obvious, than as a scrollbar a person tries to use.
+        hscrollbarPolicy: Gtk.PolicyType.NEVER,
+      });
 
     this.widget = this.#scroller;
 
@@ -397,6 +442,7 @@ export class TranscriptView {
       if (!item) continue;
       const row = buildItem(item, this.#agentName, this.#toolPresenter, this.#book, this.#waiting);
       this.#column.insert_child_after(row, sibling);
+      this.#guardText(row);
       sibling = row;
       built.push(row);
       if (width > 0) added += row.measure(Gtk.Orientation.VERTICAL, width)[0] + ITEM_SPACING;
@@ -628,6 +674,7 @@ export class TranscriptView {
    */
   addCard(card: Gtk.Widget): () => void {
     this.#column.append(card);
+    this.#guardText(card);
     this.#scrollToEnd();
     return () => {
       if (card.get_parent() === this.#column) this.#column.remove(card);
@@ -655,6 +702,7 @@ export class TranscriptView {
     const row = buildItem(item, this.#agentName, this.#toolPresenter, this.#book, this.#waiting);
     this.#rows.push(row);
     this.#column.append(row);
+    this.#guardText(row);
   }
 
   /**
@@ -682,6 +730,12 @@ export class TranscriptView {
     this.#column.insert_child_after(row, sibling);
     this.#column.remove(previous);
     this.#rows[local] = row;
+    this.#guardText(row);
+  }
+
+  /** On a touch host a drag over a word scrolls; a long press selects. See `TextGuard`. */
+  #guardText(row: Gtk.Widget): void {
+    if (this.#textGuard) for (const label of selectableLabels(row)) this.#textGuard(label);
   }
 
   /**
@@ -852,7 +906,10 @@ function buildItem(
     case 'user':
       return buildBubble(item.text, Gtk.Align.END, CSS.bubbleUser);
     case 'agent':
-      return buildAgentMessage(item.text, item.at, agentName);
+      return withMedia(
+        buildAgentMessage(item.text, item.at, agentName),
+        mediaRefsInText(item.text, GLib.get_home_dir()),
+      );
     // `dialog-information-symbolic`, and not because a thought is information. Adwaita has no icon
     // for reasoning: `chat-symbolic` and `lightbulb-symbolic` are not in the theme at all, and
     // `dialog-question-symbolic` — the name the first version used — is a "?" in a diamond that
@@ -873,7 +930,11 @@ function buildItem(
         asked && shown.status?.tone === 'running'
           ? { ...shown, status: { label: _('Waiting for approval'), tone: shown.status.tone } }
           : shown;
-      return row.title === '' ? buildToolStatus(row.status) : buildToolCard(row);
+      const line = row.title === '' ? buildToolStatus(row.status) : buildToolCard(row);
+      // Once the call is over: the screenshot a command writes exists only then, and a running row is
+      // rebuilt on every update.
+      if (row.status?.tone === 'running' || item.call?.rawInput === undefined) return line;
+      return withMedia(line, mediaRefsOfInput(item.call.rawInput, GLib.get_home_dir()));
     }
     case 'system':
       return buildNote(item.text, item.tone);
@@ -893,6 +954,20 @@ function buildItem(
     default:
       return buildNote(String((item as { text?: unknown }).text ?? ''));
   }
+}
+
+/**
+ * `row` with previews of the local media it names under it (`media-preview.ts`), or `row` alone. The
+ * row and its previews are one item, so the transcript's spacing and its rebuild of a changed row treat
+ * them as one.
+ */
+function withMedia(row: Gtk.Widget, refs: readonly MediaRef[]): Gtk.Widget {
+  const strip = buildMediaStrip(refs);
+  if (strip === null) return row;
+  const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 8 });
+  column.append(row);
+  column.append(strip);
+  return column;
 }
 
 /** A presenter failure, on stderr beside the widget's other `lotsman:` lines (`LotsmanChat.#onNotice`). */

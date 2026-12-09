@@ -26,7 +26,7 @@ import { _ } from '../../i18n.ts';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import { runAdwaitaApp } from '@gjsify/adwaita-app';
-import { loadPriel, usePriel } from '@lotsman/widget';
+import { loadPriel as loadPrielBar, usePriel } from '@lotsman/widget';
 
 import {
   LOCAL_PRINCIPAL,
@@ -95,6 +95,7 @@ import { realDictation } from './dictation-engine.ts';
 import { appSpeechFromHook } from './speech-hook.ts';
 import { realSpeech, withHostedSpeech } from './speech-engine.ts';
 import { cachedKeyring } from './speech-keyring.ts';
+import { loadPriel } from './priel.ts';
 import { MainWindow } from './window.ts';
 import { mcpServersFor } from '../../core/own-mcp.ts';
 import { fileConfigCache } from '../../core/config-cache.ts';
@@ -114,7 +115,8 @@ void Gtk;
  * migrates paths or resolves an agent the window has no use for.
  */
 const answering = answerArg(process.argv.slice(2));
-if (answering !== null) process.exit(await runAnswerWindow(answering));
+// Priel too: the question scrolls under a finger like the main window's transcript.
+if (answering !== null) process.exit(await runAnswerWindow(answering, (await loadPriel()).kit));
 
 /**
  * Read the dev hooks **once**, before the window exists — see `hooks.ts` for why each one has to
@@ -270,8 +272,12 @@ const listen = listenSwitch();
 const sessionStore = createSessionStore(paths.sessionsFile);
 const turnWriter = createTurnWriter(sessionStore);
 
+// Priel's touch widgets, if installed. Absent is normal: the app is whole without them.
+const priel = await loadPriel();
+if (process.env.LOTSMAN_PRIEL_LOG) console.log(`lotsman: ${priel.note}`);
+
 // Priel is optional: without libpriel (or with LOTSMAN_PRIEL=0) the composer keeps gjsify's bar.
-usePriel((await loadPriel(process.env)).namespace);
+usePriel((await loadPrielBar(process.env)).namespace);
 
 const status = await runAdwaitaApp({
   applicationId: APP_ID,
@@ -374,6 +380,7 @@ const status = await runAdwaitaApp({
       },
       dictation,
       hold,
+      ...(priel.kit ? { priel: priel.kit } : {}),
       listen,
       ...(mcpServers.length > 0 ? { mcpServers } : {}),
       ...(runRequests ? { runRequests } : {}),

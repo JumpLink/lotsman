@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-08 18:09+0100\n"
+"POT-Creation-Date: 2026-12-08 22:00+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -170,59 +170,59 @@ msgstr ""
 msgid "Bundled {name} (recommended)"
 msgstr ""
 
-#: app/src/core/settings-view.ts:123
+#: app/src/core/settings-view.ts:122
 msgid "Not included in this install"
 msgstr ""
 
-#: app/src/core/settings-view.ts:137
+#: app/src/core/settings-view.ts:136
 msgid "On your PATH"
 msgstr ""
 
-#: app/src/core/settings-view.ts:139
+#: app/src/core/settings-view.ts:138
 msgid "Checking…"
 msgstr ""
 
-#: app/src/core/settings-view.ts:140
+#: app/src/core/settings-view.ts:139
 msgid "Not found on this machine"
 msgstr ""
 
-#: app/src/core/settings-view.ts:150
+#: app/src/core/settings-view.ts:149
 msgid "Not known to this version of lotsman"
 msgstr ""
 
-#: app/src/core/settings-view.ts:170
+#: app/src/core/settings-view.ts:169
 msgid "Automatic"
 msgstr ""
 
-#: app/src/core/settings-view.ts:171
+#: app/src/core/settings-view.ts:170
 msgid "The bundled one, else your own install. Now: {now}"
 msgstr ""
 
-#: app/src/core/settings-view.ts:172
+#: app/src/core/settings-view.ts:171
 msgid "checking…"
 msgstr ""
 
-#: app/src/core/settings-view.ts:172
+#: app/src/core/settings-view.ts:171
 msgid "no agent is available"
 msgstr ""
 
-#: app/src/core/settings-view.ts:187
+#: app/src/core/settings-view.ts:186
 msgid ""
 "lotsman will not overwrite that file, so choosing an agent is turned off "
 "here."
 msgstr ""
 
-#: app/src/core/settings-view.ts:189
+#: app/src/core/settings-view.ts:188
 msgid "Your next choice first moves that file to {path}."
 msgstr ""
 
-#: app/src/core/settings-view.ts:194
+#: app/src/core/settings-view.ts:193
 msgid ""
 "Your saved choice, {choice}, is not available here, so lotsman starts "
 "{instead} instead."
 msgstr ""
 
-#: app/src/core/settings-view.ts:196
+#: app/src/core/settings-view.ts:195
 msgid "no agent (none is available)"
 msgstr ""
 
@@ -421,7 +421,7 @@ msgid "  {problem}"
 msgstr ""
 
 #: app/src/frontends/cli/choose.ts:51 app/src/frontends/cli/listen.ts:194
-#: app/src/frontends/cli/listen.ts:231 app/src/frontends/cli/provider.ts:212
+#: app/src/frontends/cli/listen.ts:231 app/src/frontends/cli/provider.ts:210
 msgid "  {note}"
 msgstr ""
 
@@ -705,33 +705,33 @@ msgstr ""
 msgid "{program} is not on PATH — install it, then try again"
 msgstr ""
 
-#: app/src/frontends/cli/provider.ts:161
+#: app/src/frontends/cli/provider.ts:159
 msgid "    {model}"
 msgstr ""
 
-#: app/src/frontends/cli/provider.ts:179 app/src/frontends/cli/provider.ts:238
+#: app/src/frontends/cli/provider.ts:177 app/src/frontends/cli/provider.ts:236
 msgid "{file} could not be read ({problem}) — fix or remove it first"
 msgstr ""
 
-#: app/src/frontends/cli/provider.ts:208 app/src/frontends/cli/provider.ts:211
+#: app/src/frontends/cli/provider.ts:206 app/src/frontends/cli/provider.ts:209
 msgid "  {privacyNote}"
 msgstr ""
 
-#: app/src/frontends/cli/provider.ts:209
+#: app/src/frontends/cli/provider.ts:207
 msgid "{question} Add --allow-lan to say yes."
 msgstr ""
 
-#: app/src/frontends/cli/provider.ts:213
+#: app/src/frontends/cli/provider.ts:211
 msgid "  {LOCAL_MODEL_HINT}"
 msgstr ""
 
-#: app/src/frontends/cli/provider.ts:225
+#: app/src/frontends/cli/provider.ts:223
 msgid ""
 "{id} was written, but opencode did not list it in time — the key was not "
 "stored"
 msgstr ""
 
-#: app/src/frontends/cli/provider.ts:230
+#: app/src/frontends/cli/provider.ts:228
 msgid "  a chat that is already open shows it after a restart of the agent."
 msgstr ""
 
@@ -955,27 +955,27 @@ msgstr ""
 msgid "print the tasks as JSON"
 msgstr ""
 
-#: app/src/frontends/gui/answer-window.ts:45
+#: app/src/frontends/gui/answer-window.ts:47
 msgid "Close"
 msgstr ""
 
-#: app/src/frontends/gui/answer-window.ts:49
+#: app/src/frontends/gui/answer-window.ts:51
 msgid "Nothing to answer"
 msgstr ""
 
-#: app/src/frontends/gui/answer-window.ts:76
+#: app/src/frontends/gui/answer-window.ts:83
 msgid "Later"
 msgstr ""
 
-#: app/src/frontends/gui/answer-window.ts:130
+#: app/src/frontends/gui/answer-window.ts:137
 msgid "Your answer"
 msgstr ""
 
-#: app/src/frontends/gui/answer-window.ts:133
+#: app/src/frontends/gui/answer-window.ts:140
 msgid "Send"
 msgstr ""
 
-#: app/src/frontends/gui/answer-window.ts:150
+#: app/src/frontends/gui/answer-window.ts:157
 msgid "Ctrl+Enter sends, Esc answers later."
 msgstr ""
 
@@ -1013,7 +1013,7 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:291
+#: app/src/frontends/gui/main.ts:297
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1259,8 +1259,8 @@ msgid "How long a task waits when only you can go on. Then it is deferred."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:638
-#: app/src/frontends/gui/session-list.ts:69
-#: app/src/frontends/gui/window.blp:265 app/src/frontends/gui/window.ts:994
+#: app/src/frontends/gui/session-list.ts:93
+#: app/src/frontends/gui/window.blp:265 app/src/frontends/gui/window.ts:1010
 msgid "Main session"
 msgstr ""
 
@@ -1330,52 +1330,52 @@ msgstr ""
 msgid "Rename"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:60
+#: app/src/frontends/gui/session-list.ts:72
 msgid "The session you are looking at."
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:63
+#: app/src/frontends/gui/session-list.ts:75
 msgid "Running"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:63
+#: app/src/frontends/gui/session-list.ts:75
 msgid "Waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:65
+#: app/src/frontends/gui/session-list.ts:77
 #: app/src/frontends/gui/window.blp:273
 msgid "Rename…"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:66
+#: app/src/frontends/gui/session-list.ts:78
 msgid "Hand over to the main session"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:67
+#: app/src/frontends/gui/session-list.ts:79
 msgid "Tell the main session when it is done"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:128
+#: app/src/frontends/gui/session-list.ts:166
 msgid "Could not read the sessions"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:140
+#: app/src/frontends/gui/session-list.ts:178
 msgid "No sessions yet"
 msgstr ""
 
-#: app/src/frontends/gui/speech-engine.ts:90
+#: app/src/frontends/gui/speech-engine.ts:91
 msgid "The download failed or its checksum did not match."
 msgstr ""
 
-#: app/src/frontends/gui/speech-engine.ts:109
+#: app/src/frontends/gui/speech-engine.ts:124
 msgid "The speech engine is not installed."
 msgstr ""
 
-#: app/src/frontends/gui/speech-engine.ts:121
+#: app/src/frontends/gui/speech-engine.ts:136
 msgid "No voice is installed on this computer."
 msgstr ""
 
-#: app/src/frontends/gui/speech-engine.ts:170
+#: app/src/frontends/gui/speech-engine.ts:185
 msgid "the speech server did not answer in time"
 msgstr ""
 
@@ -1398,10 +1398,10 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:433
+#: app/src/frontends/gui/window.ts:437
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:434
+#: app/src/frontends/gui/window.ts:438
 msgid "Open"
 msgstr ""

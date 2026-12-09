@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-08 18:09+0100\n"
+"POT-Creation-Date: 2026-12-08 22:00+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -175,43 +175,43 @@ msgstr "Dein eigenes {name} (globale Konfiguration)"
 msgid "Bundled {name} (recommended)"
 msgstr "Mitgeliefertes {name} (empfohlen)"
 
-#: app/src/core/settings-view.ts:123
+#: app/src/core/settings-view.ts:122
 msgid "Not included in this install"
 msgstr "In dieser Installation nicht enthalten"
 
-#: app/src/core/settings-view.ts:137
+#: app/src/core/settings-view.ts:136
 msgid "On your PATH"
 msgstr "In deinem PATH"
 
-#: app/src/core/settings-view.ts:139
+#: app/src/core/settings-view.ts:138
 msgid "Checking…"
 msgstr "Wird geprüft…"
 
-#: app/src/core/settings-view.ts:140
+#: app/src/core/settings-view.ts:139
 msgid "Not found on this machine"
 msgstr "Auf diesem Rechner nicht gefunden"
 
-#: app/src/core/settings-view.ts:150
+#: app/src/core/settings-view.ts:149
 msgid "Not known to this version of lotsman"
 msgstr "Dieser lotsman-Version nicht bekannt"
 
-#: app/src/core/settings-view.ts:170
+#: app/src/core/settings-view.ts:169
 msgid "Automatic"
 msgstr "Automatisch"
 
-#: app/src/core/settings-view.ts:171
+#: app/src/core/settings-view.ts:170
 msgid "The bundled one, else your own install. Now: {now}"
 msgstr "Die mitgelieferte, sonst deine eigene Installation. Jetzt: {now}"
 
-#: app/src/core/settings-view.ts:172
+#: app/src/core/settings-view.ts:171
 msgid "checking…"
 msgstr "wird geprüft…"
 
-#: app/src/core/settings-view.ts:172
+#: app/src/core/settings-view.ts:171
 msgid "no agent is available"
 msgstr "kein Agent verfügbar"
 
-#: app/src/core/settings-view.ts:187
+#: app/src/core/settings-view.ts:186
 msgid ""
 "lotsman will not overwrite that file, so choosing an agent is turned off "
 "here."
@@ -219,11 +219,11 @@ msgstr ""
 "lotsman überschreibt diese Datei nicht, daher ist die Agentenauswahl hier "
 "abgeschaltet."
 
-#: app/src/core/settings-view.ts:189
+#: app/src/core/settings-view.ts:188
 msgid "Your next choice first moves that file to {path}."
 msgstr "Deine nächste Auswahl verschiebt diese Datei zuerst nach {path}."
 
-#: app/src/core/settings-view.ts:194
+#: app/src/core/settings-view.ts:193
 msgid ""
 "Your saved choice, {choice}, is not available here, so lotsman starts "
 "{instead} instead."
@@ -231,7 +231,7 @@ msgstr ""
 "Deine gespeicherte Auswahl, {choice}, ist hier nicht verfügbar; lotsman "
 "startet stattdessen {instead}."
 
-#: app/src/core/settings-view.ts:196
+#: app/src/core/settings-view.ts:195
 msgid "no agent (none is available)"
 msgstr "keinen Agenten (keiner ist verfügbar)"
 
@@ -458,7 +458,7 @@ msgid "  {problem}"
 msgstr "  {problem}"
 
 #: app/src/frontends/cli/choose.ts:51 app/src/frontends/cli/listen.ts:194
-#: app/src/frontends/cli/listen.ts:231 app/src/frontends/cli/provider.ts:212
+#: app/src/frontends/cli/listen.ts:231 app/src/frontends/cli/provider.ts:210
 msgid "  {note}"
 msgstr "  {note}"
 
@@ -772,35 +772,37 @@ msgstr "welcher Agent (Standard: der aufgelöste)"
 msgid ""
 "custom providers work only with opencode; {title} signs in and picks its "
 "models through its own tools"
-msgstr "Eigene Anbieter funktionieren nur mit opencode; {title} meldet sich über seine eigenen Werkzeuge an und wählt dort seine Modelle"
+msgstr ""
+"Eigene Anbieter funktionieren nur mit opencode; {title} meldet sich über "
+"seine eigenen Werkzeuge an und wählt dort seine Modelle"
 
 #: app/src/frontends/cli/provider.ts:113
 msgid "{program} is not on PATH — install it, then try again"
 msgstr "{program} ist nicht im PATH — installiere es und versuche es erneut"
 
-#: app/src/frontends/cli/provider.ts:161
+#: app/src/frontends/cli/provider.ts:159
 msgid "    {model}"
 msgstr "    {model}"
 
-#: app/src/frontends/cli/provider.ts:179 app/src/frontends/cli/provider.ts:238
+#: app/src/frontends/cli/provider.ts:177 app/src/frontends/cli/provider.ts:236
 msgid "{file} could not be read ({problem}) — fix or remove it first"
 msgstr ""
 "{file} konnte nicht gelesen werden ({problem}) — repariere oder entferne sie "
 "zuerst"
 
-#: app/src/frontends/cli/provider.ts:208 app/src/frontends/cli/provider.ts:211
+#: app/src/frontends/cli/provider.ts:206 app/src/frontends/cli/provider.ts:209
 msgid "  {privacyNote}"
 msgstr "  {privacyNote}"
 
-#: app/src/frontends/cli/provider.ts:209
+#: app/src/frontends/cli/provider.ts:207
 msgid "{question} Add --allow-lan to say yes."
 msgstr "{question} Mit --allow-lan sagst du Ja."
 
-#: app/src/frontends/cli/provider.ts:213
+#: app/src/frontends/cli/provider.ts:211
 msgid "  {LOCAL_MODEL_HINT}"
 msgstr "  {LOCAL_MODEL_HINT}"
 
-#: app/src/frontends/cli/provider.ts:225
+#: app/src/frontends/cli/provider.ts:223
 msgid ""
 "{id} was written, but opencode did not list it in time — the key was not "
 "stored"
@@ -808,7 +810,7 @@ msgstr ""
 "{id} wurde geschrieben, aber opencode hat ihn nicht rechtzeitig aufgelistet "
 "— der Schlüssel wurde nicht gespeichert"
 
-#: app/src/frontends/cli/provider.ts:230
+#: app/src/frontends/cli/provider.ts:228
 msgid "  a chat that is already open shows it after a restart of the agent."
 msgstr ""
 "  ein bereits geöffneter Chat zeigt ihn nach einem Neustart des Agenten."
@@ -1042,27 +1044,27 @@ msgstr "die ausführbaren Aufgaben auflisten"
 msgid "print the tasks as JSON"
 msgstr "die Aufgaben als JSON ausgeben"
 
-#: app/src/frontends/gui/answer-window.ts:45
+#: app/src/frontends/gui/answer-window.ts:47
 msgid "Close"
 msgstr "Schließen"
 
-#: app/src/frontends/gui/answer-window.ts:49
+#: app/src/frontends/gui/answer-window.ts:51
 msgid "Nothing to answer"
 msgstr "Nichts zu beantworten"
 
-#: app/src/frontends/gui/answer-window.ts:76
+#: app/src/frontends/gui/answer-window.ts:83
 msgid "Later"
 msgstr "Später"
 
-#: app/src/frontends/gui/answer-window.ts:130
+#: app/src/frontends/gui/answer-window.ts:137
 msgid "Your answer"
 msgstr "Deine Antwort"
 
-#: app/src/frontends/gui/answer-window.ts:133
+#: app/src/frontends/gui/answer-window.ts:140
 msgid "Send"
 msgstr "Senden"
 
-#: app/src/frontends/gui/answer-window.ts:150
+#: app/src/frontends/gui/answer-window.ts:157
 msgid "Ctrl+Enter sends, Esc answers later."
 msgstr "Strg+Eingabe sendet, Esc antwortet später."
 
@@ -1102,7 +1104,7 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:291
+#: app/src/frontends/gui/main.ts:297
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1384,8 +1386,8 @@ msgstr ""
 "sie zurückgestellt."
 
 #: app/src/frontends/gui/preferences.ts:638
-#: app/src/frontends/gui/session-list.ts:69
-#: app/src/frontends/gui/window.blp:265 app/src/frontends/gui/window.ts:994
+#: app/src/frontends/gui/session-list.ts:93
+#: app/src/frontends/gui/window.blp:265 app/src/frontends/gui/window.ts:1010
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -1457,53 +1459,53 @@ msgstr "Abbrechen"
 msgid "Rename"
 msgstr "Umbenennen"
 
-#: app/src/frontends/gui/session-list.ts:60
+#: app/src/frontends/gui/session-list.ts:72
 msgid "The session you are looking at."
 msgstr "Die Sitzung, die du gerade ansiehst."
 
-#: app/src/frontends/gui/session-list.ts:63
+#: app/src/frontends/gui/session-list.ts:75
 msgid "Running"
 msgstr "Läuft"
 
-#: app/src/frontends/gui/session-list.ts:63
+#: app/src/frontends/gui/session-list.ts:75
 msgid "Waiting for you"
 msgstr "Wartet auf dich"
 
-#: app/src/frontends/gui/session-list.ts:65
+#: app/src/frontends/gui/session-list.ts:77
 #: app/src/frontends/gui/window.blp:273
 msgid "Rename…"
 msgstr "Umbenennen…"
 
-#: app/src/frontends/gui/session-list.ts:66
+#: app/src/frontends/gui/session-list.ts:78
 msgid "Hand over to the main session"
 msgstr "An die Hauptsitzung übergeben"
 
-#: app/src/frontends/gui/session-list.ts:67
+#: app/src/frontends/gui/session-list.ts:79
 msgid "Tell the main session when it is done"
 msgstr "Der Hauptsitzung Bescheid geben, wenn sie fertig ist"
 
-#: app/src/frontends/gui/session-list.ts:128
+#: app/src/frontends/gui/session-list.ts:166
 msgid "Could not read the sessions"
 msgstr "Die Sitzungen konnten nicht gelesen werden"
 
-#: app/src/frontends/gui/session-list.ts:140
+#: app/src/frontends/gui/session-list.ts:178
 msgid "No sessions yet"
 msgstr "Noch keine Sitzungen"
 
-#: app/src/frontends/gui/speech-engine.ts:90
+#: app/src/frontends/gui/speech-engine.ts:91
 msgid "The download failed or its checksum did not match."
 msgstr "Der Download ist fehlgeschlagen oder die Prüfsumme stimmt nicht."
 
-#: app/src/frontends/gui/speech-engine.ts:109
+#: app/src/frontends/gui/speech-engine.ts:124
 msgid "The speech engine is not installed."
 msgstr "Die Sprachausgabe ist nicht installiert."
 
-#: app/src/frontends/gui/speech-engine.ts:121
+#: app/src/frontends/gui/speech-engine.ts:136
 msgid "No voice is installed on this computer."
 msgstr "Auf diesem Computer ist keine Stimme installiert."
 
 #
-#: app/src/frontends/gui/speech-engine.ts:170
+#: app/src/frontends/gui/speech-engine.ts:185
 msgid "the speech server did not answer in time"
 msgstr "der Sprachserver hat nicht rechtzeitig geantwortet"
 
@@ -1528,13 +1530,20 @@ msgstr ""
 msgid "Copy"
 msgstr "Kopieren"
 
-#: app/src/frontends/gui/window.ts:433
+#: app/src/frontends/gui/window.ts:437
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:434
+#: app/src/frontends/gui/window.ts:438
 msgid "Open"
 msgstr "Öffnen"
+
+#~ msgid ""
+#~ "custom providers work only with opencode; {title} takes its models from "
+#~ "your Claude sign-in or ANTHROPIC_API_KEY"
+#~ msgstr ""
+#~ "Eigene Anbieter funktionieren nur mit opencode; {title} bezieht seine "
+#~ "Modelle aus deiner Claude-Anmeldung oder aus ANTHROPIC_API_KEY"
 
 #~ msgid "{title} has no custom providers lotsman can manage"
 #~ msgstr "{title} hat keine eigenen Anbieter, die lotsman verwalten kann"

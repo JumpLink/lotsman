@@ -45,6 +45,13 @@ export const APP_CSS = `
 .navigation-sidebar > row.lotsman-open-row {
   background-color: alpha(currentColor, 0.10);
 }
+
+/* A row without actions gets no Priel bin, so in a \`flush-rows\` list nothing would put back the
+   padding the list takes off the row. libadwaita's own value: \`.navigation-sidebar > row\` pads
+   \`0 8px\` (_sidebars.scss:192, libadwaita 1.10.0). */
+.navigation-sidebar.flush-rows > row > box {
+  padding: 0 8px;
+}
 `.trim();
 
 /**

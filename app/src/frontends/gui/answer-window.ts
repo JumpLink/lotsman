@@ -21,12 +21,14 @@ import Pango from '@girs/pango-1.0';
 import { AdwaitaApp, runApplication } from '@gjsify/adwaita-app';
 
 import { findQuestions, normalizeQuestionId, type Question } from '@lotsman/core';
+import { scrollArea } from '@lotsman/widget';
 
 import { answerFrame } from '../../core/answer-dialog.ts';
 import { answerView, type AnswerView } from '../../core/answer-view.ts';
 import { listenPaths } from '../../core/paths.ts';
 import { questionBook } from '../../core/question-state.ts';
 import { APP_ID } from './constants.ts';
+import type { PrielKit } from './priel.ts';
 
 function readQuestion(idText: string): Question | null {
   const id = normalizeQuestionId(idText);
@@ -52,7 +54,12 @@ function closedPage(view: AnswerView, close: () => void): Gtk.Widget {
   });
 }
 
-function createWindow(app: Adw.Application, view: AnswerView, send: (text: string) => void): Gtk.Window {
+function createWindow(
+  app: Adw.Application,
+  view: AnswerView,
+  send: (text: string) => void,
+  priel: PrielKit | null,
+): Gtk.Window {
   const window = new Adw.ApplicationWindow({ application: app, defaultWidth: 520, defaultHeight: 440 });
   // Quit, not just close: anything holding the application (the devtools plane) must not keep a
   // caller waiting on a window nobody sees.
@@ -101,13 +108,13 @@ function createWindow(app: Adw.Application, view: AnswerView, send: (text: strin
     marginStart: 12,
     marginEnd: 12,
   });
-  const card = new Gtk.ScrolledWindow({
-    child: question,
-    hscrollbarPolicy: Gtk.PolicyType.NEVER,
-    vexpand: true,
-    minContentHeight: 120,
-    cssClasses: ['card'],
-  });
+  // With Priel the question scrolls under a finger and a long press selects, as in the transcript.
+  if (priel) priel.guardText(question);
+  const card = scrollArea(
+    priel ? (child, bounds) => priel.newScrollArea(child, bounds) : undefined,
+    question,
+    { vexpand: true, minContentHeight: 120, cssClasses: ['card'] },
+  );
   box.append(card);
 
   let submit: (() => void) | null = null;
@@ -187,17 +194,22 @@ function createWindow(app: Adw.Application, view: AnswerView, send: (text: strin
 }
 
 /** Open the window for question `id` and resolve with the exit status once it is closed. */
-export function runAnswerWindow(id: string): Promise<number> {
+export function runAnswerWindow(id: string, priel: PrielKit | null = null): Promise<number> {
   const view = answerView(readQuestion(id), id, new Date());
   const app = new AdwaitaApp({
     applicationId: APP_ID,
     flags: Gio.ApplicationFlags.NON_UNIQUE,
     quitAction: false,
     createWindow: (application) =>
-      createWindow(application, view, (text) => {
-        process.stdout.write(answerFrame(text));
-        application.quit();
-      }),
+      createWindow(
+        application,
+        view,
+        (text) => {
+          process.stdout.write(answerFrame(text));
+          application.quit();
+        },
+        priel,
+      ),
   });
   return runApplication(app, ['lotsman-app']);
 }

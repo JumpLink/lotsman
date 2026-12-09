@@ -1,0 +1,185 @@
+/**
+ * The sidebar's swipe actions against the libpriel that is actually loaded: which bins wrap a row,
+ * which action each side carries, and that a swipe reaches the same `row.*` handler as the menu.
+ *
+ * ```sh
+ * ./node_modules/.bin/gjsify build app/tests/probes/session-swipe.ts --app gjs --outfile /tmp/session-swipe.gjs.mjs
+ * <werkstatt>/scripts/headless-run --size 360x640 -- ./node_modules/.bin/gjsify run /tmp/session-swipe.gjs.mjs
+ * ```
+ *
+ * Synthetic records only. The sides are fired through the bin's own `swipe.start` / `swipe.end`
+ * widget actions (the gesture-free path, swipe-bin.md M15): the headless seat has no touch device.
+ * `LOTSMAN_PROBE_SHOT=<path>` saves the list at rest as a PNG. Exits 1 when a case fails; a libpriel
+ * without a swipe bin checks only that the rows are built as before.
+ */
+import Adw from '@girs/adw-1';
+import GLib from '@girs/glib-2.0';
+import Gtk from '@girs/gtk-4.0';
+
+import type { SessionRecord } from '@lotsman/session';
+
+import { loadPriel } from '../../src/frontends/gui/priel.ts';
+import { SessionList } from '../../src/frontends/gui/session-list.ts';
+
+Adw.init();
+const loop = new GLib.MainLoop(null, false);
+
+let failures = 0;
+function check(name: string, ok: boolean, detail: string): void {
+  print(`${ok ? 'ok     ' : 'FAILED '} ${name} — ${detail}`);
+  if (!ok) failures += 1;
+}
+
+const pause = (ms: number): Promise<void> =>
+  new Promise((resolve) =>
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => (resolve(), GLib.SOURCE_REMOVE)),
+  );
+
+function record(id: string, title: string, minutesAgo: number): SessionRecord {
+  const at = new Date(Date.now() - minutesAgo * 60_000).toISOString();
+  return {
+    id,
+    agent: 'stand-in',
+    cwd: '/tmp/probe',
+    principal: 'local',
+    boundTo: null,
+    createdAt: at,
+    updatedAt: at,
+    title,
+    reattach: null,
+    turns: [],
+  };
+}
+
+const typeName = (widget: Gtk.Widget): string =>
+  (widget.constructor as unknown as { $gtype: { name: string } }).$gtype.name;
+
+/** The widget types from the row down to the content, first child each step. */
+function chainOf(row: Gtk.Widget): string[] {
+  const names: string[] = [];
+  for (let widget = row.get_first_child(); widget && names.length < 6; widget = widget.get_first_child()) {
+    names.push(typeName(widget));
+  }
+  return names;
+}
+
+function findSwipeBin(widget: Gtk.Widget | null): Gtk.Widget | null {
+  for (let child = widget; child; child = child.get_next_sibling()) {
+    if (typeName(child) === 'PrielSwipeBin') return child;
+    const inner = findSwipeBin(child.get_first_child());
+    if (inner) return inner;
+  }
+  return null;
+}
+
+async function main(): Promise<void> {
+  const { kit, note } = await loadPriel();
+  print(note);
+  const fired: string[] = [];
+  const interests: Record<string, 'main' | 'held' | 'subscribed' | null> = {
+    main: 'main',
+    free: null,
+    held: 'held',
+    told: 'subscribed',
+  };
+  const list = new SessionList({
+    onOpen: () => {},
+    priel: kit ?? undefined,
+    onRename: (r) => fired.push(`rename:${r.id}`),
+    interest: (id) => interests[id] ?? null,
+    onHandOver: (r) => fired.push(`hand-over:${r.id}`),
+    onSubscribe: (r) => fired.push(`subscribe:${r.id}`),
+  });
+  list.setMainId('main');
+  list.setSessions([
+    record('main', 'Main session', 1),
+    record('free', 'A session nobody watches', 2),
+    record('held', 'A session the main one holds', 3),
+    record('told', 'A session the main one waits for', 4),
+  ]);
+
+  const window = new Adw.Window({
+    defaultWidth: 360,
+    defaultHeight: 480,
+    content: list.widget,
+  });
+  window.present();
+  await pause(800);
+
+  const listBox = findListBox(list.widget);
+  const rows: Gtk.Widget[] = [];
+  for (let row = listBox?.get_first_child() ?? null; row; row = row.get_next_sibling()) {
+    if (row instanceof Gtk.ListBoxRow) rows.push(row);
+  }
+  check('rows built', rows.length === 4, `${rows.length} rows`);
+  if (!kit?.newSwipeBin) {
+    check(
+      'no swipe bin without one in Priel',
+      rows.every((row) => !findSwipeBin(row)),
+      'none found',
+    );
+    return finish(window);
+  }
+
+  print(`chain of the free row: ${chainOf(rows[1]!).join(' > ')}`);
+  const sides = rows.map((row) => {
+    const bin = findSwipeBin(row) as unknown as {
+      startAction: { actionName: string } | null;
+      endAction: { actionName: string } | null;
+    } | null;
+    return bin ? `${bin.startAction?.actionName ?? '-'}|${bin.endAction?.actionName ?? '-'}` : 'none';
+  });
+  const expected = ['-|row.rename', 'row.hand-over|row.rename', '-|row.rename', 'row.hand-over|row.rename'];
+  check('sides per row', sides.join() === expected.join(), sides.join(', '));
+
+  for (const [index, side] of [
+    [1, 'swipe.start'],
+    [1, 'swipe.end'],
+    [3, 'swipe.start'],
+  ] as const) {
+    findSwipeBin(rows[index]!)?.activate_action(side, null);
+  }
+  await pause(300);
+  check(
+    'a swipe reaches the menu’s handler',
+    fired.join() === 'hand-over:free,rename:free,hand-over:told',
+    fired.join(),
+  );
+
+  return finish(window);
+}
+
+function findListBox(widget: Gtk.Widget | null): Gtk.ListBox | null {
+  for (let child = widget; child; child = child.get_next_sibling()) {
+    if (child instanceof Gtk.ListBox) return child;
+    const inner = findListBox(child.get_first_child());
+    if (inner) return inner;
+  }
+  return null;
+}
+
+async function finish(window: Gtk.Window): Promise<void> {
+  const shot = GLib.getenv('LOTSMAN_PROBE_SHOT');
+  if (shot) {
+    const paintable = new Gtk.WidgetPaintable({ widget: window });
+    await pause(300);
+    const snapshot = new Gtk.Snapshot();
+    paintable.snapshot(snapshot, window.get_width(), window.get_height());
+    const node = snapshot.to_node();
+    const renderer = window.get_renderer();
+    if (node && renderer) renderer.render_texture(node, null).save_to_png(shot);
+    print(`shot: ${shot}`);
+  }
+  // Not destroyed: without Priel the list-wide row popover is parented to the list, and disposing
+  // the list then spins on "Tried to remove non-child" (the same trap `#rows` documents).
+  window.hide();
+  loop.quit();
+}
+
+main().catch((error: unknown) => {
+  print(`FAILED  probe threw — ${error instanceof Error ? error.stack : String(error)}`);
+  failures += 1;
+  loop.quit();
+});
+loop.run();
+if (failures > 0) imports.system.exit(1);

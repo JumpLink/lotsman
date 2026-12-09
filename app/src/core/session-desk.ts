@@ -232,9 +232,6 @@ export function noticeFor(before: SessionStatus | undefined, after: LiveSession 
 
 const refused = (text: string): ControlResponse => ({ ok: false, text });
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 function onlyKeys(args: Record<string, unknown>, keys: readonly string[]): string | null {
   const unknown = Object.keys(args).find((key) => !keys.includes(key));
   return unknown === undefined ? null : `unknown argument "${unknown}"`;
