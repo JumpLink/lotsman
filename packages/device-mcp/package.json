@@ -1,0 +1,57 @@
+{
+  "name": "@lotsman/device-mcp",
+  "version": "0.7.0",
+  "license": "LGPL-3.0-or-later",
+  "private": true,
+  "type": "module",
+  "description": "The phone's own tools as a stdio MCP server: flashlight, Do Not Disturb, airplane mode, mobile data, battery saver, volumes, brightness, battery, Wi-Fi and Bluetooth, alarms; calls and SMS only as proposals. Changes need an explicit grant.",
+  "keywords": [
+    "mcp",
+    "gjs",
+    "gjsify",
+    "vibeos"
+  ],
+  "homepage": "https://github.com/JumpLink/lotsman/tree/main/packages/device-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/JumpLink/lotsman/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JumpLink/lotsman.git",
+    "directory": "packages/device-mcp"
+  },
+  "scripts": {
+    "check": "gjsify tsc --noEmit --project tsconfig.json",
+    "build": "gjsify build src/main.ts --app gjs --outfile dist/lotsman-device-mcp.gjs.mjs",
+    "test": "gjsify test",
+    "lint": "gjsify lint .",
+    "format:check": "gjsify format --check ."
+  },
+  "gjsify": {
+    "test": {
+      "entry": "tests/test.mts",
+      "outdir": "dist",
+      "runtimes": [
+        "gjs"
+      ]
+    }
+  },
+  "files": [
+    "src",
+    "po",
+    "COPYING",
+    "LICENSE",
+    "README.md"
+  ],
+  "dependencies": {
+    "@lotsman/core": "^0.7.0"
+  },
+  "devDependencies": {
+    "@girs/gio-2.0": "5.4.0",
+    "@girs/glib-2.0": "5.5.0",
+    "@gjsify/cli": "0.64.67",
+    "@gjsify/unit": "0.64.67",
+    "@types/node": "^26.6.5",
+    "typescript": "^6.0.3"
+  }
+}

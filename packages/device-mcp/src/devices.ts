@@ -1,0 +1,547 @@
+/**
+ * What the phone can be asked and told, one function per fact. The D-Bus names and paths are the ones
+ * VibeOS's voice assistant Vibe uses (`apps/vibe/src/dictate-tools-*.c`): logind for the torch LED,
+ * gnome-settings-daemon's Rfkill for airplane mode, NetworkManager for Wi-Fi and mobile data,
+ * power-profiles-daemon for the battery saver, BlueZ, UPower, the shell for brightness, the Clock's
+ * service for alarms.
+ */
+
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { DeviceError, getAllProperties, getProperty, setProperty, typed } from './bus.ts';
+import type { DeviceContext, Target } from './bus.ts';
+
+const NM: Target = {
+  bus: 'system',
+  name: 'org.freedesktop.NetworkManager',
+  path: '/org/freedesktop/NetworkManager',
+  iface: 'org.freedesktop.NetworkManager',
+};
+const RFKILL: Target = {
+  bus: 'session',
+  name: 'org.gnome.SettingsDaemon.Rfkill',
+  path: '/org/gnome/SettingsDaemon/Rfkill',
+  iface: 'org.gnome.SettingsDaemon.Rfkill',
+};
+const PPD: Target = {
+  bus: 'system',
+  name: 'net.hadess.PowerProfiles',
+  path: '/net/hadess/PowerProfiles',
+  iface: 'net.hadess.PowerProfiles',
+};
+const SHELL: Target = { bus: 'session', name: 'vibeos.Shell', path: '/vibeos/Shell', iface: 'vibeos.Shell' };
+const UPOWER: Target = {
+  bus: 'system',
+  name: 'org.freedesktop.UPower',
+  path: '/org/freedesktop/UPower/devices/DisplayDevice',
+  iface: 'org.freedesktop.UPower.Device',
+};
+const CLOCK: Target = {
+  bus: 'session',
+  name: 'vibeos.Clock.Alarms',
+  path: '/vibeos/Clock/Alarms',
+  iface: 'vibeos.Clock.Alarms',
+};
+const LOGIND: Target = {
+  bus: 'system',
+  name: 'org.freedesktop.login1',
+  path: '/org/freedesktop/login1/session/auto',
+  iface: 'org.freedesktop.login1.Session',
+};
+const BLUEZ_NAME = 'org.bluez';
+
+const NM_DEVICE_TYPE_MODEM = 8;
+const NM_DEVICE_ACTIVATED = 100;
+const NM_ACTIVE_ACTIVATED = 2;
+
+const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+const percent = (fraction: number) => Math.round(fraction * 100);
+
+// ── the torch ────────────────────────────────────────────────────────────────────────────────────
+
+export interface Torch {
+  readonly name: string;
+  /** The brightness to light it at: a quarter of its range, never below the hwdb's floor. */
+  readonly level: number;
+}
+
+function readText(path: string): string | null {
+  try {
+    return readFileSync(path, 'utf8').trim();
+  } catch {
+    return null;
+  }
+}
+
+/** The LED the kernel names for the job (`devicename:colour:torch`, or `:flash`), as the shell's tile finds it. */
+export function findTorch(ctx: DeviceContext): Torch | null {
+  let names: string[];
+  try {
+    names = readdirSync(ctx.ledsDir).sort();
+  } catch {
+    return null;
+  }
+  for (const fn of ['torch', 'flash']) {
+    for (const led of names) {
+      if (led.slice(led.lastIndexOf(':') + 1) !== fn || !led.includes(':')) continue;
+      const max = Number.parseInt(readText(join(ctx.ledsDir, led, 'max_brightness')) ?? '', 10);
+      if (!(max > 0)) continue;
+      const hwdb = readText(join(ctx.udevDir, `+leds:${led}`)) ?? '';
+      const floor = /^E:GM_TORCH_MIN_BRIGHTNESS=(\d+)$/m.exec(hwdb);
+      const min = floor ? Math.max(1, Number.parseInt(floor[1]!, 10)) : 1;
+      return { name: led, level: Math.min(max, Math.max(min, Math.round(max * 0.25))) };
+    }
+  }
+  return null;
+}
+
+export function torchIsOn(ctx: DeviceContext, torch: Torch): boolean {
+  return Number.parseInt(readText(join(ctx.ledsDir, torch.name, 'brightness')) ?? '0', 10) > 0;
+}
+
+export async function setTorch(ctx: DeviceContext, on: boolean): Promise<{ was: boolean }> {
+  const torch = findTorch(ctx);
+  if (!torch) throw new DeviceError('This phone has no flashlight.');
+  const was = torchIsOn(ctx, torch);
+  try {
+    // logind lets the active session set its seat's LEDs.
+    await ctx.bus.call({
+      ...LOGIND,
+      method: 'SetBrightness',
+      signature: '(ssu)',
+      args: ['leds', torch.name, on ? torch.level : 0],
+    });
+  } catch (error) {
+    throw new DeviceError(`The flashlight could not be turned ${on ? 'on' : 'off'}: ${message(error)}`);
+  }
+  return { was };
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+// ── Do Not Disturb, airplane mode, mobile data, battery saver ────────────────────────────────────
+
+export const SWITCHES = ['do_not_disturb', 'airplane_mode', 'mobile_data', 'battery_saver'] as const;
+export type SwitchKey = (typeof SWITCHES)[number];
+
+const SWITCH_NAMES: Record<SwitchKey, string> = {
+  do_not_disturb: 'Do Not Disturb',
+  airplane_mode: 'Airplane mode',
+  mobile_data: 'Mobile data',
+  battery_saver: 'Battery saver',
+};
+
+export function switchName(key: SwitchKey): string {
+  return SWITCH_NAMES[key];
+}
+
+async function modemDevice(ctx: DeviceContext): Promise<string | null> {
+  const [devices] = await ctx.bus.call({ ...NM, method: 'GetDevices' });
+  for (const path of (devices ?? []) as string[]) {
+    const type = await getProperty(ctx.bus, { ...NM, path, iface: `${NM.iface}.Device` }, 'DeviceType');
+    if (type === NM_DEVICE_TYPE_MODEM) return path;
+  }
+  return null;
+}
+
+export async function getSwitch(ctx: DeviceContext, key: SwitchKey): Promise<boolean> {
+  try {
+    switch (key) {
+      case 'do_not_disturb': {
+        const banners = ctx.settings.getBoolean('org.gnome.desktop.notifications', 'show-banners');
+        if (banners === null) break;
+        return !banners;
+      }
+      case 'airplane_mode':
+        return (await getProperty(ctx.bus, RFKILL, 'AirplaneMode')) === true;
+      case 'mobile_data': {
+        const modem = await modemDevice(ctx);
+        if (!modem) throw new DeviceError('This phone has no mobile data: there is no modem.');
+        const wwan = await getProperty(ctx.bus, NM, 'WwanEnabled');
+        const state = await getProperty(
+          ctx.bus,
+          { ...NM, path: modem, iface: `${NM.iface}.Device` },
+          'State',
+        );
+        return wwan === true && state === NM_DEVICE_ACTIVATED;
+      }
+      case 'battery_saver':
+        return (await getProperty(ctx.bus, PPD, 'ActiveProfile')) === 'power-saver';
+    }
+  } catch (error) {
+    if (error instanceof DeviceError && key === 'mobile_data') throw error;
+    throw new DeviceError(`${SWITCH_NAMES[key]} cannot be read on this phone: ${message(error)}`);
+  }
+  throw new DeviceError(`${SWITCH_NAMES[key]} cannot be read on this phone.`);
+}
+
+export async function setSwitch(ctx: DeviceContext, key: SwitchKey, on: boolean): Promise<void> {
+  try {
+    switch (key) {
+      case 'do_not_disturb':
+        if (!ctx.settings.setBoolean('org.gnome.desktop.notifications', 'show-banners', !on)) {
+          throw new DeviceError('the notification settings are not on this phone');
+        }
+        return;
+      case 'airplane_mode':
+        await setProperty(ctx.bus, RFKILL, 'AirplaneMode', 'b', on);
+        return;
+      case 'mobile_data': {
+        const modem = await modemDevice(ctx);
+        if (!modem) throw new DeviceError('there is no modem');
+        if (!on) {
+          await ctx.bus.call({ ...NM, path: modem, iface: `${NM.iface}.Device`, method: 'Disconnect' });
+          return;
+        }
+        // The radio on, then its connection up: NetworkManager picks the modem's own ("/").
+        await setProperty(ctx.bus, NM, 'WwanEnabled', 'b', true);
+        await ctx.bus.call({
+          ...NM,
+          method: 'ActivateConnection',
+          signature: '(ooo)',
+          args: ['/', modem, '/'],
+        });
+        return;
+      }
+      case 'battery_saver':
+        await setProperty(ctx.bus, PPD, 'ActiveProfile', 's', on ? 'power-saver' : 'balanced');
+        return;
+    }
+  } catch (error) {
+    throw new DeviceError(`${SWITCH_NAMES[key]} could not be turned ${on ? 'on' : 'off'}: ${message(error)}`);
+  }
+}
+
+// ── volumes and brightness ───────────────────────────────────────────────────────────────────────
+
+export const STREAMS = ['media', 'ring', 'alarm'] as const;
+export type Stream = (typeof STREAMS)[number];
+
+const APP_STREAMS = {
+  ring: { schema: 'vibeos.Dialer', key: 'ring-volume', app: 'Phone' },
+  alarm: { schema: 'vibeos.Clock', key: 'alarm-volume', app: 'Clock' },
+} as const;
+
+/** How far "up" and "down" move a stream, in percent: the apps' own seven steps, and ten for the media volume. */
+export function streamStep(stream: Stream): number {
+  return stream === 'media' ? 10 : 14;
+}
+
+const SINK = '@DEFAULT_AUDIO_SINK@';
+
+export async function getVolume(
+  ctx: DeviceContext,
+  stream: Stream,
+): Promise<{ level: number; muted: boolean }> {
+  if (stream !== 'media') {
+    const app = APP_STREAMS[stream];
+    const value = ctx.settings.getDouble(app.schema, app.key);
+    if (value === null)
+      throw new DeviceError(
+        `The ${stream} volume is the ${app.app} app's, and that app is not on this phone.`,
+      );
+    return { level: percent(value), muted: false };
+  }
+  const answer = await ctx.exec.run([ctx.wpctl, 'get-volume', SINK]).catch((error: unknown) => {
+    throw new DeviceError(`The sound server cannot be reached: ${message(error)}`);
+  });
+  const parsed = /Volume:\s*([0-9.]+)(\s*\[MUTED\])?/.exec(answer.stdout);
+  if (answer.status !== 0 || !parsed) throw new DeviceError('The sound server cannot be reached.');
+  return { level: percent(Number.parseFloat(parsed[1]!)), muted: parsed[2] !== undefined };
+}
+
+export async function setVolume(
+  ctx: DeviceContext,
+  stream: Stream,
+  level: number,
+  muted: boolean,
+): Promise<void> {
+  const value = clamp(Math.round(level), 0, 100);
+  if (stream !== 'media') {
+    const app = APP_STREAMS[stream];
+    if (!ctx.settings.setDouble(app.schema, app.key, value / 100)) {
+      throw new DeviceError(`The ${stream} volume could not be changed.`);
+    }
+    return;
+  }
+  const steps = [
+    [ctx.wpctl, 'set-volume', SINK, (value / 100).toFixed(2)],
+    [ctx.wpctl, 'set-mute', SINK, muted ? '1' : '0'],
+  ];
+  for (const argv of steps) {
+    const answer = await ctx.exec.run(argv).catch((error: unknown) => {
+      throw new DeviceError(`The media volume could not be changed: ${message(error)}`);
+    });
+    if (answer.status !== 0) throw new DeviceError('The media volume could not be changed.');
+  }
+}
+
+/** The screen's brightness, 0 to 100. The shell reports a negative value when it cannot change it. */
+export async function getBrightness(ctx: DeviceContext): Promise<number> {
+  let value: unknown;
+  try {
+    value = await getProperty(ctx.bus, SHELL, 'Brightness');
+  } catch {
+    value = undefined;
+  }
+  if (typeof value !== 'number' || value < 0) {
+    throw new DeviceError('The brightness cannot be changed from here on this phone.');
+  }
+  return percent(value);
+}
+
+export async function setBrightness(ctx: DeviceContext, level: number): Promise<void> {
+  try {
+    await setProperty(ctx.bus, SHELL, 'Brightness', 'd', clamp(Math.round(level), 0, 100) / 100);
+  } catch (error) {
+    throw new DeviceError(`The brightness could not be changed: ${message(error)}`);
+  }
+}
+
+// ── the battery ──────────────────────────────────────────────────────────────────────────────────
+
+export interface Battery {
+  percent: number;
+  charging: boolean;
+  full: boolean;
+  /** Seconds, when UPower knows. */
+  secondsToFull?: number;
+  secondsToEmpty?: number;
+}
+
+export async function getBattery(ctx: DeviceContext): Promise<Battery> {
+  let props: Record<string, unknown>;
+  try {
+    props = await getAllProperties(ctx.bus, UPOWER);
+  } catch (error) {
+    throw new DeviceError(`The battery cannot be read: ${message(error)}`);
+  }
+  if (props['IsPresent'] !== true) throw new DeviceError('This device has no battery.');
+  // UPower: 1 charging, 2 discharging, 4 full, 5 pending charge.
+  const state = Number(props['State']);
+  const toFull = Number(props['TimeToFull'] ?? 0);
+  const toEmpty = Number(props['TimeToEmpty'] ?? 0);
+  return {
+    percent: Math.round(Number(props['Percentage'])),
+    charging: state === 1,
+    full: state === 4,
+    ...(state === 1 && toFull > 0 ? { secondsToFull: toFull } : {}),
+    ...(state === 2 && toEmpty > 0 ? { secondsToEmpty: toEmpty } : {}),
+  };
+}
+
+// ── Wi-Fi and Bluetooth ──────────────────────────────────────────────────────────────────────────
+
+export const RADIOS = ['wifi', 'bluetooth'] as const;
+export type Radio = (typeof RADIOS)[number];
+
+export interface WifiState {
+  on: boolean;
+  connected: boolean;
+  network?: string;
+}
+
+export async function getWifi(ctx: DeviceContext): Promise<WifiState> {
+  let on: boolean;
+  let active: string[];
+  try {
+    on = (await getProperty(ctx.bus, NM, 'WirelessEnabled')) === true;
+    active = ((await getProperty(ctx.bus, NM, 'ActiveConnections')) ?? []) as string[];
+  } catch (error) {
+    throw new DeviceError(`NetworkManager does not answer: ${message(error)}`);
+  }
+  for (const path of active) {
+    const target = { ...NM, path, iface: `${NM.iface}.Connection.Active` };
+    try {
+      const type = await getProperty(ctx.bus, target, 'Type');
+      const state = await getProperty(ctx.bus, target, 'State');
+      if (type === '802-11-wireless' && state === NM_ACTIVE_ACTIVATED) {
+        return { on, connected: true, network: String(await getProperty(ctx.bus, target, 'Id')) };
+      }
+    } catch {
+      // A connection that vanished between the two calls is not an error.
+    }
+  }
+  return { on, connected: false };
+}
+
+export interface BluetoothState {
+  on: boolean;
+  /** Names of the devices connected now. */
+  connected: string[];
+}
+
+interface Adapter {
+  path: string;
+  powered: boolean;
+}
+
+type ManagedObjects = Record<string, Record<string, Record<string, unknown>>>;
+
+async function bluezObjects(ctx: DeviceContext): Promise<ManagedObjects> {
+  try {
+    const [objects] = await ctx.bus.call({
+      bus: 'system',
+      name: BLUEZ_NAME,
+      path: '/',
+      iface: 'org.freedesktop.DBus.ObjectManager',
+      method: 'GetManagedObjects',
+    });
+    return (objects ?? {}) as ManagedObjects;
+  } catch (error) {
+    throw new DeviceError(`Bluetooth does not answer: ${message(error)}`);
+  }
+}
+
+function firstAdapter(objects: ManagedObjects): Adapter | null {
+  for (const path of Object.keys(objects).sort()) {
+    const adapter = objects[path]?.['org.bluez.Adapter1'];
+    if (adapter) return { path, powered: adapter['Powered'] === true };
+  }
+  return null;
+}
+
+export async function getBluetooth(ctx: DeviceContext): Promise<BluetoothState> {
+  const objects = await bluezObjects(ctx);
+  const adapter = firstAdapter(objects);
+  if (!adapter) throw new DeviceError('This phone has no Bluetooth.');
+  const connected: string[] = [];
+  for (const path of Object.keys(objects).sort()) {
+    const device = objects[path]?.['org.bluez.Device1'];
+    if (device && device['Connected'] === true)
+      connected.push(String(device['Alias'] ?? device['Name'] ?? path));
+  }
+  return { on: adapter.powered, connected };
+}
+
+export async function setRadio(ctx: DeviceContext, radio: Radio, on: boolean): Promise<void> {
+  if (radio === 'wifi') {
+    try {
+      await setProperty(ctx.bus, NM, 'WirelessEnabled', 'b', on);
+    } catch (error) {
+      throw new DeviceError(`Wi-Fi could not be turned ${on ? 'on' : 'off'}: ${message(error)}`);
+    }
+    return;
+  }
+  const adapter = firstAdapter(await bluezObjects(ctx));
+  if (!adapter) throw new DeviceError('This phone has no Bluetooth that can be turned on.');
+  try {
+    await setProperty(
+      ctx.bus,
+      { bus: 'system', name: BLUEZ_NAME, path: adapter.path, iface: 'org.bluez.Adapter1' },
+      'Powered',
+      'b',
+      on,
+    );
+  } catch (error) {
+    throw new DeviceError(
+      `Bluetooth could not be turned ${on ? 'on' : 'off'}: ${message(error)}` +
+        (on ? ' (it stays blocked while airplane mode is on)' : ''),
+    );
+  }
+}
+
+// ── alarms ───────────────────────────────────────────────────────────────────────────────────────
+
+const DAY_NAMES = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
+
+export interface Alarm {
+  id: number;
+  hour: number;
+  minute: number;
+  days: number;
+  time: string;
+  repeats: string;
+  on: boolean;
+  label?: string;
+}
+
+/** The Clock service's day mask (Monday is bit 0) in words. */
+export function daysText(days: number): string {
+  if (days === 0) return 'once';
+  if (days === 0x7f) return 'every day';
+  if (days === 0x1f) return 'on weekdays';
+  if (days === 0x60) return 'at weekends';
+  const names = DAY_NAMES.filter((_, index) => days & (1 << index)).map(
+    (name) => name[0]!.toUpperCase() + name.slice(1),
+  );
+  return `on ${names.join(', ')}`;
+}
+
+/** Day names ("mon", "Tuesday"), "weekdays" and "daily" as the Clock service's mask. */
+export function parseDays(values: readonly string[]): number {
+  let mask = 0;
+  for (const raw of values) {
+    const value = raw.trim().toLowerCase();
+    const index = DAY_NAMES.findIndex((name) => value.length >= 3 && name.startsWith(value));
+    if (index >= 0) mask |= 1 << index;
+    else if (value === 'weekdays') mask |= 0x1f;
+    else if (value === 'weekends') mask |= 0x60;
+    else if (value === 'daily' || value === 'every day') mask |= 0x7f;
+    else throw new DeviceError(`"${raw}" is not a day: use monday to sunday, weekdays, weekends or daily.`);
+  }
+  return mask;
+}
+
+export function parseTime(text: string): { hour: number; minute: number } {
+  const found = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(text.trim());
+  if (!found) throw new DeviceError('The time is missing or not HH:MM (24 hours): ask the person when.');
+  return { hour: Number(found[1]), minute: Number(found[2]) };
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+export async function listAlarms(ctx: DeviceContext): Promise<Alarm[]> {
+  let list: Record<string, unknown>[];
+  try {
+    [list = []] = (await ctx.bus.call({ ...CLOCK, method: 'GetAlarms' })) as [Record<string, unknown>[]?];
+  } catch (error) {
+    throw new DeviceError(`The Clock does not answer: ${message(error)}`);
+  }
+  return list.map((alarm) => ({
+    id: Number(alarm['id']),
+    hour: Number(alarm['hour']),
+    minute: Number(alarm['minute']),
+    days: Number(alarm['days'] ?? 0),
+    time: `${pad(Number(alarm['hour']))}:${pad(Number(alarm['minute']))}`,
+    repeats: daysText(Number(alarm['days'] ?? 0)),
+    on: alarm['enabled'] === true,
+    ...(typeof alarm['label'] === 'string' && alarm['label'] !== '' ? { label: alarm['label'] } : {}),
+  }));
+}
+
+export async function addAlarm(
+  ctx: DeviceContext,
+  alarm: { hour: number; minute: number; days: number; label: string },
+): Promise<number> {
+  try {
+    const [id] = await ctx.bus.call({
+      ...CLOCK,
+      method: 'AddAlarm',
+      signature: '(a{sv})',
+      args: [
+        {
+          hour: typed('i', alarm.hour),
+          minute: typed('i', alarm.minute),
+          days: typed('u', alarm.days),
+          enabled: typed('b', true),
+          label: typed('s', alarm.label),
+        },
+      ],
+    });
+    return Number(id);
+  } catch (error) {
+    throw new DeviceError(`The alarm could not be set: ${message(error)}`);
+  }
+}
+
+export async function deleteAlarm(ctx: DeviceContext, id: number): Promise<void> {
+  try {
+    await ctx.bus.call({ ...CLOCK, method: 'DeleteAlarm', signature: '(u)', args: [id] });
+  } catch (error) {
+    throw new DeviceError(`The alarm could not be deleted: ${message(error)}`);
+  }
+}
