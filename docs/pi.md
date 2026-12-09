@@ -52,6 +52,15 @@ Read from the `pi-acp` 0.0.36 source:
 Pi loads extensions, prompt templates and skills from `~/.pi/agent` and the project's `.pi` directory.
 Because `pi-acp` starts a fresh `pi` for each session, such changes show up in lotsman in a **new
 session**, and in a loaded one when `pi-acp` restarts its process (it does on `session/load`). The
-command list is re-published after `session/load` and on `session/new`. Whether Pi's own `/reload` is
-offered depends on whether Pi lists it as a command; it is not among `pi-acp`'s built-ins, and this has
-not been verified.
+command list is re-published after `session/load` and on `session/new`.
+
+**`/reload` does not reach Pi.** Measured with `pi-acp` 0.0.36 and `pi` 1.8.0: the
+`available_commands_update` after `session/new` lists `pi-acp`'s built-ins, Pi's prompt templates,
+skills and extension commands, but no `/reload`. In Pi, `/reload` belongs to the interactive terminal
+mode; `pi --mode rpc` has no reload command, so a typed `/reload` reaches Pi as ordinary prompt text.
+Two ways remain to pick up a change:
+
+- start a new session, or reload the session in lotsman (`session/load` restarts the `pi` process);
+- give Pi an extension command that calls `ctx.reload()`. Pi's RPC mode passes that action to
+  extension commands, and `pi-acp` lists extension commands, so such a command shows up in lotsman's
+  command list like any other.
