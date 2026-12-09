@@ -1648,6 +1648,29 @@ msgstr "Verbrauch: {description}"
 msgid "Usage"
 msgstr "Verbrauch"
 
+#: packages/core/src/agents/pi.ts:30
+msgid ""
+"Pi signs in through its own flow: run `pi` in a terminal and type `/login`, "
+"or set the API key of your provider in its environment. lotsman never "
+"handles a Pi login."
+msgstr ""
+"Pi meldet sich über seinen eigenen Ablauf an: Führe `pi` in einem Terminal "
+"aus und gib `/login` ein, oder setze den API-Schlüssel deines Anbieters in "
+"dessen Umgebung. lotsman übernimmt nie eine Pi-Anmeldung."
+
+#: packages/core/src/empty-state.ts:42
+msgid ""
+"lotsman starts a coding agent but found none on this machine. Install "
+"opencode with the command below, or install the Claude Code adapter (claude-"
+"agent-acp) or Pi with its adapter (pi-acp) with npm, or install lotsman from "
+"Flatpak, which bundles one. Then start lotsman again."
+msgstr ""
+"lotsman startet einen Coding-Agenten, hat aber auf diesem Rechner keinen "
+"gefunden. Installiere opencode mit dem Befehl unten, installiere den Claude-"
+"Code-Adapter (claude-agent-acp) oder Pi mit seinem Adapter (pi-acp) mit npm, "
+"oder installiere lotsman aus Flatpak, das einen mitbringt. Starte lotsman "
+"danach erneut."
+
 #~ msgid "{percent} % free until auto-compact"
 #~ msgstr "{percent} % frei bis zur automatischen Verdichtung"
 

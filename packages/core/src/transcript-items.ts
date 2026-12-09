@@ -23,7 +23,8 @@
  *
  * **3. A run ends at anything that is not the same kind.** A `thought` or a `tool` line *between*
  * two chunks ends the answer: concatenating across it would splice "reading the file" into a
- * sentence that never contained it. `labelOf` breaks on the same boundary, for the same reason.
+ * sentence that never contained it. `labelOf` breaks on the same boundary, for the same reason. A
+ * usage line ends a run too, though it is not drawn: the agent sends it when a message is finished.
  *
  * **4. Order is the record's, not the clock's.** Nothing is sorted. The transcript is a record of
  * what happened in the order it was appended; a surface that re-sorted it by timestamp would be
@@ -241,6 +242,8 @@ export class TranscriptProjection {
   readonly #calls = new Map<string, ToolCallView>();
   readonly #rowOf = new Map<string, number>();
   readonly #items: TranscriptItem[] = [];
+  /** A usage line was the last thing seen, so the next entry starts a run of its own. See `push`. */
+  #sealed = false;
 
   /** The items so far. Owned by the projection: copy it to keep a snapshot. */
   get items(): readonly TranscriptItem[] {
@@ -264,11 +267,29 @@ export class TranscriptProjection {
       // decide whether there is anything to show at all.
       const chunk = entry.text ?? '';
       if (chunk.trim() === '') continue;
-      if (shownElsewhere(entry, chunk)) continue;
+      if (shownElsewhere(entry, chunk)) {
+        if (isUsageLine(chunk)) this.#sealed = true;
+        continue;
+      }
+      // **A usage line ends a message, though it is not drawn.** The agent reports usage when it has
+      // finished one, and the next answer can follow with no user line between: an agent that takes a
+      // second turn of its own answers twice to one prompt. Measured on the phone, 26 of 26 agent lines
+      // on both sides of a usage line were two messages, never one split mid-sentence, and joined they
+      // read `…30 seconds.Hello, I can hear you…` in one bubble. System notes are left joining across it:
+      // they are a block of bookkeeping, not a message. A title line does not seal: it can arrive while
+      // an answer streams.
+      const sealed = this.#sealed && entry.kind !== 'system';
+      this.#sealed = false;
       const last = runs[runs.length - 1];
       // A prompt is one whole message: two of them in a row (a queued one cut off by a restart, then the
       // restart's own turn) are two bubbles, never `AußerdemLotsman restarted…`.
-      if (last && last.kind === entry.kind && MERGED_KINDS.has(entry.kind) && entry.prompt !== true) {
+      if (
+        last &&
+        !sealed &&
+        last.kind === entry.kind &&
+        MERGED_KINDS.has(entry.kind) &&
+        entry.prompt !== true
+      ) {
         last.chunks.push(chunk);
         dirty.add(runs.length - 1);
         continue;
@@ -343,7 +364,12 @@ function shownElsewhere(entry: TranscriptEntry, chunk: string): boolean {
   if (entry.kind !== 'system') return false;
   const line = chunk.trimStart();
   if (entry.agentTitle !== undefined || line.startsWith(AGENT_TITLE_PREFIX)) return true;
-  return line.startsWith(USAGE_PREFIX);
+  return isUsageLine(chunk);
+}
+
+/** A `usage_update` line: the agent's account of a finished message. */
+function isUsageLine(chunk: string): boolean {
+  return chunk.trimStart().startsWith(USAGE_PREFIX);
 }
 
 /**

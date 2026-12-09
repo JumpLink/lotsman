@@ -5,7 +5,7 @@
  * `unavailableReason` from here, so it never imports the server and its tests never start one.
  */
 
-import { CLAUDE_COMMAND, claudeSignInHint } from '../agents/claude.ts';
+import { signInHintFor } from '../agents/host-agents.ts';
 import { startServer, whyNoLoginServer } from '../agents/server.ts';
 import { currentSandboxFacts } from '../agents/sandbox.ts';
 import { which } from '../agents/stdio.ts';
@@ -20,7 +20,8 @@ import { connectionFacts, type ConnectionFacts } from '../onboarding.ts';
 
 /** Only opencode has the HTTP login API lotsman drives; another adapter keeps the terminal hint. */
 export function loginUnavailableReason(agent: AgentCommand): string | null {
-  if (agent.id === CLAUDE_COMMAND.id) return claudeSignInHint();
+  const hint = signInHintFor(agent.id);
+  if (hint !== null) return hint;
   if (agent.id !== 'opencode') return `${agent.title} has no login lotsman can run — use its own login`;
   const reason = whyNoLoginServer(agent, currentSandboxFacts());
   if (reason) return reason;

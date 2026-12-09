@@ -25,14 +25,13 @@ import { Writable } from 'node:stream';
 import type { CommandModule } from 'yargs';
 
 import {
-  CLAUDE_COMMAND,
   LoginApiError,
   answersFor,
-  claudeSignInHint,
   createLoginApi,
   currentSandboxFacts,
   runLogin,
   serverCommand,
+  signInHintFor,
   startServer,
   which,
   whyNoLoginServer,
@@ -94,7 +93,7 @@ function readLine(prompt: string): Promise<string | null> {
  */
 export async function readSecret(prompt: string): Promise<string | null> {
   if (!process.stdin.isTTY) {
-    // Events, not `for await`: GJS's stdin is not async-iterable (measured: "process.stdin is not iterable").
+    // Events, not `for await`: SIGINT has to end the read too, and a listener does that without a race.
     return new Promise((resolve) => {
       const chunks: Buffer[] = [];
       process.stdin.on('data', (chunk) => chunks.push(Buffer.from(chunk as Uint8Array)));
@@ -165,8 +164,9 @@ const command = (paths: LotsmanPaths): CommandModule => ({
     const resolved = agentForNew(paths, pickArgv<string>(raw, 'agent'));
     if (!resolved) return;
     const agent = resolved.command;
-    if (agent.id === CLAUDE_COMMAND.id) {
-      err(claudeSignInHint());
+    const signInHint = signInHintFor(agent.id);
+    if (signInHint !== null) {
+      err(signInHint);
       process.exitCode = 1;
       return;
     }
@@ -322,11 +322,6 @@ const command = (paths: LotsmanPaths): CommandModule => ({
     } finally {
       process.off('SIGINT', onInterrupt);
       await server.close();
-      // The command is finished, so end it. Measured on GJS: any child `startServer` has launched — even
-      // a plain `sh` that exits by itself — leaves the main loop running after the handler returns, while
-      // the same child through a bare `spawn` does not; the cause is not isolated yet. Without this line
-      // `lotsman login` prints its result and then never returns. The delay lets stdout drain first.
-      setTimeout(() => process.exit(process.exitCode ?? 0), 50);
     }
   },
 });

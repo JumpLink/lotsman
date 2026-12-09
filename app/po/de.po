@@ -1538,5 +1538,13 @@ msgstr "Ein anderes Gespräch wartet auf dich"
 msgid "Open"
 msgstr "Öffnen"
 
+#: app/src/frontends/cli/provider.ts:104
+msgid ""
+"custom providers work only with opencode; {title} signs in and picks its "
+"models through its own tools"
+msgstr ""
+"Eigene Anbieter funktionieren nur mit opencode; {title} meldet sich über "
+"seine eigenen Werkzeuge an und wählt dort seine Modelle"
+
 #~ msgid "{title} has no custom providers lotsman can manage"
 #~ msgstr "{title} hat keine eigenen Anbieter, die lotsman verwalten kann"

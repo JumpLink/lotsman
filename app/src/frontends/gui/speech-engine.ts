@@ -14,7 +14,8 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 
 import { hostedSpeechEngine, speechAudio, speechRequest, type SpeechProviderSettings } from '@lotsman/core';
@@ -92,7 +93,21 @@ export function gjsifyVoiceSetup(pkg: SynthesisPackage): VoiceSetup {
   };
 }
 
+/**
+ * Point the engine at the helper a package ships beside the bundle (`lib/lotsman-app/sherpa-tts/`).
+ * Its own lookup walks up to a `node_modules`, which an installed package does not have.
+ */
+export function useShippedSherpaHelper(
+  env: NodeJS.ProcessEnv = process.env,
+  bundleUrl = import.meta.url,
+): void {
+  if (env.GJSIFY_SHERPA_TTS) return;
+  const helper = join(dirname(fileURLToPath(bundleUrl)), 'sherpa-tts', 'gjsify-sherpa-tts');
+  if (existsSync(helper)) env.GJSIFY_SHERPA_TTS = helper;
+}
+
 export async function loadSynthesis(): Promise<SynthesisModule> {
+  useShippedSherpaHelper();
   const pkg = await import('@gjsify/speech-synthesis');
   return {
     speechSynthesis: pkg.speechSynthesis,

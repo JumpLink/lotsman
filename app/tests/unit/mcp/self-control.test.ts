@@ -413,7 +413,7 @@ export default async () => {
         systemdRun: false,
         exists: (path) => path === entry || path === launcher,
       })!;
-      expect(command.slice(-3)).toStrictEqual([launcher, 'run', entry]);
+      expect(command.slice(-4)).toStrictEqual([launcher, 'run', '--exec', entry]);
       // Too far up is not this project's: four directories, then the plain interpreter start.
       const far = relaunchCommand({
         argv: ['gjs', '/a/b/c/d/e/lotsman-app.gjs.mjs'],

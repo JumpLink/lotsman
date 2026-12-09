@@ -37,6 +37,7 @@ import {
   sessionsCommand,
   startCommand,
 } from './frontends/cli/index.ts';
+import { builtVersion } from './core/build-profile.ts';
 import { gjsMainLoop, runMain } from './core/main.ts';
 import { migratedPaths } from './core/migrate.ts';
 import { listenPaths } from './core/paths.ts';
@@ -54,8 +55,8 @@ function reportError(err: unknown): void {
   process.exitCode = 1;
 }
 
-const parseArgs = () =>
-  yargs(hideBin(process.argv))
+const parseArgs = () => {
+  const cli = yargs(hideBin(process.argv))
     .command(startCommand(paths))
     .command(sessionsCommand(paths))
     .command(resumeCommand(paths))
@@ -78,8 +79,12 @@ const parseArgs = () =>
     .locale('en')
     .help()
     .fail(false)
-    .exitProcess(false)
-    .parseAsync();
+    .exitProcess(false);
+  // yargs reads `version` from a package.json found by walking up from the bundle; an installed package
+  // has none there, so `--version` printed "unknown". A shipped build bakes the version in; a checkout
+  // build has none and keeps yargs' own lookup, which finds the checkout's package.json.
+  return (builtVersion === undefined ? cli : cli.version(builtVersion)).parseAsync();
+};
 
 let parsed: ReturnType<typeof parseArgs>;
 try {
