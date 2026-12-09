@@ -545,6 +545,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#permissionMode = options.permissionMode;
     this.#newSessionMemory = options.newSessionMemory ?? EMPTY_NEW_SESSION_MEMORY;
     this.#readAloud = options.readAloud;
+    this.#voiceMode = options.voiceMode;
     if (options.mainSession) {
       this.#mainToken = mintMainToken();
       this.#mainPin = readMainPins(options.mainSession.pinFile)[DEFAULT_MAIN_SESSION_KEY] ?? null;
@@ -552,7 +553,6 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#desk = new SessionDesk({
       host: this.#sessionHost(),
       token: this.#mainToken,
-    this.#voiceMode = options.voiceMode;
       limits: () => mainSessionLimits(options.mainSession?.settings()),
       mainId: () => this.#mainPin,
       mint: mintMainToken,
@@ -713,6 +713,11 @@ export class MainWindow extends Adw.ApplicationWindow {
         this.#readAloud = on;
         options.onReadAloud?.(on);
       },
+      ...(this.#voiceMode !== undefined ? { voiceMode: this.#voiceMode } : {}),
+      onVoiceMode: (mode) => {
+        this.#voiceMode = mode;
+        options.onVoiceMode?.(mode);
+      },
       ...(options.dictation ? { dictation: options.dictation } : {}),
       ...(options.dictation?.conversation
         ? {
@@ -727,11 +732,6 @@ export class MainWindow extends Adw.ApplicationWindow {
             },
           }
         : {}),
-      ...(this.#voiceMode !== undefined ? { voiceMode: this.#voiceMode } : {}),
-      onVoiceMode: (mode) => {
-        this.#voiceMode = mode;
-        options.onVoiceMode?.(mode);
-      },
       // lotsman's own window: the person's own servers are theirs to add (#17).
       allowCustomProviders: true,
       // A phone scroll view keeps the end when the on-screen keyboard resizes the window.
@@ -1569,6 +1569,14 @@ export class MainWindow extends Adw.ApplicationWindow {
         return GLib.SOURCE_REMOVE;
       });
     }
+    if (hooks.draft !== undefined) {
+      const draft = hooks.draft;
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2500, () => {
+        this.#chat.restoreDraft(draft);
+        console.log('lotsman: LOTSMAN_APP_DRAFT — text in the entry, nothing sent');
+        return GLib.SOURCE_REMOVE;
+      });
+    }
     if (hooks.permission === true) {
       // **A poll, not a straight call, and the wait is the point.** A real request — the stand-in
       // agent's own mid-turn question, or a real agent's — is the better thing to photograph, and it
@@ -1618,14 +1626,6 @@ export class MainWindow extends Adw.ApplicationWindow {
       if (this.#chat.readAloudOffered) {
         console.log('lotsman: LOTSMAN_APP_SPEECH — switching the Conversation toggle on');
         this.#chat.setReadAloud(true);
-    if (hooks.draft !== undefined) {
-      const draft = hooks.draft;
-      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2500, () => {
-        this.#chat.restoreDraft(draft);
-        console.log('lotsman: LOTSMAN_APP_DRAFT — text in the entry, nothing sent');
-        return GLib.SOURCE_REMOVE;
-      });
-    }
       } else {
         console.log('lotsman: LOTSMAN_APP_SPEECH — not offered here, so there is no toggle to press');
       }
