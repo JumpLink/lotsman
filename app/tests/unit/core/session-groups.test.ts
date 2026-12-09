@@ -153,10 +153,11 @@ export default async () => {
       expect(timeLabelOf(dayOffset(6), NOW)).toBe('Thu');
     });
 
-    await it('renders earlier as a local date in ISO order', async () => {
+    await it('renders earlier as a day and a short month, with the year only when it differs', async () => {
       // 20 September, ten days back. Built from the local parts, not `toISOString()`: that would
       // print the UTC date, and a session from late last night would show tomorrow.
-      expect(timeLabelOf(dayOffset(10), NOW)).toBe('2026-09-20');
+      expect(timeLabelOf(dayOffset(10), NOW)).toBe('20 Sep');
+      expect(timeLabelOf(dayOffset(400), NOW)).toBe('26 Aug 2025');
     });
 
     await it('renders a future timestamp as a time, like any other today', async () => {

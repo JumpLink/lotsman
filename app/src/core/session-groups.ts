@@ -65,6 +65,22 @@ const weekdays = (): readonly string[] => [
   _p('weekday', 'Sat'),
 ];
 
+/** Short month names, indexed by `getMonth()`. */
+const months = (): readonly string[] => [
+  _p('month', 'Jan'),
+  _p('month', 'Feb'),
+  _p('month', 'Mar'),
+  _p('month', 'Apr'),
+  _p('month', 'May'),
+  _p('month', 'Jun'),
+  _p('month', 'Jul'),
+  _p('month', 'Aug'),
+  _p('month', 'Sep'),
+  _p('month', 'Oct'),
+  _p('month', 'Nov'),
+  _p('month', 'Dec'),
+];
+
 /**
  * Midnight at the start of the day the given instant falls in, in the local zone.
  *
@@ -131,7 +147,7 @@ export function groupByDate(records: readonly SessionRecord[], now: Date): Sessi
 }
 
 /**
- * The secondary line on a sidebar row: the time of day for today, a weekday for this week, a date
+ * The time at the end of a sidebar row: the time of day for today, a weekday for this week, a date
  * for anything older. Follows the section, because a row under "Today" needs no date and a row under
  * "Earlier" cannot use a weekday that is now three weeks old.
  *
@@ -148,19 +164,21 @@ export function timeLabelOf(updatedAt: string, now: Date): string {
       return groupTitles().yesterday;
     case 'this-week':
       return weekdays()[at.getDay()];
-    case 'earlier':
-      // ISO order, so the column of dates down the sidebar sorts the way it reads. Local parts, not
+    case 'earlier': {
+      // A day and a short month, the way a conversation list says it; the year only once it is not
+      // this one. It was an ISO date, which sorts well and reads like a log file. Local parts, not
       // `toISOString()`: that would be UTC, and a session from late last night would show tomorrow.
-      return `${pad4(at.getFullYear())}-${pad2(at.getMonth() + 1)}-${pad2(at.getDate())}`;
+      // The catalogue's own names rather than `Intl`: GJS and Node do not carry the same locale data.
+      const day = _p('date', '{day} {month}')
+        .replace('{day}', `${at.getDate()}`)
+        .replace('{month}', months()[at.getMonth()] ?? '');
+      return at.getFullYear() === now.getFullYear() ? day : `${day} ${at.getFullYear()}`;
+    }
   }
 }
 
 function pad2(value: number): string {
   return value < 10 ? `0${value}` : `${value}`;
-}
-
-function pad4(value: number): string {
-  return `${value}`.padStart(4, '0');
 }
 
 /** One row of the sidebar's session tree (ADR 0023). */

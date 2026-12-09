@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-08 22:14+0100\n"
+"POT-Creation-Date: 2026-12-10 00:46+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -25,7 +25,7 @@ msgid ""
 "on the Agent SDK). lotsman never handles a Claude login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2649
+#: packages/core/src/agent-session.ts:2656
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
@@ -754,7 +754,7 @@ msgid "Always allow"
 msgstr ""
 
 #: packages/core/src/permission.ts:110 packages/core/src/permission.ts:384
-#: packages/widget/src/permission-card.ts:121
+#: packages/widget/src/permission-card.ts:124
 msgid "Decline"
 msgstr ""
 
@@ -763,7 +763,7 @@ msgid "Always decline"
 msgstr ""
 
 #: packages/core/src/permission.ts:384
-#: packages/widget/src/permission-card.ts:122
+#: packages/widget/src/permission-card.ts:125
 msgid "Allow"
 msgstr ""
 
@@ -1035,6 +1035,7 @@ msgid "Choose the working folder"
 msgstr ""
 
 #: packages/widget/src/chat.ts:1469
+#: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
@@ -1113,11 +1114,11 @@ msgstr ""
 msgid "Search"
 msgstr ""
 
-#: packages/widget/src/confirmation-card.ts:62
+#: packages/widget/src/confirmation-card.ts:64
 msgid "No"
 msgstr ""
 
-#: packages/widget/src/confirmation-card.ts:63
+#: packages/widget/src/confirmation-card.ts:65
 msgid "Yes"
 msgstr ""
 
@@ -1346,7 +1347,7 @@ msgstr ""
 msgid "The change is not shown: the agent did not send it."
 msgstr ""
 
-#: packages/widget/src/permission-card.ts:126
+#: packages/widget/src/permission-card.ts:129
 msgid "Always in this chat"
 msgstr ""
 
@@ -1529,15 +1530,15 @@ msgstr ""
 msgid "Running"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:341
+#: packages/widget/src/transcript-view.ts:348
 msgid "Show earlier messages"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:931
+#: packages/widget/src/transcript-view.ts:949
 msgid "Waiting for approval"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1143
+#: packages/widget/src/transcript-view.ts:1142
 msgid "Tool call"
 msgstr ""
 

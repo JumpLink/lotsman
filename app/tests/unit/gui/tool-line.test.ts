@@ -8,12 +8,33 @@ import {
   parseToolLine,
   shortenHome,
   toolIcon,
+  toolInputDetail,
   toolRow,
   TOOL_FALLBACK_ICON,
   type ToolPresentation,
 } from '@lotsman/widget/tool-line';
 
 export default async () => {
+  await describe('toolInputDetail', async () => {
+    await it('shows a shell call as its command and anything else as indented input', async () => {
+      expect(toolInputDetail({ command: 'ls -la', description: 'list' })).toBe('ls -la');
+      expect(toolInputDetail('plain')).toBe('plain');
+      expect(toolInputDetail({ path: 'a.md' })).toBe('{\n  "path": "a.md"\n}');
+    });
+
+    await it('is null when there is nothing to open', async () => {
+      for (const empty of [undefined, null, '', '  ', {}, [], { command: ' ' }]) {
+        expect(toolInputDetail(empty)).toBe(null);
+      }
+    });
+
+    await it('cuts a long input and says so', async () => {
+      const cut = toolInputDetail('x'.repeat(5000));
+      expect(cut?.length).toBe(2002);
+      expect(cut?.endsWith('\n…')).toBe(true);
+    });
+  });
+
   await describe('shortenHome', async () => {
     await it('writes the home directory as ~ at a path boundary only', async () => {
       expect(shortenHome('Read /home/ann/a.md', '/home/ann')).toBe('Read ~/a.md');

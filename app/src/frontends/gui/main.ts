@@ -291,6 +291,10 @@ const status = await runAdwaitaApp({
   onStartup: (app) => {
     installHoldActions(app, hold);
     installListenAction(app, listen);
+    // A selectable label that takes the focus selects all of its text, and the transcript is made
+    // of them: opening a session painted the first message as one selection nobody had made.
+    const settings = Gtk.Settings.get_default();
+    if (settings) settings.gtkLabelSelectOnFocus = false;
   },
   css: APP_CSS,
   about: {

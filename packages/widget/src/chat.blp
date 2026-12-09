@@ -64,7 +64,7 @@ template $LotsmanChat: Adw.Bin {
         // folder, set before the first message. `Adw.StatusPage` scrolls, so the card fits a phone
         // with the keyboard up.
         child: Adw.StatusPage {
-          icon-name: "mail-send-receive-symbolic";
+          icon-name: "chat-message-new-symbolic";
           title: _("New chat");
           description: _("Write a message below. The agent starts when you send it.");
           vexpand: true;
@@ -105,7 +105,7 @@ template $LotsmanChat: Adw.Bin {
         // transcript's blank column for it reads as a failed load, and showing "nothing is open" for
         // a session that *is* open is a lie.
         child: Adw.StatusPage {
-          icon-name: "mail-send-receive-symbolic";
+          icon-name: "chat-message-new-symbolic";
           title: _("Nothing here yet");
           description: _("No prompt has been sent in this session yet. The first one starts it.");
           vexpand: true;

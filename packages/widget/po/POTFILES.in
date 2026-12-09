@@ -34,6 +34,7 @@ packages/core/src/custom/file.ts
 packages/core/src/custom/plan.ts
 packages/core/src/custom/settings.ts
 packages/core/src/cwd.ts
+packages/core/src/devtools-deny.ts
 packages/core/src/dictation-view.ts
 packages/core/src/empty-state.ts
 packages/core/src/env.ts

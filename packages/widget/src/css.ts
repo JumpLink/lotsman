@@ -58,12 +58,26 @@ export const WIDGET_CSS = `
   font-size: 1em;
 }
 
-/* Tool and thought rows. A single line that expands, not a boxed list: one frame per tool group in a
-   long transcript is a wall of borders, and a wall of borders is the opposite of the calm this
-   surface is after. */
-.lotsman-disclosure {
-  font-size: 0.9em;
-  padding: 2px 0;
+/* Tool and thought rows. A single quiet line, not a boxed list: one frame per call in a long
+   transcript is a wall of borders, and a wall of borders is the opposite of the calm this surface is
+   after. A row that opens is a flat button and is a full 44 px touch target; one with nothing behind
+   it is only as tall as it needs to be to sit in the same rhythm. The button's own side padding is
+   taken back by the margin, so its icon stands in the text column and the hover fill overhangs it. */
+.lotsman-tool-row {
+  min-height: 36px;
+}
+
+button.lotsman-tool-row-opens {
+  min-height: 44px;
+  padding: 0 8px;
+  margin: 0 -8px;
+  font-weight: normal;
+}
+
+/* The blank line between two items of the column (\`transcript-view.ts\`). A margin and not the box's
+   spacing, because a tool call or a thought directly under another one gets none. */
+.lotsman-gap {
+  margin-top: 16px;
 }
 
 /* A message bubble — **the person's own messages only**, which is what makes it a bubble rather than
@@ -113,22 +127,15 @@ export const WIDGET_CSS = `
   opacity: 1;
 }
 
-/* The body under a disclosure's summary line, and nothing about its type. \`margin-left\` is
-   \`Gtk.Expander\`'s own title indent, measured rather than guessed — the expander spans the full
-   696 px measure and GTK4 does NOT indent its child, so the 38 px here is what puts the body under
-   the summary text instead of 38 px to its left (the arrow plus its spacing). That is the one
-   number in this file coupled to a theme's arrow width: a theme that draws a different arrow moves
-   the summary and leaves this behind.
-   NO \`font-size\` here, and that is a measurement: \`font-size\` is not inherited as a computed value,
-   it multiplies down the tree, so a second \`0.9em\` on a descendant of \`.lotsman-disclosure\` rendered
-   it at 0.81em — measured, 20 'i's came out 197 px wide at the intended size and 181 px inside the
-   expander. It inherits the expander's \`0.9em\`, which is the size that was wanted.
-   No \`font-family\` either, so the two bodies below can differ: a command is monospace and a
-   thought is prose. */
+/* The body under a row's line, and nothing about its type. \`margin-left\` is the icon and the gap
+   after it (16 + 8), which puts the body under the title text. The size is the title's: \`font-size\`
+   multiplies down the tree, but nothing above this label sets one, so 0.9em here is 0.9em.
+   No \`font-family\`, so the two bodies can differ: a command is monospace and a thought is prose. */
 .lotsman-disclosure-body {
-  margin-left: 38px;
-  margin-top: 4px;
-  margin-bottom: 8px;
+  font-size: 0.9em;
+  margin-left: 24px;
+  margin-top: 0;
+  margin-bottom: 10px;
 }
 
 /* A thought's body. Proportional and dimmed, where a tool's output is monospace at full weight: a
@@ -146,6 +153,8 @@ export const WIDGET_CSS = `
   padding: 2px 8px;
   min-height: 0;
   font-size: 0.9em;
+  /* A button's label is bold in Adwaita, and a bold word under the bar read as a stray heading. */
+  font-weight: normal;
   opacity: 0.8;
 }
 .lotsman-mic-pressed {
@@ -199,7 +208,7 @@ export const WIDGET_CSS = `
    as a table cell — but \`card\`'s *raised* surface was the loudest thing in a column whose answer is
    unboxed (\`.lotsman-agent-text\`), so the machinery outranked the thing the person came to read. What
    is kept of the card is its shape: the shadow goes and the fill becomes a tint of the foreground,
-   which is the trick \`.lotsman-thought-card\` already used — the two now differ by one step on one
+   which is the trick the thought card used while there was one — the two differed by one step on one
    scale instead of by kind.
 
    NO \`border-radius\`, deliberately. \`card\`'s own 12 px is right for a one-line row, and the 18 px of
@@ -231,10 +240,33 @@ export const WIDGET_CSS = `
 /* A confirmation card (ADR 0011): the tool card's frame, tinted so a question that waits for a yes is
    not mistaken for a finished tool call. Once decided it drops back to the tool card's own quiet. */
 .lotsman-confirm-card {
+  padding: 14px;
+  border-radius: 18px;
   background-color: alpha(@accent_bg_color, 0.12);
 }
+/* A question is the one thing in the column that wants an answer, so its title is a title — the tool
+   rows' quiet 0.9em would make it the least readable line on the card — and its answers are full
+   44 px targets. The radius follows the message bubbles: a card is a whole message tall. */
+.lotsman-confirm-card .lotsman-tool-title {
+  font-size: 1em;
+  font-weight: 600;
+}
+.lotsman-confirm-card button {
+  min-height: 44px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-radius: 12px;
+}
+.lotsman-card-quiet-action {
+  font-weight: normal;
+}
 .lotsman-confirm-card.lotsman-confirm-closed {
+  padding: 8px 12px;
   background-color: alpha(@window_fg_color, 0.05);
+}
+.lotsman-confirm-card.lotsman-confirm-closed .lotsman-tool-title {
+  font-size: 0.9em;
+  font-weight: normal;
 }
 .lotsman-confirm-detail {
   font-size: 0.9em;
@@ -251,29 +283,19 @@ export const WIDGET_CSS = `
   -gtk-icon-size: 64px;
 }
 
-/* A thought in the same frame as a tool card, one step quieter again, so the answer stays the loudest
-   thing in the column. Only the fill: the widget carries both classes and the rule above has already
-   taken the shadow off. The body's own dimming is \`.lotsman-thought\`. */
-.lotsman-thought-card {
-  background-color: alpha(@window_fg_color, 0.03);
-}
-
-/* The title on a tool card. 0.9em is the size \`.lotsman-disclosure\` gives a tool line that *expands*,
-   and the same call rendered as a card and as a row should not be two type sizes. It was \`heading\` —
-   bold at full size — which made a tool's name louder than the agent's sentence under it; the weight
-   that is left is the sidebar title's 500, enough to scan a column of them by. The icon is what marks
-   the row as machinery. */
+/* The title on a tool or thought row: one step under the body size and at its weight. It was
+   \`heading\`, then 500 — either made a tool's name louder than the agent's sentence under it. The
+   icon is what marks the row as machinery. */
 .lotsman-tool-title {
   font-size: 0.9em;
-  font-weight: 500;
+  font-weight: normal;
 }
 
-/* A tool line that carries only a status. It gets no card — there is nothing on it to name — so the
-   inset lives here instead: the same 10 px the cards around it pad with, which is what puts its icon
-   in their icon column. Without it the row hangs to the left of everything it belongs to, which is
-   what made the lone "Done" read as orphaned rather than as the end of the call above it. */
+/* A tool line that carries only a status. No inset: the rows around it are frameless and stand in
+   the text column, so this one does too — its icon under theirs is what makes a lone "Done" read as
+   the end of the call above it rather than as an orphan. */
 .lotsman-tool-status {
-  padding: 2px 10px;
+  padding: 2px 0;
 }
 
 /* A usage bar at a refused limit (usage-indicator.ts). Adwaita styles the \`low\` and \`high\` offsets
@@ -287,7 +309,9 @@ levelbar block.lotsman-error {
 export const CSS = {
   transcriptText: 'lotsman-transcript-text',
   gateInput: 'gate-input',
-  disclosure: 'lotsman-disclosure',
+  gap: 'lotsman-gap',
+  toolRow: 'lotsman-tool-row',
+  toolRowOpens: 'lotsman-tool-row-opens',
   bubble: 'lotsman-bubble',
   bubbleUser: 'lotsman-bubble-user',
   agentText: 'lotsman-agent-text',
@@ -312,10 +336,10 @@ export const CSS = {
   toolTitle: 'lotsman-tool-title',
   toolStatus: 'lotsman-tool-status',
   confirmCard: 'lotsman-confirm-card',
+  cardQuietAction: 'lotsman-card-quiet-action',
   confirmClosed: 'lotsman-confirm-closed',
   confirmDetail: 'lotsman-confirm-detail',
   calm: 'lotsman-calm',
-  thoughtCard: 'lotsman-thought-card',
   dim: DIM,
   title: TITLE,
   mono: MONO,

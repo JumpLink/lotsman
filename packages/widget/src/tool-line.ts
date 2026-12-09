@@ -163,3 +163,35 @@ function iconOf(title: string, kind: string | undefined): string {
   if (kind !== undefined && kind !== 'other' && kind !== 'think') return toolIcon(kind);
   return toolIcon(title);
 }
+
+/** How much of a call's input a row shows behind its line; the rest is an ellipsis. */
+const INPUT_DETAIL_CHARS = 2000;
+
+/**
+ * What a tool row shows when it is opened: the call's own input, as text.
+ *
+ * A shell call is its `command`, which is what a person wants to read; anything else is the input as
+ * the agent sent it, indented. `null` when there is nothing to show — no input, or an empty one — so
+ * the row stays a plain line without a chevron.
+ */
+export function toolInputDetail(rawInput: unknown): string | null {
+  if (rawInput === undefined || rawInput === null) return null;
+  let text: string;
+  if (typeof rawInput === 'string') {
+    text = rawInput;
+  } else {
+    const command = typeof rawInput === 'object' ? (rawInput as { command?: unknown }).command : undefined;
+    if (typeof command === 'string') {
+      text = command;
+    } else {
+      try {
+        text = JSON.stringify(rawInput, null, 2) ?? '';
+      } catch {
+        return null;
+      }
+    }
+  }
+  text = text.trim();
+  if (text === '' || text === '{}' || text === '[]') return null;
+  return text.length <= INPUT_DETAIL_CHARS ? text : `${text.slice(0, INPUT_DETAIL_CHARS)}\n…`;
+}
