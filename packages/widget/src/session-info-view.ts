@@ -37,7 +37,7 @@ export class SessionInfoPage {
     this.page = new Adw.PreferencesPage({
       name: 'session-info',
       title: _('Session info'),
-      iconName: 'network-server-symbolic',
+      iconName: 'dialog-information-symbolic',
     });
     this.#group = new Adw.PreferencesGroup({
       title: _('MCP servers'),
