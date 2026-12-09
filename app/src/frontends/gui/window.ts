@@ -436,6 +436,13 @@ export class MainWindow extends Adw.ApplicationWindow {
   readonly #desk: SessionDesk;
   /** Starts the desk filed that have no session yet, by chat: settled with its id, or `null`. */
   readonly #proposed = new Map<LotsmanChat, (id: string | null) => void>();
+  /**
+   * The proposed starts shown to the person on a filled card (`askBeforeStart`). One the person leaves
+   * before sending (another chat, a window page, back to the list on a narrow window) is set aside:
+   * retired, and the main session told (`#setAside`). A hidden card has no row to come back to, so
+   * keeping it would only hide it.
+   */
+  readonly #askedCards = new Set<LotsmanChat>();
   /** The conversation `#open` waits for while its retired chat still shuts down. */
   #awaitedOpen: string | null = null;
   /**
@@ -589,6 +596,13 @@ export class MainWindow extends Adw.ApplicationWindow {
     // the same breakpoint sets `collapsed` on the first frame at 500 px — checked by running it, not
     // by reading it.
     this.#applyBreakpoint();
+    // Back to the list on a narrow window (the swipe) leaves a proposed card with no row to return to:
+    // that is setting it aside, and the main session is told, rather than the card waiting unseen.
+    this._split.connect('notify::show-content', () => {
+      const visible = this.#pool.visible;
+      if (this._split.collapsed && !this._split.showContent && visible && this.#askedCards.has(visible))
+        this.#showPage('closed');
+    });
     if (options.noAgent) this.#showNoAgent(options.noAgent, options.preferences !== undefined);
     if (options.notice) this.#showNotice(options.notice, options.rememberNotice);
     if (options.preferences) this.#installPreferences(app, options.preferences);
@@ -752,6 +766,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #show(chat: LotsmanChat): void {
     const previous = this.#pool.visible;
     if (previous && previous !== chat) previous.setForeground(false);
+    if (previous && previous !== chat) this.#setAside(previous);
     this.#pool.show(chat);
     this.#stack.visibleChild = chat;
     this.#keyboardInset?.follow(chat.keyboardTargets);
@@ -764,8 +779,10 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** One of the window's own pages instead of a chat. */
   #showPage(name: 'closed' | 'no-agent'): void {
-    this.#pool.visible?.setForeground(false);
+    const previous = this.#pool.visible;
+    previous?.setForeground(false);
     this.#pool.hide();
+    if (previous) this.#setAside(previous);
     this.#stack.visibleChildName = name;
     this.#keyboardInset?.follow(null);
     this.#onActivity();
@@ -892,6 +909,9 @@ export class MainWindow extends Adw.ApplicationWindow {
       },
       // A window session has no profile, so none is public: a free main model never reads its text.
       dataTier: () => 'private',
+      // The same cache New chat's card reads: what each agent offered when it last answered.
+      offered: (agentId) => this.#options.configCache?.read(agentId) ?? null,
+      rename: (id, title) => this.#applyTitle(id, title),
     };
   }
 
@@ -913,6 +933,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       return settled;
     }
     if (ask) {
+      this.#askedCards.add(chat);
       this.#awaitedOpen = null;
       this.#setOpenRecord(null);
       this.#sessions.clearSelection();
@@ -924,7 +945,35 @@ export class MainWindow extends Adw.ApplicationWindow {
     return settled;
   }
 
+  /**
+   * The title a start named, stored like a rename, so the row and the header show it at once. Before
+   * this, `spec.title` was dropped and the first message named the session. Throws what the store throws.
+   */
+  #applyTitle(id: string, title: string): void {
+    const renameSession = this.#options.renameSession;
+    if (!renameSession) return;
+    const renamed = renameSession(id, title);
+    this.#records = this.#records.map((record) => (record.id === id ? renamed : record));
+    this.#sessions.setSessions(this.#records);
+    this.#sessions.setActivity(this.#pool.activity());
+    if (this.#openRecord?.id === id) {
+      this.#setOpenRecord(renamed);
+      this.#nameContent(renamed);
+    }
+  }
+
+  /**
+   * A proposed card the person left without sending: declined and retired. The desk tells the main
+   * session (`declinedLine`), so a dismissed card never vanishes silently or keeps a place at the limit.
+   */
+  #setAside(chat: LotsmanChat): void {
+    if (!this.#askedCards.has(chat) || chat.turnRunning || chat.openSessionId !== null) return;
+    this.#askedCards.delete(chat);
+    this.#retire(chat);
+  }
+
   #settleProposal(chat: LotsmanChat, id: string | null): void {
+    this.#askedCards.delete(chat);
     const resolve = this.#proposed.get(chat);
     if (!resolve) return;
     this.#proposed.delete(chat);

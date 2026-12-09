@@ -43,7 +43,8 @@ const CHILD: AgentCommand = {
   ...standInCommand(SCRIPT),
   id: 'stand-in-b',
   title: 'Stand-in, second launcher',
-  env: { ...quick, LOTSMAN_STANDIN_SESSION_ID: 'ses_standin_b_0001' },
+  // It reports a model row, so a model asked for by its display name can be seen applied.
+  env: { ...quick, LOTSMAN_STANDIN_SESSION_ID: 'ses_standin_b_0001', LOTSMAN_STANDIN_CONFIG: '1' },
 };
 
 function check(what: string, ok: boolean, detail = ''): void {
@@ -60,7 +61,11 @@ async function main(): Promise<void> {
     mainModel: 'paid-model',
     dataTier: () => 'public',
   });
-  const desk = new SessionDesk({ host, token: TOKEN, limits: { roots: [root], maxChildren: 1 } });
+  const desk = new SessionDesk({
+    host,
+    token: TOKEN,
+    limits: { roots: [root], maxChildren: 1, askBeforeStart: false },
+  });
   host.desk = desk;
   const inbox = controlInbox(dir);
   const pump = async (): Promise<void> => {
@@ -77,9 +82,10 @@ async function main(): Promise<void> {
   const tools = lotsmanTools(listen, undefined, inbox, { maxPolls: 500, sleep: pump }, TOKEN);
   const tool = (name: string) => tools.find((candidate) => candidate.name === name)!;
   let id = '';
+  let other = '';
   try {
     const started = await tool(TOOL_SESSION_START).run({
-      settings: { agent: 'stand-in-b', cwd: root, mode: 'manual' },
+      settings: { agent: 'stand-in-b', cwd: root, mode: 'manual', model: 'MODEL-001' },
       prompt: 'Probe the second launcher.',
     });
     id = String(started.data?.['id']);
@@ -87,22 +93,26 @@ async function main(): Promise<void> {
     check('the child ran on the second launcher', host.opened.map((c) => c.id).join() === 'stand-in-b');
     check("the child has the second launcher's session id", id === 'ses_standin_b_0001', id);
 
+    const model = host.child(id)?.configOptions?.find((option) => option.category === 'model');
+    check(
+      'the model asked for by name is applied by its id',
+      model?.currentValue === 'openrouter/vendor/model-001',
+      String(model?.currentValue),
+    );
+
     await host.settle(id);
     const notice = desk.takeNotices();
     check('one finished notice', notice === 'Session Probe the second launcher.: finished.', String(notice));
 
-    const second = await Promise.resolve()
-      .then(() =>
-        tool(TOOL_SESSION_START).run({
-          settings: { agent: 'stand-in', cwd: root, mode: 'manual' },
-          prompt: 'One too many.',
-        }),
-      )
-      .then(
-        () => 'started',
-        (error: Error) => error.message,
-      );
-    check('a second child is refused at the limit of one', second.includes('limit'), second);
+    // The first child is idle now, and only running or waiting children count against the limit.
+    const second = await tool(TOOL_SESSION_START).run({
+      settings: { agent: 'stand-in', cwd: root, mode: 'manual' },
+      prompt: 'An idle child does not count.',
+    });
+    other = String(second.data?.['id']);
+    check('a second child starts while the first is idle', second.data?.['status'] === 'started', second.text);
+    await host.settle(other);
+    desk.takeNotices();
 
     const listed = await tool(TOOL_SESSIONS_LIST).run({});
     check('the list says it is held', listed.text.includes(`${id}  idle  stand-in-b  held`), listed.text);
@@ -124,6 +134,7 @@ async function main(): Promise<void> {
     check('its agent is shut down', host.child(id) === undefined);
   } finally {
     if (host.child(id)) await host.end(id);
+    if (host.child(other)) await host.end(other);
     rmSync(dir, { recursive: true, force: true });
     rmSync(root, { recursive: true, force: true });
   }

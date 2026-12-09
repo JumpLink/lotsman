@@ -81,6 +81,8 @@ function emptyHost(records: ReturnType<typeof newSession>[] = []): SessionHost {
     agentMode: () => null,
     mainModel: () => null,
     dataTier: () => null,
+    offered: () => null,
+    rename: () => {},
   };
 }
 
@@ -209,7 +211,7 @@ export default async () => {
 
   await describe('main session: the desk', async () => {
     await it('reads the limits on every call', async () => {
-      let limits: MainSessionLimits = { roots: [], maxChildren: 0 };
+      let limits: MainSessionLimits = { roots: [], maxChildren: 0, askBeforeStart: false };
       const desk = new SessionDesk({ host: emptyHost(), token: 't', limits: () => limits });
       const start = (id: string) =>
         desk.handle({
@@ -220,7 +222,7 @@ export default async () => {
           proof: proofOf('t', id),
         });
       expect((await start('r1')).text.includes('limit of 0')).toBe(true);
-      limits = { roots: [], maxChildren: 1 };
+      limits = { roots: [], maxChildren: 1, askBeforeStart: false };
       expect((await start('r2')).text.includes('limit of')).toBe(false);
     });
 
@@ -229,7 +231,7 @@ export default async () => {
       const desk = new SessionDesk({
         host: emptyHost([main]),
         token: 't',
-        limits: { roots: [], maxChildren: 2 },
+        limits: { roots: [], maxChildren: 2, askBeforeStart: false },
         mainId: () => 'ses_main',
       });
       desk.handOver('ses_main');

@@ -103,9 +103,10 @@ export interface Settings {
    */
   readonly newChat?: NewSessionMemory;
   /**
-   * The main session per profile id (ADR 0021 point 1); `default` when no profile applies. Stage 2 reads
-   * `roots` and `maxChildren`; `cwd` is its working folder. A preference, never a grant: a root only
-   * spares the person a question on a start that is Manual anyway. Absent: no roots, two children.
+   * The main session per profile id (ADR 0021 point 1); `default` when no profile applies. The desk
+   * reads `roots`, `maxChildren` and `askBeforeStart`; `cwd` is its working folder. A preference, never a
+   * grant: a root only spares the person a question on a start that is Manual anyway, and only while
+   * `askBeforeStart` is on. Absent: no roots, two children, no question before a start.
    */
   readonly mainSession?: Readonly<Record<string, MainSessionSettings>>;
 }
@@ -114,6 +115,8 @@ export interface MainSessionSettings {
   readonly cwd?: string;
   readonly roots?: readonly string[];
   readonly maxChildren?: number;
+  /** Ask the person before the main session starts a session (ADR 0021, amendment 2026-12-09). Absent: no. */
+  readonly askBeforeStart?: boolean;
 }
 
 /** The profile key `mainSession` uses when the window has no profile. */
@@ -288,10 +291,12 @@ function parseMainSession(value: unknown): Readonly<Record<string, MainSessionSe
     if (!ID_PATTERN.test(id)) return `"mainSession" key "${id}" is not a profile id`;
     if (!isRecord(raw)) return `"mainSession.${id}" must be an object`;
     for (const key of Object.keys(raw)) {
-      if (key !== 'cwd' && key !== 'roots' && key !== 'maxChildren')
+      if (key !== 'cwd' && key !== 'roots' && key !== 'maxChildren' && key !== 'askBeforeStart')
         return unknownField(`mainSession.${id}.`, key);
     }
-    const { cwd, roots, maxChildren } = raw;
+    const { cwd, roots, maxChildren, askBeforeStart } = raw;
+    if (askBeforeStart !== undefined && typeof askBeforeStart !== 'boolean')
+      return `"mainSession.${id}.askBeforeStart" must be true or false`;
     if (cwd !== undefined && (typeof cwd !== 'string' || !cwd.startsWith('/')))
       return `"mainSession.${id}.cwd" must be an absolute path`;
     if (
@@ -308,6 +313,7 @@ function parseMainSession(value: unknown): Readonly<Record<string, MainSessionSe
       ...(typeof cwd === 'string' ? { cwd } : {}),
       ...(Array.isArray(roots) ? { roots: roots as string[] } : {}),
       ...(typeof maxChildren === 'number' ? { maxChildren } : {}),
+      ...(typeof askBeforeStart === 'boolean' ? { askBeforeStart } : {}),
     };
   }
   return Object.keys(out).length > 0 ? out : null;

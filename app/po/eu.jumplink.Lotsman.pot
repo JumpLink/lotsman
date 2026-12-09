@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-08 22:54+0100\n"
+"POT-Creation-Date: 2026-12-09 20:02+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -89,25 +89,25 @@ msgstr ""
 msgid "Answer…"
 msgstr ""
 
-#: app/src/core/self-control.ts:318
+#: app/src/core/self-control.ts:320
 msgid ""
 "Lotsman was started again after it ended while you were working (version "
 "{version}). Your last turn did not finish; continue where you left off."
 msgstr ""
 
-#: app/src/core/self-control.ts:328
+#: app/src/core/self-control.ts:330
 msgid "Continue the conversation that was interrupted when Lotsman last ended."
 msgstr ""
 
-#: app/src/core/self-control.ts:329 app/src/core/self-control.ts:379
+#: app/src/core/self-control.ts:331 app/src/core/self-control.ts:381
 msgid "Version now"
 msgstr ""
 
-#: app/src/core/self-control.ts:378
+#: app/src/core/self-control.ts:380
 msgid "Restart Lotsman. The conversation continues afterwards."
 msgstr ""
 
-#: app/src/core/self-control.ts:410
+#: app/src/core/self-control.ts:412
 msgid "A screenshot of the Lotsman window."
 msgstr ""
 
@@ -1119,9 +1119,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:188
 msgid ""
-"The session you talk to and that hands work to others. It may start sessions "
-"only in these folders, and only this many at once. A change applies to its "
-"next request."
+"The session you talk to and that hands work to others. It starts sessions on "
+"its own, at most this many at once. A change applies to its next request."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:193
@@ -1207,10 +1206,10 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:529
 #: app/src/frontends/gui/preferences.ts:653
-#: app/src/frontends/gui/preferences.ts:720
-#: app/src/frontends/gui/preferences.ts:825
-#: app/src/frontends/gui/preferences.ts:850
-#: app/src/frontends/gui/preferences.ts:869
+#: app/src/frontends/gui/preferences.ts:734
+#: app/src/frontends/gui/preferences.ts:839
+#: app/src/frontends/gui/preferences.ts:864
+#: app/src/frontends/gui/preferences.ts:883
 msgid "Could not save your choice: {reason}"
 msgstr ""
 
@@ -1260,53 +1259,63 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:638
 #: app/src/frontends/gui/session-list.ts:93
-#: app/src/frontends/gui/window.blp:265 app/src/frontends/gui/window.ts:1015
+#: app/src/frontends/gui/window.blp:265 app/src/frontends/gui/window.ts:1064
 msgid "Main session"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:663
-msgid "Folder"
+#: app/src/frontends/gui/preferences.ts:665
+msgid "Ask before it starts a session"
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:667
+msgid ""
+"Show each session it wants to start, filled in, and run it only once you "
+"send it. A Manual start in one of the folders below still runs at once."
+msgstr ""
+
+#: app/src/frontends/gui/preferences.ts:677
+msgid "Folder"
+msgstr ""
+
+#: app/src/frontends/gui/preferences.ts:681
 msgid "The folder must be an absolute path."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:672
-msgid "Folders it may start sessions in (separated by :)"
+#: app/src/frontends/gui/preferences.ts:686
+msgid "Folders it may start sessions in without asking (separated by :)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:679
+#: app/src/frontends/gui/preferences.ts:693
 msgid "Not an absolute path: {path}"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:684
+#: app/src/frontends/gui/preferences.ts:698
 msgid "Sessions it may run at once"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:710
+#: app/src/frontends/gui/preferences.ts:724
 msgid "Voice"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:750
+#: app/src/frontends/gui/preferences.ts:764
 msgid "Pocket server address, such as http://192.168.1.20:8020"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:761
+#: app/src/frontends/gui/preferences.ts:775
 msgid "Voice (empty: the server's default)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:772
-#: app/src/frontends/gui/preferences.ts:782
+#: app/src/frontends/gui/preferences.ts:786
+#: app/src/frontends/gui/preferences.ts:796
 msgid "Mistral API key"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:774
-#: app/src/frontends/gui/preferences.ts:782
+#: app/src/frontends/gui/preferences.ts:788
+#: app/src/frontends/gui/preferences.ts:796
 msgid "Mistral API key (stored in the keyring)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:788
+#: app/src/frontends/gui/preferences.ts:802
 msgid "Could not store the key in the keyring: {reason}"
 msgstr ""
 
@@ -1398,10 +1407,10 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:440
+#: app/src/frontends/gui/window.ts:447
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:441
+#: app/src/frontends/gui/window.ts:448
 msgid "Open"
 msgstr ""

@@ -200,11 +200,13 @@ export function sessionTools(
       name: TOOL_SESSION_START,
       description:
         'Start a new session (a chat with a coding agent) for work of more than one step. Give the ' +
-        'settings and the first message. Lotsman opens a new chat with these settings filled in; unless ' +
-        "the folder is one of the main session's roots, the mode is manual and the agent's own mode " +
-        'asks for permission, the person is shown the settings first and the session starts only when ' +
-        'they start it. Refused past the limit of sessions running at once, or when the phone is low ' +
-        'on memory. Answers "started" with the id, or "pending"; you then get a notice when its turn ends.',
+        'settings and the first message. It starts at once with exactly these settings, unless the person ' +
+        'turned on asking: then, outside their roots or with a mode that skips permission questions, they ' +
+        'see the filled card first and it starts only when they send it; a card they set aside comes back ' +
+        'as a notice. Model and effort may be an id or a name lotsman_sessions_list shows; an unknown one ' +
+        'is refused with the valid ids. Refused past the limit of sessions running at once, or when the ' +
+        'phone is low on memory. Answers "started" with the id and the applied settings, or "pending"; ' +
+        'you then get a notice when its turn ends.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -213,8 +215,8 @@ export function sessionTools(
             description: 'What the session starts with. Omitted fields take the defaults.',
             properties: {
               agent: { type: 'string', description: 'The launcher id, such as "opencode" or "claude".' },
-              model: { type: 'string', description: 'A model value id the agent offers.' },
-              effort: { type: 'string', description: 'An effort value id the agent offers.' },
+              model: { type: 'string', description: 'A model the agent offers: its id or its name.' },
+              effort: { type: 'string', description: 'An effort the agent offers: its id or its name.' },
               mode: {
                 type: 'string',
                 enum: ['manual', 'auto'],
@@ -262,7 +264,10 @@ export function sessionTools(
     },
     {
       name: TOOL_SESSIONS_LIST,
-      description: 'Every session in Lotsman: id, title, agent, status, and whether you hold it. Read-only.',
+      description:
+        'Every session in Lotsman: id, title, agent, status, and whether you hold it; then each agent a ' +
+        'session can start on, with the models, efforts and modes it offered, and how many of your ' +
+        'sessions run against the limit. Read-only.',
       inputSchema: NO_ARGUMENTS,
       run: (args) => ask('sessions_list', args),
     },

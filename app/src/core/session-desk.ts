@@ -24,11 +24,16 @@
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import type { SessionConfigOption } from '@lotsman/acp/types';
 import {
   isFreeModel,
+  offeredValues,
+  projectConfigOptions,
+  resolveOffered,
   validateNewSessionSpec,
   type FailureKind,
   type NewSessionSpec,
+  type OfferedValue,
   type SpecContext,
 } from '@lotsman/core';
 import { labelOf, type SessionRecord } from '@lotsman/session';
@@ -80,6 +85,13 @@ export interface SessionHost {
   mainModel(): string | null;
   /** The data tier of a session's profile, or `null` when it has none the window knows. */
   dataTier(id: string): 'private' | 'public' | null;
+  /**
+   * What an agent last offered (its cached configuration answer: models, efforts, its own modes), or
+   * `null` when it has never answered here. A start's model and effort are matched against it.
+   */
+  offered(agentId: string): readonly SessionConfigOption[] | null;
+  /** Store a session's title, as the person's own rename does. Used for a start's `title`. */
+  rename(id: string, title: string): void;
 }
 
 /** `settings.json` `mainSession.<profile id>`, as far as stage 2 reads it. */
@@ -88,13 +100,22 @@ export interface MainSessionLimits {
   readonly roots: readonly string[];
   /** At most this many children run at once. */
   readonly maxChildren: number;
+  /**
+   * Whether a start asks the person first (the 2026-12-09 amendment of ADR 0021). Off: every start runs
+   * at once; on: the point-4 rule (`startAsksPerson`) decides.
+   */
+  readonly askBeforeStart: boolean;
 }
 
 export const DEFAULT_MAX_CHILDREN = 2;
 
-/** The limits from a `mainSession` entry; absent: no roots, `DEFAULT_MAX_CHILDREN`. */
+/** The limits from a `mainSession` entry; absent: no roots, `DEFAULT_MAX_CHILDREN`, no question. */
 export function mainSessionLimits(entry: MainSessionSettings | undefined): MainSessionLimits {
-  return { roots: entry?.roots ?? [], maxChildren: entry?.maxChildren ?? DEFAULT_MAX_CHILDREN };
+  return {
+    roots: entry?.roots ?? [],
+    maxChildren: entry?.maxChildren ?? DEFAULT_MAX_CHILDREN,
+    askBeforeStart: entry?.askBeforeStart ?? false,
+  };
 }
 /** A start is refused below this much `MemAvailable`: 1 GiB, in KiB. */
 export const MIN_MEM_AVAILABLE_KIB = 1024 * 1024;
@@ -215,6 +236,63 @@ export function noticeLine(title: string, event: NoticeEvent): string {
   }
 }
 
+/** The notice for an asked start the person set aside: nothing ran, and the card is gone. */
+export function declinedLine(spec: NewSessionSpec): string {
+  const what = spec.title ?? `on ${spec.agent.id}`;
+  return `Proposed session ${what}: not started; the person set it aside.`;
+}
+
+/** What one agent offers a start, as `lotsman_sessions_list` tells the main session. */
+export interface AgentOffer {
+  readonly id: string;
+  readonly label: string;
+  /** `null`: the agent has not answered here yet, or has no such choice. */
+  readonly models: readonly OfferedValue[] | null;
+  readonly efforts: readonly OfferedValue[] | null;
+  /** The model it starts on when none is named, when known. */
+  readonly defaultModel: string | null;
+  /** Lotsman's permission modes, the same for every agent. */
+  readonly modes: readonly string[];
+}
+
+/** What an agent offers, from its cached answer. */
+export function agentOffer(
+  agent: { readonly id: string; readonly label: string },
+  options: readonly SessionConfigOption[] | null,
+): AgentOffer {
+  const model = projectConfigOptions(options ? [...options] : null).find(
+    (control) => control.kind === 'select' && control.category === 'model',
+  );
+  return {
+    id: agent.id,
+    label: agent.label,
+    models: offeredValues(options, 'model'),
+    efforts: offeredValues(options, 'effort'),
+    defaultModel: model?.kind === 'select' ? model.currentValue : null,
+    modes: ['manual', 'auto'],
+  };
+}
+
+const valueList = (values: readonly OfferedValue[]): string =>
+  values
+    .map((value) => (value.name && value.name !== value.id ? `${value.id} (${value.name})` : value.id))
+    .join(', ');
+
+/** One agent's lines in the list's text. */
+function offerText(offer: AgentOffer): string {
+  const head = `${offer.id} (${offer.label})`;
+  if (offer.models === null && offer.efforts === null)
+    return `${head}: models and efforts not known yet (it has not answered here); modes: manual, auto`;
+  const parts = [`${head}:`];
+  if (offer.models)
+    parts.push(
+      `  models: ${valueList(offer.models)}${offer.defaultModel ? `; default: ${offer.defaultModel}` : ''}`,
+    );
+  if (offer.efforts) parts.push(`  efforts: ${valueList(offer.efforts)}`);
+  parts.push('  modes: manual, auto');
+  return parts.join('\n');
+}
+
 export type NoticeEvent =
   | { readonly type: 'finished' }
   | { readonly type: 'waiting' }
@@ -231,6 +309,29 @@ export function noticeFor(before: SessionStatus | undefined, after: LiveSession 
 }
 
 const refused = (text: string): ControlResponse => ({ ok: false, text });
+
+/** "claude, model fable, effort high, auto, in /path", for the start's answer. */
+function describeSpec(spec: NewSessionSpec): string {
+  return [
+    spec.agent.id,
+    spec.model ? `model ${spec.model}` : 'its default model',
+    ...(spec.effort ? [`effort ${spec.effort}`] : []),
+    `${spec.mode} mode`,
+    `in ${spec.cwd}`,
+    ...(spec.title ? [`titled "${spec.title}"`] : []),
+  ].join(', ');
+}
+
+function specData(spec: NewSessionSpec): Record<string, string> {
+  return {
+    agent: spec.agent.id,
+    ...(spec.model ? { model: spec.model } : {}),
+    ...(spec.effort ? { effort: spec.effort } : {}),
+    mode: spec.mode,
+    cwd: spec.cwd,
+    ...(spec.title ? { title: spec.title } : {}),
+  };
+}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -281,8 +382,13 @@ export class SessionDesk {
   readonly #seen = new Map<string, SessionStatus>();
   /** Notices waiting for the main session's next idle moment: one line per session, the latest wins. */
   readonly #notices = new Map<string, string>();
-  /** Starts filed and not yet settled: they count against the child limit. */
-  #pendingStarts = 0;
+  /**
+   * Starts that run without a question and have no id yet: an agent is coming up, so they count
+   * against the child limit. A start waiting on the person's card does not: nothing runs until they send.
+   */
+  #starting = 0;
+  /** Keys asked starts' "set aside" notices apart; never shown. */
+  #declined = 0;
 
   constructor(options: SessionDeskOptions) {
     this.#host = options.host;
@@ -384,10 +490,19 @@ export class SessionDesk {
     }
   }
 
-  /** How many children run now: held sessions with a live chat, and starts not yet settled. */
+  /**
+   * How many children run now: held sessions whose turn runs or waits for the person, and starts on
+   * their way up. Not the main session itself, not the person's own sessions, not a card waiting for the
+   * person, and not an idle child: its agent may hold memory until it is retired, which the memory floor
+   * covers, but it does no work.
+   */
   #running(): number {
-    let count = this.#pendingStarts;
-    for (const id of this.#held) if (!this.#ended.has(id) && this.#host.live(id) !== null) count++;
+    let count = this.#starting;
+    for (const id of this.#held) {
+      if (this.#ended.has(id) || id === this.#mainId()) continue;
+      const status = this.#host.live(id)?.status;
+      if (status === 'running' || status === 'waiting') count++;
+    }
     return count;
   }
 
@@ -408,20 +523,40 @@ export class SessionDesk {
     const prompt = messageOf(args['prompt'], 'prompt');
     const checked = validateNewSessionSpec(args['settings'] ?? {}, this.#host.specContext());
     if (!checked.ok) return refused(`Refused: ${checked.problems.join('; ')}.`);
+    const matched = this.#matchOffered(checked.spec);
+    if (typeof matched === 'string') return refused(matched);
+    const spec = matched;
     const room = this.#roomFor();
     if (room) return refused(room);
-    const spec = checked.spec;
-    const ask = startAsksPerson(spec, {
-      roots: this.#limits.roots,
-      agentMode: this.#host.agentMode(spec),
-      ...(this.#realpath ? { realpath: this.#realpath } : {}),
-    });
-    this.#pendingStarts++;
+    const limits = this.#limits;
+    const ask =
+      limits.askBeforeStart &&
+      startAsksPerson(spec, {
+        roots: limits.roots,
+        agentMode: this.#host.agentMode(spec),
+        ...(this.#realpath ? { realpath: this.#realpath } : {}),
+      });
+    if (!ask) this.#starting++;
     let settled = false;
+    const done = () => {
+      settled = true;
+      if (!ask) this.#starting--;
+    };
     const started = this.#host.start(spec, prompt, ask).then(
       (id) => {
-        settled = true;
-        this.#pendingStarts--;
+        done();
+        if (id === null && ask) {
+          // A card set aside (dismissed, replaced, retired, the window closed) is said, never silent.
+          this.#notices.set(`declined:${++this.#declined}`, declinedLine(spec));
+          this.#onNotice?.();
+        }
+        if (id !== null && spec.title !== undefined) {
+          try {
+            this.#host.rename(id, spec.title);
+          } catch {
+            // The session runs under the name its first message gave it; a title is not worth a failure.
+          }
+        }
         if (id !== null) {
           // A started child's first turn runs from the moment it has an id. Seen as running, then
           // observed: a turn that already ended before the id came back still raises "finished".
@@ -432,26 +567,61 @@ export class SessionDesk {
         return id;
       },
       () => {
-        settled = true;
-        this.#pendingStarts--;
+        done();
         return null;
       },
     );
     const pending: ControlResponse = {
       ok: true,
-      text: ask
+      text: (ask
         ? 'Pending: the person was shown the settings and the first message, and the session starts only ' +
           'when they start it. Nothing has run yet. Once started, it is listed as held by you, and you ' +
-          'get a notice when its first turn ends. Do not call this again.'
+          'get a notice when its first turn ends; if they set it aside, you get a notice saying so. ' +
+          'Do not call this again.'
         : 'Pending: the session is starting. It is listed as held by you once it has an id, and you get ' +
-          'a notice when its first turn ends. Do not call this again.',
-      data: { status: 'pending', asked: ask },
+          'a notice when its first turn ends. Do not call this again.') + ` Settings: ${describeSpec(spec)}.`,
+      data: { status: 'pending', asked: ask, ...specData(spec) },
     };
     if (ask) return pending;
     const id = await Promise.race([started, this.#sleep(START_ANSWER_MS).then(() => undefined)]);
     if (id === undefined && !settled) return pending;
     if (id === null || id === undefined) return refused('The session did not start.');
-    return { ok: true, text: `Started session ${id}.`, data: { status: 'started', id } };
+    return {
+      ok: true,
+      text: `Started session ${id} on ${describeSpec(spec)}.`,
+      data: { status: 'started', id, ...specData(spec) },
+    };
+  }
+
+  /**
+   * The spec with its model and effort as the agent's own value ids (`resolveOffered`: "Fable 5.2" or
+   * "claude-fable-5-2" is `fable`), or why not. A value the agent's known answer does not offer is
+   * refused with the valid ids, never dropped. An agent that has not answered here yet cannot be
+   * checked; its wish goes through and is matched the same way once it answers (`resolveWanted`).
+   */
+  #matchOffered(spec: NewSessionSpec): NewSessionSpec | string {
+    const options = this.#host.offered(spec.agent.id);
+    if (options === null) return spec;
+    const controls = projectConfigOptions([...options]);
+    const out: { -readonly [K in keyof NewSessionSpec]: NewSessionSpec[K] } = { ...spec };
+    const problems: string[] = [];
+    for (const field of ['model', 'effort'] as const) {
+      const wish = spec[field];
+      if (wish === undefined) continue;
+      const category = field === 'model' ? 'model' : 'thought_level';
+      const resolved = resolveOffered(controls.find((control) => control.category === category) ?? null, wish);
+      if (resolved !== null) {
+        out[field] = resolved;
+        continue;
+      }
+      const valid = offeredValues(options, field);
+      problems.push(
+        valid === null
+          ? `agent "${spec.agent.id}" has no ${field} choice, so "${wish}" cannot be applied; leave "${field}" out`
+          : `agent "${spec.agent.id}" offers no ${field} "${wish}"; valid ${field} ids: ${valueList(valid)}`,
+      );
+    }
+    return problems.length > 0 ? `Refused: ${problems.join('; ')}.` : out;
   }
 
   #idOf(args: Record<string, unknown>, keys: readonly string[]): string {
@@ -534,20 +704,40 @@ export class SessionDesk {
   #list(args: Record<string, unknown>): ControlResponse {
     const extra = onlyKeys(args, []);
     if (extra) return refused(extra);
-    const sessions = this.#host.records().map((record) => ({
-      id: record.id,
-      title: labelOf(record),
-      agent: record.agent,
-      status: this.#status(record.id),
-      held: this.#held.has(record.id),
-    }));
-    const text =
+    const main = this.#mainId();
+    const sessions = this.#host
+      .records()
+      .filter((record) => record.id !== main)
+      .map((record) => ({
+        id: record.id,
+        title: labelOf(record),
+        agent: record.agent,
+        status: this.#status(record.id),
+        held: this.#held.has(record.id),
+      }));
+    const agents = this.#host
+      .specContext()
+      .agents.map((agent) => agentOffer(agent, this.#host.offered(agent.id)));
+    const limits = this.#limits;
+    const running = this.#running();
+    const rows =
       sessions.length === 0
         ? 'No sessions.'
         : sessions
             .map((row) => `${row.id}  ${row.status}  ${row.agent}${row.held ? '  held' : ''}  ${row.title}`)
             .join('\n');
-    return { ok: true, text, data: { sessions } };
+    const text = [
+      rows,
+      '',
+      `Agents a session can start on (yours running now: ${running} of ${limits.maxChildren}; ` +
+        `${limits.askBeforeStart ? 'a start may ask the person first' : 'a start runs at once'}):`,
+      ...agents.map(offerText),
+    ].join('\n');
+    return {
+      ok: true,
+      text,
+      data: { sessions, agents, running, maxChildren: limits.maxChildren, askBeforeStart: limits.askBeforeStart },
+    };
   }
 
   async #stop(args: Record<string, unknown>): Promise<ControlResponse> {
