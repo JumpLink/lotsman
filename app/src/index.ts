@@ -55,8 +55,8 @@ function reportError(err: unknown): void {
   process.exitCode = 1;
 }
 
-const parseArgs = () =>
-  yargs(hideBin(process.argv))
+const parseArgs = () => {
+  const cli = yargs(hideBin(process.argv))
     .command(startCommand(paths))
     .command(sessionsCommand(paths))
     .command(resumeCommand(paths))
@@ -76,14 +76,15 @@ const parseArgs = () =>
     .demandCommand(1, 'Please provide a command — `lotsman --help` lists them all.')
     .strictCommands()
     .scriptName('lotsman')
-    // yargs otherwise reads `version` from a package.json found by walking up from the bundle; an
-    // installed package has none there, so `--version` printed "unknown". The CLI bakes the version in.
-    .version(builtVersion ?? 'unknown')
     .locale('en')
     .help()
     .fail(false)
-    .exitProcess(false)
-    .parseAsync();
+    .exitProcess(false);
+  // yargs reads `version` from a package.json found by walking up from the bundle; an installed package
+  // has none there, so `--version` printed "unknown". A shipped build bakes the version in; a checkout
+  // build has none and keeps yargs' own lookup, which finds the checkout's package.json.
+  return (builtVersion === undefined ? cli : cli.version(builtVersion)).parseAsync();
+};
 
 let parsed: ReturnType<typeof parseArgs>;
 try {
