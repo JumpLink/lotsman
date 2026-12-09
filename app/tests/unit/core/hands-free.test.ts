@@ -27,9 +27,9 @@ import {
  */
 type Step = { text: string; endpoint?: boolean; endpointSource?: 'vad' | 'model'; level?: number };
 
-/** An utterance that is said and then left alone for the end-of-turn silence (1.2 s), then the endpoint. */
+/** An utterance that is said and then left alone for the end-of-turn silence (1.8 s), then the endpoint. */
 const ended = (text: string): Step[] => [
-  ...Array.from({ length: 12 }, () => ({ text })),
+  ...Array.from({ length: 18 }, () => ({ text })),
   { text, endpoint: true },
 ];
 
@@ -92,7 +92,11 @@ function fakeEngine(
     },
     async openRecognizer(options): Promise<StreamingRecognizer> {
       log.endOfTurn.push(options.endOfTurnMs);
-      const script = scripts[listening - 1] ?? [];
+      // The prewarm call lands *before* its matching `openSource()` (that is the whole point of a
+      // prewarm), so `listening - 1` is still the previous session at that moment. No source open
+      // right now means this call is for the session about to start, i.e. `listening` itself; once a
+      // session's source is open, a later call (a reopen) is for that same session, `listening - 1`.
+      const script = scripts[log.openNow > 0 ? listening - 1 : listening] ?? [];
       let index = 0;
       return {
         accept: () => {
@@ -205,11 +209,11 @@ export default async function run(): Promise<void> {
       expect(sent.join('|')).toBe('hallo');
     });
 
-    await it('hands the end-of-turn silence to the recogniser, never below 1200 ms', async () => {
+    await it('hands the end-of-turn silence to the recogniser, never below 1800 ms', async () => {
       for (const [asked, given] of [
-        [undefined, 1200],
+        [undefined, 1800],
         [2000, 2000],
-        [300, 1200],
+        [300, 1800],
       ] as const) {
         const { engine, log } = fakeEngine([[{ text: 'a' }]]);
         const hf = handsFree({
@@ -251,12 +255,61 @@ export default async function run(): Promise<void> {
       const hf = handsFree({ engine, voice: null, onSend: () => {}, silenceSeconds: 600 });
       void hf.start();
       await tick(20);
+      // `#listen` opens the source before it awaits the recogniser (prewarmed or not), so the
+      // microphone is open while this load is still pending.
+      expect(log.openNow).toBe(1);
       hf.stop('tap');
       load();
       await tick(40);
+      // `stop()` closes the source at once; the recogniser this delayed load eventually hands back
+      // is for a generation that no longer matches, so `#listen`'s own cleanup closes it once it
+      // resolves — the same path a plain slow load always took, prewarmed or not.
       expect(log.openNow).toBe(0);
       expect(log.recognizerClosed).toBe(1);
       expect(hf.microphoneOpen).toBe(false);
+    });
+
+    await it('prewarms the recogniser alongside echo cancellation, before the microphone opens', async () => {
+      let openEcho: (open: boolean) => void = () => {};
+      const echoOpening = new Promise<boolean>((resolve) => (openEcho = resolve));
+      const { engine, log } = fakeEngine([[{ text: 'x' }]], undefined, { opens: echoOpening });
+      const hf = handsFree({ engine, voice: null, onSend: () => {}, silenceSeconds: 600 });
+      void hf.start();
+      await tick(5);
+      // The recogniser load has already begun — racing the still-unresolved echo cancellation, not
+      // waiting behind it — while the microphone itself stays shut: both are seconds-long on a phone
+      // and neither depends on the other, which is the whole saving of starting them together.
+      expect(log.endOfTurn.length).toBe(1);
+      expect(log.opens).toBe(0);
+      openEcho(true);
+      await tick(40);
+      expect(hf.state.kind).toBe('listening');
+      expect(log.opens).toBe(1);
+      // Exactly one recogniser for the one listening session: `#listen` consumed the prewarmed one
+      // instead of opening a second, fresh one once the microphone was ready to start.
+      expect(log.endOfTurn.length).toBe(1);
+      hf.stop('tap');
+    });
+
+    await it('a reopen after speech opens a fresh recogniser, not the exhausted prewarm', async () => {
+      const { engine, log } = fakeEngine([[{ text: 'a' }], [{ text: 'b' }]]);
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: () => {},
+        whenQuiet: () => Promise.resolve(),
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      await tick(40);
+      expect(log.endOfTurn.length).toBe(1);
+      hf.speechStarted();
+      await tick(40);
+      // The reopen after speech is a fresh generation: `start()`'s one-time prewarm from above was
+      // already consumed, so `#listen` opens a second recogniser rather than reusing a stale promise.
+      expect(log.endOfTurn.length).toBe(2);
+      expect(hf.state.kind).toBe('listening');
+      hf.stop('tap');
     });
 
     await it('closes the microphone only while speaking and reopens it when quiet', async () => {
@@ -508,7 +561,7 @@ export default async function run(): Promise<void> {
     });
 
     await it('a pause shorter than the end-of-turn silence stays one utterance', async () => {
-      // 0.8 s: the model reports an endpoint early; it is ignored until 1.2 s of calm have passed.
+      // 0.8 s: the model reports an endpoint early; it is ignored until 1.8 s of calm have passed.
       const pause = (text: string, n: number): Step[] =>
         Array.from({ length: n }, () => ({ text, endpoint: true }));
       const { engine } = fakeEngine([
