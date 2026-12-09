@@ -258,6 +258,36 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
    continuation that still runs inside the press dispatch, which cancelled every tap — a press
    under way now keeps the button sensitive and every repaint waits for the main loop to be idle. The keyboard cannot hold: activating the button selects hands-free from push to talk and
    starts the conversation from hands-free.
+6. **The recording never waits for the engine** (2026-12-09, owner report: a hold gave no text, or
+   reacted so late that what was said meanwhile was lost). Measured on the OnePlus 6T with
+   `app/tests/probes/push-to-talk-timing.ts` (the real engine, a spoken sentence played into a
+   null sink and captured from its monitor, no sound): release to text took 7.7 s and 6.9 s for
+   4.4 s of speech and 5.6 s for 1.5 s, of which about 5 s were the offline model **loading again
+   on every dictation** (`transcribe()` in gjsify opens and closes it per call); a second press
+   during those seconds was ignored without a word. The press itself held the main loop for 0.3 to
+   0.5 s (0.75 s on the first press with the real microphone) while PipeWire connected the capture,
+   so the pressed state painted late and the first word was cut.
+   Decided: the microphone opens in the press, and **the model loads beside the recording**
+   (`Transcriber.prepare`) once the press has outlasted a tap, so a tap that only switches the mode
+   loads nothing; a release before the model is ready stays "Transcribing…" and then decodes the
+   whole recording. The model stays loaded for `KEEP_WARM_MS` (60 s) after its last use and is
+   then given back, and at once when hands-free takes over: Parakeet holds 1.2 to 1.5 GB and the
+   phone has 1 to 2 GB free, so it is not kept for the life of the app and not loaded when the
+   composer appears. After: release to text 4.5 s on the first dictation (the rest of the load),
+   **1.6 to 2.1 s** on the next ones for 3 to 4 s of speech, 0.65 to 0.9 s for 1.5 s.
+   One frame is painted before the capture opens, the line under the entry carries the running
+   time, and **the haptic tick (`feedbackd`) comes when the microphone is live, not at the press**:
+   the capture needs 0.3 to 0.7 s to start and a tick at the press invites the first syllable into
+   that gap; from the tick on, the probe's sentence arrives with its first word.
+   Hands-free had the same hole (the microphone started only after the 6 s model load): its source
+   now runs during the load and what it delivered is decoded first (`EARLY_AUDIO_SECONDS`).
+   Not done, each needs gjsify: a capture that is connected but paused between presses (the
+   start-up gap itself; an open idle microphone was rejected for the privacy indicator), a decode
+   off the main loop (the window still stands for the 1 to 2 s of the decode), and a transcriber
+   session in `@gjsify/speech-recognition` (the adapter builds it from `createSherpaOfflineEngine`
+   until then). Sliding away to cancel is not cheap either: Priel reports the release wherever the
+   pointer is; a tap, Esc and `action-cancelled` remain the ways out. The text goes into the entry
+   for review and is never sent, as before.
 
 ## Silence, the warning and the end of a turn
 
