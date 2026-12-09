@@ -395,6 +395,8 @@ export interface LotsmanChatOptions {
     /** The person's term list, read at each recording (ADR 0010 point 9). */
     readonly terms?: () => readonly string[];
     readonly lang?: string;
+    /** The microphone of a hold is live: the host's haptic tick, if it has one. */
+    readonly onCapturing?: () => void;
   };
   /**
    * Hands-free conversation (ADR 0010 stage 3): a streaming recogniser and a microphone from the host.
@@ -478,6 +480,9 @@ export class LotsmanChat extends Adw.Bin {
   /** Push to talk, or `null` when no recogniser was offered or the policy says `off`. */
   readonly #dictation: PushToTalk | null;
   #dictationKeyHeld = false;
+  /** Monotonic µs at which the running recording began, and the timer that redraws its clock. */
+  #recordingSince = 0;
+  #recordingTick = 0;
   /** The hands-free mode, or `null` when the host offered no conversation engine. */
   readonly #handsFree: HandsFree | null;
   /** Messages typed or spoken while a turn runs; FIFO, one turn each (ADR 0010, "The queue"). */
@@ -766,7 +771,11 @@ export class LotsmanChat extends Adw.Bin {
           voice: options.profile?.voice ?? null,
           ...(options.dictation!.terms ? { terms: options.dictation!.terms } : {}),
           ...(options.dictation!.lang ? { lang: options.dictation!.lang } : {}),
-          onState: () => this.#renderDictation(),
+          ...(options.dictation!.onCapturing ? { onCapturing: options.dictation!.onCapturing } : {}),
+          onState: (state) => {
+            this.#clockRecording(state.kind === 'recording');
+            this.#renderDictation();
+          },
           onAvailability: () => this.#renderDictation(),
           // Dictating over Lotsman's own voice would type that voice into the entry: a press silences it.
           silenceSpeech: () => {
@@ -1759,7 +1768,9 @@ export class LotsmanChat extends Adw.Bin {
   toggleListening(): void {
     if (!this.#handsFree) return;
     // A recording from a hold is not a conversation: drop it before the mode takes the microphone.
+    // And its engine with it: the mode loads its own model, and two do not fit a phone's memory.
     this.#dictation?.cancel();
+    this.#dictation?.unload();
     const handsFree = this.#handsFree;
     if (handsFree.state.kind === 'speaking') {
       // A tap while Lotsman speaks: silence the voice and listen at once; what is said is queued.
@@ -1790,13 +1801,34 @@ export class LotsmanChat extends Adw.Bin {
   #renderDictation(): void {
     if (this.#dictation) {
       this.#composer.setMic(micView({ dictation: this.#dictation.state }));
-      this.#composer.setDictation(dictationView(this.#dictation.state, this.#dictation.availability));
+      const recorded = this.#recordingSince
+        ? (GLib.get_monotonic_time() - this.#recordingSince) / 1_000_000
+        : undefined;
+      this.#composer.setDictation(
+        dictationView(this.#dictation.state, this.#dictation.availability, recorded),
+      );
     }
     if (this.#handsFree) {
       const handsState = this.#handsFree.state;
       this.#composer.setHandsFree(handsFreeView(handsState));
       this.#composer.setConversation(conversationView(handsState, turnRunning(this.#agent.snapshot.state)));
     }
+  }
+
+  /**
+   * The recording's clock under the entry: started with the recording, redrawn twice a second so the
+   * seconds never skip, stopped the moment the recording ends by any road.
+   */
+  #clockRecording(on: boolean): void {
+    if (on === (this.#recordingSince !== 0)) return;
+    if (this.#recordingTick) GLib.source_remove(this.#recordingTick);
+    this.#recordingTick = 0;
+    this.#recordingSince = on ? GLib.get_monotonic_time() : 0;
+    if (!on) return;
+    this.#recordingTick = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
+      this.#renderDictation();
+      return GLib.SOURCE_CONTINUE;
+    });
   }
 
   /**
@@ -2010,6 +2042,7 @@ export class LotsmanChat extends Adw.Bin {
     // host's — so a chat torn down mid-sentence would otherwise keep talking with nothing on screen.
     this.#readAloud?.stop();
     this.#dictation?.cancel();
+    this.#dictation?.unload();
     this.#handsFree?.stop('cancelled');
     this.#probeAbort.abort();
     await this.#probe;

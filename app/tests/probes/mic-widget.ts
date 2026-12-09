@@ -25,7 +25,7 @@ import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
-import { agentStatus, conversationView, type ComposerInput } from '@lotsman/core';
+import { agentStatus, conversationView, dictationView, type ComposerInput } from '@lotsman/core';
 import { Composer, type VoiceMode } from '../../../packages/widget/src/composer.ts';
 import { ConfigRow } from '../../../packages/widget/src/config-row.ts';
 import { loadPriel, prielHolds, usePriel } from '../../../packages/widget/src/message-bar.ts';
@@ -219,10 +219,28 @@ async function check(native: boolean): Promise<void> {
   count.press = 1;
   count.cancel = 1;
 
-  // A hold in push to talk records and transcribes.
+  // A hold in push to talk records and transcribes. While the finger is down the line under the
+  // entry carries the recording's running time (the host redraws it, as `chat.ts` does), and after
+  // the release it is the calm "Transcribing…" until the text is there.
+  const shown = (text: string): boolean =>
+    find(composer.widget, (w): w is Gtk.Label => w instanceof Gtk.Label && w.get_mapped() && w.label === text) !== null;
+  const engine = { kind: 'ready', local: true } as const;
+  const recording = (seconds: number) => dictationView({ kind: 'recording' }, engine, seconds);
   press.down();
-  await sleep(450);
+  composer.setDictation(recording(0));
+  await sleep(120);
+  if (!shown(recording(0).status)) fail('no recording line with its time while the button is held');
+  composer.setDictation(recording(1));
+  await sleep(330);
+  if (!shown(recording(1).status)) fail('the recording time did not advance while the button is held');
   press.up(450);
+  const transcribing = dictationView({ kind: 'transcribing' }, engine);
+  composer.setDictation(transcribing);
+  await sleep(60);
+  if (!shown(transcribing.status)) fail('no "Transcribing…" line after the release');
+  if (press.button.sensitive) fail('the button takes a second press while the first is transcribed');
+  composer.setDictation(ready);
+  await sleep(60);
   if (count.press !== 2 || count.release !== 1 || count.cancel !== 1) fail('a hold did not transcribe');
   if (composer.voiceMode !== 'push-to-talk') fail('a hold switched the mode');
 

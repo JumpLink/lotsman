@@ -942,13 +942,15 @@ export {
   type Transcriber,
 } from './transcribe.ts';
 export {
+  KEEP_WARM_MS,
   PushToTalk,
   modelNeedParts,
   pushToTalk,
   type PushToTalkOptions,
   type PushToTalkState,
+  type PushToTalkTimers,
 } from './push-to-talk.ts';
-export { dictationView, type DictationView } from './dictation-view.ts';
+export { dictationView, recordingClock, type DictationView } from './dictation-view.ts';
 export { HoldGesture, holdGesture, type HoldTarget } from './hold-gesture.ts';
 export {
   DEFAULT_END_OF_TURN_MS,

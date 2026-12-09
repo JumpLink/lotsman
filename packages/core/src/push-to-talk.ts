@@ -11,6 +11,13 @@
  * **The `voice` policy is checked before the microphone opens**, not after: with `local-only` a cloud
  * engine is refused up front, so speech is never captured for an engine that may not hear it.
  *
+ * **The recording never waits for the engine.** The microphone opens in the press itself; the model
+ * (seconds to load on a phone, and over a gigabyte) loads beside it through `Transcriber.prepare`,
+ * and a release before it is ready stays `transcribing` until the whole recording is decoded. The
+ * load starts only once the press has outlasted a tap (`warmAfterMs`), so a tap that merely switches
+ * the mode loads nothing, and the engine is given back `keepWarmMs` after its last use: a second
+ * dictation soon after is instant, an idle app holds no model.
+ *
  * **A press silences Lotsman first.** The person wants to talk; a recording that runs over Lotsman's
  * own voice would put that voice into the entry. `silenceSpeech` stops it before the microphone opens,
  * and when it was speaking, the first `ECHO_TAIL_MS` of the recording (the room's echo) are cut.
@@ -25,7 +32,7 @@ import {
   type Recorder,
   type Transcriber,
 } from './transcribe.ts';
-import { ECHO_TAIL_MS } from './hands-free.ts';
+import { ECHO_TAIL_MS, TAP_MAX_MS } from './hands-free.ts';
 import type { VoicePolicy } from './voice-policy.ts';
 
 export type PushToTalkState =
@@ -36,6 +43,15 @@ export type PushToTalkState =
   | { readonly kind: 'done'; readonly text: string; readonly engine: string }
   | { readonly kind: 'error'; readonly message: string }
   | { readonly kind: 'cancelled' };
+
+/** How long after its last use the engine stays loaded. Parakeet holds 1.2 GB on the OnePlus 6T. */
+export const KEEP_WARM_MS = 60_000;
+
+/** `setTimeout` and `clearTimeout`, injected so a test owns the clock. */
+export interface PushToTalkTimers {
+  set(run: () => void, ms: number): unknown;
+  clear(handle: unknown): void;
+}
 
 export interface PushToTalkOptions {
   readonly recorder: Recorder;
@@ -55,6 +71,17 @@ export interface PushToTalkOptions {
   readonly silenceSpeech?: () => boolean;
   /** Audio cut from the start after a silenced voice, in ms. Default `ECHO_TAIL_MS`. */
   readonly echoTailMs?: number;
+  /**
+   * The microphone is live: the moment for a haptic tick. Not the press: a capture takes a few
+   * hundred ms to start (0.3 to 0.7 s on the OnePlus 6T) and a tick at the press invites the first
+   * syllable into that gap. A tap that ended before never ticks. What it throws is dropped.
+   */
+  readonly onCapturing?: () => void;
+  /** A press shorter than this loads no engine. Default `TAP_MAX_MS`: a tap only switches the mode. */
+  readonly warmAfterMs?: number;
+  /** The engine is unloaded this long after its last use. Default `KEEP_WARM_MS`; `0` unloads at once. */
+  readonly keepWarmMs?: number;
+  readonly timers?: PushToTalkTimers;
   /** The transcript, non-empty, to be inserted for review. */
   readonly onText: (text: string) => void;
 }
@@ -69,9 +96,20 @@ export class PushToTalk {
   #abort: AbortController | null = null;
   /** The recording began over Lotsman's voice, so its start is echo. */
   #afterSpeech = false;
+  readonly #timers: PushToTalkTimers;
+  /** Pending: load the engine once the press has outlasted a tap. */
+  #warmTimer: unknown = null;
+  /** Pending: give the engine back after `keepWarmMs` without use. */
+  #unloadTimer: unknown = null;
+  /** `prepare` or `transcribe` ran since the last unload, so there is something to give back. */
+  #loaded = false;
 
   constructor(opts: PushToTalkOptions) {
     this.#opts = opts;
+    this.#timers = opts.timers ?? {
+      set: (run, ms) => setTimeout(run, ms),
+      clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+    };
   }
 
   get state(): PushToTalkState {
@@ -132,12 +170,29 @@ export class PushToTalk {
     if (!this.ready) return;
     const generation = ++this.#generation;
     this.#afterSpeech = this.#silence();
+    this.#cancelUnload();
     this.#set({ kind: 'recording' });
-    this.#starting = this.#opts.recorder.start().catch((error: unknown) => {
-      if (generation !== this.#generation) return;
-      this.#generation++;
-      this.#set({ kind: 'error', message: describe(error) });
-    });
+    this.#starting = this.#opts.recorder.start().then(
+      () => {
+        if (generation !== this.#generation || this.#state.kind !== 'recording') return;
+        try {
+          this.#opts.onCapturing?.();
+        } catch {
+          // A cue that fails must not cost the person their recording.
+        }
+      },
+      (error: unknown) => {
+        if (generation !== this.#generation) return;
+        this.#generation++;
+        this.#cancelWarm();
+        this.#restAfterUse();
+        this.#set({ kind: 'error', message: describe(error) });
+      },
+    );
+    this.#warmTimer = this.#timers.set(() => {
+      this.#warmTimer = null;
+      this.#warm();
+    }, this.#opts.warmAfterMs ?? TAP_MAX_MS);
   }
 
   /** The button or key came up: stop capturing and transcribe. */
@@ -145,10 +200,16 @@ export class PushToTalk {
     if (this.#state.kind !== 'recording') return;
     const generation = this.#generation;
     this.#set({ kind: 'transcribing' });
+    // A release inside the tap window is still a recording to decode: load now rather than never.
+    if (this.#warmTimer !== null) {
+      this.#cancelWarm();
+      this.#warm();
+    }
     await this.#starting;
     if (generation !== this.#generation) return;
 
     const abort = (this.#abort = new AbortController());
+    this.#loaded = true;
     try {
       const audio = withoutEcho(
         await this.#opts.recorder.stop(),
@@ -177,6 +238,10 @@ export class PushToTalk {
     } catch (error) {
       if (generation !== this.#generation) return;
       this.#set({ kind: 'error', message: describe(error) });
+    } finally {
+      // Whatever the outcome, and only for the press that is still the current one: a newer press
+      // has cancelled the unload and owns the engine now.
+      if (generation === this.#generation) this.#restAfterUse();
     }
   }
 
@@ -192,7 +257,64 @@ export class PushToTalk {
     } catch {
       // Cancelling must never throw into a key handler.
     }
+    this.#cancelWarm();
+    this.#restAfterUse();
     this.#set(kind === 'installing' ? { kind: 'idle' } : { kind: 'cancelled' });
+  }
+
+  /**
+   * Give the engine back now: another mode takes the microphone and its own model, or the surface
+   * goes away. A recording under way is not touched; its transcription loads the engine again.
+   */
+  unload(): void {
+    this.#cancelWarm();
+    this.#cancelUnload();
+    this.#unloadNow();
+  }
+
+  #warm(): void {
+    const prepare = this.#opts.transcriber.prepare;
+    if (!prepare) return;
+    this.#loaded = true;
+    // A failed load is reported by the transcription that needs it, not here.
+    void prepare.call(this.#opts.transcriber).catch(() => {});
+  }
+
+  #cancelWarm(): void {
+    if (this.#warmTimer === null) return;
+    this.#timers.clear(this.#warmTimer);
+    this.#warmTimer = null;
+  }
+
+  #cancelUnload(): void {
+    if (this.#unloadTimer === null) return;
+    this.#timers.clear(this.#unloadTimer);
+    this.#unloadTimer = null;
+  }
+
+  /** The engine was used, or its load was started for nothing: unload it after `keepWarmMs` of rest. */
+  #restAfterUse(): void {
+    this.#cancelUnload();
+    if (!this.#loaded) return;
+    const ms = this.#opts.keepWarmMs ?? KEEP_WARM_MS;
+    if (ms <= 0) {
+      this.#unloadNow();
+      return;
+    }
+    this.#unloadTimer = this.#timers.set(() => {
+      this.#unloadTimer = null;
+      this.#unloadNow();
+    }, ms);
+  }
+
+  #unloadNow(): void {
+    if (!this.#loaded) return;
+    this.#loaded = false;
+    try {
+      this.#opts.transcriber.unload?.();
+    } catch {
+      // Unloading runs from a timer; there is nobody to tell.
+    }
   }
 
   #silence(): boolean {
