@@ -486,6 +486,32 @@ request, and this machine's session compositor granted none of them: the sweep p
 two-pane minimum seven times, which reads like a layout that refuses to be narrow. The probe's own header
 has the `dbus-run-session`/`mutter --headless` invocation and the numbers that come out of it.
 
+## Driving Lotsman (Dev) from an agent — and never its own window
+
+An agent may use gjsify's devtools plane (`gjsify debug`, `@gjsify/devtools-mcp`: screenshot, keys,
+actions, widget tree) against **another** Lotsman instance, never the window it runs in: that window
+asks a person to approve the agent's tool calls, and an agent that can press its buttons approves
+itself ([ADR 0014](adr/0014-agent-control-of-lotsman.md), #151).
+
+The guard: before any agent starts, the window adds its own resolved devtools bus name to
+`GJSIFY_DEVTOOLS_DENY` (`devtoolsDenyValue` in `@lotsman/core`). Agents inherit it, and the bridge
+refuses a listed name locally (gjsify ADR 0154; needs the gjsify release after 0.64.67, older bridges
+ignore the variable). The name is resolved with the instance label, so a second instance stays
+reachable. It guards against accidents, not against an agent with a shell, which can unset it.
+
+Recipe: the agent talks through the installed app (`eu.jumplink.Lotsman`) and tests the dev build.
+
+```bash
+gjsify workspace lotsman-cli build:app:dev
+GJSIFY_DEVTOOLS=1 gjsify run app/dist/lotsman-app-dev.gjs.mjs        # eu.jumplink.Lotsman.Devel
+gjsify debug --bus-name eu.jumplink.Lotsman.Devel                   # MCP bridge, run by the agent
+```
+
+Two dev windows side by side need an instance label on the one under test
+(`GJSIFY_DEVTOOLS_INSTANCE=test`, bridge with the same variable). Pointing the bridge at the window
+the agent runs in fails with an error that names `GJSIFY_DEVTOOLS_DENY`. Screenshots run under
+`headless-run`, never on the real desktop.
+
 ## Probes
 
 **Two kinds of GTK probe, and which is which.** `scripts/probes/` measures *libadwaita* with

@@ -17,6 +17,7 @@
     "oxlint@^1.89.0",
     "typescript@^6.0.3",
     "@gjsify/adwaita-app@0.64.67",
+    "@gjsify/devtools-protocol@0.64.67",
     "@modelcontextprotocol/sdk@^1.32.2",
     "@gjsify/adwaita-extended@0.64.67",
     "@girs/adw-1@5.5.0",

@@ -39,9 +39,11 @@ import {
 
 import {
   BUNDLED_AGENTS,
+  DEVTOOLS_DENY_ENV,
   NO_AGENT_MESSAGE,
   chooseAgent,
   currentSandboxFacts,
+  devtoolsDenyValue,
   emptyStateView,
   gatherCwdFacts,
   gatherResolveContext,
@@ -278,6 +280,10 @@ if (process.env.LOTSMAN_PRIEL_LOG) console.log(`lotsman: ${priel.note}`);
 
 // Priel is optional: without libpriel (or with LOTSMAN_PRIEL=0) the composer keeps gjsify's bar.
 usePriel((await loadPrielBar(process.env)).namespace);
+
+// Before any agent starts: they inherit it, and gjsify's devtools bridge then refuses this window,
+// the one that asks a person to approve their tool calls (#151, gjsify ADR 0154).
+process.env[DEVTOOLS_DENY_ENV] = devtoolsDenyValue(process.env, APP_ID);
 
 const status = await runAdwaitaApp({
   applicationId: APP_ID,
