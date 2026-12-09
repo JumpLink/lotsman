@@ -46,6 +46,10 @@ Read from the `pi-acp` 0.0.36 source:
 - Output arrives as message chunks only, with no separate thought stream.
 - Custom providers (`lotsman provider`) and the context-limit setting are not available for Pi.
 - Extension UI that needs a terminal (`ctx.ui.custom`, `ctx.ui.input`, `ctx.ui.editor`) is cancelled.
+- Pi's startup report arrives as an ordinary agent message at the start of the first reply: the list
+  of loaded skills (with their paths) and, if any, the "New version available" notice. The answer
+  follows in the same bubble. Lotsman shows it as sent, because the transcript is a record, not a
+  filter (guardrails). Seen headless with the GUI and pi-acp 0.0.36.
 
 ## Pi customises itself
 
