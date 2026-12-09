@@ -42,6 +42,8 @@ import type { VoicePolicy } from './voice-policy.ts';
 
 /** Audio after Lotsman stopped speaking that is not listened to: the room's echo of its own voice. */
 export const ECHO_TAIL_MS = 300;
+/** Audio kept while the model still loads, in seconds; a load is about 6 s on the OnePlus 6T. */
+export const EARLY_AUDIO_SECONDS = 30;
 /** A press shorter than this is a tap (conversation); a longer one is a hold (dictation). */
 export const TAP_MAX_MS = 350;
 /** Silence after which the mode is left and the microphone closed, unless the host says otherwise. */
@@ -379,11 +381,37 @@ export class HandsFree {
     const endOfTurnMs = this.#endOfTurnMs();
     let source: PcmSource;
     let recognizer: StreamingRecognizer;
+    // What the microphone delivered while the model was still loading, oldest first.
+    const early: Array<Float32Array | null> = [];
+    let earlySamples = 0;
+    // The read the loading phase has open; the loop below takes it over instead of losing its chunk.
+    let inflight: Promise<Float32Array | null> | null = null;
+    let loaded = false;
     try {
       source = engine.openSource();
       // Registered before the (seconds-long) load, so a stop() during it closes the device.
       this.#source = source;
       try {
+        // **The microphone runs before the model is there.** The load takes about 6 s on a phone and
+        // the person starts talking at their tap, not at ours: what they say meanwhile is kept and
+        // decoded first. Kept to `EARLY_AUDIO_SECONDS`, the oldest dropped, so a load that hangs
+        // cannot grow without bound.
+        source.start();
+        const opened = source;
+        void (async () => {
+          while (!loaded) {
+            const reading = (inflight = opened.read());
+            const chunk = await reading.catch(() => null);
+            if (inflight !== reading) return;
+            inflight = null;
+            early.push(chunk);
+            if (chunk === null) return;
+            earlySamples += chunk.length;
+            while (earlySamples > engine.sampleRate * EARLY_AUDIO_SECONDS && early.length > 1) {
+              earlySamples -= early.shift()?.length ?? 0;
+            }
+          }
+        })();
         // The prewarm from `start()` — begun before the microphone opened — if it is still for this
         // generation; otherwise (a re-listen after speech, or no prewarm at all) a fresh one.
         const prewarm = this.#prewarm;
@@ -396,16 +424,23 @@ export class HandsFree {
         source.stop();
         throw error;
       }
+      loaded = true;
       if (generation !== this.#generation) {
         recognizer.close();
         source.stop();
         return;
       }
-      source.start();
     } catch (error) {
+      loaded = true;
       if (generation === this.#generation) this.#fail(error);
       return;
     }
+    const read = (): Promise<Float32Array | null> => {
+      if (early.length > 0) return Promise.resolve(early.shift() ?? null);
+      const open = inflight;
+      inflight = null;
+      return open ?? source.read();
+    };
     this.#recognizer = recognizer;
     this.#set({ kind: 'listening', partial: '' });
 
@@ -428,7 +463,7 @@ export class HandsFree {
     const bargeIn = new BargeInDetector(this.#opts.bargeIn);
     try {
       while (generation === this.#generation) {
-        const chunk = await source.read();
+        const chunk = await read();
         if (generation !== this.#generation) return;
         if (chunk === null) {
           const tail = recognizer.finish().text.trim();
