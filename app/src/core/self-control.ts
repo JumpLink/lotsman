@@ -89,7 +89,9 @@ function projectLauncher(entry: string, exists: (path: string) => boolean): stri
 
 /**
  * What starts this very app: the entry that is running now — through the project's `gjsify run` when the
- * bundle sits in a checkout, else with its interpreter when it is a `.mjs`.
+ * bundle sits in a checkout, else with its interpreter when it is a `.mjs`. `--exec` makes `gjsify run`
+ * replace itself with gjs once the env is set, so no CLI process stays resident beside the new copy (a Node
+ * parent held ~120 MB on a phone); a CLI that cannot exec (running on GJS) supervises as before.
  */
 function selfCommand(facts: RelaunchFacts): string[] | null {
   const exists = facts.exists ?? existsSync;
@@ -97,7 +99,7 @@ function selfCommand(facts: RelaunchFacts): string[] | null {
   if (!entry || !exists(entry)) return null;
   if (!/[.]m?js$/.test(entry)) return [entry];
   const launcher = projectLauncher(entry, exists);
-  if (launcher) return [launcher, 'run', entry];
+  if (launcher) return [launcher, 'run', '--exec', entry];
   const interpreter = basename(facts.execPath);
   const isGjs = interpreter === 'gjs' || interpreter === 'gjs-console';
   return [facts.execPath, ...(isGjs ? ['-m'] : []), entry];
