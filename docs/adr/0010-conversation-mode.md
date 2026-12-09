@@ -238,6 +238,26 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
    and a stop control. While Lotsman speaks it shows "Speaking…" and no level. When the conversation
    ends the entry returns with focus. Swaps are deferred to idle, like every gesture-driven change.
    Tested with fakes (`mic-view.test.ts`) and a headless probe (`app/tests/probes/mic-widget.ts`).
+5. **One action button, Telegram's as the model** (owner spec, 2026-12-09). The composer has a
+   single button at the end of the bar and the voice controls are it. No text: the voice button of
+   the selected mode (microphone for push to talk, headset for hands-free). Text: Send, nothing
+   else. A running turn: Stop. The icon crossfades in place. **A tap selects the other mode and
+   starts nothing; a hold acts** — push to talk records while held and transcribes into the entry
+   on release, hands-free starts the conversation. The selected mode is persisted (`voiceMode` in
+   `settings.json`). Read aloud left the bar: it is a switch in the options sheet.
+   **The lag fix survives**: push to talk starts recording in the press call itself and nothing
+   waits on `TAP_MAX_MS` to begin; the release classifies the press, and a tap throws the recording
+   away. Hands-free has no recording to throw away, so it starts once the press has outlasted
+   `TAP_MAX_MS` while still held; its pre-warm lives in `HandsFree.start()` and is untouched.
+   The widget contract is Priel's `ComposerBar:action-hold` with `action-pressed`,
+   `action-released (held_ms)` and `action-cancelled`; the gjsify fallback bar gets the same from a
+   capture-phase gesture (`message-bar.ts`), and a libpriel without it is not used for the bar.
+   Two things a real pointer showed that emitted signals did not (2026-12-09): `Gtk.Button`'s own
+   click gesture claims the press too and so cancels the hold, hence both bars switch it off while
+   the action holds; and the host greys the button out while a speech model loads, from a promise
+   continuation that still runs inside the press dispatch, which cancelled every tap — a press
+   under way now keeps the button sensitive and every repaint waits for the main loop to be idle. The keyboard cannot hold: activating the button selects hands-free from push to talk and
+   starts the conversation from hands-free.
 
 ## Silence, the warning and the end of a turn
 
@@ -266,3 +286,10 @@ Owner feedback from the OnePlus 6T: the conversation sometimes ended while the p
    is derived from the model measurements here; re-measure after the phone integration.
    The 500 ms budget counts from the end-of-turn decision, i.e. text latency after it, as before; the
    end-of-turn wait itself is a different, larger number and is the trade for not cutting people off.
+5. **Still too early, 2026-12-09.** Renewed owner feedback on the 6T: a turn still gets sent while
+   the person is mid-pause, thinking. `conversationEndOfTurnMs`'s default and floor moved from 1200
+   to 1800 ms (`hands-free.ts`). This is a second guess in the same direction, not a new measurement
+   of real speech on the phone — point 4's numbers were synthetic Piper audio, off-device. The real
+   fix is likely proper endpointing (the model's own confidence, not a fixed silence) or a
+   per-person tunable exposed in the settings sheet rather than only `settings.json`; neither is
+   built yet.
