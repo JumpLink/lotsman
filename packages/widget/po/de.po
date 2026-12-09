@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-09 20:16+0100\n"
+"POT-Creation-Date: 2026-12-09 21:39+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -72,8 +72,8 @@ msgid "Options"
 msgstr "Optionen"
 
 #: packages/core/src/composer-menu.ts:130
-#: packages/core/src/composer-menu.ts:238 packages/widget/src/config-row.ts:325
-#: packages/widget/src/config-row.ts:376
+#: packages/core/src/composer-menu.ts:238 packages/widget/src/config-row.ts:339
+#: packages/widget/src/config-row.ts:390
 msgid "Permissions"
 msgstr "Berechtigungen"
 
@@ -93,8 +93,8 @@ msgstr "Der Agent darf sie in diesem Chat nutzen."
 msgid "Effort"
 msgstr "Aufwand"
 
-#: packages/core/src/composer-menu.ts:244 packages/widget/src/config-row.ts:431
-#: packages/widget/src/config-row.ts:443
+#: packages/core/src/composer-menu.ts:244 packages/widget/src/config-row.ts:445
+#: packages/widget/src/config-row.ts:457
 msgid "More options"
 msgstr "Weitere Optionen"
 
@@ -233,34 +233,38 @@ msgstr "Andere"
 msgid "Type a limit below"
 msgstr "Limit unten eingeben"
 
-#: packages/core/src/dictation-view.ts:25
+#: packages/core/src/dictation-view.ts:39
 msgid "Hold to speak. The text is added to the message, not sent."
 msgstr ""
 "Gedrückt halten zum Sprechen. Der Text wird der Nachricht hinzugefügt, nicht "
 "gesendet."
 
-#: packages/core/src/dictation-view.ts:33
+#: packages/core/src/dictation-view.ts:49
 msgid "Listening… release to transcribe, Esc cancels."
 msgstr "Ich höre zu … Loslassen zum Umschreiben, Esc bricht ab."
 
-#: packages/core/src/dictation-view.ts:41 packages/core/src/mic-view.ts:41
+#: packages/core/src/dictation-view.ts:50
+msgid "Recording {time} · release to transcribe"
+msgstr "Aufnahme {time} · Loslassen zum Umschreiben"
+
+#: packages/core/src/dictation-view.ts:58 packages/core/src/mic-view.ts:41
 msgid "Transcribing…"
 msgstr "Wird umgeschrieben …"
 
-#: packages/core/src/dictation-view.ts:49
+#: packages/core/src/dictation-view.ts:66
 #: packages/core/src/hands-free-view.ts:25 packages/core/src/mic-view.ts:65
 msgid "Downloading the speech model…"
 msgstr "Das Sprachmodell wird geladen …"
 
-#: packages/core/src/dictation-view.ts:57
+#: packages/core/src/dictation-view.ts:74
 msgid "Dictation failed: {message}"
 msgstr "Diktat fehlgeschlagen: {message}"
 
-#: packages/core/src/dictation-view.ts:74
+#: packages/core/src/dictation-view.ts:91
 msgid "Needs {model}, {size}. Click to download."
 msgstr "Benötigt {model}, {size}. Klicken zum Herunterladen."
 
-#: packages/core/src/dictation-view.ts:75
+#: packages/core/src/dictation-view.ts:92
 msgid "Needs {model}. Click to download."
 msgstr "Benötigt {model}. Klicken zum Herunterladen."
 
@@ -376,15 +380,15 @@ msgstr ""
 "speichern und damit trainieren. Für vertrauliche Daten wie Steuer- oder "
 "Kundendaten nicht geeignet, nur zum Ausprobieren empfohlen."
 
-#: packages/core/src/hands-free.ts:257
+#: packages/core/src/hands-free.ts:259
 msgid "The voice policy allows only engines on this machine."
 msgstr "Die Sprachrichtlinie erlaubt nur Engines auf diesem Rechner."
 
-#: packages/core/src/hands-free.ts:298
+#: packages/core/src/hands-free.ts:300
 msgid "No speech model."
 msgstr "Kein Sprachmodell."
 
-#: packages/core/src/hands-free.ts:613
+#: packages/core/src/hands-free.ts:648
 msgid "Mmh…"
 msgstr "Mmh…"
 
@@ -1091,25 +1095,25 @@ msgstr "Schließen"
 msgid "Dismiss warning"
 msgstr "Warnung schließen"
 
-#: packages/widget/src/chat.ts:1043
+#: packages/widget/src/chat.ts:1052
 msgid "Proposed by the main session. Nothing runs until you send it."
 msgstr "Von der Hauptsitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1077
+#: packages/widget/src/chat.ts:1086
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1486
+#: packages/widget/src/chat.ts:1495
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1712
+#: packages/widget/src/chat.ts:1722
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:1801
+#: packages/widget/src/chat.ts:1813
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
@@ -1181,15 +1185,15 @@ msgstr "Taste halten, um zu sprechen"
 msgid "Hold the button for a conversation"
 msgstr "Taste halten für ein Gespräch"
 
-#: packages/widget/src/composer.ts:424 packages/widget/src/composer.ts:427
+#: packages/widget/src/composer.ts:425 packages/widget/src/composer.ts:428
 msgid "Remove this message from the queue"
 msgstr "Diese Nachricht aus der Warteschlange entfernen"
 
-#: packages/widget/src/composer.ts:436
+#: packages/widget/src/composer.ts:437
 msgid "Clear the queue"
 msgstr "Warteschlange leeren"
 
-#: packages/widget/src/composer.ts:582 packages/widget/src/composer.ts:585
+#: packages/widget/src/composer.ts:583 packages/widget/src/composer.ts:586
 msgid "End the conversation"
 msgstr "Gespräch beenden"
 
@@ -1197,11 +1201,11 @@ msgstr "Gespräch beenden"
 msgid "Chat options"
 msgstr "Chat-Optionen"
 
-#: packages/widget/src/config-row.ts:403
+#: packages/widget/src/config-row.ts:417
 msgid "Agent mode"
 msgstr "Agent-Modus"
 
-#: packages/widget/src/config-row.ts:503
+#: packages/widget/src/config-row.ts:517
 msgid "Search"
 msgstr "Suchen"
 
@@ -1666,24 +1670,24 @@ msgstr "Ausstehend"
 msgid "Running"
 msgstr "Läuft"
 
-#: packages/widget/src/transcript-view.ts:341
+#: packages/widget/src/transcript-view.ts:348
 msgid "Show earlier messages"
 msgstr "Frühere Nachrichten anzeigen"
 
-#: packages/widget/src/transcript-view.ts:931
+#: packages/widget/src/transcript-view.ts:949
 msgid "Waiting for approval"
 msgstr "Wartet auf Freigabe"
 
-#: packages/widget/src/transcript-view.ts:1143
+#: packages/widget/src/transcript-view.ts:1142
 msgid "Tool call"
 msgstr "Werkzeugaufruf"
 
-#: packages/widget/src/usage-indicator.ts:151
+#: packages/widget/src/usage-indicator.ts:152
 msgid "Usage: {description}"
 msgstr "Verbrauch: {description}"
 
-#: packages/widget/src/usage-indicator.ts:199
-#: packages/widget/src/usage-indicator.ts:201
+#: packages/widget/src/usage-indicator.ts:200
+#: packages/widget/src/usage-indicator.ts:202
 msgid "Usage"
 msgstr "Verbrauch"
 

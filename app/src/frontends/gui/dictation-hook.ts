@@ -19,6 +19,8 @@ import { _ } from '../../i18n.ts';
 export interface AppDictation {
   readonly transcriber: Transcriber;
   readonly recorder: Recorder;
+  /** The haptic tick of a live microphone, on a host with a motor (`feedbackd`); absent elsewhere. */
+  readonly onCapturing?: () => void;
   /** Hands-free (stage 3): absent when the streaming model's backend is. */
   readonly conversation?: ConversationEngine;
 }
