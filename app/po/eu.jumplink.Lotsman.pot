@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-09 20:02+0100\n"
+"POT-Creation-Date: 2026-12-09 21:55+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -160,6 +160,71 @@ msgstr ""
 #: app/src/core/session-groups.ts:65
 msgctxt "weekday"
 msgid "Sat"
+msgstr ""
+
+#: app/src/core/session-groups.ts:70
+msgctxt "month"
+msgid "Jan"
+msgstr ""
+
+#: app/src/core/session-groups.ts:71
+msgctxt "month"
+msgid "Feb"
+msgstr ""
+
+#: app/src/core/session-groups.ts:72
+msgctxt "month"
+msgid "Mar"
+msgstr ""
+
+#: app/src/core/session-groups.ts:73
+msgctxt "month"
+msgid "Apr"
+msgstr ""
+
+#: app/src/core/session-groups.ts:74
+msgctxt "month"
+msgid "May"
+msgstr ""
+
+#: app/src/core/session-groups.ts:75
+msgctxt "month"
+msgid "Jun"
+msgstr ""
+
+#: app/src/core/session-groups.ts:76
+msgctxt "month"
+msgid "Jul"
+msgstr ""
+
+#: app/src/core/session-groups.ts:77
+msgctxt "month"
+msgid "Aug"
+msgstr ""
+
+#: app/src/core/session-groups.ts:78
+msgctxt "month"
+msgid "Sep"
+msgstr ""
+
+#: app/src/core/session-groups.ts:79
+msgctxt "month"
+msgid "Oct"
+msgstr ""
+
+#: app/src/core/session-groups.ts:80
+msgctxt "month"
+msgid "Nov"
+msgstr ""
+
+#: app/src/core/session-groups.ts:81
+msgctxt "month"
+msgid "Dec"
+msgstr ""
+
+#: app/src/core/session-groups.ts:172
+msgctxt "date"
+msgid "{day} {month}"
 msgstr ""
 
 #: app/src/core/settings-view.ts:96
@@ -979,41 +1044,41 @@ msgstr ""
 msgid "Ctrl+Enter sends, Esc answers later."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:169
-#: app/src/frontends/gui/dictation-engine.ts:323
-#: app/src/frontends/gui/dictation-engine.ts:364
+#: app/src/frontends/gui/dictation-engine.ts:270
+#: app/src/frontends/gui/dictation-engine.ts:454
+#: app/src/frontends/gui/dictation-engine.ts:521
 msgid "Speech recognition is not available here: {detail}"
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:182
-#: app/src/frontends/gui/dictation-engine.ts:336
+#: app/src/frontends/gui/dictation-engine.ts:283
+#: app/src/frontends/gui/dictation-engine.ts:467
 msgid "The speech model is being downloaded. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:185
-#: app/src/frontends/gui/dictation-engine.ts:339
+#: app/src/frontends/gui/dictation-engine.ts:286
+#: app/src/frontends/gui/dictation-engine.ts:470
 msgid "No speech model fits this machine."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:190
-#: app/src/frontends/gui/dictation-engine.ts:343
+#: app/src/frontends/gui/dictation-engine.ts:291
+#: app/src/frontends/gui/dictation-engine.ts:474
 msgid "The speech model could not be installed."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:195
+#: app/src/frontends/gui/dictation-engine.ts:296
 msgid "Expected {rate} Hz audio."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:243
-#: app/src/frontends/gui/dictation-engine.ts:280
+#: app/src/frontends/gui/dictation-engine.ts:372
+#: app/src/frontends/gui/dictation-engine.ts:411
 msgid "No microphone could be opened."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-hook.ts:89
+#: app/src/frontends/gui/dictation-hook.ts:91
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:297
+#: app/src/frontends/gui/main.ts:302
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1154,7 +1219,7 @@ msgid "MCP server environment (server:NAME=value; …)"
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:244
-#: app/src/frontends/gui/window.blp:247
+#: app/src/frontends/gui/window.blp:249
 msgid "Preferences"
 msgstr ""
 
@@ -1259,7 +1324,7 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:638
 #: app/src/frontends/gui/session-list.ts:93
-#: app/src/frontends/gui/window.blp:265 app/src/frontends/gui/window.ts:1064
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1076
 msgid "Main session"
 msgstr ""
 
@@ -1352,7 +1417,7 @@ msgid "Waiting for you"
 msgstr ""
 
 #: app/src/frontends/gui/session-list.ts:77
-#: app/src/frontends/gui/window.blp:273
+#: app/src/frontends/gui/window.blp:275
 msgid "Rename…"
 msgstr ""
 
@@ -1368,8 +1433,12 @@ msgstr ""
 msgid "Could not read the sessions"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:178
+#: app/src/frontends/gui/session-list.ts:179
 msgid "No sessions yet"
+msgstr ""
+
+#: app/src/frontends/gui/session-list.ts:180
+msgid "Start a chat with the + button above. Your sessions are listed here."
 msgstr ""
 
 #: app/src/frontends/gui/speech-engine.ts:90
@@ -1389,28 +1458,28 @@ msgid "the speech server did not answer in time"
 msgstr ""
 
 #: app/src/frontends/gui/window.blp:65 app/src/frontends/gui/window.blp:68
-#: app/src/frontends/gui/window.blp:165
+#: app/src/frontends/gui/window.blp:167
 msgid "New chat"
 msgstr ""
 
-#: app/src/frontends/gui/window.blp:147
+#: app/src/frontends/gui/window.blp:149
 msgid "No session open"
 msgstr ""
 
-#: app/src/frontends/gui/window.blp:152
+#: app/src/frontends/gui/window.blp:154
 msgid ""
 "Pick a session from the list, or start a new chat. The agent starts when you "
 "send your first message."
 msgstr ""
 
-#: app/src/frontends/gui/window.blp:228 app/src/frontends/gui/window.blp:237
+#: app/src/frontends/gui/window.blp:230 app/src/frontends/gui/window.blp:239
 msgid "Copy"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:447
+#: app/src/frontends/gui/window.ts:453
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:448
+#: app/src/frontends/gui/window.ts:454
 msgid "Open"
 msgstr ""

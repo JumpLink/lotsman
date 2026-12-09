@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-09 20:02+0100\n"
+"POT-Creation-Date: 2026-12-09 21:55+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -166,6 +166,71 @@ msgstr "Fr"
 msgctxt "weekday"
 msgid "Sat"
 msgstr "Sa"
+
+#: app/src/core/session-groups.ts:70
+msgctxt "month"
+msgid "Jan"
+msgstr "Jan."
+
+#: app/src/core/session-groups.ts:71
+msgctxt "month"
+msgid "Feb"
+msgstr "Feb."
+
+#: app/src/core/session-groups.ts:72
+msgctxt "month"
+msgid "Mar"
+msgstr "März"
+
+#: app/src/core/session-groups.ts:73
+msgctxt "month"
+msgid "Apr"
+msgstr "Apr."
+
+#: app/src/core/session-groups.ts:74
+msgctxt "month"
+msgid "May"
+msgstr "Mai"
+
+#: app/src/core/session-groups.ts:75
+msgctxt "month"
+msgid "Jun"
+msgstr "Juni"
+
+#: app/src/core/session-groups.ts:76
+msgctxt "month"
+msgid "Jul"
+msgstr "Juli"
+
+#: app/src/core/session-groups.ts:77
+msgctxt "month"
+msgid "Aug"
+msgstr "Aug."
+
+#: app/src/core/session-groups.ts:78
+msgctxt "month"
+msgid "Sep"
+msgstr "Sep."
+
+#: app/src/core/session-groups.ts:79
+msgctxt "month"
+msgid "Oct"
+msgstr "Okt."
+
+#: app/src/core/session-groups.ts:80
+msgctxt "month"
+msgid "Nov"
+msgstr "Nov."
+
+#: app/src/core/session-groups.ts:81
+msgctxt "month"
+msgid "Dec"
+msgstr "Dez."
+
+#: app/src/core/session-groups.ts:172
+msgctxt "date"
+msgid "{day} {month}"
+msgstr "{day}. {month}"
 
 #: app/src/core/settings-view.ts:96
 msgid "Your own {name} (global configuration)"
@@ -1068,43 +1133,43 @@ msgstr "Senden"
 msgid "Ctrl+Enter sends, Esc answers later."
 msgstr "Strg+Eingabe sendet, Esc antwortet später."
 
-#: app/src/frontends/gui/dictation-engine.ts:169
-#: app/src/frontends/gui/dictation-engine.ts:323
-#: app/src/frontends/gui/dictation-engine.ts:364
+#: app/src/frontends/gui/dictation-engine.ts:270
+#: app/src/frontends/gui/dictation-engine.ts:454
+#: app/src/frontends/gui/dictation-engine.ts:521
 msgid "Speech recognition is not available here: {detail}"
 msgstr "Spracherkennung ist hier nicht verfügbar: {detail}"
 
-#: app/src/frontends/gui/dictation-engine.ts:182
-#: app/src/frontends/gui/dictation-engine.ts:336
+#: app/src/frontends/gui/dictation-engine.ts:283
+#: app/src/frontends/gui/dictation-engine.ts:467
 msgid "The speech model is being downloaded. Try again in a moment."
 msgstr ""
 "Das Sprachmodell wird gerade heruntergeladen. Bitte gleich noch einmal "
 "versuchen."
 
-#: app/src/frontends/gui/dictation-engine.ts:185
-#: app/src/frontends/gui/dictation-engine.ts:339
+#: app/src/frontends/gui/dictation-engine.ts:286
+#: app/src/frontends/gui/dictation-engine.ts:470
 msgid "No speech model fits this machine."
 msgstr "Auf diesem Rechner passt kein Sprachmodell."
 
-#: app/src/frontends/gui/dictation-engine.ts:190
-#: app/src/frontends/gui/dictation-engine.ts:343
+#: app/src/frontends/gui/dictation-engine.ts:291
+#: app/src/frontends/gui/dictation-engine.ts:474
 msgid "The speech model could not be installed."
 msgstr "Das Sprachmodell konnte nicht installiert werden."
 
-#: app/src/frontends/gui/dictation-engine.ts:195
+#: app/src/frontends/gui/dictation-engine.ts:296
 msgid "Expected {rate} Hz audio."
 msgstr "Audio mit {rate} Hz erwartet."
 
-#: app/src/frontends/gui/dictation-engine.ts:243
-#: app/src/frontends/gui/dictation-engine.ts:280
+#: app/src/frontends/gui/dictation-engine.ts:372
+#: app/src/frontends/gui/dictation-engine.ts:411
 msgid "No microphone could be opened."
 msgstr "Es ließ sich kein Mikrofon öffnen."
 
-#: app/src/frontends/gui/dictation-hook.ts:89
+#: app/src/frontends/gui/dictation-hook.ts:91
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:297
+#: app/src/frontends/gui/main.ts:302
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1237,8 +1302,8 @@ msgid ""
 "its own, at most this many at once. A change applies to its next request."
 msgstr ""
 "Die Sitzung, mit der Sie sprechen und die Arbeit an andere abgibt. Sie "
-"startet Sitzungen selbst, höchstens so viele gleichzeitig. Eine Änderung gilt "
-"ab ihrer nächsten Anfrage."
+"startet Sitzungen selbst, höchstens so viele gleichzeitig. Eine Änderung "
+"gilt ab ihrer nächsten Anfrage."
 
 #: app/src/frontends/gui/preferences.ts:193
 msgid ""
@@ -1274,7 +1339,7 @@ msgid "MCP server environment (server:NAME=value; …)"
 msgstr "MCP-Server-Umgebung (server:NAME=Wert; …)"
 
 #: app/src/frontends/gui/preferences.ts:244
-#: app/src/frontends/gui/window.blp:247
+#: app/src/frontends/gui/window.blp:249
 msgid "Preferences"
 msgstr "Einstellungen"
 
@@ -1386,7 +1451,7 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:638
 #: app/src/frontends/gui/session-list.ts:93
-#: app/src/frontends/gui/window.blp:265 app/src/frontends/gui/window.ts:1064
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1076
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -1399,9 +1464,9 @@ msgid ""
 "Show each session it wants to start, filled in, and run it only once you "
 "send it. A Manual start in one of the folders below still runs at once."
 msgstr ""
-"Jede Sitzung, die sie starten will, ausgefüllt zeigen und erst laufen lassen, "
-"wenn Sie sie absenden. Ein Start mit „Manuell“ in einem der Ordner unten "
-"läuft weiterhin sofort."
+"Jede Sitzung, die sie starten will, ausgefüllt zeigen und erst laufen "
+"lassen, wenn Sie sie absenden. Ein Start mit „Manuell“ in einem der Ordner "
+"unten läuft weiterhin sofort."
 
 #: app/src/frontends/gui/preferences.ts:677
 msgid "Folder"
@@ -1413,7 +1478,8 @@ msgstr "Der Ordner muss ein absoluter Pfad sein."
 
 #: app/src/frontends/gui/preferences.ts:686
 msgid "Folders it may start sessions in without asking (separated by :)"
-msgstr "Ordner, in denen sie Sitzungen ohne Nachfrage starten darf (getrennt durch :)"
+msgstr ""
+"Ordner, in denen sie Sitzungen ohne Nachfrage starten darf (getrennt durch :)"
 
 #: app/src/frontends/gui/preferences.ts:693
 msgid "Not an absolute path: {path}"
@@ -1484,7 +1550,7 @@ msgid "Waiting for you"
 msgstr "Wartet auf dich"
 
 #: app/src/frontends/gui/session-list.ts:77
-#: app/src/frontends/gui/window.blp:273
+#: app/src/frontends/gui/window.blp:275
 msgid "Rename…"
 msgstr "Umbenennen…"
 
@@ -1500,9 +1566,13 @@ msgstr "Der Hauptsitzung Bescheid geben, wenn sie fertig ist"
 msgid "Could not read the sessions"
 msgstr "Die Sitzungen konnten nicht gelesen werden"
 
-#: app/src/frontends/gui/session-list.ts:178
+#: app/src/frontends/gui/session-list.ts:179
 msgid "No sessions yet"
 msgstr "Noch keine Sitzungen"
+
+#: app/src/frontends/gui/session-list.ts:180
+msgid "Start a chat with the + button above. Your sessions are listed here."
+msgstr "Beginne mit dem +-Knopf oben einen Chat. Deine Sitzungen stehen dann hier."
 
 #: app/src/frontends/gui/speech-engine.ts:90
 msgid "The download failed or its checksum did not match."
@@ -1522,15 +1592,15 @@ msgid "the speech server did not answer in time"
 msgstr "der Sprachserver hat nicht rechtzeitig geantwortet"
 
 #: app/src/frontends/gui/window.blp:65 app/src/frontends/gui/window.blp:68
-#: app/src/frontends/gui/window.blp:165
+#: app/src/frontends/gui/window.blp:167
 msgid "New chat"
 msgstr "Neuer Chat"
 
-#: app/src/frontends/gui/window.blp:147
+#: app/src/frontends/gui/window.blp:149
 msgid "No session open"
 msgstr "Keine Sitzung geöffnet"
 
-#: app/src/frontends/gui/window.blp:152
+#: app/src/frontends/gui/window.blp:154
 msgid ""
 "Pick a session from the list, or start a new chat. The agent starts when you "
 "send your first message."
@@ -1538,15 +1608,15 @@ msgstr ""
 "Wähle eine Sitzung aus der Liste oder beginne einen neuen Chat. Der Agent "
 "startet, sobald du deine erste Nachricht sendest."
 
-#: app/src/frontends/gui/window.blp:228 app/src/frontends/gui/window.blp:237
+#: app/src/frontends/gui/window.blp:230 app/src/frontends/gui/window.blp:239
 msgid "Copy"
 msgstr "Kopieren"
 
-#: app/src/frontends/gui/window.ts:447
+#: app/src/frontends/gui/window.ts:453
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:448
+#: app/src/frontends/gui/window.ts:454
 msgid "Open"
 msgstr "Öffnen"
 
