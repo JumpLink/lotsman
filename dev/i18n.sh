@@ -19,6 +19,7 @@ cd "$(dirname "$0")/.."
 
 APP_DOMAIN='eu.jumplink.Lotsman'
 LIB_DOMAIN='lotsman'
+DEVICE_DOMAIN='lotsman-device-mcp'
 BUGS='https://github.com/JumpLink/lotsman/issues'
 
 # A generated `.d.blp.ts` holds the compiled template as a string literal, so scanning it would
@@ -76,10 +77,12 @@ case "${1:-}" in
 extract)
     extract "$APP_DOMAIN" app/po app/src
     extract "$LIB_DOMAIN" packages/widget/po packages/core/src packages/widget/src
+    extract "$DEVICE_DOMAIN" packages/device-mcp/po packages/device-mcp/src
     ;;
 compile)
     compile "$APP_DOMAIN" app/po
     compile "$LIB_DOMAIN" packages/widget/po
+    compile "$DEVICE_DOMAIN" packages/device-mcp/po
     ;;
 *)
     printf 'usage: %s <extract|compile>\n' "$0" >&2
