@@ -1,11 +1,19 @@
 /**
- * The row under the composer's entry: small icon buttons on the left, and on the right two flat text
- * buttons — the model with its effort, and (next to it) the permission mode. What is behind each button
- * is a menu, so the row stays one slim line at the 360 px phone floor instead of one pill per option.
+ * The agent's settings for one chat, and the two places they show.
+ *
+ * **On a phone there is no row at all**: one quiet `options` button, which the composer puts inside
+ * the bar before the entry, opens a sheet that lists everything — what the composer adds (read aloud,
+ * the agent's commands; `addSheetRow`), then the model, the effort, the permission mode and "more".
+ * A row of icons under the entry cost a line of the screen the keyboard had already halved, for
+ * controls nobody touches while typing (owner report 2026-12-09: "the icon just sits above the
+ * textbox").
+ *
+ * **On a wide window the row is back**, right-aligned under the bar: two flat text buttons, the model
+ * with its effort and the permission mode, because there the current model is worth reading at a
+ * glance and the line costs nothing. The options button stays, for the sheet's other rows.
  *
  * **This file draws; `core/composer-menu.ts` decides.** Which option is the model, which is the effort,
- * what goes under "More options" and what the button says is core's, and tested there. What is here is
- * GTK: a button, and the menu it opens.
+ * what goes under "More options" and what the button says is core's, and tested there.
  *
  * **One menu, two shells.** On a wide window the menu is a `Gtk.Popover` over the button; on a narrow
  * one it is an `Adw.Dialog`, which libadwaita presents as a bottom sheet at phone widths. The content is
@@ -13,11 +21,9 @@
  * whichever shell holds it. Neither shell has a root header: the sheet has its own handle and the
  * popover is anchored to what opened it; a sub-page gets a header because it needs a way back.
  *
- * **A narrow row is one icon.** Below `COMPACT_ROW_PX` the two text buttons give way to a single
- * settings button whose first page lists the model, the effort, the permission mode and "more" — each
- * row opens the page the wide buttons open (`core/composer-menu.ts`'s `composerSettings` decides the
- * rows). An `Adw.BreakpointBin` measures the row itself, so the framework owns the switch; the shell
- * (popover or sheet) is still chosen by the window's width when a menu opens.
+ * **An `Adw.BreakpointBin` measures the row itself**, so the framework owns the switch between the
+ * two. It is always mapped, one pixel tall when its buttons are hidden: a hidden bin gets no
+ * allocation and its breakpoint would never fire again.
  *
  * **Every label that could carry an agent's words says `useMarkup: false` in the constructor.** Pango
  * parses on assignment, so setting it afterwards is too late — and `a < b` is a plausible model name.
@@ -63,7 +69,9 @@ const WIDE_WINDOW_PX = 600;
  * width, which at the 600 px window breakpoint is that minus the composer's 12 px margins.
  */
 const COMPACT_ROW_PX = WIDE_WINDOW_PX - 24;
-const SETTINGS_ICON = 'emblem-system-symbolic';
+/** Three dots: "more about this chat". A gear would promise the app's preferences. */
+const OPTIONS_ICON = 'view-more-horizontal-symbolic';
+const optionsLabel = () => _('Chat options');
 const MENU_WIDTH_PX = 340;
 /** The tallest a list gets before it scrolls. */
 const LIST_MAX_HEIGHT_PX = 360;
@@ -93,15 +101,26 @@ export interface ConfigRowOptions {
 
 type Close = () => void;
 
-export class ConfigRow {
-  /** Hand this to `Composer`. Hidden while there is neither a button nor an icon to show. */
-  readonly widget: Gtk.Widget;
+/**
+ * A row the composer adds to the top of the options sheet. Asked on every open, like the rest of the
+ * menu: `visible` decides whether it is there (and whether the options button is), `build` makes it.
+ */
+export interface SheetRow {
+  visible(): boolean;
+  build(close: Close): Gtk.Widget;
+}
 
-  readonly #start: Gtk.Box;
+export class ConfigRow {
+  /** The wide row and the error caption; `Composer` packs it under the bar. */
+  readonly widget: Gtk.Widget;
+  /** The options button; `Composer` packs it into the bar, before the entry. Hidden with nothing to open. */
+  readonly options: Gtk.Button;
+
+  readonly #sheetRows: SheetRow[] = [];
   readonly #model: MenuButton;
   readonly #mode: MenuButton;
-  readonly #settings: Gtk.Button;
-  #compact = false;
+  /** Compact until measured: a phone must not flash the wide row for a frame. */
+  #compact = true;
   readonly #onPermissionMode: ConfigRowOptions['onPermissionMode'];
   #permissionMode: PermissionMode = DEFAULT_PERMISSION_MODE;
   readonly #caption: Gtk.Label;
@@ -113,7 +132,6 @@ export class ConfigRow {
   #view: ConfigRowView = emptyConfigRow();
   #mcp: McpTogglesView = NO_MCP_TOGGLES;
   #menu: ComposerMenu = NO_COMPOSER_MENU;
-  #startCount = 0;
 
   constructor(options: ConfigRowOptions) {
     this.#onSelect = options.onSelect;
@@ -122,37 +140,42 @@ export class ConfigRow {
     this.#onSettings = options.onSettings;
     this.#scrollArea = options.scrollArea;
 
-    this.#start = new Gtk.Box({
-      orientation: Gtk.Orientation.HORIZONTAL,
-      spacing: 2,
-      halign: Gtk.Align.START,
-    });
     this.#onPermissionMode = options.onPermissionMode;
     this.#model = new MenuButton((anchor) => this.#openModelMenu(anchor));
     this.#mode = new MenuButton((anchor) => this.#openModeMenu(anchor));
     this.#mode.widget.visible = this.#onPermissionMode !== undefined;
-    this.#settings = new Gtk.Button({
-      iconName: SETTINGS_ICON,
-      valign: Gtk.Align.CENTER,
+    this.options = new Gtk.Button({
+      iconName: OPTIONS_ICON,
+      valign: Gtk.Align.END,
       visible: false,
-      cssClasses: ['flat', CSS.iconButton],
+      tooltipText: optionsLabel(),
+      cssClasses: ['flat', 'circular', CSS.optionsButton],
     });
-    this.#settings.connect('clicked', () => this.#openSettingsMenu(this.#settings));
-    const spacer = new Gtk.Box({ hexpand: true });
-    const line = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 2, hexpand: true });
-    line.append(this.#start);
-    line.append(spacer);
+    this.options.update_property([Gtk.AccessibleProperty.LABEL], [optionsLabel()]);
+    this.options.connect('clicked', () => this.#openSettingsMenu(this.options));
+    const line = new Gtk.Box({
+      orientation: Gtk.Orientation.HORIZONTAL,
+      spacing: 2,
+      hexpand: true,
+      halign: Gtk.Align.END,
+    });
     line.append(this.#mode.widget);
     line.append(this.#model.widget);
-    line.append(this.#settings);
-    // A breakpoint bin needs a minimum size of its own; the row's natural size is what it gets.
-    const bin = new Adw.BreakpointBin({ child: line, hexpand: true, widthRequest: 120, heightRequest: 24 });
+    // A breakpoint bin needs a minimum size of its own; one pixel keeps it mapped with nothing in it.
+    const bin = new Adw.BreakpointBin({ child: line, hexpand: true, widthRequest: 120, heightRequest: 1 });
     const condition = Adw.BreakpointCondition.parse(`max-width: ${COMPACT_ROW_PX}px`);
     if (condition) {
       const breakpoint = new Adw.Breakpoint({ condition });
       breakpoint.connect('apply', () => this.#setCompact(true));
       breakpoint.connect('unapply', () => this.#setCompact(false));
       bin.add_breakpoint(breakpoint);
+      // The row starts compact, so a phone never shows the wide line for a frame. A wide window
+      // applies no breakpoint and so reports nothing: read it once the bin has a width.
+      bin.add_tick_callback(() => {
+        if (bin.get_width() <= 0) return true;
+        if (bin.currentBreakpoint === null && this.#compact) this.#setCompact(false);
+        return false;
+      });
     }
 
     this.#caption = new Gtk.Label({
@@ -162,18 +185,27 @@ export class ConfigRow {
       label: '',
       cssClasses: ['caption'],
     });
-    const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4, hexpand: true });
+    const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, hexpand: true });
     column.append(bin);
     column.append(this.#caption);
     this.widget = column;
     this.#render();
   }
 
-  /** A small icon button on the left of the row (read aloud, push to talk). */
-  addStart(button: Gtk.Widget): void {
-    this.#start.append(button);
-    this.#startCount += 1;
+  /** Add a row to the top of the options sheet (`SheetRow`). */
+  addSheetRow(row: SheetRow): void {
+    this.#sheetRows.push(row);
     this.#render();
+  }
+
+  /** A sheet row's `visible()` changed (`Composer.setCommands`). */
+  refresh(): void {
+    this.#render();
+  }
+
+  /** Whether the row under the bar shows its two text buttons right now (a wide window). */
+  get wide(): boolean {
+    return !this.#compact;
   }
 
   /** The agent's own options, as the view `core/config-row.ts` made of them. */
@@ -201,7 +233,7 @@ export class ConfigRow {
   /** Open the model menu. `false` when there is no model button to open. */
   openModelMenu(): boolean {
     if (this.#menu.model === null) return false;
-    if (this.#compact) this.#openSettingsMenu(this.#settings, 'model');
+    if (this.#compact) this.#openSettingsMenu(this.options, 'model');
     else this.#model.activate();
     return true;
   }
@@ -210,6 +242,13 @@ export class ConfigRow {
    * Open the menu at one of its pages — for a screenshot run, which has no pointer to press the
    * button and the row. `false` when that page does not exist for this agent.
    */
+  /** Open the options sheet at its root, as a tap on the options button does. */
+  openOptions(): boolean {
+    if (!this.options.visible) return false;
+    this.#openSettingsMenu(this.options);
+    return true;
+  }
+
   openPage(page: ComposerPage): boolean {
     if (this.#compact) {
       const settings = composerSettings(
@@ -217,7 +256,7 @@ export class ConfigRow {
         this.#onPermissionMode === undefined ? null : this.#permissionMode,
       );
       if (!settings.rows.some((row) => row.page === page)) return false;
-      this.#openSettingsMenu(this.#settings, page);
+      this.#openSettingsMenu(this.options, page);
       return true;
     }
     if (page === 'mode') {
@@ -265,10 +304,8 @@ export class ConfigRow {
       this.#mode.set(button.label, button.detail, button.tooltip);
     }
     const settings = composerSettings(this.#menu, hasMode ? this.#permissionMode : null);
-    this.#settings.visible = this.#compact && settings.visible;
-    this.#settings.tooltipText = settings.label;
-    this.#settings.update_property([Gtk.AccessibleProperty.LABEL], [settings.label]);
-    this.widget.visible = this.#menu.visible || this.#startCount > 0 || hasMode;
+    // Wide, the two text buttons already open every settings page; the dots are for the sheet's own rows.
+    this.options.visible = this.#sheetRows.some((row) => row.visible()) || (this.#compact && settings.visible);
     this.#caption.label = this.#view.error ?? '';
     this.#caption.visible = this.#caption.label !== '';
     this.#onSettings?.(settings);
@@ -322,10 +359,18 @@ export class ConfigRow {
     );
     openMenu(anchor, (close, nav) => {
       const open = (target: ComposerPage) => nav.push(this.#settingsPage(menu, target, close, nav));
-      const list = boxedList();
-      for (const row of settings.rows) list.append(navRow(row.title, row.value, () => open(row.page)));
       const body = column();
-      body.append(list);
+      const extra = this.#sheetRows.filter((row) => row.visible());
+      if (extra.length > 0) {
+        const list = boxedList();
+        for (const row of extra) list.append(row.build(close));
+        body.append(list);
+      }
+      if (settings.rows.length > 0) {
+        const list = boxedList();
+        for (const row of settings.rows) list.append(navRow(row.title, row.value, () => open(row.page)));
+        body.append(list);
+      }
       nav.add(rootPage(body, this.#scrollArea));
       if (page !== null && settings.rows.some((row) => row.page === page)) open(page);
     });
@@ -581,7 +626,7 @@ function valueName(control: ConfigRowControl): string | null {
 }
 
 /** A row that opens a page: the name, the current value dim, a chevron. */
-function navRow(title: string, value: string | null, onActivate: () => void): Adw.ActionRow {
+export function navRow(title: string, value: string | null, onActivate: () => void): Adw.ActionRow {
   const row = new Adw.ActionRow({ title, useMarkup: false, activatable: true, titleLines: 1 });
   if (value !== null) {
     row.add_suffix(
@@ -613,7 +658,7 @@ export function choiceRow(title: string, description: string | null, checked: bo
   return row;
 }
 
-function switchRow(
+export function switchRow(
   title: string,
   subtitle: string | null,
   on: boolean,

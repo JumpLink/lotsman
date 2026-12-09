@@ -91,15 +91,15 @@ button.lotsman-tool-row-opens {
    and two gaps that only one file knows about is how the spacing between a bubble and the caption
    above it came out different from the spacing between two bubbles. */
 .lotsman-bubble {
-  border-radius: 18px;
-  padding: 10px 14px;
+  border-radius: 20px;
+  padding: 9px 14px;
 }
 
 /* The person's own messages, in the accent colour. \`@accent_bg_color\` is a libadwaita named colour,
    so this follows the system light/dark setting for free — the reason this file is not a palette.
    Alpha, not solid: a solid accent block is a header, and a transcript of ten of them is a wall. */
 .lotsman-bubble-user {
-  background-color: alpha(@accent_bg_color, 0.15);
+  background-color: alpha(@accent_bg_color, 0.18);
 }
 
 /* The agent's answer, which is **not** in a bubble at all — and that asymmetry is the decision this
@@ -138,6 +138,34 @@ button.lotsman-tool-row-opens {
   margin-bottom: 10px;
 }
 
+/* The message bar. Its shape is the widget's own; what is added is the radius of a bar that floats
+   over the page rather than closing it — at one line of text it reads as a capsule, at five as a
+   rounded panel. The same number on both bars, Priel's and gjsify's. */
+.lotsman-composer-bar {
+  border-radius: 24px;
+}
+
+/* The options button inside the bar, before the entry: present, never competing with the entry or
+   with the action button at the other end. */
+.lotsman-options-button {
+  opacity: 0.6;
+}
+.lotsman-options-button:hover,
+.lotsman-options-button:active {
+  opacity: 1;
+}
+
+/* The usage line over the bar: a footnote to the conversation, read when wanted. Dimmed and short,
+   so it does not stand between the last answer and the entry as a second toolbar. */
+.lotsman-usage-line {
+  min-height: 0;
+  padding: 2px 8px;
+  opacity: 0.7;
+}
+.lotsman-usage-line:hover {
+  opacity: 1;
+}
+
 /* A thought's body. Proportional and dimmed, where a tool's output is monospace at full weight: a
    model's reasoning is commentary on the answer, and at the answer's own weight it competes with it.
    \`opacity\` rather than a lighter colour, so it composites over whatever surface is behind it. */
@@ -165,8 +193,7 @@ button.lotsman-tool-row-opens {
   from { box-shadow: inset 0 0 0 0 @error_color; }
   to { box-shadow: inset 0 0 0 3px @error_color; }
 }
-.lotsman-mic-conversation { color: @accent_color; background: alpha(@accent_color, 0.15); opacity: 1; }
-.lotsman-mic-speaking, .lotsman-mic-busy { opacity: 1; background: alpha(currentColor, 0.1); }
+.lotsman-mic-busy { opacity: 1; background: alpha(currentColor, 0.1); }
 .lotsman-conversation-view { padding: 6px 12px; }
 .lotsman-icon-button {
   padding: 4px 8px;
@@ -320,10 +347,11 @@ export const CSS = {
   disclosureBody: 'lotsman-disclosure-body',
   thought: 'lotsman-thought',
   menuButton: 'lotsman-menu-button',
+  composerBar: 'lotsman-composer-bar',
+  optionsButton: 'lotsman-options-button',
+  usageLine: 'lotsman-usage-line',
   iconButton: 'lotsman-icon-button',
   micPressed: 'lotsman-mic-pressed',
-  micConversation: 'lotsman-mic-conversation',
-  micSpeaking: 'lotsman-mic-speaking',
   micBusy: 'lotsman-mic-busy',
   conversationView: 'lotsman-conversation-view',
   menuDetail: 'lotsman-menu-detail',
