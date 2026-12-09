@@ -74,7 +74,7 @@ import {
   wantsEarlier,
   type AdjustmentSignal,
   type Throttle,
-  type DisclosureItem,
+  type ToolItem,
   type TranscriptItem,
 } from '@lotsman/core';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
@@ -84,6 +84,7 @@ import { buildMediaStrip } from './media-preview.ts';
 import { mediaRefsInText, mediaRefsOfInput, type MediaRef } from './media-refs.ts';
 import {
   shortenHome,
+  toolInputDetail,
   toolRow,
   TOOL_FALLBACK_ICON,
   type ToolLine,
@@ -110,8 +111,15 @@ import {
  * a tool card were different for no reason anybody chose. The margin is gone (`css.ts`) and this is
  * the whole measure: one turn should read as one block with air around it, which at this text size
  * is about one blank line.
+ *
+ * **It is a margin on the row (`.lotsman-gap`), not the column's spacing**, because one kind of
+ * neighbour gets none: a tool call or a thought that follows another one. A run of them is one piece
+ * of work, and at a blank line apart five calls were five separate things on a phone screen. The
+ * margin is part of what `measure` reports, so `showEarlier` still knows a row's whole height.
  */
-const ITEM_SPACING = 16;
+function isMachinery(item: TranscriptItem | undefined): boolean {
+  return item?.kind === 'tool' || item?.kind === 'thought';
+}
 /** How long after a session switch the dropped transcript is collected (`#collectDropped`). */
 const COLLECT_AFTER_MS = 1000;
 /**
@@ -326,13 +334,12 @@ export class TranscriptView {
     this.#toolPresenter = options.toolPresenter;
     this.#column = new Gtk.Box({
       orientation: Gtk.Orientation.VERTICAL,
-      spacing: ITEM_SPACING,
       // The clamp caps the *content*; these margins are what stops the first and last item from
       // touching the pane's own edges once it has. Taller than wide, because the pane's vertical
       // neighbours are a header bar and the composer card, while sideways there is only the clamp's
       // own empty space — at the 360 px floor the clamp hands over the full width and 12 px is all
       // the inset the text can afford.
-      marginTop: 18,
+      marginTop: 2,
       marginBottom: 18,
       marginStart: 12,
       marginEnd: 12,
@@ -434,18 +441,18 @@ export class TranscriptView {
     if (next === this.#first) return;
     const width = this.#column.get_width();
     // The button goes away with the last page, and its height with it.
-    let added = next === 0 && this.#earlier.visible ? -(this.#earlier.get_height() + ITEM_SPACING) : 0;
+    let added = next === 0 && this.#earlier.visible ? -this.#earlier.get_height() : 0;
     const built: Gtk.Widget[] = [];
     let sibling: Gtk.Widget = this.#earlier;
     for (let index = next; index < this.#first; index++) {
       const item = this.#items[index];
       if (!item) continue;
-      const row = buildItem(item, this.#agentName, this.#toolPresenter, this.#book, this.#waiting);
+      const row = this.#buildRow(index, item);
       this.#column.insert_child_after(row, sibling);
       this.#guardText(row);
       sibling = row;
       built.push(row);
-      if (width > 0) added += row.measure(Gtk.Orientation.VERTICAL, width)[0] + ITEM_SPACING;
+      if (width > 0) added += row.measure(Gtk.Orientation.VERTICAL, width)[0];
     }
     this.#rows = built.concat(this.#rows);
     this.#first = next;
@@ -572,7 +579,7 @@ export class TranscriptView {
     this.#earlier.visible = this.#first > 0;
     for (let index = this.#first; index < this.#items.length; index++) {
       const item = this.#items[index];
-      if (item) this.#appendRow(item);
+      if (item) this.#appendRow(index, item);
     }
     // Opening a session *is* a request to see its newest entry, so it re-arms the follow the resize
     // path reads. Without this, opening a session at a narrow width while `#following` was false from
@@ -631,7 +638,7 @@ export class TranscriptView {
       this.#drawStale();
       for (let index = previous; index < this.#items.length; index++) {
         const item = this.#items[index];
-        if (item) this.#appendRow(item);
+        if (item) this.#appendRow(index, item);
       }
       if (follow) {
         this.#trim();
@@ -673,6 +680,7 @@ export class TranscriptView {
    * Returns what takes it down again.
    */
   addCard(card: Gtk.Widget): () => void {
+    card.add_css_class(CSS.gap);
     this.#column.append(card);
     this.#guardText(card);
     this.#scrollToEnd();
@@ -697,9 +705,16 @@ export class TranscriptView {
     }
   }
 
-  /** Add one item as a new row at the end of the column. */
-  #appendRow(item: TranscriptItem): void {
+  /** Build the row for `items[index]`, with the gap its neighbour above earns it. */
+  #buildRow(index: number, item: TranscriptItem): Gtk.Widget {
     const row = buildItem(item, this.#agentName, this.#toolPresenter, this.#book, this.#waiting);
+    if (!(isMachinery(item) && isMachinery(this.#items[index - 1]))) row.add_css_class(CSS.gap);
+    return row;
+  }
+
+  /** Add one item as a new row at the end of the column. */
+  #appendRow(index: number, item: TranscriptItem): void {
+    const row = this.#buildRow(index, item);
     this.#rows.push(row);
     this.#column.append(row);
     this.#guardText(row);
@@ -724,7 +739,7 @@ export class TranscriptView {
     const item = this.#items[index];
     this.#stale.delete(index);
     if (!previous || !item) return;
-    const row = buildItem(item, this.#agentName, this.#toolPresenter, this.#book, this.#waiting);
+    const row = this.#buildRow(index, item);
     // The button is always the column's first child, so the first row goes right after it.
     const sibling = this.#rows[local - 1] ?? this.#earlier;
     this.#column.insert_child_after(row, sibling);
@@ -918,10 +933,13 @@ function buildItem(
     case 'thought':
       // Proportional and dim: the body of a thought is commentary on the answer, and a command is
       // not prose. See `.lotsman-thought` and the `monospace` name class.
-      return buildThoughtCard(buildDisclosure('dialog-information-symbolic', item, CSS.thought));
+      return buildDisclosure(
+        { icon: 'dialog-information-symbolic', title: item.summary },
+        item.detail,
+        CSS.thought,
+        item.expanded,
+      );
     case 'tool': {
-      // A payload is what the disclosure opens onto, so a line without one is not a disclosure.
-      if (item.detail !== null) return buildDisclosure(TOOL_FALLBACK_ICON, item, CSS.mono);
       // The structured record where the line has one, the text where it does not, and the host's
       // presentation over either — `toolRow` decides all three, so Node tests what is drawn.
       const shown = toolRow(item.summary, item.call, presenter, warnPresenter);
@@ -930,7 +948,7 @@ function buildItem(
         asked && shown.status?.tone === 'running'
           ? { ...shown, status: { label: _('Waiting for approval'), tone: shown.status.tone } }
           : shown;
-      const line = row.title === '' ? buildToolStatus(row.status) : buildToolCard(row);
+      const line = row.title === '' ? buildToolStatus(row.status) : buildToolRow(row, item);
       // Once the call is over: the screenshot a command writes exists only then, and a running row is
       // rebuilt on every update.
       if (row.status?.tone === 'running' || item.call?.rawInput === undefined) return line;
@@ -1031,54 +1049,35 @@ function buildAgentMessage(text: string, at: string, agentName: string): Gtk.Wid
 }
 
 /**
- * A tool call as one slim line: icon, the title with its path ellipsized in the middle, and the status
- * as a small icon — or dim text while it is still going.
+ * A tool call as one quiet line: icon, the title with its path ellipsized in the middle, and the
+ * status as a small mark — or dim text while it is still going. No frame: a card per call made the
+ * machinery the heaviest thing in a column whose answer is unboxed.
  *
  * **The home directory is `~`.** An agent's title carries absolute paths, and `/home/<name>/…` is the
  * longest and least informative part of one; the full text stays in the tooltip. The middle is what an
  * ellipsis cuts, because a path's start (the project) and its end (the file) are what a person reads.
  * A subtitle is only ever a host presenter's (`toolRow`), drawn as a dim caption under the title.
+ *
+ * **It opens when there is something behind it.** The record keeps a call's input and never its
+ * output, so what a tap shows is that input, or the recorded body of an older line. A call whose
+ * input says nothing the title does not is a plain row with no chevron.
  */
-function buildToolCard(line: ToolRow): Gtk.Widget {
-  const card = new Gtk.Box({
-    orientation: Gtk.Orientation.HORIZONTAL,
-    spacing: 8,
-    cssClasses: ['card', CSS.toolCard],
-  });
-  card.append(new Gtk.Image({ iconName: line.icon, pixelSize: ROW_ICON_PX, cssClasses: [CSS.dim] }));
-  const title = buildToolTitle(line.title);
-  if (line.subtitle === null) {
-    card.append(title);
-  } else {
-    const text = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2, hexpand: true });
-    text.append(title);
-    text.append(
-      new Gtk.Label({
-        label: line.subtitle,
-        useMarkup: false,
-        xalign: 0,
-        ellipsize: Pango.EllipsizeMode.END,
-        cssClasses: [CSS.dim, 'caption'],
-      }),
-    );
-    card.append(text);
-  }
-  if (line.status !== null) card.append(buildStatusMark(line.status));
-  return card;
-}
-
-/** The title on one line, `$HOME` shortened, the middle ellipsized, the whole text on hover. */
-function buildToolTitle(text: string): Gtk.Label {
-  const short = shortenHome(text, GLib.get_home_dir());
-  return new Gtk.Label({
-    label: short,
-    useMarkup: false,
-    xalign: 0,
-    hexpand: true,
-    ellipsize: Pango.EllipsizeMode.MIDDLE,
-    tooltipText: text,
-    cssClasses: [CSS.toolTitle],
-  });
+function buildToolRow(line: ToolRow, item: ToolItem): Gtk.Widget {
+  const input = item.call?.rawInput === undefined ? null : toolInputDetail(item.call.rawInput);
+  const detail = item.detail ?? (input !== null && input !== line.title.trim() ? input : null);
+  return buildDisclosure(
+    {
+      icon: line.icon,
+      title: shortenHome(line.title, GLib.get_home_dir()),
+      tooltip: line.title,
+      subtitle: line.subtitle,
+      mark: line.status === null ? null : buildStatusMark(line.status),
+      middle: true,
+    },
+    detail,
+    CSS.mono,
+    item.expanded,
+  );
 }
 
 /** A status as a small mark: a check, an error sign, or the word while the call is running. */
@@ -1096,7 +1095,7 @@ function buildStatusMark(status: NonNullable<ToolLine['status']>): Gtk.Widget {
     iconName: done ? 'object-select-symbolic' : 'dialog-error-symbolic',
     pixelSize: 14,
     tooltipText: status.label,
-    cssClasses: [done ? 'success' : 'error'],
+    cssClasses: [done ? CSS.dim : 'error'],
   });
   mark.update_property([Gtk.AccessibleProperty.LABEL], [status.label]);
   return mark;
@@ -1170,53 +1169,93 @@ function buildNote(text: string, tone: 'error' | null = null): Gtk.Widget {
  * the same head is returned as a plain row and no chevron is drawn at all — a disclosure that opens
  * onto nothing is a control that points at nothing, and this file's own header forbids those.
  */
-/** A thought in the tool cards' frame, one step quieter (`.lotsman-thought-card`); still the same disclosure. */
-function buildThoughtCard(disclosure: Gtk.Widget): Gtk.Widget {
-  const card = new Gtk.Box({
-    orientation: Gtk.Orientation.VERTICAL,
-    cssClasses: ['card', CSS.toolCard, CSS.thoughtCard],
-  });
-  card.append(disclosure);
-  return card;
+interface DisclosureHead {
+  readonly icon: string;
+  readonly title: string;
+  readonly tooltip?: string;
+  readonly subtitle?: string | null;
+  /** What sits at the end of the line before the chevron: a tool call's status. */
+  readonly mark?: Gtk.Widget | null;
+  /** Cut the title in the middle (a path) rather than at the end (a sentence). */
+  readonly middle?: boolean;
 }
 
-function buildDisclosure(iconName: string, item: DisclosureItem, bodyClass: string): Gtk.Widget {
-  // The expander draws its own chevron, so the icon here is the *kind* — a tool call, a thought —
-  // not the open/closed state. Verified to exist with `Gtk.IconTheme.has_icon`; a name the theme
-  // does not have renders as a broken-image placeholder, which is what `window.ts` records for
-  // `chat-symbolic`.
-  const head = new Gtk.Box({
-    orientation: Gtk.Orientation.HORIZONTAL,
-    spacing: 6,
-    // The summary is agent text, so it wraps like everything else. It can only wrap if the box
-    // takes the expander's width — a horizontal box hands out natural widths otherwise, and a
-    // wrapped label's natural width is the whole unwrapped line.
+function buildDisclosure(
+  head: DisclosureHead,
+  detail: string | null,
+  bodyClass: string,
+  expanded: boolean,
+): Gtk.Widget {
+  // The icon is the *kind* — a tool call, a thought — not the open/closed state; that is the chevron
+  // at the other end, and only a line with a body gets one. Icon names are verified with
+  // `Gtk.IconTheme.has_icon`; one the theme lacks renders as a broken-image placeholder.
+  const line = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 8, hexpand: true });
+  line.append(new Gtk.Image({ iconName: head.icon, pixelSize: ROW_ICON_PX, cssClasses: [CSS.dim] }));
+  // One line, never wrapped: the row is a summary, and the whole text is one tap away in the body
+  // or on hover. Not selectable either — a selectable label would take the tap the row is for.
+  const title = new Gtk.Label({
+    label: head.title,
+    useMarkup: false,
+    xalign: 0,
     hexpand: true,
+    ellipsize: head.middle === true ? Pango.EllipsizeMode.MIDDLE : Pango.EllipsizeMode.END,
+    tooltipText: head.tooltip ?? null,
+    cssClasses: [CSS.toolTitle],
   });
-  head.append(new Gtk.Image({ iconName, pixelSize: ROW_ICON_PX }));
-  head.append(buildLabel({ text: item.summary, xalign: 0, cssClasses: [] }));
+  if (head.subtitle == null) {
+    line.append(title);
+  } else {
+    const text = new Gtk.Box({
+      orientation: Gtk.Orientation.VERTICAL,
+      spacing: 2,
+      hexpand: true,
+      valign: Gtk.Align.CENTER,
+    });
+    text.append(title);
+    text.append(
+      new Gtk.Label({
+        label: head.subtitle,
+        useMarkup: false,
+        xalign: 0,
+        ellipsize: Pango.EllipsizeMode.END,
+        cssClasses: [CSS.dim, 'caption'],
+      }),
+    );
+    line.append(text);
+  }
+  if (head.mark != null) line.append(head.mark);
 
-  // The class goes on the row here and on the expander below, never on both: `font-size` multiplies
-  // down the tree rather than being inherited as a computed value, so a head inside an expander that
-  // already carries `.lotsman-disclosure` would render the summary at 0.81em. See `css.ts`.
-  if (item.detail === null) {
-    head.add_css_class(CSS.disclosure);
-    return head;
+  if (detail === null) {
+    line.add_css_class(CSS.toolRow);
+    return line;
   }
 
-  // The body is a label and not a `Gtk.TextView`: the transcript records a tool call's title and
-  // status, not its payload, so the body is one or two short lines (see `toTranscript`'s file
-  // header). A text view would be the right call for a diff and would be inventing a surface for
-  // text that is not here.
-  return new Gtk.Expander({
-    labelWidget: head,
-    child: buildLabel({ text: item.detail, xalign: 0, cssClasses: [CSS.disclosureBody, bodyClass] }),
-    expanded: item.expanded,
-    // Neither resizes the toplevel: this column is refilled on every stream chunk, and a window
-    // that grows a line under the pointer moves what the pointer was aiming at.
-    resizeToplevel: false,
-    cssClasses: [CSS.disclosure],
+  const chevron = new Gtk.Image({ iconName: 'pan-end-symbolic', pixelSize: 12, cssClasses: [CSS.dim] });
+  line.append(chevron);
+  // The body is a label and not a `Gtk.TextView`: it is a command, a short input or a thought, and a
+  // text view would be inventing a surface for a diff that is not here.
+  const body = buildLabel({ text: detail, xalign: 0, cssClasses: [CSS.disclosureBody, bodyClass] });
+  body.wrapMode = Pango.WrapMode.WORD_CHAR;
+  const revealer = new Gtk.Revealer({
+    child: body,
+    transitionType: Gtk.RevealerTransitionType.SLIDE_DOWN,
+    transitionDuration: 150,
   });
+  // A button, so the whole line is the target and a keyboard reaches it; flat, so it is still a line.
+  const toggle = new Gtk.Button({ child: line, cssClasses: ['flat', CSS.toolRow, CSS.toolRowOpens] });
+  toggle.set_focus_on_click(false);
+  const apply = (open: boolean): void => {
+    revealer.revealChild = open;
+    chevron.iconName = open ? 'pan-down-symbolic' : 'pan-end-symbolic';
+    toggle.update_state([Gtk.AccessibleState.EXPANDED], [open ? 1 : 0]);
+  };
+  apply(expanded);
+  toggle.connect('clicked', () => apply(!revealer.revealChild));
+
+  const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
+  column.append(toggle);
+  column.append(revealer);
+  return column;
 }
 
 interface LabelSpec {
