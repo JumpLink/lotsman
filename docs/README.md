@@ -25,6 +25,7 @@ Agent-facing guidance is in [../AGENTS.md](../AGENTS.md). The files here expand 
 ## Product
 
 - [Vision](vision.md) and [roadmap](roadmap.md) — what lotsman is and what it is not.
+- [Plan: session tools everywhere, the voice assistant, agent-built surfaces](plans/sessions-voice-surfaces.md) — draft.
 - [Tasks](tasks.md), [profiles](profiles.md), [listen](listen.md), [messenger contract](messenger-contract.md).
 - [Custom providers](custom-providers.md), [i18n](i18n.md), [releasing](releasing.md).
 - [Debian arm64 phone](debian-arm64.md) — install the `.deb` and an agent on a phone running plain Debian.
