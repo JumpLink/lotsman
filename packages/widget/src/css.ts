@@ -153,6 +153,8 @@ button.lotsman-tool-row-opens {
   padding: 2px 8px;
   min-height: 0;
   font-size: 0.9em;
+  /* A button's label is bold in Adwaita, and a bold word under the bar read as a stray heading. */
+  font-weight: normal;
   opacity: 0.8;
 }
 .lotsman-mic-pressed {

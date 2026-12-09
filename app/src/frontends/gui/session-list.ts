@@ -170,20 +170,16 @@ export class SessionList {
 
     this.widget = new Gtk.Stack({ vexpand: true });
     this.widget.add_named(this.#scroller(options), 'list');
-    // One quiet line and no second placeholder: the `+` in the sidebar's header bar is the affordance,
-    // and the content pane already carries the call to action. `valign: START` so it sits where the
-    // first row would, not in the middle of an empty pane.
+    // An empty list is a page of its own on a phone, so it says what goes here and how to begin
+    // rather than leaving one dim line at the top of a blank screen. No button: the `+` in the
+    // header bar right above it is the affordance, and the text names it.
     this.widget.add_named(
-      new Gtk.Label({
-        label: _('No sessions yet'),
-        useMarkup: false,
-        wrap: true,
-        valign: Gtk.Align.START,
-        marginTop: 18,
-        marginStart: 12,
-        marginEnd: 12,
+      new Adw.StatusPage({
+        iconName: 'chat-message-new-symbolic',
+        title: _('No sessions yet'),
+        description: _('Start a chat with the + button above. Your sessions are listed here.'),
         vexpand: true,
-        cssClasses: [CSS.dim, 'caption'],
+        cssClasses: ['compact', CSS.calm],
       }),
       'empty',
     );
@@ -531,7 +527,7 @@ export class SessionList {
 }
 
 /**
- * One session: its label, and under it where it ran and when.
+ * One session: its label and when, and under them where it ran.
  *
  * `Gtk.Label`s rather than an `Adw.ActionRow`, because `ActionRow.title` is **markup by default** and
  * the label here is the agent's own words — an answer containing `<` or `&` would render as nothing,
@@ -557,9 +553,17 @@ function buildRow(
   slot.add_named(new Gtk.Box(), 'none');
   slot.add_named(new Gtk.Spinner({ widthRequest: 16, heightRequest: 16 }), 'running');
   slot.add_named(new Gtk.Image({ iconName: 'dialog-question-symbolic', cssClasses: ['accent'] }), 'waiting');
-  const head = new Gtk.Box({ spacing: 6 });
+  // The time closes the title line, where every conversation list keeps it: the eye runs down one
+  // column of titles and one of times, and the line under them is left to say where.
+  const when = new Gtk.Label({
+    label: timeLabelOf(record.updatedAt, now),
+    valign: Gtk.Align.BASELINE_CENTER,
+    cssClasses: [CSS.dim, 'caption', 'numeric'],
+  });
+  const head = new Gtk.Box({ spacing: 8 });
   head.append(title);
   head.append(slot);
+  head.append(when);
   const where = new Gtk.Label({
     // Only the parts that are there: a record with no usable `cwd` reads "opencode", not
     // "opencode · " — a dangling separator is the only thing on screen, which is the worst of both.
@@ -569,22 +573,18 @@ function buildRow(
     ellipsize: Pango.EllipsizeMode.END,
     cssClasses: [CSS.dim, 'caption'],
   });
-  const when = new Gtk.Label({
-    label: timeLabelOf(record.updatedAt, now),
-    cssClasses: [CSS.dim, 'caption', 'numeric'],
-  });
-  const meta = new Gtk.Box({ spacing: 6 });
-  meta.append(where);
-  meta.append(when);
-
   const box = new Gtk.Box({
     orientation: Gtk.Orientation.VERTICAL,
-    spacing: 2,
-    marginTop: 6,
-    marginBottom: 6,
+    spacing: 3,
+    // A finger's row, not a pointer's: with the two lines this comes to 56 px. The side inset on top
+    // of the list's own 8 px puts the text on the group headers' 12 px line.
+    marginTop: 10,
+    marginBottom: 10,
+    marginStart: 4,
+    marginEnd: 4,
   });
   box.append(head);
-  box.append(meta);
+  box.append(where);
 
   // The bins go directly into the row, as Priel asks, so the row is what they mark.
   const row = new Gtk.ListBoxRow({ child: wrap(box) });

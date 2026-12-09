@@ -27,14 +27,13 @@ export const APP_CSS = `
   font-weight: 500;
 }
 
-/* The date headers in the sidebar ("Today", "Yesterday"). Uppercase and tracked out, which is what
-   makes a group label read as a group label rather than as a session. */
+/* The date headers in the sidebar ("Today", "Yesterday"). Small, dim and in sentence case: the air
+   above one is what makes it a group label. It was uppercase, bold and tracked out, which made the
+   labels the loudest text in a list whose content is the titles under them. */
 .lotsman-date-header {
-  font-size: 0.8em;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 12px 12px 4px 12px;
+  font-size: 0.85em;
+  font-weight: 600;
+  padding: 18px 12px 4px 12px;
 }
 
 /* The open session's row in the sidebar. One line, not a theme rule, because a \`Gtk.ListBox\` in
