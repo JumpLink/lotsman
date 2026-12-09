@@ -1287,7 +1287,7 @@ export class AgentSession {
           .filter((field) => wanted[field] !== undefined && !unoffered.some((wish) => wish.field === field))
           .map((field) => [field, wanted[field]]),
       ) as WantedOptions;
-      this.#takeConfigOptions(answer.configOptions, session.id);
+      this.#takeConfigOptions(answer.configOptions, session.id, { cache: true });
       await this.#applyChoices(answer.configOptions, choices, session.id);
       if (unoffered.length > 0 && this.#agentSession === session.id) {
         this.#configError = unofferedSentence(unoffered);
@@ -2229,10 +2229,17 @@ export class AgentSession {
    * "the agent has nothing to offer" are different reasons for an empty row, and only one of them is
    * fixed by the next turn.
    */
-  #takeConfigOptions(options: SessionConfigOption[] | null | undefined, sessionId: SessionId | null): void {
+  #takeConfigOptions(
+    options: SessionConfigOption[] | null | undefined,
+    sessionId: SessionId | null,
+    { cache = false }: { cache?: boolean } = {},
+  ): void {
     const list = Array.isArray(options) ? options : null;
-    // The agent's own answer is what a new chat shows next time. Written for the command that gave it.
-    if (list !== null && this.#handleCommand && this.#configCache) {
+    // What a new chat shows next time, so only `session/new`'s answer: it carries the values a new
+    // session STARTS with. A set or a load answers with the values one chat ended on, and a new chat
+    // showed those (say Opus) and then started on the agent's default (Sonnet), because only a pick
+    // is sent. Written for the command that gave it.
+    if (cache && list !== null && this.#handleCommand && this.#configCache) {
       try {
         this.#configCache.write(this.#handleCommand.id, list);
       } catch (error) {

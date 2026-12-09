@@ -4,7 +4,8 @@
  *
  * **Why: the agent starts on the first message (plan §6), so until then the row had nothing to draw** —
  * and the model and effort a person wants to pick are exactly what they want to set *before* sending.
- * The cache is the agent's own last answer, shown again; it is not a preference and not authority.
+ * The cache is the agent's last answer to `session/new`, shown again: the values a new session starts
+ * with, never what one chat was switched to. It is not a preference and not authority.
  *
  * **A pending choice is applied, never trusted.** What the person picks on a cached row is held in
  * memory, sent with `session/set_config_option` once `session/new` has answered, and only then does the
