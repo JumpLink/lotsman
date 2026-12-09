@@ -62,6 +62,12 @@ export interface ControlRequest {
 export const MAIN_TOKEN_ENV = 'LOTSMAN_MAIN_TOKEN';
 
 /**
+ * The environment variable that carries any session's own token (ADR 0023). `lotsman mcp` reads it
+ * first and falls back to `MAIN_TOKEN_ENV`, which an older window still sets.
+ */
+export const SESSION_TOKEN_ENV = 'LOTSMAN_SESSION_TOKEN';
+
+/**
  * The proof a request carries that its filer holds `token`: a SHA-256 over the token and the request id.
  * The token itself never reaches a file (ADR 0021 point 5); the proof is good for this one request only.
  */

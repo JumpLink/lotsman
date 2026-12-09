@@ -162,3 +162,48 @@ function pad2(value: number): string {
 function pad4(value: number): string {
   return `${value}`.padStart(4, '0');
 }
+
+/** One row of the sidebar's session tree (ADR 0023). */
+export interface TreeRow {
+  readonly record: SessionRecord;
+  /** 0 for a session the person started, 1 for its child, … */
+  readonly depth: number;
+  /** How many sessions in the list name this one as `parent`. */
+  readonly children: number;
+  /** The parent's record, for a row with `depth > 0`. */
+  readonly parent: SessionRecord | null;
+}
+
+/**
+ * `ordered` as a tree: each session right after its parent, children in the order given. A session
+ * whose parent is not in the list is a root, so a deleted parent never hides its children. A cycle
+ * (a hand-edited store) cannot loop: every record is placed once.
+ */
+export function nestTree(ordered: readonly SessionRecord[]): TreeRow[] {
+  const byId = new Map(ordered.map((record) => [record.id, record]));
+  const kids = new Map<string, SessionRecord[]>();
+  for (const record of ordered) {
+    const parent = record.parent;
+    if (parent === undefined || parent === record.id || !byId.has(parent)) continue;
+    const list = kids.get(parent) ?? [];
+    list.push(record);
+    kids.set(parent, list);
+  }
+  const placed = new Set<string>();
+  const rows: TreeRow[] = [];
+  const place = (record: SessionRecord, depth: number, parent: SessionRecord | null): void => {
+    if (placed.has(record.id)) return;
+    placed.add(record.id);
+    const children = kids.get(record.id) ?? [];
+    rows.push({ record, depth, children: children.length, parent });
+    for (const child of children) place(child, depth + 1, record);
+  };
+  for (const record of ordered) {
+    const parent = record.parent;
+    const isChild = parent !== undefined && parent !== record.id && byId.has(parent);
+    if (!isChild) place(record, 0, null);
+  }
+  // What a cycle left out: placed as roots, so nothing disappears.
+  for (const record of ordered) place(record, 0, null);
+  return rows;
+}

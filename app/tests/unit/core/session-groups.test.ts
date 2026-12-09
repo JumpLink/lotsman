@@ -7,6 +7,7 @@ import {
   groupTitles,
   groupByDate,
   groupOf,
+  nestTree,
   timeLabelOf,
 } from '../../../src/core/session-groups.ts';
 
@@ -291,6 +292,26 @@ export default async () => {
         'This week',
         'Earlier',
       ]);
+    });
+  });
+
+  await describe('nestTree (ADR 0023)', async () => {
+    const at = (id: string, parent?: string): SessionRecord => ({
+      ...newSession({ id, agent: 'alpha', cwd: '/synthetic', title: id, at: AT }),
+      ...(parent ? { parent } : {}),
+    });
+
+    await it('puts each child right after its parent, one level deeper', async () => {
+      const rows = nestTree([at('c', 'a'), at('a'), at('b'), at('d', 'c')]);
+      expect(rows.map((row) => `${row.record.id}:${row.depth}`)).toStrictEqual(['a:0', 'c:1', 'd:2', 'b:0']);
+      expect(rows[0]?.children).toBe(1);
+      expect(rows[1]?.parent?.id).toBe('a');
+    });
+
+    await it('keeps a child whose parent is gone, and survives a cycle', async () => {
+      expect(nestTree([at('x', 'gone')]).map((row) => row.depth)).toStrictEqual([0]);
+      const cycle = nestTree([at('p', 'q'), at('q', 'p')]);
+      expect(cycle.map((row) => row.record.id).sort()).toStrictEqual(['p', 'q']);
     });
   });
 };

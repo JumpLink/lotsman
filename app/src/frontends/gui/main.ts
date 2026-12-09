@@ -33,6 +33,7 @@ import {
   createSessionStore,
   createTurnWriter,
   forPrincipal,
+  withParent,
   withUserTitle,
   type AgentSource,
 } from '@lotsman/session';
@@ -499,6 +500,7 @@ const status = await runAdwaitaApp({
         pinFile: join(listenPaths().stateDir, MAIN_PIN_FILE),
         dataDir: paths.dataDir,
         settings: () => readSettings(paths.settingsFile).settings.mainSession?.[DEFAULT_MAIN_SESSION_KEY],
+        scope: () => readSettings(paths.settingsFile).settings.sessionTools ?? 'all',
       },
       // Read whenever an agent process starts, so a saved change reaches the next start (ADR 0020).
       contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
@@ -509,6 +511,10 @@ const status = await runAdwaitaApp({
       renameSession: (id, title) => {
         turnWriter.flush();
         return sessionStore.update(id, (record) => withUserTitle(record, title));
+      },
+      setParent: (id, parent) => {
+        turnWriter.flush();
+        sessionStore.update(id, (record) => withParent(record, parent));
       },
       loadSessions: () => {
         turnWriter.flush();

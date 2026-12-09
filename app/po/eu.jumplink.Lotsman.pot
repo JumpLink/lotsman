@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-08 22:00+0100\n"
+"POT-Creation-Date: 2026-12-09 22:14+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -16,6 +16,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
 #: app/src/core/answer-view.ts:51
 msgid "in under a minute"
@@ -1013,7 +1014,7 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:297
+#: app/src/frontends/gui/main.ts:304
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1259,8 +1260,8 @@ msgid "How long a task waits when only you can go on. Then it is deferred."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:638
-#: app/src/frontends/gui/session-list.ts:93
-#: app/src/frontends/gui/window.blp:265 app/src/frontends/gui/window.ts:1010
+#: app/src/frontends/gui/session-list.ts:100
+#: app/src/frontends/gui/window.blp:265 app/src/frontends/gui/window.ts:1059
 msgid "Main session"
 msgstr ""
 
@@ -1330,37 +1331,51 @@ msgstr ""
 msgid "Rename"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:72
+#: app/src/frontends/gui/session-list.ts:79
 msgid "The session you are looking at."
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:75
+#: app/src/frontends/gui/session-list.ts:82
 msgid "Running"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:75
+#: app/src/frontends/gui/session-list.ts:82
 msgid "Waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:77
+#: app/src/frontends/gui/session-list.ts:84
 #: app/src/frontends/gui/window.blp:273
 msgid "Rename…"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:78
+#: app/src/frontends/gui/session-list.ts:85
 msgid "Hand over to the main session"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:79
+#: app/src/frontends/gui/session-list.ts:86
 msgid "Tell the main session when it is done"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:166
+#: app/src/frontends/gui/session-list.ts:175
 msgid "Could not read the sessions"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:178
+#: app/src/frontends/gui/session-list.ts:187
 msgid "No sessions yet"
+msgstr ""
+
+#: app/src/frontends/gui/session-list.ts:594
+msgid "{count} sub-session"
+msgid_plural "{count} sub-sessions"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/frontends/gui/session-list.ts:622
+msgid "Started by an agent"
+msgstr ""
+
+#: app/src/frontends/gui/session-list.ts:635
+msgid "Sub-session of {parent}"
 msgstr ""
 
 #: app/src/frontends/gui/speech-engine.ts:91
@@ -1398,10 +1413,10 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:437
+#: app/src/frontends/gui/window.ts:448
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:438
+#: app/src/frontends/gui/window.ts:449
 msgid "Open"
 msgstr ""

@@ -67,6 +67,8 @@ export class TestSessionHost implements SessionHost {
   /** The command each child's process was opened with, in order. */
   readonly opened: AgentCommand[] = [];
   readonly sent: { id: string; text: string }[] = [];
+  /** The parent each start named, by the new session's id (ADR 0023). */
+  readonly parents = new Map<string, string | null>();
   desk: SessionDesk | null = null;
   memAvailable: number | null;
   #started = 0;
@@ -105,14 +107,24 @@ export class TestSessionHost implements SessionHost {
     };
   }
 
-  start(spec: NewSessionSpec, prompt: string, ask: boolean): Promise<string | null> {
-    if (!ask) return this.#open(spec, prompt);
+  start(
+    spec: NewSessionSpec,
+    prompt: string,
+    ask: boolean,
+    parent: string | null = null,
+  ): Promise<string | null> {
+    if (!ask)
+      return this.#open(spec, prompt).then((id) => {
+        if (id !== null) this.parents.set(id, parent);
+        return id;
+      });
     return new Promise((resolve) => {
       this.asked.push({
         spec,
         prompt,
         confirm: async () => {
           const id = await this.#open(spec, prompt);
+          if (id !== null) this.parents.set(id, parent);
           resolve(id);
           return id;
         },

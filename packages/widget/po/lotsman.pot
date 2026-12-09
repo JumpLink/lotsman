@@ -1027,7 +1027,7 @@ msgid "Dismiss warning"
 msgstr ""
 
 #: packages/widget/src/chat.ts:1026
-msgid "Proposed by the main session. Nothing runs until you send it."
+msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
 #: packages/widget/src/chat.ts:1060
