@@ -2347,11 +2347,16 @@ export default async () => {
         write: (id, options) => void stored.set(id, options),
       };
     };
+    /** A first chat that starts with `session/new`, the only answer the cache keeps. */
+    const warmUp = async (configCache: ConfigCache): Promise<void> => {
+      const h = harness({ configCache, bind: false });
+      h.session.startConversation(NEW_CWD);
+      await h.session.prompt('warm');
+    };
 
     await it('stores what the agent offered, per agent id', async () => {
       const configCache = memory();
-      const h = harness({ configCache });
-      await h.session.prompt('hello');
+      await warmUp(configCache);
       expect(configCache.stored.get('opencode')?.map((option) => option.id)).toEqualArray([
         'model',
         'effort',
@@ -2361,8 +2366,7 @@ export default async () => {
 
     await it('shows the cached row in a new chat before any agent exists', async () => {
       const first = memory();
-      const warm = harness({ configCache: first });
-      await warm.session.prompt('hello');
+      await warmUp(first);
       const h = harness({ configCache: first, bind: false });
       h.session.startConversation(NEW_CWD);
       expect(h.session.configRow.visible).toBe(true);
@@ -2376,7 +2380,7 @@ export default async () => {
 
     await it('holds a pick made before the first message and sends it after session/new', async () => {
       const first = memory();
-      await harness({ configCache: first }).session.prompt('warm');
+      await warmUp(first);
       const h = harness({ configCache: first, bind: false });
       h.session.startConversation(NEW_CWD);
       await h.session.setConfigOption('model', 'github-copilot/gpt-5.5-codex');
@@ -2388,15 +2392,15 @@ export default async () => {
         { configId: 'model', value: 'github-copilot/gpt-5.5-codex' },
       ]);
       expect(h.session.configRow.controls[0]?.selected).toBe(2);
-      // The cache now holds the agent's answer, which carries the chosen model.
-      expect(first.stored.get('opencode')?.find((option) => option.id === 'model')?.currentValue).toBe(
-        'github-copilot/gpt-5.5-codex',
-      );
+      // The cache keeps what a new session starts with, not the pick: an untouched cached row must
+      // show the value the next session really gets, because only a pick is sent.
+      const cachedModel = first.stored.get('opencode')?.find((option) => option.id === 'model')?.currentValue;
+      expect(cachedModel).not.toBe('github-copilot/gpt-5.5-codex');
     });
 
     await it('drops a pick the agent no longer offers and shows the agent’s own value', async () => {
       const first = memory();
-      await harness({ configCache: first }).session.prompt('warm');
+      await warmUp(first);
       const h = harness({
         configCache: first,
         bind: false,
@@ -2409,6 +2413,12 @@ export default async () => {
       expect(h.session.configRow.controls.map((control) => control.id)).toEqualArray(['model', 'mode']);
     });
 
+    await it('does not cache what a loaded chat ended on', async () => {
+      const configCache = memory();
+      await harness({ configCache }).session.prompt('hello');
+      expect(configCache.stored.size).toBe(0);
+    });
+
     await it('shows nothing for a corrupt cache entry, and does not throw', async () => {
       const configCache: ConfigCache = { read: () => null, write: () => {} };
       const h = harness({ configCache, bind: false });
@@ -2418,7 +2428,7 @@ export default async () => {
 
     await it('shows a remembered model on the cached row and sends it after session/new', async () => {
       const first = memory();
-      await harness({ configCache: first }).session.prompt('warm');
+      await warmUp(first);
       const h = harness({ configCache: first, bind: false });
       h.session.startConversation(NEW_CWD);
       h.session.chooseNewChatOptions({ model: 'github-copilot/gpt-5.5-codex', effort: 'high' });
@@ -2454,7 +2464,7 @@ export default async () => {
 
     await it('a pick on the row wins over the remembered value, and another agent forgets both', async () => {
       const first = memory();
-      await harness({ configCache: first }).session.prompt('warm');
+      await warmUp(first);
       const h = harness({ configCache: first, bind: false });
       h.session.startConversation(NEW_CWD);
       h.session.chooseNewChatOptions({ model: 'github-copilot/gpt-5.5-codex' });
