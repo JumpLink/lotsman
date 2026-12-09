@@ -185,7 +185,7 @@ const contextLimitLine = () =>
 
 const mainSessionLine = () =>
   _(
-    'The session you talk to and that hands work to others. It may start sessions only in these folders, and only this many at once. A change applies to its next request.',
+    'The session you talk to and that hands work to others. It starts sessions on its own, at most this many at once. A change applies to its next request.',
   );
 
 const requestsLine = () =>
@@ -660,6 +660,20 @@ export class PreferencesDialog {
       });
     };
     const entry = current();
+    // Off by default (ADR 0021, amendment 2026-12-09): the main session starts what it decides on.
+    const ask = new Adw.SwitchRow({
+      title: _('Ask before it starts a session'),
+      subtitle: _(
+        'Show each session it wants to start, filled in, and run it only once you send it. A Manual start in one of the folders below still runs at once.',
+      ),
+      active: entry.askBeforeStart === true,
+    });
+    ask.connect('notify::active', () => {
+      if (this.#rendering) return;
+      const on = ask.active;
+      save(({ askBeforeStart: _old, ...rest }) => (on ? { ...rest, askBeforeStart: true } : rest));
+    });
+    group.add(ask);
     const folder = new Adw.EntryRow({ title: _('Folder'), text: entry.cwd ?? '', showApplyButton: true });
     folder.connect('apply', () => {
       const value = folder.get_text().trim();
@@ -669,7 +683,7 @@ export class PreferencesDialog {
     });
     group.add(folder);
     const roots = new Adw.EntryRow({
-      title: _('Folders it may start sessions in (separated by :)'),
+      title: _('Folders it may start sessions in without asking (separated by :)'),
       text: formatRoots(entry.roots ?? []),
       showApplyButton: true,
     });
