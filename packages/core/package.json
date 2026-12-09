@@ -37,6 +37,7 @@
     "README.md"
   ],
   "dependencies": {
+    "@gjsify/devtools-protocol": "0.64.67",
     "@lotsman/acp": "^0.7.0",
     "@lotsman/session": "^0.7.0",
     "@modelcontextprotocol/sdk": "^1.32.2"

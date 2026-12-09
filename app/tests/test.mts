@@ -67,6 +67,7 @@ import hostTools from './unit/core/host-tools.test.ts';
 import agentSession from './unit/core/agent-session.test.ts';
 import agentTasks from './unit/core/agent-tasks.test.ts';
 import cwd from './unit/core/cwd.test.ts';
+import devtoolsDeny from './unit/core/devtools-deny.test.ts';
 import conversation from './unit/core/conversation.test.ts';
 import notices from './unit/core/notices.test.ts';
 import emptyState from './unit/core/empty-state.test.ts';
@@ -191,6 +192,7 @@ run({
   agentTasks,
   mcpToggles,
   cwd,
+  devtoolsDeny,
   conversation,
   notices,
   emptyState,
