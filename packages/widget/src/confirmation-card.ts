@@ -54,13 +54,15 @@ export function buildConfirmationCard(
   const age = confirmationAge(confirmation.createdAt, now);
   if (confirmation.status === 'pending') {
     card.append(label(age, [CSS.dim, 'caption'], false));
+    // The same two equal answers across the card as a permission card (`permission-card.ts`).
     const buttons = new Gtk.Box({
       orientation: Gtk.Orientation.HORIZONTAL,
       spacing: 8,
-      halign: Gtk.Align.END,
+      homogeneous: true,
+      marginTop: 4,
     });
-    const no = new Gtk.Button({ label: _('No') });
-    const yes = new Gtk.Button({ label: _('Yes'), cssClasses: ['suggested-action'] });
+    const no = new Gtk.Button({ label: _('No'), hexpand: true });
+    const yes = new Gtk.Button({ label: _('Yes'), hexpand: true, cssClasses: ['suggested-action'] });
     no.set_focus_on_click(false);
     yes.set_focus_on_click(false);
     no.connect('clicked', () => onAnswer(confirmation.id, false));

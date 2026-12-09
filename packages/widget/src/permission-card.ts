@@ -106,13 +106,16 @@ export function buildPermissionCard(
   const always = view.options.find((option) => option.kind === 'allow_always');
   const reject = view.options.find((option) => option.kind === 'reject_once');
 
+  // Two answers, side by side and the same size, across the whole card: a question is answered with
+  // a thumb, and two small buttons in a corner made the decline the harder one to hit.
   const buttons = new Gtk.Box({
     orientation: Gtk.Orientation.HORIZONTAL,
     spacing: 8,
-    halign: Gtk.Align.END,
+    homogeneous: true,
+    marginTop: 4,
   });
   const button = (label: string, optionId: string | null, css: string[] = []): Gtk.Button => {
-    const widget = new Gtk.Button({ label, cssClasses: css });
+    const widget = new Gtk.Button({ label, hexpand: true, cssClasses: css });
     widget.set_focus_on_click(false);
     widget.connect('clicked', () => onAnswer(optionId));
     return widget;
@@ -121,12 +124,9 @@ export function buildPermissionCard(
   buttons.append(button(_('Decline'), reject?.optionId ?? null));
   if (once) buttons.append(button(_('Allow'), once.optionId, ['suggested-action']));
   card.append(buttons);
-  if (always) {
-    // Same right edge as the two buttons above, the same weight as a button: not a loose caption.
-    const lasting = button(_('Always in this chat'), always.optionId);
-    lasting.halign = Gtk.Align.END;
-    card.append(lasting);
-  }
+  // The lasting answer is the rare one, so it is a flat line under the two: still a full-size
+  // target, but not a third button competing with the choice above it.
+  if (always) card.append(button(_('Always in this chat'), always.optionId, ['flat', CSS.cardQuietAction]));
   return card;
 }
 
@@ -179,6 +179,7 @@ export class PermissionCards {
 
   /** Take every card down; each question reads as dismissed, which the core fails closed. */
   close(): void {
-    for (const finish of [...this.#open.values()]) finish();
+    // A copy: each `finish` takes its own entry out of the map this would otherwise be walking.
+    for (const finish of Array.from(this.#open.values())) finish();
   }
 }
