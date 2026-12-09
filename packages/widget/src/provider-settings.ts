@@ -145,7 +145,7 @@ export class ProviderSettingsPage {
     this.#hooks = hooks;
     this.page = new Adw.PreferencesPage({
       name: 'providers',
-      title: 'Providers',
+      title: _('Providers'),
       iconName: 'network-server-symbolic',
     });
     this.page.connect('map', () => this.#start());
