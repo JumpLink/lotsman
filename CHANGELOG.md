@@ -41,7 +41,7 @@ and also records changes that are not a release of their own.
 - The chat no longer draws the `usage: …` and `title: …` lines as notes. The usage indicator above
   the composer and the chat header already show them; the session record and `lotsman sessions` keep
   both lines.
-- Bumped gjsify to 0.64.65.
+- Bumped gjsify to 0.64.67.
 
 ### Fixed
 

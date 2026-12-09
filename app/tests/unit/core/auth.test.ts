@@ -15,6 +15,7 @@ import type { AuthMethodInfo } from '@lotsman/acp/types';
 import {
   CLAUDE_COMMAND,
   OPENCODE_COMMAND,
+  PI_COMMAND,
   arrangeAuth,
   authPlan,
   describeAuthMethod,
@@ -198,6 +199,23 @@ export default async function auth(): Promise<void> {
       if (result.kind !== 'sign-in-elsewhere') return;
       expect(result.hint.includes('`claude`')).toBe(true);
       expect(result.hint.includes('ANTHROPIC_API_KEY')).toBe(true);
+    });
+  });
+
+  await describe('arrangeAuth for pi', async () => {
+    await it('prints the sign-in hint and starts nothing, though pi-acp advertises a terminal login', async () => {
+      const h = harness({ command: PI_COMMAND, authMethods: [TERMINAL], onPath: ['pi-acp', 'pi'] });
+      const result = await h.run();
+      expect(result.kind).toBe('sign-in-elsewhere');
+      expect(h.opened.length).toBe(0);
+      expect(h.ranLogin.length).toBe(0);
+      if (result.kind !== 'sign-in-elsewhere') return;
+      expect(result.hint.includes('`pi`')).toBe(true);
+      expect(result.hint.includes('/login')).toBe(true);
+    });
+
+    await it('refuses a login command for pi, as for claude', () => {
+      expect(() => loginCommandFor(PI_COMMAND)).toThrow(/pi/);
     });
   });
 

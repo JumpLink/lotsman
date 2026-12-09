@@ -28,7 +28,7 @@
 
 import { _, fmt } from '../i18n.ts';
 import {
-  CLAUDE_COMMAND,
+  agentLabel,
   bundledProgram,
   resolveAgent,
   type AgentChoice,
@@ -106,8 +106,7 @@ export function settingsChoicesView(
   settings: Settings,
   facts: ChoicesFacts = {},
 ): ChoicesView {
-  const nameOf = (id: string) =>
-    catalog.find((entry) => entry.id === id)?.title ?? (id === CLAUDE_COMMAND.id ? 'Claude Code' : id);
+  const nameOf = (id: string) => catalog.find((entry) => entry.id === id)?.title ?? agentLabel(id);
   const bundledAvailable =
     facts.bundledAvailable ??
     ((id: string) => detections.find((entry) => entry.id === id)?.source === 'bundled');

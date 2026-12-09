@@ -33,7 +33,7 @@ A user-level desktop entry starts the Dev build from the phone's app grid. Save 
 Name=Lotsman (Dev)
 Comment=Lotsman built from the local checkout (development profile)
 Path=/home/<user>/Projects/lotsman
-Exec=gjsify run app/dist/lotsman-app-dev.gjs.mjs
+Exec=gjsify run --exec app/dist/lotsman-app-dev.gjs.mjs
 Icon=eu.jumplink.Lotsman.Devel
 StartupWMClass=eu.jumplink.Lotsman.Devel
 Terminal=false
@@ -45,7 +45,9 @@ X-Vibeos-Keyboard=fit
 
 Desktop entries do not expand `~`, so write the absolute path in `Path`, and an absolute path to
 `gjsify` in `Exec` if it is not on the session's `PATH` (for example `~/.local/bin/gjsify`, spelled
-out). `StartupWMClass` has to match the app id, or the shell shows a second, generic icon.
+out). `--exec` makes `gjsify run` replace itself with gjs once it has set the native search paths, so
+no CLI process stays resident beside the app: on the 6T the Node parent held 93 to 144 MB for the
+app's whole lifetime. `StartupWMClass` has to match the app id, or the shell shows a second, generic icon.
 `X-Vibeos-Keyboard=fit` makes VibeOS shrink the window above the on-screen keyboard instead of
 sliding it up under it, so the composer and the end of the transcript stay in view; other shells
 ignore the key. Rebuild

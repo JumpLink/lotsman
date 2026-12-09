@@ -9,8 +9,10 @@ import {
   LAUNCHERS,
   detectAgents,
   findLauncher,
+  installCommandFor,
   launcherIds,
   requireLauncher,
+  signInHintFor,
   which,
   type AgentDetection,
   type SandboxFacts,
@@ -119,7 +121,7 @@ export default async () => {
     });
 
     await it('launcherIds lists every launcher', async () => {
-      expect(launcherIds()).toStrictEqual(['opencode', 'claude']);
+      expect(launcherIds()).toStrictEqual(['opencode', 'claude', 'pi']);
     });
 
     await it('the claude launcher starts the adapter binary with no arguments', async () => {
@@ -128,6 +130,25 @@ export default async () => {
       expect(claude.args).toStrictEqual([]);
       expect(claude.bundled).toBe(undefined);
       expect(claude.env).toBe(undefined);
+    });
+
+    await it('the pi launcher starts the pi-acp adapter with no arguments', async () => {
+      const pi = requireLauncher('pi');
+      expect(pi.program).toBe('pi-acp');
+      expect(pi.title).toBe('Pi (pi-acp)');
+      expect(pi.args).toStrictEqual([]);
+      expect(pi.bundled).toBe(undefined);
+      expect(pi.env).toBe(undefined);
+    });
+
+    await it('names a sign-in hint and an install command for claude and pi, and for opencode neither', async () => {
+      expect(signInHintFor('claude')?.includes('ANTHROPIC_API_KEY')).toBe(true);
+      expect(signInHintFor('pi')?.includes('/login')).toBe(true);
+      expect(installCommandFor('claude')?.includes('claude-agent-acp')).toBe(true);
+      expect(installCommandFor('pi')).toBe('npm install --global @earendil-works/pi-coding-agent pi-acp');
+      expect(signInHintFor('opencode')).toBe(null);
+      expect(installCommandFor('opencode')).toBe(null);
+      expect(signInHintFor('does-not-exist')).toBe(null);
     });
 
     await it('opencode stays the default agent', async () => {
@@ -166,6 +187,26 @@ export default async () => {
       const [found] = detectAgents([
         { id: 'claude', hostPath: null, hostVersion: null, bundledExists: false },
       ]);
+      expect(found?.source).toBe('none');
+    });
+  });
+
+  await describe('pi host detection', async () => {
+    await it('finds pi-acp on PATH, never as bundled', async () => {
+      if (process.platform === 'win32') return;
+      await withTempDir(async (dir) => {
+        const exe = join(dir, 'pi-acp');
+        writeFileSync(exe, '#!/bin/sh\n');
+        chmodSync(exe, 0o755);
+        const hostPath = which('pi-acp', { PATH: dir }, NOT_SANDBOXED);
+        expect(hostPath).toBe(exe);
+        const [found] = detectAgents([{ id: 'pi', hostPath, hostVersion: null, bundledExists: false }]);
+        expect(found?.source).toBe('host');
+      });
+    });
+
+    await it('reports not found when it is absent', async () => {
+      const [found] = detectAgents([{ id: 'pi', hostPath: null, hostVersion: null, bundledExists: false }]);
       expect(found?.source).toBe('none');
     });
   });
