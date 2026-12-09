@@ -81,9 +81,11 @@ export interface Settings {
   readonly permissionMode?: PermissionMode;
   /** Whether the agent's answers are read aloud (ADR 0010 stage 1). Absent: off. */
   readonly readAloud?: boolean;
+  /** What the composer's voice button means with an empty entry (ADR 0010). Absent: push to talk. */
+  readonly voiceMode?: 'push-to-talk' | 'hands-free';
   /** Silence in a conversation (agent idle, nothing queued) before it ends; 0 = never. Absent: 30. */
   readonly conversationIdleSeconds?: number;
-  /** Trailing silence that ends one spoken turn, in ms; below 1200 is raised to 1200. Absent: 1200. */
+  /** Trailing silence that ends one spoken turn, in ms; below 1800 is raised to 1800. Absent: 1800. */
   readonly conversationEndOfTurnMs?: number;
   /**
    * The context limit per agent id, in tokens (ADR 0020): where the agent compacts on its own. Read
@@ -178,6 +180,7 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'conversationIdleSeconds' &&
       key !== 'conversationEndOfTurnMs' &&
       key !== 'contextLimits' &&
+      key !== 'voiceMode' &&
       key !== 'speech' &&
       key !== 'newChat' &&
       key !== 'mainSession'
@@ -204,6 +207,9 @@ export function parseSettings(raw: string): ParsedSettings {
   const idle = value['conversationIdleSeconds'];
   if (idle !== undefined && (typeof idle !== 'number' || !Number.isFinite(idle) || idle < 0))
     return { problem: '"conversationIdleSeconds" must be a number of seconds, 0 or more', kind };
+  const voiceMode = value['voiceMode'];
+  if (voiceMode !== undefined && voiceMode !== 'push-to-talk' && voiceMode !== 'hands-free')
+    return { problem: '"voiceMode" must be "push-to-talk" or "hands-free"', kind };
   const endOfTurn = value['conversationEndOfTurnMs'];
   if (
     endOfTurn !== undefined &&
@@ -234,6 +240,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(idle !== undefined ? { conversationIdleSeconds: idle } : {}),
       ...(endOfTurn !== undefined ? { conversationEndOfTurnMs: endOfTurn } : {}),
       ...(contextLimits ? { contextLimits } : {}),
+      ...(voiceMode !== undefined ? { voiceMode } : {}),
       ...(speech ? { speech } : {}),
       ...(newChat.agent || newChat.byAgent ? { newChat } : {}),
       ...(mainSession ? { mainSession } : {}),
@@ -560,6 +567,10 @@ export function withReadAloud(settings: Settings, readAloud: boolean): Settings 
 
 /** `settings` with one agent's context limit set, or removed by `null` (the agent's default again). */
 export function withContextLimitSetting(
+export function withVoiceMode(settings: Settings, voiceMode: 'push-to-talk' | 'hands-free'): Settings {
+  return { ...settings, voiceMode };
+}
+
   settings: Settings,
   agentId: string,
   tokens: number | null,

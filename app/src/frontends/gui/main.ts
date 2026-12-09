@@ -75,6 +75,7 @@ import {
   withNewChatMemory,
   withPermissionMode,
   withReadAloud,
+  withVoiceMode,
   withMessenger,
   speechSetting,
   withSpeech,
@@ -369,6 +370,18 @@ const status = await runAdwaitaApp({
       ...(readSettings(paths.settingsFile).settings.conversationEndOfTurnMs !== undefined
         ? { conversationEndOfTurnMs: readSettings(paths.settingsFile).settings.conversationEndOfTurnMs! }
         : {}),
+      ...(readSettings(paths.settingsFile).settings.voiceMode !== undefined
+        ? { voiceMode: readSettings(paths.settingsFile).settings.voiceMode! }
+        : {}),
+      onVoiceMode: (mode: 'push-to-talk' | 'hands-free') => {
+        try {
+          saveSettings(paths.settingsFile, withVoiceMode(readSettings(paths.settingsFile).settings, mode));
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember the voice mode — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
       onReadAloud: (on: boolean) => {
         try {
           saveSettings(paths.settingsFile, withReadAloud(readSettings(paths.settingsFile).settings, on));
