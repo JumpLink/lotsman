@@ -2,6 +2,7 @@
 
 - Status: **Accepted**
 - Date: 2026-12-07
+- Amended: 2026-12-09, starts no longer ask by default ([amendment](#amendment-2026-12-09-starting-without-asking))
 - Deciders: Pascal Garber
 - Related: [ADR 0010](0010-conversation-mode.md) (conversation mode, spoken permission answers),
   [ADR 0011](0011-language-first-commands-as-shortcuts.md) (confirmation rule, content is data),
@@ -143,6 +144,8 @@ free or hosted model (`isFreeModel`). It says so instead.
 **No permission laundering.** Everything a child may do, the person could have given it on the
 settings card directly; the main session only fills the card in.
 
+- *Amended 2026-12-09: this rule now holds only with `askBeforeStart` on; by default a start runs at
+  once ([amendment](#amendment-2026-12-09-starting-without-asking)).*
 - **Starting a child asks the person**, unless *all* of: the folder is inside `mainSession.roots`;
   the permission mode is Manual; the agent's own mode option is not a bypass mode
   (`bypassPermissions` and its kin); the profile's rights do not exceed the main session's own. Auto,
@@ -174,6 +177,7 @@ outside Lotsman, is never written to a file or a record, and dies with the proce
 
 ### 6. Resource limits on the phone
 
+- *Amended 2026-12-09: "run" means running or waiting for the person; an idle child does not count.*
 - **At most `maxChildren` children run at once** (default 2; the 6T has about 3 GB free, and one
   Claude agent costs several hundred MB). 2 stays the default until measured with two real agents on
   the 6T; that measurement is a follow-up. A start past the limit is refused with a reason the main
@@ -281,12 +285,14 @@ device's reading tools; starting, sending and stopping wait for the unlock.
      running from the moment it has an id, so a first turn that ended before that still notifies.
    - **The proposed start is its own chat**, shown with the card filled and the prompt in the entry,
      captioned as proposed by the main session; nothing runs until the person sends. New chat over
-     it, its retirement or the window closing counts as declined. Its mode is for that chat only
+     it, its retirement or the window closing counts as declined. *(Since the amendment: only with
+     `askBeforeStart` on, and a card set aside is retired and reported.)* Its mode is for that chat only
      (`chooseNewChatMode`) and never becomes the next new chat's default. A spec without a mode is
-     Manual, never the person's default (point 4: a child inherits no Auto). `spec.title` is not
-     applied yet; the record's title comes from the first message.
-   - **The child limit counts held live children plus starts not yet settled**, an open card
-     included. A send that reopens a retired child checks the limit and memory again.
+     Manual, never the person's default (point 4: a child inherits no Auto). `spec.title` is
+     applied since the amendment, once the child has an id.
+   - ~~**The child limit counts held live children plus starts not yet settled**, an open card
+     included.~~ Replaced by the amendment: running or waiting held children plus starts on their way
+     up; an open card does not count. A send that reopens a retired child checks the limit and memory again.
    - **1 GB is 1 GiB of `MemAvailable`**; an unreadable value refuses.
    - **Unknown means strict.** The window cannot yet tell the agent's own mode, the main session's
      model or a session's data tier: an unknown agent mode asks, an unknown model counts as free, and
@@ -339,6 +345,47 @@ device's reading tools; starting, sending and stopping wait for the unlock.
 5. **Voice and the blind loop.** Spoken notices and spoken permission requests from children; the
    power-key hold opens the main session. Depends on ADR 0010 stage 3 and the phone TTS work.
 6. **Device MCP server** (W5) in the main session's profile, with the locked-phone narrowing.
+
+## Amendment 2026-12-09: starting without asking
+
+**Changed decision.** Point 4 made every start outside the roots, in Auto or in a bypass mode a
+question on a filled card. In use that was the wrong default: the person asks the main session for a
+session in words, and then had to find and send a card that says the same thing again, often on a
+phone held with one hand. A card that was swiped away or covered by another page vanished without a
+word to the main session and kept counting against the limit, because it had no session id and so no
+row to stop it from. And a model asked for by its familiar name (`claude-fable-5-2`) was silently
+dropped, because the claude agent offers short ids (`fable`) and only an exact id was sent.
+
+**Now:**
+
+- **A start runs at once** with the agent, model, effort, mode, folder and title it names, on every
+  launcher. Asking is a setting: `mainSession.<profile>.askBeforeStart` (Preferences: "Ask before
+  it starts a session"), **off by default**. On, point 4's rule applies unchanged.
+- **A card set aside is never silent.** With asking on, a proposed card the person leaves (another
+  page, New chat, the narrow view's back gesture) is retired, and the main session gets the notice
+  "Proposed session ‹title›: not started; the person set it aside."
+- **The limit counts what runs:** held children that are running or waiting for the person, plus
+  starts on their way up. An idle child, an ended one, an open card and the main session itself do
+  not count.
+- **Values are resolved, not matched.** Model, effort and the agent's mode are checked against what
+  the agent last offered (the config cache): exact id, then id or name ignoring case, then ignoring
+  punctuation, then a wish that ends in an offered id or name of at least three letters. The first
+  rule with exactly one hit wins; none or several is a refusal that lists the valid ids. An agent
+  that has never answered is not checked; its wishes are resolved the same way after `session/new`.
+  `lotsman_sessions_list` names every agent with its models, efforts and modes, the running count
+  and the limit, so the main session can ask by a real id.
+- **The title is applied** once the child has an id.
+
+**Accepted risk.** The main session can now start a child in Auto or in a bypass mode, in any folder,
+without a person seeing it first. A main session steered by injected text (a web page, a mail, a
+child's answer it reads) could launch work the person never asked for. The person accepts that for a
+main session they talk to and watch; whoever wants the old guard turns asking on.
+
+**What still holds:** the limit and the 1 GiB `MemAvailable` floor; no grandchildren (a child gets no
+session tools); the per-run token (point 5); a Manual child's permission requests go to the person,
+never to the main agent (point 4); the main session itself runs under its own permission mode;
+children are ordinary sessions in the list that the person can open, type into, stop and rename like
+their own.
 
 ## Follow-ups
 
