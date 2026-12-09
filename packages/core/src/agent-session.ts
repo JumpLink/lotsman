@@ -81,6 +81,7 @@ import { autoAllowOption, DEFAULT_PERMISSION_MODE, type PermissionMode } from '.
 import { choicesToApply, withChoices, type ConfigCache } from './config-cache.ts';
 import { _, fmt } from './i18n.ts';
 import {
+  resolveWanted,
   specChoices,
   unofferedWanted,
   wantedFromChoices,
@@ -1273,8 +1274,12 @@ export class AgentSession {
       // Only the chat that is still waiting owns the wishes: a New chat pressed during the handshake
       // has reset them for its own card.
       const fresh = Array.isArray(answer.configOptions) ? answer.configOptions : null;
+      // Matched against the answer (`resolveWanted`), so "Fable 5.2" goes out as the agent's own id.
       const wanted = current
-        ? wantedFromChoices(this.#cachedForPending(pending), this.#pendingChoices, this.#pendingWanted)
+        ? resolveWanted(
+            fresh,
+            wantedFromChoices(this.#cachedForPending(pending), this.#pendingChoices, this.#pendingWanted),
+          )
         : {};
       const choices = current ? mergedChoices(fresh, wanted, this.#pendingChoices) : new Map();
       if (current) {
