@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-08 22:00+0100\n"
+"POT-Creation-Date: 2026-12-10 00:04+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -166,6 +166,71 @@ msgstr "Fr"
 msgctxt "weekday"
 msgid "Sat"
 msgstr "Sa"
+
+#: app/src/core/session-groups.ts:70
+msgctxt "month"
+msgid "Jan"
+msgstr "Jan."
+
+#: app/src/core/session-groups.ts:71
+msgctxt "month"
+msgid "Feb"
+msgstr "Feb."
+
+#: app/src/core/session-groups.ts:72
+msgctxt "month"
+msgid "Mar"
+msgstr "März"
+
+#: app/src/core/session-groups.ts:73
+msgctxt "month"
+msgid "Apr"
+msgstr "Apr."
+
+#: app/src/core/session-groups.ts:74
+msgctxt "month"
+msgid "May"
+msgstr "Mai"
+
+#: app/src/core/session-groups.ts:75
+msgctxt "month"
+msgid "Jun"
+msgstr "Jun"
+
+#: app/src/core/session-groups.ts:76
+msgctxt "month"
+msgid "Jul"
+msgstr "Juli"
+
+#: app/src/core/session-groups.ts:77
+msgctxt "month"
+msgid "Aug"
+msgstr "Aug."
+
+#: app/src/core/session-groups.ts:78
+msgctxt "month"
+msgid "Sep"
+msgstr "Sep."
+
+#: app/src/core/session-groups.ts:79
+msgctxt "month"
+msgid "Oct"
+msgstr "Okt."
+
+#: app/src/core/session-groups.ts:80
+msgctxt "month"
+msgid "Nov"
+msgstr "Nov"
+
+#: app/src/core/session-groups.ts:81
+msgctxt "month"
+msgid "Dec"
+msgstr "Dez"
+
+#: app/src/core/session-groups.ts:172
+msgctxt "date"
+msgid "{day} {month}"
+msgstr "{day}. {month}"
 
 #: app/src/core/settings-view.ts:96
 msgid "Your own {name} (global configuration)"
@@ -1104,7 +1169,7 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:297
+#: app/src/frontends/gui/main.ts:307
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1275,7 +1340,7 @@ msgid "MCP server environment (server:NAME=value; …)"
 msgstr "MCP-Server-Umgebung (server:NAME=Wert; …)"
 
 #: app/src/frontends/gui/preferences.ts:244
-#: app/src/frontends/gui/window.blp:247
+#: app/src/frontends/gui/window.blp:249
 msgid "Preferences"
 msgstr "Einstellungen"
 
@@ -1387,7 +1452,7 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:638
 #: app/src/frontends/gui/session-list.ts:93
-#: app/src/frontends/gui/window.blp:265 app/src/frontends/gui/window.ts:1010
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1010
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -1472,7 +1537,7 @@ msgid "Waiting for you"
 msgstr "Wartet auf dich"
 
 #: app/src/frontends/gui/session-list.ts:77
-#: app/src/frontends/gui/window.blp:273
+#: app/src/frontends/gui/window.blp:275
 msgid "Rename…"
 msgstr "Umbenennen…"
 
@@ -1488,9 +1553,14 @@ msgstr "Der Hauptsitzung Bescheid geben, wenn sie fertig ist"
 msgid "Could not read the sessions"
 msgstr "Die Sitzungen konnten nicht gelesen werden"
 
-#: app/src/frontends/gui/session-list.ts:178
+#: app/src/frontends/gui/session-list.ts:179
 msgid "No sessions yet"
 msgstr "Noch keine Sitzungen"
+
+#: app/src/frontends/gui/session-list.ts:180
+msgid "Start a chat with the + button above. Your sessions are listed here."
+msgstr ""
+"Beginne mit dem +-Knopf oben einen Chat. Deine Sitzungen stehen dann hier."
 
 #: app/src/frontends/gui/speech-engine.ts:91
 msgid "The download failed or its checksum did not match."
@@ -1510,15 +1580,15 @@ msgid "the speech server did not answer in time"
 msgstr "der Sprachserver hat nicht rechtzeitig geantwortet"
 
 #: app/src/frontends/gui/window.blp:65 app/src/frontends/gui/window.blp:68
-#: app/src/frontends/gui/window.blp:165
+#: app/src/frontends/gui/window.blp:167
 msgid "New chat"
 msgstr "Neuer Chat"
 
-#: app/src/frontends/gui/window.blp:147
+#: app/src/frontends/gui/window.blp:149
 msgid "No session open"
 msgstr "Keine Sitzung geöffnet"
 
-#: app/src/frontends/gui/window.blp:152
+#: app/src/frontends/gui/window.blp:154
 msgid ""
 "Pick a session from the list, or start a new chat. The agent starts when you "
 "send your first message."
@@ -1526,7 +1596,7 @@ msgstr ""
 "Wähle eine Sitzung aus der Liste oder beginne einen neuen Chat. Der Agent "
 "startet, sobald du deine erste Nachricht sendest."
 
-#: app/src/frontends/gui/window.blp:228 app/src/frontends/gui/window.blp:237
+#: app/src/frontends/gui/window.blp:230 app/src/frontends/gui/window.blp:239
 msgid "Copy"
 msgstr "Kopieren"
 
