@@ -999,7 +999,11 @@ export class LotsmanChat extends Adw.Bin {
     const agents = this.#newChatAgents;
     this.#newChatAgentIndex = defaultAgentIndex(agents, memory);
     const chosen = agents[this.#newChatAgentIndex];
-    if (chosen) this.#agent.chooseNewChatAgent({ id: chosen.id, source: chosen.source });
+    if (chosen) {
+      this.#agent.chooseNewChatAgent({ id: chosen.id, source: chosen.source });
+      // The caption names who answers this chat, not the window's own agent.
+      this.#transcript.setAgentName(chosen.id);
+    }
     this.#agent.chooseNewChatOptions(rememberedFor(memory, chosen?.id ?? this.#loginAgent.id));
     this.#card.setAgents(
       agents.length > 0 ? agents.map((entry) => entry.label) : [agentLabel(this.#loginAgent.id)],
@@ -1031,6 +1035,8 @@ export class LotsmanChat extends Adw.Bin {
       const chosen = this.#newChatAgents[index]!;
       this.#newChatAgentIndex = index;
       this.#agent.chooseNewChatAgent({ id: chosen.id, source: chosen.source });
+      // The caption names who answers this chat, not the window's own agent.
+      this.#transcript.setAgentName(chosen.id);
       this.#card.setAgents(
         this.#newChatAgents.map((entry) => entry.label),
         index,
@@ -1062,6 +1068,8 @@ export class LotsmanChat extends Adw.Bin {
     if (!chosen || this.#waitingCwd === null) return;
     this.#newChatAgentIndex = index;
     this.#agent.chooseNewChatAgent({ id: chosen.id, source: chosen.source });
+    // The caption names who answers this chat, not the window's own agent.
+    this.#transcript.setAgentName(chosen.id);
     this.#agent.chooseNewChatOptions(rememberedFor(this.#newSessionMemory(), chosen.id));
     this.#renderCard();
   }
