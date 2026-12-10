@@ -146,6 +146,7 @@ import {
   type UsageView,
 } from './usage-state.ts';
 import { contextLimitOf, withContextLimit } from './context-limit.ts';
+import { withMcpEnv } from './agents/pi.ts';
 import {
   agentExitedEntry,
   agentStatus,
@@ -1719,7 +1720,9 @@ export class AgentSession {
     const connecting = (async () => {
       this.#setAttachment({ status: 'attaching' });
       const handle = await this.#open({
-        command,
+        // Only the process sees the server list; `#handleCommand` stays the launcher, so a toggle never
+        // reads as a different agent and retires the process.
+        command: withMcpEnv(command, this.#activeMcp(this.#session?.id ?? null)),
         gate: this.#gate(),
         concurrentPermissions: this.#inlinePermissions,
         // The AIR task and subagent updates (ADR 0016): this controller maps each child session to its

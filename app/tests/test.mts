@@ -24,6 +24,7 @@ import slashCommands from './unit/core/slash-commands.test.ts';
 import configCache from './unit/core/config-cache.test.ts';
 import configRow from './unit/core/config-row.test.ts';
 import mcpToggles from './unit/core/mcp-toggles.test.ts';
+import piMcp from './unit/core/pi-mcp.test.ts';
 import failure from './unit/core/failure.test.ts';
 import freeModels from './unit/core/free-models.test.ts';
 import modelPolicy from './unit/core/model-policy.test.ts';
@@ -191,6 +192,7 @@ run({
   agentSession,
   agentTasks,
   mcpToggles,
+  piMcp,
   cwd,
   devtoolsDeny,
   conversation,

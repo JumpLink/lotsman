@@ -12,6 +12,7 @@
  */
 
 import { _ } from '../i18n.ts';
+import type { McpServer } from '@lotsman/acp';
 import type { AgentCommand } from './stdio.ts';
 
 export const PI_COMMAND: AgentCommand = {
@@ -20,6 +21,46 @@ export const PI_COMMAND: AgentCommand = {
   program: 'pi-acp',
   args: [],
 };
+
+/** The variable the Pi extension in `packages/pi-extension` reads (ADR 0026). */
+export const MCP_SERVERS_ENV = 'LOTSMAN_MCP_SERVERS';
+
+/** One server as Pi's `registerMcpServer` takes it: the shape of an `mcpServers` entry in Pi's `mcp.json`. */
+export interface PiMcpServer {
+  readonly name: string;
+  readonly config: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * ACP's server list in Pi's shape. Pi has no SSE transport, so an SSE server is left out rather than
+ * sent as something else. Pi expands `${NAME}` and a leading `!` in env and header values; lotsman's
+ * own values are tokens and paths, so nothing here is a template.
+ */
+export function piMcpServers(servers: readonly McpServer[]): PiMcpServer[] {
+  const pairs = (list: readonly { name: string; value: string }[]): Record<string, string> =>
+    Object.fromEntries(list.map((entry) => [entry.name, entry.value]));
+  const out: PiMcpServer[] = [];
+  for (const server of servers) {
+    if (server.type === 'sse') continue;
+    if (server.type === 'http') {
+      out.push({ name: server.name, config: { url: server.url, headers: pairs(server.headers) } });
+      continue;
+    }
+    out.push({
+      name: server.name,
+      config: { command: server.command, args: [...server.args], env: pairs(server.env) },
+    });
+  }
+  return out;
+}
+
+/** `command` with the servers in its environment, when it is a launcher that needs them that way. */
+export function withMcpEnv(command: AgentCommand, servers: readonly McpServer[]): AgentCommand {
+  // By id, not a launcher flag: the launcher table stays programs, not capabilities. pi-acp drops
+  // `mcpServers` (its README says so), the other launchers take them.
+  if (command.id !== PI_COMMAND.id || servers.length === 0) return command;
+  return { ...command, env: { ...command.env, [MCP_SERVERS_ENV]: JSON.stringify(piMcpServers(servers)) } };
+}
 
 /** Where to get Pi and its adapter. Shown when `pi-acp` is not on PATH; `pi-acp` needs `pi` on PATH too. */
 export const PI_INSTALL_COMMAND = 'npm install --global @earendil-works/pi-coding-agent pi-acp';
