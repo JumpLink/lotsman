@@ -1018,6 +1018,8 @@ export class LotsmanChat extends Adw.Bin {
     this.#waitingCwd = spec.cwd;
     this.#agent.chooseNewChatFolder(spec.cwd);
     this.#agent.chooseNewChatMode(spec.mode);
+    // Only narrows: a server the spec names off starts off; the person can still switch it back on.
+    for (const name of spec.mcpOff ?? []) this.#agent.setMcpServer(name, false);
     this.#renderCard();
     if (send) {
       this.prompt(prompt);

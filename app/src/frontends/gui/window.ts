@@ -876,6 +876,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         defaultMode: 'manual',
         defaultCwd: this.#lastCwd ?? this.#options.newChat?.cwd ?? GLib.get_home_dir(),
         exists: (path) => GLib.file_test(path, GLib.FileTest.IS_DIR),
+        mcpServers: (this.#options.mcpServers ?? []).map((server) => server.name),
       }),
       start: (spec, prompt, ask, parent) => this.#proposeStart(spec, prompt, ask, parent ?? this.#mainPin),
       send: (id, text) => this.#sendTo(id, text),

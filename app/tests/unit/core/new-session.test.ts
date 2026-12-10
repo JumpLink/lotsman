@@ -164,6 +164,17 @@ export default async () => {
       });
     });
 
+    await it('switches MCP servers off, only ones that exist, never on', async () => {
+      const here = { ...context, mcpServers: ['files', 'web'] };
+      const off = validateNewSessionSpec({ agent: 'claude', mcp: { web: false, files: true } }, here);
+      expect(off.ok && off.spec.mcpOff).toStrictEqual(['web']);
+      const all = validateNewSessionSpec({ agent: 'claude', mcp: { files: true } }, here);
+      expect(all.ok && all.spec.mcpOff === undefined).toBe(true);
+      expect(validateNewSessionSpec({ agent: 'claude', mcp: { mail: true } }, here).ok).toBe(false);
+      expect(validateNewSessionSpec({ agent: 'claude', mcp: { web: ['search'] } }, here).ok).toBe(false);
+      expect(validateNewSessionSpec({ agent: 'claude', mcp: { web: false } }, context).ok).toBe(false);
+    });
+
     await it('refuses what it does not know rather than falling back', async () => {
       const bad = validateNewSessionSpec(
         { agent: 'cursor', mode: 'yolo', cwd: 'relative', model: 3, allow: ['all'] },

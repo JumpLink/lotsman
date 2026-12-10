@@ -223,6 +223,13 @@ export function sessionTools(
               },
               cwd: { type: 'string', description: 'The absolute path of the working folder.' },
               title: { type: 'string', description: 'A short title for the session.' },
+              mcp: {
+                type: 'object',
+                description:
+                  'MCP servers by name: false starts the session without that server. Only narrows; ' +
+                  'a name the person has not configured is refused. Omitted: all of them.',
+                additionalProperties: { type: 'boolean' },
+              },
             },
             required: ['agent'],
             additionalProperties: false,
