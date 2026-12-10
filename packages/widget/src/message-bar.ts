@@ -21,6 +21,7 @@
  * could only tap it, so an older library falls back to the gjsify bar and keeps the keyboard inset.
  */
 
+import GdkNs from '@girs/gdk-4.0';
 import GLibNs from '@girs/glib-2.0';
 import type GObject from '@girs/gobject-2.0';
 import type Gtk from '@girs/gtk-4.0';
@@ -138,6 +139,7 @@ function prielBar(namespace: PrielNamespace): MessageBar {
   const bar = new namespace.ComposerBar();
   const entry = bar.get_entry();
   const holding = bar as unknown as HoldSurface;
+  const clock = pressClock(bar);
   // Tab inserts a tab into a prompt, as it always did here; Priel's default is that Tab leaves the field.
   entry.accepts_tab = true;
   return {
@@ -146,7 +148,8 @@ function prielBar(namespace: PrielNamespace): MessageBar {
     onSubmit: (handler) => void entry.connect('submit', handler),
     onAction: (handler) => void bar.connect('action-activated', handler),
     onActionPress: (handler) => void holding.connect('action-pressed', handler),
-    onActionRelease: (handler) => void holding.connect('action-released', (_bar, heldMs) => handler(heldMs)),
+    onActionRelease: (handler) =>
+      void holding.connect('action-released', (_bar, heldMs) => handler(clock.heldMs(heldMs))),
     onActionCancel: (handler) => void holding.connect('action-cancelled', handler),
     addStart: (button) => bar.pack_start(button),
     setHint: (text) => {
@@ -178,6 +181,7 @@ function gjsifyBar(): MessageBar {
   const bar = new ComposerBar();
   bar.entry.setLines(ENTRY_MIN_LINES, ENTRY_MAX_LINES);
   const hold = holdGesture(bar.actionButton);
+  const clock = pressClock(bar);
   return {
     widget: bar,
     buffer: bar.entry.textView.get_buffer(),
@@ -185,7 +189,7 @@ function gjsifyBar(): MessageBar {
     onSubmit: (handler) => void (bar.entry as GObject.Object).connect('submit' as never, handler),
     onAction: (handler) => void bar.actionButton.connect('clicked', handler),
     onActionPress: (handler) => void hold.press.push(handler),
-    onActionRelease: (handler) => void hold.release.push(handler),
+    onActionRelease: (handler) => void hold.release.push((heldMs) => handler(clock.heldMs(heldMs))),
     onActionCancel: (handler) => void hold.cancel.push(handler),
     addStart: (button) => bar.addStart(button),
     setHint: (text) => bar.entry.setPlaceholder(text),
@@ -209,6 +213,47 @@ function gjsifyBar(): MessageBar {
     getText: () => bar.entry.getText(),
     setText: (text) => bar.entry.setText(text),
     grabFocus: () => void bar.entry.grabFocus(),
+  };
+}
+
+interface PressClock {
+  /** How long the press that just came up was down: `handledMs` unless the events say it was shorter. */
+  heldMs(handledMs: number): number;
+}
+
+/**
+ * The length of a press by the compositor's event times, not by when the handlers ran.
+ *
+ * Both bars time a hold from handler to handler. That is the same thing until the main loop is
+ * busy between the two: opening the microphone blocks it for a few hundred milliseconds on a phone,
+ * right after the press, so the release of a 60 ms tap is *handled* 400 ms later and read as a
+ * hold — the tap that should only switch the mode records and transcribes instead (measured with an
+ * injected pointer, `tests/probes/mic-widget.ts`, 2026-12-10). The events carry the time the finger
+ * moved, and a passive controller in the capture phase reads it before either bar's gesture runs.
+ * It claims nothing and stops nothing.
+ */
+// fixed upstream in priel: `action-released` should report the events' own times (file by hand).
+function pressClock(bar: Gtk.Widget): PressClock {
+  let downAt: number | null = null;
+  let upAt: number | null = null;
+  const events = new GtkNs.EventControllerLegacy({ propagationPhase: GtkNs.PropagationPhase.CAPTURE });
+  events.connect('event', (_controller, event) => {
+    const type = event.get_event_type();
+    if (type === GdkNs.EventType.BUTTON_PRESS || type === GdkNs.EventType.TOUCH_BEGIN) {
+      downAt = event.get_time();
+      upAt = null;
+    } else if (type === GdkNs.EventType.BUTTON_RELEASE || type === GdkNs.EventType.TOUCH_END) {
+      upAt = event.get_time();
+    }
+    return false;
+  });
+  bar.add_controller(events);
+  return {
+    heldMs: (handledMs) => {
+      // `GDK_CURRENT_TIME` (0) is an event without a time: nothing to learn from it.
+      if (!downAt || !upAt || upAt < downAt) return handledMs;
+      return Math.min(handledMs, upAt - downAt);
+    },
   };
 }
 

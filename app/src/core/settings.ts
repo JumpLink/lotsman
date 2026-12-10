@@ -81,8 +81,6 @@ export interface Settings {
   readonly permissionMode?: PermissionMode;
   /** Whether the agent's answers are read aloud (ADR 0010 stage 1). Absent: off. */
   readonly readAloud?: boolean;
-  /** What the composer's voice button means with an empty entry (ADR 0010). Absent: push to talk. */
-  readonly voiceMode?: 'push-to-talk' | 'hands-free';
   /** Silence in a conversation (agent idle, nothing queued) before it ends; 0 = never. Absent: 30. */
   readonly conversationIdleSeconds?: number;
   /** Trailing silence that ends one spoken turn, in ms; below 1800 is raised to 1800. Absent: 1800. */
@@ -189,6 +187,9 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'lastCwd' &&
       key !== 'permissionMode' &&
       key !== 'readAloud' &&
+      // Written through 2026-12-09 (the voice button's remembered mode). Still accepted, so an
+      // older file stays valid, and read by nothing: the button always starts as the microphone,
+      // because "hands-free" now means a conversation runs, and the app must not listen at start.
       key !== 'voiceMode' &&
       key !== 'conversationIdleSeconds' &&
       key !== 'conversationEndOfTurnMs' &&
@@ -217,9 +218,6 @@ export function parseSettings(raw: string): ParsedSettings {
   const readAloud = value['readAloud'];
   if (readAloud !== undefined && typeof readAloud !== 'boolean')
     return { problem: '"readAloud" must be true or false', kind };
-  const voiceMode = value['voiceMode'];
-  if (voiceMode !== undefined && voiceMode !== 'push-to-talk' && voiceMode !== 'hands-free')
-    return { problem: '"voiceMode" must be "push-to-talk" or "hands-free"', kind };
   const idle = value['conversationIdleSeconds'];
   if (idle !== undefined && (typeof idle !== 'number' || !Number.isFinite(idle) || idle < 0))
     return { problem: '"conversationIdleSeconds" must be a number of seconds, 0 or more', kind };
@@ -258,7 +256,6 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(typeof lastCwd === 'string' ? { lastCwd } : {}),
       ...(permissionMode ? { permissionMode } : {}),
       ...(readAloud !== undefined ? { readAloud } : {}),
-      ...(voiceMode !== undefined ? { voiceMode } : {}),
       ...(idle !== undefined ? { conversationIdleSeconds: idle } : {}),
       ...(endOfTurn !== undefined ? { conversationEndOfTurnMs: endOfTurn } : {}),
       ...(contextLimits ? { contextLimits } : {}),
@@ -596,10 +593,6 @@ export function withAgent(settings: Settings, agent: AgentChoice | null): Settin
 
 export function withPermissionMode(settings: Settings, permissionMode: PermissionMode): Settings {
   return { ...settings, permissionMode };
-}
-
-export function withVoiceMode(settings: Settings, voiceMode: 'push-to-talk' | 'hands-free'): Settings {
-  return { ...settings, voiceMode };
 }
 
 export function withReadAloud(settings: Settings, readAloud: boolean): Settings {

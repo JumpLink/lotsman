@@ -123,11 +123,79 @@ export default async function run(): Promise<void> {
       expect(ptt.state.kind).toBe('recording');
       await Promise.resolve();
       await Promise.resolve();
-      same(cues, ['recording']);
+      // The microphone is live, but the press may still be a tap: no cue, and nothing to see.
+      same(cues, []);
+      same(ptt.state, { kind: 'recording', held: false });
       timers.advance(TAP_MAX_MS - 1);
       expect(log.prepares).toBe(0);
+      same(ptt.state, { kind: 'recording', held: false });
       timers.advance(1);
       same(log.events, ['capture', 'load']);
+      // Past a tap's length: now it is a recording for the person, and the cue means "speak now".
+      same(ptt.state, { kind: 'recording', held: true });
+      same(cues, ['recording']);
+      ptt.cancel();
+    });
+
+    await it('a tap shows no recording at any point: no held state, no cue, no model', async () => {
+      const { log, recorder, transcriber } = slowEngine();
+      const timers = fakeTimers();
+      const cues: string[] = [];
+      const seen: PushToTalkState[] = [];
+      const ptt = pushToTalk({
+        recorder,
+        transcriber,
+        voice: null,
+        timers,
+        onState: (s) => seen.push(s),
+        onCapturing: () => cues.push('tick'),
+        onText: () => {},
+      });
+      await ptt.refresh();
+      seen.length = 0;
+      ptt.press();
+      await Promise.resolve();
+      await Promise.resolve();
+      timers.advance(TAP_MAX_MS - 1);
+      ptt.cancel();
+      timers.advance(KEEP_WARM_MS * 2);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      same(seen, [{ kind: 'recording', held: false }, { kind: 'cancelled' }]);
+      for (const state of seen) {
+        const view = dictationView(state, { kind: 'ready', local: true }, 0.1);
+        expect(view.recording).toBe(false);
+        expect(view.status).toBe('');
+      }
+      same(cues, []);
+      expect(log.prepares).toBe(0);
+    });
+
+    await it('the cue waits for the microphone when it opens after the tap window', async () => {
+      const timers = fakeTimers();
+      let opened!: () => void;
+      const cues: string[] = [];
+      const recorder: Recorder = {
+        start: () => new Promise<void>((resolve) => (opened = resolve)),
+        stop: async () => audio(2),
+        cancel: () => {},
+      };
+      const ptt = pushToTalk({
+        recorder,
+        transcriber: slowEngine().transcriber,
+        voice: null,
+        timers,
+        onCapturing: () => cues.push('tick'),
+        onText: () => {},
+      });
+      await ptt.refresh();
+      ptt.press();
+      timers.advance(TAP_MAX_MS);
+      same(ptt.state, { kind: 'recording', held: true });
+      same(cues, []);
+      opened();
+      await Promise.resolve();
+      await Promise.resolve();
+      same(cues, ['tick']);
       ptt.cancel();
     });
 
@@ -149,11 +217,12 @@ export default async function run(): Promise<void> {
       timers.advance(TAP_MAX_MS);
       const released = ptt.release();
       await new Promise((resolve) => setTimeout(resolve, 5));
-      same(seen, ['recording', 'transcribing']);
+      // Twice: the press, and the press that has become a hold.
+      same(seen, ['recording', 'recording', 'transcribing']);
       same(texts, []);
       loaded();
       await released;
-      same(seen, ['recording', 'transcribing', 'done']);
+      same(seen, ['recording', 'recording', 'transcribing', 'done']);
       same(texts, ['hallo welt']);
       // Two seconds of audio from the first sample: nothing was cut for the load.
       same(log.heard, [32000]);
@@ -285,11 +354,12 @@ export default async function run(): Promise<void> {
 
     await it('a cue that throws does not cost the recording', async () => {
       const { recorder, transcriber } = slowEngine();
+      const timers = fakeTimers();
       const ptt = pushToTalk({
         recorder,
         transcriber,
         voice: null,
-        timers: fakeTimers(),
+        timers,
         onCapturing: () => {
           throw new Error('no motor');
         },
@@ -298,7 +368,8 @@ export default async function run(): Promise<void> {
       await ptt.refresh();
       ptt.press();
       await new Promise((resolve) => setTimeout(resolve, 5));
-      expect(ptt.state.kind).toBe('recording');
+      timers.advance(TAP_MAX_MS);
+      same(ptt.state, { kind: 'recording', held: true });
       ptt.cancel();
     });
   });
@@ -528,16 +599,18 @@ export default async function run(): Promise<void> {
       expect(v.tooltip.includes('640 MB')).toBe(true);
     });
 
-    await it('shows recording', async () => {
-      const v = dictationView({ kind: 'recording' }, { kind: 'ready', local: true });
+    await it('shows recording once the press is a hold, and nothing before', async () => {
+      const v = dictationView({ kind: 'recording', held: true }, { kind: 'ready', local: true });
       expect(v.recording).toBe(true);
+      const early = dictationView({ kind: 'recording', held: false }, { kind: 'ready', local: true }, 0.1);
+      same(early, dictationView({ kind: 'idle' }, { kind: 'ready', local: true }));
     });
 
     await it('carries the running time of the recording when the surface has a clock', async () => {
       expect(recordingClock(0)).toBe('0:00');
       expect(recordingClock(9.9)).toBe('0:09');
       expect(recordingClock(75)).toBe('1:15');
-      const v = dictationView({ kind: 'recording' }, { kind: 'ready', local: true }, 3.2);
+      const v = dictationView({ kind: 'recording', held: true }, { kind: 'ready', local: true }, 3.2);
       expect(v.status.includes('0:03')).toBe(true);
       // Released before the engine is ready: the same calm line as any transcription.
       const waiting = dictationView({ kind: 'transcribing' }, { kind: 'ready', local: true }, 3.2);

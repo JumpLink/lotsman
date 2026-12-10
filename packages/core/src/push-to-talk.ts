@@ -18,6 +18,11 @@
  * the mode loads nothing, and the engine is given back `keepWarmMs` after its last use: a second
  * dictation soon after is instant, an idle app holds no model.
  *
+ * **A press looks like a recording only once it is a hold.** The state is `recording` from the press
+ * (the microphone is opening), but `held` turns true at the same `warmAfterMs`, and the views draw
+ * the recording, its clock and the haptic cue from `held` alone. A tap therefore shows nothing in
+ * between; its fraction of a second of audio is dropped by `cancel` (owner report 2026-12-10).
+ *
  * **A press silences Lotsman first.** The person wants to talk; a recording that runs over Lotsman's
  * own voice would put that voice into the entry. `silenceSpeech` stops it before the microphone opens,
  * and when it was speaking, the first `ECHO_TAIL_MS` of the recording (the room's echo) are cut.
@@ -38,7 +43,11 @@ import type { VoicePolicy } from './voice-policy.ts';
 export type PushToTalkState =
   | { readonly kind: 'idle' }
   | { readonly kind: 'installing' }
-  | { readonly kind: 'recording' }
+  /**
+   * The microphone is open or opening. `held`: the press has outlasted a tap, so it is shown as a
+   * recording; before that the surface looks as it did at rest.
+   */
+  | { readonly kind: 'recording'; readonly held: boolean }
   | { readonly kind: 'transcribing' }
   | { readonly kind: 'done'; readonly text: string; readonly engine: string }
   | { readonly kind: 'error'; readonly message: string }
@@ -72,12 +81,16 @@ export interface PushToTalkOptions {
   /** Audio cut from the start after a silenced voice, in ms. Default `ECHO_TAIL_MS`. */
   readonly echoTailMs?: number;
   /**
-   * The microphone is live: the moment for a haptic tick. Not the press: a capture takes a few
-   * hundred ms to start (0.3 to 0.7 s on the OnePlus 6T) and a tick at the press invites the first
-   * syllable into that gap. A tap that ended before never ticks. What it throws is dropped.
+   * The microphone is live **and the press is a hold**: the moment for a haptic tick. Not the
+   * press: a capture takes a few hundred ms to start (0.3 to 0.7 s on the OnePlus 6T) and a tick at
+   * the press invites the first syllable into that gap. Not before `warmAfterMs` either: a tap
+   * never ticks, however fast the microphone opened. What it throws is dropped.
    */
   readonly onCapturing?: () => void;
-  /** A press shorter than this loads no engine. Default `TAP_MAX_MS`: a tap only switches the mode. */
+  /**
+   * A press shorter than this is not yet a hold: it loads no engine, is not shown as a recording
+   * and gives no cue. Default `TAP_MAX_MS`: a tap only switches the mode.
+   */
   readonly warmAfterMs?: number;
   /** The engine is unloaded this long after its last use. Default `KEEP_WARM_MS`; `0` unloads at once. */
   readonly keepWarmMs?: number;
@@ -103,6 +116,8 @@ export class PushToTalk {
   #unloadTimer: unknown = null;
   /** `prepare` or `transcribe` ran since the last unload, so there is something to give back. */
   #loaded = false;
+  /** The recorder of the current press has started: the microphone is live. */
+  #capturing = false;
 
   constructor(opts: PushToTalkOptions) {
     this.#opts = opts;
@@ -171,15 +186,13 @@ export class PushToTalk {
     const generation = ++this.#generation;
     this.#afterSpeech = this.#silence();
     this.#cancelUnload();
-    this.#set({ kind: 'recording' });
+    this.#capturing = false;
+    this.#set({ kind: 'recording', held: false });
     this.#starting = this.#opts.recorder.start().then(
       () => {
         if (generation !== this.#generation || this.#state.kind !== 'recording') return;
-        try {
-          this.#opts.onCapturing?.();
-        } catch {
-          // A cue that fails must not cost the person their recording.
-        }
+        this.#capturing = true;
+        if (this.#state.held) this.#cue();
       },
       (error: unknown) => {
         if (generation !== this.#generation) return;
@@ -192,7 +205,20 @@ export class PushToTalk {
     this.#warmTimer = this.#timers.set(() => {
       this.#warmTimer = null;
       this.#warm();
+      // Still down after a tap's length: from here on it is a recording for the person too.
+      if (generation !== this.#generation || this.#state.kind !== 'recording') return;
+      this.#set({ kind: 'recording', held: true });
+      if (this.#capturing) this.#cue();
     }, this.#opts.warmAfterMs ?? TAP_MAX_MS);
+  }
+
+  /** "Speak now": only ever given with the microphone live and the press a hold. */
+  #cue(): void {
+    try {
+      this.#opts.onCapturing?.();
+    } catch {
+      // A cue that fails must not cost the person their recording.
+    }
   }
 
   /** The button or key came up: stop capturing and transcribe. */

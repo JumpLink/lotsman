@@ -44,8 +44,13 @@ import type { VoicePolicy } from './voice-policy.ts';
 export const ECHO_TAIL_MS = 300;
 /** Audio kept while the model still loads, in seconds; a load is about 6 s on the OnePlus 6T. */
 export const EARLY_AUDIO_SECONDS = 30;
-/** A press shorter than this is a tap (conversation); a longer one is a hold (dictation). */
-export const TAP_MAX_MS = 350;
+/**
+ * A press shorter than this is a tap (it switches between push to talk and the conversation); a
+ * longer one is a hold (dictation). Also the moment a press starts to *look* like a recording: until
+ * then nothing on screen changes, so a tap shows only what it switched. 250 ms, as messengers do: a
+ * finger's tap on glass lasts 50 to 150 ms, and at 350 ms the recording look came a beat late.
+ */
+export const TAP_MAX_MS = 250;
 /** Silence after which the mode is left and the microphone closed, unless the host says otherwise. */
 export const DEFAULT_SILENCE_SECONDS = 30;
 /** The last stretch before a silence end, in which the view warns (and speech or a tap cancels it). */
@@ -134,6 +139,12 @@ export interface ConversationEngine {
 
 export type HandsFreeState =
   | { readonly kind: 'idle' }
+  /**
+   * The person asked for the conversation and it is on its way: the engine is asked, the model loads
+   * (about 6 s on a phone). Set in the very call that starts it, so the surface answers the tap at
+   * once and a second tap has something to cancel.
+   */
+  | { readonly kind: 'starting' }
   | { readonly kind: 'installing' }
   | {
       readonly kind: 'listening';
@@ -223,7 +234,7 @@ export class HandsFree {
   /** The mode is on: anything but idle, ended or error. */
   get active(): boolean {
     const kind = this.#state.kind;
-    return kind === 'installing' || kind === 'listening' || kind === 'speaking';
+    return kind === 'starting' || kind === 'installing' || kind === 'listening' || kind === 'speaking';
   }
 
   /** Whether the microphone is open right now. The one thing tests ask after every step. */
@@ -273,6 +284,9 @@ export class HandsFree {
   async start(): Promise<void> {
     if (this.active) return;
     const generation = ++this.#generation;
+    // Before anything is awaited: the tap is answered in the tap, and `active` is true from here on,
+    // so a second tap during the load stops this start instead of beginning another beside it.
+    this.#set({ kind: 'starting' });
     if (this.#availability.kind !== 'ready') await this.refresh();
     if (generation !== this.#generation) return;
     if (this.#availability.kind === 'needs-model' && this.#opts.engine.install) {

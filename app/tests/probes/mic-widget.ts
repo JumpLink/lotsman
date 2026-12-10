@@ -3,9 +3,10 @@
  * native one and the gjsify fallback — because all of it is widget behaviour:
  *
  * - no text: the voice button; text: Send; a running turn: Stop — one widget, one place;
- * - a tap starts a recording in the press call itself, throws it away and selects the other mode,
- *   and never starts anything; a hold records and transcribes (push to talk) or starts the
- *   conversation while the button is still down (hands-free);
+ * - a tap starts a recording in the press call itself, throws it away and starts the hands-free
+ *   conversation; the headset button that takes the microphone's place ends it; a hold records and
+ *   transcribes, and nothing but a hold ever looks like a recording;
+ * - the "Hands-free conversation" row of the options sheet and the button are one switch;
  * - the options button and the action button are inside the bar, and at phone width there is no
  *   row under it;
  * - the options button is there exactly when its sheet has a row;
@@ -15,8 +16,15 @@
  *
  * ```sh
  * ./node_modules/.bin/gjsify build app/tests/probes/mic-widget.ts --app gjs --outfile /tmp/mic-widget.gjs.mjs
- * GSK_RENDERER=cairo <werkstatt>/scripts/headless-run -- ./node_modules/.bin/gjsify run /tmp/mic-widget.gjs.mjs
+ * GSK_RENDERER=cairo <werkstatt>/scripts/headless-run --size 360x740 -- ./node_modules/.bin/gjsify run /tmp/mic-widget.gjs.mjs
  * ```
+ *
+ * **With a real pointer** (`LOTSMAN_PROBE_INPUT=<werkstatt>/scripts/lib/headless-input.js`, same
+ * command): the second half clicks and holds the button through the compositor, against the real
+ * `pushToTalk` and `handsFree` of core wired as `chat.ts` wires them, with a fake microphone that
+ * blocks the main loop while it opens, as the real one does. That is the half that can tell whether
+ * a quick tap is read as a tap. `LOTSMAN_PROBE_SHOTS=<dir>` also writes a picture of each state.
+ * Without the variable it is skipped and says so.
  *
  * Exits 1 on any failure. Without libpriel, or with one that has no press-and-hold, the Priel half
  * is skipped and says so.
@@ -25,10 +33,26 @@ import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
-import { agentStatus, conversationView, dictationView, type ComposerInput } from '@lotsman/core';
-import { Composer, type VoiceMode } from '../../../packages/widget/src/composer.ts';
+import {
+  agentStatus,
+  conversationView,
+  dictationView,
+  handsFree,
+  handsFreeView,
+  micView,
+  pushToTalk,
+  TAP_MAX_MS,
+  type ComposerInput,
+  type ConversationEngine,
+  type Recorder,
+  type StreamingRecognizer,
+  type Transcriber,
+} from '@lotsman/core';
+import { Composer } from '../../../packages/widget/src/composer.ts';
 import { ConfigRow } from '../../../packages/widget/src/config-row.ts';
+import { installWidgetCss } from '../../../packages/widget/src/css.ts';
 import { loadPriel, prielHolds, usePriel } from '../../../packages/widget/src/message-bar.ts';
+import { calibratePointer, centreOf, paintWindow, pointerDo, pointerInput } from './lib/pointer.ts';
 
 Adw.init();
 const loop = new GLib.MainLoop(null, false);
@@ -147,19 +171,32 @@ const input = (state: ComposerInput['state']): ComposerInput => ({
   sessionId: 's1',
 });
 
+const shown = (root: Gtk.Widget, text: string): boolean =>
+  find(root, (w): w is Gtk.Label => w instanceof Gtk.Label && w.get_mapped() && w.label === text) !== null;
+
 async function check(native: boolean): Promise<void> {
   where = native ? 'priel' : 'fallback';
-  const count = { press: 0, release: 0, cancel: 0, engage: 0 };
-  const modes: VoiceMode[] = [];
+  const count = { press: 0, release: 0, cancel: 0, toggle: 0 };
   const config = new ConfigRow({ onSelect: () => {} });
-  const composer = new Composer({
+  // The host's side of hands-free, as small as it gets: on or off, shown the way `chat.ts` shows it.
+  let on = false;
+  const converse = (next: boolean) => {
+    on = next;
+    const state = on ? ({ kind: 'listening', partial: '' } as const) : ({ kind: 'idle' } as const);
+    composer.setHandsFree(handsFreeView(state));
+    composer.setConversation(conversationView(state, false));
+  };
+  const composer: Composer = new Composer({
     onSend: () => {},
     onStop: () => {},
     onDictationPress: () => void count.press++,
     onDictationRelease: () => void count.release++,
     onDictationCancel: () => void count.cancel++,
-    onHandsFreeToggle: () => void count.engage++,
-    onVoiceMode: (mode) => void modes.push(mode),
+    onHandsFreeToggle: () => {
+      count.toggle++;
+      converse(!on);
+    },
+    onConversationStop: () => converse(false),
     onReadAloud: () => {},
     input: input('idle'),
     config,
@@ -194,24 +231,28 @@ async function check(native: boolean): Promise<void> {
   if (icon() !== STOP) fail(`a running turn: ${icon()}, not Stop`);
   composer.setInput(input('idle'));
 
-  // A tap: the recording starts in the press call, is thrown away, and the mode switches.
+  // A tap: the recording starts in the press call, is thrown away, and the conversation starts.
   press.down();
   if (count.press !== 1) fail('the press did not start the recording at once');
   press.up(40);
   if (count.cancel !== 1 || count.release !== 0) fail('a tap did not throw the recording away');
-  if (count.engage !== 0) fail('a tap started hands-free; it must only select it');
-  if (modes.at(-1) !== 'hands-free') fail('the host was not told the mode changed');
-  if (icon() === HEADSET) fail('the button was repainted inside its own press dispatch (#144)');
-  await sleep(60);
-  if (icon() !== HEADSET) fail(`after a tap: ${icon()}, not the hands-free icon`);
+  if (count.toggle !== 1 || !on) fail('a tap did not start the hands-free conversation');
+  if (icon() === HEADSET || composer.visiblePage !== 'entry')
+    fail('the bar was repainted inside its own press dispatch (#144)');
+  await sleep(200);
+  if (composer.visiblePage !== 'conversation') fail('the conversation view did not take the entry’s place');
+  const headset = composer.conversationButton;
+  if (!headset || headset.iconName !== HEADSET || !headset.get_mapped())
+    fail('no headset button while the conversation is on');
+  else if (!headset.has_css_class('suggested-action') || headset.has_css_class('destructive-action'))
+    fail('the headset button is not in the accent colour');
 
-  // A tap in hands-free selects push to talk again, and starts nothing.
-  press.down();
-  press.up(40);
-  await sleep(60);
-  if (count.engage !== 0 || count.press !== 1) fail('a tap in hands-free did something other than switch');
-  if (icon() !== MIC || composer.voiceMode !== 'push-to-talk')
-    fail('a tap in hands-free did not select push to talk');
+  // A tap on the headset ends it and the microphone is back.
+  headset?.emit('clicked');
+  await sleep(200);
+  if (on) fail('a tap on the headset button did not end the conversation');
+  if (composer.visiblePage !== 'entry' || icon() !== MIC) fail('the microphone did not come back');
+  if (count.press !== 1) fail('ending the conversation recorded something');
 
   // A host that greys the button out while it is down (a model loading) does not take the tap away,
   // even from a promise continuation, which runs as the press handler returns.
@@ -228,54 +269,85 @@ async function check(native: boolean): Promise<void> {
   await sleep(60);
   if (!press.button.sensitive) fail('the button went insensitive under the finger');
   press.up(40);
-  await sleep(60);
-  if (composer.voiceMode !== 'hands-free') fail('a tap while the host was busy did not switch the mode');
+  await sleep(200);
+  if (!on) fail('a tap while the host was busy did not start the conversation');
   composer.setDictation(ready);
-  press.down();
-  press.up(40);
-  await sleep(60);
-  if (composer.voiceMode !== 'push-to-talk') fail('the tap back to push to talk was lost');
+  composer.conversationButton?.emit('clicked');
+  await sleep(200);
+  if (on || icon() !== MIC) fail('the conversation did not end after the busy tap');
   count.press = 1;
   count.cancel = 1;
+  count.toggle = 0;
 
-  // A hold in push to talk records and transcribes. While the finger is down the line under the
-  // entry carries the recording's running time (the host redraws it, as `chat.ts` does), and after
-  // the release it is the calm "Transcribing…" until the text is there.
-  const shown = (text: string): boolean =>
-    find(
-      composer.widget,
-      (w): w is Gtk.Label => w instanceof Gtk.Label && w.get_mapped() && w.label === text,
-    ) !== null;
+  // A hold records and transcribes. The press itself looks like nothing: the host's views stay at
+  // rest until the press has outlasted a tap. From then on the line under the entry carries the
+  // recording's running time (the host redraws it, as `chat.ts` does), and after the release it is
+  // the calm "Transcribing…" until the text is there.
   const engine = { kind: 'ready', local: true } as const;
-  const recording = (seconds: number) => dictationView({ kind: 'recording' }, engine, seconds);
+  const recording = (seconds: number) => dictationView({ kind: 'recording', held: true }, engine, seconds);
   press.down();
+  composer.setMic(micView({ dictation: { kind: 'recording', held: false } }));
+  composer.setDictation(dictationView({ kind: 'recording', held: false }, engine, 0));
+  await sleep(120);
+  if (composer.action?.destructive !== false || icon() !== MIC)
+    fail('a press that may still be a tap already looks like a recording');
+  if (shown(composer.widget, recording(0).status)) fail('a recording line before the press is a hold');
+  composer.setMic(micView({ dictation: { kind: 'recording', held: true } }));
   composer.setDictation(recording(0));
   await sleep(120);
-  if (!shown(recording(0).status)) fail('no recording line with its time while the button is held');
+  if (composer.action?.destructive !== true) fail('a hold does not look like a recording');
+  if (!shown(composer.widget, recording(0).status))
+    fail('no recording line with its time while the button is held');
   composer.setDictation(recording(1));
   await sleep(330);
-  if (!shown(recording(1).status)) fail('the recording time did not advance while the button is held');
-  press.up(450);
+  if (!shown(composer.widget, recording(1).status))
+    fail('the recording time did not advance while the button is held');
+  press.up(570);
   const transcribing = dictationView({ kind: 'transcribing' }, engine);
+  composer.setMic(micView({ dictation: { kind: 'transcribing' } }));
   composer.setDictation(transcribing);
   await sleep(60);
-  if (!shown(transcribing.status)) fail('no "Transcribing…" line after the release');
+  if (!shown(composer.widget, transcribing.status)) fail('no "Transcribing…" line after the release');
   if (press.button.sensitive) fail('the button takes a second press while the first is transcribed');
+  composer.setMic(micView({ dictation: { kind: 'idle' } }));
   composer.setDictation(ready);
   await sleep(60);
   if (count.press !== 2 || count.release !== 1 || count.cancel !== 1) fail('a hold did not transcribe');
-  if (composer.voiceMode !== 'push-to-talk') fail('a hold switched the mode');
+  if (count.toggle !== 0 || on) fail('a hold started a conversation');
 
-  // A hold in hands-free starts the conversation while the button is still down, once.
-  press.down();
-  press.up(40);
-  await sleep(60);
-  press.down();
-  await sleep(450);
-  if (count.engage !== 1) fail('holding in hands-free did not start the conversation while held');
-  press.up(450);
-  await sleep(60);
-  if (count.engage !== 1) fail('the release of a hold toggled hands-free a second time');
+  // The keyboard cannot hold: activating the voice button is a tap.
+  press.button.activate();
+  // `Gtk.Button` holds its pressed look for a quarter of a second before it emits `clicked`.
+  await sleep(600);
+  if (!on || count.press !== 2) fail('the keyboard on the voice button did not start the conversation');
+  composer.conversationButton?.emit('clicked');
+  await sleep(200);
+
+  // The sheet's row and the button are one switch, both ways.
+  config.options.emit('clicked');
+  await sleep(400);
+  const row = composer.handsFreeRow;
+  if (!row) fail('the options sheet has no "Hands-free conversation" row');
+  else {
+    if (row.active) fail('the row is on with no conversation running');
+    row.active = true;
+    await sleep(200);
+    if (!on) fail('the row did not start the conversation');
+    composer.conversationButton?.emit('clicked');
+    await sleep(200);
+    if (on || row.active) fail('the row stayed on after the button ended the conversation');
+    count.toggle = 0;
+    press.down();
+    press.up(40);
+    await sleep(200);
+    if (!on || !row.active) fail('the row did not follow a conversation the button started');
+    row.active = false;
+    await sleep(200);
+    if (on) fail('the row did not end the conversation');
+    if (count.toggle !== 2) fail(`the row and the button toggled ${count.toggle} times, not twice`);
+  }
+  (window as unknown as { visibleDialog: Adw.Dialog | null }).visibleDialog?.force_close();
+  await sleep(300);
 
   // Inside the bar, and nothing under it at phone width.
   if (!isDescendant(press.bar, config.options)) fail('the options button is not inside the bar');
@@ -297,8 +369,8 @@ async function check(native: boolean): Promise<void> {
   if (config.widget.get_height() > 4)
     fail(`a ${config.widget.get_height()} px row sits under the bar on a phone`);
 
-  // The conversation view replaces the entry, on the next idle and back.
-  composer.setConversation(conversationView({ kind: 'listening', partial: '' }, false));
+  // The conversation view replaces the entry, on the next idle and back; "starting" has one too.
+  composer.setConversation(conversationView({ kind: 'starting' }, false));
   if (composer.visiblePage !== 'entry') fail('the page swapped inside the call, not on the next idle');
   await sleep(200);
   if (composer.visiblePage !== 'conversation') fail('the conversation view did not replace the entry');
@@ -328,9 +400,254 @@ async function check(native: boolean): Promise<void> {
     fail('hands-free alone is not a plain tap');
 }
 
+// ── The same, with a real pointer ───────────────────────────────────────────────────────────────
+
+const SHOTS = GLib.getenv('LOTSMAN_PROBE_SHOTS');
+
+function shot(window: Gtk.Window, name: string): void {
+  if (SHOTS && !paintWindow(window, `${SHOTS}/${name}.png`)) fail(`no picture for ${name}`);
+}
+
+/** How long the fake microphone blocks the main loop while it opens, 40 ms after the press. */
+const MIC_BLOCKS_MS = 400;
+
+async function pointer(native: boolean): Promise<void> {
+  where = `${native ? 'priel' : 'fallback'}, pointer`;
+  const log = { starts: 0, drops: 0, stops: 0, cues: 0, prepares: 0, loads: 0, sourcesOpen: 0 };
+  const texts: string[] = [];
+  let blockMs = 0;
+  // Like the real recorder: it lets one frame paint, then opens the device on the main loop.
+  const recorder: Recorder = {
+    start: () =>
+      new Promise<void>((resolve) => {
+        log.starts++;
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => {
+          if (blockMs > 0) GLib.usleep(blockMs * 1000);
+          resolve();
+          return GLib.SOURCE_REMOVE;
+        });
+      }),
+    stop: async () => (log.stops++, { samples: new Float32Array(32000), sampleRate: 16000 }),
+    cancel: () => void log.drops++,
+  };
+  const transcriber: Transcriber = {
+    availability: async () => ({ kind: 'ready', local: true }),
+    prepare: async () => void log.prepares++,
+    transcribe: async () => ({ text: 'probe words', language: 'en-US', engine: 'fake' }),
+  };
+  // A conversation engine whose model loads when the probe says so.
+  let loaded: (() => void) | null = null;
+  const recognizer: StreamingRecognizer = {
+    accept: () => ({ text: '', endpoint: false }),
+    finish: () => ({ text: '' }),
+    reset() {},
+    close() {},
+  };
+  const engine: ConversationEngine = {
+    sampleRate: 16000,
+    engine: 'fake-stream',
+    availability: async () => ({ kind: 'ready', local: true }),
+    openSource() {
+      let open = true;
+      log.sourcesOpen++;
+      return {
+        start() {},
+        read: () =>
+          new Promise<Float32Array | null>((resolve) => {
+            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
+              resolve(open ? new Float32Array(1600) : null);
+              return GLib.SOURCE_REMOVE;
+            });
+          }),
+        stop() {
+          if (open) log.sourcesOpen--;
+          open = false;
+        },
+      };
+    },
+    openRecognizer: () =>
+      new Promise<StreamingRecognizer>((resolve) => {
+        log.loads++;
+        loaded = () => resolve(recognizer);
+      }),
+  };
+
+  // What the person could see of a recording, sampled every frame or so.
+  let looked = false;
+  const config = new ConfigRow({ onSelect: () => {} });
+  let since = 0;
+  const render = () => {
+    const recorded = since ? (GLib.get_monotonic_time() - since) / 1_000_000 : undefined;
+    const dictation = dictationView(talk.state, talk.availability, recorded);
+    const mic = micView({ dictation: talk.state });
+    if (dictation.recording || mic.mode === 'hold') looked = true;
+    composer.setMic(mic);
+    composer.setDictation(dictation);
+    composer.setHandsFree(handsFreeView(hands.state));
+    composer.setConversation(conversationView(hands.state, false));
+  };
+  const talk = pushToTalk({
+    recorder,
+    transcriber,
+    voice: null,
+    onCapturing: () => void log.cues++,
+    onState: (state) => {
+      const held = state.kind === 'recording' && state.held;
+      if (held !== (since !== 0)) since = held ? GLib.get_monotonic_time() : 0;
+      render();
+    },
+    onAvailability: () => render(),
+    onText: (text) => {
+      texts.push(text);
+      composer.insertAtCursor(text);
+    },
+  });
+  const hands = handsFree({
+    engine,
+    voice: null,
+    silenceSeconds: 600,
+    onSend: () => {},
+    onState: () => render(),
+  });
+  const composer: Composer = new Composer({
+    onSend: () => {},
+    onStop: () => {},
+    onDictationPress: () => talk.press(),
+    onDictationRelease: () => void talk.release(),
+    onDictationCancel: () => talk.cancel(),
+    onHandsFreeToggle: () => {
+      talk.cancel();
+      hands.toggle();
+    },
+    onConversationStop: () => hands.stop('tap'),
+    onReadAloud: () => {},
+    input: input('idle'),
+    config,
+  });
+  // The composer at the bottom of a phone-sized window, as in the app.
+  const page = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
+  page.append(new Gtk.Box({ vexpand: true }));
+  page.append(composer.widget);
+  const window = new Adw.Window({ content: page, defaultWidth: 360, defaultHeight: 640 });
+  window.present();
+  await talk.refresh();
+  await hands.refresh();
+  render();
+  await sleep(600);
+  if (!(await calibratePointer(window))) {
+    fail('no injected click reached the window');
+    window.close();
+    return;
+  }
+  const sampler = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
+    if (composer.action?.destructive === true && composer.action.hold === true) looked = true;
+    return GLib.SOURCE_CONTINUE;
+  });
+
+  const press = pressOn(composer, native);
+  if (!press) {
+    fail('no bar with an action button to press');
+    window.close();
+    return;
+  }
+  const at = centreOf(press.button, window);
+  const icon = () => composer.action?.iconName;
+  shot(window, `${native ? 'priel' : 'fallback'}-1-idle`);
+
+  // A quick tap, with a microphone that blocks while it opens: the conversation starts, and at no
+  // point did anything look like a recording, tick, or load the dictation model.
+  for (const blocks of [0, MIC_BLOCKS_MS]) {
+    blockMs = blocks;
+    looked = false;
+    const before = { ...log };
+    await pointerDo('click', ...at);
+    const what = blocks ? `a tap (microphone blocks ${blocks} ms)` : 'a tap';
+    if (log.starts !== before.starts + 1) fail(`${what} did not start capturing in the press`);
+    if (log.drops <= before.drops || log.stops !== before.stops) fail(`${what} kept its recording`);
+    if (looked) fail(`${what} looked like a recording`);
+    if (log.cues !== before.cues) fail(`${what} gave the "speak now" cue`);
+    if (log.prepares !== before.prepares) fail(`${what} loaded the dictation model`);
+    if (hands.state.kind !== 'starting') fail(`${what} left hands-free ${hands.state.kind}, not starting`);
+    if (composer.visiblePage !== 'conversation') fail(`${what} did not show the conversation view`);
+    if (!shown(composer.widget, conversationView({ kind: 'starting' }, false)?.status ?? '?'))
+      fail(`${what}: no calm "starting" line while the model loads`);
+    const headset = composer.conversationButton;
+    if (!headset?.get_mapped()) {
+      fail(`${what}: no headset button`);
+      break;
+    }
+    // Where the microphone was, so the second tap needs no aiming.
+    const there = centreOf(headset, window);
+    if (Math.abs(there[0] - at[0]) > 24 || Math.abs(there[1] - at[1]) > 24)
+      fail(`the headset button is at ${there.join(',')}, the microphone was at ${at.join(',')}`);
+    if (blocks === 0) {
+      shot(window, `${native ? 'priel' : 'fallback'}-2-tap-starting`);
+      // The model arrives: listening, the same button.
+      (loaded as (() => void) | null)?.();
+      await sleep(500);
+      if (hands.state.kind !== 'listening') fail(`after the load: ${hands.state.kind}, not listening`);
+      if (!hands.microphoneOpen) fail('the microphone is not open while listening');
+      shot(window, `${native ? 'priel' : 'fallback'}-3-active`);
+      // A hold on the headset is a tap: it ends the conversation on release.
+      await pointerDo('hold', ...there, 900);
+    } else {
+      // A tap during the load cancels it cleanly: no second load, nothing left open.
+      const loads = log.loads;
+      await pointerDo('click', ...there);
+      if (log.loads !== loads) fail('the second tap started a second load instead of cancelling');
+      (loaded as (() => void) | null)?.();
+      await sleep(300);
+    }
+    if (hands.active) fail(`${what}: the next tap did not end the conversation (${hands.state.kind})`);
+    if (log.sourcesOpen !== 0 || hands.microphoneOpen) fail(`${what}: a microphone stayed open`);
+    await sleep(300);
+    if (composer.visiblePage !== 'entry' || icon() !== MIC) fail(`${what}: the microphone did not come back`);
+    if (looked) fail(`${what}: ending the conversation looked like a recording`);
+  }
+
+  // A hold: nothing for a tap's length, then the recording look, the clock, the cue — and the text.
+  blockMs = MIC_BLOCKS_MS;
+  looked = false;
+  const before = { ...log };
+  let lookedEarly: boolean | null = null;
+  const holding = pointerDo('hold', ...at, 2500);
+  for (let i = 0; i < 400 && log.starts === before.starts; i++) await sleep(10);
+  // Inside the tap window (the microphone has not even blocked yet): still at rest.
+  await sleep(20);
+  lookedEarly = looked;
+  await sleep(TAP_MAX_MS + MIC_BLOCKS_MS + 400);
+  if (lookedEarly) fail('the recording look came with the press, not after a tap’s length');
+  if (talk.state.kind !== 'recording' || !talk.state.held)
+    fail(`held: ${talk.state.kind}, not a held recording`);
+  if (!looked || composer.action?.destructive !== true) fail('a hold does not look like a recording');
+  if (log.cues !== before.cues + 1) fail(`a hold gave ${log.cues - before.cues} cues, not one`);
+  if (log.prepares !== before.prepares + 1) fail('a hold did not load the dictation model');
+  if (
+    !shown(composer.widget, dictationView(talk.state, talk.availability, 1).status) &&
+    !shown(composer.widget, dictationView(talk.state, talk.availability, 0).status)
+  )
+    fail('no recording line with its clock while held');
+  shot(window, `${native ? 'priel' : 'fallback'}-4-hold-recording`);
+  await holding;
+  await sleep(300);
+  if (log.stops !== before.stops + 1 || texts.length !== 1) fail('the hold was not transcribed');
+  if (hands.active) fail('a hold started a conversation');
+  if (composer.text() !== 'probe words' || icon() !== SEND) fail('the dictated text is not in the entry');
+  shot(window, `${native ? 'priel' : 'fallback'}-5-after-hold`);
+
+  GLib.source_remove(sampler);
+  hands.stop();
+  window.close();
+  await sleep(200);
+}
+
 async function main(): Promise<void> {
+  // The app's own stylesheet, so a picture shows what the app shows.
+  installWidgetCss();
   usePriel(null);
   await check(false);
+  if (pointerInput) await pointer(false);
+  else console.log('skip: the real pointer (LOTSMAN_PROBE_INPUT is not set)');
   const loaded = await loadPriel();
   if (!loaded.namespace) console.log(`skip: Priel bar (${loaded.note})`);
   else if (!prielHolds(loaded.namespace))
@@ -339,6 +656,7 @@ async function main(): Promise<void> {
     usePriel(loaded.namespace);
     try {
       await check(true);
+      if (pointerInput) await pointer(true);
     } finally {
       usePriel(null);
     }
@@ -354,7 +672,7 @@ main()
     console.log(
       failed
         ? 'FAILED'
-        : 'OK: one action button — voice, Send, Stop; a tap selects, a hold acts; nothing under the bar',
+        : 'OK: one action button — voice, Send, Stop; a tap converses, a hold dictates; nothing under the bar',
     );
     loop.quit();
   });

@@ -292,6 +292,42 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
    until then). Sliding away to cancel is not cheap either: Priel reports the release wherever the
    pointer is; a tap, Esc and `action-cancelled` remain the ways out. The text goes into the entry
    for review and is never sent, as before.
+7. **A tap converses, a hold dictates** (2026-12-10, owner report from a day of use; replaces the
+   two selectable modes of point 5). Two things were wrong. Hands-free needed a hold too, which
+   read as push to talk a second time. And push to talk reacted so fast that the tap meant to
+   switch the mode flashed the recording look, its clock and the tick.
+   Decided: the button at rest is always the microphone. **A hold** is push to talk, as before.
+   **A tap starts the conversation**: the card replaces the entry and its button is the headset in
+   the accent colour; a tap on that ends it and the microphone is back. There is no mode left to
+   select, so nothing is persisted: `voiceMode` is neither read nor written (an old
+   `settings.json` that has it is still accepted), and **a restart always comes up with the
+   microphone and never listens by itself**. A hold on the headset is a tap that ends on release:
+   a second meaning there would have to be learned and nothing is missing without it. Typing
+   during a conversation cannot happen, because the card stands where the entry was; a draft
+   stays in the entry underneath and is back when the conversation ends. The "Hands-free
+   conversation" switch in the options sheet starts and ends the same conversation and follows
+   the button, both ways. The keyboard cannot hold: activating the button is a tap.
+   **Loading is a state of its own** (`HandsFree` `starting`, set in the `start()` call itself):
+   the streaming model takes about 6 s on the phone, and the card says "Starting… you can already
+   speak." at once, which is true since point 6 (the source runs during the load and what it
+   delivered is decoded first). A tap during the load cancels it and nothing listens afterwards.
+   **A tap shows no recording.** Capture still starts in the press (point 6), but
+   `PushToTalk`'s state is `recording` with `held: false` until the press has outlasted
+   `TAP_MAX_MS`, and the views render that as the button at rest: no recording look, no clock, no
+   status line. `TAP_MAX_MS` went from 350 to 250 ms, since the wait is now visible as "nothing
+   happens yet". The "speak now" tick is given only when the microphone is live **and** the press
+   is a hold, whichever comes last, so it still means what it says. A tap drops its capture
+   without a word and loads no dictation model. The decisions are one pure state machine,
+   `VoiceButton` in `@lotsman/core` (`voice-button.test.ts`), and both bars feed it.
+   **What a real pointer showed** (`app/tests/probes/mic-widget.ts` and `dictation-button.ts` with
+   `LOTSMAN_PROBE_INPUT`, a click and a hold injected through the private compositor, both bars):
+   both bars time a press from handler to handler, and opening the microphone holds the main loop
+   for 0.3 to 0.5 s right after the press (point 6). The release of a 60 ms tap was therefore
+   *handled* 400 ms late, measured as a hold, and the tap recorded and transcribed instead of
+   starting the conversation. `message-bar.ts` now reads the press and release times off the
+   events themselves, with a passive capture-phase controller on either bar, and takes the shorter
+   of the two measurements. Priel's `action-released` should report event time itself; until it
+   does this is the consumer-side stand-in.
 
 ## Which model hears what (measured 2026-12-10)
 
