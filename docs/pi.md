@@ -64,7 +64,8 @@ pi install <path to the lotsman checkout>/pi-extension
 For a Pi chat lotsman also puts the chat's server list, in Pi's `mcp.json` shape, into
 `LOTSMAN_MCP_SERVERS` of the `pi-acp` process. Pi inherits it, and the extension registers each server
 for the session and removes the variable, so the commands Pi runs do not inherit the session token.
-In a terminal the variable is unset and the extension does nothing. SSE servers are left out: Pi has no
+The `lotsman` server is registered with `exposure: "direct"`, so its tools are declared one by one
+and need no `codemode`. In a terminal the variable is unset and the extension does nothing. SSE servers are left out: Pi has no
 SSE transport. The list is fixed when the process starts; a server switched off later still reaches
 Pi until the chat's agent restarts. Why this way: [ADR 0026](adr/0026-mcp-servers-for-pi.md).
 
