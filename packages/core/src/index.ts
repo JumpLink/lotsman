@@ -39,6 +39,8 @@ export {
 // The shape, and the layout a host gets. The app's own XDG/`LOTSMAN_*` resolver stays in the app,
 // and `envKnob` is how both sides read a knob under its new name and its old one.
 export { envKnob } from './env.ts';
+// A window lists its own devtools bus name so the agents it starts cannot drive it (#151).
+export { DEVTOOLS_DENY_ENV, devtoolsDenyValue, ownDevtoolsBusName } from './devtools-deny.ts';
 export { lotsmanPathsUnder, type LotsmanPaths } from './paths.ts';
 
 // ── Which agent, and where its private HOME goes ─────────────────────────────────────────────────
@@ -94,6 +96,16 @@ export {
   CLAUDE_SIGN_IN_PROGRAM,
 } from './agents/claude.ts';
 export {
+  MCP_SERVERS_ENV,
+  PI_COMMAND,
+  PI_INSTALL_COMMAND,
+  piMcpServers,
+  piSignInHint,
+  withMcpEnv,
+  type PiMcpServer,
+} from './agents/pi.ts';
+export { installCommandFor, signInHintFor } from './agents/host-agents.ts';
+export {
   gatherAgentFacts,
   gatherAgentFactsAsync,
   gatherCwdFacts,
@@ -123,6 +135,9 @@ export {
   parseNewSessionMemory,
   rememberedFor,
   rememberNewSession,
+  offeredValues,
+  resolveOffered,
+  resolveWanted,
   specChoices,
   unofferedWanted,
   validateNewSessionSpec,
@@ -132,6 +147,7 @@ export {
   type NewSessionAgent,
   type NewSessionMemory,
   type NewSessionSpec,
+  type OfferedValue,
   type SpecContext,
   type SpecValidation,
   type UnofferedWish,
@@ -790,7 +806,15 @@ export {
 export { McpToolError, connectMcp, type McpToolInfo, type McpTools } from './messenger/mcp-client.ts';
 export { McpLink } from './messenger/link.ts';
 export { connectMcpServer } from './mcp/connect-server.ts';
-export { describeSessionServers, type McpServerTools } from './mcp/session-info.ts';
+export {
+  DEFAULT_DESCRIBE_CONCURRENCY,
+  DEFAULT_DESCRIBE_TIMEOUT_MS,
+  describeSessionServers,
+  scrubSecrets,
+  type DescribeOptions,
+  type McpServerFailure,
+  type McpServerTools,
+} from './mcp/session-info.ts';
 export {
   DEFAULT_CAPABILITIES_TOOL,
   FALLBACK_WAIT_S,
@@ -928,13 +952,15 @@ export {
   type Transcriber,
 } from './transcribe.ts';
 export {
+  KEEP_WARM_MS,
   PushToTalk,
   modelNeedParts,
   pushToTalk,
   type PushToTalkOptions,
   type PushToTalkState,
+  type PushToTalkTimers,
 } from './push-to-talk.ts';
-export { dictationView, type DictationView } from './dictation-view.ts';
+export { dictationView, recordingClock, type DictationView } from './dictation-view.ts';
 export { HoldGesture, holdGesture, type HoldTarget } from './hold-gesture.ts';
 export {
   DEFAULT_END_OF_TURN_MS,

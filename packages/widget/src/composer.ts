@@ -6,10 +6,28 @@
  * three things `createNavShell` cannot host, which is the measured reason the shell is hand-built
  * (`window.ts`'s header).
  *
- * **The field, the Send/Stop button and the rounded bar are gjsify's own**: `ComposerBar`,
- * `ChatEntry` and `ChatActionButton` from `@gjsify/adwaita-extended`, shared with Curlew. This file
- * only decides what they show. Read-aloud and push to talk are slot buttons in the bar's end slot;
- * the agent's settings row sits under the bar.
+ * **The field, the action button and the rounded bar are one widget** (`message-bar.ts`): Priel's
+ * `ComposerBar`, or gjsify's where libpriel is missing. This file only decides what they show.
+ *
+ * **One button at the end of the bar, and what it is follows the entry** (owner spec 2026-12-09,
+ * Telegram's as the model). Text in the entry: Send, and nothing else. No text: the voice button,
+ * in the same place, same widget, its icon crossfading. While a turn runs it is Stop, as before.
+ *
+ * **The voice button: a tap chooses, a hold does.** A short tap switches between the two voice modes
+ * — push to talk and the hands-free conversation — and starts nothing; the icon and, for a moment,
+ * the entry's hint say which one is selected. Holding does what the selected mode does: push to talk
+ * records while held and transcribes on release, hands-free starts the conversation once the hold is
+ * past a tap's length. The chosen mode is the host's to remember (`voiceMode`/`onVoiceMode`).
+ *
+ * **Nothing waits before recording starts.** The bar reports the press the moment it happens and
+ * `onDictationPress` runs in that same call; whether it was a tap is read off the measured time at
+ * release (`isTap`), and a tap throws the short recording away (`onDictationCancel`). The one timer
+ * here belongs to hands-free, which has nothing to start early; its recogniser pre-warm is core's
+ * and is not touched (ADR 0010).
+ *
+ * **Everything rarely used is behind one quiet button before the entry** (`ConfigRow.options`): read
+ * aloud and the agent's commands are rows of its sheet, above the model and the permissions. No
+ * icon sits in a row of its own, and the entry gets the width.
  *
  * **The button is one widget whose action is swapped, never two widgets shown and hidden.**
  * `composerView` returns one action and `ChatActionButton.setAction` keeps icon, tooltip and
@@ -27,7 +45,14 @@ import Adw from '@girs/adw-1';
 import Gdk from '@girs/gdk-4.0';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
-import type { AgentTasksView, ConversationView, MicView, QueuedMessage, SlashCommand } from '@lotsman/core';
+import type {
+  AgentTasksView,
+  ConversationView,
+  HandsFreeView,
+  MicView,
+  QueuedMessage,
+  SlashCommand,
+} from '@lotsman/core';
 
 import {
   _,
@@ -35,6 +60,8 @@ import {
   completionFor,
   composerView,
   dictationInsertion,
+  isTap,
+  TAP_MAX_MS,
   placeCommand,
   voiceUnavailableTooltip,
   workingElapsed,
@@ -42,10 +69,14 @@ import {
   type DictationView,
 } from '@lotsman/core';
 import { CommandStrip, openCommandMenu } from './command-menu.ts';
+
+/** The two things the voice button can mean. */
+export type VoiceMode = 'push-to-talk' | 'hands-free';
 import { CSS } from './css.ts';
-import type { ConfigRow } from './config-row.ts';
+import { navRow, switchRow, type ConfigRow } from './config-row.ts';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
-import { createMessageBar, type MessageBar } from './message-bar.ts';
+import { createMessageBar, type BarAction, type MessageBar } from './message-bar.ts';
+import type { ScrollAreaFactory } from './scroll-area.ts';
 import { TaskStrip } from './task-strip.ts';
 
 /**
@@ -56,17 +87,24 @@ import { TaskStrip } from './task-strip.ts';
 const SEND_ICON = 'go-up-symbolic';
 /** The Stop icon. A filled square, which is what stopping a running turn looks like. */
 const STOP_ICON = 'process-stop-symbolic';
-/** **`speaker-symbolic` does not exist**; `audio-speakers-symbolic` does, and is not a volume control. */
-const READ_ALOUD_ICON = 'audio-speakers-symbolic';
 const DICTATION_ICON = 'audio-input-microphone-symbolic';
+/** A headset: talking and listening, both ways. Verified with `Gtk.IconTheme.has_icon`. */
+const HANDS_FREE_ICON = 'audio-headset-symbolic';
+/** How long the entry's hint names the mode a tap just selected. */
+const MODE_HINT_MS = 2500;
 /** Labels are functions, not constants: a lookup at module load would run before a translator registers. */
-const dictationLabel = () => _('Speak');
 const sendLabel = () => _('Send');
 const stopLabel = () => _('Stop');
-const readAloudLabel = () => _('Conversation');
-const readAloudTooltip = () => _("Read the agent's answers aloud.");
-const placeholder = () => _('Ask the agent…');
+const readAloudLabel = () => _('Read answers aloud');
 const commandsLabel = () => _('Agent commands');
+const placeholder = () => _('Ask the agent…');
+const pushToTalkLabel = () => _('Push to talk: hold to speak.');
+const pushToTalkSwitchLabel = () => _('Push to talk: hold to speak. Tap to switch to hands-free.');
+const handsFreeLabel = () => _('Hands-free conversation');
+const handsFreeSwitchLabel = () =>
+  _('Hands-free: hold to start a conversation. Tap to switch to push to talk.');
+const pushToTalkHint = () => _('Hold the button to speak');
+const handsFreeHint = () => _('Hold the button for a conversation');
 
 export interface ComposerOptions {
   /**
@@ -89,26 +127,39 @@ export interface ComposerOptions {
   /** A tap on the conversation view: the person is still there. */
   readonly onConversationTap?: () => void;
   /**
-   * Called when the read-aloud toggle is flipped by a person.
+   * Called when a person flips "Read answers aloud" in the options sheet.
    *
-   * **Absent means the toggle is not built at all**, and that is the whole gate: `readAloudOffered`
+   * **Absent means the row is not built at all**, and that is the whole gate: `readAloudOffered`
    * says whether the host gave a speech engine and whether the `voice` policy allows one, and a
-   * control for a feature that cannot run is worse than no control. Not built rather than built and
-   * disabled, because a disabled toggle is a promise with no way to keep it.
+   * control for a feature that cannot run is worse than no control.
    */
   readonly onReadAloud?: (on: boolean) => void;
   /**
-   * Reading aloud is wanted but this machine has no voice: the toggle is built **insensitive** and its
-   * tooltip says why. A person who looks for the feature finds the reason instead of nothing.
+   * Reading aloud is wanted but this machine has no voice: the row is built **insensitive** and its
+   * subtitle says why. A person who looks for the feature finds the reason instead of nothing.
    */
   readonly readAloudUnavailable?: string;
   /**
-   * Push to talk: the microphone button went down / came up. **Absent means no button**, the same
-   * gate as `onReadAloud`. What a press means (record, or install the model) is the host's, from
-   * `DictationView.installs`; the composer only reports the pointer.
+   * Push to talk: the voice button went down / came up after a hold. **Absent means no push to
+   * talk**, the same gate as `onReadAloud`. What a press means (record, or install the model) is the
+   * host's, from `DictationView.installs`; the composer only reports the pointer.
    */
   readonly onDictationPress?: () => void;
   readonly onDictationRelease?: () => void;
+  /**
+   * The press turned out to be a tap, or was taken away: throw away the recording `onDictationPress`
+   * started, silently (`PushToTalk.cancel()`). Absent, such a press ends like a hold.
+   */
+  readonly onDictationCancel?: () => void;
+  /**
+   * Hands-free: the voice button was held with hands-free selected (or tapped, when it is the only
+   * mode there is). **Absent means no hands-free.**
+   */
+  readonly onHandsFreeToggle?: () => void;
+  /** Which mode the voice button starts in, when both are offered. Absent: push to talk. */
+  readonly voiceMode?: VoiceMode;
+  /** A tap selected the other mode. The host remembers it; the composer keeps nothing across runs. */
+  readonly onVoiceMode?: (mode: VoiceMode) => void;
   /**
    * The render inputs, read once. See `core/composer-state.ts`: every one of them is somebody else's
    * answer (the turn machine, the agent's life, which session is open), which is what makes the composer
@@ -116,14 +167,13 @@ export interface ComposerOptions {
    */
   readonly input: ComposerInput;
   /**
-   * `ConfigRow.widget`, packed along the inside of the card next to Send.
-   *
-   * **A widget to place, not a row to drive.** The composer never calls a method on it, never reads it
-   * and never shows or hides it — `ConfigRow` does all of that on the agent's answer, on its own clock
-   * (`window.ts`'s field comment). Passing the widget rather than the object is what keeps that true:
-   * there is nothing here to call.
+   * The agent's settings. The composer places its two widgets — `options` in the bar, `widget` under
+   * it — and adds its own rows to the sheet; what the agent's rows say stays `ConfigRow`'s, on the
+   * agent's answer, on its own clock (`window.ts`'s field comment).
    */
   readonly config: ConfigRow;
+  /** The host's touch scroller for the task strip's open list (`scroll-area.ts`). */
+  readonly scrollArea?: ScrollAreaFactory;
 }
 
 export class Composer {
@@ -131,13 +181,41 @@ export class Composer {
   readonly widget: Gtk.Widget;
 
   readonly #bar: MessageBar;
-  /** The read-aloud toggle, or `null` when the host offered no speech engine. */
-  readonly #readAloud: Gtk.ToggleButton | null;
-  /** The microphone button, or `null` when the host offered no recogniser. */
-  readonly #dictation: Gtk.Button | null;
+  /** `options.config`, kept to tell it a sheet row's visibility changed (`setCommands`). */
+  readonly #config: ConfigRow;
+  readonly #onDictationPress: (() => void) | undefined;
+  readonly #onDictationRelease: (() => void) | undefined;
+  readonly #onDictationCancel: (() => void) | undefined;
+  readonly #onHandsFreeToggle: (() => void) | undefined;
+  readonly #onVoiceMode: ((mode: VoiceMode) => void) | undefined;
   #dictationView: DictationView | null = null;
-  #dictationSync = 0;
   #mic: MicView | null = null;
+  #handsFreeView: HandsFreeView | null = null;
+  /** Which mode the voice button means while both are offered. */
+  #voiceMode: VoiceMode;
+  /**
+   * The mode a press began in; `null` with no press under way. Read at release, so a mode switch or a
+   * render in between cannot change what the press meant.
+   */
+  #pressed: VoiceMode | null = null;
+  /** The hands-free hold timer; `0` when none runs. */
+  #engageTimer = 0;
+  /** The hold already started hands-free, so its release has nothing left to do. */
+  #engaged = false;
+  /**
+   * Inside the bar's press/release/cancel dispatch. A render then is put off to the next idle: it
+   * swaps the icon and the sensitivity of the very button whose gesture is dispatching, and GTK frees
+   * the gesture's sequence when its widget goes insensitive (#144, segfault on the 6T 2026-12-05).
+   */
+  #inGesture = false;
+  #gestureIdle = 0;
+  #renderSync = 0;
+  #action: BarAction | null = null;
+  #modeHintTimer = 0;
+  /** Read aloud as the sheet's row shows it. */
+  readonly #readAloudOffered: boolean;
+  #readAloudOn = false;
+  #readAloudReason: string | null = null;
   /** The entry row and the conversation's level view; one visible at a time (crossfade). */
   readonly #stack = new Gtk.Stack({
     transitionType: Gtk.StackTransitionType.CROSSFADE,
@@ -172,7 +250,7 @@ export class Composer {
    * The agent's background jobs and subagents, right under the working bar (`task-strip.ts`). Its own
    * input, not part of `ComposerInput`: it outlives the turn, which is the case it is there for.
    */
-  readonly #tasks = new TaskStrip();
+  readonly #tasks: TaskStrip;
   readonly #onConversationTap: (() => void) | undefined;
   #countdownTick = 0;
   readonly #levelLabel = new Gtk.Label({ xalign: 0, hexpand: true, ellipsize: 3, singleLineMode: true });
@@ -191,8 +269,6 @@ export class Composer {
   /** The short hint under the bar ("press Esc again"); hidden when empty. */
   readonly #hint = new Gtk.Label({ xalign: 0, visible: false, cssClasses: ['dim-label', 'caption'] });
   readonly #onReadAloud: ((on: boolean) => void) | undefined;
-  /** True while `setReadAloud` moves the toggle, so the host is not told about its own change. */
-  #syncingReadAloud = false;
   #input: ComposerInput;
   /** What the agent announced for this chat (`AgentSession.commands`); `[]` hides both surfaces. */
   #commands: readonly SlashCommand[] = [];
@@ -200,8 +276,6 @@ export class Composer {
   readonly #commandStrip = new CommandStrip((command) => this.#pick(command, 'strip'));
   /** Esc hid the strip; it stays hidden until the text changes. */
   #stripDismissed = false;
-  /** The `/` button in the row under the entry, for whoever does not know to type the slash. */
-  readonly #commandButton: Gtk.Button;
 
   constructor(options: ComposerOptions) {
     this.#input = options.input;
@@ -212,61 +286,89 @@ export class Composer {
     this.#onConversationTap = options.onConversationTap;
     this.#onQueueClear = options.onQueueClear;
     this.#onReadAloud = options.onReadAloud;
+    this.#tasks = new TaskStrip(options.scrollArea);
+    this.#config = options.config;
 
-    this.#bar = createMessageBar(options.config);
+    this.#onDictationPress = options.onDictationRelease ? options.onDictationPress : undefined;
+    this.#onDictationRelease = options.onDictationPress ? options.onDictationRelease : undefined;
+    this.#onDictationCancel = options.onDictationCancel;
+    this.#onHandsFreeToggle = options.onHandsFreeToggle;
+    this.#onVoiceMode = options.onVoiceMode;
+    this.#voiceMode = options.voiceMode ?? 'push-to-talk';
+    this.#readAloudOffered = this.#onReadAloud !== undefined || options.readAloudUnavailable !== undefined;
+    this.#readAloudReason = options.readAloudUnavailable ?? null;
+
+    this.#bar = createMessageBar();
     this.#bar.setHint(placeholder());
     // Enter sends, Shift/Ctrl+Enter breaks the line (the entry decides). It goes through the SAME
     // `#activate()` as the button, so there is one send path rather than two that can disagree.
     this.#bar.onSubmit(() => this.#submit());
-    this.#bar.onAction(() => this.#activate());
+    this.#bar.onAction(() => this.#actionActivated());
+    this.#bar.onActionPress(() => this.#gesture(() => this.#voicePressed()));
+    this.#bar.onActionRelease((heldMs) => this.#gesture(() => this.#voiceReleased(heldMs)));
+    this.#bar.onActionCancel(() => this.#gesture(() => this.#voiceCancelled()));
 
-    // Read-aloud and push to talk are slot buttons, and only when there is something to use.
-    this.#readAloud = this.#onReadAloud || options.readAloudUnavailable ? this.#buildReadAloud() : null;
-    if (this.#readAloud && options.readAloudUnavailable)
-      this.setReadAloudUnavailable(options.readAloudUnavailable);
-    if (this.#readAloud) this.#bar.addStart(this.#readAloud);
-    this.#dictation =
-      options.onDictationPress && options.onDictationRelease
-        ? this.#buildDictation(options.onDictationPress, options.onDictationRelease)
-        : null;
-    if (this.#dictation) this.#bar.addStart(this.#dictation);
-    // **A slash as the label, not an icon**: it names the thing a person could type instead, and no
-    // symbolic icon in the theme says "commands". Hidden until the agent has announced any.
-    this.#commandButton = new Gtk.Button({
-      label: '/',
-      valign: Gtk.Align.CENTER,
-      visible: false,
-      tooltipText: commandsLabel(),
-      cssClasses: ['flat', CSS.iconButton],
+    // The one button before the entry, and what the composer adds to its sheet.
+    this.#bar.addStart(this.#config.options);
+    this.#config.addSheetRow({
+      visible: () => this.#readAloudOffered,
+      build: () => {
+        const reason = this.#readAloudReason;
+        return switchRow(
+          readAloudLabel(),
+          reason === null ? null : voiceUnavailableTooltip(reason),
+          this.#readAloudOn,
+          reason === null,
+          (on) => {
+            this.#readAloudOn = on;
+            this.#onReadAloud?.(on);
+          },
+        );
+      },
     });
-    this.#commandButton.update_property([Gtk.AccessibleProperty.LABEL], [commandsLabel()]);
-    this.#commandButton.connect('clicked', () =>
-      openCommandMenu(this.#commandButton, this.#commands, (command) => this.#pick(command, 'menu')),
-    );
-    this.#bar.addStart(this.#commandButton);
+    // The mode a tap on the voice button selects, as a switch: the keyboard cannot tap-versus-hold,
+    // and without this row it could step to hands-free but never back to push to talk.
+    this.#config.addSheetRow({
+      visible: () => this.#switches(),
+      build: () =>
+        switchRow(handsFreeLabel(), null, this.#voiceMode === 'hands-free', true, (on) =>
+          this.#selectMode(on ? 'hands-free' : 'push-to-talk'),
+        ),
+    });
+    // Typing `/` does the same; the row is for whoever does not know to. Hidden until the agent has
+    // announced any command.
+    this.#config.addSheetRow({
+      visible: () => this.#commands.length > 0,
+      build: (close) =>
+        navRow(commandsLabel(), null, () => {
+          close();
+          this.openCommands();
+        }),
+    });
     this.#bar.buffer.connect('changed', () => {
       this.#stripDismissed = false;
       this.#showSuggestions();
+      this.#render();
     });
     this.#bar.widget.add_controller(this.#completionKeys());
 
     // The bar lifts off the window's edges by margins, bottom larger than top: below it there is only
     // the window edge, above it the transcript's own margin. The bottom bar is `flat` (`chat.blp`).
     this.#bar.widget.set_margin_top(6);
-    this.#bar.widget.set_margin_bottom(2);
-    this.#bar.widget.set_margin_start(12);
-    this.#bar.widget.set_margin_end(12);
+    this.#bar.widget.set_margin_bottom(8);
+    this.#bar.widget.set_margin_start(10);
+    this.#bar.widget.set_margin_end(10);
+    this.#bar.widget.add_css_class(CSS.composerBar);
 
-    // **The slim row under the bar.** Icon buttons on the left, the agent's menu buttons on the right
-    // (`config-row.ts`); the row hides itself when it has neither.
+    // **Under the bar: nothing on a phone, the model and the mode on a wide window** (`config-row.ts`).
     const settings = new Gtk.Box({
       orientation: Gtk.Orientation.HORIZONTAL,
       hexpand: true,
       marginStart: 12,
       marginEnd: 12,
-      marginBottom: 8,
+      marginBottom: 4,
     });
-    settings.append(options.config.widget);
+    settings.append(this.#config.widget);
 
     const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
     this.#queueBox.set_margin_start(16);
@@ -354,8 +456,14 @@ export class Composer {
   /** The agent's commands for this chat changed (`AgentSessionEvents.onCommands`). */
   setCommands(commands: readonly SlashCommand[]): void {
     this.#commands = commands;
-    this.#commandButton.visible = commands.length > 0;
+    this.#config.refresh();
     this.#showSuggestions();
+  }
+
+  /** The whole command list, as the sheet's row opens it. A no-op while the agent has announced none. */
+  openCommands(): void {
+    if (this.#commands.length === 0) return;
+    openCommandMenu(this.#config.options, this.#commands, (command) => this.#pick(command, 'menu'));
   }
 
   /**
@@ -436,64 +544,46 @@ export class Composer {
     this.#render();
   }
 
-  /** Whether reading aloud is on. `false` when the toggle was never built. */
+  /** Whether reading aloud is on. `false` when it is not offered. */
   get readAloudOn(): boolean {
-    return this.#readAloud?.active ?? false;
+    return this.#readAloudOffered && this.#readAloudOn;
   }
 
-  /**
-   * Move the toggle without telling the host about it, so a host that mirrors the toggle has no loop.
-   */
+  /** What the sheet's row shows; the host is not told, so one that mirrors it has no loop. */
   setReadAloud(on: boolean): void {
-    if (!this.#readAloud || this.#readAloud.active === on) return;
-    this.#syncingReadAloud = true;
-    this.#readAloud.active = on;
-    this.#syncingReadAloud = false;
+    this.#readAloudOn = on;
   }
 
   /**
-   * `reason` makes the toggle insensitive with that explanation in its tooltip; `null` gives the
-   * toggle back its normal tooltip. A toggle that is on is switched off first, silently.
+   * `reason` makes the row insensitive with that explanation under it; `null` gives it back. A row
+   * that is on is switched off first, silently.
    */
   setReadAloudUnavailable(reason: string | null): void {
-    const toggle = this.#readAloud;
-    if (!toggle) return;
-    if (reason !== null) this.setReadAloud(false);
-    toggle.sensitive = reason === null;
-    toggle.tooltipText = reason === null ? readAloudTooltip() : voiceUnavailableTooltip(reason);
+    if (!this.#readAloudOffered) return;
+    if (reason !== null) this.#readAloudOn = false;
+    this.#readAloudReason = reason;
   }
 
-  /**
-   * Render the microphone button and its line from `dictationView`.
-   *
-   * **The button is touched on the next idle, never inside the call.** This runs from the button's own
-   * `pressed`/`released` handler (`#buildDictation`), and `released` moves the state to *transcribing*,
-   * which makes the button insensitive. GTK resets a widget's controllers when it goes insensitive,
-   * freeing the gesture's sequence while the gesture is still dispatching that event; the next read of
-   * the event segfaults in `gdk_event_get_event_sequence` (OnePlus 6T, 2026-12-05).
-   */
+  /** Push to talk's state, from `dictationView`: whether the button answers, and the status line. */
   setDictation(view: DictationView): void {
     this.#dictationView = view;
-    if (this.#dictation && this.#dictationSync === 0) {
-      this.#dictationSync = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-        this.#dictationSync = 0;
-        this.#applyDictation();
-        return GLib.SOURCE_REMOVE;
-      });
-    }
     this.#render();
   }
 
-  /** The mode of the microphone button: icon, accessible label and colour class (next idle). */
+  /** Push to talk's mode: the icon, the accessible label, and red while it records. */
   setMic(view: MicView): void {
     this.#mic = view;
-    if (this.#dictation && this.#dictationSync === 0) {
-      this.#dictationSync = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-        this.#dictationSync = 0;
-        this.#applyDictation();
-        return GLib.SOURCE_REMOVE;
-      });
-    }
+    this.#render();
+  }
+
+  /**
+   * Hands-free's tooltip and status, from `handsFreeView`. The button only ever shows the views the
+   * conversation page does not cover — `null`, `error`, `ended` — because that page replaces the
+   * whole bar while a conversation runs (`#applyConversation`).
+   */
+  setHandsFree(view: HandsFreeView | null): void {
+    this.#handsFreeView = view;
+    this.#render();
   }
 
   #buildConversationPage(): Gtk.Widget {
@@ -606,29 +696,6 @@ export class Composer {
     return this.#stack.visibleChildName ?? '';
   }
 
-  #applyDictation(): void {
-    const view = this.#dictationView;
-    if (!this.#dictation) return;
-    if (view) {
-      this.#dictation.sensitive = view.buttonEnabled;
-      this.#dictation.tooltipText = view.tooltip;
-    }
-    this.#dictation.remove_css_class('destructive-action');
-    const mic = this.#mic;
-    for (const name of [CSS.micConversation, CSS.micSpeaking, CSS.micBusy])
-      this.#dictation.remove_css_class(name);
-    if (mic) {
-      this.#dictation.iconName = mic.icon;
-      this.#dictation.update_property([Gtk.AccessibleProperty.LABEL], [mic.label]);
-      if (mic.mode === 'hold') this.#dictation.add_css_class('destructive-action');
-      if (mic.mode === 'conversation') this.#dictation.add_css_class(CSS.micConversation);
-      if (mic.mode === 'speaking') this.#dictation.add_css_class(CSS.micSpeaking);
-      if (mic.mode === 'busy') this.#dictation.add_css_class(CSS.micBusy);
-    } else if (view?.recording) {
-      this.#dictation.add_css_class('destructive-action');
-    }
-  }
-
   /**
    * Put dictated text into the entry at the cursor, for review. **Never sends.** The spacing is
    * core's `dictationInsertion`, so words do not run together or double a space.
@@ -648,55 +715,170 @@ export class Composer {
     this.#bar.grabFocus();
   }
 
-  /**
-   * Press and hold, not click: a capture-phase gesture on the button, so the button's own `clicked`
-   * (which fires on release) is not the trigger. Keyboard activation does nothing here — the hold
-   * key (chat.ts) is the keyboard path.
-   */
-  #buildDictation(onPress: () => void, onRelease: () => void): Gtk.Button {
-    const button = new Gtk.Button({
-      iconName: DICTATION_ICON,
-      valign: Gtk.Align.CENTER,
-      cssClasses: ['flat', CSS.iconButton],
-    });
-    button.update_property([Gtk.AccessibleProperty.LABEL], [dictationLabel()]);
-    const gesture = new Gtk.GestureClick({ button: 1, propagationPhase: Gtk.PropagationPhase.CAPTURE });
-    // **Pressed feedback is a CSS class and nothing else**: this runs inside the gesture's own
-    // dispatch, where a sensitivity change or a widget swap crashes (#144). The class is on the same
-    // frame as the press, so the button answers before the tap-or-hold decision is made.
-    gesture.connect('pressed', () => {
-      button.add_css_class(CSS.micPressed);
-      onPress();
-    });
-    gesture.connect('released', () => {
-      button.remove_css_class(CSS.micPressed);
-      onRelease();
-    });
-    gesture.connect('cancel', () => {
-      button.remove_css_class(CSS.micPressed);
-      onRelease();
-    });
-    button.add_controller(gesture);
-    return button;
+  /** The mode the voice button would act in right now; `null` when the host offered neither. */
+  #mode(): VoiceMode | null {
+    const talk = this.#onDictationPress !== undefined;
+    const handsFree = this.#onHandsFreeToggle !== undefined;
+    if (talk && handsFree) return this.#voiceMode;
+    if (talk) return 'push-to-talk';
+    return handsFree ? 'hands-free' : null;
+  }
+
+  /** Both modes are offered, so a tap has something to switch to. */
+  #switches(): boolean {
+    return this.#onDictationPress !== undefined && this.#onHandsFreeToggle !== undefined;
   }
 
   /**
-   * The toggle, named in the tooltip and the accessible label: an icon-only button with neither is
-   * announced as nothing at all.
+   * The voice button, or `null` when the button is Send or Stop: there is text, a turn runs, nothing
+   * could be sent anyway, or the host offered no voice. A press under way keeps it whatever changes.
    */
-  #buildReadAloud(): Gtk.ToggleButton {
-    const toggle = new Gtk.ToggleButton({
-      iconName: READ_ALOUD_ICON,
-      valign: Gtk.Align.CENTER,
-      tooltipText: readAloudTooltip(),
-      cssClasses: ['flat', CSS.iconButton],
+  #voiceAction(view: ReturnType<typeof composerView>): BarAction | null {
+    const mode = this.#pressed ?? this.#mode();
+    if (mode === null) return null;
+    if (this.#pressed === null) {
+      if (view.action === 'stop' || !view.buttonEnabled || !view.entryEditable) return null;
+      if (this.text() !== '') return null;
+    }
+    if (mode === 'hands-free') {
+      const idle = this.#switches() ? handsFreeSwitchLabel() : handsFreeLabel();
+      return {
+        iconName: HANDS_FREE_ICON,
+        label: this.#handsFreeView?.tooltip || idle,
+        sensitive: true,
+        destructive: false,
+        hold: this.#switches(),
+      };
+    }
+    const mic = this.#mic;
+    const dictation = this.#dictationView;
+    const idle = this.#switches() ? pushToTalkSwitchLabel() : pushToTalkLabel();
+    // The reason it cannot record, or what a press would download, outranks the standing explanation.
+    const special = dictation && (!dictation.buttonEnabled || dictation.installs) ? dictation.tooltip : '';
+    return {
+      iconName: mic?.icon ?? DICTATION_ICON,
+      label: mic && mic.mode !== 'idle' ? mic.label : special || idle,
+      // A press under way owns the button: greying it out takes the press away (GTK cancels it), and
+      // the host does exactly that while a speech model loads, so a tap never switched the mode.
+      sensitive: this.#pressed !== null || (dictation?.buttonEnabled ?? true),
+      destructive: mic?.mode === 'hold' || dictation?.recording === true,
+      hold: true,
+    };
+  }
+
+  /**
+   * Run a handler of the bar's press dispatch; whatever it renders waits for idle (`#inGesture`).
+   * **The flag outlives the handler, until the main loop is idle**: a host that answers from a
+   * promise continuation is called when the handler returns, which is still inside GTK's dispatch
+   * (measured 2026-12-09: the button repainted there, the press was cancelled, two GLib criticals).
+   */
+  #gesture(run: () => void): void {
+    this.#inGesture = true;
+    try {
+      run();
+    } finally {
+      if (this.#gestureIdle === 0) {
+        this.#gestureIdle = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+          this.#gestureIdle = 0;
+          this.#inGesture = false;
+          return GLib.SOURCE_REMOVE;
+        });
+      }
+    }
+  }
+
+  /** The button went down. **Recording starts here, in this call**, before anything is decided. */
+  #voicePressed(): void {
+    const mode = this.#mode();
+    if (mode === null) return;
+    this.#pressed = mode;
+    this.#engaged = false;
+    if (mode === 'push-to-talk') {
+      this.#onDictationPress?.();
+      return;
+    }
+    // Hands-free has nothing to start early, so its hold is a timer of a tap's length: the
+    // conversation begins while the finger is still down, which is the feedback that it was a hold.
+    this.#engageTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, TAP_MAX_MS, () => {
+      this.#engageTimer = 0;
+      this.#engaged = true;
+      this.#onHandsFreeToggle?.();
+      return GLib.SOURCE_REMOVE;
     });
-    toggle.update_property([Gtk.AccessibleProperty.LABEL], [readAloudLabel()]);
-    toggle.connect('toggled', () => {
-      if (this.#syncingReadAloud) return;
-      this.#onReadAloud?.(toggle.active);
+  }
+
+  /** The button came up: a tap switches the mode, a hold finishes what the press began. */
+  #voiceReleased(heldMs: number): void {
+    const mode = this.#endPress();
+    if (mode === null) return;
+    const tap = isTap(heldMs);
+    if (mode === 'push-to-talk') {
+      if (!tap) this.#onDictationRelease?.();
+      else if (this.#onDictationCancel) this.#onDictationCancel();
+      else this.#onDictationRelease?.();
+      if (tap && this.#switches()) this.#selectMode('hands-free');
+    } else if (tap) {
+      this.#selectMode('push-to-talk');
+    } else if (!this.#engaged) {
+      this.#onHandsFreeToggle?.();
+    }
+    this.#render();
+  }
+
+  /** The press was taken away (the window lost it, the bar was unmapped): nothing is kept of it. */
+  #voiceCancelled(): void {
+    const mode = this.#endPress();
+    if (mode === 'push-to-talk') (this.#onDictationCancel ?? this.#onDictationRelease)?.();
+    if (mode !== null) this.#render();
+  }
+
+  #endPress(): VoiceMode | null {
+    const mode = this.#pressed;
+    this.#pressed = null;
+    if (this.#engageTimer) GLib.source_remove(this.#engageTimer);
+    this.#engageTimer = 0;
+    return mode;
+  }
+
+  /**
+   * The button was activated without a press: the keyboard on the voice button, or a tap on Send,
+   * Stop and the tap-only hands-free. The keyboard cannot hold, so it steps: push to talk → select
+   * hands-free → start it. Push to talk itself has the hold key (`chat.ts`), and the way back to it is
+   * the mode switch in the options sheet.
+   */
+  #actionActivated(): void {
+    const view = composerView(this.#input);
+    if (this.#voiceAction(view) === null) {
+      this.#activate();
+      return;
+    }
+    if (this.#mode() === 'hands-free') this.#onHandsFreeToggle?.();
+    else if (this.#switches()) this.#selectMode('hands-free');
+  }
+
+  /** A tap chose `mode`: tell the host, and let the entry's hint say what holding does now. */
+  #selectMode(mode: VoiceMode): void {
+    if (this.#voiceMode === mode) return;
+    this.#voiceMode = mode;
+    this.#onVoiceMode?.(mode);
+    this.#bar.setHint(mode === 'hands-free' ? handsFreeHint() : pushToTalkHint());
+    if (this.#modeHintTimer) GLib.source_remove(this.#modeHintTimer);
+    this.#modeHintTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, MODE_HINT_MS, () => {
+      this.#modeHintTimer = 0;
+      this.#bar.setHint(placeholder());
+      return GLib.SOURCE_REMOVE;
     });
-    return toggle;
+    this.#render();
+  }
+
+  /** What the action button shows right now, for the headless probe. */
+  get action(): BarAction | null {
+    return this.#action;
+  }
+
+  /** The mode the voice button is in, for the host and the headless probe. */
+  get voiceMode(): VoiceMode {
+    return this.#voiceMode;
   }
 
   /**
@@ -753,24 +935,41 @@ export class Composer {
 
   /** Render the whole composer from `composerView`; rebuilt rather than diffed. */
   #render(): void {
+    if (this.#inGesture) {
+      if (this.#renderSync === 0) {
+        this.#renderSync = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+          this.#renderSync = 0;
+          this.#render();
+          return GLib.SOURCE_REMOVE;
+        });
+      }
+      return;
+    }
     const view = composerView(this.#input);
     const isStop = view.action === 'stop';
     const name = isStop ? stopLabel() : sendLabel();
 
     // The label is never blank: `view.reason` is `''` exactly when the button works, so it is the
     // action's own name plus the reason when there is one. Stop is destructive, Send suggested.
-    this.#bar.setAction({
+    this.#action = this.#voiceAction(view) ?? {
       iconName: isStop ? STOP_ICON : SEND_ICON,
       label: view.reason ? `${name} — ${view.reason}` : name,
       sensitive: view.buttonEnabled,
       destructive: isStop,
-    });
+      hold: false,
+    };
+    this.#bar.setAction(this.#action);
 
     this.#bar.setEditable(view.entryEditable, view.reason);
 
     // **On screen, not only on hover.** The reason wins over the status; a reason the page above
     // already states (`reasonOnPage`) stays in the tooltip and the accessible name only.
-    this.#bar.setStatus((view.reasonOnPage ? '' : view.reason) || this.#dictationView?.status || view.status);
+    this.#bar.setStatus(
+      (view.reasonOnPage ? '' : view.reason) ||
+        this.#handsFreeView?.status ||
+        this.#dictationView?.status ||
+        view.status,
+    );
     this.#applyWorking(this.#input.state === 'thinking');
   }
 

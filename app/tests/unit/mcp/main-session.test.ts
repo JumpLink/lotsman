@@ -15,7 +15,7 @@ import type { SessionConfigOption } from '@lotsman/acp/types';
 import { modelInUse } from '@lotsman/core';
 import { newSession } from '@lotsman/session';
 
-import { MAIN_TOKEN_ENV, proofOf } from '../../../src/core/control-inbox.ts';
+import { MAIN_TOKEN_ENV, proofOf, SESSION_TOKEN_ENV } from '../../../src/core/control-inbox.ts';
 import {
   agentModeOf,
   formatRoots,
@@ -29,6 +29,7 @@ import {
   parseRootsText,
   readMainPins,
   withMainToken,
+  withSessionToken,
   writeMainPin,
 } from '../../../src/core/main-session.ts';
 import { SessionDesk, type MainSessionLimits, type SessionHost } from '../../../src/core/session-desk.ts';
@@ -81,6 +82,8 @@ function emptyHost(records: ReturnType<typeof newSession>[] = []): SessionHost {
     agentMode: () => null,
     mainModel: () => null,
     dataTier: () => null,
+    offered: () => null,
+    rename: () => {},
   };
 }
 
@@ -143,6 +146,12 @@ export default async () => {
       expect(mine.env.filter((variable) => variable.name === MAIN_TOKEN_ENV).length).toBe(1);
       expect(mine.env.find((variable) => variable.name === MAIN_TOKEN_ENV)?.value).toBe('synthetic-token');
       expect(mine.env[0]?.name).toBe('LOTSMAN_STATE_DIR');
+    });
+
+    await it("a session's own token replaces a main token in Lotsman's server (ADR 0023)", async () => {
+      const servers = withSessionToken([own([{ name: MAIN_TOKEN_ENV, value: 'old' }])], 'synthetic-session');
+      const mine = servers[0] as { env: { name: string; value: string }[] };
+      expect(mine.env).toStrictEqual([{ name: SESSION_TOKEN_ENV, value: 'synthetic-session' }]);
     });
 
     await it('is not added when the list has no server of Lotsman', async () => {
@@ -209,7 +218,7 @@ export default async () => {
 
   await describe('main session: the desk', async () => {
     await it('reads the limits on every call', async () => {
-      let limits: MainSessionLimits = { roots: [], maxChildren: 0 };
+      let limits: MainSessionLimits = { roots: [], maxChildren: 0, askBeforeStart: false };
       const desk = new SessionDesk({ host: emptyHost(), token: 't', limits: () => limits });
       const start = (id: string) =>
         desk.handle({
@@ -220,7 +229,7 @@ export default async () => {
           proof: proofOf('t', id),
         });
       expect((await start('r1')).text.includes('limit of 0')).toBe(true);
-      limits = { roots: [], maxChildren: 1 };
+      limits = { roots: [], maxChildren: 1, askBeforeStart: false };
       expect((await start('r2')).text.includes('limit of')).toBe(false);
     });
 
@@ -229,7 +238,7 @@ export default async () => {
       const desk = new SessionDesk({
         host: emptyHost([main]),
         token: 't',
-        limits: { roots: [], maxChildren: 2 },
+        limits: { roots: [], maxChildren: 2, askBeforeStart: false },
         mainId: () => 'ses_main',
       });
       desk.handOver('ses_main');

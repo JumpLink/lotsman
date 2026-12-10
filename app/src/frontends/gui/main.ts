@@ -26,22 +26,25 @@ import { _ } from '../../i18n.ts';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import { runAdwaitaApp } from '@gjsify/adwaita-app';
-import { loadPriel, usePriel } from '@lotsman/widget';
+import { loadPriel as loadPrielBar, usePriel } from '@lotsman/widget';
 
 import {
   LOCAL_PRINCIPAL,
   createSessionStore,
   createTurnWriter,
   forPrincipal,
+  withParent,
   withUserTitle,
   type AgentSource,
 } from '@lotsman/session';
 
 import {
   BUNDLED_AGENTS,
+  DEVTOOLS_DENY_ENV,
   NO_AGENT_MESSAGE,
   chooseAgent,
   currentSandboxFacts,
+  devtoolsDenyValue,
   emptyStateView,
   gatherCwdFacts,
   gatherResolveContext,
@@ -75,6 +78,7 @@ import {
   withNewChatMemory,
   withPermissionMode,
   withReadAloud,
+  withVoiceMode,
   withMessenger,
   speechSetting,
   withSpeech,
@@ -95,6 +99,7 @@ import { realDictation } from './dictation-engine.ts';
 import { appSpeechFromHook } from './speech-hook.ts';
 import { realSpeech, withHostedSpeech } from './speech-engine.ts';
 import { cachedKeyring } from './speech-keyring.ts';
+import { loadPriel } from './priel.ts';
 import { MainWindow } from './window.ts';
 import { mcpServersFor } from '../../core/own-mcp.ts';
 import { fileConfigCache } from '../../core/config-cache.ts';
@@ -114,7 +119,8 @@ void Gtk;
  * migrates paths or resolves an agent the window has no use for.
  */
 const answering = answerArg(process.argv.slice(2));
-if (answering !== null) process.exit(await runAnswerWindow(answering));
+// Priel too: the question scrolls under a finger like the main window's transcript.
+if (answering !== null) process.exit(await runAnswerWindow(answering, (await loadPriel()).kit));
 
 /**
  * Read the dev hooks **once**, before the window exists — see `hooks.ts` for why each one has to
@@ -270,14 +276,26 @@ const listen = listenSwitch();
 const sessionStore = createSessionStore(paths.sessionsFile);
 const turnWriter = createTurnWriter(sessionStore);
 
+// Priel's touch widgets, if installed. Absent is normal: the app is whole without them.
+const priel = await loadPriel();
+if (process.env.LOTSMAN_PRIEL_LOG) console.log(`lotsman: ${priel.note}`);
+
 // Priel is optional: without libpriel (or with LOTSMAN_PRIEL=0) the composer keeps gjsify's bar.
-usePriel((await loadPriel(process.env)).namespace);
+usePriel((await loadPrielBar(process.env)).namespace);
+
+// Before any agent starts: they inherit it, and gjsify's devtools bridge then refuses this window,
+// the one that asks a person to approve their tool calls (#151, gjsify ADR 0154).
+process.env[DEVTOOLS_DENY_ENV] = devtoolsDenyValue(process.env, APP_ID);
 
 const status = await runAdwaitaApp({
   applicationId: APP_ID,
   onStartup: (app) => {
     installHoldActions(app, hold);
     installListenAction(app, listen);
+    // A selectable label that takes the focus selects all of its text, and the transcript is made
+    // of them: opening a session painted the first message as one selection nobody had made.
+    const settings = Gtk.Settings.get_default();
+    if (settings) settings.gtkLabelSelectOnFocus = false;
   },
   css: APP_CSS,
   about: {
@@ -363,6 +381,18 @@ const status = await runAdwaitaApp({
       ...(readSettings(paths.settingsFile).settings.conversationEndOfTurnMs !== undefined
         ? { conversationEndOfTurnMs: readSettings(paths.settingsFile).settings.conversationEndOfTurnMs! }
         : {}),
+      ...(readSettings(paths.settingsFile).settings.voiceMode !== undefined
+        ? { voiceMode: readSettings(paths.settingsFile).settings.voiceMode! }
+        : {}),
+      onVoiceMode: (mode: 'push-to-talk' | 'hands-free') => {
+        try {
+          saveSettings(paths.settingsFile, withVoiceMode(readSettings(paths.settingsFile).settings, mode));
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember the voice mode — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
       onReadAloud: (on: boolean) => {
         try {
           saveSettings(paths.settingsFile, withReadAloud(readSettings(paths.settingsFile).settings, on));
@@ -374,6 +404,7 @@ const status = await runAdwaitaApp({
       },
       dictation,
       hold,
+      ...(priel.kit ? { priel: priel.kit } : {}),
       listen,
       ...(mcpServers.length > 0 ? { mcpServers } : {}),
       ...(runRequests ? { runRequests } : {}),
@@ -486,6 +517,7 @@ const status = await runAdwaitaApp({
         pinFile: join(listenPaths().stateDir, MAIN_PIN_FILE),
         dataDir: paths.dataDir,
         settings: () => readSettings(paths.settingsFile).settings.mainSession?.[DEFAULT_MAIN_SESSION_KEY],
+        scope: () => readSettings(paths.settingsFile).settings.sessionTools ?? 'all',
       },
       // Read whenever an agent process starts, so a saved change reaches the next start (ADR 0020).
       contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
@@ -496,6 +528,10 @@ const status = await runAdwaitaApp({
       renameSession: (id, title) => {
         turnWriter.flush();
         return sessionStore.update(id, (record) => withUserTitle(record, title));
+      },
+      setParent: (id, parent) => {
+        turnWriter.flush();
+        sessionStore.update(id, (record) => withParent(record, parent));
       },
       loadSessions: () => {
         turnWriter.flush();

@@ -31,7 +31,9 @@
     "./tool-line": "./src/tool-line.ts",
     "./keyboard-inset": "./src/keyboard-inset.ts",
     "./permission-dialog": "./src/permission-dialog.ts",
-    "./session-info-line": "./src/session-info-line.ts"
+    "./session-info-line": "./src/session-info-line.ts",
+    "./media-refs": "./src/media-refs.ts",
+    "./media-zoom": "./src/media-zoom.ts"
   },
   "scripts": {
     "check": "gjsify tsc --noEmit --project tsconfig.json"
@@ -44,7 +46,7 @@
     "README.md"
   ],
   "dependencies": {
-    "@gjsify/adwaita-extended": "0.64.65",
+    "@gjsify/adwaita-extended": "0.64.67",
     "@lotsman/acp": "^0.7.0",
     "@lotsman/core": "^0.7.0",
     "@lotsman/session": "^0.7.0"
@@ -52,6 +54,8 @@
   "peerDependencies": {
     "@girs/adw-1": "^5.5.0",
     "@girs/gdk-4.0": "^5.5.0",
+    "@girs/gdkpixbuf-2.0": "^5.5.0",
+    "@girs/gio-2.0": "^5.5.0",
     "@girs/glib-2.0": "^5.5.0",
     "@girs/gobject-2.0": "^5.5.0",
     "@girs/gtk-4.0": "^5.5.0",
@@ -61,6 +65,8 @@
   "devDependencies": {
     "@girs/adw-1": "5.5.0",
     "@girs/gdk-4.0": "5.5.0",
+    "@girs/gdkpixbuf-2.0": "5.5.0",
+    "@girs/gio-2.0": "5.5.0",
     "@girs/glib-2.0": "5.5.0",
     "@girs/gobject-2.0": "5.5.0",
     "@girs/gtk-4.0": "5.5.0",

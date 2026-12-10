@@ -21,6 +21,10 @@
  * --size 1280x800`, and after 4 s click it with `gjs -m scripts/lib/headless-input.js click 960 400`
  * (measured to land on the window).
  *
+ * `LOTSMAN_PROBE_SCROLLER=priel` puts the transcript into Priel's `ScrollView`, as the app does on a
+ * touch host. A helper that takes any scroller (JumpLink/priel#9) keeps it at its end as well. On an
+ * older one the scroller is not handed over: the composer still jumps, and the transcript is not anchored.
+ *
  * Exits 1 when a case fails; a libpriel without the helper is a pass of the first case and the end.
  */
 import Adw from '@girs/adw-1';
@@ -31,7 +35,7 @@ import Gtk from '@girs/gtk-4.0';
 import type { TranscriptEntry } from '@lotsman/session';
 import { keyboardInsetFor, loadPriel, usePriel } from '@lotsman/widget';
 // Reached past the barrel on purpose: the probe builds the two widgets the chat would hand over.
-import { TranscriptView } from '../../../packages/widget/src/transcript-view.ts';
+import { TranscriptView, type TranscriptScroller } from '../../../packages/widget/src/transcript-view.ts';
 
 Adw.init();
 const loop = new GLib.MainLoop(null, false);
@@ -100,7 +104,22 @@ async function main(): Promise<void> {
   print(loaded.note);
   usePriel(loaded.namespace);
 
-  const view = new TranscriptView();
+  const ScrollView: unknown =
+    process.env.LOTSMAN_PROBE_SCROLLER === 'priel' && loaded.namespace
+      ? Reflect.get(loaded.namespace, 'ScrollView')
+      : null;
+  const view =
+    typeof ScrollView === 'function'
+      ? new TranscriptView({
+          scroller: (child) =>
+            new (ScrollView as new (props: object) => TranscriptScroller)({
+              child,
+              hexpand: true,
+              vexpand: true,
+            }),
+        })
+      : new TranscriptView();
+  print(`scroller: ${view.scroller.constructor.name}`);
   view.setEntries(Array.from({ length: 16 }, (_unused, i) => text(i % 2 === 0 ? 'user' : 'agent', i)));
   const composer = new Gtk.Box({ heightRequest: 80, marginBottom: 6 });
   const toolbar = new Adw.ToolbarView({ content: view.widget });
@@ -119,6 +138,10 @@ async function main(): Promise<void> {
   if (!inset) return;
 
   const adjustment = view.scroller.get_vadjustment();
+  if (!adjustment) {
+    check('the transcript has a vertical adjustment', false, 'none');
+    return;
+  }
   const pageBefore = adjustment.get_page_size();
   inset.follow({ bottom: composer, scroller: view.scroller });
   await pause(SETTLE_MS);

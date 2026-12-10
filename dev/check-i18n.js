@@ -22,6 +22,7 @@ const ROOT = new URL('..', import.meta.url).pathname;
 const DOMAINS = [
   { domain: 'eu.jumplink.Lotsman', po: 'app/po', sources: ['app/src'] },
   { domain: 'lotsman', po: 'packages/widget/po', sources: ['packages/core/src', 'packages/widget/src'] },
+  { domain: 'lotsman-device-mcp', po: 'packages/device-mcp/po', sources: ['packages/device-mcp/src'] },
 ];
 
 /** Minimal .po reader: enough for msgctxt / msgid / msgid_plural / msgstr[n] and the fuzzy flag. */

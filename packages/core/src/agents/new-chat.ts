@@ -20,7 +20,11 @@ export interface NewChatAgent {
 }
 
 /** Short names for the picker; an unknown launcher id is shown as it is. */
-const SHORT_NAMES: Readonly<Record<string, string>> = { opencode: 'OpenCode', claude: 'Claude Code' };
+const SHORT_NAMES: Readonly<Record<string, string>> = {
+  opencode: 'OpenCode',
+  claude: 'Claude Code',
+  pi: 'Pi',
+};
 
 /** The short name of a launcher, for a row or a spoken summary. */
 export function agentLabel(id: string): string {

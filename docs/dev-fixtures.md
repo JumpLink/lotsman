@@ -54,7 +54,7 @@ body** — the label rule itself, and why the names sit there rather than on a b
 `LOTSMAN_STANDIN_READS=1` sends two concurrent `Read File` permission requests for a path outside the
 working directory (completed and failed updates follow) and then one `fs/read_text_file`, which lotsman
 refuses (guardrail 3): the shape of the phone report in [ADR 0013](adr/0013-permission-mode-per-chat.md).
-`LOTSMAN_APP_MENU=mode` opens the mode sheet; on a narrow window every page opens inside the one settings sheet. `LOTSMAN_STANDIN_READ_FILE=<path>` names the file for that `fs/read_text_file`: an existing file outside the folder becomes a card, anything else is refused.
+`LOTSMAN_APP_MENU=mode` opens the mode sheet, `LOTSMAN_APP_MENU=options` the whole options sheet, and `LOTSMAN_APP_DRAFT=<text>` puts a draft into the entry without sending (the action button is Send only then); on a narrow window every page opens inside the one settings sheet. `LOTSMAN_STANDIN_READ_FILE=<path>` names the file for that `fs/read_text_file`: an existing file outside the folder becomes a card, anything else is refused.
 
 Three knobs reach the shapes around this, and **all three are off unless set** (same rule as every other
 hook here):
@@ -82,7 +82,9 @@ LOTSMAN_APP_AGENT=stand-in LOTSMAN_APP_THINKING=1 LOTSMAN_STANDIN_PERMISSION=1 L
 
 **`lotsman_screenshot` between two frames, measured.** `app/tests/probes/window-screenshot.ts` calls the real `windowPngBase64` on a mapped window right after a `queue_draw`, after a queued resize and while a label changes every 30 ms. A `Gtk.WidgetPaintable` hands back the render node cached at the last frame, and `queue_draw` drops it until the next paint, so before the fix those cases answered "has drawn nothing yet" with the window in plain view. Now a miss waits (at most 3 s) for the frame clock's `after-paint` and takes the picture there. Run it under `headless-run` like the card probe.
 
-**The session tools on two launchers (ADR 0021 stage 2).** `app/tests/probes/session-tools.ts` runs the five session tools from `lotsman mcp` through a real control inbox against real stand-in subprocesses: the main session on `stand-in`, the child on `stand-in-b`, the same script under another id and `LOTSMAN_STANDIN_SESSION_ID`. The child reaches its launcher through `resolveAgent`, the New-chat path, so the cross-provider start is covered. It checks the start, the finished notice, the child limit, the list, read, send and stop with `end`. No GUI needed; run it from the repository root (command in its header), it exits 1 on the first broken step.
+**Session info against real server processes.** `app/tests/probes/session-info.ts` puts the real `SessionInfoPage` into an `Adw.PreferencesDialog` at 360×720 over four synthetic stdio servers: one with four tools, one without any, one that exits quoting the made-up token it was configured with, and one that never speaks. It asserts the wording of each row, that only rows with something behind them open, that tools and the failure reason are pushed as a subpage of the same dialog, that the token is not on screen, and that closing the dialog kills the server still being waited for (`pgrep` on a marker in its command line). `LOTSMAN_PROBE_SHOT=<prefix>` saves three screenshots. Run it under `headless-run --size 360x720` (command in its header); it exits 1 on a failed case.
+
+**The session tools on two launchers (ADR 0021 stage 2).** `app/tests/probes/session-tools.ts` runs the five session tools from `lotsman mcp` through a real control inbox against real stand-in subprocesses: the main session on `stand-in`, the child on `stand-in-b`, the same script under another id and `LOTSMAN_STANDIN_SESSION_ID`. The child reaches its launcher through `resolveAgent`, the New-chat path, so the cross-provider start is covered. It checks the start, a model asked for by name applied by its id, the finished notice, that an idle child does not count against the limit, the list, read, send and stop with `end`. No GUI needed; run it from the repository root (command in its header), it exits 1 on the first broken step.
 
 `LOTSMAN_APP_THINKING=1` sends the prompt, `LOTSMAN_APP_PROMPT=<text>` says which. The two rules about *reading* a
 knob — what `LOTSMAN_STANDIN_CHUNKS` does with a number, and that both spellings of "off" are off — are stated
@@ -362,7 +364,7 @@ reason for each, in `AGENTS.md` § Run / build / test.
 
 ## The preferences dialog
 
-Not a sixth pointer-only control in the table above, but the same reason: radio rows are not operable from the devtools plane. `LOTSMAN_APP_PREFERENCES=1` opens the dialog through `app.preferences`, the action the menu and `<Ctrl>comma` run. `LOTSMAN_APP_PREFERENCES_AGENT=<key>` opens it and chooses a row through the dialog's own handler; keys are `auto`, `<id>:host`, `<id>:bundled`. `LOTSMAN_APP_PREFERENCES_PAGE=<name>` opens it on a page (`agent`, `providers`) through `showPage`, which reads `visiblePageName` back. All three follow `flag()`/`hookValue` rules, and each logs one line saying whether it reached.
+Not a sixth pointer-only control in the table above, but the same reason: radio rows are not operable from the devtools plane. `LOTSMAN_APP_PREFERENCES=1` opens the dialog through `app.preferences`, the action the menu and `<Ctrl>comma` run. `LOTSMAN_APP_PREFERENCES_AGENT=<key>` opens it and chooses a row through the dialog's own handler; keys are `auto`, `<id>:host`, `<id>:bundled`. `LOTSMAN_APP_PREFERENCES_PAGE=<name>` opens it on a page (`agent`, `providers`, `session-info`) through `showPage`, which reads `visiblePageName` back. `LOTSMAN_APP_SESSION_INFO_SERVER=<name>` opens the Session info page and, once that server has answered, what its row leads to (its tools, or the reason it failed); it gives up after 45 s. All four follow `flag()`/`hookValue` rules, and each logs one line saying whether it reached.
 
 ```sh
 # 360 px: with GJSIFY_DEVTOOLS=1, resize afterwards:
@@ -485,6 +487,32 @@ Pass a number to reproduce a different floor, or nothing to see what the window 
 request, and this machine's session compositor granted none of them: the sweep printed the window's
 two-pane minimum seven times, which reads like a layout that refuses to be narrow. The probe's own header
 has the `dbus-run-session`/`mutter --headless` invocation and the numbers that come out of it.
+
+## Driving Lotsman (Dev) from an agent — and never its own window
+
+An agent may use gjsify's devtools plane (`gjsify debug`, `@gjsify/devtools-mcp`: screenshot, keys,
+actions, widget tree) against **another** Lotsman instance, never the window it runs in: that window
+asks a person to approve the agent's tool calls, and an agent that can press its buttons approves
+itself ([ADR 0014](adr/0014-agent-control-of-lotsman.md), #151).
+
+The guard: before any agent starts, the window adds its own resolved devtools bus name to
+`GJSIFY_DEVTOOLS_DENY` (`devtoolsDenyValue` in `@lotsman/core`). Agents inherit it, and the bridge
+refuses a listed name locally (gjsify ADR 0154; needs the gjsify release after 0.64.67, older bridges
+ignore the variable). The name is resolved with the instance label, so a second instance stays
+reachable. It guards against accidents, not against an agent with a shell, which can unset it.
+
+Recipe: the agent talks through the installed app (`eu.jumplink.Lotsman`) and tests the dev build.
+
+```bash
+gjsify workspace lotsman-cli build:app:dev
+GJSIFY_DEVTOOLS=1 gjsify run app/dist/lotsman-app-dev.gjs.mjs        # eu.jumplink.Lotsman.Devel
+gjsify debug --bus-name eu.jumplink.Lotsman.Devel                   # MCP bridge, run by the agent
+```
+
+Two dev windows side by side need an instance label on the one under test
+(`GJSIFY_DEVTOOLS_INSTANCE=test`, bridge with the same variable). Pointing the bridge at the window
+the agent runs in fails with an error that names `GJSIFY_DEVTOOLS_DENY`. Screenshots run under
+`headless-run`, never on the real desktop.
 
 ## Probes
 

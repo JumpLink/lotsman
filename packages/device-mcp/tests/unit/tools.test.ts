@@ -1,0 +1,342 @@
+import { rmSync } from 'node:fs';
+
+import { describe, expect, it } from '@gjsify/unit';
+
+import { createDeviceServer } from '../../src/server.ts';
+import { CAPABILITIES, parseGrants } from '../../src/grant.ts';
+import type { Capability } from '../../src/grant.ts';
+import { FakePhone } from '../support/fake-phone.ts';
+import type { PhoneOptions } from '../support/fake-phone.ts';
+
+interface Reply {
+  isError: boolean;
+  text: string;
+  // oxlint-disable-next-line typescript/no-explicit-any -- the replies are untyped JSON
+  data: Record<string, any>;
+}
+
+async function withPhone(
+  grants: readonly Capability[],
+  body: (
+    phone: FakePhone,
+    call: (name: string, args?: Record<string, unknown>) => Promise<Reply>,
+    names: () => Promise<string[]>,
+  ) => Promise<void>,
+  options: PhoneOptions = {},
+): Promise<void> {
+  const phone = new FakePhone(options);
+  try {
+    const server = createDeviceServer(phone.context(), parseGrants([grants.join(',')]));
+    let id = 0;
+    const rpc = async (method: string, params: unknown) => {
+      const line = await server.handleLine(JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }));
+      return JSON.parse(line!).result;
+    };
+    const call = async (name: string, args: Record<string, unknown> = {}): Promise<Reply> => {
+      const line = await server.handleLine(
+        JSON.stringify({ jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name, arguments: args } }),
+      );
+      const parsed = JSON.parse(line!);
+      if (parsed.error) return { isError: true, text: parsed.error.message, data: {} };
+      return {
+        isError: parsed.result.isError,
+        text: parsed.result.content[0].text,
+        data: parsed.result.structuredContent ?? {},
+      };
+    };
+    const names = async () =>
+      ((await rpc('tools/list', {})).tools as { name: string }[]).map((tool) => tool.name);
+    await body(phone, call, names);
+  } finally {
+    phone.dispose();
+  }
+}
+
+const ALL = [...CAPABILITIES];
+
+export default async () => {
+  await describe('device tools against a fake bus', async () => {
+    await it('without a grant serves only reading and proposal tools', async () => {
+      await withPhone([], async (_phone, _call, names) => {
+        expect((await names()).sort().join(',')).toBe(
+          'device_alarms,device_battery,device_call_propose,device_connectivity,device_message_propose,device_status',
+        );
+      });
+    });
+
+    await it('refuses a changing tool that was not served, and changes nothing', async () => {
+      await withPhone([], async (phone, call) => {
+        const reply = await call('device_torch_set', { on: true });
+        expect(reply.isError).toBe(true);
+        expect(phone.torchBrightness()).toBe(0);
+        expect(phone.calls.length).toBe(0);
+      });
+    });
+
+    await it('a grant for one switch refuses the others per call', async () => {
+      await withPhone(['battery_saver'], async (phone, call) => {
+        const refused = await call('device_switch_set', { switch: 'airplane_mode', on: true });
+        expect(refused.isError).toBe(true);
+        expect(phone.state.airplane).toBe(false);
+        const done = await call('device_switch_set', { switch: 'battery_saver', on: true });
+        expect(done.isError).toBe(false);
+        expect(phone.state.profile).toBe('power-saver');
+      });
+    });
+
+    await it('device_status reads every switch and level', async () => {
+      await withPhone([], async (_phone, call) => {
+        const { data } = await call('device_status');
+        expect(data['flashlight']).toBe('off');
+        expect(data['do_not_disturb']).toBe('off');
+        expect(data['airplane_mode']).toBe('off');
+        expect(data['mobile_data']).toBe('on');
+        expect(data['battery_saver']).toBe('off');
+        expect(data['media_volume']).toBe(40);
+        expect(data['ring_volume']).toBe(70);
+        expect(data['alarm_volume']).toBe(50);
+        expect(data['brightness']).toBe(50);
+      });
+    });
+
+    await it('device_status leaves out what the phone does not have', async () => {
+      await withPhone(
+        [],
+        async (_phone, call) => {
+          const { data } = await call('device_status');
+          expect(data['brightness']).toBe(undefined);
+          expect(data['mobile_data']).toBe(undefined);
+          expect(data['airplane_mode']).toBe('off');
+        },
+        { without: ['shell', 'modem'] },
+      );
+    });
+
+    await it('device_battery reads UPower', async () => {
+      await withPhone([], async (_phone, call) => {
+        const { data } = await call('device_battery');
+        expect(data['percent']).toBe(62);
+        expect(data['charging']).toBe(false);
+        expect(data['time_left']).toBe('2 h 30 min');
+      });
+    });
+
+    await it('device_battery reports a missing battery', async () => {
+      await withPhone(
+        [],
+        async (_phone, call) => {
+          const reply = await call('device_battery');
+          expect(reply.isError).toBe(true);
+        },
+        { batteryPresent: false },
+      );
+    });
+
+    await it('device_connectivity reads Wi-Fi and Bluetooth', async () => {
+      await withPhone([], async (_phone, call) => {
+        const { data } = await call('device_connectivity');
+        expect(data['wifi'].on).toBe(true);
+        expect(data['wifi'].network).toBe('Cafe');
+        expect(data['bluetooth'].on).toBe(true);
+        expect(data['bluetooth'].connected.join(',')).toBe('Headset');
+      });
+    });
+
+    await it('device_connectivity survives a phone without Bluetooth', async () => {
+      await withPhone(
+        [],
+        async (_phone, call) => {
+          const { data } = await call('device_connectivity');
+          expect(data['wifi'].on).toBe(true);
+          expect(typeof data['bluetooth'].error).toBe('string');
+        },
+        { without: ['bluez'] },
+      );
+    });
+
+    await it('device_torch_set lights the LED through logind at the hwdb floor', async () => {
+      await withPhone(['torch'], async (phone, call) => {
+        const on = await call('device_torch_set', { on: true });
+        expect(on.isError).toBe(false);
+        expect(phone.torchBrightness()).toBe(100);
+        expect(phone.calls.includes('SetBrightness leds white:torch 100')).toBe(true);
+        const off = await call('device_torch_set', { on: false });
+        expect(off.data['was']).toBe('on');
+        expect(phone.torchBrightness()).toBe(0);
+      });
+    });
+
+    await it('device_torch_set says so when the phone has no flashlight', async () => {
+      await withPhone(['torch'], async (phone, call) => {
+        rmSync(phone.ledsDir, { recursive: true, force: true });
+        const reply = await call('device_torch_set', { on: true });
+        expect(reply.isError).toBe(true);
+      });
+    });
+
+    await it('device_switch_set: Do Not Disturb turns the banners off', async () => {
+      await withPhone(['do_not_disturb'], async (phone, call) => {
+        const reply = await call('device_switch_set', { switch: 'do_not_disturb', on: true });
+        expect(reply.isError).toBe(false);
+        expect(phone.settings().getBoolean('org.gnome.desktop.notifications', 'show-banners')).toBe(false);
+        expect(reply.data['undo'].on).toBe(false);
+      });
+    });
+
+    await it('device_switch_set: airplane mode sets the Rfkill property', async () => {
+      await withPhone(['airplane_mode'], async (phone, call) => {
+        await call('device_switch_set', { switch: 'airplane_mode', on: true });
+        expect(phone.state.airplane).toBe(true);
+        expect(phone.calls.includes('set AirplaneMode true')).toBe(true);
+      });
+    });
+
+    await it('device_switch_set: mobile data off disconnects the modem, on activates it again', async () => {
+      await withPhone(['mobile_data'], async (phone, call) => {
+        await call('device_switch_set', { switch: 'mobile_data', on: false });
+        expect(phone.calls.includes('Disconnect')).toBe(true);
+        expect(phone.state.modemState).toBe(30);
+        const again = await call('device_switch_set', { switch: 'mobile_data', on: true });
+        expect(again.isError).toBe(false);
+        expect(phone.calls.some((entry) => entry.startsWith('ActivateConnection / '))).toBe(true);
+        expect(phone.state.modemState).toBe(100);
+      });
+    });
+
+    await it('device_switch_set: mobile data on a phone without a modem is an error', async () => {
+      await withPhone(
+        ['mobile_data'],
+        async (_phone, call) => {
+          const reply = await call('device_switch_set', { switch: 'mobile_data', on: true });
+          expect(reply.isError).toBe(true);
+        },
+        { without: ['modem'] },
+      );
+    });
+
+    await it('device_switch_set: the battery saver switches the power profile', async () => {
+      await withPhone(['battery_saver'], async (phone, call) => {
+        await call('device_switch_set', { switch: 'battery_saver', on: true });
+        expect(phone.state.profile).toBe('power-saver');
+        await call('device_switch_set', { switch: 'battery_saver', on: false });
+        expect(phone.state.profile).toBe('balanced');
+      });
+    });
+
+    await it('device_switch_set notes when nothing changed', async () => {
+      await withPhone(['airplane_mode'], async (_phone, call) => {
+        const reply = await call('device_switch_set', { switch: 'airplane_mode', on: false });
+        expect(typeof reply.data['note']).toBe('string');
+      });
+    });
+
+    await it('device_volume_set: media goes through wpctl, with steps and mute', async () => {
+      await withPhone(['volume'], async (phone, call) => {
+        const level = await call('device_volume_set', { level: 80 });
+        expect(level.data['level']).toBe(80);
+        expect(phone.state.mediaVolume).toBe(0.8);
+        const down = await call('device_volume_set', { change: 'down' });
+        expect(down.data['level']).toBe(70);
+        const mute = await call('device_volume_set', { change: 'mute' });
+        expect(mute.data['muted']).toBe(true);
+        expect(phone.state.mediaMuted).toBe(true);
+      });
+    });
+
+    await it("device_volume_set: ring and alarm are the apps' settings", async () => {
+      await withPhone(['volume'], async (phone, call) => {
+        await call('device_volume_set', { stream: 'ring', level: 20 });
+        await call('device_volume_set', { stream: 'alarm', change: 'up' });
+        expect(phone.settings().getDouble('vibeos.Dialer', 'ring-volume')).toBe(0.2);
+        expect(phone.settings().getDouble('vibeos.Clock', 'alarm-volume')).toBe(0.64);
+        const mute = await call('device_volume_set', { stream: 'ring', change: 'mute' });
+        expect(mute.isError).toBe(true);
+      });
+    });
+
+    await it('device_volume_set clamps and asks for an argument', async () => {
+      await withPhone(['volume'], async (phone, call) => {
+        const loud = await call('device_volume_set', { level: 250 });
+        expect(loud.data['level']).toBe(100);
+        expect(phone.state.mediaVolume).toBe(1);
+        const none = await call('device_volume_set', {});
+        expect(none.isError).toBe(true);
+      });
+    });
+
+    await it('device_brightness_set writes the shell property', async () => {
+      await withPhone(['brightness'], async (phone, call) => {
+        const reply = await call('device_brightness_set', { level: 30 });
+        expect(reply.data['was']).toBe(50);
+        expect(phone.state.brightness).toBe(0.3);
+        await call('device_brightness_set', { change: 'up' });
+        expect(phone.state.brightness).toBe(0.45);
+      });
+    });
+
+    await it('device_radio_set turns Wi-Fi and Bluetooth off', async () => {
+      await withPhone(['wifi', 'bluetooth'], async (phone, call) => {
+        await call('device_radio_set', { radio: 'wifi', on: false });
+        expect(phone.state.wireless).toBe(false);
+        await call('device_radio_set', { radio: 'bluetooth', on: false });
+        expect(phone.state.bluetooth).toBe(false);
+      });
+    });
+
+    await it('device_radio_set refuses a radio that is not granted', async () => {
+      await withPhone(['wifi'], async (phone, call) => {
+        const reply = await call('device_radio_set', { radio: 'bluetooth', on: false });
+        expect(reply.isError).toBe(true);
+        expect(phone.state.bluetooth).toBe(true);
+      });
+    });
+
+    await it('alarms: add, list with the next ring, delete', async () => {
+      await withPhone(['alarms'], async (phone, call) => {
+        const added = await call('device_alarm_add', { time: '07:30', days: ['weekdays'], label: 'Work' });
+        expect(added.isError).toBe(false);
+        expect(added.data['repeats']).toBe('on weekdays');
+        expect(added.data['rings']).toBe('2026-01-06 07:30');
+        expect(added.data['rings_in']).toBe('21 h 30 min');
+        const listed = await call('device_alarms');
+        expect(listed.data['alarms'].length).toBe(1);
+        expect(listed.data['alarms'][0].time).toBe('07:30');
+        expect(listed.data['alarms'][0].label).toBe('Work');
+        const id = added.data['id'];
+        const gone = await call('device_alarm_delete', { id });
+        expect(gone.isError).toBe(false);
+        expect(phone.state.alarms.length).toBe(0);
+        const missing = await call('device_alarm_delete', { id: 99 });
+        expect(missing.isError).toBe(true);
+      });
+    });
+
+    await it('device_alarm_add rejects a bad time and a bad day', async () => {
+      await withPhone(['alarms'], async (phone, call) => {
+        expect((await call('device_alarm_add', { time: '25:00' })).isError).toBe(true);
+        expect((await call('device_alarm_add', { time: '07:00', days: ['someday'] })).isError).toBe(true);
+        expect(phone.state.alarms.length).toBe(0);
+      });
+    });
+
+    await it('device_call_propose never dials, even with every grant', async () => {
+      await withPhone(ALL, async (phone, call) => {
+        const reply = await call('device_call_propose', { to: 'Anna' });
+        expect(reply.isError).toBe(false);
+        expect(reply.data['executed']).toBe(false);
+        expect(reply.data['proposal']).toBe('call');
+        expect(phone.calls.length).toBe(0);
+      });
+    });
+
+    await it('device_message_propose never sends, even with every grant', async () => {
+      await withPhone(ALL, async (phone, call) => {
+        const reply = await call('device_message_propose', { to: 'Anna', text: 'Running late' });
+        expect(reply.data['executed']).toBe(false);
+        expect(reply.data['text']).toBe('Running late');
+        expect(phone.calls.length).toBe(0);
+        expect((await call('device_message_propose', { to: 'Anna' })).isError).toBe(true);
+      });
+    });
+  });
+};

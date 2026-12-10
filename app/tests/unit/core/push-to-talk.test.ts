@@ -8,14 +8,18 @@ import { describe, expect, it } from '@gjsify/unit';
 
 import {
   ECHO_TAIL_MS,
+  KEEP_WARM_MS,
+  TAP_MAX_MS,
   dictationInsertion,
   dictationOffered,
   dictationView,
   pushToTalk,
   recognitionCandidates,
+  recordingClock,
   termsToPhrases,
   type PcmAudio,
   type PushToTalkState,
+  type PushToTalkTimers,
   type RecognitionAvailability,
   type Recorder,
   type TranscribeOptions,
@@ -54,7 +58,251 @@ function fakes(opts: { availability?: RecognitionAvailability; text?: string; se
   return { log, recorder, transcriber };
 }
 
+/** A clock the test turns: `advance` runs what fell due, in order. */
+function fakeTimers(): PushToTalkTimers & { advance(ms: number): void; pending(): number } {
+  let now = 0;
+  let next = 1;
+  const due = new Map<number, { at: number; run: () => void }>();
+  return {
+    set: (run, ms) => (due.set(next, { at: now + ms, run }), next++),
+    clear: (handle) => void due.delete(handle as number),
+    pending: () => due.size,
+    advance(ms) {
+      now += ms;
+      for (const [id, timer] of [...due].sort((a, b) => a[1].at - b[1].at)) {
+        if (timer.at > now || !due.has(id)) continue;
+        due.delete(id);
+        timer.run();
+      }
+    },
+  };
+}
+
+/** An engine that loads only when the test says so, and counts what it was asked. */
+function slowEngine(text = 'hallo welt') {
+  const log = { prepares: 0, unloads: 0, heard: [] as number[], events: [] as string[] };
+  let loaded!: () => void;
+  const ready = new Promise<void>((resolve) => (loaded = resolve));
+  const recorder: Recorder = {
+    start: async () => void log.events.push('capture'),
+    stop: async () => audio(2),
+    cancel: () => void log.events.push('capture dropped'),
+  };
+  const transcriber: Transcriber = {
+    availability: async () => ({ kind: 'ready', local: true }),
+    prepare: () => (log.prepares++, log.events.push('load'), ready),
+    unload: () => void (log.unloads++, log.events.push('unload')),
+    transcribe: async (input) => {
+      await ready;
+      log.heard.push(typeof input === 'string' ? -1 : input.samples.length);
+      return { text, language: 'de-DE', engine: 'fake' };
+    },
+  };
+  return { log, recorder, transcriber, loaded };
+}
+
 export default async function run(): Promise<void> {
+  await describe('push to talk and a slow engine', async () => {
+    await it('captures in the press itself, before the engine is asked to load', async () => {
+      const { log, recorder, transcriber } = slowEngine();
+      const timers = fakeTimers();
+      const cues: string[] = [];
+      const ptt = pushToTalk({
+        recorder,
+        transcriber,
+        voice: null,
+        timers,
+        onCapturing: () => cues.push(ptt.state.kind),
+        onText: () => {},
+      });
+      await ptt.refresh();
+      ptt.press();
+      // Synchronously, inside the press: the microphone. No engine yet, and no cue before it is live.
+      same(log.events, ['capture']);
+      same(cues, []);
+      expect(ptt.state.kind).toBe('recording');
+      await Promise.resolve();
+      await Promise.resolve();
+      same(cues, ['recording']);
+      timers.advance(TAP_MAX_MS - 1);
+      expect(log.prepares).toBe(0);
+      timers.advance(1);
+      same(log.events, ['capture', 'load']);
+      ptt.cancel();
+    });
+
+    await it('a release before the engine is ready waits, then delivers the whole recording', async () => {
+      const { log, recorder, transcriber, loaded } = slowEngine();
+      const timers = fakeTimers();
+      const seen: string[] = [];
+      const texts: string[] = [];
+      const ptt = pushToTalk({
+        recorder,
+        transcriber,
+        voice: null,
+        timers,
+        onState: (s) => seen.push(s.kind),
+        onText: (t) => texts.push(t),
+      });
+      await ptt.refresh();
+      ptt.press();
+      timers.advance(TAP_MAX_MS);
+      const released = ptt.release();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      same(seen, ['recording', 'transcribing']);
+      same(texts, []);
+      loaded();
+      await released;
+      same(seen, ['recording', 'transcribing', 'done']);
+      same(texts, ['hallo welt']);
+      // Two seconds of audio from the first sample: nothing was cut for the load.
+      same(log.heard, [32000]);
+      expect(log.prepares).toBe(1);
+    });
+
+    await it('a release inside the tap window still loads and transcribes', async () => {
+      const { log, recorder, transcriber, loaded } = slowEngine();
+      const timers = fakeTimers();
+      const texts: string[] = [];
+      const ptt = pushToTalk({ recorder, transcriber, voice: null, timers, onText: (t) => texts.push(t) });
+      await ptt.refresh();
+      ptt.press();
+      const released = ptt.release();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(log.prepares).toBe(1);
+      loaded();
+      await released;
+      same(texts, ['hallo welt']);
+    });
+
+    await it('a recording too short to decode loads nothing', async () => {
+      const { log, recorder, transcriber } = slowEngine();
+      const timers = fakeTimers();
+      const ptt = pushToTalk({
+        recorder: { ...recorder, stop: async () => audio(0.05) },
+        transcriber,
+        voice: null,
+        timers,
+        onText: () => {},
+      });
+      await ptt.refresh();
+      ptt.press();
+      await ptt.release();
+      expect(ptt.state.kind).toBe('idle');
+      expect(log.prepares).toBe(0);
+      expect(log.unloads).toBe(0);
+    });
+
+    await it('a tap is not a recording: nothing loads, nothing ticks, nothing is transcribed', async () => {
+      const { log, recorder, transcriber } = slowEngine();
+      const timers = fakeTimers();
+      const texts: string[] = [];
+      const cues: string[] = [];
+      const ptt = pushToTalk({
+        recorder,
+        transcriber,
+        voice: null,
+        timers,
+        onCapturing: () => cues.push('tick'),
+        onText: (t) => texts.push(t),
+      });
+      await ptt.refresh();
+      ptt.press();
+      timers.advance(TAP_MAX_MS - 50);
+      ptt.cancel();
+      timers.advance(KEEP_WARM_MS * 2);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      same(log.events, ['capture', 'capture dropped']);
+      same(cues, []);
+      same(texts, []);
+      expect(ptt.state.kind).toBe('cancelled');
+      expect(timers.pending()).toBe(0);
+    });
+
+    await it('a cancelled hold drops the recording and gives the engine back after the rest', async () => {
+      const { log, recorder, transcriber, loaded } = slowEngine();
+      const timers = fakeTimers();
+      const texts: string[] = [];
+      const ptt = pushToTalk({ recorder, transcriber, voice: null, timers, onText: (t) => texts.push(t) });
+      await ptt.refresh();
+      ptt.press();
+      timers.advance(TAP_MAX_MS);
+      ptt.cancel();
+      loaded();
+      timers.advance(KEEP_WARM_MS - 1);
+      expect(log.unloads).toBe(0);
+      timers.advance(1);
+      same(log.events, ['capture', 'load', 'capture dropped', 'unload']);
+      same(texts, []);
+    });
+
+    await it('keeps the engine for the next dictation and unloads it after the rest', async () => {
+      const { log, recorder, transcriber, loaded } = slowEngine();
+      const timers = fakeTimers();
+      const ptt = pushToTalk({ recorder, transcriber, voice: null, timers, onText: () => {} });
+      await ptt.refresh();
+      loaded();
+      ptt.press();
+      timers.advance(TAP_MAX_MS);
+      await ptt.release();
+      timers.advance(KEEP_WARM_MS - 1);
+      // A second dictation inside the rest: the unload is called off, not merely postponed by luck.
+      ptt.press();
+      timers.advance(KEEP_WARM_MS);
+      expect(log.unloads).toBe(0);
+      await ptt.release();
+      timers.advance(KEEP_WARM_MS);
+      expect(log.unloads).toBe(1);
+      expect(timers.pending()).toBe(0);
+    });
+
+    await it('unloads at once when asked, and with keepWarmMs 0', async () => {
+      const { log, recorder, transcriber, loaded } = slowEngine();
+      const timers = fakeTimers();
+      loaded();
+      const ptt = pushToTalk({ recorder, transcriber, voice: null, timers, onText: () => {} });
+      await ptt.refresh();
+      ptt.press();
+      await ptt.release();
+      ptt.unload();
+      ptt.unload();
+      expect(log.unloads).toBe(1);
+      expect(timers.pending()).toBe(0);
+
+      const eager = pushToTalk({
+        recorder,
+        transcriber,
+        voice: null,
+        timers,
+        keepWarmMs: 0,
+        onText: () => {},
+      });
+      await eager.refresh();
+      eager.press();
+      await eager.release();
+      expect(log.unloads).toBe(2);
+    });
+
+    await it('a cue that throws does not cost the recording', async () => {
+      const { recorder, transcriber } = slowEngine();
+      const ptt = pushToTalk({
+        recorder,
+        transcriber,
+        voice: null,
+        timers: fakeTimers(),
+        onCapturing: () => {
+          throw new Error('no motor');
+        },
+        onText: () => {},
+      });
+      await ptt.refresh();
+      ptt.press();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(ptt.state.kind).toBe('recording');
+      ptt.cancel();
+    });
+  });
+
   await describe('push to talk', async () => {
     await it('goes idle → recording → transcribing → done and hands the text over, trimmed', async () => {
       const { log, recorder, transcriber } = fakes();
@@ -283,6 +531,18 @@ export default async function run(): Promise<void> {
     await it('shows recording', async () => {
       const v = dictationView({ kind: 'recording' }, { kind: 'ready', local: true });
       expect(v.recording).toBe(true);
+    });
+
+    await it('carries the running time of the recording when the surface has a clock', async () => {
+      expect(recordingClock(0)).toBe('0:00');
+      expect(recordingClock(9.9)).toBe('0:09');
+      expect(recordingClock(75)).toBe('1:15');
+      const v = dictationView({ kind: 'recording' }, { kind: 'ready', local: true }, 3.2);
+      expect(v.status.includes('0:03')).toBe(true);
+      // Released before the engine is ready: the same calm line as any transcription.
+      const waiting = dictationView({ kind: 'transcribing' }, { kind: 'ready', local: true }, 3.2);
+      expect(waiting.status.includes('0:03')).toBe(false);
+      expect(waiting.buttonEnabled).toBe(false);
     });
   });
 }

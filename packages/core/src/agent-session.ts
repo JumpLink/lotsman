@@ -81,6 +81,7 @@ import { autoAllowOption, DEFAULT_PERMISSION_MODE, type PermissionMode } from '.
 import { choicesToApply, withChoices, type ConfigCache } from './config-cache.ts';
 import { _, fmt } from './i18n.ts';
 import {
+  resolveWanted,
   specChoices,
   unofferedWanted,
   wantedFromChoices,
@@ -146,6 +147,7 @@ import {
   type UsageView,
 } from './usage-state.ts';
 import { contextLimitOf, withContextLimit } from './context-limit.ts';
+import { withMcpEnv } from './agents/pi.ts';
 import {
   agentExitedEntry,
   agentStatus,
@@ -1273,8 +1275,12 @@ export class AgentSession {
       // Only the chat that is still waiting owns the wishes: a New chat pressed during the handshake
       // has reset them for its own card.
       const fresh = Array.isArray(answer.configOptions) ? answer.configOptions : null;
+      // Matched against the answer (`resolveWanted`), so "Fable 5.2" goes out as the agent's own id.
       const wanted = current
-        ? wantedFromChoices(this.#cachedForPending(pending), this.#pendingChoices, this.#pendingWanted)
+        ? resolveWanted(
+            fresh,
+            wantedFromChoices(this.#cachedForPending(pending), this.#pendingChoices, this.#pendingWanted),
+          )
         : {};
       const choices = current ? mergedChoices(fresh, wanted, this.#pendingChoices) : new Map();
       if (current) {
@@ -1287,7 +1293,7 @@ export class AgentSession {
           .filter((field) => wanted[field] !== undefined && !unoffered.some((wish) => wish.field === field))
           .map((field) => [field, wanted[field]]),
       ) as WantedOptions;
-      this.#takeConfigOptions(answer.configOptions, session.id);
+      this.#takeConfigOptions(answer.configOptions, session.id, { cache: true });
       await this.#applyChoices(answer.configOptions, choices, session.id);
       if (unoffered.length > 0 && this.#agentSession === session.id) {
         this.#configError = unofferedSentence(unoffered);
@@ -1727,7 +1733,9 @@ export class AgentSession {
     const connecting = (async () => {
       this.#setAttachment({ status: 'attaching' });
       const handle = await this.#open({
-        command,
+        // Only the process sees the server list; `#handleCommand` stays the launcher, so a toggle never
+        // reads as a different agent and retires the process.
+        command: withMcpEnv(command, this.#activeMcp(this.#session?.id ?? null)),
         gate: this.#gate(),
         concurrentPermissions: this.#inlinePermissions,
         // The AIR task and subagent updates (ADR 0016): this controller maps each child session to its
@@ -2237,10 +2245,17 @@ export class AgentSession {
    * "the agent has nothing to offer" are different reasons for an empty row, and only one of them is
    * fixed by the next turn.
    */
-  #takeConfigOptions(options: SessionConfigOption[] | null | undefined, sessionId: SessionId | null): void {
+  #takeConfigOptions(
+    options: SessionConfigOption[] | null | undefined,
+    sessionId: SessionId | null,
+    { cache = false }: { cache?: boolean } = {},
+  ): void {
     const list = Array.isArray(options) ? options : null;
-    // The agent's own answer is what a new chat shows next time. Written for the command that gave it.
-    if (list !== null && this.#handleCommand && this.#configCache) {
+    // What a new chat shows next time, so only `session/new`'s answer: it carries the values a new
+    // session STARTS with. A set or a load answers with the values one chat ended on, and a new chat
+    // showed those (say Opus) and then started on the agent's default (Sonnet), because only a pick
+    // is sent. Written for the command that gave it.
+    if (cache && list !== null && this.#handleCommand && this.#configCache) {
       try {
         this.#configCache.write(this.#handleCommand.id, list);
       } catch (error) {

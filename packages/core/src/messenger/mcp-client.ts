@@ -113,6 +113,8 @@ export interface ConnectOptions {
   readonly onStderr?: (line: string) => void;
   /** How long the handshake may take. */
   readonly connectTimeoutMs?: number;
+  /** Aborting ends a handshake still in flight, and the process behind it, at once. */
+  readonly signal?: AbortSignal;
 }
 
 /** Exported so `mcp/connect-server.ts` shares one answer for "how long is too long to connect". */
@@ -142,8 +144,18 @@ export function resultValue(tool: string, result: ToolResult): unknown {
  * stdio or the sandbox, so `mcp/connect-server.ts` can wrap an http/sse connection the same way
  * without copying `call`/`describeTools`/`close`. `onClose` is extra teardown beyond the SDK's own
  * `client.close()` — the stdio channel's process kill, which must run even if the SDK call hangs.
+ * `beforeClose` is a goodbye that needs the connection still open (an http session's DELETE); the
+ * caller bounds it, a failure is ignored.
+ *
+ * **Call this BEFORE `client.connect`.** It assigns `client.onclose`, and a server that answers
+ * `initialize` and dies in the same breath would otherwise close a client nobody is listening to:
+ * `closed` would never settle, and the messenger loop waiting on it would never reconnect.
  */
-export function wrapClient(client: Client, onClose?: () => void): McpTools {
+export function wrapClient(
+  client: Client,
+  onClose?: () => void,
+  beforeClose?: () => Promise<void>,
+): McpTools {
   let markClosed: () => void = () => {};
   const closed = new Promise<void>((resolve) => {
     markClosed = resolve;
@@ -166,6 +178,7 @@ export function wrapClient(client: Client, onClose?: () => void): McpTools {
       }));
     },
     async close() {
+      if (beforeClose) await beforeClose().catch(() => {});
       await client.close().catch(() => {});
       onClose?.();
       markClosed();
@@ -181,19 +194,28 @@ export async function connectMcp(command: AgentCommand, options: ConnectOptions 
   });
   const transport = new ChannelTransport(channel);
   const client = new Client({ name: 'lotsman', version: '0.3.0' });
+  const tools = wrapClient(client, () => channel.terminate());
   let failure: Error | undefined;
   transport.onerror = (error) => {
     failure = error;
   };
 
   const timeoutMs = options.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS;
+  const { signal } = options;
+  // Ending the channel is what ends the handshake: the SDK rejects every pending request when its
+  // transport closes, so the `catch` below runs without waiting for the timeout.
+  const onAbort = (): void => channel.terminate();
+  if (signal?.aborted) onAbort();
+  else signal?.addEventListener('abort', onAbort, { once: true });
   try {
     await client.connect(transport, { timeout: timeoutMs });
   } catch (error) {
     channel.terminate();
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(`${command.program} did not start as an MCP server: ${failure?.message ?? reason}`);
+  } finally {
+    signal?.removeEventListener('abort', onAbort);
   }
 
-  return wrapClient(client, () => channel.terminate());
+  return tools;
 }

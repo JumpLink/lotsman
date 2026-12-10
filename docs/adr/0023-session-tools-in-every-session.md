@@ -1,0 +1,51 @@
+# 23. Session tools in every session
+
+- Status: **Accepted**
+- Date: 2026-12-10
+- Deciders: Pascal Garber
+- Amends: [ADR 0021](0021-the-main-session.md) points 4 ("No grandchildren") and 5 ("Only the main
+  session holds the tools")
+- Related: [ADR 0014](0014-agent-control-of-lotsman.md) (the self-approval rule),
+  [guardrails](../guardrails.md), [plan](../plans/sessions-voice-surfaces.md) § 1
+
+## Context
+
+ADR 0021 gave the five session tools (`lotsman_session_start/send/read/stop`, `lotsman_sessions_list`)
+to the main session only, and a child got none. That makes the main session special by privilege. It
+should stand out by its surface (voice, its own page) and by extra assistant tools instead. Any
+session can split its work into sub-sessions, the way an agent starts subagents, and in Lotsman those
+sub-sessions can run on any registered agent and stay visible to the person.
+
+## Decision
+
+1. **Every session's `lotsman mcp` gets a token of its own.** The window mints it when it builds the
+   chat (`SessionDesk.issue`), passes it as `LOTSMAN_SESSION_TOKEN` and revokes it when the chat goes.
+   The main session keeps its `LOTSMAN_MAIN_TOKEN`. The proof in a request tells the desk which session
+   asks, and that session becomes the parent of what it starts. Tokens live in memory only.
+2. **A tree with limits, not a ban.** A session may start children while it is less than `maxDepth`
+   (default 2) below a root, and at most `maxChildren` (default 2) of its own run at once. Both are in
+   `settings.json` `mainSession.<profile>`. The memory check of ADR 0021 point 6 applies to every
+   start. Over a limit the tool answers a refusal that names the limit.
+3. **Reach is the subtree.** `send`, `stop`, `read` and `list` reach the caller's children and their
+   children. Only the main session also reads the person's other sessions and holds what the person
+   hands over. Like ADR 0021, what a session holds lives in the desk's memory and nowhere else.
+4. **Nothing gets weaker.** A child inherits nothing from its parent. A start asks the person by the
+   rule of ADR 0021 point 4 at every depth below the main session; the main session's own starts
+   run unasked unless `askBeforeStart` is on (ADR 0021, the 2026-12-09 amendment). A child's permission requests go to the person in its own
+   chat, never to the parent agent. No session tool approves anything (ADR 0014).
+5. **Notices go to the parent**, not to the main session: the window delivers each parent's notices
+   when that parent is idle.
+6. **The tree is shown.** The record gets an optional `parent` field, written once the child has an
+   id. It is display only: the sidebar puts children under their parent, indented, with a mark
+   "Started by an agent", and the parent row counts its sub-sessions. It never decides reach.
+7. **Off switch:** `settings.json` `sessionTools`: `"all"` (default), `"main"` (ADR 0021 as it was),
+   `"off"`.
+
+## Consequences
+
+- An agent in any chat, on any launcher, can hand work to a visible sub-session on another launcher.
+  For Pi this replaces its invisible subagent processes.
+- More processes can run. The child limit applies per parent, so the total is bounded by
+  `maxChildren` and `maxDepth`, and by the memory check.
+- A restarted window forgets who holds whom: an agent then reaches only what it starts anew. The
+  sidebar still shows the tree from the records.

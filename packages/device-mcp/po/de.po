@@ -1,0 +1,53 @@
+# German translation of lotsman-device-mcp (the phone's device tools as an MCP server).
+# Copyright (C) 2026 Pascal Garber
+# This file is distributed under the same license as the lotsman-device-mcp package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: lotsman-device-mcp\n"
+"Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
+"POT-Creation-Date: 2026-12-09 23:19+0100\n"
+"PO-Revision-Date: 2026-12-09 23:30+0100\n"
+"Last-Translator: Pascal Garber\n"
+"Language-Team: German\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: packages/device-mcp/src/main.ts:24
+msgid "Usage: lotsman-device-mcp [--grant <capabilities>]"
+msgstr "Aufruf: lotsman-device-mcp [--grant <Fähigkeiten>]"
+
+#: packages/device-mcp/src/main.ts:26
+msgid "Serves the phone's device tools to an agent over MCP (stdio)."
+msgstr "Stellt einem Agenten die Gerätewerkzeuge des Telefons über MCP (stdio) bereit."
+
+#: packages/device-mcp/src/main.ts:27
+msgid ""
+"Without --grant it only reads; a tool that changes the phone needs its "
+"capability."
+msgstr ""
+"Ohne --grant wird nur gelesen; ein Werkzeug, das das Telefon verändert, "
+"braucht seine Fähigkeit."
+
+#: packages/device-mcp/src/main.ts:29
+msgid "Capabilities: {list}"
+msgstr "Fähigkeiten: {list}"
+
+#: packages/device-mcp/src/main.ts:41
+msgid "--grant needs a list of capabilities"
+msgstr "--grant braucht eine Liste von Fähigkeiten"
+
+#: packages/device-mcp/src/main.ts:44
+msgid "unknown argument \"{arg}\""
+msgstr "unbekanntes Argument „{arg}“"
+
+#: packages/device-mcp/src/main.ts:59
+msgid "lotsman-device-mcp: ready; granted: {list}"
+msgstr "lotsman-device-mcp: bereit; erlaubt: {list}"
+
+#: packages/device-mcp/src/main.ts:60
+msgid "nothing (read-only)"
+msgstr "nichts (nur lesen)"

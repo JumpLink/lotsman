@@ -5,7 +5,13 @@
 
 import { describe, expect, it } from '@gjsify/unit';
 
-import { needsPicker, newChatAgents, type AgentDetection, type ResolveContext } from '@lotsman/core';
+import {
+  agentLabel,
+  needsPicker,
+  newChatAgents,
+  type AgentDetection,
+  type ResolveContext,
+} from '@lotsman/core';
 
 const dirs = { config: '/synthetic/c', data: '/synthetic/d', cache: '/synthetic/x', state: '/synthetic/s' };
 
@@ -26,6 +32,15 @@ const host = (id: string): AgentDetection => ({
 const none = (id: string): AgentDetection => ({ id, source: 'none', path: null, version: null });
 
 export default async () => {
+  await describe('agentLabel', async () => {
+    await it('names the three launchers shortly and leaves an unknown id as it is', async () => {
+      expect(agentLabel('opencode')).toBe('OpenCode');
+      expect(agentLabel('claude')).toBe('Claude Code');
+      expect(agentLabel('pi')).toBe('Pi');
+      expect(agentLabel('other')).toBe('other');
+    });
+  });
+
   await describe('newChatAgents', async () => {
     await it('lists the default first and then every other agent that was found', async () => {
       const list = newChatAgents(context([host('opencode'), host('claude')]), null);

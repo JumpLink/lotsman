@@ -65,6 +65,22 @@ const weekdays = (): readonly string[] => [
   _p('weekday', 'Sat'),
 ];
 
+/** Short month names, indexed by `getMonth()`. */
+const months = (): readonly string[] => [
+  _p('month', 'Jan'),
+  _p('month', 'Feb'),
+  _p('month', 'Mar'),
+  _p('month', 'Apr'),
+  _p('month', 'May'),
+  _p('month', 'Jun'),
+  _p('month', 'Jul'),
+  _p('month', 'Aug'),
+  _p('month', 'Sep'),
+  _p('month', 'Oct'),
+  _p('month', 'Nov'),
+  _p('month', 'Dec'),
+];
+
 /**
  * Midnight at the start of the day the given instant falls in, in the local zone.
  *
@@ -131,7 +147,7 @@ export function groupByDate(records: readonly SessionRecord[], now: Date): Sessi
 }
 
 /**
- * The secondary line on a sidebar row: the time of day for today, a weekday for this week, a date
+ * The time at the end of a sidebar row: the time of day for today, a weekday for this week, a date
  * for anything older. Follows the section, because a row under "Today" needs no date and a row under
  * "Earlier" cannot use a weekday that is now three weeks old.
  *
@@ -148,10 +164,16 @@ export function timeLabelOf(updatedAt: string, now: Date): string {
       return groupTitles().yesterday;
     case 'this-week':
       return weekdays()[at.getDay()];
-    case 'earlier':
-      // ISO order, so the column of dates down the sidebar sorts the way it reads. Local parts, not
+    case 'earlier': {
+      // A day and a short month, the way a conversation list says it; the year only once it is not
+      // this one. It was an ISO date, which sorts well and reads like a log file. Local parts, not
       // `toISOString()`: that would be UTC, and a session from late last night would show tomorrow.
-      return `${pad4(at.getFullYear())}-${pad2(at.getMonth() + 1)}-${pad2(at.getDate())}`;
+      // The catalogue's own names rather than `Intl`: GJS and Node do not carry the same locale data.
+      const day = _p('date', '{day} {month}')
+        .replace('{day}', `${at.getDate()}`)
+        .replace('{month}', months()[at.getMonth()] ?? '');
+      return at.getFullYear() === now.getFullYear() ? day : `${day} ${at.getFullYear()}`;
+    }
   }
 }
 
@@ -159,6 +181,47 @@ function pad2(value: number): string {
   return value < 10 ? `0${value}` : `${value}`;
 }
 
-function pad4(value: number): string {
-  return `${value}`.padStart(4, '0');
+/** One row of the sidebar's session tree (ADR 0023). */
+export interface TreeRow {
+  readonly record: SessionRecord;
+  /** 0 for a session the person started, 1 for its child, … */
+  readonly depth: number;
+  /** How many sessions in the list name this one as `parent`. */
+  readonly children: number;
+  /** The parent's record, for a row with `depth > 0`. */
+  readonly parent: SessionRecord | null;
+}
+
+/**
+ * `ordered` as a tree: each session right after its parent, children in the order given. A session
+ * whose parent is not in the list is a root, so a deleted parent never hides its children. A cycle
+ * (a hand-edited store) cannot loop: every record is placed once.
+ */
+export function nestTree(ordered: readonly SessionRecord[]): TreeRow[] {
+  const byId = new Map(ordered.map((record) => [record.id, record]));
+  const kids = new Map<string, SessionRecord[]>();
+  for (const record of ordered) {
+    const parent = record.parent;
+    if (parent === undefined || parent === record.id || !byId.has(parent)) continue;
+    const list = kids.get(parent) ?? [];
+    list.push(record);
+    kids.set(parent, list);
+  }
+  const placed = new Set<string>();
+  const rows: TreeRow[] = [];
+  const place = (record: SessionRecord, depth: number, parent: SessionRecord | null): void => {
+    if (placed.has(record.id)) return;
+    placed.add(record.id);
+    const children = kids.get(record.id) ?? [];
+    rows.push({ record, depth, children: children.length, parent });
+    for (const child of children) place(child, depth + 1, record);
+  };
+  for (const record of ordered) {
+    const parent = record.parent;
+    const isChild = parent !== undefined && parent !== record.id && byId.has(parent);
+    if (!isChild) place(record, 0, null);
+  }
+  // What a cycle left out: placed as roots, so nothing disappears.
+  for (const record of ordered) place(record, 0, null);
+  return rows;
 }

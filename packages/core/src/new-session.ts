@@ -46,6 +46,11 @@ export interface NewSessionSpec {
   /** An absolute path to an existing folder. */
   readonly cwd: string;
   readonly title?: string;
+  /**
+   * MCP servers this session starts without. A spec can only narrow: it switches servers off, never
+   * on one the person's list does not have.
+   */
+  readonly mcpOff?: readonly string[];
 }
 
 /** The two agent options a spec names. Either may be absent: then the agent's default stands. */
@@ -67,7 +72,7 @@ const ID_PATTERN = /^[a-z0-9][a-z0-9._-]*$/i;
 /** A value id is the agent's own string; this only keeps a stored file from growing without bound. */
 const MAX_VALUE_LENGTH = 200;
 const MAX_TITLE_LENGTH = 200;
-const SPEC_KEYS: ReadonlySet<string> = new Set(['agent', 'model', 'effort', 'mode', 'cwd', 'title']);
+const SPEC_KEYS: ReadonlySet<string> = new Set(['agent', 'model', 'effort', 'mode', 'cwd', 'title', 'mcp']);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -192,6 +197,8 @@ export interface SpecContext {
   readonly defaultCwd: string;
   /** Whether a folder exists. Injected so the rule is testable without a filesystem. */
   readonly exists: (path: string) => boolean;
+  /** The names of the MCP servers a new chat here starts with; a spec may only switch these off. */
+  readonly mcpServers?: readonly string[];
 }
 
 /**
@@ -249,6 +256,20 @@ export function validateNewSessionSpec(raw: unknown, context: SpecContext): Spec
   if (title !== undefined && (typeof title !== 'string' || title.length > MAX_TITLE_LENGTH))
     problems.push(`"title" must be text of at most ${MAX_TITLE_LENGTH} characters`);
 
+  const mcpOff: string[] = [];
+  const rawMcp = raw['mcp'];
+  if (rawMcp !== undefined) {
+    if (!isRecord(rawMcp)) problems.push('"mcp" must map server names to true or false');
+    else {
+      const known = new Set(context.mcpServers ?? []);
+      for (const [name, on] of Object.entries(rawMcp)) {
+        if (typeof on !== 'boolean') problems.push(`"mcp.${name}" must be true or false`);
+        else if (!known.has(name)) problems.push(`there is no MCP server "${name}" here`);
+        else if (!on) mcpOff.push(name);
+      }
+    }
+  }
+
   if (problems.length > 0 || !agent) return { ok: false, problems };
   return {
     ok: true,
@@ -259,6 +280,7 @@ export function validateNewSessionSpec(raw: unknown, context: SpecContext): Spec
       mode,
       cwd,
       ...(typeof title === 'string' && title.trim() !== '' ? { title: title.trim() } : {}),
+      ...(mcpOff.length > 0 ? { mcpOff } : {}),
     },
   };
 }
@@ -269,13 +291,91 @@ function controlFor(controls: readonly ConfigControl[], field: keyof WantedOptio
   return controls.find((control) => control.category === FIELD_CATEGORY[field]) ?? null;
 }
 
+/** Lower case, letters and digits only: "Fable 5.2", "fable-5-2" and "FABLE_5_2" are one key. */
+const loose = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
+/** One value an agent offers, as a tool lists it: the id to send and the name the agent shows. */
+export interface OfferedValue {
+  readonly id: string;
+  readonly name: string;
+}
+
+/**
+ * The value id `control` offers for `wish`, or `null`. **A wish is matched, not only compared**: a
+ * caller (a model naming its own model, a person typing) says "claude-fable-5-2" or "Fable 5.2" where
+ * the agent's id is `fable`. In order, the first rule with exactly one hit wins:
+ *
+ * 1. the id itself; 2. the id or the name, ignoring case; 3. the id or the name, ignoring case and
+ * punctuation; 4. for a model only: what follows a separator in the wish is an offered id or name
+ * (ignoring case and punctuation, at least three characters), so a provider prefix ("claude-",
+ * "openrouter/") does not hide the value.
+ *
+ * A rule with two hits is ambiguous and decides nothing; a later rule never overrides an earlier hit. No
+ * rule guesses a near miss: "fable-5-3" is not "Fable 5.2", and an effort "xhigh" or "extra-high" is not
+ * "high" — an effort has no provider prefix, so rule 4 would only ever turn one level into another.
+ */
+export function resolveOffered(control: ConfigControl | null, wish: string): string | null {
+  if (control === null || control.kind !== 'select') return null;
+  const values = control.values;
+  const lower = wish.toLowerCase();
+  const key = loose(wish);
+  // What follows each separator: "openrouter/claude-fable" gives "claudefable" and "fable".
+  const tails = [...wish.matchAll(/[^\p{L}\p{N}]+(?=[\p{L}\p{N}])/gu)].map((sep) =>
+    loose(wish.slice(sep.index + sep[0].length)),
+  );
+  const rules: ((entry: (typeof values)[number]) => boolean)[] = [
+    (entry) => entry.value === wish,
+    (entry) => entry.value.toLowerCase() === lower || entry.name.toLowerCase() === lower,
+    (entry) => key !== '' && (loose(entry.value) === key || loose(entry.name) === key),
+    (entry) =>
+      control.category === 'model' &&
+      [loose(entry.value), loose(entry.name)].some((name) => name.length >= 3 && tails.includes(name)),
+  ];
+  for (const rule of rules) {
+    const hits = new Set(values.filter(rule).map((entry) => entry.value));
+    if (hits.size === 1) return [...hits][0]!;
+    if (hits.size > 1) return null;
+  }
+  return null;
+}
+
+/** What the agent offers for `field` in `options`, or `null` when it has no such control. */
+export function offeredValues(
+  options: readonly SessionConfigOption[] | null,
+  field: keyof WantedOptions,
+): OfferedValue[] | null {
+  const control = controlFor(projectConfigOptions(options ? [...options] : null), field);
+  if (control === null || control.kind !== 'select') return null;
+  return control.values.map((entry) => ({ id: entry.value, name: entry.name }));
+}
+
+/**
+ * `wanted` with each wish replaced by the value id the options offer for it (`resolveOffered`). A wish
+ * that matches nothing is kept as it was, so `unofferedWanted` still names it; with no options at all
+ * nothing changes.
+ */
+export function resolveWanted(
+  options: readonly SessionConfigOption[] | null,
+  wanted: WantedOptions,
+): WantedOptions {
+  const controls = projectConfigOptions(options ? [...options] : null);
+  const out: { model?: string; effort?: string } = { ...wanted };
+  for (const field of ['model', 'effort'] as const) {
+    const value = wanted[field];
+    if (value === undefined) continue;
+    const resolved = resolveOffered(controlFor(controls, field), value);
+    if (resolved !== null) out[field] = resolved;
+  }
+  return out;
+}
+
 const offers = (control: ConfigControl | null, value: string): boolean =>
-  control !== null && control.kind === 'select' && control.values.some((entry) => entry.value === value);
+  resolveOffered(control, value) !== null;
 
 /**
  * The wanted model and effort as pending choices (control id → value id) against `options`, the
- * agent's answer or its cached one. A wish the options do not offer is left out: it is reported by
- * `unofferedWanted`, never sent.
+ * agent's answer or its cached one, each wish matched by `resolveOffered`. A wish the options do not
+ * offer is left out: it is reported by `unofferedWanted`, never sent.
  */
 export function specChoices(
   options: readonly SessionConfigOption[] | null,
@@ -287,7 +387,8 @@ export function specChoices(
     const value = wanted[field];
     if (value === undefined) continue;
     const control = controlFor(controls, field);
-    if (control && offers(control, value)) out.set(control.id, value);
+    const resolved = resolveOffered(control, value);
+    if (control && resolved !== null) out.set(control.id, resolved);
   }
   return out;
 }

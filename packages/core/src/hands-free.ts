@@ -42,6 +42,8 @@ import type { VoicePolicy } from './voice-policy.ts';
 
 /** Audio after Lotsman stopped speaking that is not listened to: the room's echo of its own voice. */
 export const ECHO_TAIL_MS = 300;
+/** Audio kept while the model still loads, in seconds; a load is about 6 s on the OnePlus 6T. */
+export const EARLY_AUDIO_SECONDS = 30;
 /** A press shorter than this is a tap (conversation); a longer one is a hold (dictation). */
 export const TAP_MAX_MS = 350;
 /** Silence after which the mode is left and the microphone closed, unless the host says otherwise. */
@@ -52,8 +54,14 @@ export const ENDING_WARNING_SECONDS = 5;
  * Trailing silence before an utterance counts as finished: the floor and the default (a pause for
  * thought is not a turn). The host hands it to the recogniser, whose voice-activity detector ends
  * the turn at exactly this silence instead of the model's own, later, endpoint.
+ *
+ * Raised from 1200 to 1800 ms on renewed owner feedback (OnePlus 6T, 2026-12-09): a conversational
+ * turn still cut in while the person was still thinking, even after ADR 0010's first 1200 ms gate.
+ * 1200 ms was a measurement taken off-phone with synthetic speech, not a lived pause; 1800 ms is a
+ * second, larger guess in the same direction, not a new measurement — re-measure on the phone before
+ * trusting this number either (ADR 0010, "Silence, the warning and the end of a turn", point 5).
  */
-export const DEFAULT_END_OF_TURN_MS = 1200;
+export const DEFAULT_END_OF_TURN_MS = 1800;
 
 export function isTap(pressedMs: number): boolean {
   return pressedMs < TAP_MAX_MS;
@@ -160,7 +168,7 @@ export interface HandsFreeOptions {
   readonly echoTailMs?: number;
   /** Silence (agent idle, nothing queued) after which the mode ends; 0 = never. Default 30. */
   readonly silenceSeconds?: number;
-  /** Trailing silence that ends an utterance, in ms. Default and floor 1200 (the model's own rule). */
+  /** Trailing silence that ends an utterance, in ms. Default and floor 1800 (the model's own rule). */
   readonly endOfTurnMs?: number;
   /**
    * A turn just ended with text: a short local phrase to say before the agent answers. Fire and
@@ -192,6 +200,13 @@ export class HandsFree {
   #alive = false;
   /** The engine's echo cancellation is open for this conversation. */
   #echoCancelled = false;
+  /**
+   * A recogniser begun loading the moment the mode armed, before the microphone opens — the model
+   * load is seconds on a phone (measured ~6 s, OnePlus 6T) and must not run on the clock of the
+   * first utterance. `#listen` consumes this instead of opening its own when the generation still
+   * matches; `#discardPrewarm` closes it unopened if `start()` never reaches `#listen` at all.
+   */
+  #prewarm: { readonly generation: number; readonly promise: Promise<StreamingRecognizer> } | null = null;
 
   constructor(opts: HandsFreeOptions) {
     this.#opts = opts;
@@ -272,7 +287,12 @@ export class HandsFree {
       }
       if (generation !== this.#generation) return;
     }
-    if (this.#availability.kind === 'ready' && !(await this.#openEchoCancel(generation))) return;
+    if (this.#availability.kind === 'ready') {
+      // Loads in parallel with echo cancellation, not after it: both are seconds-long and neither
+      // depends on the other, so starting them together is the whole saving.
+      this.#beginPrewarm(generation);
+      if (!(await this.#openEchoCancel(generation))) return;
+    }
     if (this.#availability.kind !== 'ready') {
       this.#set({
         kind: 'error',
@@ -292,6 +312,7 @@ export class HandsFree {
     this.#abort = null;
     this.#closeMicrophone();
     this.#closeEchoCancel();
+    this.#discardPrewarm();
     if (wasActive) this.#set({ kind: 'ended', reason });
   }
 
@@ -357,29 +378,69 @@ export class HandsFree {
   async #listen(generation: number, afterSpeech = false): Promise<void> {
     const { engine } = this.#opts;
     const silenceLimit = this.#opts.silenceSeconds ?? DEFAULT_SILENCE_SECONDS;
-    const endOfTurnMs = Math.max(this.#opts.endOfTurnMs ?? DEFAULT_END_OF_TURN_MS, DEFAULT_END_OF_TURN_MS);
+    const endOfTurnMs = this.#endOfTurnMs();
     let source: PcmSource;
     let recognizer: StreamingRecognizer;
+    // What the microphone delivered while the model was still loading, oldest first.
+    const early: Array<Float32Array | null> = [];
+    let earlySamples = 0;
+    // The read the loading phase has open; the loop below takes it over instead of losing its chunk.
+    let inflight: Promise<Float32Array | null> | null = null;
+    let loaded = false;
     try {
       source = engine.openSource();
       // Registered before the (seconds-long) load, so a stop() during it closes the device.
       this.#source = source;
       try {
-        recognizer = await engine.openRecognizer({ endOfTurnMs });
+        // **The microphone runs before the model is there.** The load takes about 6 s on a phone and
+        // the person starts talking at their tap, not at ours: what they say meanwhile is kept and
+        // decoded first. Kept to `EARLY_AUDIO_SECONDS`, the oldest dropped, so a load that hangs
+        // cannot grow without bound.
+        source.start();
+        const opened = source;
+        void (async () => {
+          while (!loaded) {
+            const reading = (inflight = opened.read());
+            const chunk = await reading.catch(() => null);
+            if (inflight !== reading) return;
+            inflight = null;
+            early.push(chunk);
+            if (chunk === null) return;
+            earlySamples += chunk.length;
+            while (earlySamples > engine.sampleRate * EARLY_AUDIO_SECONDS && early.length > 1) {
+              earlySamples -= early.shift()?.length ?? 0;
+            }
+          }
+        })();
+        // The prewarm from `start()` — begun before the microphone opened — if it is still for this
+        // generation; otherwise (a re-listen after speech, or no prewarm at all) a fresh one.
+        const prewarm = this.#prewarm;
+        this.#prewarm = null;
+        recognizer =
+          prewarm && prewarm.generation === generation
+            ? await prewarm.promise
+            : await engine.openRecognizer({ endOfTurnMs });
       } catch (error) {
         source.stop();
         throw error;
       }
+      loaded = true;
       if (generation !== this.#generation) {
         recognizer.close();
         source.stop();
         return;
       }
-      source.start();
     } catch (error) {
+      loaded = true;
       if (generation === this.#generation) this.#fail(error);
       return;
     }
+    const read = (): Promise<Float32Array | null> => {
+      if (early.length > 0) return Promise.resolve(early.shift() ?? null);
+      const open = inflight;
+      inflight = null;
+      return open ?? source.read();
+    };
     this.#recognizer = recognizer;
     this.#set({ kind: 'listening', partial: '' });
 
@@ -402,7 +463,7 @@ export class HandsFree {
     const bargeIn = new BargeInDetector(this.#opts.bargeIn);
     try {
       while (generation === this.#generation) {
-        const chunk = await source.read();
+        const chunk = await read();
         if (generation !== this.#generation) return;
         if (chunk === null) {
           const tail = recognizer.finish().text.trim();
@@ -519,6 +580,47 @@ export class HandsFree {
     }
   }
 
+  /** The floor-clamped silence that ends a turn — one number, read by both the prewarm and `#listen`. */
+  #endOfTurnMs(): number {
+    return Math.max(this.#opts.endOfTurnMs ?? DEFAULT_END_OF_TURN_MS, DEFAULT_END_OF_TURN_MS);
+  }
+
+  /**
+   * Start loading a recogniser now, for `#listen` to pick up later. Idempotent per generation: a
+   * second call for the same `start()` changes nothing, since the first is already racing the clock
+   * that matters.
+   */
+  #beginPrewarm(generation: number): void {
+    if (this.#prewarm?.generation === generation) return;
+    this.#prewarm = {
+      generation,
+      promise: this.#opts.engine.openRecognizer({ endOfTurnMs: this.#endOfTurnMs() }),
+    };
+  }
+
+  /**
+   * Close a prewarmed recogniser that `#listen` will never consume (`stop()` or a failure before the
+   * microphone opened). A rejected prewarm is swallowed here exactly like a closing error elsewhere —
+   * `#listen` is the one place a prewarm's failure is reported, and only when it was waiting on it.
+   */
+  #discardPrewarm(): void {
+    const prewarm = this.#prewarm;
+    this.#prewarm = null;
+    if (!prewarm) return;
+    prewarm.promise.then(
+      (recognizer) => {
+        try {
+          recognizer.close();
+        } catch {
+          // Closing must never throw into a key or gesture handler.
+        }
+      },
+      () => {
+        // Nobody is waiting on this promise any more; its rejection is not this mode's failure.
+      },
+    );
+  }
+
   /** Opens the engine's echo cancellation; `false` when a stop() came in meanwhile. Never throws. */
   async #openEchoCancel(generation: number): Promise<boolean> {
     const echoCancel = this.#opts.engine.echoCancel;
@@ -602,6 +704,7 @@ export class HandsFree {
     this.#generation++;
     this.#closeMicrophone();
     this.#closeEchoCancel();
+    this.#discardPrewarm();
     this.#set({ kind: 'error', message: describe(error) });
   }
 

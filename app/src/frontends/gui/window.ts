@@ -113,7 +113,9 @@ import {
   keyboardInsetFor,
   LotsmanChat,
   type KeyboardInset,
+  type ScrollAreaOptions,
   type SpeechEngine,
+  type VoiceMode,
   type VoiceSetup,
 } from '@lotsman/widget';
 import {
@@ -144,9 +146,14 @@ import {
   noticeDelivery,
   readMainPins,
   withMainToken,
+  withSessionToken,
   writeMainPin,
 } from '../../core/main-session.ts';
-import { DEFAULT_MAIN_SESSION_KEY, type MainSessionSettings } from '../../core/settings.ts';
+import {
+  DEFAULT_MAIN_SESSION_KEY,
+  type MainSessionSettings,
+  type SessionToolsScope,
+} from '../../core/settings.ts';
 import {
   mainSessionLimits,
   memAvailableFrom,
@@ -156,6 +163,7 @@ import {
 } from '../../core/session-desk.ts';
 import { APP_VERSION } from './constants.ts';
 import { PreferencesDialog, type PreferencesActions } from './preferences.ts';
+import type { PrielKit } from './priel.ts';
 import { showRenameDialog } from './rename-dialog.ts';
 import { SessionList } from './session-list.ts';
 import Template from './window.blp';
@@ -205,7 +213,8 @@ const FAILURE_HOOK_STEP_MS = 250;
 const MIDTURN_HOOK_STEP_MS = 50;
 /** `LOTSMAN_APP_SESSION_INFO_SERVER`: the row it names is not there until its server has answered. */
 const SESSION_INFO_POLL_MS = 100;
-const SESSION_INFO_DEADLINE_MS = 10_000;
+/** Past one server's own deadline (15 s) and a turn in the queue of two: a healthy third still opens. */
+const SESSION_INFO_DEADLINE_MS = 45_000;
 
 /**
  * What the window needs in order to host a conversation.
@@ -286,7 +295,11 @@ export interface MainWindowOptions {
     readonly pinFile: string;
     readonly dataDir: string;
     readonly settings: () => MainSessionSettings | undefined;
+    /** Which sessions get the session tools (ADR 0023), read when a chat is built. Absent: `all`. */
+    readonly scope?: () => SessionToolsScope;
   };
+  /** Record which session started `id` (ADR 0023, display only). Absent: the sidebar shows no tree. */
+  readonly setParent?: (id: string, parent: string) => void;
   /** What the preferences dialog reads and writes. Absent: no Preferences entry. */
   readonly preferences?: PreferencesActions;
   /** Nothing could be resolved: the content pane says so and Send is off. Absent: an agent exists. */
@@ -320,6 +333,9 @@ export interface MainWindowOptions {
   /** The remembered toggle, and where a change is remembered. */
   readonly readAloud?: boolean;
   readonly onReadAloud?: (on: boolean) => void;
+  /** The remembered mode of the voice button, and where a change is remembered. */
+  readonly voiceMode?: VoiceMode;
+  readonly onVoiceMode?: (mode: VoiceMode) => void;
   /** The conversation's two timings from settings.json (ADR 0010). */
   readonly conversationIdleSeconds?: number;
   readonly conversationEndOfTurnMs?: number;
@@ -327,6 +343,8 @@ export interface MainWindowOptions {
   readonly dictation?: AppDictation;
   /** The power-key hold (`app.hold`, `app.hold-cancel`): bound to this window's push to talk once it exists. */
   readonly hold?: HoldGesture;
+  /** Priel's touch widgets, when the library is installed; absent, every widget is the plain GTK one. */
+  readonly priel?: PrielKit;
   /** `app.listen`: the one entry point to hands-free (mic tap, F8, later a hardware key). */
   readonly listen?: ListenSwitch;
   /** The clock, injected so a screenshot run is the only place a real one is used. */
@@ -403,6 +421,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   #permissionMode: PermissionMode | undefined;
   #newSessionMemory: NewSessionMemory;
   #readAloud: boolean | undefined;
+  /** The voice button's mode, kept here so the next chat opens in the one the last was left in. */
+  #voiceMode: VoiceMode | undefined;
   /**
    * The rate limits each agent last reported, one for all chats in the pool: each chat runs its own
    * process (ADR 0015), but a limit is the account's, so all chats on that agent show it (ADR 0017).
@@ -426,6 +446,15 @@ export class MainWindow extends Adw.ApplicationWindow {
   readonly #desk: SessionDesk;
   /** Starts the desk filed that have no session yet, by chat: settled with its id, or `null`. */
   readonly #proposed = new Map<LotsmanChat, (id: string | null) => void>();
+  /** Each non-main chat's session token (ADR 0023), revoked when the chat goes. */
+  readonly #tokens = new Map<LotsmanChat, string>();
+  /**
+   * The proposed starts shown to the person on a filled card (`askBeforeStart`). One the person leaves
+   * before sending (another chat, a window page, back to the list on a narrow window) is set aside:
+   * retired, and the session that proposed it told (`#setAside`). A hidden card has no row to come back to, so
+   * keeping it would only hide it.
+   */
+  readonly #askedCards = new Set<LotsmanChat>();
   /** The conversation `#open` waits for while its retired chat still shuts down. */
   #awaitedOpen: string | null = null;
   /**
@@ -529,6 +558,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#permissionMode = options.permissionMode;
     this.#newSessionMemory = options.newSessionMemory ?? EMPTY_NEW_SESSION_MEMORY;
     this.#readAloud = options.readAloud;
+    this.#voiceMode = options.voiceMode;
     if (options.mainSession) {
       this.#mainToken = mintMainToken();
       this.#mainPin = readMainPins(options.mainSession.pinFile)[DEFAULT_MAIN_SESSION_KEY] ?? null;
@@ -538,11 +568,13 @@ export class MainWindow extends Adw.ApplicationWindow {
       token: this.#mainToken,
       limits: () => mainSessionLimits(options.mainSession?.settings()),
       mainId: () => this.#mainPin,
+      mint: mintMainToken,
       onNotice: () => this.#onActivity(),
     });
     if (options.runRequests) this.#serveRunRequests(options.runRequests);
     this.#sessions = new SessionList({
       onOpen: (record) => this.#open(record),
+      ...(options.priel ? { priel: options.priel, onRefresh: () => this.#refreshSessions() } : {}),
       ...(options.renameSession ? { onRename: (record: SessionRecord) => this.#rename(record.id) } : {}),
       ...(options.mainSession
         ? {
@@ -577,6 +609,13 @@ export class MainWindow extends Adw.ApplicationWindow {
     // the same breakpoint sets `collapsed` on the first frame at 500 px — checked by running it, not
     // by reading it.
     this.#applyBreakpoint();
+    // Back to the list on a narrow window (the swipe) leaves a proposed card with no row to return to:
+    // that is setting it aside, and the session that proposed it is told, rather than the card waiting unseen.
+    this._split.connect('notify::show-content', () => {
+      const visible = this.#pool.visible;
+      if (this._split.collapsed && !this._split.showContent && visible && this.#askedCards.has(visible))
+        this.#showPage('closed');
+    });
     if (options.noAgent) this.#showNoAgent(options.noAgent, options.preferences !== undefined);
     if (options.notice) this.#showNotice(options.notice, options.rememberNotice);
     if (options.preferences) this.#installPreferences(app, options.preferences);
@@ -640,13 +679,19 @@ export class MainWindow extends Adw.ApplicationWindow {
     const newChat = options.newChat
       ? { cwd: mainCwd ?? this.#lastCwd ?? options.newChat.cwd, home: options.newChat.home }
       : null;
-    // The main session's own server list carries the token; every other chat's never does.
-    const mcpServers =
-      main && this.#mainToken !== null && options.mcpServers
-        ? withMainToken(options.mcpServers, this.#mainToken)
-        : options.mcpServers;
     // Assigned right below; the callbacks only run once the agent has something to say.
     let chat: LotsmanChat | null = null;
+    // The main session's server list carries the main token; with `sessionTools: "all"` (ADR 0023) every
+    // other chat's carries a token of its own, which tells the desk which session asks.
+    const scope = options.mainSession ? (options.mainSession.scope?.() ?? 'all') : 'off';
+    let token: string | null = null;
+    let mcpServers = options.mcpServers;
+    if (main && this.#mainToken !== null && options.mcpServers && scope !== 'off')
+      mcpServers = withMainToken(options.mcpServers, this.#mainToken);
+    else if (!main && scope === 'all' && options.mcpServers) {
+      token = this.#desk.issue(() => chat?.openSessionId ?? null);
+      mcpServers = withSessionToken(options.mcpServers, token);
+    }
     const built = new LotsmanChat({
       agent: options.agent,
       newChat,
@@ -688,6 +733,11 @@ export class MainWindow extends Adw.ApplicationWindow {
         this.#readAloud = on;
         options.onReadAloud?.(on);
       },
+      ...(this.#voiceMode !== undefined ? { voiceMode: this.#voiceMode } : {}),
+      onVoiceMode: (mode) => {
+        this.#voiceMode = mode;
+        options.onVoiceMode?.(mode);
+      },
       ...(options.dictation ? { dictation: options.dictation } : {}),
       ...(options.dictation?.conversation
         ? {
@@ -704,6 +754,17 @@ export class MainWindow extends Adw.ApplicationWindow {
         : {}),
       // lotsman's own window: the person's own servers are theirs to add (#17).
       allowCustomProviders: true,
+      // A phone scroll view keeps the end when the on-screen keyboard resizes the window.
+      ...(options.priel ? { scroller: (child: Gtk.Widget) => options.priel!.newScrollView(child) } : {}),
+      // On touch a drag over a word scrolls and a long press selects, as on GNOME Mobile.
+      ...(options.priel ? { textGuard: (label: Gtk.Label) => options.priel!.guardText(label) } : {}),
+      // The settings sheets, the task strip and the login list scroll like the transcript.
+      ...(options.priel
+        ? {
+            scrollArea: (child: Gtk.Widget, bounds: ScrollAreaOptions) =>
+              options.priel!.newScrollArea(child, bounds),
+          }
+        : {}),
       ...(options.noAgent ? { noAgent: options.noAgent } : {}),
       ...(options.now ? { now: options.now } : {}),
       onConversation: (record, current) => {
@@ -713,6 +774,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       onActivity: () => this.#onActivity(),
     });
     chat = built;
+    if (token !== null) this.#tokens.set(built, token);
     if (main) this.#mainChats.add(built);
     built.setForeground(false);
     this.#stack.add_child(built);
@@ -724,6 +786,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #show(chat: LotsmanChat): void {
     const previous = this.#pool.visible;
     if (previous && previous !== chat) previous.setForeground(false);
+    if (previous && previous !== chat) this.#setAside(previous);
     this.#pool.show(chat);
     this.#stack.visibleChild = chat;
     this.#keyboardInset?.follow(chat.keyboardTargets);
@@ -736,8 +799,10 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** One of the window's own pages instead of a chat. */
   #showPage(name: 'closed' | 'no-agent'): void {
-    this.#pool.visible?.setForeground(false);
+    const previous = this.#pool.visible;
+    previous?.setForeground(false);
     this.#pool.hide();
+    if (previous) this.#setAside(previous);
     this.#stack.visibleChildName = name;
     this.#keyboardInset?.follow(null);
     this.#onActivity();
@@ -798,6 +863,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** Shut a hidden chat's agent down and drop the widget, keeping its unsent text for the next open. */
   #retire(chat: LotsmanChat): void {
     this.#pool.remove(chat);
+    this.#revokeToken(chat);
     this.#settleProposal(chat, null);
     const id = chat.openSessionId;
     const draft = chat.unsent;
@@ -831,13 +897,23 @@ export class MainWindow extends Adw.ApplicationWindow {
         return chat ? liveOf(chat) : null;
       },
       specContext: () => ({
-        agents: this.#options.newChatAgents ?? [],
+        // No picker list when only one agent is offered: that one, the window's own, is still startable.
+        agents: this.#options.newChatAgents?.length
+          ? this.#options.newChatAgents
+          : [
+              {
+                id: this.#options.agent.id,
+                source: this.#options.agentSource ?? 'host',
+                label: this.#options.agent.title ?? this.#options.agent.id,
+              },
+            ],
         // Never the person's default: a child inherits no Auto (ADR 0021, point 4).
         defaultMode: 'manual',
         defaultCwd: this.#lastCwd ?? this.#options.newChat?.cwd ?? GLib.get_home_dir(),
         exists: (path) => GLib.file_test(path, GLib.FileTest.IS_DIR),
+        mcpServers: (this.#options.mcpServers ?? []).map((server) => server.name),
       }),
-      start: (spec, prompt, ask) => this.#proposeStart(spec, prompt, ask),
+      start: (spec, prompt, ask, parent) => this.#proposeStart(spec, prompt, ask, parent ?? this.#mainPin),
       send: (id, text) => this.#sendTo(id, text),
       cancel: (id) => {
         const chat = this.#pool.find(id);
@@ -862,8 +938,15 @@ export class MainWindow extends Adw.ApplicationWindow {
         const main = this.#mainPin === null ? undefined : this.#pool.find(this.#mainPin);
         return main ? modelInUse(main.configOptions) : null;
       },
+      modelOf: (id) => {
+        const chat = this.#pool.find(id);
+        return chat ? modelInUse(chat.configOptions) : null;
+      },
       // A window session has no profile, so none is public: a free main model never reads its text.
       dataTier: () => 'private',
+      // The same cache New chat's card reads: what each agent offered when it last answered.
+      offered: (agentId) => this.#options.configCache?.read(agentId) ?? null,
+      rename: (id, title) => this.#applyTitle(id, title),
     };
   }
 
@@ -873,18 +956,36 @@ export class MainWindow extends Adw.ApplicationWindow {
    * and shows up in the list like any other conversation. Resolves with the session id, or `null` when
    * it could not be filled, or the person set it aside (New chat over it, retired, window closed).
    */
-  #proposeStart(spec: NewSessionSpec, prompt: string, ask: boolean): Promise<string | null> {
+  #proposeStart(
+    spec: NewSessionSpec,
+    prompt: string,
+    ask: boolean,
+    parent: string | null,
+  ): Promise<string | null> {
     if (this.#options.newChat === null || this.#options.noAgent || this.#closing)
       return Promise.resolve(null);
     const chat = this.#buildChat();
-    const settled = new Promise<string | null>((resolve) => this.#proposed.set(chat, resolve));
+    const settled = new Promise<string | null>((resolve) => this.#proposed.set(chat, resolve)).then((id) => {
+      // The tree in the sidebar (ADR 0023): written once the child has an id, display only.
+      if (id !== null && parent !== null && this.#options.setParent) {
+        try {
+          this.#options.setParent(id, parent);
+          this.#refreshSessions();
+        } catch (error) {
+          console.log(`lotsman: parent of ${id} — ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+      return id;
+    });
     if (!chat.proposeNewChat(spec, prompt, !ask)) {
       this.#settleProposal(chat, null);
+      this.#revokeToken(chat);
       this.#pool.remove(chat);
       this.#stack.remove(chat);
       return settled;
     }
     if (ask) {
+      this.#askedCards.add(chat);
       this.#awaitedOpen = null;
       this.#setOpenRecord(null);
       this.#sessions.clearSelection();
@@ -896,7 +997,43 @@ export class MainWindow extends Adw.ApplicationWindow {
     return settled;
   }
 
+  /** Forget a gone chat's session token, so a request that proves it is refused. */
+  #revokeToken(chat: LotsmanChat): void {
+    const token = this.#tokens.get(chat);
+    if (token === undefined) return;
+    this.#tokens.delete(chat);
+    this.#desk.revoke(token);
+  }
+
+  /**
+   * The title a start named, stored like a rename, so the row and the header show it at once. Before
+   * this, `spec.title` was dropped and the first message named the session. Throws what the store throws.
+   */
+  #applyTitle(id: string, title: string): void {
+    const renameSession = this.#options.renameSession;
+    if (!renameSession) return;
+    const renamed = renameSession(id, title);
+    this.#records = this.#records.map((record) => (record.id === id ? renamed : record));
+    this.#sessions.setSessions(this.#records);
+    this.#sessions.setActivity(this.#pool.activity());
+    if (this.#openRecord?.id === id) {
+      this.#setOpenRecord(renamed);
+      this.#nameContent(renamed);
+    }
+  }
+
+  /**
+   * A proposed card the person left without sending: declined and retired. The desk tells the main
+   * session (`declinedLine`), so a dismissed card never vanishes silently or keeps a place at the limit.
+   */
+  #setAside(chat: LotsmanChat): void {
+    if (!this.#askedCards.has(chat) || chat.turnRunning || chat.openSessionId !== null) return;
+    this.#askedCards.delete(chat);
+    this.#retire(chat);
+  }
+
   #settleProposal(chat: LotsmanChat, id: string | null): void {
+    this.#askedCards.delete(chat);
     const resolve = this.#proposed.get(chat);
     if (!resolve) return;
     this.#proposed.delete(chat);
@@ -1007,19 +1144,23 @@ export class MainWindow extends Adw.ApplicationWindow {
    * interested session wakes it). Runs on the activity tick, so a kept notice goes with the next one.
    */
   #deliverNotices(): void {
-    const id = this.#mainPin;
-    if (id === null || !this.#desk.noticesPending || this.#closing) return;
-    const chat = this.#pool.find(id);
-    if (noticeDelivery(chat ? liveOf(chat) : null) === 'wait') return;
-    const text = this.#desk.takeNotices();
-    if (text === null) return;
-    try {
-      if (chat) chat.send(text);
-      else this.#sendTo(id, text);
-    } catch (error) {
-      console.log(
-        `lotsman: notice to the main session — ${error instanceof Error ? error.message : String(error)}`,
-      );
+    if (!this.#desk.noticesPending || this.#closing) return;
+    // Each parent gets its children's notices (ADR 0023); the main session's key is its pin.
+    for (const holder of this.#desk.noticeHolders()) {
+      const id = holder ?? this.#mainPin;
+      if (id === null) continue;
+      const chat = this.#pool.find(id);
+      if (noticeDelivery(chat ? liveOf(chat) : null) === 'wait') continue;
+      const text = this.#desk.takeNotices(holder);
+      if (text === null) continue;
+      try {
+        if (chat) chat.send(text);
+        else this.#sendTo(id, text);
+      } catch (error) {
+        console.log(
+          `lotsman: notice to session ${id} — ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
     }
   }
 
@@ -1205,6 +1346,20 @@ export class MainWindow extends Adw.ApplicationWindow {
     this._contentTitle.title = labelOf(record);
     this._contentTitle.subtitle = displayCwd(record.cwd, GLib.get_home_dir());
     this._contentHeader.showTitle = true;
+  }
+
+  /**
+   * Pull to refresh on the list: read the store again, the way startup did. Another process (`lotsman
+   * listen`, the CLI) may have filed sessions since. Always settles the pull, whether or not it read.
+   */
+  #refreshSessions(): void {
+    try {
+      this.#records = [...this.#loadSessions()];
+      this.#sessions.setSessions(this.#records);
+    } catch (error) {
+      this.#sessions.showError(error instanceof Error ? error.message : String(error));
+    }
+    this.#sessions.endRefresh();
   }
 
   #load(loadSessions: () => readonly SessionRecord[]): void {
@@ -1474,6 +1629,14 @@ export class MainWindow extends Adw.ApplicationWindow {
         console.log(
           `lotsman: LOTSMAN_APP_MENU=${page} — ${opened ? 'opened' : 'no such page for this agent'}`,
         );
+        return GLib.SOURCE_REMOVE;
+      });
+    }
+    if (hooks.draft !== undefined) {
+      const draft = hooks.draft;
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2500, () => {
+        this.#chat.restoreDraft(draft);
+        console.log('lotsman: LOTSMAN_APP_DRAFT — text in the entry, nothing sent');
         return GLib.SOURCE_REMOVE;
       });
     }

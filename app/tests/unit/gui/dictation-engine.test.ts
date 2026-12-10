@@ -12,10 +12,12 @@ import {
   type StreamingApi,
   gjsifyTranscriber,
   joinFloat32,
+  captureCue,
   realDictation,
   type MicrophoneSession,
   type ModelState,
   type RecognitionApi,
+  type RecognitionSession,
 } from '../../../src/frontends/gui/dictation-engine.ts';
 
 function recognition(
@@ -248,6 +250,204 @@ export default async function run(): Promise<void> {
       expect(opened).toBe(0);
       engine.openSource();
       expect(opened).toBe(0);
+    });
+  });
+
+  await describe('the engine that stays loaded', async () => {
+    const noFrame = async (): Promise<void> => {};
+    /** A host with sessions: counts loads, decodes and closes, and loads when the test says so. */
+    function warm(): RecognitionApi & {
+      log: string[];
+      land(): void;
+      fail(): void;
+      seen: unknown[];
+    } {
+      const base = recognition('available');
+      const log: string[] = [];
+      const waiting: Array<{ resolve: () => void; reject: (error: Error) => void }> = [];
+      let made = 0;
+      return Object.assign(base, {
+        log,
+        land: () => waiting.shift()?.resolve(),
+        fail: () => waiting.shift()?.reject(new Error('no memory')),
+        session: (): RecognitionSession => {
+          const id = ++made;
+          return {
+            name: `fake/session-${id}`,
+            open: () => {
+              log.push(`open ${id}`);
+              return new Promise<void>((resolve, reject) => waiting.push({ resolve, reject }));
+            },
+            decode: (samples) => {
+              log.push(`decode ${id}:${samples.length}`);
+              return { text: 'warm', language: 'de' };
+            },
+            close: () => void log.push(`close ${id}`),
+          };
+        },
+      });
+    }
+    const pcm = { samples: new Float32Array(1600), sampleRate: 16_000 };
+    const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5));
+
+    await it('loads once and decodes every recording on the same model', async () => {
+      const api = warm();
+      const t = gjsifyTranscriber(api, noFrame);
+      const preparing = t.prepare!();
+      const first = t.transcribe(pcm);
+      api.land();
+      await preparing;
+      const result = await first;
+      expect(result.text).toBe('warm');
+      expect(result.engine).toBe('fake/session-1');
+      await t.transcribe(pcm);
+      expect(api.log.join(', ')).toBe('open 1, decode 1:1600, decode 1:1600');
+      // The package's own load-decode-free path was never taken.
+      expect(api.seen.length).toBe(0);
+    });
+
+    await it('paints a frame between the load and the decode', async () => {
+      const api = warm();
+      const order: string[] = [];
+      const t = gjsifyTranscriber(api, async () => void order.push(`frame after ${api.log.length} steps`));
+      const heard = t.transcribe(pcm);
+      api.land();
+      await heard;
+      expect(order.join()).toBe('frame after 1 steps');
+      expect(api.log.join(', ')).toBe('open 1, decode 1:1600');
+    });
+
+    await it('unload closes the model, and the next recording loads it again', async () => {
+      const api = warm();
+      const t = gjsifyTranscriber(api, noFrame);
+      const preparing = t.prepare!();
+      api.land();
+      await preparing;
+      t.unload!();
+      t.unload!();
+      await settle();
+      expect(api.log.join(', ')).toBe('open 1, close 1');
+      const heard = t.transcribe(pcm);
+      api.land();
+      await heard;
+      expect(api.log.join(', ')).toBe('open 1, close 1, open 2, decode 2:1600');
+    });
+
+    await it('an unload during the load closes the model only once it has landed', async () => {
+      const api = warm();
+      const t = gjsifyTranscriber(api, noFrame);
+      void t.prepare!();
+      t.unload!();
+      await settle();
+      expect(api.log.join(', ')).toBe('open 1');
+      api.land();
+      await settle();
+      expect(api.log.join(', ')).toBe('open 1, close 1');
+    });
+
+    await it('a recording that waited on a model unloaded and landed takes a fresh one', async () => {
+      const api = warm();
+      const t = gjsifyTranscriber(api, noFrame);
+      void t.prepare!();
+      t.unload!();
+      api.land();
+      await settle();
+      const heard = t.transcribe(pcm);
+      await settle();
+      api.land();
+      const result = await heard;
+      expect(result.engine).toBe('fake/session-2');
+      expect(api.log.join(', ')).toBe('open 1, close 1, open 2, decode 2:1600');
+    });
+
+    await it('a load wanted again before it landed is taken back: never two models at once', async () => {
+      const api = warm();
+      const t = gjsifyTranscriber(api, noFrame);
+      void t.prepare!();
+      t.unload!();
+      const heard = t.transcribe(pcm);
+      await settle();
+      expect(api.log.join(', ')).toBe('open 1');
+      api.land();
+      const result = await heard;
+      expect(result.engine).toBe('fake/session-1');
+      expect(api.log.join(', ')).toBe('open 1, decode 1:1600');
+    });
+
+    await it('a load that fails is reported by the recording and tried again by the next', async () => {
+      const api = warm();
+      const t = gjsifyTranscriber(api, noFrame);
+      const heard = t.transcribe(pcm);
+      api.fail();
+      let message = '';
+      try {
+        await heard;
+      } catch (error) {
+        message = error instanceof Error ? error.message : '';
+      }
+      expect(message).toBe('no memory');
+      const again = t.transcribe(pcm);
+      api.land();
+      expect((await again).text).toBe('warm');
+    });
+
+    await it("a file, and a host without sessions, go the package's own way", async () => {
+      const api = warm();
+      const t = gjsifyTranscriber(api, noFrame);
+      await t.transcribe('/tmp/synthetic.wav');
+      expect(api.seen.length).toBe(1);
+      expect(api.log.length).toBe(0);
+      const plain = recognition('available');
+      const cold = gjsifyTranscriber(plain, noFrame);
+      await cold.prepare!();
+      cold.unload!();
+      await cold.transcribe(pcm);
+      expect(plain.seen.length).toBe(1);
+    });
+
+    await it('the recorder paints a frame before it opens the microphone', async () => {
+      const order: string[] = [];
+      const mic = session([floats(1)]);
+      const recorder = gjsifyRecorder(
+        { open: () => (order.push('open'), mic) },
+        async () => void order.push('frame'),
+      );
+      await recorder.start();
+      expect(order.join()).toBe('frame,open');
+      await recorder.stop();
+    });
+
+    await it('a tap that ends before the frame opens no microphone at all', async () => {
+      let opened = 0;
+      let frame!: () => void;
+      const recorder = gjsifyRecorder(
+        { open: () => (opened++, session([])) },
+        () => new Promise<void>((resolve) => (frame = resolve)),
+      );
+      const starting = recorder.start();
+      recorder.cancel();
+      frame();
+      await starting;
+      expect(opened).toBe(0);
+    });
+
+    await it('the capture cue stops asking a host that has no motor', async () => {
+      let runs = 0;
+      const cue = captureCue((onFailed) => {
+        runs++;
+        onFailed();
+      });
+      cue();
+      cue();
+      expect(runs).toBe(1);
+      let throws = 0;
+      const broken = captureCue(() => {
+        throws++;
+        throw new Error('no fbcli');
+      });
+      broken();
+      broken();
+      expect(throws).toBe(1);
     });
   });
 }

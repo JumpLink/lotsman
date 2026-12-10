@@ -1,45 +1,31 @@
-/** The microphone button and conversation view mapping: states in, mode out, no widget. */
+/** The push-to-talk button mapping: dictation state in, mode out, no widget. */
 
 import { describe, expect, it } from '@gjsify/unit';
-import { conversationView, micView, type HandsFreeState, type PushToTalkState } from '@lotsman/core';
+import { conversationView, micView, type PushToTalkState } from '@lotsman/core';
 
 const idle: PushToTalkState = { kind: 'idle' };
-const view = (dictation: PushToTalkState, conversation: HandsFreeState | null, pressed = false) =>
-  micView({ dictation, conversation, pressed });
+const view = (dictation: PushToTalkState) => micView({ dictation });
 
 export default async function run(): Promise<void> {
   await describe('microphone button mode', async () => {
-    await it('is pressed the moment the button is down and nothing else is going on', async () => {
-      expect(view(idle, null, true).mode).toBe('pressed');
-      expect(view(idle, null, false).mode).toBe('idle');
+    await it('idle, hold and busy are the only modes: no undecided gesture to guess', async () => {
+      expect(view(idle).mode).toBe('idle');
+      expect(view({ kind: 'recording' }).mode).toBe('hold');
+      expect(view({ kind: 'transcribing' }).mode).toBe('busy');
+      expect(view({ kind: 'installing' }).mode).toBe('busy');
     });
 
-    await it('a hold is dictation, a conversation has its own mode, icon and label', async () => {
-      const hold = view({ kind: 'recording' }, null);
-      const talk = view(idle, { kind: 'listening', partial: '' });
-      expect(hold.mode).toBe('hold');
-      expect(talk.mode).toBe('conversation');
-      expect(hold.icon === talk.icon).toBe(false);
-      expect(hold.label === talk.label).toBe(false);
-    });
-
-    await it('speaking shows the speaker, not the microphone; working is neutral', async () => {
-      const speaking = view(idle, { kind: 'speaking' });
-      expect(speaking.mode).toBe('speaking');
-      expect(speaking.icon).toBe('audio-speakers-symbolic');
-      expect(view({ kind: 'transcribing' }, null).mode).toBe('busy');
-      expect(view(idle, { kind: 'installing' }).mode).toBe('busy');
+    await it('a hold has its own icon and label, different from idle', async () => {
+      const hold = view({ kind: 'recording' });
+      const atRest = view(idle);
+      expect(hold.icon === atRest.icon).toBe(false);
+      expect(hold.label === atRest.label).toBe(false);
     });
 
     await it('every mode has a different accessible label', async () => {
-      const labels = [
-        view(idle, null),
-        view(idle, null, true),
-        view({ kind: 'recording' }, null),
-        view(idle, { kind: 'listening', partial: '' }),
-        view(idle, { kind: 'speaking' }),
-        view({ kind: 'transcribing' }, null),
-      ].map((v) => v.label);
+      const labels = [view(idle), view({ kind: 'recording' }), view({ kind: 'transcribing' })].map(
+        (v) => v.label,
+      );
       expect(new Set(labels).size).toBe(labels.length);
     });
   });

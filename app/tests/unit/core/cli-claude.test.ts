@@ -53,6 +53,24 @@ export default async () => {
     });
   });
 
+  await describe('the pi launcher at the same two commands', async () => {
+    await it('lotsman provider says custom providers are opencode-only and exits 1', async () => {
+      const handler = providerCommand(paths).handler as Handler;
+      const { text, exit } = await capture(handler, { action: 'list', agent: 'pi' });
+      expect(text.includes('only with opencode')).toBe(true);
+      expect(text.includes('Pi (pi-acp)')).toBe(true);
+      expect(exit).toBe(1);
+    });
+
+    await it('lotsman login prints the pi sign-in hint, exits 1 and starts nothing', async () => {
+      const handler = loginCommand(paths).handler as Handler;
+      const { text, exit } = await capture(handler, { agent: 'pi' });
+      expect(text.includes('`pi`')).toBe(true);
+      expect(text.includes('/login')).toBe(true);
+      expect(exit).toBe(1);
+    });
+  });
+
   await describe('lotsman login provider-list problems', async () => {
     await it('names a 401 by status and points at an update', async () => {
       const text = providerListProblem(new LoginApiError(401, 'Authentication required'));

@@ -15,11 +15,10 @@ import { spawn } from 'node:child_process';
 import type { CommandModule } from 'yargs';
 
 import {
-  CLAUDE_COMMAND,
-  CLAUDE_INSTALL_COMMAND,
   arrangeAuth,
   currentSandboxFacts,
   describeAuthMethod,
+  installCommandFor,
   toHostCommand,
   which,
   type AgentCommand,
@@ -55,11 +54,12 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       );
     }
     if (!which(launcher.program)) {
-      if (launcher.id === CLAUDE_COMMAND.id) {
+      const install = installCommandFor(launcher.id);
+      if (install !== null) {
         err(
           fmt(_('{program} is not on PATH — install it with `{install}`, then try again'), {
             program: launcher.program,
-            install: CLAUDE_INSTALL_COMMAND,
+            install,
           }),
         );
         process.exitCode = 1;

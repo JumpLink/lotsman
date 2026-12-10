@@ -4,7 +4,7 @@ import { describe, expect, it } from '@gjsify/unit';
 // Past the barrel, which exports the widget and therefore imports `Adw` — this module imports
 // nothing at all, which is what keeps these assertions running on Node as well as on GJS.
 import type { McpServerTools } from '@lotsman/core';
-import { sessionInfoRow, toolDetail } from '@lotsman/widget/session-info-line';
+import { sessionInfoRow, toolRow } from '@lotsman/widget/session-info-line';
 
 export default async () => {
   await describe('sessionInfoRow', async () => {
@@ -18,29 +18,40 @@ export default async () => {
       });
     });
 
-    await it('shows the error, untappable, when the server could not be reached', async () => {
+    await it('words a failure by its kind and opens the reason on a tap', async () => {
       const result: McpServerTools = {
         server: 'curlew',
         state: 'error',
         tools: [],
+        failure: 'unreachable',
         error: 'connection refused',
       };
-      const row = sessionInfoRow('curlew', result);
-      expect(row).toStrictEqual({
+      expect(sessionInfoRow('curlew', result)).toStrictEqual({
         title: 'curlew',
-        subtitle: 'connection refused',
+        subtitle: 'Could not connect',
+        tone: 'error',
+        tappable: true,
+      });
+    });
+
+    await it('says a slow server did not answer in time, with nothing behind the row', async () => {
+      const result: McpServerTools = {
+        server: 'curlew',
+        state: 'error',
+        tools: [],
+        failure: 'timeout',
+        error: null,
+      };
+      expect(sessionInfoRow('curlew', result)).toStrictEqual({
+        title: 'curlew',
+        subtitle: 'Did not answer in time',
         tone: 'error',
         tappable: false,
       });
     });
 
-    await it('falls back to an empty subtitle when the server failed without a message', async () => {
-      const result: McpServerTools = { server: 'curlew', state: 'error', tools: [], error: null };
-      expect(sessionInfoRow('curlew', result).subtitle).toBe('');
-    });
-
     await it('says "No tools", untappable, when the server answered with none', async () => {
-      const result: McpServerTools = { server: 'curlew', state: 'ok', tools: [], error: null };
+      const result: McpServerTools = { server: 'curlew', state: 'ok', tools: [], failure: null, error: null };
       const row = sessionInfoRow('curlew', result);
       expect(row).toStrictEqual({ title: 'curlew', subtitle: 'No tools', tone: 'empty', tappable: false });
     });
@@ -50,6 +61,7 @@ export default async () => {
         server: 'curlew',
         state: 'ok',
         tools: [{ name: 'send', inputs: [] }],
+        failure: null,
         error: null,
       };
       expect(sessionInfoRow('curlew', one)).toStrictEqual({
@@ -65,21 +77,23 @@ export default async () => {
           { name: 'send', inputs: [] },
           { name: 'wait', inputs: ['timeout'] },
         ],
+        failure: null,
         error: null,
       };
       expect(sessionInfoRow('curlew', two).subtitle).toBe('2 tools');
     });
   });
 
-  await describe('toolDetail', async () => {
-    await it('names the tool and its inputs', async () => {
-      expect(toolDetail({ name: 'send_message', inputs: ['account', 'to', 'text'] })).toBe(
-        'send_message (account, to, text)',
-      );
+  await describe('toolRow', async () => {
+    await it('names the tool and lists its inputs under it', async () => {
+      expect(toolRow({ name: 'send_message', inputs: ['account', 'to', 'text'] })).toStrictEqual({
+        title: 'send_message',
+        subtitle: 'account, to, text',
+      });
     });
 
-    await it('shows empty parens for a tool with no inputs', async () => {
-      expect(toolDetail({ name: 'ping', inputs: [] })).toBe('ping ()');
+    await it('has no second line for a tool without inputs', async () => {
+      expect(toolRow({ name: 'ping', inputs: [] }).subtitle).toBe('');
     });
   });
 };

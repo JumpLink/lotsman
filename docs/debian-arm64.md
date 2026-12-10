@@ -33,7 +33,11 @@ lotsman agents
   it before you lower the bound: a lower bound installs fine and fails at start-up on an old GJS.
 - Speech recognition and reading aloud have arm64 builds: `@gjsify/sherpa-native-linux-arm64` and the
   `@gjsify/sherpa-tts-linux-arm64` helper. A checkout run (`gjsify install`, then the app) speaks on a
-  OnePlus 6T; whether `gjsify ship` puts the helper into the `.deb` is not verified yet.
+  OnePlus 6T. The `.deb` does not carry the helper yet: `gjsify ship` could not stage an executable
+  plus its `espeak-ng-data/` tree until gjsify/gjsify#2803. After the bump, add to `gjsify.ship` in
+  `app/package.json`: `"extraFiles": {"linux-arm64": {"lib/lotsman-app/sherpa-tts":
+  "../node_modules/@gjsify/sherpa-tts-linux-arm64/prebuilds/linux-arm64"}}` (and the `linux-x64` twin).
+  The app already looks for `sherpa-tts/gjsify-sherpa-tts` beside its bundle.
 
 ## Install an agent
 

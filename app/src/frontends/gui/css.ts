@@ -27,14 +27,13 @@ export const APP_CSS = `
   font-weight: 500;
 }
 
-/* The date headers in the sidebar ("Today", "Yesterday"). Uppercase and tracked out, which is what
-   makes a group label read as a group label rather than as a session. */
+/* The date headers in the sidebar ("Today", "Yesterday"). Small, dim and in sentence case: the air
+   above one is what makes it a group label. It was uppercase, bold and tracked out, which made the
+   labels the loudest text in a list whose content is the titles under them. */
 .lotsman-date-header {
-  font-size: 0.8em;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 12px 12px 4px 12px;
+  font-size: 0.85em;
+  font-weight: 600;
+  padding: 18px 12px 4px 12px;
 }
 
 /* The open session's row in the sidebar. One line, not a theme rule, because a \`Gtk.ListBox\` in
@@ -44,6 +43,13 @@ export const APP_CSS = `
    value keeps the mark from reading as a second kind of emphasis. */
 .navigation-sidebar > row.lotsman-open-row {
   background-color: alpha(currentColor, 0.10);
+}
+
+/* A row without actions gets no Priel bin, so in a \`flush-rows\` list nothing would put back the
+   padding the list takes off the row. libadwaita's own value: \`.navigation-sidebar > row\` pads
+   \`0 8px\` (_sidebars.scss:192, libadwaita 1.10.0). */
+.navigation-sidebar.flush-rows > row > box {
+  padding: 0 8px;
 }
 `.trim();
 

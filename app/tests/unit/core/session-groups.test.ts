@@ -7,6 +7,7 @@ import {
   groupTitles,
   groupByDate,
   groupOf,
+  nestTree,
   timeLabelOf,
 } from '../../../src/core/session-groups.ts';
 
@@ -152,10 +153,11 @@ export default async () => {
       expect(timeLabelOf(dayOffset(6), NOW)).toBe('Thu');
     });
 
-    await it('renders earlier as a local date in ISO order', async () => {
+    await it('renders earlier as a day and a short month, with the year only when it differs', async () => {
       // 20 September, ten days back. Built from the local parts, not `toISOString()`: that would
       // print the UTC date, and a session from late last night would show tomorrow.
-      expect(timeLabelOf(dayOffset(10), NOW)).toBe('2026-09-20');
+      expect(timeLabelOf(dayOffset(10), NOW)).toBe('20 Sep');
+      expect(timeLabelOf(dayOffset(400), NOW)).toBe('26 Aug 2025');
     });
 
     await it('renders a future timestamp as a time, like any other today', async () => {
@@ -291,6 +293,26 @@ export default async () => {
         'This week',
         'Earlier',
       ]);
+    });
+  });
+
+  await describe('nestTree (ADR 0023)', async () => {
+    const at = (id: string, parent?: string): SessionRecord => ({
+      ...newSession({ id, agent: 'alpha', cwd: '/synthetic', title: id, at: AT }),
+      ...(parent ? { parent } : {}),
+    });
+
+    await it('puts each child right after its parent, one level deeper', async () => {
+      const rows = nestTree([at('c', 'a'), at('a'), at('b'), at('d', 'c')]);
+      expect(rows.map((row) => `${row.record.id}:${row.depth}`)).toStrictEqual(['a:0', 'c:1', 'd:2', 'b:0']);
+      expect(rows[0]?.children).toBe(1);
+      expect(rows[1]?.parent?.id).toBe('a');
+    });
+
+    await it('keeps a child whose parent is gone, and survives a cycle', async () => {
+      expect(nestTree([at('x', 'gone')]).map((row) => row.depth)).toStrictEqual([0]);
+      const cycle = nestTree([at('p', 'q'), at('q', 'p')]);
+      expect(cycle.map((row) => row.record.id).sort()).toStrictEqual(['p', 'q']);
     });
   });
 };

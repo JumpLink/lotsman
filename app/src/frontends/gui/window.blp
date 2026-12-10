@@ -143,7 +143,9 @@ template $LotsmanMainWindow: Adw.ApplicationWindow {
  * disappeared the first time the collector ran.
  */
 Adw.StatusPage closedPage {
-  icon-name: "mail-send-receive-symbolic";
+  // A speech bubble: this page is an invitation to talk. It was two transfer arrows, which said
+  // "sync" on the first screen anybody sees. In Adwaita's own set (checked with `has_icon`).
+  icon-name: "chat-message-new-symbolic";
   title: _("No session open");
   // Not "on the left": on a narrow window the list is a page of its own. The wording is about
   // lotsman rather than about the agent — no agent is running yet, and copy that implies

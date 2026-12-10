@@ -20,6 +20,7 @@ import {
   type OpenAgentOptions,
   type SpecContext,
 } from '@lotsman/core';
+import type { SessionConfigOption } from '@lotsman/acp/types';
 import { appendTurns, type SessionRecord } from '@lotsman/session';
 
 import type { LiveSession, SessionDesk, SessionHost } from '../../src/core/session-desk.ts';
@@ -50,6 +51,8 @@ export interface TestSessionHostOptions {
   readonly agentMode?: string | null;
   readonly mainModel?: string | null;
   readonly dataTier?: (id: string) => 'private' | 'public' | null;
+  /** What each agent offered when it last answered, by launcher id; absent: it never answered. */
+  readonly offered?: Readonly<Record<string, readonly SessionConfigOption[]>>;
   readonly now?: () => string;
 }
 
@@ -67,6 +70,8 @@ export class TestSessionHost implements SessionHost {
   /** The command each child's process was opened with, in order. */
   readonly opened: AgentCommand[] = [];
   readonly sent: { id: string; text: string }[] = [];
+  /** The parent each start named, by the new session's id (ADR 0023). */
+  readonly parents = new Map<string, string | null>();
   desk: SessionDesk | null = null;
   memAvailable: number | null;
   #started = 0;
@@ -105,14 +110,24 @@ export class TestSessionHost implements SessionHost {
     };
   }
 
-  start(spec: NewSessionSpec, prompt: string, ask: boolean): Promise<string | null> {
-    if (!ask) return this.#open(spec, prompt);
+  start(
+    spec: NewSessionSpec,
+    prompt: string,
+    ask: boolean,
+    parent: string | null = null,
+  ): Promise<string | null> {
+    if (!ask)
+      return this.#open(spec, prompt).then((id) => {
+        if (id !== null) this.parents.set(id, parent);
+        return id;
+      });
     return new Promise((resolve) => {
       this.asked.push({
         spec,
         prompt,
         confirm: async () => {
           const id = await this.#open(spec, prompt);
+          if (id !== null) this.parents.set(id, parent);
           resolve(id);
           return id;
         },
@@ -163,6 +178,11 @@ export class TestSessionHost implements SessionHost {
     });
     session.startConversation(spec.cwd);
     session.chooseNewChatAgent({ id: spec.agent.id, source: 'host' });
+    // As the window's `proposeNewChat` does: the spec's model and effort are the new chat's wishes.
+    session.chooseNewChatOptions({
+      ...(spec.model !== undefined ? { model: spec.model } : {}),
+      ...(spec.effort !== undefined ? { effort: spec.effort } : {}),
+    });
     const turn = session.prompt(prompt);
     for (let i = 0; i < 5_000 && session.snapshot.sessionId === null; i += 1) {
       if (session.snapshot.attachment.status === 'failed') return null;
@@ -219,5 +239,15 @@ export class TestSessionHost implements SessionHost {
 
   dataTier(id: string): 'private' | 'public' | null {
     return this.#options.dataTier?.(id) ?? null;
+  }
+
+  offered(agentId: string): readonly SessionConfigOption[] | null {
+    return this.#options.offered?.[agentId] ?? null;
+  }
+
+  rename(id: string, title: string): void {
+    const at = this.#records.findIndex((record) => record.id === id);
+    if (at < 0) throw new Error(`no session ${id}`);
+    this.#records[at] = { ...this.#records[at]!, title };
   }
 }

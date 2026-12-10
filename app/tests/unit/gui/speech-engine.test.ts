@@ -254,4 +254,30 @@ export default async () => {
       expect(withHostedSpeech(result, { ...deps, play: null })).toBe(result);
     });
   });
+
+  await describe('useShippedSherpaHelper', async () => {
+    await it('points the engine at the helper beside the bundle, and leaves a set path alone', async () => {
+      const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+      const { tmpdir } = await import('node:os');
+      const { join } = await import('node:path');
+      const { pathToFileURL } = await import('node:url');
+      const { useShippedSherpaHelper } = await import('../../../src/frontends/gui/speech-engine.ts');
+      const dir = mkdtempSync(join(tmpdir(), 'lotsman-sherpa-'));
+      try {
+        const bundle = pathToFileURL(join(dir, 'app.gjs.mjs')).href;
+        const none: NodeJS.ProcessEnv = {};
+        useShippedSherpaHelper(none, bundle);
+        expect(none.GJSIFY_SHERPA_TTS).toBeUndefined();
+        mkdirSync(join(dir, 'sherpa-tts'));
+        writeFileSync(join(dir, 'sherpa-tts', 'gjsify-sherpa-tts'), 'x');
+        useShippedSherpaHelper(none, bundle);
+        expect(none.GJSIFY_SHERPA_TTS).toBe(join(dir, 'sherpa-tts', 'gjsify-sherpa-tts'));
+        const set: NodeJS.ProcessEnv = { GJSIFY_SHERPA_TTS: '/mine' };
+        useShippedSherpaHelper(set, bundle);
+        expect(set.GJSIFY_SHERPA_TTS).toBe('/mine');
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  });
 };

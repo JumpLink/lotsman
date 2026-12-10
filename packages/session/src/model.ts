@@ -168,6 +168,12 @@ export interface SessionRecord {
   /** How this session is put back in front of an agent. Recorded, then honoured on resume. */
   reattach: 'load' | 'resume' | null;
   turns: TranscriptEntry[];
+  /**
+   * The session that started this one through the session tools (ADR 0023). **Display only**: the
+   * sidebar draws the tree from it. It never decides what a session may reach, which lives in memory
+   * in the window's desk and dies with the process (guardrail 1). Absent: started by the person.
+   */
+  parent?: SessionId;
 }
 
 /** What `lotsman start` needs to open a session. The clock is injected, so the model stays pure. */
@@ -231,6 +237,16 @@ export function withUserTitle(record: SessionRecord, title: string): SessionReco
   const trimmed = title.trim();
   const { userTitle: _previous, ...rest } = record;
   return trimmed === '' ? rest : { ...rest, userTitle: trimmed };
+}
+
+/** Record which session started `record` (ADR 0023). Display only, like `userTitle`; `updatedAt` stays. */
+export function withParent(record: SessionRecord, parent: SessionId): SessionRecord {
+  return parent === '' || parent === record.id ? record : { ...record, parent };
+}
+
+/** The sessions `parent` started, in the order given. */
+export function childrenOf(records: readonly SessionRecord[], parent: SessionId): SessionRecord[] {
+  return records.filter((record) => record.parent === parent);
 }
 
 /** What `labelOf` would say if the person had never renamed the session — what a cleared name falls back to. */
