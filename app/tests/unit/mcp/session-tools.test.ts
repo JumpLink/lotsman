@@ -320,6 +320,11 @@ export default async () => {
       ]);
       expect(resolveOffered(twins!, 'TWIN')).toBe(null);
       expect(resolveOffered(effort!, 'High')).toBe('high');
+      // An effort has no provider prefix: a longer word that ends in a level is another level, not that one.
+      expect(resolveOffered(effort!, 'xhigh')).toBe(null);
+      expect(resolveOffered(effort!, 'extra-high')).toBe(null);
+      // And a model's prefix ends at a separator: "xlarge" is not "large".
+      expect(resolveOffered(model!, 'xlarge')).toBe(null);
       expect(resolveOffered(null, 'large')).toBe(null);
       expect(resolveWanted(ALIASED, { model: 'Small 5.5', effort: 'nope' })).toStrictEqual({
         model: 'small',
@@ -611,6 +616,44 @@ export default async () => {
       expect(deep.ok).toBe(false);
       expect(deep.text).toContain('2 deep');
       expect(r.host.opened.length).toBe(2);
+      // The list says what holds for the one who asks: a child is asked whatever the setting says, and
+      // a session at the depth limit is not offered agents it cannot start on.
+      const childList = await r.call('sessions_list', undefined, childToken);
+      expect(childList.text).toContain('a start may ask the person first');
+      expect(childList.data?.['askBeforeStart']).toBe(true);
+      const deepList = await r.call('sessions_list', undefined, deepToken);
+      expect(deepList.text).toContain('You cannot start sessions');
+      expect(deepList.data?.['canStart']).toBe(false);
+      expect((await r.call('sessions_list')).data?.['askBeforeStart']).toBe(false);
+    });
+
+    await it('says in a notice when an unasked start fails after its pending answer went out', async () => {
+      const r = rig();
+      let fail: () => void = () => {};
+      r.host.start = () =>
+        new Promise<string | null>((_resolve, reject) => {
+          fail = () => reject(new Error('synthetic failure'));
+        });
+      const desk = new SessionDesk({
+        host: r.host,
+        token: TOKEN,
+        limits: { roots: [ROOT], maxChildren: DEFAULT_MAX_CHILDREN, askBeforeStart: false },
+        realpath: (path) => path,
+        // The answer bound runs out at once: the caller is told "pending" before the start settles.
+        sleep: () => Promise.resolve(),
+      });
+      const answer = await desk.handle({
+        id: 'f1',
+        kind: 'session_start',
+        at: 0,
+        args: START,
+        proof: proofOf(TOKEN, 'f1'),
+      });
+      expect(answer.data?.['status']).toBe('pending');
+      expect(desk.noticesPending).toBe(false);
+      fail();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(desk.takeNotices()).toBe('Proposed session on beta: not started; the start failed.');
     });
 
     await it('a session reaches only its own subtree; the main session reaches all of its tree', async () => {

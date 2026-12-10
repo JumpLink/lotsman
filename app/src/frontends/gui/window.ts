@@ -447,7 +447,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   /**
    * The proposed starts shown to the person on a filled card (`askBeforeStart`). One the person leaves
    * before sending (another chat, a window page, back to the list on a narrow window) is set aside:
-   * retired, and the main session told (`#setAside`). A hidden card has no row to come back to, so
+   * retired, and the session that proposed it told (`#setAside`). A hidden card has no row to come back to, so
    * keeping it would only hide it.
    */
   readonly #askedCards = new Set<LotsmanChat>();
@@ -604,7 +604,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     // by reading it.
     this.#applyBreakpoint();
     // Back to the list on a narrow window (the swipe) leaves a proposed card with no row to return to:
-    // that is setting it aside, and the main session is told, rather than the card waiting unseen.
+    // that is setting it aside, and the session that proposed it is told, rather than the card waiting unseen.
     this._split.connect('notify::show-content', () => {
       const visible = this.#pool.visible;
       if (this._split.collapsed && !this._split.showContent && visible && this.#askedCards.has(visible))

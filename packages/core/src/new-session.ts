@@ -306,23 +306,30 @@ export interface OfferedValue {
  * the agent's id is `fable`. In order, the first rule with exactly one hit wins:
  *
  * 1. the id itself; 2. the id or the name, ignoring case; 3. the id or the name, ignoring case and
- * punctuation; 4. the wish ends with an offered id or name (ignoring case and punctuation, at least three
- * characters), so a provider prefix ("claude-", "openrouter/") does not hide the value.
+ * punctuation; 4. for a model only: what follows a separator in the wish is an offered id or name
+ * (ignoring case and punctuation, at least three characters), so a provider prefix ("claude-",
+ * "openrouter/") does not hide the value.
  *
  * A rule with two hits is ambiguous and decides nothing; a later rule never overrides an earlier hit. No
- * rule guesses a near miss: "fable-5-3" is not "Fable 5.2".
+ * rule guesses a near miss: "fable-5-3" is not "Fable 5.2", and an effort "xhigh" or "extra-high" is not
+ * "high" — an effort has no provider prefix, so rule 4 would only ever turn one level into another.
  */
 export function resolveOffered(control: ConfigControl | null, wish: string): string | null {
   if (control === null || control.kind !== 'select') return null;
   const values = control.values;
   const lower = wish.toLowerCase();
   const key = loose(wish);
+  // What follows each separator: "openrouter/claude-fable" gives "claudefable" and "fable".
+  const tails = [...wish.matchAll(/[^\p{L}\p{N}]+(?=[\p{L}\p{N}])/gu)].map((sep) =>
+    loose(wish.slice(sep.index + sep[0].length)),
+  );
   const rules: ((entry: (typeof values)[number]) => boolean)[] = [
     (entry) => entry.value === wish,
     (entry) => entry.value.toLowerCase() === lower || entry.name.toLowerCase() === lower,
     (entry) => key !== '' && (loose(entry.value) === key || loose(entry.name) === key),
     (entry) =>
-      [loose(entry.value), loose(entry.name)].some((name) => name.length >= 3 && key.endsWith(name)),
+      control.category === 'model' &&
+      [loose(entry.value), loose(entry.name)].some((name) => name.length >= 3 && tails.includes(name)),
   ];
   for (const rule of rules) {
     const hits = new Set(values.filter(rule).map((entry) => entry.value));

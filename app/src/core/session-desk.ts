@@ -11,9 +11,10 @@
  *
  * **Every call is checked again (guardrail 1).** What the main session *holds* lives here, in memory, and
  * nowhere else: never in a record, never in a file, gone with the process. Holding a session is a scope:
- * it says which sessions `send` and `stop` may name, never what the session may do. A start is still
- * asked of the person unless every condition of point 4 holds, and a child's own permission requests go
- * to the person in its chat, never through here.
+ * it says which sessions `send` and `stop` may name, never what the session may do. A start by a session
+ * that is itself a child is asked of the person unless every condition of point 4 holds; the main
+ * session's starts run unasked unless `askBeforeStart` is on (the 2026-12-09 amendment of ADR 0021).
+ * A child's own permission requests go to the person in its chat, never through here.
  *
  * **The tokens (ADR 0021 point 5, ADR 0023).** A request is served only when it carries the proof of a
  * token this desk knows (`proofOf` in `control-inbox.ts`); without one every session request is refused.
@@ -24,7 +25,7 @@
  *
  * **A tree with limits, not a ban on grandchildren (ADR 0023).** A session may start children while it is
  * less than `maxDepth` below a root, and at most `maxChildren` of its own run at once. A child inherits
- * nothing from its parent; a start asks the person by the same rule at every depth.
+ * nothing from its parent; below the main session a start asks the person by the same rule at every depth.
  *
  * The answers are for a model, in English and not translated, like the tool descriptions.
  */
@@ -115,8 +116,9 @@ export interface MainSessionLimits {
   /** How many levels below a root session a child may be. Absent: `DEFAULT_MAX_DEPTH`. */
   readonly maxDepth?: number;
   /**
-   * Whether a start asks the person first (the 2026-12-09 amendment of ADR 0021). Off: every start runs
-   * at once; on: the point-4 rule (`startAsksPerson`) decides.
+   * Whether a start by the MAIN session asks the person first (the 2026-12-09 amendment of ADR 0021).
+   * Off: its starts run at once; on: the point-4 rule (`startAsksPerson`) decides. Every other
+   * session's starts follow the point-4 rule whatever this says (ADR 0023).
    */
   readonly askBeforeStart: boolean;
 }
@@ -271,6 +273,12 @@ export function noticeLine(title: string, event: NoticeEvent): string {
 export function declinedLine(spec: NewSessionSpec): string {
   const what = spec.title ?? `on ${spec.agent.id}`;
   return `Proposed session ${what}: not started; the person set it aside.`;
+}
+
+/** The notice for an unasked start that failed after its caller was told it was starting. */
+export function failedLine(spec: NewSessionSpec): string {
+  const what = spec.title ?? `on ${spec.agent.id}`;
+  return `Proposed session ${what}: not started; the start failed.`;
 }
 
 /** What one agent offers a start, as `lotsman_sessions_list` tells the main session. */
@@ -674,6 +682,9 @@ export class SessionDesk {
       });
     if (!ask) this.#countStart(caller.key, 1);
     let settled = false;
+    // Whether the caller already has "Pending … you get a notice" as its answer: from then on, a
+    // start that comes to nothing has to be said in a notice, or the caller waits for ever.
+    let promised = ask;
     const done = () => {
       settled = true;
       if (!ask) this.#countStart(caller.key, -1);
@@ -681,13 +692,9 @@ export class SessionDesk {
     const started = this.#host.start(spec, prompt, ask, caller.id).then(
       (id) => {
         done();
-        if (id === null && ask) {
-          // A card set aside (dismissed, replaced, retired, the window closed) is said, never silent.
-          const lines = this.#notices.get(caller.key) ?? new Map<string, string>();
-          lines.set(`declined:${++this.#declined}`, declinedLine(spec));
-          this.#notices.set(caller.key, lines);
-          this.#onNotice?.();
-        }
+        // A card set aside (dismissed, replaced, retired, the window closed) is said, never silent;
+        // so is an unasked start that failed after its "pending" answer went out.
+        if (id === null && promised) this.#notStarted(caller.key, ask ? declinedLine(spec) : failedLine(spec));
         if (id !== null && spec.title !== undefined) {
           try {
             this.#host.rename(id, spec.title);
@@ -706,6 +713,7 @@ export class SessionDesk {
       },
       () => {
         done();
+        if (promised) this.#notStarted(caller.key, failedLine(spec));
         return null;
       },
     );
@@ -722,13 +730,23 @@ export class SessionDesk {
     };
     if (ask) return pending;
     const id = await Promise.race([started, this.#sleep(START_ANSWER_MS).then(() => undefined)]);
-    if (id === undefined && !settled) return pending;
+    if (id === undefined && !settled) {
+      promised = true;
+      return pending;
+    }
     if (id === null || id === undefined) return refused('The session did not start.');
     return {
       ok: true,
       text: `Started session ${id} on ${describeSpec(spec)}.`,
       data: { status: 'started', id, ...specData(spec) },
     };
+  }
+
+  #notStarted(key: string, line: string): void {
+    const lines = this.#notices.get(key) ?? new Map<string, string>();
+    lines.set(`declined:${++this.#declined}`, line);
+    this.#notices.set(key, lines);
+    this.#onNotice?.();
   }
 
   /**
@@ -810,15 +828,15 @@ export class SessionDesk {
     return this.#host.live(id)?.status ?? 'idle';
   }
 
-  /**
-   * Status, title and the latest answer. The answer is withheld when the session's data tier is not
-   * known to be public and the main session's model is free or unknown (point 3, the data tier).
-   */
   /** What `caller` may read and list: the main session everything, any other session its own subtree. */
   #visible(caller: Caller, id: string): boolean {
     return caller.main || this.#below(id, caller.key);
   }
 
+  /**
+   * Status, title and the latest answer. The answer is withheld when the session's data tier is not
+   * known to be public and the caller's model is free or unknown (point 3, the data tier).
+   */
   #read(caller: Caller, args: Record<string, unknown>): ControlResponse {
     const id = this.#idOf(args, ['id']);
     const record = this.#host.records().find((candidate) => candidate.id === id);
@@ -858,7 +876,7 @@ export class SessionDesk {
     if (extra) return refused(extra);
     const sessions = this.#host
       .records()
-      .filter((record) => this.#visible(caller, record.id))
+      .filter((record) => record.id !== caller.id && this.#visible(caller, record.id))
       .map((record) => {
         const holder = this.holderOf(record.id);
         return {
@@ -875,6 +893,10 @@ export class SessionDesk {
       .agents.map((agent) => agentOffer(agent, this.#host.offered(agent.id)));
     const limits = this.#limits;
     const running = this.#running(caller.key);
+    // What holds for THIS caller, not the raw setting: only the main session's starts can run unasked.
+    const asks = !caller.main || limits.askBeforeStart;
+    const maxDepth = limits.maxDepth ?? DEFAULT_MAX_DEPTH;
+    const canStart = this.#depth(caller.key) + 1 <= maxDepth;
     const rows =
       sessions.length === 0
         ? caller.main
@@ -890,14 +912,18 @@ export class SessionDesk {
     const text = [
       rows,
       '',
-      `Agents a session can start on (yours running now: ${running} of ${limits.maxChildren}; ` +
-        `${!caller.main || limits.askBeforeStart ? 'a start may ask the person first' : 'a start runs at once'}):`,
-      ...agents.map(offerText),
+      ...(canStart
+        ? [
+            `Agents a session can start on (yours running now: ${running} of ${limits.maxChildren}; ` +
+              `${asks ? 'a start may ask the person first' : 'a start runs at once'}):`,
+            ...agents.map(offerText),
+          ]
+        : [`You cannot start sessions: sessions may only go ${maxDepth} deep.`]),
     ].join('\n');
     return {
       ok: true,
       text,
-      data: { sessions, agents, running, maxChildren: limits.maxChildren, askBeforeStart: limits.askBeforeStart },
+      data: { sessions, agents, running, maxChildren: limits.maxChildren, askBeforeStart: asks, canStart },
     };
   }
 

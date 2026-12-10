@@ -30,7 +30,8 @@ sub-sessions can run on any registered agent and stay visible to the person.
    children. Only the main session also reads the person's other sessions and holds what the person
    hands over. Like ADR 0021, what a session holds lives in the desk's memory and nowhere else.
 4. **Nothing gets weaker.** A child inherits nothing from its parent. A start asks the person by the
-   rule of ADR 0021 point 4 at every depth. A child's permission requests go to the person in its own
+   rule of ADR 0021 point 4 at every depth below the main session; the main session's own starts
+   run unasked unless `askBeforeStart` is on (ADR 0021, the 2026-12-09 amendment). A child's permission requests go to the person in its own
    chat, never to the parent agent. No session tool approves anything (ADR 0014).
 5. **Notices go to the parent**, not to the main session: the window delivers each parent's notices
    when that parent is idle.

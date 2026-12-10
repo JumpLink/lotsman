@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-09 20:02+0100\n"
+"POT-Creation-Date: 2026-12-10 12:27+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -16,6 +16,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
 #: app/src/core/answer-view.ts:51
 msgid "in under a minute"
@@ -90,7 +91,9 @@ msgid "Answer…"
 msgstr ""
 
 #: app/src/core/self-control.ts:320
-msgid "Lotsman was started again after it ended while you were working (version {version}). Your last turn did not finish; continue where you left off."
+msgid ""
+"Lotsman was started again after it ended while you were working (version "
+"{version}). Your last turn did not finish; continue where you left off."
 msgstr ""
 
 #: app/src/core/self-control.ts:330
@@ -160,6 +163,71 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr ""
 
+#: app/src/core/session-groups.ts:70
+msgctxt "month"
+msgid "Jan"
+msgstr ""
+
+#: app/src/core/session-groups.ts:71
+msgctxt "month"
+msgid "Feb"
+msgstr ""
+
+#: app/src/core/session-groups.ts:72
+msgctxt "month"
+msgid "Mar"
+msgstr ""
+
+#: app/src/core/session-groups.ts:73
+msgctxt "month"
+msgid "Apr"
+msgstr ""
+
+#: app/src/core/session-groups.ts:74
+msgctxt "month"
+msgid "May"
+msgstr ""
+
+#: app/src/core/session-groups.ts:75
+msgctxt "month"
+msgid "Jun"
+msgstr ""
+
+#: app/src/core/session-groups.ts:76
+msgctxt "month"
+msgid "Jul"
+msgstr ""
+
+#: app/src/core/session-groups.ts:77
+msgctxt "month"
+msgid "Aug"
+msgstr ""
+
+#: app/src/core/session-groups.ts:78
+msgctxt "month"
+msgid "Sep"
+msgstr ""
+
+#: app/src/core/session-groups.ts:79
+msgctxt "month"
+msgid "Oct"
+msgstr ""
+
+#: app/src/core/session-groups.ts:80
+msgctxt "month"
+msgid "Nov"
+msgstr ""
+
+#: app/src/core/session-groups.ts:81
+msgctxt "month"
+msgid "Dec"
+msgstr ""
+
+#: app/src/core/session-groups.ts:172
+msgctxt "date"
+msgid "{day} {month}"
+msgstr ""
+
 #: app/src/core/settings-view.ts:96
 msgid "Your own {name} (global configuration)"
 msgstr ""
@@ -168,55 +236,59 @@ msgstr ""
 msgid "Bundled {name} (recommended)"
 msgstr ""
 
-#: app/src/core/settings-view.ts:123
+#: app/src/core/settings-view.ts:122
 msgid "Not included in this install"
 msgstr ""
 
-#: app/src/core/settings-view.ts:137
+#: app/src/core/settings-view.ts:136
 msgid "On your PATH"
 msgstr ""
 
-#: app/src/core/settings-view.ts:139
+#: app/src/core/settings-view.ts:138
 msgid "Checking…"
 msgstr ""
 
-#: app/src/core/settings-view.ts:140
+#: app/src/core/settings-view.ts:139
 msgid "Not found on this machine"
 msgstr ""
 
-#: app/src/core/settings-view.ts:150
+#: app/src/core/settings-view.ts:149
 msgid "Not known to this version of lotsman"
 msgstr ""
 
-#: app/src/core/settings-view.ts:170
+#: app/src/core/settings-view.ts:169
 msgid "Automatic"
 msgstr ""
 
-#: app/src/core/settings-view.ts:171
+#: app/src/core/settings-view.ts:170
 msgid "The bundled one, else your own install. Now: {now}"
 msgstr ""
 
-#: app/src/core/settings-view.ts:172
+#: app/src/core/settings-view.ts:171
 msgid "checking…"
 msgstr ""
 
-#: app/src/core/settings-view.ts:172
+#: app/src/core/settings-view.ts:171
 msgid "no agent is available"
 msgstr ""
 
-#: app/src/core/settings-view.ts:187
-msgid "lotsman will not overwrite that file, so choosing an agent is turned off here."
+#: app/src/core/settings-view.ts:186
+msgid ""
+"lotsman will not overwrite that file, so choosing an agent is turned off "
+"here."
 msgstr ""
 
-#: app/src/core/settings-view.ts:189
+#: app/src/core/settings-view.ts:188
 msgid "Your next choice first moves that file to {path}."
 msgstr ""
 
-#: app/src/core/settings-view.ts:194
-msgid "Your saved choice, {choice}, is not available here, so lotsman starts {instead} instead."
+#: app/src/core/settings-view.ts:193
+msgid ""
+"Your saved choice, {choice}, is not available here, so lotsman starts "
+"{instead} instead."
 msgstr ""
 
-#: app/src/core/settings-view.ts:196
+#: app/src/core/settings-view.ts:195
 msgid "no agent (none is available)"
 msgstr ""
 
@@ -249,11 +321,14 @@ msgid "list the agent launchers lotsman knows how to start"
 msgstr ""
 
 #: app/src/frontends/cli/agents.ts:156
-msgid "remember which agent to start: <id>, <id>:host, <id>:bundled, or none to clear"
+msgid ""
+"remember which agent to start: <id>, <id>:host, <id>:bundled, or none to "
+"clear"
 msgstr ""
 
 #: app/src/frontends/cli/agents.ts:160
-msgid "download the pinned copy of a catalog agent for this user (default: opencode)"
+msgid ""
+"download the pinned copy of a catalog agent for this user (default: opencode)"
 msgstr ""
 
 #: app/src/frontends/cli/agents.ts:164
@@ -269,7 +344,9 @@ msgid "* the default for --agent"
 msgstr ""
 
 #: app/src/frontends/cli/answer.ts:70
-msgid "answer a question from `lotsman questions`; yes/no for a permission, text for a reply"
+msgid ""
+"answer a question from `lotsman questions`; yes/no for a permission, text "
+"for a reply"
 msgstr ""
 
 #: app/src/frontends/cli/answer.ts:73
@@ -277,14 +354,16 @@ msgid "the question id, like #A1 or A1"
 msgstr ""
 
 #: app/src/frontends/cli/answer.ts:77
-msgid "yes, no, or the reply; without it the answer window opens where there is a display"
+msgid ""
+"yes, no, or the reply; without it the answer window opens where there is a "
+"display"
 msgstr ""
 
 #: app/src/frontends/cli/answer.ts:79
 msgid "type the answer in a window"
 msgstr ""
 
-#: app/src/frontends/cli/answer.ts:80 app/src/frontends/cli/auth.ts:42
+#: app/src/frontends/cli/answer.ts:80 app/src/frontends/cli/auth.ts:41
 #: app/src/frontends/cli/cancel.ts:30 app/src/frontends/cli/resume.ts:48
 #: app/src/frontends/cli/run.ts:27 app/src/frontends/cli/start.ts:57
 msgid "do not echo the agent's log lines"
@@ -294,15 +373,17 @@ msgstr ""
 msgid "either text or --dialog, not both"
 msgstr ""
 
-#: app/src/frontends/cli/auth.ts:35
-msgid "arrange the login an agent asked for, so a session does not die on -32000"
+#: app/src/frontends/cli/auth.ts:34
+msgid ""
+"arrange the login an agent asked for, so a session does not die on -32000"
 msgstr ""
 
-#: app/src/frontends/cli/auth.ts:40
-msgid "which agent to log in (default: the bundled copy, else your own install)"
+#: app/src/frontends/cli/auth.ts:39
+msgid ""
+"which agent to log in (default: the bundled copy, else your own install)"
 msgstr ""
 
-#: app/src/frontends/cli/auth.ts:52 app/src/frontends/cli/login.ts:197
+#: app/src/frontends/cli/auth.ts:51 app/src/frontends/cli/login.ts:197
 msgid "  a login here is kept in {data} and is not your own opencode login"
 msgstr ""
 
@@ -311,7 +392,8 @@ msgid "{program} is not on PATH — install it with `{install}`, then try again"
 msgstr ""
 
 #: app/src/frontends/cli/auth.ts:69 app/src/frontends/cli/login.ts:182
-msgid "{program} is not on PATH — install it, or point PATH at it, then try again"
+msgid ""
+"{program} is not on PATH — install it, or point PATH at it, then try again"
 msgstr ""
 
 #: app/src/frontends/cli/auth.ts:82 app/src/frontends/cli/cancel.ts:66
@@ -331,7 +413,9 @@ msgid "{title} needs no authentication."
 msgstr ""
 
 #: app/src/frontends/cli/auth.ts:103
-msgid "the agent advertised an auth method without an id — nothing lotsman can do with it"
+msgid ""
+"the agent advertised an auth method without an id — nothing lotsman can do "
+"with it"
 msgstr ""
 
 #: app/src/frontends/cli/auth.ts:113
@@ -343,7 +427,9 @@ msgid "the agent did not accept the login: {message}"
 msgstr ""
 
 #: app/src/frontends/cli/cancel.ts:25
-msgid "send session/cancel for a session (Ctrl-C does the same inside a running turn)"
+msgid ""
+"send session/cancel for a session (Ctrl-C does the same inside a running "
+"turn)"
 msgstr ""
 
 #: app/src/frontends/cli/cancel.ts:28
@@ -355,7 +441,9 @@ msgid "the agent that owns the session"
 msgstr ""
 
 #: app/src/frontends/cli/cancel.ts:42
-msgid "no session with id {id} and no --agent — `lotsman sessions` lists what lotsman has"
+msgid ""
+"no session with id {id} and no --agent — `lotsman sessions` lists what "
+"lotsman has"
 msgstr ""
 
 #: app/src/frontends/cli/cancel.ts:49
@@ -383,7 +471,8 @@ msgid "chat requests on: {what}"
 msgstr ""
 
 #: app/src/frontends/cli/chat-requests.ts:65
-msgid "chat requests reloaded: {what} (a request in progress finishes as it was)"
+msgid ""
+"chat requests reloaded: {what} (a request in progress finishes as it was)"
 msgstr ""
 
 #: app/src/frontends/cli/choose.ts:33 app/src/frontends/cli/listen.ts:179
@@ -398,12 +487,15 @@ msgid "  {problem}"
 msgstr ""
 
 #: app/src/frontends/cli/choose.ts:51 app/src/frontends/cli/listen.ts:194
-#: app/src/frontends/cli/listen.ts:231 app/src/frontends/cli/provider.ts:212
+#: app/src/frontends/cli/listen.ts:231 app/src/frontends/cli/provider.ts:210
 msgid "  {note}"
 msgstr ""
 
 #: app/src/frontends/cli/listen-deps.ts:46
-msgid "The users, profiles and tasks of tasks.json were copied to {dir}, one file or directory each. tasks.json is not read any more and not changed; edit the new files."
+msgid ""
+"The users, profiles and tasks of tasks.json were copied to {dir}, one file "
+"or directory each. tasks.json is not read any more and not changed; edit the "
+"new files."
 msgstr ""
 
 #: app/src/frontends/cli/listen-deps.ts:58
@@ -443,7 +535,9 @@ msgid "  {dropped} permission question(s) from an earlier listen cancelled"
 msgstr ""
 
 #: app/src/frontends/cli/listen.ts:246
-msgid "lotsman listen — listening for chat requests and answers, questions via {channel}, state in {dir}"
+msgid ""
+"lotsman listen — listening for chat requests and answers, questions via "
+"{channel}, state in {dir}"
 msgstr ""
 
 #: app/src/frontends/cli/listen.ts:261
@@ -451,46 +545,55 @@ msgid "  stopping: {why}"
 msgstr ""
 
 #: app/src/frontends/cli/listen.ts:305
-msgid "  {left} chat request(s) from an earlier listen were not completed; the chat was told"
+msgid ""
+"  {left} chat request(s) from an earlier listen were not completed; the chat "
+"was told"
 msgstr ""
 
 #: app/src/frontends/cli/listen.ts:326
 msgid "  run request: {reason}"
 msgstr ""
 
-#: app/src/frontends/cli/login.ts:124
-msgid "this opencode has no login API (it needs v2) — run `lotsman auth` instead"
+#: app/src/frontends/cli/login.ts:123
+msgid ""
+"this opencode has no login API (it needs v2) — run `lotsman auth` instead"
 msgstr ""
 
-#: app/src/frontends/cli/login.ts:129
-msgid "opencode refused the request ({status}): it wants a password lotsman did not send — update lotsman and opencode"
+#: app/src/frontends/cli/login.ts:128
+msgid ""
+"opencode refused the request ({status}): it wants a password lotsman did not "
+"send — update lotsman and opencode"
 msgstr ""
 
-#: app/src/frontends/cli/login.ts:135
+#: app/src/frontends/cli/login.ts:134
 msgid "could not read the provider list: {message}"
 msgstr ""
 
-#: app/src/frontends/cli/login.ts:141
-msgid "opencode returned no providers — it may still be starting or has no internet; try again in a moment"
+#: app/src/frontends/cli/login.ts:140
+msgid ""
+"opencode returned no providers — it may still be starting or has no "
+"internet; try again in a moment"
 msgstr ""
 
-#: app/src/frontends/cli/login.ts:145
-msgid "log in to a provider (browser login or API key) through the agent, with no terminal login"
+#: app/src/frontends/cli/login.ts:144
+msgid ""
+"log in to a provider (browser login or API key) through the agent, with no "
+"terminal login"
 msgstr ""
 
-#: app/src/frontends/cli/login.ts:148
+#: app/src/frontends/cli/login.ts:147
 msgid "which provider; none lists them"
 msgstr ""
 
-#: app/src/frontends/cli/login.ts:151
+#: app/src/frontends/cli/login.ts:150
 msgid "which way to log in; needed when there is more than one"
 msgstr ""
 
-#: app/src/frontends/cli/login.ts:156
+#: app/src/frontends/cli/login.ts:155
 msgid "a field the method asks for, as key=value"
 msgstr ""
 
-#: app/src/frontends/cli/login.ts:160
+#: app/src/frontends/cli/login.ts:159
 msgid "which agent (default: the bundled copy, else your own install)"
 msgstr ""
 
@@ -565,11 +668,13 @@ msgid "read: decline every permission request; confirm: ask in the chat"
 msgstr ""
 
 #: app/src/frontends/cli/messenger.ts:149
-msgid "MCP servers for a request: name=command arg …; separated by \";\", or none"
+msgid ""
+"MCP servers for a request: name=command arg …; separated by \";\", or none"
 msgstr ""
 
 #: app/src/frontends/cli/messenger.ts:153
-msgid "environment of those servers: server:NAME=value; …, or none (replaces all)"
+msgid ""
+"environment of those servers: server:NAME=value; …, or none (replaces all)"
 msgstr ""
 
 #: app/src/frontends/cli/messenger.ts:157
@@ -613,7 +718,9 @@ msgid "  reattach {reattach}"
 msgstr ""
 
 #: app/src/frontends/cli/provider.ts:71
-msgid "custom providers (local models, any OpenAI-compatible endpoint) for the bundled opencode"
+msgid ""
+"custom providers (local models, any OpenAI-compatible endpoint) for the "
+"bundled opencode"
 msgstr ""
 
 #: app/src/frontends/cli/provider.ts:74
@@ -637,7 +744,9 @@ msgid "the name shown in the model list"
 msgstr ""
 
 #: app/src/frontends/cli/provider.ts:87
-msgid "a model id, optionally with its context: qwen3:4b=8192 (default: what the server lists)"
+msgid ""
+"a model id, optionally with its context: qwen3:4b=8192 (default: what the "
+"server lists)"
 msgstr ""
 
 #: app/src/frontends/cli/provider.ts:90
@@ -653,38 +762,42 @@ msgid "which agent (default: the resolved one)"
 msgstr ""
 
 #: app/src/frontends/cli/provider.ts:104
-msgid "custom providers work only with opencode; {title} takes its models from your Claude sign-in or ANTHROPIC_API_KEY"
+msgid ""
+"custom providers work only with opencode; {title} signs in and picks its "
+"models through its own tools"
 msgstr ""
 
 #: app/src/frontends/cli/provider.ts:113
 msgid "{program} is not on PATH — install it, then try again"
 msgstr ""
 
-#: app/src/frontends/cli/provider.ts:161
+#: app/src/frontends/cli/provider.ts:159
 msgid "    {model}"
 msgstr ""
 
-#: app/src/frontends/cli/provider.ts:179 app/src/frontends/cli/provider.ts:238
+#: app/src/frontends/cli/provider.ts:177 app/src/frontends/cli/provider.ts:236
 msgid "{file} could not be read ({problem}) — fix or remove it first"
 msgstr ""
 
-#: app/src/frontends/cli/provider.ts:208 app/src/frontends/cli/provider.ts:211
+#: app/src/frontends/cli/provider.ts:206 app/src/frontends/cli/provider.ts:209
 msgid "  {privacyNote}"
 msgstr ""
 
-#: app/src/frontends/cli/provider.ts:209
+#: app/src/frontends/cli/provider.ts:207
 msgid "{question} Add --allow-lan to say yes."
 msgstr ""
 
-#: app/src/frontends/cli/provider.ts:213
+#: app/src/frontends/cli/provider.ts:211
 msgid "  {LOCAL_MODEL_HINT}"
 msgstr ""
 
-#: app/src/frontends/cli/provider.ts:225
-msgid "{id} was written, but opencode did not list it in time — the key was not stored"
+#: app/src/frontends/cli/provider.ts:223
+msgid ""
+"{id} was written, but opencode did not list it in time — the key was not "
+"stored"
 msgstr ""
 
-#: app/src/frontends/cli/provider.ts:230
+#: app/src/frontends/cli/provider.ts:228
 msgid "  a chat that is already open shows it after a restart of the agent."
 msgstr ""
 
@@ -721,7 +834,8 @@ msgid "the prompt; omit it to reattach and stop"
 msgstr ""
 
 #: app/src/frontends/cli/resume.ts:45
-msgid "must match the session's agent; the session's own agent is used when omitted"
+msgid ""
+"must match the session's agent; the session's own agent is used when omitted"
 msgstr ""
 
 #: app/src/frontends/cli/resume.ts:47
@@ -777,7 +891,9 @@ msgid "the prompt; omit it to open a session and stop"
 msgstr ""
 
 #: app/src/frontends/cli/start.ts:47
-msgid "which agent launcher to start (default: the bundled copy, else your own install)"
+msgid ""
+"which agent launcher to start (default: the bundled copy, else your own "
+"install)"
 msgstr ""
 
 #: app/src/frontends/cli/start.ts:51
@@ -929,46 +1045,52 @@ msgstr ""
 msgid "Ctrl+Enter sends, Esc answers later."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:169
-#: app/src/frontends/gui/dictation-engine.ts:323
-#: app/src/frontends/gui/dictation-engine.ts:364
+#: app/src/frontends/gui/dictation-engine.ts:282
+#: app/src/frontends/gui/dictation-engine.ts:467
+#: app/src/frontends/gui/dictation-engine.ts:534
 msgid "Speech recognition is not available here: {detail}"
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:182
-#: app/src/frontends/gui/dictation-engine.ts:336
+#: app/src/frontends/gui/dictation-engine.ts:295
+#: app/src/frontends/gui/dictation-engine.ts:480
 msgid "The speech model is being downloaded. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:185
-#: app/src/frontends/gui/dictation-engine.ts:339
+#: app/src/frontends/gui/dictation-engine.ts:298
+#: app/src/frontends/gui/dictation-engine.ts:483
 msgid "No speech model fits this machine."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:190
-#: app/src/frontends/gui/dictation-engine.ts:343
+#: app/src/frontends/gui/dictation-engine.ts:303
+#: app/src/frontends/gui/dictation-engine.ts:487
 msgid "The speech model could not be installed."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:195
+#: app/src/frontends/gui/dictation-engine.ts:308
 msgid "Expected {rate} Hz audio."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:243
-#: app/src/frontends/gui/dictation-engine.ts:280
+#: app/src/frontends/gui/dictation-engine.ts:385
+#: app/src/frontends/gui/dictation-engine.ts:424
 msgid "No microphone could be opened."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-hook.ts:89
+#: app/src/frontends/gui/dictation-hook.ts:91
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:297
-msgid "An ACP client for GNOME: start a coding agent as a subprocess, watch it work, and answer the questions it asks. The agent brings its own model, its own tools and its own login — lotsman shows what it offers and asks before it acts. The same kernel as the command line."
+#: app/src/frontends/gui/main.ts:309
+msgid ""
+"An ACP client for GNOME: start a coding agent as a subprocess, watch it "
+"work, and answer the questions it asks. The agent brings its own model, its "
+"own tools and its own login — lotsman shows what it offers and asks before "
+"it acts. The same kernel as the command line."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:122
-msgid "Which voice reads the answers aloud. A server receives the text of every answer it speaks; a profile marked local-only always uses the local voice."
+msgid ""
+"Which voice reads the answers aloud. A server receives the text of every "
+"answer it speaks; a profile marked local-only always uses the local voice."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:128
@@ -992,15 +1114,19 @@ msgid "Mistral (hosted)"
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:139
-msgid "Voxtral TTS. Mistral receives the text of each answer. Needs an API key."
+msgid ""
+"Voxtral TTS. Mistral receives the text of each answer. Needs an API key."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:143
-msgid "A change applies the next time lotsman starts. This window keeps its agent."
+msgid ""
+"A change applies the next time lotsman starts. This window keeps its agent."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:146
-msgid "How lotsman listen shows a question an agent asks. A change applies to the next question."
+msgid ""
+"How lotsman listen shows a question an agent asks. A change applies to the "
+"next question."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:155
@@ -1020,7 +1146,10 @@ msgid "The window opens as soon as a question arrives."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:167
-msgid "Also ask in a chat, through an MCP server such as curlew, and read the reply as the answer. The first answer wins. A change applies within a minute to a running lotsman listen; runs under way finish as they were."
+msgid ""
+"Also ask in a chat, through an MCP server such as curlew, and read the reply "
+"as the answer. The first answer wins. A change applies within a minute to a "
+"running lotsman listen; runs under way finish as they were."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:173
@@ -1048,15 +1177,22 @@ msgid "Wait-for-reply tool"
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:183
-msgid "Where Claude Code compacts the conversation on its own. The chat on screen restarts its agent between turns to use it; other chats use it when their agent starts next."
+msgid ""
+"Where Claude Code compacts the conversation on its own. The chat on screen "
+"restarts its agent between turns to use it; other chats use it when their "
+"agent starts next."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:188
-msgid "The session you talk to and that hands work to others. It starts sessions on its own, at most this many at once. A change applies to its next request."
+msgid ""
+"The session you talk to and that hands work to others. It starts sessions on "
+"its own, at most this many at once. A change applies to its next request."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:193
-msgid "A message that answers no question starts an agent run, and the answer comes back in the chat. A change applies the next time lotsman listen starts."
+msgid ""
+"A message that answers no question starts an agent run, and the answer comes "
+"back in the chat. A change applies the next time lotsman listen starts."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:199
@@ -1084,7 +1220,7 @@ msgid "MCP server environment (server:NAME=value; …)"
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:244
-#: app/src/frontends/gui/window.blp:247
+#: app/src/frontends/gui/window.blp:249
 msgid "Preferences"
 msgstr ""
 
@@ -1130,7 +1266,8 @@ msgid "Type a number of tokens, such as 300k."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:527
-msgid "A turn is running: the chat on screen uses the new limit from its next start."
+msgid ""
+"A turn is running: the chat on screen uses the new limit from its next start."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:529
@@ -1187,8 +1324,8 @@ msgid "How long a task waits when only you can go on. Then it is deferred."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:638
-#: app/src/frontends/gui/session-list.ts:93
-#: app/src/frontends/gui/window.blp:265 app/src/frontends/gui/window.ts:1064
+#: app/src/frontends/gui/session-list.ts:100
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1130
 msgid "Main session"
 msgstr ""
 
@@ -1197,7 +1334,9 @@ msgid "Ask before it starts a session"
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:667
-msgid "Show each session it wants to start, filled in, and run it only once you send it. A Manual start in one of the folders below still runs at once."
+msgid ""
+"Show each session it wants to start, filled in, and run it only once you "
+"send it. A Manual start in one of the folders below still runs at once."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:677
@@ -1266,155 +1405,37 @@ msgstr ""
 msgid "Rename"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:72
+#: app/src/frontends/gui/session-list.ts:79
 msgid "The session you are looking at."
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:75
+#: app/src/frontends/gui/session-list.ts:82
 msgid "Running"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:75
+#: app/src/frontends/gui/session-list.ts:82
 msgid "Waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:77
-#: app/src/frontends/gui/window.blp:273
+#: app/src/frontends/gui/session-list.ts:84
+#: app/src/frontends/gui/window.blp:275
 msgid "Rename…"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:78
+#: app/src/frontends/gui/session-list.ts:85
 msgid "Hand over to the main session"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:79
+#: app/src/frontends/gui/session-list.ts:86
 msgid "Tell the main session when it is done"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:166
+#: app/src/frontends/gui/session-list.ts:175
 msgid "Could not read the sessions"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:178
+#: app/src/frontends/gui/session-list.ts:188
 msgid "No sessions yet"
-msgstr ""
-
-#: app/src/frontends/gui/speech-engine.ts:90
-msgid "The download failed or its checksum did not match."
-msgstr ""
-
-#: app/src/frontends/gui/speech-engine.ts:109
-msgid "The speech engine is not installed."
-msgstr ""
-
-#: app/src/frontends/gui/speech-engine.ts:121
-msgid "No voice is installed on this computer."
-msgstr ""
-
-#: app/src/frontends/gui/speech-engine.ts:170
-msgid "the speech server did not answer in time"
-msgstr ""
-
-#: app/src/frontends/gui/window.blp:65 app/src/frontends/gui/window.blp:68
-#: app/src/frontends/gui/window.blp:165
-msgid "New chat"
-msgstr ""
-
-#: app/src/frontends/gui/window.blp:147
-msgid "No session open"
-msgstr ""
-
-#: app/src/frontends/gui/window.blp:152
-msgid "Pick a session from the list, or start a new chat. The agent starts when you send your first message."
-msgstr ""
-
-#: app/src/frontends/gui/window.blp:228 app/src/frontends/gui/window.blp:237
-msgid "Copy"
-msgstr ""
-
-#: app/src/frontends/gui/window.ts:447
-msgid "Another conversation is waiting for you"
-msgstr ""
-
-#: app/src/frontends/gui/window.ts:448
-msgid "Open"
-msgstr ""
-
-#: app/src/core/session-groups.ts:70
-msgctxt "month"
-msgid "Jan"
-msgstr ""
-
-#: app/src/core/session-groups.ts:71
-msgctxt "month"
-msgid "Feb"
-msgstr ""
-
-#: app/src/core/session-groups.ts:72
-msgctxt "month"
-msgid "Mar"
-msgstr ""
-
-#: app/src/core/session-groups.ts:73
-msgctxt "month"
-msgid "Apr"
-msgstr ""
-
-#: app/src/core/session-groups.ts:74
-msgctxt "month"
-msgid "May"
-msgstr ""
-
-#: app/src/core/session-groups.ts:75
-msgctxt "month"
-msgid "Jun"
-msgstr ""
-
-#: app/src/core/session-groups.ts:76
-msgctxt "month"
-msgid "Jul"
-msgstr ""
-
-#: app/src/core/session-groups.ts:77
-msgctxt "month"
-msgid "Aug"
-msgstr ""
-
-#: app/src/core/session-groups.ts:78
-msgctxt "month"
-msgid "Sep"
-msgstr ""
-
-#: app/src/core/session-groups.ts:79
-msgctxt "month"
-msgid "Oct"
-msgstr ""
-
-#: app/src/core/session-groups.ts:80
-msgctxt "month"
-msgid "Nov"
-msgstr ""
-
-#: app/src/core/session-groups.ts:81
-msgctxt "month"
-msgid "Dec"
-msgstr ""
-
-#: app/src/core/session-groups.ts:172
-msgctxt "date"
-msgid "{day} {month}"
-msgstr ""
-
-#: app/src/frontends/cli/provider.ts:104
-msgid "custom providers work only with opencode; {title} signs in and picks its models through its own tools"
-msgstr ""
-
-#: app/src/frontends/gui/preferences.ts:188
-msgid "The session you talk to and that hands work to others. It may start sessions only in these folders, and only this many at once. A change applies to its next request."
-msgstr ""
-
-#: app/src/frontends/gui/preferences.ts:672
-msgid "Folders it may start sessions in (separated by :)"
 msgstr ""
 
 #: app/src/frontends/gui/session-list.ts:189
@@ -1433,4 +1454,47 @@ msgstr ""
 
 #: app/src/frontends/gui/session-list.ts:634
 msgid "Sub-session of {parent}"
+msgstr ""
+
+#: app/src/frontends/gui/speech-engine.ts:91
+msgid "The download failed or its checksum did not match."
+msgstr ""
+
+#: app/src/frontends/gui/speech-engine.ts:124
+msgid "The speech engine is not installed."
+msgstr ""
+
+#: app/src/frontends/gui/speech-engine.ts:136
+msgid "No voice is installed on this computer."
+msgstr ""
+
+#: app/src/frontends/gui/speech-engine.ts:185
+msgid "the speech server did not answer in time"
+msgstr ""
+
+#: app/src/frontends/gui/window.blp:65 app/src/frontends/gui/window.blp:68
+#: app/src/frontends/gui/window.blp:167
+msgid "New chat"
+msgstr ""
+
+#: app/src/frontends/gui/window.blp:149
+msgid "No session open"
+msgstr ""
+
+#: app/src/frontends/gui/window.blp:154
+msgid ""
+"Pick a session from the list, or start a new chat. The agent starts when you "
+"send your first message."
+msgstr ""
+
+#: app/src/frontends/gui/window.blp:230 app/src/frontends/gui/window.blp:239
+msgid "Copy"
+msgstr ""
+
+#: app/src/frontends/gui/window.ts:461
+msgid "Another conversation is waiting for you"
+msgstr ""
+
+#: app/src/frontends/gui/window.ts:462
+msgid "Open"
 msgstr ""

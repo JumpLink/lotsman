@@ -360,16 +360,21 @@ dropped, because the claude agent offers short ids (`fable`) and only an exact i
 
 - **A start runs at once** with the agent, model, effort, mode, folder and title it names, on every
   launcher. Asking is a setting: `mainSession.<profile>.askBeforeStart` (Preferences: "Ask before
-  it starts a session"), **off by default**. On, point 4's rule applies unchanged.
+  it starts a session"), **off by default**. On, point 4's rule applies unchanged. This is the main
+  session's own privilege: a session that is itself a child (ADR 0023) keeps point 4's rule whatever
+  the setting says.
 - **A card set aside is never silent.** With asking on, a proposed card the person leaves (another
-  page, New chat, the narrow view's back gesture) is retired, and the main session gets the notice
-  "Proposed session ‹title›: not started; the person set it aside."
+  page, New chat, the narrow view's back gesture) is retired, and the session that proposed it gets
+  the notice "Proposed session ‹title›: not started; the person set it aside." An unasked start
+  that fails after its caller was told "pending" is said the same way: "…; the start failed."
 - **The limit counts what runs:** held children that are running or waiting for the person, plus
   starts on their way up. An idle child, an ended one, an open card and the main session itself do
   not count.
-- **Values are resolved, not matched.** Model, effort and the agent's mode are checked against what
-  the agent last offered (the config cache): exact id, then id or name ignoring case, then ignoring
-  punctuation, then a wish that ends in an offered id or name of at least three letters. The first
+- **Values are resolved, not matched.** Model and effort are checked against what the agent last
+  offered (the config cache): exact id, then id or name ignoring case, then ignoring punctuation,
+  then — for a model only, where a provider prefix is common — what follows a separator in the wish
+  being an offered id or name of at least three letters. An effort is never guessed from a longer
+  word: "xhigh" is not "high". The first
   rule with exactly one hit wins; none or several is a refusal that lists the valid ids. An agent
   that has never answered is not checked; its wishes are resolved the same way after `session/new`.
   `lotsman_sessions_list` names every agent with its models, efforts and modes, the running count
@@ -381,8 +386,8 @@ without a person seeing it first. A main session steered by injected text (a web
 child's answer it reads) could launch work the person never asked for. The person accepts that for a
 main session they talk to and watch; whoever wants the old guard turns asking on.
 
-**What still holds:** the limit and the 1 GiB `MemAvailable` floor; no grandchildren (a child gets no
-session tools); the per-run token (point 5); a Manual child's permission requests go to the person,
+**What still holds:** the limit and the 1 GiB `MemAvailable` floor; the depth limit and a child's
+own asked starts (ADR 0023, which replaced "no grandchildren"); the per-run token (point 5); a Manual child's permission requests go to the person,
 never to the main agent (point 4); the main session itself runs under its own permission mode;
 children are ordinary sessions in the list that the person can open, type into, stop and rename like
 their own.
