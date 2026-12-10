@@ -33,7 +33,9 @@ export default function lotsman(pi: PiMcpApi): void {
     if (typeof server?.name !== 'string' || typeof server.config !== 'object' || server.config === null)
       continue;
     try {
-      pi.registerMcpServer(server.name, server.config);
+      // Lotsman's own server: a few known tools, declared directly so a host without codemode can call them.
+      const config = server.name === 'lotsman' ? { exposure: 'direct', ...server.config } : server.config;
+      pi.registerMcpServer(server.name, config);
     } catch (error) {
       console.error(`lotsman: MCP server ${server.name} not registered: ${String(error)}`);
     }
