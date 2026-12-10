@@ -224,7 +224,9 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
    recogniser is opened **once per conversation** and reset for each utterance (`reset`, 0 ms)
    instead of being reopened per utterance; the first open still stalls and is the open item,
    to be moved off the main thread (worker or helper process, as the TTS helper already is).
-2. **Pressed feedback at `begin`.** The gesture's `pressed` adds the CSS class `lotsman-mic-pressed`
+2. **Pressed feedback at `begin`.** *Superseded by point 5 (2026-12-09): the separate microphone
+   button and its `lotsman-mic-pressed` ring are gone; the one action button shows the hold.* The
+   gesture's `pressed` adds the CSS class `lotsman-mic-pressed`
    and nothing else: no sensitivity change, no widget swap (#144). A ring fills toward the 350 ms
    threshold with a CSS animation (error colour), which GTK skips when `gtk-enable-animations` is
    off; the states are then static. Past the threshold the button is the hold colour
@@ -256,8 +258,10 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
    click gesture claims the press too and so cancels the hold, hence both bars switch it off while
    the action holds; and the host greys the button out while a speech model loads, from a promise
    continuation that still runs inside the press dispatch, which cancelled every tap — a press
-   under way now keeps the button sensitive and every repaint waits for the main loop to be idle. The keyboard cannot hold: activating the button selects hands-free from push to talk and
-   starts the conversation from hands-free.
+   under way now keeps the button sensitive and every repaint waits for the main loop to be idle. 
+   The keyboard cannot hold: activating the button selects hands-free from push to talk and
+   starts the conversation from hands-free; the way back is a "Hands-free conversation" switch in
+   the options sheet, which is also the mode's discoverable form for a pointer.
 6. **The recording never waits for the engine** (2026-12-09, owner report: a hold gave no text, or
    reacted so late that what was said meanwhile was lost). Measured on the OnePlus 6T with
    `app/tests/probes/push-to-talk-timing.ts` (the real engine, a spoken sentence played into a
@@ -288,6 +292,50 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
    until then). Sliding away to cancel is not cheap either: Priel reports the release wherever the
    pointer is; a tap, Esc and `action-cancelled` remain the ways out. The text goes into the entry
    for review and is never sent, as before.
+
+## Which model hears what (measured 2026-12-10)
+
+Owner report from the 6T: German said in a conversation comes back half English, while push to talk
+hears the same person well. Measured on the phone with files only (2 threads, no sound played):
+`app/tests/probes/recognition-models.ts` for one model at a time, `hands-free-quality.ts` for the
+conversation path. The audio: 8 recordings of MInDS-14 de-DE (people on a phone line), 6 of MLS
+German (read aloud), and synthetic sentences full of the English terms a developer says ("hard", a
+TTS voice). Each is heard clean ("file") and as a phone on a table hears it ("far"). Word error in
+percent, file / far:
+
+| Model | MInDS | MLS | hard | terms heard | decode per 1 s | load | resident |
+|---|---|---|---|---|---|---|---|
+| `zipformer-de-kroko` (streaming, the conversation) | 7.7 / 12.7 | 17.2 / 27.3 | 17.9 / 22.3 | 10 of 24 | 95 ms | 6.3 s | 332 MB |
+| `parakeet-tdt-0.6b-v3-int8` (offline, push to talk) | 11.3 / 23.2 | 15.6 / 39.8 | 20.7 / 32.1 | 11 of 24 | 510 ms | 7.4 s | 1622 MB |
+| NeMo FastConformer hybrid large, German (candidate) | 12.7 / 26.1 | 10.9 / 18.0 | 26.1 / 32.1 | 6 of 24 | 113 ms | 2.1 s | 604 MB |
+| NeMo FastConformer en-de-es-fr (candidate) | 19.7 / 38.7 | 11.7 / 25.0 | 22.3 / 35.3 | 7 of 24 | 118 ms | 2.1 s | 612 MB |
+
+Fourteen recordings are a rough measure: a few points either way are noise, a factor of two is not.
+
+1. **The report is not reproduced, and the model is not the cause the numbers show.** No model put
+   English function words into German speech. What every one of them gets wrong is the English
+   loanword and the proper name: "Lotsman" becomes "Botsman", "Commit" "Comit", "Pull Request" and
+   "Push-to-talk" come out as noise; the best model hears 11 of 24 such terms. The streaming model
+   is not the weaker one: it is as good as the offline model or better on two of the three sets,
+   and clearly better far from the microphone. Still unmeasured is the one thing only a
+   conversation has, **the echo-cancelled capture**: loading the canceller against a null sink
+   stopped PipeWire answering on 2026-12-09, so it was left out again.
+2. **Hearing each utterance a second time was tried and withdrawn.** The streaming model ended the
+   turn and the offline model re-heard the utterance for the text that is sent. Through core's
+   `HandsFree` at real-time pace on the far audio: word error 17.6 % and 28.1 % on the two recorded
+   sets with the streaming text, 22.5 % and 36.7 % with the second hearing; the text left 1.4 to
+   2.0 s after the last word without it and 6.0 to 8.5 s with it, and both models together held
+   1144 MB. Worse text, four to six seconds more per turn and a gigabyte: not built.
+3. **No model is switched.** Neither candidate beats what is installed on the speech that matters
+   here. The German FastConformer is the one worth a larger test **for push to talk**: it loads in
+   2 s instead of 7, holds 0.6 GB instead of 1.6, decodes four times faster and reads clean German
+   best, but it loses the most developer terms and is no better on phone-line speech. A switch is
+   a new entry in gjsify's model manifest, not an app change.
+4. **What would help next, in the order of what it costs:** hotwords for the term list on a model
+   that takes them (the transducers do with `modified_beam_search`; Parakeet's manifest entry says
+   no), measured with the same probe; then the echo-cancelled path measured without touching the
+   session's PipeWire (a private instance); then a recording set of the owner's own voice, kept
+   outside the repository.
 
 ## Silence, the warning and the end of a turn
 
