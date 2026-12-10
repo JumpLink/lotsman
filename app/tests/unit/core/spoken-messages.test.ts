@@ -6,7 +6,7 @@ import { sendQueue, spokenMessages, type TurnState } from '@lotsman/core';
 const GRACE_MS = 20;
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-function harness(autoSend = true) {
+function harness(autoSend = true, composing = false) {
   const sent: string[] = [];
   const entry: string[] = [];
   const log = { cancels: 0, nothing: 0 };
@@ -17,6 +17,7 @@ function harness(autoSend = true) {
     queue,
     turn: () => turn,
     insert: (text) => void entry.push(text),
+    composing: () => composing,
     cancelDictation: () => void log.cancels++,
     onNothingHeard: () => void log.nothing++,
     autoSend,
@@ -169,6 +170,16 @@ export default async function run(): Promise<void> {
       expect(h.entry.join('|')).toBe('review me');
       await sleep(GRACE_MS * 2);
       expect(h.sent.length).toBe(0);
+    });
+
+    await it('spoken into a text that is being written: inserted there, nothing queued', async () => {
+      const h = harness(true, true);
+      h.spoken.state('transcribing');
+      expect(h.queue.size).toBe(0);
+      h.spoken.state('done');
+      h.spoken.text('and one more thing');
+      expect(h.entry.join('|')).toBe('and one more thing');
+      expect(h.queue.size).toBe(0);
     });
 
     await it('switched off while one decodes: its place goes and its words are reviewed', async () => {

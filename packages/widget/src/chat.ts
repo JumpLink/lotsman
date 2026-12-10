@@ -506,6 +506,7 @@ export class LotsmanChat extends Adw.Bin {
     queue: this.#queue,
     turn: () => this.#agent.snapshot.state,
     insert: (text) => this.#composer.insertAtCursor(text),
+    composing: () => this.#composer.text() !== '',
     cancelDictation: () => this.#dictation?.cancel(),
     onNothingHeard: () => this.#briefHint(_('Nothing heard.')),
     now: () => GLib.get_monotonic_time() / 1000,

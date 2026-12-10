@@ -291,7 +291,7 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
    session in `@gjsify/speech-recognition` (the adapter builds it from `createSherpaOfflineEngine`
    until then). Sliding away to cancel is not cheap either: Priel reports the release wherever the
    pointer is; a tap, Esc and `action-cancelled` remain the ways out. The text goes into the entry
-   for review and is never sent, as before.
+   for review and is never sent, as before (reversed by point 9).
 7. **A tap converses, a hold dictates** (2026-12-10, owner report from a day of use; replaces the
    two selectable modes of point 5). Two things were wrong. Hands-free needed a hold too, which
    read as push to talk a second time. And push to talk reacted so fast that the tap meant to
@@ -340,6 +340,31 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
    the alternative; it needs an overlay above the composer and a second look for the same state.
    The probe holds the button with a real pointer and compares the bounds of button and bar every
    16 ms from before the press until the text is in the entry: identical, on both bars.
+9. **A dictation sends itself** (2026-12-10, owner report; **reverses "the text goes into the entry
+   for review and is never sent"** of stage 2 and point 7). After the release nothing happened for
+   the 1 to 2 s of the decode, then the text sat in the entry and needed one more tap. Speaking is
+   meant to be the fast way in; a pause that looks like a hang followed by a mandatory tap made it
+   the slow one. The reason for the old rule still holds — recognition garbles names and loanwords,
+   and a wrong prompt to a coding agent costs — so the review is kept and made optional in time
+   instead of mandatory in taps.
+   Decided: on release the dictation **takes its place in the send queue at once**, as a row
+   "Transcribing…" above the entry. The words fill that row in, and it waits a **grace period of
+   4 s** with a quiet "Sends in 3 s". Then it is an ordinary queued message: sent at once when the
+   agent is free, after the running turn otherwise, in the order of the queue (nothing typed
+   overtakes a dictation that is still on its way). **A tap on the row takes the message into the
+   entry**, where it is corrected and sent by hand; its remove button discards it and stops a
+   running decode. A decode with no words gives the place up and says "Nothing heard." for 3 s.
+   Speaking while the entry already holds text (the hold key in mid-sentence) inserts there as
+   before: that text is being written, not sent.
+   **One queue, not two**: `SendQueue` gained a place without text (`reserve`/`fill`), a held
+   place (`release`) and `take`; `SpokenMessages` (core) only knows which places are spoken ones
+   and when their grace ends. Every queued message is editable by a tap now, typed ones too.
+   **A row in the queue, not a bubble in the transcript**: the transcript is the record of what
+   was sent, and a message that can still be changed or dropped is not that yet.
+   "Send dictation automatically" in the bar's sheet (`dictationAutoSend`, default on) restores
+   the old behaviour when off. The pointer probe holds the real button on both bars and checks
+   the pending row within 150 ms of the release, the fill, the countdown, the send, the tap to
+   edit and the discard, with the geometry watch of point 8 running until the message is sent.
 
 ## Which model hears what (measured 2026-12-10)
 

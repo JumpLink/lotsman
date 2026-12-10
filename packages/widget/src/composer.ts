@@ -259,6 +259,8 @@ export class Composer {
   /** The countdown labels of held messages, by the monotonic time (ms) their grace ends. */
   #countdowns: { label: Gtk.Label; until: number }[] = [];
   #graceTick = 0;
+  /** A dictation without its words yet is in the queue. */
+  #pendingQueued = false;
   /** The queued messages, above the entry; hidden when empty. */
   readonly #queueBox = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2, visible: false });
   /** The short hint under the bar ("press Esc again"); hidden when empty. */
@@ -507,6 +509,11 @@ export class Composer {
       this.#queueBox.append(row);
     }
     this.#tickCountdowns();
+    const pending = items.some((item) => item.pending === true);
+    if (pending !== this.#pendingQueued) {
+      this.#pendingQueued = pending;
+      this.#render();
+    }
     if (items.length > 1) {
       const clear = new Gtk.Button({
         label: _('Clear the queue'),
@@ -987,7 +994,9 @@ export class Composer {
     // moves nothing. With text in the entry (the hold key) nobody holds a button, and the line is
     // the only place left.
     const reason = view.reasonOnPage ? '' : view.reason;
-    const voice = this.#handsFreeView?.status || this.#dictationView?.status || '';
+    // A dictation that already has its place in the queue says "Transcribing…" there, once.
+    const voice =
+      this.#handsFreeView?.status || (this.#pendingQueued ? '' : this.#dictationView?.status) || '';
     const inPlace = reason === '' && voice !== '' && this.#rawText() === '';
     this.#bar.setHint(inPlace ? voice : placeholder());
     this.#bar.setStatus(reason || (inPlace ? '' : voice) || view.status);

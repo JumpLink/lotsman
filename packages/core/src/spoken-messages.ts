@@ -26,6 +26,11 @@ export interface SpokenMessagesOptions {
   readonly turn: () => TurnState;
   /** The text goes into the entry: an edit, or a dictation with auto-send off. */
   readonly insert: (text: string) => void;
+  /**
+   * The entry holds text: the dictation is part of what is being written there (the hold key in
+   * mid-sentence), so it is inserted, never sent on its own.
+   */
+  readonly composing?: () => boolean;
   /** Stops a decode that is running; push to talk answers with `cancelled`. */
   readonly cancelDictation: () => void;
   /** A decode ended with no words. */
@@ -60,7 +65,8 @@ export class SpokenMessages {
   /** Push to talk changed state. */
   state(kind: PushToTalkState['kind']): void {
     if (kind === 'transcribing') {
-      if (this.autoSend && this.#decoding === null) this.#decoding = this.#opts.queue.reserve();
+      if (this.autoSend && this.#decoding === null && this.#opts.composing?.() !== true)
+        this.#decoding = this.#opts.queue.reserve();
       return;
     }
     // `done` is followed by the words; every other state after a decode means there are none.
