@@ -81,9 +81,11 @@ export interface Settings {
   readonly permissionMode?: PermissionMode;
   /** Whether the agent's answers are read aloud (ADR 0010 stage 1). Absent: off. */
   readonly readAloud?: boolean;
+  /** What the composer's voice button means with an empty entry (ADR 0010). Absent: push to talk. */
+  readonly voiceMode?: 'push-to-talk' | 'hands-free';
   /** Silence in a conversation (agent idle, nothing queued) before it ends; 0 = never. Absent: 30. */
   readonly conversationIdleSeconds?: number;
-  /** Trailing silence that ends one spoken turn, in ms; below 1200 is raised to 1200. Absent: 1200. */
+  /** Trailing silence that ends one spoken turn, in ms; below 1800 is raised to 1800. Absent: 1800. */
   readonly conversationEndOfTurnMs?: number;
   /**
    * The context limit per agent id, in tokens (ADR 0020): where the agent compacts on its own. Read
@@ -101,9 +103,10 @@ export interface Settings {
    */
   readonly newChat?: NewSessionMemory;
   /**
-   * The main session per profile id (ADR 0021 point 1); `default` when no profile applies. Stage 2 reads
-   * `roots` and `maxChildren`; `cwd` is its working folder. A preference, never a grant: a root only
-   * spares the person a question on a start that is Manual anyway. Absent: no roots, two children.
+   * The main session per profile id (ADR 0021 point 1); `default` when no profile applies. The desk
+   * reads `roots`, `maxChildren` and `askBeforeStart`; `cwd` is its working folder. A preference, never a
+   * grant: a root only spares the person a question on a start that is Manual anyway, and only while
+   * `askBeforeStart` is on. Absent: no roots, two children, no question before a start.
    */
   readonly mainSession?: Readonly<Record<string, MainSessionSettings>>;
   /**
@@ -121,6 +124,8 @@ export interface MainSessionSettings {
   readonly maxChildren?: number;
   /** How deep the session tree may grow below a root session (ADR 0023). Absent: two levels. */
   readonly maxDepth?: number;
+  /** Ask the person before the main session starts a session (ADR 0021, amendment 2026-12-09). Absent: no. */
+  readonly askBeforeStart?: boolean;
 }
 
 /** The profile key `mainSession` uses when the window has no profile. */
@@ -184,6 +189,7 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'lastCwd' &&
       key !== 'permissionMode' &&
       key !== 'readAloud' &&
+      key !== 'voiceMode' &&
       key !== 'conversationIdleSeconds' &&
       key !== 'conversationEndOfTurnMs' &&
       key !== 'contextLimits' &&
@@ -211,6 +217,9 @@ export function parseSettings(raw: string): ParsedSettings {
   const readAloud = value['readAloud'];
   if (readAloud !== undefined && typeof readAloud !== 'boolean')
     return { problem: '"readAloud" must be true or false', kind };
+  const voiceMode = value['voiceMode'];
+  if (voiceMode !== undefined && voiceMode !== 'push-to-talk' && voiceMode !== 'hands-free')
+    return { problem: '"voiceMode" must be "push-to-talk" or "hands-free"', kind };
   const idle = value['conversationIdleSeconds'];
   if (idle !== undefined && (typeof idle !== 'number' || !Number.isFinite(idle) || idle < 0))
     return { problem: '"conversationIdleSeconds" must be a number of seconds, 0 or more', kind };
@@ -249,6 +258,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(typeof lastCwd === 'string' ? { lastCwd } : {}),
       ...(permissionMode ? { permissionMode } : {}),
       ...(readAloud !== undefined ? { readAloud } : {}),
+      ...(voiceMode !== undefined ? { voiceMode } : {}),
       ...(idle !== undefined ? { conversationIdleSeconds: idle } : {}),
       ...(endOfTurn !== undefined ? { conversationEndOfTurnMs: endOfTurn } : {}),
       ...(contextLimits ? { contextLimits } : {}),
@@ -300,15 +310,23 @@ function parseMainSession(value: unknown): Readonly<Record<string, MainSessionSe
     if (!ID_PATTERN.test(id)) return `"mainSession" key "${id}" is not a profile id`;
     if (!isRecord(raw)) return `"mainSession.${id}" must be an object`;
     for (const key of Object.keys(raw)) {
-      if (key !== 'cwd' && key !== 'roots' && key !== 'maxChildren' && key !== 'maxDepth')
+      if (
+        key !== 'cwd' &&
+        key !== 'roots' &&
+        key !== 'maxChildren' &&
+        key !== 'maxDepth' &&
+        key !== 'askBeforeStart'
+      )
         return unknownField(`mainSession.${id}.`, key);
     }
-    const { cwd, roots, maxChildren, maxDepth } = raw;
+    const { cwd, roots, maxChildren, maxDepth, askBeforeStart } = raw;
     if (
       maxDepth !== undefined &&
       (typeof maxDepth !== 'number' || !Number.isInteger(maxDepth) || maxDepth < 1)
     )
       return `"mainSession.${id}.maxDepth" must be a whole number, 1 or more`;
+    if (askBeforeStart !== undefined && typeof askBeforeStart !== 'boolean')
+      return `"mainSession.${id}.askBeforeStart" must be true or false`;
     if (cwd !== undefined && (typeof cwd !== 'string' || !cwd.startsWith('/')))
       return `"mainSession.${id}.cwd" must be an absolute path`;
     if (
@@ -326,6 +344,7 @@ function parseMainSession(value: unknown): Readonly<Record<string, MainSessionSe
       ...(Array.isArray(roots) ? { roots: roots as string[] } : {}),
       ...(typeof maxChildren === 'number' ? { maxChildren } : {}),
       ...(typeof maxDepth === 'number' ? { maxDepth } : {}),
+      ...(typeof askBeforeStart === 'boolean' ? { askBeforeStart } : {}),
     };
   }
   return Object.keys(out).length > 0 ? out : null;
@@ -577,6 +596,10 @@ export function withAgent(settings: Settings, agent: AgentChoice | null): Settin
 
 export function withPermissionMode(settings: Settings, permissionMode: PermissionMode): Settings {
   return { ...settings, permissionMode };
+}
+
+export function withVoiceMode(settings: Settings, voiceMode: 'push-to-talk' | 'hands-free'): Settings {
+  return { ...settings, voiceMode };
 }
 
 export function withReadAloud(settings: Settings, readAloud: boolean): Settings {

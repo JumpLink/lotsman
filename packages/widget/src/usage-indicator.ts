@@ -19,6 +19,7 @@ import Pango from '@girs/pango-1.0';
 import { _, fmt, NO_USAGE_VIEW, type UsageRow, type UsageSeverity, type UsageView } from '@lotsman/core';
 
 import { openMenu } from './config-row.ts';
+import { CSS } from './css.ts';
 
 /** Short enough to leave the labels room at 360 px, long enough to read a level off. */
 const BAR_WIDTH_PX = 36;
@@ -128,7 +129,7 @@ export class UsageIndicator {
       visible: false,
       marginStart: 12,
       marginEnd: 12,
-      cssClasses: ['flat'],
+      cssClasses: ['flat', CSS.usageLine],
     });
     this.widget.connect('clicked', () => {
       this.setView(this.#current());

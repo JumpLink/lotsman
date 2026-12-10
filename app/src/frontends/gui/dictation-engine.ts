@@ -22,6 +22,9 @@ import type {
   Transcriber,
 } from '@lotsman/core';
 
+import { spawn } from 'node:child_process';
+import { join } from 'node:path';
+
 import { _, fmt } from '../../i18n.ts';
 import { syntheticAudio, unavailableDictation, type AppDictation } from './dictation-hook.ts';
 import { pipewireEchoCancel } from './echo-cancel.ts';
@@ -48,6 +51,25 @@ export interface RecognitionApi {
       signal?: AbortSignal;
     },
   ): Promise<{ text: string; language: string | null; engine: string }>;
+  /**
+   * The offline model as something that can stay loaded. Absent: every `transcribe` loads the model
+   * anew (about 5 s on the OnePlus 6T), which is what push to talk waited on after each release.
+   */
+  session?(): RecognitionSession;
+}
+
+/** One offline model: loaded once by `open`, then `decode` as often as wanted until `close`. */
+export interface RecognitionSession {
+  readonly name: string;
+  /** Load the model off the main loop. */
+  open(): Promise<void>;
+  /** Decode a whole recording. Synchronous: it holds the main loop for its duration. */
+  decode(
+    samples: Float32Array,
+    phrases?: ReadonlyArray<{ phrase: string; boost: number }>,
+  ): { text: string; language: string | null };
+  /** Give the model's memory back. Idempotent. */
+  close(): void;
 }
 
 /** An open capture: `read` yields little-endian F32 chunks and `null` at the end; `stop` is idempotent. */
@@ -146,6 +168,34 @@ export async function loadGjsify(): Promise<GjsifyApis> {
             : {}),
           ...(opts.signal ? { signal: opts.signal } : {}),
         }),
+      // fixed upstream in gjsify: speech-recognition has no transcriber that stays loaded, and does
+      // not export `resolveRecognitionModel`; `transcribe()` loads and frees the model on every call.
+      ...(entry
+        ? {
+            session: (): RecognitionSession => {
+              const file = (name: string): string => join(speech.modelCacheDir(), entry.id, name);
+              const engine = speech.createSherpaOfflineEngine({
+                name: `sherpa-onnx/${entry.id}`,
+                encoder: file(entry.encoder),
+                decoder: file(entry.decoder),
+                joiner: file(entry.joiner),
+                tokens: file(entry.tokens),
+                ...(entry.modelType ? { modelType: entry.modelType } : {}),
+                sampleRate: entry.sampleRate,
+              });
+              return {
+                name: engine.name,
+                open: () => engine.open(),
+                decode: (samples, phrases) =>
+                  engine.transcribe(
+                    samples,
+                    engine.hotwords && phrases?.length ? { hotwords: phrases.map((p) => p.phrase) } : {},
+                  ),
+                close: () => engine.close(),
+              };
+            },
+          }
+        : {}),
     },
     microphone: {
       open: (deviceId) =>
@@ -158,9 +208,73 @@ export async function loadGjsify(): Promise<GjsifyApis> {
   };
 }
 
-/** `Transcriber` over the offline engine. Phrases are forwarded; the engine ignores them for now. */
-export function gjsifyTranscriber(api: RecognitionApi): Transcriber {
+/** A turn of the main loop long enough for one frame: what was just set on screen gets painted. */
+export const PAINT_MS = 40;
+const paintFrame = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, PAINT_MS));
+
+/**
+ * `Transcriber` over the offline engine. Phrases are forwarded; the engine ignores them for now.
+ *
+ * **The model stays loaded between `prepare` and `unload`** when the host has a `session`: measured on
+ * the OnePlus 6T, about 5 of the 7 s between release and text were the model loading again, on every
+ * single dictation. Who loads and who unloads is core's decision (`PushToTalk`); here is only the one
+ * session and the rule that a load under way is shared, never doubled.
+ *
+ * `paint` runs between the load and the decode. The decode is synchronous and holds the main loop
+ * for a second or two, so the "Transcribing…" line has to be on screen before it starts.
+ */
+export function gjsifyTranscriber(api: RecognitionApi, paint: () => Promise<void> = paintFrame): Transcriber {
+  /** The session being loaded or loaded, and its load; `null` after `unload`. */
+  interface Load {
+    readonly session: RecognitionSession;
+    readonly ready: Promise<void>;
+    landed: boolean;
+  }
+  let current: Load | null = null;
+  /** A load `unload` overtook that has not landed yet: the next load takes it back instead of starting a second. */
+  let overtaken: Load | null = null;
+
+  const load = (): Promise<RecognitionSession> | null => {
+    if (!api.session) return null;
+    if (!current && overtaken) {
+      current = overtaken;
+      overtaken = null;
+    }
+    if (!current) {
+      const session = api.session();
+      const mine = { session, ready: session.open(), landed: false };
+      current = mine;
+      // A load that fails, or that `unload` overtook, must not leave a model behind. Closing under a
+      // running load is not safe, so an overtaken one is closed here, when it lands.
+      mine.ready.then(
+        () => {
+          mine.landed = true;
+          if (overtaken === mine) overtaken = null;
+          if (current !== mine) session.close();
+        },
+        () => {
+          if (current === mine) current = null;
+          if (overtaken === mine) overtaken = null;
+        },
+      );
+    }
+    const { session, ready } = current;
+    return ready.then(() => session);
+  };
+
   return {
+    async prepare(): Promise<void> {
+      await load();
+    },
+
+    unload(): void {
+      const loaded = current;
+      current = null;
+      // Still loading: the load closes it when it lands — unless it is wanted again before that.
+      if (loaded?.landed) loaded.session.close();
+      else if (loaded) overtaken = loaded;
+    },
+
     async availability(): Promise<RecognitionAvailability> {
       const backend = api.backend();
       if (!backend.ok) {
@@ -194,6 +308,24 @@ export function gjsifyTranscriber(api: RecognitionApi): Transcriber {
       if (typeof input !== 'string' && input.sampleRate !== DICTATION_SAMPLE_RATE) {
         throw new Error(fmt(_('Expected {rate} Hz audio.'), { rate: String(DICTATION_SAMPLE_RATE) }));
       }
+      const aborted = (): void => {
+        // Never shown: core drops the answer of a cancelled recording.
+        if (options.signal?.aborted)
+          throw Object.assign(new Error('transcription aborted'), { name: 'AbortError' });
+      };
+      // A file goes the package's own way (it reads and resamples it); so does a host without sessions.
+      for (let attempt = 0; typeof input !== 'string' && attempt < 2; attempt++) {
+        const loading = load();
+        if (!loading) break;
+        const session = await loading;
+        aborted();
+        await paint();
+        aborted();
+        // `unload` ran while this waited: that session is closed or closing, take a fresh one.
+        if (current?.session !== session) continue;
+        const heard = session.decode(input.samples, options.phrases);
+        return { text: heard.text, language: heard.language ?? options.lang ?? '', engine: session.name };
+      }
       const result = await api.transcribe(typeof input === 'string' ? input : input.samples, {
         ...(options.lang ? { lang: options.lang } : {}),
         ...(options.phrases ? { phrases: options.phrases } : {}),
@@ -220,10 +352,18 @@ export function joinFloat32(chunks: readonly Uint8Array[]): Float32Array {
   return new Float32Array(bytes.buffer, 0, whole / 4);
 }
 
-/** `Recorder` over a 16 kHz mono F32 capture. `stop` returns the buffer, `cancel` drops it. */
-export function gjsifyRecorder(api: MicrophoneApi): Recorder {
+/**
+ * `Recorder` over a 16 kHz mono F32 capture. `stop` returns the buffer, `cancel` drops it.
+ *
+ * `paint` runs before the capture opens: opening it holds the main loop (250 to 750 ms on the OnePlus
+ * 6T, PipeWire connecting the stream), and without one painted frame first the pressed button and the
+ * recording line appear only after that, which reads as a press that was not taken.
+ */
+export function gjsifyRecorder(api: MicrophoneApi, paint: () => Promise<void> = paintFrame): Recorder {
   let session: MicrophoneSession | null = null;
   let pump: Promise<Uint8Array[]> | null = null;
+  /** Bumped by `stop` and `cancel`, so a start still waiting for its frame opens nothing afterwards. */
+  let epoch = 0;
 
   const drain = async (source: MicrophoneSession): Promise<Uint8Array[]> => {
     const chunks: Uint8Array[] = [];
@@ -237,6 +377,9 @@ export function gjsifyRecorder(api: MicrophoneApi): Recorder {
   return {
     async start(): Promise<void> {
       if (session) return;
+      const mine = ++epoch;
+      await paint();
+      if (mine !== epoch || session) return;
       const source = api.open();
       if (source.synthetic) {
         source.stop();
@@ -252,6 +395,7 @@ export function gjsifyRecorder(api: MicrophoneApi): Recorder {
       const reading = pump;
       session = null;
       pump = null;
+      epoch++;
       if (!source || !reading) return syntheticAudio(0);
       source.stop();
       return { samples: joinFloat32(await reading), sampleRate: DICTATION_SAMPLE_RATE };
@@ -262,6 +406,7 @@ export function gjsifyRecorder(api: MicrophoneApi): Recorder {
       const reading = pump;
       session = null;
       pump = null;
+      epoch++;
       source?.stop();
       reading?.catch(() => {});
     },
@@ -347,6 +492,31 @@ export function gjsifyConversation(
   };
 }
 
+/**
+ * The tick that says "speak now", through `feedbackd` (`fbcli`, what phosh itself uses): a phone
+ * answers a held button in the hand before the eye finds the line under the entry. A host without it
+ * (a desktop) fails the first spawn and is never asked again.
+ */
+export function captureCue(run: (onFailed: () => void) => void = runFbcli): () => void {
+  let dead = false;
+  return () => {
+    if (dead) return;
+    try {
+      run(() => (dead = true));
+    } catch {
+      dead = true;
+    }
+  };
+}
+
+function runFbcli(onFailed: () => void): void {
+  const child = spawn('fbcli', ['-E', 'button-pressed'], { stdio: 'ignore' });
+  child.on('error', onFailed);
+  child.on('exit', (code) => {
+    if (code !== 0) onFailed();
+  });
+}
+
 /** The real engine, or the clean "unavailable" when the packages or their native parts do not load. */
 export async function realDictation(
   load: () => Promise<GjsifyApis> = loadGjsify,
@@ -357,6 +527,7 @@ export async function realDictation(
     return {
       transcriber: gjsifyTranscriber(recognition),
       recorder: gjsifyRecorder(microphone),
+      onCapturing: captureCue(),
       ...(streaming ? { conversation: gjsifyConversation(streaming, microphone, echoCancel()) } : {}),
     };
   } catch (error) {

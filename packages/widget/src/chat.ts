@@ -73,7 +73,6 @@ import {
   type EscapeArbiter,
   type SendQueue,
   SPOKEN_KIND,
-  TAP_MAX_MS,
   VOICE_TURN_CONTEXT,
   pushToTalk,
   readAloud,
@@ -122,7 +121,7 @@ import {
   type VoiceSetup,
 } from '@lotsman/core';
 
-import { Composer } from './composer.ts';
+import { Composer, type VoiceMode } from './composer.ts';
 import { installWidgetCss } from './css.ts';
 import { ConfigRow } from './config-row.ts';
 import { NewChatCardView } from './new-chat-card.ts';
@@ -382,6 +381,9 @@ export interface LotsmanChatOptions {
   readonly readAloud?: boolean;
   /** The person flipped the toggle (or it was switched off by a failure): the host remembers it. */
   readonly onReadAloud?: (on: boolean) => void;
+  /** The remembered mode of the composer's voice button, and where a change is remembered. */
+  readonly voiceMode?: VoiceMode;
+  readonly onVoiceMode?: (mode: VoiceMode) => void;
   /**
    * Push to talk (ADR 0010 stage 2): a recogniser and a microphone from the host, both ports from core.
    * Absent, or a `voice` policy of `off`: no microphone button. The transcript is inserted into the entry
@@ -393,11 +395,15 @@ export interface LotsmanChatOptions {
     /** The person's term list, read at each recording (ADR 0010 point 9). */
     readonly terms?: () => readonly string[];
     readonly lang?: string;
+    /** The microphone of a hold is live: the host's haptic tick, if it has one. */
+    readonly onCapturing?: () => void;
   };
   /**
    * Hands-free conversation (ADR 0010 stage 3): a streaming recogniser and a microphone from the host.
-   * Absent, or a `voice` policy of `off`: the microphone button only dictates. With it, **a tap on the
-   * button (or `toggleListening()`) enters the mode** and a hold still dictates. The text of a finished
+   * Absent, or a `voice` policy of `off`: the action button only ever dictates. With it, the one
+   * action button carries both modes (ADR 0010, the microphone button, point 5): a tap switches
+   * between push to talk and hands-free, a hold acts — it dictates in the one and starts the
+   * conversation (`toggleListening()`) in the other. The text of a finished
    * turn is sent; the answer's end opens the microphone again; silence or a second tap closes it.
    * `whenQuiet` is the read-aloud seam: it resolves when nothing is being spoken.
    */
@@ -475,6 +481,9 @@ export class LotsmanChat extends Adw.Bin {
   /** Push to talk, or `null` when no recogniser was offered or the policy says `off`. */
   readonly #dictation: PushToTalk | null;
   #dictationKeyHeld = false;
+  /** Monotonic µs at which the running recording began, and the timer that redraws its clock. */
+  #recordingSince = 0;
+  #recordingTick = 0;
   /** The hands-free mode, or `null` when the host offered no conversation engine. */
   readonly #handsFree: HandsFree | null;
   /** Messages typed or spoken while a turn runs; FIFO, one turn each (ADR 0010, "The queue"). */
@@ -488,10 +497,6 @@ export class LotsmanChat extends Adw.Bin {
   /** Double Esc: the first press arms the cancel, a second inside the window cancels. */
   readonly #escape: EscapeArbiter = escapeArbiter(() => GLib.get_monotonic_time() / 1000);
   #hintTimer = 0;
-  /** The mic button is down and the press is still undecided (tap or hold). */
-  #micPressed = false;
-  /** The pending hold-or-tap decision of the mic button; 0 when none. */
-  #holdTimer = 0;
   /**
    * The agent's own configuration, on the composer card's bottom line.
    *
@@ -767,7 +772,11 @@ export class LotsmanChat extends Adw.Bin {
           voice: options.profile?.voice ?? null,
           ...(options.dictation!.terms ? { terms: options.dictation!.terms } : {}),
           ...(options.dictation!.lang ? { lang: options.dictation!.lang } : {}),
-          onState: () => this.#renderDictation(),
+          ...(options.dictation!.onCapturing ? { onCapturing: options.dictation!.onCapturing } : {}),
+          onState: (state) => {
+            this.#clockRecording(state.kind === 'recording');
+            this.#renderDictation();
+          },
           onAvailability: () => this.#renderDictation(),
           // Dictating over Lotsman's own voice would type that voice into the entry: a press silences it.
           silenceSpeech: () => {
@@ -847,10 +856,22 @@ export class LotsmanChat extends Adw.Bin {
       // build the control", which is why the gate is checked once, above, rather than in two files.
       ...(this.#readAloud ? { onReadAloud: (on: boolean) => void this.#voice?.request(on) } : {}),
       ...(speechUnavailable ? { readAloudUnavailable: speechUnavailable } : {}),
+      ...(options.voiceMode ? { voiceMode: options.voiceMode } : {}),
+      ...(options.onVoiceMode ? { onVoiceMode: options.onVoiceMode } : {}),
+      // Two independent gates, not one: a host can offer push to talk without hands-free, or
+      // hands-free without push to talk, and the voice button offers only what has a callback.
       ...(this.#dictation
         ? {
-            onDictationPress: () => this.#micDown(),
-            onDictationRelease: () => this.#micUp(),
+            onDictationPress: () => this.#dictationDown(),
+            onDictationRelease: () => void this.#dictation?.release(),
+            // The press was a tap (it selected the other mode) or was taken away: throw away what
+            // `#dictationDown()` already started.
+            onDictationCancel: () => this.#dictation?.cancel(),
+          }
+        : {}),
+      ...(this.#handsFree
+        ? {
+            onHandsFreeToggle: () => this.toggleListening(),
             onConversationStop: () => this.#handsFree?.stop('tap'),
             onConversationTap: () => this.#handsFree?.keepAlive(),
           }
@@ -860,9 +881,10 @@ export class LotsmanChat extends Adw.Bin {
     if (this.#handsFree) void this.#handsFree.refresh();
     if (this.#dictation) {
       this.add_controller(this.#dictationKeys());
-      this.#renderDictation();
       void this.#dictation.refresh();
     }
+    // Once for whichever of the two is offered: each renders its own half independently now.
+    if (this.#dictation || this.#handsFree) this.#renderDictation();
     // Esc silences it. On `this` rather than on the composer, so it works wherever the focus is in
     // the conversation — see `#escapeToStop`.
     this.add_controller(this.#escapeToStop());
@@ -1475,6 +1497,7 @@ export class LotsmanChat extends Adw.Bin {
 
   /** Open one page of the composer's menu without a pointer — `LOTSMAN_APP_MENU`. */
   openComposerMenu(page: string): boolean {
+    if (page === 'options') return this.#config.openOptions();
     if (page !== 'model' && page !== 'effort' && page !== 'more' && page !== 'mode') return false;
     return this.#config.openPage(page);
   }
@@ -1746,7 +1769,9 @@ export class LotsmanChat extends Adw.Bin {
   toggleListening(): void {
     if (!this.#handsFree) return;
     // A recording from a hold is not a conversation: drop it before the mode takes the microphone.
+    // And its engine with it: the mode loads its own model, and two do not fit a phone's memory.
     this.#dictation?.cancel();
+    this.#dictation?.unload();
     const handsFree = this.#handsFree;
     if (handsFree.state.kind === 'speaking') {
       // A tap while Lotsman speaks: silence the voice and listen at once; what is said is queued.
@@ -1768,71 +1793,43 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /**
-   * The mic button went down. **With hands-free, a press is undecided**: a hold longer than
-   * `TAP_MAX_MS` dictates, a release before that is a tap. The timer fires on the main loop, outside
-   * the gesture's own dispatch, so no state changes inside the event (the mic-crash fix).
+   * Render push to talk and hands-free from their own state, independently: each is offered, or not,
+   * on its own (`#dictation`/`#handsFree` are two separate `null`-able fields), and a host can offer
+   * either without the other. **No single blended "mic" view any more** — that is what made hands-free
+   * unreachable on a host without push to talk (`#renderDictation` used to return before rendering
+   * anything, on `!this.#dictation` alone).
    */
-  #micDown(): void {
-    this.#micPressed = true;
-    if (!this.#handsFree) {
-      this.#dictationDown();
-      return;
-    }
-    if (this.#handsFree.active) {
-      // A second tap leaves the mode; it is decided on release so a hold is not misread.
-      this.#holdTimer = -1;
-      return;
-    }
-    this.#holdTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, TAP_MAX_MS, () => {
-      this.#holdTimer = 0;
-      this.#dictationDown();
-      return GLib.SOURCE_REMOVE;
-    });
-  }
-
-  #micUp(): void {
-    this.#micPressed = false;
-    if (!this.#handsFree) {
-      void this.#dictation?.release();
-      return;
-    }
-    const timer = this.#holdTimer;
-    this.#holdTimer = 0;
-    if (timer === 0) {
-      void this.#dictation?.release();
-      return;
-    }
-    if (timer > 0) GLib.source_remove(timer);
-    // The tap's state changes run after the gesture has finished dispatching.
-    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-      this.toggleListening();
-      return GLib.SOURCE_REMOVE;
-    });
-  }
-
   #renderDictation(): void {
-    if (!this.#dictation) return;
-    const base = dictationView(this.#dictation.state, this.#dictation.availability);
-    const handsState = this.#handsFree?.state ?? null;
-    this.#composer.setMic(
-      micView({ dictation: this.#dictation.state, conversation: handsState, pressed: this.#micPressed }),
-    );
-    this.#composer.setConversation(
-      handsState ? conversationView(handsState, turnRunning(this.#agent.snapshot.state)) : null,
-    );
-    const mode = this.#handsFree ? handsFreeView(this.#handsFree.state) : null;
-    const tap = this.#handsFree ? `${base.tooltip} ${_('Tap to start a conversation.')}` : base.tooltip;
-    this.#composer.setDictation(
-      mode
-        ? {
-            ...base,
-            buttonEnabled: true,
-            recording: mode.listening,
-            tooltip: mode.tooltip,
-            status: mode.status,
-          }
-        : { ...base, tooltip: tap },
-    );
+    if (this.#dictation) {
+      this.#composer.setMic(micView({ dictation: this.#dictation.state }));
+      const recorded = this.#recordingSince
+        ? (GLib.get_monotonic_time() - this.#recordingSince) / 1_000_000
+        : undefined;
+      this.#composer.setDictation(
+        dictationView(this.#dictation.state, this.#dictation.availability, recorded),
+      );
+    }
+    if (this.#handsFree) {
+      const handsState = this.#handsFree.state;
+      this.#composer.setHandsFree(handsFreeView(handsState));
+      this.#composer.setConversation(conversationView(handsState, turnRunning(this.#agent.snapshot.state)));
+    }
+  }
+
+  /**
+   * The recording's clock under the entry: started with the recording, redrawn twice a second so the
+   * seconds never skip, stopped the moment the recording ends by any road.
+   */
+  #clockRecording(on: boolean): void {
+    if (on === (this.#recordingSince !== 0)) return;
+    if (this.#recordingTick) GLib.source_remove(this.#recordingTick);
+    this.#recordingTick = 0;
+    this.#recordingSince = on ? GLib.get_monotonic_time() : 0;
+    if (!on) return;
+    this.#recordingTick = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
+      this.#renderDictation();
+      return GLib.SOURCE_CONTINUE;
+    });
   }
 
   /**
@@ -2046,6 +2043,7 @@ export class LotsmanChat extends Adw.Bin {
     // host's — so a chat torn down mid-sentence would otherwise keep talking with nothing on screen.
     this.#readAloud?.stop();
     this.#dictation?.cancel();
+    this.#dictation?.unload();
     this.#handsFree?.stop('cancelled');
     this.#probeAbort.abort();
     await this.#probe;

@@ -54,7 +54,7 @@ body** — the label rule itself, and why the names sit there rather than on a b
 `LOTSMAN_STANDIN_READS=1` sends two concurrent `Read File` permission requests for a path outside the
 working directory (completed and failed updates follow) and then one `fs/read_text_file`, which lotsman
 refuses (guardrail 3): the shape of the phone report in [ADR 0013](adr/0013-permission-mode-per-chat.md).
-`LOTSMAN_APP_MENU=mode` opens the mode sheet; on a narrow window every page opens inside the one settings sheet. `LOTSMAN_STANDIN_READ_FILE=<path>` names the file for that `fs/read_text_file`: an existing file outside the folder becomes a card, anything else is refused.
+`LOTSMAN_APP_MENU=mode` opens the mode sheet, `LOTSMAN_APP_MENU=options` the whole options sheet, and `LOTSMAN_APP_DRAFT=<text>` puts a draft into the entry without sending (the action button is Send only then); on a narrow window every page opens inside the one settings sheet. `LOTSMAN_STANDIN_READ_FILE=<path>` names the file for that `fs/read_text_file`: an existing file outside the folder becomes a card, anything else is refused.
 
 Three knobs reach the shapes around this, and **all three are off unless set** (same rule as every other
 hook here):
@@ -82,7 +82,7 @@ LOTSMAN_APP_AGENT=stand-in LOTSMAN_APP_THINKING=1 LOTSMAN_STANDIN_PERMISSION=1 L
 
 **`lotsman_screenshot` between two frames, measured.** `app/tests/probes/window-screenshot.ts` calls the real `windowPngBase64` on a mapped window right after a `queue_draw`, after a queued resize and while a label changes every 30 ms. A `Gtk.WidgetPaintable` hands back the render node cached at the last frame, and `queue_draw` drops it until the next paint, so before the fix those cases answered "has drawn nothing yet" with the window in plain view. Now a miss waits (at most 3 s) for the frame clock's `after-paint` and takes the picture there. Run it under `headless-run` like the card probe.
 
-**The session tools on two launchers (ADR 0021 stage 2).** `app/tests/probes/session-tools.ts` runs the five session tools from `lotsman mcp` through a real control inbox against real stand-in subprocesses: the main session on `stand-in`, the child on `stand-in-b`, the same script under another id and `LOTSMAN_STANDIN_SESSION_ID`. The child reaches its launcher through `resolveAgent`, the New-chat path, so the cross-provider start is covered. It checks the start, the finished notice, the child limit, the list, read, send and stop with `end`. No GUI needed; run it from the repository root (command in its header), it exits 1 on the first broken step.
+**The session tools on two launchers (ADR 0021 stage 2).** `app/tests/probes/session-tools.ts` runs the five session tools from `lotsman mcp` through a real control inbox against real stand-in subprocesses: the main session on `stand-in`, the child on `stand-in-b`, the same script under another id and `LOTSMAN_STANDIN_SESSION_ID`. The child reaches its launcher through `resolveAgent`, the New-chat path, so the cross-provider start is covered. It checks the start, a model asked for by name applied by its id, the finished notice, that an idle child does not count against the limit, the list, read, send and stop with `end`. No GUI needed; run it from the repository root (command in its header), it exits 1 on the first broken step.
 
 `LOTSMAN_APP_THINKING=1` sends the prompt, `LOTSMAN_APP_PROMPT=<text>` says which. The two rules about *reading* a
 knob — what `LOTSMAN_STANDIN_CHUNKS` does with a number, and that both spellings of "off" are off — are stated

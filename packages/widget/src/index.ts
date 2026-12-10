@@ -32,6 +32,7 @@
 import './i18n.ts';
 
 export { LotsmanChat, type HostGateAnswer, type LotsmanChatOptions } from './chat.ts';
+export type { VoiceMode } from './composer.ts';
 // Priel's composer bar is optional at runtime: the host loads libpriel once and hands it over.
 export { loadPriel, usePriel, prielInUse, keyboardInsetFor } from './message-bar.ts';
 export type { KeyboardInset, KeyboardInsetTargets } from './keyboard-inset.ts';

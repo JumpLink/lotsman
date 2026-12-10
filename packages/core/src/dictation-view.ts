@@ -21,7 +21,21 @@ export interface DictationView {
   readonly status: string;
 }
 
-export function dictationView(state: PushToTalkState, availability: RecognitionAvailability): DictationView {
+/** `m:ss` of a recording, for the line under the entry. */
+export function recordingClock(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
+/**
+ * `recordedSeconds`: how long the recording has run, from the surface's own clock; with it the
+ * status line carries the running time, the visible proof that the microphone is on.
+ */
+export function dictationView(
+  state: PushToTalkState,
+  availability: RecognitionAvailability,
+  recordedSeconds?: number,
+): DictationView {
   const hold = _('Hold to speak. The text is added to the message, not sent.');
   switch (state.kind) {
     case 'recording':
@@ -30,7 +44,10 @@ export function dictationView(state: PushToTalkState, availability: RecognitionA
         recording: true,
         installs: false,
         tooltip: hold,
-        status: _('Listening… release to transcribe, Esc cancels.'),
+        status:
+          recordedSeconds === undefined
+            ? _('Listening… release to transcribe, Esc cancels.')
+            : fmt(_('Recording {time} · release to transcribe'), { time: recordingClock(recordedSeconds) }),
       };
     case 'transcribing':
       return {

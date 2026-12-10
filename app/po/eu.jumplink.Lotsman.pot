@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-10 00:46+0100\n"
+"POT-Creation-Date: 2026-12-10 12:27+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1045,41 +1045,41 @@ msgstr ""
 msgid "Ctrl+Enter sends, Esc answers later."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:169
-#: app/src/frontends/gui/dictation-engine.ts:323
-#: app/src/frontends/gui/dictation-engine.ts:364
+#: app/src/frontends/gui/dictation-engine.ts:282
+#: app/src/frontends/gui/dictation-engine.ts:467
+#: app/src/frontends/gui/dictation-engine.ts:534
 msgid "Speech recognition is not available here: {detail}"
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:182
-#: app/src/frontends/gui/dictation-engine.ts:336
+#: app/src/frontends/gui/dictation-engine.ts:295
+#: app/src/frontends/gui/dictation-engine.ts:480
 msgid "The speech model is being downloaded. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:185
-#: app/src/frontends/gui/dictation-engine.ts:339
+#: app/src/frontends/gui/dictation-engine.ts:298
+#: app/src/frontends/gui/dictation-engine.ts:483
 msgid "No speech model fits this machine."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:190
-#: app/src/frontends/gui/dictation-engine.ts:343
+#: app/src/frontends/gui/dictation-engine.ts:303
+#: app/src/frontends/gui/dictation-engine.ts:487
 msgid "The speech model could not be installed."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:195
+#: app/src/frontends/gui/dictation-engine.ts:308
 msgid "Expected {rate} Hz audio."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:243
-#: app/src/frontends/gui/dictation-engine.ts:280
+#: app/src/frontends/gui/dictation-engine.ts:385
+#: app/src/frontends/gui/dictation-engine.ts:424
 msgid "No microphone could be opened."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-hook.ts:89
+#: app/src/frontends/gui/dictation-hook.ts:91
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:308
+#: app/src/frontends/gui/main.ts:309
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1185,9 +1185,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:188
 msgid ""
-"The session you talk to and that hands work to others. It may start sessions "
-"only in these folders, and only this many at once. A change applies to its "
-"next request."
+"The session you talk to and that hands work to others. It starts sessions on "
+"its own, at most this many at once. A change applies to its next request."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:193
@@ -1273,10 +1272,10 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:529
 #: app/src/frontends/gui/preferences.ts:653
-#: app/src/frontends/gui/preferences.ts:720
-#: app/src/frontends/gui/preferences.ts:825
-#: app/src/frontends/gui/preferences.ts:850
-#: app/src/frontends/gui/preferences.ts:869
+#: app/src/frontends/gui/preferences.ts:734
+#: app/src/frontends/gui/preferences.ts:839
+#: app/src/frontends/gui/preferences.ts:864
+#: app/src/frontends/gui/preferences.ts:883
 msgid "Could not save your choice: {reason}"
 msgstr ""
 
@@ -1326,53 +1325,63 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:638
 #: app/src/frontends/gui/session-list.ts:100
-#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1068
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1130
 msgid "Main session"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:663
-msgid "Folder"
+#: app/src/frontends/gui/preferences.ts:665
+msgid "Ask before it starts a session"
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:667
+msgid ""
+"Show each session it wants to start, filled in, and run it only once you "
+"send it. A Manual start in one of the folders below still runs at once."
+msgstr ""
+
+#: app/src/frontends/gui/preferences.ts:677
+msgid "Folder"
+msgstr ""
+
+#: app/src/frontends/gui/preferences.ts:681
 msgid "The folder must be an absolute path."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:672
-msgid "Folders it may start sessions in (separated by :)"
+#: app/src/frontends/gui/preferences.ts:686
+msgid "Folders it may start sessions in without asking (separated by :)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:679
+#: app/src/frontends/gui/preferences.ts:693
 msgid "Not an absolute path: {path}"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:684
+#: app/src/frontends/gui/preferences.ts:698
 msgid "Sessions it may run at once"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:710
+#: app/src/frontends/gui/preferences.ts:724
 msgid "Voice"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:750
+#: app/src/frontends/gui/preferences.ts:764
 msgid "Pocket server address, such as http://192.168.1.20:8020"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:761
+#: app/src/frontends/gui/preferences.ts:775
 msgid "Voice (empty: the server's default)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:772
-#: app/src/frontends/gui/preferences.ts:782
+#: app/src/frontends/gui/preferences.ts:786
+#: app/src/frontends/gui/preferences.ts:796
 msgid "Mistral API key"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:774
-#: app/src/frontends/gui/preferences.ts:782
+#: app/src/frontends/gui/preferences.ts:788
+#: app/src/frontends/gui/preferences.ts:796
 msgid "Mistral API key (stored in the keyring)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:788
+#: app/src/frontends/gui/preferences.ts:802
 msgid "Could not store the key in the keyring: {reason}"
 msgstr ""
 
@@ -1482,10 +1491,10 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:448
+#: app/src/frontends/gui/window.ts:461
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:449
+#: app/src/frontends/gui/window.ts:462
 msgid "Open"
 msgstr ""

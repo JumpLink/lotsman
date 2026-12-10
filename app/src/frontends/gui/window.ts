@@ -115,6 +115,7 @@ import {
   type KeyboardInset,
   type ScrollAreaOptions,
   type SpeechEngine,
+  type VoiceMode,
   type VoiceSetup,
 } from '@lotsman/widget';
 import {
@@ -328,6 +329,9 @@ export interface MainWindowOptions {
   /** The remembered toggle, and where a change is remembered. */
   readonly readAloud?: boolean;
   readonly onReadAloud?: (on: boolean) => void;
+  /** The remembered mode of the voice button, and where a change is remembered. */
+  readonly voiceMode?: VoiceMode;
+  readonly onVoiceMode?: (mode: VoiceMode) => void;
   /** The conversation's two timings from settings.json (ADR 0010). */
   readonly conversationIdleSeconds?: number;
   readonly conversationEndOfTurnMs?: number;
@@ -413,6 +417,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   #permissionMode: PermissionMode | undefined;
   #newSessionMemory: NewSessionMemory;
   #readAloud: boolean | undefined;
+  /** The voice button's mode, kept here so the next chat opens in the one the last was left in. */
+  #voiceMode: VoiceMode | undefined;
   /**
    * The rate limits each agent last reported, one for all chats in the pool: each chat runs its own
    * process (ADR 0015), but a limit is the account's, so all chats on that agent show it (ADR 0017).
@@ -438,6 +444,13 @@ export class MainWindow extends Adw.ApplicationWindow {
   readonly #proposed = new Map<LotsmanChat, (id: string | null) => void>();
   /** Each non-main chat's session token (ADR 0023), revoked when the chat goes. */
   readonly #tokens = new Map<LotsmanChat, string>();
+  /**
+   * The proposed starts shown to the person on a filled card (`askBeforeStart`). One the person leaves
+   * before sending (another chat, a window page, back to the list on a narrow window) is set aside:
+   * retired, and the session that proposed it told (`#setAside`). A hidden card has no row to come back to, so
+   * keeping it would only hide it.
+   */
+  readonly #askedCards = new Set<LotsmanChat>();
   /** The conversation `#open` waits for while its retired chat still shuts down. */
   #awaitedOpen: string | null = null;
   /**
@@ -539,6 +552,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#permissionMode = options.permissionMode;
     this.#newSessionMemory = options.newSessionMemory ?? EMPTY_NEW_SESSION_MEMORY;
     this.#readAloud = options.readAloud;
+    this.#voiceMode = options.voiceMode;
     if (options.mainSession) {
       this.#mainToken = mintMainToken();
       this.#mainPin = readMainPins(options.mainSession.pinFile)[DEFAULT_MAIN_SESSION_KEY] ?? null;
@@ -589,6 +603,13 @@ export class MainWindow extends Adw.ApplicationWindow {
     // the same breakpoint sets `collapsed` on the first frame at 500 px — checked by running it, not
     // by reading it.
     this.#applyBreakpoint();
+    // Back to the list on a narrow window (the swipe) leaves a proposed card with no row to return to:
+    // that is setting it aside, and the session that proposed it is told, rather than the card waiting unseen.
+    this._split.connect('notify::show-content', () => {
+      const visible = this.#pool.visible;
+      if (this._split.collapsed && !this._split.showContent && visible && this.#askedCards.has(visible))
+        this.#showPage('closed');
+    });
     if (options.noAgent) this.#showNoAgent(options.noAgent, options.preferences !== undefined);
     if (options.notice) this.#showNotice(options.notice, options.rememberNotice);
     if (options.preferences) this.#installPreferences(app, options.preferences);
@@ -706,6 +727,11 @@ export class MainWindow extends Adw.ApplicationWindow {
         this.#readAloud = on;
         options.onReadAloud?.(on);
       },
+      ...(this.#voiceMode !== undefined ? { voiceMode: this.#voiceMode } : {}),
+      onVoiceMode: (mode) => {
+        this.#voiceMode = mode;
+        options.onVoiceMode?.(mode);
+      },
       ...(options.dictation ? { dictation: options.dictation } : {}),
       ...(options.dictation?.conversation
         ? {
@@ -754,6 +780,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #show(chat: LotsmanChat): void {
     const previous = this.#pool.visible;
     if (previous && previous !== chat) previous.setForeground(false);
+    if (previous && previous !== chat) this.#setAside(previous);
     this.#pool.show(chat);
     this.#stack.visibleChild = chat;
     this.#keyboardInset?.follow(chat.keyboardTargets);
@@ -766,8 +793,10 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** One of the window's own pages instead of a chat. */
   #showPage(name: 'closed' | 'no-agent'): void {
-    this.#pool.visible?.setForeground(false);
+    const previous = this.#pool.visible;
+    previous?.setForeground(false);
     this.#pool.hide();
+    if (previous) this.#setAside(previous);
     this.#stack.visibleChildName = name;
     this.#keyboardInset?.follow(null);
     this.#onActivity();
@@ -909,6 +938,9 @@ export class MainWindow extends Adw.ApplicationWindow {
       },
       // A window session has no profile, so none is public: a free main model never reads its text.
       dataTier: () => 'private',
+      // The same cache New chat's card reads: what each agent offered when it last answered.
+      offered: (agentId) => this.#options.configCache?.read(agentId) ?? null,
+      rename: (id, title) => this.#applyTitle(id, title),
     };
   }
 
@@ -947,6 +979,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       return settled;
     }
     if (ask) {
+      this.#askedCards.add(chat);
       this.#awaitedOpen = null;
       this.#setOpenRecord(null);
       this.#sessions.clearSelection();
@@ -966,7 +999,35 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#desk.revoke(token);
   }
 
+  /**
+   * The title a start named, stored like a rename, so the row and the header show it at once. Before
+   * this, `spec.title` was dropped and the first message named the session. Throws what the store throws.
+   */
+  #applyTitle(id: string, title: string): void {
+    const renameSession = this.#options.renameSession;
+    if (!renameSession) return;
+    const renamed = renameSession(id, title);
+    this.#records = this.#records.map((record) => (record.id === id ? renamed : record));
+    this.#sessions.setSessions(this.#records);
+    this.#sessions.setActivity(this.#pool.activity());
+    if (this.#openRecord?.id === id) {
+      this.#setOpenRecord(renamed);
+      this.#nameContent(renamed);
+    }
+  }
+
+  /**
+   * A proposed card the person left without sending: declined and retired. The desk tells the main
+   * session (`declinedLine`), so a dismissed card never vanishes silently or keeps a place at the limit.
+   */
+  #setAside(chat: LotsmanChat): void {
+    if (!this.#askedCards.has(chat) || chat.turnRunning || chat.openSessionId !== null) return;
+    this.#askedCards.delete(chat);
+    this.#retire(chat);
+  }
+
   #settleProposal(chat: LotsmanChat, id: string | null): void {
+    this.#askedCards.delete(chat);
     const resolve = this.#proposed.get(chat);
     if (!resolve) return;
     this.#proposed.delete(chat);
@@ -1554,6 +1615,14 @@ export class MainWindow extends Adw.ApplicationWindow {
         console.log(
           `lotsman: LOTSMAN_APP_MENU=${page} — ${opened ? 'opened' : 'no such page for this agent'}`,
         );
+        return GLib.SOURCE_REMOVE;
+      });
+    }
+    if (hooks.draft !== undefined) {
+      const draft = hooks.draft;
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2500, () => {
+        this.#chat.restoreDraft(draft);
+        console.log('lotsman: LOTSMAN_APP_DRAFT — text in the entry, nothing sent');
         return GLib.SOURCE_REMOVE;
       });
     }

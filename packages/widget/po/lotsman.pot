@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-10 00:46+0100\n"
+"POT-Creation-Date: 2026-12-10 12:27+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -25,11 +25,11 @@ msgid ""
 "on the Agent SDK). lotsman never handles a Claude login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2656
+#: packages/core/src/agent-session.ts:2664
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
-#: packages/core/src/agents/pi.ts:30
+#: packages/core/src/agents/pi.ts:71
 msgid ""
 "Pi signs in through its own flow: run `pi` in a terminal and type `/login`, "
 "or set the API key of your provider in its environment. lotsman never "
@@ -77,8 +77,8 @@ msgid "Options"
 msgstr ""
 
 #: packages/core/src/composer-menu.ts:130
-#: packages/core/src/composer-menu.ts:238 packages/widget/src/config-row.ts:302
-#: packages/widget/src/config-row.ts:345
+#: packages/core/src/composer-menu.ts:238 packages/widget/src/config-row.ts:339
+#: packages/widget/src/config-row.ts:390
 msgid "Permissions"
 msgstr ""
 
@@ -98,8 +98,8 @@ msgstr ""
 msgid "Effort"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:244 packages/widget/src/config-row.ts:400
-#: packages/widget/src/config-row.ts:412
+#: packages/core/src/composer-menu.ts:244 packages/widget/src/config-row.ts:445
+#: packages/widget/src/config-row.ts:457
 msgid "More options"
 msgstr ""
 
@@ -230,32 +230,36 @@ msgstr ""
 msgid "Type a limit below"
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:25
+#: packages/core/src/dictation-view.ts:39
 msgid "Hold to speak. The text is added to the message, not sent."
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:33
+#: packages/core/src/dictation-view.ts:49
 msgid "Listening… release to transcribe, Esc cancels."
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:41 packages/core/src/mic-view.ts:57
+#: packages/core/src/dictation-view.ts:50
+msgid "Recording {time} · release to transcribe"
+msgstr ""
+
+#: packages/core/src/dictation-view.ts:58 packages/core/src/mic-view.ts:41
 msgid "Transcribing…"
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:49
-#: packages/core/src/hands-free-view.ts:25 packages/core/src/mic-view.ts:88
+#: packages/core/src/dictation-view.ts:66
+#: packages/core/src/hands-free-view.ts:25 packages/core/src/mic-view.ts:66
 msgid "Downloading the speech model…"
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:57
+#: packages/core/src/dictation-view.ts:74
 msgid "Dictation failed: {message}"
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:74
+#: packages/core/src/dictation-view.ts:91
 msgid "Needs {model}, {size}. Click to download."
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:75
+#: packages/core/src/dictation-view.ts:92
 msgid "Needs {model}. Click to download."
 msgstr ""
 
@@ -345,15 +349,15 @@ msgid ""
 "it to try things out."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:244
+#: packages/core/src/hands-free.ts:259
 msgid "The voice policy allows only engines on this machine."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:280
+#: packages/core/src/hands-free.ts:300
 msgid "No speech model."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:549
+#: packages/core/src/hands-free.ts:648
 msgid "Mmh…"
 msgstr ""
 
@@ -373,7 +377,7 @@ msgstr ""
 msgid "Speaking… talk to interrupt."
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:39 packages/core/src/mic-view.ts:90
+#: packages/core/src/hands-free-view.ts:39 packages/core/src/mic-view.ts:68
 msgid "Speaking…"
 msgstr ""
 
@@ -624,39 +628,19 @@ msgstr ""
 msgid "{id} needs \"done\"{orCode}."
 msgstr ""
 
-#: packages/core/src/mic-view.ts:39
-msgid "Conversation: listening. Tap to stop."
-msgstr ""
-
-#: packages/core/src/mic-view.ts:44
-msgid "Conversation: speaking. Tap to interrupt."
-msgstr ""
-
-#: packages/core/src/mic-view.ts:47
-msgid "Conversation: preparing. Tap to stop."
-msgstr ""
-
-#: packages/core/src/mic-view.ts:54
+#: packages/core/src/mic-view.ts:38
 msgid "Dictating. Release to transcribe."
 msgstr ""
 
-#: packages/core/src/mic-view.ts:65
-msgid "Keep holding to dictate, let go to start a conversation."
-msgstr ""
-
-#: packages/core/src/mic-view.ts:67 packages/widget/src/composer.ts:64
-msgid "Speak"
-msgstr ""
-
-#: packages/core/src/mic-view.ts:96
+#: packages/core/src/mic-view.ts:74
 msgid "About to stop listening"
 msgstr ""
 
-#: packages/core/src/mic-view.ts:101
+#: packages/core/src/mic-view.ts:79
 msgid "Thinking… you can keep talking."
 msgstr ""
 
-#: packages/core/src/mic-view.ts:102
+#: packages/core/src/mic-view.ts:80
 msgid "Listening…"
 msgstr ""
 
@@ -671,19 +655,19 @@ msgid ""
 "lotsman cannot tell which model this agent would use, so nothing was sent."
 msgstr ""
 
-#: packages/core/src/new-session.ts:368
+#: packages/core/src/new-session.ts:468
 msgid "Model and effort"
 msgstr ""
 
-#: packages/core/src/new-session.ts:369
+#: packages/core/src/new-session.ts:469
 msgid "Offered once this agent has answered for the first time"
 msgstr ""
 
-#: packages/core/src/new-session.ts:373
+#: packages/core/src/new-session.ts:473
 msgid "Folder"
 msgstr ""
 
-#: packages/core/src/new-session.ts:379
+#: packages/core/src/new-session.ts:479
 msgid "in {folder}"
 msgstr ""
 
@@ -1026,31 +1010,27 @@ msgstr ""
 msgid "Dismiss warning"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1026
+#: packages/widget/src/chat.ts:1050
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1060
+#: packages/widget/src/chat.ts:1084
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1469
+#: packages/widget/src/chat.ts:1493
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1675
+#: packages/widget/src/chat.ts:1700
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1764
+#: packages/widget/src/chat.ts:1791
 msgid "The answers will not be spoken: there is no voice on this computer."
-msgstr ""
-
-#: packages/widget/src/chat.ts:1822
-msgid "Tap to start a conversation."
 msgstr ""
 
 #: packages/widget/src/command-menu.ts:33
@@ -1062,7 +1042,7 @@ msgid "Puts the command into the message field"
 msgstr ""
 
 #: packages/widget/src/command-menu.ts:55
-#: packages/widget/src/command-menu.ts:114 packages/widget/src/composer.ts:70
+#: packages/widget/src/command-menu.ts:114 packages/widget/src/composer.ts:99
 msgid "Agent commands"
 msgstr ""
 
@@ -1074,43 +1054,68 @@ msgstr ""
 msgid "No matching command"
 msgstr ""
 
-#: packages/widget/src/composer.ts:65
+#: packages/widget/src/composer.ts:96
 msgid "Send"
 msgstr ""
 
-#: packages/widget/src/composer.ts:66
+#: packages/widget/src/composer.ts:97
 msgid "Stop"
 msgstr ""
 
-#: packages/widget/src/composer.ts:67
-msgid "Conversation"
+#: packages/widget/src/composer.ts:98
+msgid "Read answers aloud"
 msgstr ""
 
-#: packages/widget/src/composer.ts:68
-msgid "Read the agent's answers aloud."
-msgstr ""
-
-#: packages/widget/src/composer.ts:69
+#: packages/widget/src/composer.ts:100
 msgid "Ask the agent…"
 msgstr ""
 
-#: packages/widget/src/composer.ts:337 packages/widget/src/composer.ts:340
+#: packages/widget/src/composer.ts:101
+msgid "Push to talk: hold to speak."
+msgstr ""
+
+#: packages/widget/src/composer.ts:102
+msgid "Push to talk: hold to speak. Tap to switch to hands-free."
+msgstr ""
+
+#: packages/widget/src/composer.ts:103
+msgid "Hands-free conversation"
+msgstr ""
+
+#: packages/widget/src/composer.ts:104
+msgid ""
+"Hands-free: hold to start a conversation. Tap to switch to push to talk."
+msgstr ""
+
+#: packages/widget/src/composer.ts:105
+msgid "Hold the button to speak"
+msgstr ""
+
+#: packages/widget/src/composer.ts:106
+msgid "Hold the button for a conversation"
+msgstr ""
+
+#: packages/widget/src/composer.ts:434 packages/widget/src/composer.ts:437
 msgid "Remove this message from the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:349
+#: packages/widget/src/composer.ts:446
 msgid "Clear the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:507 packages/widget/src/composer.ts:510
+#: packages/widget/src/composer.ts:592 packages/widget/src/composer.ts:595
 msgid "End the conversation"
 msgstr ""
 
-#: packages/widget/src/config-row.ts:372
+#: packages/widget/src/config-row.ts:74
+msgid "Chat options"
+msgstr ""
+
+#: packages/widget/src/config-row.ts:417
 msgid "Agent mode"
 msgstr ""
 
-#: packages/widget/src/config-row.ts:472
+#: packages/widget/src/config-row.ts:517
 msgid "Search"
 msgstr ""
 
@@ -1542,11 +1547,11 @@ msgstr ""
 msgid "Tool call"
 msgstr ""
 
-#: packages/widget/src/usage-indicator.ts:151
+#: packages/widget/src/usage-indicator.ts:152
 msgid "Usage: {description}"
 msgstr ""
 
-#: packages/widget/src/usage-indicator.ts:199
-#: packages/widget/src/usage-indicator.ts:201
+#: packages/widget/src/usage-indicator.ts:200
+#: packages/widget/src/usage-indicator.ts:202
 msgid "Usage"
 msgstr ""

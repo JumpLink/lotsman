@@ -27,6 +27,7 @@ import {
   withNewChatMemory,
   withPermissionMode,
   withReadAloud,
+  withVoiceMode,
   speechSetting,
   withSpeech,
 } from '../../../src/core/settings.ts';
@@ -155,6 +156,16 @@ export default async () => {
     await it('rejects a negative or non-numeric value', async () => {
       expect('problem' in parseSettings('{"version":1,"conversationIdleSeconds":-1}')).toBe(true);
       expect('problem' in parseSettings('{"version":1,"conversationEndOfTurnMs":"x"}')).toBe(true);
+    });
+  });
+
+  await describe('voiceMode', async () => {
+    await it('is one of the two modes and nothing else', async () => {
+      const parsed = parseSettings('{"version":1,"voiceMode":"hands-free"}');
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(parsed.settings.voiceMode).toBe('hands-free');
+      expect(withVoiceMode(parsed.settings, 'push-to-talk').voiceMode).toBe('push-to-talk');
+      expect('problem' in parseSettings('{"version":1,"voiceMode":"video"}')).toBe(true);
     });
   });
 

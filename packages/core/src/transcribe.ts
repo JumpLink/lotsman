@@ -60,6 +60,13 @@ export interface Transcriber {
   /** Fetch the model `availability()` named. Absent when the engine has nothing to download. */
   install?(signal?: AbortSignal): Promise<void>;
   transcribe(input: PcmAudio | string, options?: TranscribeOptions): Promise<TranscribeResult>;
+  /**
+   * Load the engine ahead of `transcribe`, off the main loop, and keep it loaded. `transcribe` must
+   * work without it and wait for a load under way. Absent: the engine keeps nothing loaded.
+   */
+  prepare?(): Promise<void>;
+  /** Give the loaded engine's memory back. Safe when nothing is loaded, or while it still loads. */
+  unload?(): void;
 }
 
 /** The microphone. `stop` resolves with everything captured since `start`. */

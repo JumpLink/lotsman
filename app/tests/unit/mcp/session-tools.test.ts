@@ -11,7 +11,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { AcpClient } from '@lotsman/acp/client';
-import type { AgentCommand, AgentHandle, NewSessionSpec, OpenAgentOptions } from '@lotsman/core';
+import type { SessionConfigOption } from '@lotsman/acp/types';
+import {
+  projectConfigOptions,
+  resolveOffered,
+  resolveWanted,
+  type AgentCommand,
+  type AgentHandle,
+  type NewSessionSpec,
+  type OpenAgentOptions,
+} from '@lotsman/core';
 import { newSession, type SessionRecord } from '@lotsman/session';
 
 import {
@@ -120,7 +129,7 @@ function rig(
     host,
     token: options.token === undefined ? TOKEN : options.token,
     mint: () => `synthetic-session-token-${++minted}`,
-    limits: { roots: [ROOT], maxChildren: DEFAULT_MAX_CHILDREN, ...options.limits },
+    limits: { roots: [ROOT], maxChildren: DEFAULT_MAX_CHILDREN, askBeforeStart: false, ...options.limits },
     realpath: (path) => path,
     // A start that asks nobody answers as soon as it has an id; the 20 s bound never runs out here.
     sleep: () => new Promise(() => {}),
@@ -139,6 +148,36 @@ function rig(
     notices: () => noticed,
   };
 }
+
+/** An agent whose model ids are short aliases next to longer names, the shape that dropped a model once. */
+const ALIASED: SessionConfigOption[] = [
+  {
+    id: 'model',
+    name: 'Model',
+    type: 'select',
+    category: 'model',
+    currentValue: 'default',
+    options: [
+      { value: 'default', name: 'Default (recommended)' },
+      { value: 'large', name: 'Large 5.2' },
+      { value: 'small', name: 'Small 5.5' },
+      { value: 'vendor-large-5-1', name: 'Large 5.1' },
+      { value: 'vendor-small-5', name: 'Small 5' },
+    ],
+  },
+  {
+    id: 'effort',
+    name: 'Effort',
+    type: 'select',
+    category: 'thought_level',
+    currentValue: 'default',
+    options: [
+      { value: 'default', name: 'Default' },
+      { value: 'low', name: 'Low' },
+      { value: 'high', name: 'High' },
+    ],
+  },
+];
 
 const START = {
   settings: { agent: 'beta', cwd: `${ROOT}/repo`, mode: 'manual' },
@@ -199,7 +238,10 @@ export default async () => {
         { id: 'r1', kind: 'sessions_list', at: 0, proof: proofOf(TOKEN, 'r1') },
         { ...deps, sessions: (request) => r.desk.handle(request) },
       );
-      expect(responses.at(-1)).toStrictEqual({ ok: true, text: 'No sessions.', data: { sessions: [] } });
+      const last = responses.at(-1) as { ok: boolean; text: string; data?: Record<string, unknown> };
+      expect(last.ok).toBe(true);
+      expect(last.text.startsWith('No sessions.\n')).toBe(true);
+      expect(last.data?.['sessions']).toStrictEqual([]);
     });
   });
 
@@ -252,6 +294,45 @@ export default async () => {
       for (const mode of ['build', 'plan', 'default', 'ask']) expect(isBypassMode(mode)).toBe(false);
     });
 
+    await it('matches a wished value by id, then name, ignoring case and punctuation, then a prefixed id', async () => {
+      const [model, effort] = projectConfigOptions(ALIASED);
+      expect(resolveOffered(model!, 'large')).toBe('large');
+      expect(resolveOffered(model!, 'LARGE')).toBe('large');
+      expect(resolveOffered(model!, 'Large 5.2')).toBe('large');
+      expect(resolveOffered(model!, 'large-5-2')).toBe('large');
+      expect(resolveOffered(model!, 'vendor-large-5-2')).toBe('large');
+      expect(resolveOffered(model!, 'vendor-large-5-1')).toBe('vendor-large-5-1');
+      expect(resolveOffered(model!, 'Large 5.1')).toBe('vendor-large-5-1');
+      // A near miss is not guessed, and a hint that fits two values decides nothing.
+      expect(resolveOffered(model!, 'vendor-large-5-3')).toBe(null);
+      const [twins] = projectConfigOptions([
+        {
+          id: 'model',
+          name: 'Model',
+          type: 'select',
+          category: 'model',
+          currentValue: 'one',
+          options: [
+            { value: 'one', name: 'Twin' },
+            { value: 'two', name: 'twin' },
+          ],
+        },
+      ]);
+      expect(resolveOffered(twins!, 'TWIN')).toBe(null);
+      expect(resolveOffered(effort!, 'High')).toBe('high');
+      // An effort has no provider prefix: a longer word that ends in a level is another level, not that one.
+      expect(resolveOffered(effort!, 'xhigh')).toBe(null);
+      expect(resolveOffered(effort!, 'extra-high')).toBe(null);
+      // And a model's prefix ends at a separator: "xlarge" is not "large".
+      expect(resolveOffered(model!, 'xlarge')).toBe(null);
+      expect(resolveOffered(null, 'large')).toBe(null);
+      expect(resolveWanted(ALIASED, { model: 'Small 5.5', effort: 'nope' })).toStrictEqual({
+        model: 'small',
+        effort: 'nope',
+      });
+      expect(resolveWanted(null, { model: 'Small 5.5' })).toStrictEqual({ model: 'Small 5.5' });
+    });
+
     await it('follows a symlink before it decides a folder is inside a root', async () => {
       const links: Record<string, string> = { '/synthetic/link': '/synthetic/outside', [ROOT]: ROOT };
       const realpath = (path: string) => links[path] ?? path;
@@ -267,11 +348,15 @@ export default async () => {
         roots: [],
         maxChildren: DEFAULT_MAX_CHILDREN,
         maxDepth: DEFAULT_MAX_DEPTH,
+        askBeforeStart: false,
       });
-      expect(mainSessionLimits({ roots: [ROOT], maxChildren: 4, maxDepth: 3 })).toStrictEqual({
+      expect(
+        mainSessionLimits({ roots: [ROOT], maxChildren: 4, maxDepth: 3, askBeforeStart: true }),
+      ).toStrictEqual({
         roots: [ROOT],
         maxChildren: 4,
         maxDepth: 3,
+        askBeforeStart: true,
       });
     });
 
@@ -317,7 +402,14 @@ export default async () => {
       expect('settings' in parsed && parsed.settings.mainSession).toStrictEqual({
         default: { roots: [ROOT], maxChildren: 3 },
       });
+      const asking = parseSettings(
+        JSON.stringify({ version: 1, agent: null, mainSession: { default: { askBeforeStart: true } } }),
+      );
+      expect(
+        'settings' in asking && mainSessionLimits(asking.settings.mainSession?.['default']).askBeforeStart,
+      ).toBe(true);
       for (const bad of [
+        { default: { askBeforeStart: 'yes' } },
         { default: { roots: ['relative'] } },
         { default: { maxChildren: -1 } },
         { default: { grants: true } },
@@ -382,8 +474,8 @@ export default async () => {
       expect(open.text).toContain('private words');
     });
 
-    await it('asks the person outside the roots and starts nothing until they do', async () => {
-      const r = rig();
+    await it('with the setting on, asks the person outside the roots and starts nothing until they do', async () => {
+      const r = rig({ limits: { askBeforeStart: true } });
       const answer = await r.call('session_start', {
         ...START,
         settings: { ...START.settings, cwd: '/synthetic/elsewhere' },
@@ -396,6 +488,112 @@ export default async () => {
       r.host.asked[0]!.decline();
       await Promise.resolve();
       expect(r.desk.holds('ses_beta_1')).toBe(false);
+      // Set aside is said, not silent: the main session learns it, and nothing is left at the limit.
+      expect(r.notices()).toBe(1);
+      expect(r.desk.takeNotices()).toBe('Proposed session on beta: not started; the person set it aside.');
+    });
+
+    await it('with the setting off (the default), starts at once outside the roots and in auto mode', async () => {
+      expect(mainSessionLimits(undefined).askBeforeStart).toBe(false);
+      const r = rig({ mainModel: 'paid-model' });
+      const answer = await r.call('session_start', {
+        ...START,
+        settings: { ...START.settings, cwd: '/synthetic/elsewhere', mode: 'auto' },
+      });
+      expect(answer.data?.['status']).toBe('started');
+      expect(answer.data?.['mode']).toBe('auto');
+      expect(r.host.asked.length).toBe(0);
+      expect(r.host.opened).toStrictEqual([BETA]);
+      // Every launcher, not only the first: alpha too.
+      const second = await r.call('session_start', { ...START, settings: { agent: 'alpha', mode: 'auto' } });
+      expect(second.data?.['status']).toBe('started');
+      expect(r.host.opened).toStrictEqual([BETA, ALPHA]);
+    });
+
+    await it("applies the model and effort by the agent's own id, matched from an alias or a name", async () => {
+      const r = rig({
+        offered: { beta: ALIASED },
+        fixture: { configOptions: ALIASED, strictConfigOptions: true },
+      });
+      const answer = await r.call('session_start', {
+        ...START,
+        settings: { ...START.settings, model: 'vendor-large-5-2', effort: 'HIGH', title: 'Synthetic count' },
+      });
+      expect(answer.ok).toBe(true);
+      expect(answer.data?.['model']).toBe('large');
+      expect(answer.data?.['effort']).toBe('high');
+      const id = answer.data?.['id'] as string;
+      await r.host.settle(id);
+      const sets = r.agents[0]!.sent.filter((entry) => entry.method === 'session/set_config_option').map(
+        (entry) => entry.params as { configId: string; value: string },
+      );
+      expect(sets.map((set) => `${set.configId}=${set.value}`).sort()).toStrictEqual([
+        'effort=high',
+        'model=large',
+      ]);
+      expect(r.host.child(id)?.snapshot.attachment.status).not.toBe('failed');
+      // The title the start named is the session's title, in the list and in the notice.
+      expect(r.host.records().find((record) => record.id === id)?.title).toBe('Synthetic count');
+      expect(r.desk.takeNotices()).toBe('Session Synthetic count: finished.');
+    });
+
+    await it('refuses a model the agent does not offer, and names the valid ids', async () => {
+      const r = rig({ offered: { beta: ALIASED } });
+      const answer = await r.call('session_start', {
+        ...START,
+        settings: { ...START.settings, model: 'huge-9' },
+      });
+      expect(answer.ok).toBe(false);
+      expect(answer.text).toContain('offers no model "huge-9"');
+      expect(answer.text).toContain('large (Large 5.2)');
+      expect(answer.text).toContain('vendor-small-5 (Small 5)');
+      expect(r.host.opened.length).toBe(0);
+    });
+
+    await it('lists the agents with their models, efforts and modes, and not the main session itself', async () => {
+      const main = ownSession('ses_main', 'main words');
+      const r = rig({ records: [main, ownSession('ses_own_1', 'x')], offered: { beta: ALIASED } });
+      const desk = new SessionDesk({
+        host: r.host,
+        token: TOKEN,
+        limits: mainSessionLimits(undefined),
+        mainId: () => 'ses_main',
+      });
+      const listed = await desk.handle({
+        id: 'l1',
+        kind: 'sessions_list',
+        at: 0,
+        proof: proofOf(TOKEN, 'l1'),
+      });
+      expect(listed.text).not.toContain('ses_main');
+      expect(listed.text).toContain('ses_own_1');
+      expect(listed.text).toContain('alpha (alpha): models and efforts not known yet');
+      expect(listed.text).toContain('  models: default (Default (recommended)), large (Large 5.2)');
+      expect(listed.text).toContain('  efforts: default (Default), low (Low), high (High)');
+      expect(listed.text).toContain('a start runs at once');
+      const agents = listed.data?.['agents'] as { id: string; models: { id: string }[] | null }[];
+      expect(agents.map((agent) => agent.id)).toStrictEqual(['alpha', 'beta']);
+      expect(agents[1]!.models?.map((model) => model.id)).toContain('large');
+    });
+
+    await it('counts only children whose turn runs or waits: not an idle one, not a card, not the main session', async () => {
+      const r = rig({ limits: { maxChildren: 1, askBeforeStart: true }, fixture: { holdTurn: true } });
+      // A card waiting for the person runs nothing and takes no place.
+      const asked = await r.call('session_start', {
+        ...START,
+        settings: { ...START.settings, mode: 'auto' },
+      });
+      expect(asked.data?.['status']).toBe('pending');
+      const first = await r.call('session_start', START);
+      expect(first.data?.['status']).toBe('started');
+      const id = first.data?.['id'] as string;
+      // Its turn runs: the one place is taken.
+      expect((await r.call('session_start', START)).text).toContain('limit of 1');
+      r.agents[0]!.releaseTurn();
+      await r.host.settle(id);
+      // Idle, its agent still up: no longer counted.
+      expect(r.host.live(id)?.status).toBe('idle');
+      expect((await r.call('session_start', START)).data?.['status']).toBe('started');
     });
 
     await it('refuses bad settings, unknown arguments, a full limit and low memory', async () => {
@@ -408,11 +606,8 @@ export default async () => {
       r.host.memAvailable = null;
       expect((await r.call('session_start', START)).ok).toBe(false);
       r.host.memAvailable = MIN_MEM_AVAILABLE_KIB;
-      // An asked start counts against the limit while the card waits.
-      expect(
-        (await r.call('session_start', { ...START, settings: { ...START.settings, mode: 'auto' } })).ok,
-      ).toBe(true);
-      expect((await r.call('session_start', START)).text).toContain('limit');
+      const none = rig({ limits: { maxChildren: 0 } });
+      expect((await none.call('session_start', START)).text).toContain('limit of 0');
       expect(r.host.opened.length).toBe(0);
     });
   });
@@ -435,6 +630,44 @@ export default async () => {
       expect(deep.ok).toBe(false);
       expect(deep.text).toContain('2 deep');
       expect(r.host.opened.length).toBe(2);
+      // The list says what holds for the one who asks: a child is asked whatever the setting says, and
+      // a session at the depth limit is not offered agents it cannot start on.
+      const childList = await r.call('sessions_list', undefined, childToken);
+      expect(childList.text).toContain('a start may ask the person first');
+      expect(childList.data?.['askBeforeStart']).toBe(true);
+      const deepList = await r.call('sessions_list', undefined, deepToken);
+      expect(deepList.text).toContain('You cannot start sessions');
+      expect(deepList.data?.['canStart']).toBe(false);
+      expect((await r.call('sessions_list')).data?.['askBeforeStart']).toBe(false);
+    });
+
+    await it('says in a notice when an unasked start fails after its pending answer went out', async () => {
+      const r = rig();
+      let fail: () => void = () => {};
+      r.host.start = () =>
+        new Promise<string | null>((_resolve, reject) => {
+          fail = () => reject(new Error('synthetic failure'));
+        });
+      const desk = new SessionDesk({
+        host: r.host,
+        token: TOKEN,
+        limits: { roots: [ROOT], maxChildren: DEFAULT_MAX_CHILDREN, askBeforeStart: false },
+        realpath: (path) => path,
+        // The answer bound runs out at once: the caller is told "pending" before the start settles.
+        sleep: () => Promise.resolve(),
+      });
+      const answer = await desk.handle({
+        id: 'f1',
+        kind: 'session_start',
+        at: 0,
+        args: START,
+        proof: proofOf(TOKEN, 'f1'),
+      });
+      expect(answer.data?.['status']).toBe('pending');
+      expect(desk.noticesPending).toBe(false);
+      fail();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(desk.takeNotices()).toBe('Proposed session on beta: not started; the start failed.');
     });
 
     await it('a session reaches only its own subtree; the main session reaches all of its tree', async () => {
