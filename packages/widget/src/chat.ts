@@ -140,6 +140,12 @@ import type { KeyboardInsetTargets } from './keyboard-inset.ts';
 import Template from './chat.blp';
 
 /**
+ * How long a dictation waits in the queue before it is sent: long enough to read one sentence and
+ * tap it, short enough that speaking stays faster than typing. ADR 0010, point 9.
+ */
+const DICTATION_GRACE_MS = 4000;
+
+/**
  * What a host's own gate may answer about a question the agent asked.
  *
  * **Two words, and neither of them allows anything.** `'ask'` puts the question on screen, where a
@@ -378,6 +384,13 @@ export interface LotsmanChatOptions {
    * insensitive and this is its tooltip, instead of the toggle being absent.
    */
   readonly speechUnavailable?: string;
+  /**
+   * Whether a dictation is sent by itself after a short grace period (default), or put into the entry
+   * for review (`false`). ADR 0010, point 9.
+   */
+  readonly dictationAutoSend?: boolean;
+  /** The person flipped "Send dictation automatically": the host remembers it. Absent: no switch. */
+  readonly onDictationAutoSend?: (on: boolean) => void;
   /** The remembered choice: start with reading aloud on, if the voice is ready. Never downloads. */
   readonly readAloud?: boolean;
   /** The person flipped the toggle (or it was switched off by a failure): the host remembers it. */
@@ -481,16 +494,24 @@ export class LotsmanChat extends Adw.Bin {
   /** Monotonic µs at which the running recording began, and the timer that redraws its clock. */
   #recordingSince = 0;
   #recordingTick = 0;
+  #briefHintTimer = 0;
   /** The hands-free mode, or `null` when the host offered no conversation engine. */
   readonly #handsFree: HandsFree | null;
   /** Messages typed or spoken while a turn runs; FIFO, one turn each (ADR 0010, "The queue"). */
   readonly #queue: SendQueue = sendQueue({
     send: (text, queued) => this.#startTurn(text, queued),
     onChange: (items) => {
-      this.#composer?.setQueue(items);
+      this.#composer?.setQueue(items, this.#graceEnds);
       this.#hostActivity?.();
     },
   });
+  /** A dictation is sent by itself after a grace period, instead of landing in the entry (point 9). */
+  #dictationAutoSend = true;
+  /** The queue place of the dictation that is being transcribed right now. */
+  #spoken: number | null = null;
+  /** Dictations in their grace period: queue id → the timer that ends it, and when (monotonic µs). */
+  readonly #graceTimers = new Map<number, number>();
+  readonly #graceEnds = new Map<number, number>();
   /** Double Esc: the first press arms the cancel, a second inside the window cancels. */
   readonly #escape: EscapeArbiter = escapeArbiter(() => GLib.get_monotonic_time() / 1000);
   #hintTimer = 0;
@@ -766,6 +787,7 @@ export class LotsmanChat extends Adw.Bin {
       !this.#readAloud && options.speechUnavailable && (options.profile?.voice ?? null) !== 'off'
         ? options.speechUnavailable
         : undefined;
+    this.#dictationAutoSend = options.dictationAutoSend !== false;
     this.#dictation = dictationOffered(options.dictation?.transcriber, options.profile?.voice ?? null)
       ? pushToTalk({
           recorder: options.dictation!.recorder,
@@ -777,6 +799,7 @@ export class LotsmanChat extends Adw.Bin {
           onState: (state) => {
             // The clock belongs to a recording the person sees: a press that may be a tap has none.
             this.#clockRecording(state.kind === 'recording' && state.held);
+            this.#spokenState(state.kind);
             this.#renderDictation();
           },
           onAvailability: () => this.#renderDictation(),
@@ -786,7 +809,7 @@ export class LotsmanChat extends Adw.Bin {
             if (audible) this.#readAloud?.stop();
             return audible;
           },
-          onText: (text) => this.#composer.insertAtCursor(text),
+          onText: (text) => this.#spokenText(text),
         })
       : null;
     this.#handsFree = handsFreeOffered(options.conversation?.engine, options.profile?.voice ?? null)
@@ -844,8 +867,20 @@ export class LotsmanChat extends Adw.Bin {
       config: this.#config,
       scrollArea: options.scrollArea,
       onSend: (text) => this.#onSend(text),
-      onQueueRemove: (id) => this.#queue.remove(id),
-      onQueueClear: () => this.#queue.clear(),
+      onQueueRemove: (id) => this.#queueRemove(id),
+      onQueueEdit: (id) => this.#queueEdit(id),
+      onQueueClear: () => {
+        for (const item of [...this.#queue.items]) this.#queueRemove(item.id);
+      },
+      ...(this.#dictation && options.onDictationAutoSend
+        ? {
+            dictationAutoSend: this.#dictationAutoSend,
+            onDictationAutoSend: (on: boolean) => {
+              this.#dictationAutoSend = on;
+              options.onDictationAutoSend?.(on);
+            },
+          }
+        : {}),
       // **Stop takes the dialog down with it, and names the reason before it does.** This widget
       // contributes only the ordering — `agent.stop()` settles the question itself.
       // `turn-cancelled` rather than the vaguer `dismissed`: the person did not walk away from this
@@ -1609,6 +1644,7 @@ export class LotsmanChat extends Adw.Bin {
 
   /** Empty the queue and the entry, so nothing is drained into an agent that is being shut down. */
   dropUnsent(): void {
+    for (const id of [...this.#graceTimers.keys()]) this.#endGrace(id);
     this.#queue.clear();
     this.#composer.clearDraft();
   }
@@ -1753,6 +1789,96 @@ export class LotsmanChat extends Adw.Bin {
     this.#composer?.setHint('');
   }
 
+  /**
+   * Push to talk changed state. **On release the dictation takes its place in the queue at once**,
+   * before it has any words: the wait for the decode is then a message on its way, not a pause in
+   * which nothing seems to happen (owner report, 2026-12-10). A decode that ends without text gives
+   * the place back and says so.
+   */
+  #spokenState(kind: PushToTalk['state']['kind']): void {
+    if (!this.#dictationAutoSend) return;
+    if (kind === 'transcribing') {
+      if (this.#spoken === null) this.#spoken = this.#queue.reserve();
+      return;
+    }
+    if (this.#spoken === null || kind === 'done') return;
+    const id = this.#spoken;
+    this.#spoken = null;
+    const removed = this.#queue.remove(id);
+    this.#queue.unblocked(this.#agent.snapshot.state);
+    // `idle` after a decode is "nothing was heard"; a cancel and an error say their own piece.
+    if (removed && kind === 'idle') this.#briefHint(_('Nothing heard.'));
+  }
+
+  /**
+   * The words of a dictation. Sent by itself: into its place in the queue, held for
+   * `DICTATION_GRACE_MS` — recognition garbles names and loanwords, and a wrong prompt to a coding
+   * agent costs more than a few seconds. Otherwise into the entry, for review, as it always was.
+   */
+  #spokenText(text: string): void {
+    const id = this.#spoken;
+    this.#spoken = null;
+    if (!this.#dictationAutoSend || id === null) {
+      // Auto-send was switched off while this one was decoding: its place goes, its words stay.
+      if (id !== null) this.#queueRemove(id);
+      this.#composer.insertAtCursor(text);
+      return;
+    }
+    this.#graceEnds.set(id, GLib.get_monotonic_time() + DICTATION_GRACE_MS * 1000);
+    // Discarded while it was decoding: the words are dropped with it.
+    if (!this.#queue.fill(id, text, true, this.#agent.snapshot.state)) {
+      this.#graceEnds.delete(id);
+      return;
+    }
+    this.#graceTimers.set(
+      id,
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, DICTATION_GRACE_MS, () => {
+        this.#graceTimers.delete(id);
+        this.#graceEnds.delete(id);
+        this.#queue.release(id, this.#agent.snapshot.state);
+        return GLib.SOURCE_REMOVE;
+      }),
+    );
+  }
+
+  #endGrace(id: number): void {
+    const timer = this.#graceTimers.get(id);
+    if (timer) GLib.source_remove(timer);
+    this.#graceTimers.delete(id);
+    this.#graceEnds.delete(id);
+  }
+
+  /** A queued message's remove button. On a dictation that is still decoding it cancels the decode. */
+  #queueRemove(id: number): void {
+    this.#endGrace(id);
+    if (id === this.#spoken) {
+      // `cancelled` comes back through `#spokenState`, which gives the place up.
+      this.#dictation?.cancel();
+      return;
+    }
+    if (this.#queue.remove(id)) this.#queue.unblocked(this.#agent.snapshot.state);
+  }
+
+  /** A tap on a queued message: out of the queue and into the entry, where it is corrected and sent by hand. */
+  #queueEdit(id: number): void {
+    const text = this.#queue.take(id);
+    if (text === null) return;
+    this.#endGrace(id);
+    this.#composer.insertAtCursor(text);
+    this.#queue.unblocked(this.#agent.snapshot.state);
+  }
+
+  /** A line under the bar that goes away by itself. */
+  #briefHint(text: string): void {
+    this.#composer.setHint(text);
+    if (this.#briefHintTimer) GLib.source_remove(this.#briefHintTimer);
+    this.#briefHintTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3000, () => {
+      this.#briefHintTimer = 0;
+      this.#composer?.setHint('');
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
   /** A press on the microphone: install the model it asked for, else start recording. */
   #dictationDown(): void {
     const ptt = this.#dictation;
@@ -1773,7 +1899,7 @@ export class LotsmanChat extends Adw.Bin {
     if (stillHeld()) ptt.press();
   }
 
-  /** The hold, up: like F9 up. The text goes into the entry and is not sent. */
+  /** The hold, up: like F9 up. The text is queued or goes into the entry, as for the button. */
   holdRelease(): void {
     void this.#dictation?.release();
   }
@@ -2065,6 +2191,9 @@ export class LotsmanChat extends Adw.Bin {
     // First, and not awaited: a voice outlives the widget that started it — the engine is the
     // host's — so a chat torn down mid-sentence would otherwise keep talking with nothing on screen.
     this.#readAloud?.stop();
+    for (const id of [...this.#graceTimers.keys()]) this.#endGrace(id);
+    if (this.#briefHintTimer) GLib.source_remove(this.#briefHintTimer);
+    this.#briefHintTimer = 0;
     this.#dictation?.cancel();
     this.#dictation?.unload();
     this.#handsFree?.stop('cancelled');

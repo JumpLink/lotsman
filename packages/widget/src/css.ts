@@ -186,6 +186,8 @@ button.lotsman-tool-row-opens {
   opacity: 0.8;
 }
 .lotsman-conversation-view { padding: 6px 12px; }
+/* A queued message is a button only so it can be tapped to edit: it reads as the line of text it was. */
+.lotsman-queued-message { padding: 2px 4px; min-height: 0; font-weight: normal; }
 .lotsman-menu-detail {
   opacity: 0.65;
 }
@@ -336,6 +338,7 @@ export const CSS = {
   optionsButton: 'lotsman-options-button',
   usageLine: 'lotsman-usage-line',
   conversationView: 'lotsman-conversation-view',
+  queuedMessage: 'lotsman-queued-message',
   menuDetail: 'lotsman-menu-detail',
   pill: 'lotsman-pill',
   toolCard: 'lotsman-tool-card',
