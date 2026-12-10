@@ -254,8 +254,8 @@ msgid "Listening… release to transcribe, Esc cancels."
 msgstr "Ich höre zu … Loslassen zum Umschreiben, Esc bricht ab."
 
 #: packages/core/src/dictation-view.ts:52
-msgid "Recording {time} · release to transcribe"
-msgstr "Aufnahme {time} · Loslassen zum Umschreiben"
+msgid "Recording {time} · release"
+msgstr "Aufnahme {time} · loslassen"
 
 #: packages/core/src/dictation-view.ts:60 packages/core/src/mic-view.ts:43
 msgid "Transcribing…"

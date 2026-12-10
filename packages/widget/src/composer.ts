@@ -907,12 +907,18 @@ export class Composer {
 
     // **On screen, not only on hover.** The reason wins over the status; a reason the page above
     // already states (`reasonOnPage`) stays in the tooltip and the accessible name only.
-    this.#bar.setStatus(
-      (view.reasonOnPage ? '' : view.reason) ||
-        this.#handsFreeView?.status ||
-        this.#dictationView?.status ||
-        view.status,
-    );
+    //
+    // **The voice state stands where the placeholder stood, not under the entry** (owner report,
+    // 2026-12-10): a line that appears under the entry makes the bar taller, the bar grows upwards,
+    // and the button slides out from under the finger that holds it. The voice button is only there
+    // while the entry is empty, so the placeholder is always on screen then, and swapping its text
+    // moves nothing. With text in the entry (the hold key) nobody holds a button, and the line is
+    // the only place left.
+    const reason = view.reasonOnPage ? '' : view.reason;
+    const voice = this.#handsFreeView?.status || this.#dictationView?.status || '';
+    const inPlace = reason === '' && voice !== '' && this.#rawText() === '';
+    this.#bar.setHint(inPlace ? voice : placeholder());
+    this.#bar.setStatus(reason || (inPlace ? '' : voice) || view.status);
     this.#applyWorking(this.#input.state === 'thinking');
   }
 

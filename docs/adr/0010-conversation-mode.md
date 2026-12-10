@@ -328,6 +328,18 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
    events themselves, with a passive capture-phase controller on either bar, and takes the shorter
    of the two measurements. Priel's `action-released` should report event time itself; until it
    does this is the consumer-side stand-in.
+8. **Holding moves nothing** (2026-12-10, owner report: the button shifted under the finger when
+   "Recording 0:03" appeared as a line under the entry, and the line looked bolted on). The bar
+   grows upwards, so one more line slides the button away from the finger that holds it.
+   Decided: the voice state stands **where the placeholder stood**. The voice button exists only
+   while the entry is empty, so the placeholder is on screen whenever a finger can be on that
+   button, and swapping its text changes no size. "Recording 0:03 · release", "Transcribing…" and
+   the install notices all use that slot; the line under the entry remains for the one case with
+   text in the entry (the hold key), where nobody holds a button. The recording line was
+   shortened to fit a 360 px phone without an ellipsis. A floating pill over the transcript was
+   the alternative; it needs an overlay above the composer and a second look for the same state.
+   The probe holds the button with a real pointer and compares the bounds of button and bar every
+   16 ms from before the press until the text is in the entry: identical, on both bars.
 
 ## Which model hears what (measured 2026-12-10)
 

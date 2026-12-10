@@ -610,6 +610,19 @@ async function pointer(native: boolean): Promise<void> {
   looked = false;
   const before = { ...log };
   let lookedEarly: boolean | null = null;
+  // Not one pixel: a bar that grows while held slides the button out from under the finger.
+  const boundsOf = (widget: Gtk.Widget) => {
+    const [, b] = widget.compute_bounds(window);
+    return `${b.origin.x},${b.origin.y} ${b.size.width}x${b.size.height}`;
+  };
+  const geometry = () => `button ${boundsOf(press.button)}, bar ${boundsOf(press.bar)}`;
+  const atRest = geometry();
+  const moved = new Set<string>();
+  const watch = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
+    const now = geometry();
+    if (now !== atRest) moved.add(`${talk.state.kind}: ${now}`);
+    return GLib.SOURCE_CONTINUE;
+  });
   const holding = pointerDo('hold', ...at, 2500);
   for (let i = 0; i < 400 && log.starts === before.starts; i++) await sleep(10);
   // Inside the tap window (the microphone has not even blocked yet): still at rest.
@@ -633,6 +646,9 @@ async function pointer(native: boolean): Promise<void> {
   if (log.stops !== before.stops + 1 || texts.length !== 1) fail('the hold was not transcribed');
   if (hands.active) fail('a hold started a conversation');
   if (composer.text() !== 'probe words' || icon() !== SEND) fail('the dictated text is not in the entry');
+  GLib.source_remove(watch);
+  if (moved.size > 0)
+    fail(`the bar moved during a hold; at rest ${atRest}, then ${[...moved].slice(0, 3).join(' | ')}`);
   shot(window, `${native ? 'priel' : 'fallback'}-5-after-hold`);
 
   GLib.source_remove(sampler);

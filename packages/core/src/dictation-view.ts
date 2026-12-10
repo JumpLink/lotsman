@@ -49,7 +49,7 @@ export function dictationView(
         status:
           recordedSeconds === undefined
             ? _('Listening… release to transcribe, Esc cancels.')
-            : fmt(_('Recording {time} · release to transcribe'), { time: recordingClock(recordedSeconds) }),
+            : fmt(_('Recording {time} · release'), { time: recordingClock(recordedSeconds) }),
       };
     case 'transcribing':
       return {
