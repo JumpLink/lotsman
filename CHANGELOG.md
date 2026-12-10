@@ -43,6 +43,8 @@ and also records changes that are not a release of their own.
   the conversation model loads the card says "Starting… you can already speak." A tap no longer
   flashes the recording look, the clock or the tick, also when opening the microphone stalls the
   window ([ADR 0010](docs/adr/0010-conversation-mode.md), point 7).
+- **Holding the voice button no longer moves it**: the recording time and "Transcribing…" stand in
+  the entry where the placeholder was, not on a line under it that made the bar taller.
 - **On a narrow window the composer row shows one settings button** instead of the model and
   permission-mode buttons. Its sheet lists the model, effort, permissions and further options, each
   opening the page the wide window's buttons open. A wide window keeps both text buttons.
