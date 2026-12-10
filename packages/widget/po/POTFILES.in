@@ -104,6 +104,7 @@ packages/core/src/send-queue.ts
 packages/core/src/sentence-chunker.ts
 packages/core/src/slash-commands.ts
 packages/core/src/speakable.ts
+packages/core/src/spoken-messages.ts
 packages/core/src/spoken-reply.ts
 packages/core/src/task/deps.ts
 packages/core/src/task/gate.ts

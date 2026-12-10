@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-10 16:19+0100\n"
+"POT-Creation-Date: 2026-12-10 19:06+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -258,6 +258,7 @@ msgid "Recording {time} · release"
 msgstr "Aufnahme {time} · loslassen"
 
 #: packages/core/src/dictation-view.ts:60 packages/core/src/mic-view.ts:43
+#: packages/widget/src/composer.ts:479
 msgid "Transcribing…"
 msgstr "Wird umgeschrieben …"
 
@@ -1106,27 +1107,31 @@ msgstr "Schließen"
 msgid "Dismiss warning"
 msgstr "Warnung schließen"
 
-#: packages/widget/src/chat.ts:1053
+#: packages/widget/src/chat.ts:511
+msgid "Nothing heard."
+msgstr "Nichts gehört."
+
+#: packages/widget/src/chat.ts:1085
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 "Von einer Agenten-Sitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1087
+#: packages/widget/src/chat.ts:1119
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1496
+#: packages/widget/src/chat.ts:1528
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1723
+#: packages/widget/src/chat.ts:1755
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:1814
+#: packages/widget/src/chat.ts:1857
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
@@ -1141,7 +1146,7 @@ msgid "Puts the command into the message field"
 msgstr "Setzt den Befehl ins Nachrichtenfeld"
 
 #: packages/widget/src/command-menu.ts:55
-#: packages/widget/src/command-menu.ts:114 packages/widget/src/composer.ts:96
+#: packages/widget/src/command-menu.ts:114 packages/widget/src/composer.ts:97
 msgid "Agent commands"
 msgstr "Agent-Befehle"
 
@@ -1153,49 +1158,65 @@ msgstr "Befehle suchen"
 msgid "No matching command"
 msgstr "Kein passender Befehl"
 
-#: packages/widget/src/composer.ts:93
+#: packages/widget/src/composer.ts:94
 msgid "Send"
 msgstr "Senden"
 
-#: packages/widget/src/composer.ts:94
+#: packages/widget/src/composer.ts:95
 msgid "Stop"
 msgstr "Stopp"
 
-#: packages/widget/src/composer.ts:95
+#: packages/widget/src/composer.ts:96
 msgid "Read answers aloud"
 msgstr "Antworten vorlesen"
 
-#: packages/widget/src/composer.ts:97
+#: packages/widget/src/composer.ts:98
 msgid "Ask the agent…"
 msgstr "Den Agenten fragen…"
 
-#: packages/widget/src/composer.ts:98
+#: packages/widget/src/composer.ts:99
 msgid "Push to talk: hold to speak."
 msgstr "Push-to-Talk: Gedrückt halten, um zu sprechen."
 
-#: packages/widget/src/composer.ts:99
+#: packages/widget/src/composer.ts:100
 msgid "Hold to speak. Tap for a hands-free conversation."
 msgstr "Gedrückt halten, um zu sprechen. Tippen für ein freihändiges Gespräch."
 
-#: packages/widget/src/composer.ts:100
+#: packages/widget/src/composer.ts:101
 msgid "Hands-free conversation"
 msgstr "Freihändiges Gespräch"
 
-#: packages/widget/src/composer.ts:101
+#: packages/widget/src/composer.ts:102
+msgid "Send dictation automatically"
+msgstr "Diktat automatisch senden"
+
+#: packages/widget/src/composer.ts:103
+msgid "Edit this message"
+msgstr "Diese Nachricht bearbeiten"
+
+#: packages/widget/src/composer.ts:104
 msgid "Tap for a hands-free conversation."
 msgstr "Tippen für ein freihändiges Gespräch."
 
-#: packages/widget/src/composer.ts:102
+#: packages/widget/src/composer.ts:105
 msgid "Hands-free conversation is on. Tap to end it."
 msgstr "Freihändiges Gespräch läuft. Tippen, um es zu beenden."
 
-#: packages/widget/src/composer.ts:447 packages/widget/src/composer.ts:450
+#: packages/widget/src/composer.ts:465
+msgid "Discard this dictation"
+msgstr "Dieses Diktat verwerfen"
+
+#: packages/widget/src/composer.ts:466
 msgid "Remove this message from the queue"
 msgstr "Diese Nachricht aus der Warteschlange entfernen"
 
-#: packages/widget/src/composer.ts:459
+#: packages/widget/src/composer.ts:519
 msgid "Clear the queue"
 msgstr "Warteschlange leeren"
+
+#: packages/widget/src/composer.ts:607
+msgid "Sends in {seconds} s"
+msgstr "Wird in {seconds} s gesendet"
 
 #: packages/widget/src/config-row.ts:74
 msgid "Chat options"

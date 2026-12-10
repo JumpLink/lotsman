@@ -81,6 +81,11 @@ export interface Settings {
   readonly permissionMode?: PermissionMode;
   /** Whether the agent's answers are read aloud (ADR 0010 stage 1). Absent: off. */
   readonly readAloud?: boolean;
+  /**
+   * Whether a dictation is sent by itself after a short grace period (ADR 0010, point 9), or put
+   * into the entry for review (`false`). Absent: sent.
+   */
+  readonly dictationAutoSend?: boolean;
   /** Silence in a conversation (agent idle, nothing queued) before it ends; 0 = never. Absent: 30. */
   readonly conversationIdleSeconds?: number;
   /** Trailing silence that ends one spoken turn, in ms; below 1800 is raised to 1800. Absent: 1800. */
@@ -187,6 +192,7 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'lastCwd' &&
       key !== 'permissionMode' &&
       key !== 'readAloud' &&
+      key !== 'dictationAutoSend' &&
       // Written through 2026-12-09 (the voice button's remembered mode). Still accepted, so an
       // older file stays valid, and read by nothing: the button always starts as the microphone,
       // because "hands-free" now means a conversation runs, and the app must not listen at start.
@@ -215,6 +221,9 @@ export function parseSettings(raw: string): ParsedSettings {
   const lastCwd = value['lastCwd'];
   if (lastCwd !== undefined && (typeof lastCwd !== 'string' || !lastCwd.startsWith('/')))
     return { problem: '"lastCwd" must be an absolute path', kind };
+  const dictationAutoSend = value['dictationAutoSend'];
+  if (dictationAutoSend !== undefined && typeof dictationAutoSend !== 'boolean')
+    return { problem: '"dictationAutoSend" must be true or false', kind };
   const readAloud = value['readAloud'];
   if (readAloud !== undefined && typeof readAloud !== 'boolean')
     return { problem: '"readAloud" must be true or false', kind };
@@ -256,6 +265,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(typeof lastCwd === 'string' ? { lastCwd } : {}),
       ...(permissionMode ? { permissionMode } : {}),
       ...(readAloud !== undefined ? { readAloud } : {}),
+      ...(dictationAutoSend !== undefined ? { dictationAutoSend } : {}),
       ...(idle !== undefined ? { conversationIdleSeconds: idle } : {}),
       ...(endOfTurn !== undefined ? { conversationEndOfTurnMs: endOfTurn } : {}),
       ...(contextLimits ? { contextLimits } : {}),
@@ -593,6 +603,10 @@ export function withAgent(settings: Settings, agent: AgentChoice | null): Settin
 
 export function withPermissionMode(settings: Settings, permissionMode: PermissionMode): Settings {
   return { ...settings, permissionMode };
+}
+
+export function withDictationAutoSend(settings: Settings, dictationAutoSend: boolean): Settings {
+  return { ...settings, dictationAutoSend };
 }
 
 export function withReadAloud(settings: Settings, readAloud: boolean): Settings {

@@ -69,6 +69,8 @@ import {
   escapeArbiter,
   micView,
   sendQueue,
+  spokenMessages,
+  type SpokenMessages,
   turnRunning,
   type EscapeArbiter,
   type SendQueue,
@@ -378,6 +380,13 @@ export interface LotsmanChatOptions {
    * insensitive and this is its tooltip, instead of the toggle being absent.
    */
   readonly speechUnavailable?: string;
+  /**
+   * Whether a dictation is sent by itself after a short grace period (default), or put into the entry
+   * for review (`false`). ADR 0010, point 9.
+   */
+  readonly dictationAutoSend?: boolean;
+  /** The person flipped "Send dictation automatically": the host remembers it. Absent: no switch. */
+  readonly onDictationAutoSend?: (on: boolean) => void;
   /** The remembered choice: start with reading aloud on, if the voice is ready. Never downloads. */
   readonly readAloud?: boolean;
   /** The person flipped the toggle (or it was switched off by a failure): the host remembers it. */
@@ -481,15 +490,26 @@ export class LotsmanChat extends Adw.Bin {
   /** Monotonic µs at which the running recording began, and the timer that redraws its clock. */
   #recordingSince = 0;
   #recordingTick = 0;
+  #briefHintTimer = 0;
   /** The hands-free mode, or `null` when the host offered no conversation engine. */
   readonly #handsFree: HandsFree | null;
   /** Messages typed or spoken while a turn runs; FIFO, one turn each (ADR 0010, "The queue"). */
   readonly #queue: SendQueue = sendQueue({
     send: (text, queued) => this.#startTurn(text, queued),
     onChange: (items) => {
-      this.#composer?.setQueue(items);
+      this.#composer?.setQueue(items, this.#spoken.graceEnds);
       this.#hostActivity?.();
     },
+  });
+  /** The dictations in that queue: their place while they decode, their grace period, edit and discard. */
+  readonly #spoken: SpokenMessages = spokenMessages({
+    queue: this.#queue,
+    turn: () => this.#agent.snapshot.state,
+    insert: (text) => this.#composer.insertAtCursor(text),
+    composing: () => this.#composer.text() !== '',
+    cancelDictation: () => this.#dictation?.cancel(),
+    onNothingHeard: () => this.#briefHint(_('Nothing heard.')),
+    now: () => GLib.get_monotonic_time() / 1000,
   });
   /** Double Esc: the first press arms the cancel, a second inside the window cancels. */
   readonly #escape: EscapeArbiter = escapeArbiter(() => GLib.get_monotonic_time() / 1000);
@@ -766,6 +786,7 @@ export class LotsmanChat extends Adw.Bin {
       !this.#readAloud && options.speechUnavailable && (options.profile?.voice ?? null) !== 'off'
         ? options.speechUnavailable
         : undefined;
+    this.#spoken.autoSend = options.dictationAutoSend !== false;
     this.#dictation = dictationOffered(options.dictation?.transcriber, options.profile?.voice ?? null)
       ? pushToTalk({
           recorder: options.dictation!.recorder,
@@ -777,6 +798,7 @@ export class LotsmanChat extends Adw.Bin {
           onState: (state) => {
             // The clock belongs to a recording the person sees: a press that may be a tap has none.
             this.#clockRecording(state.kind === 'recording' && state.held);
+            this.#spoken.state(state.kind);
             this.#renderDictation();
           },
           onAvailability: () => this.#renderDictation(),
@@ -786,7 +808,7 @@ export class LotsmanChat extends Adw.Bin {
             if (audible) this.#readAloud?.stop();
             return audible;
           },
-          onText: (text) => this.#composer.insertAtCursor(text),
+          onText: (text) => this.#spoken.text(text),
         })
       : null;
     this.#handsFree = handsFreeOffered(options.conversation?.engine, options.profile?.voice ?? null)
@@ -844,8 +866,18 @@ export class LotsmanChat extends Adw.Bin {
       config: this.#config,
       scrollArea: options.scrollArea,
       onSend: (text) => this.#onSend(text),
-      onQueueRemove: (id) => this.#queue.remove(id),
-      onQueueClear: () => this.#queue.clear(),
+      onQueueRemove: (id) => this.#spoken.remove(id),
+      onQueueEdit: (id) => this.#spoken.edit(id),
+      onQueueClear: () => this.#spoken.clear(),
+      ...(this.#dictation && options.onDictationAutoSend
+        ? {
+            dictationAutoSend: this.#spoken.autoSend,
+            onDictationAutoSend: (on: boolean) => {
+              this.#spoken.autoSend = on;
+              options.onDictationAutoSend?.(on);
+            },
+          }
+        : {}),
       // **Stop takes the dialog down with it, and names the reason before it does.** This widget
       // contributes only the ordering — `agent.stop()` settles the question itself.
       // `turn-cancelled` rather than the vaguer `dismissed`: the person did not walk away from this
@@ -1617,7 +1649,7 @@ export class LotsmanChat extends Adw.Bin {
 
   /** Empty the queue and the entry, so nothing is drained into an agent that is being shut down. */
   dropUnsent(): void {
-    this.#queue.clear();
+    this.#spoken.clear();
     this.#composer.clearDraft();
   }
 
@@ -1761,6 +1793,17 @@ export class LotsmanChat extends Adw.Bin {
     this.#composer?.setHint('');
   }
 
+  /** A line under the bar that goes away by itself. */
+  #briefHint(text: string): void {
+    this.#composer.setHint(text);
+    if (this.#briefHintTimer) GLib.source_remove(this.#briefHintTimer);
+    this.#briefHintTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3000, () => {
+      this.#briefHintTimer = 0;
+      this.#composer?.setHint('');
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
   /** A press on the microphone: install the model it asked for, else start recording. */
   #dictationDown(): void {
     const ptt = this.#dictation;
@@ -1781,7 +1824,7 @@ export class LotsmanChat extends Adw.Bin {
     if (stillHeld()) ptt.press();
   }
 
-  /** The hold, up: like F9 up. The text goes into the entry and is not sent. */
+  /** The hold, up: like F9 up. The text is queued or goes into the entry, as for the button. */
   holdRelease(): void {
     void this.#dictation?.release();
   }
@@ -2073,6 +2116,9 @@ export class LotsmanChat extends Adw.Bin {
     // First, and not awaited: a voice outlives the widget that started it — the engine is the
     // host's — so a chat torn down mid-sentence would otherwise keep talking with nothing on screen.
     this.#readAloud?.stop();
+    this.#spoken.dispose();
+    if (this.#briefHintTimer) GLib.source_remove(this.#briefHintTimer);
+    this.#briefHintTimer = 0;
     this.#dictation?.cancel();
     this.#dictation?.unload();
     this.#handsFree?.stop('cancelled');

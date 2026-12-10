@@ -26,6 +26,7 @@ import {
   withLastCwd,
   withNewChatMemory,
   withPermissionMode,
+  withDictationAutoSend,
   withReadAloud,
   speechSetting,
   withSpeech,
@@ -164,6 +165,19 @@ export default async () => {
       if ('problem' in parsed) throw new Error(parsed.problem);
       expect('voiceMode' in parsed.settings).toBe(false);
       expect(JSON.stringify(parsed.settings).includes('hands-free')).toBe(false);
+    });
+  });
+
+  await describe('dictationAutoSend', async () => {
+    await it('is absent by default, and remembered as a boolean and nothing else', async () => {
+      const bare = parseSettings('{"version":1}');
+      if ('problem' in bare) throw new Error(bare.problem);
+      expect(bare.settings.dictationAutoSend).toBeUndefined();
+      const parsed = parseSettings('{"version":1,"dictationAutoSend":false}');
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(parsed.settings.dictationAutoSend).toBe(false);
+      expect(withDictationAutoSend(parsed.settings, true).dictationAutoSend).toBe(true);
+      expect('problem' in parseSettings('{"version":1,"dictationAutoSend":"yes"}')).toBe(true);
     });
   });
 

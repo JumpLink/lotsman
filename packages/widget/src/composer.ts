@@ -62,6 +62,7 @@ import {
   completionFor,
   composerView,
   dictationInsertion,
+  fmt,
   placeCommand,
   VoiceButton,
   voiceUnavailableTooltip,
@@ -98,6 +99,8 @@ const placeholder = () => _('Ask the agent…');
 const pushToTalkLabel = () => _('Push to talk: hold to speak.');
 const pushToTalkSwitchLabel = () => _('Hold to speak. Tap for a hands-free conversation.');
 const handsFreeLabel = () => _('Hands-free conversation');
+const autoSendLabel = () => _('Send dictation automatically');
+const editQueuedLabel = () => _('Edit this message');
 const handsFreeStartLabel = () => _('Tap for a hands-free conversation.');
 const handsFreeEndLabel = () => _('Hands-free conversation is on. Tap to end it.');
 
@@ -113,8 +116,14 @@ export interface ComposerOptions {
   readonly onSend?: (text: string) => void;
   /** A queued message was removed (its row's button). */
   readonly onQueueRemove?: (id: number) => void;
+  /** A queued message was tapped: take it out of the queue and into the entry, to be corrected. */
+  readonly onQueueEdit?: (id: number) => void;
   /** The explicit clear of the whole queue. */
   readonly onQueueClear?: () => void;
+  /** Whether a dictation is sent by itself (ADR 0010, point 9). Absent: no switch for it. */
+  readonly dictationAutoSend?: boolean;
+  /** The person flipped "Send dictation automatically". */
+  readonly onDictationAutoSend?: (on: boolean) => void;
   /** Called when Stop is pressed. Reachable only while a turn runs, so it needs no guard. */
   readonly onStop?: () => void;
   /** The stop control of the conversation view. */
@@ -245,6 +254,13 @@ export class Composer {
   readonly #onStop: (() => void) | undefined;
   readonly #onQueueRemove: ((id: number) => void) | undefined;
   readonly #onQueueClear: (() => void) | undefined;
+  readonly #onQueueEdit: ((id: number) => void) | undefined;
+  #dictationAutoSend: boolean;
+  /** The countdown labels of held messages, by the monotonic time (ms) their grace ends. */
+  #countdowns: { label: Gtk.Label; until: number }[] = [];
+  #graceTick = 0;
+  /** A dictation without its words yet is in the queue. */
+  #pendingQueued = false;
   /** The queued messages, above the entry; hidden when empty. */
   readonly #queueBox = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2, visible: false });
   /** The short hint under the bar ("press Esc again"); hidden when empty. */
@@ -266,6 +282,8 @@ export class Composer {
     this.#onConversationStop = options.onConversationStop;
     this.#onConversationTap = options.onConversationTap;
     this.#onQueueClear = options.onQueueClear;
+    this.#onQueueEdit = options.onQueueEdit;
+    this.#dictationAutoSend = options.dictationAutoSend !== false;
     this.#onReadAloud = options.onReadAloud;
     this.#tasks = new TaskStrip(options.scrollArea);
     this.#config = options.config;
@@ -330,6 +348,15 @@ export class Composer {
           },
         );
       },
+    });
+    const { onDictationAutoSend } = options;
+    this.#config.addSheetRow({
+      visible: () => onDictationAutoSend !== undefined && options.onDictationPress !== undefined,
+      build: () =>
+        switchRow(autoSendLabel(), null, this.#dictationAutoSend, true, (on) => {
+          this.#dictationAutoSend = on;
+          onDictationAutoSend?.(on);
+        }),
     });
     // What a tap on the voice button does, as a switch: the same conversation, found by reading
     // the sheet instead of by trying the button. On is "a conversation runs", never a stored choice.
@@ -423,36 +450,69 @@ export class Composer {
    * Show the queued messages above the entry, each with its own remove button, and one clear button.
    * Rebuilt rather than diffed: the queue is a handful of lines.
    */
-  setQueue(items: readonly QueuedMessage[]): void {
+  setQueue(items: readonly QueuedMessage[], graceEnds: ReadonlyMap<number, number> = new Map()): void {
     let child = this.#queueBox.get_first_child();
     while (child) {
       const next = child.get_next_sibling();
       this.#queueBox.remove(child);
       child = next;
     }
+    this.#countdowns = [];
     this.#queueBox.visible = items.length > 0;
     for (const item of items) {
       const row = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 6 });
-      const label = new Gtk.Label({
-        label: item.text,
-        xalign: 0,
-        hexpand: true,
-        ellipsize: 3,
-        singleLineMode: true,
-        cssClasses: ['dim-label'],
-      });
+      const removeLabel = item.pending
+        ? _('Discard this dictation')
+        : _('Remove this message from the queue');
       const remove = new Gtk.Button({
         iconName: 'window-close-symbolic',
         valign: Gtk.Align.CENTER,
-        tooltipText: _('Remove this message from the queue'),
+        tooltipText: removeLabel,
         cssClasses: ['flat', 'circular'],
       });
-      remove.update_property([Gtk.AccessibleProperty.LABEL], [_('Remove this message from the queue')]);
+      remove.update_property([Gtk.AccessibleProperty.LABEL], [removeLabel]);
       remove.connect('clicked', () => this.#onQueueRemove?.(item.id));
-      row.append(new Gtk.Image({ iconName: 'document-send-symbolic', cssClasses: ['dim-label'] }));
-      row.append(label);
+      if (item.pending) {
+        // The dictation has its place in the line before it has its words.
+        row.append(new Gtk.Spinner({ spinning: true, valign: Gtk.Align.CENTER }));
+        row.append(
+          new Gtk.Label({ label: _('Transcribing…'), xalign: 0, hexpand: true, cssClasses: ['dim-label'] }),
+        );
+      } else {
+        row.append(new Gtk.Image({ iconName: 'document-send-symbolic', cssClasses: ['dim-label'] }));
+        const label = new Gtk.Label({
+          label: item.text,
+          xalign: 0,
+          hexpand: true,
+          ellipsize: 3,
+          singleLineMode: true,
+          cssClasses: item.held ? [] : ['dim-label'],
+        });
+        // The whole text is the handle: a tap takes the message into the entry to be corrected.
+        const edit = new Gtk.Button({
+          child: label,
+          hexpand: true,
+          tooltipText: editQueuedLabel(),
+          cssClasses: ['flat', CSS.queuedMessage],
+        });
+        edit.update_property([Gtk.AccessibleProperty.LABEL], [`${editQueuedLabel()}: ${item.text}`]);
+        edit.connect('clicked', () => this.#onQueueEdit?.(item.id));
+        row.append(this.#onQueueEdit ? edit : label);
+        const until = graceEnds.get(item.id);
+        if (item.held && until !== undefined) {
+          const countdown = new Gtk.Label({ cssClasses: ['dim-label', 'caption', 'numeric'] });
+          this.#countdowns.push({ label: countdown, until });
+          row.append(countdown);
+        }
+      }
       row.append(remove);
       this.#queueBox.append(row);
+    }
+    this.#tickCountdowns();
+    const pending = items.some((item) => item.pending === true);
+    if (pending !== this.#pendingQueued) {
+      this.#pendingQueued = pending;
+      this.#render();
     }
     if (items.length > 1) {
       const clear = new Gtk.Button({
@@ -537,6 +597,25 @@ export class Composer {
     const buffer = this.#bar.buffer;
     buffer.place_cursor(buffer.get_end_iter());
     this.#bar.grabFocus();
+  }
+
+  /** "Sends in 3 s" on every held message, kept current while there is one. */
+  #tickCountdowns(): void {
+    const now = GLib.get_monotonic_time() / 1000;
+    for (const { label, until } of this.#countdowns) {
+      const seconds = Math.max(1, Math.ceil((until - now) / 1000));
+      label.label = fmt(_('Sends in {seconds} s'), { seconds: String(seconds) });
+    }
+    if (this.#countdowns.length === 0) {
+      if (this.#graceTick) GLib.source_remove(this.#graceTick);
+      this.#graceTick = 0;
+    } else if (this.#graceTick === 0) {
+      this.#graceTick = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+        this.#graceTick = 0;
+        this.#tickCountdowns();
+        return GLib.SOURCE_REMOVE;
+      });
+    }
   }
 
   /** The entry's text as typed, untrimmed: a trailing space is what ends a command name. */
@@ -915,7 +994,9 @@ export class Composer {
     // moves nothing. With text in the entry (the hold key) nobody holds a button, and the line is
     // the only place left.
     const reason = view.reasonOnPage ? '' : view.reason;
-    const voice = this.#handsFreeView?.status || this.#dictationView?.status || '';
+    // A dictation that already has its place in the queue says "Transcribing…" there, once.
+    const voice =
+      this.#handsFreeView?.status || (this.#pendingQueued ? '' : this.#dictationView?.status) || '';
     const inPlace = reason === '' && voice !== '' && this.#rawText() === '';
     this.#bar.setHint(inPlace ? voice : placeholder());
     this.#bar.setStatus(reason || (inPlace ? '' : voice) || view.status);

@@ -43,6 +43,12 @@ and also records changes that are not a release of their own.
   the conversation model loads the card says "Starting… you can already speak." A tap no longer
   flashes the recording look, the clock or the tick, also when opening the microphone stalls the
   window ([ADR 0010](docs/adr/0010-conversation-mode.md), point 7).
+- **A dictation sends itself**: on release a "Transcribing…" message appears in the queue above the
+  entry at once, the words fill it in, and after 4 s ("Sends in 3 s") it goes to the agent — or waits
+  for the running turn like any queued message. A tap on it takes it into the entry to correct it,
+  the × discards it. Every queued message can be taken back into the entry this way. "Send dictation
+  automatically" in the bar's options (`dictationAutoSend`) turns it off; the text then lands in the
+  entry as before ([ADR 0010](docs/adr/0010-conversation-mode.md), point 9).
 - **Holding the voice button no longer moves it**: the recording time and "Transcribing…" stand in
   the entry where the placeholder was, not on a line under it that made the bar taller.
 - **On a narrow window the composer row shows one settings button** instead of the model and

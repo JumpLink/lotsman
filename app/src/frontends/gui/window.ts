@@ -332,6 +332,9 @@ export interface MainWindowOptions {
   /** The remembered toggle, and where a change is remembered. */
   readonly readAloud?: boolean;
   readonly onReadAloud?: (on: boolean) => void;
+  /** "Send dictation automatically", remembered like the toggle above. */
+  readonly dictationAutoSend?: boolean;
+  readonly onDictationAutoSend?: (on: boolean) => void;
   /** The conversation's two timings from settings.json (ADR 0010). */
   readonly conversationIdleSeconds?: number;
   readonly conversationEndOfTurnMs?: number;
@@ -417,6 +420,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #permissionMode: PermissionMode | undefined;
   #newSessionMemory: NewSessionMemory;
   #readAloud: boolean | undefined;
+  #dictationAutoSend: boolean | undefined;
   /**
    * The rate limits each agent last reported, one for all chats in the pool: each chat runs its own
    * process (ADR 0015), but a limit is the account's, so all chats on that agent show it (ADR 0017).
@@ -552,6 +556,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#permissionMode = options.permissionMode;
     this.#newSessionMemory = options.newSessionMemory ?? EMPTY_NEW_SESSION_MEMORY;
     this.#readAloud = options.readAloud;
+    this.#dictationAutoSend = options.dictationAutoSend;
     if (options.mainSession) {
       this.#mainToken = mintMainToken();
       this.#mainPin = readMainPins(options.mainSession.pinFile)[DEFAULT_MAIN_SESSION_KEY] ?? null;
@@ -722,6 +727,15 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.speechSetup ? { speechSetup: options.speechSetup } : {}),
       ...(options.speechUnavailable ? { speechUnavailable: options.speechUnavailable } : {}),
       ...(this.#readAloud !== undefined ? { readAloud: this.#readAloud } : {}),
+      ...(this.#dictationAutoSend !== undefined ? { dictationAutoSend: this.#dictationAutoSend } : {}),
+      ...(options.onDictationAutoSend
+        ? {
+            onDictationAutoSend: (on: boolean) => {
+              this.#dictationAutoSend = on;
+              options.onDictationAutoSend?.(on);
+            },
+          }
+        : {}),
       onReadAloud: (on) => {
         this.#readAloud = on;
         options.onReadAloud?.(on);

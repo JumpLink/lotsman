@@ -14,6 +14,13 @@
  * because a snapshot says `idle` again: a snapshot arrives for many reasons while idle, and acting
  * on each would send the same message twice.
  *
+ * **A dictation waits here too, in two stages** (ADR 0010, point 9). `reserve` puts its place in
+ * the line the moment the button comes up, with no text yet (`pending`); `fill` gives it the text
+ * and may keep it `held` for a grace period the caller times; `release` ends that. A pending or held
+ * message is never sent, and **neither is anything behind it**: the order of speaking and typing is
+ * the order of sending, and a message that overtakes the one before it answers a question nobody
+ * has asked yet. `take` hands a message back for editing.
+ *
  * Pure: no `gi://`, no timers, and `send` is synchronous: it starts the turn and returns. (A
  * promise that lasts as long as the turn would hold a "sending" flag past the turn's end, and a
  * message submitted in that gap would wait for an edge that never comes.)
@@ -24,6 +31,10 @@ import type { TurnState } from './composer-state.ts';
 export interface QueuedMessage {
   readonly id: number;
   readonly text: string;
+  /** A dictation that is still being transcribed: its text is `''` and it cannot be sent. */
+  readonly pending?: true;
+  /** Transcribed, and waiting out the grace period before it may be sent. */
+  readonly held?: true;
 }
 
 export interface SendQueueOptions {
@@ -76,6 +87,50 @@ export class SendQueue {
     return 'queued';
   }
 
+  /** A place in the line for a dictation whose text is not there yet. Returns its id. */
+  reserve(): number {
+    const id = this.#nextId++;
+    this.#items.push({ id, text: '', pending: true });
+    this.#changed();
+    return id;
+  }
+
+  /**
+   * The text of a reserved message. `hold` keeps it from being sent until `release`; without it the
+   * message is sent or queued like a typed one. Empty text gives the place up. False when the
+   * message is gone (removed meanwhile) or the text was empty.
+   */
+  fill(id: number, text: string, hold: boolean, state: TurnState): boolean {
+    const index = this.#items.findIndex((item) => item.id === id && item.pending);
+    if (index < 0) return false;
+    const body = text.trim();
+    if (body === '') {
+      this.remove(id);
+      return false;
+    }
+    this.#items[index] = hold ? { id, text: body, held: true } : { id, text: body };
+    this.#changed();
+    if (!hold) this.#drainIfFree(state);
+    return true;
+  }
+
+  /** The grace period of a held message is over: it is an ordinary queued message from here on. */
+  release(id: number, state: TurnState): void {
+    const index = this.#items.findIndex((item) => item.id === id && item.held);
+    if (index < 0) return;
+    this.#items[index] = { id, text: this.#items[index]!.text };
+    this.#changed();
+    this.#drainIfFree(state);
+  }
+
+  /** Take a message out to edit it: removed from the line, its text returned. `null` when gone or pending. */
+  take(id: number): string | null {
+    const item = this.#items.find((candidate) => candidate.id === id);
+    if (!item || item.pending) return null;
+    this.remove(id);
+    return item.text;
+  }
+
   /**
    * The turn state moved. A turn that ran and ended (`idle`, or `stopped` after a cancel) sends the
    * next message; `gone` keeps the queue for the next agent.
@@ -96,6 +151,19 @@ export class SendQueue {
     return true;
   }
 
+  /**
+   * A message stopped blocking the line (removed, or released) while no turn runs: send the next.
+   * `remove` cannot know the turn state, so the caller that removed a blocking message says it.
+   */
+  unblocked(state: TurnState): void {
+    this.#drainIfFree(state);
+  }
+
+  #drainIfFree(state: TurnState): void {
+    if (turnRunning(state) || state === 'gone') return;
+    this.#drainOne();
+  }
+
   /** The explicit way to empty the queue; cancelling a turn never does this. */
   clear(): void {
     if (this.#items.length === 0) return;
@@ -104,8 +172,10 @@ export class SendQueue {
   }
 
   #drainOne(): void {
-    const next = this.#items.shift();
-    if (!next) return;
+    const next = this.#items[0];
+    // The head of the line is not ready: nothing overtakes it.
+    if (!next || next.pending || next.held) return;
+    this.#items.shift();
     this.#changed();
     this.#opts.send(next.text, true);
   }

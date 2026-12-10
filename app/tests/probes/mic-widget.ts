@@ -6,6 +6,9 @@
  * - a tap starts a recording in the press call itself, throws it away and starts the hands-free
  *   conversation; the headset button that takes the microphone's place ends it; a hold records and
  *   transcribes, and nothing but a hold ever looks like a recording;
+ * - a hold's release puts a pending message into the queue at once, its words fill in, it waits
+ *   out a grace period with a countdown and is sent; a tap on it takes it into the entry, its
+ *   remove button stops the decode; and through all of it the button does not move by a pixel;
  * - the "Hands-free conversation" row of the options sheet and the button are one switch;
  * - the options button and the action button are inside the bar, and at phone width there is no
  *   row under it;
@@ -41,10 +44,14 @@ import {
   handsFreeView,
   micView,
   pushToTalk,
+  sendQueue,
+  spokenMessages,
   TAP_MAX_MS,
   type ComposerInput,
   type ConversationEngine,
+  type QueuedMessage,
   type Recorder,
+  type SpokenMessages,
   type StreamingRecognizer,
   type Transcriber,
 } from '@lotsman/core';
@@ -56,6 +63,10 @@ import { calibratePointer, centreOf, paintWindow, pointerDo, pointerInput } from
 
 Adw.init();
 const loop = new GLib.MainLoop(null, false);
+
+/** The fake decode, and a grace period short enough for a probe and long enough to tap in. */
+const DECODE_MS = 700;
+const GRACE_MS = 2500;
 
 const MIC = 'audio-input-microphone-symbolic';
 const HEADSET = 'audio-headset-symbolic';
@@ -173,6 +184,18 @@ const input = (state: ComposerInput['state']): ComposerInput => ({
 
 const shown = (root: Gtk.Widget, text: string): boolean =>
   find(root, (w): w is Gtk.Label => w instanceof Gtk.Label && w.get_mapped() && w.label === text) !== null;
+
+/** How many mapped labels and entries show exactly this text, placeholders included. */
+function countOf(root: Gtk.Widget, text: string): number {
+  let n = 0;
+  if (root.get_mapped()) {
+    if (root instanceof Gtk.Label && root.label === text) n++;
+    else if (root instanceof Gtk.Text && root.placeholderText === text) n++;
+    else if (root instanceof Gtk.TextView && 'placeholderText' in root && root.placeholderText === text) n++;
+  }
+  for (let child = root.get_first_child(); child; child = child.get_next_sibling()) n += countOf(child, text);
+  return n;
+}
 
 async function check(native: boolean): Promise<void> {
   where = native ? 'priel' : 'fallback';
@@ -433,8 +456,30 @@ async function pointer(native: boolean): Promise<void> {
   const transcriber: Transcriber = {
     availability: async () => ({ kind: 'ready', local: true }),
     prepare: async () => void log.prepares++,
-    transcribe: async () => ({ text: 'probe words', language: 'en-US', engine: 'fake' }),
+    // A decode takes a while on a phone; that wait is what the pending message is for.
+    transcribe: async () => {
+      await sleep(DECODE_MS);
+      return { text: 'probe words', language: 'en-US', engine: 'fake' };
+    },
   };
+  // The dictation's way to the agent, wired as `chat.ts` wires it: the one queue, and its spoken places.
+  const sent: string[] = [];
+  let queued: readonly QueuedMessage[] = [];
+  const queue = sendQueue({
+    send: (text) => void sent.push(text),
+    onChange: (items) => {
+      queued = items;
+      composer?.setQueue(items, spoken.graceEnds);
+    },
+  });
+  const spoken: SpokenMessages = spokenMessages({
+    queue,
+    turn: () => 'idle',
+    insert: (text) => composer.insertAtCursor(text),
+    cancelDictation: () => talk.cancel(),
+    graceMs: GRACE_MS,
+    now: () => GLib.get_monotonic_time() / 1000,
+  });
   // A conversation engine whose model loads when the probe says so.
   let loaded: (() => void) | null = null;
   const recognizer: StreamingRecognizer = {
@@ -494,12 +539,13 @@ async function pointer(native: boolean): Promise<void> {
     onState: (state) => {
       const held = state.kind === 'recording' && state.held;
       if (held !== (since !== 0)) since = held ? GLib.get_monotonic_time() : 0;
+      spoken.state(state.kind);
       render();
     },
     onAvailability: () => render(),
     onText: (text) => {
       texts.push(text);
-      composer.insertAtCursor(text);
+      spoken.text(text);
     },
   });
   const hands = handsFree({
@@ -521,6 +567,9 @@ async function pointer(native: boolean): Promise<void> {
     },
     onConversationStop: () => hands.stop('tap'),
     onReadAloud: () => {},
+    onQueueRemove: (id) => spoken.remove(id),
+    onQueueEdit: (id) => spoken.edit(id),
+    onQueueClear: () => spoken.clear(),
     input: input('idle'),
     config,
   });
@@ -642,14 +691,95 @@ async function pointer(native: boolean): Promise<void> {
     fail('no recording line with its clock while held');
   shot(window, `${native ? 'priel' : 'fallback'}-4-hold-recording`);
   await holding;
-  await sleep(300);
+  const name = native ? 'priel' : 'fallback';
+  const row = (css: string) =>
+    find(
+      composer.widget,
+      (w): w is Gtk.Button => w instanceof Gtk.Button && w.get_mapped() && w.has_css_class(css),
+    );
+  const removeButton = () =>
+    find(
+      composer.widget,
+      (w): w is Gtk.Button =>
+        w instanceof Gtk.Button && w.get_mapped() && w.iconName === 'window-close-symbolic',
+    );
+  const countdown = () =>
+    find(
+      composer.widget,
+      (w): w is Gtk.Label => w instanceof Gtk.Label && w.get_mapped() && w.has_css_class('numeric'),
+    );
+  const until = async (done: () => boolean, ms: number) => {
+    for (let i = 0; i < ms / 10 && !done(); i++) await sleep(10);
+    return done();
+  };
+
+  // Released: the message is there at once, long before it has words — and nothing has moved.
+  if (!(await until(() => queued[0]?.pending === true, 150)))
+    fail(`no pending message within 150 ms of the release (${talk.state.kind})`);
+  await sleep(60);
+  if (!find(composer.widget, (w): w is Gtk.Spinner => w instanceof Gtk.Spinner && w.get_mapped()))
+    fail('the pending message is not on screen');
+  if (composer.text() !== '') fail('a pending dictation put something into the entry');
+  if (countOf(composer.widget, 'Transcribing…') !== 1)
+    fail(`"Transcribing…" is on screen ${countOf(composer.widget, 'Transcribing…')} times, not once`);
+  shot(window, `${name}-5-pending`);
+  // The words arrive: in the message, not in the entry; a countdown; not sent yet.
+  if (!(await until(() => queued[0]?.held === true, DECODE_MS + 2000)))
+    fail('the words never filled the message');
+  await sleep(60);
   if (log.stops !== before.stops + 1 || texts.length !== 1) fail('the hold was not transcribed');
   if (hands.active) fail('a hold started a conversation');
-  if (composer.text() !== 'probe words' || icon() !== SEND) fail('the dictated text is not in the entry');
+  if (!shown(composer.widget, 'probe words')) fail('the words are not shown in the queued message');
+  if (composer.text() !== '' || icon() !== MIC) fail('the dictated text went into the entry');
+  if (!countdown()?.label.includes('3') && !countdown()?.label.includes('2'))
+    fail(`no countdown on the held message (${countdown()?.label ?? 'none'})`);
+  if (sent.length !== 0) fail('the dictation was sent before its grace period ended');
+  shot(window, `${name}-6-grace`);
+  // The grace period ends: sent as it is, and the line is empty again.
+  if (!(await until(() => sent.length === 1, GRACE_MS + 1000)))
+    fail('the dictation was not sent after the grace period');
+  await sleep(60);
+  if (sent[0] !== 'probe words' || queued.length !== 0)
+    fail(`sent ${JSON.stringify(sent)}, ${queued.length} left`);
   GLib.source_remove(watch);
   if (moved.size > 0)
     fail(`the bar moved during a hold; at rest ${atRest}, then ${[...moved].slice(0, 3).join(' | ')}`);
-  shot(window, `${native ? 'priel' : 'fallback'}-5-after-hold`);
+  if (geometry() !== atRest) fail(`the bar did not come back to rest: ${geometry()}`);
+  shot(window, `${name}-7-sent`);
+
+  // A tap on the message during the grace period: into the entry, to be corrected; never sent.
+  blockMs = 0;
+  await pointerDo('hold', ...at, 900);
+  if (!(await until(() => queued[0]?.held === true, DECODE_MS + 2000))) fail('edit: no held message');
+  await sleep(60);
+  const handle = row('lotsman-queued-message');
+  if (!handle) fail('edit: the queued message is not a button');
+  else {
+    await pointerDo('click', ...centreOf(handle, window));
+    await sleep(200);
+    if (composer.text() !== 'probe words' || icon() !== SEND)
+      fail(`edit: the entry holds "${composer.text()}"`);
+    if (queued.length !== 0) fail('edit: the message stayed in the queue');
+    shot(window, `${name}-8-editing`);
+    await sleep(GRACE_MS + 300);
+    if (sent.length !== 1) fail('edit: the message was sent although it was taken back');
+  }
+  composer.clearDraft();
+  await sleep(200);
+
+  // The remove button while it still decodes: the decode stops, nothing arrives anywhere.
+  await pointerDo('hold', ...at, 900);
+  if (!(await until(() => queued[0]?.pending === true, 300))) fail('discard: no pending message');
+  await sleep(60);
+  const discard = removeButton();
+  if (!discard) fail('discard: no remove button on the pending message');
+  else {
+    await pointerDo('click', ...centreOf(discard, window));
+    await sleep(DECODE_MS + GRACE_MS + 400);
+    if (queued.length !== 0 || sent.length !== 1 || composer.text() !== '')
+      fail(`discard: ${queued.length} queued, ${sent.length} sent, entry "${composer.text()}"`);
+    if (talk.state.kind === 'transcribing') fail('discard: the decode went on');
+  }
 
   GLib.source_remove(sampler);
   hands.stop();

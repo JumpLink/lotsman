@@ -1010,6 +1010,12 @@ export {
   type MicView,
 } from './mic-view.ts';
 export {
+  DICTATION_GRACE_MS,
+  SpokenMessages,
+  spokenMessages,
+  type SpokenMessagesOptions,
+} from './spoken-messages.ts';
+export {
   SendQueue,
   sendQueue,
   turnRunning,

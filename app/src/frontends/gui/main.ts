@@ -77,6 +77,7 @@ import {
   withLastCwd,
   withNewChatMemory,
   withPermissionMode,
+  withDictationAutoSend,
   withReadAloud,
   withMessenger,
   speechSetting,
@@ -380,6 +381,19 @@ const status = await runAdwaitaApp({
       ...(readSettings(paths.settingsFile).settings.conversationEndOfTurnMs !== undefined
         ? { conversationEndOfTurnMs: readSettings(paths.settingsFile).settings.conversationEndOfTurnMs! }
         : {}),
+      dictationAutoSend: readSettings(paths.settingsFile).settings.dictationAutoSend !== false,
+      onDictationAutoSend: (on: boolean) => {
+        try {
+          saveSettings(
+            paths.settingsFile,
+            withDictationAutoSend(readSettings(paths.settingsFile).settings, on),
+          );
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember sending dictation — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
       onReadAloud: (on: boolean) => {
         try {
           saveSettings(paths.settingsFile, withReadAloud(readSettings(paths.settingsFile).settings, on));
