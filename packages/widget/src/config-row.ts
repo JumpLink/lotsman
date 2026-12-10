@@ -305,7 +305,8 @@ export class ConfigRow {
     }
     const settings = composerSettings(this.#menu, hasMode ? this.#permissionMode : null);
     // Wide, the two text buttons already open every settings page; the dots are for the sheet's own rows.
-    this.options.visible = this.#sheetRows.some((row) => row.visible()) || (this.#compact && settings.visible);
+    this.options.visible =
+      this.#sheetRows.some((row) => row.visible()) || (this.#compact && settings.visible);
     this.#caption.label = this.#view.error ?? '';
     this.#caption.visible = this.#caption.label !== '';
     this.#onSettings?.(settings);

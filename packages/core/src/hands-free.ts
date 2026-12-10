@@ -592,7 +592,10 @@ export class HandsFree {
    */
   #beginPrewarm(generation: number): void {
     if (this.#prewarm?.generation === generation) return;
-    this.#prewarm = { generation, promise: this.#opts.engine.openRecognizer({ endOfTurnMs: this.#endOfTurnMs() }) };
+    this.#prewarm = {
+      generation,
+      promise: this.#opts.engine.openRecognizer({ endOfTurnMs: this.#endOfTurnMs() }),
+    };
   }
 
   /**

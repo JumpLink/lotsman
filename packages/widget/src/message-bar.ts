@@ -146,8 +146,7 @@ function prielBar(namespace: PrielNamespace): MessageBar {
     onSubmit: (handler) => void entry.connect('submit', handler),
     onAction: (handler) => void bar.connect('action-activated', handler),
     onActionPress: (handler) => void holding.connect('action-pressed', handler),
-    onActionRelease: (handler) =>
-      void holding.connect('action-released', (_bar, heldMs) => handler(heldMs)),
+    onActionRelease: (handler) => void holding.connect('action-released', (_bar, heldMs) => handler(heldMs)),
     onActionCancel: (handler) => void holding.connect('action-cancelled', handler),
     addStart: (button) => bar.pack_start(button),
     setHint: (text) => {

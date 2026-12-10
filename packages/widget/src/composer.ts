@@ -101,7 +101,8 @@ const placeholder = () => _('Ask the agent…');
 const pushToTalkLabel = () => _('Push to talk: hold to speak.');
 const pushToTalkSwitchLabel = () => _('Push to talk: hold to speak. Tap to switch to hands-free.');
 const handsFreeLabel = () => _('Hands-free conversation');
-const handsFreeSwitchLabel = () => _('Hands-free: hold to start a conversation. Tap to switch to push to talk.');
+const handsFreeSwitchLabel = () =>
+  _('Hands-free: hold to start a conversation. Tap to switch to push to talk.');
 const pushToTalkHint = () => _('Hold the button to speak');
 const handsFreeHint = () => _('Hold the button for a conversation');
 

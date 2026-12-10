@@ -310,7 +310,13 @@ function parseMainSession(value: unknown): Readonly<Record<string, MainSessionSe
     if (!ID_PATTERN.test(id)) return `"mainSession" key "${id}" is not a profile id`;
     if (!isRecord(raw)) return `"mainSession.${id}" must be an object`;
     for (const key of Object.keys(raw)) {
-      if (key !== 'cwd' && key !== 'roots' && key !== 'maxChildren' && key !== 'maxDepth' && key !== 'askBeforeStart')
+      if (
+        key !== 'cwd' &&
+        key !== 'roots' &&
+        key !== 'maxChildren' &&
+        key !== 'maxDepth' &&
+        key !== 'askBeforeStart'
+      )
         return unknownField(`mainSession.${id}.`, key);
     }
     const { cwd, roots, maxChildren, maxDepth, askBeforeStart } = raw;

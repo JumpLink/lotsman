@@ -30,14 +30,20 @@ import { farField, readWav, rssMb, synthesize, wordErrors, words } from './speec
 /** Everyday developer German; synthetic, nobody's real words. The terms are what must survive. */
 const HARD: ReadonlyArray<{ readonly text: string; readonly terms: readonly string[] }> = [
   { text: 'Lotsman soll die Sitzung im Hintergrund weiterlaufen lassen.', terms: ['Lotsman'] },
-  { text: 'Der Composer in Priel braucht noch einen Reftest für den Button.', terms: ['Composer', 'Priel', 'Button'] },
+  {
+    text: 'Der Composer in Priel braucht noch einen Reftest für den Button.',
+    terms: ['Composer', 'Priel', 'Button'],
+  },
   {
     text: 'Mach bitte einen Commit und öffne danach einen Pull Request auf GitHub.',
     terms: ['Commit', 'Pull Request', 'GitHub'],
   },
   { text: 'Das Flatpak-Manifest zeigt noch auf den alten Pin im Submodul.', terms: ['Flatpak', 'Submodul'] },
   { text: 'Starte den Build und prüfe, ob der Bundler die Typelibs findet.', terms: ['Build', 'Bundler'] },
-  { text: 'Im Push-to-talk-Modus soll das Offline-Modell geladen bleiben.', terms: ['Push to talk', 'Offline'] },
+  {
+    text: 'Im Push-to-talk-Modus soll das Offline-Modell geladen bleiben.',
+    terms: ['Push to talk', 'Offline'],
+  },
   { text: 'Der Merge-Konflikt liegt in der Datei im Workspace.', terms: ['Merge', 'Workspace'] },
   { text: 'Schick mir den Screenshot vom Fenster der Session.', terms: ['Screenshot', 'Session'] },
   {
@@ -128,8 +134,15 @@ const table = new Map<string, Row>();
 function score(name: string, said: string, heard: string, ms: number, seconds: number): void {
   const { errors, total } = wordErrors(said, heard);
   const row = table.get(name) ?? { errors: 0, total: 0, ms: 0, seconds: 0 };
-  table.set(name, { errors: row.errors + errors, total: row.total + total, ms: row.ms + ms, seconds: row.seconds + seconds });
-  console.log(`     ${name.padEnd(10)} ${String(errors).padStart(2)}/${total}  ${String(ms).padStart(5)} ms  "${heard}"`);
+  table.set(name, {
+    errors: row.errors + errors,
+    total: row.total + total,
+    ms: row.ms + ms,
+    seconds: row.seconds + seconds,
+  });
+  console.log(
+    `     ${name.padEnd(10)} ${String(errors).padStart(2)}/${total}  ${String(ms).padStart(5)} ms  "${heard}"`,
+  );
 }
 
 async function main(): Promise<number> {
@@ -162,7 +175,9 @@ async function main(): Promise<number> {
   const loadMs = now() - loading;
   // The first decode pays for the session's warm-up and its arenas; it is not a sentence's cost.
   decode(recognizer, new Float32Array(DICTATION_SAMPLE_RATE));
-  console.log(`ok   ${modelDir.split('/').pop()}: loaded in ${loadMs} ms, +${rssMb() - base} MB, ${threads} threads`);
+  console.log(
+    `ok   ${modelDir.split('/').pop()}: loaded in ${loadMs} ms, +${rssMb() - base} MB, ${threads} threads`,
+  );
 
   const hear = (group: string, said: string, clean: Float32Array): string => {
     const seconds = clean.length / DICTATION_SAMPLE_RATE;
@@ -212,7 +227,8 @@ async function main(): Promise<number> {
         `${Math.round(row.ms / count)} ms   ${Math.round(row.ms / Math.max(1, row.seconds))} ms/s`,
     );
   }
-  if (hard) console.log(`  terms heard ${termsHeard}/${termsSaid}${lost.length ? `, lost: ${lost.join(', ')}` : ''}`);
+  if (hard)
+    console.log(`  terms heard ${termsHeard}/${termsSaid}${lost.length ? `, lost: ${lost.join(', ')}` : ''}`);
   console.log(`  resident ${rssMb()} MB (+${rssMb() - base} MB over the process without a model)`);
   recognizer.close();
   return 0;

@@ -284,7 +284,7 @@ export default async function run(): Promise<void> {
     });
 
     await it('a cue that throws does not cost the recording', async () => {
-      const { log, recorder, transcriber } = slowEngine();
+      const { recorder, transcriber } = slowEngine();
       const ptt = pushToTalk({
         recorder,
         transcriber,

@@ -73,7 +73,9 @@ function isDescendant(root: Gtk.Widget, target: Gtk.Widget): boolean {
  * The fallback bar's hold gesture, on the one button with two click gestures. The other is
  * `Gtk.Button`'s own, which must be off while the action holds.
  */
-function captureGesture(root: Gtk.Widget): { button: Gtk.Button; gesture: Gtk.GestureClick; own: Gtk.GestureClick } | null {
+function captureGesture(
+  root: Gtk.Widget,
+): { button: Gtk.Button; gesture: Gtk.GestureClick; own: Gtk.GestureClick } | null {
   let result: { button: Gtk.Button; gesture: Gtk.GestureClick; own: Gtk.GestureClick } | null = null;
   find(root, (widget): widget is Gtk.Button => {
     if (!(widget instanceof Gtk.Button)) return false;
@@ -107,7 +109,10 @@ interface Press {
 
 function pressOn(composer: Composer, native: boolean): Press | null {
   if (native) {
-    const bar = find(composer.widget, (widget): widget is Gtk.Widget => widget.get_css_name() === 'composer-bar');
+    const bar = find(
+      composer.widget,
+      (widget): widget is Gtk.Widget => widget.get_css_name() === 'composer-bar',
+    );
     if (!bar) return null;
     const button = find(bar, (widget): widget is Gtk.Button => {
       return widget instanceof Gtk.Button && widget.has_css_class('image-button');
@@ -122,7 +127,11 @@ function pressOn(composer: Composer, native: boolean): Press | null {
   }
   const hold = captureGesture(composer.widget);
   if (!hold) return null;
-  const bar = find(composer.widget, (widget): widget is Gtk.Widget => isDescendant(widget, hold.button) && widget.has_css_class('lotsman-composer-bar'));
+  const bar = find(
+    composer.widget,
+    (widget): widget is Gtk.Widget =>
+      isDescendant(widget, hold.button) && widget.has_css_class('lotsman-composer-bar'),
+  );
   if (!bar) return null;
   return {
     bar,
@@ -169,13 +178,16 @@ async function check(native: boolean): Promise<void> {
 
   // The button's own click is off while the action holds, or it takes the press away.
   const own = native ? null : captureGesture(composer.widget)?.own;
-  if (own && own.propagationPhase !== Gtk.PropagationPhase.NONE) fail("the button's own click gesture is on under a hold action");
+  if (own && own.propagationPhase !== Gtk.PropagationPhase.NONE)
+    fail("the button's own click gesture is on under a hold action");
 
   // One slot, three faces.
-  if (icon() !== MIC || composer.action?.hold !== true) fail(`empty entry: ${icon()}, not the held microphone`);
+  if (icon() !== MIC || composer.action?.hold !== true)
+    fail(`empty entry: ${icon()}, not the held microphone`);
   composer.insertAtCursor('hello');
   if (icon() !== SEND || composer.action?.hold !== false) fail(`with text: ${icon()}, not a plain Send`);
-  if (own && own.propagationPhase !== Gtk.PropagationPhase.CAPTURE) fail("Send has the button's own click gesture off");
+  if (own && own.propagationPhase !== Gtk.PropagationPhase.CAPTURE)
+    fail("Send has the button's own click gesture off");
   composer.clearDraft();
   if (icon() !== MIC) fail('the voice button did not come back once the entry emptied');
   composer.setInput(input('thinking'));
@@ -198,11 +210,18 @@ async function check(native: boolean): Promise<void> {
   press.up(40);
   await sleep(60);
   if (count.engage !== 0 || count.press !== 1) fail('a tap in hands-free did something other than switch');
-  if (icon() !== MIC || composer.voiceMode !== 'push-to-talk') fail('a tap in hands-free did not select push to talk');
+  if (icon() !== MIC || composer.voiceMode !== 'push-to-talk')
+    fail('a tap in hands-free did not select push to talk');
 
   // A host that greys the button out while it is down (a model loading) does not take the tap away,
   // even from a promise continuation, which runs as the press handler returns.
-  const busy = { buttonEnabled: false, recording: false, installs: false, tooltip: 'Loading…', status: 'Loading…' };
+  const busy = {
+    buttonEnabled: false,
+    recording: false,
+    installs: false,
+    tooltip: 'Loading…',
+    status: 'Loading…',
+  };
   const ready = { ...busy, buttonEnabled: true, tooltip: '', status: '' };
   press.down();
   void Promise.resolve().then(() => composer.setDictation(busy));
@@ -223,7 +242,10 @@ async function check(native: boolean): Promise<void> {
   // entry carries the recording's running time (the host redraws it, as `chat.ts` does), and after
   // the release it is the calm "Transcribing…" until the text is there.
   const shown = (text: string): boolean =>
-    find(composer.widget, (w): w is Gtk.Label => w instanceof Gtk.Label && w.get_mapped() && w.label === text) !== null;
+    find(
+      composer.widget,
+      (w): w is Gtk.Label => w instanceof Gtk.Label && w.get_mapped() && w.label === text,
+    ) !== null;
   const engine = { kind: 'ready', local: true } as const;
   const recording = (seconds: number) => dictationView({ kind: 'recording' }, engine, seconds);
   press.down();
@@ -258,7 +280,10 @@ async function check(native: boolean): Promise<void> {
   // Inside the bar, and nothing under it at phone width.
   if (!isDescendant(press.bar, config.options)) fail('the options button is not inside the bar');
   if (!config.options.visible) fail('the options button is hidden although read aloud is offered');
-  for (const [name, widget] of [['options', config.options], ['action', press.button]] as const) {
+  for (const [name, widget] of [
+    ['options', config.options],
+    ['action', press.button],
+  ] as const) {
     const [ok, bounds] = widget.compute_bounds(press.bar);
     const inside =
       ok &&
@@ -269,7 +294,8 @@ async function check(native: boolean): Promise<void> {
     if (!inside) fail(`the ${name} button is allocated outside the bar`);
   }
   if (config.wide) fail('a 360 px window counts as wide');
-  if (config.widget.get_height() > 4) fail(`a ${config.widget.get_height()} px row sits under the bar on a phone`);
+  if (config.widget.get_height() > 4)
+    fail(`a ${config.widget.get_height()} px row sits under the bar on a phone`);
 
   // The conversation view replaces the entry, on the next idle and back.
   composer.setConversation(conversationView({ kind: 'listening', partial: '' }, false));
@@ -292,8 +318,14 @@ async function check(native: boolean): Promise<void> {
   if (bare.options.visible) fail('the options button stayed after the commands went away');
 
   // Hands-free alone is a plain tap; push to talk alone holds and a tap only cancels.
-  const only = new Composer({ onSend: () => {}, onHandsFreeToggle: () => {}, input: input('idle'), config: new ConfigRow({ onSelect: () => {} }) });
-  if (only.action?.iconName !== HEADSET || only.action.hold !== false) fail('hands-free alone is not a plain tap');
+  const only = new Composer({
+    onSend: () => {},
+    onHandsFreeToggle: () => {},
+    input: input('idle'),
+    config: new ConfigRow({ onSelect: () => {} }),
+  });
+  if (only.action?.iconName !== HEADSET || only.action.hold !== false)
+    fail('hands-free alone is not a plain tap');
 }
 
 async function main(): Promise<void> {
@@ -301,7 +333,8 @@ async function main(): Promise<void> {
   await check(false);
   const loaded = await loadPriel();
   if (!loaded.namespace) console.log(`skip: Priel bar (${loaded.note})`);
-  else if (!prielHolds(loaded.namespace)) console.log('skip: Priel bar (this libpriel has no press-and-hold)');
+  else if (!prielHolds(loaded.namespace))
+    console.log('skip: Priel bar (this libpriel has no press-and-hold)');
   else {
     usePriel(loaded.namespace);
     try {
@@ -318,7 +351,11 @@ main()
     fail(error instanceof Error ? (error.stack ?? error.message) : String(error));
   })
   .finally(() => {
-    console.log(failed ? 'FAILED' : 'OK: one action button — voice, Send, Stop; a tap selects, a hold acts; nothing under the bar');
+    console.log(
+      failed
+        ? 'FAILED'
+        : 'OK: one action button — voice, Send, Stop; a tap selects, a hold acts; nothing under the bar',
+    );
     loop.quit();
   });
 loop.run();

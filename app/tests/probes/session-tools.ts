@@ -110,7 +110,11 @@ async function main(): Promise<void> {
       prompt: 'An idle child does not count.',
     });
     other = String(second.data?.['id']);
-    check('a second child starts while the first is idle', second.data?.['status'] === 'started', second.text);
+    check(
+      'a second child starts while the first is idle',
+      second.data?.['status'] === 'started',
+      second.text,
+    );
     await host.settle(other);
     desk.takeNotices();
 

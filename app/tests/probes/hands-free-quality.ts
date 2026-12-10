@@ -109,7 +109,9 @@ async function pwCli(command: string): Promise<ChildProcess> {
 
 interface GstLike {
   init(argv: null): void;
-  ElementFactory: { make(factory: string, name: null): { target_object: string; stream_properties: unknown } | null };
+  ElementFactory: {
+    make(factory: string, name: null): { target_object: string; stream_properties: unknown } | null;
+  };
   Structure: { from_string(text: string): [unknown, unknown] };
 }
 
@@ -124,7 +126,11 @@ async function monitorSession(): Promise<() => MicrophoneSession> {
     if (!source) throw new Error('no pipewiresrc');
     source.target_object = SINK;
     source.stream_properties = Gst.Structure.from_string('props,stream.capture.sink=true')[0];
-    return capture.openPcmSource({ sampleRate: DICTATION_SAMPLE_RATE, format: 'F32LE', source: source as never });
+    return capture.openPcmSource({
+      sampleRate: DICTATION_SAMPLE_RATE,
+      format: 'F32LE',
+      source: source as never,
+    });
   };
 }
 
@@ -161,8 +167,15 @@ const table = new Map<string, Row>();
 function score(name: string, said: string, heard: string, ms: number): void {
   const { errors, total } = wordErrors(said, heard);
   const row = table.get(name) ?? { count: 0, errors: 0, total: 0, ms: 0 };
-  table.set(name, { count: row.count + 1, errors: row.errors + errors, total: row.total + total, ms: row.ms + ms });
-  console.log(`     ${name.padEnd(22)} ${String(errors).padStart(2)}/${total}  ${String(ms).padStart(5)} ms  "${heard}"`);
+  table.set(name, {
+    count: row.count + 1,
+    errors: row.errors + errors,
+    total: row.total + total,
+    ms: row.ms + ms,
+  });
+  console.log(
+    `     ${name.padEnd(22)} ${String(errors).padStart(2)}/${total}  ${String(ms).padStart(5)} ms  "${heard}"`,
+  );
 }
 const wer = (name: string): number => {
   const row = table.get(name);
@@ -235,9 +248,13 @@ async function main(): Promise<void> {
   const offline = gjsifyTranscriber(apis.recognition, () => Promise.resolve());
   await offline.prepare?.();
   const withOffline = rssMb();
-  console.log(`ok   offline model ${apis.recognition.model().id}: loaded in ${now() - loadingOffline} ms, +${withOffline - base} MB`);
+  console.log(
+    `ok   offline model ${apis.recognition.model().id}: loaded in ${now() - loadingOffline} ms, +${withOffline - base} MB`,
+  );
   const warm = await apis.streaming.open({ endOfTurnMs: END_OF_TURN_MS });
-  console.log(`ok   streaming model ${apis.streaming.model().id}: +${rssMb() - withOffline} MB, both ${rssMb()} MB RSS`);
+  console.log(
+    `ok   streaming model ${apis.streaming.model().id}: +${rssMb() - withOffline} MB, both ${rssMb()} MB RSS`,
+  );
   warm.close();
 
   const sink = withCapture
@@ -262,7 +279,12 @@ async function main(): Promise<void> {
     await sleep(0);
   };
 
-  const heardAs = async (group: string, said: string, clean: Float32Array, wav: string | null): Promise<void> => {
+  const heardAs = async (
+    group: string,
+    said: string,
+    clean: Float32Array,
+    wav: string | null,
+  ): Promise<void> => {
     const seconds = clean.length / DICTATION_SAMPLE_RATE;
     console.log(`\n${++count}. [${group}] "${said}" (${seconds.toFixed(1)} s)`);
     await both(`${group} file`, said, clean);
@@ -297,7 +319,9 @@ async function main(): Promise<void> {
 
   console.log('\nword error and mean time per sentence:');
   for (const [name, row] of table) {
-    console.log(`  ${name.padEnd(22)} ${wer(name).toFixed(1).padStart(5)} %   ${Math.round(row.ms / Math.max(1, row.count))} ms`);
+    console.log(
+      `  ${name.padEnd(22)} ${wer(name).toFixed(1).padStart(5)} %   ${Math.round(row.ms / Math.max(1, row.count))} ms`,
+    );
   }
   offline.unload?.();
   sink?.stdin?.end();

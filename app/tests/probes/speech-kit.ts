@@ -13,7 +13,6 @@ export function rssMb(): number {
   return match ? Math.round(Number(match[1]) / 1024) : 0;
 }
 
-
 /** Words as a listener would compare them: lower case, no punctuation, hyphens as spaces. */
 export function words(text: string): string[] {
   return text
@@ -32,13 +31,16 @@ export function wordErrors(said: string, heard: string): { errors: number; total
   for (let i = 1; i <= a.length; i++) {
     const next = [i];
     for (let j = 1; j <= b.length; j++) {
-      next[j] = Math.min((row[j] ?? 0) + 1, (next[j - 1] ?? 0) + 1, (row[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1));
+      next[j] = Math.min(
+        (row[j] ?? 0) + 1,
+        (next[j - 1] ?? 0) + 1,
+        (row[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
     }
     row = next;
   }
   return { errors: row[b.length] ?? 0, total: a.length };
 }
-
 
 export function join32(chunks: Float32Array[]): Float32Array {
   const out = new Float32Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));
@@ -98,7 +100,6 @@ export function level(samples: Float32Array): number {
   for (const sample of samples) sum += sample * sample;
   return Math.sqrt(sum / Math.max(1, samples.length));
 }
-
 
 /** `text` spoken by the local TTS into a WAV (no sound played), or `null` without a voice. */
 export async function synthesize(text: string, index: number | string): Promise<string | null> {

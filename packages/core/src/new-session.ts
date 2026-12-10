@@ -369,7 +369,8 @@ export function resolveWanted(
   return out;
 }
 
-const offers = (control: ConfigControl | null, value: string): boolean => resolveOffered(control, value) !== null;
+const offers = (control: ConfigControl | null, value: string): boolean =>
+  resolveOffered(control, value) !== null;
 
 /**
  * The wanted model and effort as pending choices (control id → value id) against `options`, the

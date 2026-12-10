@@ -694,7 +694,8 @@ export class SessionDesk {
         done();
         // A card set aside (dismissed, replaced, retired, the window closed) is said, never silent;
         // so is an unasked start that failed after its "pending" answer went out.
-        if (id === null && promised) this.#notStarted(caller.key, ask ? declinedLine(spec) : failedLine(spec));
+        if (id === null && promised)
+          this.#notStarted(caller.key, ask ? declinedLine(spec) : failedLine(spec));
         if (id !== null && spec.title !== undefined) {
           try {
             this.#host.rename(id, spec.title);
@@ -719,13 +720,15 @@ export class SessionDesk {
     );
     const pending: ControlResponse = {
       ok: true,
-      text: (ask
-        ? 'Pending: the person was shown the settings and the first message, and the session starts only ' +
-          'when they start it. Nothing has run yet. Once started, it is listed as held by you, and you ' +
-          'get a notice when its first turn ends; if they set it aside, you get a notice saying so. ' +
-          'Do not call this again.'
-        : 'Pending: the session is starting. It is listed as held by you once it has an id, and you get ' +
-          'a notice when its first turn ends. Do not call this again.') + ` Settings: ${describeSpec(spec)}.`,
+      text:
+        (ask
+          ? 'Pending: the person was shown the settings and the first message, and the session starts only ' +
+            'when they start it. Nothing has run yet. Once started, it is listed as held by you, and you ' +
+            'get a notice when its first turn ends; if they set it aside, you get a notice saying so. ' +
+            'Do not call this again.'
+          : 'Pending: the session is starting. It is listed as held by you once it has an id, and you get ' +
+            'a notice when its first turn ends. Do not call this again.') +
+        ` Settings: ${describeSpec(spec)}.`,
       data: { status: 'pending', asked: ask, ...specData(spec) },
     };
     if (ask) return pending;
@@ -765,7 +768,10 @@ export class SessionDesk {
       const wish = spec[field];
       if (wish === undefined) continue;
       const category = field === 'model' ? 'model' : 'thought_level';
-      const resolved = resolveOffered(controls.find((control) => control.category === category) ?? null, wish);
+      const resolved = resolveOffered(
+        controls.find((control) => control.category === category) ?? null,
+        wish,
+      );
       if (resolved !== null) {
         out[field] = resolved;
         continue;

@@ -405,9 +405,9 @@ export default async () => {
       const asking = parseSettings(
         JSON.stringify({ version: 1, agent: null, mainSession: { default: { askBeforeStart: true } } }),
       );
-      expect('settings' in asking && mainSessionLimits(asking.settings.mainSession?.['default']).askBeforeStart).toBe(
-        true,
-      );
+      expect(
+        'settings' in asking && mainSessionLimits(asking.settings.mainSession?.['default']).askBeforeStart,
+      ).toBe(true);
       for (const bad of [
         { default: { askBeforeStart: 'yes' } },
         { default: { roots: ['relative'] } },
@@ -510,7 +510,7 @@ export default async () => {
       expect(r.host.opened).toStrictEqual([BETA, ALPHA]);
     });
 
-    await it('applies the model and effort by the agent\'s own id, matched from an alias or a name', async () => {
+    await it("applies the model and effort by the agent's own id, matched from an alias or a name", async () => {
       const r = rig({
         offered: { beta: ALIASED },
         fixture: { configOptions: ALIASED, strictConfigOptions: true },
@@ -524,10 +524,13 @@ export default async () => {
       expect(answer.data?.['effort']).toBe('high');
       const id = answer.data?.['id'] as string;
       await r.host.settle(id);
-      const sets = r.agents[0]!.sent
-        .filter((entry) => entry.method === 'session/set_config_option')
-        .map((entry) => entry.params as { configId: string; value: string });
-      expect(sets.map((set) => `${set.configId}=${set.value}`).sort()).toStrictEqual(['effort=high', 'model=large']);
+      const sets = r.agents[0]!.sent.filter((entry) => entry.method === 'session/set_config_option').map(
+        (entry) => entry.params as { configId: string; value: string },
+      );
+      expect(sets.map((set) => `${set.configId}=${set.value}`).sort()).toStrictEqual([
+        'effort=high',
+        'model=large',
+      ]);
       expect(r.host.child(id)?.snapshot.attachment.status).not.toBe('failed');
       // The title the start named is the session's title, in the list and in the notice.
       expect(r.host.records().find((record) => record.id === id)?.title).toBe('Synthetic count');
@@ -536,7 +539,10 @@ export default async () => {
 
     await it('refuses a model the agent does not offer, and names the valid ids', async () => {
       const r = rig({ offered: { beta: ALIASED } });
-      const answer = await r.call('session_start', { ...START, settings: { ...START.settings, model: 'huge-9' } });
+      const answer = await r.call('session_start', {
+        ...START,
+        settings: { ...START.settings, model: 'huge-9' },
+      });
       expect(answer.ok).toBe(false);
       expect(answer.text).toContain('offers no model "huge-9"');
       expect(answer.text).toContain('large (Large 5.2)');
@@ -553,7 +559,12 @@ export default async () => {
         limits: mainSessionLimits(undefined),
         mainId: () => 'ses_main',
       });
-      const listed = await desk.handle({ id: 'l1', kind: 'sessions_list', at: 0, proof: proofOf(TOKEN, 'l1') });
+      const listed = await desk.handle({
+        id: 'l1',
+        kind: 'sessions_list',
+        at: 0,
+        proof: proofOf(TOKEN, 'l1'),
+      });
       expect(listed.text).not.toContain('ses_main');
       expect(listed.text).toContain('ses_own_1');
       expect(listed.text).toContain('alpha (alpha): models and efforts not known yet');
@@ -568,7 +579,10 @@ export default async () => {
     await it('counts only children whose turn runs or waits: not an idle one, not a card, not the main session', async () => {
       const r = rig({ limits: { maxChildren: 1, askBeforeStart: true }, fixture: { holdTurn: true } });
       // A card waiting for the person runs nothing and takes no place.
-      const asked = await r.call('session_start', { ...START, settings: { ...START.settings, mode: 'auto' } });
+      const asked = await r.call('session_start', {
+        ...START,
+        settings: { ...START.settings, mode: 'auto' },
+      });
       expect(asked.data?.['status']).toBe('pending');
       const first = await r.call('session_start', START);
       expect(first.data?.['status']).toBe('started');
