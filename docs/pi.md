@@ -42,7 +42,8 @@ Read from the `pi-acp` 0.0.36 source:
 ## Known gaps
 
 - No `fs/*` or `terminal/*` delegation: Pi reads, writes and runs commands itself.
-- MCP servers are accepted but not passed on to Pi (a Pi MCP extension works on its own).
+- `pi-acp` accepts MCP servers but does not pass them on to Pi. Lotsman's Pi extension closes the gap,
+  see below.
 - Output arrives as message chunks only, with no separate thought stream.
 - Custom providers (`lotsman provider`) and the context-limit setting are not available for Pi.
 - Extension UI that needs a terminal (`ctx.ui.custom`, `ctx.ui.input`, `ctx.ui.editor`) is cancelled.
@@ -50,6 +51,22 @@ Read from the `pi-acp` 0.0.36 source:
   of loaded skills (with their paths) and, if any, the "New version available" notice. The answer
   follows in the same bubble. Lotsman shows it as sent, because the transcript is a record, not a
   filter (guardrails). Seen headless with the GUI and pi-acp 0.0.36.
+
+## MCP servers through the lotsman extension
+
+Without help a Pi chat has none of the MCP servers lotsman gives a chat, its own `lotsman mcp`
+included, so no session tools. Install the extension in this repo once:
+
+```bash
+pi install <path to the lotsman checkout>/pi-extension
+```
+
+For a Pi chat lotsman also puts the chat's server list, in Pi's `mcp.json` shape, into
+`LOTSMAN_MCP_SERVERS` of the `pi-acp` process. Pi inherits it, and the extension registers each server
+for the session and removes the variable, so the commands Pi runs do not inherit the session token.
+In a terminal the variable is unset and the extension does nothing. SSE servers are left out: Pi has no
+SSE transport. The list is fixed when the process starts; a server switched off later still reaches
+Pi until the chat's agent restarts. Why this way: [ADR 0026](adr/0026-mcp-servers-for-pi.md).
 
 ## Pi customises itself
 

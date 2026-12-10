@@ -35,3 +35,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0021](0021-the-main-session.md) | The main session | Proposed |
 | [0022](0022-speaking-through-a-server.md) | Speaking through a server | Proposed |
 | [0023](0023-session-tools-in-every-session.md) | Session tools in every session | Accepted |
+| [0026](0026-mcp-servers-for-pi.md) | MCP servers for Pi through the environment | Accepted |

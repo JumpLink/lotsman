@@ -95,7 +95,15 @@ export {
   claudeSignInHint,
   CLAUDE_SIGN_IN_PROGRAM,
 } from './agents/claude.ts';
-export { PI_COMMAND, PI_INSTALL_COMMAND, piSignInHint } from './agents/pi.ts';
+export {
+  MCP_SERVERS_ENV,
+  PI_COMMAND,
+  PI_INSTALL_COMMAND,
+  piMcpServers,
+  piSignInHint,
+  withMcpEnv,
+  type PiMcpServer,
+} from './agents/pi.ts';
 export { installCommandFor, signInHintFor } from './agents/host-agents.ts';
 export {
   gatherAgentFacts,
