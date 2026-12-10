@@ -613,7 +613,7 @@ function buildRow(
     marginTop: 10,
     marginBottom: 10,
     // A sub-session is indented under its parent, one step per level (ADR 0023).
-    marginStart: 4 + 18 * node.depth,
+    marginStart: 4 + 28 * node.depth,
     marginEnd: 4,
   });
   if (node.depth > 0) {
