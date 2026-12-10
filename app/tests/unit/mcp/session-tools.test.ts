@@ -26,6 +26,7 @@ import { handleControl, type ControlDeps } from '../../../src/core/self-control.
 import {
   capTail,
   DEFAULT_MAX_CHILDREN,
+  DEFAULT_MAX_DEPTH,
   insideRoots,
   isBypassMode,
   latestAnswer,
@@ -114,9 +115,11 @@ function rig(
     ...options,
   });
   let noticed = 0;
+  let minted = 0;
   const desk = new SessionDesk({
     host,
     token: options.token === undefined ? TOKEN : options.token,
+    mint: () => `synthetic-session-token-${++minted}`,
     limits: { roots: [ROOT], maxChildren: DEFAULT_MAX_CHILDREN, ...options.limits },
     realpath: (path) => path,
     // A start that asks nobody answers as soon as it has an id; the 20 s bound never runs out here.
@@ -260,10 +263,15 @@ export default async () => {
     await it('reads MemAvailable, and the limits from the settings', async () => {
       expect(memAvailableFrom('MemTotal: 8000 kB\nMemAvailable:    2048000 kB\n')).toBe(2048000);
       expect(memAvailableFrom('MemTotal: 8000 kB\n')).toBe(null);
-      expect(mainSessionLimits(undefined)).toStrictEqual({ roots: [], maxChildren: DEFAULT_MAX_CHILDREN });
-      expect(mainSessionLimits({ roots: [ROOT], maxChildren: 4 })).toStrictEqual({
+      expect(mainSessionLimits(undefined)).toStrictEqual({
+        roots: [],
+        maxChildren: DEFAULT_MAX_CHILDREN,
+        maxDepth: DEFAULT_MAX_DEPTH,
+      });
+      expect(mainSessionLimits({ roots: [ROOT], maxChildren: 4, maxDepth: 3 })).toStrictEqual({
         roots: [ROOT],
         maxChildren: 4,
+        maxDepth: 3,
       });
     });
 
@@ -313,10 +321,27 @@ export default async () => {
         { default: { roots: ['relative'] } },
         { default: { maxChildren: -1 } },
         { default: { grants: true } },
+        { default: { maxDepth: 0 } },
       ])
         expect(
           'problem' in parseSettings(JSON.stringify({ version: 1, agent: null, mainSession: bad })),
         ).toBe(true);
+    });
+
+    await it('settings take maxDepth and the sessionTools scope (ADR 0023)', async () => {
+      const parsed = parseSettings(
+        JSON.stringify({
+          version: 1,
+          agent: null,
+          sessionTools: 'main',
+          mainSession: { default: { maxDepth: 3 } },
+        }),
+      );
+      expect('settings' in parsed && parsed.settings.sessionTools).toBe('main');
+      expect('settings' in parsed && parsed.settings.mainSession?.['default']?.maxDepth).toBe(3);
+      expect(
+        'problem' in parseSettings(JSON.stringify({ version: 1, agent: null, sessionTools: 'some' })),
+      ).toBe(true);
     });
   });
 
@@ -389,6 +414,77 @@ export default async () => {
       ).toBe(true);
       expect((await r.call('session_start', START)).text).toContain('limit');
       expect(r.host.opened.length).toBe(0);
+    });
+  });
+
+  await describe('session tools: every session, as a tree (ADR 0023)', async () => {
+    await it('a child starts its own child, is its parent, and the tree stops at the depth limit', async () => {
+      const r = rig({ mainModel: 'paid-model' });
+      const child = await r.call('session_start', START);
+      expect(child.data?.['id']).toBe('ses_beta_1');
+      expect(r.host.parents.get('ses_beta_1')).toBe(null);
+      const childToken = r.desk.issue(() => 'ses_beta_1');
+      const grandchild = await r.call('session_start', START, childToken);
+      expect(grandchild.data?.['id']).toBe('ses_beta_2');
+      expect(r.host.parents.get('ses_beta_2')).toBe('ses_beta_1');
+      expect(r.desk.holds('ses_beta_2', 'ses_beta_1')).toBe(true);
+      expect(r.desk.holds('ses_beta_2')).toBe(false);
+      expect(r.desk.holderOf('ses_beta_2')).toBe('ses_beta_1');
+      const deepToken = r.desk.issue(() => 'ses_beta_2');
+      const deep = await r.call('session_start', START, deepToken);
+      expect(deep.ok).toBe(false);
+      expect(deep.text).toContain('2 deep');
+      expect(r.host.opened.length).toBe(2);
+    });
+
+    await it('a session reaches only its own subtree; the main session reaches all of its tree', async () => {
+      const r = rig({ records: [ownSession('ses_own_1', 'the answer')], mainModel: 'paid-model' });
+      await r.call('session_start', START);
+      const childToken = r.desk.issue(() => 'ses_beta_1');
+      await r.call('session_start', START, childToken);
+      await r.host.settle('ses_beta_1');
+      await r.host.settle('ses_beta_2');
+
+      const listed = await r.call('sessions_list', {}, childToken);
+      expect(listed.text).toContain('ses_beta_2');
+      expect(listed.text).not.toContain('ses_beta_1 ');
+      expect(listed.text).not.toContain('ses_own_1');
+      expect((await r.call('session_read', { id: 'ses_own_1' }, childToken)).ok).toBe(false);
+      expect((await r.call('session_send', { id: 'ses_beta_1', message: 'hi' }, childToken)).ok).toBe(false);
+      expect((await r.call('session_send', { id: 'ses_beta_2', message: 'hi' }, childToken)).ok).toBe(true);
+
+      // The main session: its child's child is in its tree, the person's session is read-only.
+      expect((await r.call('session_send', { id: 'ses_beta_2', message: 'and you?' })).ok).toBe(true);
+      expect((await r.call('session_read', { id: 'ses_own_1' })).ok).toBe(true);
+      const all = await r.call('sessions_list');
+      expect(all.text).toContain('under ses_beta_1');
+    });
+
+    await it("a child's notice goes to its parent, not to the main session", async () => {
+      const r = rig({ mainModel: 'paid-model' });
+      await r.call('session_start', START);
+      await r.host.settle('ses_beta_1');
+      r.desk.takeNotices();
+      const childToken = r.desk.issue(() => 'ses_beta_1');
+      await r.call('session_start', START, childToken);
+      await r.host.settle('ses_beta_2');
+      expect(r.desk.noticeHolders()).toStrictEqual(['ses_beta_1']);
+      expect(r.desk.takeNotices()).toBe(null);
+      expect(r.desk.takeNotices('ses_beta_1')).toBe('Session Count the files.: finished.');
+      expect(r.desk.noticesPending).toBe(false);
+    });
+
+    await it('refuses a revoked token, and one whose chat has no session yet', async () => {
+      const r = rig();
+      const early = r.desk.issue(() => null);
+      expect((await r.call('sessions_list', {}, early)).text).toContain('no id yet');
+      const gone = r.desk.issue(() => 'ses_x');
+      r.desk.revoke(gone);
+      expect((await r.call('sessions_list', {}, gone)).ok).toBe(false);
+      // No main token: a session token alone still serves.
+      const solo = rig({ token: null });
+      const own = solo.desk.issue(() => 'ses_solo');
+      expect((await solo.call('sessions_list', {}, own)).ok).toBe(true);
     });
   });
 

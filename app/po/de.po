@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-10 00:04+0100\n"
+"POT-Creation-Date: 2026-12-10 00:46+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1169,7 +1169,7 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:307
+#: app/src/frontends/gui/main.ts:308
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1451,8 +1451,8 @@ msgstr ""
 "sie zurückgestellt."
 
 #: app/src/frontends/gui/preferences.ts:638
-#: app/src/frontends/gui/session-list.ts:93
-#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1010
+#: app/src/frontends/gui/session-list.ts:100
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1068
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -1524,43 +1524,57 @@ msgstr "Abbrechen"
 msgid "Rename"
 msgstr "Umbenennen"
 
-#: app/src/frontends/gui/session-list.ts:72
+#: app/src/frontends/gui/session-list.ts:79
 msgid "The session you are looking at."
 msgstr "Die Sitzung, die du gerade ansiehst."
 
-#: app/src/frontends/gui/session-list.ts:75
+#: app/src/frontends/gui/session-list.ts:82
 msgid "Running"
 msgstr "Läuft"
 
-#: app/src/frontends/gui/session-list.ts:75
+#: app/src/frontends/gui/session-list.ts:82
 msgid "Waiting for you"
 msgstr "Wartet auf dich"
 
-#: app/src/frontends/gui/session-list.ts:77
+#: app/src/frontends/gui/session-list.ts:84
 #: app/src/frontends/gui/window.blp:275
 msgid "Rename…"
 msgstr "Umbenennen…"
 
-#: app/src/frontends/gui/session-list.ts:78
+#: app/src/frontends/gui/session-list.ts:85
 msgid "Hand over to the main session"
 msgstr "An die Hauptsitzung übergeben"
 
-#: app/src/frontends/gui/session-list.ts:79
+#: app/src/frontends/gui/session-list.ts:86
 msgid "Tell the main session when it is done"
 msgstr "Der Hauptsitzung Bescheid geben, wenn sie fertig ist"
 
-#: app/src/frontends/gui/session-list.ts:166
+#: app/src/frontends/gui/session-list.ts:175
 msgid "Could not read the sessions"
 msgstr "Die Sitzungen konnten nicht gelesen werden"
 
-#: app/src/frontends/gui/session-list.ts:179
+#: app/src/frontends/gui/session-list.ts:188
 msgid "No sessions yet"
 msgstr "Noch keine Sitzungen"
 
-#: app/src/frontends/gui/session-list.ts:180
+#: app/src/frontends/gui/session-list.ts:189
 msgid "Start a chat with the + button above. Your sessions are listed here."
 msgstr ""
 "Beginne mit dem +-Knopf oben einen Chat. Deine Sitzungen stehen dann hier."
+
+#: app/src/frontends/gui/session-list.ts:598
+msgid "{count} sub-session"
+msgid_plural "{count} sub-sessions"
+msgstr[0] "{count} Untersitzung"
+msgstr[1] "{count} Untersitzungen"
+
+#: app/src/frontends/gui/session-list.ts:621
+msgid "Started by an agent"
+msgstr "Von einem Agenten gestartet"
+
+#: app/src/frontends/gui/session-list.ts:634
+msgid "Sub-session of {parent}"
+msgstr "Untersitzung von {parent}"
 
 #: app/src/frontends/gui/speech-engine.ts:91
 msgid "The download failed or its checksum did not match."
@@ -1600,11 +1614,11 @@ msgstr ""
 msgid "Copy"
 msgstr "Kopieren"
 
-#: app/src/frontends/gui/window.ts:437
+#: app/src/frontends/gui/window.ts:448
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:438
+#: app/src/frontends/gui/window.ts:449
 msgid "Open"
 msgstr "Öffnen"
 

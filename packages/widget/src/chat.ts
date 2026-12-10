@@ -1023,7 +1023,7 @@ export class LotsmanChat extends Adw.Bin {
       this.prompt(prompt);
       return true;
     }
-    this.#card.setProposal(_('Proposed by the main session. Nothing runs until you send it.'));
+    this.#card.setProposal(_('Proposed by an agent session. Nothing runs until you send it.'));
     this.#composer.clearDraft();
     this.restoreDraft(prompt);
     return true;

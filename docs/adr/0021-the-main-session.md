@@ -137,6 +137,9 @@ free or hosted model (`isFreeModel`). It says so instead.
 
 ### 4. Permissions: a child never gets more than the person would grant
 
+> Amended by [ADR 0023](0023-session-tools-in-every-session.md): every session holds the session
+> tools with a token of its own, and the tree may grow to `maxDepth` instead of one level.
+
 **No permission laundering.** Everything a child may do, the person could have given it on the
 settings card directly; the main session only fills the card in.
 
@@ -159,6 +162,9 @@ settings card directly; the main session only fills the card in.
   suggests approving.
 
 ### 5. Only the main session holds the tools
+
+> Amended by [ADR 0023](0023-session-tools-in-every-session.md): every session holds the session
+> tools with a token of its own, and the tree may grow to `maxDepth` instead of one level.
 
 The window starts the main session's `lotsman mcp` with a per-run token in its environment
 (`LOTSMAN_MAIN_TOKEN`), minted in memory at every start. A session request in the control inbox

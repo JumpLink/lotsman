@@ -1119,8 +1119,8 @@ msgid "Dismiss warning"
 msgstr "Warnung schließen"
 
 #: packages/widget/src/chat.ts:1026
-msgid "Proposed by the main session. Nothing runs until you send it."
-msgstr "Von der Hauptsitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
+msgid "Proposed by an agent session. Nothing runs until you send it."
+msgstr "Von einer Agenten-Sitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
 #: packages/widget/src/chat.ts:1060
 msgid "Choose the working folder"

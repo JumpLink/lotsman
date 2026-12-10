@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-10 00:04+0100\n"
+"POT-Creation-Date: 2026-12-10 00:46+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1027,7 +1027,7 @@ msgid "Dismiss warning"
 msgstr ""
 
 #: packages/widget/src/chat.ts:1026
-msgid "Proposed by the main session. Nothing runs until you send it."
+msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
 #: packages/widget/src/chat.ts:1060

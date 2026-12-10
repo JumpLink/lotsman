@@ -106,12 +106,21 @@ export interface Settings {
    * spares the person a question on a start that is Manual anyway. Absent: no roots, two children.
    */
   readonly mainSession?: Readonly<Record<string, MainSessionSettings>>;
+  /**
+   * Which sessions get the session tools (ADR 0023): `all` (every session, each with its own token),
+   * `main` (only the main session, as ADR 0021 had it) or `off`. Absent: `all`.
+   */
+  readonly sessionTools?: SessionToolsScope;
 }
+
+export type SessionToolsScope = 'all' | 'main' | 'off';
 
 export interface MainSessionSettings {
   readonly cwd?: string;
   readonly roots?: readonly string[];
   readonly maxChildren?: number;
+  /** How deep the session tree may grow below a root session (ADR 0023). Absent: two levels. */
+  readonly maxDepth?: number;
 }
 
 /** The profile key `mainSession` uses when the window has no profile. */
@@ -180,7 +189,8 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'contextLimits' &&
       key !== 'speech' &&
       key !== 'newChat' &&
-      key !== 'mainSession'
+      key !== 'mainSession' &&
+      key !== 'sessionTools'
     )
       return { problem: unknownField('', key), kind };
   }
@@ -218,6 +228,14 @@ export function parseSettings(raw: string): ParsedSettings {
   if (typeof newChat === 'string') return { problem: newChat, kind };
   const mainSession = parseMainSession(value['mainSession']);
   if (typeof mainSession === 'string') return { problem: mainSession, kind };
+  const sessionTools = value['sessionTools'];
+  if (
+    sessionTools !== undefined &&
+    sessionTools !== 'all' &&
+    sessionTools !== 'main' &&
+    sessionTools !== 'off'
+  )
+    return { problem: '"sessionTools" must be "all", "main" or "off"', kind };
   const rawMode = value['permissionMode'];
   const permissionMode = parsePermissionMode(rawMode);
   if (rawMode !== undefined && permissionMode === null)
@@ -237,6 +255,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(speech ? { speech } : {}),
       ...(newChat.agent || newChat.byAgent ? { newChat } : {}),
       ...(mainSession ? { mainSession } : {}),
+      ...(sessionTools !== undefined ? { sessionTools } : {}),
     },
   });
   const agent = value['agent'];
@@ -281,10 +300,15 @@ function parseMainSession(value: unknown): Readonly<Record<string, MainSessionSe
     if (!ID_PATTERN.test(id)) return `"mainSession" key "${id}" is not a profile id`;
     if (!isRecord(raw)) return `"mainSession.${id}" must be an object`;
     for (const key of Object.keys(raw)) {
-      if (key !== 'cwd' && key !== 'roots' && key !== 'maxChildren')
+      if (key !== 'cwd' && key !== 'roots' && key !== 'maxChildren' && key !== 'maxDepth')
         return unknownField(`mainSession.${id}.`, key);
     }
-    const { cwd, roots, maxChildren } = raw;
+    const { cwd, roots, maxChildren, maxDepth } = raw;
+    if (
+      maxDepth !== undefined &&
+      (typeof maxDepth !== 'number' || !Number.isInteger(maxDepth) || maxDepth < 1)
+    )
+      return `"mainSession.${id}.maxDepth" must be a whole number, 1 or more`;
     if (cwd !== undefined && (typeof cwd !== 'string' || !cwd.startsWith('/')))
       return `"mainSession.${id}.cwd" must be an absolute path`;
     if (
@@ -301,6 +325,7 @@ function parseMainSession(value: unknown): Readonly<Record<string, MainSessionSe
       ...(typeof cwd === 'string' ? { cwd } : {}),
       ...(Array.isArray(roots) ? { roots: roots as string[] } : {}),
       ...(typeof maxChildren === 'number' ? { maxChildren } : {}),
+      ...(typeof maxDepth === 'number' ? { maxDepth } : {}),
     };
   }
   return Object.keys(out).length > 0 ? out : null;

@@ -20,7 +20,7 @@
  * that is not a preference but the only way to get what the window means by "open".
  */
 
-import { _ } from '../../i18n.ts';
+import { _, _n, fmt } from '../../i18n.ts';
 import Adw from '@girs/adw-1';
 import Gdk from '@girs/gdk-4.0';
 import Gio from '@girs/gio-2.0';
@@ -31,7 +31,14 @@ import { basename } from 'node:path';
 
 import { labelOf, type SessionRecord } from '@lotsman/session';
 
-import { groupTitles, groupByDate, groupOf, timeLabelOf } from '../../core/session-groups.ts';
+import {
+  groupTitles,
+  groupByDate,
+  groupOf,
+  nestTree,
+  timeLabelOf,
+  type TreeRow,
+} from '../../core/session-groups.ts';
 import type { RowActivity } from './chat-pool.ts';
 import { CSS } from './css.ts';
 import type { PrielKit, PrielRefreshView, PrielSwipeSpec } from './priel.ts';
@@ -100,6 +107,8 @@ export class SessionList {
   readonly #error: Adw.StatusPage;
   /** Row order, so `row.get_index()` names a record. Rebuilt with the rows, never patched. */
   #records: SessionRecord[] = [];
+  /** Each row's depth in the session tree (ADR 0023), parallel to `#records`. */
+  #depths: number[] = [];
   /** The clock the headers were computed against — one "now" per fill, so two rows never disagree. */
   #now = new Date();
   /** The session the content pane shows. `#marked` is where that is drawn; this names it. */
@@ -348,11 +357,16 @@ export class SessionList {
     this.#marked = null;
     const main = records.find((record) => record.id === this.#mainId);
     const rest = main ? records.filter((record) => record !== main) : records;
-    this.#records = groupByDate(rest, now).flatMap((group) => [...group.records]);
-    if (main) this.#records.unshift(main);
+    const ordered = groupByDate(rest, now).flatMap((group) => [...group.records]);
+    if (main) ordered.unshift(main);
+    // Children right under their parent (ADR 0023): the tree the session tools grew.
+    const tree = nestTree(ordered);
+    this.#records = tree.map((row) => row.record);
+    this.#depths = tree.map((row) => row.depth);
     this.#slots = [];
-    for (const record of this.#records) {
-      const { row, slot } = buildRow(record, now, (content) => this.#wrapRow(record, content));
+    for (const node of tree) {
+      const record = node.record;
+      const { row, slot } = buildRow(node, now, (content) => this.#wrapRow(record, content));
       this.#rows.push(row);
       this.#slots.push(slot);
       this.#list.append(row);
@@ -497,10 +511,19 @@ export class SessionList {
    * it is a row that no longer belongs to `#records`. It gets no header rather than the next row's.
    */
   #header(row: Gtk.ListBoxRow, before: Gtk.ListBoxRow | null): void {
-    const record = this.#records[row.get_index()];
+    const index = row.get_index();
+    const record = this.#records[index];
     if (!record) return;
+    // A child sits under its parent, whatever day it last moved: no header of its own.
+    if ((this.#depths[index] ?? 0) > 0) {
+      row.set_header(null);
+      return;
+    }
     const group = groupOf(record.updatedAt, this.#now);
-    const previous = before ? this.#records[before.get_index()] : undefined;
+    // Compared with the previous root, not the previous row: a subtree in between says nothing of days.
+    let back = before ? before.get_index() : -1;
+    while (back > 0 && (this.#depths[back] ?? 0) > 0) back--;
+    const previous = back >= 0 ? this.#records[back] : undefined;
     const isMain = record.id === this.#mainId;
     if (
       !isMain &&
@@ -535,10 +558,11 @@ export class SessionList {
  */
 
 function buildRow(
-  record: SessionRecord,
+  node: TreeRow,
   now: Date,
   wrap: (content: Gtk.Widget) => Gtk.Widget,
 ): { row: Gtk.ListBoxRow; slot: Gtk.Stack } {
+  const record = node.record;
   const title = new Gtk.Label({
     label: labelOf(record),
     xalign: 0,
@@ -567,7 +591,15 @@ function buildRow(
   const where = new Gtk.Label({
     // Only the parts that are there: a record with no usable `cwd` reads "opencode", not
     // "opencode · " — a dangling separator is the only thing on screen, which is the worst of both.
-    label: [record.agent, basenameOf(record.cwd)].filter((part) => part !== '').join(' · '),
+    label: [
+      record.agent,
+      basenameOf(record.cwd),
+      node.children > 0
+        ? fmt(_n('{count} sub-session', '{count} sub-sessions', node.children), { count: node.children })
+        : '',
+    ]
+      .filter((part) => part !== '')
+      .join(' · '),
     xalign: 0,
     hexpand: true,
     ellipsize: Pango.EllipsizeMode.END,
@@ -580,9 +612,15 @@ function buildRow(
     // of the list's own 8 px puts the text on the group headers' 12 px line.
     marginTop: 10,
     marginBottom: 10,
-    marginStart: 4,
+    // A sub-session is indented under its parent, one step per level (ADR 0023).
+    marginStart: 4 + 18 * node.depth,
     marginEnd: 4,
   });
+  if (node.depth > 0) {
+    const mark = new Gtk.Image({ iconName: 'mail-reply-sender-symbolic', cssClasses: [CSS.dim] });
+    mark.tooltipText = _('Started by an agent');
+    head.prepend(mark);
+  }
   box.append(head);
   box.append(where);
 
@@ -590,6 +628,11 @@ function buildRow(
   const row = new Gtk.ListBoxRow({ child: wrap(box) });
   // The accessible name is the label, not "label, agent, dir, time" read as one run-on sentence.
   row.update_property([Gtk.AccessibleProperty.LABEL], [labelOf(record)]);
+  if (node.parent)
+    row.update_property(
+      [Gtk.AccessibleProperty.DESCRIPTION],
+      [fmt(_('Sub-session of {parent}'), { parent: labelOf(node.parent) })],
+    );
   return { row, slot };
 }
 

@@ -245,6 +245,7 @@ function sanitizeEntry(entry: TranscriptEntry): void {
  */
 function sanitizeTitles(record: SessionRecord): void {
   if (!record || typeof record !== 'object') return;
+  if ('parent' in record && (typeof record.parent !== 'string' || record.parent === '')) delete record.parent;
   for (const key of ['userTitle', 'agentTitle'] as const) {
     if (key in record && (typeof record[key] !== 'string' || record[key]?.trim() === '')) delete record[key];
   }

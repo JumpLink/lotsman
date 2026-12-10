@@ -23,7 +23,7 @@ import type { McpServer } from '@lotsman/acp';
 import type { SessionConfigOption } from '@lotsman/acp/types';
 import { projectConfigOptions } from '@lotsman/core';
 
-import { MAIN_TOKEN_ENV } from './control-inbox.ts';
+import { MAIN_TOKEN_ENV, SESSION_TOKEN_ENV } from './control-inbox.ts';
 import { OWN_MCP_NAME } from './own-mcp.ts';
 import { writePrivateFile } from './private-file.ts';
 import type { LiveSession } from './session-desk.ts';
@@ -80,10 +80,21 @@ export function mintMainToken(): string {
  * gets no token at all: the person switched it off, or named a server of theirs `lotsman`.
  */
 export function withMainToken(servers: readonly McpServer[], token: string): McpServer[] {
+  return withToken(servers, token, MAIN_TOKEN_ENV);
+}
+
+/** `servers` with a session's own token (ADR 0023) in Lotsman's own server, like `withMainToken`. */
+export function withSessionToken(servers: readonly McpServer[], token: string): McpServer[] {
+  return withToken(servers, token, SESSION_TOKEN_ENV);
+}
+
+function withToken(servers: readonly McpServer[], token: string, name: string): McpServer[] {
   return servers.map((server) => {
     if (server.name !== OWN_MCP_NAME || server.type === 'http' || server.type === 'sse') return server;
-    const env = server.env.filter((variable) => variable.name !== MAIN_TOKEN_ENV);
-    env.push({ name: MAIN_TOKEN_ENV, value: token });
+    const env = server.env.filter(
+      (variable) => variable.name !== MAIN_TOKEN_ENV && variable.name !== SESSION_TOKEN_ENV,
+    );
+    env.push({ name, value: token });
     return { ...server, env };
   });
 }
