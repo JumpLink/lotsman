@@ -212,7 +212,7 @@ export class Composer {
   #action: BarAction | null = null;
   #modeHintTimer = 0;
   /** Read aloud as the sheet's row shows it. */
-  #readAloudOffered: boolean;
+  readonly #readAloudOffered: boolean;
   #readAloudOn = false;
   #readAloudReason: string | null = null;
   /** The entry row and the conversation's level view; one visible at a time (crossfade). */
@@ -324,6 +324,15 @@ export class Composer {
           },
         );
       },
+    });
+    // The mode a tap on the voice button selects, as a switch: the keyboard cannot tap-versus-hold,
+    // and without this row it could step to hands-free but never back to push to talk.
+    this.#config.addSheetRow({
+      visible: () => this.#switches(),
+      build: () =>
+        switchRow(handsFreeLabel(), null, this.#voiceMode === 'hands-free', true, (on) =>
+          this.#selectMode(on ? 'hands-free' : 'push-to-talk'),
+        ),
     });
     // Typing `/` does the same; the row is for whoever does not know to. Hidden until the agent has
     // announced any command.
@@ -833,7 +842,8 @@ export class Composer {
   /**
    * The button was activated without a press: the keyboard on the voice button, or a tap on Send,
    * Stop and the tap-only hands-free. The keyboard cannot hold, so it steps: push to talk → select
-   * hands-free → start it. Push to talk itself has the hold key (`chat.ts`).
+   * hands-free → start it. Push to talk itself has the hold key (`chat.ts`), and the way back to it is
+   * the mode switch in the options sheet.
    */
   #actionActivated(): void {
     const view = composerView(this.#input);

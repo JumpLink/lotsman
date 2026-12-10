@@ -40,7 +40,8 @@ export function micView(input: MicInput): MicView {
     case 'installing':
       return { mode: 'busy', icon: MIC, label: _('Transcribing…') };
     default:
-      return { mode: 'idle', icon: MIC, label: _('Speak') };
+      // No label: an idle button is named by the composer, after the mode a hold would act in.
+      return { mode: 'idle', icon: MIC, label: '' };
   }
 }
 

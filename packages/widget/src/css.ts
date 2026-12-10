@@ -185,22 +185,7 @@ button.lotsman-tool-row-opens {
   font-weight: normal;
   opacity: 0.8;
 }
-.lotsman-mic-pressed {
-  background: alpha(@accent_color, 0.2);
-  animation: lotsman-mic-fill 350ms linear forwards;
-}
-@keyframes lotsman-mic-fill {
-  from { box-shadow: inset 0 0 0 0 @error_color; }
-  to { box-shadow: inset 0 0 0 3px @error_color; }
-}
-.lotsman-mic-busy { opacity: 1; background: alpha(currentColor, 0.1); }
 .lotsman-conversation-view { padding: 6px 12px; }
-.lotsman-icon-button {
-  padding: 4px 8px;
-  min-height: 0;
-  min-width: 0;
-  opacity: 0.8;
-}
 .lotsman-menu-detail {
   opacity: 0.65;
 }
@@ -350,9 +335,6 @@ export const CSS = {
   composerBar: 'lotsman-composer-bar',
   optionsButton: 'lotsman-options-button',
   usageLine: 'lotsman-usage-line',
-  iconButton: 'lotsman-icon-button',
-  micPressed: 'lotsman-mic-pressed',
-  micBusy: 'lotsman-mic-busy',
   conversationView: 'lotsman-conversation-view',
   menuDetail: 'lotsman-menu-detail',
   pill: 'lotsman-pill',

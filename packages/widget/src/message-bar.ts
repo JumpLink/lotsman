@@ -227,19 +227,27 @@ interface HoldGesture {
  * does. Both on does not work: the button's gesture claims the press too, which denies this one, and
  * the press is reported and cancelled at once (measured in Priel, 2026-12-09). A press under way ends
  * with its release even when it was disabled meanwhile.
+ *
+ * It lives here only until gjsify's `ComposerBar` has the hold itself (the werkstatt rule: a
+ * capability two bars need belongs in the core); this is the consumer-side stand-in for it.
  */
 function holdGesture(button: Gtk.Button): HoldGesture {
   let enabled = false;
   let own: Gtk.EventController | null = null;
+  // The phase GTK gave the button's gesture, to give back: it is GTK's choice, not a constant of ours.
+  let ownPhase = GtkNs.PropagationPhase.CAPTURE;
   const controllers = button.observe_controllers();
   for (let i = 0; i < controllers.get_n_items(); i++) {
     const controller = controllers.get_item(i);
-    if (controller instanceof GtkNs.GestureClick) own = controller;
+    if (controller instanceof GtkNs.GestureClick) {
+      own = controller;
+      ownPhase = controller.get_propagation_phase();
+    }
   }
   const hold: HoldGesture = {
     setEnabled: (value) => {
       enabled = value;
-      own?.set_propagation_phase(value ? GtkNs.PropagationPhase.NONE : GtkNs.PropagationPhase.CAPTURE);
+      own?.set_propagation_phase(value ? GtkNs.PropagationPhase.NONE : ownPhase);
     },
     press: [],
     release: [],
@@ -263,7 +271,8 @@ function holdGesture(button: Gtk.Button): HoldGesture {
     const started = pressedAt;
     if (!end() || started === null) return;
     pressedAt = null;
-    const heldMs = (GLibNs.get_monotonic_time() - started) / 1000;
+    // Whole milliseconds, as Priel's `action-released` reports them.
+    const heldMs = Math.round((GLibNs.get_monotonic_time() - started) / 1000);
     for (const handler of hold.release) handler(heldMs);
   });
   gesture.connect('cancel', () => {

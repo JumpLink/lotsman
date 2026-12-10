@@ -400,9 +400,10 @@ export interface LotsmanChatOptions {
   };
   /**
    * Hands-free conversation (ADR 0010 stage 3): a streaming recogniser and a microphone from the host.
-   * Absent, or a `voice` policy of `off`: there is no hands-free button, only push to talk. With it,
-   * **a tap on the dedicated hands-free button (or `toggleListening()`) enters the mode**; push to
-   * talk's own button is unaffected, a hold on it still dictates either way. The text of a finished
+   * Absent, or a `voice` policy of `off`: the action button only ever dictates. With it, the one
+   * action button carries both modes (ADR 0010, the microphone button, point 5): a tap switches
+   * between push to talk and hands-free, a hold acts — it dictates in the one and starts the
+   * conversation (`toggleListening()`) in the other. The text of a finished
    * turn is sent; the answer's end opens the microphone again; silence or a second tap closes it.
    * `whenQuiet` is the read-aloud seam: it resolves when nothing is being spoken.
    */

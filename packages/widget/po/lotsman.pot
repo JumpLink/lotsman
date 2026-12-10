@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-09 21:53+0100\n"
+"POT-Creation-Date: 2026-12-10 12:27+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -19,11 +19,21 @@ msgstr ""
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
 #: packages/core/src/agents/claude.ts:30
-msgid "Claude Code signs in through its own flow: run `claude` in a terminal and sign in there, or set ANTHROPIC_API_KEY (the documented way for tools built on the Agent SDK). lotsman never handles a Claude login."
+msgid ""
+"Claude Code signs in through its own flow: run `claude` in a terminal and "
+"sign in there, or set ANTHROPIC_API_KEY (the documented way for tools built "
+"on the Agent SDK). lotsman never handles a Claude login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2662
+#: packages/core/src/agent-session.ts:2664
 msgid "The agent does not offer {values}; its own choice is in use."
+msgstr ""
+
+#: packages/core/src/agents/pi.ts:71
+msgid ""
+"Pi signs in through its own flow: run `pi` in a terminal and type `/login`, "
+"or set the API key of your provider in its environment. lotsman never "
+"handles a Pi login."
 msgstr ""
 
 #: packages/core/src/agent-tasks.ts:230
@@ -98,11 +108,13 @@ msgid "Session settings"
 msgstr ""
 
 #: packages/core/src/composer-state.ts:100
-msgid "No agent is attached to this window yet, so there is nothing to send to."
+msgid ""
+"No agent is attached to this window yet, so there is nothing to send to."
 msgstr ""
 
 #: packages/core/src/composer-state.ts:103
-msgid "No session is open, so there is nowhere to send this. Pick one from the list."
+msgid ""
+"No session is open, so there is nowhere to send this. Pick one from the list."
 msgstr ""
 
 #: packages/core/src/composer-state.ts:129
@@ -235,7 +247,7 @@ msgid "Transcribing…"
 msgstr ""
 
 #: packages/core/src/dictation-view.ts:66
-#: packages/core/src/hands-free-view.ts:25 packages/core/src/mic-view.ts:65
+#: packages/core/src/hands-free-view.ts:25 packages/core/src/mic-view.ts:66
 msgid "Downloading the speech model…"
 msgstr ""
 
@@ -251,23 +263,29 @@ msgstr ""
 msgid "Needs {model}. Click to download."
 msgstr ""
 
-#: packages/core/src/empty-state.ts:38
+#: packages/core/src/empty-state.ts:40
 msgid "No agent found"
 msgstr ""
 
-#: packages/core/src/empty-state.ts:40
-msgid "lotsman starts a coding agent but found none on this machine. Install opencode with the command below, or install the Claude Code adapter with npm (claude-agent-acp), or install lotsman from Flatpak, which bundles one. Then start lotsman again."
+#: packages/core/src/empty-state.ts:42
+msgid ""
+"lotsman starts a coding agent but found none on this machine. Install "
+"opencode with the command below, or install the Claude Code adapter (claude-"
+"agent-acp) or Pi with its adapter (pi-acp) with npm, or install lotsman from "
+"Flatpak, which bundles one. Then start lotsman again."
 msgstr ""
 
-#: packages/core/src/empty-state.ts:46
+#: packages/core/src/empty-state.ts:48
 msgid "No agent found, so there is nothing to send to."
 msgstr ""
 
-#: packages/core/src/empty-state.ts:59
-msgid "Bundled OpenCode, free models: time-limited, and use without an account is undocumented. What you send goes to that provider."
+#: packages/core/src/empty-state.ts:61
+msgid ""
+"Bundled OpenCode, free models: time-limited, and use without an account is "
+"undocumented. What you send goes to that provider."
 msgstr ""
 
-#: packages/core/src/empty-state.ts:66
+#: packages/core/src/empty-state.ts:68
 msgid "Got it"
 msgstr ""
 
@@ -276,7 +294,9 @@ msgid "The agent wants you to log in first"
 msgstr ""
 
 #: packages/core/src/failure.ts:299
-msgid "It cannot answer a prompt until somebody has logged in. Everything else keeps working; the prompt on screen was not sent."
+msgid ""
+"It cannot answer a prompt until somebody has logged in. Everything else "
+"keeps working; the prompt on screen was not sent."
 msgstr ""
 
 #: packages/core/src/failure.ts:309
@@ -284,7 +304,10 @@ msgid "The model refused the request"
 msgstr ""
 
 #: packages/core/src/failure.ts:317
-msgid "The provider turned this request down. It may be limited by region or rate, or it may need a login. Choose another model, or run lotsman auth in a terminal."
+msgid ""
+"The provider turned this request down. It may be limited by region or rate, "
+"or it may need a login. Choose another model, or run lotsman auth in a "
+"terminal."
 msgstr ""
 
 #: packages/core/src/failure.ts:326
@@ -292,7 +315,10 @@ msgid "This model is not allowed here"
 msgstr ""
 
 #: packages/core/src/failure.ts:334
-msgid "The app this chat is part of does not allow its data to be sent to this model, so the prompt was not sent. Choose another model from the list and send it again."
+msgid ""
+"The app this chat is part of does not allow its data to be sent to this "
+"model, so the prompt was not sent. Choose another model from the list and "
+"send it again."
 msgstr ""
 
 #: packages/core/src/failure.ts:344
@@ -300,7 +326,9 @@ msgid "The provider account has no credit"
 msgstr ""
 
 #: packages/core/src/failure.ts:348
-msgid "You are logged in, but the provider refused this request because the account has no credit. Choose a model that is free, or add credit at the provider."
+msgid ""
+"You are logged in, but the provider refused this request because the account "
+"has no credit. Choose a model that is free, or add credit at the provider."
 msgstr ""
 
 #: packages/core/src/failure.ts:356
@@ -308,11 +336,17 @@ msgid "This agent cannot reopen this session"
 msgstr ""
 
 #: packages/core/src/failure.ts:358
-msgid "It advertises neither session/load nor session/resume, so there is no way for lotsman to attach it to a conversation that already exists. An agent lotsman cannot reattach to is refused, not shown as an empty transcript."
+msgid ""
+"It advertises neither session/load nor session/resume, so there is no way "
+"for lotsman to attach it to a conversation that already exists. An agent "
+"lotsman cannot reattach to is refused, not shown as an empty transcript."
 msgstr ""
 
 #: packages/core/src/free-models.ts:76
-msgid "Free model: providers of free models may store what you send and train on it. Not suitable for confidential data such as tax or client records — use it to try things out."
+msgid ""
+"Free model: providers of free models may store what you send and train on "
+"it. Not suitable for confidential data such as tax or client records — use "
+"it to try things out."
 msgstr ""
 
 #: packages/core/src/hands-free.ts:259
@@ -343,7 +377,7 @@ msgstr ""
 msgid "Speaking… talk to interrupt."
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:39 packages/core/src/mic-view.ts:67
+#: packages/core/src/hands-free-view.ts:39 packages/core/src/mic-view.ts:68
 msgid "Speaking…"
 msgstr ""
 
@@ -389,11 +423,15 @@ msgid "Speaking with the local voice: {reason}."
 msgstr ""
 
 #: packages/core/src/host-tools.ts:156
-msgid "Host-confirmed tool rule {index} names neither a tool nor a kind, so it matches nothing."
+msgid ""
+"Host-confirmed tool rule {index} names neither a tool nor a kind, so it "
+"matches nothing."
 msgstr ""
 
 #: packages/core/src/host-tools.ts:306
-msgid "The agent offered no one-time approval for a tool the host confirms, so nothing was approved."
+msgid ""
+"The agent offered no one-time approval for a tool the host confirms, so "
+"nothing was approved."
 msgstr ""
 
 #: packages/core/src/mcp-toggles.ts:83
@@ -409,7 +447,8 @@ msgid "MCP server {name}. A change applies from the next message."
 msgstr ""
 
 #: packages/core/src/messenger/strings.ts:16
-msgid "Reply \"yes\" to do this or \"no\" to cancel. Any other message cancels it."
+msgid ""
+"Reply \"yes\" to do this or \"no\" to cancel. Any other message cancels it."
 msgstr ""
 
 #: packages/core/src/messenger/strings.ts:17
@@ -429,7 +468,9 @@ msgid "No question is waiting for an answer."
 msgstr ""
 
 #: packages/core/src/messenger/strings.ts:22
-msgid "Several questions are open: {ids}. Start your reply with the id, for example \"{example}\"."
+msgid ""
+"Several questions are open: {ids}. Start your reply with the id, for example "
+"\"{example}\"."
 msgstr ""
 
 #: packages/core/src/messenger/strings.ts:24
@@ -465,7 +506,9 @@ msgid "Got it, {id}."
 msgstr ""
 
 #: packages/core/src/messenger/strings.ts:33
-msgid "Got it, {id}, but the run failed. `lotsman questions` and the listen log have the details."
+msgid ""
+"Got it, {id}, but the run failed. `lotsman questions` and the listen log "
+"have the details."
 msgstr ""
 
 #: packages/core/src/messenger/strings.ts:35
@@ -489,11 +532,14 @@ msgid "{id} still not delivered ({reason}); will try again."
 msgstr ""
 
 #: packages/core/src/messenger/strings.ts:40
-msgid "{id} not delivered ({reason}); giving up. `lotsman questions` still lists it."
+msgid ""
+"{id} not delivered ({reason}); giving up. `lotsman questions` still lists it."
 msgstr ""
 
 #: packages/core/src/messenger/strings.ts:42
-msgid "A question is waiting in {task}. Its text is not sent to this chat: read it with `lotsman questions` or on the desktop."
+msgid ""
+"A question is waiting in {task}. Its text is not sent to this chat: read it "
+"with `lotsman questions` or on the desktop."
 msgstr ""
 
 #: packages/core/src/messenger/strings.ts:44
@@ -509,7 +555,9 @@ msgid "The messenger connection is down; retrying in {seconds} s."
 msgstr ""
 
 #: packages/core/src/messenger/strings.ts:48
-msgid "What should I do? Write it after {prefix}, for example \"{prefix} what is on my calendar today\"."
+msgid ""
+"What should I do? Write it after {prefix}, for example \"{prefix} what is on "
+"my calendar today\"."
 msgstr ""
 
 #: packages/core/src/messenger/strings.ts:50
@@ -529,15 +577,19 @@ msgid "That conversation could not be continued; this is a new one."
 msgstr ""
 
 #: packages/core/src/messenger/strings.ts:54
-msgid "More than {minutes} min since the last answer, so this is a new conversation."
+msgid ""
+"More than {minutes} min since the last answer, so this is a new conversation."
 msgstr ""
 
 #: packages/core/src/messenger/strings.ts:55
-msgid "Your last request was not completed (listen restarted). Please send it again."
+msgid ""
+"Your last request was not completed (listen restarted). Please send it again."
 msgstr ""
 
 #: packages/core/src/messenger/strings.ts:56
-msgid "{count} requests were not completed (listen restarted). Please send them again."
+msgid ""
+"{count} requests were not completed (listen restarted). Please send them "
+"again."
 msgstr ""
 
 #: packages/core/src/messenger/strings.ts:57
@@ -557,7 +609,9 @@ msgid "Open or scan this: {link}"
 msgstr ""
 
 #: packages/core/src/messenger/strings.ts:62
-msgid "Reply \"done\" when you have done it yourself, or reply with the code and I will enter it."
+msgid ""
+"Reply \"done\" when you have done it yourself, or reply with the code and I "
+"will enter it."
 msgstr ""
 
 #: packages/core/src/messenger/strings.ts:64
@@ -565,7 +619,9 @@ msgid "Reply \"done\" when you are through."
 msgstr ""
 
 #: packages/core/src/messenger/strings.ts:65
-msgid "{id} is no longer waiting for a code; reply \"done\" once you have done it yourself."
+msgid ""
+"{id} is no longer waiting for a code; reply \"done\" once you have done it "
+"yourself."
 msgstr ""
 
 #: packages/core/src/messenger/strings.ts:66
@@ -576,43 +632,42 @@ msgstr ""
 msgid "Dictating. Release to transcribe."
 msgstr ""
 
-#: packages/core/src/mic-view.ts:43
-msgid "Speak"
-msgstr ""
-
-#: packages/core/src/mic-view.ts:73
+#: packages/core/src/mic-view.ts:74
 msgid "About to stop listening"
 msgstr ""
 
-#: packages/core/src/mic-view.ts:78
+#: packages/core/src/mic-view.ts:79
 msgid "Thinking… you can keep talking."
 msgstr ""
 
-#: packages/core/src/mic-view.ts:79
+#: packages/core/src/mic-view.ts:80
 msgid "Listening…"
 msgstr ""
 
 #: packages/core/src/model-policy.ts:211
-msgid "This model is not allowed here. Pick another one from the model list, then send."
+msgid ""
+"This model is not allowed here. Pick another one from the model list, then "
+"send."
 msgstr ""
 
 #: packages/core/src/model-policy.ts:216
-msgid "lotsman cannot tell which model this agent would use, so nothing was sent."
+msgid ""
+"lotsman cannot tell which model this agent would use, so nothing was sent."
 msgstr ""
 
-#: packages/core/src/new-session.ts:439
+#: packages/core/src/new-session.ts:468
 msgid "Model and effort"
 msgstr ""
 
-#: packages/core/src/new-session.ts:440
+#: packages/core/src/new-session.ts:469
 msgid "Offered once this agent has answered for the first time"
 msgstr ""
 
-#: packages/core/src/new-session.ts:444
+#: packages/core/src/new-session.ts:473
 msgid "Folder"
 msgstr ""
 
-#: packages/core/src/new-session.ts:450
+#: packages/core/src/new-session.ts:479
 msgid "in {folder}"
 msgstr ""
 
@@ -635,7 +690,9 @@ msgid "Connect a provider"
 msgstr ""
 
 #: packages/core/src/onboarding.ts:92
-msgid "No provider is connected to this agent yet. Connect one to use your own models."
+msgid ""
+"No provider is connected to this agent yet. Connect one to use your own "
+"models."
 msgstr ""
 
 #: packages/core/src/onboarding.ts:94
@@ -647,7 +704,9 @@ msgid "Use free hosted models"
 msgstr ""
 
 #: packages/core/src/onboarding.ts:97
-msgid "Free hosted models need no account. They are time-limited, and what you send goes to the provider that hosts them."
+msgid ""
+"Free hosted models need no account. They are time-limited, and what you send "
+"goes to the provider that hosts them."
 msgstr ""
 
 #: packages/core/src/outside-read.ts:69
@@ -679,7 +738,7 @@ msgid "Always allow"
 msgstr ""
 
 #: packages/core/src/permission.ts:110 packages/core/src/permission.ts:384
-#: packages/widget/src/permission-card.ts:121
+#: packages/widget/src/permission-card.ts:124
 msgid "Decline"
 msgstr ""
 
@@ -688,7 +747,7 @@ msgid "Always decline"
 msgstr ""
 
 #: packages/core/src/permission.ts:384
-#: packages/widget/src/permission-card.ts:122
+#: packages/widget/src/permission-card.ts:125
 msgid "Allow"
 msgstr ""
 
@@ -892,11 +951,15 @@ msgid "Download the voice?"
 msgstr ""
 
 #: packages/core/src/voice-setup.ts:50
-msgid "Reading aloud needs a voice that runs on this computer. It is downloaded once ({size}) and nothing you read leaves the machine."
+msgid ""
+"Reading aloud needs a voice that runs on this computer. It is downloaded "
+"once ({size}) and nothing you read leaves the machine."
 msgstr ""
 
 #: packages/core/src/voice-setup.ts:55
-msgid "Reading aloud needs a voice that runs on this computer. It is downloaded once and nothing you read leaves the machine."
+msgid ""
+"Reading aloud needs a voice that runs on this computer. It is downloaded "
+"once and nothing you read leaves the machine."
 msgstr ""
 
 #: packages/core/src/voice-setup.ts:57
@@ -947,25 +1010,26 @@ msgstr ""
 msgid "Dismiss warning"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1052
-msgid "Proposed by the main session. Nothing runs until you send it."
+#: packages/widget/src/chat.ts:1050
+msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1086
+#: packages/widget/src/chat.ts:1084
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1495
+#: packages/widget/src/chat.ts:1493
+#: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1722
+#: packages/widget/src/chat.ts:1700
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1813
+#: packages/widget/src/chat.ts:1791
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -1019,7 +1083,8 @@ msgid "Hands-free conversation"
 msgstr ""
 
 #: packages/widget/src/composer.ts:104
-msgid "Hands-free: hold to start a conversation. Tap to switch to push to talk."
+msgid ""
+"Hands-free: hold to start a conversation. Tap to switch to push to talk."
 msgstr ""
 
 #: packages/widget/src/composer.ts:105
@@ -1030,15 +1095,15 @@ msgstr ""
 msgid "Hold the button for a conversation"
 msgstr ""
 
-#: packages/widget/src/composer.ts:425 packages/widget/src/composer.ts:428
+#: packages/widget/src/composer.ts:434 packages/widget/src/composer.ts:437
 msgid "Remove this message from the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:437
+#: packages/widget/src/composer.ts:446
 msgid "Clear the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:583 packages/widget/src/composer.ts:586
+#: packages/widget/src/composer.ts:592 packages/widget/src/composer.ts:595
 msgid "End the conversation"
 msgstr ""
 
@@ -1054,11 +1119,11 @@ msgstr ""
 msgid "Search"
 msgstr ""
 
-#: packages/widget/src/confirmation-card.ts:62
+#: packages/widget/src/confirmation-card.ts:64
 msgid "No"
 msgstr ""
 
-#: packages/widget/src/confirmation-card.ts:63
+#: packages/widget/src/confirmation-card.ts:65
 msgid "Yes"
 msgstr ""
 
@@ -1160,7 +1225,8 @@ msgid "Logged in to {provider}."
 msgstr ""
 
 #: packages/widget/src/login-dialog.ts:221
-msgid "Send your prompt again; the agent has been restarted with the new login."
+msgid ""
+"Send your prompt again; the agent has been restarted with the new login."
 msgstr ""
 
 #: packages/widget/src/login-dialog.ts:226
@@ -1172,7 +1238,9 @@ msgid "The login server refused the request"
 msgstr ""
 
 #: packages/widget/src/login-dialog.ts:236
-msgid "opencode answered {status}: it wants a password lotsman does not have. Close this and try again; if it stays, update lotsman and opencode."
+msgid ""
+"opencode answered {status}: it wants a password lotsman does not have. Close "
+"this and try again; if it stays, update lotsman and opencode."
 msgstr ""
 
 #: packages/widget/src/login-dialog.ts:247
@@ -1194,7 +1262,9 @@ msgid "Europe"
 msgstr ""
 
 #: packages/widget/src/login-dialog.ts:284
-msgid "Use your own subscription, account or API key. lotsman stores nothing: the agent keeps it."
+msgid ""
+"Use your own subscription, account or API key. lotsman stores nothing: the "
+"agent keeps it."
 msgstr ""
 
 #: packages/widget/src/login-dialog.ts:289
@@ -1202,7 +1272,9 @@ msgid "No providers available"
 msgstr ""
 
 #: packages/widget/src/login-dialog.ts:293
-msgid "opencode returned an empty provider list. It may still be starting or has no internet; try again in a moment."
+msgid ""
+"opencode returned an empty provider list. It may still be starting or has no "
+"internet; try again in a moment."
 msgstr ""
 
 #: packages/widget/src/login-dialog.ts:301
@@ -1251,7 +1323,8 @@ msgid "Settings for this chat"
 msgstr ""
 
 #: packages/widget/src/new-chat-card.ts:84
-msgid "Set them before the first message. Model and effort can still change later."
+msgid ""
+"Set them before the first message. Model and effort can still change later."
 msgstr ""
 
 #: packages/widget/src/new-chat-card.ts:116
@@ -1279,7 +1352,7 @@ msgstr ""
 msgid "The change is not shown: the agent did not send it."
 msgstr ""
 
-#: packages/widget/src/permission-card.ts:126
+#: packages/widget/src/permission-card.ts:129
 msgid "Always in this chat"
 msgstr ""
 
@@ -1356,7 +1429,9 @@ msgid "Custom providers"
 msgstr ""
 
 #: packages/widget/src/provider-settings.ts:254
-msgid "An OpenAI-compatible server of your own — Ollama, LM Studio, llama.cpp, vLLM or a gateway."
+msgid ""
+"An OpenAI-compatible server of your own — Ollama, LM Studio, llama.cpp, vLLM "
+"or a gateway."
 msgstr ""
 
 #: packages/widget/src/provider-settings.ts:257
@@ -1444,36 +1519,6 @@ msgstr ""
 msgid "Saved."
 msgstr ""
 
-#: packages/widget/src/session-info-line.ts:21
-msgid "Connecting…"
-msgstr ""
-
-#: packages/widget/src/session-info-line.ts:26
-msgid "No tools"
-msgstr ""
-
-#: packages/widget/src/session-info-line.ts:30
-msgid "{n} tool"
-msgid_plural "{n} tools"
-msgstr[0] ""
-msgstr[1] ""
-
-#: packages/widget/src/session-info-view.ts:39
-msgid "Session info"
-msgstr ""
-
-#: packages/widget/src/session-info-view.ts:43
-msgid "MCP servers"
-msgstr ""
-
-#: packages/widget/src/session-info-view.ts:46
-msgid "This conversation has no MCP servers."
-msgstr ""
-
-#: packages/widget/src/session-info-view.ts:47
-msgid "The tools each server offers, read from the server itself."
-msgstr ""
-
 #: packages/widget/src/task-strip.ts:67
 msgid "{title}: {state}"
 msgstr ""
@@ -1509,44 +1554,4 @@ msgstr ""
 #: packages/widget/src/usage-indicator.ts:200
 #: packages/widget/src/usage-indicator.ts:202
 msgid "Usage"
-msgstr ""
-
-#: packages/core/src/agents/pi.ts:30
-msgid "Pi signs in through its own flow: run `pi` in a terminal and type `/login`, or set the API key of your provider in its environment. lotsman never handles a Pi login."
-msgstr ""
-
-#: packages/core/src/empty-state.ts:42
-msgid "lotsman starts a coding agent but found none on this machine. Install opencode with the command below, or install the Claude Code adapter (claude-agent-acp) or Pi with its adapter (pi-acp) with npm, or install lotsman from Flatpak, which bundles one. Then start lotsman again."
-msgstr ""
-
-#: packages/core/src/mic-view.ts:39
-msgid "Conversation: listening. Tap to stop."
-msgstr ""
-
-#: packages/core/src/mic-view.ts:44
-msgid "Conversation: speaking. Tap to interrupt."
-msgstr ""
-
-#: packages/core/src/mic-view.ts:47
-msgid "Conversation: preparing. Tap to stop."
-msgstr ""
-
-#: packages/core/src/mic-view.ts:65
-msgid "Keep holding to dictate, let go to start a conversation."
-msgstr ""
-
-#: packages/widget/src/chat.ts:1026
-msgid "Proposed by an agent session. Nothing runs until you send it."
-msgstr ""
-
-#: packages/widget/src/chat.ts:1822
-msgid "Tap to start a conversation."
-msgstr ""
-
-#: packages/widget/src/composer.ts:67
-msgid "Conversation"
-msgstr ""
-
-#: packages/widget/src/composer.ts:68
-msgid "Read the agent's answers aloud."
 msgstr ""
