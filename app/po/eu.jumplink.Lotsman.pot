@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-10 12:27+0100\n"
+"POT-Creation-Date: 2026-12-10 15:54+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1045,33 +1045,33 @@ msgstr ""
 msgid "Ctrl+Enter sends, Esc answers later."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:282
-#: app/src/frontends/gui/dictation-engine.ts:467
-#: app/src/frontends/gui/dictation-engine.ts:534
+#: app/src/frontends/gui/dictation-engine.ts:283
+#: app/src/frontends/gui/dictation-engine.ts:468
+#: app/src/frontends/gui/dictation-engine.ts:535
 msgid "Speech recognition is not available here: {detail}"
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:295
-#: app/src/frontends/gui/dictation-engine.ts:480
+#: app/src/frontends/gui/dictation-engine.ts:296
+#: app/src/frontends/gui/dictation-engine.ts:481
 msgid "The speech model is being downloaded. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:298
-#: app/src/frontends/gui/dictation-engine.ts:483
+#: app/src/frontends/gui/dictation-engine.ts:299
+#: app/src/frontends/gui/dictation-engine.ts:484
 msgid "No speech model fits this machine."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:303
-#: app/src/frontends/gui/dictation-engine.ts:487
+#: app/src/frontends/gui/dictation-engine.ts:304
+#: app/src/frontends/gui/dictation-engine.ts:488
 msgid "The speech model could not be installed."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:308
+#: app/src/frontends/gui/dictation-engine.ts:309
 msgid "Expected {rate} Hz audio."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:385
-#: app/src/frontends/gui/dictation-engine.ts:424
+#: app/src/frontends/gui/dictation-engine.ts:386
+#: app/src/frontends/gui/dictation-engine.ts:425
 msgid "No microphone could be opened."
 msgstr ""
 
@@ -1079,7 +1079,7 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:309
+#: app/src/frontends/gui/main.ts:308
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1325,7 +1325,7 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:638
 #: app/src/frontends/gui/session-list.ts:100
-#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1130
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1124
 msgid "Main session"
 msgstr ""
 
@@ -1491,10 +1491,10 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:461
+#: app/src/frontends/gui/window.ts:459
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:462
+#: app/src/frontends/gui/window.ts:460
 msgid "Open"
 msgstr ""

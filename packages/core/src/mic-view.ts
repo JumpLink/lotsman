@@ -35,6 +35,8 @@ const MIC = 'audio-input-microphone-symbolic';
 export function micView(input: MicInput): MicView {
   switch (input.dictation.kind) {
     case 'recording':
+      // A press that may still be a tap looks like nothing yet (`PushToTalkState`, `held`).
+      if (!input.dictation.held) return { mode: 'idle', icon: MIC, label: '' };
       return { mode: 'hold', icon: 'media-record-symbolic', label: _('Dictating. Release to transcribe.') };
     case 'transcribing':
     case 'installing':
@@ -62,6 +64,9 @@ export interface ConversationView {
  */
 export function conversationView(state: HandsFreeState, busy: boolean): ConversationView | null {
   switch (state.kind) {
+    case 'starting':
+      // What is said meanwhile is kept and heard first (`EARLY_AUDIO_SECONDS`), so it may say so.
+      return { phase: 'preparing', showLevel: false, status: _('Starting… you can already speak.') };
     case 'installing':
       return { phase: 'preparing', showLevel: false, status: _('Downloading the speech model…') };
     case 'speaking':

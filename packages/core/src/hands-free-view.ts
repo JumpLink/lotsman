@@ -21,6 +21,13 @@ export interface HandsFreeView {
 export function handsFreeView(state: HandsFreeState): HandsFreeView | null {
   const leave = _('Tap to stop the conversation.');
   switch (state.kind) {
+    case 'starting':
+      return {
+        listening: false,
+        active: true,
+        tooltip: leave,
+        status: _('Starting… you can already speak.'),
+      };
     case 'installing':
       return { listening: false, active: true, tooltip: leave, status: _('Downloading the speech model…') };
     case 'listening':

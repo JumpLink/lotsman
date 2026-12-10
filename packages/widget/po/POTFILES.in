@@ -124,6 +124,7 @@ packages/core/src/usage-state.ts
 packages/core/src/usage.ts
 packages/core/src/users/schema.ts
 packages/core/src/users/users.ts
+packages/core/src/voice-button.ts
 packages/core/src/voice-context.ts
 packages/core/src/voice-policy.ts
 packages/core/src/voice-setup.ts

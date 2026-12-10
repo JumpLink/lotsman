@@ -121,7 +121,7 @@ import {
   type VoiceSetup,
 } from '@lotsman/core';
 
-import { Composer, type VoiceMode } from './composer.ts';
+import { Composer } from './composer.ts';
 import { installWidgetCss } from './css.ts';
 import { ConfigRow } from './config-row.ts';
 import { NewChatCardView } from './new-chat-card.ts';
@@ -382,9 +382,6 @@ export interface LotsmanChatOptions {
   readonly readAloud?: boolean;
   /** The person flipped the toggle (or it was switched off by a failure): the host remembers it. */
   readonly onReadAloud?: (on: boolean) => void;
-  /** The remembered mode of the composer's voice button, and where a change is remembered. */
-  readonly voiceMode?: VoiceMode;
-  readonly onVoiceMode?: (mode: VoiceMode) => void;
   /**
    * Push to talk (ADR 0010 stage 2): a recogniser and a microphone from the host, both ports from core.
    * Absent, or a `voice` policy of `off`: no microphone button. The transcript is inserted into the entry
@@ -402,9 +399,8 @@ export interface LotsmanChatOptions {
   /**
    * Hands-free conversation (ADR 0010 stage 3): a streaming recogniser and a microphone from the host.
    * Absent, or a `voice` policy of `off`: the action button only ever dictates. With it, the one
-   * action button carries both modes (ADR 0010, the microphone button, point 5): a tap switches
-   * between push to talk and hands-free, a hold acts — it dictates in the one and starts the
-   * conversation (`toggleListening()`) in the other. The text of a finished
+   * action button carries both (ADR 0010, the microphone button, point 7): a hold dictates, a tap
+   * starts the conversation (`toggleListening()`) and a tap on its headset button ends it. The text of a finished
    * turn is sent; the answer's end opens the microphone again; silence or a second tap closes it.
    * `whenQuiet` is the read-aloud seam: it resolves when nothing is being spoken.
    */
@@ -779,7 +775,8 @@ export class LotsmanChat extends Adw.Bin {
           ...(options.dictation!.lang ? { lang: options.dictation!.lang } : {}),
           ...(options.dictation!.onCapturing ? { onCapturing: options.dictation!.onCapturing } : {}),
           onState: (state) => {
-            this.#clockRecording(state.kind === 'recording');
+            // The clock belongs to a recording the person sees: a press that may be a tap has none.
+            this.#clockRecording(state.kind === 'recording' && state.held);
             this.#renderDictation();
           },
           onAvailability: () => this.#renderDictation(),
@@ -826,7 +823,10 @@ export class LotsmanChat extends Adw.Bin {
             // Answers are spoken for exactly as long as the conversation is on; leaving it (tap, Esc,
             // silence) silences what is still being spoken. The toggle is not involved.
             this.#readAloud?.setConversation(
-              state.kind === 'installing' || state.kind === 'listening' || state.kind === 'speaking',
+              state.kind === 'starting' ||
+                state.kind === 'installing' ||
+                state.kind === 'listening' ||
+                state.kind === 'speaking',
             );
             this.#renderDictation();
           },
@@ -861,8 +861,6 @@ export class LotsmanChat extends Adw.Bin {
       // build the control", which is why the gate is checked once, above, rather than in two files.
       ...(this.#readAloud ? { onReadAloud: (on: boolean) => void this.#voice?.request(on) } : {}),
       ...(speechUnavailable ? { readAloudUnavailable: speechUnavailable } : {}),
-      ...(options.voiceMode ? { voiceMode: options.voiceMode } : {}),
-      ...(options.onVoiceMode ? { onVoiceMode: options.onVoiceMode } : {}),
       // Two independent gates, not one: a host can offer push to talk without hands-free, or
       // hands-free without push to talk, and the voice button offers only what has a callback.
       ...(this.#dictation

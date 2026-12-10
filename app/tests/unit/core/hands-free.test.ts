@@ -965,6 +965,46 @@ export default async function run(): Promise<void> {
       expect(tuned.hear(chunk(0.6))).toBe(true);
     });
 
+    await it('is starting in the tap itself, and a second tap during the load cancels it', async () => {
+      const { engine, log } = fakeEngine([[{ text: 'x' }]]);
+      let load: () => void = () => {};
+      const loading = new Promise<void>((resolve) => (load = resolve));
+      const open = engine.openRecognizer.bind(engine);
+      let loads = 0;
+      engine.openRecognizer = async (options) => {
+        loads++;
+        await loading;
+        return open(options);
+      };
+      const seen: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: () => {},
+        silenceSeconds: 600,
+        onState: (state) => seen.push(state.kind),
+      });
+      hf.toggle();
+      // Synchronously: the tap has its answer before anything loaded.
+      expect(hf.state.kind).toBe('starting');
+      expect(hf.active).toBe(true);
+      expect(handsFreeView(hf.state)?.active).toBe(true);
+      expect(handsFreeView(hf.state)?.listening).toBe(false);
+      await tick(20);
+      expect(hf.state.kind).toBe('starting');
+      const loadsBefore = loads;
+      hf.toggle();
+      expect(hf.state.kind).toBe('ended');
+      expect(hf.microphoneOpen).toBe(false);
+      load();
+      await tick(40);
+      // The second tap ended this start; it did not begin another load beside it.
+      expect(loads).toBe(loadsBefore);
+      expect(log.openNow).toBe(0);
+      expect(log.recognizerClosed).toBe(loadsBefore);
+      expect(seen.join(' ')).toBe('starting ended');
+    });
+
     await it('tells a tap from a hold', async () => {
       expect(isTap(TAP_MAX_MS - 1)).toBe(true);
       expect(isTap(TAP_MAX_MS)).toBe(false);

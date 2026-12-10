@@ -13,17 +13,19 @@
  * Telegram's as the model). Text in the entry: Send, and nothing else. No text: the voice button,
  * in the same place, same widget, its icon crossfading. While a turn runs it is Stop, as before.
  *
- * **The voice button: a tap chooses, a hold does.** A short tap switches between the two voice modes
- * — push to talk and the hands-free conversation — and starts nothing; the icon and, for a moment,
- * the entry's hint say which one is selected. Holding does what the selected mode does: push to talk
- * records while held and transcribes on release, hands-free starts the conversation once the hold is
- * past a tap's length. The chosen mode is the host's to remember (`voiceMode`/`onVoiceMode`).
+ * **The voice button: a tap switches, and only push to talk is held** (owner report 2026-12-10).
+ * Microphone: a hold records and transcribes on release. A tap switches to the hands-free
+ * conversation and that starts it; the conversation view then takes the entry's place, with the
+ * headset button where the microphone was, and a tap on it ends the conversation. What each press
+ * means is core's `VoiceButton`; this file reports the pointer to it and draws its face. Nothing
+ * is remembered across runs: the button always comes up as the microphone, and the app never
+ * listens because it did yesterday.
  *
  * **Nothing waits before recording starts.** The bar reports the press the moment it happens and
  * `onDictationPress` runs in that same call; whether it was a tap is read off the measured time at
- * release (`isTap`), and a tap throws the short recording away (`onDictationCancel`). The one timer
- * here belongs to hands-free, which has nothing to start early; its recogniser pre-warm is core's
- * and is not touched (ADR 0010).
+ * release, and a tap throws the short recording away (`onDictationCancel`). **But a press looks
+ * like a recording only once it is a hold**: the host's views stay at rest until the press has
+ * outlasted a tap (`PushToTalkState.held`), so a tap shows the switch and nothing in between.
  *
  * **Everything rarely used is behind one quiet button before the entry** (`ConfigRow.options`): read
  * aloud and the agent's commands are rows of its sheet, above the model and the permissions. No
@@ -60,9 +62,8 @@ import {
   completionFor,
   composerView,
   dictationInsertion,
-  isTap,
-  TAP_MAX_MS,
   placeCommand,
+  VoiceButton,
   voiceUnavailableTooltip,
   workingElapsed,
   type ComposerInput,
@@ -70,8 +71,6 @@ import {
 } from '@lotsman/core';
 import { CommandStrip, openCommandMenu } from './command-menu.ts';
 
-/** The two things the voice button can mean. */
-export type VoiceMode = 'push-to-talk' | 'hands-free';
 import { CSS } from './css.ts';
 import { navRow, switchRow, type ConfigRow } from './config-row.ts';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
@@ -90,8 +89,6 @@ const STOP_ICON = 'process-stop-symbolic';
 const DICTATION_ICON = 'audio-input-microphone-symbolic';
 /** A headset: talking and listening, both ways. Verified with `Gtk.IconTheme.has_icon`. */
 const HANDS_FREE_ICON = 'audio-headset-symbolic';
-/** How long the entry's hint names the mode a tap just selected. */
-const MODE_HINT_MS = 2500;
 /** Labels are functions, not constants: a lookup at module load would run before a translator registers. */
 const sendLabel = () => _('Send');
 const stopLabel = () => _('Stop');
@@ -99,12 +96,10 @@ const readAloudLabel = () => _('Read answers aloud');
 const commandsLabel = () => _('Agent commands');
 const placeholder = () => _('Ask the agent…');
 const pushToTalkLabel = () => _('Push to talk: hold to speak.');
-const pushToTalkSwitchLabel = () => _('Push to talk: hold to speak. Tap to switch to hands-free.');
+const pushToTalkSwitchLabel = () => _('Hold to speak. Tap for a hands-free conversation.');
 const handsFreeLabel = () => _('Hands-free conversation');
-const handsFreeSwitchLabel = () =>
-  _('Hands-free: hold to start a conversation. Tap to switch to push to talk.');
-const pushToTalkHint = () => _('Hold the button to speak');
-const handsFreeHint = () => _('Hold the button for a conversation');
+const handsFreeStartLabel = () => _('Tap for a hands-free conversation.');
+const handsFreeEndLabel = () => _('Hands-free conversation is on. Tap to end it.');
 
 export interface ComposerOptions {
   /**
@@ -152,14 +147,11 @@ export interface ComposerOptions {
    */
   readonly onDictationCancel?: () => void;
   /**
-   * Hands-free: the voice button was held with hands-free selected (or tapped, when it is the only
-   * mode there is). **Absent means no hands-free.**
+   * Hands-free: start the conversation, or end the one that runs (a tap on the voice button, the
+   * switch in the options sheet). **Absent means no hands-free.** Whether one runs is read from
+   * `setHandsFree`, so the host's state is the only one there is.
    */
   readonly onHandsFreeToggle?: () => void;
-  /** Which mode the voice button starts in, when both are offered. Absent: push to talk. */
-  readonly voiceMode?: VoiceMode;
-  /** A tap selected the other mode. The host remembers it; the composer keeps nothing across runs. */
-  readonly onVoiceMode?: (mode: VoiceMode) => void;
   /**
    * The render inputs, read once. See `core/composer-state.ts`: every one of them is somebody else's
    * answer (the turn machine, the agent's life, which session is open), which is what makes the composer
@@ -183,25 +175,13 @@ export class Composer {
   readonly #bar: MessageBar;
   /** `options.config`, kept to tell it a sheet row's visibility changed (`setCommands`). */
   readonly #config: ConfigRow;
-  readonly #onDictationPress: (() => void) | undefined;
-  readonly #onDictationRelease: (() => void) | undefined;
-  readonly #onDictationCancel: (() => void) | undefined;
-  readonly #onHandsFreeToggle: (() => void) | undefined;
-  readonly #onVoiceMode: ((mode: VoiceMode) => void) | undefined;
+  /** What a press, a release and an activation of the voice button mean (core). */
+  readonly #voice: VoiceButton;
   #dictationView: DictationView | null = null;
   #mic: MicView | null = null;
   #handsFreeView: HandsFreeView | null = null;
-  /** Which mode the voice button means while both are offered. */
-  #voiceMode: VoiceMode;
-  /**
-   * The mode a press began in; `null` with no press under way. Read at release, so a mode switch or a
-   * render in between cannot change what the press meant.
-   */
-  #pressed: VoiceMode | null = null;
-  /** The hands-free hold timer; `0` when none runs. */
-  #engageTimer = 0;
-  /** The hold already started hands-free, so its release has nothing left to do. */
-  #engaged = false;
+  /** The sheet's "Hands-free conversation" row while the sheet has built one, to keep it in step. */
+  #handsFreeRow: Adw.SwitchRow | null = null;
   /**
    * Inside the bar's press/release/cancel dispatch. A render then is put off to the next idle: it
    * swaps the icon and the sensitivity of the very button whose gesture is dispatching, and GTK frees
@@ -211,7 +191,6 @@ export class Composer {
   #gestureIdle = 0;
   #renderSync = 0;
   #action: BarAction | null = null;
-  #modeHintTimer = 0;
   /** Read aloud as the sheet's row shows it. */
   readonly #readAloudOffered: boolean;
   #readAloudOn = false;
@@ -255,6 +234,8 @@ export class Composer {
   #countdownTick = 0;
   readonly #levelLabel = new Gtk.Label({ xalign: 0, hexpand: true, ellipsize: 3, singleLineMode: true });
   readonly #onConversationStop: (() => void) | undefined;
+  /** The headset button of the conversation view, for the headless probe. */
+  #conversationButton: Gtk.Button | null = null;
   #level = 0;
   #levelDirty = false;
   #tick = 0;
@@ -289,12 +270,26 @@ export class Composer {
     this.#tasks = new TaskStrip(options.scrollArea);
     this.#config = options.config;
 
-    this.#onDictationPress = options.onDictationRelease ? options.onDictationPress : undefined;
-    this.#onDictationRelease = options.onDictationPress ? options.onDictationRelease : undefined;
-    this.#onDictationCancel = options.onDictationCancel;
-    this.#onHandsFreeToggle = options.onHandsFreeToggle;
-    this.#onVoiceMode = options.onVoiceMode;
-    this.#voiceMode = options.voiceMode ?? 'push-to-talk';
+    const { onDictationPress, onDictationRelease, onDictationCancel, onHandsFreeToggle } = options;
+    this.#voice = new VoiceButton({
+      ...(onDictationPress && onDictationRelease
+        ? {
+            talk: {
+              press: onDictationPress,
+              release: onDictationRelease,
+              ...(onDictationCancel ? { cancel: onDictationCancel } : {}),
+            },
+          }
+        : {}),
+      ...(onHandsFreeToggle
+        ? {
+            conversation: {
+              active: () => this.#handsFreeView?.active === true,
+              toggle: onHandsFreeToggle,
+            },
+          }
+        : {}),
+    });
     this.#readAloudOffered = this.#onReadAloud !== undefined || options.readAloudUnavailable !== undefined;
     this.#readAloudReason = options.readAloudUnavailable ?? null;
 
@@ -304,9 +299,19 @@ export class Composer {
     // `#activate()` as the button, so there is one send path rather than two that can disagree.
     this.#bar.onSubmit(() => this.#submit());
     this.#bar.onAction(() => this.#actionActivated());
-    this.#bar.onActionPress(() => this.#gesture(() => this.#voicePressed()));
-    this.#bar.onActionRelease((heldMs) => this.#gesture(() => this.#voiceReleased(heldMs)));
-    this.#bar.onActionCancel(() => this.#gesture(() => this.#voiceCancelled()));
+    this.#bar.onActionPress(() => this.#gesture(() => this.#voice.pressed()));
+    this.#bar.onActionRelease((heldMs) =>
+      this.#gesture(() => {
+        this.#voice.released(heldMs);
+        this.#render();
+      }),
+    );
+    this.#bar.onActionCancel(() =>
+      this.#gesture(() => {
+        this.#voice.cancelled();
+        this.#render();
+      }),
+    );
 
     // The one button before the entry, and what the composer adds to its sheet.
     this.#bar.addStart(this.#config.options);
@@ -326,14 +331,21 @@ export class Composer {
         );
       },
     });
-    // The mode a tap on the voice button selects, as a switch: the keyboard cannot tap-versus-hold,
-    // and without this row it could step to hands-free but never back to push to talk.
+    // What a tap on the voice button does, as a switch: the same conversation, found by reading
+    // the sheet instead of by trying the button. On is "a conversation runs", never a stored choice.
     this.#config.addSheetRow({
-      visible: () => this.#switches(),
-      build: () =>
-        switchRow(handsFreeLabel(), null, this.#voiceMode === 'hands-free', true, (on) =>
-          this.#selectMode(on ? 'hands-free' : 'push-to-talk'),
-        ),
+      visible: () => onHandsFreeToggle !== undefined,
+      build: () => {
+        const row = switchRow(handsFreeLabel(), null, this.#handsFreeView?.active === true, true, (on) =>
+          this.#voice.setConversation(on),
+        );
+        this.#handsFreeRow = row;
+        // The sheet builds a new row each time it opens; a closed one is not kept in step.
+        row.connect('unrealize', () => {
+          if (this.#handsFreeRow === row) this.#handsFreeRow = null;
+        });
+        return row;
+      },
     });
     // Typing `/` does the same; the row is for whoever does not know to. Hidden until the agent has
     // announced any command.
@@ -583,18 +595,30 @@ export class Composer {
    */
   setHandsFree(view: HandsFreeView | null): void {
     this.#handsFreeView = view;
+    // The sheet's row follows a conversation that ended by itself (silence, Esc, the button). Its
+    // own handler asks `VoiceButton.setConversation`, which does nothing when the state is this one.
+    const active = view?.active === true;
+    if (this.#handsFreeRow && this.#handsFreeRow.active !== active) this.#handsFreeRow.active = active;
     this.#render();
   }
 
+  /** The sheet's hands-free row as built last, for the headless probe; `null` before the sheet opened. */
+  get handsFreeRow(): Adw.SwitchRow | null {
+    return this.#handsFreeRow;
+  }
+
   #buildConversationPage(): Gtk.Widget {
+    // The voice button in its other state, where the microphone was: the headset in the accent
+    // colour says a conversation is on, and a tap (of any length, it is a plain button) ends it.
     const stop = new Gtk.Button({
-      iconName: 'process-stop-symbolic',
+      iconName: HANDS_FREE_ICON,
       valign: Gtk.Align.CENTER,
-      tooltipText: _('End the conversation'),
-      cssClasses: ['circular', 'destructive-action'],
+      tooltipText: handsFreeEndLabel(),
+      cssClasses: ['circular', 'suggested-action'],
     });
-    stop.update_property([Gtk.AccessibleProperty.LABEL], [_('End the conversation')]);
+    stop.update_property([Gtk.AccessibleProperty.LABEL], [handsFreeEndLabel()]);
     stop.connect('clicked', () => this.#onConversationStop?.());
+    this.#conversationButton = stop;
     const text = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4, hexpand: true });
     text.append(this.#levelLabel);
     text.append(this.#levelBar);
@@ -715,44 +739,33 @@ export class Composer {
     this.#bar.grabFocus();
   }
 
-  /** The mode the voice button would act in right now; `null` when the host offered neither. */
-  #mode(): VoiceMode | null {
-    const talk = this.#onDictationPress !== undefined;
-    const handsFree = this.#onHandsFreeToggle !== undefined;
-    if (talk && handsFree) return this.#voiceMode;
-    if (talk) return 'push-to-talk';
-    return handsFree ? 'hands-free' : null;
-  }
-
-  /** Both modes are offered, so a tap has something to switch to. */
-  #switches(): boolean {
-    return this.#onDictationPress !== undefined && this.#onHandsFreeToggle !== undefined;
-  }
-
   /**
    * The voice button, or `null` when the button is Send or Stop: there is text, a turn runs, nothing
    * could be sent anyway, or the host offered no voice. A press under way keeps it whatever changes.
    */
   #voiceAction(view: ReturnType<typeof composerView>): BarAction | null {
-    const mode = this.#pressed ?? this.#mode();
-    if (mode === null) return null;
-    if (this.#pressed === null) {
+    const face = this.#voice.face;
+    if (face === null) return null;
+    const pressing = this.#voice.pressing;
+    if (!pressing) {
       if (view.action === 'stop' || !view.buttonEnabled || !view.entryEditable) return null;
       if (this.text() !== '') return null;
     }
-    if (mode === 'hands-free') {
-      const idle = this.#switches() ? handsFreeSwitchLabel() : handsFreeLabel();
+    if (face === 'conversation') {
+      // Seen only until the conversation view has taken the entry's place (the next idle), on a
+      // host without push to talk, and after a conversation that failed.
+      const active = this.#handsFreeView?.active === true;
       return {
         iconName: HANDS_FREE_ICON,
-        label: this.#handsFreeView?.tooltip || idle,
+        label: active ? handsFreeEndLabel() : handsFreeStartLabel(),
         sensitive: true,
         destructive: false,
-        hold: this.#switches(),
+        hold: this.#voice.holds,
       };
     }
     const mic = this.#mic;
     const dictation = this.#dictationView;
-    const idle = this.#switches() ? pushToTalkSwitchLabel() : pushToTalkLabel();
+    const idle = this.#voice.switches ? pushToTalkSwitchLabel() : pushToTalkLabel();
     // The reason it cannot record, or what a press would download, outranks the standing explanation.
     const special = dictation && (!dictation.buttonEnabled || dictation.installs) ? dictation.tooltip : '';
     return {
@@ -760,7 +773,7 @@ export class Composer {
       label: mic && mic.mode !== 'idle' ? mic.label : special || idle,
       // A press under way owns the button: greying it out takes the press away (GTK cancels it), and
       // the host does exactly that while a speech model loads, so a tap never switched the mode.
-      sensitive: this.#pressed !== null || (dictation?.buttonEnabled ?? true),
+      sensitive: pressing || (dictation?.buttonEnabled ?? true),
       destructive: mic?.mode === 'hold' || dictation?.recording === true,
       hold: true,
     };
@@ -787,64 +800,10 @@ export class Composer {
     }
   }
 
-  /** The button went down. **Recording starts here, in this call**, before anything is decided. */
-  #voicePressed(): void {
-    const mode = this.#mode();
-    if (mode === null) return;
-    this.#pressed = mode;
-    this.#engaged = false;
-    if (mode === 'push-to-talk') {
-      this.#onDictationPress?.();
-      return;
-    }
-    // Hands-free has nothing to start early, so its hold is a timer of a tap's length: the
-    // conversation begins while the finger is still down, which is the feedback that it was a hold.
-    this.#engageTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, TAP_MAX_MS, () => {
-      this.#engageTimer = 0;
-      this.#engaged = true;
-      this.#onHandsFreeToggle?.();
-      return GLib.SOURCE_REMOVE;
-    });
-  }
-
-  /** The button came up: a tap switches the mode, a hold finishes what the press began. */
-  #voiceReleased(heldMs: number): void {
-    const mode = this.#endPress();
-    if (mode === null) return;
-    const tap = isTap(heldMs);
-    if (mode === 'push-to-talk') {
-      if (!tap) this.#onDictationRelease?.();
-      else if (this.#onDictationCancel) this.#onDictationCancel();
-      else this.#onDictationRelease?.();
-      if (tap && this.#switches()) this.#selectMode('hands-free');
-    } else if (tap) {
-      this.#selectMode('push-to-talk');
-    } else if (!this.#engaged) {
-      this.#onHandsFreeToggle?.();
-    }
-    this.#render();
-  }
-
-  /** The press was taken away (the window lost it, the bar was unmapped): nothing is kept of it. */
-  #voiceCancelled(): void {
-    const mode = this.#endPress();
-    if (mode === 'push-to-talk') (this.#onDictationCancel ?? this.#onDictationRelease)?.();
-    if (mode !== null) this.#render();
-  }
-
-  #endPress(): VoiceMode | null {
-    const mode = this.#pressed;
-    this.#pressed = null;
-    if (this.#engageTimer) GLib.source_remove(this.#engageTimer);
-    this.#engageTimer = 0;
-    return mode;
-  }
-
   /**
    * The button was activated without a press: the keyboard on the voice button, or a tap on Send,
-   * Stop and the tap-only hands-free. The keyboard cannot hold, so it steps: push to talk → select
-   * hands-free → start it. Push to talk itself has the hold key (`chat.ts`), and the way back to it is
-   * the mode switch in the options sheet.
+   * Stop and the tap-only hands-free. The keyboard cannot hold, so it does what a tap does: it
+   * starts the conversation, or ends it. Push to talk itself has the hold key (`chat.ts`).
    */
   #actionActivated(): void {
     const view = composerView(this.#input);
@@ -852,23 +811,7 @@ export class Composer {
       this.#activate();
       return;
     }
-    if (this.#mode() === 'hands-free') this.#onHandsFreeToggle?.();
-    else if (this.#switches()) this.#selectMode('hands-free');
-  }
-
-  /** A tap chose `mode`: tell the host, and let the entry's hint say what holding does now. */
-  #selectMode(mode: VoiceMode): void {
-    if (this.#voiceMode === mode) return;
-    this.#voiceMode = mode;
-    this.#onVoiceMode?.(mode);
-    this.#bar.setHint(mode === 'hands-free' ? handsFreeHint() : pushToTalkHint());
-    if (this.#modeHintTimer) GLib.source_remove(this.#modeHintTimer);
-    this.#modeHintTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, MODE_HINT_MS, () => {
-      this.#modeHintTimer = 0;
-      this.#bar.setHint(placeholder());
-      return GLib.SOURCE_REMOVE;
-    });
-    this.#render();
+    this.#voice.activated();
   }
 
   /** What the action button shows right now, for the headless probe. */
@@ -876,9 +819,9 @@ export class Composer {
     return this.#action;
   }
 
-  /** The mode the voice button is in, for the host and the headless probe. */
-  get voiceMode(): VoiceMode {
-    return this.#voiceMode;
+  /** The conversation view's headset button, for the headless probe. */
+  get conversationButton(): Gtk.Button | null {
+    return this.#conversationButton;
   }
 
   /**

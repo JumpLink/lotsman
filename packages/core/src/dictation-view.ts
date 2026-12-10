@@ -39,6 +39,8 @@ export function dictationView(
   const hold = _('Hold to speak. The text is added to the message, not sent.');
   switch (state.kind) {
     case 'recording':
+      // Not yet a hold: the press may be a tap, and a tap shows nothing of a recording.
+      if (!state.held) break;
       return {
         buttonEnabled: true,
         recording: true,

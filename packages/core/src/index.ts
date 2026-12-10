@@ -985,6 +985,13 @@ export {
 } from './hands-free.ts';
 export { handsFreeView, type HandsFreeView } from './hands-free-view.ts';
 export {
+  VoiceButton,
+  type VoiceButtonConversation,
+  type VoiceButtonFace,
+  type VoiceButtonOptions,
+  type VoiceButtonTalk,
+} from './voice-button.ts';
+export {
   BARGE_IN_GAP_MS,
   BARGE_IN_LEVEL,
   BARGE_IN_SPEECH_MS,

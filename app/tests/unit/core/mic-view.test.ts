@@ -10,22 +10,26 @@ export default async function run(): Promise<void> {
   await describe('microphone button mode', async () => {
     await it('idle, hold and busy are the only modes: no undecided gesture to guess', async () => {
       expect(view(idle).mode).toBe('idle');
-      expect(view({ kind: 'recording' }).mode).toBe('hold');
+      expect(view({ kind: 'recording', held: true }).mode).toBe('hold');
+      // A press that may still be a tap looks like the button at rest.
+      expect(JSON.stringify(view({ kind: 'recording', held: false }))).toBe(JSON.stringify(view(idle)));
       expect(view({ kind: 'transcribing' }).mode).toBe('busy');
       expect(view({ kind: 'installing' }).mode).toBe('busy');
     });
 
     await it('a hold has its own icon and label, different from idle', async () => {
-      const hold = view({ kind: 'recording' });
+      const hold = view({ kind: 'recording', held: true });
       const atRest = view(idle);
       expect(hold.icon === atRest.icon).toBe(false);
       expect(hold.label === atRest.label).toBe(false);
     });
 
     await it('every mode has a different accessible label', async () => {
-      const labels = [view(idle), view({ kind: 'recording' }), view({ kind: 'transcribing' })].map(
-        (v) => v.label,
-      );
+      const labels = [
+        view(idle),
+        view({ kind: 'recording', held: true }),
+        view({ kind: 'transcribing' }),
+      ].map((v) => v.label);
       expect(new Set(labels).size).toBe(labels.length);
     });
   });
@@ -34,6 +38,13 @@ export default async function run(): Promise<void> {
     await it('has no view outside a conversation', async () => {
       expect(conversationView({ kind: 'idle' }, false)).toBe(null);
       expect(conversationView({ kind: 'ended', reason: 'tap' }, false)).toBe(null);
+    });
+
+    await it('is there at once while the conversation starts, calm and without a level', async () => {
+      const starting = conversationView({ kind: 'starting' }, false);
+      expect(starting?.phase).toBe('preparing');
+      expect(starting?.showLevel).toBe(false);
+      expect((starting?.status ?? '') !== '').toBe(true);
     });
 
     await it('listening, thinking while the agent works, speaking without a level', async () => {
