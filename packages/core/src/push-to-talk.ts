@@ -200,16 +200,15 @@ export class PushToTalk {
     if (this.#state.kind !== 'recording') return;
     const generation = this.#generation;
     this.#set({ kind: 'transcribing' });
-    // A release inside the tap window is still a recording to decode: load now rather than never.
-    if (this.#warmTimer !== null) {
-      this.#cancelWarm();
-      this.#warm();
-    }
+    // A release inside the tap window is still a recording to decode, so the load the timer would
+    // have started is started here — but only once the recording is known to be worth decoding: a
+    // slip of the finger must not load a 1.2 GB model and keep it for a minute.
+    const cold = this.#warmTimer !== null;
+    this.#cancelWarm();
     await this.#starting;
     if (generation !== this.#generation) return;
 
     const abort = (this.#abort = new AbortController());
-    this.#loaded = true;
     try {
       const audio = withoutEcho(
         await this.#opts.recorder.stop(),
@@ -221,6 +220,8 @@ export class PushToTalk {
         this.#set({ kind: 'idle' });
         return;
       }
+      if (cold) this.#warm();
+      this.#loaded = true;
       const phrases = termsToPhrases(this.#opts.terms?.() ?? []);
       const result = await this.#opts.transcriber.transcribe(audio, {
         ...(this.#opts.lang ? { lang: this.#opts.lang } : {}),

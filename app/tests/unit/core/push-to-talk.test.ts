@@ -168,10 +168,29 @@ export default async function run(): Promise<void> {
       await ptt.refresh();
       ptt.press();
       const released = ptt.release();
+      await new Promise((resolve) => setTimeout(resolve, 5));
       expect(log.prepares).toBe(1);
       loaded();
       await released;
       same(texts, ['hallo welt']);
+    });
+
+    await it('a recording too short to decode loads nothing', async () => {
+      const { log, recorder, transcriber } = slowEngine();
+      const timers = fakeTimers();
+      const ptt = pushToTalk({
+        recorder: { ...recorder, stop: async () => audio(0.05) },
+        transcriber,
+        voice: null,
+        timers,
+        onText: () => {},
+      });
+      await ptt.refresh();
+      ptt.press();
+      await ptt.release();
+      expect(ptt.state.kind).toBe('idle');
+      expect(log.prepares).toBe(0);
+      expect(log.unloads).toBe(0);
     });
 
     await it('a tap is not a recording: nothing loads, nothing ticks, nothing is transcribed', async () => {

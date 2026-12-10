@@ -345,17 +345,33 @@ export default async function run(): Promise<void> {
       expect(api.log.join(', ')).toBe('open 1, close 1');
     });
 
-    await it('a recording that waited on an unloaded model takes a fresh one', async () => {
+    await it('a recording that waited on a model unloaded and landed takes a fresh one', async () => {
       const api = warm();
       const t = gjsifyTranscriber(api, noFrame);
-      const heard = t.transcribe(pcm);
+      void t.prepare!();
       t.unload!();
       api.land();
+      await settle();
+      const heard = t.transcribe(pcm);
       await settle();
       api.land();
       const result = await heard;
       expect(result.engine).toBe('fake/session-2');
-      expect(api.log.filter((step) => step.startsWith('decode')).join()).toBe('decode 2:1600');
+      expect(api.log.join(', ')).toBe('open 1, close 1, open 2, decode 2:1600');
+    });
+
+    await it('a load wanted again before it landed is taken back: never two models at once', async () => {
+      const api = warm();
+      const t = gjsifyTranscriber(api, noFrame);
+      void t.prepare!();
+      t.unload!();
+      const heard = t.transcribe(pcm);
+      await settle();
+      expect(api.log.join(', ')).toBe('open 1');
+      api.land();
+      const result = await heard;
+      expect(result.engine).toBe('fake/session-1');
+      expect(api.log.join(', ')).toBe('open 1, decode 1:1600');
     });
 
     await it('a load that fails is reported by the recording and tried again by the next', async () => {

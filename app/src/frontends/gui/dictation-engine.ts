@@ -225,14 +225,21 @@ const paintFrame = (): Promise<void> => new Promise((resolve) => setTimeout(reso
  */
 export function gjsifyTranscriber(api: RecognitionApi, paint: () => Promise<void> = paintFrame): Transcriber {
   /** The session being loaded or loaded, and its load; `null` after `unload`. */
-  let current: {
+  interface Load {
     readonly session: RecognitionSession;
     readonly ready: Promise<void>;
     landed: boolean;
-  } | null = null;
+  }
+  let current: Load | null = null;
+  /** A load `unload` overtook that has not landed yet: the next load takes it back instead of starting a second. */
+  let overtaken: Load | null = null;
 
   const load = (): Promise<RecognitionSession> | null => {
     if (!api.session) return null;
+    if (!current && overtaken) {
+      current = overtaken;
+      overtaken = null;
+    }
     if (!current) {
       const session = api.session();
       const mine = { session, ready: session.open(), landed: false };
@@ -242,10 +249,12 @@ export function gjsifyTranscriber(api: RecognitionApi, paint: () => Promise<void
       mine.ready.then(
         () => {
           mine.landed = true;
+          if (overtaken === mine) overtaken = null;
           if (current !== mine) session.close();
         },
         () => {
           if (current === mine) current = null;
+          if (overtaken === mine) overtaken = null;
         },
       );
     }
@@ -261,8 +270,9 @@ export function gjsifyTranscriber(api: RecognitionApi, paint: () => Promise<void
     unload(): void {
       const loaded = current;
       current = null;
-      // Still loading: the load closes it when it lands.
+      // Still loading: the load closes it when it lands — unless it is wanted again before that.
       if (loaded?.landed) loaded.session.close();
+      else if (loaded) overtaken = loaded;
     },
 
     async availability(): Promise<RecognitionAvailability> {
