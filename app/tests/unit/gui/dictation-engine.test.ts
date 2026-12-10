@@ -3,21 +3,24 @@
  * recorder's buffering. No model, no microphone, no native typelib, no sound.
  */
 import { describe, expect, it } from '@gjsify/unit';
-import { pushToTalk } from '@lotsman/core';
+import { pushToTalk, type Transcriber } from '@lotsman/core';
 
 import {
+  captureCue,
+  DICTATION_SAMPLE_RATE,
   gjsifyConversation,
   gjsifyPcmSource,
   gjsifyRecorder,
-  type StreamingApi,
   gjsifyTranscriber,
   joinFloat32,
-  captureCue,
   realDictation,
+  shareTranscriber,
+  utteranceRefiner,
   type MicrophoneSession,
   type ModelState,
   type RecognitionApi,
   type RecognitionSession,
+  type StreamingApi,
 } from '../../../src/frontends/gui/dictation-engine.ts';
 
 function recognition(
@@ -432,6 +435,116 @@ export default async function run(): Promise<void> {
       broken();
       broken();
       expect(throws).toBe(1);
+    });
+  });
+
+  await describe('one offline model for push to talk and the conversation', async () => {
+    function fakeTranscriber() {
+      const log = { prepares: 0, unloads: 0, transcribes: 0 };
+      const transcriber: Transcriber = {
+        availability: async () => ({ kind: 'ready', local: true }),
+        prepare: async () => void log.prepares++,
+        unload: () => void log.unloads++,
+        transcribe: async () => {
+          log.transcribes++;
+          return { text: ' Hallo, die Welt. ', language: 'de', engine: 'fake' };
+        },
+      };
+      return { transcriber, log };
+    }
+
+    await it('gives the model back only when the last holder lets go', async () => {
+      const { transcriber, log } = fakeTranscriber();
+      const share = shareTranscriber(transcriber);
+      const dictation = share();
+      const conversation = share();
+      await dictation.prepare?.();
+      await conversation.prepare?.();
+      // The mode switch: push to talk lets go after the conversation took hold.
+      dictation.unload?.();
+      expect(log.unloads).toBe(0);
+      dictation.unload?.();
+      expect(log.unloads).toBe(0);
+      conversation.unload?.();
+      expect(log.unloads).toBe(1);
+      conversation.unload?.();
+      expect(log.unloads).toBe(1);
+    });
+
+    await it('counts a transcription as a hold, so a later unload frees the model', async () => {
+      const { transcriber, log } = fakeTranscriber();
+      const dictation = shareTranscriber(transcriber)();
+      dictation.unload?.();
+      expect(log.unloads).toBe(0);
+      await dictation.transcribe({ samples: new Float32Array(16), sampleRate: DICTATION_SAMPLE_RATE });
+      dictation.unload?.();
+      expect(log.unloads).toBe(1);
+    });
+
+    await it('the second hearing answers only once its model is loaded', async () => {
+      const { transcriber, log } = fakeTranscriber();
+      let loaded: () => void = () => {};
+      transcriber.prepare = () => new Promise<void>((resolve) => (loaded = resolve));
+      const refiner = utteranceRefiner(transcriber);
+      const samples = new Float32Array(1600);
+      refiner.prepare();
+      let refused = '';
+      await refiner.refine(samples).catch((error: Error) => (refused = error.message));
+      // Still loading: the conversation sends the streaming text at once instead of waiting.
+      expect(refused).toBe('the offline model is not loaded');
+      expect(log.transcribes).toBe(0);
+      loaded();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(await refiner.refine(samples)).toBe(' Hallo, die Welt. ');
+      refiner.release();
+      expect(log.unloads).toBe(1);
+      let after = '';
+      await refiner.refine(samples).catch((error: Error) => (after = error.message));
+      expect(after).toBe('the offline model is not loaded');
+    });
+
+    await it('a load that lands after the release does not arm the second hearing', async () => {
+      const { transcriber } = fakeTranscriber();
+      let loaded: () => void = () => {};
+      transcriber.prepare = () => new Promise<void>((resolve) => (loaded = resolve));
+      const refiner = utteranceRefiner(transcriber);
+      refiner.prepare();
+      refiner.release();
+      loaded();
+      await Promise.resolve();
+      await Promise.resolve();
+      let refused = false;
+      await refiner.refine(new Float32Array(16)).catch(() => (refused = true));
+      expect(refused).toBe(true);
+    });
+
+    await it('there is no second hearing over an engine that keeps nothing loaded', async () => {
+      const { transcriber, log } = fakeTranscriber();
+      delete (transcriber as { prepare?: unknown }).prepare;
+      const refiner = utteranceRefiner(transcriber);
+      refiner.prepare();
+      await Promise.resolve();
+      let refused = false;
+      await refiner.refine(new Float32Array(16)).catch(() => (refused = true));
+      expect(refused).toBe(true);
+      expect(log.transcribes).toBe(0);
+    });
+
+    await it('the conversation engine carries the second hearing only when given one', async () => {
+      const streaming = {
+        backend: () => ({ ok: true, detail: '' }),
+        model: () => ({ id: 'stream', bytes: 1 }),
+        state: async () => 'available' as const,
+        install: async () => true,
+        open: async () => {
+          throw new Error('not opened in this test');
+        },
+      };
+      const microphone = { open: () => session([]) };
+      const refiner = utteranceRefiner(fakeTranscriber().transcriber);
+      expect(gjsifyConversation(streaming, microphone, null, refiner).refiner).toBe(refiner);
+      expect('refiner' in gjsifyConversation(streaming, microphone, null)).toBe(false);
     });
   });
 }

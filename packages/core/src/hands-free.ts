@@ -44,6 +44,13 @@ import type { VoicePolicy } from './voice-policy.ts';
 export const ECHO_TAIL_MS = 300;
 /** Audio kept while the model still loads, in seconds; a load is about 6 s on the OnePlus 6T. */
 export const EARLY_AUDIO_SECONDS = 30;
+/**
+ * Audio kept from before the streaming model's first word, for the second hearing: the model's text
+ * trails the voice, so the utterance began before its first partial did.
+ */
+export const UTTERANCE_LEAD_SECONDS = 2;
+/** The longest utterance heard a second time; a longer one keeps the streaming text. */
+export const UTTERANCE_MAX_SECONDS = 120;
 /** A press shorter than this is a tap (conversation); a longer one is a hold (dictation). */
 export const TAP_MAX_MS = 350;
 /** Silence after which the mode is left and the microphone closed, unless the host says otherwise. */
@@ -115,6 +122,26 @@ export interface EchoCancel {
   close(): void;
 }
 
+/**
+ * A second hearing of each finished utterance by a better model than the streaming one. The streaming
+ * model decides when a turn ends and shows the words as they come; what is sent is this one's text.
+ *
+ * Why: the streaming German model is small (70 MB) and on people's speech it gets every fourth word
+ * wrong, where the offline model push to talk uses gets every tenth (ADR 0010, 2026-12-09). The same
+ * speaker got clearly better text from a held button than from a conversation.
+ */
+export interface UtteranceRefiner {
+  /** The conversation begins: start loading, in the background. Must not throw. */
+  prepare(): void;
+  /**
+   * The text of one whole utterance. Rejects, or resolves empty, when it has none to give (model
+   * still loading, no model, nothing heard): the streaming text is sent instead, never nothing.
+   */
+  refine(samples: Float32Array): Promise<string>;
+  /** The conversation ended: give the memory back. Idempotent. */
+  release(): void;
+}
+
 /** What a host gives for hands-free: ports only, nothing here opens a device by itself. */
 export interface ConversationEngine {
   availability(): Promise<RecognitionAvailability>;
@@ -130,6 +157,8 @@ export interface ConversationEngine {
   readonly engine: string;
   /** Absent: no echo cancellation here, the microphone closes while Lotsman speaks. */
   readonly echoCancel?: EchoCancel;
+  /** Absent: the streaming recogniser's own text is what is sent. */
+  readonly refiner?: UtteranceRefiner;
 }
 
 export type HandsFreeState =
@@ -200,6 +229,8 @@ export class HandsFree {
   #alive = false;
   /** The engine's echo cancellation is open for this conversation. */
   #echoCancelled = false;
+  /** The engine's refiner was asked to load for this conversation. */
+  #refining = false;
   /**
    * A recogniser begun loading the moment the mode armed, before the microphone opens — the model
    * load is seconds on a phone (measured ~6 s, OnePlus 6T) and must not run on the clock of the
@@ -273,6 +304,9 @@ export class HandsFree {
   async start(): Promise<void> {
     if (this.active) return;
     const generation = ++this.#generation;
+    // First of all: its load is the longest (about 7 s on a phone), and a text heard before it is
+    // there is sent as the streaming model heard it.
+    this.#prepareRefiner();
     if (this.#availability.kind !== 'ready') await this.refresh();
     if (generation !== this.#generation) return;
     if (this.#availability.kind === 'needs-model' && this.#opts.engine.install) {
@@ -294,6 +328,7 @@ export class HandsFree {
       if (!(await this.#openEchoCancel(generation))) return;
     }
     if (this.#availability.kind !== 'ready') {
+      this.#releaseRefiner();
       this.#set({
         kind: 'error',
         message:
@@ -312,6 +347,7 @@ export class HandsFree {
     this.#abort = null;
     this.#closeMicrophone();
     this.#closeEchoCancel();
+    this.#releaseRefiner();
     this.#discardPrewarm();
     if (wasActive) this.#set({ kind: 'ended', reason });
   }
@@ -461,6 +497,24 @@ export class HandsFree {
     // The person talked over the voice; until it is silent, what is heard is their turn.
     let bargedIn = false;
     const bargeIn = new BargeInDetector(this.#opts.bargeIn);
+    // The audio of the utterance under way, for the second hearing: everything since its first
+    // word, and before that only the last `UTTERANCE_LEAD_SECONDS`.
+    let utterance: Float32Array[] = [];
+    let utteranceSamples = 0;
+    const keep = (chunk: Float32Array): void => {
+      if (!engine.refiner) return;
+      utterance.push(chunk);
+      utteranceSamples += chunk.length;
+      if (partial !== '') return;
+      const lead = engine.sampleRate * UTTERANCE_LEAD_SECONDS;
+      while (utterance.length > 1 && utteranceSamples - (utterance[0]?.length ?? 0) >= lead) {
+        utteranceSamples -= utterance.shift()?.length ?? 0;
+      }
+    };
+    const forget = (): void => {
+      utterance = [];
+      utteranceSamples = 0;
+    };
     try {
       while (generation === this.#generation) {
         const chunk = await read();
@@ -468,7 +522,8 @@ export class HandsFree {
         if (chunk === null) {
           const tail = recognizer.finish().text.trim();
           this.#closeMicrophone();
-          if (tail !== '') this.#opts.onSend(tail);
+          if (tail !== '') this.#opts.onSend(await this.#finalText(tail, utterance, utteranceSamples));
+          if (generation !== this.#generation) return;
           this.stop('silence');
           return;
         }
@@ -489,6 +544,8 @@ export class HandsFree {
           }
           const level = rms(chunk);
           this.#opts.onLevel?.(level);
+          // Kept while the voice runs too: a barge-in's first words are in here.
+          keep(chunk);
           const heard = recognizer.accept(chunk).text.trim();
           if (bargeIn.hear({ level, ms: seconds * 1000, text: heard })) {
             // The person is talking: Lotsman stops, and what they said so far opens their turn.
@@ -510,6 +567,7 @@ export class HandsFree {
           partial = '';
           stableSeconds = 0;
           echoSamples = echoTail;
+          forget();
           recognizer = await this.#freshRecognizer(recognizer, endOfTurnMs, generation);
           if (generation !== this.#generation) return;
           this.#set({ kind: 'listening', partial: '' });
@@ -519,6 +577,7 @@ export class HandsFree {
           continue;
         }
         this.#opts.onLevel?.(rms(chunk));
+        keep(chunk);
         const frame = recognizer.accept(chunk);
         const current = frame.text.trim();
         if (current !== partial) stableSeconds = 0;
@@ -536,7 +595,11 @@ export class HandsFree {
           stableSeconds = 0;
           warned = false;
           this.#acknowledge();
-          this.#opts.onSend(current);
+          const heard = utterance;
+          const heardSamples = utteranceSamples;
+          forget();
+          // Sent even when a stop came in during the second hearing: the turn was finished before it.
+          this.#opts.onSend(await this.#finalText(current, heard, heardSamples));
           if (generation !== this.#generation) return;
           this.#set({ kind: 'listening', partial: '' });
           recognizer = await this.#freshRecognizer(recognizer, endOfTurnMs, generation);
@@ -569,6 +632,51 @@ export class HandsFree {
       }
     } catch (error) {
       if (generation === this.#generation) this.#fail(error);
+    }
+  }
+
+  /**
+   * What is sent for a finished utterance: the refiner's text of its audio, or `streamed` when there
+   * is no refiner, it has nothing, it fails or the utterance is too long to hear twice.
+   */
+  async #finalText(streamed: string, chunks: readonly Float32Array[], samples: number): Promise<string> {
+    const refiner = this.#opts.engine.refiner;
+    if (!refiner || !this.#refining || samples === 0) return streamed;
+    if (samples > this.#opts.engine.sampleRate * UTTERANCE_MAX_SECONDS) return streamed;
+    const audio = new Float32Array(samples);
+    let offset = 0;
+    for (const chunk of chunks) {
+      audio.set(chunk, offset);
+      offset += chunk.length;
+    }
+    try {
+      const refined = (await refiner.refine(audio)).trim();
+      return refined === '' ? streamed : refined;
+    } catch {
+      // A second hearing that fails must not cost the person their turn.
+      return streamed;
+    }
+  }
+
+  #prepareRefiner(): void {
+    const refiner = this.#opts.engine.refiner;
+    if (!refiner || this.#refining) return;
+    this.#refining = true;
+    try {
+      refiner.prepare();
+    } catch {
+      // No second hearing is the conversation this mode always had, not an error.
+    }
+  }
+
+  #releaseRefiner(): void {
+    if (!this.#refining) return;
+    this.#refining = false;
+    const refiner = this.#opts.engine.refiner;
+    try {
+      refiner?.release();
+    } catch {
+      // Closing must never throw into a key or gesture handler.
     }
   }
 
@@ -701,6 +809,7 @@ export class HandsFree {
     this.#generation++;
     this.#closeMicrophone();
     this.#closeEchoCancel();
+    this.#releaseRefiner();
     this.#discardPrewarm();
     this.#set({ kind: 'error', message: describe(error) });
   }

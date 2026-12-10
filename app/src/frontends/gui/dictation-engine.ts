@@ -20,6 +20,7 @@ import type {
   RecognitionAvailability,
   StreamingRecognizer,
   Transcriber,
+  UtteranceRefiner,
 } from '@lotsman/core';
 
 import { spawn } from 'node:child_process';
@@ -326,6 +327,80 @@ export function gjsifyTranscriber(api: RecognitionApi, paint: () => Promise<void
   };
 }
 
+/**
+ * One loaded model for several users: each handle holds it from its first `prepare` or `transcribe`
+ * until its `unload`, and the model is given back when the last holder lets go.
+ *
+ * Why: push to talk and the conversation both want the offline model (1.0 GB on the OnePlus 6T), a
+ * second copy does not fit beside the agents, and either one unloading it must not take it from the
+ * other in the middle of a turn.
+ */
+export function shareTranscriber(transcriber: Transcriber): () => Transcriber {
+  let holders = 0;
+  return () => {
+    let holding = false;
+    const hold = (): void => {
+      if (holding) return;
+      holding = true;
+      holders++;
+    };
+    return {
+      availability: () => transcriber.availability(),
+      ...(transcriber.install ? { install: (signal?: AbortSignal) => transcriber.install?.(signal) ?? Promise.resolve() } : {}),
+      transcribe(input, options) {
+        // A transcription loads the model as well, so it is held like a `prepare`.
+        hold();
+        return transcriber.transcribe(input, options);
+      },
+      async prepare(): Promise<void> {
+        hold();
+        await transcriber.prepare?.();
+      },
+      unload(): void {
+        if (!holding) return;
+        holding = false;
+        if (--holders === 0) transcriber.unload?.();
+      },
+    };
+  };
+}
+
+/**
+ * The conversation's second hearing over the offline model (`UtteranceRefiner`). It answers only once
+ * the model is loaded: an utterance that ends during the load is sent as the streaming model heard
+ * it, at once, instead of waiting seconds for a better text.
+ */
+export function utteranceRefiner(transcriber: Transcriber): UtteranceRefiner {
+  let ready = false;
+  let epoch = 0;
+  return {
+    prepare(): void {
+      const mine = ++epoch;
+      ready = false;
+      // A host whose engine keeps nothing loaded would load it per utterance: no second hearing there.
+      if (!transcriber.prepare) return;
+      transcriber.prepare().then(
+        () => {
+          if (mine === epoch) ready = true;
+        },
+        () => {
+          // No model: the streaming text stands.
+        },
+      );
+    },
+    async refine(samples: Float32Array): Promise<string> {
+      if (!ready) throw new Error('the offline model is not loaded');
+      const heard = await transcriber.transcribe({ samples, sampleRate: DICTATION_SAMPLE_RATE });
+      return heard.text;
+    },
+    release(): void {
+      epoch++;
+      ready = false;
+      transcriber.unload?.();
+    },
+  };
+}
+
 /** Whole little-endian F32 samples from byte chunks of any alignment; a trailing partial sample is dropped. */
 export function joinFloat32(chunks: readonly Uint8Array[]): Float32Array {
   let total = 0;
@@ -439,15 +514,18 @@ export function gjsifyPcmSource(api: MicrophoneApi, deviceId?: string): PcmSourc
 
 /**
  * `ConversationEngine` over the streaming model and the microphone. The source opens only per listening,
- * on the echo-cancelled node while `echoCancel` runs.
+ * on the echo-cancelled node while `echoCancel` runs. With a `refiner`, the streaming model only ends
+ * the turn and shows the words; the text sent is the refiner's.
  */
 export function gjsifyConversation(
   streaming: StreamingApi,
   microphone: MicrophoneApi,
   echoCancel?: EchoCancelSource | null,
+  refiner?: UtteranceRefiner | null,
 ): ConversationEngine {
   return {
     ...(echoCancel ? { echoCancel } : {}),
+    ...(refiner ? { refiner } : {}),
     sampleRate: DICTATION_SAMPLE_RATE,
     engine: streaming.model().id,
     async availability(): Promise<RecognitionAvailability> {
@@ -514,11 +592,15 @@ export async function realDictation(
 ): Promise<AppDictation> {
   try {
     const { recognition, microphone, streaming } = await load();
+    // One offline model, held by push to talk and by the conversation's second hearing in turn.
+    const share = shareTranscriber(gjsifyTranscriber(recognition));
     return {
-      transcriber: gjsifyTranscriber(recognition),
+      transcriber: share(),
       recorder: gjsifyRecorder(microphone),
       onCapturing: captureCue(),
-      ...(streaming ? { conversation: gjsifyConversation(streaming, microphone, echoCancel()) } : {}),
+      ...(streaming
+        ? { conversation: gjsifyConversation(streaming, microphone, echoCancel(), utteranceRefiner(share())) }
+        : {}),
     };
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
