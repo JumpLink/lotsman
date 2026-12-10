@@ -256,7 +256,7 @@ export class Composer {
   readonly #onQueueClear: (() => void) | undefined;
   readonly #onQueueEdit: ((id: number) => void) | undefined;
   #dictationAutoSend: boolean;
-  /** The countdown labels of held messages, by the monotonic time (µs) their grace ends. */
+  /** The countdown labels of held messages, by the monotonic time (ms) their grace ends. */
   #countdowns: { label: Gtk.Label; until: number }[] = [];
   #graceTick = 0;
   /** The queued messages, above the entry; hidden when empty. */
@@ -594,9 +594,9 @@ export class Composer {
 
   /** "Sends in 3 s" on every held message, kept current while there is one. */
   #tickCountdowns(): void {
-    const now = GLib.get_monotonic_time();
+    const now = GLib.get_monotonic_time() / 1000;
     for (const { label, until } of this.#countdowns) {
-      const seconds = Math.max(1, Math.ceil((until - now) / 1_000_000));
+      const seconds = Math.max(1, Math.ceil((until - now) / 1000));
       label.label = fmt(_('Sends in {seconds} s'), { seconds: String(seconds) });
     }
     if (this.#countdowns.length === 0) {

@@ -4,8 +4,8 @@
  * idle → recording → transcribing → done | error | cancelled, and back to idle on the next press.
  * Empty audio and empty text end in `idle` with nothing said: a tap is not an error.
  *
- * **It never sends.** The result goes to `onText`, which the widget puts into the entry; sending is
- * the person's Enter. The recorder and the transcriber are ports (`transcribe.ts`), so everything here
+ * **It never sends.** The result goes to `onText`; what becomes of it is the host's decision
+ * (`spoken-messages.ts`: queued behind a grace period, or into the entry for review). The recorder and the transcriber are ports (`transcribe.ts`), so everything here
  * runs against fakes and makes no sound.
  *
  * **The `voice` policy is checked before the microphone opens**, not after: with `local-only` a cloud
