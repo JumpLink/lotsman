@@ -25,6 +25,94 @@ export default async function run(): Promise<void> {
       expect(h.sent.join('|')).toBe('a');
     });
 
+    await it('a reserved dictation is in the line at once, and is sent only once filled and released', async () => {
+      const h = harness();
+      const id = h.queue.reserve();
+      expect(h.queue.items[0]?.pending).toBe(true);
+      expect(h.queue.items[0]?.text).toBe('');
+      expect(h.queue.fill(id, '  spoken words ', true, 'idle')).toBe(true);
+      expect(h.queue.items[0]?.held).toBe(true);
+      expect(h.queue.items[0]?.text).toBe('spoken words');
+      expect(h.sent.length).toBe(0);
+      h.queue.release(id, 'idle');
+      expect(h.sent.join('|')).toBe('spoken words');
+      expect(h.queue.size).toBe(0);
+    });
+
+    await it('without a hold the filled dictation goes out like a typed message', async () => {
+      const h = harness();
+      h.queue.fill(h.queue.reserve(), 'now', false, 'idle');
+      expect(h.sent.join('|')).toBe('now');
+      const waiting = h.queue.reserve();
+      h.queue.turnEnded('thinking');
+      h.queue.fill(waiting, 'later', false, 'thinking');
+      expect(h.sent.join('|')).toBe('now');
+      h.queue.turnEnded('idle');
+      expect(h.sent.join('|')).toBe('now|later');
+    });
+
+    await it('nothing overtakes a dictation that is not ready: typed text waits behind it', async () => {
+      const h = harness();
+      const id = h.queue.reserve();
+      expect(h.queue.submit('typed', 'idle')).toBe('queued');
+      expect(h.sent.length).toBe(0);
+      h.queue.fill(id, 'spoken', true, 'idle');
+      expect(h.sent.length).toBe(0);
+      h.queue.release(id, 'idle');
+      expect(h.sent.join('|')).toBe('spoken');
+      h.queue.turnEnded('thinking');
+      h.queue.turnEnded('idle');
+      expect(h.sent.join('|')).toBe('spoken|typed');
+    });
+
+    await it('a released dictation waits for the running turn, and a turn that ends does not send a held one', async () => {
+      const h = harness();
+      h.queue.turnEnded('thinking');
+      const id = h.queue.reserve();
+      h.queue.fill(id, 'spoken', true, 'thinking');
+      h.queue.turnEnded('idle');
+      expect(h.sent.length).toBe(0);
+      h.queue.turnEnded('thinking');
+      h.queue.release(id, 'thinking');
+      expect(h.sent.length).toBe(0);
+      h.queue.turnEnded('idle');
+      expect(h.sent.join('|')).toBe('spoken');
+    });
+
+    await it('an empty transcription gives its place up, and what waited behind it goes out', async () => {
+      const h = harness();
+      const id = h.queue.reserve();
+      h.queue.submit('typed', 'idle');
+      expect(h.queue.fill(id, '   ', true, 'idle')).toBe(false);
+      expect(h.queue.size).toBe(1);
+      h.queue.unblocked('idle');
+      expect(h.sent.join('|')).toBe('typed');
+    });
+
+    await it('a message is taken back for editing, a pending one is not, and a late fill is ignored', async () => {
+      const h = harness();
+      const id = h.queue.reserve();
+      expect(h.queue.take(id)).toBe(null);
+      h.queue.fill(id, 'spoken', true, 'idle');
+      expect(h.queue.take(id)).toBe('spoken');
+      expect(h.queue.size).toBe(0);
+      h.queue.release(id, 'idle');
+      expect(h.sent.length).toBe(0);
+      const gone = h.queue.reserve();
+      h.queue.remove(gone);
+      expect(h.queue.fill(gone, 'too late', true, 'idle')).toBe(false);
+      expect(h.sent.length).toBe(0);
+    });
+
+    await it('a gone agent gets nothing, and the dictation stays for the next one', async () => {
+      const h = harness();
+      const id = h.queue.reserve();
+      h.queue.fill(id, 'spoken', true, 'gone');
+      h.queue.release(id, 'gone');
+      expect(h.sent.length).toBe(0);
+      expect(h.queue.items[0]?.text).toBe('spoken');
+    });
+
     await it('queues while a turn runs and drains first in first out, one turn each', async () => {
       const h = harness();
       h.queue.turnEnded('thinking');
