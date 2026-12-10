@@ -211,6 +211,10 @@ const RUN_REQUEST_POLL_MS = 1_000;
 const FAILURE_HOOK_STEP_MS = 250;
 /** Finer than the failure hooks: the stand-in's chunks are ~900 ms apart, and the hook must land between two. */
 const MIDTURN_HOOK_STEP_MS = 50;
+/** `LOTSMAN_APP_SESSION_INFO_SERVER`: the row it names is not there until its server has answered. */
+const SESSION_INFO_POLL_MS = 100;
+/** Past one server's own deadline (15 s) and a turn in the queue of two: a healthy third still opens. */
+const SESSION_INFO_DEADLINE_MS = 45_000;
 
 /**
  * What the window needs in order to host a conversation.
@@ -488,6 +492,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** How many times the staging poll has fired. See `PERMISSION_STAGE_POLL_MS`. */
   #permissionTicks = 0;
   #preferences: PreferencesDialog | null = null;
+  /** The `LOTSMAN_APP_SESSION_INFO_SERVER` poll, so a close cannot fire it into a window that is gone. */
+  #sessionInfoSource: number | null = null;
   #notice: NoticeView | null = null;
   /**
    * Priel's keyboard inset helper, held for the window's life; `null` without a libpriel that has one,
@@ -1183,10 +1189,14 @@ export class MainWindow extends Adw.ApplicationWindow {
   #installPreferences(app: Adw.Application, actions: PreferencesActions): void {
     // The visible chat's agent is the one a provider change restarts; the others pick it up on their next start.
     // A context limit is checked against the visible chat's window and applied to it by a restart (ADR 0020).
-    const dialog = new PreferencesDialog(actions, () => [this.#chat.providerSettingsPage()], {
-      contextWindow: () => this.#chat.usage.contextSize,
-      restartAgent: () => this.#chat.restartAgent(),
-    });
+    const dialog = new PreferencesDialog(
+      actions,
+      () => [this.#chat.providerSettingsPage(), this.#chat.sessionInfoPage()],
+      {
+        contextWindow: () => this.#chat.usage.contextSize,
+        restartAgent: () => this.#chat.restartAgent(),
+      },
+    );
     this.#preferences = dialog;
     // Installed once: the window is the app's only one (`AdwaitaApp` memoises `createWindow`), so this
     // constructor runs once per process and the action and its accelerator are never added twice.
@@ -1526,6 +1536,10 @@ export class MainWindow extends Adw.ApplicationWindow {
         GLib.source_remove(this.#midTurnSource);
         this.#midTurnSource = null;
       }
+      if (this.#sessionInfoSource !== null) {
+        GLib.source_remove(this.#sessionInfoSource);
+        this.#sessionInfoSource = null;
+      }
       for (const source of [this.#sweepSource, this.#activitySource]) {
         if (source !== null) GLib.source_remove(source);
       }
@@ -1771,7 +1785,8 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (
       hooks.preferences !== true &&
       hooks.preferencesAgent === undefined &&
-      hooks.preferencesPage === undefined
+      hooks.preferencesPage === undefined &&
+      hooks.sessionInfoServer === undefined
     )
       return;
     const dialog = this.#preferences;
@@ -1782,11 +1797,14 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
     console.log('lotsman: LOTSMAN_APP_PREFERENCES — opening the dialog through app.preferences');
     app.activate_action('preferences', null);
-    const page = hooks.preferencesPage;
+    // `LOTSMAN_APP_SESSION_INFO_SERVER` implies the one page its server lives on, when no page was named.
+    const page =
+      hooks.preferencesPage ?? (hooks.sessionInfoServer !== undefined ? 'session-info' : undefined);
     if (page !== undefined) {
       const shown = dialog.showPage(page);
       console.log(`lotsman: LOTSMAN_APP_PREFERENCES_PAGE — ${shown ? `showing ${page}` : `no page ${page}`}`);
     }
+    this.#applySessionInfoServerHook(hooks.sessionInfoServer);
     const key = hooks.preferencesAgent;
     if (key === undefined) return;
     // The rows are final once the host detection (if any) has answered; the dialog says when.
@@ -1800,6 +1818,30 @@ export class MainWindow extends Adw.ApplicationWindow {
         missing: `no row ${key} in the dialog`,
       };
       console.log(`lotsman: LOTSMAN_APP_PREFERENCES_AGENT — ${said[outcome]}`);
+    });
+  }
+
+  /**
+   * `LOTSMAN_APP_SESSION_INFO_SERVER`: poll until that server's row has an answer to show, then open
+   * it through `LotsmanChat.openSessionInfoServer` — the row's own tap, which the devtools plane
+   * cannot press (`hooks.ts`). A server that never answers, or answers with no tools, times out
+   * rather than polling forever against an agent that is not there.
+   */
+  #applySessionInfoServerHook(name: string | undefined): void {
+    if (name === undefined) return;
+    let ticks = 0;
+    this.#sessionInfoSource = GLib.timeout_add(GLib.PRIORITY_DEFAULT, SESSION_INFO_POLL_MS, () => {
+      ticks += 1;
+      const opened = this.#chat.openSessionInfoServer(name);
+      const outwaited = ticks * SESSION_INFO_POLL_MS >= SESSION_INFO_DEADLINE_MS;
+      if (opened || outwaited) {
+        this.#sessionInfoSource = null;
+        console.log(
+          `lotsman: LOTSMAN_APP_SESSION_INFO_SERVER=${name} — ${opened ? 'opened' : 'no server by that name answered with tools in time'}`,
+        );
+        return GLib.SOURCE_REMOVE;
+      }
+      return GLib.SOURCE_CONTINUE;
     });
   }
 

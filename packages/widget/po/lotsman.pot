@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-10 12:27+0100\n"
+"POT-Creation-Date: 2026-12-10 14:44+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -25,7 +25,7 @@ msgid ""
 "on the Agent SDK). lotsman never handles a Claude login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2664
+#: packages/core/src/agent-session.ts:2672
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
@@ -77,8 +77,8 @@ msgid "Options"
 msgstr ""
 
 #: packages/core/src/composer-menu.ts:130
-#: packages/core/src/composer-menu.ts:238 packages/widget/src/config-row.ts:339
-#: packages/widget/src/config-row.ts:390
+#: packages/core/src/composer-menu.ts:238 packages/widget/src/config-row.ts:340
+#: packages/widget/src/config-row.ts:391
 msgid "Permissions"
 msgstr ""
 
@@ -98,8 +98,8 @@ msgstr ""
 msgid "Effort"
 msgstr ""
 
-#: packages/core/src/composer-menu.ts:244 packages/widget/src/config-row.ts:445
-#: packages/widget/src/config-row.ts:457
+#: packages/core/src/composer-menu.ts:244 packages/widget/src/config-row.ts:446
+#: packages/widget/src/config-row.ts:458
 msgid "More options"
 msgstr ""
 
@@ -357,7 +357,7 @@ msgstr ""
 msgid "No speech model."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:648
+#: packages/core/src/hands-free.ts:651
 msgid "Mmh…"
 msgstr ""
 
@@ -655,19 +655,19 @@ msgid ""
 "lotsman cannot tell which model this agent would use, so nothing was sent."
 msgstr ""
 
-#: packages/core/src/new-session.ts:468
+#: packages/core/src/new-session.ts:469
 msgid "Model and effort"
 msgstr ""
 
-#: packages/core/src/new-session.ts:469
+#: packages/core/src/new-session.ts:470
 msgid "Offered once this agent has answered for the first time"
 msgstr ""
 
-#: packages/core/src/new-session.ts:473
+#: packages/core/src/new-session.ts:474
 msgid "Folder"
 msgstr ""
 
-#: packages/core/src/new-session.ts:479
+#: packages/core/src/new-session.ts:480
 msgid "in {folder}"
 msgstr ""
 
@@ -1010,26 +1010,26 @@ msgstr ""
 msgid "Dismiss warning"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1050
+#: packages/widget/src/chat.ts:1055
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1084
+#: packages/widget/src/chat.ts:1089
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1493
+#: packages/widget/src/chat.ts:1498
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1700
+#: packages/widget/src/chat.ts:1725
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1791
+#: packages/widget/src/chat.ts:1816
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -1082,28 +1082,28 @@ msgstr ""
 msgid "Hands-free conversation"
 msgstr ""
 
-#: packages/widget/src/composer.ts:104
+#: packages/widget/src/composer.ts:105
 msgid ""
 "Hands-free: hold to start a conversation. Tap to switch to push to talk."
 msgstr ""
 
-#: packages/widget/src/composer.ts:105
+#: packages/widget/src/composer.ts:106
 msgid "Hold the button to speak"
 msgstr ""
 
-#: packages/widget/src/composer.ts:106
+#: packages/widget/src/composer.ts:107
 msgid "Hold the button for a conversation"
 msgstr ""
 
-#: packages/widget/src/composer.ts:434 packages/widget/src/composer.ts:437
+#: packages/widget/src/composer.ts:435 packages/widget/src/composer.ts:438
 msgid "Remove this message from the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:446
+#: packages/widget/src/composer.ts:447
 msgid "Clear the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:592 packages/widget/src/composer.ts:595
+#: packages/widget/src/composer.ts:593 packages/widget/src/composer.ts:596
 msgid "End the conversation"
 msgstr ""
 
@@ -1111,11 +1111,11 @@ msgstr ""
 msgid "Chat options"
 msgstr ""
 
-#: packages/widget/src/config-row.ts:417
+#: packages/widget/src/config-row.ts:418
 msgid "Agent mode"
 msgstr ""
 
-#: packages/widget/src/config-row.ts:517
+#: packages/widget/src/config-row.ts:518
 msgid "Search"
 msgstr ""
 
@@ -1517,6 +1517,52 @@ msgstr ""
 
 #: packages/widget/src/provider-settings.ts:402
 msgid "Saved."
+msgstr ""
+
+#: packages/widget/src/session-info-line.ts:25
+msgid "Did not answer in time"
+msgstr ""
+
+#: packages/widget/src/session-info-line.ts:26
+msgid "Could not connect"
+msgstr ""
+
+#: packages/widget/src/session-info-line.ts:31
+msgid "Connecting…"
+msgstr ""
+
+#: packages/widget/src/session-info-line.ts:41
+msgid "No tools"
+msgstr ""
+
+#: packages/widget/src/session-info-line.ts:45
+msgid "{n} tool"
+msgid_plural "{n} tools"
+msgstr[0] ""
+msgstr[1] ""
+
+#: packages/widget/src/session-info-view.ts:56
+msgid "Session info"
+msgstr ""
+
+#: packages/widget/src/session-info-view.ts:60
+msgid "MCP servers"
+msgstr ""
+
+#: packages/widget/src/session-info-view.ts:63
+msgid "This conversation has no MCP servers."
+msgstr ""
+
+#: packages/widget/src/session-info-view.ts:64
+msgid "The tools each server offers, read from the server itself."
+msgstr ""
+
+#: packages/widget/src/session-info-view.ts:173
+msgid "What the connection reported"
+msgstr ""
+
+#: packages/widget/src/session-info-view.ts:183
+msgid "Tools"
 msgstr ""
 
 #: packages/widget/src/task-strip.ts:67

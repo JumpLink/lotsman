@@ -8,6 +8,12 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Session info**: Preferences → Session info lists every MCP server the conversation runs with and,
+  read from the server itself, the tools each one offers. Nothing is started until the page is on
+  screen. At most two servers are connected at a time, each has 15 s for handshake and `tools/list`,
+  and closing the dialog ends what is still running. A server that fails is one row saying whether it
+  could not connect or did not answer in time; the reason is one tap away, with every configured
+  value (env, headers, URL user, path and query, secret-looking arguments) removed from it.
 - **Context limit** for Claude Code ([ADR 0020](docs/adr/0020-context-limit.md)): Preferences → Agent →
   Context limit (Agent default, 200k, 400k, or another value of at least 100k) is passed as
   `CLAUDE_CODE_AUTO_COMPACT_WINDOW` when the agent starts. Saved per agent in `settings.json`

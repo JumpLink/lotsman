@@ -145,6 +145,7 @@
   },
   "devDependencies": {
     "@gjsify/cli": "0.64.67",
+    "@gjsify/empty": "0.64.67",
     "@gjsify/node-globals": "0.64.67",
     "@gjsify/rolldown-native": "0.64.67",
     "@gjsify/runtime": "0.64.67",
