@@ -4,7 +4,7 @@
   "license": "LGPL-3.0-or-later",
   "private": true,
   "type": "module",
-  "description": "The phone's own tools as a stdio MCP server: flashlight, Do Not Disturb, airplane mode, mobile data, battery saver, volumes, brightness, battery, Wi-Fi and Bluetooth, alarms; calls and SMS only as proposals. Changes need an explicit grant.",
+  "description": "The phone's own tools as a stdio MCP server: flashlight, Do Not Disturb, airplane mode, mobile data, battery saver, volumes, brightness, battery, Wi-Fi and Bluetooth, alarms; the call history and the live call behind the `calls` grant, calls and SMS themselves only as proposals. Changes need an explicit grant.",
   "keywords": [
     "mcp",
     "gjs",
@@ -44,6 +44,7 @@
     "README.md"
   ],
   "dependencies": {
+    "@gjsify/sqlite": "0.64.67",
     "@lotsman/core": "^0.7.0"
   },
   "devDependencies": {

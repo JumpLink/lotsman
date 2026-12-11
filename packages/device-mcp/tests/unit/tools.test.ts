@@ -598,6 +598,262 @@ export default async () => {
       );
     });
 
+    await it('call reads follow the changing tools: without the calls grant they are not served', async () => {
+      await withPhone([], async (phone, call) => {
+        const recent = await call('device_calls_recent');
+        expect(recent.isError).toBe(true);
+        const current = await call('device_call_current');
+        expect(current.isError).toBe(true);
+        expect(phone.calls.length).toBe(0);
+      });
+    });
+
+    await it('device_calls_recent reads the Dialer log, newest first, as it is', async () => {
+      await withPhone(['calls'], async (phone, call) => {
+        const now = phone.now.getTime();
+        phone.state.callLog = [
+          {
+            _id: 4,
+            number: '+49 30 0000004',
+            date: now - 3_600_000,
+            duration: 120,
+            type: 1,
+            presentation: 1,
+          },
+          {
+            _id: 3,
+            number: '+49 30 0000003',
+            date: now - 7_200_000,
+            duration: 0,
+            type: 3,
+            presentation: 1,
+          },
+          {
+            _id: 2,
+            number: '+49 30 0000002',
+            date: now - 10_800_000,
+            duration: 65,
+            type: 2,
+            presentation: 1,
+          },
+          {
+            _id: 1,
+            number: 'withheld',
+            date: now - 14_400_000,
+            duration: 0,
+            type: 5,
+            presentation: 2,
+          },
+          {
+            _id: 0,
+            number: '+49 30 0000000',
+            date: now - 18_000_000,
+            duration: 0,
+            type: 99,
+            presentation: 1,
+          },
+        ];
+        const reply = await call('device_calls_recent');
+        expect(reply.isError).toBe(false);
+        expect(reply.data['source']).toBe('vibeos');
+        const calls = reply.data['calls'];
+        // The row with the unknown type is dropped, not guessed at.
+        expect(calls.length).toBe(4);
+        expect(calls[0]).toStrictEqual({
+          direction: 'in',
+          missed: false,
+          number: '+49 30 0000004',
+          name: null,
+          start: now - 3_600_000,
+          duration_seconds: 120,
+        });
+        expect(calls[1].missed).toBe(true);
+        expect(calls[1].duration_seconds).toBeNull();
+        expect(calls[1].kind).toBeUndefined();
+        expect(calls[2].direction).toBe('out');
+        expect(calls[2].duration_seconds).toBe(65);
+        expect(calls[3].kind).toBe('rejected');
+        // A withheld number stays unsaid.
+        expect(calls[3].number).toBeNull();
+        const two = await call('device_calls_recent', { limit: 2 });
+        expect(two.data['calls'].length).toBe(2);
+        expect(two.data['calls'][0].number).toBe('+49 30 0000004');
+      });
+    });
+
+    await it('device_call_current reads the live calls, the active one first', async () => {
+      await withPhone(['calls'], async (phone, call) => {
+        const now = phone.now.getTime();
+        phone.state.liveCalls = [
+          {
+            id: 2,
+            number: '+49 30 0000005',
+            presentation: 1,
+            direction: 1,
+            state: 2,
+            end: 0,
+            created: now - 30_000,
+            connected: 0,
+            multiparty: false,
+          },
+          {
+            id: 1,
+            number: '+49 30 0000006',
+            presentation: 1,
+            direction: 2,
+            state: 4,
+            end: 0,
+            created: now - 300_000,
+            connected: now - 125_000,
+            multiparty: false,
+          },
+        ];
+        const reply = await call('device_call_current');
+        expect(reply.isError).toBe(false);
+        expect(reply.data['source']).toBe('vibeos');
+        const calls = reply.data['calls'];
+        expect(calls.length).toBe(2);
+        expect(calls[0]).toStrictEqual({
+          state: 'active',
+          direction: 'out',
+          number: '+49 30 0000006',
+          name: null,
+          duration_seconds: 125,
+        });
+        expect(calls[1]).toStrictEqual({
+          state: 'ringing',
+          direction: 'in',
+          number: '+49 30 0000005',
+          name: null,
+          duration_seconds: null,
+        });
+      });
+    });
+
+    await it('GNOME Calls serves the history when the Dialer is not there', async () => {
+      await withPhone(
+        ['calls'],
+        async (_phone, call) => {
+          const reply = await call('device_calls_recent');
+          expect(reply.isError).toBe(false);
+          expect(reply.data['source']).toBe('gnome');
+          const calls = reply.data['calls'];
+          expect(calls.length).toBe(3);
+          expect(calls[0]).toStrictEqual({
+            direction: 'out',
+            missed: false,
+            number: '+49 30 0000001',
+            name: null,
+            start: Date.parse('2026-01-05T09:00:00.000Z'),
+            duration_seconds: null,
+          });
+          // "Missed" is an inbound call nobody answered; this one never connected.
+          expect(calls[1].missed).toBe(true);
+          expect(calls[1].duration_seconds).toBeNull();
+          expect(calls[2].direction).toBe('in');
+          expect(calls[2].duration_seconds).toBe(60);
+        },
+        {
+          without: ['dialer'],
+          gnomeRecords: [
+            {
+              target: '+49 30 0000001',
+              inbound: false,
+              start: '2026-01-05T09:00:00.000Z',
+              end: '2026-01-05T09:03:00.000Z',
+            },
+            { target: '+49 30 0000002', inbound: true, start: '2026-01-05T08:00:00.000Z' },
+            {
+              target: '+49 30 0000003',
+              inbound: true,
+              start: '2026-01-05T07:00:00.000Z',
+              answered: '2026-01-05T07:00:05.000Z',
+              end: '2026-01-05T07:01:05.000Z',
+            },
+          ],
+        },
+      );
+    });
+
+    await it('GNOME Calls serves the live call, with the name it knows', async () => {
+      await withPhone(
+        ['calls'],
+        async (phone, call) => {
+          phone.state.gnomeCalls = [
+            { Inbound: true, State: 5, Id: '+49 30 0000007', DisplayName: 'Anna' },
+            // A call already disconnected is no longer live.
+            { Inbound: true, State: 6, Id: '+49 30 0000009', DisplayName: 'Cara' },
+            { Inbound: false, State: 1, Id: '+49 30 0000008', DisplayName: 'Ben' },
+          ];
+          const reply = await call('device_call_current');
+          expect(reply.isError).toBe(false);
+          expect(reply.data['source']).toBe('gnome');
+          const calls = reply.data['calls'];
+          expect(calls.length).toBe(2);
+          expect(calls[0]).toStrictEqual({
+            state: 'active',
+            direction: 'out',
+            number: '+49 30 0000008',
+            name: 'Ben',
+            duration_seconds: null,
+          });
+          expect(calls[1]).toStrictEqual({
+            state: 'ringing',
+            direction: 'in',
+            number: '+49 30 0000007',
+            name: 'Anna',
+            duration_seconds: null,
+          });
+        },
+        { without: ['dialer'], gnomeCallsRunning: true },
+      );
+    });
+
+    await it('the Dialer wins when the phone has both call sources', async () => {
+      await withPhone(
+        ['calls'],
+        async (phone, call) => {
+          phone.state.callLog = [
+            {
+              _id: 1,
+              number: '+49 30 0000004',
+              date: phone.now.getTime() - 1_000,
+              duration: 10,
+              type: 1,
+              presentation: 1,
+            },
+          ];
+          const recent = await call('device_calls_recent');
+          expect(recent.data['source']).toBe('vibeos');
+          const current = await call('device_call_current');
+          expect(current.data['source']).toBe('vibeos');
+        },
+        {
+          gnomeRecords: [{ target: '+49 30 0000001', inbound: true, start: '2026-01-05T09:00:00.000Z' }],
+          gnomeCallsRunning: true,
+        },
+      );
+    });
+
+    await it('no Dialer and no GNOME Calls answers source none, not an error', async () => {
+      await withPhone(
+        ['calls'],
+        async (_phone, call) => {
+          const recent = await call('device_calls_recent');
+          expect(recent.isError).toBe(false);
+          expect(recent.data['source']).toBe('none');
+          expect(recent.data['calls'].length).toBe(0);
+          expect(recent.data['note']).toContain('no call history');
+          const current = await call('device_call_current');
+          expect(current.isError).toBe(false);
+          expect(current.data['source']).toBe('none');
+          expect(current.data['calls'].length).toBe(0);
+          expect(current.data['note']).toContain('no call source');
+        },
+        { without: ['dialer'] },
+      );
+    });
+
     await it('device_call_propose never dials, even with every grant', async () => {
       await withPhone(ALL, async (phone, call) => {
         const reply = await call('device_call_propose', { to: 'Anna' });

@@ -24,26 +24,29 @@ Licence: **LGPL-3.0-or-later** (`LICENSE`, `COPYING` in this directory).
 | `device_brightness_set` | screen brightness | `brightness` |
 | `device_radio_set` | Wi-Fi, Bluetooth | `wifi`, `bluetooth` |
 | `device_alarm_add`, `device_alarm_delete` | alarms in the Clock | `alarms` |
+| `device_calls_recent` | the call history: direction, missed, other party, start, duration | `calls` |
+| `device_call_current` | the live call: state, direction, other party, duration so far | `calls` |
 | `device_call_propose`, `device_message_propose` | **proposals only** | none |
 
-Calls and SMS never happen here. The two proposal tools return what would be done, with
-`executed: false`; the person places the call or sends the text in the Phone and Messaging apps. No
-code path in this package dials or sends.
+Calls are the one read behind a grant: the history and the live call are personal data. Calls and SMS
+still never *happen* here. The two proposal tools return what would be done, with `executed: false`;
+the person places the call or sends the text in the Phone and Messaging apps. No code path in this
+package dials or sends.
 
 ## The grant
 
-Without a grant the server only reads. A tool that changes the phone is served only for a capability
-named at start, and each call checks it again:
+Without a grant the server only reads — and the call reads need the `calls` capability with it. A tool
+that changes the phone is served only for a capability named at start, and each call checks it again:
 
 ```sh
-lotsman-device-mcp                              # read-only
+lotsman-device-mcp                              # read-only, no call reads
 lotsman-device-mcp --grant torch,volume         # these two may change things
 LOTSMAN_DEVICE_GRANTS=alarms lotsman-device-mcp
 ```
 
 Capabilities: `torch`, `do_not_disturb`, `airplane_mode`, `mobile_data`, `battery_saver`, `volume`,
-`brightness`, `wifi`, `bluetooth`, `alarms`. A wildcard or an unknown name stops the server at start:
-a grant that cannot be read is no grant.
+`brightness`, `wifi`, `bluetooth`, `alarms`, `calls`. A wildcard or an unknown name stops the server at
+start: a grant that cannot be read is no grant.
 
 ## Where each fact comes from
 
@@ -66,6 +69,11 @@ or one whose ModemManager does not answer, gets an in-band note instead of an er
 Without the Clock service the alarms live in GNOME Clocks instead: `org.gnome.clocks`' `alarms` key.
 Alarms are read from it at any time, but written only while GNOME Clocks is closed — a running Clocks
 never reloads the list and overwrites it on its next save.
+
+The calls fall back the same way. The history comes from `vibeos.Dialer.Calls`' `GetCallLog` while the
+Dialer service runs, and otherwise from GNOME Calls' `records.db`, opened read-only. The live call
+comes from the Dialer's `Calls` property, and otherwise from `org.gnome.Calls`' ObjectManager. Without
+either source both call tools answer in-band with `source: "none"` and a note, not an error.
 
 ## Tests
 

@@ -2,7 +2,9 @@
  * The tools the device server offers an agent.
  *
  * **Three kinds, and the kind decides how a tool is served.**
- *  - Reading tools are always served and change nothing.
+ *  - Reading tools are always served and change nothing. The call reads are the one exception:
+ *    `device_calls_recent` and `device_call_current` carry personal data, so they follow the
+ *    changing tools' rule and need the `calls` capability.
  *  - Changing tools are served only when the server was started with the capability they need
  *    (`grant.ts`), and each call checks it again. A tool that can do two things (a switch, a radio)
  *    is served when any one of them is granted and refuses the others per call.
@@ -31,6 +33,8 @@ export const TOOL_NAMES = {
   connectivity: 'device_connectivity',
   mobileNetwork: 'device_mobile_network',
   alarms: 'device_alarms',
+  callsRecent: 'device_calls_recent',
+  callCurrent: 'device_call_current',
   torch: 'device_torch_set',
   switch: 'device_switch_set',
   volume: 'device_volume_set',
@@ -543,6 +547,45 @@ export function deviceTools(ctx: DeviceContext, options: DeviceToolOptions): rea
             throw new DeviceError(`There is no alarm with id ${id}.`);
           await device.deleteAlarm(ctx, id);
           const data = { deleted: id };
+          return { text: JSON.stringify(data), data };
+        },
+      },
+    );
+  }
+
+  if (grants.has('calls')) {
+    changing.push(
+      {
+        name: TOOL_NAMES.callsRecent,
+        description:
+          "Read the phone's call history: the last calls with their direction (in or out), whether a call was " +
+          "missed, the other party's number and name when the source has it, when the call started, and how " +
+          'long it ran. Newest first; limit says how many calls (1 to 100, default 20).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            limit: { type: 'number', description: 'how many calls to read, 1 to 100; the default is 20' },
+          },
+          additionalProperties: false,
+        },
+        run: async (args) => {
+          check('calls');
+          const limit = Math.min(100, Math.max(1, Math.round(optionalNumber(args, 'limit') ?? 20)));
+          const data = await device.getCallHistory(ctx, limit);
+          return { text: JSON.stringify(data), data };
+        },
+      },
+      {
+        name: TOOL_NAMES.callCurrent,
+        description:
+          'Read the call that is live on the phone right now: its state (active, ringing, held, dialing, ' +
+          'waiting, connecting, disconnecting), direction, the other party, and how long it has run. A one-time ' +
+          'look, not a subscription; when several calls are live, calls[0] is the one the person means. Without ' +
+          'a call source it answers source "none" with a note, not an error.',
+        inputSchema: NO_ARGUMENTS,
+        run: async () => {
+          check('calls');
+          const data = await device.getCurrentCall(ctx);
           return { text: JSON.stringify(data), data };
         },
       },

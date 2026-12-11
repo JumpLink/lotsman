@@ -5,8 +5,10 @@
  * nothing else**: one JSON message per line; notes go to stderr. The server ends when the agent closes
  * stdin.
  *
- * Without `--grant` it only reads. A tool that changes the phone is served only for a capability named
- * on the command line (or in `LOTSMAN_DEVICE_GRANTS`), and every call checks it again.
+ * Without `--grant` it only reads, and the call reads with it: the history and the live call are
+ * personal data, so they need the `calls` capability too. A tool that changes the phone is served only
+ * for a capability named on the command line (or in `LOTSMAN_DEVICE_GRANTS`), and every call checks
+ * it again.
  */
 
 import './i18n-gettext.ts';
@@ -24,7 +26,7 @@ function usage(): string {
     _('Usage: lotsman-device-mcp [--grant <capabilities>]'),
     '',
     _("Serves the phone's device tools to an agent over MCP (stdio)."),
-    _('Without --grant it only reads; a tool that changes the phone needs its capability.'),
+    _('Without --grant it only reads, and the call reads are personal: they need the calls capability.'),
     '',
     fmt(_('Capabilities: {list}'), { list: CAPABILITIES.join(', ') }),
   ].join('\n');
