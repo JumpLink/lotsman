@@ -970,6 +970,8 @@ export {
   HandsFree,
   ListenSwitch,
   TAP_MAX_MS,
+  UTTERANCE_LEAD_SECONDS,
+  UTTERANCE_MAX_SECONDS,
   handsFree,
   handsFreeOffered,
   isTap,
@@ -982,6 +984,7 @@ export {
   type PcmSource,
   type StreamingFrame,
   type StreamingRecognizer,
+  type UtteranceRefiner,
 } from './hands-free.ts';
 export { handsFreeView, type HandsFreeView } from './hands-free-view.ts';
 export {
