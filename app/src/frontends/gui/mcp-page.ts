@@ -38,12 +38,23 @@ export interface McpPageActions {
   /** Persist the whole list; throws when the file cannot be written. */
   readonly save: (servers: readonly GlobalMcpEntry[]) => void;
   readonly secrets: McpSecrets;
+  /** Browser sign-in for servers that want a login instead of a key (ADR 0027 point 7). */
+  readonly oauth: {
+    signedIn(name: string): Promise<boolean>;
+    /** Opens the browser and resolves when the person has signed in; rejects with a sentence. */
+    signIn(name: string, url: string): Promise<void>;
+    signOut(name: string): Promise<void>;
+  };
   /** What the agents' own config files declare; never rejects. */
   readonly agentServers: () => Promise<readonly AgentMcpEntry[]>;
 }
 
 const REMOTE = 0;
 const LOCAL = 1;
+
+const AUTH_NONE = 0;
+const AUTH_KEY = 1;
+const AUTH_BROWSER = 2;
 
 /** Keeps the order the list had, so a switch does not move a row. */
 function byOrder(before: readonly GlobalMcpEntry[]): (a: GlobalMcpEntry, b: GlobalMcpEntry) => number {
@@ -254,6 +265,8 @@ export class McpServersPage {
       if (response !== 'remove') return;
       const rest = this.#user().filter((other) => other.name !== server.name);
       if (!this.#write(rest)) return;
+      if (isHttp(server) && !shadowsSystem && server.auth === 'oauth')
+        void this.#actions.oauth.signOut(server.name).catch(() => undefined);
       if (isHttp(server) && !shadowsSystem)
         for (const header of server.secretHeaders ?? [])
           void this.#actions.secrets.clear(server.name, header).catch(() => undefined);
@@ -297,26 +310,90 @@ export class McpServersPage {
     const command = new Adw.EntryRow({ title: _('Command'), text: stdio?.command ?? '' });
     const args = new Adw.EntryRow({ title: _('Arguments'), text: stdio?.args.join(' ') ?? '' });
 
+    const auth = new Adw.ComboRow({
+      title: _('Sign-in'),
+      model: new Gtk.StringList({ strings: [_('None'), _('API key'), _('Browser')] }),
+      selected:
+        http?.auth === 'oauth' ? AUTH_BROWSER : (http?.secretHeaders?.length ?? 0) > 0 ? AUTH_KEY : AUTH_NONE,
+    });
+    // Browser sign-in: the status of the stored tokens, and the button that opens the browser.
+    let signed = false;
+    // Tokens stored by this dialog; if it closes unsaved, a new server must not leave them in the keyring.
+    let signedHere = false;
+    let saved = false;
+    const account = new Adw.ActionRow({ title: _('Browser sign-in'), subtitle: _('Not signed in') });
+    const signIn = new Gtk.Button({ label: _('Sign in'), valign: Gtk.Align.CENTER });
+    account.add_suffix(signIn);
+    const showSigned = (value: boolean) => {
+      signed = value;
+      account.subtitle = value ? _('Signed in') : _('Not signed in');
+      signIn.label = value ? _('Sign in again') : _('Sign in');
+    };
+    if (http?.auth === 'oauth')
+      void this.#actions.oauth.signedIn(http.name).then(showSigned, () => undefined);
+    url.connect('notify::text', () => {
+      // The tokens belong to one address; another address needs its own sign-in.
+      if (signed && url.get_text().trim() !== http?.url) showSigned(false);
+    });
+
     const identity = new Adw.PreferencesGroup();
     identity.add(name);
     identity.add(kind);
     const remote = new Adw.PreferencesGroup({
-      description: _('The key is kept in your desktop keyring, never in a file.'),
+      description: _('Keys and sign-ins are kept in your desktop keyring, never in a file.'),
     });
     remote.add(url);
+    remote.add(auth);
     remote.add(headerName);
     remote.add(secret);
+    remote.add(account);
     const local = new Adw.PreferencesGroup();
     local.add(command);
     local.add(args);
     const problem = new Gtk.Label({ wrap: true, xalign: 0, visible: false, useMarkup: false });
     problem.add_css_class('error');
+    const showProblem = (text: string) => {
+      problem.label = text;
+      problem.visible = true;
+    };
+
+    signIn.connect('clicked', () => {
+      const given = name.get_text().trim();
+      const address = url.get_text().trim();
+      const checked = parseGlobalMcp([{ name: given, url: address, auth: 'oauth' }]);
+      if (typeof checked === 'string') return showProblem(checked);
+      problem.visible = false;
+      signIn.sensitive = false;
+      account.subtitle = _('Waiting for the browser…');
+      this.#actions.oauth
+        .signIn(given, address)
+        .then(
+          () => {
+            showSigned(true);
+            signedHere = true;
+          },
+          (error: unknown) => {
+            showSigned(false);
+            showProblem(
+              fmt(_('Sign-in failed: {reason}'), {
+                reason: error instanceof Error ? error.message : String(error),
+              }),
+            );
+          },
+        )
+        .finally(() => {
+          signIn.sensitive = true;
+        });
+    });
 
     const sync = () => {
       remote.visible = kind.selected === REMOTE;
       local.visible = kind.selected === LOCAL;
+      headerName.visible = secret.visible = auth.selected === AUTH_KEY;
+      account.visible = auth.selected === AUTH_BROWSER;
     };
     kind.connect('notify::selected', sync);
+    auth.connect('notify::selected', sync);
     sync();
 
     const box = new Gtk.Box({
@@ -346,7 +423,9 @@ export class McpServersPage {
         problem.visible = true;
       };
       const enabled = existing?.enabled === false ? { enabled: false } : {};
-      const header = headerName.get_text().trim();
+      const header = auth.selected === AUTH_KEY ? headerName.get_text().trim() : '';
+      const browser = kind.selected === REMOTE && auth.selected === AUTH_BROWSER;
+      if (browser && !signed) return fail(_('Sign in first, then save.'));
       const candidate: GlobalMcpHttp | GlobalMcpStdio =
         kind.selected === REMOTE
           ? {
@@ -354,6 +433,7 @@ export class McpServersPage {
               url: url.get_text().trim(),
               ...(http?.headers ? { headers: http.headers } : {}),
               ...(header !== '' ? { secretHeaders: [header] } : {}),
+              ...(browser ? { auth: 'oauth' as const } : {}),
               ...enabled,
             }
           : {
@@ -381,6 +461,9 @@ export class McpServersPage {
         try {
           if (isHttp(candidate)) {
             if (key !== '' && header !== '') await this.#actions.secrets.store(candidate.name, header, key);
+            // Leaving browser sign-in (or changing the address) forgets the tokens of the old one.
+            if (http?.auth === 'oauth' && !browser)
+              await this.#actions.oauth.signOut(candidate.name).catch(() => undefined);
             for (const old of http?.secretHeaders ?? [])
               if (!(candidate.secretHeaders ?? []).includes(old))
                 await this.#actions.secrets.clear(candidate.name, old).catch(() => undefined);
@@ -403,9 +486,14 @@ export class McpServersPage {
               candidate,
             ];
         if (!this.#write(next)) return;
+        saved = true;
         this.#renderMine();
         dialog.close();
       })();
+    });
+    dialog.connect('closed', () => {
+      if (signedHere && !saved && http?.auth !== 'oauth')
+        void this.#actions.oauth.signOut(name.get_text().trim()).catch(() => undefined);
     });
     dialog.present(this.page);
   }

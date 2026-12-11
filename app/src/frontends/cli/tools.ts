@@ -139,6 +139,13 @@ export function lotsmanTools(
             items: { type: 'string' },
             description: 'Names of headers whose value is a key the person enters. Remote servers only.',
           },
+          auth: {
+            type: 'string',
+            enum: ['oauth'],
+            description:
+              'Use "oauth" when the server wants a browser login instead of a key. The person signs in ' +
+              'under Preferences; remote servers only, not together with secretHeaders.',
+          },
           command: { type: 'string', description: 'Program of a local server.' },
           args: { type: 'array', items: { type: 'string' }, description: 'Arguments of a local server.' },
         },

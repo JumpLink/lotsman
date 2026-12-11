@@ -43,6 +43,9 @@ function parse(text: string): McpRequest | null {
   }
 }
 
+/** Two proposals in one millisecond must still come out in the order they were filed. */
+let sequence = 0;
+
 export function mcpInbox(stateDir: string): McpInbox {
   const dir = join(stateDir, 'mcp-requests');
   return {
@@ -51,7 +54,11 @@ export function mcpInbox(stateDir: string): McpInbox {
       if (typeof server === 'string') throw new Error(server);
       const id = randomUUID();
       ensureDir(dir);
-      writePrivateFile(join(dir, `${Date.now()}-${id}.json`), `${JSON.stringify({ id, server })}\n`, 'mcp');
+      writePrivateFile(
+        join(dir, `${Date.now()}-${String(sequence++).padStart(6, '0')}-${id}.json`),
+        `${JSON.stringify({ id, server })}\n`,
+        'mcp',
+      );
       return { id, server };
     },
     take: () => {

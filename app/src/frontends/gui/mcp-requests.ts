@@ -39,6 +39,9 @@ export function mcpRequestHost(listen: ListenPaths, store: McpRequestStore): Req
           isHttp(server)
             ? { label: _('Address'), value: server.url }
             : { label: _('Command'), value: [server.command, ...server.args].join(' ') },
+          ...(isHttp(server) && server.auth === 'oauth'
+            ? [{ label: _('Sign-in'), value: _('in the browser — you sign in under Preferences') }]
+            : []),
           ...(keys.length > 0
             ? [
                 {
@@ -54,6 +57,10 @@ export function mcpRequestHost(listen: ListenPaths, store: McpRequestStore): Req
     run: async ({ server }) => {
       if (taken(server.name)) throw new Error(fmt(_('The name "{name}" is taken.'), { name: server.name }));
       store.save([...store.load(), server]);
+      if (isHttp(server) && server.auth === 'oauth')
+        return fmt(_('Added "{name}". Sign in under Preferences → MCP servers; until then it is left out.'), {
+          name: server.name,
+        });
       return isHttp(server) && (server.secretHeaders?.length ?? 0) > 0
         ? fmt(
             _('Added "{name}". Enter its key under Preferences → MCP servers; until then it is left out.'),
