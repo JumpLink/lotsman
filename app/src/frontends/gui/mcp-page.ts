@@ -13,6 +13,7 @@
  */
 
 import { _, fmt } from '../../i18n.ts';
+import GLib from '@girs/glib-2.0';
 import Adw from '@girs/adw-1';
 import Gtk from '@girs/gtk-4.0';
 
@@ -44,6 +45,8 @@ export interface McpPageActions {
     /** Opens the browser and resolves when the person has signed in; rejects with a sentence. */
     signIn(name: string, url: string): Promise<void>;
     signOut(name: string): Promise<void>;
+    /** What the server at this address wants, found by asking it; never rejects. */
+    detect(url: string): Promise<'none' | 'oauth' | 'key' | 'unreachable'>;
   };
   /** What the agents' own config files declare; never rejects. */
   readonly agentServers: () => Promise<readonly AgentMcpEntry[]>;
@@ -316,6 +319,43 @@ export class McpServersPage {
       selected:
         http?.auth === 'oauth' ? AUTH_BROWSER : (http?.secretHeaders?.length ?? 0) > 0 ? AUTH_KEY : AUTH_NONE,
     });
+    // The server tells what it wants: ask it once the address stops changing, unless the person chose.
+    let chosen = existing !== null;
+    let detectTimer = 0;
+    let detectSeq = 0;
+    auth.connect('notify::selected', () => {
+      if (!detecting) chosen = true;
+    });
+    let detecting = false;
+    const detect = () => {
+      const address = url.get_text().trim();
+      const seq = ++detectSeq;
+      if (chosen || !/^https?:\/\/[^/]+/.test(address)) return;
+      auth.subtitle = _('Checking what the server needs…');
+      void this.#actions.oauth.detect(address).then((found) => {
+        if (seq !== detectSeq || chosen) return;
+        detecting = true;
+        auth.subtitle =
+          found === 'oauth'
+            ? _('The server wants a browser sign-in.')
+            : found === 'key'
+              ? _('The server wants a key. Enter the header it expects.')
+              : found === 'none'
+                ? _('The server needs no sign-in.')
+                : _('The server could not be reached; choose by hand.');
+        if (found !== 'unreachable')
+          auth.selected = found === 'oauth' ? AUTH_BROWSER : found === 'key' ? AUTH_KEY : AUTH_NONE;
+        detecting = false;
+      });
+    };
+    url.connect('notify::text', () => {
+      if (detectTimer) GLib.source_remove(detectTimer);
+      detectTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 700, () => {
+        detectTimer = 0;
+        detect();
+        return GLib.SOURCE_REMOVE;
+      });
+    });
     // Browser sign-in: the status of the stored tokens, and the button that opens the browser.
     let signed = false;
     // Tokens stored by this dialog; if it closes unsaved, a new server must not leave them in the keyring.
@@ -492,6 +532,8 @@ export class McpServersPage {
       })();
     });
     dialog.connect('closed', () => {
+      if (detectTimer) GLib.source_remove(detectTimer);
+      detectSeq++;
       if (signedHere && !saved && http?.auth !== 'oauth')
         void this.#actions.oauth.signOut(name.get_text().trim()).catch(() => undefined);
     });

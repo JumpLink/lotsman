@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-11 21:30+0100\n"
+"POT-Creation-Date: 2026-12-11 22:04+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1190,29 +1190,33 @@ msgstr "Diese Adresse dient nur zum Anmelden bei Lotsman."
 msgid ""
 "The sign-in was not completed. You can close this tab and try again in "
 "Lotsman."
-msgstr "Die Anmeldung wurde nicht abgeschlossen. Du kannst diesen Tab schließen und es in Lotsman erneut versuchen."
+msgstr ""
+"Die Anmeldung wurde nicht abgeschlossen. Du kannst diesen Tab schließen und "
+"es in Lotsman erneut versuchen."
 
 #: app/src/frontends/gui/mcp-login.ts:49
 msgid "You are signed in. You can close this tab and go back to Lotsman."
-msgstr "Du bist angemeldet. Du kannst diesen Tab schließen und zu Lotsman zurückkehren."
+msgstr ""
+"Du bist angemeldet. Du kannst diesen Tab schließen und zu Lotsman "
+"zurückkehren."
 
-#: app/src/frontends/gui/mcp-page.ts:88
+#: app/src/frontends/gui/mcp-page.ts:91
 msgid "MCP servers"
 msgstr "MCP-Server"
 
-#: app/src/frontends/gui/mcp-page.ts:92
+#: app/src/frontends/gui/mcp-page.ts:95
 msgid "Add server"
 msgstr "Server hinzufügen"
 
-#: app/src/frontends/gui/mcp-page.ts:94
+#: app/src/frontends/gui/mcp-page.ts:97
 msgid "Add an MCP server for every agent"
 msgstr "Einen MCP-Server für alle Agents hinzufügen"
 
-#: app/src/frontends/gui/mcp-page.ts:99
+#: app/src/frontends/gui/mcp-page.ts:102
 msgid "Your servers"
 msgstr "Deine Server"
 
-#: app/src/frontends/gui/mcp-page.ts:101
+#: app/src/frontends/gui/mcp-page.ts:104
 msgid ""
 "Available to every agent. You choose which ones a chat uses on its new-chat "
 "card, before the first message."
@@ -1220,11 +1224,11 @@ msgstr ""
 "Für alle Agents verfügbar. Welche ein Chat nutzt, wählst du auf der Karte "
 "des neuen Chats, vor der ersten Nachricht."
 
-#: app/src/frontends/gui/mcp-page.ts:106
+#: app/src/frontends/gui/mcp-page.ts:109
 msgid "Servers of your agents"
 msgstr "Server deiner Agents"
 
-#: app/src/frontends/gui/mcp-page.ts:107
+#: app/src/frontends/gui/mcp-page.ts:110
 msgid ""
 "Set up in the agents themselves. Lotsman shows them here but never changes "
 "them."
@@ -1232,45 +1236,45 @@ msgstr ""
 "In den Agents selbst eingerichtet. Lotsman zeigt sie hier nur an und ändert "
 "sie nie."
 
-#: app/src/frontends/gui/mcp-page.ts:143
+#: app/src/frontends/gui/mcp-page.ts:146
 msgid "No servers yet"
 msgstr "Noch keine Server"
 
-#: app/src/frontends/gui/mcp-page.ts:144
+#: app/src/frontends/gui/mcp-page.ts:147
 msgid "Add one, for example a remote server with its URL and API key."
 msgstr ""
 "Füge einen hinzu, zum Beispiel einen entfernten Server mit URL und API-"
 "Schlüssel."
 
-#: app/src/frontends/gui/mcp-page.ts:158
+#: app/src/frontends/gui/mcp-page.ts:161
 msgid "from the system"
 msgstr "vom System"
 
-#: app/src/frontends/gui/mcp-page.ts:160
+#: app/src/frontends/gui/mcp-page.ts:163
 msgid "replaces the system entry"
 msgstr "ersetzt den Systemeintrag"
 
-#: app/src/frontends/gui/mcp-page.ts:174 app/src/frontends/gui/mcp-page.ts:281
+#: app/src/frontends/gui/mcp-page.ts:177 app/src/frontends/gui/mcp-page.ts:284
 msgid "Edit {name}"
 msgstr "{name} bearbeiten"
 
-#: app/src/frontends/gui/mcp-page.ts:185
+#: app/src/frontends/gui/mcp-page.ts:188
 msgid "Use the system version of {name}"
 msgstr "Systemversion von {name} verwenden"
 
-#: app/src/frontends/gui/mcp-page.ts:186
+#: app/src/frontends/gui/mcp-page.ts:189
 msgid "Remove {name}"
 msgstr "{name} entfernen"
 
-#: app/src/frontends/gui/mcp-page.ts:220
+#: app/src/frontends/gui/mcp-page.ts:223
 msgid "off"
 msgstr "aus"
 
-#: app/src/frontends/gui/mcp-page.ts:224
+#: app/src/frontends/gui/mcp-page.ts:227
 msgid "None found"
 msgstr "Keine gefunden"
 
-#: app/src/frontends/gui/mcp-page.ts:237
+#: app/src/frontends/gui/mcp-page.ts:240
 #: app/src/frontends/gui/preferences.ts:533
 #: app/src/frontends/gui/preferences.ts:657
 #: app/src/frontends/gui/preferences.ts:738
@@ -1280,19 +1284,19 @@ msgstr "Keine gefunden"
 msgid "Could not save your choice: {reason}"
 msgstr "Deine Auswahl konnte nicht gespeichert werden: {reason}"
 
-#: app/src/frontends/gui/mcp-page.ts:253
+#: app/src/frontends/gui/mcp-page.ts:256
 msgid "Use the system version of {name}?"
 msgstr "Systemversion von {name} verwenden?"
 
-#: app/src/frontends/gui/mcp-page.ts:254
+#: app/src/frontends/gui/mcp-page.ts:257
 msgid "Remove {name}?"
 msgstr "{name} entfernen?"
 
-#: app/src/frontends/gui/mcp-page.ts:256
+#: app/src/frontends/gui/mcp-page.ts:259
 msgid "Your own entry is deleted and the one from the system applies again."
 msgstr "Dein eigener Eintrag wird gelöscht, und der vom System gilt wieder."
 
-#: app/src/frontends/gui/mcp-page.ts:257
+#: app/src/frontends/gui/mcp-page.ts:260
 msgid ""
 "Chats that have started keep it. New chats will not offer it, and its stored "
 "key is deleted."
@@ -1300,132 +1304,154 @@ msgstr ""
 "Bereits gestartete Chats behalten ihn. Neue Chats bieten ihn nicht mehr an, "
 "und der gespeicherte Schlüssel wird gelöscht."
 
-#: app/src/frontends/gui/mcp-page.ts:259 app/src/frontends/gui/mcp-page.ts:286
+#: app/src/frontends/gui/mcp-page.ts:262 app/src/frontends/gui/mcp-page.ts:289
 #: app/src/frontends/gui/rename-dialog.ts:39
 msgid "Cancel"
 msgstr "Abbrechen"
 
-#: app/src/frontends/gui/mcp-page.ts:260
+#: app/src/frontends/gui/mcp-page.ts:263
 msgid "Use system version"
 msgstr "Systemversion verwenden"
 
-#: app/src/frontends/gui/mcp-page.ts:260
+#: app/src/frontends/gui/mcp-page.ts:263
 msgid "Remove"
 msgstr "Entfernen"
 
-#: app/src/frontends/gui/mcp-page.ts:281
+#: app/src/frontends/gui/mcp-page.ts:284
 msgid "Add MCP server"
 msgstr "MCP-Server hinzufügen"
 
-#: app/src/frontends/gui/mcp-page.ts:287
+#: app/src/frontends/gui/mcp-page.ts:290
 msgid "Save"
 msgstr "Speichern"
 
-#: app/src/frontends/gui/mcp-page.ts:287
+#: app/src/frontends/gui/mcp-page.ts:290
 msgid "Add"
 msgstr "Hinzufügen"
 
-#: app/src/frontends/gui/mcp-page.ts:293
+#: app/src/frontends/gui/mcp-page.ts:296
 #: app/src/frontends/gui/mcp-requests.ts:38
 msgid "Name"
 msgstr "Name"
 
-#: app/src/frontends/gui/mcp-page.ts:296
+#: app/src/frontends/gui/mcp-page.ts:299
 msgid "Kind"
 msgstr "Art"
 
-#: app/src/frontends/gui/mcp-page.ts:297
+#: app/src/frontends/gui/mcp-page.ts:300
 msgid "Remote (URL)"
 msgstr "Entfernt (URL)"
 
-#: app/src/frontends/gui/mcp-page.ts:297
+#: app/src/frontends/gui/mcp-page.ts:300
 msgid "Local (command)"
 msgstr "Lokal (Befehl)"
 
-#: app/src/frontends/gui/mcp-page.ts:302
+#: app/src/frontends/gui/mcp-page.ts:305
 msgid "URL"
 msgstr "URL"
 
-#: app/src/frontends/gui/mcp-page.ts:304
+#: app/src/frontends/gui/mcp-page.ts:307
 msgid "Key header (e.g. xi-api-key)"
 msgstr "Header für den Schlüssel (z. B. xi-api-key)"
 
-#: app/src/frontends/gui/mcp-page.ts:308
+#: app/src/frontends/gui/mcp-page.ts:311
 msgid "API key (empty keeps the stored one)"
 msgstr "API-Schlüssel (leer lässt den gespeicherten)"
 
-#: app/src/frontends/gui/mcp-page.ts:308 app/src/frontends/gui/mcp-page.ts:315
+#: app/src/frontends/gui/mcp-page.ts:311 app/src/frontends/gui/mcp-page.ts:318
 msgid "API key"
 msgstr "API-Schlüssel"
 
-#: app/src/frontends/gui/mcp-page.ts:310
+#: app/src/frontends/gui/mcp-page.ts:313
 #: app/src/frontends/gui/mcp-requests.ts:41
 msgid "Command"
 msgstr "Befehl"
 
-#: app/src/frontends/gui/mcp-page.ts:311
+#: app/src/frontends/gui/mcp-page.ts:314
 msgid "Arguments"
 msgstr "Argumente"
 
-#: app/src/frontends/gui/mcp-page.ts:314
+#: app/src/frontends/gui/mcp-page.ts:317
 #: app/src/frontends/gui/mcp-requests.ts:43
 msgid "Sign-in"
 msgstr "Anmeldung"
 
-#: app/src/frontends/gui/mcp-page.ts:315
+#: app/src/frontends/gui/mcp-page.ts:318
 msgid "None"
 msgstr "Keine"
 
-#: app/src/frontends/gui/mcp-page.ts:315
+#: app/src/frontends/gui/mcp-page.ts:318
 msgid "Browser"
 msgstr "Browser"
 
-#: app/src/frontends/gui/mcp-page.ts:324
+#: app/src/frontends/gui/mcp-page.ts:334
+msgid "Checking what the server needs…"
+msgstr "Prüfe, was der Server braucht …"
+
+#: app/src/frontends/gui/mcp-page.ts:340
+msgid "The server wants a browser sign-in."
+msgstr "Der Server verlangt eine Anmeldung im Browser."
+
+#: app/src/frontends/gui/mcp-page.ts:342
+msgid "The server wants a key. Enter the header it expects."
+msgstr "Der Server verlangt einen Schlüssel. Trage den Header ein, den er erwartet."
+
+#: app/src/frontends/gui/mcp-page.ts:344
+msgid "The server needs no sign-in."
+msgstr "Der Server braucht keine Anmeldung."
+
+#: app/src/frontends/gui/mcp-page.ts:345
+msgid "The server could not be reached; choose by hand."
+msgstr "Der Server ist nicht erreichbar; wähle von Hand."
+
+#: app/src/frontends/gui/mcp-page.ts:364
 msgid "Browser sign-in"
 msgstr "Anmeldung im Browser"
 
-#: app/src/frontends/gui/mcp-page.ts:324 app/src/frontends/gui/mcp-page.ts:329
+#: app/src/frontends/gui/mcp-page.ts:364 app/src/frontends/gui/mcp-page.ts:369
 msgid "Not signed in"
 msgstr "Nicht angemeldet"
 
-#: app/src/frontends/gui/mcp-page.ts:325 app/src/frontends/gui/mcp-page.ts:330
+#: app/src/frontends/gui/mcp-page.ts:365 app/src/frontends/gui/mcp-page.ts:370
 msgid "Sign in"
 msgstr "Anmelden"
 
-#: app/src/frontends/gui/mcp-page.ts:329
+#: app/src/frontends/gui/mcp-page.ts:369
 msgid "Signed in"
 msgstr "Angemeldet"
 
-#: app/src/frontends/gui/mcp-page.ts:330
+#: app/src/frontends/gui/mcp-page.ts:370
 msgid "Sign in again"
 msgstr "Erneut anmelden"
 
-#: app/src/frontends/gui/mcp-page.ts:343
+#: app/src/frontends/gui/mcp-page.ts:383
 msgid "Keys and sign-ins are kept in your desktop keyring, never in a file."
-msgstr "Schlüssel und Anmeldungen liegen im Schlüsselbund deines Desktops, nie in einer Datei."
+msgstr ""
+"Schlüssel und Anmeldungen liegen im Schlüsselbund deines Desktops, nie in "
+"einer Datei."
 
-#: app/src/frontends/gui/mcp-page.ts:367
+#: app/src/frontends/gui/mcp-page.ts:407
 msgid "Waiting for the browser…"
 msgstr "Warte auf den Browser …"
 
-#: app/src/frontends/gui/mcp-page.ts:378
+#: app/src/frontends/gui/mcp-page.ts:418
 msgid "Sign-in failed: {reason}"
 msgstr "Anmeldung fehlgeschlagen: {reason}"
 
-#: app/src/frontends/gui/mcp-page.ts:428
+#: app/src/frontends/gui/mcp-page.ts:468
 msgid "Sign in first, then save."
 msgstr "Erst anmelden, dann speichern."
 
-#: app/src/frontends/gui/mcp-page.ts:454
+#: app/src/frontends/gui/mcp-page.ts:494
 msgid "There is already a server called {name}."
 msgstr "Es gibt schon einen Server namens {name}."
 
-#: app/src/frontends/gui/mcp-page.ts:459
+#: app/src/frontends/gui/mcp-page.ts:499
 msgid "Enter the key for this header, or leave the header empty."
 msgstr "Gib den Schlüssel für diesen Header ein oder lass den Header leer."
 
 #
-#: app/src/frontends/gui/mcp-page.ts:473
+#: app/src/frontends/gui/mcp-page.ts:513
 #: app/src/frontends/gui/preferences.ts:806
 msgid "Could not store the key in the keyring: {reason}"
 msgstr ""
@@ -1466,7 +1492,9 @@ msgstr "Der Name „{name}“ ist vergeben."
 msgid ""
 "Added \"{name}\". Sign in under Preferences → MCP servers; until then it is "
 "left out."
-msgstr "„{name}“ hinzugefügt. Melde dich unter Einstellungen → MCP-Server an; bis dahin bleibt er draußen."
+msgstr ""
+"„{name}“ hinzugefügt. Melde dich unter Einstellungen → MCP-Server an; bis "
+"dahin bleibt er draußen."
 
 #: app/src/frontends/gui/mcp-requests.ts:66
 msgid ""
