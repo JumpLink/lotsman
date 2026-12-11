@@ -12,6 +12,8 @@
 
 import type { McpServer } from '@lotsman/acp';
 
+import type { Bearer } from './mcp-oauth.ts';
+
 export interface GlobalMcpStdio {
   readonly name: string;
   readonly command: string;
@@ -29,6 +31,11 @@ export interface GlobalMcpHttp {
   readonly headers?: readonly { readonly name: string; readonly value: string }[];
   /** Header names whose values are in the keyring under (server name, header name). */
   readonly secretHeaders?: readonly string[];
+  /**
+   * `oauth`: the person signs in with the browser (`mcp-oauth.ts`); the tokens live in the keyring and the
+   * session gets an `Authorization: Bearer` header. Not combinable with `secretHeaders`.
+   */
+  readonly auth?: 'oauth';
   readonly enabled?: boolean;
 }
 
@@ -58,7 +65,17 @@ const NAME = /^[a-z0-9][a-z0-9._-]*$/i;
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const HEADER_NAME = /^[A-Za-z0-9-]+$/;
 const SECRET_LOOKING = /token|secret|password|passwd|credential|auth|api[-_]?key|key/i;
-const KEYS = ['name', 'command', 'args', 'env', 'url', 'headers', 'secretHeaders', 'enabled'] as const;
+const KEYS = [
+  'name',
+  'command',
+  'args',
+  'env',
+  'url',
+  'headers',
+  'secretHeaders',
+  'auth',
+  'enabled',
+] as const;
 
 /** The name Lotsman's own server answers to; a global entry may not take it. */
 const RESERVED = 'lotsman';
@@ -141,18 +158,23 @@ function parseOne(value: unknown, index: number, overrides: boolean): GlobalMcpE
       return `"${path}.secretHeaders" must be a list of header names`;
     if (secret.some((h) => headers.some((plain) => plain.name.toLowerCase() === h.toLowerCase())))
       return `"${path}" names a header both in "headers" and "secretHeaders"`;
+    const auth = value['auth'];
+    if (auth !== undefined && auth !== 'oauth') return `"${path}.auth" must be "oauth"`;
+    if (auth === 'oauth' && secret.length > 0)
+      return `"${path}" signs in with the browser, so it takes no "secretHeaders"`;
     return {
       name,
       url,
       ...(headers.length > 0 ? { headers } : {}),
       ...(secret.length > 0 ? { secretHeaders: secret as string[] } : {}),
+      ...(auth === 'oauth' ? { auth } : {}),
       ...on,
     };
   }
 
   if (typeof command !== 'string' || command.trim() === '')
     return `"${path}.command" must be a non-empty string`;
-  for (const key of ['headers', 'secretHeaders'] as const)
+  for (const key of ['headers', 'secretHeaders', 'auth'] as const)
     if (value[key] !== undefined) return `"${path}.${key}" belongs to a remote server, not a command`;
   const args = value['args'] ?? [];
   if (!Array.isArray(args) || !args.every((arg) => typeof arg === 'string'))
@@ -195,6 +217,8 @@ export interface GlobalMcpSkipped {
 export async function resolveGlobalMcp(
   servers: readonly GlobalMcpServer[],
   lookup: (server: string, header: string) => Promise<string | null>,
+  /** A token for a server that signs in with the browser; without it such a server is left out. */
+  bearer?: (server: string) => Promise<Bearer>,
 ): Promise<{ readonly servers: McpServer[]; readonly skipped: GlobalMcpSkipped[] }> {
   const out: McpServer[] = [];
   const skipped: GlobalMcpSkipped[] = [];
@@ -210,6 +234,20 @@ export async function resolveGlobalMcp(
       continue;
     }
     const headers = (server.headers ?? []).map(({ name, value }) => ({ name, value }));
+    if (server.auth === 'oauth') {
+      const got = bearer ? await bearer(server.name) : { reason: 'sign-in is not available here' };
+      if ('reason' in got) {
+        skipped.push({ name: server.name, reason: got.reason });
+        continue;
+      }
+      out.push({
+        type: 'http',
+        name: server.name,
+        url: server.url,
+        headers: [...headers, { name: 'Authorization', value: `Bearer ${got.token}` }],
+      });
+      continue;
+    }
     let missing: string | null = null;
     for (const header of server.secretHeaders ?? []) {
       const value = await lookup(server.name, header).catch(() => null);

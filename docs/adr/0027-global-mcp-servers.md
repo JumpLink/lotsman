@@ -41,6 +41,24 @@ see what each agent already brought.
    console. Credentials follow point 3: a system file declares `secretHeaders` and the person enters the key.
    Preferences marks such rows "from the system" and offers no removal; removing the person's copy restores it.
 
+7. **Sign-in with the browser (OAuth), for servers that want a login instead of a key.** A remote entry may
+   say `"auth": "oauth"` (not together with `secretHeaders`). Lotsman, not the agent, runs the MCP
+   authorization flow (`core/mcp-oauth.ts`): it finds the authorization server (RFC 9728, RFC 8414), identifies
+   itself, runs authorization code with PKCE (S256), `state`, the RFC 9207 `iss` check and the RFC 8707
+   `resource`, and receives the redirect on `127.0.0.1` (ports 47831–47835; the listener answers only the
+   request that carries its `state`). Tokens live **only in the keyring** (slot `oauth` of the server's entry);
+   `settings.json` holds `auth: "oauth"` and nothing else. When a chat opens, the token is renewed if it is
+   about to run out and sent as `Authorization: Bearer`; the window also rebuilds the list shortly before the
+   soonest token expires. No token, or a renewal that fails: the server is left out and named, never sent
+   without it. Signing out revokes at the server (best effort) and deletes the tokens.
+   **Client identity.** The client ID is the URL of a *client ID metadata document*
+   ([`data/oauth-client.json`](../../data/oauth-client.json), published unchanged by the `gh-pages` branch at
+   `https://jumplink.github.io/lotsman/oauth/client.json`; a test keeps the file and the code's constants
+   equal). A server that has no such documents but offers registration gets dynamic registration (RFC 7591);
+   one with neither is refused with a sentence. Only one thing is public and it holds no secret: the app's
+   name and its loopback redirects. Changing a redirect port means changing the file and the branch together.
+   An agent can propose such a server with `auth: "oauth"`; the person signs in under Preferences.
+
 ## Stages
 
 1. Done: settings schema, keyring, resolver, start-up wiring.
@@ -52,6 +70,7 @@ see what each agent already brought.
 4. Done: `lotsman_mcp_add` in `lotsman mcp` files a proposal (`mcp-inbox.ts`); the window asks on the usual
    confirmation card and writes `settings.json` only after a yes. It adds; removing and switching stay with the
    person in Preferences. A key is never part of a proposal: the person types it in Preferences.
+5. Done: browser sign-in (point 7).
 
 ## Consequences
 

@@ -50,6 +50,7 @@ void (async () => {
     save: (next) => {
       servers = next;
     },
+    oauth: { signedIn: async () => true, signIn: async () => undefined, signOut: async () => undefined },
     secrets: { lookup: async () => null, store: async () => undefined, clear: async () => undefined },
     agentServers: async () => [
       { agent: 'opencode', name: 'docs', where: 'mcp.example.test', enabled: true },
