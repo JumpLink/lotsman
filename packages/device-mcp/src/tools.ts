@@ -456,14 +456,14 @@ export function deviceTools(ctx: DeviceContext, options: DeviceToolOptions): rea
         description: 'Delete an alarm by its id (see device_alarms). Ask which one when it is ambiguous.',
         inputSchema: {
           type: 'object',
-          properties: { id: { type: 'integer', minimum: 0 } },
+          properties: { id: { type: 'string' } },
           required: ['id'],
           additionalProperties: false,
         },
         run: async (args) => {
           check('alarms');
-          const id = optionalNumber(args, 'id');
-          if (id === undefined || !Number.isInteger(id) || id < 0) throw new DeviceError('id is missing.');
+          const id = typeof args['id'] === 'string' && args['id'] !== '' ? args['id'] : undefined;
+          if (id === undefined) throw new DeviceError('id is missing.');
           const known = await device.listAlarms(ctx);
           if (!known.some((alarm) => alarm.id === id))
             throw new DeviceError(`There is no alarm with id ${id}.`);

@@ -14,7 +14,13 @@ import { createGioBus, createGioSettings } from '../../src/gio-bus.gjs.ts';
 
 type Impl = Record<string, unknown>;
 
-const SCHEMAS = `<schemalist>
+/** The settings GNOME Clocks keeps its alarms in, on a phone that has it. */
+const CLOCKS_SCHEMA = `
+  <schema id="org.gnome.clocks" path="/org/gnome/clocks/">
+    <key name="alarms" type="aa{sv}"><default>[]</default></key>
+  </schema>`;
+
+const schemas = (clocks: boolean): string => `<schemalist>
   <schema id="org.gnome.desktop.notifications" path="/org/gnome/desktop/notifications/">
     <key name="show-banners" type="b"><default>true</default></key>
   </schema>
@@ -23,7 +29,7 @@ const SCHEMAS = `<schemalist>
   </schema>
   <schema id="vibeos.Clock" path="/vibeos/clock/">
     <key name="alarm-volume" type="d"><default>0.5</default></key>
-  </schema>
+  </schema>${clocks ? CLOCKS_SCHEMA : ''}
 </schemalist>`;
 
 const iface = (name: string, body: string) => `<node><interface name="${name}">${body}</interface></node>`;
@@ -32,6 +38,10 @@ export interface PhoneOptions {
   /** Services that are not on this phone: `modem`, `bluez`, `clock`, `upower`, `shell`, `rfkill`, `ppd`, `logind`, `nm`. */
   readonly without?: readonly string[];
   readonly batteryPresent?: boolean;
+  /** Whether GNOME Clocks is installed: its settings schema is on the phone. */
+  readonly clocksSchema?: boolean;
+  /** Whether GNOME Clocks is running: it owns its bus name on the private bus. */
+  readonly clocksRunning?: boolean;
 }
 
 export class FakePhone {
@@ -83,15 +93,16 @@ export class FakePhone {
     GLib.file_set_contents(`${this.udevDir}/+leds:white:torch`, 'E:GM_TORCH_MIN_BRIGHTNESS=100\n');
 
     GLib.mkdir_with_parents(`${this.dir}/schemas`, 0o755);
-    GLib.file_set_contents(`${this.dir}/schemas/test.gschema.xml`, SCHEMAS);
+    GLib.file_set_contents(
+      `${this.dir}/schemas/test.gschema.xml`,
+      schemas(this.options.clocksSchema ?? false),
+    );
     Gio.Subprocess.new(['glib-compile-schemas', `${this.dir}/schemas`], Gio.SubprocessFlags.NONE).wait_check(
       null,
     );
-    this.settingsSource = Gio.SettingsSchemaSource.new_from_directory(
-      `${this.dir}/schemas`,
-      Gio.SettingsSchemaSource.get_default(),
-      false,
-    );
+    // No parent: a chained source would also see this workstation's schemas, and the alarms backend
+    // probes for one, so the test must only ever see what it installed itself.
+    this.settingsSource = Gio.SettingsSchemaSource.new_from_directory(`${this.dir}/schemas`, null, false);
 
     this.daemon = Gio.Subprocess.new(
       ['dbus-daemon', '--session', '--nofork', '--print-address=1'],
@@ -468,5 +479,8 @@ export class FakePhone {
         },
       );
     }
+
+    // A running GNOME Clocks owns its bus name — all the alarms backend's write guard looks for.
+    if (this.options.clocksRunning) this.connect('org.gnome.clocks');
   }
 }
