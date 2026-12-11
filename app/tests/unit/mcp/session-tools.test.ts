@@ -1,5 +1,5 @@
 /**
- * The five session tools (ADR 0021 stage 2): the inbox kinds and the token proof, the tool list, the
+ * The session tools (ADR 0021 stage 2, the reset from ADR 0027): the inbox kinds and the token proof, the tool list, the
  * desk's rules (start policy, roots, child limit, memory, reach, data tier, notices), and the whole path
  * from a tool call through the inbox to a child on another launcher. Synthetic sessions and folders only.
  */
@@ -37,6 +37,7 @@ import {
   DEFAULT_MAX_CHILDREN,
   DEFAULT_MAX_DEPTH,
   insideRoots,
+  MAX_RESET_NOTE_LENGTH,
   isBypassMode,
   latestAnswer,
   mainSessionLimits,
@@ -52,6 +53,7 @@ import type { ListenPaths } from '../../../src/core/paths.ts';
 import {
   lotsmanTools,
   TOOL_SESSION_READ,
+  TOOL_SESSION_RESET,
   TOOL_SESSION_SEND,
   TOOL_SESSION_START,
   TOOL_SESSION_STOP,
@@ -114,6 +116,7 @@ function rig(
     readonly limits?: Partial<MainSessionLimits>;
     readonly token?: string | null;
     readonly fixture?: FixtureAgentOptions;
+    readonly mainId?: () => string | null;
   } = {},
 ): Rig {
   const agents: FixtureAgent[] = [];
@@ -134,6 +137,7 @@ function rig(
     // A start that asks nobody answers as soon as it has an id; the 20 s bound never runs out here.
     sleep: () => new Promise(() => {}),
     onNotice: () => void noticed++,
+    ...(options.mainId ? { mainId: options.mainId } : {}),
   });
   host.desk = desk;
   let n = 0;
@@ -186,7 +190,7 @@ const START = {
 
 export default async () => {
   await describe('session tools: the inbox', async () => {
-    await it('carries the five kinds with their arguments and a proof, never the token', async () => {
+    await it('carries the session kinds with their arguments and a proof, never the token', async () => {
       await temp(async (dir) => {
         expect([...SESSION_KINDS]).toStrictEqual([
           'session_start',
@@ -194,6 +198,7 @@ export default async () => {
           'session_read',
           'sessions_list',
           'session_stop',
+          'session_reset',
         ]);
         for (const kind of SESSION_KINDS) expect(CONTROL_KINDS).toContain(kind);
         const inbox = controlInbox(dir);
@@ -254,7 +259,7 @@ export default async () => {
       tasksDir: join(dir, 'tasks'),
     });
 
-    await it('lists the five only for a main session, and none of them can approve anything', async () => {
+    await it('lists them only for a main session, and none of them can approve anything', async () => {
       await temp(async (dir) => {
         const control = controlInbox(join(dir, 'state'));
         const plain = lotsmanTools(listen(dir), undefined, control).map((tool) => tool.name);
@@ -265,6 +270,7 @@ export default async () => {
           TOOL_SESSION_READ,
           TOOL_SESSIONS_LIST,
           TOOL_SESSION_STOP,
+          TOOL_SESSION_RESET,
         ]);
         for (const name of main) expect(SELF_APPROVAL.test(name)).toBe(false);
         expect(lotsmanTools(listen(dir), undefined, undefined, {}, TOKEN).map((t) => t.name)).toStrictEqual(
@@ -718,6 +724,122 @@ export default async () => {
       const solo = rig({ token: null });
       const own = solo.desk.issue(() => 'ses_solo');
       expect((await solo.call('sessions_list', {}, own)).ok).toBe(true);
+    });
+  });
+
+  await describe('session tools: starting over (ADR 0027)', async () => {
+    await it('a session resets only itself, is answered at once, and may leave a short note', async () => {
+      const r = rig({ mainModel: 'paid-model' });
+      await r.call('session_start', START);
+      const token = r.desk.issue(() => 'ses_beta_1');
+      const answer = await r.call('session_reset', { note: '  The build session counts files.  ' }, token);
+      expect(answer.ok).toBe(true);
+      expect(answer.text.startsWith('Requested: this conversation starts over when this turn ends.')).toBe(
+        true,
+      );
+      expect(answer.data).toStrictEqual({ status: 'requested', id: 'ses_beta_1', note: true });
+      // Filed, not done: the turn that asked is still running.
+      expect(r.host.resets).toStrictEqual([{ id: 'ses_beta_1', note: 'The build session counts files.' }]);
+      expect(r.host.child('ses_beta_1')).toBeDefined();
+      expect((await r.call('session_reset', {}, token)).data?.['note']).toBe(false);
+      expect(r.host.resets[1]).toStrictEqual({ id: 'ses_beta_1', note: null });
+
+      // Never another session: there is no id to name, and a fresh child is a stop and a start.
+      expect((await r.call('session_reset', { id: 'ses_beta_1' })).ok).toBe(false);
+      expect((await r.call('session_reset', { note: 7 }, token)).ok).toBe(false);
+      const long = await r.call('session_reset', { note: 'x'.repeat(MAX_RESET_NOTE_LENGTH + 1) }, token);
+      expect(long.ok).toBe(false);
+      // A session without an id has no conversation to start over: the main one before its first message.
+      expect((await r.call('session_reset')).text).toContain('no id yet');
+      expect((await r.call('session_reset', {}, 'not-a-token')).ok).toBe(false);
+      expect(r.host.resets.length).toBe(2);
+    });
+
+    await it('the fresh session keeps its children, its holder and its place, and both sides learn its id', async () => {
+      const r = rig({ mainModel: 'paid-model' });
+      await r.call('session_start', START);
+      const token = r.desk.issue(() => 'ses_beta_1');
+      await r.call('session_start', START, token);
+      await r.host.settle('ses_beta_1');
+      await r.host.settle('ses_beta_2');
+      r.desk.takeNotices();
+      // The grandchild finished while its parent still was the old conversation: that notice moves too.
+      expect(r.desk.noticeHolders()).toStrictEqual(['ses_beta_1']);
+
+      await r.call('session_reset', { note: 'ses_beta_2 counts the files.' }, token);
+      const fresh = await r.host.startOver('A new topic.');
+      expect(fresh).toBe('ses_beta_3');
+      // The old agent is gone, the old record stays: an ordinary past session.
+      expect(r.host.child('ses_beta_1')).toBeUndefined();
+      expect(r.host.records().map((record) => record.id)).toStrictEqual([
+        'ses_beta_1',
+        'ses_beta_2',
+        'ses_beta_3',
+      ]);
+      // Same settings, same parent, and the note in front of the first message.
+      expect(r.host.opened.map((command) => command.id)).toStrictEqual(['beta', 'beta', 'beta']);
+      expect(r.host.parents.get('ses_beta_3')).toBe(r.host.parents.get('ses_beta_1'));
+      const first = r.host.records().find((record) => record.id === 'ses_beta_3')!.turns[0]!;
+      expect(first.kind === 'user' && first.text.includes('ses_beta_2 counts the files.')).toBe(true);
+      expect(first.kind === 'user' && first.text.endsWith('A new topic.')).toBe(true);
+
+      expect(r.desk.holds('ses_beta_3')).toBe(true);
+      expect(r.desk.holds('ses_beta_1')).toBe(false);
+      expect(r.desk.holds('ses_beta_2', 'ses_beta_3')).toBe(true);
+      expect(r.desk.holderOf('ses_beta_2')).toBe('ses_beta_3');
+      expect(r.desk.noticeHolders()).toContain('ses_beta_3');
+      expect(r.desk.noticeHolders()).not.toContain('ses_beta_1');
+      expect(r.desk.takeNotices('ses_beta_3')).toBe('Session Count the files.: finished.');
+      // The holder is told the id it reaches now; nothing waits for the old one.
+      expect(r.desk.takeNotices()).toContain('started over; ses_beta_1 is now ses_beta_3.');
+
+      // The fresh session reaches the child with its own token; the old id reaches nothing.
+      const freshToken = r.desk.issue(() => 'ses_beta_3');
+      expect((await r.call('session_send', { id: 'ses_beta_2', message: 'and now?' }, freshToken)).ok).toBe(
+        true,
+      );
+      expect((await r.call('session_send', { id: 'ses_beta_2', message: 'hello' }, token)).ok).toBe(false);
+      expect((await r.call('session_send', { id: 'ses_beta_3', message: 'still there?' })).ok).toBe(true);
+      expect((await r.call('session_send', { id: 'ses_beta_1', message: 'gone' })).ok).toBe(false);
+      await r.host.settle('ses_beta_2');
+      expect(r.desk.takeNotices('ses_beta_3')).toBe('Session Count the files.: finished.');
+      expect(await r.host.startOver('nothing filed')).toBe(null);
+    });
+
+    await it('the main session starts over and still holds its children: their notice reaches the new one', async () => {
+      let main: string | null = 'ses_main_1';
+      const r = rig({ mainId: () => main });
+      await r.call('session_start', START);
+      const answer = await r.call('session_reset', { note: 'One session counts files.' });
+      expect(answer.data?.['id']).toBe('ses_main_1');
+      expect(r.host.resets).toStrictEqual([{ id: 'ses_main_1', note: 'One session counts files.' }]);
+      // Between the reset and the fresh session's first message there is no pin: the notice waits.
+      main = null;
+      await r.host.settle('ses_beta_1');
+      expect(r.desk.holds('ses_beta_1')).toBe(true);
+      expect(r.desk.noticeHolders()).toStrictEqual([null]);
+      // The pin moved: the same notice is the new main session's, and so is the child.
+      main = 'ses_main_2';
+      r.desk.moved('ses_main_1', 'ses_main_2');
+      expect(r.desk.noticeHolders()).toStrictEqual(['ses_main_2']);
+      expect(r.desk.takeNotices()).toBe('Session Count the files.: finished.');
+      expect((await r.call('session_send', { id: 'ses_beta_1', message: 'thanks' })).ok).toBe(true);
+    });
+
+    await it('a subscription follows a session the person started over', async () => {
+      const r = rig({ records: [ownSession('ses_own_1', 'old'), ownSession('ses_own_2', 'new')] });
+      r.desk.subscribe('ses_own_1');
+      r.desk.moved('ses_own_1', 'ses_own_2');
+      expect(r.desk.interest('ses_own_1')).toBe(null);
+      expect(r.desk.interest('ses_own_2')).toBe('subscribed');
+      expect(r.desk.takeNotices()).toBe('Session Own ses_own_2: started over; ses_own_1 is now ses_own_2.');
+      // A session nobody has an interest in moves silently.
+      r.desk.moved('ses_own_2', 'ses_own_3');
+      r.desk.moved('ses_x', 'ses_y');
+      expect(r.desk.interest('ses_own_3')).toBe('subscribed');
+      r.desk.takeNotices();
+      r.desk.moved('ses_p', 'ses_q');
+      expect(r.desk.noticesPending).toBe(false);
     });
   });
 

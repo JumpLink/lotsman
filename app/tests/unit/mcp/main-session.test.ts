@@ -84,6 +84,7 @@ function emptyHost(records: ReturnType<typeof newSession>[] = []): SessionHost {
     dataTier: () => null,
     offered: () => null,
     rename: () => {},
+    reset: () => {},
   };
 }
 

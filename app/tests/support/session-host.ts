@@ -24,6 +24,7 @@ import type { SessionConfigOption } from '@lotsman/acp/types';
 import { appendTurns, type SessionRecord } from '@lotsman/session';
 
 import type { LiveSession, SessionDesk, SessionHost } from '../../src/core/session-desk.ts';
+import { carryOverContext } from '../../src/core/session-reset.ts';
 
 /** A start the desk asked the person about: the filled card, waiting for a Start or a dismissal. */
 export interface AskedStart {
@@ -59,6 +60,7 @@ export interface TestSessionHostOptions {
 interface Child {
   readonly session: AgentSession;
   readonly command: AgentCommand;
+  readonly spec: NewSessionSpec;
   turn: Promise<void>;
 }
 
@@ -72,6 +74,8 @@ export class TestSessionHost implements SessionHost {
   readonly sent: { id: string; text: string }[] = [];
   /** The parent each start named, by the new session's id (ADR 0023). */
   readonly parents = new Map<string, string | null>();
+  /** The resets the desk filed (ADR 0027), in order: carried out by `startOver`, as the window does on idle. */
+  readonly resets: { id: string; note: string | null }[] = [];
   desk: SessionDesk | null = null;
   memAvailable: number | null;
   #started = 0;
@@ -190,7 +194,7 @@ export class TestSessionHost implements SessionHost {
     }
     const started = session.snapshot.sessionId;
     if (started === null) return null;
-    this.#children.set(started, { session, command, turn });
+    this.#children.set(started, { session, command, spec, turn });
     return started;
   }
 
@@ -218,6 +222,30 @@ export class TestSessionHost implements SessionHost {
     if (!child) return;
     await child.session.shutdown(50);
     this.#children.delete(id);
+  }
+
+  reset(id: string, note: string | null): void {
+    this.resets.push({ id, note });
+  }
+
+  /**
+   * Carry the oldest filed reset out, as the window does once the turn has ended: the old agent is shut
+   * down, a fresh session starts with the same settings and `prompt` as its first message, the note in
+   * front as context, and the desk is told the new id. Resolves with it, or `null` when nothing was filed.
+   */
+  async startOver(prompt: string): Promise<string | null> {
+    const filed = this.resets.shift();
+    const child = filed ? this.#children.get(filed.id) : undefined;
+    if (!filed || !child) return null;
+    await child.turn;
+    await child.session.shutdown(50);
+    this.#children.delete(filed.id);
+    const body = filed.note === null ? prompt : `${carryOverContext(filed.note)}\n\n${prompt}`;
+    const fresh = await this.#open(child.spec, body);
+    if (fresh === null) return null;
+    this.parents.set(fresh, this.parents.get(filed.id) ?? null);
+    this.desk?.moved(filed.id, fresh);
+    return fresh;
   }
 
   /** Let a child's running turn settle. */

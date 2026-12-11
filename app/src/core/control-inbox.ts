@@ -24,8 +24,9 @@ import { join } from 'node:path';
 import { ensureDir, writePrivateFile } from './private-file.ts';
 
 /**
- * The session kinds (ADR 0021 point 4): the five session tools, served by the window's `SessionDesk`. None
- * presses, clicks or answers; each is refused unless the request proves the main session's token.
+ * The session kinds (ADR 0021 point 4, and `session_reset` from ADR 0027): the session tools, served by
+ * the window's `SessionDesk`. None presses, clicks or answers; each is refused unless the request proves
+ * a session token.
  */
 export const SESSION_KINDS = [
   'session_start',
@@ -33,6 +34,7 @@ export const SESSION_KINDS = [
   'session_read',
   'sessions_list',
   'session_stop',
+  'session_reset',
 ] as const;
 export type SessionKind = (typeof SESSION_KINDS)[number];
 

@@ -150,6 +150,14 @@ import {
   writeMainPin,
 } from '../../core/main-session.ts';
 import {
+  carryOverContext,
+  resetConfirmation,
+  resetDue,
+  resetSlot,
+  resetSpec,
+  type ResetSlot,
+} from '../../core/session-reset.ts';
+import {
   DEFAULT_MAIN_SESSION_KEY,
   type MainSessionSettings,
   type SessionToolsScope,
@@ -165,6 +173,7 @@ import { APP_VERSION } from './constants.ts';
 import { PreferencesDialog, type PreferencesActions } from './preferences.ts';
 import type { PrielKit } from './priel.ts';
 import { showRenameDialog } from './rename-dialog.ts';
+import { showResetDialog } from './reset-dialog.ts';
 import { SessionList } from './session-list.ts';
 import Template from './window.blp';
 
@@ -193,6 +202,8 @@ const CONFIRM_STAGE_DEADLINE_MS = 30_000;
 const CONFIRM_SETTLE_DELAY_MS = 2_000;
 /** How often the window looks in the run inbox. A request waits for a conversation to show its card in. */
 const RUN_REQUEST_POLL_MS = 1_000;
+/** How often a reset a session asked for looks whether its turn and its spoken answer are over. */
+const RESET_POLL_MS = 300;
 
 /**
  * How often the failure-dialog hooks reconsiders, and what one step buys them.
@@ -400,7 +411,9 @@ export class MainWindow extends Adw.ApplicationWindow {
    * window keeps is which ones are alive and the questions it asks the visible one — `turnRunning` to
    * hold a close, `hasChat` before a hook sends, `failureShown` before a hook dismisses.
    */
-  readonly #pool = new ChatPool<LotsmanChat>((chat) => factsOf(chat, this.#mainChats.has(chat)));
+  readonly #pool = new ChatPool<LotsmanChat>((chat) =>
+    factsOf(chat, this.#mainChats.has(chat) || this.#resetSlots.has(chat)),
+  );
   /**
    * The chats built as the main session: the role on every turn, the token in their `lotsman mcp`.
    * Reserved in the pool, so New chat or another open never reuses one for an ordinary session.
@@ -458,6 +471,19 @@ export class MainWindow extends Adw.ApplicationWindow {
   readonly #askedCards = new Set<LotsmanChat>();
   /** The conversation `#open` waits for while its retired chat still shuts down. */
   #awaitedOpen: string | null = null;
+  /**
+   * The fresh chats of sessions started over (ADR 0027), until their first prompt files a session: what
+   * each takes over from the one it replaced. Reserved in the pool like the main chat, so New chat never
+   * lands in one, and a message or notice for the replaced session goes to its fresh chat.
+   */
+  readonly #resetSlots = new Map<LotsmanChat, ResetSlot>();
+  /** The note a session left for its fresh self: context of that chat's first turn, read once. */
+  readonly #carry = new Map<LotsmanChat, string>();
+  /** The resets sessions asked for (`lotsman_session_reset`), by id, with their note: run when the turn is over. */
+  readonly #resetWishes = new Map<string, string | null>();
+  #resetSource: number | null = null;
+  /** `win.reset`, switched with the open session like `win.rename`. */
+  #resetAction: Gio.SimpleAction | null = null;
   /**
    * "Another conversation is waiting for you", above the chat. The sidebar marks the row too, but on a
    * collapsed window (the phone) the sidebar is a page of its own and the mark is out of sight.
@@ -578,6 +604,9 @@ export class MainWindow extends Adw.ApplicationWindow {
       onOpen: (record) => this.#open(record),
       ...(options.priel ? { priel: options.priel, onRefresh: () => this.#refreshSessions() } : {}),
       ...(options.renameSession ? { onRename: (record: SessionRecord) => this.#rename(record.id) } : {}),
+      ...(options.newChat !== null
+        ? { onReset: (record: SessionRecord) => void this.#confirmReset(record.id) }
+        : {}),
       ...(options.mainSession
         ? {
             interest: (id: string) => (id === this.#mainPin ? 'main' : this.#desk.interest(id)),
@@ -624,6 +653,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#installNewChat(app);
     this.#installLogin();
     this.#installRename(app);
+    this.#installReset();
     this.#installMainSession();
     // The voice belongs to the chat on screen: a hold or a listen never reaches a hidden one.
     options.hold?.attach({
@@ -716,7 +746,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         this.#newSessionMemory = rememberNewSession(this.#newSessionMemory, spec);
         options.onNewSessionMemory?.(this.#newSessionMemory);
       },
-      ...(main ? { turnContext: () => MAIN_SESSION_ROLE } : {}),
+      turnContext: () => (chat ? this.#turnContextOf(chat, main) : null),
       ...(this.#permissionMode ? { permissionMode: this.#permissionMode } : {}),
       onPermissionMode: (mode) => {
         this.#permissionMode = mode;
@@ -776,6 +806,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       onConversation: (record, current) => {
         if (main) this.#pinMain(record.id);
         if (chat) this.#onConversation(chat, record, current);
+        if (chat) this.#settleReset(chat, record.id);
       },
       onActivity: () => this.#onActivity(),
     });
@@ -861,19 +892,22 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (this.#sweepSource !== null || this.#closing) return;
     this.#sweepSource = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
       this.#sweepSource = null;
-      for (const chat of this.#pool.retirable()) this.#retire(chat);
+      // A fresh chat that holds a place (ADR 0027) stays until its first prompt: it owns no process.
+      for (const chat of this.#pool.retirable()) if (!this.#holdsPlace(chat)) this.#retire(chat);
       return GLib.SOURCE_REMOVE;
     });
   }
 
   /** Shut a hidden chat's agent down and drop the widget, keeping its unsent text for the next open. */
-  #retire(chat: LotsmanChat): void {
+  #retire(chat: LotsmanChat, keepDraft = true): void {
     this.#pool.remove(chat);
     this.#revokeToken(chat);
     this.#settleProposal(chat, null);
+    this.#resetSlots.delete(chat);
+    this.#carry.delete(chat);
     const id = chat.openSessionId;
     const draft = chat.unsent;
-    if (id !== null && draft.trim() !== '') this.#drafts.set(id, draft);
+    if (keepDraft && id !== null && draft.trim() !== '') this.#drafts.set(id, draft);
     const done = chat
       .shutdown()
       .catch((error: unknown) =>
@@ -899,7 +933,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         }
       },
       live: (id) => {
-        const chat = this.#pool.find(id);
+        const chat = this.#liveChat(id);
         return chat ? liveOf(chat) : null;
       },
       specContext: () => ({
@@ -922,7 +956,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       start: (spec, prompt, ask, parent) => this.#proposeStart(spec, prompt, ask, parent ?? this.#mainPin),
       send: (id, text) => this.#sendTo(id, text),
       cancel: (id) => {
-        const chat = this.#pool.find(id);
+        const chat = this.#liveChat(id);
         if (!chat?.turnRunning) return false;
         chat.stop();
         return true;
@@ -941,7 +975,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       agentMode: (spec) => agentModeOf(this.#options.configCache?.read(spec.agent.id) ?? null),
       // The model the live main chat runs. A retired one's is not known, and unknown counts as free.
       mainModel: () => {
-        const main = this.#mainPin === null ? undefined : this.#pool.find(this.#mainPin);
+        const main = this.#mainPin === null ? this.#freshMain() : this.#pool.find(this.#mainPin);
         return main ? modelInUse(main.configOptions) : null;
       },
       modelOf: (id) => {
@@ -953,6 +987,10 @@ export class MainWindow extends Adw.ApplicationWindow {
       // The same cache New chat's card reads: what each agent offered when it last answered.
       offered: (agentId) => this.#options.configCache?.read(agentId) ?? null,
       rename: (id, title) => this.#applyTitle(id, title),
+      reset: (id, note) => {
+        this.#resetWishes.set(id, note);
+        this.#watchResets();
+      },
     };
   }
 
@@ -1048,7 +1086,7 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** Send for the desk: to the live chat, or to a retired one reopened hidden (`session/load`). */
   #sendTo(id: string, text: string): 'sent' | 'queued' {
-    let chat = this.#pool.find(id);
+    let chat = this.#liveChat(id);
     if (!chat) {
       if ([...this.#retiring.keys()].some((retiring) => retiring.openSessionId === id))
         throw new Error('Refused: that session is still shutting down. Try again in a moment.');
@@ -1071,7 +1109,8 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** End a session for the desk: its chat goes, its agent is shut down, its record stays. */
   async #endSession(id: string): Promise<void> {
-    const chat = this.#pool.find(id);
+    this.#resetWishes.delete(id);
+    const chat = this.#liveChat(id);
     if (!chat) return;
     if (chat === this.#pool.visible) this.#showPage('closed');
     this.#retire(chat);
@@ -1136,8 +1175,12 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#awaitedOpen = null;
     this.#setOpenRecord(null);
     this.#sessions.clearSelection();
-    const chat = this.#buildChat(true);
-    chat.newChat();
+    // A main session started over and not spoken to yet is the main session: a second one would split it.
+    let chat = this.#freshMain();
+    if (!chat) {
+      chat = this.#buildChat(true);
+      chat.newChat();
+    }
     this.#show(chat);
     this._contentPage.title = _('Main session');
     this._contentHeader.showTitle = false;
@@ -1154,14 +1197,15 @@ export class MainWindow extends Adw.ApplicationWindow {
     // Each parent gets its children's notices (ADR 0023); the main session's key is its pin.
     for (const holder of this.#desk.noticeHolders()) {
       const id = holder ?? this.#mainPin;
-      if (id === null) continue;
-      const chat = this.#pool.find(id);
+      // Between a main session's reset and its first prompt nothing is pinned: its fresh chat takes them.
+      const chat = id === null ? this.#freshMain() : this.#liveChat(id);
+      if (id === null && !chat) continue;
       if (noticeDelivery(chat ? liveOf(chat) : null) === 'wait') continue;
       const text = this.#desk.takeNotices(holder);
       if (text === null) continue;
       try {
         if (chat) chat.send(text);
-        else this.#sendTo(id, text);
+        else if (id !== null) this.#sendTo(id, text);
       } catch (error) {
         console.log(
           `lotsman: notice to session ${id} — ${error instanceof Error ? error.message : String(error)}`,
@@ -1251,6 +1295,188 @@ export class MainWindow extends Adw.ApplicationWindow {
   #setOpenRecord(record: SessionRecord | null): void {
     this.#openRecord = record;
     if (this.#renameAction) this.#renameAction.enabled = record !== null;
+    if (this.#resetAction) this.#resetAction.enabled = record !== null;
+  }
+
+  // ─── starting a session over (ADR 0027) ─────────────────────────────────────────────────────
+
+  /**
+   * `win.reset`: the header menu's "Start Over…", for the session on screen. The sidebar's row menu
+   * asks for the row it was opened on. Both confirm first; no accelerator, because nothing that drops a
+   * conversation's context should be one key away.
+   */
+  #installReset(): void {
+    if (this.#options.newChat === null) return;
+    const action = new Gio.SimpleAction({ name: 'reset', enabled: this.#openRecord !== null });
+    action.connect('activate', () => {
+      if (this.#openRecord) this.#confirmReset(this.#openRecord.id);
+    });
+    this.add_action(action);
+    this.#resetAction = action;
+  }
+
+  /** Say what starting over does to this session, and do it when the person agrees. */
+  #confirmReset(id: string): Adw.AlertDialog | null {
+    if (this.#options.newChat === null || this.#options.noAgent) return null;
+    const chat = this.#pool.find(id);
+    const words = resetConfirmation({
+      main: id === this.#mainPin,
+      running: chat !== undefined && (chat.turnRunning || chat.awaitingPerson),
+    });
+    return showResetDialog(this, words, () => this.#resetSession(id, null, true));
+  }
+
+  /** The live chat a message for `id` goes to: the fresh one when `id` was started over, else its own. */
+  #liveChat(id: string): LotsmanChat | undefined {
+    for (const [chat, slot] of this.#resetSlots) if (slot.from === id) return chat;
+    return this.#pool.find(id);
+  }
+
+  /** The main session's fresh chat, between its reset and its first prompt. */
+  #freshMain(): LotsmanChat | undefined {
+    for (const chat of this.#resetSlots.keys()) if (this.#mainChats.has(chat)) return chat;
+    return undefined;
+  }
+
+  /**
+   * Whether a fresh chat without a session must stay although nothing shows it: it is the main
+   * session, it carries a note, or the desk still ties sessions to the one it replaced. Any other is a
+   * new chat the person left, and goes like one; the conversation it replaced is in the list.
+   */
+  #holdsPlace(chat: LotsmanChat): boolean {
+    const slot = this.#resetSlots.get(chat);
+    if (!slot) return false;
+    return this.#mainChats.has(chat) || this.#carry.has(chat) || this.#desk.tied(slot.from);
+  }
+
+  /** The host's part of a chat's turn context: the main session's role, and a carried note once. */
+  #turnContextOf(chat: LotsmanChat, main: boolean): string | null {
+    const note = this.#carry.get(chat);
+    // Read when the prompt goes out, once per turn (`AgentSession`): the note is the first turn's only.
+    this.#carry.delete(chat);
+    const parts = [main ? MAIN_SESSION_ROLE : null, note === undefined ? null : carryOverContext(note)];
+    const context = parts.filter((part) => part !== null).join('\n\n');
+    return context === '' ? null : context;
+  }
+
+  /**
+   * Start `id` over: its conversation ends here and stays in the list, and a fresh chat with the same
+   * agent, folder, model, effort and mode takes its place. The old chat is shut down the way a retired
+   * one is (cancel, wait, terminate), so a running turn stops and an open question is answered no; the
+   * agent process goes with it and the fresh chat starts its own on the first prompt.
+   *
+   * The fresh session has no id until then. Until it has, `#resetSlots` keeps what it takes over and
+   * `#liveChat` sends it what is meant for the old id; `#settleReset` moves the rest.
+   */
+  #resetSession(id: string, note: string | null, byPerson: boolean): void {
+    this.#resetWishes.delete(id);
+    if (this.#closing || this.#options.newChat === null || this.#options.noAgent) return;
+    const record = this.#sessionHost()
+      .records()
+      .find((candidate) => candidate.id === id);
+    const old = this.#pool.find(id);
+    if (!record || this.#liveChat(id) !== old) return;
+    const main = id === this.#mainPin && this.#options.mainSession !== undefined;
+    const spec = resetSpec(
+      record,
+      old ? { options: old.configOptions, mode: old.permissionMode, mcpOff: old.mcpServersOff } : null,
+      this.#permissionMode ?? 'manual',
+    );
+    const fresh = this.#buildChat(main);
+    if (!fresh.startOver(spec)) {
+      console.log(`lotsman: start over — ${id} cannot be started over here`);
+      this.#revokeToken(fresh);
+      this.#pool.remove(fresh);
+      this.#stack.remove(fresh);
+      return;
+    }
+    const shown = old !== undefined && old === this.#pool.visible;
+    const listening = shown && old?.listening === true;
+    const unsent = old ? old.unsent : (this.#drafts.get(id) ?? '');
+    this.#drafts.delete(id);
+    old?.dropUnsent();
+    this.#resetSlots.set(fresh, resetSlot(record));
+    if (note !== null) this.#carry.set(fresh, note);
+    if (main) this.#unpinMain();
+    // What the person wrote and did not send is theirs, not the conversation's: back into the entry.
+    if (unsent.trim() !== '') fresh.restoreDraft(unsent);
+    // The person asked for it, so they get the fresh chat; a session's own reset stays where it was.
+    if (byPerson || shown) {
+      this.#awaitedOpen = null;
+      this.#setOpenRecord(null);
+      this.#sessions.clearSelection();
+      this.#show(fresh);
+      this._contentPage.title = main ? _('Main session') : APP_NAME;
+      this._contentHeader.showTitle = false;
+      this._split.showContent = true;
+    }
+    if (old) this.#retire(old, false);
+    // Hands-free goes on in the fresh chat; the old one let go of the microphone just above.
+    if (listening) fresh.toggleListening();
+    this.#onActivity();
+  }
+
+  /** The main session was started over: nothing is pinned until its fresh chat files a session. */
+  #unpinMain(): void {
+    const main = this.#options.mainSession;
+    if (!main) return;
+    try {
+      writeMainPin(main.pinFile, DEFAULT_MAIN_SESSION_KEY, null);
+    } catch (error) {
+      console.log(`lotsman: main session pin — ${error instanceof Error ? error.message : String(error)}`);
+    }
+    this.#mainPin = null;
+    this.#sessions.setMainId(null);
+  }
+
+  /**
+   * A fresh chat filed its session: what the replaced one had moves to it. The desk's holders and
+   * notices, the place in the tree (its parent, and the sessions it started), and the person's own name.
+   */
+  #settleReset(chat: LotsmanChat, id: string): void {
+    const slot = this.#resetSlots.get(chat);
+    if (!slot) return;
+    this.#resetSlots.delete(chat);
+    this.#desk.moved(slot.from, id);
+    const setParent = this.#options.setParent;
+    try {
+      if (setParent && slot.parent !== undefined) setParent(id, slot.parent);
+      if (setParent)
+        for (const record of this.#sessionHost().records())
+          if (record.parent === slot.from && record.id !== id) setParent(record.id, id);
+      this.#refreshSessions();
+      if (slot.title !== undefined) this.#applyTitle(id, slot.title);
+    } catch (error) {
+      console.log(`lotsman: start over, ${id} — ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  /**
+   * Run the resets sessions asked for, each once its turn is over and its answer spoken: the tool
+   * answers "requested" and the turn that called it still has a sentence to say. Polled, because the
+   * end of speech moves no chat state the window hears of.
+   */
+  #watchResets(): void {
+    if (this.#resetSource !== null || this.#closing) return;
+    this.#resetSource = GLib.timeout_add(GLib.PRIORITY_DEFAULT, RESET_POLL_MS, () => {
+      if (this.#closing) {
+        this.#resetSource = null;
+        return GLib.SOURCE_REMOVE;
+      }
+      for (const [id, note] of this.#resetWishes) {
+        const chat = this.#pool.find(id);
+        const obstacles = chat
+          ? {
+              turnRunning: chat.turnRunning || chat.awaitingPerson || chat.queued > 0,
+              speaking: chat.speaking,
+            }
+          : null;
+        if (resetDue(obstacles)) this.#resetSession(id, note, false);
+      }
+      if (this.#resetWishes.size > 0) return GLib.SOURCE_CONTINUE;
+      this.#resetSource = null;
+      return GLib.SOURCE_REMOVE;
+    });
   }
 
   /**

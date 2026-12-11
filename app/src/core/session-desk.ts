@@ -105,6 +105,12 @@ export interface SessionHost {
   offered(agentId: string): readonly SessionConfigOption[] | null;
   /** Store a session's title, as the person's own rename does. Used for a start's `title`. */
   rename(id: string, title: string): void;
+  /**
+   * Start session `id` over (ADR 0027) once its running turn has ended: a fresh session takes its place
+   * and `note`, when given, is context for the fresh session's first turn. Only files the wish; the host
+   * tells the desk the new id with `moved` when the fresh session has one.
+   */
+  reset(id: string, note: string | null): void;
 }
 
 /** `settings.json` `mainSession.<profile id>`, as far as stage 2 reads it. */
@@ -156,6 +162,8 @@ export const MIN_MEM_AVAILABLE_KIB = 1024 * 1024;
 export const READ_CAP_BYTES = 4096;
 /** The longest message `send` and `start` take, in characters. */
 export const MAX_MESSAGE_LENGTH = 64 * 1024;
+/** The longest carry-over note a reset takes (ADR 0027): a few sentences, not a transcript. */
+export const MAX_RESET_NOTE_LENGTH = 2000;
 /** How long a start that asks nobody waits for the new session's id before it answers "pending". */
 export const START_ANSWER_MS = 20_000;
 
@@ -267,6 +275,11 @@ export function noticeLine(title: string, event: NoticeEvent): string {
     case 'failed':
       return `Session ${title}: failed: ${event.kind}.`;
   }
+}
+
+/** The notice a holder gets when a session it holds was started over (ADR 0027): the id it knew is past. */
+export function movedLine(title: string, from: string, to: string): string {
+  return `Session ${title}: started over; ${from} is now ${to}.`;
 }
 
 /** The notice for an asked start the person set aside: nothing ran, and the card is gone. */
@@ -535,6 +548,16 @@ export class SessionDesk {
   }
 
   /**
+   * Whether the desk keeps anything under `id`: a session holds it or is told of it, or it holds
+   * sessions itself. A session started over keeps its place only while this is true or it is shown.
+   */
+  tied(id: string): boolean {
+    if (this.#interested(id) || this.#notices.has(id) || this.#pendingStarts.has(id)) return true;
+    for (const holder of this.#held.values()) if (holder === id) return true;
+    return false;
+  }
+
+  /**
    * A session's state may have moved. Only a held or subscribed session can raise a notice, and it goes
    * to its holder; the person's other sessions never do, even when the main session has read them.
    */
@@ -577,6 +600,46 @@ export class SessionDesk {
     return [...lines.values()].join('\n');
   }
 
+  /**
+   * A session was started over (ADR 0027): `from` is past and `to` took its place. Everything the desk
+   * keeps under the old id moves to the new one, so the fresh session still holds its children and gets
+   * their notices, and whoever holds it keeps holding it and is told the new id. The main session needs
+   * none of this for itself: its key never was its id.
+   */
+  moved(from: string, to: string): void {
+    if (from === to) return;
+    for (const [child, holder] of this.#held) if (holder === from) this.#held.set(child, to);
+    const holder = this.#held.get(from);
+    if (holder !== undefined) {
+      this.#held.delete(from);
+      this.#held.set(to, holder);
+    }
+    if (this.#subscribed.delete(from)) this.#subscribed.add(to);
+    const seen = this.#seen.get(from);
+    this.#seen.delete(from);
+    if (seen !== undefined && this.#interested(to)) this.#seen.set(to, this.#host.live(to)?.status ?? 'idle');
+    const waiting = this.#notices.get(from);
+    if (waiting) {
+      this.#notices.delete(from);
+      this.#notices.set(to, new Map([...(this.#notices.get(to) ?? []), ...waiting]));
+    }
+    const starts = this.#pendingStarts.get(from);
+    if (starts !== undefined) {
+      this.#pendingStarts.delete(from);
+      this.#pendingStarts.set(to, starts);
+    }
+    // What was said about the old conversation is past; the holder learns the id it can reach now.
+    for (const lines of this.#notices.values()) lines.delete(from);
+    for (const [key, lines] of this.#notices) if (lines.size === 0) this.#notices.delete(key);
+    if (holder === undefined && !this.#subscribed.has(to)) return;
+    const record = this.#host.records().find((candidate) => candidate.id === to);
+    const key = holder ?? MAIN;
+    const lines = this.#notices.get(key) ?? new Map<string, string>();
+    lines.set(to, movedLine(record ? labelOf(record) : to, from, to));
+    this.#notices.set(key, lines);
+    this.#onNotice?.();
+  }
+
   /** Who proves which token, or a refusal. */
   #callerOf(request: ControlRequest): Caller | string {
     if (this.#token !== null && proofMatches(this.#token, request)) {
@@ -612,6 +675,8 @@ export class SessionDesk {
           return this.#list(caller, args);
         case 'session_stop':
           return await this.#stop(caller, args);
+        case 'session_reset':
+          return this.#reset(caller, args);
         default:
           return refused(`Refused: "${request.kind}" is not a session request.`);
       }
@@ -930,6 +995,33 @@ export class SessionDesk {
       ok: true,
       text,
       data: { sessions, agents, running, maxChildren: limits.maxChildren, askBeforeStart: asks, canStart },
+    };
+  }
+
+  /**
+   * `session_reset` (ADR 0027): the caller starts **itself** over, and only itself. A fresh child is a
+   * `stop` and a `start`, which keep the start rules a reset would skip. Answered at once; the host does
+   * it when the caller's turn has ended, because the turn that asks is the one that would be cut off.
+   */
+  #reset(caller: Caller, args: Record<string, unknown>): ControlResponse {
+    const extra = onlyKeys(args, ['note']);
+    if (extra) return refused(extra);
+    const raw = args['note'];
+    if (raw !== undefined && typeof raw !== 'string') return refused('"note" must be text');
+    const note = raw === undefined || raw.trim() === '' ? null : raw.trim();
+    if (note !== null && note.length > MAX_RESET_NOTE_LENGTH)
+      return refused(`"note" is longer than ${MAX_RESET_NOTE_LENGTH} characters: say it in a few sentences`);
+    if (caller.id === null)
+      return refused('Refused: this session has no id yet; there is nothing to start over.');
+    this.#host.reset(caller.id, note);
+    return {
+      ok: true,
+      text:
+        'Requested: this conversation starts over when this turn ends. The fresh one has the same ' +
+        'settings and still holds your sessions' +
+        (note === null ? '.' : ', and it is given your note before its first message.') +
+        ' End your turn now with one short sentence; do not call this again.',
+      data: { status: 'requested', id: caller.id, note: note !== null },
     };
   }
 

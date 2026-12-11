@@ -7,7 +7,7 @@
  */
 
 /** The `row.*` actions `SessionList` installs, by their action names. */
-export type RowAction = 'rename' | 'hand-over' | 'subscribe';
+export type RowAction = 'rename' | 'reset' | 'hand-over' | 'subscribe';
 
 /** The main session's interest in a row (ADR 0021); `null` when it has none. */
 export type RowInterest = 'main' | 'held' | 'subscribed' | null;
@@ -15,6 +15,8 @@ export type RowInterest = 'main' | 'held' | 'subscribed' | null;
 /** Which handlers the host gave the list. An action without one is never offered. */
 export interface RowHandlers {
   readonly rename: boolean;
+  /** Start over (ADR 0027): on every row, the main session's too. */
+  readonly reset: boolean;
   readonly handOver: boolean;
   readonly subscribe: boolean;
 }
@@ -29,6 +31,7 @@ export interface RowHandlers {
 export function rowActionsOf(handlers: RowHandlers, mainPinned: boolean, interest: RowInterest): RowAction[] {
   const actions: RowAction[] = [];
   if (handlers.rename) actions.push('rename');
+  if (handlers.reset) actions.push('reset');
   const effective = mainPinned ? interest : 'main';
   if (effective !== 'main' && effective !== 'held') {
     if (handlers.handOver) actions.push('hand-over');
@@ -50,7 +53,8 @@ export interface SwipeSides {
  *
  * **Rename at the end** because it applies to every row, and Priel gives up the start side on a page
  * that can be navigated back from, where a swipe from the start edge goes back (swipe-bin.md: "Put
- * the action people need on every page at the end"). The main-session actions take the start side,
+ * the action people need on every page at the end"). Start over has no side: a swipe must not be the
+ * way a conversation's context goes. The main-session actions take the start side,
  * one of them: hand over when it applies, since it includes what a subscription would tell; the
  * other stays in the menu.
  */
