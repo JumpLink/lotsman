@@ -64,6 +64,18 @@ export default async () => {
       expect(view.toggles[0]?.label).toBe('MCP server steuer');
     });
 
+    await it('locks the toggles once the conversation has a session, and says why', async () => {
+      const view = mcpTogglesView({
+        servers: SERVERS,
+        off: new Set(),
+        agentHolds: false,
+        resume: true,
+        started: true,
+      });
+      expect(view.selectable).toBe(false);
+      expect(view.toggles[0]?.tooltip).toBe('MCP servers are set before the first message.');
+    });
+
     await it('collapses duplicate names into one toggle', async () => {
       const view = mcpTogglesView({
         servers: [...SERVERS, SERVERS[0]!],

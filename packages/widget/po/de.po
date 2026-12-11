@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-11 19:19+0100\n"
+"POT-Creation-Date: 2026-12-11 21:16+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -27,7 +27,7 @@ msgstr ""
 "dokumentierte Weg für Werkzeuge auf dem Agent SDK). lotsman übernimmt nie "
 "eine Claude-Anmeldung."
 
-#: packages/core/src/agent-session.ts:2672
+#: packages/core/src/agent-session.ts:2673
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr "Der Agent bietet {values} nicht an; seine eigene Wahl gilt."
 
@@ -486,16 +486,20 @@ msgstr ""
 "Der Agent hat für ein Werkzeug, das der Host bestätigt, keine einmalige "
 "Freigabe angeboten – darum wurde nichts freigegeben."
 
-#: packages/core/src/mcp-toggles.ts:83
+#: packages/core/src/mcp-toggles.ts:106
+msgid "MCP servers are set before the first message."
+msgstr "MCP-Server werden vor der ersten Nachricht festgelegt."
+
+#: packages/core/src/mcp-toggles.ts:107
 msgid "This agent cannot change MCP servers in a running conversation."
 msgstr ""
 "Dieser Agent kann MCP-Server in einer laufenden Unterhaltung nicht ändern."
 
-#: packages/core/src/mcp-toggles.ts:90
+#: packages/core/src/mcp-toggles.ts:114
 msgid "MCP server {name}"
 msgstr "MCP-Server {name}"
 
-#: packages/core/src/mcp-toggles.ts:92
+#: packages/core/src/mcp-toggles.ts:117
 msgid "MCP server {name}. A change applies from the next message."
 msgstr "MCP-Server {name}. Eine Änderung gilt ab der nächsten Nachricht."
 
@@ -1111,27 +1115,27 @@ msgstr "Warnung schließen"
 msgid "Nothing heard."
 msgstr "Nichts gehört."
 
-#: packages/widget/src/chat.ts:1089
+#: packages/widget/src/chat.ts:1093
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 "Von einer Agenten-Sitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1125
+#: packages/widget/src/chat.ts:1129
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1534
+#: packages/widget/src/chat.ts:1538
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1761
+#: packages/widget/src/chat.ts:1765
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:1871
+#: packages/widget/src/chat.ts:1875
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
@@ -1438,23 +1442,33 @@ msgstr "Verkleinern"
 msgid "Zoom In"
 msgstr "Vergrößern"
 
-#: packages/widget/src/new-chat-card.ts:49
+#: packages/widget/src/new-chat-card.ts:55
 msgid "Settings for this chat"
 msgstr "Einstellungen für diesen Chat"
 
-#: packages/widget/src/new-chat-card.ts:84
+#: packages/widget/src/new-chat-card.ts:59
+#: packages/widget/src/session-info-view.ts:60
+msgid "MCP servers"
+msgstr "MCP-Server"
+
+#: packages/widget/src/new-chat-card.ts:60
+msgid "Tools this chat may use. Choose them before the first message."
+msgstr ""
+"Werkzeuge, die dieser Chat nutzen darf. Wähle sie vor der ersten Nachricht."
+
+#: packages/widget/src/new-chat-card.ts:98
 msgid ""
 "Set them before the first message. Model and effort can still change later."
 msgstr ""
 "Vor der ersten Nachricht festlegen. Modell und Aufwand lassen sich später "
 "noch ändern."
 
-#: packages/widget/src/new-chat-card.ts:116
-#: packages/widget/src/new-chat-card.ts:127
+#: packages/widget/src/new-chat-card.ts:168
+#: packages/widget/src/new-chat-card.ts:179
 msgid "Agent"
 msgstr "Agent"
 
-#: packages/widget/src/new-chat-card.ts:152
+#: packages/widget/src/new-chat-card.ts:204
 msgid "Choose the working folder for this chat"
 msgstr "Arbeitsordner für diesen Chat wählen"
 
@@ -1670,10 +1684,6 @@ msgstr[1] "{n} Werkzeuge"
 #: packages/widget/src/session-info-view.ts:56
 msgid "Session info"
 msgstr "Sitzungsinfo"
-
-#: packages/widget/src/session-info-view.ts:60
-msgid "MCP servers"
-msgstr "MCP-Server"
 
 #: packages/widget/src/session-info-view.ts:63
 msgid "This conversation has no MCP servers."

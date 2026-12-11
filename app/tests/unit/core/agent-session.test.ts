@@ -810,27 +810,13 @@ export default async () => {
     ];
     const resumes = (h: Harness) => h.agent.calls('session/resume');
 
-    await it('resumes with the shorter list before the next prompt, once', async () => {
+    await it('locks the toggles once the conversation has a session (ADR 0027): no change, no resume', async () => {
       const h = harness({ mcpServers: SERVERS });
       await h.session.prompt('one');
       const before = resumes(h).length;
+      expect(h.session.mcpToggles.selectable).toBe(false);
       h.session.setMcpServer('remote', false);
-      expect(h.session.mcpToggles.toggles.map((t) => t.on)).toEqualArray([true, false]);
-      expect(resumes(h).length).toBe(before);
-      await h.session.prompt('two');
-      expect(resumes(h).length).toBe(before + 1);
-      const sent = resumes(h).at(-1)?.params as { mcpServers: McpServer[] };
-      expect(sent.mcpServers.map((s) => s.name)).toEqualArray(['steuer']);
-      await h.session.prompt('three');
-      expect(resumes(h).length).toBe(before + 1);
-    });
-
-    await it('does not resume when nothing changed, or when a toggle went off and on again', async () => {
-      const h = harness({ mcpServers: SERVERS });
-      await h.session.prompt('one');
-      const before = resumes(h).length;
-      h.session.setMcpServer('remote', false);
-      h.session.setMcpServer('remote', true);
+      expect(h.session.mcpToggles.toggles.map((t) => t.on)).toEqualArray([true, true]);
       await h.session.prompt('two');
       expect(resumes(h).length).toBe(before);
     });

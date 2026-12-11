@@ -1,4 +1,5 @@
 app/src/core/action-log.ts
+app/src/core/agent-mcp.ts
 app/src/core/answer-dialog.ts
 app/src/core/answer-view.ts
 app/src/core/build-profile.ts
@@ -6,6 +7,7 @@ app/src/core/config-cache.ts
 app/src/core/config-files.ts
 app/src/core/control-inbox.ts
 app/src/core/desktop-channel.ts
+app/src/core/global-mcp.ts
 app/src/core/legacy-migration.ts
 app/src/core/main-session.ts
 app/src/core/main.ts
@@ -62,6 +64,8 @@ app/src/frontends/gui/hold-actions.ts
 app/src/frontends/gui/hooks.ts
 app/src/frontends/gui/hook-value.ts
 app/src/frontends/gui/main.ts
+app/src/frontends/gui/mcp-keyring.ts
+app/src/frontends/gui/mcp-page.ts
 app/src/frontends/gui/model-policy-hook.ts
 app/src/frontends/gui/preferences.ts
 app/src/frontends/gui/priel.ts

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-10 18:47+0100\n"
+"POT-Creation-Date: 2026-12-11 21:16+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1045,33 +1045,33 @@ msgstr ""
 msgid "Ctrl+Enter sends, Esc answers later."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:283
-#: app/src/frontends/gui/dictation-engine.ts:468
-#: app/src/frontends/gui/dictation-engine.ts:535
+#: app/src/frontends/gui/dictation-engine.ts:284
+#: app/src/frontends/gui/dictation-engine.ts:548
+#: app/src/frontends/gui/dictation-engine.ts:619
 msgid "Speech recognition is not available here: {detail}"
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:296
-#: app/src/frontends/gui/dictation-engine.ts:481
+#: app/src/frontends/gui/dictation-engine.ts:297
+#: app/src/frontends/gui/dictation-engine.ts:561
 msgid "The speech model is being downloaded. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:299
-#: app/src/frontends/gui/dictation-engine.ts:484
+#: app/src/frontends/gui/dictation-engine.ts:300
+#: app/src/frontends/gui/dictation-engine.ts:564
 msgid "No speech model fits this machine."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:304
-#: app/src/frontends/gui/dictation-engine.ts:488
+#: app/src/frontends/gui/dictation-engine.ts:305
+#: app/src/frontends/gui/dictation-engine.ts:568
 msgid "The speech model could not be installed."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:309
+#: app/src/frontends/gui/dictation-engine.ts:310
 msgid "Expected {rate} Hz audio."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:386
-#: app/src/frontends/gui/dictation-engine.ts:425
+#: app/src/frontends/gui/dictation-engine.ts:463
+#: app/src/frontends/gui/dictation-engine.ts:502
 msgid "No microphone could be opened."
 msgstr ""
 
@@ -1079,7 +1079,7 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:309
+#: app/src/frontends/gui/main.ts:364
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1087,302 +1087,467 @@ msgid ""
 "it acts. The same kernel as the command line."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:122
+#: app/src/frontends/gui/mcp-page.ts:77
+msgid "MCP servers"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:81
+msgid "Add server"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:83
+msgid "Add an MCP server for every agent"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:88
+msgid "Your servers"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:90
+msgid ""
+"Available to every agent. You choose which ones a chat uses on its new-chat "
+"card, before the first message."
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:95
+msgid "Servers of your agents"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:96
+msgid ""
+"Set up in the agents themselves. Lotsman shows them here but never changes "
+"them."
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:132
+msgid "No servers yet"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:133
+msgid "Add one, for example a remote server with its URL and API key."
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:147
+msgid "from the system"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:149
+msgid "replaces the system entry"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:163 app/src/frontends/gui/mcp-page.ts:265
+msgid "Edit {name}"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:174
+msgid "Use the system version of {name}"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:175
+msgid "Remove {name}"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:206
+msgid "off"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:210
+msgid "None found"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:223
+#: app/src/frontends/gui/preferences.ts:533
+#: app/src/frontends/gui/preferences.ts:657
+#: app/src/frontends/gui/preferences.ts:738
+#: app/src/frontends/gui/preferences.ts:843
+#: app/src/frontends/gui/preferences.ts:868
+#: app/src/frontends/gui/preferences.ts:887
+msgid "Could not save your choice: {reason}"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:239
+msgid "Use the system version of {name}?"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:240
+msgid "Remove {name}?"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:242
+msgid "Your own entry is deleted and the one from the system applies again."
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:243
+msgid ""
+"Chats that have started keep it. New chats will not offer it, and its stored "
+"key is deleted."
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:245 app/src/frontends/gui/mcp-page.ts:270
+#: app/src/frontends/gui/rename-dialog.ts:39
+msgid "Cancel"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:246
+msgid "Use system version"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:246
+msgid "Remove"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:265
+msgid "Add MCP server"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:271
+msgid "Save"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:271
+msgid "Add"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:277
+msgid "Name"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:280
+msgid "Kind"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:281
+msgid "Remote (URL)"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:281
+msgid "Local (command)"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:286
+msgid "URL"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:288
+msgid "Key header (e.g. xi-api-key)"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:292
+msgid "API key (empty keeps the stored one)"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:292
+msgid "API key"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:294
+msgid "Command"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:295
+msgid "Arguments"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:301
+msgid "The key is kept in your desktop keyring, never in a file."
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:371
+msgid "There is already a server called {name}."
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:376
+msgid "Enter the key for this header, or leave the header empty."
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:387
+#: app/src/frontends/gui/preferences.ts:806
+msgid "Could not store the key in the keyring: {reason}"
+msgstr ""
+
+#: app/src/frontends/gui/preferences.ts:125
 msgid ""
 "Which voice reads the answers aloud. A server receives the text of every "
 "answer it speaks; a profile marked local-only always uses the local voice."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:128
+#: app/src/frontends/gui/preferences.ts:131
 msgid "Local voice"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:129
+#: app/src/frontends/gui/preferences.ts:132
 msgid "Speaks on this computer. Nothing leaves it."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:133
+#: app/src/frontends/gui/preferences.ts:136
 msgid "Pocket server"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:134
+#: app/src/frontends/gui/preferences.ts:137
 msgid "A Kyutai Pocket TTS server you run, at the address below."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:138
+#: app/src/frontends/gui/preferences.ts:141
 msgid "Mistral (hosted)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:139
+#: app/src/frontends/gui/preferences.ts:142
 msgid ""
 "Voxtral TTS. Mistral receives the text of each answer. Needs an API key."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:143
+#: app/src/frontends/gui/preferences.ts:146
 msgid ""
 "A change applies the next time lotsman starts. This window keeps its agent."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:146
+#: app/src/frontends/gui/preferences.ts:149
 msgid ""
 "How lotsman listen shows a question an agent asks. A change applies to the "
 "next question."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:155
+#: app/src/frontends/gui/preferences.ts:158
 msgid "Notification"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:156
+#: app/src/frontends/gui/preferences.ts:159
 msgid "Buttons answer in a window, or allow and decline at once."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:160
+#: app/src/frontends/gui/preferences.ts:163
 msgid "Answer window"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:161
+#: app/src/frontends/gui/preferences.ts:164
 msgid "The window opens as soon as a question arrives."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:167
+#: app/src/frontends/gui/preferences.ts:170
 msgid ""
 "Also ask in a chat, through an MCP server such as curlew, and read the reply "
 "as the answer. The first answer wins. A change applies within a minute to a "
 "running lotsman listen; runs under way finish as they were."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:173
+#: app/src/frontends/gui/preferences.ts:176
 msgid "MCP server command"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:174
+#: app/src/frontends/gui/preferences.ts:177
 msgid "Arguments (separated by spaces)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:175
+#: app/src/frontends/gui/preferences.ts:178
 msgid "Account"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:176
+#: app/src/frontends/gui/preferences.ts:179
 msgid "Send to"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:177
+#: app/src/frontends/gui/preferences.ts:180
 msgid "Send tool"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:178
+#: app/src/frontends/gui/preferences.ts:181
 msgid "Wait-for-reply tool"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:183
+#: app/src/frontends/gui/preferences.ts:186
 msgid ""
 "Where Claude Code compacts the conversation on its own. The chat on screen "
 "restarts its agent between turns to use it; other chats use it when their "
 "agent starts next."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:188
+#: app/src/frontends/gui/preferences.ts:191
 msgid ""
 "The session you talk to and that hands work to others. It starts sessions on "
 "its own, at most this many at once. A change applies to its next request."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:193
+#: app/src/frontends/gui/preferences.ts:196
 msgid ""
 "A message that answers no question starts an agent run, and the answer comes "
 "back in the chat. A change applies the next time lotsman listen starts."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:199
+#: app/src/frontends/gui/preferences.ts:202
 msgid "Prefix that always starts a request"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:200
+#: app/src/frontends/gui/preferences.ts:203
 msgid "Profile (from profiles.json)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:201
+#: app/src/frontends/gui/preferences.ts:204
 msgid "Preamble for a new session"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:202
+#: app/src/frontends/gui/preferences.ts:205
 msgid "Working directory (empty: home)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:203
+#: app/src/frontends/gui/preferences.ts:206
 msgid "MCP servers (name=command args; …)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:204
+#: app/src/frontends/gui/preferences.ts:207
 msgid "MCP server environment (server:NAME=value; …)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:244
+#: app/src/frontends/gui/preferences.ts:247
 #: app/src/frontends/gui/window.blp:249
 msgid "Preferences"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:247
-#: app/src/frontends/gui/preferences.ts:254
+#: app/src/frontends/gui/preferences.ts:250
+#: app/src/frontends/gui/preferences.ts:257
 msgid "Agent"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:340
+#: app/src/frontends/gui/preferences.ts:344
 msgid "Could not read the settings: {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:383
+#: app/src/frontends/gui/preferences.ts:387
 msgid "The earlier settings file was moved to {path}."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:391
+#: app/src/frontends/gui/preferences.ts:395
 msgid "Questions"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:417
+#: app/src/frontends/gui/preferences.ts:421
 msgid "Messenger"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:421
+#: app/src/frontends/gui/preferences.ts:425
 msgid "Ask on the desktop"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:421
+#: app/src/frontends/gui/preferences.ts:425
 msgid "Ask in the messenger"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:457
+#: app/src/frontends/gui/preferences.ts:461
 msgid "Context limit"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:465
+#: app/src/frontends/gui/preferences.ts:469
 msgid "Other limit in tokens, such as 300k"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:499
+#: app/src/frontends/gui/preferences.ts:503
 msgid "Type a number of tokens, such as 300k."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:527
+#: app/src/frontends/gui/preferences.ts:531
 msgid ""
 "A turn is running: the chat on screen uses the new limit from its next start."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:529
-#: app/src/frontends/gui/preferences.ts:653
-#: app/src/frontends/gui/preferences.ts:734
-#: app/src/frontends/gui/preferences.ts:839
-#: app/src/frontends/gui/preferences.ts:864
-#: app/src/frontends/gui/preferences.ts:883
-msgid "Could not save your choice: {reason}"
-msgstr ""
-
-#: app/src/frontends/gui/preferences.ts:541
+#: app/src/frontends/gui/preferences.ts:545
 msgid "Requests from the chat"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:551
+#: app/src/frontends/gui/preferences.ts:555
 msgid "Start a run for a chat message"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:586
+#: app/src/frontends/gui/preferences.ts:590
 msgid "MCP server environment: {problem}"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:589
+#: app/src/frontends/gui/preferences.ts:593
 msgid "The prefix must not be empty."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:595
+#: app/src/frontends/gui/preferences.ts:599
 msgid "Ask before a write"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:596
+#: app/src/frontends/gui/preferences.ts:600
 msgid "Off: a request may only read, and every permission request is declined."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:604
+#: app/src/frontends/gui/preferences.ts:608
 msgid "Follow-up window (minutes)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:605
+#: app/src/frontends/gui/preferences.ts:609
 msgid "A message this soon after an answer continues that session. 0: never."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:612
+#: app/src/frontends/gui/preferences.ts:616
 msgid "Runs at the same time"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:619
+#: app/src/frontends/gui/preferences.ts:623
 msgid "Wait for you (minutes)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:620
+#: app/src/frontends/gui/preferences.ts:624
 msgid "How long a task waits when only you can go on. Then it is deferred."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:638
+#: app/src/frontends/gui/preferences.ts:642
 #: app/src/frontends/gui/session-list.ts:100
 #: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1138
 msgid "Main session"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:665
+#: app/src/frontends/gui/preferences.ts:669
 msgid "Ask before it starts a session"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:667
+#: app/src/frontends/gui/preferences.ts:671
 msgid ""
 "Show each session it wants to start, filled in, and run it only once you "
 "send it. A Manual start in one of the folders below still runs at once."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:677
+#: app/src/frontends/gui/preferences.ts:681
 msgid "Folder"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:681
+#: app/src/frontends/gui/preferences.ts:685
 msgid "The folder must be an absolute path."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:686
+#: app/src/frontends/gui/preferences.ts:690
 msgid "Folders it may start sessions in without asking (separated by :)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:693
+#: app/src/frontends/gui/preferences.ts:697
 msgid "Not an absolute path: {path}"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:698
+#: app/src/frontends/gui/preferences.ts:702
 msgid "Sessions it may run at once"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:724
+#: app/src/frontends/gui/preferences.ts:728
 msgid "Voice"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:764
+#: app/src/frontends/gui/preferences.ts:768
 msgid "Pocket server address, such as http://192.168.1.20:8020"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:775
+#: app/src/frontends/gui/preferences.ts:779
 msgid "Voice (empty: the server's default)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:786
-#: app/src/frontends/gui/preferences.ts:796
+#: app/src/frontends/gui/preferences.ts:790
+#: app/src/frontends/gui/preferences.ts:800
 msgid "Mistral API key"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:788
-#: app/src/frontends/gui/preferences.ts:796
+#: app/src/frontends/gui/preferences.ts:792
+#: app/src/frontends/gui/preferences.ts:800
 msgid "Mistral API key (stored in the keyring)"
-msgstr ""
-
-#: app/src/frontends/gui/preferences.ts:802
-msgid "Could not store the key in the keyring: {reason}"
 msgstr ""
 
 #: app/src/frontends/gui/rename-dialog.ts:32
@@ -1395,10 +1560,6 @@ msgstr ""
 
 #: app/src/frontends/gui/rename-dialog.ts:36
 msgid "Leave it empty to use “{title}” again."
-msgstr ""
-
-#: app/src/frontends/gui/rename-dialog.ts:39
-msgid "Cancel"
 msgstr ""
 
 #: app/src/frontends/gui/rename-dialog.ts:40
