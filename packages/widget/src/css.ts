@@ -244,6 +244,20 @@ button.lotsman-tool-row-opens {
 .lotsman-media-thumb {
   border-radius: 12px;
 }
+/* An attached image above the bar, and in the person's own message (image-strip.ts, ADR 0027). The
+   remove button sits on the picture's corner and is small on purpose: the picture is the content. */
+.lotsman-image-chip {
+  border-radius: 8px;
+}
+.lotsman-image-chip-remove {
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+  margin: 2px;
+}
+.lotsman-message-image {
+  border-radius: 12px;
+}
 .lotsman-media-file {
   padding: 8px 12px;
   box-shadow: none;
@@ -344,6 +358,9 @@ export const CSS = {
   mediaTile: 'lotsman-media-tile',
   mediaThumb: 'lotsman-media-thumb',
   mediaFile: 'lotsman-media-file',
+  imageChip: 'lotsman-image-chip',
+  imageChipRemove: 'lotsman-image-chip-remove',
+  messageImage: 'lotsman-message-image',
   toolTitle: 'lotsman-tool-title',
   toolStatus: 'lotsman-tool-status',
   confirmCard: 'lotsman-confirm-card',

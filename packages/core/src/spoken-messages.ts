@@ -13,6 +13,7 @@
  * and when their grace ends.
  */
 
+import type { PromptImage } from './prompt-images.ts';
 import type { TurnState } from './composer-state.ts';
 import type { PushToTalkState } from './push-to-talk.ts';
 import type { SendQueue } from './send-queue.ts';
@@ -25,7 +26,8 @@ export interface SpokenMessagesOptions {
   /** The agent's turn state, asked at the moment something may be sent. */
   readonly turn: () => TurnState;
   /** The text goes into the entry: an edit, or a dictation with auto-send off. */
-  readonly insert: (text: string) => void;
+  /** Into the entry; `images` are the ones a message taken back out of the queue carried. */
+  readonly insert: (text: string, images?: readonly PromptImage[]) => void;
   /**
    * The entry holds text: the dictation is part of what is being written there (the hold key in
    * mid-sentence), so it is inserted, never sent on its own.
@@ -123,10 +125,10 @@ export class SpokenMessages {
 
   /** A tap on a queued message: out of the queue and into the entry, to be corrected and sent by hand. */
   edit(id: number): void {
-    const text = this.#opts.queue.take(id);
-    if (text === null) return;
+    const message = this.#opts.queue.takeMessage(id);
+    if (message === null) return;
     this.#endGrace(id);
-    this.#opts.insert(text);
+    this.#opts.insert(message.text, message.images);
     this.#opts.queue.unblocked(this.#opts.turn());
   }
 

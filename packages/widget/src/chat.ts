@@ -69,6 +69,8 @@ import {
   escapeArbiter,
   micView,
   sendQueue,
+  IMAGES_REFUSED_PREFIX,
+  type PromptImage,
   spokenMessages,
   type SpokenMessages,
   turnRunning,
@@ -495,7 +497,7 @@ export class LotsmanChat extends Adw.Bin {
   readonly #handsFree: HandsFree | null;
   /** Messages typed or spoken while a turn runs; FIFO, one turn each (ADR 0010, "The queue"). */
   readonly #queue: SendQueue = sendQueue({
-    send: (text, queued) => this.#startTurn(text, queued),
+    send: (text, queued, images) => this.#startTurn(text, queued, images),
     onChange: (items) => {
       this.#composer?.setQueue(items, this.#spoken.graceEnds);
       this.#hostActivity?.();
@@ -505,7 +507,10 @@ export class LotsmanChat extends Adw.Bin {
   readonly #spoken: SpokenMessages = spokenMessages({
     queue: this.#queue,
     turn: () => this.#agent.snapshot.state,
-    insert: (text) => this.#composer.insertAtCursor(text),
+    insert: (text, images) => {
+      this.#composer.insertAtCursor(text);
+      if (images?.length) this.#composer.restoreImages(images);
+    },
     composing: () => this.#composer.text() !== '',
     cancelDictation: () => this.#dictation?.cancel(),
     onNothingHeard: () => this.#briefHint(_('Nothing heard.')),
@@ -864,7 +869,9 @@ export class LotsmanChat extends Adw.Bin {
       // its own clock); only its widget travels.
       config: this.#config,
       scrollArea: options.scrollArea,
-      onSend: (text) => this.#onSend(text),
+      onSend: (text, images) => this.#onSend(text, images),
+      acceptsImages: () => this.#agent.acceptsImages,
+      onNotice: (text) => this.#briefHint(text),
       onQueueRemove: (id) => this.#spoken.remove(id),
       onQueueEdit: (id) => this.#spoken.edit(id),
       onQueueClear: () => this.#spoken.clear(),
@@ -1166,10 +1173,10 @@ export class LotsmanChat extends Adw.Bin {
    * `keepsDraft` exists in core: sending is a person clearing their own message, which is not the
    * same event as a state change arriving.
    */
-  #onSend(text: string): void {
-    if (text.trim() === '' || this.#unavailable) return;
+  #onSend(text: string, images: readonly PromptImage[] = []): void {
+    if ((text.trim() === '' && images.length === 0) || this.#unavailable) return;
     this.#composer.clearDraft();
-    this.#queue.submit(text, this.#agent.snapshot.state);
+    this.#queue.submit(text, this.#agent.snapshot.state, images);
   }
 
   /**
@@ -1177,9 +1184,9 @@ export class LotsmanChat extends Adw.Bin {
    * the moment the turn ends, while the last sentence may still be spoken. A fresh one silences the
    * last answer: a person who has started the next thing has stopped listening to the previous one.
    */
-  #startTurn(text: string, queued: boolean): void {
+  #startTurn(text: string, queued: boolean, images: readonly PromptImage[] = []): void {
     if (!queued) this.#readAloud?.stop();
-    void this.#agent.prompt(text);
+    void this.#agent.prompt(text, images);
   }
 
   /**
@@ -1298,6 +1305,10 @@ export class LotsmanChat extends Adw.Bin {
    */
   #onEntries(entries: TranscriptEntry[]): void {
     this.#transcript.appendEntries(entries);
+    // The record keeps the English line; the person gets the sentence in their language as well.
+    if (entries.some((entry) => entry.kind === 'system' && entry.text === IMAGES_REFUSED_PREFIX)) {
+      this.#briefHint(_('This agent does not accept images.'));
+    }
     // **Only `'agent'`, and that is a decision about what reading aloud *is*.** A thought card, a
     // tool line and a system notice are all things to look at — ADR 0009 point 11 — and a voice that
     // narrated them would read a tool's arguments out over the answer they were for. Each chunk is

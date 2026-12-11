@@ -80,6 +80,8 @@ import {
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
 import { buildConfirmationCard } from './confirmation-card.ts';
 import { CSS } from './css.ts';
+import { previewTexture } from './image-attachment.ts';
+import { fixedPicture, thumbSize } from './image-strip.ts';
 import { buildMediaStrip } from './media-preview.ts';
 import { mediaRefsInText, mediaRefsOfInput, type MediaRef } from './media-refs.ts';
 import {
@@ -919,7 +921,7 @@ function buildItem(
 ): Gtk.Widget {
   switch (item.kind) {
     case 'user':
-      return buildBubble(item.text, Gtk.Align.END, CSS.bubbleUser);
+      return buildUserMessage(item);
     case 'agent':
       return withMedia(
         buildAgentMessage(item.text, item.at, agentName),
@@ -1012,6 +1014,40 @@ function buildBubble(text: string, align: Gtk.Align, speaker: string): Gtk.Widge
     align,
     cssClasses: [CSS.bubble, speaker, CSS.transcriptText],
   });
+}
+
+/** A picture in a message is drawn this tall at most: a few lines of text, like a media tile. */
+const MESSAGE_IMAGE_HEIGHT_PX = 160;
+const MESSAGE_IMAGE_WIDTH_PX = 200;
+
+/**
+ * The person's message: its pictures, then its bubble, both on their side. The pictures are the
+ * previews the entry keeps (ADR 0027), so a message that was only a picture has no bubble at all.
+ */
+function buildUserMessage(item: Extract<TranscriptItem, { kind: 'user' }>): Gtk.Widget {
+  const images = item.images ?? [];
+  if (images.length === 0) return buildBubble(item.text, Gtk.Align.END, CSS.bubbleUser);
+  const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 6, halign: Gtk.Align.END });
+  const strip = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 6, halign: Gtk.Align.END });
+  for (const image of images) {
+    const size = thumbSize(image.width, image.height, MESSAGE_IMAGE_HEIGHT_PX, MESSAGE_IMAGE_WIDTH_PX);
+    // Several pictures share the column's width; one keeps its full preview size.
+    const share = Math.min(images.length, 2);
+    const picture = fixedPicture(
+      previewTexture(image),
+      Math.round(size.width / share),
+      Math.round(size.height / share),
+      {
+        cssClass: CSS.messageImage,
+        label: _('Image in your message'),
+        missingIcon: 'image-missing-symbolic',
+      },
+    );
+    strip.append(picture);
+  }
+  column.append(strip);
+  if (item.text !== '') column.append(buildBubble(item.text, Gtk.Align.END, CSS.bubbleUser));
+  return column;
 }
 
 /**
