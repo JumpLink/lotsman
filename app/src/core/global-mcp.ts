@@ -67,7 +67,12 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function pairs(value: unknown, path: string, kind: 'env' | 'headers', secretOk: boolean): GlobalPairs | string {
+function pairs(
+  value: unknown,
+  path: string,
+  kind: 'env' | 'headers',
+  secretOk: boolean,
+): GlobalPairs | string {
   if (value === undefined) return [];
   if (!Array.isArray(value)) return `"${path}" must be a list of {name, value}`;
   const out: { name: string; value: string }[] = [];
@@ -102,7 +107,8 @@ function parseOne(value: unknown, index: number, overrides: boolean): GlobalMcpE
         : `unknown field "${path}.${key}"`;
   }
   const { name, command, url, enabled } = value;
-  if (typeof name !== 'string' || !NAME.test(name)) return `"${path}.name" must be letters, digits, ".", "_" or "-"`;
+  if (typeof name !== 'string' || !NAME.test(name))
+    return `"${path}.name" must be letters, digits, ".", "_" or "-"`;
   if (name === RESERVED) return `"${path}.name" "${RESERVED}" is Lotsman's own server`;
   if (enabled !== undefined && typeof enabled !== 'boolean') return `"${path}.enabled" must be true or false`;
   const on = enabled === undefined ? {} : { enabled };
@@ -144,7 +150,8 @@ function parseOne(value: unknown, index: number, overrides: boolean): GlobalMcpE
     };
   }
 
-  if (typeof command !== 'string' || command.trim() === '') return `"${path}.command" must be a non-empty string`;
+  if (typeof command !== 'string' || command.trim() === '')
+    return `"${path}.command" must be a non-empty string`;
   for (const key of ['headers', 'secretHeaders'] as const)
     if (value[key] !== undefined) return `"${path}.${key}" belongs to a remote server, not a command`;
   const args = value['args'] ?? [];
@@ -159,25 +166,17 @@ function parseOne(value: unknown, index: number, overrides: boolean): GlobalMcpE
  * `settings.json` → `mcpServers`: absent or empty is none; the first problem is the answer. `overrides`
  * allows the short `{name, enabled}` form, which only the user's own file may use.
  */
-export function parseGlobalMcp(
-  value: unknown,
-  overrides: true,
-): readonly GlobalMcpEntry[] | null | string;
-export function parseGlobalMcp(
-  value: unknown,
-  overrides?: false,
-): readonly GlobalMcpServer[] | null | string;
-export function parseGlobalMcp(
-  value: unknown,
-  overrides = false,
-): readonly GlobalMcpEntry[] | null | string {
+export function parseGlobalMcp(value: unknown, overrides: true): readonly GlobalMcpEntry[] | null | string;
+export function parseGlobalMcp(value: unknown, overrides?: false): readonly GlobalMcpServer[] | null | string;
+export function parseGlobalMcp(value: unknown, overrides = false): readonly GlobalMcpEntry[] | null | string {
   if (value === undefined || value === null) return null;
   if (!Array.isArray(value)) return '"mcpServers" must be a list';
   const servers: GlobalMcpEntry[] = [];
   for (const [index, item] of value.entries()) {
     const server = parseOne(item, index, overrides);
     if (typeof server === 'string') return server;
-    if (servers.some((other) => other.name === server.name)) return `"mcpServers" names "${server.name}" twice`;
+    if (servers.some((other) => other.name === server.name))
+      return `"mcpServers" names "${server.name}" twice`;
     servers.push(server);
   }
   return servers.length > 0 ? servers : null;
@@ -273,7 +272,9 @@ export function mergeGlobalMcp(
 /** `$XDG_CONFIG_DIRS` (default `/etc/xdg`), most important first. */
 export function systemConfigDirs(env: Record<string, string | undefined> = process.env): string[] {
   const raw = env['XDG_CONFIG_DIRS'];
-  const dirs = (raw === undefined || raw === '' ? '/etc/xdg' : raw).split(':').filter((dir) => dir.startsWith('/'));
+  const dirs = (raw === undefined || raw === '' ? '/etc/xdg' : raw)
+    .split(':')
+    .filter((dir) => dir.startsWith('/'));
   return dirs.length > 0 ? dirs : ['/etc/xdg'];
 }
 

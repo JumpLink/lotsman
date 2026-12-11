@@ -132,8 +132,7 @@ export class NewChatCardView {
   setMcpToggles(view: McpTogglesView): void {
     this.#tools.visible = view.visible;
     const names = view.toggles.map((toggle) => toggle.name);
-    const same =
-      names.length === this.#toolRows.size && names.every((name) => this.#toolRows.has(name));
+    const same = names.length === this.#toolRows.size && names.every((name) => this.#toolRows.has(name));
     if (!same) {
       for (const row of this.#toolRows.values()) this.#tools.remove(row);
       this.#toolRows = new Map();

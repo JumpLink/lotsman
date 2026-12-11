@@ -201,7 +201,10 @@ export class McpServersPage {
         useMarkup: false,
       });
       row.add_prefix(
-        new Gtk.Image({ iconName: 'application-x-addon-symbolic', accessibleRole: Gtk.AccessibleRole.PRESENTATION }),
+        new Gtk.Image({
+          iconName: 'application-x-addon-symbolic',
+          accessibleRole: Gtk.AccessibleRole.PRESENTATION,
+        }),
       );
       if (!entry.enabled) row.add_suffix(new Gtk.Label({ label: _('off'), cssClasses: ['dim-label'] }));
       return row;
@@ -395,7 +398,10 @@ export class McpServersPage {
           ? this.#user().map((entry) =>
               entry.name === candidate.name && !isOverride(entry) ? candidate : entry,
             )
-          : [...this.#user().filter((entry) => entry.name !== candidate.name || !isOverride(entry)), candidate];
+          : [
+              ...this.#user().filter((entry) => entry.name !== candidate.name || !isOverride(entry)),
+              candidate,
+            ];
         if (!this.#write(next)) return;
         this.#renderMine();
         dialog.close();

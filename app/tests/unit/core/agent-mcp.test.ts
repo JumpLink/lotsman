@@ -26,7 +26,9 @@ export default async () => {
     });
 
     await it('lists Claude Code user servers', async () => {
-      expect(claudeMcp({ mcpServers: { a: { command: 'npx', args: ['x'] }, b: { url: 'https://h.test/m' } } })).toStrictEqual([
+      expect(
+        claudeMcp({ mcpServers: { a: { command: 'npx', args: ['x'] }, b: { url: 'https://h.test/m' } } }),
+      ).toStrictEqual([
         { agent: 'claude', name: 'a', where: 'npx', enabled: true },
         { agent: 'claude', name: 'b', where: 'h.test', enabled: true },
       ]);

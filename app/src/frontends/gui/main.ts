@@ -307,7 +307,8 @@ async function buildMcpServers(): Promise<McpServer[]> {
     merged.map(({ server }) => server),
     (server, header) => mcpSecretStore.lookup(server, header),
   );
-  for (const { name, reason } of global.skipped) console.log(`lotsman: MCP server ${name} left out — ${reason}`);
+  for (const { name, reason } of global.skipped)
+    console.log(`lotsman: MCP server ${name} left out — ${reason}`);
   return mcpServersFor(paths.settingsFile, [
     ...global.servers,
     ...(hooks.mcp ?? []).map((name) => ({ name, command: 'true', args: [], env: [] })),
@@ -566,7 +567,10 @@ const status = await runAdwaitaApp({
           load: () => readSettings(paths.settingsFile).settings.mcpServers ?? [],
           loadSystem: systemMcp,
           save: (servers) => {
-            saveSettings(paths.settingsFile, withGlobalMcp(readSettings(paths.settingsFile).settings, servers));
+            saveSettings(
+              paths.settingsFile,
+              withGlobalMcp(readSettings(paths.settingsFile).settings, servers),
+            );
             void buildMcpServers().then((built) => {
               mcpServers = built;
             });

@@ -15,7 +15,10 @@ import Gtk from '@girs/gtk-4.0';
 import type { GlobalMcpEntry } from '../../src/core/global-mcp.ts';
 import { McpServersPage } from '../../src/frontends/gui/mcp-page.ts';
 
-const pause = (ms: number) => new Promise<void>((resolve) => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => (resolve(), GLib.SOURCE_REMOVE)));
+const pause = (ms: number) =>
+  new Promise<void>((resolve) =>
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => (resolve(), GLib.SOURCE_REMOVE)),
+  );
 
 async function shoot(window: Gtk.Window, name: string): Promise<void> {
   const prefix = GLib.getenv('LOTSMAN_PROBE_SHOT');

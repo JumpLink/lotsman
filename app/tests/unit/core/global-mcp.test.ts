@@ -21,10 +21,14 @@ export default async () => {
     });
 
     await it('refuses a credential-looking plain header, field and env name', async () => {
-      const header = parseGlobalMcp([{ name: 'a', url: 'https://x.test', headers: [{ name: 'xi-api-key', value: 'v' }] }]);
+      const header = parseGlobalMcp([
+        { name: 'a', url: 'https://x.test', headers: [{ name: 'xi-api-key', value: 'v' }] },
+      ]);
       expect(typeof header === 'string' && header.includes('secretHeaders')).toBe(true);
       expect(typeof parseGlobalMcp([{ ...REMOTE, apiKey: 'v' }])).toBe('string');
-      expect(typeof parseGlobalMcp([{ name: 'a', command: 'x', env: [{ name: 'API_TOKEN', value: 'v' }] }])).toBe('string');
+      expect(
+        typeof parseGlobalMcp([{ name: 'a', command: 'x', env: [{ name: 'API_TOKEN', value: 'v' }] }]),
+      ).toBe('string');
     });
 
     await it('needs exactly one of command and url, no URL credentials, no duplicate or reserved name', async () => {
@@ -51,7 +55,12 @@ export default async () => {
         server === 'voice' ? 'KEY' : null,
       );
       expect(out).toStrictEqual([
-        { type: 'http', name: 'voice', url: 'https://mcp.example.test/v1', headers: [{ name: 'xi-api-key', value: 'KEY' }] },
+        {
+          type: 'http',
+          name: 'voice',
+          url: 'https://mcp.example.test/v1',
+          headers: [{ name: 'xi-api-key', value: 'KEY' }],
+        },
         { name: 'local', command: 'tool', args: ['--x'], env: [] },
       ]);
       expect(skipped).toStrictEqual([{ name: 'other', reason: 'no value stored for header xi-api-key' }]);
@@ -96,7 +105,9 @@ export default async () => {
           mcpServers: [{ name: 'device', command: 'other', args: [] }, SYSTEM[1]],
         }),
       };
-      const { servers, problems } = readSystemMcp((path) => files[path] ?? null, { XDG_CONFIG_DIRS: '/a:/b:/missing' });
+      const { servers, problems } = readSystemMcp((path) => files[path] ?? null, {
+        XDG_CONFIG_DIRS: '/a:/b:/missing',
+      });
       expect(problems).toStrictEqual([]);
       expect(servers.map((s) => s.name)).toStrictEqual(['device', 'sms']);
       expect('command' in servers[0]! && servers[0]!.command).toBe('/usr/libexec/device-mcp');
@@ -105,10 +116,18 @@ export default async () => {
     await it('skips a bad file whole and names it; refuses an override or a credential in it', async () => {
       const files: Record<string, string> = {
         '/a/lotsman/mcp-servers.json': '{nope',
-        '/b/lotsman/mcp-servers.json': JSON.stringify({ version: 1, mcpServers: [{ name: 'x', enabled: false }] }),
-        '/c/lotsman/mcp-servers.json': JSON.stringify({ version: 1, mcpServers: [{ name: 'y', url: 'https://y.test', apiKey: 'SECRET-VALUE-123' }] }),
+        '/b/lotsman/mcp-servers.json': JSON.stringify({
+          version: 1,
+          mcpServers: [{ name: 'x', enabled: false }],
+        }),
+        '/c/lotsman/mcp-servers.json': JSON.stringify({
+          version: 1,
+          mcpServers: [{ name: 'y', url: 'https://y.test', apiKey: 'SECRET-VALUE-123' }],
+        }),
       };
-      const { servers, problems } = readSystemMcp((path) => files[path] ?? null, { XDG_CONFIG_DIRS: '/a:/b:/c' });
+      const { servers, problems } = readSystemMcp((path) => files[path] ?? null, {
+        XDG_CONFIG_DIRS: '/a:/b:/c',
+      });
       expect(servers).toStrictEqual([]);
       expect(problems.length).toBe(3);
       expect(problems.join(' ').includes('SECRET-VALUE-123')).toBe(false);
