@@ -67,8 +67,9 @@ answer also carries (IMEI, IMSI, ICCID, the own number) never reach a reply. A p
 or one whose ModemManager does not answer, gets an in-band note instead of an error.
 
 Without the Clock service the alarms live in GNOME Clocks instead: `org.gnome.clocks`' `alarms` key.
-Alarms are read from it at any time, but written only while GNOME Clocks is closed — a running Clocks
-never reloads the list and overwrites it on its next save.
+Alarms are read and written at any time, also while GNOME Clocks runs: Atoll's Clocks
+(gnome-clocks >= 51.0-1+atoll3) picks up the change while running, and upstream GNOME Clocks
+without that fork may overwrite it on its next save.
 
 The calls fall back the same way. The history comes from `vibeos.Dialer.Calls`' `GetCallLog` while the
 Dialer service runs, and otherwise from GNOME Calls' `records.db`, opened read-only. The live call

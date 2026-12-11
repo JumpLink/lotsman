@@ -638,7 +638,7 @@ export function parseTime(text: string): { hour: number; minute: number } {
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** GNOME Clocks, the desktop's clock app: where a phone without the Clock service keeps its alarms. */
-const CLOCKS = { schema: 'org.gnome.clocks', key: 'alarms', app: 'org.gnome.clocks' };
+const CLOCKS = { schema: 'org.gnome.clocks', key: 'alarms' };
 
 /** Whether a service owns its bus name right now. A bus that cannot be asked counts as no owner. */
 async function serviceRunning(bus: DeviceBus, name: string): Promise<boolean> {
@@ -665,14 +665,6 @@ function isoDays(days: number): number[] {
 
 /** A fresh alarm id: unique without a library, and a string as GNOME Clocks keeps its ids. */
 const freshAlarmId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-
-/** GNOME Clocks never reloads its alarm list while it runs and overwrites it on save, so writes wait. */
-async function requireClocksClosed(ctx: DeviceContext): Promise<void> {
-  if (await serviceRunning(ctx.bus, CLOCKS.app))
-    throw new DeviceError(
-      'GNOME Clocks is running and would overwrite the change: ask the person to close it first.',
-    );
-}
 
 /** The stored alarm dicts, as GNOME Clocks keeps them in its `alarms` key. */
 function clocksRows(ctx: DeviceContext): Record<string, Typed>[] {
@@ -740,7 +732,6 @@ export async function addAlarm(
   alarm: { hour: number; minute: number; days: number; label: string },
 ): Promise<string> {
   if ((await alarmBackend(ctx)) === 'vibeos') return addServiceAlarm(ctx, alarm);
-  await requireClocksClosed(ctx);
   const rows = clocksRows(ctx);
   const id = freshAlarmId();
   rows.push({
@@ -784,7 +775,6 @@ async function addServiceAlarm(
 
 export async function deleteAlarm(ctx: DeviceContext, id: string): Promise<void> {
   if ((await alarmBackend(ctx)) === 'vibeos') return deleteServiceAlarm(ctx, id);
-  await requireClocksClosed(ctx);
   const rows = clocksRows(ctx);
   const kept = rows.filter((row) => row['id']?.value !== id);
   if (kept.length === rows.length) throw new DeviceError(`There is no alarm with id ${id}.`);
