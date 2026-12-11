@@ -423,6 +423,16 @@ Fourteen recordings are a rough measure: a few points either way are noise, a fa
    and clearly better far from the microphone. Still unmeasured is the one thing only a
    conversation has, **the echo-cancelled capture**: loading the canceller against a null sink
    stopped PipeWire answering on 2026-12-09, so it was left out again.
+   **Measured since (2026-12-11, `app/tests/probes/echo-cancel-heard.ts`, the canceller loaded the
+   way the app loads it, no null sink):** a sentence from the speaker with the canceller's reference
+   elsewhere, so a voice in the room, comes out at a little over half the level and with the same
+   text, no word wrong on either path. The report of that day, a conversation that only ever showed
+   "Listening…", was not the canceller's signal but its **node name**: one name per process, and
+   from the second conversation of a running Lotsman on the capture got one chunk and then none,
+   while `pw-record` read the voice from the same node. Each load now names its own node
+   (`echo-cancel.ts`); the probe's `--talk` runs three conversations in one process and prints what
+   each hears. Lotsman's own voice is cancelled unevenly on the 6T: sometimes all of it, sometimes
+   only the first two seconds, once none.
 2. **Hearing each utterance a second time was tried and withdrawn.** The streaming model ended the
    turn and the offline model re-heard the utterance for the text that is sent. Through core's
    `HandsFree` at real-time pace on the far audio: word error 17.6 % and 28.1 % on the two recorded
