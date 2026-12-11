@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-11 16:55+0100\n"
+"POT-Creation-Date: 2026-12-11 21:20+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1169,7 +1169,7 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:364
+#: app/src/frontends/gui/main.ts:382
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1236,7 +1236,7 @@ msgstr "vom System"
 msgid "replaces the system entry"
 msgstr "ersetzt den Systemeintrag"
 
-#: app/src/frontends/gui/mcp-page.ts:163 app/src/frontends/gui/mcp-page.ts:265
+#: app/src/frontends/gui/mcp-page.ts:163 app/src/frontends/gui/mcp-page.ts:268
 msgid "Edit {name}"
 msgstr "{name} bearbeiten"
 
@@ -1248,15 +1248,15 @@ msgstr "Systemversion von {name} verwenden"
 msgid "Remove {name}"
 msgstr "{name} entfernen"
 
-#: app/src/frontends/gui/mcp-page.ts:206
+#: app/src/frontends/gui/mcp-page.ts:209
 msgid "off"
 msgstr "aus"
 
-#: app/src/frontends/gui/mcp-page.ts:210
+#: app/src/frontends/gui/mcp-page.ts:213
 msgid "None found"
 msgstr "Keine gefunden"
 
-#: app/src/frontends/gui/mcp-page.ts:223
+#: app/src/frontends/gui/mcp-page.ts:226
 #: app/src/frontends/gui/preferences.ts:533
 #: app/src/frontends/gui/preferences.ts:657
 #: app/src/frontends/gui/preferences.ts:738
@@ -1266,19 +1266,19 @@ msgstr "Keine gefunden"
 msgid "Could not save your choice: {reason}"
 msgstr "Deine Auswahl konnte nicht gespeichert werden: {reason}"
 
-#: app/src/frontends/gui/mcp-page.ts:239
+#: app/src/frontends/gui/mcp-page.ts:242
 msgid "Use the system version of {name}?"
 msgstr "Systemversion von {name} verwenden?"
 
-#: app/src/frontends/gui/mcp-page.ts:240
+#: app/src/frontends/gui/mcp-page.ts:243
 msgid "Remove {name}?"
 msgstr "{name} entfernen?"
 
-#: app/src/frontends/gui/mcp-page.ts:242
+#: app/src/frontends/gui/mcp-page.ts:245
 msgid "Your own entry is deleted and the one from the system applies again."
 msgstr "Dein eigener Eintrag wird gelöscht, und der vom System gilt wieder."
 
-#: app/src/frontends/gui/mcp-page.ts:243
+#: app/src/frontends/gui/mcp-page.ts:246
 msgid ""
 "Chats that have started keep it. New chats will not offer it, and its stored "
 "key is deleted."
@@ -1286,90 +1286,127 @@ msgstr ""
 "Bereits gestartete Chats behalten ihn. Neue Chats bieten ihn nicht mehr an, "
 "und der gespeicherte Schlüssel wird gelöscht."
 
-#: app/src/frontends/gui/mcp-page.ts:245 app/src/frontends/gui/mcp-page.ts:270
+#: app/src/frontends/gui/mcp-page.ts:248 app/src/frontends/gui/mcp-page.ts:273
 #: app/src/frontends/gui/rename-dialog.ts:39
 msgid "Cancel"
 msgstr "Abbrechen"
 
-#: app/src/frontends/gui/mcp-page.ts:246
+#: app/src/frontends/gui/mcp-page.ts:249
 msgid "Use system version"
 msgstr "Systemversion verwenden"
 
-#: app/src/frontends/gui/mcp-page.ts:246
+#: app/src/frontends/gui/mcp-page.ts:249
 msgid "Remove"
 msgstr "Entfernen"
 
-#: app/src/frontends/gui/mcp-page.ts:265
+#: app/src/frontends/gui/mcp-page.ts:268
 msgid "Add MCP server"
 msgstr "MCP-Server hinzufügen"
 
-#: app/src/frontends/gui/mcp-page.ts:271
+#: app/src/frontends/gui/mcp-page.ts:274
 msgid "Save"
 msgstr "Speichern"
 
-#: app/src/frontends/gui/mcp-page.ts:271
+#: app/src/frontends/gui/mcp-page.ts:274
 msgid "Add"
 msgstr "Hinzufügen"
 
-#: app/src/frontends/gui/mcp-page.ts:277
+#: app/src/frontends/gui/mcp-page.ts:280
+#: app/src/frontends/gui/mcp-requests.ts:38
 msgid "Name"
 msgstr "Name"
 
-#: app/src/frontends/gui/mcp-page.ts:280
+#: app/src/frontends/gui/mcp-page.ts:283
 msgid "Kind"
 msgstr "Art"
 
-#: app/src/frontends/gui/mcp-page.ts:281
+#: app/src/frontends/gui/mcp-page.ts:284
 msgid "Remote (URL)"
 msgstr "Entfernt (URL)"
 
-#: app/src/frontends/gui/mcp-page.ts:281
+#: app/src/frontends/gui/mcp-page.ts:284
 msgid "Local (command)"
 msgstr "Lokal (Befehl)"
 
-#: app/src/frontends/gui/mcp-page.ts:286
+#: app/src/frontends/gui/mcp-page.ts:289
 msgid "URL"
 msgstr "URL"
 
-#: app/src/frontends/gui/mcp-page.ts:288
+#: app/src/frontends/gui/mcp-page.ts:291
 msgid "Key header (e.g. xi-api-key)"
 msgstr "Header für den Schlüssel (z. B. xi-api-key)"
 
-#: app/src/frontends/gui/mcp-page.ts:292
+#: app/src/frontends/gui/mcp-page.ts:295
 msgid "API key (empty keeps the stored one)"
 msgstr "API-Schlüssel (leer lässt den gespeicherten)"
 
-#: app/src/frontends/gui/mcp-page.ts:292
+#: app/src/frontends/gui/mcp-page.ts:295
 msgid "API key"
 msgstr "API-Schlüssel"
 
-#: app/src/frontends/gui/mcp-page.ts:294
+#: app/src/frontends/gui/mcp-page.ts:297
+#: app/src/frontends/gui/mcp-requests.ts:41
 msgid "Command"
 msgstr "Befehl"
 
-#: app/src/frontends/gui/mcp-page.ts:295
+#: app/src/frontends/gui/mcp-page.ts:298
 msgid "Arguments"
 msgstr "Argumente"
 
-#: app/src/frontends/gui/mcp-page.ts:301
+#: app/src/frontends/gui/mcp-page.ts:304
 msgid "The key is kept in your desktop keyring, never in a file."
 msgstr ""
 "Der Schlüssel liegt im Schlüsselbund deines Desktops, nie in einer Datei."
 
-#: app/src/frontends/gui/mcp-page.ts:371
+#: app/src/frontends/gui/mcp-page.ts:374
 msgid "There is already a server called {name}."
 msgstr "Es gibt schon einen Server namens {name}."
 
-#: app/src/frontends/gui/mcp-page.ts:376
+#: app/src/frontends/gui/mcp-page.ts:379
 msgid "Enter the key for this header, or leave the header empty."
 msgstr "Gib den Schlüssel für diesen Header ein oder lass den Header leer."
 
 #
-#: app/src/frontends/gui/mcp-page.ts:387
+#: app/src/frontends/gui/mcp-page.ts:390
 #: app/src/frontends/gui/preferences.ts:806
 msgid "Could not store the key in the keyring: {reason}"
 msgstr ""
 "Der Schlüssel konnte nicht im Schlüsselbund gespeichert werden: {reason}"
+
+#: app/src/frontends/gui/mcp-requests.ts:31
+msgid "An agent proposed the MCP server \"{name}\", but that name is taken."
+msgstr "Ein Agent hat den MCP-Server „{name}“ vorgeschlagen, aber der Name ist vergeben."
+
+#: app/src/frontends/gui/mcp-requests.ts:36
+msgid "Offer the MCP server \"{name}\" in every new chat"
+msgstr "MCP-Server „{name}“ in jedem neuen Chat anbieten"
+
+#: app/src/frontends/gui/mcp-requests.ts:40
+msgid "Address"
+msgstr "Adresse"
+
+#: app/src/frontends/gui/mcp-requests.ts:45
+msgid "Key header"
+msgstr "Header für den Schlüssel"
+
+#
+#: app/src/frontends/gui/mcp-requests.ts:46
+msgid "you enter the key in Preferences"
+msgstr "den Schlüssel trägst du in den Einstellungen ein"
+
+#: app/src/frontends/gui/mcp-requests.ts:55
+msgid "The name \"{name}\" is taken."
+msgstr "Der Name „{name}“ ist vergeben."
+
+#: app/src/frontends/gui/mcp-requests.ts:59
+msgid ""
+"Added \"{name}\". Enter its key under Preferences → MCP servers; until then "
+"it is left out."
+msgstr "„{name}“ hinzugefügt. Trag den Schlüssel unter Einstellungen → MCP-Server ein; bis dahin bleibt er draußen."
+
+#: app/src/frontends/gui/mcp-requests.ts:62
+msgid "Added \"{name}\"."
+msgstr "„{name}“ hinzugefügt."
 
 #: app/src/frontends/gui/preferences.ts:125
 msgid ""
@@ -1631,7 +1668,7 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:642
 #: app/src/frontends/gui/session-list.ts:100
-#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1138
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1142
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -1797,10 +1834,10 @@ msgstr ""
 msgid "Copy"
 msgstr "Kopieren"
 
-#: app/src/frontends/gui/window.ts:463
+#: app/src/frontends/gui/window.ts:466
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:464
+#: app/src/frontends/gui/window.ts:467
 msgid "Open"
 msgstr "Öffnen"

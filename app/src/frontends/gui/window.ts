@@ -127,7 +127,8 @@ import {
 import type { AppDictation } from './dictation-hook.ts';
 import type { LotsmanHooks } from './hooks.ts';
 import { notRunText, runAction } from '../cli/task-commands.ts';
-import type { RunRequestHost } from './run-requests.ts';
+import type { McpRequest } from '../../core/mcp-inbox.ts';
+import type { RequestHost, RunRequestHost } from './run-requests.ts';
 import { buildProfile } from '../../core/build-profile.ts';
 import { ChatPool, type ChatFacts } from './chat-pool.ts';
 import {
@@ -233,6 +234,8 @@ const SESSION_INFO_DEADLINE_MS = 45_000;
 export interface MainWindowOptions {
   /** Requests an agent filed with `lotsman_run`: asked about in the open conversation, run after a yes. */
   readonly runRequests?: RunRequestHost;
+  /** MCP servers an agent proposed with `lotsman_mcp_add`: asked about the same way (ADR 0027). */
+  readonly mcpRequests?: RequestHost<McpRequest>;
   /** `lotsman_screenshot` / `lotsman_restart`, and the restart this copy resumes from (ADR 0014). */
   readonly selfControl?: SelfControlHost;
   /** Read once at startup. See `hooks.ts` — a state only a click can reach is a state untested. */
@@ -484,7 +487,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #permissionSource: number | null = null;
   /** The `LOTSMAN_APP_CONFIRM` timers (poll, then settle); both die with the window. */
   #confirmSources = new Set<number>();
-  #runRequestSource: number | null = null;
+  readonly #runRequestSources = new Set<number>();
   #selfControlSource: number | null = null;
   #selfControl: SelfControlHost | null = null;
   /** How many times the staging poll has fired. See `PERMISSION_STAGE_POLL_MS`. */
@@ -570,6 +573,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       onNotice: () => this.#onActivity(),
     });
     if (options.runRequests) this.#serveRunRequests(options.runRequests);
+    if (options.mcpRequests) this.#serveRunRequests(options.mcpRequests);
     this.#sessions = new SessionList({
       onOpen: (record) => this.#open(record),
       ...(options.priel ? { priel: options.priel, onRefresh: () => this.#refreshSessions() } : {}),
@@ -1517,10 +1521,8 @@ export class MainWindow extends Adw.ApplicationWindow {
       }
       // A clean close ends whatever ran: the next start must not continue it as interrupted.
       this.#selfControl?.marker.clear();
-      if (this.#runRequestSource !== null) {
-        GLib.source_remove(this.#runRequestSource);
-        this.#runRequestSource = null;
-      }
+      for (const source of this.#runRequestSources) GLib.source_remove(source);
+      this.#runRequestSources.clear();
       for (const source of this.#confirmSources) GLib.source_remove(source);
       this.#confirmSources.clear();
       // Same for the failure-dialog hooks: a window closed between arming them and the failure
@@ -2105,8 +2107,8 @@ export class MainWindow extends Adw.ApplicationWindow {
    * `confirm`, so it is the same card, book and rule as every other outward action, and the task runs
    * only after a yes; the outcome is written into the transcript beside the card.
    */
-  #serveRunRequests(host: RunRequestHost): void {
-    this.#runRequestSource = GLib.timeout_add(GLib.PRIORITY_DEFAULT, RUN_REQUEST_POLL_MS, () => {
+  #serveRunRequests<R>(host: RequestHost<R>): void {
+    const source = GLib.timeout_add(GLib.PRIORITY_DEFAULT, RUN_REQUEST_POLL_MS, () => {
       // Asked in the conversation on screen, and answered in that same one even if the person moves on.
       const chat = this.#pool.visible;
       if (!chat?.confirmationReady) return GLib.SOURCE_CONTINUE;
@@ -2127,6 +2129,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       }
       return GLib.SOURCE_CONTINUE;
     });
+    this.#runRequestSources.add(source);
   }
 
   /**

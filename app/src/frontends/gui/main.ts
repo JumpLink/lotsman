@@ -106,6 +106,7 @@ import { mcpServersFor } from '../../core/own-mcp.ts';
 import {
   mergeGlobalMcp,
   readSystemMcp,
+  type GlobalMcpEntry,
   resolveGlobalMcp,
   type GlobalMcpServer,
 } from '../../core/global-mcp.ts';
@@ -116,6 +117,7 @@ import { fileConfigCache } from '../../core/config-cache.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { configCacheFile, listenPaths } from '../../core/paths.ts';
+import { mcpRequestHost } from './mcp-requests.ts';
 import { runRequestHost } from './run-requests.ts';
 import { APP_ID, APP_NAME, APP_VERSION } from './constants.ts';
 import { selfControlHost } from './self-control-host.ts';
@@ -316,8 +318,23 @@ async function buildMcpServers(): Promise<McpServer[]> {
 }
 let mcpServers = await buildMcpServers();
 
+/** The one way the list is read and written: Preferences and an agent's `lotsman_mcp_add` both use it. */
+const mcpStore = {
+  load: () => readSettings(paths.settingsFile).settings.mcpServers ?? [],
+  loadSystem: systemMcp,
+  save: (servers: readonly GlobalMcpEntry[]) => {
+    saveSettings(paths.settingsFile, withGlobalMcp(readSettings(paths.settingsFile).settings, servers));
+    void buildMcpServers().then((built) => {
+      mcpServers = built;
+    });
+  },
+};
+
 // Where an agent's `lotsman_run` lands: the window asks the person, then runs the task (run-requests.ts).
 const runRequests = runRequestHost(listenPaths(), { argv: process.argv, execPath: process.execPath });
+
+// Where an agent's `lotsman_mcp_add` lands: asked about like a task, written only after a yes (ADR 0027).
+const mcpRequests = mcpRequestHost(listenPaths(), mcpStore);
 
 // Where an agent's `lotsman_screenshot` / `lotsman_restart` land, and the restart this copy resumes from.
 const selfControl = selfControlHost(listenPaths());
@@ -467,6 +484,7 @@ const status = await runAdwaitaApp({
         return mcpServers.length > 0 ? mcpServers : undefined;
       },
       ...(runRequests ? { runRequests } : {}),
+      mcpRequests,
       selfControl,
       // **Only when no agent is pinned.** `LOTSMAN_APP_AGENT` means "this agent, for everything in this window"
       // — a fixture record naming `opencode` must be answered by the stand-in, not start a real one.
@@ -564,17 +582,7 @@ const status = await runAdwaitaApp({
         },
         speechKeys,
         mcp: {
-          load: () => readSettings(paths.settingsFile).settings.mcpServers ?? [],
-          loadSystem: systemMcp,
-          save: (servers) => {
-            saveSettings(
-              paths.settingsFile,
-              withGlobalMcp(readSettings(paths.settingsFile).settings, servers),
-            );
-            void buildMcpServers().then((built) => {
-              mcpServers = built;
-            });
-          },
+          ...mcpStore,
           secrets: mcpSecretStore,
           agentServers: readAgentMcpServers,
         },

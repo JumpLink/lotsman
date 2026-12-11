@@ -17,6 +17,7 @@ import type { ChatCommands, ToolDefinition } from '@lotsman/core';
 
 import type { ListenPaths } from '../../core/paths.ts';
 import type { ControlInbox, WaitOptions } from '../../core/control-inbox.ts';
+import { mcpInbox, type McpInbox } from '../../core/mcp-inbox.ts';
 import { runInbox, type RunInbox } from '../../core/run-inbox.ts';
 import { readSkill } from '../../core/skills.ts';
 import { confirmedRunFromText, runAction, statusView, tasksView, type Confirm } from './task-commands.ts';
@@ -27,6 +28,7 @@ const NO_ARGUMENTS = { type: 'object', properties: {}, additionalProperties: fal
 export const TOOL_STATUS = 'lotsman_status';
 export const TOOL_TASKS = 'lotsman_tasks';
 export const TOOL_RUN = 'lotsman_run';
+export const TOOL_MCP_ADD = 'lotsman_mcp_add';
 export const TOOL_SCREENSHOT = 'lotsman_screenshot';
 export const TOOL_RESTART = 'lotsman_restart';
 export const TOOL_SESSION_START = 'lotsman_session_start';
@@ -44,6 +46,7 @@ export function lotsmanTools(
   control: ControlInbox | null = null,
   wait: WaitOptions = {},
   mainToken: string | null = null,
+  mcp: McpInbox = mcpInbox(listen.stateDir),
 ): readonly ToolDefinition[] {
   return [
     {
@@ -113,6 +116,42 @@ export function lotsmanTools(
             `Pending: the person has been asked to confirm running "${task}". Nothing has run yet, and ` +
             'it runs only if they say yes. Do not call this again.',
           data: { status: 'pending', id, task, params },
+        };
+      },
+    },
+    {
+      name: TOOL_MCP_ADD,
+      description:
+        'Propose an MCP server for the person to offer in every new chat, whatever the agent. It does NOT ' +
+        'add anything yet: the person is asked first and sees exactly what would be added. Give either ' +
+        '`url` (a remote server) or `command` (a local one). Never put a key, token or password in it: ' +
+        'name the header that carries the key in `secretHeaders` (for example "xi-api-key") and the ' +
+        'person types the value into Lotsman themselves; a server whose key is missing is left out until ' +
+        'then. The answer is "pending"; do not call it again. A name that is taken, or a field that looks ' +
+        'like a credential, is an error and asks nobody.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: 'A short name; "lotsman" is reserved.' },
+          url: { type: 'string', description: 'https URL of a remote server.' },
+          secretHeaders: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'Names of headers whose value is a key the person enters. Remote servers only.',
+          },
+          command: { type: 'string', description: 'Program of a local server.' },
+          args: { type: 'array', items: { type: 'string' }, description: 'Arguments of a local server.' },
+        },
+        required: ['name'],
+        additionalProperties: false,
+      },
+      run: (args) => {
+        const { id, server } = mcp.submit(args);
+        return {
+          text:
+            `Pending: the person has been asked to add the MCP server "${server.name}". Nothing is added ` +
+            'unless they say yes. Do not call this again.',
+          data: { status: 'pending', id, name: server.name },
         };
       },
     },

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-11 21:16+0100\n"
+"POT-Creation-Date: 2026-12-11 21:20+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1463,12 +1463,12 @@ msgstr ""
 "Vor der ersten Nachricht festlegen. Modell und Aufwand lassen sich später "
 "noch ändern."
 
-#: packages/widget/src/new-chat-card.ts:168
-#: packages/widget/src/new-chat-card.ts:179
+#: packages/widget/src/new-chat-card.ts:167
+#: packages/widget/src/new-chat-card.ts:178
 msgid "Agent"
 msgstr "Agent"
 
-#: packages/widget/src/new-chat-card.ts:204
+#: packages/widget/src/new-chat-card.ts:203
 msgid "Choose the working folder for this chat"
 msgstr "Arbeitsordner für diesen Chat wählen"
 

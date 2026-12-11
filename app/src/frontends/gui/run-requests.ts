@@ -19,13 +19,16 @@ import { runInbox, type RunRequest } from '../../core/run-inbox.ts';
 import { readSkill } from '../../core/skills.ts';
 import { runAction } from '../cli/task-commands.ts';
 
-export interface RunRequestHost {
-  take(): RunRequest[];
-  /** What the person is asked. Throws `TaskUsageError` for a task that is gone or a parameter that no longer fits. */
-  action(request: RunRequest): ConfirmationAction;
-  /** Run it and say how it ended, in words. Only ever called after a yes. */
-  run(request: RunRequest): Promise<string>;
+/** What the window needs to ask about an agent's filed request and act after a yes (also `mcp-requests.ts`). */
+export interface RequestHost<R> {
+  take(): R[];
+  /** What the person is asked. Throws for a request that no longer fits. */
+  action(request: R): ConfirmationAction;
+  /** Do it and say how it ended, in words. Only ever called after a yes. */
+  run(request: R): Promise<string>;
 }
+
+export type RunRequestHost = RequestHost<RunRequest>;
 
 /** `null` where the CLI cannot be found: nothing is taken then, so nothing is lost. */
 export function runRequestHost(listen: ListenPaths, facts: OwnMcpFacts): RunRequestHost | null {

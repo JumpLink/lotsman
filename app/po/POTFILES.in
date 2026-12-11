@@ -11,6 +11,7 @@ app/src/core/global-mcp.ts
 app/src/core/legacy-migration.ts
 app/src/core/main-session.ts
 app/src/core/main.ts
+app/src/core/mcp-inbox.ts
 app/src/core/messenger-state.ts
 app/src/core/migrate.ts
 app/src/core/notices.ts
@@ -66,6 +67,7 @@ app/src/frontends/gui/hook-value.ts
 app/src/frontends/gui/main.ts
 app/src/frontends/gui/mcp-keyring.ts
 app/src/frontends/gui/mcp-page.ts
+app/src/frontends/gui/mcp-requests.ts
 app/src/frontends/gui/model-policy-hook.ts
 app/src/frontends/gui/preferences.ts
 app/src/frontends/gui/priel.ts

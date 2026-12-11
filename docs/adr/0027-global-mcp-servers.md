@@ -1,6 +1,6 @@
 # 27. Global MCP servers
 
-- Status: **Proposed** (stages 1–3 built; stage 4 open)
+- Status: **Accepted** (all four stages built)
 - Date: 2026-12-11
 - Deciders: Pascal Garber
 - Related: [ADR 0011](0011-language-first-commands-as-shortcuts.md), [ADR 0022](0022-speaking-through-a-server.md) (keyring),
@@ -49,7 +49,9 @@ see what each agent already brought.
    first message.
 3. Done: a saved list reaches the next chat without a restart (the window reads `mcpServers` per chat).
    A new-chat card already on screen keeps the list it opened with.
-4. Open: the agent tool for point 5.
+4. Done: `lotsman_mcp_add` in `lotsman mcp` files a proposal (`mcp-inbox.ts`); the window asks on the usual
+   confirmation card and writes `settings.json` only after a yes. It adds; removing and switching stay with the
+   person in Preferences. A key is never part of a proposal: the person types it in Preferences.
 
 ## Consequences
 
