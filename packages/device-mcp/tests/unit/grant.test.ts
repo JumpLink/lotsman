@@ -26,7 +26,7 @@ export default async () => {
     });
 
     await it('knows every capability a tool needs', async () => {
-      expect(CAPABILITIES.length).toBe(10);
+      expect(CAPABILITIES.length).toBe(11);
     });
   });
 };

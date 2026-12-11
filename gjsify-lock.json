@@ -20,6 +20,7 @@
     "@gjsify/adwaita-app@0.64.67",
     "@gjsify/devtools-protocol@0.64.67",
     "@modelcontextprotocol/sdk@^1.32.2",
+    "@gjsify/sqlite@0.64.67",
     "@girs/gio-2.0@5.4.0",
     "@girs/glib-2.0@5.5.0",
     "@gjsify/adwaita-extended@0.64.67",

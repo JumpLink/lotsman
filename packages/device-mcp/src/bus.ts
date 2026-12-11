@@ -126,6 +126,8 @@ export interface DeviceContext {
   readonly ledsDir: string;
   /** udev's database for LEDs (`/run/udev/data`), where the hwdb's torch floor lives. */
   readonly udevDir: string;
+  /** Where GNOME Calls keeps its call history (`records.db`), when it is not the default. */
+  readonly callsRecordDir: string;
   /** The PipeWire command for the media volume. */
   readonly wpctl: string;
   readonly now: () => Date;

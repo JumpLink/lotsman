@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman-device-mcp\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-09 23:19+0100\n"
-"PO-Revision-Date: 2026-12-09 23:30+0100\n"
+"POT-Creation-Date: 2026-12-11 21:54+0100\n"
+"PO-Revision-Date: 2026-12-11 22:00+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
 "Language: de\n"
@@ -16,38 +16,40 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: packages/device-mcp/src/main.ts:24
+#: packages/device-mcp/src/main.ts:26
 msgid "Usage: lotsman-device-mcp [--grant <capabilities>]"
 msgstr "Aufruf: lotsman-device-mcp [--grant <Fähigkeiten>]"
 
-#: packages/device-mcp/src/main.ts:26
+#: packages/device-mcp/src/main.ts:28
 msgid "Serves the phone's device tools to an agent over MCP (stdio)."
-msgstr "Stellt einem Agenten die Gerätewerkzeuge des Telefons über MCP (stdio) bereit."
-
-#: packages/device-mcp/src/main.ts:27
-msgid ""
-"Without --grant it only reads; a tool that changes the phone needs its "
-"capability."
 msgstr ""
-"Ohne --grant wird nur gelesen; ein Werkzeug, das das Telefon verändert, "
-"braucht seine Fähigkeit."
+"Stellt einem Agenten die Gerätewerkzeuge des Telefons über MCP (stdio) "
+"bereit."
 
 #: packages/device-mcp/src/main.ts:29
+msgid ""
+"Without --grant it only reads, and the call reads are personal: they need "
+"the calls capability."
+msgstr ""
+"Ohne --grant wird nur gelesen, und das Auslesen von Anrufen ist persönlich: "
+"es braucht die calls-Fähigkeit."
+
+#: packages/device-mcp/src/main.ts:31
 msgid "Capabilities: {list}"
 msgstr "Fähigkeiten: {list}"
 
-#: packages/device-mcp/src/main.ts:41
+#: packages/device-mcp/src/main.ts:43
 msgid "--grant needs a list of capabilities"
 msgstr "--grant braucht eine Liste von Fähigkeiten"
 
-#: packages/device-mcp/src/main.ts:44
+#: packages/device-mcp/src/main.ts:46
 msgid "unknown argument \"{arg}\""
 msgstr "unbekanntes Argument „{arg}“"
 
-#: packages/device-mcp/src/main.ts:59
+#: packages/device-mcp/src/main.ts:61
 msgid "lotsman-device-mcp: ready; granted: {list}"
 msgstr "lotsman-device-mcp: bereit; erlaubt: {list}"
 
-#: packages/device-mcp/src/main.ts:60
+#: packages/device-mcp/src/main.ts:62
 msgid "nothing (read-only)"
 msgstr "nichts (nur lesen)"
