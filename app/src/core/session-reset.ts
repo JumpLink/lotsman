@@ -1,5 +1,5 @@
 /**
- * Starting a session over (ADR 0027): what the fresh session is started with, what its first turn is
+ * Starting a session over (ADR 0028): what the fresh session is started with, what its first turn is
  * told, when a reset an agent asked for may run, and the words of the confirmation.
  *
  * **A reset replaces the conversation, not the session's place.** The fresh session gets the agent, the

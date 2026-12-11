@@ -45,6 +45,7 @@
  * | `LOTSMAN_STANDIN_PROMPT_AUTH`    | unset   | Refuse `session/prompt` with the same `-32000` — issue #2, the model dialog. |
  * | `LOTSMAN_STANDIN_NO_RESUME`      | unset   | Offer neither `loadSession` nor `resume` — trap 2, the refusal dialog. |
  * | `LOTSMAN_STANDIN_SESSION_ID`     | `ses_standin_0001` | The id `session/new` answers first; two processes standing for two launchers need two. |
+ * | `LOTSMAN_STANDIN_UNIQUE_ID`      | unset   | Name the first session after the process (`ses_standin_p<pid>`): a window starts one process per chat, and a session started over needs a second id. |
  *
  * ```sh
  * LOTSMAN_SESSIONS_FILE=<file> LOTSMAN_APP_SESSION=<id> LOTSMAN_APP_AGENT=stand-in \
@@ -102,9 +103,12 @@ let configOptions = CONFIG ? buildConfigOptions() : null;
 
 /**
  * Fixed, so two screenshots are comparable. `session/load` keeps whatever id it was asked for.
- * `LOTSMAN_STANDIN_SESSION_ID` replaces it, so two stand-in processes (two launchers) answer two ids.
+ * `LOTSMAN_STANDIN_SESSION_ID` replaces it, so two stand-in processes (two launchers) answer two ids;
+ * `LOTSMAN_STANDIN_UNIQUE_ID` names it after the process, for a window that starts one per chat.
  */
-const SESSION_ID = process.env.LOTSMAN_STANDIN_SESSION_ID?.trim() || 'ses_standin_0001';
+const SESSION_ID =
+  process.env.LOTSMAN_STANDIN_SESSION_ID?.trim() ||
+  (process.env.LOTSMAN_STANDIN_UNIQUE_ID ? `ses_standin_p${process.pid}` : 'ses_standin_0001');
 
 /**
  * A fresh id per `session/new`: the first is `SESSION_ID`, so a one-chat run is unchanged, and the next

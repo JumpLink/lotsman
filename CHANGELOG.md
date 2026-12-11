@@ -8,6 +8,12 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Start Over** ([ADR 0028](docs/adr/0028-starting-a-session-over.md)): the window menu and the row
+  menu of the session list start a session over. A fresh conversation with the same agent, folder,
+  model, effort and permission mode takes its place in the tree; the conversation so far stays in the
+  list, a running turn is stopped, and text not yet sent stays in the entry. The main session keeps
+  its role and the sessions it holds. An agent asks for it with `lotsman_session_reset`, for itself
+  only, and may leave a short note for the fresh conversation.
 - **Session info**: Preferences → Session info lists every MCP server the conversation runs with and,
   read from the server itself, the tools each one offers. Nothing is started until the page is on
   screen. At most two servers are connected at a time, each has 15 s for handshake and `tools/list`,

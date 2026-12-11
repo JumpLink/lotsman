@@ -472,7 +472,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** The conversation `#open` waits for while its retired chat still shuts down. */
   #awaitedOpen: string | null = null;
   /**
-   * The fresh chats of sessions started over (ADR 0027), until their first prompt files a session: what
+   * The fresh chats of sessions started over (ADR 0028), until their first prompt files a session: what
    * each takes over from the one it replaced. Reserved in the pool like the main chat, so New chat never
    * lands in one, and a message or notice for the replaced session goes to its fresh chat.
    */
@@ -892,7 +892,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (this.#sweepSource !== null || this.#closing) return;
     this.#sweepSource = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
       this.#sweepSource = null;
-      // A fresh chat that holds a place (ADR 0027) stays until its first prompt: it owns no process.
+      // A fresh chat that holds a place (ADR 0028) stays until its first prompt: it owns no process.
       for (const chat of this.#pool.retirable()) if (!this.#holdsPlace(chat)) this.#retire(chat);
       return GLib.SOURCE_REMOVE;
     });
@@ -1298,7 +1298,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (this.#resetAction) this.#resetAction.enabled = record !== null;
   }
 
-  // ─── starting a session over (ADR 0027) ─────────────────────────────────────────────────────
+  // ─── starting a session over (ADR 0028) ─────────────────────────────────────────────────────
 
   /**
    * `win.reset`: the header menu's "Start Over…", for the session on screen. The sidebar's row menu

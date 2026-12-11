@@ -1,5 +1,5 @@
 /**
- * The window's half of the five session tools (ADR 0021 point 3, ADR 0023): who may reach which session,
+ * The window's half of the session tools (ADR 0021 point 3, ADR 0023): who may reach which session,
  * when a start asks the person, the child and depth limits and the memory check, and the notices a
  * parent session gets.
  *
@@ -106,7 +106,7 @@ export interface SessionHost {
   /** Store a session's title, as the person's own rename does. Used for a start's `title`. */
   rename(id: string, title: string): void;
   /**
-   * Start session `id` over (ADR 0027) once its running turn has ended: a fresh session takes its place
+   * Start session `id` over (ADR 0028) once its running turn has ended: a fresh session takes its place
    * and `note`, when given, is context for the fresh session's first turn. Only files the wish; the host
    * tells the desk the new id with `moved` when the fresh session has one.
    */
@@ -162,7 +162,7 @@ export const MIN_MEM_AVAILABLE_KIB = 1024 * 1024;
 export const READ_CAP_BYTES = 4096;
 /** The longest message `send` and `start` take, in characters. */
 export const MAX_MESSAGE_LENGTH = 64 * 1024;
-/** The longest carry-over note a reset takes (ADR 0027): a few sentences, not a transcript. */
+/** The longest carry-over note a reset takes (ADR 0028): a few sentences, not a transcript. */
 export const MAX_RESET_NOTE_LENGTH = 2000;
 /** How long a start that asks nobody waits for the new session's id before it answers "pending". */
 export const START_ANSWER_MS = 20_000;
@@ -277,7 +277,10 @@ export function noticeLine(title: string, event: NoticeEvent): string {
   }
 }
 
-/** The notice a holder gets when a session it holds was started over (ADR 0027): the id it knew is past. */
+/** The notice key of a moved line: a session id has no space in it, so it meets none. */
+const movedKey = (id: string): string => `moved ${id}`;
+
+/** The notice a holder gets when a session it holds was started over (ADR 0028): the id it knew is past. */
 export function movedLine(title: string, from: string, to: string): string {
   return `Session ${title}: started over; ${from} is now ${to}.`;
 }
@@ -601,7 +604,7 @@ export class SessionDesk {
   }
 
   /**
-   * A session was started over (ADR 0027): `from` is past and `to` took its place. Everything the desk
+   * A session was started over (ADR 0028): `from` is past and `to` took its place. Everything the desk
    * keeps under the old id moves to the new one, so the fresh session still holds its children and gets
    * their notices, and whoever holds it keeps holding it and is told the new id. The main session needs
    * none of this for itself: its key never was its id.
@@ -629,13 +632,18 @@ export class SessionDesk {
       this.#pendingStarts.set(to, starts);
     }
     // What was said about the old conversation is past; the holder learns the id it can reach now.
-    for (const lines of this.#notices.values()) lines.delete(from);
+    for (const lines of this.#notices.values()) {
+      lines.delete(from);
+      lines.delete(movedKey(from));
+    }
     for (const [key, lines] of this.#notices) if (lines.size === 0) this.#notices.delete(key);
     if (holder === undefined && !this.#subscribed.has(to)) return;
     const record = this.#host.records().find((candidate) => candidate.id === to);
     const key = holder ?? MAIN;
     const lines = this.#notices.get(key) ?? new Map<string, string>();
-    lines.set(to, movedLine(record ? labelOf(record) : to, from, to));
+    // Under a key of its own: the fresh session's next notice (it finished) must not replace the line
+    // that says which id to use, or the holder keeps asking for the old one.
+    lines.set(movedKey(to), movedLine(record ? labelOf(record) : to, from, to));
     this.#notices.set(key, lines);
     this.#onNotice?.();
   }
@@ -999,7 +1007,7 @@ export class SessionDesk {
   }
 
   /**
-   * `session_reset` (ADR 0027): the caller starts **itself** over, and only itself. A fresh child is a
+   * `session_reset` (ADR 0028): the caller starts **itself** over, and only itself. A fresh child is a
    * `stop` and a `start`, which keep the start rules a reset would skip. Answered at once; the host does
    * it when the caller's turn has ended, because the turn that asks is the one that would be cut off.
    */
@@ -1037,6 +1045,7 @@ export class SessionDesk {
       this.#ended.add(id);
       for (const [key, lines] of this.#notices) {
         lines.delete(id);
+        lines.delete(movedKey(id));
         if (lines.size === 0) this.#notices.delete(key);
       }
       await this.#host.end(id);

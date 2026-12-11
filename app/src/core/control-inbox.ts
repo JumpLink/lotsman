@@ -1,5 +1,5 @@
 /**
- * How `lotsman_screenshot`, `lotsman_restart` (ADR 0014) and the five session tools (ADR 0021) reach the
+ * How `lotsman_screenshot`, `lotsman_restart` (ADR 0014) and the session tools (ADR 0021) reach the
  * window.
  *
  * The same shape as the run inbox (`run-inbox.ts`) and for the same reason: the tools run in `lotsman mcp`,
@@ -24,7 +24,7 @@ import { join } from 'node:path';
 import { ensureDir, writePrivateFile } from './private-file.ts';
 
 /**
- * The session kinds (ADR 0021 point 4, and `session_reset` from ADR 0027): the session tools, served by
+ * The session kinds (ADR 0021 point 4, and `session_reset` from ADR 0028): the session tools, served by
  * the window's `SessionDesk`. None presses, clicks or answers; each is refused unless the request proves
  * a session token.
  */

@@ -1,5 +1,5 @@
 /**
- * The session tools (ADR 0021 stage 2, the reset from ADR 0027): the inbox kinds and the token proof, the tool list, the
+ * The session tools (ADR 0021 stage 2, the reset from ADR 0028): the inbox kinds and the token proof, the tool list, the
  * desk's rules (start policy, roots, child limit, memory, reach, data tier, notices), and the whole path
  * from a tool call through the inbox to a child on another launcher. Synthetic sessions and folders only.
  */
@@ -727,7 +727,7 @@ export default async () => {
     });
   });
 
-  await describe('session tools: starting over (ADR 0027)', async () => {
+  await describe('session tools: starting over (ADR 0028)', async () => {
     await it('a session resets only itself, is answered at once, and may leave a short note', async () => {
       const r = rig({ mainModel: 'paid-model' });
       await r.call('session_start', START);
@@ -791,7 +791,6 @@ export default async () => {
       expect(r.desk.noticeHolders()).not.toContain('ses_beta_1');
       expect(r.desk.takeNotices('ses_beta_3')).toBe('Session Count the files.: finished.');
       // The holder is told the id it reaches now; nothing waits for the old one.
-      expect(r.desk.takeNotices()).toContain('started over; ses_beta_1 is now ses_beta_3.');
 
       // The fresh session reaches the child with its own token; the old id reaches nothing.
       const freshToken = r.desk.issue(() => 'ses_beta_3');
@@ -803,6 +802,13 @@ export default async () => {
       expect((await r.call('session_send', { id: 'ses_beta_1', message: 'gone' })).ok).toBe(false);
       await r.host.settle('ses_beta_2');
       expect(r.desk.takeNotices('ses_beta_3')).toBe('Session Count the files.: finished.');
+      // The holder is told the id it reaches now, and the fresh session's own notice (it finished the
+      // turn just sent) does not replace that line. Nothing waits for the old id.
+      await r.host.settle('ses_beta_3');
+      const told = r.desk.takeNotices() ?? '';
+      expect(told).toContain('started over; ses_beta_1 is now ses_beta_3.');
+      expect(told).toContain(': finished.');
+      expect(r.desk.noticeHolders()).toStrictEqual([]);
       expect(await r.host.startOver('nothing filed')).toBe(null);
     });
 
