@@ -48,6 +48,10 @@ The names follow VibeOS's voice assistant Vibe: logind (`Session.SetBrightness` 
 (battery saver), BlueZ, UPower, `vibeos.Shell` (brightness), `vibeos.Clock.Alarms`, GSettings for Do Not
 Disturb and the ring and alarm volumes, `wpctl` for the media volume.
 
+Without the Clock service the alarms live in GNOME Clocks instead: `org.gnome.clocks`' `alarms` key.
+Alarms are read from it at any time, but written only while GNOME Clocks is closed — a running Clocks
+never reloads the list and overwrites it on its next save.
+
 ## Tests
 
 ```sh

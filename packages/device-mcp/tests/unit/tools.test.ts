@@ -5,6 +5,8 @@ import { describe, expect, it } from '@gjsify/unit';
 import { createDeviceServer } from '../../src/server.ts';
 import { CAPABILITIES, parseGrants } from '../../src/grant.ts';
 import type { Capability } from '../../src/grant.ts';
+import { typed } from '../../src/bus.ts';
+import type { Typed } from '../../src/bus.ts';
 import { FakePhone } from '../support/fake-phone.ts';
 import type { PhoneOptions } from '../support/fake-phone.ts';
 
@@ -306,7 +308,7 @@ export default async () => {
         const gone = await call('device_alarm_delete', { id });
         expect(gone.isError).toBe(false);
         expect(phone.state.alarms.length).toBe(0);
-        const missing = await call('device_alarm_delete', { id: 99 });
+        const missing = await call('device_alarm_delete', { id: '99' });
         expect(missing.isError).toBe(true);
       });
     });
@@ -317,6 +319,154 @@ export default async () => {
         expect((await call('device_alarm_add', { time: '07:00', days: ['someday'] })).isError).toBe(true);
         expect(phone.state.alarms.length).toBe(0);
       });
+    });
+
+    await it('alarms: GNOME Clocks keeps them when the phone has no Clock service', async () => {
+      await withPhone(
+        ['alarms'],
+        async (phone, call) => {
+          const added = await call('device_alarm_add', { time: '07:30', days: ['weekdays'], label: 'Work' });
+          expect(added.isError).toBe(false);
+          expect(typeof added.data['id']).toBe('string');
+          expect(added.data['rings']).toBe('2026-01-06 07:30');
+          const rows = phone.settings().getDicts('org.gnome.clocks', 'alarms')!;
+          expect(rows.length).toBe(1);
+          const row = rows[0]!;
+          expect(row['name']?.value).toBe('Work');
+          expect(row['id']?.value).toBe(added.data['id']);
+          expect(row['hour']?.value).toBe(7);
+          expect(row['minute']?.value).toBe(30);
+          expect(row['days']?.value).toStrictEqual([1, 2, 3, 4, 5]);
+          expect(row['active']?.value).toBe(true);
+          // Clocks recomputes the ring time when it loads, so the row must not carry one.
+          expect(row['ring_time']).toBeUndefined();
+          const listed = await call('device_alarms');
+          expect(listed.data['alarms'].length).toBe(1);
+          expect(listed.data['alarms'][0].time).toBe('07:30');
+          expect(listed.data['alarms'][0].on).toBe(true);
+          expect(listed.data['alarms'][0].label).toBe('Work');
+          expect(listed.data['alarms'][0].next).toBe('2026-01-06 07:30');
+          const gone = await call('device_alarm_delete', { id: added.data['id'] });
+          expect(gone.isError).toBe(false);
+          expect(phone.settings().getDicts('org.gnome.clocks', 'alarms')!.length).toBe(0);
+          const missing = await call('device_alarm_delete', { id: 'nope' });
+          expect(missing.isError).toBe(true);
+        },
+        { without: ['clock'], clocksSchema: true },
+      );
+    });
+
+    await it('alarms: GNOME Clocks rows read back as alarms, junk rows are dropped', async () => {
+      await withPhone(
+        ['alarms'],
+        async (phone, call) => {
+          const seeded: Record<string, Typed>[] = [
+            {
+              name: typed('s', 'Work'),
+              id: typed('s', 'a1'),
+              hour: typed('i', 7),
+              minute: typed('i', 30),
+              days: typed('ai', [1, 2, 3, 4, 5]),
+              ring_time: typed('s', '2026-01-06T07:30:00'),
+            },
+            // Older Clocks wrote a bare active flag instead of a ring time.
+            {
+              name: typed('s', 'Old'),
+              id: typed('s', 'b2'),
+              hour: typed('i', 18),
+              minute: typed('i', 5),
+              active: typed('b', true),
+            },
+            // A row without a numeric hour: Clocks itself drops it, so the tool must too.
+            { id: typed('s', 'c3'), hour: typed('s', 'seven'), minute: typed('i', 5) },
+          ];
+          expect(phone.settings().setDicts('org.gnome.clocks', 'alarms', seeded)).toBe(true);
+          const listed = await call('device_alarms');
+          expect(listed.isError).toBe(false);
+          expect(listed.data['alarms'].length).toBe(2);
+          const [work, old] = listed.data['alarms'];
+          expect(work.id).toBe('a1');
+          expect(work.time).toBe('07:30');
+          expect(work.on).toBe(true);
+          expect(work.repeats).toBe('on weekdays');
+          expect(work.label).toBe('Work');
+          expect(work.next).toBe('2026-01-06 07:30');
+          expect(old.id).toBe('b2');
+          expect(old.time).toBe('18:05');
+          expect(old.on).toBe(true);
+          expect(old.repeats).toBe('once');
+          expect(old.label).toBe('Old');
+          expect(old.next).toBe('2026-01-05 18:05');
+          const gone = await call('device_alarm_delete', { id: 'a1' });
+          expect(gone.isError).toBe(false);
+          // Delete leaves rows it cannot interpret alone: destroying data the tool does not
+          // understand is worse than keeping it. The junk row stays in storage…
+          const kept = phone.settings().getDicts('org.gnome.clocks', 'alarms')!;
+          expect(kept.length).toBe(2);
+          expect(kept[0]!['id']?.value).toBe('b2');
+          // …but the tool still does not list it.
+          const after = await call('device_alarms');
+          expect(after.data['alarms'].length).toBe(1);
+          expect(after.data['alarms'][0].id).toBe('b2');
+        },
+        { without: ['clock'], clocksSchema: true },
+      );
+    });
+
+    await it('alarms: the Clock service wins when the phone has both', async () => {
+      await withPhone(
+        ['alarms'],
+        async (phone, call) => {
+          const added = await call('device_alarm_add', { time: '07:30', days: ['weekdays'], label: 'Work' });
+          expect(added.isError).toBe(false);
+          expect(phone.state.alarms.length).toBe(1);
+          expect(phone.settings().getDicts('org.gnome.clocks', 'alarms')!.length).toBe(0);
+        },
+        { clocksSchema: true },
+      );
+    });
+
+    await it('alarms: no Clock service and no GNOME Clocks means no alarms', async () => {
+      await withPhone(
+        ['alarms'],
+        async (phone, call) => {
+          const listed = await call('device_alarms');
+          expect(listed.isError).toBe(true);
+          expect(listed.text).toContain('GNOME Clocks');
+          const added = await call('device_alarm_add', { time: '07:30' });
+          expect(added.isError).toBe(true);
+        },
+        { without: ['clock'] },
+      );
+    });
+
+    await it('alarms: a running GNOME Clocks is read, but not written', async () => {
+      await withPhone(
+        ['alarms'],
+        async (phone, call) => {
+          phone.settings().setDicts('org.gnome.clocks', 'alarms', [
+            {
+              name: typed('s', 'Work'),
+              id: typed('s', 'a1'),
+              hour: typed('i', 7),
+              minute: typed('i', 30),
+              days: typed('ai', [1, 2, 3, 4, 5]),
+              ring_time: typed('s', '2026-01-06T07:30:00'),
+            },
+          ]);
+          const listed = await call('device_alarms');
+          expect(listed.isError).toBe(false);
+          expect(listed.data['alarms'].length).toBe(1);
+          const added = await call('device_alarm_add', { time: '08:00' });
+          expect(added.isError).toBe(true);
+          expect(added.text).toContain('close');
+          const gone = await call('device_alarm_delete', { id: 'a1' });
+          expect(gone.isError).toBe(true);
+          expect(gone.text).toContain('close');
+          expect(phone.settings().getDicts('org.gnome.clocks', 'alarms')!.length).toBe(1);
+        },
+        { without: ['clock'], clocksSchema: true, clocksRunning: true },
+      );
     });
 
     await it('device_call_propose never dials, even with every grant', async () => {

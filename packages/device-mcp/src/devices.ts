@@ -3,14 +3,14 @@
  * VibeOS's voice assistant Vibe uses (`apps/vibe/src/dictate-tools-*.c`): logind for the torch LED,
  * gnome-settings-daemon's Rfkill for airplane mode, NetworkManager for Wi-Fi and mobile data,
  * power-profiles-daemon for the battery saver, BlueZ, UPower, the shell for brightness, the Clock's
- * service for alarms.
+ * service for alarms. Without that service the alarms are kept in GNOME Clocks' settings instead.
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { DeviceError, getAllProperties, getProperty, setProperty, typed } from './bus.ts';
-import type { DeviceContext, Target } from './bus.ts';
+import type { DeviceBus, DeviceContext, Target, Typed } from './bus.ts';
 
 const NM: Target = {
   bus: 'system',
@@ -42,6 +42,12 @@ const CLOCK: Target = {
   name: 'vibeos.Clock.Alarms',
   path: '/vibeos/Clock/Alarms',
   iface: 'vibeos.Clock.Alarms',
+};
+const DBUS: Target = {
+  bus: 'session',
+  name: 'org.freedesktop.DBus',
+  path: '/org/freedesktop/DBus',
+  iface: 'org.freedesktop.DBus',
 };
 const LOGIND: Target = {
   bus: 'system',
@@ -449,7 +455,8 @@ export async function setRadio(ctx: DeviceContext, radio: Radio, on: boolean): P
 const DAY_NAMES = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
 
 export interface Alarm {
-  id: number;
+  /** The id `device_alarm_delete` takes, a string whether the phone numbers its alarms or not. */
+  id: string;
   hour: number;
   minute: number;
   days: number;
@@ -494,7 +501,86 @@ export function parseTime(text: string): { hour: number; minute: number } {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
+/** GNOME Clocks, the desktop's clock app: where a phone without the Clock service keeps its alarms. */
+const CLOCKS = { schema: 'org.gnome.clocks', key: 'alarms', app: 'org.gnome.clocks' };
+
+/** Whether a service owns its bus name right now. A bus that cannot be asked counts as no owner. */
+async function serviceRunning(bus: DeviceBus, name: string): Promise<boolean> {
+  try {
+    const [owner] = await bus.call({ ...DBUS, method: 'NameHasOwner', signature: '(s)', args: [name] });
+    return owner === true;
+  } catch {
+    return false;
+  }
+}
+
+async function alarmBackend(ctx: DeviceContext): Promise<'vibeos' | 'clocks'> {
+  if (await serviceRunning(ctx.bus, CLOCK.name)) return 'vibeos';
+  if (ctx.settings.has(CLOCKS.schema)) return 'clocks';
+  throw new DeviceError('This phone has no alarms: neither the Clock service nor GNOME Clocks is there.');
+}
+
+/** The day mask (Monday bit 0) as the ISO day numbers GNOME Clocks stores, Monday 1 to Sunday 7. */
+function isoDays(days: number): number[] {
+  const iso: number[] = [];
+  for (let index = 0; index < 7; index++) if (days & (1 << index)) iso.push(index + 1);
+  return iso;
+}
+
+/** A fresh alarm id: unique without a library, and a string as GNOME Clocks keeps its ids. */
+const freshAlarmId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+
+/** GNOME Clocks never reloads its alarm list while it runs and overwrites it on save, so writes wait. */
+async function requireClocksClosed(ctx: DeviceContext): Promise<void> {
+  if (await serviceRunning(ctx.bus, CLOCKS.app))
+    throw new DeviceError(
+      'GNOME Clocks is running and would overwrite the change: ask the person to close it first.',
+    );
+}
+
+/** The stored alarm dicts, as GNOME Clocks keeps them in its `alarms` key. */
+function clocksRows(ctx: DeviceContext): Record<string, Typed>[] {
+  const rows = ctx.settings.getDicts(CLOCKS.schema, CLOCKS.key);
+  if (rows === null) throw new DeviceError('This GNOME Clocks keeps its alarms somewhere else.');
+  return rows;
+}
+
+/** One stored GNOME Clocks alarm as the tool sees it, or null when Clocks itself would drop it. */
+function clocksAlarm(row: Record<string, Typed>): Alarm | null {
+  const id = row['id']?.value;
+  const hour = row['hour']?.value;
+  const minute = row['minute']?.value;
+  if (typeof id !== 'string' || typeof hour !== 'number' || typeof minute !== 'number') return null;
+  let days = 0;
+  const stored = row['days']?.value;
+  if (Array.isArray(stored))
+    for (const iso of stored) {
+      const index = Number(iso) - 1;
+      if (Number.isInteger(index) && index >= 0 && index < 7) days |= 1 << index;
+    }
+  const ringTime = row['ring_time']?.value;
+  const active = row['active']?.value;
+  const label = row['name']?.value;
+  return {
+    id,
+    hour,
+    minute,
+    days,
+    time: `${pad(hour)}:${pad(minute)}`,
+    repeats: daysText(days),
+    on: (typeof ringTime === 'string' && ringTime !== '') || active === true,
+    ...(typeof label === 'string' && label !== '' ? { label } : {}),
+  };
+}
+
 export async function listAlarms(ctx: DeviceContext): Promise<Alarm[]> {
+  if ((await alarmBackend(ctx)) === 'vibeos') return listServiceAlarms(ctx);
+  return clocksRows(ctx)
+    .map(clocksAlarm)
+    .filter((alarm): alarm is Alarm => alarm !== null);
+}
+
+async function listServiceAlarms(ctx: DeviceContext): Promise<Alarm[]> {
   let list: Record<string, unknown>[];
   try {
     [list = []] = (await ctx.bus.call({ ...CLOCK, method: 'GetAlarms' })) as [Record<string, unknown>[]?];
@@ -502,7 +588,7 @@ export async function listAlarms(ctx: DeviceContext): Promise<Alarm[]> {
     throw new DeviceError(`The Clock does not answer: ${message(error)}`);
   }
   return list.map((alarm) => ({
-    id: Number(alarm['id']),
+    id: String(alarm['id']),
     hour: Number(alarm['hour']),
     minute: Number(alarm['minute']),
     days: Number(alarm['days'] ?? 0),
@@ -516,7 +602,29 @@ export async function listAlarms(ctx: DeviceContext): Promise<Alarm[]> {
 export async function addAlarm(
   ctx: DeviceContext,
   alarm: { hour: number; minute: number; days: number; label: string },
-): Promise<number> {
+): Promise<string> {
+  if ((await alarmBackend(ctx)) === 'vibeos') return addServiceAlarm(ctx, alarm);
+  await requireClocksClosed(ctx);
+  const rows = clocksRows(ctx);
+  const id = freshAlarmId();
+  rows.push({
+    name: typed('s', alarm.label),
+    id: typed('s', id),
+    hour: typed('i', alarm.hour),
+    minute: typed('i', alarm.minute),
+    // No ring_time: Clocks recomputes it when it loads, so the alarm rings instead of sitting still.
+    active: typed('b', true),
+    days: typed('ai', isoDays(alarm.days)),
+  });
+  if (!ctx.settings.setDicts(CLOCKS.schema, CLOCKS.key, rows))
+    throw new DeviceError('The alarm could not be stored in GNOME Clocks.');
+  return id;
+}
+
+async function addServiceAlarm(
+  ctx: DeviceContext,
+  alarm: { hour: number; minute: number; days: number; label: string },
+): Promise<string> {
   try {
     const [id] = await ctx.bus.call({
       ...CLOCK,
@@ -532,15 +640,25 @@ export async function addAlarm(
         },
       ],
     });
-    return Number(id);
+    return String(id);
   } catch (error) {
     throw new DeviceError(`The alarm could not be set: ${message(error)}`);
   }
 }
 
-export async function deleteAlarm(ctx: DeviceContext, id: number): Promise<void> {
+export async function deleteAlarm(ctx: DeviceContext, id: string): Promise<void> {
+  if ((await alarmBackend(ctx)) === 'vibeos') return deleteServiceAlarm(ctx, id);
+  await requireClocksClosed(ctx);
+  const rows = clocksRows(ctx);
+  const kept = rows.filter((row) => row['id']?.value !== id);
+  if (kept.length === rows.length) throw new DeviceError(`There is no alarm with id ${id}.`);
+  if (!ctx.settings.setDicts(CLOCKS.schema, CLOCKS.key, kept))
+    throw new DeviceError('The alarm could not be deleted from GNOME Clocks.');
+}
+
+async function deleteServiceAlarm(ctx: DeviceContext, id: string): Promise<void> {
   try {
-    await ctx.bus.call({ ...CLOCK, method: 'DeleteAlarm', signature: '(u)', args: [id] });
+    await ctx.bus.call({ ...CLOCK, method: 'DeleteAlarm', signature: '(u)', args: [Number(id)] });
   } catch (error) {
     throw new DeviceError(`The alarm could not be deleted: ${message(error)}`);
   }
