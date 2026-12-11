@@ -33,7 +33,7 @@ export interface QueuedMessage {
   readonly id: number;
   /** May be empty when the message is only images. */
   readonly text: string;
-  /** The images that go with it (ADR 0027). Absent when there are none. */
+  /** The images that go with it (ADR 0028). Absent when there are none. */
   readonly images?: readonly PromptImage[];
   /** A dictation that is still being transcribed: its text is `''` and it cannot be sent. */
   readonly pending?: true;

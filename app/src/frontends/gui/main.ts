@@ -85,6 +85,7 @@ import {
   activeChannels,
   messengerSettings,
   withMainSession,
+  withGlobalMcp,
   DEFAULT_MAIN_SESSION_KEY,
 } from '../../core/settings.ts';
 import { MAIN_PIN_FILE } from '../../core/main-session.ts';
@@ -102,9 +103,23 @@ import { cachedKeyring } from './speech-keyring.ts';
 import { loadPriel } from './priel.ts';
 import { MainWindow } from './window.ts';
 import { mcpServersFor } from '../../core/own-mcp.ts';
+import {
+  mergeGlobalMcp,
+  readSystemMcp,
+  type GlobalMcpEntry,
+  resolveGlobalMcp,
+  type GlobalMcpServer,
+} from '../../core/global-mcp.ts';
+import { mcpSecrets } from './mcp-keyring.ts';
+import { claudeMcp, opencodeMcp, parseJsonc, type AgentMcpEntry } from '../../core/agent-mcp.ts';
+import type { McpServer } from '@lotsman/acp';
 import { fileConfigCache } from '../../core/config-cache.ts';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { configCacheFile, listenPaths } from '../../core/paths.ts';
+import { detectAuth, oauthLogin, oauthLogout, freshBearer, tokenStoreOver } from '../../core/mcp-oauth.ts';
+import { listenForCallback, openInBrowser } from './mcp-login.ts';
+import { mcpRequestHost } from './mcp-requests.ts';
 import { runRequestHost } from './run-requests.ts';
 import { APP_ID, APP_NAME, APP_VERSION } from './constants.ts';
 import { selfControlHost } from './self-control-host.ts';
@@ -254,14 +269,97 @@ const speech =
  */
 const dictation = hooks.dictation ? dictationFromHook(true) : await realDictation();
 
+const mcpSecretStore = mcpSecrets();
+
+/** What the agents' own config files declare (display only). A missing or broken file is no entry. */
+async function readAgentMcpServers(): Promise<AgentMcpEntry[]> {
+  const home = GLib.get_home_dir();
+  const read = (path: string, parse: (config: unknown) => AgentMcpEntry[]) => {
+    try {
+      return parse(parseJsonc(readFileSync(path, 'utf8')));
+    } catch {
+      return [];
+    }
+  };
+  return [
+    ...read(join(GLib.get_user_config_dir(), 'opencode', 'opencode.jsonc'), opencodeMcp),
+    ...read(join(GLib.get_user_config_dir(), 'opencode', 'opencode.json'), opencodeMcp),
+    ...read(join(home, '.claude.json'), claudeMcp),
+  ];
+}
+
 // Dev hook only: inert stdio entries, named after `LOTSMAN_APP_MCP`, to show the per-conversation toggles.
-const mcpServers = mcpServersFor(
-  paths.settingsFile,
-  (hooks.mcp ?? []).map((name) => ({ name, command: 'true', args: [], env: [] })),
-);
+// The person's own servers (ADR 0027) join them; a secret header comes from the keyring, and a server
+// without its value is left out and named once on the console. Rebuilt after Preferences saves the list,
+// so the next chat opened has it (the window reads `mcpServers` per chat through the getter below).
+/** The servers packages bring (`$XDG_CONFIG_DIRS/lotsman/mcp-servers.json`); a bad file is named, not applied. */
+function systemMcp(): GlobalMcpServer[] {
+  const { servers, problems } = readSystemMcp((path) => {
+    try {
+      return readFileSync(path, 'utf8');
+    } catch {
+      return null;
+    }
+  });
+  for (const problem of problems) console.log(`lotsman: system MCP file ignored — ${problem}`);
+  return servers;
+}
+
+/** Tokens of the servers that sign in with the browser; the keyring is the only place they live. */
+const mcpTokens = tokenStoreOver(mcpSecretStore);
+/** The soonest moment a sign-in token needs renewing, set while the list is built. */
+let renewAt: number | null = null;
+let renewTimer: ReturnType<typeof setTimeout> | null = null;
+
+async function buildMcpServers(): Promise<McpServer[]> {
+  renewAt = null;
+  const merged = mergeGlobalMcp(systemMcp(), readSettings(paths.settingsFile).settings.mcpServers ?? []);
+  const global = await resolveGlobalMcp(
+    merged.map(({ server }) => server),
+    (server, header) => mcpSecretStore.lookup(server, header),
+    async (server) => {
+      const got = await freshBearer(mcpTokens, server);
+      if ('expiresAt' in got && got.expiresAt !== undefined)
+        renewAt = renewAt === null ? got.expiresAt : Math.min(renewAt, got.expiresAt);
+      return got;
+    },
+  );
+  // A window can stay open longer than a token lives: build the list again just before the soonest runs out,
+  // so the next chat is handed a token that still works.
+  if (renewTimer) clearTimeout(renewTimer);
+  renewTimer = null;
+  if (renewAt !== null)
+    renewTimer = setTimeout(
+      () => void rebuildMcp(),
+      Math.max(30_000, Math.min(renewAt - Date.now() - 150_000, 2 ** 30)),
+    );
+  for (const { name, reason } of global.skipped)
+    console.log(`lotsman: MCP server ${name} left out — ${reason}`);
+  return mcpServersFor(paths.settingsFile, [
+    ...global.servers,
+    ...(hooks.mcp ?? []).map((name) => ({ name, command: 'true', args: [], env: [] })),
+  ]);
+}
+let mcpServers = await buildMcpServers();
+async function rebuildMcp(): Promise<void> {
+  mcpServers = await buildMcpServers();
+}
+
+/** The one way the list is read and written: Preferences and an agent's `lotsman_mcp_add` both use it. */
+const mcpStore = {
+  load: () => readSettings(paths.settingsFile).settings.mcpServers ?? [],
+  loadSystem: systemMcp,
+  save: (servers: readonly GlobalMcpEntry[]) => {
+    saveSettings(paths.settingsFile, withGlobalMcp(readSettings(paths.settingsFile).settings, servers));
+    void rebuildMcp();
+  },
+};
 
 // Where an agent's `lotsman_run` lands: the window asks the person, then runs the task (run-requests.ts).
 const runRequests = runRequestHost(listenPaths(), { argv: process.argv, execPath: process.execPath });
+
+// Where an agent's `lotsman_mcp_add` lands: asked about like a task, written only after a yes (ADR 0027).
+const mcpRequests = mcpRequestHost(listenPaths(), mcpStore);
 
 // Where an agent's `lotsman_screenshot` / `lotsman_restart` land, and the restart this copy resumes from.
 const selfControl = selfControlHost(listenPaths());
@@ -407,8 +505,11 @@ const status = await runAdwaitaApp({
       hold,
       ...(priel.kit ? { priel: priel.kit } : {}),
       listen,
-      ...(mcpServers.length > 0 ? { mcpServers } : {}),
+      get mcpServers() {
+        return mcpServers.length > 0 ? mcpServers : undefined;
+      },
       ...(runRequests ? { runRequests } : {}),
+      mcpRequests,
       selfControl,
       // **Only when no agent is pinned.** `LOTSMAN_APP_AGENT` means "this agent, for everything in this window"
       // — a fixture record naming `opencode` must be answered by the stand-in, not start a real one.
@@ -505,6 +606,27 @@ const status = await runAdwaitaApp({
           return result;
         },
         speechKeys,
+        mcp: {
+          ...mcpStore,
+          secrets: mcpSecretStore,
+          oauth: {
+            detect: (url) => detectAuth(url),
+            signedIn: async (name) => (await mcpTokens.load(name).catch(() => null)) !== null,
+            signIn: async (name, url) => {
+              await oauthLogin(name, url, {
+                store: mcpTokens,
+                listen: listenForCallback,
+                open: openInBrowser,
+              });
+              await rebuildMcp();
+            },
+            signOut: async (name) => {
+              await oauthLogout(name, mcpTokens);
+              await rebuildMcp();
+            },
+          },
+          agentServers: readAgentMcpServers,
+        },
         loadMainSession: () =>
           readSettings(paths.settingsFile).settings.mainSession?.[DEFAULT_MAIN_SESSION_KEY] ?? {},
         saveMainSession: (entry) =>

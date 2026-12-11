@@ -34,7 +34,7 @@ const flag = (id: string) =>
 const lotsman: McpTogglesView = {
   visible: true,
   selectable: true,
-  toggles: [{ name: 'lotsman', on: true, tooltip: 'tip', label: 'MCP: lotsman' }],
+  toggles: [{ name: 'lotsman', on: true, tooltip: 'tip', label: 'MCP: lotsman', detail: '' }],
 };
 
 export default async () => {

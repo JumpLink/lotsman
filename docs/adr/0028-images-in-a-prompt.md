@@ -1,4 +1,4 @@
-# ADR 0027 — Images in a prompt
+# ADR 0028 — Images in a prompt
 
 **Status:** Accepted
 

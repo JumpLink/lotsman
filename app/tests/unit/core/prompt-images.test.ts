@@ -1,4 +1,4 @@
-/** Images in a prompt (ADR 0027): the pure half. Pixels are the surface's; these are the rules. */
+/** Images in a prompt (ADR 0028): the pure half. Pixels are the surface's; these are the rules. */
 
 import { describe, expect, it } from '@gjsify/unit';
 import {

@@ -8,6 +8,7 @@
 
 import Gio from '@girs/gio-2.0';
 import GLib from '@girs/glib-2.0';
+import { DatabaseSync } from '@gjsify/sqlite';
 
 import type { DeviceContext, Exec } from '../../src/bus.ts';
 import { createGioBus, createGioSettings } from '../../src/gio-bus.gjs.ts';
@@ -54,7 +55,7 @@ export const IDENTIFIER_BAIT: readonly string[] = [
 ];
 
 export interface PhoneOptions {
-  /** Sources that are not on this phone: `modem` (no modem hardware: NetworkManager lists no modem device and ModemManager reports none), `mm` (no ModemManager at all), `bluez`, `clock`, `upower`, `shell`, `rfkill`, `ppd`, `logind`, `nm`, `power`, `storage`. */
+  /** Sources that are not on this phone: `modem` (no modem hardware: NetworkManager lists no modem device and ModemManager reports none), `mm` (no ModemManager at all), `bluez`, `clock`, `dialer`, `upower`, `shell`, `rfkill`, `ppd`, `logind`, `nm`, `power`, `storage`. */
   readonly without?: readonly string[];
   readonly batteryPresent?: boolean;
   /** Whether ModemManager reports a second modem: the first one in its answer wins, as in Vibe. */
@@ -63,6 +64,19 @@ export interface PhoneOptions {
   readonly clocksSchema?: boolean;
   /** Whether GNOME Clocks is running: it owns its bus name on the private bus. */
   readonly clocksRunning?: boolean;
+  /** Whether GNOME Calls is running: it owns its bus name on the private bus, so it answers for the live call. */
+  readonly gnomeCallsRunning?: boolean;
+  /**
+   * GNOME Calls' history, written once into the mock's records.db before any read. The columns are
+   * the ones its GOM resource keeps; the timestamps are the ISO-8601 strings it stores.
+   */
+  readonly gnomeRecords?: readonly {
+    readonly target: string;
+    readonly inbound: boolean;
+    readonly start: string;
+    readonly answered?: string;
+    readonly end?: string;
+  }[];
 }
 
 export class FakePhone {
@@ -99,12 +113,37 @@ export class FakePhone {
       label: string;
     }[],
     nextAlarmId: 1,
+    // The Dialer's call log as GetCallLog answers it: newest first, every row the full wire dict.
+    callLog: [] as {
+      _id: number;
+      number: string;
+      date: number;
+      duration: number;
+      type: number;
+      presentation: number;
+    }[],
+    // The Dialer's live calls, as its Calls property carries them: all nine wire fields.
+    liveCalls: [] as {
+      id: number;
+      number: string;
+      presentation: number;
+      direction: number;
+      state: number;
+      end: number;
+      created: number;
+      connected: number;
+      multiparty: boolean;
+    }[],
+    // GNOME Calls' live calls, as its ObjectManager answer carries each one.
+    gnomeCalls: [] as { Inbound: boolean; State: number; Id: string; DisplayName: string }[],
     wifiNetwork: 'Cafe' as string | null,
     storage: { free: 32_000_000_000, total: 64_000_000_000 },
     screenBrightness: 65,
   };
   readonly ledsDir: string;
   readonly udevDir: string;
+  /** Where the calls tools look for GNOME Calls' records.db; the mock writes it there once. */
+  readonly callsRecordDir: string;
   private readonly dir: string;
   private readonly daemon: Gio.Subprocess;
   private readonly address: string;
@@ -117,6 +156,7 @@ export class FakePhone {
     this.dir = GLib.dir_make_tmp('lotsman-device-mcp-XXXXXX');
     this.ledsDir = `${this.dir}/leds`;
     this.udevDir = `${this.dir}/udev`;
+    this.callsRecordDir = `${this.dir}/calls-record`;
     GLib.mkdir_with_parents(`${this.ledsDir}/white:torch`, 0o755);
     GLib.mkdir_with_parents(this.udevDir, 0o755);
     GLib.file_set_contents(`${this.ledsDir}/white:torch/max_brightness`, '255\n');
@@ -134,6 +174,35 @@ export class FakePhone {
     // No parent: a chained source would also see this workstation's schemas, and the alarms backend
     // probes for one, so the test must only ever see what it installed itself.
     this.settingsSource = Gio.SettingsSchemaSource.new_from_directory(`${this.dir}/schemas`, null, false);
+
+    // GNOME Calls' records.db, as its GOM resource lays the table out: the reader must survive what
+    // the real database writes, so the mock creates the real shape once, before anything reads it.
+    if (this.options.gnomeRecords) {
+      GLib.mkdir_with_parents(this.callsRecordDir, 0o755);
+      const db = new DatabaseSync(`${this.callsRecordDir}/records.db`);
+      try {
+        db.sqlExec(
+          'CREATE TABLE IF NOT EXISTS calls (' +
+            'id INTEGER PRIMARY KEY AUTOINCREMENT, target TEXT, inbound INTEGER, start TEXT, ' +
+            'answered TEXT, "end" TEXT, protocol TEXT)',
+        );
+        const insert = db.prepare(
+          'INSERT INTO calls (target, inbound, start, answered, "end", protocol) VALUES (?, ?, ?, ?, ?, ?)',
+        );
+        for (const record of this.options.gnomeRecords) {
+          insert.run(
+            record.target,
+            record.inbound ? 1 : 0,
+            record.start,
+            record.answered ?? null,
+            record.end ?? null,
+            'tel',
+          );
+        }
+      } finally {
+        db.close();
+      }
+    }
 
     this.daemon = Gio.Subprocess.new(
       ['dbus-daemon', '--session', '--nofork', '--print-address=1'],
@@ -170,6 +239,7 @@ export class FakePhone {
       udevDir: this.udevDir,
       wpctl: 'wpctl',
       now: () => this.now,
+      callsRecordDir: this.callsRecordDir,
       ...(this.has('storage') ? { homeFilesystem: () => this.state.storage } : {}),
     };
   }
@@ -585,6 +655,81 @@ export class FakePhone {
             note(`DeleteAlarm ${id}`);
             s.alarms = s.alarms.filter((alarm) => alarm.id !== id);
           },
+        },
+      );
+    }
+
+    if (this.has('dialer')) {
+      const connection = this.connect('vibeos.Dialer.Calls');
+      const dialer: Impl = {
+        // GetCallLog answers the whole log, newest first; the tool takes its own limit off it.
+        GetCallLog: () =>
+          new GLib.Variant('(aa{sv})', [
+            s.callLog.map((row) => ({
+              _id: new GLib.Variant('x', row._id),
+              number: new GLib.Variant('s', row.number),
+              date: new GLib.Variant('x', row.date),
+              duration: new GLib.Variant('x', row.duration),
+              type: new GLib.Variant('u', row.type),
+              presentation: new GLib.Variant('u', row.presentation),
+            })),
+          ]),
+      };
+      // The Calls property, built per read so the tests can change phone.state.liveCalls.
+      Object.defineProperty(dialer, 'Calls', {
+        enumerable: true,
+        get: () =>
+          s.liveCalls.map((row) => ({
+            id: new GLib.Variant('u', row.id),
+            number: new GLib.Variant('s', row.number),
+            presentation: new GLib.Variant('u', row.presentation),
+            direction: new GLib.Variant('u', row.direction),
+            state: new GLib.Variant('u', row.state),
+            end: new GLib.Variant('u', row.end),
+            created: new GLib.Variant('x', row.created),
+            connected: new GLib.Variant('x', row.connected),
+            multiparty: new GLib.Variant('b', row.multiparty),
+          })),
+      });
+      this.publish(
+        connection,
+        '/vibeos/Dialer/Calls',
+        iface(
+          'vibeos.Dialer.Calls',
+          '<method name="GetCallLog"><arg type="aa{sv}" direction="out"/></method>' +
+            '<property name="Calls" type="aa{sv}" access="read"/>',
+        ),
+        dialer,
+      );
+    }
+
+    // A running GNOME Calls answers for its live calls over the ObjectManager it exports.
+    if (this.options.gnomeCallsRunning) {
+      const connection = this.connect('org.gnome.Calls');
+      this.publish(
+        connection,
+        '/org/gnome/Calls',
+        iface(
+          'org.freedesktop.DBus.ObjectManager',
+          '<method name="GetManagedObjects"><arg type="a{oa{sa{sv}}}" direction="out"/></method>',
+        ),
+        {
+          GetManagedObjects: () =>
+            new GLib.Variant('(a{oa{sa{sv}}})', [
+              Object.fromEntries(
+                s.gnomeCalls.map((call, index) => [
+                  `/org/gnome/Calls/Call/${index}`,
+                  {
+                    'org.gnome.Calls.Call': {
+                      Inbound: new GLib.Variant('b', call.Inbound),
+                      State: new GLib.Variant('u', call.State),
+                      Id: new GLib.Variant('s', call.Id),
+                      DisplayName: new GLib.Variant('s', call.DisplayName),
+                    },
+                  },
+                ]),
+              ),
+            ]),
         },
       );
     }

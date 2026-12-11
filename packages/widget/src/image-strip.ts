@@ -1,6 +1,6 @@
 /**
  * The images attached to the message being written: one small picture each, above the bar
- * ([ADR 0027](../../../docs/adr/0027-images-in-a-prompt.md)).
+ * ([ADR 0028](../../../docs/adr/0028-images-in-a-prompt.md)).
  *
  * **Hidden while empty**, so a message without a picture has exactly the bar it always had. Each
  * picture has its own remove button on its corner: an attachment is taken back where it is seen.

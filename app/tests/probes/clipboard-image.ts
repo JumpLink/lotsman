@@ -1,6 +1,6 @@
 /**
  * A picture from the clipboard into a message, in a real GTK tree and on both bars
- * ([ADR 0027](../../../docs/adr/0027-images-in-a-prompt.md)): a PNG is put on the clipboard of the
+ * ([ADR 0028](../../../docs/adr/0028-images-in-a-prompt.md)): a PNG is put on the clipboard of the
  * private compositor, pasted through the entry's menu and through Ctrl+V, shown as a chip, removed,
  * sent to a fixture agent as an `image` content block and drawn in the transcript as a thumbnail.
  *

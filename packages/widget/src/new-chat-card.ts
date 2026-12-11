@@ -19,7 +19,7 @@
 import Adw from '@girs/adw-1';
 import Gtk from '@girs/gtk-4.0';
 
-import { _, type ComposerPage, type NewChatCard } from '@lotsman/core';
+import { _, type ComposerPage, type McpTogglesView, type NewChatCard } from '@lotsman/core';
 
 const CARD_MAX_WIDTH_PX = 480;
 const CHEVRON_ICON = 'go-next-symbolic';
@@ -31,6 +31,8 @@ export interface NewChatCardOptions {
   /** A row that is a page of the composer's sheet was activated; open it over `anchor`. */
   readonly onPage: (page: ComposerPage, anchor: Gtk.Widget) => void;
   readonly onFolder: () => void;
+  /** A server's switch was flipped on the card. */
+  readonly onMcpToggle?: (name: string, on: boolean) => void;
 }
 
 export class NewChatCardView {
@@ -40,6 +42,10 @@ export class NewChatCardView {
   #agentRow: Adw.ComboRow | Adw.ActionRow | null = null;
   #agentLabels: readonly string[] = [];
   #rows: Gtk.Widget[] = [];
+  readonly #tools: Adw.PreferencesGroup;
+  #toolRows = new Map<string, Adw.SwitchRow>();
+  /** True while `setMcpToggles` moves a switch itself, so that move is not read as a click. */
+  #syncing = false;
   /** True while `setAgents` moves the selection itself, so that move is not read as a pick. */
   #selecting = false;
 
@@ -49,8 +55,16 @@ export class NewChatCardView {
       title: _('Settings for this chat'),
       description: NewChatCardView.#plainCaption(),
     });
+    this.#tools = new Adw.PreferencesGroup({
+      title: _('MCP servers'),
+      description: _('Tools this chat may use. Choose them before the first message.'),
+      visible: false,
+    });
+    const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 24 });
+    column.append(this.#group);
+    column.append(this.#tools);
     this.widget = new Adw.Clamp({
-      child: this.#group,
+      child: column,
       maximumSize: CARD_MAX_WIDTH_PX,
       tighteningThreshold: CARD_MAX_WIDTH_PX,
     });
@@ -109,6 +123,43 @@ export class NewChatCardView {
     });
     for (const row of this.#rows) this.#group.add(row);
     this.#group.update_property([Gtk.AccessibleProperty.DESCRIPTION], [card.summary]);
+  }
+
+  /**
+   * One switch per MCP server (ADR 0027). Rows are kept while the list of names is the same, so a flip
+   * does not rebuild the group under the person's finger; the group is hidden when there are none.
+   */
+  setMcpToggles(view: McpTogglesView): void {
+    this.#tools.visible = view.visible;
+    const names = view.toggles.map((toggle) => toggle.name);
+    const same = names.length === this.#toolRows.size && names.every((name) => this.#toolRows.has(name));
+    if (!same) {
+      for (const row of this.#toolRows.values()) this.#tools.remove(row);
+      this.#toolRows = new Map();
+      for (const toggle of view.toggles) {
+        const row = new Adw.SwitchRow({ title: toggle.name, useMarkup: false });
+        row.add_prefix(
+          new Gtk.Image({
+            iconName: 'application-x-addon-symbolic',
+            accessibleRole: Gtk.AccessibleRole.PRESENTATION,
+          }),
+        );
+        row.connect('notify::active', () => {
+          if (!this.#syncing) this.#options.onMcpToggle?.(toggle.name, row.active);
+        });
+        this.#toolRows.set(toggle.name, row);
+        this.#tools.add(row);
+      }
+    }
+    this.#syncing = true;
+    for (const toggle of view.toggles) {
+      const row = this.#toolRows.get(toggle.name)!;
+      row.active = toggle.on;
+      row.subtitle = toggle.detail;
+      row.sensitive = view.selectable;
+      row.tooltipText = toggle.tooltip;
+    }
+    this.#syncing = false;
   }
 
   #comboRow(labels: readonly string[]): Adw.ComboRow {

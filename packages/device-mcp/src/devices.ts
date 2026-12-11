@@ -3,11 +3,15 @@
  * VibeOS's voice assistant Vibe uses (`apps/vibe/src/dictate-tools-*.c`): logind for the torch LED,
  * gnome-settings-daemon's Rfkill for airplane mode, NetworkManager for Wi-Fi and mobile data,
  * power-profiles-daemon for the battery saver, BlueZ, ModemManager for the mobile network, UPower,
- * the shell for brightness, the Clock's service for alarms. Without that service the alarms are kept in GNOME Clocks' settings instead.
+ * the shell for brightness, the Clock's service for alarms. Without that service the alarms are kept in
+ * GNOME Clocks' settings instead. Calls fall back the same way: the Dialer's service first, and without
+ * it GNOME Calls' records for the history and its session-bus service for the live call.
  */
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+import { DatabaseSync } from '@gjsify/sqlite';
 
 import { DeviceError, getAllProperties, getProperty, setProperty, typed } from './bus.ts';
 import type { DeviceBus, DeviceContext, Target, Typed } from './bus.ts';
@@ -43,6 +47,12 @@ const CLOCK: Target = {
   path: '/vibeos/Clock/Alarms',
   iface: 'vibeos.Clock.Alarms',
 };
+const DIALER: Target = {
+  bus: 'session',
+  name: 'vibeos.Dialer.Calls',
+  path: '/vibeos/Dialer/Calls',
+  iface: 'vibeos.Dialer.Calls',
+};
 const DBUS: Target = {
   bus: 'session',
   name: 'org.freedesktop.DBus',
@@ -65,6 +75,10 @@ const BLUEZ_NAME = 'org.bluez';
 const MM_NAME = 'org.freedesktop.ModemManager1';
 const MM_MODEM = 'org.freedesktop.ModemManager1.Modem';
 const MM_MODEM3GPP = 'org.freedesktop.ModemManager1.Modem.Modem3gpp';
+const GNOME_CALLS_NAME = 'org.gnome.Calls';
+const GNOME_CALLS_PATH = '/org/gnome/Calls';
+const GNOME_CALL_IFACE = 'org.gnome.Calls.Call';
+const RECORDS_DB = 'records.db';
 
 const NM_DEVICE_TYPE_MODEM = 8;
 const NM_DEVICE_ACTIVATED = 100;
@@ -784,6 +798,294 @@ async function deleteServiceAlarm(ctx: DeviceContext, id: string): Promise<void>
   } catch (error) {
     throw new DeviceError(`The alarm could not be deleted: ${message(error)}`);
   }
+}
+
+// ── calls: the history and the live call ──────────────────────────────────────────────────────────
+
+/** One call from the history: which way, whether it was missed, who, when, and how long. */
+export interface CallRecord {
+  readonly direction: 'in' | 'out';
+  readonly missed: boolean;
+  /** How the call ended, when the source says more than "missed" or "answered". */
+  readonly kind?: 'voicemail' | 'rejected' | 'blocked' | 'answered-externally';
+  /** The other party's number, or null when they withheld it or the source keeps none. */
+  readonly number: string | null;
+  /** The other party's contact name, or null when the source does not keep one. */
+  readonly name: string | null;
+  /** When the call started, in Unix milliseconds. */
+  readonly start: number;
+  /** How long the call was connected, in seconds; a call never answered has none. */
+  readonly duration_seconds: number | null;
+}
+
+/** One live call. The states are named, not numbered; `calls[0]` is the call the person means. */
+export interface LiveCall {
+  readonly state:
+    | 'active'
+    | 'ringing'
+    | 'held'
+    | 'waiting'
+    | 'dialing'
+    | 'connecting'
+    | 'disconnecting'
+    | 'unknown';
+  /** Null when the source cannot say which way the call goes. */
+  readonly direction: 'in' | 'out' | null;
+  readonly number: string | null;
+  readonly name: string | null;
+  /** How long the call is already connected, in seconds; null while it is not connected yet. */
+  readonly duration_seconds: number | null;
+}
+
+/** Either the history with its source, or `source: 'none'` with a note: in-band, not an error. */
+export type CallHistory =
+  | { readonly source: 'vibeos' | 'gnome'; readonly calls: CallRecord[] }
+  | { readonly source: 'none'; readonly calls: []; readonly note: string };
+
+/** Either the live calls with their source, or `source: 'none'` with a note: in-band, not an error. */
+export type CurrentCall =
+  | { readonly source: 'vibeos' | 'gnome'; readonly calls: LiveCall[] }
+  | { readonly source: 'none'; readonly calls: []; readonly note: string };
+
+/** VibeOS's presentation (`call-types.h`): only ALLOWED carries the other party's number. */
+const VIBEOS_PRESENTATION_ALLOWED = 1;
+
+/** VibeOS's log types (`call-types.h`), as the tool reads each history row. */
+const VIBEOS_CALL_KINDS: Record<
+  number,
+  { direction: 'in' | 'out'; missed: boolean; kind?: CallRecord['kind'] }
+> = {
+  1: { direction: 'in', missed: false },
+  2: { direction: 'out', missed: false },
+  3: { direction: 'in', missed: true },
+  4: { direction: 'in', missed: true, kind: 'voicemail' },
+  5: { direction: 'in', missed: true, kind: 'rejected' },
+  6: { direction: 'in', missed: true, kind: 'blocked' },
+  7: { direction: 'in', missed: false, kind: 'answered-externally' },
+};
+
+/** VibeOS's call states (`call-types.h`), as the tool names them; DISCONNECTED (7) never appears. */
+const VIBEOS_CALL_STATES: Record<number, LiveCall['state']> = {
+  0: 'connecting',
+  1: 'dialing',
+  2: 'ringing',
+  3: 'waiting',
+  4: 'active',
+  5: 'held',
+  6: 'disconnecting',
+};
+
+/** GNOME Calls' call states, as the tool names them; DISCONNECTED (6) never appears. */
+const GNOME_CALL_STATES: Record<number, LiveCall['state']> = {
+  0: 'unknown',
+  1: 'active',
+  2: 'held',
+  3: 'dialing',
+  4: 'dialing',
+  5: 'ringing',
+};
+
+/** Which live call the person means: the active one first, then the ringing one, and so on. */
+const LIVE_CALL_RANK: Record<LiveCall['state'], number> = {
+  active: 0,
+  ringing: 1,
+  waiting: 2,
+  held: 3,
+  dialing: 4,
+  connecting: 5,
+  disconnecting: 6,
+  unknown: 7,
+};
+
+/** One VibeOS history row as the tool sees it; a row with an unknown type is dropped. */
+function vibeosCallRecord(row: Record<string, unknown>): CallRecord | null {
+  const kind = VIBEOS_CALL_KINDS[Number(row['type'])];
+  if (kind === undefined) return null;
+  const number = row['number'];
+  const duration = Number(row['duration']);
+  return {
+    direction: kind.direction,
+    missed: kind.missed,
+    ...(kind.kind !== undefined ? { kind: kind.kind } : {}),
+    number:
+      Number(row['presentation']) === VIBEOS_PRESENTATION_ALLOWED &&
+      typeof number === 'string' &&
+      number !== ''
+        ? number
+        : null,
+    // The Dialer's log has no contact names, only numbers.
+    name: null,
+    start: Number(row['date']),
+    duration_seconds: kind.missed ? null : Math.max(0, Number.isFinite(duration) ? duration : 0),
+  };
+}
+
+async function listVibeosCalls(ctx: DeviceContext, limit: number): Promise<CallRecord[]> {
+  let rows: Record<string, unknown>[];
+  try {
+    [rows = []] = (await ctx.bus.call({ ...DIALER, method: 'GetCallLog' })) as [Record<string, unknown>[]?];
+  } catch (error) {
+    throw new DeviceError(`The Dialer does not answer: ${message(error)}`);
+  }
+  // GetCallLog answers newest first and caps itself, so the newest `limit` rows come first.
+  return rows
+    .slice(0, limit)
+    .map(vibeosCallRecord)
+    .filter((call): call is CallRecord => call !== null);
+}
+
+/** One VibeOS live call as the tool sees it; a call already disconnected is dropped. */
+function vibeosLiveCall(ctx: DeviceContext, row: Record<string, unknown>): LiveCall | null {
+  const state = VIBEOS_CALL_STATES[Number(row['state'])];
+  if (state === undefined) return null;
+  const direction = Number(row['direction']);
+  const number = row['number'];
+  const connected = Number(row['connected']);
+  return {
+    state,
+    direction: direction === 1 ? 'in' : direction === 2 ? 'out' : null,
+    number:
+      Number(row['presentation']) === VIBEOS_PRESENTATION_ALLOWED &&
+      typeof number === 'string' &&
+      number !== ''
+        ? number
+        : null,
+    // The Dialer tells no contact names for its live calls either.
+    name: null,
+    // Only a connected call runs, and `connected` is the moment it connected, in Unix milliseconds.
+    duration_seconds:
+      (state === 'active' || state === 'held') && connected > 0
+        ? Math.max(0, Math.round((ctx.now().getTime() - connected) / 1000))
+        : null,
+  };
+}
+
+async function listVibeosLiveCalls(ctx: DeviceContext): Promise<LiveCall[]> {
+  let rows: unknown;
+  try {
+    rows = await getProperty(ctx.bus, DIALER, 'Calls');
+  } catch (error) {
+    throw new DeviceError(`The Dialer does not answer: ${message(error)}`);
+  }
+  if (!Array.isArray(rows)) throw new DeviceError('The Dialer did not answer with its calls.');
+  return (rows as Record<string, unknown>[])
+    .map((row) => vibeosLiveCall(ctx, row))
+    .filter((call): call is LiveCall => call !== null)
+    .sort((one, two) => LIVE_CALL_RANK[one.state] - LIVE_CALL_RANK[two.state]);
+}
+
+/** One GNOME Calls history row as the tool sees it; a row without a start is dropped. */
+function gnomeCallRecord(row: Record<string, unknown>): CallRecord | null {
+  const start = Date.parse(String(row['start'] ?? ''));
+  if (Number.isNaN(start)) return null;
+  const inbound = row['inbound'] === 1;
+  const answered = Date.parse(String(row['answered'] ?? ''));
+  const end = Date.parse(String(row['end'] ?? ''));
+  const target = row['target'];
+  return {
+    direction: inbound ? 'in' : 'out',
+    // "Missed" is an inbound call nobody answered; an unanswered outgoing call was not missed by the person.
+    missed: inbound && Number.isNaN(answered),
+    number: typeof target === 'string' && target !== '' ? target : null,
+    // GNOME Calls keeps no names in its records, so the number is all the history knows.
+    name: null,
+    start,
+    duration_seconds:
+      !Number.isNaN(answered) && !Number.isNaN(end) && end >= answered
+        ? Math.round((end - answered) / 1000)
+        : null,
+  };
+}
+
+/** GNOME Calls' history, read from the records database it keeps. Read-only, never written to. */
+function listGnomeRecords(ctx: DeviceContext, limit: number): CallRecord[] {
+  // The database belongs to GNOME Calls: a second writer could corrupt it, so it is only read.
+  const db = new DatabaseSync(join(ctx.callsRecordDir, RECORDS_DB), { readOnly: true });
+  try {
+    const rows = db
+      .prepare('SELECT target, inbound, start, answered, "end" FROM calls ORDER BY start DESC LIMIT ?')
+      .all(limit) as Record<string, unknown>[];
+    return rows.map(gnomeCallRecord).filter((call): call is CallRecord => call !== null);
+  } finally {
+    db.close();
+  }
+}
+
+/** One GNOME Calls live call as the tool sees it; a call already disconnected is dropped. */
+function gnomeLiveCall(row: Record<string, unknown>): LiveCall | null {
+  const state = GNOME_CALL_STATES[Number(row['State'])];
+  if (state === undefined) return null;
+  const id = row['Id'];
+  const name = row['DisplayName'];
+  return {
+    state,
+    direction: row['Inbound'] === true ? 'in' : row['Inbound'] === false ? 'out' : null,
+    number: typeof id === 'string' && id !== '' ? id : null,
+    name: typeof name === 'string' && name !== '' ? name : null,
+    // GNOME Calls tells no durations, so how long the call already runs stays unsaid.
+    duration_seconds: null,
+  };
+}
+
+/** GNOME Calls' live calls, from the ObjectManager it exports on the session bus. */
+async function listGnomeLiveCalls(ctx: DeviceContext): Promise<LiveCall[]> {
+  // GJS unpacks `a{oa{sa{sv}}}` as an object keyed by object path, like ModemManager's answer.
+  let managed: Record<string, Record<string, Record<string, unknown>>>;
+  try {
+    [managed = {}] = (await ctx.bus.call({
+      bus: 'session',
+      name: GNOME_CALLS_NAME,
+      path: GNOME_CALLS_PATH,
+      iface: 'org.freedesktop.DBus.ObjectManager',
+      method: 'GetManagedObjects',
+    })) as [Record<string, Record<string, Record<string, unknown>>>?];
+  } catch (error) {
+    throw new DeviceError(`GNOME Calls does not answer: ${message(error)}`);
+  }
+  return Object.values(managed)
+    .map((ifaces) => ifaces[GNOME_CALL_IFACE])
+    .filter((call): call is Record<string, unknown> => call !== undefined)
+    .map(gnomeLiveCall)
+    .filter((call): call is LiveCall => call !== null)
+    .sort((one, two) => LIVE_CALL_RANK[one.state] - LIVE_CALL_RANK[two.state]);
+}
+
+/** Where the history comes from: the Dialer service first, then GNOME Calls' own records. */
+async function callHistoryBackend(ctx: DeviceContext): Promise<'vibeos' | 'gnome' | 'none'> {
+  if (await serviceRunning(ctx.bus, DIALER.name)) return 'vibeos';
+  if (existsSync(join(ctx.callsRecordDir, RECORDS_DB))) return 'gnome';
+  return 'none';
+}
+
+/** Where the live call comes from: the Dialer service first, then GNOME Calls on the session bus. */
+async function currentCallBackend(ctx: DeviceContext): Promise<'vibeos' | 'gnome' | 'none'> {
+  if (await serviceRunning(ctx.bus, DIALER.name)) return 'vibeos';
+  if (await serviceRunning(ctx.bus, GNOME_CALLS_NAME)) return 'gnome';
+  return 'none';
+}
+
+/** The newest `limit` calls, newest first, with where they came from. */
+export async function getCallHistory(ctx: DeviceContext, limit: number): Promise<CallHistory> {
+  const backend = await callHistoryBackend(ctx);
+  if (backend === 'vibeos') return { source: 'vibeos', calls: await listVibeosCalls(ctx, limit) };
+  if (backend === 'gnome') return { source: 'gnome', calls: listGnomeRecords(ctx, limit) };
+  return {
+    source: 'none',
+    calls: [],
+    note: 'This phone has no call history: neither the Dialer service nor GNOME Calls is there.',
+  };
+}
+
+/** The live calls, the one the person means first, with where they came from. */
+export async function getCurrentCall(ctx: DeviceContext): Promise<CurrentCall> {
+  const backend = await currentCallBackend(ctx);
+  if (backend === 'vibeos') return { source: 'vibeos', calls: await listVibeosLiveCalls(ctx) };
+  if (backend === 'gnome') return { source: 'gnome', calls: await listGnomeLiveCalls(ctx) };
+  return {
+    source: 'none',
+    calls: [],
+    note: 'This phone has no call source: neither the Dialer service nor GNOME Calls is there.',
+  };
 }
 
 // ── the simple reads: the clock, the disk, the screen ──────────────────────────────────────────────

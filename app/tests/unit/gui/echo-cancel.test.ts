@@ -59,15 +59,40 @@ export default async function run(): Promise<void> {
       child.say('1 = @module:22');
       await tick();
       expect(aec.running).toBe(false);
-      child.say(' \t\tobject.path = "aec-test:capture_0"');
+      child.say(' \t\tobject.path = "aec-test-1:capture_0"');
       expect(await opening).toBe(true);
       expect(aec.running).toBe(true);
-      expect(aec.target).toBe('aec-test');
+      expect(aec.target).toBe('aec-test-1');
       expect(await aec.open()).toBe(true);
       aec.close();
       aec.close();
       expect(child.ends).toBe(1);
       expect(aec.target).toBe(null);
+    });
+
+    await it('names a new source for every load: a reused name left the second conversation deaf', async () => {
+      const children = [fakePwCli(), fakePwCli()];
+      let spawned = 0;
+      const aec = new PipewireEchoCancel({
+        spawn: () => children[spawned++]?.process ?? null,
+        sourceName: 'aec-test',
+      });
+      const targets: (string | null)[] = [];
+      for (const [index, child] of children.entries()) {
+        const opening = aec.open();
+        child.say('1 = @module:22');
+        // The port of an earlier load's node is not this load's.
+        child.say(' \t\tobject.path = "aec-test:capture_0"');
+        if (index === 1) child.say(' \t\tobject.path = "aec-test-1:capture_0"');
+        await tick();
+        expect(aec.running).toBe(false);
+        child.say(` \t\tobject.path = "aec-test-${index + 1}:capture_0"`);
+        expect(await opening).toBe(true);
+        expect(child.written[0]?.includes(`node.name = "aec-test-${index + 1}"`)).toBe(true);
+        targets.push(aec.target);
+        aec.close();
+      }
+      expect(JSON.stringify(targets)).toBe(JSON.stringify(['aec-test-1', 'aec-test-2']));
     });
 
     await it('answers false, and ends the child, when the module cannot load', async () => {
@@ -90,7 +115,7 @@ export default async function run(): Promise<void> {
       const aec = new PipewireEchoCancel({ spawn: () => dying.process, sourceName: 'aec-test' });
       const opening = aec.open();
       dying.say('1 = @module:3');
-      dying.say('object.path = "aec-test:capture_0"');
+      dying.say('object.path = "aec-test-1:capture_0"');
       expect(await opening).toBe(true);
       // The child died mid-conversation: no longer running, so hands-free falls back to half duplex.
       dying.exit();
@@ -104,7 +129,7 @@ export default async function run(): Promise<void> {
       const opening = aec.open();
       aec.close();
       child.say('1 = @module:3');
-      child.say('object.path = "aec-test:capture_0"');
+      child.say('object.path = "aec-test-1:capture_0"');
       expect(await opening).toBe(false);
       expect(aec.running).toBe(false);
       expect(child.ends > 0).toBe(true);
@@ -145,12 +170,12 @@ export default async function run(): Promise<void> {
       engine.openSource().start();
       const opening = engine.echoCancel!.open();
       child.say('1 = @module:3');
-      child.say('object.path = "aec-test:capture_0"');
+      child.say('object.path = "aec-test-1:capture_0"');
       await opening;
       engine.openSource().start();
       aec.close();
       engine.openSource().start();
-      expect(JSON.stringify(devices)).toBe(JSON.stringify([undefined, 'aec-test', undefined]));
+      expect(JSON.stringify(devices)).toBe(JSON.stringify([undefined, 'aec-test-1', undefined]));
     });
   });
 }

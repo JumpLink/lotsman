@@ -1,6 +1,6 @@
 /**
  * Images in a prompt: what the person attached, what goes on the wire, what the transcript keeps
- * ([ADR 0027](../../../docs/adr/0027-images-in-a-prompt.md)).
+ * ([ADR 0028](../../../docs/adr/0028-images-in-a-prompt.md)).
  *
  * **Three sizes of one picture, and each has one job.** The clipboard's original never leaves the
  * surface. What is sent is at most `IMAGE_MAX_EDGE` on its long side: a phone screenshot is 1080 ×

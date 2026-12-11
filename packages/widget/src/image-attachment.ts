@@ -1,6 +1,6 @@
 /**
  * An image on its way into a prompt: read from the clipboard or a file, scaled, encoded
- * ([ADR 0027](../../../docs/adr/0027-images-in-a-prompt.md)).
+ * ([ADR 0028](../../../docs/adr/0028-images-in-a-prompt.md)).
  *
  * **Core says to what size, this file moves the pixels.** `IMAGE_MAX_EDGE`, `PREVIEW_MAX_EDGE` and
  * `PNG_MAX_BYTES` are `@lotsman/core`'s; GdkPixbuf does the work because it is already in every GTK

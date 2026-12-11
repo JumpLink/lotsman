@@ -244,7 +244,7 @@ button.lotsman-tool-row-opens {
 .lotsman-media-thumb {
   border-radius: 12px;
 }
-/* An attached image above the bar, and in the person's own message (image-strip.ts, ADR 0027). The
+/* An attached image above the bar, and in the person's own message (image-strip.ts, ADR 0028). The
    remove button sits on the picture's corner and is small on purpose: the picture is the content. */
 .lotsman-image-chip {
   border-radius: 8px;

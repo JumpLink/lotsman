@@ -41,9 +41,9 @@ profile, because they need a user.
 ## MCP server toggles
 
 The widget's config row shows one toggle per MCP server of the session (by name, all on by default),
-so a person can switch a server off for one conversation. A change applies from the NEXT turn: Lotsman
-calls ACP `session/resume` with the new server list before delivering that prompt. It never starts a
-new session silently.
+so a person can switch a server off for one conversation. **The choice is made before the first message**
+([ADR 0027](adr/0027-global-mcp-servers.md)): once the chat has a session the toggles are locked. Lotsman
+never starts a new session silently.
 
 - **Requirement.** The agent must advertise `agentCapabilities.sessionCapabilities.resume`. Without
   it the toggles are disabled with a tooltip that says why.

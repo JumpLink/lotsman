@@ -20,6 +20,7 @@ import { statusView, tasksView, type Confirm } from '../../../src/frontends/cli/
 import {
   chatCommands,
   lotsmanTools,
+  TOOL_MCP_ADD,
   TOOL_RUN,
   TOOL_STATUS,
   TOOL_TASKS,
@@ -99,7 +100,12 @@ export default async () => {
           description: string;
           inputSchema: { type: string };
         }[];
-        expect(tools.map((tool) => tool.name)).toStrictEqual([TOOL_STATUS, TOOL_TASKS, TOOL_RUN]);
+        expect(tools.map((tool) => tool.name)).toStrictEqual([
+          TOOL_STATUS,
+          TOOL_TASKS,
+          TOOL_RUN,
+          TOOL_MCP_ADD,
+        ]);
         for (const tool of tools) expect(tool.inputSchema.type).toBe('object');
         for (const tool of tools.slice(0, 2)) expect(tool.description).toContain('Read-only');
         expect(tools[2]!.description).toContain('run the tests');
@@ -160,7 +166,12 @@ export default async () => {
           take: () => [],
         };
         const tools = lotsmanTools(listen, inbox);
-        expect(tools.map((tool) => tool.name)).toStrictEqual([TOOL_STATUS, TOOL_TASKS, TOOL_RUN]);
+        expect(tools.map((tool) => tool.name)).toStrictEqual([
+          TOOL_STATUS,
+          TOOL_TASKS,
+          TOOL_RUN,
+          TOOL_MCP_ADD,
+        ]);
         const run = tools.find((tool) => tool.name === TOOL_RUN)!;
         const reply = await run.run({ task: 'demo', params: { topic: 'x' } });
         expect(reply.text).toContain('Pending');

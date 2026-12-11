@@ -1022,7 +1022,7 @@ const MESSAGE_IMAGE_WIDTH_PX = 200;
 
 /**
  * The person's message: its pictures, then its bubble, both on their side. The pictures are the
- * previews the entry keeps (ADR 0027), so a message that was only a picture has no bubble at all.
+ * previews the entry keeps (ADR 0028), so a message that was only a picture has no bubble at all.
  */
 function buildUserMessage(item: Extract<TranscriptItem, { kind: 'user' }>): Gtk.Widget {
   const images = item.images ?? [];

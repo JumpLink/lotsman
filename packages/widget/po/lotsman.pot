@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-11 20:52+0100\n"
+"POT-Creation-Date: 2026-12-11 22:22+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -25,7 +25,7 @@ msgid ""
 "on the Agent SDK). lotsman never handles a Claude login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2729
+#: packages/core/src/agent-session.ts:2730
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
@@ -439,15 +439,19 @@ msgid ""
 "nothing was approved."
 msgstr ""
 
-#: packages/core/src/mcp-toggles.ts:83
+#: packages/core/src/mcp-toggles.ts:106
+msgid "MCP servers are set before the first message."
+msgstr ""
+
+#: packages/core/src/mcp-toggles.ts:107
 msgid "This agent cannot change MCP servers in a running conversation."
 msgstr ""
 
-#: packages/core/src/mcp-toggles.ts:90
+#: packages/core/src/mcp-toggles.ts:114
 msgid "MCP server {name}"
 msgstr ""
 
-#: packages/core/src/mcp-toggles.ts:92
+#: packages/core/src/mcp-toggles.ts:117
 msgid "MCP server {name}. A change applies from the next message."
 msgstr ""
 
@@ -1019,30 +1023,30 @@ msgstr ""
 msgid "Nothing heard."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1096
+#: packages/widget/src/chat.ts:1100
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1132
+#: packages/widget/src/chat.ts:1136
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1310 packages/widget/src/composer.ts:125
+#: packages/widget/src/chat.ts:1314 packages/widget/src/composer.ts:125
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1545
+#: packages/widget/src/chat.ts:1549
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1772
+#: packages/widget/src/chat.ts:1776
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1882
+#: packages/widget/src/chat.ts:1886
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -1157,7 +1161,7 @@ msgstr ""
 msgid "Attach image"
 msgstr ""
 
-#: packages/widget/src/composer.ts:828
+#: packages/widget/src/composer.ts:829
 msgid "Sends in {seconds} s"
 msgstr ""
 
@@ -1205,11 +1209,11 @@ msgstr ""
 msgid "Run `{command}` in a terminal."
 msgstr ""
 
-#: packages/widget/src/image-strip.ts:21
+#: packages/widget/src/image-strip.ts:24
 msgid "Remove this image"
 msgstr ""
 
-#: packages/widget/src/image-strip.ts:22
+#: packages/widget/src/image-strip.ts:25
 msgid "Attached image"
 msgstr ""
 
@@ -1380,21 +1384,30 @@ msgstr ""
 msgid "Zoom In"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:49
+#: packages/widget/src/new-chat-card.ts:55
 msgid "Settings for this chat"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:84
+#: packages/widget/src/new-chat-card.ts:59
+#: packages/widget/src/session-info-view.ts:60
+msgid "MCP servers"
+msgstr ""
+
+#: packages/widget/src/new-chat-card.ts:60
+msgid "Tools this chat may use. Choose them before the first message."
+msgstr ""
+
+#: packages/widget/src/new-chat-card.ts:98
 msgid ""
 "Set them before the first message. Model and effort can still change later."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:116
-#: packages/widget/src/new-chat-card.ts:127
+#: packages/widget/src/new-chat-card.ts:167
+#: packages/widget/src/new-chat-card.ts:178
 msgid "Agent"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:152
+#: packages/widget/src/new-chat-card.ts:203
 msgid "Choose the working folder for this chat"
 msgstr ""
 
@@ -1607,10 +1620,6 @@ msgstr[1] ""
 msgid "Session info"
 msgstr ""
 
-#: packages/widget/src/session-info-view.ts:60
-msgid "MCP servers"
-msgstr ""
-
 #: packages/widget/src/session-info-view.ts:63
 msgid "This conversation has no MCP servers."
 msgstr ""
@@ -1651,11 +1660,11 @@ msgstr ""
 msgid "Waiting for approval"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1041
+#: packages/widget/src/transcript-view.ts:1042
 msgid "Image in your message"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1182
+#: packages/widget/src/transcript-view.ts:1178
 msgid "Tool call"
 msgstr ""
 

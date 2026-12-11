@@ -632,7 +632,7 @@ export class Composer {
     return controller;
   }
 
-  // ─── images (ADR 0027) ──────────────────────────────────────────────────────────────────────
+  // ─── images (ADR 0028) ──────────────────────────────────────────────────────────────────────
 
   /** The images attached to the message being written. */
   get images(): readonly PromptImage[] {

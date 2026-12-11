@@ -8,7 +8,7 @@ and also records changes that are not a release of their own.
 
 ### Added
 
-- **Images in a message** ([ADR 0027](docs/adr/0027-images-in-a-prompt.md)): a picture on the
+- **Images in a message** ([ADR 0028](docs/adr/0028-images-in-a-prompt.md)): a picture on the
   clipboard can be pasted into the message on both bars. By touch: hold a finger on the entry and
   choose "Paste image", or "Insert image from clipboard" in the options sheet. On a desktop: Ctrl+V,
   Shift+Insert or the context menu. "Attach image…" in the options sheet picks a file. Attached

@@ -22,6 +22,7 @@
  */
 
 import { _, fmt } from '../../i18n.ts';
+import { McpServersPage, type McpPageActions } from './mcp-page.ts';
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
@@ -99,6 +100,8 @@ export interface PreferencesActions {
   readonly loadMainSession?: () => MainSessionSettings;
   /** Persist it; throws like `save`. An empty entry removes it. */
   readonly saveMainSession?: (entry: MainSessionSettings) => { readonly backup: string | null };
+  /** The global MCP servers (ADR 0027). Absent: no MCP servers page. */
+  readonly mcp?: McpPageActions;
 }
 
 /** What the dialog asks of the chat on screen: the window it last heard of, and a restart. */
@@ -263,6 +266,7 @@ export class PreferencesDialog {
     const main = this.#mainSessionGroup();
     if (main) page.add(main);
     dialog.add(page);
+    if (this.#actions.mcp) dialog.add(new McpServersPage(this.#actions.mcp).page);
     for (const extra of this.#extraPages()) dialog.add(extra);
     this.#dialog = dialog;
     this.#group = group;

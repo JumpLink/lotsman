@@ -55,6 +55,10 @@ import migrate from './unit/core/migrate.test.ts';
 import buildProfileTest from './unit/core/build-profile.test.ts';
 import main from './unit/core/main.test.ts';
 import settings from './unit/core/settings.test.ts';
+import globalMcp from './unit/core/global-mcp.test.ts';
+import mcpInbox from './unit/core/mcp-inbox.test.ts';
+import mcpOauth from './unit/core/mcp-oauth.test.ts';
+import agentMcp from './unit/core/agent-mcp.test.ts';
 import settingsView from './unit/core/settings-view.test.ts';
 import scroll from './unit/core/scroll.test.ts';
 import transcriptWindow from './unit/core/transcript-window.test.ts';
@@ -183,6 +187,10 @@ run({
   buildProfileTest,
   main,
   settings,
+  globalMcp,
+  mcpInbox,
+  mcpOauth,
+  agentMcp,
   settingsView,
   scroll,
   transcriptWindow,

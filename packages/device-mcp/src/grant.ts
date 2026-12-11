@@ -4,6 +4,9 @@
  * Reading tools are always there. A tool that changes the phone is served only when the server was
  * started with the capability it needs, and checks it again on every call. A wildcard, an empty name or
  * an unknown name is an error at start: a grant that cannot be read is no grant, never "everything".
+ *
+ * Calls are the one read that still needs its grant: the history and the live call are personal
+ * data, so `device_calls_recent` and `device_call_current` follow the changing tools' rule.
  */
 
 export const CAPABILITIES = [
@@ -17,6 +20,7 @@ export const CAPABILITIES = [
   'wifi',
   'bluetooth',
   'alarms',
+  'calls',
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
