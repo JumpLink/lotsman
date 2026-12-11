@@ -92,12 +92,22 @@ export async function setProperty(
   });
 }
 
-/** Settings the phone keeps in GSettings. `null`/`false`: the schema or key is not on this phone. */
+/**
+ * Settings the phone keeps in GSettings. `null`/`false`: the schema or key is not on this phone.
+ *
+ * A list-of-dicts value (`aa{sv}`) travels as rows whose every field is {@link Typed}, so a read can
+ * be changed and written back without guessing a field's variant type.
+ */
 export interface DeviceSettings {
+  /** Whether the schema is installed on this phone, whatever its keys. */
+  has(schema: string): boolean;
   getBoolean(schema: string, key: string): boolean | null;
   setBoolean(schema: string, key: string, value: boolean): boolean;
   getDouble(schema: string, key: string): number | null;
   setDouble(schema: string, key: string, value: number): boolean;
+  getDicts(schema: string, key: string): Record<string, Typed>[] | null;
+  /** Replaces the whole list. False when the schema or key is missing or the write fails. */
+  setDicts(schema: string, key: string, rows: readonly Record<string, Typed>[]): boolean;
 }
 
 /** Runs one program and answers with its exit status and standard output. Rejects when it cannot start. */

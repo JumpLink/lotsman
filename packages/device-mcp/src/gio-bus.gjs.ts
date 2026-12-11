@@ -114,16 +114,44 @@ export interface GioSettingsOptions {
   readonly backend?: Gio.SettingsBackend;
 }
 
+/** An `aa{sv}` value as rows of `Typed` fields, so it survives a round trip with its variant types. */
+function dictRows(value: GLib.Variant): Record<string, Typed>[] {
+  const rows: Record<string, Typed>[] = [];
+  for (let row = 0; row < value.n_children(); row++) {
+    const dict = value.get_child_value(row);
+    const fields: Record<string, Typed> = {};
+    for (let entry = 0; entry < dict.n_children(); entry++) {
+      const pair = dict.get_child_value(entry);
+      const key = String(pair.get_child_value(0).deepUnpack());
+      let field = pair.get_child_value(1);
+      if (field.get_type_string() === 'v') field = field.get_variant();
+      fields[key] = new Typed(field.get_type_string(), field.deepUnpack());
+    }
+    rows.push(fields);
+  }
+  return rows;
+}
+
 export function createGioSettings(options: GioSettingsOptions = {}): DeviceSettings {
-  const open = (schema: string, key: string): Gio.Settings | null => {
+  const openSchema = (schema: string) => {
     const source = options.source ?? Gio.SettingsSchemaSource.get_default();
-    const found = source?.lookup(schema, true) ?? null;
+    return source?.lookup(schema, true) ?? null;
+  };
+  const open = (schema: string, key: string): Gio.Settings | null => {
+    const found = openSchema(schema);
     if (!found || !found.has_key(key)) return null;
     return Gio.Settings.new_full(found, options.backend ?? null, null);
   };
   return {
+    has: (schema) => openSchema(schema) !== null,
     getBoolean: (schema, key) => open(schema, key)?.get_boolean(key) ?? null,
     getDouble: (schema, key) => open(schema, key)?.get_double(key) ?? null,
+    getDicts: (schema, key) => {
+      const settings = open(schema, key);
+      if (!settings) return null;
+      const value = settings.get_value(key);
+      return value.get_type_string() === 'aa{sv}' ? dictRows(value) : null;
+    },
     setBoolean(schema, key, value) {
       const settings = open(schema, key);
       if (!settings || !settings.set_boolean(key, value)) return false;
@@ -133,6 +161,14 @@ export function createGioSettings(options: GioSettingsOptions = {}): DeviceSetti
     setDouble(schema, key, value) {
       const settings = open(schema, key);
       if (!settings || !settings.set_double(key, value)) return false;
+      Gio.Settings.sync();
+      return true;
+    },
+    setDicts(schema, key, rows) {
+      const settings = open(schema, key);
+      // toGVariantValue builds the variant tree the aa{sv} signature describes.
+      const packed = toGVariantValue(rows) as { [key: string]: GLib.Variant }[];
+      if (!settings || !settings.set_value(key, new GLib.Variant('aa{sv}', packed))) return false;
       Gio.Settings.sync();
       return true;
     },
