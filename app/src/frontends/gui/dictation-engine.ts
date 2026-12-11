@@ -356,7 +356,9 @@ export function shareTranscriber(transcriber: Transcriber): () => Transcriber {
     };
     return {
       availability: () => transcriber.availability(),
-      ...(transcriber.install ? { install: (signal?: AbortSignal) => transcriber.install?.(signal) ?? Promise.resolve() } : {}),
+      ...(transcriber.install
+        ? { install: (signal?: AbortSignal) => transcriber.install?.(signal) ?? Promise.resolve() }
+        : {}),
       transcribe(input, options) {
         // A transcription loads the model as well, so it is held like a `prepare`.
         hold();
