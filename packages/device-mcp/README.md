@@ -14,6 +14,9 @@ Licence: **LGPL-3.0-or-later** (`LICENSE`, `COPYING` in this directory).
 | `device_battery` | charge, charging, time to full / left | none (reads) |
 | `device_connectivity` | Wi-Fi (network) and Bluetooth (connected devices) | none (reads) |
 | `device_alarms` | alarms with the time each next rings | none (reads) |
+| `device_time` | local time, date, weekday, time zone, UTC offset | none (reads) |
+| `device_storage` | home filesystem: `free_gb`, `total_gb`, `used_percent` | none (reads) |
+| `device_switches` | flashlight, Wi-Fi, Bluetooth, mobile data, airplane mode, volumes, brightness at once | none (reads) |
 | `device_torch_set` | flashlight on/off | `torch` |
 | `device_switch_set` | Do Not Disturb, airplane mode, mobile data, battery saver | one capability per switch |
 | `device_volume_set` | media, ring, alarm volume (level, up/down, mute) | `volume` |
@@ -46,7 +49,13 @@ a grant that cannot be read is no grant.
 The names follow VibeOS's voice assistant Vibe: logind (`Session.SetBrightness` for the torch LED),
 `org.gnome.SettingsDaemon.Rfkill` (airplane mode), NetworkManager (Wi-Fi, mobile data), power-profiles-daemon
 (battery saver), BlueZ, UPower, `vibeos.Shell` (brightness), `vibeos.Clock.Alarms`, GSettings for Do Not
-Disturb and the ring and alarm volumes, `wpctl` for the media volume.
+Disturb and the ring and alarm volumes, `wpctl` for the media volume, the system clock for `device_time`,
+Gio's filesystem info for `device_storage`, `org.gnome.SettingsDaemon.Power.Screen` for the brightness in
+`device_switches`.
+
+`device_time`, `device_storage` and `device_switches` always answer with every field: a source this phone
+does not have leaves its field `null` — only the time zone falls back to the UTC offset — instead of
+failing the tool.
 
 Without the Clock service the alarms live in GNOME Clocks instead: `org.gnome.clocks`' `alarms` key.
 Alarms are read from it at any time, but written only while GNOME Clocks is closed — a running Clocks
