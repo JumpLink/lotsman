@@ -62,6 +62,22 @@ export default async function run(): Promise<void> {
       expect(conversationView({ kind: 'listening', partial: '' }, false)?.endsIn).toBe(undefined);
     });
 
+    await it('every fixed line fits the one-line slot of a 360 px entry', async () => {
+      // The slot is the entry's placeholder: one line between two buttons, no room to wrap.
+      const lines = [
+        conversationView({ kind: 'starting' }, false),
+        conversationView({ kind: 'installing' }, false),
+        conversationView({ kind: 'listening', partial: '' }, false),
+        conversationView({ kind: 'listening', partial: '' }, true),
+        conversationView({ kind: 'listening', partial: '', endsIn: 5 }, false),
+        conversationView({ kind: 'speaking' }, true),
+      ];
+      for (const line of lines) {
+        expect((line?.status ?? '').length > 0).toBe(true);
+        expect((line?.status ?? '').length <= 30).toBe(true);
+      }
+    });
+
     await it('shows what is being said as the status', async () => {
       expect(conversationView({ kind: 'listening', partial: 'hallo' }, false)?.status).toBe('hallo');
     });

@@ -4,8 +4,13 @@
  *
  * - no text: the voice button; text: Send; a running turn: Stop — one widget, one place;
  * - a tap starts a recording in the press call itself, throws it away and starts the hands-free
- *   conversation; the headset button that takes the microphone's place ends it; a hold records and
+ *   conversation; the same button is then the headset and ends it; a hold records and
  *   transcribes, and nothing but a hold ever looks like a recording;
+ * - a conversation changes the bar's words and icon and nothing else: bar, options button and
+ *   action button have the bounds of the idle bar while it starts, listens, hears words, thinks,
+ *   speaks and warns, and while push to talk records;
+ * - the entry stays an entry during a conversation: typed text gets Send (which queues while a
+ *   turn runs), the conversation goes on, and the empty entry has the headset again;
  * - a hold's release puts a pending message into the queue at once, its words fill in, it waits
  *   out a grace period with a countdown and is sent; a tap on it takes it into the entry, its
  *   remove button stops the decode; and through all of it the button does not move by a pixel;
@@ -13,7 +18,6 @@
  * - the options button and the action button are inside the bar, and at phone width there is no
  *   row under it;
  * - the options button is there exactly when its sheet has a row;
- * - the conversation view swaps in for the entry and back, on the next idle.
  *
  * Run under a private compositor, never the real desktop; no microphone, no sound:
  *
@@ -197,9 +201,26 @@ function countOf(root: Gtk.Widget, text: string): number {
   return n;
 }
 
+/**
+ * The bounds of the bar and its two buttons in the window, as one string: what must not change by a
+ * pixel between the idle bar, a held recording and every state of a conversation.
+ */
+function geometryOf(window: Gtk.Window, widgets: Record<string, Gtk.Widget>): () => string {
+  return () =>
+    Object.entries(widgets)
+      .map(([name, widget]) => {
+        const [ok, b] = widget.compute_bounds(window);
+        return ok && widget.get_mapped()
+          ? `${name} ${b.origin.x},${b.origin.y} ${b.size.width}x${b.size.height}`
+          : `${name} unmapped`;
+      })
+      .join(', ');
+}
+
 async function check(native: boolean): Promise<void> {
   where = native ? 'priel' : 'fallback';
-  const count = { press: 0, release: 0, cancel: 0, toggle: 0 };
+  const count = { press: 0, release: 0, cancel: 0, toggle: 0, alive: 0, stop: 0 };
+  const sent: string[] = [];
   const config = new ConfigRow({ onSelect: () => {} });
   // The host's side of hands-free, as small as it gets: on or off, shown the way `chat.ts` shows it.
   let on = false;
@@ -210,8 +231,12 @@ async function check(native: boolean): Promise<void> {
     composer.setConversation(conversationView(state, false));
   };
   const composer: Composer = new Composer({
-    onSend: () => {},
-    onStop: () => {},
+    onSend: (text) => {
+      sent.push(text);
+      composer.clearDraft();
+    },
+    onStop: () => void count.stop++,
+    onConversationTap: () => void count.alive++,
     onDictationPress: () => void count.press++,
     onDictationRelease: () => void count.release++,
     onDictationCancel: () => void count.cancel++,
@@ -219,12 +244,15 @@ async function check(native: boolean): Promise<void> {
       count.toggle++;
       converse(!on);
     },
-    onConversationStop: () => converse(false),
     onReadAloud: () => {},
     input: input('idle'),
     config,
   });
-  const window = new Adw.Window({ content: composer.widget, defaultWidth: 360, defaultHeight: 640 });
+  // At the bottom of the window, as in the app: what a turn adds above the bar grows upwards.
+  const page = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
+  page.append(new Gtk.Box({ vexpand: true }));
+  page.append(composer.widget);
+  const window = new Adw.Window({ content: page, defaultWidth: 360, defaultHeight: 640 });
   window.present();
   await sleep(300);
 
@@ -235,6 +263,13 @@ async function check(native: boolean): Promise<void> {
     window.close();
     return;
   }
+  /** A tap on the action button, whatever it shows. */
+  const tap = () => {
+    press.down();
+    press.up(40);
+  };
+  const geometry = geometryOf(window, { bar: press.bar, action: press.button, options: config.options });
+  const atRest = geometry();
 
   // The button's own click is off while the action holds, or it takes the press away.
   const own = native ? null : captureGesture(composer.widget)?.own;
@@ -260,22 +295,59 @@ async function check(native: boolean): Promise<void> {
   press.up(40);
   if (count.cancel !== 1 || count.release !== 0) fail('a tap did not throw the recording away');
   if (count.toggle !== 1 || !on) fail('a tap did not start the hands-free conversation');
-  if (icon() === HEADSET || composer.visiblePage !== 'entry')
-    fail('the bar was repainted inside its own press dispatch (#144)');
+  if (icon() === HEADSET) fail('the bar was repainted inside its own press dispatch (#144)');
   await sleep(200);
-  if (composer.visiblePage !== 'conversation') fail('the conversation view did not take the entry’s place');
-  const headset = composer.conversationButton;
-  if (!headset || headset.iconName !== HEADSET || !headset.get_mapped())
-    fail('no headset button while the conversation is on');
-  else if (!headset.has_css_class('suggested-action') || headset.has_css_class('destructive-action'))
+  const listening = conversationView({ kind: 'listening', partial: '' }, false)?.status ?? '?';
+  if (icon() !== HEADSET || composer.action?.destructive !== false)
+    fail(`a conversation: ${icon()}, not the headset in the accent colour`);
+  if (!press.button.has_css_class('suggested-action') || press.button.has_css_class('destructive-action'))
     fail('the headset button is not in the accent colour');
+  if (composer.hint !== listening || !shown(composer.widget, listening))
+    fail(`the conversation's state is not where the placeholder stands ("${composer.hint}")`);
+  if (geometry() !== atRest) fail(`a conversation moved the bar: ${geometry()}, at rest ${atRest}`);
+
+  // The entry stays an entry: typed text gets Send, sending keeps the conversation, and the empty
+  // entry has the headset again. Typing is a sign of life.
+  count.alive = 0;
+  composer.insertAtCursor('typed');
+  await sleep(60);
+  if (icon() !== SEND || composer.action?.hold !== false)
+    fail(`typing in a conversation: ${icon()}, not a plain Send`);
+  if (count.alive === 0) fail('typing did not keep the conversation alive');
+  if (shown(composer.widget, listening)) fail('the conversation line stayed on screen next to typed text');
+  press.button.activate();
+  await sleep(400);
+  if (sent.join('|') !== 'typed' || !on)
+    fail(`Send in a conversation: sent ${JSON.stringify(sent)}, on ${on}`);
+  if (icon() !== HEADSET || composer.hint !== listening)
+    fail('the headset did not come back once the typed message was sent');
+  // While the agent works the empty bar keeps the headset, and typed text is queued by Send, not
+  // taken for a Stop.
+  composer.setInput(input('thinking'));
+  composer.setConversation(conversationView({ kind: 'listening', partial: '' }, true));
+  await sleep(60);
+  const thinking = conversationView({ kind: 'listening', partial: '' }, true)?.status ?? '?';
+  if (icon() !== HEADSET || composer.hint !== thinking)
+    fail(`a turn in a conversation: ${icon()} and "${composer.hint}"`);
+  if (geometry() !== atRest) fail(`a turn in a conversation moved the bar: ${geometry()}`);
+  composer.insertAtCursor('more');
+  await sleep(60);
+  if (icon() !== SEND) fail(`typing while the agent works in a conversation: ${icon()}, not Send`);
+  press.button.activate();
+  await sleep(400);
+  if (sent.join('|') !== 'typed|more' || count.stop !== 0 || !on)
+    fail(`Send over a turn: sent ${JSON.stringify(sent)}, ${count.stop} stops, on ${on}`);
+  composer.setInput(input('idle'));
+  composer.setConversation(conversationView({ kind: 'listening', partial: '' }, false));
+  await sleep(60);
 
   // A tap on the headset ends it and the microphone is back.
-  headset?.emit('clicked');
+  tap();
   await sleep(200);
   if (on) fail('a tap on the headset button did not end the conversation');
-  if (composer.visiblePage !== 'entry' || icon() !== MIC) fail('the microphone did not come back');
+  if (icon() !== MIC || composer.hint === listening) fail('the microphone did not come back');
   if (count.press !== 1) fail('ending the conversation recorded something');
+  if (geometry() !== atRest) fail(`the bar did not come back to rest: ${geometry()}`);
 
   // A host that greys the button out while it is down (a model loading) does not take the tap away,
   // even from a promise continuation, which runs as the press handler returns.
@@ -295,7 +367,8 @@ async function check(native: boolean): Promise<void> {
   await sleep(200);
   if (!on) fail('a tap while the host was busy did not start the conversation');
   composer.setDictation(ready);
-  composer.conversationButton?.emit('clicked');
+  await sleep(60);
+  tap();
   await sleep(200);
   if (on || icon() !== MIC) fail('the conversation did not end after the busy tap');
   count.press = 1;
@@ -321,6 +394,7 @@ async function check(native: boolean): Promise<void> {
   if (composer.action?.destructive !== true) fail('a hold does not look like a recording');
   if (!shown(composer.widget, recording(0).status))
     fail('no recording line with its time while the button is held');
+  if (geometry() !== atRest) fail(`a held recording moved the bar: ${geometry()}, at rest ${atRest}`);
   composer.setDictation(recording(1));
   await sleep(330);
   if (!shown(composer.widget, recording(1).status))
@@ -343,8 +417,9 @@ async function check(native: boolean): Promise<void> {
   // `Gtk.Button` holds its pressed look for a quarter of a second before it emits `clicked`.
   await sleep(600);
   if (!on || count.press !== 2) fail('the keyboard on the voice button did not start the conversation');
-  composer.conversationButton?.emit('clicked');
-  await sleep(200);
+  press.button.activate();
+  await sleep(600);
+  if (on || count.press !== 2) fail('the keyboard on the headset did not end the conversation');
 
   // The sheet's row and the button are one switch, both ways.
   config.options.emit('clicked');
@@ -356,12 +431,11 @@ async function check(native: boolean): Promise<void> {
     row.active = true;
     await sleep(200);
     if (!on) fail('the row did not start the conversation');
-    composer.conversationButton?.emit('clicked');
+    tap();
     await sleep(200);
     if (on || row.active) fail('the row stayed on after the button ended the conversation');
     count.toggle = 0;
-    press.down();
-    press.up(40);
+    tap();
     await sleep(200);
     if (!on || !row.active) fail('the row did not follow a conversation the button started');
     row.active = false;
@@ -392,14 +466,41 @@ async function check(native: boolean): Promise<void> {
   if (config.widget.get_height() > 4)
     fail(`a ${config.widget.get_height()} px row sits under the bar on a phone`);
 
-  // The conversation view replaces the entry, on the next idle and back; "starting" has one too.
-  composer.setConversation(conversationView({ kind: 'starting' }, false));
-  if (composer.visiblePage !== 'entry') fail('the page swapped inside the call, not on the next idle');
-  await sleep(200);
-  if (composer.visiblePage !== 'conversation') fail('the conversation view did not replace the entry');
+  // Every state of a conversation is the idle bar with other words: same bar, same options button,
+  // same action button, to the pixel. The words are in the entry, and each fits it.
+  if (geometry() !== atRest) fail(`the bar is not at rest before the states: ${geometry()}`);
+  const states: [string, Parameters<typeof conversationView>[0], boolean][] = [
+    ['starting', { kind: 'starting' }, false],
+    ['installing', { kind: 'installing' }, false],
+    ['listening', { kind: 'listening', partial: '' }, false],
+    ['partial words', { kind: 'listening', partial: 'what is the state of the build on the phone' }, false],
+    ['thinking', { kind: 'listening', partial: '' }, true],
+    ['ending', { kind: 'listening', partial: '', endsIn: 5 }, false],
+    ['speaking', { kind: 'speaking' }, true],
+  ];
+  for (const [name, state, busy] of states) {
+    const view = conversationView(state, busy);
+    composer.setInput(input(busy ? 'thinking' : 'idle'));
+    composer.setHandsFree(handsFreeView(state));
+    composer.setConversation(view);
+    await sleep(120);
+    if (icon() !== HEADSET) fail(`${name}: ${icon()}, not the headset`);
+    if (!view || composer.hint !== view.status || !shown(composer.widget, view.status))
+      fail(`${name}: "${view?.status}" is not where the placeholder stands`);
+    if (geometry() !== atRest) fail(`${name} moved the bar: ${geometry()}, at rest ${atRest}`);
+    const label = find(
+      press.bar,
+      (w): w is Gtk.Label => w instanceof Gtk.Label && w.get_mapped() && w.label === view?.status,
+    );
+    if (name !== 'partial words' && label?.get_layout().is_ellipsized())
+      fail(`${name}: "${view?.status}" does not fit the entry of a 360 px phone`);
+    if (!config.options.get_mapped()) fail(`${name}: the options button is gone`);
+  }
+  composer.setInput(input('idle'));
+  composer.setHandsFree(handsFreeView({ kind: 'idle' }));
   composer.setConversation(null);
-  await sleep(200);
-  if (composer.visiblePage !== 'entry') fail('the entry did not come back');
+  await sleep(120);
+  if (icon() !== MIC || geometry() !== atRest) fail('the idle bar did not come back after the states');
   window.close();
 
   // The options button exists exactly when its sheet has a row.
@@ -433,6 +534,11 @@ function shot(window: Gtk.Window, name: string): void {
 
 /** How long the fake microphone blocks the main loop while it opens, 40 ms after the press. */
 const MIC_BLOCKS_MS = 400;
+
+async function waitFor(done: () => boolean, ms: number): Promise<boolean> {
+  for (let i = 0; i < ms / 10 && !done(); i++) await sleep(10);
+  return done();
+}
 
 async function pointer(native: boolean): Promise<void> {
   where = `${native ? 'priel' : 'fallback'}, pointer`;
@@ -482,8 +588,14 @@ async function pointer(native: boolean): Promise<void> {
   });
   // A conversation engine whose model loads when the probe says so.
   let loaded: (() => void) | null = null;
+  // What the person says next, heard as one finished utterance.
+  let say = '';
   const recognizer: StreamingRecognizer = {
-    accept: () => ({ text: '', endpoint: false }),
+    accept: () => {
+      const text = say;
+      say = '';
+      return text ? { text, endpoint: true, endpointSource: 'vad' } : { text: '', endpoint: false };
+    },
     finish: () => ({ text: '' }),
     reset() {},
     close() {},
@@ -552,12 +664,21 @@ async function pointer(native: boolean): Promise<void> {
     engine,
     voice: null,
     silenceSeconds: 600,
-    onSend: () => {},
+    // As `chat.ts`: a spoken utterance goes to the queue and never touches the entry.
+    onSend: (text) => void queue.submit(text, 'idle'),
     onState: () => render(),
   });
+  let alive = 0;
   const composer: Composer = new Composer({
-    onSend: () => {},
+    onSend: (text) => {
+      queue.submit(text, 'idle');
+      composer.clearDraft();
+    },
     onStop: () => {},
+    onConversationTap: () => {
+      alive++;
+      hands.keepAlive();
+    },
     onDictationPress: () => talk.press(),
     onDictationRelease: () => void talk.release(),
     onDictationCancel: () => talk.cancel(),
@@ -565,7 +686,6 @@ async function pointer(native: boolean): Promise<void> {
       talk.cancel();
       hands.toggle();
     },
-    onConversationStop: () => hands.stop('tap'),
     onReadAloud: () => {},
     onQueueRemove: (id) => spoken.remove(id),
     onQueueEdit: (id) => spoken.edit(id),
@@ -601,7 +721,19 @@ async function pointer(native: boolean): Promise<void> {
   }
   const at = centreOf(press.button, window);
   const icon = () => composer.action?.iconName;
-  shot(window, `${native ? 'priel' : 'fallback'}-1-idle`);
+  const name = native ? 'priel' : 'fallback';
+  // Not one pixel, in any state: a bar that grows slides the button out from under the finger.
+  const geometry = geometryOf(window, { bar: press.bar, action: press.button, options: config.options });
+  const atRest = geometry();
+  const line = (state: Parameters<typeof conversationView>[0], busy = false) =>
+    conversationView(state, busy)?.status ?? '?';
+  shot(window, `${name}-1-idle`);
+  composer.insertAtCursor('A typed message');
+  await sleep(200);
+  shot(window, `${name}-1b-typing`);
+  if (geometry() !== atRest) fail(`one typed line moved the bar: ${geometry()}, at rest ${atRest}`);
+  composer.clearDraft();
+  await sleep(200);
 
   // A quick tap, with a microphone that blocks while it opens: the conversation starts, and at no
   // point did anything look like a recording, tick, or load the dictation model.
@@ -617,32 +749,79 @@ async function pointer(native: boolean): Promise<void> {
     if (log.cues !== before.cues) fail(`${what} gave the "speak now" cue`);
     if (log.prepares !== before.prepares) fail(`${what} loaded the dictation model`);
     if (hands.state.kind !== 'starting') fail(`${what} left hands-free ${hands.state.kind}, not starting`);
-    if (composer.visiblePage !== 'conversation') fail(`${what} did not show the conversation view`);
-    if (!shown(composer.widget, conversationView({ kind: 'starting' }, false)?.status ?? '?'))
-      fail(`${what}: no calm "starting" line while the model loads`);
-    const headset = composer.conversationButton;
-    if (!headset?.get_mapped()) {
-      fail(`${what}: no headset button`);
-      break;
-    }
-    // Where the microphone was, so the second tap needs no aiming.
-    const there = centreOf(headset, window);
-    if (Math.abs(there[0] - at[0]) > 24 || Math.abs(there[1] - at[1]) > 24)
-      fail(`the headset button is at ${there.join(',')}, the microphone was at ${at.join(',')}`);
+    if (icon() !== HEADSET) fail(`${what}: ${icon()}, not the headset`);
+    if (!shown(composer.widget, line({ kind: 'starting' })))
+      fail(`${what}: no calm "starting" line where the placeholder stands`);
+    // The same button where the microphone was, in the same bar: the second tap needs no aiming.
+    if (geometry() !== atRest) fail(`${what} moved the bar: ${geometry()}, at rest ${atRest}`);
     if (blocks === 0) {
-      shot(window, `${native ? 'priel' : 'fallback'}-2-tap-starting`);
+      shot(window, `${name}-2-tap-starting`);
       // The model arrives: listening, the same button.
       (loaded as (() => void) | null)?.();
       await sleep(500);
       if (hands.state.kind !== 'listening') fail(`after the load: ${hands.state.kind}, not listening`);
       if (!hands.microphoneOpen) fail('the microphone is not open while listening');
-      shot(window, `${native ? 'priel' : 'fallback'}-3-active`);
+      if (!shown(composer.widget, line({ kind: 'listening', partial: '' })))
+        fail('listening: no line where the placeholder stands');
+      if (geometry() !== atRest) fail(`listening moved the bar: ${geometry()}, at rest ${atRest}`);
+      shot(window, `${name}-3-listening`);
+
+      // A tap into the entry: the cursor is there, the conversation goes on, and it is a sign of life.
+      const entry = find(
+        press.bar,
+        (w): w is Gtk.Widget => (w instanceof Gtk.TextView || w instanceof Gtk.Text) && w.get_mapped(),
+      );
+      if (!entry) fail('no entry in the bar during a conversation');
+      else {
+        alive = 0;
+        await pointerDo('click', ...centreOf(entry, window));
+        await sleep(200);
+        const focus = window.get_focus();
+        if (!focus || !isDescendant(press.bar, focus))
+          fail('a tap into the entry did not put the cursor there');
+        if (!hands.active) fail('a tap into the entry ended the conversation');
+        if (alive === 0) fail('a tap into the entry was not a sign of life');
+      }
+      // Typed text: Send in the same place, the bar as high as before, the microphone still open.
+      composer.insertAtCursor('typed by hand');
+      await sleep(200);
+      if (icon() !== SEND) fail(`typing in a conversation: ${icon()}, not Send`);
+      if (geometry() !== atRest) fail(`typing in a conversation moved the bar: ${geometry()}`);
+      if (!hands.microphoneOpen) fail('typing closed the microphone');
+      shot(window, `${name}-3b-listening-typing`);
+      // What is said meanwhile is its own message and leaves the draft alone.
+      say = 'spoken words';
+      if (!(await waitFor(() => sent.includes('spoken words'), 2000)))
+        fail('an utterance spoken while typing was not sent');
+      if (composer.text() !== 'typed by hand')
+        fail(`an utterance spoken while typing changed the draft to "${composer.text()}"`);
+      await pointerDo('click', ...at);
+      await sleep(200);
+      if (sent.join('|') !== 'spoken words|typed by hand')
+        fail(`Send in a conversation: ${JSON.stringify(sent)}`);
+      if (!hands.active || !hands.microphoneOpen) fail('sending a typed message ended the conversation');
+      if (composer.text() !== '' || icon() !== HEADSET)
+        fail(`after Send: "${composer.text()}" and ${icon()}, not the empty entry with the headset`);
+      if (geometry() !== atRest) fail(`after Send the bar is elsewhere: ${geometry()}`);
+      sent.length = 0;
+      // The agent answers aloud: the same bar, other words.
+      composer.setInput(input('thinking'));
+      composer.setHandsFree(handsFreeView({ kind: 'speaking' }));
+      composer.setConversation(conversationView({ kind: 'speaking' }, true));
+      await sleep(200);
+      if (icon() !== HEADSET || !shown(composer.widget, line({ kind: 'speaking' }, true)))
+        fail(`speaking: ${icon()} and "${composer.hint}"`);
+      if (geometry() !== atRest) fail(`speaking moved the bar: ${geometry()}, at rest ${atRest}`);
+      shot(window, `${name}-3c-speaking`);
+      composer.setInput(input('idle'));
+      render();
+      await sleep(200);
       // A hold on the headset is a tap: it ends the conversation on release.
-      await pointerDo('hold', ...there, 900);
+      await pointerDo('hold', ...at, 900);
     } else {
       // A tap during the load cancels it cleanly: no second load, nothing left open.
       const loads = log.loads;
-      await pointerDo('click', ...there);
+      await pointerDo('click', ...at);
       if (log.loads !== loads) fail('the second tap started a second load instead of cancelling');
       (loaded as (() => void) | null)?.();
       await sleep(300);
@@ -650,7 +829,7 @@ async function pointer(native: boolean): Promise<void> {
     if (hands.active) fail(`${what}: the next tap did not end the conversation (${hands.state.kind})`);
     if (log.sourcesOpen !== 0 || hands.microphoneOpen) fail(`${what}: a microphone stayed open`);
     await sleep(300);
-    if (composer.visiblePage !== 'entry' || icon() !== MIC) fail(`${what}: the microphone did not come back`);
+    if (icon() !== MIC || geometry() !== atRest) fail(`${what}: the microphone did not come back`);
     if (looked) fail(`${what}: ending the conversation looked like a recording`);
   }
 
@@ -659,13 +838,6 @@ async function pointer(native: boolean): Promise<void> {
   looked = false;
   const before = { ...log };
   let lookedEarly: boolean | null = null;
-  // Not one pixel: a bar that grows while held slides the button out from under the finger.
-  const boundsOf = (widget: Gtk.Widget) => {
-    const [, b] = widget.compute_bounds(window);
-    return `${b.origin.x},${b.origin.y} ${b.size.width}x${b.size.height}`;
-  };
-  const geometry = () => `button ${boundsOf(press.button)}, bar ${boundsOf(press.bar)}`;
-  const atRest = geometry();
   const moved = new Set<string>();
   const watch = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
     const now = geometry();
@@ -689,9 +861,8 @@ async function pointer(native: boolean): Promise<void> {
     !shown(composer.widget, dictationView(talk.state, talk.availability, 0).status)
   )
     fail('no recording line with its clock while held');
-  shot(window, `${native ? 'priel' : 'fallback'}-4-hold-recording`);
+  shot(window, `${name}-4-hold-recording`);
   await holding;
-  const name = native ? 'priel' : 'fallback';
   const row = (css: string) =>
     find(
       composer.widget,
@@ -708,10 +879,7 @@ async function pointer(native: boolean): Promise<void> {
       composer.widget,
       (w): w is Gtk.Label => w instanceof Gtk.Label && w.get_mapped() && w.has_css_class('numeric'),
     );
-  const until = async (done: () => boolean, ms: number) => {
-    for (let i = 0; i < ms / 10 && !done(); i++) await sleep(10);
-    return done();
-  };
+  const until = waitFor;
 
   // Released: the message is there at once, long before it has words — and nothing has moved.
   if (!(await until(() => queued[0]?.pending === true, 150)))

@@ -51,7 +51,7 @@ export type ConversationPhase = 'preparing' | 'listening' | 'thinking' | 'speaki
 
 export interface ConversationView {
   readonly phase: ConversationPhase;
-  /** The mic-level bar is live: the microphone is open. */
+  /** The microphone is open. */
   readonly showLevel: boolean;
   readonly status: string;
   /** Seconds until the silence timeout ends the conversation; set only in the final warning window. */
@@ -59,14 +59,18 @@ export interface ConversationView {
 }
 
 /**
- * The view that replaces the entry row while a conversation is on, or `null` when it is not.
- * `busy` is the agent working: the microphone is still open then, and it says so.
+ * What stands where the entry's placeholder stands while a conversation is on, or `null` when it
+ * is not. `busy` is the agent working: the microphone is still open then, and it says so.
+ *
+ * **Every line fits the entry of a 360 px phone** between the options button and the action button
+ * (about 26 characters at the default size), in English and in the German catalogue: the slot is one
+ * line and a longer sentence ends in an ellipsis. A partial utterance is the exception, by nature.
  */
 export function conversationView(state: HandsFreeState, busy: boolean): ConversationView | null {
   switch (state.kind) {
     case 'starting':
       // What is said meanwhile is kept and heard first (`EARLY_AUDIO_SECONDS`), so it may say so.
-      return { phase: 'preparing', showLevel: false, status: _('Starting… you can already speak.') };
+      return { phase: 'preparing', showLevel: false, status: _('Starting… just speak.') };
     case 'installing':
       return { phase: 'preparing', showLevel: false, status: _('Downloading the speech model…') };
     case 'speaking':
@@ -76,12 +80,12 @@ export function conversationView(state: HandsFreeState, busy: boolean): Conversa
         return {
           phase: 'listening',
           showLevel: true,
-          status: _('About to stop listening'),
+          status: _('Stops listening soon…'),
           endsIn: state.endsIn,
         };
       if (state.partial !== '') return { phase: 'listening', showLevel: true, status: state.partial };
       return busy
-        ? { phase: 'thinking', showLevel: true, status: _('Thinking… you can keep talking.') }
+        ? { phase: 'thinking', showLevel: true, status: _('Thinking… keep talking.') }
         : { phase: 'listening', showLevel: true, status: _('Listening…') };
     default:
       return null;

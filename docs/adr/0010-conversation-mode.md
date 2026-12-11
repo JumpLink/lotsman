@@ -366,6 +366,36 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
    the pending row within 150 ms of the release, the fill, the countdown, the send, the tap to
    edit and the discard, with the geometry watch of point 8 running until the message is sent.
 
+10. **A conversation keeps the bar** (2026-12-11, owner report: in a conversation the composer was a
+    taller, squarer card across the whole width, without the options button; **supersedes point 4's
+    conversation view and point 7's "typing during a conversation cannot happen"**). There is no
+    conversation view any more. The message bar is the same widget in every voice state, on both
+    bars, and only two things change: the words where the placeholder stands and the icon of the
+    action button.
+    - **The state is in the placeholder slot**, the one point 8 gave push to talk: starting,
+      downloading, listening, the words being heard, thinking, the ending warning, speaking. One
+      line, dimmed, ellipsised. Every fixed line fits a 360 px entry, so "Starting… you can already
+      speak." became "Starting… just speak." and "Thinking… you can keep talking." became
+      "Thinking… keep talking."
+    - **The level bar and the draining countdown bar are gone.** They were what made the card
+      taller. The ending warning is the line "Stops listening soon…"; the spoken cue of "Silence,
+      the warning and the end of a turn" is unchanged.
+    - **The headset is the action button**, also while the agent works: an empty entry in a
+      conversation never shows Stop, because ending the conversation is the tap the person came
+      for. Esc still cancels the turn ("The queue, Esc and cancel").
+    - **The entry stays an entry.** A tap puts the cursor there and brings the keyboard. Typed text
+      turns the button into Send. While the agent works that Send queues the message like any
+      other instead of being a Stop. The empty entry has the headset again.
+    - **The microphone keeps listening while the person types.** Closing it for a keystroke would
+      end a conversation nobody ended, and reopening it costs the model's start. A spoken utterance
+      goes to the send queue as before and never into the draft, so the two cannot mix. A keystroke
+      or a tap on the bar counts as a sign of life for the silence timer.
+    - **Nothing is added under the entry during a conversation**: the turn's "Working…" line is
+      left out there, the placeholder slot already says "Thinking… keep talking."
+    - The probe (`app/tests/probes/mic-widget.ts`) asserts the bounds of bar, options button and
+      action button to the pixel across idle, one typed line, a held recording, and every
+      conversation state, with a real pointer, on Priel's bar and on the fallback.
+
 ## Which model hears what (measured 2026-12-10)
 
 Owner report from the 6T: German said in a conversation comes back half English, while push to talk
@@ -419,9 +449,9 @@ Owner feedback from the OnePlus 6T: the conversation sometimes ended while the p
    is idle and nothing is queued, and **any** recognised speech, even below a full utterance, starts it
    over.
 2. **The end is visible first.** In the last 5 s (`ENDING_WARNING_SECONDS`) the state carries `endsIn`;
-   the conversation view shows "Hört gleich auf zuzuhören" and a draining bar. Speech or a tap on the
-   view (`keepAlive`) cancels it. With `gtk-enable-animations` off the bar stays full and static; the
-   text carries the message. No sound cue.
+   the bar says "Stops listening soon…" where the placeholder stands. Speech, a keystroke or a tap
+   on the bar (`keepAlive`) cancels it. No sound cue. (Until 2026-12-11 a draining bar in the
+   conversation view; see point 10 of "The microphone button".)
 3. **A pause for thought is not a turn.** An endpoint of the recogniser only counts once the text has
    been unchanged for `conversationEndOfTurnMs` (default and floor 1200 ms; a lower value is raised).
    Since gjsify's `openStreamingPipeline({ endOfTurnMs })` the setting is also handed to the
