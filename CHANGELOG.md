@@ -8,6 +8,13 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Images in a message** ([ADR 0027](docs/adr/0027-images-in-a-prompt.md)): a picture on the
+  clipboard can be pasted into the message on both bars. By touch: hold a finger on the entry and
+  choose "Paste image", or "Insert image from clipboard" in the options sheet. On a desktop: Ctrl+V,
+  Shift+Insert or the context menu. "Attach image…" in the options sheet picks a file. Attached
+  pictures are chips above the bar with a remove button, at most four per message. A picture is sent
+  at up to 1568 px (PNG up to 1 MiB, JPEG beyond); the transcript keeps a 256 px preview and shows
+  it above the message. An agent that does not accept images is not sent any, and the chat says so.
 - **Session info**: Preferences → Session info lists every MCP server the conversation runs with and,
   read from the server itself, the tools each one offers. Nothing is started until the page is on
   screen. At most two servers are connected at a time, each has 15 s for handshake and `tools/list`,

@@ -36,3 +36,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0022](0022-speaking-through-a-server.md) | Speaking through a server | Proposed |
 | [0023](0023-session-tools-in-every-session.md) | Session tools in every session | Accepted |
 | [0026](0026-mcp-servers-for-pi.md) | MCP servers for Pi through the environment | Accepted |
+| [0027](0027-images-in-a-prompt.md) | Images in a prompt | Accepted |
