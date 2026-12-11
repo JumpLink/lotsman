@@ -117,7 +117,7 @@ import { fileConfigCache } from '../../core/config-cache.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { configCacheFile, listenPaths } from '../../core/paths.ts';
-import { oauthLogin, oauthLogout, freshBearer, tokenStoreOver } from '../../core/mcp-oauth.ts';
+import { detectAuth, oauthLogin, oauthLogout, freshBearer, tokenStoreOver } from '../../core/mcp-oauth.ts';
 import { listenForCallback, openInBrowser } from './mcp-login.ts';
 import { mcpRequestHost } from './mcp-requests.ts';
 import { runRequestHost } from './run-requests.ts';
@@ -610,6 +610,7 @@ const status = await runAdwaitaApp({
           ...mcpStore,
           secrets: mcpSecretStore,
           oauth: {
+            detect: (url) => detectAuth(url),
             signedIn: async (name) => (await mcpTokens.load(name).catch(() => null)) !== null,
             signIn: async (name, url) => {
               await oauthLogin(name, url, {

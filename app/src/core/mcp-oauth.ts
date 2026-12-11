@@ -93,6 +93,52 @@ function wellKnown(base: string, suffix: string): string[] {
   return path === '' ? [root] : [`${root}${path}`, root];
 }
 
+export type DetectedAuth = 'none' | 'oauth' | 'key' | 'unreachable';
+
+/**
+ * What a remote server wants, found by asking it once: an answer without a login is `none`; a 401 that
+ * points at OAuth metadata (the `resource_metadata` hint or the well-known document) is `oauth`; any other
+ * 401/403 is `key` (which header carries it cannot be known, the person names it). Never throws.
+ */
+export async function detectAuth(resourceUrl: string, f: OAuthFetch = fetch): Promise<DetectedAuth> {
+  try {
+    secureUrl(resourceUrl, 'the server address');
+    const probe = await f(resourceUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+          protocolVersion: '2025-06-18',
+          capabilities: {},
+          clientInfo: { name: 'lotsman', version: '0' },
+        },
+      }),
+    });
+    if (probe.status !== 401 && probe.status !== 403)
+      return probe.status < 500 && probe.ok ? 'none' : 'unreachable';
+    const hint = /resource_metadata="([^"]+)"/.exec(probe.headers.get('www-authenticate') ?? '')?.[1];
+    for (const candidate of [
+      ...(hint ? [hint] : []),
+      ...wellKnown(resourceUrl, 'oauth-protected-resource'),
+    ]) {
+      try {
+        secureUrl(candidate, 'the resource metadata address');
+      } catch {
+        continue;
+      }
+      const meta = await json(f, candidate);
+      if (Array.isArray(meta?.['authorization_servers']) && meta['authorization_servers'].length > 0)
+        return 'oauth';
+    }
+    return 'key';
+  } catch {
+    return 'unreachable';
+  }
+}
+
 /**
  * Find how to sign in to `resourceUrl`. Throws a sentence for a server this flow cannot serve (no PKCE,
  * no way to identify the client, an endpoint that is not https).

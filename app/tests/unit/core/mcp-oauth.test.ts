@@ -10,6 +10,7 @@ import { parseGlobalMcp, resolveGlobalMcp } from '../../../src/core/global-mcp.t
 import {
   OAUTH_CLIENT_ID,
   OAUTH_REDIRECT_PORTS,
+  detectAuth,
   discover,
   freshBearer,
   oauthLogin,
@@ -175,6 +176,21 @@ export default async () => {
     await it('refuses a server that offers neither a client document nor registration', async () => {
       const meta = { ...META, client_id_metadata_document_supported: false };
       await expect(discover(MCP, fakeFetch({ meta }).fetch)).rejects.toThrow();
+    });
+  });
+
+  await describe('MCP browser sign-in: detecting what a server wants', async () => {
+    await it('oauth for a 401 with metadata, none for an open server, key for a bare 401, unreachable otherwise', async () => {
+      expect(await detectAuth(MCP, fakeFetch({}).fetch)).toBe('oauth');
+      expect(await detectAuth(MCP, fakeFetch({ probe: 200 }).fetch)).toBe('none');
+      const bare: OAuthFetch = (async (input: string | URL | Request) =>
+        new Response('{}', { status: String(input) === MCP ? 401 : 404 })) as OAuthFetch;
+      expect(await detectAuth(MCP, bare)).toBe('key');
+      const down: OAuthFetch = (async () => {
+        throw new Error('offline');
+      }) as OAuthFetch;
+      expect(await detectAuth(MCP, down)).toBe('unreachable');
+      expect(await detectAuth('http://mcp.example.test/x', fakeFetch({}).fetch)).toBe('unreachable');
     });
   });
 
