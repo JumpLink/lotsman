@@ -25,6 +25,8 @@ export interface McpToggle {
   readonly tooltip: string;
   /** The accessible name: the server, not the sentence. */
   readonly label: string;
+  /** A short line for a row: the host of a remote server or the command of a local one. Display only. */
+  readonly detail: string;
 }
 
 export interface McpTogglesView {
@@ -68,6 +70,25 @@ export interface McpTogglesInput {
   readonly agentHolds: boolean;
   /** `session/resume` offered by the agent; `null` while there is no agent to ask. */
   readonly resume: boolean | null;
+  /**
+   * Whether the conversation already has a session. Servers are chosen **before the first message**
+   * (ADR 0027): afterwards the toggles are shown but locked, which also spares the agent a resume that
+   * some agents answer by leaving the old server running.
+   */
+  readonly started?: boolean;
+}
+
+/** Where a server lives, in one short line: a remote one by host, a local one by command. */
+function serverDetail(server: McpServer | undefined): string {
+  if (!server) return '';
+  if (server.type === 'http' || server.type === 'sse') {
+    try {
+      return new URL(server.url).host;
+    } catch {
+      return '';
+    }
+  }
+  return server.command.split('/').pop() ?? '';
 }
 
 /**
@@ -79,8 +100,11 @@ export interface McpTogglesInput {
 export function mcpTogglesView(input: McpTogglesInput): McpTogglesView {
   const names = [...new Set(mcpServerNames(input.servers))];
   if (names.length === 0) return NO_MCP_TOGGLES;
-  const selectable = !(input.agentHolds && input.resume === false);
-  const blocked = _('This agent cannot change MCP servers in a running conversation.');
+  const started = input.started === true;
+  const selectable = !started && !(input.agentHolds && input.resume === false);
+  const blocked = started
+    ? _('MCP servers are set before the first message.')
+    : _('This agent cannot change MCP servers in a running conversation.');
   return {
     visible: true,
     selectable,
@@ -88,6 +112,7 @@ export function mcpTogglesView(input: McpTogglesInput): McpTogglesView {
       name,
       on: !input.off.has(name),
       label: fmt(_('MCP server {name}'), { name }),
+      detail: serverDetail(input.servers.find((server) => server.name === name)),
       tooltip: selectable
         ? fmt(_('MCP server {name}. A change applies from the next message.'), { name })
         : blocked,

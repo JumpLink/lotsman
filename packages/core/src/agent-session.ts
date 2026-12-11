@@ -1422,6 +1422,7 @@ export class AgentSession {
       off: shown === null ? this.#mcpOffPending : (this.#mcpOff.get(shown) ?? new Set<string>()),
       agentHolds: shown !== null && this.#agentSession === shown,
       resume: this.#handle ? this.#handle.client.supportsResumeSession : null,
+      started: shown !== null,
     });
   }
 

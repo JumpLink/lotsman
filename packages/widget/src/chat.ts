@@ -619,6 +619,7 @@ export class LotsmanChat extends Adw.Bin {
         this.#config.openPageAt(page, anchor);
       },
       onFolder: () => this.#chooseFolder(),
+      onMcpToggle: (name, on) => this.#agent.setMcpServer(name, on),
     });
     this._newChatCardHost.child = this.#card.widget;
     this.#newChatAgents = options.resolveAgent && options.newChatAgents ? options.newChatAgents : [];
@@ -731,7 +732,10 @@ export class LotsmanChat extends Adw.Bin {
         // last state move computed — Send still refusing a model the person has already replaced, or
         // worse, still offering to send to one they just picked. Read from `snapshot` again rather
         // than threaded through: the controller is the only honest source for it.
-        onMcpToggles: (view) => this.#config.setMcpToggles(view),
+        onMcpToggles: (view) => {
+          this.#config.setMcpToggles(view);
+          this.#card.setMcpToggles(view);
+        },
         // The agent's background jobs and subagents, on their own clock: a job's end arrives after the
         // turn has answered, so the snapshot cannot carry it (ADR 0016).
         // Also an activity: a chat whose work still runs is not retired, and one whose work ended may be.
