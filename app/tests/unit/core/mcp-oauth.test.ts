@@ -180,10 +180,9 @@ export default async () => {
 
   await describe('MCP browser sign-in: the flow', async () => {
     await it('runs code + PKCE, sends the verifier that matches the challenge, and stores the tokens', async () => {
-      const browser = fakeBrowser((url) => ({
+      const browser = fakeBrowser(() => ({
         code: 'CODE-1',
         iss: ISSUER,
-        ...{ state: url.searchParams.get('state') },
       }));
       const { fetch, seen } = fakeFetch({
         token: () => ({
