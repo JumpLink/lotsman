@@ -8,7 +8,7 @@
  * answer is "no server", never a path that fails when the agent tries it.
  *
  * Off with `ownMcp: false` in settings.json or `LOTSMAN_MCP=0`/`false` (a hook set to `0` or `false` is
- * off). Two tools read; `lotsman_run` only files a request that the window or `listen` asks the person about (`cli/tools.ts`).
+ * off). Two tools read; `lotsman_run` and `lotsman_mcp_add` only file a request that the window or `listen` asks the person about (`cli/tools.ts`).
  */
 
 import { existsSync } from 'node:fs';
