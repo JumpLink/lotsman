@@ -38,9 +38,17 @@ and also records changes that are not a release of their own.
 
 ### Changed
 
+- **A conversation keeps the message bar**: the bar is the same bar in every voice state: same
+  height, same rounded shape, the options button, the action button in its place. The conversation's
+  state ("Starting… just speak.", "Listening…", the words being heard, "Thinking… keep talking.",
+  "Speaking…") stands where the placeholder stands, and the action button is the headset. The entry
+  stays an entry: a tap puts the cursor there, typed text gets Send, also while the agent works
+  (it is queued), and the empty entry has the headset again. The microphone stays open while typing,
+  and what is said then is its own message. The level bar and the draining countdown bar are gone
+  ([ADR 0010](docs/adr/0010-conversation-mode.md), point 10).
 - **Voice button**: a tap starts a hands-free conversation and a tap on the headset ends it; a hold
   is push to talk. There is no mode to switch any more, and nothing listens after a restart. While
-  the conversation model loads the card says "Starting… you can already speak." A tap no longer
+  the conversation model loads the bar says "Starting… just speak." A tap no longer
   flashes the recording look, the clock or the tick, also when opening the microphone stalls the
   window ([ADR 0010](docs/adr/0010-conversation-mode.md), point 7).
 - **A dictation sends itself**: on release a "Transcribing…" message appears in the queue above the

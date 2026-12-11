@@ -26,7 +26,7 @@ export function handsFreeView(state: HandsFreeState): HandsFreeView | null {
         listening: false,
         active: true,
         tooltip: leave,
-        status: _('Starting… you can already speak.'),
+        status: _('Starting… just speak.'),
       };
     case 'installing':
       return { listening: false, active: true, tooltip: leave, status: _('Downloading the speech model…') };

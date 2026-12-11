@@ -15,11 +15,15 @@
  *
  * **The voice button: a tap switches, and only push to talk is held** (owner report 2026-12-10).
  * Microphone: a hold records and transcribes on release. A tap switches to the hands-free
- * conversation and that starts it; the conversation view then takes the entry's place, with the
- * headset button where the microphone was, and a tap on it ends the conversation. What each press
- * means is core's `VoiceButton`; this file reports the pointer to it and draws its face. Nothing
- * is remembered across runs: the button always comes up as the microphone, and the app never
- * listens because it did yesterday.
+ * conversation and that starts it; the same button is then the headset, and a tap on it ends the
+ * conversation. What each press means is core's `VoiceButton`; this file reports the pointer to it
+ * and draws its face. Nothing is remembered across runs: the button always comes up as the
+ * microphone, and the app never listens because it did yesterday.
+ *
+ * **A conversation changes nothing about the bar but its words and its icon** (owner report
+ * 2026-12-11). The conversation's state stands where the placeholder stands, as push to talk's
+ * does, and the entry stays an entry: it can be typed into while the conversation runs. With text
+ * in it the button is Send, as everywhere; empty again, it is the headset again.
  *
  * **Nothing waits before recording starts.** The bar reports the press the moment it happens and
  * `onDictationPress` runs in that same call; whether it was a tap is read off the measured time at
@@ -126,9 +130,7 @@ export interface ComposerOptions {
   readonly onDictationAutoSend?: (on: boolean) => void;
   /** Called when Stop is pressed. Reachable only while a turn runs, so it needs no guard. */
   readonly onStop?: () => void;
-  /** The stop control of the conversation view. */
-  readonly onConversationStop?: () => void;
-  /** A tap on the conversation view: the person is still there. */
+  /** A tap on the bar or a keystroke while a conversation runs: the person is still there. */
   readonly onConversationTap?: () => void;
   /**
    * Called when a person flips "Read answers aloud" in the options sheet.
@@ -200,27 +202,14 @@ export class Composer {
   #gestureIdle = 0;
   #renderSync = 0;
   #action: BarAction | null = null;
+  #hintShown = '';
   /** Read aloud as the sheet's row shows it. */
   readonly #readAloudOffered: boolean;
   #readAloudOn = false;
   #readAloudReason: string | null = null;
-  /** The entry row and the conversation's level view; one visible at a time (crossfade). */
-  readonly #stack = new Gtk.Stack({
-    transitionType: Gtk.StackTransitionType.CROSSFADE,
-    transitionDuration: 150,
-    hhomogeneous: true,
-    vhomogeneous: false,
-  });
-  readonly #levelBar = new Gtk.LevelBar({
-    minValue: 0,
-    maxValue: 1,
-    hexpand: true,
-    valign: Gtk.Align.CENTER,
-  });
-  readonly #countdown = new Gtk.ProgressBar({ hexpand: true, visible: false, valign: Gtk.Align.CENTER });
   /**
    * The working bar: a full bar above the composer while the agent answers, with the turn's clock next
-   * to it. Outside the stack, so the conversation page shows it too; the status line alone was too easy
+   * to it; the status line alone was too easy
    * to miss on a phone. Not `osd`: that style is 2 px on a transparent trough, which is the same
    * easy-to-miss again.
    *
@@ -240,16 +229,7 @@ export class Composer {
    */
   readonly #tasks: TaskStrip;
   readonly #onConversationTap: (() => void) | undefined;
-  #countdownTick = 0;
-  readonly #levelLabel = new Gtk.Label({ xalign: 0, hexpand: true, ellipsize: 3, singleLineMode: true });
-  readonly #onConversationStop: (() => void) | undefined;
-  /** The headset button of the conversation view, for the headless probe. */
-  #conversationButton: Gtk.Button | null = null;
-  #level = 0;
-  #levelDirty = false;
-  #tick = 0;
   #conversationView: ConversationView | null = null;
-  #conversationSync = 0;
   readonly #onSend: ((text: string) => void) | undefined;
   readonly #onStop: (() => void) | undefined;
   readonly #onQueueRemove: ((id: number) => void) | undefined;
@@ -279,7 +259,6 @@ export class Composer {
     this.#onSend = options.onSend;
     this.#onStop = options.onStop;
     this.#onQueueRemove = options.onQueueRemove;
-    this.#onConversationStop = options.onConversationStop;
     this.#onConversationTap = options.onConversationTap;
     this.#onQueueClear = options.onQueueClear;
     this.#onQueueEdit = options.onQueueEdit;
@@ -385,11 +364,20 @@ export class Composer {
         }),
     });
     this.#bar.buffer.connect('changed', () => {
+      // Typing is a sign of life as good as speaking: the silence timeout starts over.
+      if (this.#conversing) this.#onConversationTap?.();
       this.#stripDismissed = false;
       this.#showSuggestions();
       this.#render();
     });
     this.#bar.widget.add_controller(this.#completionKeys());
+    // A tap anywhere on the bar cancels the ending warning of a conversation. Passive: it claims
+    // nothing, so the entry, the options button and the action button keep their own presses.
+    const alive = new Gtk.GestureClick({ propagationPhase: Gtk.PropagationPhase.CAPTURE });
+    alive.connect('pressed', () => {
+      if (this.#conversing) this.#onConversationTap?.();
+    });
+    this.#bar.widget.add_controller(alive);
 
     // The bar lifts off the window's edges by margins, bottom larger than top: below it there is only
     // the window edge, above it the transcript's own margin. The bottom bar is `flat` (`chat.blp`).
@@ -428,10 +416,7 @@ export class Composer {
     this.#commandStrip.widget.set_margin_end(12);
     this.#commandStrip.widget.set_margin_top(4);
     column.append(this.#commandStrip.widget);
-    this.#stack.add_named(this.#bar.widget, 'entry');
-    this.#stack.add_named(this.#buildConversationPage(), 'conversation');
-    this.#stack.visibleChildName = 'entry';
-    column.append(this.#stack);
+    column.append(this.#bar.widget);
     column.append(this.#hint);
     column.append(settings);
 
@@ -668,9 +653,8 @@ export class Composer {
   }
 
   /**
-   * Hands-free's tooltip and status, from `handsFreeView`. The button only ever shows the views the
-   * conversation page does not cover — `null`, `error`, `ended` — because that page replaces the
-   * whole bar while a conversation runs (`#applyConversation`).
+   * Hands-free's tooltip and status, from `handsFreeView`: whether a conversation is on (the
+   * headset), and the words for the states `conversationView` has none for (`error`, `ended`).
    */
   setHandsFree(view: HandsFreeView | null): void {
     this.#handsFreeView = view;
@@ -686,117 +670,25 @@ export class Composer {
     return this.#handsFreeRow;
   }
 
-  #buildConversationPage(): Gtk.Widget {
-    // The voice button in its other state, where the microphone was: the headset in the accent
-    // colour says a conversation is on, and a tap (of any length, it is a plain button) ends it.
-    const stop = new Gtk.Button({
-      iconName: HANDS_FREE_ICON,
-      valign: Gtk.Align.CENTER,
-      tooltipText: handsFreeEndLabel(),
-      cssClasses: ['circular', 'suggested-action'],
-    });
-    stop.update_property([Gtk.AccessibleProperty.LABEL], [handsFreeEndLabel()]);
-    stop.connect('clicked', () => this.#onConversationStop?.());
-    this.#conversationButton = stop;
-    const text = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4, hexpand: true });
-    text.append(this.#levelLabel);
-    text.append(this.#levelBar);
-    text.append(this.#countdown);
-    const row = new Gtk.Box({
-      orientation: Gtk.Orientation.HORIZONTAL,
-      spacing: 12,
-      cssClasses: [CSS.conversationView, 'card'],
-    });
-    row.append(text);
-    row.append(stop);
-    // A tap anywhere on the view cancels the ending warning (the stop button keeps its own meaning).
-    const tap = new Gtk.GestureClick();
-    tap.connect('released', () => this.#onConversationTap?.());
-    row.add_controller(tap);
-    return row;
-  }
-
-  /** The RMS of the latest chunk; drawn on the next frame, not per chunk. */
-  setLevel(level: number): void {
-    this.#level = Math.max(0, Math.min(1, level * 4));
-    this.#levelDirty = true;
-  }
-
   /**
-   * Swap the entry row for the conversation view, or back. **Deferred to idle**: it is driven by the
-   * mic gesture's state changes, which must not touch the widget tree inside the event (#144). Back
-   * to the entry, the focus returns to it.
+   * The conversation's state, from `conversationView`; `null` when none runs. **It is drawn where
+   * the placeholder stands, by `#render`, and changes no size**: the bar of a conversation is the bar
+   * of every other moment (owner report 2026-12-11; before, a card with a level bar took the
+   * entry's place, taller and without the options button).
    */
   setConversation(view: ConversationView | null): void {
     this.#conversationView = view;
-    if (this.#conversationSync !== 0) return;
-    this.#conversationSync = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-      this.#conversationSync = 0;
-      this.#applyConversation();
-      return GLib.SOURCE_REMOVE;
-    });
+    this.#render();
   }
 
-  #applyConversation(): void {
-    const view = this.#conversationView;
-    if (view) {
-      this.#levelLabel.label = view.status;
-      this.#levelBar.visible = view.showLevel;
-      if (!view.showLevel) this.#levelBar.value = 0;
-      this.#applyCountdown(view.endsIn);
-      if (this.#stack.visibleChildName !== 'conversation') {
-        this.#stack.visibleChildName = 'conversation';
-        this.#tick = this.#stack.add_tick_callback(() => {
-          if (this.#levelDirty && this.#levelBar.visible) {
-            this.#levelBar.value = this.#level;
-            this.#levelDirty = false;
-          }
-          return GLib.SOURCE_CONTINUE;
-        });
-      }
-      return;
-    }
-    if (this.#stack.visibleChildName === 'conversation') {
-      this.#stack.visibleChildName = 'entry';
-      if (this.#tick) this.#stack.remove_tick_callback(this.#tick);
-      this.#tick = 0;
-      this.#bar.grabFocus();
-    }
+  /** A conversation is on or starting. */
+  get #conversing(): boolean {
+    return this.#handsFreeView?.active === true;
   }
 
-  /**
-   * The draining bar of the last seconds. With animations off it stays full and static: the label
-   * already says it, and a bar that moves only for some people would be the only signal.
-   */
-  #applyCountdown(endsIn: number | undefined): void {
-    if (this.#countdownTick) {
-      this.#countdown.remove_tick_callback(this.#countdownTick);
-      this.#countdownTick = 0;
-    }
-    if (endsIn === undefined) {
-      this.#countdown.visible = false;
-      return;
-    }
-    this.#countdown.visible = true;
-    this.#countdown.fraction = 1;
-    const animate = Gtk.Settings.get_default()?.gtkEnableAnimations !== false;
-    if (!animate) return;
-    const start = GLib.get_monotonic_time();
-    this.#countdownTick = this.#countdown.add_tick_callback(() => {
-      const left = Math.max(0, endsIn - (GLib.get_monotonic_time() - start) / 1e6);
-      this.#countdown.fraction = endsIn > 0 ? left / endsIn : 0;
-      return GLib.SOURCE_CONTINUE;
-    });
-  }
-
-  /** The countdown bar is showing, for the headless probe. */
-  get countdownVisible(): boolean {
-    return this.#countdown.visible;
-  }
-
-  /** Which page is showing, for the headless probe. */
-  get visiblePage(): string {
-    return this.#stack.visibleChildName ?? '';
+  /** What stands where the placeholder stands right now, for the headless probe. */
+  get hint(): string {
+    return this.#hintShown;
   }
 
   /**
@@ -821,22 +713,24 @@ export class Composer {
   /**
    * The voice button, or `null` when the button is Send or Stop: there is text, a turn runs, nothing
    * could be sent anyway, or the host offered no voice. A press under way keeps it whatever changes.
+   *
+   * **While a conversation runs the empty entry always has the headset**, a running turn included:
+   * it is the way out of the conversation and the way to interrupt the voice, and the turn has Esc
+   * and the next utterance. That is what the card it replaces did.
    */
   #voiceAction(view: ReturnType<typeof composerView>): BarAction | null {
     const face = this.#voice.face;
     if (face === null) return null;
     const pressing = this.#voice.pressing;
+    const active = this.#conversing;
     if (!pressing) {
-      if (view.action === 'stop' || !view.buttonEnabled || !view.entryEditable) return null;
+      if (!active && (view.action === 'stop' || !view.buttonEnabled || !view.entryEditable)) return null;
       if (this.text() !== '') return null;
     }
     if (face === 'conversation') {
-      // Seen only until the conversation view has taken the entry's place (the next idle), on a
-      // host without push to talk, and after a conversation that failed.
-      const active = this.#handsFreeView?.active === true;
       return {
         iconName: HANDS_FREE_ICON,
-        label: active ? handsFreeEndLabel() : handsFreeStartLabel(),
+        label: active ? this.#handsFreeView?.tooltip || handsFreeEndLabel() : handsFreeStartLabel(),
         sensitive: true,
         destructive: false,
         hold: this.#voice.holds,
@@ -898,11 +792,6 @@ export class Composer {
     return this.#action;
   }
 
-  /** The conversation view's headset button, for the headless probe. */
-  get conversationButton(): Gtk.Button | null {
-    return this.#conversationButton;
-  }
-
   /**
    * Press the composer's own button, the way a pointer press does.
    *
@@ -939,6 +828,7 @@ export class Composer {
   #submit(): void {
     const view = composerView(this.#input);
     if (view.action === 'stop') {
+      // Also the Send of a conversation: what is typed while the agent works is queued (`#render`).
       if (this.text() !== '') this.#onSend?.(this.text());
       return;
     }
@@ -948,11 +838,24 @@ export class Composer {
   #activate(): void {
     const view = composerView(this.#input);
     if (!view.buttonEnabled) return;
+    if (this.#sendsOverTurn(view)) {
+      this.#submit();
+      return;
+    }
     if (view.action === 'stop') {
       this.#onStop?.();
       return;
     }
     this.#onSend?.(this.text());
+  }
+
+  /**
+   * Typed text in a conversation while a turn runs: the button is Send and queues, like Enter. A
+   * conversation's empty bar has the headset where Stop would be, so text there gets what text gets
+   * everywhere, and the button never turns into Stop under a thumb that meant to send.
+   */
+  #sendsOverTurn(view: ReturnType<typeof composerView>): boolean {
+    return view.action === 'stop' && this.#conversing && this.text() !== '';
   }
 
   /** Render the whole composer from `composerView`; rebuilt rather than diffed. */
@@ -968,7 +871,7 @@ export class Composer {
       return;
     }
     const view = composerView(this.#input);
-    const isStop = view.action === 'stop';
+    const isStop = view.action === 'stop' && !this.#sendsOverTurn(view);
     const name = isStop ? stopLabel() : sendLabel();
 
     // The label is never blank: `view.reason` is `''` exactly when the button works, so it is the
@@ -995,11 +898,21 @@ export class Composer {
     // the only place left.
     const reason = view.reasonOnPage ? '' : view.reason;
     // A dictation that already has its place in the queue says "Transcribing…" there, once.
+    //
+    // **A conversation's state stands there too, and only there** (owner report 2026-12-11). While
+    // the person types during one, nothing is added under the entry: the bar looks as it does for
+    // any typing, and the state is back the moment the entry is empty.
+    const conversation = this.#conversationView?.status ?? '';
     const voice =
-      this.#handsFreeView?.status || (this.#pendingQueued ? '' : this.#dictationView?.status) || '';
+      conversation ||
+      this.#handsFreeView?.status ||
+      (this.#pendingQueued ? '' : this.#dictationView?.status) ||
+      '';
     const inPlace = reason === '' && voice !== '' && this.#rawText() === '';
-    this.#bar.setHint(inPlace ? voice : placeholder());
-    this.#bar.setStatus(reason || (inPlace ? '' : voice) || view.status);
+    this.#hintShown = inPlace ? voice : placeholder();
+    this.#bar.setHint(this.#hintShown);
+    // Nor the turn's own line: "Thinking… keep talking." in the entry already says it.
+    this.#bar.setStatus(reason || (conversation !== '' ? '' : (inPlace ? '' : voice) || view.status));
     this.#applyWorking(this.#input.state === 'thinking');
   }
 
