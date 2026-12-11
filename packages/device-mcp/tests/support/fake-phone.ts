@@ -34,10 +34,31 @@ const schemas = (clocks: boolean): string => `<schemalist>
 
 const iface = (name: string, body: string) => `<node><interface name="${name}">${body}</interface></node>`;
 
+// What names the phone or the SIM, as the mock's ModemManager answer carries it: the tool reads its
+// few fields out of that answer, and the privacy test asserts none of these ever reaches a reply.
+const IMEI = '356938035643809';
+const EQUIPMENT_ID = '990000862471854';
+const OWN_NUMBER = '+491635551234';
+const REVISION = 'bait-hardware-revision-42';
+const IMSI = '262019876543210';
+const ICCID = '8949119876543212345';
+const SIM_IDENTIFIER = 'bait-sim-identifier';
+export const IDENTIFIER_BAIT: readonly string[] = [
+  IMEI,
+  EQUIPMENT_ID,
+  OWN_NUMBER,
+  REVISION,
+  IMSI,
+  ICCID,
+  SIM_IDENTIFIER,
+];
+
 export interface PhoneOptions {
-  /** Sources that are not on this phone: `modem`, `bluez`, `clock`, `upower`, `shell`, `rfkill`, `ppd`, `logind`, `nm`, `power`, `storage`. */
+  /** Sources that are not on this phone: `modem` (no modem hardware: NetworkManager lists no modem device and ModemManager reports none), `mm` (no ModemManager at all), `bluez`, `clock`, `upower`, `shell`, `rfkill`, `ppd`, `logind`, `nm`, `power`, `storage`. */
   readonly without?: readonly string[];
   readonly batteryPresent?: boolean;
+  /** Whether ModemManager reports a second modem: the first one in its answer wins, as in Vibe. */
+  readonly secondModem?: boolean;
   /** Whether GNOME Clocks is installed: its settings schema is on the phone. */
   readonly clocksSchema?: boolean;
   /** Whether GNOME Clocks is running: it owns its bus name on the private bus. */
@@ -52,6 +73,14 @@ export class FakePhone {
     wwan: true,
     wireless: true,
     modemState: 100,
+    mobile: {
+      sim: true,
+      state: 11,
+      signal: 80,
+      tech: 1 << 14,
+      operator: 'Vibecom',
+      registration: 1,
+    },
     profile: 'balanced',
     brightness: 0.5,
     bluetooth: true,
@@ -409,6 +438,70 @@ export class FakePhone {
           '<property name="Type" type="s" access="read"/><property name="State" type="u" access="read"/><property name="Id" type="s" access="read"/>',
         ),
         activeImpl,
+      );
+    }
+
+    if (this.has('mm')) {
+      const connection = this.connect('org.freedesktop.ModemManager1');
+      const variant = (signature: string, value: unknown) => new GLib.Variant(signature, value);
+      // Built per call: the tests change phone.state.mobile between calls and expect the answer to follow.
+      const managedObjects = () => {
+        const objects: Record<string, Record<string, Record<string, GLib.Variant>>> = {};
+        if (this.has('modem')) {
+          // The whole vardict is what ModemManager answers, the identifiers included: the tool reads its
+          // few fields out of it, which is exactly what the privacy test checks.
+          objects['/org/freedesktop/ModemManager1/Modem/0'] = {
+            'org.freedesktop.ModemManager1.Modem': {
+              Sim: variant('o', s.mobile.sim ? '/org/freedesktop/ModemManager1/SIM/0' : '/'),
+              State: variant('i', s.mobile.state),
+              SignalQuality: variant('(ub)', [s.mobile.signal, true]),
+              AccessTechnologies: variant('u', s.mobile.tech),
+              Imei: variant('s', IMEI),
+              EquipmentIdentifier: variant('s', EQUIPMENT_ID),
+              OwnNumbers: variant('as', [OWN_NUMBER]),
+              Revision: variant('s', REVISION),
+            },
+            'org.freedesktop.ModemManager1.Modem.Modem3gpp': {
+              OperatorName: variant('s', s.mobile.operator),
+              RegistrationState: variant('u', s.mobile.registration),
+            },
+          };
+          if (s.mobile.sim) {
+            objects['/org/freedesktop/ModemManager1/SIM/0'] = {
+              'org.freedesktop.ModemManager1.Sim': {
+                Imsi: variant('s', IMSI),
+                Iccid: variant('s', ICCID),
+                SimIdentifier: variant('s', SIM_IDENTIFIER),
+              },
+            };
+          }
+        }
+        if (this.options.secondModem) {
+          objects['/org/freedesktop/ModemManager1/Modem/1'] = {
+            'org.freedesktop.ModemManager1.Modem': {
+              Sim: variant('o', '/'),
+              State: variant('i', 8),
+              SignalQuality: variant('(ub)', [20, true]),
+              AccessTechnologies: variant('u', 0x1e),
+            },
+            'org.freedesktop.ModemManager1.Modem.Modem3gpp': {
+              OperatorName: variant('s', 'OtherNet'),
+              RegistrationState: variant('u', 5),
+            },
+          };
+        }
+        return new GLib.Variant('(a{oa{sa{sv}}})', [objects]);
+      };
+      this.publish(
+        connection,
+        '/org/freedesktop/ModemManager1',
+        iface(
+          'org.freedesktop.DBus.ObjectManager',
+          '<method name="GetManagedObjects"><arg type="a{oa{sa{sv}}}" direction="out"/></method>',
+        ),
+        {
+          GetManagedObjects: managedObjects,
+        },
       );
     }
 

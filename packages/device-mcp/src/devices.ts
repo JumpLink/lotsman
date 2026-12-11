@@ -2,8 +2,8 @@
  * What the phone can be asked and told, one function per fact. The D-Bus names and paths are the ones
  * VibeOS's voice assistant Vibe uses (`apps/vibe/src/dictate-tools-*.c`): logind for the torch LED,
  * gnome-settings-daemon's Rfkill for airplane mode, NetworkManager for Wi-Fi and mobile data,
- * power-profiles-daemon for the battery saver, BlueZ, UPower, the shell for brightness, the Clock's
- * service for alarms. Without that service the alarms are kept in GNOME Clocks' settings instead.
+ * power-profiles-daemon for the battery saver, BlueZ, ModemManager for the mobile network, UPower,
+ * the shell for brightness, the Clock's service for alarms. Without that service the alarms are kept in GNOME Clocks' settings instead.
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -62,6 +62,9 @@ const POWER: Target = {
   iface: 'org.gnome.SettingsDaemon.Power.Screen',
 };
 const BLUEZ_NAME = 'org.bluez';
+const MM_NAME = 'org.freedesktop.ModemManager1';
+const MM_MODEM = 'org.freedesktop.ModemManager1.Modem';
+const MM_MODEM3GPP = 'org.freedesktop.ModemManager1.Modem.Modem3gpp';
 
 const NM_DEVICE_TYPE_MODEM = 8;
 const NM_DEVICE_ACTIVATED = 100;
@@ -454,6 +457,119 @@ export async function setRadio(ctx: DeviceContext, radio: Radio, on: boolean): P
         (on ? ' (it stays blocked while airplane mode is on)' : ''),
     );
   }
+}
+
+// ── the mobile network ───────────────────────────────────────────────────────────────────────────
+
+/** The mobile network's facts, as Vibe's `get_mobile_network` answers them. */
+export interface MobileNetworkFacts {
+  /** Whether a SIM is in the modem: the SIM object itself is never read, it carries the IMSI and the ICCID. */
+  readonly sim: boolean;
+  /** MMModemState in words. */
+  readonly state: string;
+  readonly operator?: string;
+  readonly signal_bars?: number;
+  readonly signal_bars_of?: number;
+  readonly signal_percent?: number;
+  readonly network_type?: string;
+  readonly roaming?: boolean;
+  /** Only when NetworkManager answers: whether it keeps the mobile data on. */
+  readonly mobile_data_on?: boolean;
+  /** MMModemState 11: the modem is connected, traffic can flow. */
+  readonly data_connected: boolean;
+}
+
+/** Either the facts, or `modem: false` with a note: Vibe answers in-band, not by error. */
+export type MobileNetwork = { readonly modem: false; readonly note: string } | MobileNetworkFacts;
+
+/** MMModemAccessTechnology: 5G NR, LTE, the UMTS family, the GSM family. */
+function generation(tech: number): string | null {
+  if (tech & (1 << 15)) return '5G';
+  if (tech & (1 << 14)) return '4G';
+  if (tech & 0x3e0) return '3G';
+  if (tech & 0x1e) return '2G';
+  return null;
+}
+
+/** The signal as Android draws it: four bars, a quarter of the quality each. */
+function bars(quality: number): number {
+  return quality >= 75 ? 4 : quality >= 50 ? 3 : quality >= 25 ? 2 : quality > 0 ? 1 : 0;
+}
+
+/** MMModemState in words: -1 failed, 2 locked (the SIM's PIN), 3 disabled, 6 enabled, 7 searching,
+ * 8 registered, 10 connecting, 11 connected. */
+function stateText(state: number): string {
+  if (state < 0) return 'failed';
+  if (state === 2) return 'the SIM is locked (its PIN is needed)';
+  if (state < 6) return 'off';
+  if (state === 6) return 'on, but on no network';
+  if (state === 7) return 'searching for a network';
+  return 'on a network';
+}
+
+/** A property that is missing or of another type reads as 0, as `g_variant_lookup` leaves the default. */
+function asNumber(value: unknown): number {
+  return typeof value === 'number' ? value : 0;
+}
+
+export async function getMobileNetwork(ctx: DeviceContext): Promise<MobileNetwork> {
+  // Vibe answers in-band, not by error: a ModemManager that does not answer becomes a note.
+  let objects: ManagedObjects;
+  try {
+    const [reply] = await ctx.bus.call({
+      bus: 'system',
+      name: MM_NAME,
+      path: '/org/freedesktop/ModemManager1',
+      iface: 'org.freedesktop.DBus.ObjectManager',
+      method: 'GetManagedObjects',
+    });
+    objects = (reply ?? {}) as ManagedObjects;
+  } catch {
+    return { modem: false, note: 'The mobile network cannot be read: ModemManager does not answer.' };
+  }
+  // Only the keys below are read out of the reply: it also carries what names the phone and the SIM
+  // (the IMEI, the IMSI, the number), and none of that may reach the answer.
+  let modem: Record<string, unknown> | undefined;
+  let gpp: Record<string, unknown> | undefined;
+  for (const path of Object.keys(objects)) {
+    modem = objects[path]?.[MM_MODEM];
+    if (modem) {
+      gpp = objects[path]?.[MM_MODEM3GPP];
+      break;
+    }
+  }
+  if (!modem) return { modem: false, note: 'This device has no mobile network: it has no modem.' };
+  const opName = gpp?.['OperatorName'];
+  const signal = modem['SignalQuality'];
+  const state = asNumber(modem['State']);
+  const tech = asNumber(modem['AccessTechnologies']);
+  const registration = asNumber(gpp?.['RegistrationState']);
+  const quality = asNumber(Array.isArray(signal) ? signal[0] : undefined);
+  let wwan: boolean | null = null;
+  try {
+    wwan = (await getProperty(ctx.bus, NM, 'WwanEnabled')) === true;
+  } catch {
+    // A NetworkManager that does not answer leaves the field out, as in Vibe.
+  }
+  const registered = state >= 8;
+  const type = generation(tech);
+  return {
+    sim: typeof modem['Sim'] === 'string' && modem['Sim'] !== '/',
+    state: stateText(state),
+    ...(typeof opName === 'string' && opName !== '' && registered ? { operator: opName } : {}),
+    ...(registered
+      ? {
+          signal_bars: bars(quality),
+          signal_bars_of: 4,
+          signal_percent: quality,
+          ...(type ? { network_type: type } : {}),
+          // MMModem3gppRegistrationState: roaming, roaming SMS only, roaming CSFB not preferred.
+          roaming: registration === 5 || registration === 7 || registration === 10,
+        }
+      : {}),
+    ...(wwan === null ? {} : { mobile_data_on: wwan }),
+    data_connected: state === 11,
+  };
 }
 
 // ── alarms ───────────────────────────────────────────────────────────────────────────────────────

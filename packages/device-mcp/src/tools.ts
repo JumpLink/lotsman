@@ -29,6 +29,7 @@ export const TOOL_NAMES = {
   status: 'device_status',
   battery: 'device_battery',
   connectivity: 'device_connectivity',
+  mobileNetwork: 'device_mobile_network',
   alarms: 'device_alarms',
   torch: 'device_torch_set',
   switch: 'device_switch_set',
@@ -210,6 +211,20 @@ export function deviceTools(ctx: DeviceContext, options: DeviceToolOptions): rea
         const bluetooth = await attempt(() => device.getBluetooth(ctx));
         data['bluetooth'] = bluetooth ?? { error: 'this phone has no Bluetooth, or it does not answer' };
         return { text: JSON.stringify(data), data };
+      },
+    },
+    {
+      name: TOOL_NAMES.mobileNetwork,
+      description:
+        "The mobile network: whether a SIM is in, the modem's state in words, and when it is on a network the " +
+        'operator, the signal (bars of 4 and percent), the network type (2G to 5G) and whether it is roaming; ' +
+        'whether mobile data is on and whether it is connected. Use it for "how is my signal?", "am I ' +
+        'roaming?" or "which network am I on?". A phone without a modem says so with `modem: false` and a ' +
+        'note. Nothing that names the phone or the SIM (the IMEI, the IMSI, the number) is read. Read-only.',
+      inputSchema: NO_ARGUMENTS,
+      run: async () => {
+        const data = await device.getMobileNetwork(ctx);
+        return { text: JSON.stringify(data), data: { ...data } };
       },
     },
     {

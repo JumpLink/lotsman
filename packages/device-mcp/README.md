@@ -13,6 +13,7 @@ Licence: **LGPL-3.0-or-later** (`LICENSE`, `COPYING` in this directory).
 | `device_status` | flashlight, Do Not Disturb, airplane mode, mobile data, battery saver, volumes, brightness | none (reads) |
 | `device_battery` | charge, charging, time to full / left | none (reads) |
 | `device_connectivity` | Wi-Fi (network) and Bluetooth (connected devices) | none (reads) |
+| `device_mobile_network` | SIM, registration state, operator, signal bars, network type, roaming, mobile data | none (reads) |
 | `device_alarms` | alarms with the time each next rings | none (reads) |
 | `device_time` | local time, date, weekday, time zone, UTC offset | none (reads) |
 | `device_storage` | home filesystem: `free_gb`, `total_gb`, `used_percent` | none (reads) |
@@ -47,7 +48,8 @@ a grant that cannot be read is no grant.
 ## Where each fact comes from
 
 The names follow VibeOS's voice assistant Vibe: logind (`Session.SetBrightness` for the torch LED),
-`org.gnome.SettingsDaemon.Rfkill` (airplane mode), NetworkManager (Wi-Fi, mobile data), power-profiles-daemon
+`org.gnome.SettingsDaemon.Rfkill` (airplane mode), NetworkManager (Wi-Fi, mobile data), ModemManager
+(the modem: SIM, registration state, operator, signal, network type), power-profiles-daemon
 (battery saver), BlueZ, UPower, `vibeos.Shell` (brightness), `vibeos.Clock.Alarms`, GSettings for Do Not
 Disturb and the ring and alarm volumes, `wpctl` for the media volume, the system clock for `device_time`,
 Gio's filesystem info for `device_storage`, `org.gnome.SettingsDaemon.Power.Screen` for the brightness in
@@ -56,6 +58,10 @@ Gio's filesystem info for `device_storage`, `org.gnome.SettingsDaemon.Power.Scre
 `device_time`, `device_storage` and `device_switches` always answer with every field: a source this phone
 does not have leaves its field `null` — only the time zone falls back to the UTC offset — instead of
 failing the tool.
+
+`device_mobile_network` reads only its named fields out of ModemManager's answer: the identifiers that
+answer also carries (IMEI, IMSI, ICCID, the own number) never reach a reply. A phone without a modem,
+or one whose ModemManager does not answer, gets an in-band note instead of an error.
 
 Without the Clock service the alarms live in GNOME Clocks instead: `org.gnome.clocks`' `alarms` key.
 Alarms are read from it at any time, but written only while GNOME Clocks is closed — a running Clocks
