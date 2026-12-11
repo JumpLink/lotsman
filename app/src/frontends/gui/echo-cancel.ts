@@ -16,6 +16,12 @@
  * **Monitor mode**: the reference is the monitor of the default sink, so whatever plays Lotsman's
  * voice (`pw-play`, speech-dispatcher) needs no rerouting.
  *
+ * **Every load gets a node name of its own** (`…-<pid>-1`, `-2`, …). With one name per process, the
+ * second conversation of a running Lotsman heard nothing (measured on the OnePlus 6T, PipeWire 1.6):
+ * the new node was linked to the capture, `pw-record` read the voice from it, and the capture in
+ * Lotsman's own process, which had read the node of that name before, got one chunk and then none.
+ * Only the first conversation after a start worked.
+ *
  * Opened per conversation, not per app: the AEC runs on the CPU, and a phone must not pay for it
  * while nobody talks. Where `pw-cli`, the module or the WebRTC plugin is missing (a Flatpak, a host
  * without PipeWire), `open()` answers `false` and hands-free stays half duplex.
@@ -31,7 +37,10 @@ import { envKnob, type EchoCancel as EchoCancelPort } from '@lotsman/core';
 /** How long `pw-cli` may take to load the module and show its source before the attempt counts as failed. */
 export const ECHO_CANCEL_TIMEOUT_MS = 4000;
 
-/** The source node's name, per process, so two Lotsman windows never share one canceller. */
+/**
+ * The stem of the source node's name, per process, so two Lotsman windows never share one canceller.
+ * Each load appends its own number.
+ */
 export function echoCancelSourceName(pid: number = process.pid): string {
   return `lotsman-echo-cancel-${pid}`;
 }
@@ -76,14 +85,18 @@ const LOAD_FAILED = /^\s*Error:\s*"(Could not load module|.*aec)/i;
 
 export class PipewireEchoCancel implements EchoCancelPort {
   readonly #opts: PipewireEchoCancelOptions;
-  readonly #sourceName: string;
+  readonly #stem: string;
+  /** The node of the latest load; a name is never used twice in one process. */
+  #sourceName: string;
+  #loads = 0;
   #child: LineProcess | null = null;
   #ready = false;
   #opening: Promise<boolean> | null = null;
 
   constructor(opts: PipewireEchoCancelOptions) {
     this.#opts = opts;
-    this.#sourceName = opts.sourceName ?? echoCancelSourceName();
+    this.#stem = opts.sourceName ?? echoCancelSourceName();
+    this.#sourceName = this.#stem;
   }
 
   /** The module is loaded and its `pw-cli` alive. */
@@ -125,6 +138,7 @@ export class PipewireEchoCancel implements EchoCancelPort {
     if (!child) return Promise.resolve(false);
     this.#child = child;
     const started = child;
+    this.#sourceName = `${this.#stem}-${++this.#loads}`;
     const portPrefix = `"${this.#sourceName}:`;
     return new Promise<boolean>((resolve) => {
       let loaded = false;
