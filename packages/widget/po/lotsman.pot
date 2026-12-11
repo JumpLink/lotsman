@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-11 19:19+0100\n"
+"POT-Creation-Date: 2026-12-11 21:16+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -25,7 +25,7 @@ msgid ""
 "on the Agent SDK). lotsman never handles a Claude login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2672
+#: packages/core/src/agent-session.ts:2673
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
@@ -439,15 +439,19 @@ msgid ""
 "nothing was approved."
 msgstr ""
 
-#: packages/core/src/mcp-toggles.ts:83
+#: packages/core/src/mcp-toggles.ts:106
+msgid "MCP servers are set before the first message."
+msgstr ""
+
+#: packages/core/src/mcp-toggles.ts:107
 msgid "This agent cannot change MCP servers in a running conversation."
 msgstr ""
 
-#: packages/core/src/mcp-toggles.ts:90
+#: packages/core/src/mcp-toggles.ts:114
 msgid "MCP server {name}"
 msgstr ""
 
-#: packages/core/src/mcp-toggles.ts:92
+#: packages/core/src/mcp-toggles.ts:117
 msgid "MCP server {name}. A change applies from the next message."
 msgstr ""
 
@@ -1019,26 +1023,26 @@ msgstr ""
 msgid "Nothing heard."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1089
+#: packages/widget/src/chat.ts:1093
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1125
+#: packages/widget/src/chat.ts:1129
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1534
+#: packages/widget/src/chat.ts:1538
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1761
+#: packages/widget/src/chat.ts:1765
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1871
+#: packages/widget/src/chat.ts:1875
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -1334,21 +1338,30 @@ msgstr ""
 msgid "Zoom In"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:49
+#: packages/widget/src/new-chat-card.ts:55
 msgid "Settings for this chat"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:84
+#: packages/widget/src/new-chat-card.ts:59
+#: packages/widget/src/session-info-view.ts:60
+msgid "MCP servers"
+msgstr ""
+
+#: packages/widget/src/new-chat-card.ts:60
+msgid "Tools this chat may use. Choose them before the first message."
+msgstr ""
+
+#: packages/widget/src/new-chat-card.ts:98
 msgid ""
 "Set them before the first message. Model and effort can still change later."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:116
-#: packages/widget/src/new-chat-card.ts:127
+#: packages/widget/src/new-chat-card.ts:168
+#: packages/widget/src/new-chat-card.ts:179
 msgid "Agent"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:152
+#: packages/widget/src/new-chat-card.ts:204
 msgid "Choose the working folder for this chat"
 msgstr ""
 
@@ -1559,10 +1572,6 @@ msgstr[1] ""
 
 #: packages/widget/src/session-info-view.ts:56
 msgid "Session info"
-msgstr ""
-
-#: packages/widget/src/session-info-view.ts:60
-msgid "MCP servers"
 msgstr ""
 
 #: packages/widget/src/session-info-view.ts:63
