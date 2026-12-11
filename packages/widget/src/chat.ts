@@ -1843,10 +1843,18 @@ export class LotsmanChat extends Adw.Bin {
   toggleListening(): void {
     if (!this.#handsFree) return;
     // A recording from a hold is not a conversation: drop it before the mode takes the microphone.
-    // And its engine with it: the mode loads its own model, and two do not fit a phone's memory.
     this.#dictation?.cancel();
-    this.#dictation?.unload();
-    const handsFree = this.#handsFree;
+    try {
+      this.#switchListening(this.#handsFree);
+    } finally {
+      // And push to talk's hold on the engine with it — after the switch, not before: a mode that
+      // hears each utterance a second time with the same model has taken hold of it by now, so a
+      // loaded one changes hands instead of being freed and loaded again (about 6 s on a phone).
+      this.#dictation?.unload();
+    }
+  }
+
+  #switchListening(handsFree: HandsFree): void {
     if (handsFree.state.kind === 'speaking') {
       // A tap while Lotsman speaks: silence the voice and listen at once; what is said is queued.
       this.#readAloud?.stop();

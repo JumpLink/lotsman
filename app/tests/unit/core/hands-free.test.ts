@@ -19,6 +19,7 @@ import {
   type EchoCancel,
   type RecognitionAvailability,
   type StreamingRecognizer,
+  type UtteranceRefiner,
 } from '@lotsman/core';
 
 /**
@@ -217,6 +218,128 @@ export default async function run(): Promise<void> {
       });
       await tick();
       expect(closed).toBe(1);
+    });
+  });
+
+  await describe('hands-free and the second hearing', async () => {
+    /** A refiner that answers `heard` for every utterance and records what it was given. */
+    function fakeRefiner(heard: (samples: Float32Array) => Promise<string> | string) {
+      const log = { prepares: 0, releases: 0, samples: [] as number[] };
+      const refiner: UtteranceRefiner = {
+        prepare: () => void log.prepares++,
+        refine: async (samples) => {
+          log.samples.push(samples.length);
+          return heard(samples);
+        },
+        release: () => void log.releases++,
+      };
+      return { refiner, log };
+    }
+    const quiet = (chunks: number): Step[] => Array.from({ length: chunks }, () => ({ text: '' }));
+
+    await it('sends the better text of the utterance audio, not the streaming one', async () => {
+      const { engine } = fakeEngine([[...quiet(30), ...ended('hallo the welt'), ...ended('noch one')]]);
+      const texts = ['Hallo, die Welt.', 'Noch eins.'];
+      const { refiner, log } = fakeRefiner(() => texts.shift() ?? '');
+      const sent: string[] = [];
+      const partials: string[] = [];
+      const hf = handsFree({
+        engine: { ...engine, refiner },
+        voice: 'local-only',
+        silenceSeconds: 600,
+        onSend: (t) => sent.push(t),
+        onState: (state) => {
+          if (state.kind === 'listening' && state.partial !== '') partials.push(state.partial);
+        },
+      });
+      void hf.start();
+      await tick(400);
+      expect(sent.join('|')).toBe('Hallo, die Welt.|Noch eins.');
+      // The streaming words are still what the person sees while talking.
+      expect(partials.join('|')).toBe('hallo the welt|noch one');
+      // The first utterance: 2 s kept from before its first word, then its 19 chunks less the one
+      // that carried the word. The second starts after the first, with no audio of it.
+      expect(log.samples.join(',')).toBe(`${(20 + 18) * 1600},${19 * 1600}`);
+      hf.stop('tap');
+    });
+
+    await it('falls back to the streaming text when the second hearing fails or has nothing', async () => {
+      const { engine } = fakeEngine([[...ended('erstens'), ...ended('zweitens')]]);
+      let calls = 0;
+      const { refiner } = fakeRefiner(() => {
+        if (++calls === 1) throw new Error('model still loading');
+        return '  ';
+      });
+      const sent: string[] = [];
+      const hf = handsFree({
+        engine: { ...engine, refiner },
+        voice: 'local-only',
+        silenceSeconds: 600,
+        onSend: (t) => sent.push(t),
+      });
+      void hf.start();
+      await tick(400);
+      expect(sent.join('|')).toBe('erstens|zweitens');
+      expect(calls).toBe(2);
+      hf.stop('tap');
+    });
+
+    await it('holds the better model for exactly the length of the conversation', async () => {
+      const { engine } = fakeEngine([[...ended('hallo')], []]);
+      const { refiner, log } = fakeRefiner(() => 'Hallo.');
+      const hf = handsFree({
+        engine: { ...engine, refiner },
+        voice: 'local-only',
+        silenceSeconds: 600,
+        onSend: () => {},
+      });
+      void hf.start();
+      // Asked for at the tap, before anything else is awaited: its load is the longest.
+      expect(log.prepares).toBe(1);
+      await tick(200);
+      expect(log.releases).toBe(0);
+      hf.stop('tap');
+      hf.stop('tap');
+      expect(`${log.prepares}/${log.releases}`).toBe('1/1');
+      void hf.start();
+      await tick(20);
+      hf.stop('cancelled');
+      expect(`${log.prepares}/${log.releases}`).toBe('2/2');
+    });
+
+    await it('lets go of the better model when the mode cannot start', async () => {
+      const { engine } = fakeEngine([[]], { kind: 'unavailable', reason: 'no backend' });
+      const { refiner, log } = fakeRefiner(() => '');
+      const hf = handsFree({ engine: { ...engine, refiner }, voice: 'local-only', onSend: () => {} });
+      await hf.start();
+      expect(hf.state.kind).toBe('error');
+      expect(`${log.prepares}/${log.releases}`).toBe('1/1');
+    });
+
+    await it('acknowledges before the second hearing and sends a turn a stop overtook', async () => {
+      const { engine } = fakeEngine([[...ended('hallo'), ...ended('nicht mehr')]]);
+      const events: string[] = [];
+      let answer: (text: string) => void = () => {};
+      const { refiner } = fakeRefiner(() => {
+        events.push('refine');
+        return new Promise<string>((resolve) => (answer = resolve));
+      });
+      const hf = handsFree({
+        engine: { ...engine, refiner },
+        voice: 'local-only',
+        silenceSeconds: 600,
+        acknowledge: () => events.push('ack'),
+        onSend: (t) => events.push(`send:${t}`),
+      });
+      void hf.start();
+      await tick(200);
+      expect(events.join('|')).toBe('ack|refine');
+      hf.stop('tap');
+      answer('Hallo.');
+      await tick(200);
+      // The turn was finished before the tap, so it is sent; nothing after it is.
+      expect(events.join('|')).toBe('ack|refine|send:Hallo.');
+      expect(hf.microphoneOpen).toBe(false);
     });
   });
 
