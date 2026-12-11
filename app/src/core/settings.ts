@@ -46,6 +46,7 @@ import {
 } from '@lotsman/core';
 
 import { writePrivateFile } from './private-file.ts';
+import { parseGlobalMcp, type GlobalMcpEntry } from './global-mcp.ts';
 
 /**
  * How the desktop channel asks: `notification` (a notification whose buttons answer or open the dialog)
@@ -75,6 +76,8 @@ export interface Settings {
   readonly channel?: ChannelSettings;
   /** Whether sessions get Lotsman's own tool server (`lotsman mcp`, ADR 0011). Absent: on. */
   readonly ownMcp?: boolean;
+  /** The person's own MCP servers, for every agent (ADR 0027). Credentials are in the keyring, never here. */
+  readonly mcpServers?: readonly GlobalMcpEntry[];
   /** The folder the last new chat was started in; a preference, not a secret. Absent: the usual resolution. */
   readonly lastCwd?: string;
   /** How a new chat answers permission questions: the last choice, never a per-session grant. Absent: `manual`. */
@@ -189,6 +192,7 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'agent' &&
       key !== 'channel' &&
       key !== 'ownMcp' &&
+      key !== 'mcpServers' &&
       key !== 'lastCwd' &&
       key !== 'permissionMode' &&
       key !== 'readAloud' &&
@@ -218,6 +222,8 @@ export function parseSettings(raw: string): ParsedSettings {
   const ownMcp = value['ownMcp'];
   if (ownMcp !== undefined && typeof ownMcp !== 'boolean')
     return { problem: '"ownMcp" must be true or false', kind };
+  const globalMcp = parseGlobalMcp(value['mcpServers'], true);
+  if (typeof globalMcp === 'string') return { problem: globalMcp, kind };
   const lastCwd = value['lastCwd'];
   if (lastCwd !== undefined && (typeof lastCwd !== 'string' || !lastCwd.startsWith('/')))
     return { problem: '"lastCwd" must be an absolute path', kind };
@@ -262,6 +268,7 @@ export function parseSettings(raw: string): ParsedSettings {
       agent,
       ...(channel ? { channel } : {}),
       ...(ownMcp !== undefined ? { ownMcp } : {}),
+      ...(globalMcp ? { mcpServers: globalMcp } : {}),
       ...(typeof lastCwd === 'string' ? { lastCwd } : {}),
       ...(permissionMode ? { permissionMode } : {}),
       ...(readAloud !== undefined ? { readAloud } : {}),
@@ -599,6 +606,12 @@ export function desktopMode(settings: Settings): DesktopMode {
  */
 export function withAgent(settings: Settings, agent: AgentChoice | null): Settings {
   return { ...settings, agent };
+}
+
+/** `settings` with the global MCP server list replaced; empty removes the key. */
+export function withGlobalMcp(settings: Settings, servers: readonly GlobalMcpEntry[]): Settings {
+  const { mcpServers: _old, ...rest } = settings;
+  return servers.length > 0 ? { ...rest, mcpServers: servers } : rest;
 }
 
 export function withPermissionMode(settings: Settings, permissionMode: PermissionMode): Settings {
