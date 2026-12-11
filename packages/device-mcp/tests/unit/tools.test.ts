@@ -7,7 +7,7 @@ import { CAPABILITIES, parseGrants } from '../../src/grant.ts';
 import type { Capability } from '../../src/grant.ts';
 import { typed } from '../../src/bus.ts';
 import type { Typed } from '../../src/bus.ts';
-import { FakePhone } from '../support/fake-phone.ts';
+import { FakePhone, IDENTIFIER_BAIT } from '../support/fake-phone.ts';
 import type { PhoneOptions } from '../support/fake-phone.ts';
 
 interface Reply {
@@ -62,7 +62,7 @@ export default async () => {
       await withPhone([], async (_phone, _call, names) => {
         expect((await names()).sort().join(',')).toBe(
           'device_alarms,device_battery,device_call_propose,device_connectivity,device_message_propose,' +
-            'device_status,device_storage,device_switches,device_time',
+            'device_mobile_network,device_status,device_storage,device_switches,device_time',
         );
       });
     });
@@ -154,6 +154,134 @@ export default async () => {
           expect(typeof data['bluetooth'].error).toBe('string');
         },
         { without: ['bluez'] },
+      );
+    });
+
+    await it('device_mobile_network reads the modem without leaking an identifier', async () => {
+      await withPhone([], async (_phone, call) => {
+        const reply = await call('device_mobile_network');
+        expect(reply.isError).toBe(false);
+        expect(reply.data['sim']).toBe(true);
+        expect(reply.data['state']).toBe('on a network');
+        expect(reply.data['operator']).toBe('Vibecom');
+        expect(reply.data['signal_bars']).toBe(4);
+        expect(reply.data['signal_bars_of']).toBe(4);
+        expect(reply.data['signal_percent']).toBe(80);
+        expect(reply.data['network_type']).toBe('4G');
+        expect(reply.data['roaming']).toBe(false);
+        expect(reply.data['mobile_data_on']).toBe(true);
+        expect(reply.data['data_connected']).toBe(true);
+        // The modem's answer carries the IMEI, the equipment identifier, the own number and the SIM's
+        // IMSI and ICCID: none of it may appear anywhere in the reply.
+        for (const bait of IDENTIFIER_BAIT) {
+          expect(reply.text.includes(bait)).toBe(false);
+          expect(JSON.stringify(reply.data).includes(bait)).toBe(false);
+        }
+      });
+    });
+
+    await it('device_mobile_network puts the modem state in words', async () => {
+      await withPhone([], async (phone, call) => {
+        const cases: [number, string, boolean][] = [
+          [-1, 'failed', false],
+          [2, 'the SIM is locked (its PIN is needed)', false],
+          [3, 'off', false],
+          [6, 'on, but on no network', false],
+          [7, 'searching for a network', false],
+          [8, 'on a network', true],
+          [11, 'on a network', true],
+        ];
+        for (const [state, text, registered] of cases) {
+          phone.state.mobile.state = state;
+          const { data } = await call('device_mobile_network');
+          expect(data['state']).toBe(text);
+          expect('operator' in data).toBe(registered);
+          expect('signal_bars' in data).toBe(registered);
+          expect(data['data_connected']).toBe(state === 11);
+        }
+        phone.state.mobile.sim = false;
+        expect((await call('device_mobile_network')).data['sim']).toBe(false);
+      });
+    });
+
+    await it('device_mobile_network draws the signal, names the generation, reports roaming', async () => {
+      await withPhone([], async (phone, call) => {
+        const bars: [number, number][] = [
+          [80, 4],
+          [75, 4],
+          [60, 3],
+          [50, 3],
+          [30, 2],
+          [10, 1],
+          [0, 0],
+        ];
+        for (const [signal, expected] of bars) {
+          phone.state.mobile.signal = signal;
+          expect((await call('device_mobile_network')).data['signal_bars']).toBe(expected);
+        }
+        const types: [number, string][] = [
+          [1 << 15, '5G'],
+          [1 << 14, '4G'],
+          [0x3e0, '3G'],
+          [0x1e, '2G'],
+        ];
+        for (const [tech, type] of types) {
+          phone.state.mobile.tech = tech;
+          expect((await call('device_mobile_network')).data['network_type']).toBe(type);
+        }
+        phone.state.mobile.tech = 0;
+        expect('network_type' in (await call('device_mobile_network')).data).toBe(false);
+        phone.state.mobile.registration = 5;
+        expect((await call('device_mobile_network')).data['roaming']).toBe(true);
+      });
+    });
+
+    await it('device_mobile_network on a phone without a modem', async () => {
+      await withPhone(
+        [],
+        async (_phone, call) => {
+          const reply = await call('device_mobile_network');
+          expect(reply.isError).toBe(false);
+          expect(reply.data['modem']).toBe(false);
+          expect(reply.data['note']).toContain('no modem');
+        },
+        { without: ['modem'] },
+      );
+    });
+
+    await it('device_mobile_network when ModemManager does not answer', async () => {
+      await withPhone(
+        [],
+        async (_phone, call) => {
+          const reply = await call('device_mobile_network');
+          expect(reply.isError).toBe(false);
+          expect(reply.data['modem']).toBe(false);
+          expect(reply.data['note']).toContain('does not answer');
+        },
+        { without: ['mm'] },
+      );
+    });
+
+    await it('device_mobile_network: the first of two modems wins', async () => {
+      await withPhone(
+        [],
+        async (_phone, call) => {
+          const { data } = await call('device_mobile_network');
+          expect(data['operator']).toBe('Vibecom');
+          expect(data['signal_percent']).toBe(80);
+        },
+        { secondModem: true },
+      );
+    });
+
+    await it('device_mobile_network leaves mobile data out when NetworkManager does not answer', async () => {
+      await withPhone(
+        [],
+        async (_phone, call) => {
+          const { data } = await call('device_mobile_network');
+          expect('mobile_data_on' in data).toBe(false);
+        },
+        { without: ['nm'] },
       );
     });
 
