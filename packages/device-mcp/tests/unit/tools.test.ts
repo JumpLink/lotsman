@@ -61,7 +61,8 @@ export default async () => {
     await it('without a grant serves only reading and proposal tools', async () => {
       await withPhone([], async (_phone, _call, names) => {
         expect((await names()).sort().join(',')).toBe(
-          'device_alarms,device_battery,device_call_propose,device_connectivity,device_message_propose,device_status',
+          'device_alarms,device_battery,device_call_propose,device_connectivity,device_message_propose,' +
+            'device_status,device_storage,device_switches,device_time',
         );
       });
     });
@@ -487,6 +488,76 @@ export default async () => {
         expect(phone.calls.length).toBe(0);
         expect((await call('device_message_propose', { to: 'Anna' })).isError).toBe(true);
       });
+    });
+
+    await it('device_time reads the fake clock as local time', async () => {
+      await withPhone([], async (_phone, call) => {
+        const reply = await call('device_time');
+        const now = new Date(2026, 0, 5, 10, 0, 0);
+        const minutes = -now.getTimezoneOffset();
+        const sign = minutes >= 0 ? '+' : '-';
+        const away = Math.abs(minutes);
+        const pad = (value: number) => String(value).padStart(2, '0');
+        expect(reply.isError).toBe(false);
+        expect(reply.data['time']).toBe('10:00');
+        expect(reply.data['date']).toBe('2026-01-05');
+        expect(reply.data['weekday']).toBe('Monday');
+        const zone = reply.data['time_zone'];
+        expect(typeof zone === 'string' && zone.length > 0).toBe(true);
+        expect(reply.data['utc_offset']).toBe(`${sign}${pad(Math.trunc(away / 60))}:${pad(away % 60)}`);
+      });
+    });
+
+    await it('device_storage reads the home filesystem and nulls it when absent', async () => {
+      await withPhone([], async (_phone, call) => {
+        const reply = await call('device_storage');
+        expect(reply.isError).toBe(false);
+        expect(reply.data['free_gb']).toBe(32);
+        expect(reply.data['total_gb']).toBe(64);
+        expect(reply.data['used_percent']).toBe(50);
+      });
+      await withPhone(
+        [],
+        async (_phone, call) => {
+          const reply = await call('device_storage');
+          expect(reply.data['free_gb']).toBeNull();
+          expect(reply.data['total_gb']).toBeNull();
+          expect(reply.data['used_percent']).toBeNull();
+        },
+        { without: ['storage'] },
+      );
+    });
+
+    await it('device_switches bundles the switches, volumes and brightness', async () => {
+      await withPhone([], async (_phone, call) => {
+        const reply = await call('device_switches');
+        expect(reply.isError).toBe(false);
+        expect(reply.data['flashlight']).toBe('off');
+        expect(reply.data['wifi']).toBe('on');
+        expect(reply.data['bluetooth']).toBe('on');
+        expect(reply.data['mobile_data']).toBe('on');
+        expect(reply.data['airplane_mode']).toBe('off');
+        expect(reply.data['media_volume']).toBe(40);
+        expect(reply.data['ring_volume']).toBe(70);
+        expect(reply.data['alarm_volume']).toBe(50);
+        expect(reply.data['brightness']).toBe(65);
+      });
+      await withPhone(
+        [],
+        async (_phone, call) => {
+          const reply = await call('device_switches');
+          expect(reply.data['flashlight']).toBe('off');
+          expect(reply.data['wifi']).toBeNull();
+          expect(reply.data['bluetooth']).toBeNull();
+          expect(reply.data['mobile_data']).toBeNull();
+          expect(reply.data['airplane_mode']).toBeNull();
+          expect(reply.data['brightness']).toBeNull();
+          expect(reply.data['media_volume']).toBe(40);
+          expect(reply.data['ring_volume']).toBe(70);
+          expect(reply.data['alarm_volume']).toBe(50);
+        },
+        { without: ['nm', 'bluez', 'modem', 'rfkill', 'power'] },
+      );
     });
   });
 };

@@ -115,6 +115,9 @@ export interface Exec {
   run(argv: readonly string[]): Promise<{ status: number; stdout: string }>;
 }
 
+/** Free and total bytes of the home filesystem; `undefined` for a fact the filesystem does not report. */
+export type HomeFilesystem = () => { free?: number; total?: number } | undefined;
+
 export interface DeviceContext {
   readonly bus: DeviceBus;
   readonly settings: DeviceSettings;
@@ -126,4 +129,6 @@ export interface DeviceContext {
   /** The PipeWire command for the media volume. */
   readonly wpctl: string;
   readonly now: () => Date;
+  /** Free and total space of the home filesystem, when Gio can read them. */
+  readonly homeFilesystem?: HomeFilesystem;
 }

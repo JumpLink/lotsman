@@ -39,6 +39,9 @@ export const TOOL_NAMES = {
   alarmDelete: 'device_alarm_delete',
   callPropose: 'device_call_propose',
   messagePropose: 'device_message_propose',
+  time: 'device_time',
+  storage: 'device_storage',
+  switches: 'device_switches',
 } as const;
 
 function required<T extends string>(args: Args, key: string, allowed: readonly T[]): T {
@@ -229,6 +232,62 @@ export function deviceTools(ctx: DeviceContext, options: DeviceToolOptions): rea
           };
         });
         return { text: JSON.stringify({ alarms }), data: { alarms } };
+      },
+    },
+    {
+      name: TOOL_NAMES.time,
+      description:
+        "The phone's local time and date: `time` as HH:MM (24 hours), `date` as YYYY-MM-DD, `weekday`, " +
+        '`time_zone`, and `utc_offset` (like +01:00). Every field is always present; the time zone falls ' +
+        'back to the UTC offset when its name cannot be read. Read-only.',
+      inputSchema: NO_ARGUMENTS,
+      run: async () => {
+        const time = device.getTime(ctx);
+        return { text: JSON.stringify(time), data: { ...time } };
+      },
+    },
+    {
+      name: TOOL_NAMES.storage,
+      description:
+        "How full the phone's home storage is: `free_gb`, `total_gb`, and `used_percent`. Every field is " +
+        'always present and null when the filesystem does not report it. Read-only.',
+      inputSchema: NO_ARGUMENTS,
+      run: async () => {
+        const storage = device.getStorage(ctx);
+        return { text: JSON.stringify(storage), data: { ...storage } };
+      },
+    },
+    {
+      name: TOOL_NAMES.switches,
+      description:
+        "The phone's switches and levels at once: flashlight, Wi-Fi, Bluetooth, mobile data, airplane " +
+        'mode, the media, ring and alarm volumes, and the screen brightness. Every field is always present ' +
+        'and null when this phone does not have it. Read-only.',
+      inputSchema: NO_ARGUMENTS,
+      run: async () => {
+        const torch = findTorchState(ctx);
+        const wifi = await attempt(async () => onOff((await device.getWifi(ctx)).on));
+        const bluetooth = await attempt(async () => onOff((await device.getBluetooth(ctx)).on));
+        const mobileData = await attempt(async () => onOff(await device.getSwitch(ctx, 'mobile_data')));
+        const airplane = await attempt(async () => onOff(await device.getSwitch(ctx, 'airplane_mode')));
+        const brightness = await attempt(() => device.getScreenBrightness(ctx));
+        const data: Record<string, unknown> = {
+          flashlight: torch === undefined ? null : onOff(torch),
+          wifi: wifi ?? null,
+          bluetooth: bluetooth ?? null,
+          mobile_data: mobileData ?? null,
+          airplane_mode: airplane ?? null,
+          brightness: brightness ?? null,
+        };
+        for (const stream of device.STREAMS) {
+          const volume = await attempt(() => device.getVolume(ctx, stream));
+          if (volume) {
+            data[`${stream}_volume`] = volume.muted ? 'muted' : volume.level;
+          } else {
+            data[`${stream}_volume`] = null;
+          }
+        }
+        return { text: JSON.stringify(data), data };
       },
     },
   ];

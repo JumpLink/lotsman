@@ -11,7 +11,7 @@ import Gio from '@girs/gio-2.0';
 import GLib from '@girs/glib-2.0';
 
 import { DeviceError, Typed } from './bus.ts';
-import type { BusName, Call, DeviceBus, DeviceSettings, Exec } from './bus.ts';
+import type { BusName, Call, DeviceBus, DeviceSettings, Exec, HomeFilesystem } from './bus.ts';
 
 const CALL_TIMEOUT_MS = 5000;
 
@@ -194,5 +194,27 @@ export function createExec(): Exec {
           resolve({ status: typeof error?.code === 'number' ? error.code : 0, stdout: String(stdout) });
         });
       }),
+  };
+}
+
+/** Free and total bytes of the home filesystem. A filesystem that reports neither answers `undefined`. */
+export function createGioFilesystem(): HomeFilesystem {
+  return () => {
+    try {
+      const info = Gio.File.new_for_path(GLib.get_home_dir()).query_filesystem_info(
+        'filesystem::free,filesystem::total',
+        null,
+      );
+      return {
+        free: info.has_attribute('filesystem::free')
+          ? Number(info.get_attribute_uint64('filesystem::free'))
+          : undefined,
+        total: info.has_attribute('filesystem::total')
+          ? Number(info.get_attribute_uint64('filesystem::total'))
+          : undefined,
+      };
+    } catch {
+      return undefined;
+    }
   };
 }

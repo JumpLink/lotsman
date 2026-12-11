@@ -55,6 +55,12 @@ const LOGIND: Target = {
   path: '/org/freedesktop/login1/session/auto',
   iface: 'org.freedesktop.login1.Session',
 };
+const POWER: Target = {
+  bus: 'session',
+  name: 'org.gnome.SettingsDaemon.Power',
+  path: '/org/gnome/SettingsDaemon/Power',
+  iface: 'org.gnome.SettingsDaemon.Power.Screen',
+};
 const BLUEZ_NAME = 'org.bluez';
 
 const NM_DEVICE_TYPE_MODEM = 8;
@@ -662,4 +668,67 @@ async function deleteServiceAlarm(ctx: DeviceContext, id: string): Promise<void>
   } catch (error) {
     throw new DeviceError(`The alarm could not be deleted: ${message(error)}`);
   }
+}
+
+// ── the simple reads: the clock, the disk, the screen ──────────────────────────────────────────────
+
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
+
+export interface Time {
+  readonly time: string;
+  readonly date: string;
+  readonly weekday: string;
+  readonly time_zone: string;
+  readonly utc_offset: string;
+}
+
+/** The phone's clock as it would be said aloud: the local time and date, never shifted to UTC. */
+export function getTime(ctx: DeviceContext): Time {
+  const now = ctx.now();
+  const minutes = -now.getTimezoneOffset();
+  const sign = minutes >= 0 ? '+' : '-';
+  const away = Math.abs(minutes);
+  const utcOffset = `${sign}${pad(Math.trunc(away / 60))}:${pad(away % 60)}`;
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return {
+    time: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
+    date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+    weekday: WEEKDAYS[(now.getDay() + 6) % 7],
+    time_zone: zone && !zone.startsWith('/') && !zone.startsWith(':') ? zone : utcOffset,
+    utc_offset: utcOffset,
+  };
+}
+
+export interface Storage {
+  readonly free_gb: number | null;
+  readonly total_gb: number | null;
+  readonly used_percent: number | null;
+}
+
+const roundTenth = (value: number) => Math.trunc(value * 10 + 0.5) / 10;
+
+/** Percent in use; an empty filesystem is 0, an unreadable side leaves the whole answer null. */
+const storagePercent = (free?: number, total?: number): number | null => {
+  if (free === undefined || total === undefined) return null;
+  if (total === 0) return 0;
+  return Math.trunc(((total - free) * 100) / total + 0.5);
+};
+
+/** The home filesystem's free and total space, in GB rounded to a tenth. No report means null. */
+export function getStorage(ctx: DeviceContext): Storage {
+  const filesystem = ctx.homeFilesystem?.();
+  const free = filesystem?.free;
+  const total = filesystem?.total;
+  return {
+    free_gb: free === undefined ? null : roundTenth(free / 1e9),
+    total_gb: total === undefined ? null : roundTenth(total / 1e9),
+    used_percent: storagePercent(free, total),
+  };
+}
+
+/** The screen brightness as gnome-settings-daemon's Power service reports it, 0 to 100. */
+export async function getScreenBrightness(ctx: DeviceContext): Promise<number> {
+  const value = await getProperty(ctx.bus, POWER, 'Brightness');
+  if (typeof value !== 'number') throw new DeviceError('The Power service did not answer with a brightness.');
+  return clamp(value, 0, 100);
 }

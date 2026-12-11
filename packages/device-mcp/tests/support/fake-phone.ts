@@ -35,7 +35,7 @@ const schemas = (clocks: boolean): string => `<schemalist>
 const iface = (name: string, body: string) => `<node><interface name="${name}">${body}</interface></node>`;
 
 export interface PhoneOptions {
-  /** Services that are not on this phone: `modem`, `bluez`, `clock`, `upower`, `shell`, `rfkill`, `ppd`, `logind`, `nm`. */
+  /** Sources that are not on this phone: `modem`, `bluez`, `clock`, `upower`, `shell`, `rfkill`, `ppd`, `logind`, `nm`, `power`, `storage`. */
   readonly without?: readonly string[];
   readonly batteryPresent?: boolean;
   /** Whether GNOME Clocks is installed: its settings schema is on the phone. */
@@ -71,6 +71,8 @@ export class FakePhone {
     }[],
     nextAlarmId: 1,
     wifiNetwork: 'Cafe' as string | null,
+    storage: { free: 32_000_000_000, total: 64_000_000_000 },
+    screenBrightness: 65,
   };
   readonly ledsDir: string;
   readonly udevDir: string;
@@ -139,6 +141,7 @@ export class FakePhone {
       udevDir: this.udevDir,
       wpctl: 'wpctl',
       now: () => this.now,
+      ...(this.has('storage') ? { homeFilesystem: () => this.state.storage } : {}),
     };
   }
 
@@ -271,6 +274,19 @@ export class FakePhone {
           () => s.brightness,
           (v) => (s.brightness = v),
         ),
+      );
+    }
+
+    if (this.has('power')) {
+      const connection = this.connect('org.gnome.SettingsDaemon.Power');
+      this.publish(
+        connection,
+        '/org/gnome/SettingsDaemon/Power',
+        iface(
+          'org.gnome.SettingsDaemon.Power.Screen',
+          '<property name="Brightness" type="i" access="read"/>',
+        ),
+        this.prop('Brightness', () => s.screenBrightness),
       );
     }
 
