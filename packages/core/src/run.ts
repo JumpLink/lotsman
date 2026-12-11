@@ -18,6 +18,8 @@ import {
   type SessionNotification,
   type StopReason,
 } from '@lotsman/acp';
+
+import { promptBlocks, type PromptImage } from './prompt-images.ts';
 import { classifyAuthMethods } from '@lotsman/acp/gate';
 
 import { stdioTransport, type AgentCommand } from './agents/stdio.ts';
@@ -152,6 +154,8 @@ export async function withAuthHint<T>(what: string, run: () => Promise<T>): Prom
 export interface TurnOptions {
   sessionId: string;
   text: string;
+  /** Sent before the text. The caller has checked that the agent takes them. */
+  images?: readonly PromptImage[];
   /** Called for every `session/update`, in order, before the turn settles. */
   onUpdate: (notification: SessionNotification) => void;
 }
@@ -170,7 +174,9 @@ export async function runTurn(client: AcpClient, options: TurnOptions): Promise<
   try {
     const response = await client.prompt({
       sessionId: options.sessionId,
-      prompt: [{ type: 'text', text: options.text }],
+      prompt: options.images?.length
+        ? promptBlocks(options.text, options.images)
+        : [{ type: 'text', text: options.text }],
     });
     return { stopReason: response.stopReason };
   } finally {

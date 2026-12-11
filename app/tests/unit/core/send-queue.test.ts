@@ -1,24 +1,56 @@
 /** The send queue and the Esc arbiter against fakes: no clock, no device, no sound. */
 
 import { describe, expect, it } from '@gjsify/unit';
-import { ESCAPE_ARM_MS, escapeArbiter, sendQueue, type TurnState } from '@lotsman/core';
+import { ESCAPE_ARM_MS, escapeArbiter, sendQueue, type PromptImage, type TurnState } from '@lotsman/core';
+
+import { syntheticImage } from './prompt-images.test.ts';
 
 function harness() {
   const sent: string[] = [];
   const queued: boolean[] = [];
   const changes: number[] = [];
+  const images: (readonly PromptImage[])[] = [];
   const queue = sendQueue({
-    send: (text, wasQueued) => {
+    send: (text, wasQueued, withImages) => {
       sent.push(text);
       queued.push(wasQueued);
+      images.push(withImages);
     },
     onChange: (items) => changes.push(items.length),
   });
-  return { queue, sent, queued, changes };
+  return { queue, sent, queued, changes, images };
 }
 
 export default async function run(): Promise<void> {
   await describe('send queue', async () => {
+    await it('sends a picture with no text, and its images with a message', async () => {
+      const h = harness();
+      const image = syntheticImage();
+      expect(h.queue.submit('', 'idle')).toBe('ignored');
+      expect(h.queue.submit('', 'idle', [image])).toBe('sent');
+      expect(h.queue.submit('look', 'idle', [image])).toBe('sent');
+      expect(h.sent).toStrictEqual(['', 'look']);
+      expect(h.images).toStrictEqual([[image], [image]]);
+    });
+
+    await it('keeps the images of a queued message, sends them in order, and hands them back with the text', async () => {
+      const h = harness();
+      const image = syntheticImage();
+      h.queue.turnEnded('thinking');
+      expect(h.queue.submit('first', 'thinking', [image])).toBe('queued');
+      expect(h.queue.submit('second', 'thinking')).toBe('queued');
+      expect(h.queue.items[0]?.images).toStrictEqual([image]);
+      expect(h.queue.items[1]?.images).toBe(undefined);
+      h.queue.turnEnded('idle');
+      expect(h.sent).toStrictEqual(['first']);
+      expect(h.images).toStrictEqual([[image]]);
+      const id = h.queue.items[0]!.id;
+      expect(h.queue.takeMessage(id)).toStrictEqual({ id, text: 'second' });
+      h.queue.submit('third', 'thinking', [image]);
+      expect(h.queue.takeMessage(h.queue.items[0]!.id)?.images).toStrictEqual([image]);
+      expect(h.queue.size).toBe(0);
+    });
+
     await it('sends at once when idle', async () => {
       const h = harness();
       expect(h.queue.submit('a', 'idle')).toBe('sent');

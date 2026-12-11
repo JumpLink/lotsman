@@ -122,6 +122,7 @@ import voiceSetup from './unit/core/voice-setup.test.ts';
 import pushToTalk from './unit/core/push-to-talk.test.ts';
 import holdGesture from './unit/core/hold-gesture.test.ts';
 import handsFreeTest from './unit/core/hands-free.test.ts';
+import promptImagesTest from './unit/core/prompt-images.test.ts';
 import sendQueueTest from './unit/core/send-queue.test.ts';
 import spokenMessagesTest from './unit/core/spoken-messages.test.ts';
 import micViewTest from './unit/core/mic-view.test.ts';
@@ -249,6 +250,7 @@ run({
   pushToTalk,
   holdGesture,
   handsFreeTest,
+  promptImagesTest,
   sendQueueTest,
   spokenMessagesTest,
   micViewTest,

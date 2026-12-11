@@ -47,6 +47,15 @@ import type {
 } from '@lotsman/acp/types';
 import type { AgentSource, HostRecord, SessionRecord, TranscriptEntry } from '@lotsman/session';
 
+import {
+  acceptsImages,
+  IMAGE_ECHO,
+  IMAGES_REFUSED_PREFIX,
+  ImagesNotAcceptedError,
+  previewsOf,
+  type PromptImage,
+} from './prompt-images.ts';
+
 import { sameCommand, type RecordedResolution } from './agents/resolve.ts';
 import type { AgentCommand } from './agents/stdio.ts';
 import {
@@ -496,6 +505,8 @@ export class AgentSession {
   #state: TurnState = 'idle';
   #attachment: AgentAttachment = { status: 'none' };
   #handle: AgentClientHandle | null = null;
+  /** The images of the turn that is running, from `prompt()` until it settles. */
+  #turnImages: readonly PromptImage[] = [];
   /** What `#handle` was started from, so a session recorded on the other copy can replace it. */
   #handleCommand: AgentCommand | null = null;
   #agentName = '';
@@ -677,6 +688,15 @@ export class AgentSession {
   }
 
   /** The render inputs, as one value. The surface never reaches into the controller's fields. */
+  /**
+   * Whether the agent takes images in a prompt: its own word once it has answered `initialize`,
+   * `null` before that (nothing is started until the first prompt). A surface refuses an image on
+   * `false` and lets it through on `null`; `#deliver` checks again with the real answer.
+   */
+  get acceptsImages(): boolean | null {
+    return this.#handle ? acceptsImages(this.#handle.client.agentCapabilities) : null;
+  }
+
   get snapshot(): AgentSnapshot {
     return {
       state: this.#state,
@@ -1091,7 +1111,7 @@ export class AgentSession {
    * Resolves when the turn has settled. The window's `onSend` is a callback and ignores the promise;
    * `stop()` and `shutdown()` are what wait on it.
    */
-  async prompt(text: string): Promise<void> {
+  async prompt(text: string, images: readonly PromptImage[] = []): Promise<void> {
     // Whatever was waiting for a yes was asked about a situation the person has just left.
     this.confirmations.expireScope(WINDOW_SCOPE, 'new-message');
     // Exclusive by construction (`bind` clears the one, `startConversation` the other).
@@ -1100,23 +1120,25 @@ export class AgentSession {
     // Also the answer to "why did nothing happen when I pressed Send": there is no session to prompt, and
     // `composerView` has already disabled the button and said so on screen. Not throwing here is what
     // keeps that a dead button rather than a dead button *and* a stack trace nobody can see.
-    if (!target || body === '') return;
+    if (!target || (body === '' && images.length === 0)) return;
     // The composer shows Stop while a turn runs, so this should be unreachable — and a second turn on
     // one session id would have the agent interleaving two answers into one transcript.
     if (this.#turn) return;
+    this.#turnImages = images;
+    const previews = images.length > 0 ? { images: previewsOf(images) } : {};
 
     this.#cancelRequested = false;
     this.#leaving = false;
     if (!('pending' in target)) {
       this.#turnSession = target.id;
       this.#record(target.id, [
-        { kind: 'user', text: body, at: this.#now(), sessionId: target.id, prompt: true },
+        { kind: 'user', text: body, at: this.#now(), sessionId: target.id, prompt: true, ...previews },
       ]);
     } else {
       // **Drawn now, written when the session exists.** There is no id to file the line under until
       // `session/new` answers, and the person must not watch an empty pane through a cold handshake.
       // `#startConversation` appends the same line to the new record.
-      this.#events.onEntries([{ kind: 'user', text: body, at: this.#now(), prompt: true }]);
+      this.#events.onEntries([{ kind: 'user', text: body, at: this.#now(), prompt: true, ...previews }]);
     }
     this.#move({ kind: 'prompt' });
 
@@ -1124,6 +1146,7 @@ export class AgentSession {
     const turn = run.finally(() => {
       const ended = this.#turnSession;
       this.#turn = null;
+      this.#turnImages = [];
       this.#turnSession = null;
       // A subagent call belongs to the turn that made it; one the agent never closed must not spin on.
       // A child session's subagent is left running: a background one outlives the turn (ADR 0016).
@@ -1229,6 +1252,10 @@ export class AgentSession {
         this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: this.#cancelKind() });
         return;
       }
+      // Before `session/new`: a refused first message leaves no session behind at the agent.
+      if (this.#turnImages.length > 0 && !acceptsImages(handle.client.agentCapabilities)) {
+        throw new ImagesNotAcceptedError();
+      }
       const answer = await withAuthHint('session/new', () =>
         handle.client.newSession({ cwd: pending.cwd, mcpServers: this.#activeMcp(null) }),
       );
@@ -1271,7 +1298,16 @@ export class AgentSession {
       if (current) this.#mcpOffPending = new Set();
       this.#turnSession = session.id;
       // Persisted only; the surface drew this line before the handshake began.
-      this.#append(session.id, [{ kind: 'user', text: body, at, sessionId: session.id, prompt: true }]);
+      this.#append(session.id, [
+        {
+          kind: 'user',
+          text: body,
+          at,
+          sessionId: session.id,
+          prompt: true,
+          ...(this.#turnImages.length > 0 ? { images: previewsOf(this.#turnImages) } : {}),
+        },
+      ]);
       // Only the chat that is still waiting owns the wishes: a New chat pressed during the handshake
       // has reset them for its own card.
       const fresh = Array.isArray(answer.configOptions) ? answer.configOptions : null;
@@ -1453,6 +1489,12 @@ export class AgentSession {
     // Before `#promptSent`, because no prompt went out: the turn ends as a refusal, not as a death.
     const block = this.#modelBlock();
     if (block !== null) throw new ModelDeniedError(block);
+    // Trap 2: an image goes only to an agent that said it takes them. Known for certain only here,
+    // after the handshake; before `#promptSent`, because nothing was sent.
+    const images = this.#turnImages;
+    if (images.length > 0 && !acceptsImages(handle.client.agentCapabilities)) {
+      throw new ImagesNotAcceptedError();
+    }
     // From here a turn exists: if the promise below rejects, the agent went away *during* it, and the
     // transcript line the plan asks for is the honest record. See `#reportFailure`.
     this.#promptSent = true;
@@ -1465,6 +1507,7 @@ export class AgentSession {
       ({ stopReason } = await runTurn(handle.client, {
         sessionId: session.id,
         text: this.#withTurnContext(body),
+        ...(images.length > 0 ? { images } : {}),
         onUpdate: () => {},
       }));
     } finally {
@@ -1506,7 +1549,10 @@ export class AgentSession {
       if (notification.sessionId !== sessionId) return false;
       // Our own prompt, echoed back — see `isEchoOf` for why this filter exists and why it is an
       // equality test rather than "drop the first user chunk".
-      return !(entry.kind === 'user' && isEchoOf(entry.text, body));
+      if (entry.kind !== 'user') return true;
+      // An echoed image block is the picture the prompt's own line already shows.
+      if (this.#turnImages.length > 0 && entry.text === IMAGE_ECHO) return false;
+      return !isEchoOf(entry.text, body);
     });
     this.#record(sessionId, entries);
   }
@@ -2521,6 +2567,17 @@ export class AgentSession {
    */
   #reportFailure(error: unknown): void {
     const message = describe(error);
+    // Refused by lotsman before anything left: the agent is alive and attached, the turn is over, and
+    // the transcript says why the message has no answer.
+    if (error instanceof ImagesNotAcceptedError) {
+      const sessionId = this.#turnSession;
+      const line = { kind: 'system' as const, at: this.#now(), text: IMAGES_REFUSED_PREFIX };
+      // No session yet (the first message of a chat): there is no record to write to, only a pane.
+      if (sessionId) this.#record(sessionId, [{ ...line, sessionId }]);
+      else this.#events.onEntries([line]);
+      this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: 'none' });
+      return;
+    }
     // An agent that died mid-turn cannot answer a question it sent. Settle the desk before the state
     // moves, so no dialog outlives the window that shows it, and with `agent-gone` as the reason —
     // that is what actually happened, and it is the one reason a person cannot act on. A provider

@@ -13,6 +13,7 @@ import {
   AgentSession,
   CLAUDE_AUTO_COMPACT_ENV,
   CLAUDE_COMMAND,
+  IMAGES_REFUSED_PREFIX,
   LimitMemory,
   CommandMemory,
   OPENCODE_COMMAND,
@@ -30,6 +31,7 @@ import {
   type RecordedResolution,
   type SlashCommand,
 } from '@lotsman/core';
+import { syntheticImage } from './prompt-images.test.ts';
 import {
   FixtureAgent,
   opencodeConfigOptions,
@@ -322,6 +324,93 @@ export default async () => {
       await h.session.prompt('hello');
       expect(h.session.agentRunning).toBe(true);
       expect(h.spawnCloserUsed()).toBe(false); // Registered, not yet used — nothing has closed it.
+    });
+  });
+
+  // Images in a prompt (ADR 0027). The fixture advertises `promptCapabilities.image` unless told not to.
+  await describe('agent-session — images in a prompt', async () => {
+    const IMAGE = syntheticImage();
+    const NO_IMAGES = { capabilities: { promptCapabilities: { image: false } } };
+
+    await it('does not know whether the agent takes images before it has answered', async () => {
+      const h = harness();
+      expect(h.session.acceptsImages).toBe(null);
+      await h.session.prompt('hello');
+      expect(h.session.acceptsImages).toBe(true);
+    });
+
+    await it('sends the image block before the text', async () => {
+      const h = harness();
+      await h.session.prompt('what is this?', [IMAGE]);
+      expect(h.agent.prompts).toStrictEqual([
+        [
+          { type: 'image', mimeType: 'image/png', data: IMAGE.data },
+          { type: 'text', text: 'what is this?' },
+        ],
+      ]);
+    });
+
+    await it('sends a picture with no text as an image block alone', async () => {
+      const h = harness();
+      await h.session.prompt('', [IMAGE]);
+      expect(h.agent.prompts).toStrictEqual([[{ type: 'image', mimeType: 'image/png', data: IMAGE.data }]]);
+    });
+
+    await it('keeps the preview in the transcript and on disk, never the sent bytes', async () => {
+      const h = harness();
+      await h.session.prompt('what is this?', [IMAGE]);
+      const shown = h.entries.filter((entry) => entry.kind === 'user');
+      expect(shown.length).toBe(1);
+      expect(shown[0]?.images).toStrictEqual([IMAGE.preview]);
+      const stored = h.persisted.flatMap((write) => write.entries).filter((entry) => entry.kind === 'user');
+      expect(stored.length).toBe(1);
+      expect(stored[0]?.images).toStrictEqual([IMAGE.preview]);
+      expect(JSON.stringify(h.persisted).includes(IMAGE.data)).toBe(false);
+    });
+
+    await it("drops the agent's echo of the image block", async () => {
+      const h = harness();
+      await h.session.prompt('what is this?', [IMAGE]);
+      expect(h.entries.some((entry) => entry.text === '[image]')).toBe(false);
+    });
+
+    await it('a turn after it carries no image', async () => {
+      const h = harness();
+      await h.session.prompt('what is this?', [IMAGE]);
+      await h.session.prompt('and now?');
+      expect(h.agent.prompts[1]).toStrictEqual([{ type: 'text', text: 'and now?' }]);
+      expect(h.entries.filter((entry) => entry.kind === 'user')[1]?.images).toBe(undefined);
+    });
+
+    await it('sends nothing to an agent that does not take images, says so, and stays usable', async () => {
+      const h = harness(NO_IMAGES);
+      await h.session.prompt('what is this?', [IMAGE]);
+      expect(h.agent.prompts.length).toBe(0);
+      expect(h.session.acceptsImages).toBe(false);
+      const line = h.entries.find((entry) => entry.kind === 'system');
+      expect(line?.text).toBe(IMAGES_REFUSED_PREFIX);
+      expect(h.session.snapshot.attachment.status).toBe('attached');
+      await h.session.prompt('in words then');
+      expect(h.agent.prompts).toStrictEqual([[{ type: 'text', text: 'in words then' }]]);
+    });
+
+    await it('refuses the first message of a new chat before a session is made', async () => {
+      const h = harness({ bind: false, ...NO_IMAGES });
+      h.session.startConversation('/synthetic/project');
+      await h.session.prompt('', [IMAGE]);
+      expect(h.created.length).toBe(0);
+      expect(h.agent.prompts.length).toBe(0);
+      expect(h.entries.some((entry) => entry.text === IMAGES_REFUSED_PREFIX)).toBe(true);
+    });
+
+    await it('starts a new chat with a picture', async () => {
+      const h = harness({ bind: false });
+      h.session.startConversation('/synthetic/project');
+      await h.session.prompt('look', [IMAGE]);
+      expect(h.created.length).toBe(1);
+      expect(h.agent.prompts[0]?.[0]?.type).toBe('image');
+      const stored = h.persisted.flatMap((write) => write.entries).filter((entry) => entry.kind === 'user');
+      expect(stored[0]?.images).toStrictEqual([IMAGE.preview]);
     });
   });
 

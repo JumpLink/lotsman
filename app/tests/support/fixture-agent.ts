@@ -368,6 +368,9 @@ export class FixtureAgent {
     this.#configOptions = options.configOptions ?? opencodeConfigOptions();
   }
 
+  /** The content blocks of every `session/prompt` received, in order. */
+  readonly prompts: ContentBlock[][] = [];
+
   /** Every config-option refusal the fixture sent, in order. */
   get configErrors(): ConfigRefusal[] {
     return this.#configErrors;
@@ -609,11 +612,12 @@ export class FixtureAgent {
   async #runTurn(id: RequestId | undefined, sessionId: string, prompt: ContentBlock[]): Promise<void> {
     this.#turnRunning = true;
     this.#cancelRequested = false;
+    this.prompts.push(prompt);
     try {
-      this.#update({
-        sessionId,
-        update: { sessionUpdate: 'user_message_chunk', content: prompt[0] ?? { type: 'text', text: '' } },
-      });
+      // Every block is echoed, an image one too: that is what the client's echo filter has to drop.
+      for (const content of prompt.length > 0 ? prompt : [{ type: 'text' as const, text: '' }]) {
+        this.#update({ sessionId, update: { sessionUpdate: 'user_message_chunk', content } });
+      }
       let sent = 0;
       for (const chunk of this.#options.chunks ?? ['answer']) {
         if (this.#cancelRequested) break;

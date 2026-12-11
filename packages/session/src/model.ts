@@ -122,6 +122,19 @@ export interface TranscriptEntry {
    * bubble of its own, where streamed `user_message_chunk` fragments join the one before them.
    */
   prompt?: true;
+  /**
+   * Small previews of the images a prompt carried, for `kind: 'user'`. The bytes that were sent are
+   * not stored: a preview is a few kilobytes, the original megabytes.
+   */
+  images?: EntryImage[];
+}
+
+/** A preview of an image a prompt carried: base64, at most a few hundred pixels on its long side. */
+export interface EntryImage {
+  mimeType: string;
+  data: string;
+  width: number;
+  height: number;
 }
 
 /**

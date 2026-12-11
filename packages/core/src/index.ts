@@ -1019,6 +1019,22 @@ export {
   type SpokenMessagesOptions,
 } from './spoken-messages.ts';
 export {
+  acceptsImages,
+  fitWithin,
+  hasRoomForImage,
+  IMAGE_ECHO,
+  IMAGE_MAX_COUNT,
+  IMAGE_MAX_EDGE,
+  IMAGES_REFUSED_PREFIX,
+  ImagesNotAcceptedError,
+  PNG_MAX_BYTES,
+  PREVIEW_MAX_EDGE,
+  previewsOf,
+  promptBlocks,
+  type ImagePreview,
+  type PromptImage,
+} from './prompt-images.ts';
+export {
   SendQueue,
   sendQueue,
   turnRunning,

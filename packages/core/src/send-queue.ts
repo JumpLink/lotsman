@@ -27,10 +27,14 @@
  */
 
 import type { TurnState } from './composer-state.ts';
+import type { PromptImage } from './prompt-images.ts';
 
 export interface QueuedMessage {
   readonly id: number;
+  /** May be empty when the message is only images. */
   readonly text: string;
+  /** The images that go with it (ADR 0027). Absent when there are none. */
+  readonly images?: readonly PromptImage[];
   /** A dictation that is still being transcribed: its text is `''` and it cannot be sent. */
   readonly pending?: true;
   /** Transcribed, and waiting out the grace period before it may be sent. */
@@ -39,7 +43,7 @@ export interface QueuedMessage {
 
 export interface SendQueueOptions {
   /** Start a turn with this text; `queued` is true for one that waited (the voice may still be reading). */
-  readonly send: (text: string, queued: boolean) => void;
+  readonly send: (text: string, queued: boolean, images: readonly PromptImage[]) => void;
   readonly onChange?: (items: readonly QueuedMessage[]) => void;
 }
 
@@ -70,19 +74,21 @@ export class SendQueue {
    * Send now when nothing is running, queue otherwise. An older message that is still waiting goes
    * first, so the order is always the order of submitting.
    */
-  submit(text: string, state: TurnState): 'sent' | 'queued' | 'ignored' {
+  submit(text: string, state: TurnState, images: readonly PromptImage[] = []): 'sent' | 'queued' | 'ignored' {
     const body = text.trim();
-    if (body === '' || state === 'gone') return 'ignored';
+    if ((body === '' && images.length === 0) || state === 'gone') return 'ignored';
+    const item = (): QueuedMessage =>
+      images.length > 0 ? { id: this.#nextId++, text: body, images } : { id: this.#nextId++, text: body };
     if (turnRunning(state)) {
-      this.#items.push({ id: this.#nextId++, text: body });
+      this.#items.push(item());
       this.#changed();
       return 'queued';
     }
     if (this.#items.length === 0) {
-      this.#opts.send(body, false);
+      this.#opts.send(body, false, images);
       return 'sent';
     }
-    this.#items.push({ id: this.#nextId++, text: body });
+    this.#items.push(item());
     this.#drainOne();
     return 'queued';
   }
@@ -125,10 +131,15 @@ export class SendQueue {
 
   /** Take a message out to edit it: removed from the line, its text returned. `null` when gone or pending. */
   take(id: number): string | null {
+    return this.takeMessage(id)?.text ?? null;
+  }
+
+  /** `take`, with the images the message carried. */
+  takeMessage(id: number): QueuedMessage | null {
     const item = this.#items.find((candidate) => candidate.id === id);
     if (!item || item.pending) return null;
     this.remove(id);
-    return item.text;
+    return item;
   }
 
   /**
@@ -177,7 +188,7 @@ export class SendQueue {
     if (!next || next.pending || next.held) return;
     this.#items.shift();
     this.#changed();
-    this.#opts.send(next.text, true);
+    this.#opts.send(next.text, true, next.images ?? []);
   }
 
   #changed(): void {
