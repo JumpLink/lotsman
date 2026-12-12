@@ -49,19 +49,19 @@ it.
 
 | # | Step | Repo | Branch / PR | Gate | Status |
 |---|---|---|---|---|---|
-| 0.1 | This plan | lotsman | `docs/plan-and-adr-devices` | PR merged | review |
+| 0.1 | This plan | lotsman | #244 | PR merged | done |
 | 0.2 | ADR `@gjsify/peer`: identity, pairing, device list with rights, discovery, channel, path choice, protocol | gjsify | gjsify#2828 (ADR 0156) | ADR merged | review |
 | 0.3 | Issues for the gaps: mDNS via Avahi/D-Bus, SPKI pinning, X.509 generation (if `asn1.ts` cannot), TLS `minVersion`/`ciphers` no-ops | gjsify | #2829 #2830 #2831 | issues filed | done |
-| 0.4 | ADR 0030: devices, questions on all devices, sessions on other devices, per-device rights | lotsman | `docs/plan-and-adr-devices` | ADR merged | review |
-| 0.5 | Note in steuererklaerung ADR 0006: channel and pairing come from `@gjsify/peer` | steuererklaerung | — | PR merged | todo |
+| 0.4 | ADR 0030: devices, questions on all devices, sessions on other devices, per-device rights | lotsman | #244 | ADR merged | done |
+| 0.5 | Note in steuererklaerung ADR 0006: channel and pairing come from `@gjsify/peer` | steuererklaerung | steuererklaerung#319 | PR merged | review |
 
 ## Phase 1 — `@gjsify/peer` (each step with tests under GJS)
 
 | # | Step | Repo | Branch / PR | Gate | Status |
 |---|---|---|---|---|---|
-| 1.1 | Device identity: keys, self-signed cert, fingerprint, storage | gjsify | — | tests green GJS+Node | todo |
-| 1.2 | Pairing (QR payload, single-use secret, MAC over fingerprints), device list with rights and revocation; pure logic | gjsify | — | tests green | todo |
-| 1.3 | Channel: WebSocket over mutual TLS, pinned fingerprints, framed protocol, multiplexing, heartbeat | gjsify | — | loopback test green | todo |
+| 1.1 | Device identity: keys, self-signed cert, fingerprint, storage | gjsify | delegated (Sonnet child session) | tests green GJS+Node | doing |
+| 1.2 | Pairing (QR payload, single-use secret, MAC over fingerprints), device list with rights and revocation; pure logic | gjsify | delegated (Sonnet child session) | tests green | doing |
+| 1.3 | Channel: WebSocket over mutual TLS, pinned fingerprints, framed protocol, multiplexing, heartbeat | gjsify | delegated (Sonnet child session) | loopback test green | doing |
 | 1.4 | Discovery: signed UDP beacon + manual address | gjsify | — | two-process test green | todo |
 | 1.5 | Path choice: parallel candidates, RTT, network change, reconnect | gjsify | — | tests green | todo |
 | 1.6 | Release; bump all `@gjsify/*` pins in lotsman | gjsify, lotsman | — | lotsman tests green | todo |
@@ -123,3 +123,4 @@ offline devices: maybe later, for questions only.
   `core.worktree` from the submodule's config, so `git add -A` staged the gitdir. #243 restored the
   tree. **Lesson: never `git worktree add` from the hub's submodule checkout; work in a plain clone
   under `~/Projekte/.worktrees/` and check `git rev-parse --show-toplevel` before the first commit.**
+- 2026-12-12 — 0.5 PR open; 1.1–1.3 delegated to a child session working in a plain clone.
