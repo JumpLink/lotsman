@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-12 10:04+0100\n"
+"POT-Creation-Date: 2026-12-12 10:36+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -258,7 +258,7 @@ msgid "Recording {time} · release"
 msgstr "Aufnahme {time} · loslassen"
 
 #: packages/core/src/dictation-view.ts:60 packages/core/src/mic-view.ts:43
-#: packages/widget/src/composer.ts:532
+#: packages/widget/src/composer.ts:545
 msgid "Transcribing…"
 msgstr "Wird umgeschrieben …"
 
@@ -1124,7 +1124,7 @@ msgstr ""
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1346 packages/widget/src/composer.ts:126
+#: packages/widget/src/chat.ts:1346 packages/widget/src/composer.ts:131
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
@@ -1135,11 +1135,11 @@ msgstr "Dieser Agent nimmt keine Bilder an."
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1808
+#: packages/widget/src/chat.ts:1819
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:1918
+#: packages/widget/src/chat.ts:1929
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
@@ -1154,7 +1154,7 @@ msgid "Puts the command into the message field"
 msgstr "Setzt den Befehl ins Nachrichtenfeld"
 
 #: packages/widget/src/command-menu.ts:55
-#: packages/widget/src/command-menu.ts:114 packages/widget/src/composer.ts:114
+#: packages/widget/src/command-menu.ts:114 packages/widget/src/composer.ts:119
 msgid "Agent commands"
 msgstr "Agent-Befehle"
 
@@ -1166,101 +1166,109 @@ msgstr "Befehle suchen"
 msgid "No matching command"
 msgstr "Kein passender Befehl"
 
-#: packages/widget/src/composer.ts:111
+#: packages/widget/src/composer.ts:116
 msgid "Send"
 msgstr "Senden"
 
-#: packages/widget/src/composer.ts:112
+#: packages/widget/src/composer.ts:117
 msgid "Stop"
 msgstr "Stopp"
 
-#: packages/widget/src/composer.ts:113
+#: packages/widget/src/composer.ts:118
 msgid "Read answers aloud"
 msgstr "Antworten vorlesen"
 
-#: packages/widget/src/composer.ts:115
+#: packages/widget/src/composer.ts:120
 msgid "Ask the agent…"
 msgstr "Den Agenten fragen…"
 
-#: packages/widget/src/composer.ts:116
+#: packages/widget/src/composer.ts:121
 msgid "Push to talk: hold to speak."
 msgstr "Push-to-Talk: Gedrückt halten, um zu sprechen."
 
-#: packages/widget/src/composer.ts:117
+#: packages/widget/src/composer.ts:122
 msgid "Hold to speak. Tap for a hands-free conversation."
 msgstr "Gedrückt halten, um zu sprechen. Tippen für ein freihändiges Gespräch."
 
-#: packages/widget/src/composer.ts:118
+#: packages/widget/src/composer.ts:123
 msgid "Hands-free conversation"
 msgstr "Freihändiges Gespräch"
 
-#: packages/widget/src/composer.ts:119
+#: packages/widget/src/composer.ts:124
 msgid "Send dictation automatically"
 msgstr "Diktat automatisch senden"
 
-#: packages/widget/src/composer.ts:120
+#: packages/widget/src/composer.ts:125
 msgid "Edit this message"
 msgstr "Diese Nachricht bearbeiten"
 
-#: packages/widget/src/composer.ts:121
+#: packages/widget/src/composer.ts:126
 msgid "Tap for a hands-free conversation."
 msgstr "Tippen für ein freihändiges Gespräch."
 
-#: packages/widget/src/composer.ts:122
+#: packages/widget/src/composer.ts:127
 msgid "Hands-free conversation is on. Tap to end it."
 msgstr "Freihändiges Gespräch läuft. Tippen, um es zu beenden."
 
-#: packages/widget/src/composer.ts:123
+#: packages/widget/src/composer.ts:128
 msgid "Paste image"
 msgstr "Bild einfügen"
 
-#: packages/widget/src/composer.ts:124
+#: packages/widget/src/composer.ts:129
 msgid "Insert image from clipboard"
 msgstr "Bild aus der Zwischenablage einfügen"
 
-#: packages/widget/src/composer.ts:125
+#: packages/widget/src/composer.ts:130
 msgid "Attach image…"
 msgstr "Bild anhängen …"
 
-#: packages/widget/src/composer.ts:127
+#: packages/widget/src/composer.ts:132
 msgid "The image could not be read."
 msgstr "Das Bild konnte nicht gelesen werden."
 
-#: packages/widget/src/composer.ts:128
+#: packages/widget/src/composer.ts:133
 msgid "The image is too large."
 msgstr "Das Bild ist zu groß."
 
-#: packages/widget/src/composer.ts:130
+#: packages/widget/src/composer.ts:135
 msgid "A message takes at most {count} images."
 msgstr "Eine Nachricht fasst höchstens {count} Bilder."
 
-#: packages/widget/src/composer.ts:132
+#: packages/widget/src/composer.ts:136
+msgid "Too many images are waiting to be sent; send or remove some first."
+msgstr "Zu viele Bilder warten auf den Versand; sende oder entferne erst einige."
+
+#: packages/widget/src/composer.ts:137
+msgid "The image was not ready in time and was left out."
+msgstr "Das Bild war nicht rechtzeitig fertig und wurde weggelassen."
+
+#: packages/widget/src/composer.ts:139
 msgid "{count} image"
 msgid_plural "{count} images"
 msgstr[0] "{count} Bild"
 msgstr[1] "{count} Bilder"
 
-#: packages/widget/src/composer.ts:518
+#: packages/widget/src/composer.ts:531
 msgid "Discard this dictation"
 msgstr "Dieses Diktat verwerfen"
 
-#: packages/widget/src/composer.ts:519
+#: packages/widget/src/composer.ts:532
 msgid "Remove this message from the queue"
 msgstr "Diese Nachricht aus der Warteschlange entfernen"
 
-#: packages/widget/src/composer.ts:578
+#: packages/widget/src/composer.ts:591
 msgid "Clear the queue"
 msgstr "Warteschlange leeren"
 
-#: packages/widget/src/composer.ts:739
+#: packages/widget/src/composer.ts:806
 msgid "Images"
 msgstr "Bilder"
 
-#: packages/widget/src/composer.ts:743
+#: packages/widget/src/composer.ts:810
 msgid "Attach image"
 msgstr "Bild anhängen"
 
-#: packages/widget/src/composer.ts:850
+#: packages/widget/src/composer.ts:916
 msgid "Sends in {seconds} s"
 msgstr "Wird in {seconds} s gesendet"
 

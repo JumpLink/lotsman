@@ -100,6 +100,8 @@ import {
   EMPTY_NEW_SESSION_MEMORY,
   newChatCard,
   rememberedFor,
+  unsentImageCount,
+  unsentImagesLine,
   type McpServer,
   type NewChatAgent,
   type NewSessionMemory,
@@ -1694,8 +1696,19 @@ export class LotsmanChat extends Adw.Bin {
 
   /** Empty the queue and the entry, so nothing is drained into an agent that is being shut down. */
   dropUnsent(): void {
+    this.#logUnsentImages();
     this.#spoken.clear();
     this.#composer.clearDraft();
+  }
+
+  /**
+   * Say in the log that pictures are being dropped. **Only the text of a draft is kept** over a
+   * restart or a close (`unsent`): a pasted picture is megabytes of what was on a screen, and it
+   * is written nowhere. Without the line it would vanish with no trace (ADR 0028).
+   */
+  #logUnsentImages(): void {
+    const line = unsentImagesLine(unsentImageCount(this.#queue.items, this.#composer.images));
+    if (line !== null) console.warn(line);
   }
 
   /** Put text back into the entry for review. **Never sends.** */
@@ -2169,6 +2182,7 @@ export class LotsmanChat extends Adw.Bin {
     // First, and not awaited: a voice outlives the widget that started it — the engine is the
     // host's — so a chat torn down mid-sentence would otherwise keep talking with nothing on screen.
     this.#readAloud?.stop();
+    this.#logUnsentImages();
     this.#spoken.dispose();
     if (this.#briefHintTimer) GLib.source_remove(this.#briefHintTimer);
     this.#briefHintTimer = 0;
