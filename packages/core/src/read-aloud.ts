@@ -27,6 +27,7 @@
  * say.
  */
 
+import { ECHO_NET_SENTENCES } from './echo-net.ts';
 import { sentenceChunker, type SentenceChunker, type SentenceChunkerOptions } from './sentence-chunker.ts';
 import type { VoicePolicy } from './voice-policy.ts';
 
@@ -102,6 +103,8 @@ export class ReadAloud {
   #spoken = false;
   /** The person talked over this reply (`interrupt`): the rest of it is not read. */
   #interrupted = false;
+  /** The last sentences handed to the engine, oldest first: what an echo would repeat. */
+  #recent: string[] = [];
 
   constructor(opts: ReadAloudOptions) {
     this.#opts = opts;
@@ -127,6 +130,15 @@ export class ReadAloud {
     if (!this.#spoken) return false;
     const synthesis = this.#engine.synthesis;
     return synthesis.speaking || synthesis.pending === true;
+  }
+
+  /**
+   * The last sentences that went to the engine (`ECHO_NET_SENTENCES`), oldest first. Hands-free
+   * compares what its microphone heard with them (`echo-net.ts`). Kept across `stop()`: a voice that
+   * was just silenced still rings in the room.
+   */
+  get recent(): readonly string[] {
+    return this.#recent;
   }
 
   /** Turning it off stops what is playing; turning it on starts with the next `feed`. */
@@ -233,6 +245,8 @@ export class ReadAloud {
         const first = !this.#spoken;
         this.#engine.synthesis.speak(this.#engine.utterance(sentence));
         this.#spoken = true;
+        this.#recent.push(sentence);
+        if (this.#recent.length > ECHO_NET_SENTENCES) this.#recent.shift();
         if (first && this.#conversation) this.#opts.onSpeechStart?.();
       } catch (error) {
         this.#enabled = false;

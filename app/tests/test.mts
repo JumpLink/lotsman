@@ -127,6 +127,8 @@ import voiceSetup from './unit/core/voice-setup.test.ts';
 import pushToTalk from './unit/core/push-to-talk.test.ts';
 import holdGesture from './unit/core/hold-gesture.test.ts';
 import handsFreeTest from './unit/core/hands-free.test.ts';
+import echoNetTest from './unit/core/echo-net.test.ts';
+import turnEndTest from './unit/core/turn-end.test.ts';
 import promptImagesTest from './unit/core/prompt-images.test.ts';
 import pasteGateTest from './unit/core/paste-gate.test.ts';
 import sendQueueTest from './unit/core/send-queue.test.ts';
@@ -261,6 +263,8 @@ run({
   pushToTalk,
   holdGesture,
   handsFreeTest,
+  turnEndTest,
+  echoNetTest,
   promptImagesTest,
   pasteGateTest,
   sendQueueTest,

@@ -6,6 +6,12 @@
  *
  * - a tap on the action button with an empty entry: "Listening…", the words as they are heard, the
  *   utterance sent as a message, the agent's turn, and listening again;
+ * - speech, a pause for thought, speech: the bar says it waits, nothing is sent meanwhile, and the
+ *   two halves arrive as ONE message;
+ * - Send while it listens: with words on the bar the action button sends them at once, the
+ *   recogniser's tail included, and the conversation goes on; a fragment that waits goes the same way;
+ * - Lotsman's own voice: the end of the answer it just read aloud, fed back into the microphone, is
+ *   not sent, the bar says it was ignored, and a real reply right after it is sent;
  * - text in the entry while it listens leaves the conversation on; a second tap ends it;
  * - a second conversation in the same chat hears as well, and so does one after the session was
  *   started over;
@@ -39,6 +45,7 @@ import {
   standInCommand,
   type ConversationEngine,
   type RecognitionAvailability,
+  type SpeechEngine,
   type StreamingRecognizer,
 } from '@lotsman/core';
 
@@ -137,12 +144,19 @@ function tapOn(root: Gtk.Widget, native: boolean): (() => Promise<void>) | null 
     const bar = find(root, (widget): widget is Gtk.Widget => widget.get_css_name() === 'composer-bar');
     if (!bar) return null;
     return async () => {
+      // A plain action (Send) is a click; only a hold action reports the pointer.
+      if ((bar as unknown as { action_hold: boolean }).action_hold !== true) {
+        (bar as unknown as Emitter).emit('action-activated');
+        return;
+      }
       (bar as unknown as Emitter).emit('action-pressed');
       await sleep(60);
       (bar as unknown as Emitter).emit('action-released', 60);
     };
   }
   let gesture: Gtk.GestureClick | null = null;
+  let own: Gtk.GestureClick | null = null;
+  let button: Gtk.Button | null = null;
   find(root, (widget): widget is Gtk.Button => {
     if (!(widget instanceof Gtk.Button)) return false;
     const clicks: Gtk.GestureClick[] = [];
@@ -154,11 +168,20 @@ function tapOn(root: Gtk.Widget, native: boolean): (() => Promise<void>) | null 
     // The one button with two click gestures; GTK lists the controller added last first.
     if (clicks.length < 2) return false;
     gesture = clicks[0] ?? null;
+    own = clicks[1] ?? null;
+    button = widget;
     return true;
   });
   const hold = gesture as Gtk.GestureClick | null;
+  const click = own as Gtk.GestureClick | null;
+  const plain = button as Gtk.Button | null;
   if (!hold) return null;
   return async () => {
+    // The button's own click gesture is switched off exactly while the action is a hold.
+    if (click && plain && click.get_propagation_phase() !== Gtk.PropagationPhase.NONE) {
+      plain.emit('clicked');
+      return;
+    }
     hold.emit('pressed', 1, 0, 0);
     await sleep(60);
     hold.emit('released', 1, 0, 0);
@@ -174,6 +197,8 @@ function scriptedEngine() {
     deafOpens: 0,
     /** The model does not load: what a broken or half-downloaded one does at the tap. */
     recogniserFails: false,
+    /** The recogniser finds no end: a person who keeps talking, so only Send ends the utterance. */
+    noEndpoint: false,
     /** No capture device: what the microphone API reports on a host without one. */
     microphoneFails: false,
     opens: 0,
@@ -223,11 +248,14 @@ function scriptedEngine() {
           if (saying === null) return { text: '', endpoint: false };
           chunks++;
           // The first word for half a second of audio, then all of it, then the detector's endpoint.
+          if (chunks === 1) return { text: '', endpoint: false, speechStart: true };
           if (chunks <= 5) return { text: saying.split(' ')[0] ?? saying, endpoint: false };
+          // All but the last word until then: the tail only `finish()` brings out.
+          if (script.noEndpoint) return { text: saying.split(' ').slice(0, -1).join(' '), endpoint: false };
           if (chunks <= 10) return { text: saying, endpoint: false };
           return { text: saying, endpoint: true, endpointSource: 'vad' };
         },
-        finish: () => ({ text: '' }),
+        finish: () => ({ text: saying ?? '' }),
         reset() {
           saying = null;
         },
@@ -238,16 +266,56 @@ function scriptedEngine() {
   return { engine, script };
 }
 
+/** A voice that plays nothing: each sentence "sounds" for `SENTENCE_MS`, one after the other. */
+const SENTENCE_MS = 150;
+function scriptedVoice(): { speech: SpeechEngine; said: string[] } {
+  const said: string[] = [];
+  let queued = 0;
+  let timer = 0;
+  const next = () => {
+    timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, SENTENCE_MS, () => {
+      queued--;
+      timer = 0;
+      if (queued > 0) next();
+      return GLib.SOURCE_REMOVE;
+    });
+  };
+  const speech: SpeechEngine = {
+    synthesis: {
+      speak(utterance) {
+        said.push(utterance.text);
+        if (++queued === 1) next();
+      },
+      cancel() {
+        if (timer) GLib.source_remove(timer);
+        timer = 0;
+        queued = 0;
+      },
+      get speaking() {
+        return queued > 0;
+      },
+      get pending() {
+        return queued > 1;
+      },
+    },
+    utterance: (text) => ({ text }),
+  };
+  return { speech, said };
+}
+
 interface Stage {
   readonly chat: LotsmanChat;
   readonly window: Adw.ApplicationWindow | Gtk.Window;
   readonly script: ReturnType<typeof scriptedEngine>['script'];
   readonly sent: string[];
   readonly tap: () => Promise<void>;
+  /** What the scripted voice was given to say; empty on a stage without one. */
+  readonly said: readonly string[];
 }
 
-async function stage(native: boolean, autoSend: boolean): Promise<Stage | null> {
+async function stage(native: boolean, autoSend: boolean, withVoice = false): Promise<Stage | null> {
   const { engine, script } = scriptedEngine();
+  const voice = withVoice ? scriptedVoice() : null;
   const sent: string[] = [];
   const cwd = mkdtempSync(join(tmpdir(), 'lotsman-hands-free-chat-'));
   const chat = new LotsmanChat({
@@ -259,6 +327,7 @@ async function stage(native: boolean, autoSend: boolean): Promise<Stage | null> 
     dictation: { transcriber: new FakeTranscriber(), recorder: new FakeRecorder() },
     dictationAutoSend: autoSend,
     conversation: { engine, silenceSeconds: 0 },
+    ...(voice ? { speech: voice.speech } : {}),
   });
   const window = new Gtk.Window({ defaultWidth: 360, defaultHeight: 740 });
   window.set_child(chat);
@@ -277,7 +346,7 @@ async function stage(native: boolean, autoSend: boolean): Promise<Stage | null> 
     window.destroy();
     return null;
   }
-  return { chat, window, script, sent, tap };
+  return { chat, window, script, sent, tap, said: voice?.said ?? [] };
 }
 
 /** Tap, "Listening…", one utterance heard word by word, sent, answered, and listening again. */
@@ -303,6 +372,113 @@ async function converse({ chat, script, sent, tap }: Stage, text: string): Promi
   await soon('after the answer: not listening again', () => chat.listening && shows(chat, LISTENING));
 }
 
+/**
+ * "Der Freihandmodus ist … an": the first half ends on a word no sentence ends on, so it waits; the
+ * second half, said two seconds of audio later, joins it. One message, not two.
+ */
+async function pauseForThought({ chat, script, sent }: Stage): Promise<void> {
+  const first = 'der freihandmodus ist';
+  const whole = `${first} an`;
+  const before = sent.length;
+  script.say.push(first);
+  if (!(await soon(`a pause: no "Waiting… ${first}"`, () => shows(chat, `Waiting… ${first}`), 4000))) return;
+  // 2 s of audio into a wait of 3.5 s.
+  await sleep(20 * CHUNK_MS);
+  if (sent.length !== before || chat.turnRunning) fail('a pause: the first half was sent on its own');
+  if (!shows(chat, `Waiting… ${first}`)) fail('a pause: the bar no longer says it waits');
+  script.say.push('an');
+  await soon(
+    `a pause: "${whole}" is not on the bar`,
+    () => shows(chat, whole) || shows(chat, `Waiting… ${whole}`),
+    3000,
+  );
+  await soon(
+    `a pause: "${whole}" was not sent as one message`,
+    () => !chat.turnRunning && sent.some((entries) => entries.includes(whole)),
+    20_000,
+  );
+  if (sent.slice(before).some((entries) => entries.includes(`${first}"`)))
+    fail('a pause: the first half went out as a message of its own');
+  if (sent.slice(before).some((entries) => entries.includes('"an"')))
+    fail('a pause: the second half went out as a message of its own');
+  await soon('a pause: not listening again', () => chat.listening && shows(chat, LISTENING));
+}
+
+/** How many of the messages sent since `from` carry exactly this text. */
+const sentAs = (sent: readonly string[], from: number, text: string) =>
+  sent.slice(from).filter((entries) => entries.includes(`"${text}"`)).length;
+
+/**
+ * Send while it listens. First a person who does not stop talking (no endpoint ever comes): the tap
+ * sends what was heard with the recogniser's tail, and the microphone stays. Then a fragment that
+ * waits for its second half: the tap sends it without the wait.
+ */
+async function sendWhileListening({ chat, script, sent, tap }: Stage): Promise<void> {
+  const text = 'schick das bitte sofort ab';
+  const shown = 'schick das bitte sofort';
+  let before = sent.length;
+  script.noEndpoint = true;
+  script.say.push(text);
+  await soon(`send now: "${shown}" is not on the bar`, () => shows(chat, shown), 3000);
+  await sleep(40 * CHUNK_MS);
+  if (sent.length !== before || chat.turnRunning)
+    fail('send now: sent without a tap and without an endpoint');
+  await tap();
+  script.noEndpoint = false;
+  await soon(`send now: "${text}" was not sent by the tap`, () => sentAs(sent, before, text) === 1, 1000);
+  if (!chat.listening) fail('send now: the tap ended the conversation');
+  await soon('send now: the turn did not end', () => !chat.turnRunning, 20_000);
+  await soon('send now: not listening again', () => chat.listening && shows(chat, LISTENING));
+  if (sentAs(sent, before, text) !== 1) fail('send now: the message went out more than once');
+
+  const fragment = 'und dann ist';
+  before = sent.length;
+  script.say.push(fragment);
+  if (!(await soon(`send now: no "Waiting… ${fragment}"`, () => shows(chat, `Waiting… ${fragment}`), 4000)))
+    return;
+  await tap();
+  // The wait for an unfinished sentence is 5 s of audio, 1.5 s here: the tap must not take that long.
+  await soon(
+    `send now: the waiting "${fragment}" was not sent by the tap`,
+    () => sentAs(sent, before, fragment) === 1,
+    600,
+  );
+  if (!chat.listening) fail('send now: the tap on a waiting fragment ended the conversation');
+  await soon('send now: the second turn did not end', () => !chat.turnRunning, 20_000);
+  await soon('send now: not listening after the second', () => chat.listening && shows(chat, LISTENING));
+}
+
+/**
+ * The answer is read aloud, the microphone opens again, and the room gives the end of that answer
+ * back: nothing is sent and the bar says so. A reply of the person's right after it is sent.
+ */
+async function ownVoice(stage: Stage): Promise<void> {
+  const { chat, script, sent, said } = stage;
+  await converse(stage, 'hallo lotsman');
+  if (said.length === 0) {
+    fail('own voice: the answer was not read aloud');
+    return;
+  }
+  // The last sentence's end as a recogniser makes it: lower case, no full stop, one word misheard.
+  const echo = 'two runs produce two comparable screenshot';
+  const before = sent.length;
+  script.say.push(echo);
+  await soon(
+    'own voice: the bar does not say the echo was ignored',
+    () => shows(chat, `Ignored my own voice: “${echo}”`),
+    4000,
+  );
+  // Past the longest wait for a fragment (5 s of audio).
+  await sleep(60 * CHUNK_MS);
+  if (sent.length !== before || chat.turnRunning) fail(`own voice: the echo "${echo}" was sent as a message`);
+  if (!chat.listening) fail('own voice: the conversation ended over the echo');
+  const reply = 'zeig mir die screenshots';
+  script.say.push(reply);
+  await soon(`own voice: the reply "${reply}" was not sent`, () => sentAs(sent, before, reply) === 1, 6000);
+  await soon('own voice: the turn did not end', () => !chat.turnRunning, 20_000);
+  await soon('own voice: not listening again', () => chat.listening && shows(chat, LISTENING));
+}
+
 async function endByTap({ chat, script, tap }: Stage): Promise<void> {
   await tap();
   await soon('a second tap: the conversation is still on', () => !chat.listening);
@@ -317,6 +493,8 @@ async function check(native: boolean): Promise<void> {
   const { chat, script, tap } = first;
 
   await converse(first, 'hallo lotsman');
+  await pauseForThought(first);
+  await sendWhileListening(first);
 
   // Typed text and a conversation live side by side: the entry is the person's, the microphone stays.
   chat.restoreDraft('getippt');
@@ -397,6 +575,13 @@ async function check(native: boolean): Promise<void> {
   await converse(manual, 'ohne automatik');
   await endByTap(manual);
   manual.window.destroy();
+
+  where = `${native ? 'priel' : 'fallback'}, its own voice`;
+  const spoken = await stage(native, true, true);
+  if (!spoken) return;
+  await ownVoice(spoken);
+  await endByTap(spoken);
+  spoken.window.destroy();
 }
 
 async function main(): Promise<void> {
@@ -426,7 +611,9 @@ main()
   })
   .finally(() => {
     console.log(
-      failed ? 'FAILED' : 'OK: tap, listening, words, message, answer, listening again — in the real chat',
+      failed
+        ? 'FAILED'
+        : 'OK: tap, listening, words, message, answer, listening again, a pause kept in one message, Send while listening, its own voice ignored — in the real chat',
     );
     loop.quit();
   });
