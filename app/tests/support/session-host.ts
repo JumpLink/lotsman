@@ -74,7 +74,7 @@ export class TestSessionHost implements SessionHost {
   readonly sent: { id: string; text: string }[] = [];
   /** The parent each start named, by the new session's id (ADR 0023). */
   readonly parents = new Map<string, string | null>();
-  /** The resets the desk filed (ADR 0028), in order: carried out by `startOver`, as the window does on idle. */
+  /** The resets the desk filed (ADR 0029), in order: carried out by `startOver`, as the window does on idle. */
   readonly resets: { id: string; note: string | null }[] = [];
   desk: SessionDesk | null = null;
   memAvailable: number | null;

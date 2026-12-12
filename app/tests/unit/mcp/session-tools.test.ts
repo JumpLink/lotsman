@@ -1,5 +1,5 @@
 /**
- * The session tools (ADR 0021 stage 2, the reset from ADR 0028): the inbox kinds and the token proof, the tool list, the
+ * The session tools (ADR 0021 stage 2, the reset from ADR 0029): the inbox kinds and the token proof, the tool list, the
  * desk's rules (start policy, roots, child limit, memory, reach, data tier, notices), and the whole path
  * from a tool call through the inbox to a child on another launcher. Synthetic sessions and folders only.
  */
@@ -727,7 +727,7 @@ export default async () => {
     });
   });
 
-  await describe('session tools: starting over (ADR 0028)', async () => {
+  await describe('session tools: starting over (ADR 0029)', async () => {
     await it('a session resets only itself, is answered at once, and may leave a short note', async () => {
       const r = rig({ mainModel: 'paid-model' });
       await r.call('session_start', START);

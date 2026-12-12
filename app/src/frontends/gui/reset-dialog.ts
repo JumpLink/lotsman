@@ -1,5 +1,5 @@
 /**
- * "Start Over…": one `Adw.AlertDialog` that says what happens before it does (ADR 0028).
+ * "Start Over…": one `Adw.AlertDialog` that says what happens before it does (ADR 0029).
  *
  * The words are `resetConfirmation`'s (`core/session-reset.ts`), so the tests read them without a
  * display. Cancel is the default and the close response: Enter or Escape on a dialog that ends a

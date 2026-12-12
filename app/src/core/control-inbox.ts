@@ -24,7 +24,7 @@ import { join } from 'node:path';
 import { ensureDir, writePrivateFile } from './private-file.ts';
 
 /**
- * The session kinds (ADR 0021 point 4, and `session_reset` from ADR 0028): the session tools, served by
+ * The session kinds (ADR 0021 point 4, and `session_reset` from ADR 0029): the session tools, served by
  * the window's `SessionDesk`. None presses, clicks or answers; each is refused unless the request proves
  * a session token.
  */

@@ -15,7 +15,7 @@ export type RowInterest = 'main' | 'held' | 'subscribed' | null;
 /** Which handlers the host gave the list. An action without one is never offered. */
 export interface RowHandlers {
   readonly rename: boolean;
-  /** Start over (ADR 0028): on every row, the main session's too. */
+  /** Start over (ADR 0029): on every row, the main session's too. */
   readonly reset: boolean;
   readonly handOver: boolean;
   readonly subscribe: boolean;

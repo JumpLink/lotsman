@@ -8,7 +8,7 @@ and also records changes that are not a release of their own.
 
 ### Added
 
-- **Start Over** ([ADR 0028](docs/adr/0028-starting-a-session-over.md)): the window menu and the row
+- **Start Over** ([ADR 0029](docs/adr/0029-starting-a-session-over.md)): the window menu and the row
   menu of the session list start a session over. A fresh conversation with the same agent, folder,
   model, effort and permission mode takes its place in the tree; the conversation so far stays in the
   list, a running turn is stopped, and text not yet sent stays in the entry. The main session keeps

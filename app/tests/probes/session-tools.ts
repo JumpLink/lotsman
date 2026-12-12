@@ -1,6 +1,6 @@
 /**
  * The session tools against the real stand-in agent, on two launchers (ADR 0021 stage 2), and a session
- * started over (ADR 0028).
+ * started over (ADR 0029).
  *
  * The unit test (`tests/unit/mcp/session-tools.test.ts`) runs the same path against an in-process
  * fixture. This one starts real subprocesses: the main session's launcher is `stand-in`, the child's is
@@ -155,7 +155,7 @@ async function main(): Promise<void> {
     await host.settle(id);
     check('its end is a notice', desk.takeNotices() !== null);
 
-    // Starting over (ADR 0028). A child asks for itself with its own token; the turn that asked ends
+    // Starting over (ADR 0029). A child asks for itself with its own token; the turn that asked ends
     // first, then its agent is shut down and a fresh one takes its place.
     const begun = await tool(TOOL_SESSION_START).run({
       settings: { agent: 'stand-in-c', cwd: root, mode: 'manual' },

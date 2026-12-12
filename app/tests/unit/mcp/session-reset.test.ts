@@ -1,5 +1,5 @@
 /**
- * Starting a session over (ADR 0028), the pure half: the settings the fresh session gets, what moves
+ * Starting a session over (ADR 0029), the pure half: the settings the fresh session gets, what moves
  * with its slot, the note's wording, when an agent's own reset may run, and the confirmation.
  * Synthetic sessions only.
  */

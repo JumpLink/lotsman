@@ -1,4 +1,4 @@
-# 28. Starting a session over
+# 29. Starting a session over
 
 - Status: **Accepted**
 - Date: 2026-12-11

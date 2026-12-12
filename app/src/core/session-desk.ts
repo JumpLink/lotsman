@@ -106,7 +106,7 @@ export interface SessionHost {
   /** Store a session's title, as the person's own rename does. Used for a start's `title`. */
   rename(id: string, title: string): void;
   /**
-   * Start session `id` over (ADR 0028) once its running turn has ended: a fresh session takes its place
+   * Start session `id` over (ADR 0029) once its running turn has ended: a fresh session takes its place
    * and `note`, when given, is context for the fresh session's first turn. Only files the wish; the host
    * tells the desk the new id with `moved` when the fresh session has one.
    */
@@ -162,7 +162,7 @@ export const MIN_MEM_AVAILABLE_KIB = 1024 * 1024;
 export const READ_CAP_BYTES = 4096;
 /** The longest message `send` and `start` take, in characters. */
 export const MAX_MESSAGE_LENGTH = 64 * 1024;
-/** The longest carry-over note a reset takes (ADR 0028): a few sentences, not a transcript. */
+/** The longest carry-over note a reset takes (ADR 0029): a few sentences, not a transcript. */
 export const MAX_RESET_NOTE_LENGTH = 2000;
 /** How long a start that asks nobody waits for the new session's id before it answers "pending". */
 export const START_ANSWER_MS = 20_000;
@@ -280,7 +280,7 @@ export function noticeLine(title: string, event: NoticeEvent): string {
 /** The notice key of a moved line: a session id has no space in it, so it meets none. */
 const movedKey = (id: string): string => `moved ${id}`;
 
-/** The notice a holder gets when a session it holds was started over (ADR 0028): the id it knew is past. */
+/** The notice a holder gets when a session it holds was started over (ADR 0029): the id it knew is past. */
 export function movedLine(title: string, from: string, to: string): string {
   return `Session ${title}: started over; ${from} is now ${to}.`;
 }
@@ -604,7 +604,7 @@ export class SessionDesk {
   }
 
   /**
-   * A session was started over (ADR 0028): `from` is past and `to` took its place. Everything the desk
+   * A session was started over (ADR 0029): `from` is past and `to` took its place. Everything the desk
    * keeps under the old id moves to the new one, so the fresh session still holds its children and gets
    * their notices, and whoever holds it keeps holding it and is told the new id. The main session needs
    * none of this for itself: its key never was its id.
@@ -1007,7 +1007,7 @@ export class SessionDesk {
   }
 
   /**
-   * `session_reset` (ADR 0028): the caller starts **itself** over, and only itself. A fresh child is a
+   * `session_reset` (ADR 0029): the caller starts **itself** over, and only itself. A fresh child is a
    * `stop` and a `start`, which keep the start rules a reset would skip. Answered at once; the host does
    * it when the caller's turn has ended, because the turn that asks is the one that would be cut off.
    */

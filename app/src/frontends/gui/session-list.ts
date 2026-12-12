@@ -62,7 +62,7 @@ export interface SessionListOptions {
    * have no menu at all, rather than a menu whose one entry does nothing.
    */
   readonly onRename?: (record: SessionRecord) => void;
-  /** "Start Over…" in a row's menu (ADR 0028). The host confirms before anything happens. */
+  /** "Start Over…" in a row's menu (ADR 0029). The host confirms before anything happens. */
   readonly onReset?: (record: SessionRecord) => void;
   /**
    * The main session's interest in a row (ADR 0021): `'main'` for the main session itself, else

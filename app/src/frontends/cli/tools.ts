@@ -220,7 +220,7 @@ export function selfControlTools(control: ControlInbox, wait: WaitOptions = {}):
 const START_WAIT: WaitOptions = { maxPolls: 120 };
 
 /**
- * The session tools (ADR 0021 point 3; `lotsman_session_reset` is ADR 0028), listed for every session whose `lotsman mcp` was started with
+ * The session tools (ADR 0021 point 3; `lotsman_session_reset` is ADR 0029), listed for every session whose `lotsman mcp` was started with
  * a token (ADR 0023: every session unless settings say `sessionTools: "main"` or `"off"`). Each files a request with a proof of that token and waits for the window's
  * answer; the window checks the token, the reach rule and the limits again (`core/session-desk.ts`).
  * **None presses, clicks or answers anything**: a child's permission questions go to the person, never here.
