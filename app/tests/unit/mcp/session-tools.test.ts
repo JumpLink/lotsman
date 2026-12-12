@@ -912,5 +912,29 @@ export default async () => {
       await r.host.settle(id);
       expect(r.desk.takeNotices()).toBe('Session Count the files.: finished.');
     });
+
+    await it('send with interrupt cancels the running turn of a held child and delivers after it', async () => {
+      const r = rig({ fixture: { holdTurn: true }, mainModel: 'paid-model' });
+      const id = (await r.call('session_start', START)).data?.['id'] as string;
+      expect(r.host.live(id)?.status).toBe('running');
+      const bad = await r.call('session_send', { id, message: 'stop that', interrupt: 'yes' });
+      expect(bad.ok).toBe(false);
+      expect(r.host.sent.length).toBe(0);
+      const sent = await r.call('session_send', { id, message: 'stop that', interrupt: true });
+      expect(sent.ok).toBe(true);
+      expect(sent.data?.['status']).toBe('interrupting');
+      expect(sent.text.startsWith('Interrupting:')).toBe(true);
+      expect(r.host.sent.map((message) => message.text).join('|')).toBe('stop that');
+      // Without the flag a busy session queues and its turn is left alone, as before.
+      const queued = await r.call('session_send', { id, message: 'and then this' });
+      expect(queued.data?.['status']).toBe('queued');
+    });
+
+    await it("interrupt reaches no further than send: never the person's own session", async () => {
+      const r = rig({ records: [ownSession('ses_own_1', 'the answer')], mainModel: 'paid-model' });
+      const refusedSend = await r.call('session_send', { id: 'ses_own_1', message: 'hi', interrupt: true });
+      expect(refusedSend.ok).toBe(false);
+      expect(r.host.sent.length).toBe(0);
+    });
   });
 };

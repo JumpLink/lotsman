@@ -295,10 +295,20 @@ export function sessionTools(
       name: TOOL_SESSION_SEND,
       description:
         'Send a message to a session below you: one you started, one your children started, or one the ' +
-        "person handed to you. It is queued when a turn runs. You cannot send to the person's own sessions.",
+        'person handed to you. It is queued when a turn runs and follows that turn. With interrupt=true ' +
+        'the running turn is cancelled instead (its partial answer is kept, a tool call in progress is ' +
+        'abandoned) and the message is delivered as soon as it has stopped: for a correction that must ' +
+        "not wait, not for an addition. You cannot send to the person's own sessions.",
       inputSchema: {
         type: 'object',
-        properties: { id, message: { type: 'string', description: 'The message.' } },
+        properties: {
+          id,
+          message: { type: 'string', description: 'The message.' },
+          interrupt: {
+            type: 'boolean',
+            description: 'Cancel the running turn and deliver now, instead of after it. Default false.',
+          },
+        },
         required: ['id', 'message'],
         additionalProperties: false,
       },

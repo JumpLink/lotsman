@@ -123,6 +123,8 @@ const pushToTalkSwitchLabel = () => _('Hold to speak. Tap for a hands-free conve
 const handsFreeLabel = () => _('Hands-free conversation');
 const autoSendLabel = () => _('Send dictation automatically');
 const editQueuedLabel = () => _('Edit this message');
+const sendNowLabel = () => _('Send now');
+const sendNowTooltip = () => _('Send the queued messages now; a running turn is interrupted (Ctrl+Shift+Enter)');
 const handsFreeStartLabel = () => _('Tap for a hands-free conversation.');
 const handsFreeEndLabel = () => _('Hands-free conversation is on. Tap to end it.');
 const pasteImageLabel = () => _('Paste image');
@@ -180,6 +182,11 @@ export interface ComposerOptions {
   readonly onQueueEdit?: (id: number) => void;
   /** The explicit clear of the whole queue. */
   readonly onQueueClear?: () => void;
+  /**
+   * "Send now": the queue goes out at once, a running turn is interrupted for it (ADR 0010, point
+   * 12). Absent: neither the button nor the shortcut.
+   */
+  readonly onQueueSendNow?: () => void;
   /** Whether a dictation is sent by itself (ADR 0010, point 9). Absent: no switch for it. */
   readonly dictationAutoSend?: boolean;
   /** The person flipped "Send dictation automatically". */
@@ -303,6 +310,10 @@ export class Composer {
   readonly #onQueueRemove: ((id: number) => void) | undefined;
   readonly #onQueueClear: (() => void) | undefined;
   readonly #onQueueEdit: ((id: number) => void) | undefined;
+  readonly #onQueueSendNow: (() => void) | undefined;
+  /** The "Send now" button of the queue as last built, and whether its request is on its way. */
+  #sendNowButton: Gtk.Button | null = null;
+  #sendNowBusy = false;
   #dictationAutoSend: boolean;
   /** The countdown labels of held messages, by the monotonic time (ms) their grace ends. */
   #countdowns: { label: Gtk.Label; until: number }[] = [];
@@ -333,6 +344,7 @@ export class Composer {
     this.#onConversationTap = options.onConversationTap;
     this.#onQueueClear = options.onQueueClear;
     this.#onQueueEdit = options.onQueueEdit;
+    this.#onQueueSendNow = options.onQueueSendNow;
     this.#dictationAutoSend = options.dictationAutoSend !== false;
     this.#onReadAloud = options.onReadAloud;
     this.#tasks = new TaskStrip(options.scrollArea);
@@ -461,6 +473,7 @@ export class Composer {
       this.#render();
     });
     this.#bar.widget.add_controller(this.#completionKeys());
+    if (this.#onQueueSendNow) this.#bar.widget.add_controller(this.#sendNowKeys());
     // A tap anywhere on the bar cancels the ending warning of a conversation. Passive: it claims
     // nothing, so the entry, the options button and the action button keep their own presses.
     const alive = new Gtk.GestureClick({ propagationPhase: Gtk.PropagationPhase.CAPTURE });
@@ -597,15 +610,68 @@ export class Composer {
       this.#pendingQueued = pending;
       this.#render();
     }
+    this.#sendNowButton = null;
+    if (items.length === 0) return;
+    // One line under the rows, where the eye is: "Send now" at the start, the clear at the end. Stop
+    // stays Stop on the bar; this is the queue's own action and says what it does.
+    const actions = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 6 });
+    if (this.#onQueueSendNow) {
+      const now = new Gtk.Button({
+        child: new Adw.ButtonContent({ iconName: 'media-skip-forward-symbolic', label: sendNowLabel() }),
+        tooltipText: sendNowTooltip(),
+        sensitive: !this.#sendNowBusy,
+        cssClasses: ['flat', CSS.queueSendNow],
+      });
+      now.update_property([Gtk.AccessibleProperty.LABEL], [sendNowTooltip()]);
+      now.connect('clicked', () => this.#onQueueSendNow?.());
+      this.#sendNowButton = now;
+      actions.append(now);
+    }
     if (items.length > 1) {
       const clear = new Gtk.Button({
         label: _('Clear the queue'),
         halign: Gtk.Align.END,
+        hexpand: true,
+        valign: Gtk.Align.CENTER,
         cssClasses: ['flat', 'caption'],
       });
       clear.connect('clicked', () => this.#onQueueClear?.());
-      this.#queueBox.append(clear);
+      actions.append(clear);
     }
+    if (actions.get_first_child()) this.#queueBox.append(actions);
+  }
+
+  /** A "Send now" is on its way (waiting for a transcription, or for the turn to stop): no second press. */
+  setSendNowBusy(busy: boolean): void {
+    this.#sendNowBusy = busy;
+    this.#sendNowButton?.set_sensitive(!busy);
+  }
+
+  /** The queue's "Send now" button, for the headless probe; `null` while nothing is queued. */
+  get sendNowButton(): Gtk.Button | null {
+    return this.#sendNowButton;
+  }
+
+  /**
+   * Ctrl+Shift+Enter: send now. What is typed is queued first, so it is "send this, and do not wait
+   * for the turn". **Not Ctrl+Enter**: that is a line break in the entry, like Shift+Enter. Capture
+   * phase on the bar, before the entry's own Enter.
+   */
+  #sendNowKeys(): Gtk.EventControllerKey {
+    const controller = new Gtk.EventControllerKey({ propagationPhase: Gtk.PropagationPhase.CAPTURE });
+    const both = Gdk.ModifierType.SHIFT_MASK | Gdk.ModifierType.CONTROL_MASK;
+    controller.connect('key-pressed', (_controller, keyval, _code, state) => {
+      const enter = keyval === Gdk.KEY_Return || keyval === Gdk.KEY_KP_Enter || keyval === Gdk.KEY_ISO_Enter;
+      if (!enter || (state & both) !== both) return Gdk.EVENT_PROPAGATE;
+      if (this.#hasDraft()) this.#send();
+      // Idle callback: the interrupt moves the turn state, and this runs inside a key event.
+      GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+        this.#onQueueSendNow?.();
+        return GLib.SOURCE_REMOVE;
+      });
+      return Gdk.EVENT_STOP;
+    });
+    return controller;
   }
 
   /** The agent's commands for this chat changed (`AgentSessionEvents.onCommands`). */

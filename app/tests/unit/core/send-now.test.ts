@@ -1,0 +1,282 @@
+/** "Send now" against the real queue and the real dictation places, with 20 ms waits (ADR 0010, point 12). */
+
+import { describe, expect, it } from '@gjsify/unit';
+import {
+  sendNow,
+  sendQueue,
+  spokenMessages,
+  type SendNowMiss,
+  type SendNowPhase,
+  type TurnState,
+} from '@lotsman/core';
+
+import { syntheticImage } from './prompt-images.test.ts';
+
+const WAIT_MS = 20;
+const GRACE_MS = 200;
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const image = syntheticImage();
+
+/**
+ * The chat's wiring in small: a turn that starts when the queue sends, and an agent that answers a
+ * cancel only when the test says so (`agent.stops()`), ends by itself (`agent.ends()`), or never.
+ */
+function harness() {
+  const sent: { text: string; images: number }[] = [];
+  const misses: SendNowMiss[] = [];
+  const phases: SendNowPhase[] = [];
+  const log = { interrupts: 0, dictationCancels: 0 };
+  let turn: TurnState = 'idle';
+  const move = (state: TurnState) => {
+    turn = state;
+    force.turnMoved(state);
+    queue.turnEnded(state);
+  };
+  const queue = sendQueue({
+    send: (text, _queued, images) => {
+      sent.push({ text, images: images.length });
+      move('thinking');
+    },
+    onChange: () => force.queueChanged(),
+  });
+  const spoken = spokenMessages({
+    queue,
+    turn: () => turn,
+    insert: () => {},
+    cancelDictation: () => void log.dictationCancels++,
+    graceMs: GRACE_MS,
+    now: () => 0,
+  });
+  const force = sendNow({
+    queue,
+    spoken,
+    turn: () => turn,
+    interrupt: () => void log.interrupts++,
+    onMiss: (miss) => void misses.push(miss),
+    onPhase: (phase) => void phases.push(phase),
+    transcribeMs: WAIT_MS,
+    cancelMs: WAIT_MS,
+  });
+  return {
+    queue,
+    spoken,
+    force,
+    sent,
+    misses,
+    phases,
+    log,
+    texts: () => sent.map((message) => message.text).join('|'),
+    agent: { stops: () => move('stopped'), ends: () => move('idle'), starts: () => move('thinking') },
+    turn: () => turn,
+  };
+}
+
+export default async function run(): Promise<void> {
+  await describe('send now', async () => {
+    await it('does nothing with an empty queue, and nothing for an agent that is gone', async () => {
+      const h = harness();
+      h.agent.starts();
+      expect(h.force.request()).toBe('ignored');
+      expect(h.log.interrupts).toBe(0);
+      const gone = harness();
+      gone.agent.starts();
+      gone.queue.submit('a', 'thinking');
+      gone.queue.turnEnded('gone');
+      expect(sendNow({ ...optionsOf(gone), turn: () => 'gone' }).request()).toBe('ignored');
+      expect(gone.queue.size).toBe(1);
+    });
+
+    await it('interrupts the turn and sends the queue in its order, one turn each', async () => {
+      const h = harness();
+      h.agent.starts();
+      h.queue.submit('first', h.turn(), [image]);
+      h.queue.submit('second', h.turn());
+      expect(h.force.request()).toBe('interrupting');
+      expect(h.log.interrupts).toBe(1);
+      // Nothing is sent until the agent has agreed that the turn is over.
+      expect(h.sent.length).toBe(0);
+      h.agent.stops();
+      expect(h.texts()).toBe('first');
+      expect(h.sent[0]?.images).toBe(1);
+      expect(h.force.phase).toBe('idle');
+      // The second is its own turn, after the first: what the natural end would have done.
+      expect(h.queue.size).toBe(1);
+      h.agent.ends();
+      expect(h.texts()).toBe('first|second');
+      expect(h.log.interrupts).toBe(1);
+      await sleep(WAIT_MS * 3);
+      expect(h.misses.length).toBe(0);
+    });
+
+    await it('a second press while the cancel is out does not cancel again', async () => {
+      const h = harness();
+      h.agent.starts();
+      h.queue.submit('a', h.turn());
+      h.force.request();
+      expect(h.force.request()).toBe('interrupting');
+      expect(h.log.interrupts).toBe(1);
+      h.agent.stops();
+      expect(h.texts()).toBe('a');
+    });
+
+    await it('a turn that ends by itself while the cancel is on its way sends once and loses nothing', async () => {
+      const h = harness();
+      h.agent.starts();
+      h.queue.submit('a', h.turn());
+      h.queue.submit('b', h.turn());
+      h.force.request();
+      h.agent.ends();
+      expect(h.texts()).toBe('a');
+      expect(h.force.phase).toBe('idle');
+      await sleep(WAIT_MS * 3);
+      // The timeout of the cancel belongs to the turn that ended, not to the one that runs now.
+      expect(h.misses.length).toBe(0);
+      expect(h.queue.size).toBe(1);
+      h.agent.ends();
+      expect(h.texts()).toBe('a|b');
+    });
+
+    await it('an agent that does not stop keeps the queue, says so once, and still gets it later', async () => {
+      const h = harness();
+      h.agent.starts();
+      h.queue.submit('a', h.turn());
+      h.queue.submit('b', h.turn());
+      h.force.request();
+      await sleep(WAIT_MS * 3);
+      expect(h.misses.join('|')).toBe('not-stopped');
+      expect(h.force.phase).toBe('idle');
+      expect(h.sent.length).toBe(0);
+      expect(h.queue.items.map((item) => item.text).join('|')).toBe('a|b');
+      h.agent.stops();
+      expect(h.texts()).toBe('a');
+      expect(h.misses.length).toBe(1);
+    });
+
+    await it('skips the countdown of a dictation', async () => {
+      const h = harness();
+      h.agent.starts();
+      h.spoken.state('transcribing');
+      h.spoken.state('done');
+      h.spoken.text('spoken');
+      expect(h.queue.items[0]?.held).toBe(true);
+      expect(h.force.request()).toBe('interrupting');
+      expect(h.queue.items[0]?.held).toBeUndefined();
+      expect(h.spoken.graceEnds.size).toBe(0);
+      h.agent.stops();
+      expect(h.texts()).toBe('spoken');
+    });
+
+    await it('with no turn running it ends the countdown and the message goes at once', async () => {
+      const h = harness();
+      h.spoken.state('transcribing');
+      h.spoken.state('done');
+      h.spoken.text('spoken');
+      expect(h.sent.length).toBe(0);
+      expect(h.force.request()).toBe('sent');
+      expect(h.texts()).toBe('spoken');
+      expect(h.log.interrupts).toBe(0);
+    });
+
+    await it('waits for a transcription before it interrupts, and sends it without a countdown', async () => {
+      const h = harness();
+      h.agent.starts();
+      h.spoken.state('transcribing');
+      h.queue.submit('typed', h.turn());
+      expect(h.force.request()).toBe('waiting');
+      expect(h.log.interrupts).toBe(0);
+      h.spoken.state('done');
+      h.spoken.text('spoken');
+      expect(h.log.interrupts).toBe(1);
+      expect(h.force.phase).toBe('interrupting');
+      expect(h.queue.items[0]?.held).toBeUndefined();
+      h.agent.stops();
+      expect(h.texts()).toBe('spoken');
+      h.agent.ends();
+      expect(h.texts()).toBe('spoken|typed');
+      expect(h.phases.join('|')).toBe('waiting|interrupting|idle');
+    });
+
+    await it('a dictation with no words does not cost the running turn', async () => {
+      const h = harness();
+      h.agent.starts();
+      h.spoken.state('transcribing');
+      expect(h.force.request()).toBe('waiting');
+      h.spoken.state('idle');
+      expect(h.queue.size).toBe(0);
+      expect(h.force.phase).toBe('idle');
+      expect(h.log.interrupts).toBe(0);
+      await sleep(WAIT_MS * 3);
+      expect(h.misses.length).toBe(0);
+    });
+
+    await it('an empty dictation in front of a typed message still forces the typed one', async () => {
+      const h = harness();
+      h.agent.starts();
+      h.spoken.state('transcribing');
+      h.queue.submit('typed', h.turn());
+      h.force.request();
+      h.spoken.state('idle');
+      expect(h.log.interrupts).toBe(1);
+      h.agent.stops();
+      expect(h.texts()).toBe('typed');
+    });
+
+    await it('gives up on a transcription that takes too long, interrupts nothing and keeps the queue', async () => {
+      const h = harness();
+      h.agent.starts();
+      h.spoken.state('transcribing');
+      h.queue.submit('typed', h.turn());
+      h.force.request();
+      await sleep(WAIT_MS * 3);
+      expect(h.misses.join('|')).toBe('still-transcribing');
+      expect(h.log.interrupts).toBe(0);
+      expect(h.queue.size).toBe(2);
+      // Late words are still not held: the person asked for speed once already.
+      h.spoken.state('done');
+      h.spoken.text('late');
+      expect(h.queue.items[0]?.held).toBeUndefined();
+      expect(h.log.interrupts).toBe(0);
+      h.agent.ends();
+      expect(h.texts()).toBe('late');
+    });
+
+    await it('a turn that ends while a transcription is waited for needs no interrupt', async () => {
+      const h = harness();
+      h.agent.starts();
+      h.spoken.state('transcribing');
+      h.force.request();
+      h.agent.ends();
+      expect(h.force.phase).toBe('idle');
+      h.spoken.state('done');
+      h.spoken.text('spoken');
+      expect(h.texts()).toBe('spoken');
+      expect(h.log.interrupts).toBe(0);
+      await sleep(WAIT_MS * 3);
+      expect(h.misses.length).toBe(0);
+    });
+
+    await it('a dictation after the forced one gets its countdown again', async () => {
+      const h = harness();
+      h.spoken.state('transcribing');
+      h.force.request();
+      h.spoken.state('done');
+      h.spoken.text('one');
+      expect(h.texts()).toBe('one');
+      h.agent.ends();
+      h.spoken.state('transcribing');
+      h.spoken.state('done');
+      h.spoken.text('two');
+      expect(h.queue.items[0]?.held).toBe(true);
+      h.spoken.dispose();
+    });
+  });
+}
+
+function optionsOf(h: ReturnType<typeof harness>) {
+  return {
+    queue: h.queue,
+    spoken: h.spoken,
+    interrupt: () => void h.log.interrupts++,
+    onMiss: (miss: SendNowMiss) => void h.misses.push(miss),
+  };
+}
