@@ -188,4 +188,7 @@
 	merge = refs/heads/main
 [branch "docs/plan-devices"]
 	remote = origin
+	merge = refs/heads/docs/plan-devices
+[branch "docs/adr-devices"]
+	remote = origin
 	merge = refs/heads/main

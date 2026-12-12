@@ -1,2 +1,5 @@
 0000000000000000000000000000000000000000 354198c93bf4a2c88b06d75ec51413c3e57d3700 JumpLink <pascal@artandcode.studio> 1797082803 +0100
 354198c93bf4a2c88b06d75ec51413c3e57d3700 354198c93bf4a2c88b06d75ec51413c3e57d3700 JumpLink <pascal@artandcode.studio> 1797082803 +0100	reset: moving to HEAD
+354198c93bf4a2c88b06d75ec51413c3e57d3700 4e2d0b4253c8fc6f2d57fe249eaf2e690e673b68 JumpLink <pascal@artandcode.studio> 1797082840 +0100	commit: docs(plans): add the devices plan
+4e2d0b4253c8fc6f2d57fe249eaf2e690e673b68 1f7fe0e08005a11e5452df57db74a5f81aebe6dd JumpLink <pascal@artandcode.studio> 1797083264 +0100	pull -q origin main: Fast-forward
+1f7fe0e08005a11e5452df57db74a5f81aebe6dd 1f7fe0e08005a11e5452df57db74a5f81aebe6dd JumpLink <pascal@artandcode.studio> 1797083300 +0100	checkout: moving from docs/plan-devices to docs/adr-devices
