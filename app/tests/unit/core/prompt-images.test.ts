@@ -5,10 +5,16 @@ import {
   acceptsImages,
   fitWithin,
   hasRoomForImage,
+  hasRoomForImageBytes,
+  heldImageBytes,
+  imageBytes,
   IMAGE_MAX_COUNT,
   IMAGE_MAX_EDGE,
+  IMAGES_HELD_MAX_BYTES,
   previewsOf,
   promptBlocks,
+  unsentImageCount,
+  unsentImagesLine,
   type PromptImage,
 } from '@lotsman/core';
 
@@ -70,6 +76,35 @@ export default async function run(): Promise<void> {
     await it('has room up to the limit and not beyond', async () => {
       expect(hasRoomForImage(IMAGE_MAX_COUNT - 1)).toBe(true);
       expect(hasRoomForImage(IMAGE_MAX_COUNT)).toBe(false);
+    });
+
+    await it('counts the bytes a picture holds, not its base64 characters', async () => {
+      const image: PromptImage = {
+        ...syntheticImage(),
+        data: 'A'.repeat(4000),
+        preview: { mimeType: 'image/jpeg', data: 'A'.repeat(400), width: 1, height: 1 },
+      };
+      expect(imageBytes(image)).toBe(3300);
+      expect(heldImageBytes([{ images: [image, image] }, {}, { images: [image] }], [image])).toBe(13200);
+      expect(heldImageBytes([], [])).toBe(0);
+    });
+
+    await it('has room for waiting pictures up to the byte limit and not beyond', async () => {
+      // Before a picture is decoded its size is unknown: a full line refuses, anything less may try.
+      expect(hasRoomForImageBytes(0)).toBe(true);
+      expect(hasRoomForImageBytes(IMAGES_HELD_MAX_BYTES - 1)).toBe(true);
+      expect(hasRoomForImageBytes(IMAGES_HELD_MAX_BYTES)).toBe(false);
+      expect(hasRoomForImageBytes(IMAGES_HELD_MAX_BYTES - 100, 100)).toBe(true);
+      expect(hasRoomForImageBytes(IMAGES_HELD_MAX_BYTES - 100, 101)).toBe(false);
+    });
+
+    await it('says how many unsent pictures a closed draft drops, and nothing for none', async () => {
+      const image = syntheticImage();
+      expect(unsentImageCount([{ images: [image, image] }, {}], [image])).toBe(3);
+      expect(unsentImagesLine(unsentImageCount([{}], []))).toBe(null);
+      expect(unsentImagesLine(0)).toBe(null);
+      expect(unsentImagesLine(1)).toBe('lotsman: 1 unsent image dropped, only the text of a draft is kept');
+      expect(unsentImagesLine(3)).toBe('lotsman: 3 unsent images dropped, only the text of a draft is kept');
     });
   });
 }

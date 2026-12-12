@@ -1028,6 +1028,12 @@ export {
   IMAGE_MAX_PIXELS,
   IMAGES_REFUSED_PREFIX,
   ImagesNotAcceptedError,
+  IMAGES_HELD_MAX_BYTES,
+  hasRoomForImageBytes,
+  heldImageBytes,
+  imageBytes,
+  unsentImageCount,
+  unsentImagesLine,
   PNG_MAX_BYTES,
   PREVIEW_MAX_EDGE,
   previewsOf,
@@ -1035,6 +1041,7 @@ export {
   type ImagePreview,
   type PromptImage,
 } from './prompt-images.ts';
+export { PASTE_HOLD_MS, PasteGate } from './paste-gate.ts';
 export {
   SendQueue,
   sendQueue,
