@@ -617,12 +617,21 @@ export class TranscriptView {
    * **Whether to follow is decided before anything is appended**, because the question is "where was
    * the view a moment ago" and after the append it is unanswerable — the newest row has already moved
    * the end. `isAtBottom` is in `core/scroll.ts` precisely because that rule (plan §6: auto-scroll only
-   * when already at the bottom) has to be testable without a display.
+   * when already at the bottom) has to be testable without a display. Two things outrank the position:
+   * a follow that is still owed (`#following`), and a message of the person's own.
    */
   appendEntries(entries: readonly TranscriptEntry[]): void {
     if (entries.length === 0) return;
-    const follow = this.#atBottom();
-    // Sampled into the field the resize path reads, so a reader who was following keeps following
+    // **The intent, then the position; and a message of the person's own always.** The position
+    // alone forgets a follow that is still owed: a dictation puts its row above the entry, the
+    // viewport shrinks, and until the scroll for that has landed the view is "not at the end".
+    // Sampled then, the follow was switched off for good and the sent message, with every answer
+    // after it, landed below the screen (owner report 2026-12-12: "I do not see them in the
+    // history"; `dictation-chat` probe). And sending is a request to see what was sent, wherever
+    // the reader had scrolled to.
+    const own = entries.some((entry) => entry.kind === 'user' && entry.prompt === true);
+    const follow = own || this.#following || this.#atBottom();
+    // Kept in the field the resize path reads, so a reader who was following keeps following
     // across a re-wrap and a reader who scrolled up stays where they are. See `#following`.
     this.#following = follow;
     const previous = this.#first + this.#rows.length;
