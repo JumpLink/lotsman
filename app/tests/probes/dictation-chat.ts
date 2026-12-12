@@ -220,11 +220,18 @@ async function stage(native: boolean): Promise<Stage | null> {
   return { chat, window, script, hold };
 }
 
-/** Hold, release, and the dictated message is a bubble inside the viewport, now and after the answer. */
-async function dictate({ chat, script, hold }: Stage, what: string): Promise<void> {
+/** Dictations that ran to their assertion; a probe that skipped them all has proved nothing. */
+let dictated = 0;
+
+/**
+ * Hold, release, and the dictated message is a bubble inside the viewport, at once and after the
+ * answer. `optional`: the case only exists where the bar offers the voice button at that moment.
+ */
+async function dictate({ chat, script, hold }: Stage, what: string, optional = false): Promise<void> {
   const text = `Diktat Nummer ${script.count + 1}.`;
   if (!(await hold())) {
-    console.log(`skip (${where}): ${what} — the action button is not the voice button now`);
+    if (optional) console.log(`skip (${where}): ${what} — the action button is not the voice button now`);
+    else fail(`${what}: the action button is not the voice button`);
     return;
   }
   if (
@@ -239,6 +246,11 @@ async function dictate({ chat, script, hold }: Stage, what: string): Promise<voi
   }
   if (place !== 'inside') fail(`${what}: the bubble "${text}" is ${place}`);
   await soon(`${what}: the turn did not end`, () => !chat.turnRunning, 20_000);
+  await sleep(300);
+  // The answer under it is short: a view that still follows keeps the message on screen.
+  place = placeOf(chat, text);
+  if (place !== 'inside') fail(`${what}: after the answer the bubble "${text}" is ${place}`);
+  dictated++;
 }
 
 async function check(native: boolean): Promise<void> {
@@ -270,14 +282,25 @@ async function check(native: boolean): Promise<void> {
   script.delayMs = 0;
   chat.send('eine laufende runde');
   await soon('the turn did not start', () => chat.turnRunning);
-  await dictate(first, 'queued behind the turn');
+  await dictate(first, 'queued behind the turn', true);
+  await soon('the running turn did not end', () => !chat.turnRunning, 20_000);
+  await sleep(300);
 
   where = `${bar}, scrolled up`;
   const adjustment = scrollerOf(chat).get_vadjustment();
   if (!adjustment) fail('no transcript to scroll');
   else {
+    // A message a host sends is not the person's act: a reader who scrolled up stays there.
     adjustment.set_value(Math.max(0, adjustment.get_value() - 600));
     await sleep(300);
+    const reading = adjustment.get_value();
+    chat.send('eine nachricht des hosts');
+    await soon('the host turn did not start', () => chat.turnRunning);
+    await soon('the host turn did not end', () => !chat.turnRunning, 20_000);
+    await sleep(300);
+    if (Math.abs(adjustment.get_value() - reading) > 1)
+      fail(`a host message moved the reader: ${reading} → ${adjustment.get_value()}`);
+    // Their own dictation is: it brings the view to the end.
     await dictate(first, 'after scrolling up');
   }
   first.window.destroy();
@@ -308,7 +331,8 @@ main()
     fail(error instanceof Error ? (error.stack ?? error.message) : String(error));
   })
   .finally(() => {
-    console.log(failed ? 'FAILED' : 'OK: every dictated message is a bubble inside the transcript');
+    if (dictated === 0) fail('no dictation ran');
+    console.log(failed ? 'FAILED' : `OK: ${dictated} dictated messages, each a bubble inside the transcript`);
     loop.quit();
   });
 loop.run();

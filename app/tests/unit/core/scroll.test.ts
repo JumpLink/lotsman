@@ -385,21 +385,17 @@ export default async () => {
 
   await describe('scroll — whether an append is followed', async () => {
     await it('follows from the end and stays put for a reader who scrolled up', async () => {
-      expect(followOnAppend({ ownMessage: false, following: true, atBottom: true })).toBe(true);
-      expect(followOnAppend({ ownMessage: false, following: false, atBottom: false })).toBe(false);
+      expect(followOnAppend({ following: true, atBottom: true })).toBe(true);
+      expect(followOnAppend({ following: false, atBottom: false })).toBe(false);
     });
 
-    await it('keeps a follow that is still owed while the view is short of the end', async () => {
+    await it('keeps following while the view is short of the end and nobody scrolled', async () => {
       // A dictation's row above the entry shrank the pane; the scroll for it has not landed yet.
-      expect(followOnAppend({ ownMessage: false, following: true, atBottom: false })).toBe(true);
+      expect(followOnAppend({ following: true, atBottom: false })).toBe(true);
     });
 
     await it('follows again once the reader is back at the end', async () => {
-      expect(followOnAppend({ ownMessage: false, following: false, atBottom: true })).toBe(true);
-    });
-
-    await it("always follows the person's own message", async () => {
-      expect(followOnAppend({ ownMessage: true, following: false, atBottom: false })).toBe(true);
+      expect(followOnAppend({ following: false, atBottom: true })).toBe(true);
     });
   });
 };
