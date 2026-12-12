@@ -62,6 +62,8 @@ export interface SessionListOptions {
    * have no menu at all, rather than a menu whose one entry does nothing.
    */
   readonly onRename?: (record: SessionRecord) => void;
+  /** "Start Over…" in a row's menu (ADR 0029). The host confirms before anything happens. */
+  readonly onReset?: (record: SessionRecord) => void;
   /**
    * The main session's interest in a row (ADR 0021): `'main'` for the main session itself, else
    * whether it holds the session or waits for its end. Absent: no main session, no such entries.
@@ -82,17 +84,22 @@ const activityLabel = (activity: RowActivity): string =>
   activity === 'running' ? _('Running') : _('Waiting for you');
 /** The row menu's entry; the window's header menu says the same through `window.blp`. */
 const renameLabel = () => _('Rename…');
+/** The same words as the header menu's entry in `window.blp`. */
+const resetLabel = () => _('Start Over…');
 const handOverLabel = () => _('Hand over to the main session');
 const subscribeLabel = () => _('Tell the main session when it is done');
 /** Each row action's words, shared by the menu item and the swipe's announcement. */
 const actionLabels: Record<RowAction, () => string> = {
   rename: renameLabel,
+  reset: resetLabel,
   'hand-over': handOverLabel,
   subscribe: subscribeLabel,
 };
 /** The icon in a swipe strip; the strip has no text, the menu carries the words. */
 const swipeLook: Record<RowAction, Pick<PrielSwipeSpec, 'iconName' | 'role'>> = {
   rename: { iconName: 'document-edit-symbolic', role: 'accent' },
+  // Never shown: `swipeSidesOf` gives start over no side.
+  reset: { iconName: 'view-refresh-symbolic', role: 'accent' },
   'hand-over': { iconName: 'send-to-symbolic', role: 'success' },
   subscribe: { iconName: 'alarm-symbolic', role: 'success' },
 };
@@ -160,7 +167,7 @@ export class SessionList {
       options.onOpen(record);
     });
 
-    const hasMenu = Boolean(options.onRename || options.onHandOver || options.onSubscribe);
+    const hasMenu = Boolean(options.onRename || options.onReset || options.onHandOver || options.onSubscribe);
     this.#menuOptions = options;
     this.#rowMenuWrap = hasMenu ? (options.priel?.newContextBin ?? null) : null;
     this.#swipeWrap = hasMenu ? (options.priel?.newSwipeBin ?? null) : null;
@@ -241,6 +248,7 @@ export class SessionList {
     const options = this.#menuOptions;
     const handlers = {
       rename: Boolean(options.onRename),
+      reset: Boolean(options.onReset),
       handOver: Boolean(options.onHandOver),
       subscribe: Boolean(options.onSubscribe),
     };
@@ -291,6 +299,7 @@ export class SessionList {
     const group = new Gio.SimpleActionGroup();
     const handlers = {
       rename: options.onRename,
+      reset: options.onReset,
       'hand-over': options.onHandOver,
       subscribe: options.onSubscribe,
     };

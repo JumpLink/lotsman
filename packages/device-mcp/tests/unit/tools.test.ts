@@ -569,7 +569,7 @@ export default async () => {
       );
     });
 
-    await it('alarms: a running GNOME Clocks is read, but not written', async () => {
+    await it('alarms: a running GNOME Clocks no longer blocks a write', async () => {
       await withPhone(
         ['alarms'],
         async (phone, call) => {
@@ -587,12 +587,14 @@ export default async () => {
           expect(listed.isError).toBe(false);
           expect(listed.data['alarms'].length).toBe(1);
           const added = await call('device_alarm_add', { time: '08:00' });
-          expect(added.isError).toBe(true);
-          expect(added.text).toContain('close');
+          expect(added.isError).toBe(false);
+          expect(typeof added.data['id']).toBe('string');
+          expect(phone.settings().getDicts('org.gnome.clocks', 'alarms')!.length).toBe(2);
           const gone = await call('device_alarm_delete', { id: 'a1' });
-          expect(gone.isError).toBe(true);
-          expect(gone.text).toContain('close');
-          expect(phone.settings().getDicts('org.gnome.clocks', 'alarms')!.length).toBe(1);
+          expect(gone.isError).toBe(false);
+          const kept = phone.settings().getDicts('org.gnome.clocks', 'alarms')!;
+          expect(kept.length).toBe(1);
+          expect(kept[0]!['id']?.value).toBe(added.data['id']);
         },
         { without: ['clock'], clocksSchema: true, clocksRunning: true },
       );

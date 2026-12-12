@@ -734,7 +734,7 @@ export class FakePhone {
       );
     }
 
-    // A running GNOME Clocks owns its bus name — all the alarms backend's write guard looks for.
+    // A running GNOME Clocks owns its bus name — a write must go through while it does.
     if (this.options.clocksRunning) this.connect('org.gnome.clocks');
   }
 }

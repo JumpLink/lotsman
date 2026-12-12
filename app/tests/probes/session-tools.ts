@@ -1,5 +1,6 @@
 /**
- * The session tools against the real stand-in agent, on two launchers (ADR 0021 stage 2).
+ * The session tools against the real stand-in agent, on two launchers (ADR 0021 stage 2), and a session
+ * started over (ADR 0029).
  *
  * The unit test (`tests/unit/mcp/session-tools.test.ts`) runs the same path against an in-process
  * fixture. This one starts real subprocesses: the main session's launcher is `stand-in`, the child's is
@@ -26,6 +27,7 @@ import { SessionDesk } from '../../src/core/session-desk.ts';
 import {
   lotsmanTools,
   TOOL_SESSION_READ,
+  TOOL_SESSION_RESET,
   TOOL_SESSION_SEND,
   TOOL_SESSION_START,
   TOOL_SESSION_STOP,
@@ -47,6 +49,14 @@ const CHILD: AgentCommand = {
   env: { ...quick, LOTSMAN_STANDIN_SESSION_ID: 'ses_standin_b_0001', LOTSMAN_STANDIN_CONFIG: '1' },
 };
 
+// A session started over is a second process of the same launcher: each has to name its session itself.
+const FRESH: AgentCommand = {
+  ...standInCommand(SCRIPT),
+  id: 'stand-in-c',
+  title: 'Stand-in, one id per process',
+  env: { ...quick, LOTSMAN_STANDIN_UNIQUE_ID: '1' },
+};
+
 function check(what: string, ok: boolean, detail = ''): void {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? `: ${detail}` : ''}`);
   if (!ok) throw new Error(what);
@@ -56,14 +66,17 @@ async function main(): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'lotsman-session-tools-'));
   const root = mkdtempSync(join(tmpdir(), 'lotsman-root-'));
   const host = new TestSessionHost({
-    launchers: { 'stand-in': MAIN, 'stand-in-b': CHILD },
+    launchers: { 'stand-in': MAIN, 'stand-in-b': CHILD, 'stand-in-c': FRESH },
     defaultCwd: root,
     mainModel: 'paid-model',
     dataTier: () => 'public',
   });
+  let mainId: string | null = null;
   const desk = new SessionDesk({
     host,
     token: TOKEN,
+    mainId: () => mainId,
+    mint: () => 'synthetic-session-token',
     limits: { roots: [root], maxChildren: 1, askBeforeStart: false },
   });
   host.desk = desk;
@@ -81,8 +94,17 @@ async function main(): Promise<void> {
   };
   const tools = lotsmanTools(listen, undefined, inbox, { maxPolls: 500, sleep: pump }, TOKEN);
   const tool = (name: string) => tools.find((candidate) => candidate.name === name)!;
+  // What a tool says, also when it refuses: a refusal is thrown, as `lotsman mcp` answers it with `isError`.
+  const said = async (name: string, args: Record<string, unknown>): Promise<string> => {
+    try {
+      return (await tool(name).run(args)).text;
+    } catch (error) {
+      return String(error);
+    }
+  };
   let id = '';
   let other = '';
+  let third = '';
   try {
     const started = await tool(TOOL_SESSION_START).run({
       settings: { agent: 'stand-in-b', cwd: root, mode: 'manual', model: 'MODEL-001' },
@@ -133,12 +155,80 @@ async function main(): Promise<void> {
     await host.settle(id);
     check('its end is a notice', desk.takeNotices() !== null);
 
+    // Starting over (ADR 0029). A child asks for itself with its own token; the turn that asked ends
+    // first, then its agent is shut down and a fresh one takes its place.
+    const begun = await tool(TOOL_SESSION_START).run({
+      settings: { agent: 'stand-in-c', cwd: root, mode: 'manual' },
+      prompt: 'A topic to leave behind.',
+    });
+    const old = String(begun.data?.['id']);
+    third = old;
+    await host.settle(old);
+    desk.takeNotices();
+    const own = lotsmanTools(
+      listen,
+      undefined,
+      inbox,
+      { maxPolls: 500, sleep: pump },
+      desk.issue(() => third),
+    );
+    const asked = await own
+      .find((candidate) => candidate.name === TOOL_SESSION_RESET)!
+      .run({ note: 'Nothing is held.' });
+    check('reset answers requested', asked.data?.['status'] === 'requested', asked.text);
+    check('the old agent still runs until the turn has ended', host.child(old) !== undefined);
+    third = (await host.startOver('A new topic.')) ?? '';
+    check('a fresh session took its place', third !== '' && third !== old, third);
+    check("the old conversation's agent is shut down", host.child(old) === undefined);
+    const ids = host.records().map((record) => record.id);
+    check('both conversations are in the store', ids.includes(old) && ids.includes(third), ids.join());
+    const first = host.records().find((record) => record.id === third)?.turns[0];
+    check(
+      'the note is in front of the first message',
+      first?.kind === 'user' &&
+        first.text.includes('Nothing is held.') &&
+        first.text.endsWith('A new topic.'),
+    );
+    check('the fresh session is on the same launcher', host.opened.at(-1)?.id === 'stand-in-c');
+    check('its holder holds the fresh one, not the old', desk.holds(third) && !desk.holds(old));
+    await host.settle(third);
+    const moved = String(desk.takeNotices());
+    check(
+      'the holder is told the new id, and that it finished',
+      moved.includes(`${old} is now ${third}`) && moved.includes(': finished.'),
+      moved,
+    );
+    const again = await tool(TOOL_SESSION_SEND).run({ id: third, message: 'Still there?' });
+    check('the holder reaches the fresh session', again.data?.['status'] === 'sent', again.text);
+    await host.settle(third);
+    desk.takeNotices();
+    const gone = await said(TOOL_SESSION_SEND, { id: old, message: 'Gone.' });
+    check('the old id reaches nothing', gone.includes('not held by you'), gone);
+
+    // The main session: it names no id, the request is filed for the pinned one, and what it holds
+    // stays held when the pin has moved to the fresh session.
+    const unpinned = await said(TOOL_SESSION_RESET, {});
+    check('a main session without a conversation has nothing to start over', unpinned.includes('no id yet'));
+    mainId = 'ses_probe_main_1';
+    const main = await tool(TOOL_SESSION_RESET).run({ note: 'One session is held.' });
+    check('the main session asks for itself', main.data?.['id'] === 'ses_probe_main_1', main.text);
+    check('its reset is filed with the note', host.resets.at(-1)?.note === 'One session is held.');
+    mainId = 'ses_probe_main_2';
+    desk.moved('ses_probe_main_1', 'ses_probe_main_2');
+    const after = await tool(TOOL_SESSIONS_LIST).run({});
+    check(
+      'the fresh main session still holds its sessions',
+      after.text.includes(`${third}  idle  stand-in-c  held`),
+      after.text,
+    );
+
     const ended = await tool(TOOL_SESSION_STOP).run({ id, end: true });
     check('stop with end ends it', ended.data?.['status'] === 'ended', ended.text);
     check('its agent is shut down', host.child(id) === undefined);
   } finally {
     if (host.child(id)) await host.end(id);
     if (host.child(other)) await host.end(other);
+    if (host.child(third)) await host.end(third);
     rmSync(dir, { recursive: true, force: true });
     rmSync(root, { recursive: true, force: true });
   }

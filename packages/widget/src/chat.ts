@@ -1103,6 +1103,37 @@ export class LotsmanChat extends Adw.Bin {
     return true;
   }
 
+  /**
+   * A new chat that takes a session's place (the host's "Start Over"): the card filled from `spec` like
+   * a proposal, without the proposal's line, because the person or the session itself asked for it.
+   * `false` when `proposeNewChat` would be.
+   */
+  startOver(spec: NewSessionSpec): boolean {
+    if (!this.proposeNewChat(spec, '', false)) return false;
+    this.#card.setProposal(null);
+    return true;
+  }
+
+  /** What a host reads to start a session over with the settings this one has. */
+  get permissionMode(): PermissionMode {
+    return this.#agent.permissionMode;
+  }
+
+  /** The MCP servers switched off in this conversation. */
+  get mcpServersOff(): string[] {
+    return this.#agent.mcpToggles.toggles.filter((toggle) => !toggle.on).map((toggle) => toggle.name);
+  }
+
+  /** Hands-free is on: the microphone belongs to this chat. */
+  get listening(): boolean {
+    return this.#handsFree?.active === true;
+  }
+
+  /** An answer is being spoken, by read-aloud or in hands-free. */
+  get speaking(): boolean {
+    return this.#readAloud?.speaking === true || this.#handsFree?.state.kind === 'speaking';
+  }
+
   /** The person picked another agent on the card: its own remembered model and effort come with it. */
   #chooseNewChatAgent(index: number): void {
     const chosen = this.#newChatAgents[index];
