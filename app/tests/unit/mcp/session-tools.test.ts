@@ -913,7 +913,7 @@ export default async () => {
       expect(r.desk.takeNotices()).toBe('Session Count the files.: finished.');
     });
 
-    await it('send with interrupt cancels the running turn of a held child and delivers after it', async () => {
+    await it('send with interrupt is passed to the host for a held child and answers "interrupting"', async () => {
       const r = rig({ fixture: { holdTurn: true }, mainModel: 'paid-model' });
       const id = (await r.call('session_start', START)).data?.['id'] as string;
       expect(r.host.live(id)?.status).toBe('running');

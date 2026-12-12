@@ -1110,7 +1110,9 @@ export class MainWindow extends Adw.ApplicationWindow {
     const sent = chat.send(text);
     if (sent === 'ignored') throw new Error('Refused: that session cannot take a message now.');
     // The chat's own "Send now": the same cancel as Stop, and the queue keeps its order.
-    if (interrupt && sent === 'queued' && chat.sendNow() !== 'sent') return 'interrupting';
+    // `interrupting` only when a cancel went out: a dictation of the person still being transcribed
+    // at the head of the line is waited for, and the message is then what it is, queued.
+    if (interrupt && sent === 'queued' && chat.sendNow() === 'interrupting') return 'interrupting';
     return sent;
   }
 

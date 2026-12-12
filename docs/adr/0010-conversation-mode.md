@@ -439,7 +439,8 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
       is insensitive.
     - **Key: Ctrl+Shift+Enter.** Enter sends, Ctrl+Enter and Shift+Enter break the line, so the
       remaining chord is the one that reads "send, harder". A typed draft is queued first and goes
-      out with the rest, in its place at the end.
+      out with the rest, in its place at the end. (A draft whose pasted picture is still
+      being read is not waited for; it queues when the picture is there.)
     - **Several messages: the order of the queue, one turn each.** The first goes out at once, the
       next after the turn of the first: what the natural end of the turn would have done, only
       now. Pictures stay with their message. Merging them into one prompt was not built: the queue
@@ -457,7 +458,10 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
     - **Races.**
       - *The turn ends by itself while the cancel is on its way:* the queue drains through the
         same edge, once. A second press while the first is on its way is answered with the phase,
-        not with a second cancel, so the turn of the first message is not cut.
+        not with a second cancel, so the turn of the first message is not cut. The same holds
+        for 0.8 s after the forced turn has ended (`SEND_NOW_GUARD_MS`) and for a held key, which
+        counts once until it is let go: the tail of one gesture must not cancel the turn it
+        started.
       - *The agent does not stop:* after 10 s (`SEND_NOW_CANCEL_MS`) one sentence under the bar,
         "Not stopped yet, your messages stay queued." The queue is untouched and still goes out
         when the turn does end.
@@ -474,7 +478,8 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
         stays on and listens again, as after Stop.
     - **`lotsman_session_send` takes `interrupt: true`** (ADR 0021). A parent could already stop a
       child and send to it; the flag is those two calls with the same reach rule and without the
-      window in which the child sits idle. The answer is `interrupting` when a turn had to go.
+      window in which the child sits idle. The message goes to the end of the child's queue and the whole queue goes out, so
+      what the person queued there keeps its place before it. The answer is `interrupting` when a turn had to go.
       It never reaches the person's own session, as `send` does not.
     - **Verified.** `send-now.test.ts` (order and one turn each, a double press, the natural end,
       a cancel that is not answered, countdowns, transcriptions that arrive, stay empty or take

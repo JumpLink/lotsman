@@ -297,8 +297,8 @@ export function sessionTools(
         'Send a message to a session below you: one you started, one your children started, or one the ' +
         'person handed to you. It is queued when a turn runs and follows that turn. With interrupt=true ' +
         'the running turn is cancelled instead (its partial answer is kept, a tool call in progress is ' +
-        'abandoned) and the message is delivered as soon as it has stopped: for a correction that must ' +
-        "not wait, not for an addition. You cannot send to the person's own sessions.",
+        'abandoned) and what is queued there goes out at once, in its order, your message last: for a ' +
+        "correction that must not wait, not for an addition. You cannot send to the person's own sessions.",
       inputSchema: {
         type: 'object',
         properties: {

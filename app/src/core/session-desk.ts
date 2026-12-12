@@ -902,7 +902,7 @@ export class SessionDesk {
     this.observe(id);
     const text =
       how === 'interrupting'
-        ? `Interrupting: the running turn of session ${id} is being cancelled; the message follows once it has stopped.`
+        ? `Interrupting: the running turn of session ${id} is being cancelled; the message follows once it has stopped, after what was queued before it.`
         : how === 'queued'
           ? `Queued: session ${id} is busy; the message follows its turn.`
           : `Sent to session ${id}.`;

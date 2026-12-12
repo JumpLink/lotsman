@@ -1070,6 +1070,7 @@ export {
 } from './send-queue.ts';
 export {
   SEND_NOW_CANCEL_MS,
+  SEND_NOW_GUARD_MS,
   SEND_NOW_TRANSCRIBE_MS,
   SendNow,
   sendNow,
