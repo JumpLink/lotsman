@@ -1,0 +1,3 @@
+feat(mcp): detect what a server wants
+
+The add form asks the URL once it stops changing: no sign-in, a key, or a browser login (401 with OAuth metadata). A manual choice is never overridden.

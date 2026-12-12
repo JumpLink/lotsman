@@ -1,0 +1,2 @@
+0000000000000000000000000000000000000000 bcf6a1d32e1c218643f809dd2ed71fbd1cb5e8a0 JumpLink <pascal@artandcode.studio> 1796509003 +0100	branch: Created from origin/feat/endpoint-rules
+bcf6a1d32e1c218643f809dd2ed71fbd1cb5e8a0 04ecb48dda0bc7331bc7c8d96ab20962b396b956 JumpLink <pascal@artandcode.studio> 1796509727 +0100	commit: feat(core): say Mmh when a turn ends

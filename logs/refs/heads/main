@@ -1,0 +1,25 @@
+10c8dc99f368a04279f8f5bdbd3d83f0ed07bc45 136e15509e8102e608718885e7650ab154bcf8e6 JumpLink <pascal@artandcode.studio> 1794498627 +0100	pull --ff-only origin main: Fast-forward
+136e15509e8102e608718885e7650ab154bcf8e6 00a95887a3e389eae419f1526be6328035172047 JumpLink <pascal@artandcode.studio> 1794499769 +0100	pull --ff-only origin main: Fast-forward
+00a95887a3e389eae419f1526be6328035172047 d23ccbf6486bc541f14b1ae80aebef11d989ad1e JumpLink <pascal@artandcode.studio> 1795253162 +0100	pull -q --ff-only origin main: Fast-forward
+d23ccbf6486bc541f14b1ae80aebef11d989ad1e 493ffd2a492dd6a5a547510f95629c7f82e15747 JumpLink <pascal@artandcode.studio> 1796485955 +0100	merge origin/main: Fast-forward
+493ffd2a492dd6a5a547510f95629c7f82e15747 c4bdd5f9fa630f990e7cb0ea7bae1adae575f83e JumpLink <pascal@artandcode.studio> 1796846419 +0100	merge origin/main: Fast-forward
+c4bdd5f9fa630f990e7cb0ea7bae1adae575f83e f5d8cb4874beb02d404d1083459f94a328dc7993 JumpLink <pascal@artandcode.studio> 1796846687 +0100	merge origin/main: Fast-forward
+f5d8cb4874beb02d404d1083459f94a328dc7993 1455873df9a1bf88818e21d26d4cbc0d237650d8 JumpLink <pascal@artandcode.studio> 1796847661 +0100	merge origin/main: Fast-forward
+1455873df9a1bf88818e21d26d4cbc0d237650d8 0ab46f0c50e046b1375d6af83f33beed60db4947 JumpLink <pascal@artandcode.studio> 1796851406 +0100	pull -q: Fast-forward
+0ab46f0c50e046b1375d6af83f33beed60db4947 6b52bf1b385268ed9f10c65a1283e58b9fec3877 JumpLink <pascal@artandcode.studio> 1796854314 +0100	pull -q: Fast-forward
+6b52bf1b385268ed9f10c65a1283e58b9fec3877 7ecd0aaceb97955504480803ddcfbe2143acb221 JumpLink <pascal@artandcode.studio> 1796857393 +0100	pull -q: Fast-forward
+7ecd0aaceb97955504480803ddcfbe2143acb221 80d7491a33d80cafe13c3c8fc81b1739bfaae8a2 JumpLink <pascal@artandcode.studio> 1796861423 +0100	pull -q: Fast-forward
+80d7491a33d80cafe13c3c8fc81b1739bfaae8a2 6b17555716eff2546c216621213e96ad0bb52f0d JumpLink <pascal@artandcode.studio> 1796862005 +0100	pull -q: Fast-forward
+6b17555716eff2546c216621213e96ad0bb52f0d 9e7e4f8c3da31651e1ede433e11f053ffc7e6d6f JumpLink <pascal@artandcode.studio> 1796863373 +0100	pull -q: Fast-forward
+9e7e4f8c3da31651e1ede433e11f053ffc7e6d6f b957da2d3617311cb6c556c9728acc7c29ea8039 JumpLink <pascal@artandcode.studio> 1796902933 +0100	pull -q: Fast-forward
+b957da2d3617311cb6c556c9728acc7c29ea8039 032d51571dd23740f84bbcfb1c4cef25d1a46425 JumpLink <pascal@artandcode.studio> 1796912997 +0100	merge origin/main: Fast-forward
+032d51571dd23740f84bbcfb1c4cef25d1a46425 6531c5c5f3e390419572e585a7f03a88ba65c955 JumpLink <pascal@artandcode.studio> 1796932832 +0100	pull -q: Fast-forward
+6531c5c5f3e390419572e585a7f03a88ba65c955 ec52b414e7d4c1a8391cf5e1ef8981254eb171f5 JumpLink <pascal@artandcode.studio> 1796933156 +0100	pull -q: Fast-forward
+ec52b414e7d4c1a8391cf5e1ef8981254eb171f5 8ff7b38c22c1e2bde9f855e8a480a6a90f7de325 JumpLink <pascal@artandcode.studio> 1797014471 +0100	merge origin/main: Fast-forward
+8ff7b38c22c1e2bde9f855e8a480a6a90f7de325 3a7966a872945a80bdc73da1c26f17a0978064e2 JumpLink <pascal@artandcode.studio> 1797020023 +0100	commit: feat(core): global and system MCP servers
+3a7966a872945a80bdc73da1c26f17a0978064e2 d378ea95c9cf161c6f1ec197d1f86a279f5353b4 JumpLink <pascal@artandcode.studio> 1797020023 +0100	commit: feat(app): choose MCP servers per new chat
+d378ea95c9cf161c6f1ec197d1f86a279f5353b4 c698177c8bebf60af26f3fbac0675358a908b61d JumpLink <pascal@artandcode.studio> 1797020023 +0100	commit: docs(adr): global MCP servers
+c698177c8bebf60af26f3fbac0675358a908b61d 4dc93d435f4d9a39354c72fca9efae2f7ff70253 JumpLink <pascal@artandcode.studio> 1797020691 +0100	reset: moving to origin/main
+4dc93d435f4d9a39354c72fca9efae2f7ff70253 4beba96a84508aea0d3b2ae33bfe69bab2ec9742 JumpLink <pascal@artandcode.studio> 1797021209 +0100	reset: moving to origin/main
+4beba96a84508aea0d3b2ae33bfe69bab2ec9742 6436145a798303fd383954eca72c86f1b7183562 JumpLink <pascal@artandcode.studio> 1797023060 +0100	reset: moving to origin/main
+6436145a798303fd383954eca72c86f1b7183562 4fc17826347a0a65cbeef3bdc798f25ed14bfb58 JumpLink <pascal@artandcode.studio> 1797023532 +0100	reset: moving to origin/main
