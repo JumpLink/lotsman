@@ -16,11 +16,18 @@
  * **Monitor mode**: the reference is the monitor of the default sink, so whatever plays Lotsman's
  * voice (`pw-play`, speech-dispatcher) needs no rerouting.
  *
- * **Every load gets a node name of its own** (`…-<pid>-1`, `-2`, …). With one name per process, the
- * second conversation of a running Lotsman heard nothing (measured on the OnePlus 6T, PipeWire 1.6):
- * the new node was linked to the capture, `pw-record` read the voice from it, and the capture in
- * Lotsman's own process, which had read the node of that name before, got one chunk and then none.
- * Only the first conversation after a start worked.
+ * **Ready means the microphone is linked into the canceller, not that its source exists.** A capture
+ * that opens in the first moments of the source node hears nothing, for good (measured on the
+ * OnePlus 6T, PipeWire 1.6.12: one chunk of 232 bytes, then none in 8 s, while PipeWire shows the
+ * link and `pw-record` reads the voice from the same node). The source's port shows about 220 ms
+ * after the load, the session manager links the microphone at about 450 ms; a capture opened 100 ms
+ * after the port was fine, one opened at the port was deaf. The first conversation after a start
+ * escaped it only because the first capture of a process is slow to open, so "Listening…" with
+ * nothing heard was every later conversation.
+ *
+ * **Every load gets a node name of its own** (`…-<pid>-1`, `-2`, …). That was the first answer to
+ * the deaf second conversation, on the belief that the reused name was the cause. It was the race
+ * above; the name per load stays because it makes the lines of an earlier load unmistakable.
  *
  * Opened per conversation, not per app: the AEC runs on the CPU, and a phone must not pay for it
  * while nobody talks. Where `pw-cli`, the module or the WebRTC plugin is missing (a Flatpak, a host
@@ -34,7 +41,10 @@ import process from 'node:process';
 
 import { envKnob, type EchoCancel as EchoCancelPort } from '@lotsman/core';
 
-/** How long `pw-cli` may take to load the module and show its source before the attempt counts as failed. */
+/**
+ * How long `pw-cli` may take to load the module and see the microphone linked to it before the
+ * attempt counts as failed (and hands-free stays half duplex). A host with no microphone ends here.
+ */
 export const ECHO_CANCEL_TIMEOUT_MS = 4000;
 
 /**
@@ -80,6 +90,10 @@ export interface PipewireEchoCancelOptions {
 
 /** What `pw-cli` says once the module is loaded: `1 = @module:22`. */
 const MODULE_LOADED = /@module:\d+/;
+/** The id of the node a port belongs to, one of the properties `pw-cli` prints for each new port. */
+const NODE_ID = /node\.id = "(\d+)"/;
+/** A property of the object `pw-cli` is describing; any other line begins the next object. */
+const PROPERTY = /^\s+\S+ = /;
 /** A failed `load-module`: the module or its AEC plugin is not installed. */
 const LOAD_FAILED = /^\s*Error:\s*"(Could not load module|.*aec)/i;
 
@@ -99,7 +113,7 @@ export class PipewireEchoCancel implements EchoCancelPort {
     this.#sourceName = this.#stem;
   }
 
-  /** The module is loaded and its `pw-cli` alive. */
+  /** The module is loaded, the microphone is linked into it, and its `pw-cli` is alive. */
   get running(): boolean {
     return this.#ready;
   }
@@ -139,9 +153,15 @@ export class PipewireEchoCancel implements EchoCancelPort {
     this.#child = child;
     const started = child;
     this.#sourceName = `${this.#stem}-${++this.#loads}`;
-    const portPrefix = `"${this.#sourceName}:`;
+    const capturePort = `"${this.#sourceName}-capture:input_`;
     return new Promise<boolean>((resolve) => {
       let loaded = false;
+      // The id of the canceller's capture node, once one object showed both its port and a node id.
+      // The two are read from the same object in either order: which property comes first is
+      // PipeWire's choice, and a node id taken from the neighbouring port would never be linked.
+      let captureNode: string | null = null;
+      let isCapturePort = false;
+      let nodeOfObject: string | null = null;
       let settled = false;
       const settle = (ok: boolean) => {
         if (settled) return;
@@ -172,8 +192,17 @@ export class PipewireEchoCancel implements EchoCancelPort {
       started.onLine((line) => {
         if (LOAD_FAILED.test(line)) settle(false);
         else if (MODULE_LOADED.test(line)) loaded = true;
-        // A port of the source exists: the node is registered, and a capture can link to it.
-        else if (loaded && line.includes(portPrefix)) settle(true);
+        else if (!loaded) return;
+        else if (!PROPERTY.test(line)) {
+          isCapturePort = false;
+          nodeOfObject = null;
+        } else if (captureNode === null) {
+          if (line.includes(capturePort)) isCapturePort = true;
+          else nodeOfObject = NODE_ID.exec(line)?.[1] ?? nodeOfObject;
+          if (isCapturePort && nodeOfObject !== null) captureNode = nodeOfObject;
+        }
+        // The microphone feeds the canceller: only now does a capture of its source hear anything.
+        else if (line.includes(`link.input.node = "${captureNode}"`)) settle(true);
       });
       started.write(echoCancelCommand(this.#sourceName));
     });

@@ -69,6 +69,10 @@ export interface ConversationView {
 export function conversationView(state: HandsFreeState, busy: boolean): ConversationView | null {
   switch (state.kind) {
     case 'starting':
+      // A capture that delivered nothing is being opened again: "Listening…" would be a lie, and so
+      // would "just speak" — nothing said into a deaf capture was kept.
+      if (state.reopening)
+        return { phase: 'preparing', showLevel: false, status: _('No sound. Opening again…') };
       // What is said meanwhile is kept and heard first (`EARLY_AUDIO_SECONDS`), so it may say so.
       return { phase: 'preparing', showLevel: false, status: _('Starting… just speak.') };
     case 'installing':

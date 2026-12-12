@@ -31,6 +31,30 @@ function fakePwCli() {
   return child;
 }
 
+/** What `pw-cli` prints while a load settles: the source's port, the capture node's port, the link. */
+function sayPorts(child: ReturnType<typeof fakePwCli>, name: string, node = '94', idFirst = false): void {
+  const port = (path: string, id: string) => {
+    child.say('remote 0 added global: id 70, type PipeWire:Interface:Port/3');
+    if (idFirst) child.say(` \t\tnode.id = "${id}"`);
+    child.say(` \t\tobject.path = "${path}"`);
+    child.say(' \t\tformat.dsp = "32 bit float mono audio"');
+    if (!idFirst) child.say(` \t\tnode.id = "${id}"`);
+  };
+  // The source's own port belongs to another node than the capture side the microphone feeds.
+  port(`${name}:capture_0`, '95');
+  port(`${name}-capture:input_0`, node);
+  port(`${name}-playback:output_0`, '96');
+}
+function sayLink(child: ReturnType<typeof fakePwCli>, node: string): void {
+  child.say('remote 0 added global: id 71, type PipeWire:Interface:Link/3');
+  child.say(' \t\tlink.output.node = "50"');
+  child.say(` \t\tlink.input.node = "${node}"`);
+}
+function sayLinked(child: ReturnType<typeof fakePwCli>, name: string, node = '94'): void {
+  sayPorts(child, name, node);
+  sayLink(child, node);
+}
+
 const tick = async (n = 10) => {
   for (let i = 0; i < n; i++) await Promise.resolve();
 };
@@ -49,7 +73,7 @@ export default async function run(): Promise<void> {
       expect(command.includes('priority.session = 1')).toBe(true);
     });
 
-    await it('is ready once the module is loaded and its source has a port', async () => {
+    await it('is ready once the microphone is linked to it, not when its source shows', async () => {
       const child = fakePwCli();
       const aec = new PipewireEchoCancel({ spawn: () => child.process, sourceName: 'aec-test' });
       const opening = aec.open();
@@ -59,7 +83,15 @@ export default async function run(): Promise<void> {
       child.say('1 = @module:22');
       await tick();
       expect(aec.running).toBe(false);
-      child.say(' \t\tobject.path = "aec-test-1:capture_0"');
+      // A capture opened now, with the source there and the microphone not yet linked, hears nothing
+      // for good: that was "Listening…" with no reaction in every conversation after the first.
+      sayPorts(child, 'aec-test-1');
+      // Somebody else's link (the sink side) is not the microphone's.
+      sayLink(child, '96');
+      await tick();
+      expect(aec.running).toBe(false);
+      expect(aec.target).toBe(null);
+      sayLink(child, '94');
       expect(await opening).toBe(true);
       expect(aec.running).toBe(true);
       expect(aec.target).toBe('aec-test-1');
@@ -70,7 +102,23 @@ export default async function run(): Promise<void> {
       expect(aec.target).toBe(null);
     });
 
-    await it('names a new source for every load: a reused name left the second conversation deaf', async () => {
+    await it('finds the capture node whichever of its properties pw-cli prints first', async () => {
+      const child = fakePwCli();
+      const aec = new PipewireEchoCancel({ spawn: () => child.process, sourceName: 'aec-test' });
+      const opening = aec.open();
+      child.say('1 = @module:22');
+      sayPorts(child, 'aec-test-1', '94', true);
+      // The neighbouring ports' nodes are not the one the microphone is linked into.
+      sayLink(child, '95');
+      sayLink(child, '96');
+      await tick();
+      expect(aec.running).toBe(false);
+      sayLink(child, '94');
+      expect(await opening).toBe(true);
+      aec.close();
+    });
+
+    await it('names a new source for every load, and reads only its own lines', async () => {
       const children = [fakePwCli(), fakePwCli()];
       let spawned = 0;
       const aec = new PipewireEchoCancel({
@@ -82,11 +130,11 @@ export default async function run(): Promise<void> {
         const opening = aec.open();
         child.say('1 = @module:22');
         // The port of an earlier load's node is not this load's.
-        child.say(' \t\tobject.path = "aec-test:capture_0"');
-        if (index === 1) child.say(' \t\tobject.path = "aec-test-1:capture_0"');
+        sayLinked(child, 'aec-test', '80');
+        if (index === 1) sayLinked(child, 'aec-test-1', '81');
         await tick();
         expect(aec.running).toBe(false);
-        child.say(` \t\tobject.path = "aec-test-${index + 1}:capture_0"`);
+        sayLinked(child, `aec-test-${index + 1}`);
         expect(await opening).toBe(true);
         expect(child.written[0]?.includes(`node.name = "aec-test-${index + 1}"`)).toBe(true);
         targets.push(aec.target);
@@ -115,7 +163,7 @@ export default async function run(): Promise<void> {
       const aec = new PipewireEchoCancel({ spawn: () => dying.process, sourceName: 'aec-test' });
       const opening = aec.open();
       dying.say('1 = @module:3');
-      dying.say('object.path = "aec-test-1:capture_0"');
+      sayLinked(dying, 'aec-test-1');
       expect(await opening).toBe(true);
       // The child died mid-conversation: no longer running, so hands-free falls back to half duplex.
       dying.exit();
@@ -129,7 +177,7 @@ export default async function run(): Promise<void> {
       const opening = aec.open();
       aec.close();
       child.say('1 = @module:3');
-      child.say('object.path = "aec-test-1:capture_0"');
+      sayLinked(child, 'aec-test-1');
       expect(await opening).toBe(false);
       expect(aec.running).toBe(false);
       expect(child.ends > 0).toBe(true);
@@ -170,7 +218,7 @@ export default async function run(): Promise<void> {
       engine.openSource().start();
       const opening = engine.echoCancel!.open();
       child.say('1 = @module:3');
-      child.say('object.path = "aec-test-1:capture_0"');
+      sayLinked(child, 'aec-test-1');
       await opening;
       engine.openSource().start();
       aec.close();

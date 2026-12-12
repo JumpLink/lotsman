@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-12 10:36+0100\n"
+"POT-Creation-Date: 2026-12-12 11:41+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -248,7 +248,7 @@ msgid "Transcribing…"
 msgstr ""
 
 #: packages/core/src/dictation-view.ts:68
-#: packages/core/src/hands-free-view.ts:32 packages/core/src/mic-view.ts:75
+#: packages/core/src/hands-free-view.ts:32 packages/core/src/mic-view.ts:79
 msgid "Downloading the speech model…"
 msgstr ""
 
@@ -350,15 +350,19 @@ msgid ""
 "it to try things out."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:301
+#: packages/core/src/hands-free.ts:315
 msgid "The voice policy allows only engines on this machine."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:349
+#: packages/core/src/hands-free.ts:363
 msgid "No speech model."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:773
+#: packages/core/src/hands-free.ts:583
+msgid "The microphone delivers no sound."
+msgstr ""
+
+#: packages/core/src/hands-free.ts:835
 msgid "Mmh…"
 msgstr ""
 
@@ -366,7 +370,11 @@ msgstr ""
 msgid "Tap to stop the conversation."
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:29 packages/core/src/mic-view.ts:73
+#: packages/core/src/hands-free-view.ts:29 packages/core/src/mic-view.ts:75
+msgid "No sound. Opening again…"
+msgstr ""
+
+#: packages/core/src/hands-free-view.ts:29 packages/core/src/mic-view.ts:77
 msgid "Starting… just speak."
 msgstr ""
 
@@ -382,7 +390,7 @@ msgstr ""
 msgid "Speaking… talk to interrupt."
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:46 packages/core/src/mic-view.ts:77
+#: packages/core/src/hands-free-view.ts:46 packages/core/src/mic-view.ts:81
 msgid "Speaking…"
 msgstr ""
 
@@ -641,15 +649,15 @@ msgstr ""
 msgid "Dictating. Release to transcribe."
 msgstr ""
 
-#: packages/core/src/mic-view.ts:83
+#: packages/core/src/mic-view.ts:87
 msgid "Stops listening soon…"
 msgstr ""
 
-#: packages/core/src/mic-view.ts:88
+#: packages/core/src/mic-view.ts:92
 msgid "Thinking… keep talking."
 msgstr ""
 
-#: packages/core/src/mic-view.ts:89
+#: packages/core/src/mic-view.ts:93
 msgid "Listening…"
 msgstr ""
 

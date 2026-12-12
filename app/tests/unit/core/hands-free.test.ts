@@ -221,6 +221,161 @@ export default async function run(): Promise<void> {
     });
   });
 
+  await describe('hands-free and a microphone that delivers nothing', async () => {
+    const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+    /** Far above a timer's jitter on a loaded phone; the capture is deaf this plus the grace later. */
+    const DEAF_TEST_MS = 60;
+    /** Sources in order: a deaf one never answers a read until it is stopped, a live one hums. */
+    function engineOf(kinds: ('deaf' | 'live' | 'late')[], loadMs = 0) {
+      const log = { opens: 0, stops: 0, accepted: 0 };
+      const engine: ConversationEngine = {
+        sampleRate: 16000,
+        engine: 'fake-stream',
+        availability: async () => ({ kind: 'ready', local: true }),
+        openSource: () => {
+          const kind = kinds[log.opens++] ?? 'deaf';
+          let stopped = false;
+          let release: (() => void) | null = null;
+          return {
+            start() {},
+            async read() {
+              if (kind === 'deaf') await new Promise<void>((resolve) => (release = resolve));
+              // Later than a capture may be silent, and inside the grace a stalled loop gets.
+              else if (kind === 'late') await pause(DEAF_TEST_MS + 15);
+              else await pause(2);
+              return stopped ? null : new Float32Array(1600);
+            },
+            stop() {
+              if (stopped) return;
+              stopped = true;
+              log.stops++;
+              release?.();
+            },
+          };
+        },
+        openRecognizer: async () => {
+          if (loadMs > 0) await pause(loadMs);
+          return {
+            accept: () => (log.accepted++, { text: '', endpoint: false }),
+            finish: () => ({ text: '' }),
+            reset() {},
+            close() {},
+          };
+        },
+      };
+      return { engine, log };
+    }
+
+    await it('stops saying it listens and opens the microphone again', async () => {
+      const { engine, log } = engineOf(['deaf', 'live']);
+      const shown: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        silenceSeconds: 0,
+        deafMs: DEAF_TEST_MS,
+        onState: (state) => shown.push(`${state.kind}:${handsFreeView(state)?.listening === true}`),
+        onSend: () => {},
+      });
+      void hf.start();
+      await pause(20);
+      // The model is loaded and the capture is open: nothing tells it from a quiet room yet.
+      expect(hf.state.kind).toBe('listening');
+      expect(log.accepted).toBe(0);
+      await pause(400);
+      expect(log.opens).toBe(2);
+      expect(log.stops).toBe(1);
+      expect(hf.state.kind).toBe('listening');
+      expect(log.accepted > 0).toBe(true);
+      // In between, the button and the line under the entry did not claim an open microphone.
+      expect(shown.join(' ')).toBe('starting:false listening:true starting:false listening:true');
+      expect(handsFreeView({ kind: 'starting', reopening: true })?.status).toBe('No sound. Opening again…');
+      hf.stop('tap');
+      expect(log.stops).toBe(2);
+    });
+
+    await it('fails with the reason when the reopened microphone is deaf too', async () => {
+      const { engine, log } = engineOf(['deaf', 'deaf']);
+      const hf = handsFree({
+        engine,
+        voice: null,
+        silenceSeconds: 0,
+        deafMs: DEAF_TEST_MS,
+        onSend: () => {},
+      });
+      void hf.start();
+      await pause(600);
+      expect(log.opens).toBe(2);
+      expect(log.stops).toBe(2);
+      expect(hf.active).toBe(false);
+      expect(handsFreeView(hf.state)?.status).toBe('Conversation failed: The microphone delivers no sound.');
+    });
+
+    await it('gives a microphone that went deaf again after a moment no endless reopening', async () => {
+      // What the deaf capture on the phone did: one chunk, then nothing.
+      const { engine, log } = engineOf(['deaf', 'deaf', 'live']);
+      let first = true;
+      const open = engine.openSource.bind(engine);
+      engine.openSource = () => {
+        const source = open();
+        if (log.opens !== 2) return source;
+        return {
+          ...source,
+          read: () => (first ? ((first = false), Promise.resolve(new Float32Array(160))) : source.read()),
+        };
+      };
+      const hf = handsFree({
+        engine,
+        voice: null,
+        silenceSeconds: 0,
+        deafMs: DEAF_TEST_MS,
+        onSend: () => {},
+      });
+      void hf.start();
+      await pause(600);
+      expect(log.opens).toBe(2);
+      expect(hf.state.kind).toBe('error');
+    });
+
+    await it('never says it listens over a capture that fell silent while the model loaded', async () => {
+      const { engine, log } = engineOf(['deaf', 'live'], 300);
+      const shown: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        silenceSeconds: 0,
+        deafMs: DEAF_TEST_MS,
+        onState: (state) => shown.push(`${state.kind}:${handsFreeView(state)?.listening === true}`),
+        onSend: () => {},
+      });
+      void hf.start();
+      await pause(500);
+      expect(log.opens).toBe(2);
+      expect(log.stops).toBe(1);
+      expect(log.accepted > 0).toBe(true);
+      expect(shown.join(' ')).toBe('starting:false starting:false listening:true');
+      hf.stop('tap');
+    });
+
+    await it('does not take a read that is only late for a deaf microphone', async () => {
+      // A main loop that stood still hands the chunk over a moment after the limit.
+      const { engine, log } = engineOf(['late']);
+      const hf = handsFree({
+        engine,
+        voice: null,
+        silenceSeconds: 0,
+        deafMs: DEAF_TEST_MS,
+        onSend: () => {},
+      });
+      void hf.start();
+      await pause(400);
+      expect(log.opens).toBe(1);
+      expect(hf.state.kind).toBe('listening');
+      expect(log.accepted > 0).toBe(true);
+      hf.stop('tap');
+    });
+  });
+
   await describe('hands-free and the second hearing', async () => {
     /** A refiner that answers `heard` for every utterance and records what it was given. */
     function fakeRefiner(heard: (samples: Float32Array) => Promise<string> | string) {

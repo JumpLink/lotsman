@@ -5,7 +5,8 @@
  *
  * idle → listening ⇄ speaking … → ended
  *
- * **The microphone is open only in `listening`.** Every other state, and every way out of
+ * **The microphone is open only in `listening`** (and in `starting`, while the model loads or a
+ * capture that delivered nothing is opened again). Every other state, and every way out of
  * `listening` (silence, a tap, an error, Esc), closes the source before it does anything else.
  * Nothing keeps a PCM source open while idle: a phone with no audio DSP must be able to deep-sleep,
  * so there is no wake word and listening starts only from an explicit press.
@@ -60,6 +61,23 @@ export const UTTERANCE_MAX_SECONDS = 120;
 export const TAP_MAX_MS = 250;
 /** Silence after which the mode is left and the microphone closed, unless the host says otherwise. */
 export const DEFAULT_SILENCE_SECONDS = 30;
+/**
+ * How long an open microphone may deliver nothing before it counts as deaf. A capture hands over a
+ * chunk every few tens of milliseconds, silence included, so a gap this long is a broken capture and
+ * never a quiet room: the mode stops saying "Listening", opens the microphone once more, and fails
+ * with a reason when that one is deaf too.
+ */
+export const DEAF_MS = 1500;
+/**
+ * What a read gets on top of `DEAF_MS` before the capture counts as deaf. A main loop that stood
+ * still (a long answer drawn, a throttled phone) makes the watchdog and the read's own wake-up due
+ * at once, the watchdog first: the read gets this long to hand over what was waiting for it.
+ */
+const DEAF_GRACE_MS = 50;
+/** Audio a reopened microphone must deliver before a later gap earns another reopen, in seconds. */
+const HEARING_AGAIN_SECONDS = 1;
+/** `#listen`'s read came back with no chunk in `DEAF_MS`. */
+const DEAF = Symbol('deaf');
 /** The last stretch before a silence end, in which the view warns (and speech or a tap cancels it). */
 export const ENDING_WARNING_SECONDS = 5;
 /**
@@ -173,7 +191,8 @@ export type HandsFreeState =
    * (about 6 s on a phone). Set in the very call that starts it, so the surface answers the tap at
    * once and a second tap has something to cancel.
    */
-  | { readonly kind: 'starting' }
+  /** `reopening`: the open microphone delivered nothing and is being opened again. */
+  | { readonly kind: 'starting'; readonly reopening?: boolean }
   | { readonly kind: 'installing' }
   | {
       readonly kind: 'listening';
@@ -217,6 +236,8 @@ export interface HandsFreeOptions {
   readonly acknowledge?: (text: string) => void;
   /** The agent is working or messages are queued: silence does not count then. */
   readonly busy?: () => boolean;
+  /** How long an open microphone may deliver nothing, in ms; 0 = no limit. Default `DEAF_MS`. */
+  readonly deafMs?: number;
   /** The RMS (0..1) of each chunk heard, for the level view. Called on the loop, not per frame. */
   readonly onLevel?: (level: number) => void;
   /**
@@ -437,6 +458,10 @@ export class HandsFree {
     // The read the loading phase has open; the loop below takes it over instead of losing its chunk.
     let inflight: Promise<Float32Array | null> | null = null;
     let loaded = false;
+    const deafMs = this.#opts.deafMs ?? DEAF_MS;
+    // When the capture last delivered a chunk (or was opened): a capture that fell silent while the
+    // model loaded is deaf before the first read of the loop below.
+    let heardAt = Date.now();
     try {
       source = engine.openSource();
       // Registered before the (seconds-long) load, so a stop() during it closes the device.
@@ -456,6 +481,7 @@ export class HandsFree {
             inflight = null;
             early.push(chunk);
             if (chunk === null) return;
+            heardAt = Date.now();
             earlySamples += chunk.length;
             while (earlySamples > engine.sampleRate * EARLY_AUDIO_SECONDS && early.length > 1) {
               earlySamples -= early.shift()?.length ?? 0;
@@ -492,7 +518,10 @@ export class HandsFree {
       return open ?? source.read();
     };
     this.#recognizer = recognizer;
-    this.#set({ kind: 'listening', partial: '' });
+    // Deaf already: the load took longer than a capture may stay silent, and nothing came. It is
+    // opened again before the bar ever says "Listening".
+    let deafAtLoad = deafMs > 0 && Date.now() - heardAt >= deafMs + DEAF_GRACE_MS;
+    if (!deafAtLoad) this.#set({ kind: 'listening', partial: '' });
 
     // Counted in audio time, and only while the agent is idle with nothing queued: a person who
     // waits for a long answer has not gone quiet.
@@ -529,10 +558,75 @@ export class HandsFree {
       utterance = [];
       utteranceSamples = 0;
     };
+    // Set by the watchdog below, which then stops the capture: the read under way ends with `null`,
+    // and that `null` is a deaf microphone, not the end of the stream.
+    let deaf = false;
+    // One timer around each read, not a promise raced against it: the loop keeps its pace, and the
+    // clock does not run while an utterance is being decoded.
+    const watch = (): (() => void) => {
+      if (deafMs <= 0) return () => {};
+      const reading = source;
+      let timer = setTimeout(() => {
+        // Not deaf yet: after a stalled main loop the read is due in this very turn (`DEAF_GRACE_MS`).
+        timer = setTimeout(() => {
+          if (generation !== this.#generation || reading !== source) return;
+          deaf = true;
+          try {
+            reading.stop();
+          } catch {
+            // A capture that is already gone needs no closing.
+          }
+        }, DEAF_GRACE_MS);
+      }, deafMs);
+      return () => clearTimeout(timer);
+    };
+    // The microphone was reopened and has not yet proven itself: `null`, or the samples it still owes.
+    let unproven: number | null = null;
     try {
       while (generation === this.#generation) {
-        const chunk = await read();
-        if (generation !== this.#generation) return;
+        let chunk: Float32Array | null | typeof DEAF;
+        if (deafAtLoad) {
+          deafAtLoad = false;
+          // Whatever it delivered before it fell silent goes with it, and so does its open read.
+          early.length = 0;
+          inflight = null;
+          try {
+            source.stop();
+          } catch {
+            // A capture that is already gone needs no closing.
+          }
+          chunk = DEAF;
+        } else {
+          const unwatch = watch();
+          try {
+            chunk = await read();
+          } finally {
+            unwatch();
+          }
+          if (generation !== this.#generation) return;
+          if (deaf) {
+            deaf = false;
+            chunk = DEAF;
+          }
+        }
+        if (chunk === DEAF) {
+          // "Listening" with nothing arriving is what this must not go on showing.
+          if (unproven !== null) throw new Error(_('The microphone delivers no sound.'));
+          unproven = engine.sampleRate * HEARING_AGAIN_SECONDS;
+          // While Lotsman speaks the bar says so, and a tap must go on meaning "interrupt".
+          if (!overVoice) this.#set({ kind: 'starting', reopening: true });
+          source = engine.openSource();
+          this.#source = source;
+          source.start();
+          continue;
+        }
+        if (unproven !== null && chunk !== null) {
+          if (this.#state.kind === 'starting') {
+            this.#set(overVoice ? { kind: 'speaking', listening: true } : { kind: 'listening', partial });
+          }
+          unproven -= chunk.length;
+          if (unproven <= 0) unproven = null;
+        }
         if (chunk === null) {
           const tail = recognizer.finish().text.trim();
           this.#closeMicrophone();
