@@ -9,15 +9,18 @@ import { describe, expect, it } from '@gjsify/unit';
 import {
   ECHO_TAIL_MS,
   KEEP_WARM_MS,
+  MICROPHONE_TIMEOUT_MS,
   TAP_MAX_MS,
   dictationInsertion,
   dictationOffered,
   dictationView,
+  missSentence,
   pushToTalk,
   recognitionCandidates,
   recordingClock,
   termsToPhrases,
   type PcmAudio,
+  type PushToTalkMiss,
   type PushToTalkState,
   type PushToTalkTimers,
   type RecognitionAvailability,
@@ -102,6 +105,195 @@ function slowEngine(text = 'hallo welt') {
 }
 
 export default async function run(): Promise<void> {
+  await describe('push to talk never ends a hold without a word', async () => {
+    const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+    /** A push to talk whose misses and states are logged, over a recorder the test shapes. */
+    const subject = (
+      recorder: Partial<Recorder>,
+      opts: { availability?: () => RecognitionAvailability; text?: string } = {},
+    ) => {
+      const timers = fakeTimers();
+      const misses: PushToTalkMiss[] = [];
+      const states: string[] = [];
+      const texts: string[] = [];
+      const ptt = pushToTalk({
+        recorder: { start: async () => {}, stop: async () => audio(2), cancel: () => {}, ...recorder },
+        transcriber: {
+          availability: async () => opts.availability?.() ?? { kind: 'ready', local: true },
+          transcribe: async () => ({ text: opts.text ?? 'hallo', language: 'de-DE', engine: 'fake' }),
+        },
+        voice: null,
+        timers,
+        onState: (state) => states.push(state.kind),
+        onMiss: (miss) => misses.push(miss),
+        onText: (text) => texts.push(text),
+      });
+      return { ptt, timers, misses, states, texts };
+    };
+
+    await it('a hold the microphone delivered nothing for says so', async () => {
+      const { ptt, timers, misses, texts } = subject({ stop: async () => audio(0) });
+      await ptt.refresh();
+      ptt.press();
+      timers.advance(TAP_MAX_MS);
+      await ptt.release();
+      same(misses, [{ kind: 'no-audio' }]);
+      same(texts, []);
+      expect(ptt.state.kind).toBe('idle');
+    });
+
+    await it('a hold with audio and no words says "nothing heard"', async () => {
+      const { ptt, timers, misses } = subject({}, { text: '  ' });
+      await ptt.refresh();
+      ptt.press();
+      timers.advance(TAP_MAX_MS);
+      await ptt.release();
+      same(misses, [{ kind: 'no-words' }]);
+    });
+
+    await it('a release inside the tap window stays silent: a slip of the finger is not a miss', async () => {
+      const { ptt, timers, misses } = subject({ stop: async () => audio(0.05) });
+      await ptt.refresh();
+      ptt.press();
+      timers.advance(TAP_MAX_MS - 1);
+      await ptt.release();
+      same(misses, []);
+    });
+
+    await it('a hold on an engine that is not ready names the reason, and asks the engine again', async () => {
+      let availability: RecognitionAvailability = { kind: 'unavailable', reason: 'the model is loading' };
+      const { ptt, misses, texts } = subject({}, { availability: () => availability });
+      await ptt.refresh();
+      availability = { kind: 'ready', local: true };
+      ptt.press();
+      await ptt.release();
+      same(misses, [{ kind: 'unavailable', reason: 'the model is loading' }]);
+      // The stale answer did not stand: the press asked again, and the next hold records.
+      await settle();
+      expect(ptt.ready).toBe(true);
+      ptt.press();
+      await ptt.release();
+      same(texts, ['hallo']);
+    });
+
+    await it('a refused press that turns out to be a tap says nothing', async () => {
+      const { ptt, misses } = subject({}, { availability: () => ({ kind: 'unavailable', reason: 'x' }) });
+      await ptt.refresh();
+      ptt.press();
+      ptt.cancel();
+      await ptt.release();
+      same(misses, []);
+    });
+
+    await it('a press while the last recording is still decoded says so', async () => {
+      let heard!: () => void;
+      const timers = fakeTimers();
+      const misses: PushToTalkMiss[] = [];
+      const ptt = pushToTalk({
+        recorder: { start: async () => {}, stop: async () => audio(2), cancel: () => {} },
+        transcriber: {
+          availability: async () => ({ kind: 'ready', local: true }),
+          transcribe: () =>
+            new Promise((resolve) => {
+              heard = () => resolve({ text: 'hallo', language: 'de-DE', engine: 'fake' });
+            }),
+        },
+        voice: null,
+        timers,
+        onMiss: (miss) => misses.push(miss),
+        onText: () => {},
+      });
+      await ptt.refresh();
+      ptt.press();
+      const first = ptt.release();
+      await settle();
+      expect(ptt.state.kind).toBe('transcribing');
+      ptt.press();
+      await ptt.release();
+      same(misses, [{ kind: 'busy' }]);
+      heard();
+      await first;
+      expect(ptt.state.kind).toBe('done');
+    });
+
+    await it('a microphone that never opens ends as an error, and the next press records', async () => {
+      let hang = true;
+      const { ptt, timers, states, texts } = subject({
+        start: () => (hang ? new Promise<void>(() => {}) : Promise.resolve()),
+      });
+      await ptt.refresh();
+      ptt.press();
+      timers.advance(TAP_MAX_MS);
+      void ptt.release();
+      await settle();
+      // Released, and still waiting for a capture that will not come.
+      expect(ptt.state.kind).toBe('transcribing');
+      timers.advance(MICROPHONE_TIMEOUT_MS);
+      same(ptt.state, { kind: 'error', message: 'The microphone did not start.' });
+      expect(states.includes('error')).toBe(true);
+      hang = false;
+      ptt.press();
+      await ptt.release();
+      same(texts, ['hallo']);
+    });
+
+    await it('a microphone that opened in time is not failed by its bound later', async () => {
+      const { ptt, timers } = subject({});
+      await ptt.refresh();
+      ptt.press();
+      await settle();
+      timers.advance(MICROPHONE_TIMEOUT_MS * 2);
+      same(ptt.state, { kind: 'recording', held: true });
+      await ptt.release();
+      expect(ptt.state.kind).toBe('done');
+    });
+
+    await it('a capture that never hands over its buffer ends as an error', async () => {
+      const { ptt, timers } = subject({ stop: () => new Promise<PcmAudio>(() => {}) });
+      await ptt.refresh();
+      ptt.press();
+      timers.advance(TAP_MAX_MS);
+      const released = ptt.release();
+      await settle();
+      timers.advance(MICROPHONE_TIMEOUT_MS);
+      await released;
+      same(ptt.state, { kind: 'error', message: 'The microphone did not answer.' });
+    });
+
+    await it('a hold the surface takes away says it was interrupted; before it is a hold, nothing', async () => {
+      const { ptt, timers, misses } = subject({});
+      await ptt.refresh();
+      ptt.press();
+      ptt.interrupt();
+      same(misses, []);
+      ptt.press();
+      timers.advance(TAP_MAX_MS);
+      ptt.interrupt();
+      same(misses, [{ kind: 'interrupted' }]);
+      expect(ptt.state.kind).toBe('cancelled');
+    });
+
+    await it('every miss has its own sentence', async () => {
+      const sentences = [
+        missSentence({ kind: 'no-audio' }),
+        missSentence({ kind: 'no-words' }),
+        missSentence({ kind: 'busy' }),
+        missSentence({ kind: 'unavailable', reason: 'no model' }),
+        missSentence({ kind: 'interrupted' }),
+      ];
+      expect(new Set(sentences).size).toBe(5);
+      expect(sentences.every((sentence) => sentence.length > 0 && sentence.length <= 60)).toBe(true);
+      expect(sentences[3]!.includes('no model')).toBe(true);
+    });
+
+    await it('an engine that is not available keeps its button pressable, so a press can say why', async () => {
+      const v = dictationView({ kind: 'idle' }, { kind: 'unavailable', reason: 'not built yet' });
+      expect(v.buttonEnabled).toBe(false);
+      expect(v.explains).toBe(true);
+      expect(dictationView({ kind: 'transcribing' }, { kind: 'ready', local: true }).explains).toBe(false);
+    });
+  });
+
   await describe('push to talk and a slow engine', async () => {
     await it('captures in the press itself, before the engine is asked to load', async () => {
       const { log, recorder, transcriber } = slowEngine();

@@ -61,6 +61,7 @@ import {
   providerOffered,
   dictationOffered,
   dictationView,
+  missSentence,
   handsFree,
   type Patience,
   handsFreeOffered,
@@ -518,7 +519,6 @@ export class LotsmanChat extends Adw.Bin {
     },
     composing: () => this.#composer.hasDraft,
     cancelDictation: () => this.#dictation?.cancel(),
-    onNothingHeard: () => this.#briefHint(_('Nothing heard.')),
     now: () => GLib.get_monotonic_time() / 1000,
   });
   /** Double Esc: the first press arms the cancel, a second inside the window cancels. */
@@ -823,6 +823,9 @@ export class LotsmanChat extends Adw.Bin {
             if (audible) this.#readAloud?.stop();
             return audible;
           },
+          // A hold that brought no text says why, in the line under the bar: a recording that
+          // vanishes without a word reads as a message that was sent and lost.
+          onMiss: (miss) => this.#briefHint(missSentence(miss)),
           onText: (text) => this.#spoken.text(text),
         })
       : null;
@@ -919,6 +922,7 @@ export class LotsmanChat extends Adw.Bin {
             // The press was a tap (it selected the other mode) or was taken away: throw away what
             // `#dictationDown()` already started.
             onDictationCancel: () => this.#dictation?.cancel(),
+            onDictationInterrupted: () => this.#dictation?.interrupt(),
           }
         : {}),
       ...(this.#handsFree
