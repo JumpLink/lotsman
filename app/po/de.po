@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-11 22:04+0100\n"
+"POT-Creation-Date: 2026-12-12 09:36+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -231,6 +231,59 @@ msgstr "Dez"
 msgctxt "date"
 msgid "{day} {month}"
 msgstr "{day}. {month}"
+
+#: app/src/core/session-reset.ts:118
+msgid ""
+"The main session forgets this conversation and starts a fresh one with the "
+"same settings."
+msgstr ""
+"Die Hauptsitzung vergisst dieses Gespräch und beginnt ein neues mit denselben "
+"Einstellungen."
+
+#: app/src/core/session-reset.ts:119
+msgid ""
+"A fresh conversation with the same agent and settings takes this one’s place."
+msgstr ""
+"Ein neues Gespräch mit demselben Agenten und denselben Einstellungen tritt an "
+"seine Stelle."
+
+#: app/src/core/session-reset.ts:121
+msgid ""
+"The conversation so far stays in the list as an ordinary session. Sessions "
+"it holds stay with it."
+msgstr ""
+"Das bisherige Gespräch bleibt als gewöhnliche Sitzung in der Liste. Die "
+"Sitzungen, die es hält, bleiben bei ihm."
+
+#: app/src/core/session-reset.ts:122
+msgid "The conversation so far stays in the list."
+msgstr "Das bisherige Gespräch bleibt in der Liste."
+
+#: app/src/core/session-reset.ts:123
+msgid "The running answer is stopped."
+msgstr "Die laufende Antwort wird beendet."
+
+#: app/src/core/session-reset.ts:124
+msgid "Text you have not sent stays in the entry."
+msgstr "Nicht gesendeter Text bleibt im Eingabefeld."
+
+#: app/src/core/session-reset.ts:127
+msgid "Start the Main Session Over?"
+msgstr "Hauptsitzung neu beginnen?"
+
+#: app/src/core/session-reset.ts:127
+msgid "Start Over?"
+msgstr "Neu beginnen?"
+
+#: app/src/core/session-reset.ts:129
+msgid "Start Over"
+msgstr "Neu beginnen"
+
+#: app/src/core/session-reset.ts:130 app/src/frontends/gui/mcp-page.ts:262
+#: app/src/frontends/gui/mcp-page.ts:289
+#: app/src/frontends/gui/rename-dialog.ts:39
+msgid "Cancel"
+msgstr "Abbrechen"
 
 #: app/src/core/settings-view.ts:96
 msgid "Your own {name} (global configuration)"
@@ -1304,11 +1357,6 @@ msgstr ""
 "Bereits gestartete Chats behalten ihn. Neue Chats bieten ihn nicht mehr an, "
 "und der gespeicherte Schlüssel wird gelöscht."
 
-#: app/src/frontends/gui/mcp-page.ts:262 app/src/frontends/gui/mcp-page.ts:289
-#: app/src/frontends/gui/rename-dialog.ts:39
-msgid "Cancel"
-msgstr "Abbrechen"
-
 #: app/src/frontends/gui/mcp-page.ts:263
 msgid "Use system version"
 msgstr "Systemversion verwenden"
@@ -1394,7 +1442,8 @@ msgstr "Der Server verlangt eine Anmeldung im Browser."
 
 #: app/src/frontends/gui/mcp-page.ts:342
 msgid "The server wants a key. Enter the header it expects."
-msgstr "Der Server verlangt einen Schlüssel. Trage den Header ein, den er erwartet."
+msgstr ""
+"Der Server verlangt einen Schlüssel. Trage den Header ein, den er erwartet."
 
 #: app/src/frontends/gui/mcp-page.ts:344
 msgid "The server needs no sign-in."
@@ -1767,8 +1816,9 @@ msgstr ""
 "sie zurückgestellt."
 
 #: app/src/frontends/gui/preferences.ts:642
-#: app/src/frontends/gui/session-list.ts:100
-#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1142
+#: app/src/frontends/gui/session-list.ts:107
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1185
+#: app/src/frontends/gui/window.ts:1409
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -1844,55 +1894,60 @@ msgstr "Leer lassen, um wieder „{title}“ zu verwenden."
 msgid "Rename"
 msgstr "Umbenennen"
 
-#: app/src/frontends/gui/session-list.ts:79
+#: app/src/frontends/gui/session-list.ts:81
 msgid "The session you are looking at."
 msgstr "Die Sitzung, die du gerade ansiehst."
 
-#: app/src/frontends/gui/session-list.ts:82
+#: app/src/frontends/gui/session-list.ts:84
 msgid "Running"
 msgstr "Läuft"
 
-#: app/src/frontends/gui/session-list.ts:82
+#: app/src/frontends/gui/session-list.ts:84
 msgid "Waiting for you"
 msgstr "Wartet auf dich"
 
-#: app/src/frontends/gui/session-list.ts:84
+#: app/src/frontends/gui/session-list.ts:86
 #: app/src/frontends/gui/window.blp:275
 msgid "Rename…"
 msgstr "Umbenennen…"
 
-#: app/src/frontends/gui/session-list.ts:85
+#: app/src/frontends/gui/session-list.ts:88
+#: app/src/frontends/gui/window.blp:281
+msgid "Start Over…"
+msgstr "Neu beginnen…"
+
+#: app/src/frontends/gui/session-list.ts:89
 msgid "Hand over to the main session"
 msgstr "An die Hauptsitzung übergeben"
 
-#: app/src/frontends/gui/session-list.ts:86
+#: app/src/frontends/gui/session-list.ts:90
 msgid "Tell the main session when it is done"
 msgstr "Der Hauptsitzung Bescheid geben, wenn sie fertig ist"
 
-#: app/src/frontends/gui/session-list.ts:175
+#: app/src/frontends/gui/session-list.ts:182
 msgid "Could not read the sessions"
 msgstr "Die Sitzungen konnten nicht gelesen werden"
 
-#: app/src/frontends/gui/session-list.ts:188
+#: app/src/frontends/gui/session-list.ts:195
 msgid "No sessions yet"
 msgstr "Noch keine Sitzungen"
 
-#: app/src/frontends/gui/session-list.ts:189
+#: app/src/frontends/gui/session-list.ts:196
 msgid "Start a chat with the + button above. Your sessions are listed here."
 msgstr ""
 "Beginne mit dem +-Knopf oben einen Chat. Deine Sitzungen stehen dann hier."
 
-#: app/src/frontends/gui/session-list.ts:598
+#: app/src/frontends/gui/session-list.ts:607
 msgid "{count} sub-session"
 msgid_plural "{count} sub-sessions"
 msgstr[0] "{count} Untersitzung"
 msgstr[1] "{count} Untersitzungen"
 
-#: app/src/frontends/gui/session-list.ts:621
+#: app/src/frontends/gui/session-list.ts:630
 msgid "Started by an agent"
 msgstr "Von einem Agenten gestartet"
 
-#: app/src/frontends/gui/session-list.ts:634
+#: app/src/frontends/gui/session-list.ts:643
 msgid "Sub-session of {parent}"
 msgstr "Untersitzung von {parent}"
 
@@ -1934,10 +1989,10 @@ msgstr ""
 msgid "Copy"
 msgstr "Kopieren"
 
-#: app/src/frontends/gui/window.ts:466
+#: app/src/frontends/gui/window.ts:492
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:467
+#: app/src/frontends/gui/window.ts:493
 msgid "Open"
 msgstr "Öffnen"
