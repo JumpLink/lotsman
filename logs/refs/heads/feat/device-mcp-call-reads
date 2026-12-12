@@ -1,5 +1,0 @@
-0000000000000000000000000000000000000000 93011b0b28702ca8c81a7e14153f41ded0e723c3 JumpLink <pascal@artandcode.studio> 1797015436 +0100	branch: Created from origin/main
-93011b0b28702ca8c81a7e14153f41ded0e723c3 1b11f531bb8e5657d3f75cd78cce84839a724f95 JumpLink <pascal@artandcode.studio> 1797022748 +0100	commit: feat(device-mcp): read call history and live call
-1b11f531bb8e5657d3f75cd78cce84839a724f95 9d22c542282437cedf42bb4389904870134eb9bb JumpLink <pascal@artandcode.studio> 1797022758 +0100	commit (amend): feat(device-mcp): read call history and live call
-9d22c542282437cedf42bb4389904870134eb9bb 85f3431069390f47f83668623e9cda22ddf38f9a JumpLink <pascal@artandcode.studio> 1797022834 +0100	commit (amend): feat(device-mcp): read call history and live call
-85f3431069390f47f83668623e9cda22ddf38f9a 51efd9a6083f2c365ee7d196c4c9be07f704a01a JumpLink <pascal@artandcode.studio> 1797022834 +0100	rebase (finish): refs/heads/feat/device-mcp-call-reads onto 4beba96a84508aea0d3b2ae33bfe69bab2ec9742

@@ -1,0 +1,15 @@
+{
+  "client_id": "https://jumplink.github.io/lotsman/oauth/client.json",
+  "client_name": "Lotsman",
+  "client_uri": "https://github.com/JumpLink/lotsman",
+  "redirect_uris": [
+    "http://127.0.0.1:47831/callback",
+    "http://127.0.0.1:47832/callback",
+    "http://127.0.0.1:47833/callback",
+    "http://127.0.0.1:47834/callback",
+    "http://127.0.0.1:47835/callback"
+  ],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none"
+}

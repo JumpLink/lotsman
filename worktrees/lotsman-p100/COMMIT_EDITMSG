@@ -1,3 +1,0 @@
-ci(release): assert Priel per payload
-
-Files in deb, rpm, AppImage, arm64 deb and the arm64 zip; absent from the Intel zip and the Windows zip.

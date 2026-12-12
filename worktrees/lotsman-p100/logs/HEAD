@@ -1,6 +1,0 @@
-0000000000000000000000000000000000000000 0cecc7def5714624a61821c55a1b5fb682a78fdc JumpLink <pascal@artandcode.studio> 1797035005 +0100	
-0cecc7def5714624a61821c55a1b5fb682a78fdc 0cecc7def5714624a61821c55a1b5fb682a78fdc JumpLink <pascal@artandcode.studio> 1797035005 +0100	reset: moving to HEAD
-0cecc7def5714624a61821c55a1b5fb682a78fdc c187ebb9a4cea63870b8818b24e5c91f7facd026 Pascal Garber <pascal@jumplink.eu> 1797035113 +0100	commit: chore(deps): bump gjsify to 0.64.70
-c187ebb9a4cea63870b8818b24e5c91f7facd026 c187ebb9a4cea63870b8818b24e5c91f7facd026 JumpLink <pascal@artandcode.studio> 1797035281 +0100	reset: moving to HEAD
-c187ebb9a4cea63870b8818b24e5c91f7facd026 ee6674c0df4bd4b94ec525032ef9d04fa7a9151a Pascal Garber <pascal@jumplink.eu> 1797035627 +0100	commit: feat(packaging): ship Priel in Linux and macOS arm64
-ee6674c0df4bd4b94ec525032ef9d04fa7a9151a 13aa08c5298b786f22f9ee65f41632e46a3d5385 Pascal Garber <pascal@jumplink.eu> 1797035627 +0100	commit: ci(release): assert Priel per payload

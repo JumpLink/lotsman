@@ -1,2 +1,0 @@
-0000000000000000000000000000000000000000 80d7491a33d80cafe13c3c8fc81b1739bfaae8a2 JumpLink <pascal@artandcode.studio> 1796861425 +0100	branch: Created from origin/main
-80d7491a33d80cafe13c3c8fc81b1739bfaae8a2 13583f2fa04485e1f14338d17dc9c9eb2f8d53c8 JumpLink <pascal@artandcode.studio> 1796861681 +0100	commit: feat(sessions): choose MCP servers at session_start
