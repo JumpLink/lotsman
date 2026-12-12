@@ -37,3 +37,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0023](0023-session-tools-in-every-session.md) | Session tools in every session | Accepted |
 | [0026](0026-mcp-servers-for-pi.md) | MCP servers for Pi through the environment | Accepted |
 | [0027](0027-global-mcp-servers.md) | Global MCP servers, managed in Lotsman | Accepted |
+| [0029](0029-starting-a-session-over.md) | Starting a session over | Accepted |

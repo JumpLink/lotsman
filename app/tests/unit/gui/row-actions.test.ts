@@ -6,7 +6,7 @@ import { describe, expect, it } from '@gjsify/unit';
 
 import { rowActionsOf, swipeSidesOf } from '../../../src/frontends/gui/row-actions.ts';
 
-const all = { rename: true, handOver: true, subscribe: true };
+const all = { rename: true, reset: false, handOver: true, subscribe: true };
 
 export default async function run(): Promise<void> {
   await describe('row actions', async () => {
@@ -28,12 +28,17 @@ export default async function run(): Promise<void> {
       expect(rowActionsOf(all, true, 'subscribed').join()).toBe('rename,hand-over');
     });
 
+    await it('offers start over on every row, the main one included, right after rename', async () => {
+      const withReset = { ...all, reset: true };
+      expect(rowActionsOf(withReset, false, null).join()).toBe('rename,reset');
+      expect(rowActionsOf(withReset, true, 'main').join()).toBe('rename,reset');
+      expect(rowActionsOf(withReset, true, null).join()).toBe('rename,reset,hand-over,subscribe');
+    });
+
     await it('never offers an action without a handler', async () => {
-      const none = { rename: false, handOver: false, subscribe: false };
+      const none = { rename: false, reset: false, handOver: false, subscribe: false };
       expect(rowActionsOf(none, true, null).length).toBe(0);
-      expect(rowActionsOf({ rename: false, handOver: false, subscribe: true }, true, null).join()).toBe(
-        'subscribe',
-      );
+      expect(rowActionsOf({ ...none, subscribe: true }, true, null).join()).toBe('subscribe');
     });
   });
 
@@ -53,6 +58,12 @@ export default async function run(): Promise<void> {
       const sides = swipeSidesOf(['rename']);
       expect(sides.start).toBe(null);
       expect(sides.end).toBe('rename');
+    });
+
+    await it('gives start over no side: a swipe never drops a conversation', async () => {
+      const sides = swipeSidesOf(['reset']);
+      expect(sides.start).toBe(null);
+      expect(sides.end).toBe(null);
     });
 
     await it('opens no side for a row without actions', async () => {

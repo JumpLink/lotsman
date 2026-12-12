@@ -428,6 +428,7 @@ export async function handleControl(request: ControlRequest, deps: ControlDeps):
     case 'session_read':
     case 'sessions_list':
     case 'session_stop':
+    case 'session_reset':
       deps.respond(
         request.id,
         deps.sessions

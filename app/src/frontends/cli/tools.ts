@@ -36,6 +36,7 @@ export const TOOL_SESSION_SEND = 'lotsman_session_send';
 export const TOOL_SESSION_READ = 'lotsman_session_read';
 export const TOOL_SESSIONS_LIST = 'lotsman_sessions_list';
 export const TOOL_SESSION_STOP = 'lotsman_session_stop';
+export const TOOL_SESSION_RESET = 'lotsman_session_reset';
 
 export { MAIN_TOKEN_ENV, SESSION_TOKEN_ENV } from '../../core/control-inbox.ts';
 
@@ -219,7 +220,7 @@ export function selfControlTools(control: ControlInbox, wait: WaitOptions = {}):
 const START_WAIT: WaitOptions = { maxPolls: 120 };
 
 /**
- * The five session tools (ADR 0021 point 3), listed for every session whose `lotsman mcp` was started with
+ * The session tools (ADR 0021 point 3; `lotsman_session_reset` is ADR 0029), listed for every session whose `lotsman mcp` was started with
  * a token (ADR 0023: every session unless settings say `sessionTools: "main"` or `"off"`). Each files a request with a proof of that token and waits for the window's
  * answer; the window checks the token, the reach rule and the limits again (`core/session-desk.ts`).
  * **None presses, clicks or answers anything**: a child's permission questions go to the person, never here.
@@ -340,6 +341,23 @@ export function sessionTools(
         additionalProperties: false,
       },
       run: (args) => ask('session_stop', args),
+    },
+    {
+      name: TOOL_SESSION_RESET,
+      description:
+        'Start this conversation of yours over, like /clear: when this turn ends, a fresh session with ' +
+        'the same settings takes its place and this conversation stays in the list as a past one. Use it ' +
+        'when the person asks for a fresh start or moves to an unrelated topic. Sessions you hold stay ' +
+        'yours. Optional note: a few sentences the fresh session needs to know, such as what your ' +
+        'sessions are working on; it remembers nothing else. Only your own session, never another.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          note: { type: 'string', description: 'What the fresh session must know. A few sentences.' },
+        },
+        additionalProperties: false,
+      },
+      run: (args) => ask('session_reset', args),
     },
   ];
 }

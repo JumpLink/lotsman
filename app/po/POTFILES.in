@@ -26,6 +26,7 @@ app/src/core/run-state.ts
 app/src/core/self-control.ts
 app/src/core/session-desk.ts
 app/src/core/session-groups.ts
+app/src/core/session-reset.ts
 app/src/core/settings.ts
 app/src/core/settings-view.ts
 app/src/core/skills.ts
@@ -74,6 +75,7 @@ app/src/frontends/gui/model-policy-hook.ts
 app/src/frontends/gui/preferences.ts
 app/src/frontends/gui/priel.ts
 app/src/frontends/gui/rename-dialog.ts
+app/src/frontends/gui/reset-dialog.ts
 app/src/frontends/gui/row-actions.ts
 app/src/frontends/gui/run-requests.ts
 app/src/frontends/gui/self-control-host.ts
