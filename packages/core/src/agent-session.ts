@@ -1116,7 +1116,7 @@ export class AgentSession {
         data: { id: confirmation.id, action: { ...action, details: [...action.details] } },
         icon: 'dialog-warning-symbolic',
       });
-    });
+    }, { supersede: false });
   }
 
   /**
