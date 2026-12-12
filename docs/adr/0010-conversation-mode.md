@@ -422,6 +422,71 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
       Greyed out, its reason was a tooltip, which a phone never shows, and the tap that starts a
       conversation was lost with it. A press on it asks the engine again, so an "unavailable"
       from the first check (a download under way, a slow start) no longer stands until a restart.
+12. **"Send now" interrupts the turn for the queue** (2026-12-12, owner request: "there should also
+    be the possibility to force them to be sent. So the current process would then be interrupted
+    and the new texts in the queue would be sent directly"). Until now the only way was Stop, which
+    does skip ahead ("The queue, Esc and cancel", point 2) but does not say so, and does nothing
+    for a countdown or a transcription.
+    - **It adds no second sender** (`send-now.ts`, core, pure). "Send now" ends every dictation
+      countdown, waits for a head of the line that has no words yet, calls the surface's own Stop
+      (`session/cancel`, an open permission question answered as cancelled, the partial answer
+      kept and the turn ended as `stopped`), and lets the queue's existing edge send. Nothing is
+      taken out of the queue by it, so nothing can be sent twice or lost.
+    - **Where.** A line of actions under the queued rows, above the entry: "Send now" at the start
+      (icon and words, 34 px high), "Clear the queue" at the end as before. It is there whenever
+      something is queued, so the rows do not jump when a turn starts or ends; with no turn running
+      it only skips a countdown. Stop on the bar stays Stop. While a press is on its way the button
+      is insensitive.
+    - **Key: Ctrl+Shift+Enter.** Enter sends, Ctrl+Enter and Shift+Enter break the line, so the
+      remaining chord is the one that reads "send, harder". A typed draft is queued first and goes
+      out with the rest, in its place at the end. (A draft whose pasted picture is still
+      being read is not waited for; it queues when the picture is there.)
+    - **Several messages: the order of the queue, one turn each.** The first goes out at once, the
+      next after the turn of the first: what the natural end of the turn would have done, only
+      now. Pictures stay with their message. Merging them into one prompt was not built: the queue
+      has never merged, and a second rule for how messages reach the agent is a second thing to
+      get wrong.
+    - **No per-message "send this one now".** It would be a third control on a 360 px row (text,
+      remove), and it would let a message overtake the ones before it, which the queue promises
+      never happens. Removing the rows above it does the same in two taps.
+    - **A dictation that is still being transcribed is waited for, a countdown is not.** The head
+      of the line gets 10 s (`SEND_NOW_TRANSCRIBE_MS`) and the turn is **not** interrupted before
+      its words are there: an empty dictation must not have cost the running turn. After 10 s:
+      "Still transcribing, nothing was interrupted." A dictation further back keeps its place and
+      is waited for when its turn comes, as always. A dictation that arrives after the press gets
+      its countdown again.
+    - **Races.**
+      - *The turn ends by itself while the cancel is on its way:* the queue drains through the
+        same edge, once. A second press while the first is on its way is answered with the phase,
+        not with a second cancel, so the turn of the first message is not cut. The same holds
+        for 0.8 s after the forced turn has ended (`SEND_NOW_GUARD_MS`) and for a held key, which
+        counts once until it is let go: the tail of one gesture must not cancel the turn it
+        started.
+      - *The agent does not stop:* after 10 s (`SEND_NOW_CANCEL_MS`) one sentence under the bar,
+        "Not stopped yet, your messages stay queued." The queue is untouched and still goes out
+        when the turn does end.
+      - *Chunks after the cancel:* a turn ends when `session/prompt` answers, and the next prompt
+        is only written after that. What the agent still streams in between belongs to the
+        interrupted turn by construction.
+      - *A tool call mid-execution:* the same as Stop. The agent decides what a cancel does to its
+        tool; lotsman answers an open permission question as cancelled and adds nothing of its
+        own.
+      - *A main session with children:* the cancel is one `session/cancel` to that session's
+        agent. Children are sessions of their own and keep running; their notices arrive as
+        messages to the main session, at the back of the same queue.
+      - *Hands-free:* the read-aloud stops with the turn (`interruptSpeech`), the conversation
+        stays on and listens again, as after Stop.
+    - **`lotsman_session_send` takes `interrupt: true`** (ADR 0021). A parent could already stop a
+      child and send to it; the flag is those two calls with the same reach rule and without the
+      window in which the child sits idle. The message goes to the end of the child's queue and the whole queue goes out, so
+      what the person queued there keeps its place before it. The answer is `interrupting` when a turn had to go.
+      It never reaches the person's own session, as `send` does not.
+    - **Verified.** `send-now.test.ts` (order and one turn each, a double press, the natural end,
+      a cancel that is not answered, countdowns, transcriptions that arrive, stay empty or take
+      too long), `session-tools.test.ts` for the flag, and the probe `queue-send-now.ts`: the real
+      chat, the stand-in agent with a slow turn, both bars, 360×740. Pressed one sentence into a
+      four-sentence answer, the first queued message was out about 0.6 s later and the second
+      followed its turn.
 
 ## Which model hears what (measured 2026-12-10)
 

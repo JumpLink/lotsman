@@ -198,13 +198,15 @@ export class TestSessionHost implements SessionHost {
     return started;
   }
 
-  send(id: string, text: string): 'sent' | 'queued' {
+  send(id: string, text: string, interrupt = false): 'sent' | 'queued' | 'interrupting' {
     const child = this.#children.get(id);
     if (!child) throw new Error(`no live chat for ${id}`);
     this.sent.push({ id, text });
     if (child.session.snapshot.state === 'thinking') {
       child.turn = child.turn.then(() => child.session.prompt(text));
-      return 'queued';
+      // As the chat's "Send now": the cancelled turn's end is what sends the message.
+      if (interrupt) child.session.stop();
+      return interrupt ? 'interrupting' : 'queued';
     }
     child.turn = child.session.prompt(text);
     return 'sent';

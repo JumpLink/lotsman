@@ -71,6 +71,8 @@ import {
   conversationView,
   escapeArbiter,
   micView,
+  sendNow,
+  sendNowMissSentence,
   sendQueue,
   IMAGES_REFUSED_PREFIX,
   type PromptImage,
@@ -78,6 +80,7 @@ import {
   type SpokenMessages,
   turnRunning,
   type EscapeArbiter,
+  type SendNow,
   type SendQueue,
   SPOKEN_KIND,
   VOICE_TURN_CONTEXT,
@@ -507,6 +510,7 @@ export class LotsmanChat extends Adw.Bin {
     send: (text, queued, images) => this.#startTurn(text, queued, images),
     onChange: (items) => {
       this.#composer?.setQueue(items, this.#spoken.graceEnds);
+      this.#sendNow.queueChanged();
       this.#hostActivity?.();
     },
   });
@@ -521,6 +525,19 @@ export class LotsmanChat extends Adw.Bin {
     composing: () => this.#composer.hasDraft,
     cancelDictation: () => this.#dictation?.cancel(),
     now: () => GLib.get_monotonic_time() / 1000,
+  });
+  /** "Send now": interrupt the turn so the queue goes out at once (ADR 0010, point 12). */
+  readonly #sendNow: SendNow = sendNow({
+    queue: this.#queue,
+    spoken: this.#spoken,
+    turn: () => this.#agent.snapshot.state,
+    interrupt: () => {
+      this.#cancelTurn();
+      // In a conversation the microphone reopens at once, as after an Esc during speech.
+      this.#handsFree?.interruptSpeech();
+    },
+    onMiss: (miss) => this.#briefHint(sendNowMissSentence(miss)),
+    onPhase: (phase) => this.#composer?.setSendNowBusy(phase !== 'idle'),
   });
   /** Double Esc: the first press arms the cancel, a second inside the window cancels. */
   readonly #escape: EscapeArbiter = escapeArbiter(() => GLib.get_monotonic_time() / 1000);
@@ -894,6 +911,7 @@ export class LotsmanChat extends Adw.Bin {
       onQueueRemove: (id) => this.#spoken.remove(id),
       onQueueEdit: (id) => this.#spoken.edit(id),
       onQueueClear: () => this.#spoken.clear(),
+      onQueueSendNow: () => void this.sendNow(),
       ...(this.#dictation && options.onDictationAutoSend
         ? {
             dictationAutoSend: this.#spoken.autoSend,
@@ -903,17 +921,7 @@ export class LotsmanChat extends Adw.Bin {
             },
           }
         : {}),
-      // **Stop takes the dialog down with it, and names the reason before it does.** This widget
-      // contributes only the ordering — `agent.stop()` settles the question itself.
-      // `turn-cancelled` rather than the vaguer `dismissed`: the person did not walk away from this
-      // question, they ended the turn it belonged to.
-      onStop: () => {
-        this.#agent.dismissPermission('turn-cancelled');
-        this.#permissions.close();
-        this.#agent.stop();
-        // Silence with it: the answer being read is the answer the person just ended.
-        this.#readAloud?.stop();
-      },
+      onStop: () => this.#cancelTurn(),
       // **Only when there is something to toggle.** `Composer` reads an absent callback as "do not
       // build the control", which is why the gate is checked once, above, rather than in two files.
       ...(this.#readAloud ? { onReadAloud: (on: boolean) => void this.#voice?.request(on) } : {}),
@@ -1243,6 +1251,22 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /**
+   * Stop, and the interrupt of "Send now": one way to end a turn, so the two cannot drift.
+   *
+   * **Stop takes the dialog down with it, and names the reason before it does.** This widget
+   * contributes only the ordering — `agent.stop()` settles the question itself.
+   * `turn-cancelled` rather than the vaguer `dismissed`: the person did not walk away from this
+   * question, they ended the turn it belonged to.
+   */
+  #cancelTurn(): void {
+    this.#agent.dismissPermission('turn-cancelled');
+    this.#permissions.close();
+    this.#agent.stop();
+    // Silence with it: the answer being read is the answer the person just ended.
+    this.#readAloud?.stop();
+  }
+
+  /**
    * Start one turn. **A message that waited does not silence the answer before it**: the queue sends
    * the moment the turn ends, while the last sentence may still be spoken. A fresh one silences the
    * last answer: a person who has started the next thing has stopped listening to the previous one.
@@ -1270,6 +1294,7 @@ export class LotsmanChat extends Adw.Bin {
     if (!keepsDraft(snapshot.state)) this.#composer.clearDraft();
     if (snapshot.attachment.status === 'gone') this.#permissions.close();
     this.#endOrStopReading(snapshot.state);
+    this.#sendNow.turnMoved(snapshot.state);
     this.#renderDictation();
     if (!turnRunning(snapshot.state)) this.#clearHint();
     // Deferred: draining sends a prompt, which moves the state inside this very snapshot callback.
@@ -1702,6 +1727,18 @@ export class LotsmanChat extends Adw.Bin {
   send(text: string): 'sent' | 'queued' | 'ignored' {
     if (this.#unavailable) return 'ignored';
     return this.#queue.submit(text, this.#agent.snapshot.state);
+  }
+
+  /**
+   * Send what is queued now: the running turn is interrupted like Stop does, and the queue goes out
+   * in its order, the first message at once (ADR 0010, point 12). The button above the entry, the
+   * shortcut, and a host sending on someone's behalf (`lotsman_session_send` with `interrupt`).
+   * `'ignored'`: nothing is queued. `'sent'`: no turn was in the way.
+   */
+  sendNow(): 'ignored' | 'sent' | 'waiting' | 'interrupting' {
+    if (this.#unavailable) return 'ignored';
+    const result = this.#sendNow.request();
+    return result === 'idle' ? 'sent' : result;
   }
 
   /** Empty the entry. */
@@ -2216,6 +2253,7 @@ export class LotsmanChat extends Adw.Bin {
     // A Send held for a picture still being read does not go out into an agent that is stopping.
     this.#composer.cancelPaste();
     this.#spoken.dispose();
+    this.#sendNow.dispose();
     if (this.#briefHintTimer) GLib.source_remove(this.#briefHintTimer);
     this.#briefHintTimer = 0;
     this.#dictation?.cancel();

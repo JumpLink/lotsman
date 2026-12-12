@@ -105,7 +105,7 @@ Five tools in `lotsman mcp`, offered only to the main session (point 5):
 | Tool | Does | Asks the person |
 |---|---|---|
 | `lotsman_session_start` | `NewSessionSettings` + first prompt → a new chat; answers its id | per point 4 |
-| `lotsman_session_send` | a message to a session it holds; queued if a turn runs | no |
+| `lotsman_session_send` | a message to a session it holds; queued if a turn runs, or with `interrupt` that turn is cancelled and the session's queue goes out at once, this message last ([ADR 0010](0010-conversation-mode.md), point 12) | no |
 | `lotsman_session_read` | status (idle/running/waiting for the person/failed/ended), title, and the latest answer, capped at 4 KiB | no |
 | `lotsman_sessions_list` | every session of its profile: id, title, agent, status, whether it holds it | no |
 | `lotsman_session_stop` | cancel the running turn, or end a session it holds | no |

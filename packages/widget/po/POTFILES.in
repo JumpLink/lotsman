@@ -103,6 +103,7 @@ packages/core/src/read-aloud.ts
 packages/core/src/run.ts
 packages/core/src/schema.ts
 packages/core/src/scroll.ts
+packages/core/src/send-now.ts
 packages/core/src/send-queue.ts
 packages/core/src/sentence-chunker.ts
 packages/core/src/slash-commands.ts

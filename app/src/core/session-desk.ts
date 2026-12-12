@@ -79,8 +79,12 @@ export interface SessionHost {
    * Resolves with the new session's id once it has one, or `null` when nothing started.
    */
   start(spec: NewSessionSpec, prompt: string, ask: boolean, parent?: string | null): Promise<StartOutcome>;
-  /** Send to a session: queued behind a running turn, reopened with `session/load` when retired. */
-  send(id: string, text: string): 'sent' | 'queued';
+  /**
+   * Send to a session: queued behind a running turn, reopened with `session/load` when retired. With
+   * `interrupt` a running turn is cancelled for it, as "Send now" does for the person (ADR 0010, point
+   * 12): `'interrupting'` then, and the message follows what was queued before it.
+   */
+  send(id: string, text: string, interrupt?: boolean): 'sent' | 'queued' | 'interrupting';
   /** Cancel the running turn; `false` when none ran. */
   cancel(id: string): boolean;
   /** End the session: cancel what runs and shut its agent down. Its record stays. */
@@ -881,8 +885,12 @@ export class SessionDesk {
   }
 
   #send(caller: Caller, args: Record<string, unknown>): ControlResponse {
-    const id = this.#idOf(args, ['id', 'message']);
+    const id = this.#idOf(args, ['id', 'message', 'interrupt']);
     const message = messageOf(args['message'], 'message');
+    const interrupt = args['interrupt'];
+    if (interrupt !== undefined && typeof interrupt !== 'boolean')
+      return refused('"interrupt" must be true or false');
+    // The same reach as `stop`, which is what an interrupt is: a session it may send to, it may cancel.
     this.#holdOrRefuse(caller, id);
     if (this.#ended.has(id)) return refused(`Refused: session ${id} was ended.`);
     // A retired child is reopened, which starts its agent again: the same limit and check as a start.
@@ -890,16 +898,15 @@ export class SessionDesk {
       const room = this.#roomFor(this.#held.get(id) ?? caller.key);
       if (room) return refused(room);
     }
-    const how = this.#host.send(id, message);
+    const how = this.#host.send(id, message, interrupt === true);
     this.observe(id);
-    return {
-      ok: true,
-      text:
-        how === 'queued'
+    const text =
+      how === 'interrupting'
+        ? `Interrupting: the running turn of session ${id} is being cancelled; the message follows once it has stopped, after what was queued before it.`
+        : how === 'queued'
           ? `Queued: session ${id} is busy; the message follows its turn.`
-          : `Sent to session ${id}.`,
-      data: { status: how, id },
-    };
+          : `Sent to session ${id}.`;
+    return { ok: true, text, data: { status: how, id } };
   }
 
   #status(id: string): SessionStatus {

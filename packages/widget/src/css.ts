@@ -187,6 +187,8 @@ button.lotsman-tool-row-opens {
 }
 /* A queued message is a button only so it can be tapped to edit: it reads as the line of text it was. */
 .lotsman-queued-message { padding: 2px 4px; min-height: 0; font-weight: normal; }
+/* The queue's "Send now": quiet like the rows above it, and still a thumb's target on a phone. */
+.lotsman-queue-send-now { padding: 2px 10px; min-height: 34px; font-weight: normal; }
 .lotsman-menu-detail {
   opacity: 0.65;
 }
@@ -351,6 +353,7 @@ export const CSS = {
   optionsButton: 'lotsman-options-button',
   usageLine: 'lotsman-usage-line',
   queuedMessage: 'lotsman-queued-message',
+  queueSendNow: 'lotsman-queue-send-now',
   menuDetail: 'lotsman-menu-detail',
   pill: 'lotsman-pill',
   toolCard: 'lotsman-tool-card',
