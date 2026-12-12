@@ -14,6 +14,10 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Priel in every Linux and macOS arm64 package**: the deb, rpm, AppImage, arm64 deb and the Apple
+  Silicon zip now carry `libpriel` and its typelib from `@atoll-os/priel`. The deb and rpm require
+  GTK 4.22 and libadwaita 1.9, so they no longer install on Debian trixie or Ubuntu 24.04. The
+  Windows and Intel macOS builds ship without Priel and run as before.
 - **Devices** ([ADR 0030](docs/adr/0030-devices.md)): `lotsman devices pair|list|rename|revoke|allow|deny`
   pairs another Lotsman instance and sets its rights (`view`, `reply`, `grant`, `start`). Pairing
   grants none. Identity and device list live in the state directory, `0600`.

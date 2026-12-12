@@ -68,11 +68,22 @@
       "bundledTypelibs": {
         "linux-x64": [
           "../node_modules/@gjsify/http-soup-bridge-linux-x64/prebuilds/linux-x64",
-          "../node_modules/@gjsify/sherpa-native-linux-x64/prebuilds/linux-x64"
+          "../node_modules/@gjsify/sherpa-native-linux-x64/prebuilds/linux-x64",
+          "../node_modules/@atoll-os/priel-linux-x64/prebuilds/linux-x64"
         ],
         "linux-arm64": [
           "../node_modules/@gjsify/http-soup-bridge-linux-arm64/prebuilds/linux-arm64",
-          "../node_modules/@gjsify/sherpa-native-linux-arm64/prebuilds/linux-arm64"
+          "../node_modules/@gjsify/sherpa-native-linux-arm64/prebuilds/linux-arm64",
+          "../node_modules/@atoll-os/priel-linux-arm64/prebuilds/linux-arm64"
+        ]
+      },
+      "giCompanions": {
+        "darwin-arm64": [
+          {
+            "dir": "../node_modules/@atoll-os/priel-darwin-arm64/prebuilds/darwin-arm64",
+            "typelib": "Priel-0.typelib",
+            "library": "libpriel-0.0.dylib"
+          }
         ]
       },
       "localeDir": "dist/locale",
@@ -112,11 +123,15 @@
       "depends": {
         "deb": [
           "gstreamer1.0-plugins-base",
-          "gstreamer1.0-pipewire"
+          "gstreamer1.0-pipewire",
+          "libgtk-4-1 >= 4.22",
+          "libadwaita-1-0 >= 1.9"
         ],
         "rpm": [
           "gstreamer1-plugins-base",
-          "pipewire-gstreamer"
+          "pipewire-gstreamer",
+          "gtk4 >= 4.22",
+          "libadwaita >= 1.9"
         ]
       },
       "flatpak": {
@@ -134,6 +149,7 @@
     }
   },
   "dependencies": {
+    "@atoll-os/priel": "0.0.1",
     "@gjsify/media-capture": "0.64.73-next.410",
     "@gjsify/peer": "0.64.73-next.410",
     "@gjsify/speech-recognition": "0.64.73-next.410",

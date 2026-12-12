@@ -1,6 +1,34 @@
 [
   {
     "type": "file",
+    "url": "https://registry.npmjs.org/@atoll-os/priel-darwin-arm64/-/priel-darwin-arm64-0.0.1.tgz",
+    "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/82",
+    "dest-filename": "82b3339967176e4e55df923df8e495c719a017a6a8a50ce49f8c28373bd3ac07b9425f9819b742b40b530b9b1263fa80bf42ecb7287f73d86a565caa2b2f26f4.tgz",
+    "sha512": "82b3339967176e4e55df923df8e495c719a017a6a8a50ce49f8c28373bd3ac07b9425f9819b742b40b530b9b1263fa80bf42ecb7287f73d86a565caa2b2f26f4"
+  },
+  {
+    "type": "file",
+    "url": "https://registry.npmjs.org/@atoll-os/priel-linux-arm64/-/priel-linux-arm64-0.0.1.tgz",
+    "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/a5",
+    "dest-filename": "a590823e9acb6db1abfb0e5617aba175f0ed20adc409bf61983c90f6c94e2af797f54bbab91da3ebb9806dd66b517a6184ca5b298cb002e5ef7c60e8c4756151.tgz",
+    "sha512": "a590823e9acb6db1abfb0e5617aba175f0ed20adc409bf61983c90f6c94e2af797f54bbab91da3ebb9806dd66b517a6184ca5b298cb002e5ef7c60e8c4756151"
+  },
+  {
+    "type": "file",
+    "url": "https://registry.npmjs.org/@atoll-os/priel-linux-x64/-/priel-linux-x64-0.0.1.tgz",
+    "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/4a",
+    "dest-filename": "4a972251fab3cab5347a112b414d05c16f4fc8117b501495acf76a9b93983ba52b2b6d7c19cf61bfa51c759547a0defc4dcead18e2dc90673bf7e64bbe9054c7.tgz",
+    "sha512": "4a972251fab3cab5347a112b414d05c16f4fc8117b501495acf76a9b93983ba52b2b6d7c19cf61bfa51c759547a0defc4dcead18e2dc90673bf7e64bbe9054c7"
+  },
+  {
+    "type": "file",
+    "url": "https://registry.npmjs.org/@atoll-os/priel/-/priel-0.0.1.tgz",
+    "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/59",
+    "dest-filename": "599f4973721d7aac3152c287eea0ff0e1fa77425002c85b9559b437b1d6850c161d134a990e88d1da9ad2bb1318657bb4859b59abab6506450d9dc17fc5a248c.tgz",
+    "sha512": "599f4973721d7aac3152c287eea0ff0e1fa77425002c85b9559b437b1d6850c161d134a990e88d1da9ad2bb1318657bb4859b59abab6506450d9dc17fc5a248c"
+  },
+  {
+    "type": "file",
     "url": "https://registry.npmjs.org/@babel/code-frame/-/code-frame-7.29.7.tgz",
     "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/02",
     "dest-filename": "02ea7b69439fa5b01483644e38937a230e5ff43301973bb4988926fe66a52d014dfd84203b8f300a3d0ac5adec10726f3d5160eec891faa4489f05dddaa8502b.tgz",
