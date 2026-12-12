@@ -89,6 +89,29 @@ export default async () => {
     });
   });
 
+  await describe('toTranscriptItems — images in a message', async () => {
+    const preview = { mimeType: 'image/jpeg', data: 'PREVIEW', width: 118, height: 256 };
+
+    await it('carries the previews of a prompt, and draws one that is only a picture', async () => {
+      const items = toTranscriptItems([
+        { kind: 'user', text: 'look', at: 't1', prompt: true, images: [preview] },
+        { kind: 'user', text: '', at: 't2', prompt: true, images: [preview] },
+        { kind: 'user', text: '', at: 't3', prompt: true },
+      ]);
+      expect(items).toStrictEqual([
+        { kind: 'user', text: 'look', at: 't1', images: [preview] },
+        { kind: 'user', text: '', at: 't2', images: [preview] },
+      ]);
+    });
+
+    await it('marks the refusal of an image as an error line', async () => {
+      const [item] = toTranscriptItems([
+        { kind: 'system', text: 'not sent: the agent does not accept images', at: 't1' },
+      ]);
+      expect(item?.kind === 'system' && item.tone).toBe('error');
+    });
+  });
+
   await describe('toTranscriptItems — merging', async () => {
     await it('joins adjacent agent chunks into one bubble, with nothing between', async () => {
       // THE stream rule. A stream boundary lands wherever the model happened to emit, so a one-word

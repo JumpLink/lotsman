@@ -59,10 +59,11 @@
  */
 
 import { _n, fmt } from './i18n.ts';
+import { IMAGES_REFUSED_PREFIX } from './prompt-images.ts';
 import { AGENT_TITLE_PREFIX } from './transcript.ts';
 import { AGENT_EXITED_PREFIX } from './turn.ts';
 import { USAGE_PREFIX } from './usage.ts';
-import type { EntryKind, McpCall, TranscriptEntry } from '@lotsman/session';
+import type { EntryImage, EntryKind, McpCall, TranscriptEntry } from '@lotsman/session';
 
 /**
  * Kinds whose adjacent entries are one message rather than several — see decision 1.
@@ -88,8 +89,11 @@ const SUMMARY_MAX = 84;
 /** One message, in the speaker's own style. The side is the surface's choice; this only says who. */
 export interface UserItem {
   readonly kind: 'user';
+  /** May be empty when the message was only pictures. */
   readonly text: string;
   readonly at: string;
+  /** Previews of the images the message carried, in order. Absent when it had none. */
+  readonly images?: readonly EntryImage[];
 }
 
 /** The agent's answer. Merged across chunks, so one of these is one answer however it streamed. */
@@ -266,7 +270,8 @@ export class TranscriptProjection {
       // is exactly the bug decision 2 is about. The blank test below is on the trimmed value only to
       // decide whether there is anything to show at all.
       const chunk = entry.text ?? '';
-      if (chunk.trim() === '') continue;
+      const pictures = entry.kind === 'user' && (entry.images?.length ?? 0) > 0;
+      if (chunk.trim() === '' && !pictures) continue;
       if (shownElsewhere(entry, chunk)) {
         if (isUsageLine(chunk)) this.#sealed = true;
         continue;
@@ -436,7 +441,9 @@ function toItem(run: Run): TranscriptItem {
   const text = run.chunks.join(run.kind === 'system' ? '\n' : '').trim();
   switch (run.kind) {
     case 'user':
-      return { kind: 'user', text, at: run.at };
+      return run.entry.images?.length
+        ? { kind: 'user', text, at: run.at, images: run.entry.images }
+        : { kind: 'user', text, at: run.at };
     case 'agent':
       return { kind: 'agent', text, at: run.at };
     case 'system':
@@ -444,7 +451,11 @@ function toItem(run: Run): TranscriptItem {
         kind: 'system',
         text,
         at: run.at,
-        tone: run.chunks.some((chunk) => chunk.startsWith(AGENT_EXITED_PREFIX)) ? 'error' : null,
+        tone: run.chunks.some(
+          (chunk) => chunk.startsWith(AGENT_EXITED_PREFIX) || chunk.startsWith(IMAGES_REFUSED_PREFIX),
+        )
+          ? 'error'
+          : null,
       };
     case 'thought':
       return {

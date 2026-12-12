@@ -22,7 +22,7 @@ function spawn(argv: string[]): Promise<boolean> {
   });
 }
 
-/** Steps of `headless-input.js` (`click X Y`, `hold X Y MS`, `key KEYSYM`), run while this main loop runs. */
+/** Steps of `headless-input.js` (`click X Y`, `hold X Y MS`, `key KEYSYM`, `chord MOD KEYSYM`), run while this main loop runs. */
 export const pointerDo = (...steps: (string | number)[]): Promise<boolean> =>
   spawn(['gjs', '-m', pointerInput ?? '', ...steps.map(String)]);
 

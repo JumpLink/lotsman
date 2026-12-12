@@ -49,6 +49,7 @@
 
 import Adw from '@girs/adw-1';
 import Gdk from '@girs/gdk-4.0';
+import Gio from '@girs/gio-2.0';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 import type {
@@ -56,17 +57,21 @@ import type {
   ConversationView,
   HandsFreeView,
   MicView,
+  PromptImage,
   QueuedMessage,
   SlashCommand,
 } from '@lotsman/core';
 
 import {
   _,
+  _n,
   commandSuggestions,
   completionFor,
   composerView,
   dictationInsertion,
   fmt,
+  hasRoomForImage,
+  IMAGE_MAX_COUNT,
   placeCommand,
   VoiceButton,
   voiceUnavailableTooltip,
@@ -79,6 +84,14 @@ import { CommandStrip, openCommandMenu } from './command-menu.ts';
 import { CSS } from './css.ts';
 import { navRow, switchRow, type ConfigRow } from './config-row.ts';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
+import {
+  clipboardHasImage,
+  clipboardHasText,
+  ImageTooLargeError,
+  readClipboardImage,
+  readImageFile,
+} from './image-attachment.ts';
+import { ImageStrip } from './image-strip.ts';
 import { createMessageBar, type BarAction, type MessageBar } from './message-bar.ts';
 import type { ScrollAreaFactory } from './scroll-area.ts';
 import { TaskStrip } from './task-strip.ts';
@@ -107,6 +120,29 @@ const autoSendLabel = () => _('Send dictation automatically');
 const editQueuedLabel = () => _('Edit this message');
 const handsFreeStartLabel = () => _('Tap for a hands-free conversation.');
 const handsFreeEndLabel = () => _('Hands-free conversation is on. Tap to end it.');
+const pasteImageLabel = () => _('Paste image');
+const clipboardImageLabel = () => _('Insert image from clipboard');
+const attachImageLabel = () => _('Attach image…');
+const imagesRefusedLabel = () => _('This agent does not accept images.');
+const imageUnreadableLabel = () => _('The image could not be read.');
+const imageTooLargeLabel = () => _('The image is too large.');
+const tooManyImagesLabel = () =>
+  fmt(_('A message takes at most {count} images.'), { count: String(IMAGE_MAX_COUNT) });
+const imageCountLabel = (count: number) =>
+  fmt(_n('{count} image', '{count} images', count), { count: String(count) });
+
+/** The action the entry's menu and the touch bubble call: `composer.paste-image`. */
+const PASTE_IMAGE_ACTION = 'paste-image';
+
+/** The first `Gtk.TextView` under `widget`: the entry of either bar. */
+function findTextView(widget: Gtk.Widget): Gtk.TextView | null {
+  if (widget instanceof Gtk.TextView) return widget;
+  for (let child = widget.get_first_child(); child; child = child.get_next_sibling()) {
+    const found = findTextView(child);
+    if (found) return found;
+  }
+  return null;
+}
 
 export interface ComposerOptions {
   /**
@@ -117,7 +153,14 @@ export interface ComposerOptions {
    * that will show it is the one that has to write it, and a controller that recorded it would mean the
    * controller knew about a widget it does not own.
    */
-  readonly onSend?: (text: string) => void;
+  readonly onSend?: (text: string, images: readonly PromptImage[]) => void;
+  /**
+   * Whether the agent takes images in a prompt: its own word, or `null` while it has not said (no
+   * process yet). Only `false` keeps an image from being attached; the controller checks again.
+   */
+  readonly acceptsImages?: () => boolean | null;
+  /** A sentence about an image that was not attached. The host shows it; nothing else changes. */
+  readonly onNotice?: (text: string) => void;
   /** A queued message was removed (its row's button). */
   readonly onQueueRemove?: (id: number) => void;
   /** A queued message was tapped: take it out of the queue and into the entry, to be corrected. */
@@ -230,7 +273,11 @@ export class Composer {
   readonly #tasks: TaskStrip;
   readonly #onConversationTap: (() => void) | undefined;
   #conversationView: ConversationView | null = null;
-  readonly #onSend: ((text: string) => void) | undefined;
+  readonly #onSend: ((text: string, images: readonly PromptImage[]) => void) | undefined;
+  readonly #acceptsImages: (() => boolean | null) | undefined;
+  readonly #onNotice: ((text: string) => void) | undefined;
+  /** The images of the message being written, above the bar; hidden when there are none. */
+  readonly #images = new ImageStrip(() => this.#render());
   readonly #onStop: (() => void) | undefined;
   readonly #onQueueRemove: ((id: number) => void) | undefined;
   readonly #onQueueClear: (() => void) | undefined;
@@ -257,6 +304,8 @@ export class Composer {
   constructor(options: ComposerOptions) {
     this.#input = options.input;
     this.#onSend = options.onSend;
+    this.#acceptsImages = options.acceptsImages;
+    this.#onNotice = options.onNotice;
     this.#onStop = options.onStop;
     this.#onQueueRemove = options.onQueueRemove;
     this.#onConversationTap = options.onConversationTap;
@@ -363,6 +412,24 @@ export class Composer {
           this.openCommands();
         }),
     });
+    // An image, by the two ways that need no keyboard shortcut and no menu on the entry.
+    this.#config.addSheetRow({
+      visible: () => this.clipboardHasImage,
+      build: (close) =>
+        navRow(clipboardImageLabel(), null, () => {
+          close();
+          void this.pasteImage();
+        }),
+    });
+    this.#config.addSheetRow({
+      visible: () => composerView(this.#input).entryEditable,
+      build: (close) =>
+        navRow(attachImageLabel(), null, () => {
+          close();
+          this.#pickImageFile();
+        }),
+    });
+    this.#wirePaste();
     this.#bar.buffer.connect('changed', () => {
       // Typing is a sign of life as good as speaking: the silence timeout starts over.
       if (this.#conversing) this.#onConversationTap?.();
@@ -416,6 +483,7 @@ export class Composer {
     this.#commandStrip.widget.set_margin_end(12);
     this.#commandStrip.widget.set_margin_top(4);
     column.append(this.#commandStrip.widget);
+    column.append(this.#images.widget);
     column.append(this.#bar.widget);
     column.append(this.#hint);
     column.append(settings);
@@ -464,9 +532,15 @@ export class Composer {
           new Gtk.Label({ label: _('Transcribing…'), xalign: 0, hexpand: true, cssClasses: ['dim-label'] }),
         );
       } else {
-        row.append(new Gtk.Image({ iconName: 'document-send-symbolic', cssClasses: ['dim-label'] }));
+        const pictures = item.images?.length ?? 0;
+        row.append(
+          new Gtk.Image({
+            iconName: pictures > 0 ? 'image-x-generic-symbolic' : 'document-send-symbolic',
+            cssClasses: ['dim-label'],
+          }),
+        );
         const label = new Gtk.Label({
-          label: item.text,
+          label: item.text !== '' ? item.text : imageCountLabel(pictures),
           xalign: 0,
           hexpand: true,
           ellipsize: 3,
@@ -558,6 +632,190 @@ export class Composer {
       return Gdk.EVENT_STOP;
     });
     return controller;
+  }
+
+  // ─── images (ADR 0028) ──────────────────────────────────────────────────────────────────────
+
+  /** The images attached to the message being written. */
+  get images(): readonly PromptImage[] {
+    return this.#images.images;
+  }
+
+  /** The strip of attached images, for the headless probe. */
+  get imageStrip(): Gtk.Widget {
+    return this.#images.widget;
+  }
+
+  /** The entry of the bar in use, for the headless probe. */
+  get entryView(): Gtk.TextView | null {
+    return findTextView(this.#bar.widget);
+  }
+
+  /** Whether the clipboard holds a picture right now. */
+  get clipboardHasImage(): boolean {
+    return clipboardHasImage(this.#bar.widget.get_clipboard());
+  }
+
+  /** There is something to send: text, or a picture. */
+  get hasDraft(): boolean {
+    return this.#hasDraft();
+  }
+
+  #hasDraft(): boolean {
+    return this.text() !== '' || this.#images.images.length > 0;
+  }
+
+  /**
+   * Attach one image to the message being written. False, with a sentence for the person, when the
+   * agent has said it takes none or the message is full.
+   */
+  attachImage(image: PromptImage): boolean {
+    if (!this.#mayAttach()) return false;
+    this.#images.add(image);
+    this.#bar.grabFocus();
+    return true;
+  }
+
+  /** Images that come back with a message taken out of the queue. */
+  restoreImages(images: readonly PromptImage[]): void {
+    let dropped = false;
+    for (const image of images) {
+      if (hasRoomForImage(this.#images.images.length)) this.#images.add(image);
+      else dropped = true;
+    }
+    // The message being written already had pictures: the ones that did not fit are named, not lost
+    // without a word.
+    if (dropped) this.#onNotice?.(tooManyImagesLabel());
+  }
+
+  #imageFailed(where: string, error: unknown): void {
+    console.warn(`lotsman: ${where}: ${error instanceof Error ? error.message : String(error)}`);
+    this.#onNotice?.(error instanceof ImageTooLargeError ? imageTooLargeLabel() : imageUnreadableLabel());
+  }
+
+  #mayAttach(): boolean {
+    if (this.#acceptsImages?.() === false) {
+      this.#onNotice?.(imagesRefusedLabel());
+      return false;
+    }
+    if (!hasRoomForImage(this.#images.images.length)) {
+      this.#onNotice?.(tooManyImagesLabel());
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * Attach the clipboard's picture. Resolves false when there is none, it could not be read, or it
+   * may not be attached. **Asked before it is decoded**: a refusal costs no megabytes.
+   */
+  async pasteImage(): Promise<boolean> {
+    const clipboard = this.#bar.widget.get_clipboard();
+    if (!clipboardHasImage(clipboard) || !this.#mayAttach()) return false;
+    try {
+      const image = await readClipboardImage(clipboard);
+      // The read is asynchronous; a bar that was taken down meanwhile has no message to attach to.
+      if (this.#bar.widget.get_root() === null) return false;
+      return this.attachImage(image);
+    } catch (error) {
+      this.#imageFailed('clipboard image', error);
+      return false;
+    }
+  }
+
+  /** Attach a picture from a file. False, with a sentence, when it is not one. */
+  attachImageFile(path: string): boolean {
+    if (!this.#mayAttach()) return false;
+    try {
+      return this.attachImage(readImageFile(path));
+    } catch (error) {
+      this.#imageFailed('image file', error);
+      return false;
+    }
+  }
+
+  /** `Gtk.FileDialog`: the portal's picker inside a Flatpak, the photo picker where the portal has one. */
+  #pickImageFile(): void {
+    const filter = new Gtk.FileFilter({ name: _('Images') });
+    filter.add_pixbuf_formats();
+    const filters = new Gio.ListStore({ itemType: Gtk.FileFilter.$gtype });
+    filters.append(filter);
+    const dialog = new Gtk.FileDialog({ title: _('Attach image'), filters, defaultFilter: filter });
+    const root = this.#bar.widget.get_root();
+    dialog.open(root instanceof Gtk.Window ? root : null, null, (_source, result) => {
+      let path: string | null = null;
+      try {
+        path = dialog.open_finish(result)?.get_path() ?? null;
+      } catch {
+        // Dismissed: nothing is attached.
+        return;
+      }
+      if (path) this.attachImageFile(path);
+      // A file with no local path (a remote location): said, not ignored.
+      else this.#onNotice?.(imageUnreadableLabel());
+    });
+  }
+
+  /**
+   * Every way a picture gets from the clipboard into the message, on either bar.
+   *
+   * **GTK's own Paste is text only**: `clipboard.paste` on a `Gtk.TextView` is enabled when the
+   * clipboard has a string and does nothing with a picture, so with a screenshot on the clipboard the
+   * menu's Paste was grey and Ctrl+V did nothing (owner report, 2026-12-11). Three things are added,
+   * all calling `pasteImage`:
+   *
+   * - **`composer.paste-image` in the entry's `extra-menu`**, with a `touch-icon`. GTK builds the
+   *   context menu *and* the touch bubble over a selection handle from that model, so the item is in
+   *   both; `hidden-when` keeps it out while the clipboard has no picture.
+   * - **A long press on the entry opens that menu.** A text view shows its bubble only after a tap on
+   *   the cursor handle; a finger held on an empty entry got nothing. Touch only: a mouse has its
+   *   right button, and a held left button is the start of a selection.
+   * - **Ctrl+V and Shift+Insert**, in the CAPTURE phase, when the clipboard has a picture and no text.
+   *   With both (a cell copied from a spreadsheet), the text is what a paste into a text entry means.
+   */
+  #wirePaste(): void {
+    const bar = this.#bar.widget;
+    const clipboard = bar.get_clipboard();
+    const paste = new Gio.SimpleAction({ name: PASTE_IMAGE_ACTION, enabled: clipboardHasImage(clipboard) });
+    paste.connect('activate', () => void this.pasteImage());
+    const group = new Gio.SimpleActionGroup();
+    group.add_action(paste);
+    bar.insert_action_group('composer', group);
+
+    const keys = new Gtk.EventControllerKey({ propagationPhase: Gtk.PropagationPhase.CAPTURE });
+    keys.connect('key-pressed', (_controller, keyval, _code, state) => {
+      const ctrl = (state & Gdk.ModifierType.CONTROL_MASK) !== 0;
+      const shift = (state & Gdk.ModifierType.SHIFT_MASK) !== 0;
+      const pastes =
+        (ctrl && (keyval === Gdk.KEY_v || keyval === Gdk.KEY_V)) || (shift && keyval === Gdk.KEY_Insert);
+      if (!pastes || !clipboardHasImage(clipboard) || clipboardHasText(clipboard)) return Gdk.EVENT_PROPAGATE;
+      void this.pasteImage();
+      return Gdk.EVENT_STOP;
+    });
+    bar.add_controller(keys);
+
+    const changed = clipboard.connect('changed', () => paste.set_enabled(clipboardHasImage(clipboard)));
+    bar.connect('destroy', () => clipboard.disconnect(changed));
+
+    const entry = findTextView(bar);
+    if (!entry) return;
+    const item = Gio.MenuItem.new(pasteImageLabel(), `composer.${PASTE_IMAGE_ACTION}`);
+    item.set_attribute_value('touch-icon', GLib.Variant.new_string('insert-image-symbolic'));
+    item.set_attribute_value('hidden-when', GLib.Variant.new_string('action-disabled'));
+    const menu = new Gio.Menu();
+    menu.append_item(item);
+    entry.set_extra_menu(menu);
+    const hold = new Gtk.GestureLongPress({ touchOnly: true });
+    hold.connect('pressed', () => {
+      hold.set_state(Gtk.EventSequenceState.CLAIMED);
+      this.openEntryMenu();
+    });
+    entry.add_controller(hold);
+  }
+
+  /** What a long press on the entry does: its context menu, at the cursor. */
+  openEntryMenu(): void {
+    this.entryView?.activate_action('menu.popup', null);
   }
 
   /** The suggestion strip is showing, for the headless probe. */
@@ -725,7 +983,7 @@ export class Composer {
     const active = this.#conversing;
     if (!pressing) {
       if (!active && (view.action === 'stop' || !view.buttonEnabled || !view.entryEditable)) return null;
-      if (this.text() !== '') return null;
+      if (this.#hasDraft()) return null;
     }
     if (face === 'conversation') {
       return {
@@ -807,6 +1065,7 @@ export class Composer {
   /** Empty the entry. The *caller* decides whether to — see `keepsDraft`. */
   clearDraft(): void {
     this.#bar.setText('');
+    this.#images.clear();
   }
 
   /** The entry's text, trimmed. Trimmed here so "did I type anything" has exactly one answer. */
@@ -829,7 +1088,7 @@ export class Composer {
     const view = composerView(this.#input);
     if (view.action === 'stop') {
       // Also the Send of a conversation: what is typed while the agent works is queued (`#render`).
-      if (this.text() !== '') this.#onSend?.(this.text());
+      if (this.#hasDraft()) this.#onSend?.(this.text(), this.#images.images);
       return;
     }
     this.#activate();
@@ -846,7 +1105,7 @@ export class Composer {
       this.#onStop?.();
       return;
     }
-    this.#onSend?.(this.text());
+    this.#onSend?.(this.text(), this.#images.images);
   }
 
   /**
@@ -855,7 +1114,7 @@ export class Composer {
    * everywhere, and the button never turns into Stop under a thumb that meant to send.
    */
   #sendsOverTurn(view: ReturnType<typeof composerView>): boolean {
-    return view.action === 'stop' && this.#conversing && this.text() !== '';
+    return view.action === 'stop' && this.#conversing && this.#hasDraft();
   }
 
   /** Render the whole composer from `composerView`; rebuilt rather than diffed. */

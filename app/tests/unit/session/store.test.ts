@@ -242,6 +242,25 @@ export default async () => {
       });
     });
 
+    await it('hand-edited images that are not previews are dropped, the line stays', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        const good = { mimeType: 'image/jpeg', data: 'AAAA', width: 2, height: 1 };
+        const record = {
+          ...newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }),
+          turns: [
+            { kind: 'user', text: 'kept', at: AT, images: [null] },
+            { kind: 'user', text: 'whole', at: AT, images: [good] },
+          ],
+        };
+        writeFileSync(file, JSON.stringify({ version: 1, sessions: [record] }));
+        const turns = createSessionStore(file).get('a')?.turns ?? [];
+        expect(turns[0]?.text).toBe('kept');
+        expect(turns[0]?.images).toBe(undefined);
+        expect(turns[1]?.images).toStrictEqual([good]);
+      });
+    });
+
     await it('a hand-edited title that is not a string is dropped, not fatal', async () => {
       await withTempDir(async (dir) => {
         const file = join(dir, 'sessions.json');

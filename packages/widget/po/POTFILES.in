@@ -88,6 +88,7 @@ packages/core/src/profile/legacy.ts
 packages/core/src/profile/profile.ts
 packages/core/src/profile/resolve.ts
 packages/core/src/profile/schema.ts
+packages/core/src/prompt-images.ts
 packages/core/src/push-to-talk.ts
 packages/core/src/questions/answer.ts
 packages/core/src/questions/ask.ts
@@ -139,6 +140,8 @@ packages/widget/src/constants.ts
 packages/widget/src/css.ts
 packages/widget/src/failure-dialog.ts
 packages/widget/src/i18n.ts
+packages/widget/src/image-attachment.ts
+packages/widget/src/image-strip.ts
 packages/widget/src/index.ts
 packages/widget/src/keyboard-inset.ts
 packages/widget/src/login-dialog.ts

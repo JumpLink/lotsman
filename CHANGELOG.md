@@ -8,6 +8,14 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Images in a message** ([ADR 0028](docs/adr/0028-images-in-a-prompt.md)): a picture on the
+  clipboard can be pasted into the message on both bars. By touch: hold a finger on the entry and
+  choose "Paste image", or "Insert image from clipboard" in the options sheet. On a desktop: Ctrl+V,
+  Shift+Insert or the context menu. "Attach image…" in the options sheet picks a file. Attached
+  pictures are chips above the bar with a remove button, at most four per message. A picture is sent
+  at up to 1568 px (PNG up to 1 MiB, JPEG beyond); the transcript keeps a 256 px preview and shows
+  it above the message. An agent that does not accept images is not sent any, the chat says so and the text of the
+  message returns to the entry. A picture above 40 megapixels is refused.
 - **Start Over** ([ADR 0029](docs/adr/0029-starting-a-session-over.md)): the window menu and the row
   menu of the session list start a session over. A fresh conversation with the same agent, folder,
   model, effort and permission mode takes its place in the tree; the conversation so far stays in the
