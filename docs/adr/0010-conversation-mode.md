@@ -433,6 +433,31 @@ Fourteen recordings are a rough measure: a few points either way are noise, a fa
    (`echo-cancel.ts`); the probe's `--talk` runs three conversations in one process and prints what
    each hears. Lotsman's own voice is cancelled unevenly on the 6T: sometimes all of it, sometimes
    only the first two seconds, once none.
+   **Corrected 2026-12-12 (owner report again: "Listening", and no reaction to speech;
+   `app/tests/probes/echo-cancel-repeat.ts`):** the node name was not the cause. A capture that
+   opens in the first moments of the canceller's source is deaf for good, whatever the node is
+   called: one chunk, then none in 8 s, with PipeWire showing the link. The canceller counted as
+   ready when its source's port showed (about 220 ms after the load); the session manager links
+   the microphone into it at about 450 ms, and a capture opened 100 ms after the port already
+   heard. The first capture of a process is slow to open, so the first conversation after a start
+   escaped, and so did the 2026-12-11 check, which ran with a fresh process each time. After any
+   push-to-talk dictation every conversation was deaf: four of four loads in the probe, none of
+   four since. Two changes: the canceller is ready when the microphone's link into it shows
+   (`echo-cancel.ts`), and core no longer trusts an open capture: `DEAF_MS` (1.5 s) without a
+   chunk takes "Listening" off the bar and opens the microphone once more, and a second silence
+   ends the conversation with "The microphone delivers no sound" (`hands-free.ts`). The link is a
+   measured signal, not a documented one; the watchdog is what holds if it stops being enough.
+   The watchdog gives a read 50 ms on top (a main loop that stood still makes it and the read due
+   at once), and a capture that fell silent while the model loaded is opened again before the bar
+   says "Listening" at all. What stays: a capture that goes deaf under an open "Listening…" shows
+   that line for those 1.5 s, and waiting for the link opens the microphone about 230 ms later
+   than before (up to the canceller's 4 s where the link never shows).
+   No test could have seen it: the dictation hook had no conversation engine and no probe built
+   the real chat, so a conversation was unreachable in every headless run.
+   `app/tests/probes/hands-free-chat.ts` now drives one through `LotsmanChat` on both bars, from
+   the tap to listening again, with a scripted microphone — including one that delivers nothing.
+   It found the second half of the bug at once: the bar draws `conversationView`, so the new line
+   in `handsFreeView` alone never reached the screen.
 2. **Hearing each utterance a second time was tried and withdrawn.** The streaming model ended the
    turn and the offline model re-heard the utterance for the text that is sent. Through core's
    `HandsFree` at real-time pace on the far audio: word error 17.6 % and 28.1 % on the two recorded

@@ -47,6 +47,13 @@ export default async function run(): Promise<void> {
       expect((starting?.status ?? '') !== '').toBe(true);
     });
 
+    await it('does not say it listens, or to speak, over a capture that delivered nothing', async () => {
+      const reopening = conversationView({ kind: 'starting', reopening: true }, false);
+      expect(reopening?.phase).toBe('preparing');
+      expect(reopening?.showLevel).toBe(false);
+      expect(reopening?.status).toBe('No sound. Opening again…');
+    });
+
     await it('listening, thinking while the agent works, speaking without a level', async () => {
       expect(conversationView({ kind: 'listening', partial: '' }, false)?.phase).toBe('listening');
       expect(conversationView({ kind: 'listening', partial: '' }, true)?.phase).toBe('thinking');
@@ -66,6 +73,7 @@ export default async function run(): Promise<void> {
       // The slot is the entry's placeholder: one line between two buttons, no room to wrap.
       const lines = [
         conversationView({ kind: 'starting' }, false),
+        conversationView({ kind: 'starting', reopening: true }, false),
         conversationView({ kind: 'installing' }, false),
         conversationView({ kind: 'listening', partial: '' }, false),
         conversationView({ kind: 'listening', partial: '' }, true),
