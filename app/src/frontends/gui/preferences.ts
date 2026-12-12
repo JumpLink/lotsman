@@ -29,6 +29,10 @@ import Gtk from '@girs/gtk-4.0';
 
 import {
   CLAUDE_COMMAND,
+  DEFAULT_PATIENCE,
+  PATIENCES,
+  patienceTimes,
+  type Patience,
   contextLimitChoices,
   contextLimitProblem,
   parseTokenCount,
@@ -86,6 +90,10 @@ export interface PreferencesActions {
   readonly loadContextLimit: (agentId: string) => number | null;
   /** Persist it, `null` to return to the default; throws like `save`. */
   readonly saveContextLimit: (agentId: string, tokens: number | null) => { readonly backup: string | null };
+  /** How long a conversation waits before it sends (ADR 0010). Absent: no Conversation group. */
+  readonly loadPatience?: () => Patience;
+  /** Persist it; throws like `save`. */
+  readonly savePatience?: (patience: Patience) => { readonly backup: string | null };
   /** Which voice reads answers aloud (ADR 0022). Absent: no Voice group. */
   readonly loadSpeech?: () => SpeechProviderSettings;
   /** Persist it; throws like `save`. */
@@ -124,6 +132,28 @@ const speechLine = () =>
   _(
     'Which voice reads the answers aloud. A server receives the text of every answer it speaks; a profile marked local-only always uses the local voice.',
   );
+
+const patienceLine = () =>
+  _(
+    'How long a hands-free conversation waits before it sends what you said. A short answer goes out sooner; a sentence that breaks off in the middle waits longest, and what you say meanwhile joins the same message.',
+  );
+
+/** The seconds are `patienceTimes` in core: a finished sentence, then one that breaks off. */
+const patienceRows = (): ReadonlyArray<{ patience: Patience; title: string; subtitle: string }> =>
+  PATIENCES.map((patience) => {
+    const times = patienceTimes(patience);
+    // In the person's own number format: "2,5" in a German window.
+    const seconds = (ms: number): string => ((times.silenceMs + ms) / 1000).toLocaleString();
+    return {
+      patience,
+      title:
+        patience === 'short' ? _('Short pause') : patience === 'normal' ? _('Normal pause') : _('Long pause'),
+      subtitle: fmt(_('Sends after {finished} s, after an unfinished sentence {unfinished} s.'), {
+        finished: seconds(times.finishedMs),
+        unfinished: seconds(times.unfinishedMs),
+      }),
+    };
+  });
 
 const speechRows = (): ReadonlyArray<{ provider: SpeechProviderId; title: string; subtitle: string }> => [
   {
@@ -263,6 +293,8 @@ export class PreferencesDialog {
     page.add(this.#requestsGroup());
     const speech = this.#speechGroup();
     if (speech) page.add(speech);
+    const patience = this.#patienceGroup();
+    if (patience) page.add(patience);
     const main = this.#mainSessionGroup();
     if (main) page.add(main);
     dialog.add(page);
@@ -709,6 +741,51 @@ export class PreferencesDialog {
       );
     });
     group.add(children);
+    return group;
+  }
+
+  /**
+   * How long a hands-free conversation waits before it sends what was said (ADR 0010): three radio
+   * rows. It holds from the next time the microphone opens; no restart.
+   */
+  #patienceGroup(): Adw.PreferencesGroup | null {
+    const { loadPatience, savePatience } = this.#actions;
+    if (!loadPatience || !savePatience) return null;
+    let current: Patience;
+    try {
+      current = loadPatience();
+    } catch {
+      current = DEFAULT_PATIENCE;
+    }
+    const group = new Adw.PreferencesGroup({ title: _('Conversation'), description: patienceLine() });
+    let first: Gtk.CheckButton | null = null;
+    for (const choice of patienceRows()) {
+      const check = new Gtk.CheckButton({ valign: Gtk.Align.CENTER, active: choice.patience === current });
+      if (first) check.set_group(first);
+      else first = check;
+      const row = new Adw.ActionRow({
+        title: choice.title,
+        subtitle: choice.subtitle,
+        useMarkup: false,
+        activatableWidget: check,
+      });
+      row.add_prefix(check);
+      check.connect('toggled', () => {
+        if (!check.active || current === choice.patience || this.#readOnly) return;
+        try {
+          const { backup } = savePatience(choice.patience);
+          if (backup !== null) this.#backup = backup;
+          current = choice.patience;
+          this.#error = null;
+        } catch (error) {
+          this.#error = fmt(_('Could not save your choice: {reason}'), {
+            reason: error instanceof Error ? error.message : String(error),
+          });
+        }
+        this.#showNoteLater();
+      });
+      group.add(row);
+    }
     return group;
   }
 

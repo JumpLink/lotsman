@@ -30,6 +30,8 @@ import {
   withReadAloud,
   speechSetting,
   withSpeech,
+  conversationPatienceSetting,
+  withConversationPatience,
 } from '../../../src/core/settings.ts';
 
 async function withTempDir(run: (dir: string) => Promise<void> | void): Promise<void> {
@@ -156,6 +158,29 @@ export default async () => {
     await it('rejects a negative or non-numeric value', async () => {
       expect('problem' in parseSettings('{"version":1,"conversationIdleSeconds":-1}')).toBe(true);
       expect('problem' in parseSettings('{"version":1,"conversationEndOfTurnMs":"x"}')).toBe(true);
+    });
+  });
+
+  await describe('conversation patience', async () => {
+    await it('is normal unless the file says otherwise, and refuses a value it does not know', async () => {
+      const bare = parseSettings('{"version":1}');
+      if (!('settings' in bare)) throw new Error('rejected');
+      expect(conversationPatienceSetting(bare.settings)).toBe('normal');
+      for (const patience of ['short', 'normal', 'long'] as const) {
+        const parsed = parseSettings(`{"version":1,"conversationPatience":"${patience}"}`);
+        if (!('settings' in parsed)) throw new Error('rejected');
+        expect(conversationPatienceSetting(parsed.settings)).toBe(patience);
+      }
+      expect('problem' in parseSettings('{"version":1,"conversationPatience":"endless"}')).toBe(true);
+      expect('problem' in parseSettings('{"version":1,"conversationPatience":3}')).toBe(true);
+    });
+
+    await it('changes that one key and keeps the rest', async () => {
+      const parsed = parseSettings('{"version":1,"conversationIdleSeconds":0}');
+      if (!('settings' in parsed)) throw new Error('rejected');
+      const next = withConversationPatience(parsed.settings, 'long');
+      expect(conversationPatienceSetting(next)).toBe('long');
+      expect(next.conversationIdleSeconds).toBe(0);
     });
   });
 

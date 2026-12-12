@@ -35,7 +35,12 @@ export function handsFreeView(state: HandsFreeState): HandsFreeView | null {
         listening: true,
         active: true,
         tooltip: leave,
-        status: state.partial === '' ? _('Listening… speak, I send when you stop.') : state.partial,
+        status:
+          state.partial === ''
+            ? _('Listening… speak, I send when you stop.')
+            : state.waiting
+              ? waitingLine(state.partial)
+              : state.partial,
       };
     case 'speaking':
       return {
@@ -59,4 +64,12 @@ export function handsFreeView(state: HandsFreeState): HandsFreeView | null {
     case 'idle':
       return null;
   }
+}
+
+/**
+ * A held utterance that waits for the person to go on. The word comes first: the slot is one line
+ * that ends in an ellipsis, and the wait must not look like a hang because its sign was cut off.
+ */
+export function waitingLine(text: string): string {
+  return fmt(_('Waiting… {text}'), { text });
 }

@@ -34,6 +34,9 @@ import {
   parsePermissionMode,
   isSpeechProvider,
   LOCAL_SPEECH,
+  DEFAULT_PATIENCE,
+  isPatience,
+  type Patience,
   type AgentChoice,
   type SpeechProviderSettings,
   type ChannelName,
@@ -91,8 +94,13 @@ export interface Settings {
   readonly dictationAutoSend?: boolean;
   /** Silence in a conversation (agent idle, nothing queued) before it ends; 0 = never. Absent: 30. */
   readonly conversationIdleSeconds?: number;
-  /** Trailing silence that ends one spoken turn, in ms; below 1800 is raised to 1800. Absent: 1800. */
+  /**
+   * The silence at which the recogniser ends one utterance, in ms; below 1200 is raised to 1200.
+   * Absent: what `conversationPatience` says. The turn ends later, after that patience's grace.
+   */
   readonly conversationEndOfTurnMs?: number;
+  /** How long a conversation waits before it sends what was said (ADR 0010). Absent: `normal`. */
+  readonly conversationPatience?: Patience;
   /**
    * The context limit per agent id, in tokens (ADR 0020): where the agent compacts on its own. Read
    * whenever an agent process starts. Absent, or an agent not named: the agent's default.
@@ -203,6 +211,7 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'voiceMode' &&
       key !== 'conversationIdleSeconds' &&
       key !== 'conversationEndOfTurnMs' &&
+      key !== 'conversationPatience' &&
       key !== 'contextLimits' &&
       key !== 'speech' &&
       key !== 'newChat' &&
@@ -242,6 +251,9 @@ export function parseSettings(raw: string): ParsedSettings {
     (typeof endOfTurn !== 'number' || !Number.isFinite(endOfTurn) || endOfTurn < 0)
   )
     return { problem: '"conversationEndOfTurnMs" must be a number of milliseconds', kind };
+  const patience = value['conversationPatience'];
+  if (patience !== undefined && !isPatience(patience))
+    return { problem: '"conversationPatience" must be "short", "normal" or "long"', kind };
   const contextLimits = parseContextLimits(value['contextLimits']);
   if (typeof contextLimits === 'string') return { problem: contextLimits, kind };
   const speech = parseSpeech(value['speech']);
@@ -275,6 +287,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(dictationAutoSend !== undefined ? { dictationAutoSend } : {}),
       ...(idle !== undefined ? { conversationIdleSeconds: idle } : {}),
       ...(endOfTurn !== undefined ? { conversationEndOfTurnMs: endOfTurn } : {}),
+      ...(patience !== undefined ? { conversationPatience: patience } : {}),
       ...(contextLimits ? { contextLimits } : {}),
       ...(speech ? { speech } : {}),
       ...(newChat.agent || newChat.byAgent ? { newChat } : {}),
@@ -624,6 +637,15 @@ export function withDictationAutoSend(settings: Settings, dictationAutoSend: boo
 
 export function withReadAloud(settings: Settings, readAloud: boolean): Settings {
   return { ...settings, readAloud };
+}
+
+/** The patience a conversation runs with: the saved one, or the default. */
+export function conversationPatienceSetting(settings: Settings): Patience {
+  return settings.conversationPatience ?? DEFAULT_PATIENCE;
+}
+
+export function withConversationPatience(settings: Settings, conversationPatience: Patience): Settings {
+  return { ...settings, conversationPatience };
 }
 
 /** `settings` with one agent's context limit set, or removed by `null` (the agent's default again). */

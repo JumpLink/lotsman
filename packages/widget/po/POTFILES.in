@@ -122,6 +122,7 @@ packages/core/src/transcribe.ts
 packages/core/src/transcript-items.ts
 packages/core/src/transcript.ts
 packages/core/src/transcript-window.ts
+packages/core/src/turn-end.ts
 packages/core/src/turn.ts
 packages/core/src/usage-state.ts
 packages/core/src/usage.ts

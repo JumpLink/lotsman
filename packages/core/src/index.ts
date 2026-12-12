@@ -964,6 +964,7 @@ export { dictationView, recordingClock, type DictationView } from './dictation-v
 export { HoldGesture, holdGesture, type HoldTarget } from './hold-gesture.ts';
 export {
   DEFAULT_END_OF_TURN_MS,
+  RESUMED_TEXT_SECONDS,
   DEFAULT_SILENCE_SECONDS,
   DEAF_MS,
   ECHO_TAIL_MS,
@@ -988,6 +989,20 @@ export {
   type UtteranceRefiner,
 } from './hands-free.ts';
 export { handsFreeView, type HandsFreeView } from './hands-free-view.ts';
+export {
+  DEFAULT_PATIENCE,
+  graceMs,
+  isPatience,
+  joinFragments,
+  MIN_END_OF_TURN_MS,
+  PATIENCES,
+  patienceTimes,
+  turnEnd,
+  type Patience,
+  type PatienceTimes,
+  type TurnEnd,
+  type TurnLanguage,
+} from './turn-end.ts';
 export {
   VoiceButton,
   type VoiceButtonConversation,

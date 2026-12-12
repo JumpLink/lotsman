@@ -62,6 +62,7 @@ import {
   dictationOffered,
   dictationView,
   handsFree,
+  type Patience,
   handsFreeOffered,
   handsFreeView,
   ESCAPE_ARM_MS,
@@ -422,6 +423,8 @@ export interface LotsmanChatOptions {
     readonly whenQuiet?: () => Promise<void>;
     readonly silenceSeconds?: number;
     readonly endOfTurnMs?: number;
+    /** The pause tolerance, asked whenever the microphone opens. Absent: normal. */
+    readonly patience?: () => Patience;
   };
   /**
    * A new conversation has its session and its record — the host's chance to list it.
@@ -841,6 +844,7 @@ export class LotsmanChat extends Adw.Bin {
           ...(options.conversation!.endOfTurnMs !== undefined
             ? { endOfTurnMs: options.conversation!.endOfTurnMs }
             : {}),
+          ...(options.conversation!.patience ? { patience: options.conversation!.patience } : {}),
           // The microphone stays open while the agent works; silence does not count then.
           busy: () => turnRunning(this.#agent.snapshot.state) || this.#queue.size > 0,
           // Said through read-aloud's own gate, and only when the turn goes out now: a queued

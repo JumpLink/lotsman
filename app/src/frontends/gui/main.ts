@@ -79,6 +79,8 @@ import {
   withPermissionMode,
   withDictationAutoSend,
   withReadAloud,
+  conversationPatienceSetting,
+  withConversationPatience,
   withMessenger,
   speechSetting,
   withSpeech,
@@ -479,6 +481,9 @@ const status = await runAdwaitaApp({
       ...(readSettings(paths.settingsFile).settings.conversationEndOfTurnMs !== undefined
         ? { conversationEndOfTurnMs: readSettings(paths.settingsFile).settings.conversationEndOfTurnMs! }
         : {}),
+      // Read when the microphone opens, not once: a change in the preferences holds from the next
+      // time the conversation listens.
+      conversationPatience: () => conversationPatienceSetting(readSettings(paths.settingsFile).settings),
       dictationAutoSend: readSettings(paths.settingsFile).settings.dictationAutoSend !== false,
       onDictationAutoSend: (on: boolean) => {
         try {
@@ -595,6 +600,12 @@ const status = await runAdwaitaApp({
           saveSettings(
             paths.settingsFile,
             withContextLimitSetting(readSettings(paths.settingsFile).settings, agentId, tokens),
+          ),
+        loadPatience: () => conversationPatienceSetting(readSettings(paths.settingsFile).settings),
+        savePatience: (next) =>
+          saveSettings(
+            paths.settingsFile,
+            withConversationPatience(readSettings(paths.settingsFile).settings, next),
           ),
         loadSpeech: () => speechSetting(readSettings(paths.settingsFile).settings),
         saveSpeech: (next) => {

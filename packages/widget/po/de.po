@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-12 11:41+0100\n"
+"POT-Creation-Date: 2026-12-12 13:01+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -257,13 +257,13 @@ msgstr "Ich höre zu … Loslassen zum Umschreiben, Esc bricht ab."
 msgid "Recording {time} · release"
 msgstr "Aufnahme {time} · loslassen"
 
-#: packages/core/src/dictation-view.ts:60 packages/core/src/mic-view.ts:43
+#: packages/core/src/dictation-view.ts:60 packages/core/src/mic-view.ts:44
 #: packages/widget/src/composer.ts:545
 msgid "Transcribing…"
 msgstr "Wird umgeschrieben …"
 
 #: packages/core/src/dictation-view.ts:68
-#: packages/core/src/hands-free-view.ts:32 packages/core/src/mic-view.ts:79
+#: packages/core/src/hands-free-view.ts:32 packages/core/src/mic-view.ts:80
 msgid "Downloading the speech model…"
 msgstr "Das Sprachmodell wird geladen …"
 
@@ -392,19 +392,19 @@ msgstr ""
 "speichern und damit trainieren. Für vertrauliche Daten wie Steuer- oder "
 "Kundendaten nicht geeignet, nur zum Ausprobieren empfohlen."
 
-#: packages/core/src/hands-free.ts:315
+#: packages/core/src/hands-free.ts:362
 msgid "The voice policy allows only engines on this machine."
 msgstr "Die Sprachrichtlinie erlaubt nur Engines auf diesem Rechner."
 
-#: packages/core/src/hands-free.ts:363
+#: packages/core/src/hands-free.ts:410
 msgid "No speech model."
 msgstr "Kein Sprachmodell."
 
-#: packages/core/src/hands-free.ts:583
+#: packages/core/src/hands-free.ts:668
 msgid "The microphone delivers no sound."
 msgstr "Das Mikrofon liefert keinen Ton."
 
-#: packages/core/src/hands-free.ts:835
+#: packages/core/src/hands-free.ts:987
 msgid "Mmh…"
 msgstr "Mmh…"
 
@@ -412,37 +412,41 @@ msgstr "Mmh…"
 msgid "Tap to stop the conversation."
 msgstr "Tippen, um das Gespräch zu beenden."
 
-#: packages/core/src/hands-free-view.ts:29 packages/core/src/mic-view.ts:75
+#: packages/core/src/hands-free-view.ts:29 packages/core/src/mic-view.ts:76
 msgid "No sound. Opening again…"
 msgstr "Kein Ton. Neuer Versuch …"
 
-#: packages/core/src/hands-free-view.ts:29 packages/core/src/mic-view.ts:77
+#: packages/core/src/hands-free-view.ts:29 packages/core/src/mic-view.ts:78
 msgid "Starting… just speak."
 msgstr "Startet … sprich einfach."
 
-#: packages/core/src/hands-free-view.ts:38
+#: packages/core/src/hands-free-view.ts:40
 msgid "Listening… speak, I send when you stop."
 msgstr "Ich höre zu … sprich, ich sende, sobald du aufhörst."
 
-#: packages/core/src/hands-free-view.ts:44
+#: packages/core/src/hands-free-view.ts:49
 msgid "Tap to interrupt and speak."
 msgstr "Tippen, um zu unterbrechen und zu sprechen."
 
-#: packages/core/src/hands-free-view.ts:46
+#: packages/core/src/hands-free-view.ts:51
 msgid "Speaking… talk to interrupt."
 msgstr "Spricht … einfach dazwischenreden."
 
-#: packages/core/src/hands-free-view.ts:46 packages/core/src/mic-view.ts:81
+#: packages/core/src/hands-free-view.ts:51 packages/core/src/mic-view.ts:82
 msgid "Speaking…"
 msgstr "Spricht …"
 
-#: packages/core/src/hands-free-view.ts:53
+#: packages/core/src/hands-free-view.ts:58
 msgid "Conversation failed: {message}"
 msgstr "Gespräch fehlgeschlagen: {message}"
 
-#: packages/core/src/hands-free-view.ts:57
+#: packages/core/src/hands-free-view.ts:62
 msgid "Conversation ended after silence."
 msgstr "Gespräch nach Stille beendet."
+
+#: packages/core/src/hands-free-view.ts:74
+msgid "Waiting… {text}"
+msgstr "Warte… {text}"
 
 #: packages/core/src/hosted-speech.ts:89
 msgid "Type the address of the Pocket server."
@@ -721,19 +725,19 @@ msgstr ""
 msgid "{id} needs \"done\"{orCode}."
 msgstr "{id} braucht „erledigt“{orCode}."
 
-#: packages/core/src/mic-view.ts:40
+#: packages/core/src/mic-view.ts:41
 msgid "Dictating. Release to transcribe."
 msgstr "Diktat läuft. Loslassen zum Umwandeln."
 
-#: packages/core/src/mic-view.ts:87
+#: packages/core/src/mic-view.ts:88
 msgid "Stops listening soon…"
 msgstr "Hört gleich auf …"
 
-#: packages/core/src/mic-view.ts:92
+#: packages/core/src/mic-view.ts:98
 msgid "Thinking… keep talking."
 msgstr "Denkt nach … sprich weiter."
 
-#: packages/core/src/mic-view.ts:93
+#: packages/core/src/mic-view.ts:99
 msgid "Listening…"
 msgstr "Hört zu …"
 
@@ -1119,35 +1123,35 @@ msgstr "Schließen"
 msgid "Dismiss warning"
 msgstr "Warnung schließen"
 
-#: packages/widget/src/chat.ts:516
+#: packages/widget/src/chat.ts:521
 msgid "Nothing heard."
 msgstr "Nichts gehört."
 
-#: packages/widget/src/chat.ts:1101
+#: packages/widget/src/chat.ts:1107
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 "Von einer Agenten-Sitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1168
+#: packages/widget/src/chat.ts:1174
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1346 packages/widget/src/composer.ts:131
+#: packages/widget/src/chat.ts:1352 packages/widget/src/composer.ts:131
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:1581
+#: packages/widget/src/chat.ts:1587
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1819
+#: packages/widget/src/chat.ts:1830
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:1929
+#: packages/widget/src/chat.ts:1940
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
@@ -1244,7 +1248,8 @@ msgstr "Eine Nachricht fasst höchstens {count} Bilder."
 
 #: packages/widget/src/composer.ts:136
 msgid "Too many images are waiting to be sent; send or remove some first."
-msgstr "Zu viele Bilder warten auf den Versand; sende oder entferne erst einige."
+msgstr ""
+"Zu viele Bilder warten auf den Versand; sende oder entferne erst einige."
 
 #: packages/widget/src/composer.ts:137
 msgid "The image was not ready in time and was left out."
@@ -1268,15 +1273,15 @@ msgstr "Diese Nachricht aus der Warteschlange entfernen"
 msgid "Clear the queue"
 msgstr "Warteschlange leeren"
 
-#: packages/widget/src/composer.ts:806
+#: packages/widget/src/composer.ts:825
 msgid "Images"
 msgstr "Bilder"
 
-#: packages/widget/src/composer.ts:810
+#: packages/widget/src/composer.ts:829
 msgid "Attach image"
 msgstr "Bild anhängen"
 
-#: packages/widget/src/composer.ts:916
+#: packages/widget/src/composer.ts:938
 msgid "Sends in {seconds} s"
 msgstr "Wird in {seconds} s gesendet"
 
