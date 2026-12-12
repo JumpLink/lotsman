@@ -661,9 +661,18 @@ export class Composer {
   #sendNowKeys(): Gtk.EventControllerKey {
     const controller = new Gtk.EventControllerKey({ propagationPhase: Gtk.PropagationPhase.CAPTURE });
     const both = Gdk.ModifierType.SHIFT_MASK | Gdk.ModifierType.CONTROL_MASK;
+    const isEnter = (keyval: number) =>
+      keyval === Gdk.KEY_Return || keyval === Gdk.KEY_KP_Enter || keyval === Gdk.KEY_ISO_Enter;
+    // A held key repeats, and every repeat after the first would cancel the turn of the message the
+    // one before it sent: one press is one "send now", until the key is let go.
+    let down = false;
+    controller.connect('key-released', (_controller, keyval) => {
+      if (isEnter(keyval)) down = false;
+    });
     controller.connect('key-pressed', (_controller, keyval, _code, state) => {
-      const enter = keyval === Gdk.KEY_Return || keyval === Gdk.KEY_KP_Enter || keyval === Gdk.KEY_ISO_Enter;
-      if (!enter || (state & both) !== both) return Gdk.EVENT_PROPAGATE;
+      if (!isEnter(keyval) || (state & both) !== both) return Gdk.EVENT_PROPAGATE;
+      if (down) return Gdk.EVENT_STOP;
+      down = true;
       if (this.#hasDraft()) this.#send();
       // Idle callback: the interrupt moves the turn state, and this runs inside a key event.
       GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {

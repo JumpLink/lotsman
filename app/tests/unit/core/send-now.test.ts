@@ -56,6 +56,7 @@ function harness() {
     onPhase: (phase) => void phases.push(phase),
     transcribeMs: WAIT_MS,
     cancelMs: WAIT_MS,
+    guardMs: WAIT_MS,
   });
   return {
     queue,
@@ -117,6 +118,26 @@ export default async function run(): Promise<void> {
       expect(h.log.interrupts).toBe(1);
       h.agent.stops();
       expect(h.texts()).toBe('a');
+    });
+
+    await it('a press just after the forced turn ended does not cancel the turn it started', async () => {
+      const h = harness();
+      h.agent.starts();
+      h.queue.submit('a', h.turn());
+      h.queue.submit('b', h.turn());
+      h.queue.submit('c', h.turn());
+      h.force.request();
+      h.agent.stops();
+      expect(h.texts()).toBe('a');
+      // The second tap of a double tap, or a key still held: the turn of "a" runs now.
+      expect(h.force.request()).toBe('ignored');
+      expect(h.log.interrupts).toBe(1);
+      await sleep(WAIT_MS * 2);
+      // A press of its own, later, is a new decision: "a" is interrupted for "b".
+      expect(h.force.request()).toBe('interrupting');
+      expect(h.log.interrupts).toBe(2);
+      h.agent.stops();
+      expect(h.texts()).toBe('a|b');
     });
 
     await it('a turn that ends by itself while the cancel is on its way sends once and loses nothing', async () => {

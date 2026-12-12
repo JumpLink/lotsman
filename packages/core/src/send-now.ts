@@ -27,6 +27,11 @@ import type { SpokenMessages } from './spoken-messages.ts';
 export const SEND_NOW_TRANSCRIBE_MS = 10_000;
 /** How long the agent has to end the cancelled turn before the person is told it has not. */
 export const SEND_NOW_CANCEL_MS = 10_000;
+/**
+ * After a forced turn has ended, a press is not taken for this long: the next message is already on
+ * its way then, and the second tap of a double tap would cancel **its** turn.
+ */
+export const SEND_NOW_GUARD_MS = 800;
 
 /**
  * Why a forced send did not happen in time: the head of the line was still being transcribed (the
@@ -59,12 +64,15 @@ export interface SendNowOptions {
   readonly onPhase?: (phase: SendNowPhase) => void;
   readonly transcribeMs?: number;
   readonly cancelMs?: number;
+  readonly guardMs?: number;
 }
 
 export class SendNow {
   readonly #opts: SendNowOptions;
   #phase: SendNowPhase = 'idle';
   #timer: ReturnType<typeof setTimeout> | null = null;
+  /** `Date.now()` until which a press is not taken; see `SEND_NOW_GUARD_MS`. */
+  #guardUntil = 0;
 
   constructor(opts: SendNowOptions) {
     this.#opts = opts;
@@ -75,13 +83,16 @@ export class SendNow {
   }
 
   /**
-   * Send what is queued now. `ignored`: nothing is queued, or the agent is gone. `sent`: no turn was
+   * Send what is queued now. `ignored`: nothing is queued, the agent is gone, or a forced turn has
+   * only just ended (`SEND_NOW_GUARD_MS`). `sent`: no turn was
    * in the way, the queue sends as soon as its head is ready. Otherwise the phase it is in.
    */
   request(): 'ignored' | 'sent' | SendNowPhase {
     if (this.#opts.queue.size === 0 || this.#opts.turn() === 'gone') return 'ignored';
     // A second press while the first is on its way must not send a second cancel into the next turn.
     if (this.#phase !== 'idle') return this.#phase;
+    // Nor may the tail of the same gesture: the turn that runs now is the one this was pressed for.
+    if (Date.now() < this.#guardUntil) return 'ignored';
     // Before anything else: a countdown that ends frees its message, and with no turn running sends it.
     this.#opts.spoken.hurry();
     this.#advance();
@@ -95,7 +106,10 @@ export class SendNow {
 
   /** The turn state moved: an ended turn ends the force, whoever ended it. The queue's own edge sends. */
   turnMoved(state: TurnState): void {
-    if (this.#phase !== 'idle' && !turnRunning(state)) this.#settle();
+    if (this.#phase === 'idle' || turnRunning(state)) return;
+    if (this.#phase === 'interrupting')
+      this.#guardUntil = Date.now() + (this.#opts.guardMs ?? SEND_NOW_GUARD_MS);
+    this.#settle();
   }
 
   dispose(): void {
