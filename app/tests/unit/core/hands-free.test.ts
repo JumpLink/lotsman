@@ -54,6 +54,8 @@ function fakeEngine(
   scripts: Step[][],
   availability: RecognitionAvailability = { kind: 'ready', local: true },
   echo?: { readonly opens: boolean | Promise<boolean> },
+  /** `finish()` gives back the text of the utterance under way, as a real recogniser does. */
+  finishes = false,
 ) {
   const log = {
     /** Scripted chunks read from a source so far: the test's audio clock. */
@@ -115,10 +117,12 @@ function fakeEngine(
       // session's source is open, a later call (a reopen) is for that same session, `listening - 1`.
       const script = scripts[log.openNow > 0 ? listening - 1 : listening] ?? [];
       let index = 0;
+      let last = '';
       return {
         accept: () => {
           log.accepts++;
           const step = script[index++] ?? { text: '' };
+          last = step.endpoint ? '' : step.text;
           return {
             text: step.text,
             endpoint: step.endpoint ?? false,
@@ -126,8 +130,10 @@ function fakeEngine(
             ...(step.speechStart ? { speechStart: true } : {}),
           };
         },
-        finish: () => ({ text: '' }),
-        reset() {},
+        finish: () => ({ text: finishes ? last : '' }),
+        reset() {
+          last = '';
+        },
         close() {
           log.recognizerClosed++;
         },
@@ -1520,6 +1526,328 @@ export default async function run(): Promise<void> {
       expect(toggles).toBe(1);
       sw.toggle();
       expect(toggles).toBe(2);
+    });
+  });
+  await describe('hands-free and its own voice, heard late', async () => {
+    await it("a sentence spoken while the recogniser loaded is not the person's turn", async () => {
+      // The microphone runs during the load and the clock with it: 0.1 s per chunk. Lotsman speaks
+      // from chunk 3 to chunk 8 and is silent again before the model is there.
+      const heard: number[] = [];
+      let produced = 0;
+      let opened = 0;
+      let loaded!: (recognizer: StreamingRecognizer) => void;
+      const engine: ConversationEngine = {
+        sampleRate: 16000,
+        engine: 'fake-stream',
+        availability: async () => ({ kind: 'ready', local: true }),
+        openSource: () => {
+          const first = ++opened === 1;
+          let stopped = false;
+          return {
+            start() {},
+            async read() {
+              await Promise.resolve();
+              return !first || stopped || produced >= 12 ? null : new Float32Array(1600).fill(++produced);
+            },
+            stop: () => void (stopped = true),
+          };
+        },
+        openRecognizer: () => new Promise<StreamingRecognizer>((resolve) => (loaded = resolve)),
+      };
+      const sent: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        silenceSeconds: 600,
+        onSend: (t) => sent.push(t),
+        speaking: () => produced >= 3 && produced <= 8,
+        now: () => produced * 100,
+      });
+      void hf.start();
+      await tick(200);
+      expect(produced).toBe(12);
+      loaded({
+        accept: (chunk) => (heard.push(chunk[0] ?? 0), { text: 'zu warten', endpoint: false }),
+        finish: () => ({ text: 'zu warten' }),
+        reset() {},
+        close() {},
+      });
+      await tick(200);
+      // Asked "is it speaking now?" the answer is no, and all twelve chunks were the person's.
+      expect(heard.length).toBe(0);
+      expect(sent.length).toBe(0);
+      hf.stop('cancelled');
+    });
+
+    await it('audio of the voice that is decoded after the voice ended is still the voice', async () => {
+      // Full duplex, and the loop falls two seconds behind the microphone at chunk 2 (a decode next
+      // to the synthesis). The voice sounds for chunks 2 to 4 by the clock of the loop; the audio it
+      // is in reaches the recogniser until chunk 24.
+      const residue = { text: 'zu warten', level: 0.001 };
+      const { engine, log } = fakeEngine(
+        [
+          [
+            { text: '' },
+            ...Array.from({ length: 22 }, () => residue),
+            { ...residue, endpoint: true },
+            ...gap(),
+            ...ended('ich'),
+            ...gap(),
+          ],
+        ],
+        undefined,
+        { opens: true },
+      );
+      // The clock for the next chunk, set while the current one is decoded: no read ever waits.
+      let clock = 100;
+      let interrupts = 0;
+      const sent: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: (t) => sent.push(t),
+        speaking: () => {
+          const next = log.reads + 1;
+          clock = next < 2 ? next * 100 : 2000 + next * 100;
+          return log.reads >= 2 && log.reads <= 4;
+        },
+        interruptVoice: () => void interrupts++,
+        now: () => clock,
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      await tick(600);
+      expect(interrupts).toBe(0);
+      expect(sent.join('|')).toBe('ich');
+      expect(log.opens).toBe(1);
+      hf.stop('tap');
+    });
+
+    await it('an utterance that repeats what was just read aloud is dropped, and said', async () => {
+      const { engine, log } = fakeEngine([
+        [{ text: '' }],
+        [...ended('ohne auf die Post zu warten.'), ...gap(), ...ended('ja genau'), ...gap()],
+      ]);
+      let release: () => void = () => {};
+      const sent: string[] = [];
+      const echoes: string[] = [];
+      const acknowledged: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: (t) => sent.push(t),
+        onEcho: (t) => echoes.push(t),
+        acknowledge: (t) => acknowledged.push(t),
+        spoken: () => ['Du kannst jetzt senden, ohne auf die Pause zu warten.'],
+        whenQuiet: () => new Promise<void>((resolve) => (release = resolve)),
+        now: () => log.reads * 100,
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      await tick(20);
+      hf.speechStarted();
+      release();
+      await tick(900);
+      expect(echoes.join('|')).toBe('ohne auf die Post zu warten.');
+      expect(sent.join('|')).toBe('ja genau');
+      // No "Mmh…" for its own voice either.
+      expect(acknowledged.length).toBe(1);
+      expect(hf.state.kind).toBe('listening');
+      hf.stop('tap');
+    });
+
+    await it("the same words long after the voice are the person's", async () => {
+      const { engine, log } = fakeEngine([
+        [{ text: '' }],
+        [...silent(60), ...ended('ohne auf die Pause zu warten'), ...gap()],
+      ]);
+      let release: () => void = () => {};
+      const sent: string[] = [];
+      const echoes: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: (t) => sent.push(t),
+        onEcho: (t) => echoes.push(t),
+        spoken: () => ['Du kannst jetzt senden, ohne auf die Pause zu warten.'],
+        whenQuiet: () => new Promise<void>((resolve) => (release = resolve)),
+        now: () => log.reads * 100,
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      await tick(20);
+      hf.speechStarted();
+      release();
+      await tick(900);
+      expect(echoes.length).toBe(0);
+      expect(sent.join('|')).toBe('ohne auf die Pause zu warten');
+      hf.stop('tap');
+    });
+
+    await it('an echo during the wait leaves what the person said waiting', async () => {
+      // The microphone reopened after the voice; its last words still come back, in the pause the
+      // person makes in the middle of a sentence.
+      const { engine } = fakeEngine([
+        [{ text: '' }],
+        [
+          ...ended('Ich möchte, dass'),
+          ...ended('Sicherheitsnetz dazu.'),
+          ...ended('du das prüfst'),
+          ...gap(),
+        ],
+      ]);
+      const sent: string[] = [];
+      const echoes: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: (t) => sent.push(t),
+        onEcho: (t) => echoes.push(t),
+        spoken: () => ['Der Textvergleich kommt als Sicherheitsnetz dazu.'],
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      await tick(20);
+      hf.speechStarted();
+      await tick(900);
+      expect(echoes.join('|')).toBe('Sicherheitsnetz dazu.');
+      expect(sent.join('|')).toBe('Ich möchte, dass du das prüfst');
+      hf.stop('cancelled');
+    });
+
+    await it('barge-in: loud residue that repeats the voice does not interrupt it, a person does', async () => {
+      const run = async (text: string): Promise<{ interrupts: number; sent: string }> => {
+        const loud = { text, level: 0.1 };
+        const { engine, log } = fakeEngine(
+          [[{ text: '' }, ...Array.from({ length: 6 }, () => loud), ...ended('ich'), ...gap()]],
+          undefined,
+          { opens: true },
+        );
+        let voice = true;
+        let interrupts = 0;
+        const sent: string[] = [];
+        const hf = handsFree({
+          engine,
+          voice: null,
+          onSend: (t) => sent.push(t),
+          speaking: () => voice && log.reads >= 2 && log.reads <= 7,
+          interruptVoice: () => {
+            interrupts++;
+            voice = false;
+          },
+          spoken: () => ['Du kannst senden, ohne auf die Pause zu warten.'],
+          silenceSeconds: 600,
+        });
+        void hf.start();
+        await tick(500);
+        hf.stop('cancelled');
+        return { interrupts, sent: sent.join('|') };
+      };
+      expect(JSON.stringify(await run('ohne auf die pause'))).toBe(
+        JSON.stringify({ interrupts: 0, sent: 'ich' }),
+      );
+      expect((await run('moment mal')).interrupts).toBe(1);
+    });
+  });
+
+  await describe('hands-free: send while listening', async () => {
+    await it('takes the words heard so far, tail included, and goes on listening', async () => {
+      const { engine, log } = fakeEngine(
+        [
+          [
+            ...Array.from({ length: 5 }, () => ({ text: 'schick das' })),
+            ...silent(3),
+            ...ended('und noch etwas'),
+            ...gap(),
+          ],
+        ],
+        undefined,
+        undefined,
+        true,
+      );
+      const sent: string[] = [];
+      const acknowledged: string[] = [];
+      const hf = handsFree({
+        engine,
+        voice: null,
+        onSend: (t) => sent.push(t),
+        acknowledge: (t) => acknowledged.push(t),
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      for (let i = 0; i < 2000 && log.reads < 3; i++) await Promise.resolve();
+      expect(hf.pending).toBe(true);
+      expect(handsFreeView(hf.state)?.pending).toBe(true);
+      expect(hf.takePending()).toBe('schick das');
+      // Nothing was sent by the mode itself: the host sends what it took.
+      expect(sent.length).toBe(0);
+      expect(acknowledged.length).toBe(1);
+      expect(hf.pending).toBe(false);
+      expect(hf.state.kind).toBe('listening');
+      expect(hf.microphoneOpen).toBe(true);
+      expect(log.opens).toBe(1);
+      await tick(900);
+      // The rest of that utterance is not sent a second time; the next one is a message of its own.
+      expect(sent.join('|')).toBe('und noch etwas');
+      expect(hf.microphoneOpen).toBe(true);
+      hf.stop('cancelled');
+    });
+
+    await it('takes a fragment that waits, and nothing is sent when its wait would have ended', async () => {
+      const { engine } = fakeEngine(
+        [[...ended('Der Freihandmodus ist'), ...gap(), ...gap()]],
+        undefined,
+        undefined,
+        true,
+      );
+      const sent: string[] = [];
+      const hf = handsFree({ engine, voice: null, onSend: (t) => sent.push(t), silenceSeconds: 600 });
+      void hf.start();
+      await waiting(hf);
+      expect(hf.pending).toBe(true);
+      expect(hf.takePending()).toBe('Der Freihandmodus ist');
+      await tick(900);
+      expect(sent.length).toBe(0);
+      expect(hf.state.kind).toBe('listening');
+      hf.stop('cancelled');
+    });
+
+    await it('joins the waiting fragment and the words said after it', async () => {
+      const { engine, log } = fakeEngine(
+        [
+          [
+            ...ended('Ich möchte, dass'),
+            ...Array.from({ length: 6 }, () => ({ text: 'du das prüfst' })),
+            ...gap(),
+          ],
+        ],
+        undefined,
+        undefined,
+        true,
+      );
+      const hf = handsFree({ engine, voice: null, onSend: () => {}, silenceSeconds: 600 });
+      void hf.start();
+      for (let i = 0; i < 4000 && log.reads < 22; i++) await Promise.resolve();
+      expect(hf.takePending()).toBe('Ich möchte, dass du das prüfst');
+      hf.stop('cancelled');
+    });
+
+    await it('has nothing to take in silence, while starting, speaking or after the end', async () => {
+      const { engine } = fakeEngine([silent(10)], undefined, undefined, true);
+      const hf = handsFree({ engine, voice: null, onSend: () => {}, silenceSeconds: 600 });
+      expect(hf.takePending()).toBe('');
+      void hf.start();
+      expect(hf.pending).toBe(false);
+      expect(hf.takePending()).toBe('');
+      await tick(60);
+      expect(hf.state.kind).toBe('listening');
+      expect(hf.pending).toBe(false);
+      expect(hf.takePending()).toBe('');
+      expect(handsFreeView(hf.state)?.pending).toBe(false);
+      hf.speechStarted();
+      expect(hf.takePending()).toBe('');
+      hf.stop('tap');
+      expect(hf.takePending()).toBe('');
     });
   });
 }

@@ -26,6 +26,14 @@
  * closes the microphone and drops the half-heard text; and the first `echoTailMs` of audio after a
  * voice ends are not heard at all, because the room still rings with it.
  *
+ * **"While Lotsman speaks" is asked of the moment a chunk was recorded, not the moment it is
+ * decoded.** The loop runs behind the microphone whenever the phone is busy (a recogniser that loads
+ * while the capture already runs, a decode next to the synthesis of the next sentence), and audio of
+ * the voice then reaches the recogniser after the voice has ended: asked "is it speaking now?", the
+ * answer was no, and the end of every answer came back as the person's message (owner report
+ * 2026-12-12). So every chunk carries its capture time (`#listen`), and one recorded before the voice
+ * was last known to sound is the voice. Behind that stands a comparison of the words (`echo-net.ts`).
+ *
  * **Full duplex with echo cancellation (barge-in).** When the engine offers `echoCancel` and it opens,
  * the microphone hears an echo-cancelled signal and stays open while Lotsman speaks. What it hears
  * then is never a turn: it only feeds the barge-in rule (`barge-in.ts`). Once the person is talking,
@@ -41,6 +49,7 @@
  */
 
 import { BargeInDetector, type BargeInOptions } from './barge-in.ts';
+import { ECHO_NET_MS, isEcho, isEchoWhileSpeaking } from './echo-net.ts';
 import { _ } from './i18n.ts';
 import type { RecognitionAvailability } from './transcribe.ts';
 import {
@@ -90,6 +99,8 @@ export const DEAF_MS = 1500;
 const DEAF_GRACE_MS = 50;
 /** Audio a reopened microphone must deliver before a later gap earns another reopen, in seconds. */
 const HEARING_AGAIN_SECONDS = 1;
+/** A read that took at least this long was waited for: the loop is level with the microphone. */
+const CAUGHT_UP_MS = 5;
 /** `#listen`'s read came back with no chunk in `DEAF_MS`. */
 const DEAF = Symbol('deaf');
 /** The last stretch before a silence end, in which the view warns (and speech or a tap cancels it). */
@@ -282,6 +293,16 @@ export interface HandsFreeOptions {
   readonly interruptVoice?: () => void;
   /** Thresholds of the barge-in rule; the defaults are in `barge-in.ts`. */
   readonly bargeIn?: BargeInOptions;
+  /**
+   * The last sentences Lotsman said aloud, oldest first (`ReadAloud.recent`). An utterance heard
+   * during the voice or within `ECHO_NET_MS` of its end that repeats them is its echo and is dropped
+   * (`echo-net.ts`). Absent: no comparison.
+   */
+  readonly spoken?: () => readonly string[];
+  /** An utterance was dropped as Lotsman's own voice; for a quiet hint. Never a turn. */
+  readonly onEcho?: (text: string) => void;
+  /** A wall clock in ms, for the capture time of a chunk. Default `Date.now`. */
+  readonly now?: () => number;
 }
 
 export class HandsFree {
@@ -310,6 +331,12 @@ export class HandsFree {
    * tap that ends the conversation and a voice that closes the microphone must not lose it.
    */
   #held = '';
+  /** On `now`'s clock: until when Lotsman's voice may have sounded. Sampled, so the later bound. */
+  #voiceUntil = Number.NEGATIVE_INFINITY;
+  /** The voice was audible at the last sample. */
+  #voiceWas = false;
+  /** Bumped by `takePending()`: the loop starts its next utterance from nothing. */
+  #flushes = 0;
 
   constructor(opts: HandsFreeOptions) {
     this.#opts = opts;
@@ -364,6 +391,36 @@ export class HandsFree {
     }
     this.#availability = availability;
     return availability;
+  }
+
+  /** Recognised speech that is not sent yet: a partial text, or a fragment that waits. */
+  get pending(): boolean {
+    return this.#state.kind === 'listening' && this.#state.partial !== '';
+  }
+
+  /**
+   * Send now instead of waiting for the pause (the Send button and Enter while listening): everything
+   * heard so far, the recogniser's unfinished tail included, is returned for the host to send, and
+   * listening goes on with a fresh utterance. No audio is cut: what the microphone delivers from here
+   * on belongs to the next message. `''` when nothing was heard; then nothing changes.
+   */
+  takePending(): string {
+    if (this.#state.kind !== 'listening') return '';
+    let tail = '';
+    const recognizer = this.#recognizer;
+    try {
+      tail = recognizer?.finish().text.trim() ?? '';
+      // Without `reset` the loop opens a new recogniser before it hears the next chunk.
+      recognizer?.reset?.();
+    } catch {
+      // A recogniser that cannot be flushed still leaves what was held.
+    }
+    const text = joinFragments(this.#takeHeld(), tail, this.#opts.languages);
+    if (text === '') return '';
+    this.#flushes++;
+    this.#acknowledge();
+    this.#set({ kind: 'listening', partial: '' });
+    return text;
   }
 
   /** The one entry point: the mic tap, a shortcut and a hardware key all come here (`app.listen`). */
@@ -436,6 +493,8 @@ export class HandsFree {
    * nothing is spoken. Only while listening; a speech that begins during a download changes nothing.
    */
   speechStarted(): void {
+    this.#voiceWas = true;
+    this.#voiceUntil = this.#now();
     // `speaking` too: a reopen may be loading its recogniser, and it must not open into this voice.
     const kind = this.#state.kind;
     if (kind !== 'listening' && kind !== 'speaking') return;
@@ -491,6 +550,34 @@ export class HandsFree {
     }
   }
 
+  #now(): number {
+    return (this.#opts.now ?? Date.now)();
+  }
+
+  /**
+   * Ask whether the voice sounds, and note until when it may have: a sample that finds it silent
+   * after one that heard it only says it ended somewhere in between, so the later one is the bound.
+   */
+  #sampleVoice(at: number): boolean {
+    const live = this.#voiceAudible();
+    if (live || this.#voiceWas) this.#voiceUntil = Math.max(this.#voiceUntil, at);
+    this.#voiceWas = live;
+    return live;
+  }
+
+  /** `text`, heard at `at`, repeats what Lotsman just said: its own voice, reported and dropped. */
+  #echoed(text: string, at: number): boolean {
+    if (!this.#opts.spoken || at - this.#voiceUntil > ECHO_NET_MS) return false;
+    let echo = false;
+    try {
+      echo = isEcho(text, this.#opts.spoken());
+      if (echo) this.#opts.onEcho?.(text);
+    } catch {
+      // A host that cannot say what it spoke has no net; the microphone logic stands alone.
+    }
+    return echo;
+  }
+
   /** `afterSpeech`: Lotsman's voice just ended, so the first `echoTailMs` of audio are its echo. */
   async #listen(generation: number, afterSpeech = false): Promise<void> {
     const { engine } = this.#opts;
@@ -502,7 +589,20 @@ export class HandsFree {
     let recognizer: StreamingRecognizer;
     // What the microphone delivered while the model was still loading, oldest first.
     const early: Array<Float32Array | null> = [];
+    // When each of them arrived, on `now`'s clock.
+    const earlyAt: number[] = [];
     let earlySamples = 0;
+    // **The capture time of a chunk.** The stream is continuous, so sample n was recorded at
+    // `base + n / rate`; `base` is the earliest `arrival - n / rate` seen, exact whenever the loop
+    // waited for a chunk (it had caught up), and a lower bound while it runs behind.
+    let base = Number.POSITIVE_INFINITY;
+    let consumed = 0;
+    const capturedAt = (length: number, arrival: number, exact: boolean): number => {
+      consumed += length;
+      const start = arrival - (consumed * 1000) / engine.sampleRate;
+      base = exact ? start : Math.min(base, start);
+      return base + (consumed * 1000) / engine.sampleRate;
+    };
     // The read the loading phase has open; the loop below takes it over instead of losing its chunk.
     let inflight: Promise<Float32Array | null> | null = null;
     let loaded = false;
@@ -528,11 +628,19 @@ export class HandsFree {
             if (inflight !== reading) return;
             inflight = null;
             early.push(chunk);
+            const arrived = this.#now();
+            earlyAt.push(arrived);
             if (chunk === null) return;
             heardAt = Date.now();
+            // The loop below is not running yet: whether the voice sounds is noted here, at the
+            // moment the audio arrives, or a sentence spoken during the load would pass unseen.
+            if (generation === this.#generation) this.#sampleVoice(arrived);
             earlySamples += chunk.length;
             while (earlySamples > engine.sampleRate * EARLY_AUDIO_SECONDS && early.length > 1) {
-              earlySamples -= early.shift()?.length ?? 0;
+              const dropped = early.shift()?.length ?? 0;
+              earlyAt.shift();
+              earlySamples -= dropped;
+              consumed += dropped;
             }
           }
         })();
@@ -559,8 +667,14 @@ export class HandsFree {
       if (generation === this.#generation) this.#fail(error);
       return;
     }
+    // When the chunk `read` last handed over arrived; `null` when it comes straight from the source.
+    let arrival: number | null = null;
     const read = (): Promise<Float32Array | null> => {
-      if (early.length > 0) return Promise.resolve(early.shift() ?? null);
+      arrival = null;
+      if (early.length > 0) {
+        arrival = earlyAt.shift() ?? null;
+        return Promise.resolve(early.shift() ?? null);
+      }
       const open = inflight;
       inflight = null;
       return open ?? source.read();
@@ -636,13 +750,18 @@ export class HandsFree {
     };
     // The microphone was reopened and has not yet proven itself: `null`, or the samples it still owes.
     let unproven: number | null = null;
+    let flushes = this.#flushes;
+    // The capture time of the chunk heard last.
+    let heardUntil = this.#now();
     try {
       while (generation === this.#generation) {
         let chunk: Float32Array | null | typeof DEAF;
+        let asked = 0;
         if (deafAtLoad) {
           deafAtLoad = false;
           // Whatever it delivered before it fell silent goes with it, and so does its open read.
           early.length = 0;
+          earlyAt.length = 0;
           inflight = null;
           try {
             source.stop();
@@ -652,6 +771,7 @@ export class HandsFree {
           chunk = DEAF;
         } else {
           const unwatch = watch();
+          asked = this.#now();
           try {
             chunk = await read();
           } finally {
@@ -672,7 +792,25 @@ export class HandsFree {
           source = engine.openSource();
           this.#source = source;
           source.start();
+          // A new stream: its samples are counted from its own start.
+          base = Number.POSITIVE_INFINITY;
+          consumed = 0;
           continue;
+        }
+        if (flushes !== this.#flushes) {
+          // `takePending()` took everything heard so far: this chunk opens the next utterance.
+          flushes = this.#flushes;
+          partial = '';
+          stableSeconds = 0;
+          quietSeconds = 0;
+          graceSeconds = 0;
+          resumed = false;
+          warned = false;
+          forget();
+          if (!recognizer.reset) {
+            recognizer = await this.#freshRecognizer(recognizer, endOfTurnMs, generation);
+            if (generation !== this.#generation) return;
+          }
         }
         if (unproven !== null && chunk !== null) {
           if (this.#state.kind === 'starting') {
@@ -682,7 +820,8 @@ export class HandsFree {
           if (unproven <= 0) unproven = null;
         }
         if (chunk === null) {
-          const tail = joinFragments(this.#takeHeld(), recognizer.finish().text, languages);
+          const last = recognizer.finish().text;
+          const tail = joinFragments(this.#takeHeld(), this.#echoed(last, heardUntil) ? '' : last, languages);
           this.#closeMicrophone();
           if (tail !== '') this.#opts.onSend(await this.#finalText(tail, utterance, utteranceSamples));
           if (generation !== this.#generation) return;
@@ -690,7 +829,13 @@ export class HandsFree {
           return;
         }
         const seconds = chunk.length / engine.sampleRate;
-        const audible = this.#voiceAudible();
+        const got = this.#now();
+        const live = this.#sampleVoice(got);
+        // Waited for it: the loop has caught up with the microphone, and the chunk is from now.
+        const at = capturedAt(chunk.length, arrival ?? got, arrival === null && got - asked >= CAUGHT_UP_MS);
+        heardUntil = at;
+        // The voice sounds, or it still did when this chunk was recorded (the loop runs behind).
+        const audible = live || at < this.#voiceUntil;
         if (!audible) bargedIn = false;
         if (audible && !bargedIn) {
           if (!this.fullDuplex) {
@@ -712,7 +857,8 @@ export class HandsFree {
           // Kept while the voice runs too: a barge-in's first words are in here.
           keep(chunk);
           const heard = recognizer.accept(chunk).text.trim();
-          if (bargeIn.hear({ level, ms: seconds * 1000, text: heard })) {
+          // Words that repeat what the voice is saying are what the canceller left of it, not a person.
+          if (bargeIn.hear({ level, ms: seconds * 1000, text: heard }) && !this.#residue(heard)) {
             // The person is talking: Lotsman stops, and what they said so far opens their turn.
             overVoice = false;
             bargedIn = true;
@@ -772,6 +918,22 @@ export class HandsFree {
           this.#set({ kind: 'listening', partial: '' });
         };
         const turnEnded = frame.endpointSource === 'vad' || stableSeconds * 1000 >= endOfTurnMs - 1;
+        if (frame.endpoint && current !== '' && turnEnded && this.#echoed(current, at)) {
+          // Lotsman's own words, heard back: not a turn, and not the start of one. What the person
+          // said before them still waits, as if nothing had been heard.
+          partial = '';
+          stableSeconds = 0;
+          resumed = false;
+          if (this.#held === '') forget();
+          this.#set(
+            this.#held === ''
+              ? { kind: 'listening', partial: '' }
+              : { kind: 'listening', partial: this.#held, waiting: true },
+          );
+          recognizer = await this.#freshRecognizer(recognizer, endOfTurnMs, generation);
+          if (generation !== this.#generation) return;
+          continue;
+        }
         if (frame.endpoint && current !== '' && turnEnded) {
           const said = joinFragments(this.#held, current, languages);
           const wait = graceMs(turnEnd(said, languages), times) / 1000;
@@ -882,6 +1044,15 @@ export class HandsFree {
       refiner?.release();
     } catch {
       // Closing must never throw into a key or gesture handler.
+    }
+  }
+
+  #residue(heard: string): boolean {
+    if (!this.#opts.spoken) return false;
+    try {
+      return isEchoWhileSpeaking(heard, this.#opts.spoken());
+    } catch {
+      return false;
     }
   }
 

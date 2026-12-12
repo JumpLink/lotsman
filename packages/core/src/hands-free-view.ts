@@ -14,6 +14,11 @@ export interface HandsFreeView {
   readonly listening: boolean;
   /** The mode is on, listening or not: the button is the way out. */
   readonly active: boolean;
+  /**
+   * Recognised speech waits to be sent (a partial text, or a fragment in its grace): the action
+   * button is Send, and a tap sends it now instead of ending the conversation.
+   */
+  readonly pending: boolean;
   readonly tooltip: string;
   readonly status: string;
 }
@@ -25,16 +30,24 @@ export function handsFreeView(state: HandsFreeState): HandsFreeView | null {
       return {
         listening: false,
         active: true,
+        pending: false,
         tooltip: leave,
         status: state.reopening ? _('No sound. Opening again…') : _('Starting… just speak.'),
       };
     case 'installing':
-      return { listening: false, active: true, tooltip: leave, status: _('Downloading the speech model…') };
+      return {
+        listening: false,
+        active: true,
+        pending: false,
+        tooltip: leave,
+        status: _('Downloading the speech model…'),
+      };
     case 'listening':
       return {
         listening: true,
         active: true,
-        tooltip: leave,
+        pending: state.partial !== '',
+        tooltip: state.partial !== '' ? _('Send what was heard now.') : leave,
         status:
           state.partial === ''
             ? _('Listening… speak, I send when you stop.')
@@ -46,6 +59,7 @@ export function handsFreeView(state: HandsFreeState): HandsFreeView | null {
       return {
         listening: state.listening === true,
         active: true,
+        pending: false,
         tooltip: _('Tap to interrupt and speak.'),
         // An echo-cancelled microphone stays open: saying something is enough to interrupt.
         status: state.listening === true ? _('Speaking… talk to interrupt.') : _('Speaking…'),
@@ -54,12 +68,19 @@ export function handsFreeView(state: HandsFreeState): HandsFreeView | null {
       return {
         listening: false,
         active: false,
+        pending: false,
         tooltip: leave,
         status: fmt(_('Conversation failed: {message}'), { message: state.message }),
       };
     case 'ended':
       return state.reason === 'silence'
-        ? { listening: false, active: false, tooltip: '', status: _('Conversation ended after silence.') }
+        ? {
+            listening: false,
+            active: false,
+            pending: false,
+            tooltip: '',
+            status: _('Conversation ended after silence.'),
+          }
         : null;
     case 'idle':
       return null;

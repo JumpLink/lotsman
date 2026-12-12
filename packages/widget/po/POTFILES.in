@@ -36,6 +36,7 @@ packages/core/src/custom/settings.ts
 packages/core/src/cwd.ts
 packages/core/src/devtools-deny.ts
 packages/core/src/dictation-view.ts
+packages/core/src/echo-net.ts
 packages/core/src/empty-state.ts
 packages/core/src/env.ts
 packages/core/src/escape.ts

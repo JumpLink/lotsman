@@ -1021,6 +1021,7 @@ export {
   type BargeInChunk,
   type BargeInOptions,
 } from './barge-in.ts';
+export { ECHO_NET_MS, ECHO_NET_SENTENCES, echoTokens, isEcho, isEchoWhileSpeaking } from './echo-net.ts';
 export {
   conversationView,
   micView,

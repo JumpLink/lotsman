@@ -62,6 +62,7 @@ import {
   dictationOffered,
   dictationView,
   missSentence,
+  fmt,
   handsFree,
   type Patience,
   handsFreeOffered,
@@ -841,6 +842,10 @@ export class LotsmanChat extends Adw.Bin {
           // Barge-in, only where the engine cancels the echo: the person talked over the answer, so
           // the rest of it is not read.
           interruptVoice: () => this.#readAloud?.interrupt(),
+          // The safety net behind the microphone's own echo handling: an utterance that repeats what
+          // was just read aloud is dropped, and the line under the bar says so.
+          spoken: () => this.#readAloud?.recent ?? [],
+          onEcho: (text) => this.#briefHint(fmt(_('Ignored my own voice: “{text}”'), { text })),
           ...(options.conversation!.silenceSeconds !== undefined
             ? { silenceSeconds: options.conversation!.silenceSeconds }
             : {}),
@@ -928,6 +933,7 @@ export class LotsmanChat extends Adw.Bin {
       ...(this.#handsFree
         ? {
             onHandsFreeToggle: () => this.toggleListening(),
+            onSendHeard: () => this.#sendHeard(),
             onConversationTap: () => this.#handsFree?.keepAlive(),
           }
         : {}),
@@ -1222,7 +1228,18 @@ export class LotsmanChat extends Adw.Bin {
   #onSend(text: string, images: readonly PromptImage[] = []): void {
     if ((text.trim() === '' && images.length === 0) || this.#unavailable) return;
     this.#composer.clearDraft();
-    this.#queue.submit(text, this.#agent.snapshot.state, images);
+    // What a conversation heard and has not sent goes with it, after the typed text: one message,
+    // not a typed one and a spoken one a few seconds apart that the agent reads as two requests.
+    const heard = this.#handsFree?.takePending() ?? '';
+    const message = heard === '' ? text : text.trim() === '' ? heard : `${text.trimEnd()} ${heard}`;
+    this.#queue.submit(message, this.#agent.snapshot.state, images);
+  }
+
+  /** Send while listening: what was heard so far goes out now, and the conversation goes on. */
+  #sendHeard(): void {
+    if (this.#unavailable) return;
+    const heard = this.#handsFree?.takePending() ?? '';
+    if (heard !== '') this.#queue.submit(heard, this.#agent.snapshot.state);
   }
 
   /**
