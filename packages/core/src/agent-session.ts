@@ -189,6 +189,16 @@ export interface AgentSessionEvents {
    */
   onNotice?(message: string): void;
   /**
+   * A message with images was refused before anything was sent, because the agent takes none.
+   *
+   * **The text goes back to the person.** The surface clears the draft when it hands a message over,
+   * and before the first handshake nobody knows whether the agent takes images, so the refusal can
+   * arrive after the entry is already empty; without this a long question typed next to a screenshot
+   * was simply gone (review, 2026-12-12). The pictures are not handed back: they are what the agent
+   * refused, and a message that still carried them would be refused again.
+   */
+  onImagesRefused?(text: string, images: readonly PromptImage[]): void;
+  /**
    * The spawn-time closer, handed over the moment the process exists and **before** the handshake.
    *
    * The gap this closes is a real orphan, not a theoretical one: a cold `opencode acp` takes seconds
@@ -507,6 +517,8 @@ export class AgentSession {
   #handle: AgentClientHandle | null = null;
   /** The images of the turn that is running, from `prompt()` until it settles. */
   #turnImages: readonly PromptImage[] = [];
+  /** The text of that turn, kept so a refused message can be handed back. */
+  #turnText = '';
   /** What `#handle` was started from, so a session recorded on the other copy can replace it. */
   #handleCommand: AgentCommand | null = null;
   #agentName = '';
@@ -692,9 +704,16 @@ export class AgentSession {
    * Whether the agent takes images in a prompt: its own word once it has answered `initialize`,
    * `null` before that (nothing is started until the first prompt). A surface refuses an image on
    * `false` and lets it through on `null`; `#deliver` checks again with the real answer.
+   *
+   * **Also `null` while the live process is another agent's.** The process is replaced only by the
+   * next prompt (`#connect`), so after a change of agent its answer is about the agent that is
+   * leaving: it refused every paste for an agent that takes images.
    */
   get acceptsImages(): boolean | null {
-    return this.#handle ? acceptsImages(this.#handle.client.agentCapabilities) : null;
+    if (!this.#handle) return null;
+    const wanted = this.#session?.agent?.id ?? this.#pending?.agent?.id ?? this.#command.id;
+    if (this.#handleCommand && this.#handleCommand.id !== wanted) return null;
+    return acceptsImages(this.#handle.client.agentCapabilities);
   }
 
   get snapshot(): AgentSnapshot {
@@ -1125,6 +1144,7 @@ export class AgentSession {
     // one session id would have the agent interleaving two answers into one transcript.
     if (this.#turn) return;
     this.#turnImages = images;
+    this.#turnText = body;
     const previews = images.length > 0 ? { images: previewsOf(images) } : {};
 
     this.#cancelRequested = false;
@@ -1147,6 +1167,7 @@ export class AgentSession {
       const ended = this.#turnSession;
       this.#turn = null;
       this.#turnImages = [];
+      this.#turnText = '';
       this.#turnSession = null;
       // A subagent call belongs to the turn that made it; one the agent never closed must not spin on.
       // A child session's subagent is left running: a background one outlives the turn (ADR 0016).
@@ -2576,6 +2597,7 @@ export class AgentSession {
       // No session yet (the first message of a chat): there is no record to write to, only a pane.
       if (sessionId) this.#record(sessionId, [{ ...line, sessionId }]);
       else this.#events.onEntries([line]);
+      this.#events.onImagesRefused?.(this.#turnText, this.#turnImages);
       this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: 'none' });
       return;
     }

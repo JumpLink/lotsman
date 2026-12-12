@@ -18,6 +18,11 @@ import type { EntryImage } from '@lotsman/session';
 
 /** The long side of an image as it is sent, in pixels. */
 export const IMAGE_MAX_EDGE = 1568;
+/**
+ * A picture with more pixels than this is refused with a sentence instead of decoded: at four bytes
+ * a pixel it is 160 MB before anything is scaled, on a phone. A 16 MP camera photo is well below.
+ */
+export const IMAGE_MAX_PIXELS = 40_000_000;
 /** The long side of the preview the transcript keeps. */
 export const PREVIEW_MAX_EDGE = 256;
 /** How many images one message carries. A fifth is refused with a sentence, not dropped silently. */

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-12 09:58+0100\n"
+"POT-Creation-Date: 2026-12-12 10:04+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -25,7 +25,7 @@ msgid ""
 "on the Agent SDK). lotsman never handles a Claude login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2730
+#: packages/core/src/agent-session.ts:2752
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
@@ -243,7 +243,7 @@ msgid "Recording {time} · release"
 msgstr ""
 
 #: packages/core/src/dictation-view.ts:60 packages/core/src/mic-view.ts:43
-#: packages/widget/src/composer.ts:530
+#: packages/widget/src/composer.ts:532
 msgid "Transcribing…"
 msgstr ""
 
@@ -1023,30 +1023,30 @@ msgstr ""
 msgid "Nothing heard."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1100
+#: packages/widget/src/chat.ts:1101
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1167
+#: packages/widget/src/chat.ts:1168
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1345 packages/widget/src/composer.ts:125
+#: packages/widget/src/chat.ts:1346 packages/widget/src/composer.ts:126
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1580
+#: packages/widget/src/chat.ts:1581
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1807
+#: packages/widget/src/chat.ts:1808
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1917
+#: packages/widget/src/chat.ts:1918
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -1059,7 +1059,7 @@ msgid "Puts the command into the message field"
 msgstr ""
 
 #: packages/widget/src/command-menu.ts:55
-#: packages/widget/src/command-menu.ts:114 packages/widget/src/composer.ts:113
+#: packages/widget/src/command-menu.ts:114 packages/widget/src/composer.ts:114
 msgid "Agent commands"
 msgstr ""
 
@@ -1071,97 +1071,101 @@ msgstr ""
 msgid "No matching command"
 msgstr ""
 
-#: packages/widget/src/composer.ts:110
+#: packages/widget/src/composer.ts:111
 msgid "Send"
 msgstr ""
 
-#: packages/widget/src/composer.ts:111
+#: packages/widget/src/composer.ts:112
 msgid "Stop"
 msgstr ""
 
-#: packages/widget/src/composer.ts:112
+#: packages/widget/src/composer.ts:113
 msgid "Read answers aloud"
 msgstr ""
 
-#: packages/widget/src/composer.ts:114
+#: packages/widget/src/composer.ts:115
 msgid "Ask the agent…"
 msgstr ""
 
-#: packages/widget/src/composer.ts:115
+#: packages/widget/src/composer.ts:116
 msgid "Push to talk: hold to speak."
 msgstr ""
 
-#: packages/widget/src/composer.ts:116
+#: packages/widget/src/composer.ts:117
 msgid "Hold to speak. Tap for a hands-free conversation."
 msgstr ""
 
-#: packages/widget/src/composer.ts:117
+#: packages/widget/src/composer.ts:118
 msgid "Hands-free conversation"
 msgstr ""
 
-#: packages/widget/src/composer.ts:118
+#: packages/widget/src/composer.ts:119
 msgid "Send dictation automatically"
 msgstr ""
 
-#: packages/widget/src/composer.ts:119
+#: packages/widget/src/composer.ts:120
 msgid "Edit this message"
 msgstr ""
 
-#: packages/widget/src/composer.ts:120
+#: packages/widget/src/composer.ts:121
 msgid "Tap for a hands-free conversation."
 msgstr ""
 
-#: packages/widget/src/composer.ts:121
+#: packages/widget/src/composer.ts:122
 msgid "Hands-free conversation is on. Tap to end it."
 msgstr ""
 
-#: packages/widget/src/composer.ts:122
+#: packages/widget/src/composer.ts:123
 msgid "Paste image"
 msgstr ""
 
-#: packages/widget/src/composer.ts:123
+#: packages/widget/src/composer.ts:124
 msgid "Insert image from clipboard"
 msgstr ""
 
-#: packages/widget/src/composer.ts:124
+#: packages/widget/src/composer.ts:125
 msgid "Attach image…"
 msgstr ""
 
-#: packages/widget/src/composer.ts:126
+#: packages/widget/src/composer.ts:127
 msgid "The image could not be read."
 msgstr ""
 
 #: packages/widget/src/composer.ts:128
-msgid "A message takes at most {count} images."
+msgid "The image is too large."
 msgstr ""
 
 #: packages/widget/src/composer.ts:130
+msgid "A message takes at most {count} images."
+msgstr ""
+
+#: packages/widget/src/composer.ts:132
 msgid "{count} image"
 msgid_plural "{count} images"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/composer.ts:516
+#: packages/widget/src/composer.ts:518
 msgid "Discard this dictation"
 msgstr ""
 
-#: packages/widget/src/composer.ts:517
+#: packages/widget/src/composer.ts:519
 msgid "Remove this message from the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:576
+#: packages/widget/src/composer.ts:578
 msgid "Clear the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:720
+#: packages/widget/src/composer.ts:739
 msgid "Images"
 msgstr ""
 
-#: packages/widget/src/composer.ts:724
+#: packages/widget/src/composer.ts:743
 msgid "Attach image"
 msgstr ""
 
-#: packages/widget/src/composer.ts:829
+#: packages/widget/src/composer.ts:850
 msgid "Sends in {seconds} s"
 msgstr ""
 

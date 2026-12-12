@@ -26,7 +26,10 @@ ACP already has the block (`{ type: 'image', mimeType, data }`) and the capabili
    (1 MiB) and JPEG (quality 85, on white) beyond. What the transcript keeps is a preview of at most
    `PREVIEW_MAX_EDGE` (256 px) as JPEG in `TranscriptEntry.images`. The sent bytes are never written to
    `sessions.json`: a conversation with ten screenshots would otherwise be read into memory whole, on
-   a phone, every time it opens.
+   a phone, every time it opens. A picture is scaled as early as it can be: a clipboard texture's own
+   bytes are wrapped and scaled (no PNG round trip), a file is decoded at the sent size by the loader
+   with its orientation tag applied, and anything above `IMAGE_MAX_PIXELS` (40 MP) is refused with a
+   sentence instead of decoded.
 2. **Core says to what size, the widget moves the pixels.** `packages/core/src/prompt-images.ts` has
    the limits, `fitWithin`, `promptBlocks` (images first, then the text if there is any) and
    `acceptsImages`, and no `gi://`. `packages/widget/src/image-attachment.ts` scales and encodes with
@@ -36,7 +39,9 @@ ACP already has the block (`{ type: 'image', mimeType, data }`) and the capabili
    is a sentence under the bar. A prompt that reaches the session with images for an agent that takes
    none is not sent: `ImagesNotAcceptedError`, recorded as a line starting with
    `IMAGES_REFUSED_PREFIX`, and on a new conversation before `session/new`, so no empty session is
-   left behind. The pictures of that message are dropped with it.
+   left behind. The pictures of that message are dropped with it; its text goes back into the entry
+   (`onImagesRefused`), because the draft was cleared when it was handed over. `acceptsImages` is
+   also `null` while the live process still belongs to a previous agent.
 4. **At most `IMAGE_MAX_COUNT` (4) images in one message**, said in a sentence when a fifth is tried.
 5. **Every way in calls the same `Composer.pasteImage`:**
    - `composer.paste-image` in the entry's `extra-menu` with a `touch-icon`: GTK builds the context

@@ -236,6 +236,19 @@ function sanitizeEntry(entry: TranscriptEntry): void {
   if ('tool' in entry && !isToolRecord(entry.tool)) delete entry.tool;
   if ('host' in entry && !isHostRecord(entry.host)) delete entry.host;
   if ('agentTitle' in entry && typeof entry.agentTitle !== 'string') delete entry.agentTitle;
+  if ('images' in entry && !(Array.isArray(entry.images) && entry.images.every(isEntryImage)))
+    delete entry.images;
+}
+
+function isEntryImage(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  const image = value as Record<string, unknown>;
+  return (
+    typeof image.mimeType === 'string' &&
+    typeof image.data === 'string' &&
+    typeof image.width === 'number' &&
+    typeof image.height === 'number'
+  );
 }
 
 /**

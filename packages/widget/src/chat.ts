@@ -511,7 +511,7 @@ export class LotsmanChat extends Adw.Bin {
       this.#composer.insertAtCursor(text);
       if (images?.length) this.#composer.restoreImages(images);
     },
-    composing: () => this.#composer.text() !== '',
+    composing: () => this.#composer.hasDraft,
     cancelDictation: () => this.#dictation?.cancel(),
     onNothingHeard: () => this.#briefHint(_('Nothing heard.')),
     now: () => GLib.get_monotonic_time() / 1000,
@@ -710,6 +710,7 @@ export class LotsmanChat extends Adw.Bin {
       events: {
         onSnapshot: (snapshot) => this.#onSnapshot(snapshot),
         onEntries: (entries) => this.#onEntries(entries),
+        onImagesRefused: (text) => this.#composer.insertAtCursor(text),
         onConversation: (record, current) => this.#onConversation(record, current),
         onNotice: (message) => this.#onNotice(message),
         // Kept so a host's close path can end a process that exists while the handshake is still

@@ -87,6 +87,7 @@ import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
 import {
   clipboardHasImage,
   clipboardHasText,
+  ImageTooLargeError,
   readClipboardImage,
   readImageFile,
 } from './image-attachment.ts';
@@ -124,6 +125,7 @@ const clipboardImageLabel = () => _('Insert image from clipboard');
 const attachImageLabel = () => _('Attach image…');
 const imagesRefusedLabel = () => _('This agent does not accept images.');
 const imageUnreadableLabel = () => _('The image could not be read.');
+const imageTooLargeLabel = () => _('The image is too large.');
 const tooManyImagesLabel = () =>
   fmt(_('A message takes at most {count} images.'), { count: String(IMAGE_MAX_COUNT) });
 const imageCountLabel = (count: number) =>
@@ -655,6 +657,10 @@ export class Composer {
   }
 
   /** There is something to send: text, or a picture. */
+  get hasDraft(): boolean {
+    return this.#hasDraft();
+  }
+
   #hasDraft(): boolean {
     return this.text() !== '' || this.#images.images.length > 0;
   }
@@ -672,7 +678,19 @@ export class Composer {
 
   /** Images that come back with a message taken out of the queue. */
   restoreImages(images: readonly PromptImage[]): void {
-    for (const image of images) if (hasRoomForImage(this.#images.images.length)) this.#images.add(image);
+    let dropped = false;
+    for (const image of images) {
+      if (hasRoomForImage(this.#images.images.length)) this.#images.add(image);
+      else dropped = true;
+    }
+    // The message being written already had pictures: the ones that did not fit are named, not lost
+    // without a word.
+    if (dropped) this.#onNotice?.(tooManyImagesLabel());
+  }
+
+  #imageFailed(where: string, error: unknown): void {
+    console.warn(`lotsman: ${where}: ${error instanceof Error ? error.message : String(error)}`);
+    this.#onNotice?.(error instanceof ImageTooLargeError ? imageTooLargeLabel() : imageUnreadableLabel());
   }
 
   #mayAttach(): boolean {
@@ -695,10 +713,12 @@ export class Composer {
     const clipboard = this.#bar.widget.get_clipboard();
     if (!clipboardHasImage(clipboard) || !this.#mayAttach()) return false;
     try {
-      return this.attachImage(await readClipboardImage(clipboard));
+      const image = await readClipboardImage(clipboard);
+      // The read is asynchronous; a bar that was taken down meanwhile has no message to attach to.
+      if (this.#bar.widget.get_root() === null) return false;
+      return this.attachImage(image);
     } catch (error) {
-      console.warn(`lotsman: clipboard image: ${error instanceof Error ? error.message : String(error)}`);
-      this.#onNotice?.(imageUnreadableLabel());
+      this.#imageFailed('clipboard image', error);
       return false;
     }
   }
@@ -709,8 +729,7 @@ export class Composer {
     try {
       return this.attachImage(readImageFile(path));
     } catch (error) {
-      console.warn(`lotsman: image file: ${error instanceof Error ? error.message : String(error)}`);
-      this.#onNotice?.(imageUnreadableLabel());
+      this.#imageFailed('image file', error);
       return false;
     }
   }
@@ -732,6 +751,8 @@ export class Composer {
         return;
       }
       if (path) this.attachImageFile(path);
+      // A file with no local path (a remote location): said, not ignored.
+      else this.#onNotice?.(imageUnreadableLabel());
     });
   }
 

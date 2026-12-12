@@ -14,11 +14,17 @@
 
 import Gdk from '@girs/gdk-4.0';
 import GdkPixbuf from '@girs/gdkpixbuf-2.0';
-import Gio from '@girs/gio-2.0';
 import GLib from '@girs/glib-2.0';
 import GObject from '@girs/gobject-2.0';
 
-import { fitWithin, IMAGE_MAX_EDGE, PNG_MAX_BYTES, PREVIEW_MAX_EDGE, type PromptImage } from '@lotsman/core';
+import {
+  fitWithin,
+  IMAGE_MAX_EDGE,
+  IMAGE_MAX_PIXELS,
+  PNG_MAX_BYTES,
+  PREVIEW_MAX_EDGE,
+  type PromptImage,
+} from '@lotsman/core';
 import type { EntryImage } from '@lotsman/session';
 
 const WHITE = 0xffffffff;
@@ -95,20 +101,54 @@ export function promptImageOf(pixbuf: GdkPixbuf.Pixbuf): PromptImage {
   };
 }
 
+/** Thrown instead of decoding a picture with more than `IMAGE_MAX_PIXELS`. */
+export class ImageTooLargeError extends Error {
+  constructor(width: number, height: number) {
+    super(`image is too large: ${width} × ${height}`);
+    this.name = 'ImageTooLargeError';
+  }
+}
+
+function assertDecodable(width: number, height: number): void {
+  if (width * height > IMAGE_MAX_PIXELS) throw new ImageTooLargeError(width, height);
+}
+
 /**
- * The clipboard's picture, ready to send. Rejects when there is none or it cannot be decoded.
+ * A texture's pixels as a pixbuf at no more than `IMAGE_MAX_EDGE`.
  *
- * Through PNG bytes rather than `gdk_pixbuf_get_from_texture`, which GTK has deprecated: the texture
- * serialises itself, and GdkPixbuf reads what it wrote.
+ * **Downloaded, not serialised.** The first version went through `save_to_png_bytes` and decoded
+ * that again: a full-size PNG encode on the main loop plus a second full-size decode, three copies
+ * of a photo in the memory of a phone before the first pixel was scaled (review, 2026-12-12). The
+ * downloader hands over the texture's own bytes, the pixbuf wraps them without a copy, and only the
+ * scaled picture outlives this function.
  */
+function pixbufOfTexture(texture: Gdk.Texture): GdkPixbuf.Pixbuf {
+  const width = texture.get_width();
+  const height = texture.get_height();
+  assertDecodable(width, height);
+  const downloader = Gdk.TextureDownloader.new(texture);
+  downloader.set_format(Gdk.MemoryFormat.R8G8B8A8);
+  const [bytes, stride] = downloader.download_bytes();
+  const full = GdkPixbuf.Pixbuf.new_from_bytes(
+    bytes,
+    GdkPixbuf.Colorspace.RGB,
+    true,
+    8,
+    width,
+    height,
+    stride,
+  );
+  return scaled(full, IMAGE_MAX_EDGE);
+}
+
+/** The clipboard's picture, ready to send. Rejects when there is none or it cannot be decoded. */
 export function readClipboardImage(clipboard: Gdk.Clipboard): Promise<PromptImage> {
   return new Promise((resolve, reject) => {
     clipboard.read_texture_async(null, (_source, result) => {
       try {
         const texture = clipboard.read_texture_finish(result);
         if (!texture) throw new Error('the clipboard holds no image');
-        const stream = Gio.MemoryInputStream.new_from_bytes(texture.save_to_png_bytes());
-        resolve(promptImageOf(GdkPixbuf.Pixbuf.new_from_stream(stream, null)));
+        resolve(promptImageOf(pixbufOfTexture(texture)));
       } catch (error) {
         reject(error instanceof Error ? error : new Error(String(error)));
       }
@@ -116,9 +156,24 @@ export function readClipboardImage(clipboard: Gdk.Clipboard): Promise<PromptImag
   });
 }
 
-/** A picture from a file the person picked. Throws when it is not one GdkPixbuf reads. */
+/**
+ * A picture from a file the person picked. Throws when it is not one GdkPixbuf reads.
+ *
+ * **Decoded at the size it is sent at**: the loader scales while it reads, so a camera photo never
+ * exists at full size here. The size is asked first because `new_from_file_at_scale` would also
+ * scale a small picture *up*. A camera writes a portrait photo as landscape pixels plus an
+ * orientation tag, so the tag is applied before anything is encoded.
+ */
 export function readImageFile(path: string): PromptImage {
-  return promptImageOf(GdkPixbuf.Pixbuf.new_from_file(path));
+  const [format, width, height] = GdkPixbuf.Pixbuf.get_file_info(path);
+  if (!format) throw new Error('not an image GdkPixbuf reads');
+  assertDecodable(width, height);
+  const large = Math.max(width, height) > IMAGE_MAX_EDGE;
+  const pixbuf = large
+    ? GdkPixbuf.Pixbuf.new_from_file_at_scale(path, IMAGE_MAX_EDGE, IMAGE_MAX_EDGE, true)
+    : GdkPixbuf.Pixbuf.new_from_file(path);
+  if (!pixbuf) throw new Error('image could not be decoded');
+  return promptImageOf(pixbuf.apply_embedded_orientation() ?? pixbuf);
 }
 
 /** A stored preview as something a `Gtk.Picture` paints; `null` when its bytes are not a picture. */
