@@ -1,0 +1,3 @@
+0000000000000000000000000000000000000000 4fc17826347a0a65cbeef3bdc798f25ed14bfb58 JumpLink <pascal@artandcode.studio> 1797024632 +0100	branch: Created from origin/main
+4fc17826347a0a65cbeef3bdc798f25ed14bfb58 835df96a6a6b678dddbf7e0361352b8737130bfc JumpLink <pascal@artandcode.studio> 1797024828 +0100	commit: feat(device-mcp): set alarms while Clocks runs
+835df96a6a6b678dddbf7e0361352b8737130bfc 1f1a0e487eaa1ab9a61c25cfdb4b7a765cf05e94 JumpLink <pascal@artandcode.studio> 1797024848 +0100	commit (amend): feat(device-mcp): set alarms while Clocks runs
