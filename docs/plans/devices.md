@@ -50,21 +50,21 @@ it.
 | # | Step | Repo | Branch / PR | Gate | Status |
 |---|---|---|---|---|---|
 | 0.1 | This plan | lotsman | #244 | PR merged | done |
-| 0.2 | ADR `@gjsify/peer`: identity, pairing, device list with rights, discovery, channel, path choice, protocol | gjsify | gjsify#2828 (ADR 0156) | ADR merged | review |
+| 0.2 | ADR `@gjsify/peer`: identity, pairing, device list with rights, discovery, channel, path choice, protocol | gjsify | gjsify#2828 (ADR 0156) | ADR merged | done |
 | 0.3 | Issues for the gaps: mDNS via Avahi/D-Bus, SPKI pinning, X.509 generation (if `asn1.ts` cannot), TLS `minVersion`/`ciphers` no-ops | gjsify | #2829 #2830 #2831 | issues filed | done |
 | 0.4 | ADR 0030: devices, questions on all devices, sessions on other devices, per-device rights | lotsman | #244 | ADR merged | done |
-| 0.5 | Note in steuererklaerung ADR 0006: channel and pairing come from `@gjsify/peer` | steuererklaerung | steuererklaerung#319 | PR merged | review |
+| 0.5 | Note in steuererklaerung ADR 0006: channel and pairing come from `@gjsify/peer` | steuererklaerung | steuererklaerung#319 | PR merged | done |
 
 ## Phase 1 — `@gjsify/peer` (each step with tests under GJS)
 
 | # | Step | Repo | Branch / PR | Gate | Status |
 |---|---|---|---|---|---|
-| 1.1 | Device identity: keys, self-signed cert, fingerprint, storage | gjsify | delegated (Sonnet child session) | tests green GJS+Node | doing |
-| 1.2 | Pairing (QR payload, single-use secret, MAC over fingerprints), device list with rights and revocation; pure logic | gjsify | delegated (Sonnet child session) | tests green | doing |
-| 1.3 | Channel: WebSocket over mutual TLS, pinned fingerprints, framed protocol, multiplexing, heartbeat | gjsify | delegated (Sonnet child session) | loopback test green | doing |
-| 1.4 | Discovery: signed UDP beacon + manual address | gjsify | — | two-process test green | todo |
-| 1.5 | Path choice: parallel candidates, RTT, network change, reconnect | gjsify | — | tests green | todo |
-| 1.6 | Release; bump all `@gjsify/*` pins in lotsman | gjsify, lotsman | — | lotsman tests green | todo |
+| 1.1 | Device identity: keys, self-signed cert, fingerprint, storage | gjsify | gjsify#2832 | tests green GJS+Node | done |
+| 1.2 | Pairing (QR payload, single-use secret, MAC over fingerprints), device list with rights and revocation; pure logic | gjsify | gjsify#2836 | tests green | done |
+| 1.3 | Channel: WebSocket over mutual TLS, pinned fingerprints, framed protocol, multiplexing, heartbeat | gjsify | gjsify#2837 | loopback test green | done |
+| 1.4 | Discovery: signed UDP beacon + manual address | gjsify | delegated | two-process test green | doing |
+| 1.5 | Path choice: parallel candidates, RTT, network change, reconnect | gjsify | delegated | tests green | doing |
+| 1.6 | Release; bump all `@gjsify/*` pins in lotsman | gjsify, lotsman | — | lotsman tests green | blocked: first npm publish of `@gjsify/peer` needs the owner's OTP |
 
 ## Phase 2 — Questions on all devices
 
@@ -124,3 +124,6 @@ offline devices: maybe later, for questions only.
   tree. **Lesson: never `git worktree add` from the hub's submodule checkout; work in a plain clone
   under `~/Projekte/.worktrees/` and check `git rev-parse --show-toplevel` before the first commit.**
 - 2026-12-12 — 0.5 PR open; 1.1–1.3 delegated to a child session working in a plain clone.
+- 2026-12-13 — 1.1–1.3 merged (gjsify#2832, #2836, #2837). The channel carries its own RFC 6455
+  framing over `@gjsify/tls` because `@gjsify/ws` (libsoup) cannot present client certificates.
+  1.4–1.5 delegated. History of lotsman `main` rewritten to drop the #241 merge (no content lost).
