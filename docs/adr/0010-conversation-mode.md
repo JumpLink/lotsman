@@ -536,3 +536,68 @@ Owner feedback from the OnePlus 6T: the conversation sometimes ended while the p
    fix is likely proper endpointing (the model's own confidence, not a fixed silence) or a
    per-person tunable exposed in the settings sheet rather than only `settings.json`; neither is
    built yet.
+6. **The text decides how long the wait is, and a wait is one message** (2026-12-12, owner report:
+   "Der Freihandmodus ist … an" went out as two messages). The recogniser's endpoint no longer sends.
+   The utterance is *held* and a grace runs in audio time (`turn-end.ts`, pure):
+    - **The ending sets the grace.** A closed answer ("ja", "stop") goes at the endpoint. A fragment
+      that could stand alone waits a short grace. One that ends on a word no sentence ends on (an
+      article, a preposition, an auxiliary, "und"), or on a comma, colon or dash, waits the long one.
+      A final full stop is not evidence: the streaming model closes every fragment with one. It is
+      a word list, not a model; wrong both ways costs at most a late send or the short grace.
+    - **Speech during the grace joins and starts the countdown over.** The halves go out as one
+      message; the bar says "Waiting… <text>" meanwhile, so the wait does not look like a hang.
+    - **A setting with three steps**, short / normal / long, in the preferences and
+      `settings.json`. From the last word to the send (answer / finished / unfinished): short
+      1.2 / 1.5 / 3.0 s, normal 1.5 / 2.5 / 5.0 s, long 1.8 / 4.0 / 8.0 s. **Default: normal**,
+      the patient side of the flat 1.8 s it replaces. The owner asked for the wait, and a late send
+      costs less than a split one. The key is `conversationPatience`; a `conversationEndOfTurnMs`
+      that is set (points 3 and 5) still sets the recogniser's silence, the grace comes on top.
+    - **Push to talk is untouched**: a hold ends when the finger lifts.
+    - *Not measured on real speech on the phone*: the times are chosen, the word lists are written
+      from the reported sentences. Covered by unit tests and the `hands-free-chat` probe.
+7. **Send while listening** (2026-12-12, owner spec: the wait of point 6 needs a way to skip it).
+   While recognised speech is pending (a partial text, or a held fragment in its grace) the action
+   button is **Send** instead of the headset, and Enter in the empty entry does the same:
+    - A tap takes what was heard (`HandsFree.takePending()`): the held fragment plus the
+      recogniser's tail, flushed with `finish()`. **No audio is cut**; what the microphone delivers
+      from then on is the next utterance. The message is sent at once and the conversation goes on.
+    - With nothing pending the button is the headset and ends the conversation, as before. So the
+      way out is at most one tap later.
+    - **Typed text and pending speech are one message**, typed first, then the heard words: the
+      person typed before they spoke to the end, and two messages seconds apart read as two requests.
+    - Same button, same place (`setAction` swaps the icon as it does for Send and Stop): nothing
+      moves under the finger (point 8 of "The microphone button").
+
+## Lotsman's own voice
+
+Owner report 2026-12-12, phone speaker, no headset: four times in a row the end of the answer that
+was read aloud came back as a message of the person's ("…ohne auf die Pause zu warten." as "ohne auf
+die Post zu warten.", "…als deine Eingabe versteht." as "abe verstehen."), and "not only the end".
+
+1. **The microphone logic asked the wrong clock** (2026-12-12). `speaking()` was asked when a chunk
+   was *decoded*, not when it was *recorded*. The listening loop runs behind the microphone: capture
+   buffers while the recogniser loads, and decoding competes with the synthesiser for the phone's
+   cores. Audio recorded while the voice sounded was therefore processed when the voice had already
+   stopped; only the fixed 300 ms after the voice were dropped, and the rest went to the recogniser
+   as the person's speech. **Fix: every chunk carries its capture time** (arrival minus what was
+   read since, exact whenever the read had to wait), the loop keeps until when the voice may have
+   sounded (`#voiceUntil`, sampled, so the later bound), and a chunk recorded before that counts as
+   voice whenever it is decoded. *Found by reading the code, with a unit test that reproduces the
+   lag; not measured on the phone.* The reports fit it (the tail of the last sentence, on a loaded
+   phone), but a second cause is not excluded. Hence point 2.
+2. **A net that compares the words** (`echo-net.ts`, pure). An utterance that ends within 5 s of the
+   voice (`ECHO_NET_MS`) is compared with the last 12 sentences read aloud. If it repeats them it is
+   dropped, never sent; the bar says "Ignored my own voice: “…”" for three seconds, nothing more. A
+   fragment that waits (point 6 of "Silence…") keeps waiting. The rule, from the reported pairs:
+    - a run of the spoken words in order, single words misheard (a few letters off in a long word)
+      and the first one clipped;
+    - **the shorter, the stricter**, because a person answers in words of the question: three words
+      or more may match anywhere in what was spoken (one word in five may be wrong), two only at the
+      end of a sentence, one only when it is a whole spoken sentence ("Echo.");
+    - so "Ja, den Kopfhörer." and "Den Kopfhörer." after "…hilft ein Kopfhörer." are the person.
+   The five reported pairs are fixtures, with the counter-examples
+   (`app/tests/unit/core/echo-net.test.ts`). **Known price**: a person who repeats three or more
+   words of the answer verbatim within 5 s is ignored once, and sees it.
+3. **Residue is not a barge-in** (2026-12-12). With the echo canceller the microphone stays open
+   while the voice runs, and talking interrupts it. Words the recogniser makes of the microphone
+   then that repeat what is being spoken are the canceller's residue: they no longer stop the voice.
