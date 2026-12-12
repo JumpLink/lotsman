@@ -355,6 +355,7 @@ async function check(native: boolean): Promise<void> {
     buttonEnabled: false,
     recording: false,
     installs: false,
+    explains: false,
     tooltip: 'Loading…',
     status: 'Loading…',
   };

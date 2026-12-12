@@ -2,7 +2,14 @@
  * Push to talk — stage 2 of conversation mode (ADR 0010): hold, speak, release, review.
  *
  * idle → recording → transcribing → done | error | cancelled, and back to idle on the next press.
- * Empty audio and empty text end in `idle` with nothing said: a tap is not an error.
+ * A tap ends in `idle` with nothing said: a tap is not an error.
+ *
+ * **A hold never ends without a word** (owner report 2026-12-12, ADR 0010 "The microphone
+ * button", point 11: "I used push to talk but it does not seem to have arrived"). Every road that leaves a hold with no text names
+ * itself through `onMiss`: the microphone delivered nothing, nothing was understood, the press was
+ * refused or taken away. And the microphone gets `startTimeoutMs` to open and to hand over its
+ * buffer; a capture that hangs ends as an error instead of holding the state for good, which made
+ * every later press a no-op.
  *
  * **It never sends.** The result goes to `onText`; what becomes of it is the host's decision
  * (`spoken-messages.ts`: queued behind a grace period, or into the entry for review). The recorder and the transcriber are ports (`transcribe.ts`), so everything here
@@ -38,6 +45,7 @@ import {
   type Transcriber,
 } from './transcribe.ts';
 import { ECHO_TAIL_MS, TAP_MAX_MS } from './hands-free.ts';
+import { _ } from './i18n.ts';
 import type { VoicePolicy } from './voice-policy.ts';
 
 export type PushToTalkState =
@@ -52,6 +60,24 @@ export type PushToTalkState =
   | { readonly kind: 'done'; readonly text: string; readonly engine: string }
   | { readonly kind: 'error'; readonly message: string }
   | { readonly kind: 'cancelled' };
+
+/**
+ * Why a hold produced no text, for the one sentence the surface says about it.
+ *
+ * `no-audio`: the microphone was open and delivered (next to) nothing. `no-words`: there was audio
+ * and the engine heard no words in it. `busy`: the press came while the previous recording was
+ * still being decoded. `unavailable`: the engine was not ready, `reason` is its own sentence.
+ * `interrupted`: the surface took the press away in mid-recording.
+ */
+export type PushToTalkMiss =
+  | { readonly kind: 'no-audio' }
+  | { readonly kind: 'no-words' }
+  | { readonly kind: 'busy' }
+  | { readonly kind: 'unavailable'; readonly reason: string }
+  | { readonly kind: 'interrupted' };
+
+/** How long the microphone may take to open, and to hand over its buffer at the release. */
+export const MICROPHONE_TIMEOUT_MS = 5000;
 
 /** How long after its last use the engine stays loaded. Parakeet holds 1.2 GB on the OnePlus 6T. */
 export const KEEP_WARM_MS = 60_000;
@@ -95,6 +121,10 @@ export interface PushToTalkOptions {
   /** The engine is unloaded this long after its last use. Default `KEEP_WARM_MS`; `0` unloads at once. */
   readonly keepWarmMs?: number;
   readonly timers?: PushToTalkTimers;
+  /** The microphone's bound for opening and for stopping. Default `MICROPHONE_TIMEOUT_MS`. */
+  readonly startTimeoutMs?: number;
+  /** A hold ended without text and without an error: say why. Never called for a tap. */
+  readonly onMiss?: (miss: PushToTalkMiss) => void;
   /** The transcript, non-empty, to be inserted for review. */
   readonly onText: (text: string) => void;
 }
@@ -118,6 +148,10 @@ export class PushToTalk {
   #loaded = false;
   /** The recorder of the current press has started: the microphone is live. */
   #capturing = false;
+  /** The press under way was refused; said at its release, when it is known to be a hold. */
+  #refused: PushToTalkMiss | null = null;
+  /** Pending: the microphone has not opened yet. */
+  #startTimer: unknown = null;
 
   constructor(opts: PushToTalkOptions) {
     this.#opts = opts;
@@ -182,26 +216,52 @@ export class PushToTalk {
 
   /** The button or key went down. */
   press(): void {
-    if (!this.ready) return;
+    this.#refused = null;
+    if (!this.ready) {
+      this.#refused = this.#refusal();
+      // An answer from before (the engine's first check failed, a download was running) must not
+      // stand for good: ask again, so the next press finds what is true by then.
+      if (this.#availability.kind === 'unavailable' && this.#idleLike()) void this.refresh();
+      return;
+    }
     const generation = ++this.#generation;
     this.#afterSpeech = this.#silence();
     this.#cancelUnload();
+    this.#cancelStart();
     this.#capturing = false;
     this.#set({ kind: 'recording', held: false });
-    this.#starting = this.#opts.recorder.start().then(
-      () => {
-        if (generation !== this.#generation || this.#state.kind !== 'recording') return;
-        this.#capturing = true;
-        if (this.#state.held) this.#cue();
-      },
-      (error: unknown) => {
-        if (generation !== this.#generation) return;
-        this.#generation++;
-        this.#cancelWarm();
-        this.#restAfterUse();
-        this.#set({ kind: 'error', message: describe(error) });
-      },
-    );
+    const failed = (error: unknown): void => {
+      if (generation !== this.#generation) return;
+      this.#generation++;
+      this.#cancelStart();
+      this.#cancelWarm();
+      this.#restAfterUse();
+      this.#set({ kind: 'error', message: describe(error) });
+    };
+    let opening: Promise<void>;
+    try {
+      opening = this.#opts.recorder.start();
+    } catch (error) {
+      opening = Promise.reject(error);
+    }
+    this.#starting = opening.then(() => {
+      this.#cancelStartOf(generation);
+      if (generation !== this.#generation || this.#state.kind !== 'recording') return;
+      this.#capturing = true;
+      if (this.#state.held) this.#cue();
+    }, failed);
+    // A capture that never opens would hold `recording` (and after the release `transcribing`) for
+    // good, and every later press would be refused without a word.
+    this.#startTimer = this.#timers.set(() => {
+      this.#startTimer = null;
+      if (generation !== this.#generation) return;
+      try {
+        this.#opts.recorder.cancel();
+      } catch {
+        // It did not open; there may be nothing to cancel.
+      }
+      failed(new Error(_('The microphone did not start.')));
+    }, this.#opts.startTimeoutMs ?? MICROPHONE_TIMEOUT_MS);
     this.#warmTimer = this.#timers.set(() => {
       this.#warmTimer = null;
       this.#warm();
@@ -223,7 +283,12 @@ export class PushToTalk {
 
   /** The button or key came up: stop capturing and transcribe. */
   async release(): Promise<void> {
-    if (this.#state.kind !== 'recording') return;
+    const refused = this.#refused;
+    this.#refused = null;
+    if (this.#state.kind !== 'recording') {
+      if (refused) this.#miss(refused);
+      return;
+    }
     const generation = this.#generation;
     this.#set({ kind: 'transcribing' });
     // A release inside the tap window is still a recording to decode, so the load the timer would
@@ -236,14 +301,16 @@ export class PushToTalk {
 
     const abort = (this.#abort = new AbortController());
     try {
-      const audio = withoutEcho(
-        await this.#opts.recorder.stop(),
-        this.#afterSpeech ? (this.#opts.echoTailMs ?? ECHO_TAIL_MS) : 0,
-      );
+      const captured = await this.#bounded(this.#opts.recorder.stop());
       if (generation !== this.#generation) return;
+      const audio = withoutEcho(captured, this.#afterSpeech ? (this.#opts.echoTailMs ?? ECHO_TAIL_MS) : 0);
       const minSamples = Math.floor(audio.sampleRate * (this.#opts.minSeconds ?? 0.1));
       if (audio.samples.length === 0 || audio.samples.length < minSamples) {
         this.#set({ kind: 'idle' });
+        // Released inside the tap window: a slip of the finger, and nothing to say about it. A hold
+        // is different: it was shown as a recording, so its empty end is named — the microphone
+        // delivered nothing, or all there was of it was the echo that was cut.
+        if (!cold) this.#miss({ kind: captured.samples.length < minSamples ? 'no-audio' : 'no-words' });
         return;
       }
       if (cold) this.#warm();
@@ -258,6 +325,7 @@ export class PushToTalk {
       const text = result.text.trim();
       if (text === '') {
         this.#set({ kind: 'idle' });
+        this.#miss({ kind: 'no-words' });
         return;
       }
       this.#set({ kind: 'done', text, engine: result.engine });
@@ -274,9 +342,11 @@ export class PushToTalk {
 
   /** Esc. Drops the recording or the pending transcription; nothing is inserted. */
   cancel(): void {
+    this.#refused = null;
     const kind = this.#state.kind;
     if (kind !== 'recording' && kind !== 'transcribing' && kind !== 'installing') return;
     this.#generation++;
+    this.#cancelStart();
     this.#abort?.abort();
     this.#abort = null;
     try {
@@ -287,6 +357,16 @@ export class PushToTalk {
     this.#cancelWarm();
     this.#restAfterUse();
     this.#set(kind === 'installing' ? { kind: 'idle' } : { kind: 'cancelled' });
+  }
+
+  /**
+   * The surface took the press away (the window lost it, another gesture claimed it). Like `cancel`,
+   * but a recording the person was already shown does not vanish without a word.
+   */
+  interrupt(): void {
+    const shown = this.#state.kind === 'recording' && this.#state.held;
+    this.cancel();
+    if (shown) this.#miss({ kind: 'interrupted' });
   }
 
   /**
@@ -305,6 +385,55 @@ export class PushToTalk {
     this.#loaded = true;
     // A failed load is reported by the transcription that needs it, not here.
     void prepare.call(this.#opts.transcriber).catch(() => {});
+  }
+
+  /** Why a press now is refused; `null` when nothing is worth saying (an install is on screen). */
+  #refusal(): PushToTalkMiss | null {
+    const kind = this.#state.kind;
+    if (kind === 'recording' || kind === 'transcribing') return { kind: 'busy' };
+    if (kind === 'installing') return null;
+    if (this.#availability.kind === 'unavailable')
+      return { kind: 'unavailable', reason: this.#availability.reason };
+    return null;
+  }
+
+  #miss(miss: PushToTalkMiss): void {
+    try {
+      this.#opts.onMiss?.(miss);
+    } catch {
+      // A hint that fails must not break the state machine.
+    }
+  }
+
+  #cancelStart(): void {
+    if (this.#startTimer === null) return;
+    this.#timers.clear(this.#startTimer);
+    this.#startTimer = null;
+  }
+
+  /** The microphone of press `generation` opened: its bound is met, unless a newer press owns the timer. */
+  #cancelStartOf(generation: number): void {
+    if (generation === this.#generation) this.#cancelStart();
+  }
+
+  /** `stop` with the microphone's bound: a capture that never ends its stream is an error, not a wait. */
+  #bounded(stopping: Promise<PcmAudio>): Promise<PcmAudio> {
+    return new Promise<PcmAudio>((resolve, reject) => {
+      const timer = this.#timers.set(
+        () => reject(new Error(_('The microphone did not answer.'))),
+        this.#opts.startTimeoutMs ?? MICROPHONE_TIMEOUT_MS,
+      );
+      stopping.then(
+        (audio) => {
+          this.#timers.clear(timer);
+          resolve(audio);
+        },
+        (error: unknown) => {
+          this.#timers.clear(timer);
+          reject(error instanceof Error ? error : new Error(String(error)));
+        },
+      );
+    });
   }
 
   #cancelWarm(): void {

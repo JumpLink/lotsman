@@ -6,7 +6,7 @@
  */
 
 import { _, fmt } from './i18n.ts';
-import type { PushToTalkState } from './push-to-talk.ts';
+import type { PushToTalkMiss, PushToTalkState } from './push-to-talk.ts';
 import { formatBytes, type RecognitionAvailability } from './transcribe.ts';
 
 export interface DictationView {
@@ -14,6 +14,12 @@ export interface DictationView {
   readonly buttonEnabled: boolean;
   /** Pressed while recording; the button shows it. */
   readonly recording: boolean;
+  /**
+   * The button cannot record, and a press says why (`missSentence`) and asks the engine again. So it
+   * stays pressable: greyed out, its reason was a tooltip, which a phone never shows, and a stale
+   * "unavailable" stood until the app was restarted.
+   */
+  readonly explains: boolean;
   /** The next press installs a model instead of recording. */
   readonly installs: boolean;
   readonly tooltip: string;
@@ -45,6 +51,7 @@ export function dictationView(
         buttonEnabled: true,
         recording: true,
         installs: false,
+        explains: false,
         tooltip: hold,
         status:
           recordedSeconds === undefined
@@ -56,6 +63,7 @@ export function dictationView(
         buttonEnabled: false,
         recording: false,
         installs: false,
+        explains: false,
         tooltip: hold,
         status: _('Transcribing…'),
       };
@@ -64,6 +72,7 @@ export function dictationView(
         buttonEnabled: false,
         recording: false,
         installs: false,
+        explains: false,
         tooltip: hold,
         status: _('Downloading the speech model…'),
       };
@@ -72,6 +81,7 @@ export function dictationView(
         buttonEnabled: availability.kind === 'ready' || availability.kind === 'needs-model',
         recording: false,
         installs: availability.kind === 'needs-model',
+        explains: false,
         tooltip: hold,
         status: fmt(_('Dictation failed: {message}'), { message: state.message }),
       };
@@ -84,6 +94,7 @@ export function dictationView(
         buttonEnabled: false,
         recording: false,
         installs: false,
+        explains: true,
         tooltip: availability.reason,
         status: '',
       };
@@ -92,9 +103,35 @@ export function dictationView(
       const tooltip = size
         ? fmt(_('Needs {model}, {size}. Click to download.'), { model: availability.model, size })
         : fmt(_('Needs {model}. Click to download.'), { model: availability.model });
-      return { buttonEnabled: true, recording: false, installs: true, tooltip, status: '' };
+      return { buttonEnabled: true, recording: false, installs: true, explains: false, tooltip, status: '' };
     }
     case 'ready':
-      return { buttonEnabled: true, recording: false, installs: false, tooltip: hold, status: '' };
+      return {
+        buttonEnabled: true,
+        recording: false,
+        installs: false,
+        explains: false,
+        tooltip: hold,
+        status: '',
+      };
+  }
+}
+
+/**
+ * The one sentence for a hold that brought no text (`PushToTalkMiss`), for the line under the bar.
+ * Short enough for a phone's width; the engine's own reason is appended where there is one.
+ */
+export function missSentence(miss: PushToTalkMiss): string {
+  switch (miss.kind) {
+    case 'no-audio':
+      return _('The microphone delivered no sound.');
+    case 'no-words':
+      return _('Nothing heard.');
+    case 'busy':
+      return _('Still transcribing the last recording.');
+    case 'unavailable':
+      return fmt(_('Dictation is not available: {reason}'), { reason: miss.reason });
+    case 'interrupted':
+      return _('Recording interrupted, nothing was sent.');
   }
 }

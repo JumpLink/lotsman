@@ -207,6 +207,8 @@ export interface ComposerOptions {
    * started, silently (`PushToTalk.cancel()`). Absent, such a press ends like a hold.
    */
   readonly onDictationCancel?: () => void;
+  /** The press was taken away in mid-hold (`PushToTalk.interrupt()`). Absent: `onDictationCancel`. */
+  readonly onDictationInterrupted?: () => void;
   /**
    * Hands-free: start the conversation, or end the one that runs (a tap on the voice button, the
    * switch in the options sheet). **Absent means no hands-free.** Whether one runs is read from
@@ -336,6 +338,7 @@ export class Composer {
               press: onDictationPress,
               release: onDictationRelease,
               ...(onDictationCancel ? { cancel: onDictationCancel } : {}),
+              ...(options.onDictationInterrupted ? { interrupted: options.onDictationInterrupted } : {}),
             },
           }
         : {}),
@@ -1092,7 +1095,8 @@ export class Composer {
       label: mic && mic.mode !== 'idle' ? mic.label : special || idle,
       // A press under way owns the button: greying it out takes the press away (GTK cancels it), and
       // the host does exactly that while a speech model loads, so a tap never switched the mode.
-      sensitive: pressing || (dictation?.buttonEnabled ?? true),
+      // And one that cannot record stays pressable where a press explains why (`explains`).
+      sensitive: pressing || (dictation?.buttonEnabled ?? true) || dictation?.explains === true,
       destructive: mic?.mode === 'hold' || dictation?.recording === true,
       hold: true,
     };

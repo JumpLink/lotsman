@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-12 11:41+0100\n"
+"POT-Creation-Date: 2026-12-12 13:48+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -230,38 +230,58 @@ msgstr ""
 msgid "Type a limit below"
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:39
+#: packages/core/src/dictation-view.ts:45
 msgid "Hold to speak. The text is added to the message, not sent."
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:51
+#: packages/core/src/dictation-view.ts:58
 msgid "Listening… release to transcribe, Esc cancels."
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:52
+#: packages/core/src/dictation-view.ts:59
 msgid "Recording {time} · release"
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:60 packages/core/src/mic-view.ts:43
-#: packages/widget/src/composer.ts:545
+#: packages/core/src/dictation-view.ts:68 packages/core/src/mic-view.ts:43
+#: packages/widget/src/composer.ts:548
 msgid "Transcribing…"
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:68
+#: packages/core/src/dictation-view.ts:77
 #: packages/core/src/hands-free-view.ts:32 packages/core/src/mic-view.ts:79
 msgid "Downloading the speech model…"
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:76
+#: packages/core/src/dictation-view.ts:86
 msgid "Dictation failed: {message}"
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:93
+#: packages/core/src/dictation-view.ts:104
 msgid "Needs {model}, {size}. Click to download."
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:94
+#: packages/core/src/dictation-view.ts:105
 msgid "Needs {model}. Click to download."
+msgstr ""
+
+#: packages/core/src/dictation-view.ts:120
+msgid "The microphone delivered no sound."
+msgstr ""
+
+#: packages/core/src/dictation-view.ts:122
+msgid "Nothing heard."
+msgstr ""
+
+#: packages/core/src/dictation-view.ts:124
+msgid "Still transcribing the last recording."
+msgstr ""
+
+#: packages/core/src/dictation-view.ts:126
+msgid "Dictation is not available: {reason}"
+msgstr ""
+
+#: packages/core/src/dictation-view.ts:128
+msgid "Recording interrupted, nothing was sent."
 msgstr ""
 
 #: packages/core/src/empty-state.ts:40
@@ -350,19 +370,19 @@ msgid ""
 "it to try things out."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:315
+#: packages/core/src/hands-free.ts:322
 msgid "The voice policy allows only engines on this machine."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:363
+#: packages/core/src/hands-free.ts:370
 msgid "No speech model."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:583
+#: packages/core/src/hands-free.ts:614
 msgid "The microphone delivers no sound."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:835
+#: packages/core/src/hands-free.ts:867
 msgid "Mmh…"
 msgstr ""
 
@@ -778,6 +798,14 @@ msgid_plural "… {count} more lines"
 msgstr[0] ""
 msgstr[1] ""
 
+#: packages/core/src/push-to-talk.ts:263
+msgid "The microphone did not start."
+msgstr ""
+
+#: packages/core/src/push-to-talk.ts:423
+msgid "The microphone did not answer."
+msgstr ""
+
 #: packages/core/src/questions/answer.ts:116
 msgid " or the code"
 msgstr ""
@@ -1027,34 +1055,30 @@ msgstr ""
 msgid "Dismiss warning"
 msgstr ""
 
-#: packages/widget/src/chat.ts:516
-msgid "Nothing heard."
-msgstr ""
-
-#: packages/widget/src/chat.ts:1101
+#: packages/widget/src/chat.ts:1107
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1168
+#: packages/widget/src/chat.ts:1174
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1346 packages/widget/src/composer.ts:131
+#: packages/widget/src/chat.ts:1352 packages/widget/src/composer.ts:131
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1581
+#: packages/widget/src/chat.ts:1587
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1819
+#: packages/widget/src/chat.ts:1830
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1929
+#: packages/widget/src/chat.ts:1940
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -1161,27 +1185,27 @@ msgid_plural "{count} images"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/composer.ts:531
+#: packages/widget/src/composer.ts:534
 msgid "Discard this dictation"
 msgstr ""
 
-#: packages/widget/src/composer.ts:532
+#: packages/widget/src/composer.ts:535
 msgid "Remove this message from the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:591
+#: packages/widget/src/composer.ts:594
 msgid "Clear the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:806
+#: packages/widget/src/composer.ts:828
 msgid "Images"
 msgstr ""
 
-#: packages/widget/src/composer.ts:810
+#: packages/widget/src/composer.ts:832
 msgid "Attach image"
 msgstr ""
 
-#: packages/widget/src/composer.ts:916
+#: packages/widget/src/composer.ts:941
 msgid "Sends in {seconds} s"
 msgstr ""
 
