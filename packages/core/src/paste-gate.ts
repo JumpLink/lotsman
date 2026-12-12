@@ -56,6 +56,11 @@ export class PasteGate {
     return true;
   }
 
+  /** How many reads are under way for this draft: each will want room for one more picture. */
+  get pending(): number {
+    return this.#reading;
+  }
+
   /**
    * Send now, or when the reads under way have ended. True when the send was held; a second send
    * while one is held is the same send.

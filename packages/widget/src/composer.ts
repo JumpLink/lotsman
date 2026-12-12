@@ -720,7 +720,8 @@ export class Composer {
       this.#onNotice?.(imagesRefusedLabel());
       return false;
     }
-    if (!hasRoomForImage(this.#images.images.length)) {
+    // A read under way will want a place too: a held Ctrl+V does not start a decode per repeat.
+    if (!hasRoomForImage(this.#images.images.length + this.#pastes.pending)) {
       this.#onNotice?.(tooManyImagesLabel());
       return false;
     }
@@ -753,17 +754,28 @@ export class Composer {
     }
     // A bar that was taken down meanwhile has no message to attach to.
     const gone = this.#bar.widget.get_root() === null;
+    // Nor a message to send: a Send held for this read must not reach an agent being shut down.
+    if (gone) this.cancelPaste();
     let attached = false;
     const current = this.#pastes.end(ticket, () => {
-      if (image !== null && !gone) attached = this.attachImage(image);
+      if (image !== null) attached = this.attachImage(image);
     });
     if (!this.#pastes.holding) this.#stopPasteHold();
     if (!current) {
       console.warn('lotsman: clipboard image: read after its message was gone, dropped');
       return false;
     }
-    if (failure !== null && !gone) this.#imageFailed('clipboard image', failure);
+    if (failure !== null) this.#imageFailed('clipboard image', failure);
     return attached;
+  }
+
+  /**
+   * Forget the reads under way and the Send that waits for them. For a chat that is going away:
+   * its unsent text is kept by the host, so a held Send going out as well would send it twice.
+   */
+  cancelPaste(): void {
+    this.#pastes.abandon();
+    this.#stopPasteHold();
   }
 
   /** A picture is still being read for the message in the entry, for the headless probe. */
@@ -776,11 +788,18 @@ export class Composer {
    * bounded: after `PASTE_HOLD_MS` the message goes without the picture and says so.
    */
   #send(): void {
-    const held = this.#pastes.send(() => this.#onSend?.(this.text(), this.#images.images));
+    let sent = false;
+    const held = this.#pastes.send(() => {
+      // Asked again when it goes, not when it was pressed: a held Send goes up to three seconds later.
+      const view = composerView(this.#input);
+      if (!this.#hasDraft() || (view.action !== 'stop' && !view.buttonEnabled)) return;
+      sent = true;
+      this.#onSend?.(this.text(), this.#images.images);
+    });
     if (!held || this.#pasteHold !== 0) return;
     this.#pasteHold = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PASTE_HOLD_MS, () => {
       this.#pasteHold = 0;
-      if (this.#pastes.expire()) this.#onNotice?.(imageNotReadyLabel());
+      if (this.#pastes.expire() && sent) this.#onNotice?.(imageNotReadyLabel());
       return GLib.SOURCE_REMOVE;
     });
   }
@@ -857,7 +876,10 @@ export class Composer {
     bar.insert_action_group('composer', group);
 
     const changed = clipboard.connect('changed', () => paste.set_enabled(clipboardHasImage(clipboard)));
-    bar.connect('destroy', () => clipboard.disconnect(changed));
+    bar.connect('destroy', () => {
+      clipboard.disconnect(changed);
+      this.cancelPaste();
+    });
 
     const entry = findTextView(bar);
     if (!entry) return;
@@ -1133,8 +1155,7 @@ export class Composer {
     this.#bar.setText('');
     this.#images.clear();
     // A picture still being read was this draft's: it does not arrive in the next one.
-    this.#pastes.abandon();
-    this.#stopPasteHold();
+    this.cancelPaste();
   }
 
   /** The entry's text, trimmed. Trimmed here so "did I type anything" has exactly one answer. */

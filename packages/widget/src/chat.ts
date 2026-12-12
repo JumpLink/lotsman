@@ -1694,6 +1694,11 @@ export class LotsmanChat extends Adw.Bin {
       .join('\n\n');
   }
 
+  /** How many pictures wait unsent in the queue and the entry; they are not part of `unsent`. */
+  get unsentImageCount(): number {
+    return unsentImageCount(this.#queue.items, this.#composer.images);
+  }
+
   /** Empty the queue and the entry, so nothing is drained into an agent that is being shut down. */
   dropUnsent(): void {
     this.#logUnsentImages();
@@ -1707,7 +1712,7 @@ export class LotsmanChat extends Adw.Bin {
    * is written nowhere. Without the line it would vanish with no trace (ADR 0028).
    */
   #logUnsentImages(): void {
-    const line = unsentImagesLine(unsentImageCount(this.#queue.items, this.#composer.images));
+    const line = unsentImagesLine(this.unsentImageCount);
     if (line !== null) console.warn(line);
   }
 
@@ -2183,6 +2188,8 @@ export class LotsmanChat extends Adw.Bin {
     // host's — so a chat torn down mid-sentence would otherwise keep talking with nothing on screen.
     this.#readAloud?.stop();
     this.#logUnsentImages();
+    // A Send held for a picture still being read does not go out into an agent that is stopping.
+    this.#composer.cancelPaste();
     this.#spoken.dispose();
     if (this.#briefHintTimer) GLib.source_remove(this.#briefHintTimer);
     this.#briefHintTimer = 0;

@@ -31,6 +31,7 @@ export default async function run(): Promise<void> {
       const log: string[] = [];
       const first = gate.begin();
       const second = gate.begin();
+      expect(gate.pending).toBe(2);
       gate.send(() => log.push('send'));
       gate.send(() => log.push('again'));
       gate.end(first, () => log.push('a'));

@@ -483,15 +483,25 @@ async function check(native: boolean): Promise<void> {
 
   // Too many bytes waiting in the queue: refused before decoding, in one sentence.
   const full = _('Too many images are waiting to be sent; send or remove some first.');
-  const fat = (bytes: number): PromptImage => ({ ...first, data: 'A'.repeat(Math.ceil((bytes * 4) / 3)) });
+  const previewBytes = Math.floor((first.preview.data.length * 3) / 4);
+  const fat = (bytes: number): PromptImage => ({
+    ...first,
+    data: 'A'.repeat(Math.ceil(((bytes - previewBytes) * 4) / 3)),
+  });
   composer.setQueue([{ id: 1, text: 'queued', images: [fat(IMAGES_HELD_MAX_BYTES)] }]);
   notices.length = 0;
   if (await composer.pasteImage()) fail('a picture was attached over the byte limit');
   if (notices.length !== 1 || notices[0] !== full) fail(`a full line said ${JSON.stringify(notices)}`);
   // Nearly full: only the decoded picture shows it does not fit, and the answer is the same sentence.
+  // Noise, so the picture is certainly larger than the room that is left.
+  copyPicture(clipboard, noise(300, 300));
+  await sleep(300);
   composer.setQueue([{ id: 1, text: 'queued', images: [fat(IMAGES_HELD_MAX_BYTES - 4096)] }]);
   notices.length = 0;
-  if (await composer.pasteImage()) fail('a picture was attached that did not fit the byte limit');
+  if (composer.heldImageBytes >= IMAGES_HELD_MAX_BYTES) fail('the nearly full line is already full');
+  const tooBig = composer.pasteImage();
+  if (!composer.readingImage) fail('a nearly full line refused before the picture was read');
+  if (await tooBig) fail('a picture was attached that did not fit the byte limit');
   if (notices.length !== 1 || notices[0] !== full) fail(`a nearly full line said ${JSON.stringify(notices)}`);
   if (composer.images.length !== 0) fail('a refused picture is in the bar');
   await sleep(200);
