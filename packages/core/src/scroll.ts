@@ -1,8 +1,8 @@
 /**
  * Whether the transcript was at the newest end of the conversation a moment ago.
  *
- * **This is the only question an auto-scroll has to ask, and it is asked *before* anything is
- * appended.** Plan §6 puts it in one line — "auto-scroll only when already at the bottom. A jump
+ * **This is the question an auto-scroll asks about the position, and it is asked *before* anything is
+ * appended** (the remembered intent beside it: `followOnAppend`). Plan §6 puts it in one line — "auto-scroll only when already at the bottom. A jump
  * while someone is reading is hostile" — and the reason it is a pure function in `core/` rather than
  * three lines inside `transcript-view.ts` is the same reason every other decision in this app lives
  * there: `Gtk.Adjustment`'s numbers are readable under GTK and unreadable in a Node test, and a rule
@@ -245,4 +245,21 @@ export function resolveFollow(input: FollowInput): FollowUpdate {
   // attempt is asked for on both, and the widget's own "owed" flag decides whether there is anything to
   // do — a pending follow from before the reader's scroll is still pending.
   return { following, lastValue, rearmFollow: following, attemptFollow: true };
+}
+
+/**
+ * Whether the view follows the rows about to be appended: decided before the append, from the
+ * remembered intent or the position, either one.
+ *
+ * - **The intent** (`following`, kept by `resolveFollow`): the view was following and nobody
+ *   scrolled away. It has to count on its own, because something beside the transcript can take
+ *   height (a dictation's row above the entry, the keyboard) and until the scroll that answers it
+ *   has landed the view is "not at the end" without anyone having scrolled. The position alone read
+ *   that as a reader and switched the follow off, and a dictated message with every answer after it
+ *   landed below the screen (owner report 2026-12-12, ADR 0010 "The microphone button", point 12).
+ * - **The position**, which is what brings a reader who scrolled back to the end into following
+ *   again. A reader who scrolled up has `following` false and is not at the end: nothing moves.
+ */
+export function followOnAppend(input: { readonly following: boolean; readonly atBottom: boolean }): boolean {
+  return input.following || input.atBottom;
 }

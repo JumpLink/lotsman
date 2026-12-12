@@ -844,7 +844,11 @@ export class LotsmanChat extends Adw.Bin {
           // A hold that brought no text says why, in the line under the bar: a recording that
           // vanishes without a word reads as a message that was sent and lost.
           onMiss: (miss) => this.#briefHint(missSentence(miss)),
-          onText: (text) => this.#spoken.text(text),
+          onText: (text) => {
+            // A dictation is the person's own message as much as a typed one (`followEnd`).
+            this.#transcript.followEnd();
+            this.#spoken.text(text);
+          },
         })
       : null;
     this.#handsFree = handsFreeOffered(options.conversation?.engine, options.profile?.voice ?? null)
@@ -1236,6 +1240,8 @@ export class LotsmanChat extends Adw.Bin {
   #onSend(text: string, images: readonly PromptImage[] = []): void {
     if ((text.trim() === '' && images.length === 0) || this.#unavailable) return;
     this.#composer.clearDraft();
+    // The person's own act: they see what they sent, also after scrolling up (`followEnd`).
+    this.#transcript.followEnd();
     // What a conversation heard and has not sent goes with it, after the typed text: one message,
     // not a typed one and a spoken one a few seconds apart that the agent reads as two requests.
     const heard = this.#handsFree?.takePending() ?? '';

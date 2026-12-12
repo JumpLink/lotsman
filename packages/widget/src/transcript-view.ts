@@ -62,6 +62,7 @@ import {
   _,
   followLanded,
   followTarget,
+  followOnAppend,
   isAtBottom,
   resolveFollow,
   shouldRetryFollow,
@@ -284,7 +285,7 @@ export class TranscriptView {
    * becomes, from the adjustment's numbers and the two flags below; this file only holds it between
    * notifications, and sets it directly in the two places that are not notifications at all:
    * `setEntries` (opening a session *is* a request to see its newest entry) and `appendEntries`
-   * (which samples the position before anything is appended — see its own comment).
+   * (`followOnAppend`, before anything is appended — see its own comment), and `followEnd`.
    */
   #following = true;
   /**
@@ -562,7 +563,7 @@ export class TranscriptView {
    *
    * **This one scrolls to the end; `appendEntries` does not.** Opening a session is a request to see it,
    * and the newest entry is what the person asked for. A chunk arriving into a conversation already
-   * open is not a request at all — see `appendEntries`.
+   * open is not a request at all — see `appendEntries`; the person sending is one — see `followEnd`.
    */
   setEntries(entries: readonly TranscriptEntry[]): void {
     this.#redraw.cancel();
@@ -605,6 +606,18 @@ export class TranscriptView {
   }
 
   /**
+   * The person just sent or dictated a message: bring the view to the end and follow again.
+   *
+   * Sending is a request to see what was sent, wherever the reader had scrolled to. Called by the
+   * surface at the person's own act (the entry's Send, a dictation's text), never for a prompt a
+   * host or a task sends: that one arrives like any other entry and moves no reader.
+   */
+  followEnd(): void {
+    this.#following = true;
+    this.#scrollToEnd();
+  }
+
+  /**
    * Add entries that just arrived, and do not steal the view.
    *
    * **Two cases, and the difference is not cosmetic.** An arriving chunk usually *extends* the last
@@ -617,12 +630,15 @@ export class TranscriptView {
    * **Whether to follow is decided before anything is appended**, because the question is "where was
    * the view a moment ago" and after the append it is unanswerable — the newest row has already moved
    * the end. `isAtBottom` is in `core/scroll.ts` precisely because that rule (plan §6: auto-scroll only
-   * when already at the bottom) has to be testable without a display.
+   * when already at the bottom) has to be testable without a display. The remembered intent
+   * (`#following`) counts beside the position: `followOnAppend`.
    */
   appendEntries(entries: readonly TranscriptEntry[]): void {
     if (entries.length === 0) return;
-    const follow = this.#atBottom();
-    // Sampled into the field the resize path reads, so a reader who was following keeps following
+    // The position alone forgot a follow that was still owed, and a dictated message landed below
+    // the screen: the rule and its incident are `followOnAppend`.
+    const follow = followOnAppend({ following: this.#following, atBottom: this.#atBottom() });
+    // Kept in the field the resize path reads, so a reader who was following keeps following
     // across a re-wrap and a reader who scrolled up stays where they are. See `#following`.
     this.#following = follow;
     const previous = this.#first + this.#rows.length;
