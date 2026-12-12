@@ -6,6 +6,8 @@
  *
  * - a tap on the action button with an empty entry: "Listening…", the words as they are heard, the
  *   utterance sent as a message, the agent's turn, and listening again;
+ * - speech, a pause for thought, speech: the bar says it waits, nothing is sent meanwhile, and the
+ *   two halves arrive as ONE message;
  * - text in the entry while it listens leaves the conversation on; a second tap ends it;
  * - a second conversation in the same chat hears as well, and so does one after the session was
  *   started over;
@@ -223,6 +225,7 @@ function scriptedEngine() {
           if (saying === null) return { text: '', endpoint: false };
           chunks++;
           // The first word for half a second of audio, then all of it, then the detector's endpoint.
+          if (chunks === 1) return { text: '', endpoint: false, speechStart: true };
           if (chunks <= 5) return { text: saying.split(' ')[0] ?? saying, endpoint: false };
           if (chunks <= 10) return { text: saying, endpoint: false };
           return { text: saying, endpoint: true, endpointSource: 'vad' };
@@ -303,6 +306,38 @@ async function converse({ chat, script, sent, tap }: Stage, text: string): Promi
   await soon('after the answer: not listening again', () => chat.listening && shows(chat, LISTENING));
 }
 
+/**
+ * "Der Freihandmodus ist … an": the first half ends on a word no sentence ends on, so it waits; the
+ * second half, said two seconds of audio later, joins it. One message, not two.
+ */
+async function pauseForThought({ chat, script, sent }: Stage): Promise<void> {
+  const first = 'der freihandmodus ist';
+  const whole = `${first} an`;
+  const before = sent.length;
+  script.say.push(first);
+  if (!(await soon(`a pause: no "Waiting… ${first}"`, () => shows(chat, `Waiting… ${first}`), 4000))) return;
+  // 2 s of audio into a wait of 3.5 s.
+  await sleep(20 * CHUNK_MS);
+  if (sent.length !== before || chat.turnRunning) fail('a pause: the first half was sent on its own');
+  if (!shows(chat, `Waiting… ${first}`)) fail('a pause: the bar no longer says it waits');
+  script.say.push('an');
+  await soon(
+    `a pause: "${whole}" is not on the bar`,
+    () => shows(chat, whole) || shows(chat, `Waiting… ${whole}`),
+    3000,
+  );
+  await soon(
+    `a pause: "${whole}" was not sent as one message`,
+    () => !chat.turnRunning && sent.some((entries) => entries.includes(whole)),
+    20_000,
+  );
+  if (sent.slice(before).some((entries) => entries.includes(`${first}"`)))
+    fail('a pause: the first half went out as a message of its own');
+  if (sent.slice(before).some((entries) => entries.includes('"an"')))
+    fail('a pause: the second half went out as a message of its own');
+  await soon('a pause: not listening again', () => chat.listening && shows(chat, LISTENING));
+}
+
 async function endByTap({ chat, script, tap }: Stage): Promise<void> {
   await tap();
   await soon('a second tap: the conversation is still on', () => !chat.listening);
@@ -317,6 +352,7 @@ async function check(native: boolean): Promise<void> {
   const { chat, script, tap } = first;
 
   await converse(first, 'hallo lotsman');
+  await pauseForThought(first);
 
   // Typed text and a conversation live side by side: the entry is the person's, the microphone stays.
   chat.restoreDraft('getippt');
@@ -426,7 +462,9 @@ main()
   })
   .finally(() => {
     console.log(
-      failed ? 'FAILED' : 'OK: tap, listening, words, message, answer, listening again — in the real chat',
+      failed
+        ? 'FAILED'
+        : 'OK: tap, listening, words, message, answer, listening again, a pause kept in one message — in the real chat',
     );
     loop.quit();
   });
