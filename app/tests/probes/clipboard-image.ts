@@ -6,8 +6,20 @@
  *
  * **What this cannot show: the finger.** The virtual seat of a headless mutter has a pointer and a
  * keyboard and no touch device, so the touch-only long press that opens the menu never fires here.
- * The probe opens the menu the way that gesture does (`openEntryMenu`) and takes it from there with
- * the real pointer; the press itself is checked on a phone, by hand.
+ * The probe opens the menu with the real Menu key, then the way that gesture does (`openEntryMenu`),
+ * and takes it from there with the real pointer. It also holds the pointer down on the entry and
+ * expects **no** menu: the gesture is the finger's, a held mouse button selects text. The press
+ * itself is checked on a phone, by hand.
+ *
+ * **And not a second keyboard layout.** The private compositor has one keymap. What is checked is
+ * that the paste arrives through the text view's own `paste-clipboard` signal, which is where GTK
+ * delivers Ctrl+V and Shift+Insert on any layout, by the real chords and by the signal itself.
+ *
+ * **The catalogue is bound, as in the app.** This probe imports the composer past the barrel, so
+ * nothing registered a translator and every row of ours was English beside GTK's translated ones:
+ * what looked like an untranslated "Paste image" in the first German screenshots was the probe.
+ * Run it with `LANGUAGE=de GJSIFY_LOCALE_DIR=$PWD/app/dist/locale` after `i18n:compile` and it
+ * fails when the row is not in German.
  *
  * Run under a private compositor, never the real desktop:
  *
@@ -19,6 +31,9 @@
  *
  * Every fixture is synthetic: the pictures are generated here. Exits 1 when an expectation fails.
  */
+// First: binds both gettext domains and registers the library's translator, before any label is built.
+import '../../src/i18n-gettext.ts';
+
 import Adw from '@girs/adw-1';
 import Gdk from '@girs/gdk-4.0';
 import GdkPixbuf from '@girs/gdkpixbuf-2.0';
@@ -30,10 +45,13 @@ import { AcpClient } from '@lotsman/acp/client';
 import {
   AgentSession,
   agentStatus,
+  _,
   IMAGE_MAX_COUNT,
   IMAGE_MAX_EDGE,
+  IMAGES_HELD_MAX_BYTES,
   IMAGES_REFUSED_PREFIX,
   OPENCODE_COMMAND,
+  PASTE_HOLD_MS,
   PREVIEW_MAX_EDGE,
   type PromptImage,
 } from '@lotsman/core';
@@ -43,6 +61,7 @@ import type { TranscriptEntry } from '@lotsman/session';
 import { Composer } from '../../../packages/widget/src/composer.ts';
 import { ConfigRow } from '../../../packages/widget/src/config-row.ts';
 import { installWidgetCss } from '../../../packages/widget/src/css.ts';
+import { readClipboardImage } from '../../../packages/widget/src/image-attachment.ts';
 import { loadPriel, usePriel } from '../../../packages/widget/src/message-bar.ts';
 import { TranscriptView } from '../../../packages/widget/src/transcript-view.ts';
 import { FixtureAgent } from '../support/fixture-agent.ts';
@@ -91,6 +110,11 @@ const SHOTS = GLib.getenv('LOTSMAN_PROBE_SHOTS');
 const SEND = 'go-up-symbolic';
 const CTRL_L = '0xffe3';
 const KEY_V = '0x76';
+const SHIFT_L = '0xffe1';
+const KEY_INSERT = '0xff63';
+const KEY_MENU = '0xff67';
+const PASTE_IMAGE = _('Paste image');
+const GERMAN = (GLib.getenv('LANGUAGE') ?? GLib.getenv('LANG') ?? '').startsWith('de');
 const SESSION = { id: 'ses_fixture_0001', cwd: '/fixture' };
 
 function shot(window: Gtk.Window, name: string): void {
@@ -259,12 +283,35 @@ async function check(native: boolean): Promise<void> {
   if (!(await waitFor(() => composer.clipboardHasImage, 2000)))
     return fail('a PNG on the clipboard was not seen as a picture');
 
-  composer.openEntryMenu();
   const item = (): Gtk.Widget | null =>
     find(entry, (w): w is Gtk.Widget => {
       if (!w.get_mapped() || w.get_css_name() !== 'modelbutton') return false;
-      return (w as unknown as { text?: string }).text === 'Paste image';
+      return (w as unknown as { text?: string }).text === PASTE_IMAGE;
     });
+  const closeMenu = async (): Promise<void> => {
+    const open = item()?.get_ancestor(Gtk.Popover.$gtype);
+    if (open instanceof Gtk.Popover) open.popdown();
+    await waitFor(() => item() === null, 1000);
+  };
+  // A German run reads the row in German: an English one here is a row that was never translated.
+  if (GERMAN && PASTE_IMAGE === 'Paste image')
+    fail('the catalogue is not bound: "Paste image" is English in a German run');
+
+  if (usePointer) {
+    // A held mouse button is not the long press: that gesture is the finger's, and a mouse selects.
+    await pointerDo('hold', ...centreOf(entry, window), 900);
+    await sleep(300);
+    if (item() !== null) {
+      fail('holding the mouse button opened the entry menu');
+      await closeMenu();
+    }
+    // The Menu key opens the same menu a long press does, with a real key.
+    await pointerDo('key', KEY_MENU);
+    if (!(await waitFor(() => item() !== null, 2000))) fail('the Menu key showed no "Paste image"');
+    await closeMenu();
+  }
+
+  composer.openEntryMenu();
   if (!(await waitFor(() => item() !== null, 2000))) {
     const seen = findAll(
       entry,
@@ -272,7 +319,7 @@ async function check(native: boolean): Promise<void> {
     )
       .map((w) => `${w.get_css_name()}:${w.get_mapped()}:${(w as unknown as { text?: string }).text ?? ''}`)
       .join(' | ');
-    fail(`the entry menu has no "Paste image" with a picture on the clipboard (${seen})`);
+    fail(`the entry menu has no "${PASTE_IMAGE}" with a picture on the clipboard (${seen})`);
   } else {
     const popover = item()?.get_ancestor(Gtk.Popover.$gtype) ?? null;
     await sleep(300);
@@ -333,7 +380,27 @@ async function check(native: boolean): Promise<void> {
     await pointerDo('click', ...centreOf(entry, window));
     await pointerDo('chord', CTRL_L, KEY_V);
     if (!(await waitFor(() => composer.images.length === 1, 2000))) fail('Ctrl+V attached nothing');
+    composer.clearDraft();
+    await pointerDo('chord', SHIFT_L, KEY_INSERT);
+    if (!(await waitFor(() => composer.images.length === 1, 2000))) fail('Shift+Insert attached nothing');
+    composer.clearDraft();
   }
+  // The signal GTK delivers every paste shortcut through, whatever the keyboard layout made of the key.
+  entry.emit('paste-clipboard');
+  if (!(await waitFor(() => composer.images.length === 1, 2000)))
+    fail('the paste-clipboard signal attached nothing');
+  if (composer.text() !== '') fail(`a pasted picture left "${composer.text()}" in the entry`);
+  composer.clearDraft();
+  // With text on the clipboard the same signal is GTK's own paste, and no picture.
+  copyText(clipboard, 'plain words');
+  await waitFor(() => !composer.clipboardHasImage, 2000);
+  entry.emit('paste-clipboard');
+  if (!(await waitFor(() => composer.text() === 'plain words', 2000)))
+    fail(`a text paste left "${composer.text()}" in the entry`);
+  if (composer.images.length !== 0) fail('a text paste attached a picture');
+  composer.clearDraft();
+  copyPicture(clipboard, bands(720, 1480));
+  if (!(await waitFor(() => composer.clipboardHasImage, 2000))) return fail('the picture did not come back');
   if (composer.images.length === 0 && !(await composer.pasteImage()))
     return fail('pasteImage attached nothing');
 
@@ -365,6 +432,82 @@ async function check(native: boolean): Promise<void> {
     fail('the sent picture is in the transcript');
   await sleep(400);
   shot(window, `${bar}-4-sent`);
+
+  // A Send while the picture is still being read waits for it: the picture goes with THAT message.
+  const slowly =
+    (ms: number): typeof readClipboardImage =>
+    async (from) => {
+      await sleep(ms);
+      return readClipboardImage(from);
+    };
+  const press = async (): Promise<void> => {
+    const button = sendButton(composer, native);
+    if (!button) return fail('no Send button');
+    if (usePointer) await pointerDo('click', ...centreOf(button, window));
+    else button.emit('clicked');
+  };
+  copyPicture(clipboard, bands(300, 200));
+  await waitFor(() => composer.clipboardHasImage, 2000);
+  composer.insertAtCursor('held words');
+  let reading = composer.pasteImage(slowly(1500));
+  if (!composer.readingImage) fail('a paste under way is not known as one');
+  await press();
+  await sleep(300);
+  if (agent.prompts.length !== 1) fail('a Send did not wait for the picture being read');
+  if (!(await reading)) fail('the slowly read picture was not attached');
+  if (!(await waitFor(() => agent.prompts.length === 2, 3000))) return fail('the held message never went');
+  const held = agent.prompts[1] ?? [];
+  if (held[0]?.type !== 'image') fail('the held message went without its picture');
+  if (held.at(-1)?.type !== 'text' || (held.at(-1) as { text?: string }).text !== 'held words')
+    fail('the held message is not what was typed');
+  if (composer.images.length !== 0 || composer.text() !== '') fail('the held message stayed in the bar');
+
+  // A read that takes too long: the message goes without it, says so, and the picture is dropped
+  // rather than attached to whatever is written next.
+  composer.insertAtCursor('impatient words');
+  notices.length = 0;
+  reading = composer.pasteImage(slowly(PASTE_HOLD_MS + 1200));
+  await press();
+  if (!(await waitFor(() => agent.prompts.length === 3, PASTE_HOLD_MS + 800)))
+    return fail('the wait for a slow picture did not end');
+  const impatient = agent.prompts[2] ?? [];
+  if (impatient.length !== 1 || impatient[0]?.type !== 'text') fail('the late picture went with the message');
+  if (notices.length !== 1 || notices[0] !== _('The image was not ready in time and was left out.'))
+    fail(`a message sent without its picture said ${JSON.stringify(notices)}`);
+  composer.insertAtCursor('the next message');
+  if (await reading) fail('the late picture was attached');
+  await sleep(200);
+  if (composer.images.length !== 0) fail('the late picture landed on the next message');
+  if (composer.readingImage) fail('the late read still counts as under way');
+  composer.clearDraft();
+
+  // Too many bytes waiting in the queue: refused before decoding, in one sentence.
+  const full = _('Too many images are waiting to be sent; send or remove some first.');
+  const previewBytes = Math.floor((first.preview.data.length * 3) / 4);
+  const fat = (bytes: number): PromptImage => ({
+    ...first,
+    data: 'A'.repeat(Math.ceil(((bytes - previewBytes) * 4) / 3)),
+  });
+  composer.setQueue([{ id: 1, text: 'queued', images: [fat(IMAGES_HELD_MAX_BYTES)] }]);
+  notices.length = 0;
+  if (await composer.pasteImage()) fail('a picture was attached over the byte limit');
+  if (notices.length !== 1 || notices[0] !== full) fail(`a full line said ${JSON.stringify(notices)}`);
+  // Nearly full: only the decoded picture shows it does not fit, and the answer is the same sentence.
+  // Noise, so the picture is certainly larger than the room that is left.
+  copyPicture(clipboard, noise(300, 300));
+  await sleep(300);
+  composer.setQueue([{ id: 1, text: 'queued', images: [fat(IMAGES_HELD_MAX_BYTES - 4096)] }]);
+  notices.length = 0;
+  if (composer.heldImageBytes >= IMAGES_HELD_MAX_BYTES) fail('the nearly full line is already full');
+  const tooBig = composer.pasteImage();
+  if (!composer.readingImage) fail('a nearly full line refused before the picture was read');
+  if (await tooBig) fail('a picture was attached that did not fit the byte limit');
+  if (notices.length !== 1 || notices[0] !== full) fail(`a nearly full line said ${JSON.stringify(notices)}`);
+  if (composer.images.length !== 0) fail('a refused picture is in the bar');
+  await sleep(200);
+  shot(window, `${bar}-6-held-full`);
+  composer.setQueue([]);
+  if (composer.heldImageBytes !== 0) fail('an empty line still holds bytes');
 
   // A large flat picture is scaled; one a PNG cannot compress goes as JPEG.
   copyPicture(clipboard, bands(2400, 1200));

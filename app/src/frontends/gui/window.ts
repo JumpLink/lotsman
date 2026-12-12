@@ -108,6 +108,7 @@ import {
   type HoldGesture,
   type ListenSwitch,
   type PermissionMode,
+  unsentImagesLine,
 } from '@lotsman/core';
 import {
   keyboardInsetFor,
@@ -1779,6 +1780,9 @@ export class MainWindow extends Adw.ApplicationWindow {
       // taken the one it carries. Said, so a lost draft is at least on the log.
       const drafts = chats.filter((chat) => chat.unsent.trim() !== '').length + this.#drafts.size;
       if (drafts > 0) console.log(`lotsman: closing — unsent text in ${drafts} conversation(s) is not kept`);
+      // A window that closes with nothing running shuts no chat down, so the chats do not say it.
+      const pictures = unsentImagesLine(chats.reduce((sum, chat) => sum + chat.unsentImageCount, 0));
+      if (pictures !== null) console.warn(pictures);
       for (const chat of Array.from(this.#proposed.keys())) this.#settleProposal(chat, null);
       const busy = chats.some((chat) => chat.turnRunning || chat.agentRunning);
       if (!busy && this.#retiring.size === 0) return false;

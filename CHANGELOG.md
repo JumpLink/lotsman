@@ -86,6 +86,12 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **Pasting a picture, five follow-ups** ([ADR 0028](docs/adr/0028-images-in-a-prompt.md)). Ctrl+V
+  pastes a picture on every keyboard layout, not only where that key types `v`. A message sent while
+  its picture is still being read waits for it (up to 3 s) instead of leaving the picture to the next
+  message. The pictures waiting in the queue and the entry are capped at 16 MiB together, with a
+  sentence when a paste is refused. Pictures of a draft that is dropped on close or restart are named
+  in the log. The clipboard probe binds the catalogue, so its German screenshots are German.
 - `lotsman login` and `lotsman provider` end on their own on GJS. Before, a child process kept the main
   loop alive; the fix is in gjsify ([#2388](https://github.com/gjsify/gjsify/pull/2388)), so the
   forced `process.exit` after 50 ms is gone.

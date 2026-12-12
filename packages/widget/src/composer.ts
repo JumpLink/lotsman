@@ -71,7 +71,12 @@ import {
   dictationInsertion,
   fmt,
   hasRoomForImage,
+  hasRoomForImageBytes,
+  heldImageBytes,
+  imageBytes,
   IMAGE_MAX_COUNT,
+  PASTE_HOLD_MS,
+  PasteGate,
   placeCommand,
   VoiceButton,
   voiceUnavailableTooltip,
@@ -128,6 +133,8 @@ const imageUnreadableLabel = () => _('The image could not be read.');
 const imageTooLargeLabel = () => _('The image is too large.');
 const tooManyImagesLabel = () =>
   fmt(_('A message takes at most {count} images.'), { count: String(IMAGE_MAX_COUNT) });
+const imagesHeldFullLabel = () => _('Too many images are waiting to be sent; send or remove some first.');
+const imageNotReadyLabel = () => _('The image was not ready in time and was left out.');
 const imageCountLabel = (count: number) =>
   fmt(_n('{count} image', '{count} images', count), { count: String(count) });
 
@@ -278,6 +285,11 @@ export class Composer {
   readonly #onNotice: ((text: string) => void) | undefined;
   /** The images of the message being written, above the bar; hidden when there are none. */
   readonly #images = new ImageStrip(() => this.#render());
+  /** The queued messages as `setQueue` last showed them: their pictures count against the byte limit. */
+  #queued: readonly QueuedMessage[] = [];
+  /** Which message a picture still being read belongs to, and the send that waits for it. */
+  readonly #pastes = new PasteGate();
+  #pasteHold = 0;
   readonly #onStop: (() => void) | undefined;
   readonly #onQueueRemove: ((id: number) => void) | undefined;
   readonly #onQueueClear: (() => void) | undefined;
@@ -504,6 +516,7 @@ export class Composer {
    * Rebuilt rather than diffed: the queue is a handful of lines.
    */
   setQueue(items: readonly QueuedMessage[], graceEnds: ReadonlyMap<number, number> = new Map()): void {
+    this.#queued = items;
     let child = this.#queueBox.get_first_child();
     while (child) {
       const next = child.get_next_sibling();
@@ -665,12 +678,21 @@ export class Composer {
     return this.text() !== '' || this.#images.images.length > 0;
   }
 
+  /** The bytes of every picture that waits unsent: the queue's and this message's. */
+  get heldImageBytes(): number {
+    return heldImageBytes(this.#queued, this.#images.images);
+  }
+
   /**
    * Attach one image to the message being written. False, with a sentence for the person, when the
-   * agent has said it takes none or the message is full.
+   * agent has said it takes none, the message is full, or too many pictures already wait to be sent.
    */
   attachImage(image: PromptImage): boolean {
     if (!this.#mayAttach()) return false;
+    if (!hasRoomForImageBytes(this.heldImageBytes, imageBytes(image))) {
+      this.#onNotice?.(imagesHeldFullLabel());
+      return false;
+    }
     this.#images.add(image);
     this.#bar.grabFocus();
     return true;
@@ -698,8 +720,14 @@ export class Composer {
       this.#onNotice?.(imagesRefusedLabel());
       return false;
     }
-    if (!hasRoomForImage(this.#images.images.length)) {
+    // A read under way will want a place too: a held Ctrl+V does not start a decode per repeat.
+    if (!hasRoomForImage(this.#images.images.length + this.#pastes.pending)) {
       this.#onNotice?.(tooManyImagesLabel());
+      return false;
+    }
+    // Asked before anything is decoded; `attachImage` asks again with the picture's own size.
+    if (!hasRoomForImageBytes(this.heldImageBytes)) {
+      this.#onNotice?.(imagesHeldFullLabel());
       return false;
     }
     return true;
@@ -708,19 +736,77 @@ export class Composer {
   /**
    * Attach the clipboard's picture. Resolves false when there is none, it could not be read, or it
    * may not be attached. **Asked before it is decoded**: a refusal costs no megabytes.
+   *
+   * **The picture belongs to the message that is being written now**, not to the one in the entry
+   * when the read ends (`PasteGate`): a Send in between waits for it, and a draft cleared in between
+   * takes the picture with it. `read` is the clipboard's own reader; a probe passes a slow one.
    */
-  async pasteImage(): Promise<boolean> {
+  async pasteImage(read: typeof readClipboardImage = readClipboardImage): Promise<boolean> {
     const clipboard = this.#bar.widget.get_clipboard();
     if (!clipboardHasImage(clipboard) || !this.#mayAttach()) return false;
+    const ticket = this.#pastes.begin();
+    let image: PromptImage | null = null;
+    let failure: unknown = null;
     try {
-      const image = await readClipboardImage(clipboard);
-      // The read is asynchronous; a bar that was taken down meanwhile has no message to attach to.
-      if (this.#bar.widget.get_root() === null) return false;
-      return this.attachImage(image);
+      image = await read(clipboard);
     } catch (error) {
-      this.#imageFailed('clipboard image', error);
+      failure = error ?? new Error('unknown');
+    }
+    // A bar that was taken down meanwhile has no message to attach to.
+    const gone = this.#bar.widget.get_root() === null;
+    // Nor a message to send: a Send held for this read must not reach an agent being shut down.
+    if (gone) this.cancelPaste();
+    let attached = false;
+    const current = this.#pastes.end(ticket, () => {
+      if (image !== null) attached = this.attachImage(image);
+    });
+    if (!this.#pastes.holding) this.#stopPasteHold();
+    if (!current) {
+      console.warn('lotsman: clipboard image: read after its message was gone, dropped');
       return false;
     }
+    if (failure !== null) this.#imageFailed('clipboard image', failure);
+    return attached;
+  }
+
+  /**
+   * Forget the reads under way and the Send that waits for them. For a chat that is going away:
+   * its unsent text is kept by the host, so a held Send going out as well would send it twice.
+   */
+  cancelPaste(): void {
+    this.#pastes.abandon();
+    this.#stopPasteHold();
+  }
+
+  /** A picture is still being read for the message in the entry, for the headless probe. */
+  get readingImage(): boolean {
+    return this.#pastes.reading;
+  }
+
+  /**
+   * Hand the message over, or hold that until the picture being read is attached. The wait is
+   * bounded: after `PASTE_HOLD_MS` the message goes without the picture and says so.
+   */
+  #send(): void {
+    let sent = false;
+    const held = this.#pastes.send(() => {
+      // Asked again when it goes, not when it was pressed: a held Send goes up to three seconds later.
+      const view = composerView(this.#input);
+      if (!this.#hasDraft() || (view.action !== 'stop' && !view.buttonEnabled)) return;
+      sent = true;
+      this.#onSend?.(this.text(), this.#images.images);
+    });
+    if (!held || this.#pasteHold !== 0) return;
+    this.#pasteHold = GLib.timeout_add(GLib.PRIORITY_DEFAULT, PASTE_HOLD_MS, () => {
+      this.#pasteHold = 0;
+      if (this.#pastes.expire() && sent) this.#onNotice?.(imageNotReadyLabel());
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
+  #stopPasteHold(): void {
+    if (this.#pasteHold !== 0) GLib.source_remove(this.#pasteHold);
+    this.#pasteHold = 0;
   }
 
   /** Attach a picture from a file. False, with a sentence, when it is not one. */
@@ -770,8 +856,15 @@ export class Composer {
    * - **A long press on the entry opens that menu.** A text view shows its bubble only after a tap on
    *   the cursor handle; a finger held on an empty entry got nothing. Touch only: a mouse has its
    *   right button, and a held left button is the start of a selection.
-   * - **Ctrl+V and Shift+Insert**, in the CAPTURE phase, when the clipboard has a picture and no text.
-   *   With both (a cell copied from a spreadsheet), the text is what a paste into a text entry means.
+   * - **Ctrl+V and Shift+Insert**, when the clipboard has a picture and no text. With both (a cell
+   *   copied from a spreadsheet), the text is what a paste into a text entry means.
+   *
+   * **The shortcut is GTK's, not matched here.** The text view binds its paste keys to the
+   * `paste-clipboard` signal and resolves them itself, across keyboard layouts: on a Russian layout
+   * the key that types `м` is still Ctrl+V, because it is `v` in another group of the keymap. The
+   * first version compared the keyval with `v` in a key controller, so on such a layout the picture
+   * was never pasted (review of #235). The signal is emitted whether or not the clipboard has text;
+   * with a picture alone GTK's own handler then finds nothing to insert.
    */
   #wirePaste(): void {
     const bar = this.#bar.widget;
@@ -782,23 +875,18 @@ export class Composer {
     group.add_action(paste);
     bar.insert_action_group('composer', group);
 
-    const keys = new Gtk.EventControllerKey({ propagationPhase: Gtk.PropagationPhase.CAPTURE });
-    keys.connect('key-pressed', (_controller, keyval, _code, state) => {
-      const ctrl = (state & Gdk.ModifierType.CONTROL_MASK) !== 0;
-      const shift = (state & Gdk.ModifierType.SHIFT_MASK) !== 0;
-      const pastes =
-        (ctrl && (keyval === Gdk.KEY_v || keyval === Gdk.KEY_V)) || (shift && keyval === Gdk.KEY_Insert);
-      if (!pastes || !clipboardHasImage(clipboard) || clipboardHasText(clipboard)) return Gdk.EVENT_PROPAGATE;
-      void this.pasteImage();
-      return Gdk.EVENT_STOP;
-    });
-    bar.add_controller(keys);
-
     const changed = clipboard.connect('changed', () => paste.set_enabled(clipboardHasImage(clipboard)));
-    bar.connect('destroy', () => clipboard.disconnect(changed));
+    bar.connect('destroy', () => {
+      clipboard.disconnect(changed);
+      this.cancelPaste();
+    });
 
     const entry = findTextView(bar);
     if (!entry) return;
+    entry.connect('paste-clipboard', () => {
+      if (!clipboardHasImage(clipboard) || clipboardHasText(clipboard)) return;
+      void this.pasteImage();
+    });
     const item = Gio.MenuItem.new(pasteImageLabel(), `composer.${PASTE_IMAGE_ACTION}`);
     item.set_attribute_value('touch-icon', GLib.Variant.new_string('insert-image-symbolic'));
     item.set_attribute_value('hidden-when', GLib.Variant.new_string('action-disabled'));
@@ -1066,6 +1154,8 @@ export class Composer {
   clearDraft(): void {
     this.#bar.setText('');
     this.#images.clear();
+    // A picture still being read was this draft's: it does not arrive in the next one.
+    this.cancelPaste();
   }
 
   /** The entry's text, trimmed. Trimmed here so "did I type anything" has exactly one answer. */
@@ -1088,7 +1178,7 @@ export class Composer {
     const view = composerView(this.#input);
     if (view.action === 'stop') {
       // Also the Send of a conversation: what is typed while the agent works is queued (`#render`).
-      if (this.#hasDraft()) this.#onSend?.(this.text(), this.#images.images);
+      if (this.#hasDraft()) this.#send();
       return;
     }
     this.#activate();
@@ -1105,7 +1195,7 @@ export class Composer {
       this.#onStop?.();
       return;
     }
-    this.#onSend?.(this.text(), this.#images.images);
+    this.#send();
   }
 
   /**

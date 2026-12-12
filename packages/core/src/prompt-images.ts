@@ -30,6 +30,14 @@ export const IMAGE_MAX_COUNT = 4;
 /** A PNG larger than this is sent as JPEG instead: a screenshot of a photo is megabytes as PNG. */
 export const PNG_MAX_BYTES = 1024 * 1024;
 
+/**
+ * How many bytes of pictures may wait unsent at once: the queued messages' and the draft's together.
+ * Every queued message keeps its pictures in memory until its turn starts, on a phone that shares
+ * 3–4 GB with the speech models. Sixteen screenshots at the PNG limit fit; a seventeenth is refused
+ * with a sentence, and sending or removing one makes room again.
+ */
+export const IMAGES_HELD_MAX_BYTES = 16 * 1024 * 1024;
+
 /** A picture small enough to keep: base64, with the size it has. What a transcript entry stores. */
 export type ImagePreview = Readonly<EntryImage>;
 
@@ -88,6 +96,49 @@ export function previewsOf(images: readonly PromptImage[]): EntryImage[] {
 /** Whether one more image fits into a message that already has `count`. */
 export function hasRoomForImage(count: number): boolean {
   return count < IMAGE_MAX_COUNT;
+}
+
+/** The bytes one attached image holds in memory while it waits: what is sent, and its preview. */
+export function imageBytes(image: PromptImage): number {
+  // Base64: four characters carry three bytes.
+  return Math.floor((image.data.length * 3) / 4) + Math.floor((image.preview.data.length * 3) / 4);
+}
+
+/** The bytes of every picture that waits unsent: in the queue, and in the message being written. */
+export function heldImageBytes(
+  queued: readonly { readonly images?: readonly PromptImage[] }[],
+  draft: readonly PromptImage[] = [],
+): number {
+  let bytes = 0;
+  for (const message of queued) for (const image of message.images ?? []) bytes += imageBytes(image);
+  for (const image of draft) bytes += imageBytes(image);
+  return bytes;
+}
+
+/**
+ * Whether `incoming` more bytes fit beside the `held` ones. Asked with `0` before a picture is
+ * decoded (a full line refuses without the work) and with its size once that is known.
+ */
+export function hasRoomForImageBytes(held: number, incoming = 0): boolean {
+  return incoming === 0 ? held < IMAGES_HELD_MAX_BYTES : held + incoming <= IMAGES_HELD_MAX_BYTES;
+}
+
+/** How many pictures wait unsent: the queued messages' and the draft's. */
+export function unsentImageCount(
+  queued: readonly { readonly images?: readonly PromptImage[] }[],
+  draft: readonly PromptImage[] = [],
+): number {
+  return queued.reduce((sum, item) => sum + (item.images?.length ?? 0), draft.length);
+}
+
+/**
+ * The log line for pictures that go away with a draft or a queue that is closed, `null` when there
+ * are none. Only the text of an unsent message is kept (ADR 0028, "A draft's pictures"), so the
+ * pictures are dropped on purpose, and never without a word.
+ */
+export function unsentImagesLine(count: number): string | null {
+  if (!(count > 0)) return null;
+  return `lotsman: ${count} unsent image${count === 1 ? '' : 's'} dropped, only the text of a draft is kept`;
 }
 
 /** The system line of a message whose images the agent would not take. Nothing was sent. */
