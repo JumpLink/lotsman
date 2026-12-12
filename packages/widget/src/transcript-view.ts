@@ -62,6 +62,7 @@ import {
   _,
   followLanded,
   followTarget,
+  followOnAppend,
   isAtBottom,
   resolveFollow,
   shouldRetryFollow,
@@ -622,15 +623,13 @@ export class TranscriptView {
    */
   appendEntries(entries: readonly TranscriptEntry[]): void {
     if (entries.length === 0) return;
-    // **The intent, then the position; and a message of the person's own always.** The position
-    // alone forgets a follow that is still owed: a dictation puts its row above the entry, the
-    // viewport shrinks, and until the scroll for that has landed the view is "not at the end".
-    // Sampled then, the follow was switched off for good and the sent message, with every answer
-    // after it, landed below the screen (owner report 2026-12-12: "I do not see them in the
-    // history"; `dictation-chat` probe). And sending is a request to see what was sent, wherever
-    // the reader had scrolled to.
-    const own = entries.some((entry) => entry.kind === 'user' && entry.prompt === true);
-    const follow = own || this.#following || this.#atBottom();
+    // The position alone forgot a follow that was still owed, and a dictated message landed below
+    // the screen: the rule and its incident are `followOnAppend`.
+    const follow = followOnAppend({
+      ownMessage: entries.some((entry) => entry.kind === 'user' && entry.prompt === true),
+      following: this.#following,
+      atBottom: this.#atBottom(),
+    });
     // Kept in the field the resize path reads, so a reader who was following keeps following
     // across a re-wrap and a reader who scrolled up stays where they are. See `#following`.
     this.#following = follow;

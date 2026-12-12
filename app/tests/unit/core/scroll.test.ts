@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@gjsify/unit';
 
 import {
+  followOnAppend,
   FOLLOW_MAX_ATTEMPTS,
   followLanded,
   followTarget,
@@ -379,6 +380,26 @@ export default async () => {
       feed({ signal: 'value-changed', value: 3800 }); // They scroll down to the new end themselves.
       expect(following).toBe(true);
       expect(lastValue).toBe(3800);
+    });
+  });
+
+  await describe('scroll — whether an append is followed', async () => {
+    await it('follows from the end and stays put for a reader who scrolled up', async () => {
+      expect(followOnAppend({ ownMessage: false, following: true, atBottom: true })).toBe(true);
+      expect(followOnAppend({ ownMessage: false, following: false, atBottom: false })).toBe(false);
+    });
+
+    await it('keeps a follow that is still owed while the view is short of the end', async () => {
+      // A dictation's row above the entry shrank the pane; the scroll for it has not landed yet.
+      expect(followOnAppend({ ownMessage: false, following: true, atBottom: false })).toBe(true);
+    });
+
+    await it('follows again once the reader is back at the end', async () => {
+      expect(followOnAppend({ ownMessage: false, following: false, atBottom: true })).toBe(true);
+    });
+
+    await it("always follows the person's own message", async () => {
+      expect(followOnAppend({ ownMessage: true, following: false, atBottom: false })).toBe(true);
     });
   });
 };
