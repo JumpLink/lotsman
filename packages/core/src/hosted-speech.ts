@@ -1,0 +1,361 @@
+/**
+ * Speaking through a speech server instead of the local voice — ADR 0022, the `pocket` and `mistral`
+ * providers ADR 0009 point 3 named.
+ *
+ * **The local voice stays the default and the floor.** `HostedSpeech` is a `speechSynthesis`-shaped
+ * object that sends each sentence to the configured server and plays what comes back. When the request
+ * or the playback fails (offline, a 401, Pocket's 503 "all busy"), the sentence and everything queued
+ * behind it go to the local engine, the host hears one notice, and the server is left alone for
+ * `RETRY_AFTER_MS` so an offline phone does not wait for a timeout on every answer.
+ *
+ * **The `voice` policy is enforced here, per sentence.** `local-only` (a profile's privacy mark, ADR
+ * 0009 point 4) never reaches a server that is not on this machine, whatever the setting says.
+ * `SpeechEngine.bind` hands each chat its own instance with its own policy and notice sink, so the
+ * check is made where the profile is known instead of being a host's promise.
+ *
+ * **First sentence fast:** the chunker already hands over one sentence at a time; the next one is
+ * requested while the current one plays, so the server's latency is paid once per answer, not once per
+ * sentence.
+ *
+ * Pure: no `gi://`, no `fetch`, no audio. The host passes `synthesize` (one HTTP round trip) and `play`
+ * (one WAV); the request and response shapes are the functions below, tested on both runtimes.
+ */
+
+import { _, fmt } from './i18n.ts';
+import type { SpeechEngine, SpeechSynthesisLike, SpeechUtteranceLike } from './read-aloud.ts';
+import type { VoicePolicy } from './voice-policy.ts';
+
+/** `local`: the voice on this machine. `pocket`: a Kyutai Pocket TTS server (sprechstunde's). `mistral`: Voxtral TTS. */
+export type SpeechProviderId = 'local' | 'pocket' | 'mistral';
+
+export const SPEECH_PROVIDERS: readonly SpeechProviderId[] = ['local', 'pocket', 'mistral'];
+
+/** The device setting (ADR 0009 point 4). The API key is not here: it lives in the keyring. */
+export interface SpeechProviderSettings {
+  readonly provider: SpeechProviderId;
+  /** `pocket`: the server's base URL, e.g. `http://192.168.1.20:8020`. Unused by `mistral`. */
+  readonly url?: string;
+  /** The provider's voice name or id; absent: the provider's default. */
+  readonly voice?: string;
+  /** `mistral` only: the model id; absent: `MISTRAL_SPEECH_MODEL`. */
+  readonly model?: string;
+}
+
+export const LOCAL_SPEECH: SpeechProviderSettings = { provider: 'local' };
+
+export const MISTRAL_SPEECH_URL = 'https://api.mistral.ai/v1/audio/speech';
+export const MISTRAL_SPEECH_MODEL = 'voxtral-mini-tts-3-0';
+/** Pocket answers raw PCM and names the rate in `X-Sample-Rate`; 24 kHz is what it sends today. */
+export const POCKET_SAMPLE_RATE = 24_000;
+/** After a failure, sentences go to the local voice for this long before the server is tried again. */
+export const RETRY_AFTER_MS = 60_000;
+
+export function isSpeechProvider(value: unknown): value is SpeechProviderId {
+  return typeof value === 'string' && (SPEECH_PROVIDERS as readonly string[]).includes(value);
+}
+
+/** Whether the provider needs an API key from the keyring. */
+export function speechNeedsKey(provider: SpeechProviderId): boolean {
+  return provider === 'mistral';
+}
+
+/**
+ * Whether speech stays on this machine. A Pocket server on `localhost` does; one elsewhere on the network
+ * does not, and neither does a hosted API.
+ */
+export function speechIsLocal(settings: SpeechProviderSettings): boolean {
+  if (settings.provider === 'local') return true;
+  if (settings.provider !== 'pocket' || !settings.url) return false;
+  const host = /^[a-z][a-z0-9+.-]*:\/\/(\[[^\]]*\]|[^/:?#]*)/i.exec(settings.url.trim())?.[1]?.toLowerCase();
+  return host === 'localhost' || host === '[::1]' || /^127(\.\d{1,3}){3}$/.test(host ?? '');
+}
+
+/**
+ * Which engine speaks a sentence: the server only when one is configured and the `voice` policy lets
+ * the text go there. `off` never reaches this (`readAloudOffered`), but answers `local` to be safe.
+ */
+export function speechRoute(settings: SpeechProviderSettings, voice: VoicePolicy | null): 'local' | 'remote' {
+  if (settings.provider === 'local') return 'local';
+  if (settings.provider === 'pocket' && !settings.url) return 'local';
+  if (voice === 'off') return 'local';
+  if (voice === 'local-only' && !speechIsLocal(settings)) return 'local';
+  return 'remote';
+}
+
+/** A problem with the setting itself, in the person's words; `null` when it can be used. */
+export function speechSettingsProblem(settings: SpeechProviderSettings): string | null {
+  if (settings.provider !== 'pocket') return null;
+  const url = settings.url?.trim() ?? '';
+  if (url === '') return _('Type the address of the Pocket server.');
+  if (!/^https?:\/\/[^/\s]+/i.test(url)) return _('The server address must start with http:// or https://.');
+  return null;
+}
+
+export interface SpeechRequest {
+  readonly url: string;
+  readonly method: 'POST';
+  readonly headers: Readonly<Record<string, string>>;
+  readonly body: string;
+}
+
+/** The HTTP request for one sentence. Throws when a key is needed and there is none. */
+export function speechRequest(
+  settings: SpeechProviderSettings,
+  text: string,
+  key: string | null,
+): SpeechRequest {
+  const voice = settings.voice?.trim() || undefined;
+  if (settings.provider === 'pocket') {
+    const base = (settings.url ?? '').trim().replace(/\/+$/, '');
+    return {
+      url: `${base}/tts`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, ...(voice ? { voice } : {}) }),
+    };
+  }
+  if (settings.provider === 'mistral') {
+    if (!key) throw new Error(_('no API key is stored for Mistral'));
+    return {
+      url: MISTRAL_SPEECH_URL,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        model: settings.model?.trim() || MISTRAL_SPEECH_MODEL,
+        input: text,
+        ...(voice ? { voice_id: voice } : {}),
+        response_format: 'wav',
+      }),
+    };
+  }
+  throw new Error('the local voice makes no request');
+}
+
+/** What came back, as the host's HTTP client saw it. */
+export interface SpeechResponse {
+  readonly status: number;
+  readonly contentType: string | null;
+  /** Pocket's `X-Sample-Rate` header. */
+  readonly sampleRate: string | null;
+  readonly body: Uint8Array;
+}
+
+/**
+ * The response as a WAV file, or a thrown error that names the status. Mistral answers JSON with
+ * base64 `audio_data`; Pocket answers raw 16-bit mono PCM, which gets a WAV header here.
+ */
+export function speechAudio(provider: SpeechProviderId, response: SpeechResponse): Uint8Array {
+  if (response.status === 503) throw new Error(_('the speech server is busy'));
+  if (response.status === 401 || response.status === 403)
+    throw new Error(fmt(_('the speech server refused the request ({status})'), { status: response.status }));
+  if (response.status < 200 || response.status >= 300)
+    throw new Error(fmt(_('the speech server answered {status}'), { status: response.status }));
+  const type = (response.contentType ?? '').toLowerCase();
+  if (type.includes('json')) {
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(response.body));
+    const data =
+      typeof parsed === 'object' && parsed !== null
+        ? (parsed as Record<string, unknown>)['audio_data']
+        : null;
+    if (typeof data !== 'string') throw new Error(_('the speech server sent no audio'));
+    return decodeBase64(data);
+  }
+  if (response.body.length === 0) throw new Error(_('the speech server sent no audio'));
+  if (provider === 'pocket' && !type.includes('wav')) {
+    const rate = Number.parseInt(response.sampleRate ?? '', 10);
+    return pcm16ToWav(response.body, Number.isFinite(rate) && rate > 0 ? rate : POCKET_SAMPLE_RATE);
+  }
+  return response.body;
+}
+
+/** A 44-byte RIFF header in front of 16-bit little-endian mono PCM. An odd trailing byte is dropped. */
+export function pcm16ToWav(pcm: Uint8Array, sampleRate: number): Uint8Array {
+  const length = pcm.length - (pcm.length % 2);
+  const out = new Uint8Array(44 + length);
+  const view = new DataView(out.buffer);
+  const ascii = (at: number, text: string) => {
+    for (let i = 0; i < text.length; i++) out[at + i] = text.charCodeAt(i);
+  };
+  ascii(0, 'RIFF');
+  view.setUint32(4, 36 + length, true);
+  ascii(8, 'WAVE');
+  ascii(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  ascii(36, 'data');
+  view.setUint32(40, length, true);
+  out.set(pcm.subarray(0, length), 44);
+  return out;
+}
+
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+/** Standard base64 (whitespace and padding tolerated). Here, not `atob`: core runs where that may be absent. */
+export function decodeBase64(text: string): Uint8Array {
+  const clean = text.replace(/[\s=]/g, '');
+  const out = new Uint8Array(Math.floor((clean.length * 3) / 4));
+  let bits = 0;
+  let value = 0;
+  let at = 0;
+  for (const char of clean) {
+    const digit = B64.indexOf(char);
+    if (digit < 0) throw new Error('invalid base64');
+    value = (value << 6) | digit;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      out[at++] = (value >> bits) & 0xff;
+    }
+  }
+  return out.subarray(0, at);
+}
+
+// ── The engine ─────────────────────────────────────────────────────────────────────────────────
+
+export interface HostedSpeechOptions {
+  /** The setting as it is now; read per sentence, so a change in Preferences applies at once. */
+  readonly settings: () => SpeechProviderSettings;
+  /** The chat's effective `voice` policy. */
+  readonly voice: VoicePolicy | null;
+  /** The local voice: the fallback, and the engine for `local` and `local-only`. */
+  readonly local: SpeechEngine;
+  /** One sentence to a WAV file: the host's HTTP round trip through `speechRequest`/`speechAudio`. */
+  readonly synthesize: (
+    settings: SpeechProviderSettings,
+    text: string,
+    signal: AbortSignal,
+  ) => Promise<Uint8Array>;
+  /** Play one WAV and resolve when it ends; rejects to abort. */
+  readonly play: (wav: Uint8Array, signal: AbortSignal) => Promise<void>;
+  /** The fallback, in the person's words, once per failure. */
+  readonly onNotice?: (message: string) => void;
+  readonly now?: () => number;
+}
+
+interface Pending {
+  readonly text: string;
+  readonly settings: SpeechProviderSettings;
+  audio?: Promise<Uint8Array>;
+}
+
+export class HostedSpeech implements SpeechSynthesisLike {
+  readonly #opts: HostedSpeechOptions;
+  readonly #now: () => number;
+  #queue: Pending[] = [];
+  #current: Pending | null = null;
+  #controller = new AbortController();
+  /** Until when sentences skip the server after a failure. */
+  #failedUntil = 0;
+  #usedLocal = false;
+
+  constructor(opts: HostedSpeechOptions) {
+    this.#opts = opts;
+    this.#now = opts.now ?? Date.now;
+  }
+
+  get speaking(): boolean {
+    return this.#current !== null || this.#opts.local.synthesis.speaking;
+  }
+
+  get pending(): boolean {
+    return this.#queue.length > 0 || this.#opts.local.synthesis.pending === true;
+  }
+
+  speak(utterance: SpeechUtteranceLike): void {
+    const settings = this.#opts.settings();
+    if (speechRoute(settings, this.#opts.voice) === 'local' || this.#now() < this.#failedUntil) {
+      this.#speakLocally([utterance.text]);
+      return;
+    }
+    this.#queue.push({ text: utterance.text, settings });
+    if (this.#current !== null) this.#prefetch(this.#controller.signal);
+    void this.#pump();
+  }
+
+  /** The sentence after the one playing is synthesised while that one plays. */
+  #prefetch(signal: AbortSignal): void {
+    const next = this.#queue[0];
+    if (next) this.#fetch(next, signal);
+  }
+
+  cancel(): void {
+    this.#controller.abort();
+    this.#controller = new AbortController();
+    this.#queue = [];
+    this.#current = null;
+    if (this.#usedLocal) {
+      this.#usedLocal = false;
+      this.#opts.local.synthesis.cancel();
+    }
+  }
+
+  #speakLocally(texts: readonly string[]): void {
+    const local = this.#opts.local;
+    for (const text of texts) local.synthesis.speak(local.utterance(text));
+    this.#usedLocal = true;
+  }
+
+  /** Start the request for `item` once; a rejection is handled where it is awaited, never unhandled. */
+  #fetch(item: Pending, signal: AbortSignal): Promise<Uint8Array> {
+    if (!item.audio) {
+      item.audio = this.#opts.synthesize(item.settings, item.text, signal);
+      item.audio.catch(() => undefined);
+    }
+    return item.audio;
+  }
+
+  async #pump(): Promise<void> {
+    if (this.#current !== null || this.#queue.length === 0) return;
+    const item = this.#queue.shift()!;
+    this.#current = item;
+    const { signal } = this.#controller;
+    try {
+      const audio = this.#fetch(item, signal);
+      this.#prefetch(signal);
+      const wav = await audio;
+      if (signal.aborted) return;
+      await this.#opts.play(wav, signal);
+    } catch (error) {
+      if (signal.aborted) return;
+      this.#fail(item, error);
+      return;
+    }
+    if (signal.aborted || this.#current !== item) return;
+    this.#current = null;
+    void this.#pump();
+  }
+
+  #fail(item: Pending, error: unknown): void {
+    const texts = [item.text, ...this.#queue.map((p) => p.text)];
+    this.#controller.abort();
+    this.#controller = new AbortController();
+    this.#queue = [];
+    this.#current = null;
+    this.#failedUntil = this.#now() + RETRY_AFTER_MS;
+    const reason = error instanceof Error ? error.message : String(error);
+    this.#opts.onNotice?.(fmt(_('Speaking with the local voice: {reason}.'), { reason }));
+    this.#speakLocally(texts);
+  }
+}
+
+/**
+ * The app's engine: the local voice where nothing is bound (the safe default), and a `HostedSpeech`
+ * per chat through `bind`, which knows the chat's policy and notice sink.
+ */
+export function hostedSpeechEngine(
+  local: SpeechEngine,
+  options: Omit<HostedSpeechOptions, 'voice' | 'local' | 'onNotice'>,
+): SpeechEngine {
+  return {
+    ...local,
+    bind: ({ voice, onNotice }) => ({
+      synthesis: new HostedSpeech({ ...options, voice, local, onNotice }),
+      utterance: (text: string) => ({ text }),
+    }),
+  };
+}

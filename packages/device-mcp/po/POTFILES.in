@@ -1,0 +1,10 @@
+packages/device-mcp/src/bus.ts
+packages/device-mcp/src/context.gjs.ts
+packages/device-mcp/src/devices.ts
+packages/device-mcp/src/gio-bus.gjs.ts
+packages/device-mcp/src/grant.ts
+packages/device-mcp/src/i18n-gettext.ts
+packages/device-mcp/src/i18n.ts
+packages/device-mcp/src/main.ts
+packages/device-mcp/src/server.ts
+packages/device-mcp/src/tools.ts

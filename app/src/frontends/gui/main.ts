@@ -1,0 +1,681 @@
+/**
+ * The native GNOME front-end — entry point.
+ *
+ * A third surface on the same kernel as `lotsman start` and the MCP server: it builds an `AcpClient`
+ * and calls the same `app/src/core` actions, and it renders every sentence about a session from the
+ * transcript the core produced. Nothing about ACP, about permissions or about a config option is
+ * decided in here.
+ *
+ * **Its own bundle, not a subcommand of the CLI.** `import Gtk from '@girs/gtk-4.0'` becomes a
+ * top-level `gi://Gtk` in the bundle, so folding this into `lotsman.gjs.mjs` would make every
+ * `lotsman sessions` in a terminal — including over SSH, where there is no display at all — load GTK
+ * and libadwaita and die. Two entry points, one kernel. Verified by the build: `gi://Adw` and
+ * `gi://Gtk` appear 0× in the CLI bundle and ≥1× in this one.
+ *
+ *   build: gjsify workspace lotsman-cli build:app    (→ dist/lotsman-app.gjs.mjs)
+ *   run:   gjsify workspace lotsman-cli start:app
+ *
+ * The shell is `@gjsify/adwaita-app`'s `runAdwaitaApp`, which owns the `runAsync` lifecycle — never
+ * the synchronous `run()`, which starves the promise-job queue, so an awaited agent answer never
+ * resolves and a spinner turns for ever. That is not a style preference: the CLI already depends on
+ * the same lifecycle, and the two surfaces disagreeing about it is a bug with two faces.
+ */
+
+import '../../i18n-gettext.ts';
+import { _ } from '../../i18n.ts';
+import GLib from '@girs/glib-2.0';
+import Gtk from '@girs/gtk-4.0';
+import { runAdwaitaApp } from '@gjsify/adwaita-app';
+import { loadPriel as loadPrielBar, usePriel } from '@lotsman/widget';
+
+import {
+  LOCAL_PRINCIPAL,
+  createSessionStore,
+  createTurnWriter,
+  forPrincipal,
+  withParent,
+  withUserTitle,
+  type AgentSource,
+} from '@lotsman/session';
+
+import {
+  BUNDLED_AGENTS,
+  DEVTOOLS_DENY_ENV,
+  NO_AGENT_MESSAGE,
+  chooseAgent,
+  currentSandboxFacts,
+  devtoolsDenyValue,
+  emptyStateView,
+  gatherCwdFacts,
+  gatherResolveContext,
+  gatherResolveContextAsync,
+  holdGesture,
+  listenSwitch,
+  isSandboxed,
+  needsPicker,
+  newChatAgents,
+  noticeView,
+  resolveCwd,
+  resolveDefaultWithNote,
+  resolveRecorded,
+  type NewChatAgent,
+  type NewSessionMemory,
+  type PermissionMode,
+} from '@lotsman/core';
+import { answerArg } from '../../core/answer-dialog.ts';
+import { migratedPaths } from '../../core/migrate.ts';
+import { markSeen, readNotices, writeNotices } from '../../core/notices.ts';
+import {
+  backupPath,
+  desktopMode,
+  readSettings,
+  saveSettings,
+  contextLimitSetting,
+  withAgent,
+  withContextLimitSetting,
+  withDesktopMode,
+  withLastCwd,
+  withNewChatMemory,
+  withPermissionMode,
+  withDictationAutoSend,
+  withReadAloud,
+  withMessenger,
+  speechSetting,
+  withSpeech,
+  activeChannels,
+  messengerSettings,
+  withMainSession,
+  withGlobalMcp,
+  DEFAULT_MAIN_SESSION_KEY,
+} from '../../core/settings.ts';
+import { MAIN_PIN_FILE } from '../../core/main-session.ts';
+import { settingsChoicesView } from '../../core/settings-view.ts';
+import { runAnswerWindow } from './answer-window.ts';
+import { APP_CSS } from './css.ts';
+import { readHooks } from './hooks.ts';
+import { modelPolicyFromHook } from './model-policy-hook.ts';
+import { dictationFromHook } from './dictation-hook.ts';
+import { installHoldActions, installListenAction } from './hold-actions.ts';
+import { realDictation } from './dictation-engine.ts';
+import { appSpeechFromHook } from './speech-hook.ts';
+import { realSpeech, withHostedSpeech } from './speech-engine.ts';
+import { cachedKeyring } from './speech-keyring.ts';
+import { loadPriel } from './priel.ts';
+import { MainWindow } from './window.ts';
+import { mcpServersFor } from '../../core/own-mcp.ts';
+import {
+  mergeGlobalMcp,
+  readSystemMcp,
+  type GlobalMcpEntry,
+  resolveGlobalMcp,
+  type GlobalMcpServer,
+} from '../../core/global-mcp.ts';
+import { mcpSecrets } from './mcp-keyring.ts';
+import { claudeMcp, opencodeMcp, parseJsonc, type AgentMcpEntry } from '../../core/agent-mcp.ts';
+import type { McpServer } from '@lotsman/acp';
+import { fileConfigCache } from '../../core/config-cache.ts';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { configCacheFile, listenPaths } from '../../core/paths.ts';
+import { detectAuth, oauthLogin, oauthLogout, freshBearer, tokenStoreOver } from '../../core/mcp-oauth.ts';
+import { listenForCallback, openInBrowser } from './mcp-login.ts';
+import { mcpRequestHost } from './mcp-requests.ts';
+import { runRequestHost } from './run-requests.ts';
+import { APP_ID, APP_NAME, APP_VERSION } from './constants.ts';
+import { selfControlHost } from './self-control-host.ts';
+
+// Pin GTK 4 before libadwaita pulls it in; keep the import referenced. Without this the import looks
+// unused to the linter, and the version pin it documents is the thing that actually matters when
+// libadwaita and the `@girs/*` types disagree about a signature.
+void Gtk;
+
+/**
+ * `--answer <id>`: the answer window instead of the main one (`answer-window.ts`), before anything below
+ * migrates paths or resolves an agent the window has no use for.
+ */
+const answering = answerArg(process.argv.slice(2));
+// Priel too: the question scrolls under a finger like the main window's transcript.
+if (answering !== null) process.exit(await runAnswerWindow(answering, (await loadPriel()).kit));
+
+/**
+ * Read the dev hooks **once**, before the window exists — see `hooks.ts` for why each one has to
+ * exist at all, and why a state that only a click can reach is a state nobody has checked.
+ */
+const hooks = readHooks();
+
+/**
+ * The paths — and, on the first run after the rename, the move from the ones lotsman wrote
+ * (`core/migrate.ts`). A note per directory that was not already in place, printed like the
+ * settings notes below, because a person whose conversations just moved deserves to be told, and a
+ * person whose move *failed* deserves to be told more.
+ */
+const { paths, notes: migrationNotes } = migratedPaths();
+for (const note of migrationNotes) console.log(`lotsman: ${note}`);
+
+/**
+ * What the settings said about themselves: an unreadable file, or a choice that is not available here.
+ * **Carried as values, printed to the terminal for now** — the window shows them in a later slice, and
+ * until then a person watching the terminal is the only one who can be told.
+ */
+const settingsNotes: string[] = [];
+
+/**
+ * Which agent this window will start on its first prompt.
+ *
+ * **Resolved once, here, and handed to the window as an `AgentCommand`.** The alternative — the window
+ * reading `LOTSMAN_APP_AGENT` itself — would put an environment lookup and a fallback rule in a widget file,
+ * and `hooks.ts` exists precisely so that every environment read happens once at startup and can be
+ * reasoned about as a whole. An unknown id prints its line here, where a person watching the terminal
+ * will see it, and falls back rather than refusing to start. With no hook the agent is resolved as the CLI
+ * resolves it: the saved setting if it is available, else the bundled copy, else the person's own install.
+ */
+let nothingFound = false;
+/** What the startup probe found, kept so the New chat picker reads the same answer instead of probing again. */
+let startupChoices: NewChatAgent[] = [];
+const agent = chooseAgent(hooks.agent, () => {
+  const { settings, problem } = readSettings(paths.settingsFile);
+  if (problem) settingsNotes.push(problem);
+  // No `--version` spawn. Inside a Flatpak this still asks the host, synchronously (up to 5 s per
+  // launcher), before the window exists — only the preferences dialog is asynchronous (see below).
+  const context = gatherResolveContext(paths, false);
+  startupChoices = newChatAgents(context, settings.agent);
+  const { agent: found, note } = resolveDefaultWithNote(context, settings.agent);
+  if (note) settingsNotes.push(note);
+  if (!found || hooks.noAgent) {
+    nothingFound = true;
+    console.log(`lotsman: ${NO_AGENT_MESSAGE}`);
+    return null;
+  }
+  return found;
+});
+// `LOTSMAN_APP_NO_AGENT` beats `LOTSMAN_APP_AGENT`: it forces the nothing-found resolution for the empty state.
+const noAgent = hooks.noAgent === true || nothingFound;
+const emptyView = noAgent ? emptyStateView({ agent: null }) : null;
+
+/**
+ * The bundled-agent notice, read once: nothing seen yet (or a file that could not be read, which shows it
+ * again) and the copy that runs. `LOTSMAN_APP_NOTICE` forces the bundled condition — the copy does not exist
+ * outside a Flatpak.
+ */
+const noticesPath = paths.noticesFile;
+const noticesRead = readNotices(noticesPath);
+if (noticesRead.problem) console.log(`lotsman: ${noticesRead.problem}`);
+const notice = noAgent
+  ? null
+  : noticeView(hooks.notice === true ? 'bundled' : agent.source, noticesRead.notices.seen);
+for (const note of settingsNotes) console.log(`lotsman: ${note}`);
+if (agent.note) console.log(`lotsman: ${agent.note}`);
+
+const sandboxed = isSandboxed(currentSandboxFacts());
+
+const STAND_IN_CHOICES: NewChatAgent[] = [
+  { id: 'opencode', source: 'host', label: 'OpenCode' },
+  { id: 'claude', source: 'host', label: 'Claude Code' },
+];
+
+/**
+ * Where a new chat runs. `LOTSMAN_APP_CWD` is the dev hook that pins it (a screenshot must not show a real
+ * directory name), `LOTSMAN_CWD` is the same override for a person; `resolveCwd` decides the rest.
+ */
+const facts = gatherCwdFacts(process.env);
+const cwd = resolveCwd({ ...process.env, ...(hooks.cwd ? { LOTSMAN_CWD: hooks.cwd } : {}) }, facts);
+/** The folder the last new chat ran in (settings), if it is still there and no hook or `LOTSMAN_CWD` pins one. */
+const savedCwd = readSettings(paths.settingsFile).settings.lastCwd;
+/** What New chat remembered (ADR 0021 stage 1): the agent used last, per agent its model and effort. */
+const savedNewChat = readSettings(paths.settingsFile).settings.newChat;
+const rememberedCwd =
+  !hooks.cwd && !process.env['LOTSMAN_CWD'] && savedCwd && facts.exists(savedCwd) ? savedCwd : null;
+
+/**
+ * The host's model rule — **and this app is the host that has none.**
+ *
+ * `LotsmanChat` takes a `modelPolicy` so that an app embedding it beside data of its own can say where
+ * that data may travel (`packages/core/src/model-policy.ts`). lotsman's own window carries nobody's
+ * data but the person's own conversation, and the agent's model list is the person's own choice, so
+ * the honest value here is `undefined` and the composer behaves exactly as it did before the option
+ * existed.
+ *
+ * `LOTSMAN_APP_MODEL_POLICY` is therefore a dev hook and not a setting: it exists so the blocked state
+ * can be photographed and so this file shows what a real host writes — a predicate of its own, over
+ * ids it knows, rather than a rule borrowed from a core helper. What the list means is
+ * `model-policy-hook.ts`, next door: the empty list has to mean *no policy*, and that case needed a
+ * test on both runtimes rather than a comment here.
+ */
+const modelPolicy = modelPolicyFromHook(hooks.modelPolicy ?? []);
+
+/**
+ * The host's speech engine — **and this app ships none**, so the honest value is `undefined` and no
+ * Conversation toggle appears. `LOTSMAN_APP_SPEECH` stands in for one for the same reason
+ * `LOTSMAN_APP_MODEL_POLICY` stands in for a policy, and what it builds is silent: `speech-hook.ts`.
+ */
+/**
+ * The speech provider (ADR 0022): the local voice unless Preferences names a server. Kept in a variable
+ * and read per sentence, so a change applies to the next sentence; the key stays in the keyring. A
+ * dev hook's silent engine is never wrapped: a test run must not reach a server.
+ */
+let speechProvider = speechSetting(readSettings(paths.settingsFile).settings);
+const speechKeys = cachedKeyring();
+const hookSpeech = appSpeechFromHook(hooks.speech ?? false, hooks.speechVoice);
+const speech =
+  hookSpeech ??
+  withHostedSpeech(await realSpeech(), {
+    settings: () => speechProvider,
+    key: (settings) => speechKeys.lookup(settings.provider),
+  });
+/**
+ * Push to talk: the real engine (`dictation-engine.ts`: gjsify recognition plus microphone); where the
+ * sherpa backend or model is missing the button is offered disabled with the reason in its tooltip.
+ * `LOTSMAN_APP_DICTATION` swaps in a silent fake (`0`/`false` leaves the real engine).
+ */
+const dictation = hooks.dictation ? dictationFromHook(true) : await realDictation();
+
+const mcpSecretStore = mcpSecrets();
+
+/** What the agents' own config files declare (display only). A missing or broken file is no entry. */
+async function readAgentMcpServers(): Promise<AgentMcpEntry[]> {
+  const home = GLib.get_home_dir();
+  const read = (path: string, parse: (config: unknown) => AgentMcpEntry[]) => {
+    try {
+      return parse(parseJsonc(readFileSync(path, 'utf8')));
+    } catch {
+      return [];
+    }
+  };
+  return [
+    ...read(join(GLib.get_user_config_dir(), 'opencode', 'opencode.jsonc'), opencodeMcp),
+    ...read(join(GLib.get_user_config_dir(), 'opencode', 'opencode.json'), opencodeMcp),
+    ...read(join(home, '.claude.json'), claudeMcp),
+  ];
+}
+
+// Dev hook only: inert stdio entries, named after `LOTSMAN_APP_MCP`, to show the per-conversation toggles.
+// The person's own servers (ADR 0027) join them; a secret header comes from the keyring, and a server
+// without its value is left out and named once on the console. Rebuilt after Preferences saves the list,
+// so the next chat opened has it (the window reads `mcpServers` per chat through the getter below).
+/** The servers packages bring (`$XDG_CONFIG_DIRS/lotsman/mcp-servers.json`); a bad file is named, not applied. */
+function systemMcp(): GlobalMcpServer[] {
+  const { servers, problems } = readSystemMcp((path) => {
+    try {
+      return readFileSync(path, 'utf8');
+    } catch {
+      return null;
+    }
+  });
+  for (const problem of problems) console.log(`lotsman: system MCP file ignored — ${problem}`);
+  return servers;
+}
+
+/** Tokens of the servers that sign in with the browser; the keyring is the only place they live. */
+const mcpTokens = tokenStoreOver(mcpSecretStore);
+/** The soonest moment a sign-in token needs renewing, set while the list is built. */
+let renewAt: number | null = null;
+let renewTimer: ReturnType<typeof setTimeout> | null = null;
+
+async function buildMcpServers(): Promise<McpServer[]> {
+  renewAt = null;
+  const merged = mergeGlobalMcp(systemMcp(), readSettings(paths.settingsFile).settings.mcpServers ?? []);
+  const global = await resolveGlobalMcp(
+    merged.map(({ server }) => server),
+    (server, header) => mcpSecretStore.lookup(server, header),
+    async (server) => {
+      const got = await freshBearer(mcpTokens, server);
+      if ('expiresAt' in got && got.expiresAt !== undefined)
+        renewAt = renewAt === null ? got.expiresAt : Math.min(renewAt, got.expiresAt);
+      return got;
+    },
+  );
+  // A window can stay open longer than a token lives: build the list again just before the soonest runs out,
+  // so the next chat is handed a token that still works.
+  if (renewTimer) clearTimeout(renewTimer);
+  renewTimer = null;
+  if (renewAt !== null)
+    renewTimer = setTimeout(
+      () => void rebuildMcp(),
+      Math.max(30_000, Math.min(renewAt - Date.now() - 150_000, 2 ** 30)),
+    );
+  for (const { name, reason } of global.skipped)
+    console.log(`lotsman: MCP server ${name} left out — ${reason}`);
+  return mcpServersFor(paths.settingsFile, [
+    ...global.servers,
+    ...(hooks.mcp ?? []).map((name) => ({ name, command: 'true', args: [], env: [] })),
+  ]);
+}
+let mcpServers = await buildMcpServers();
+async function rebuildMcp(): Promise<void> {
+  mcpServers = await buildMcpServers();
+}
+
+/** The one way the list is read and written: Preferences and an agent's `lotsman_mcp_add` both use it. */
+const mcpStore = {
+  load: () => readSettings(paths.settingsFile).settings.mcpServers ?? [],
+  loadSystem: systemMcp,
+  save: (servers: readonly GlobalMcpEntry[]) => {
+    saveSettings(paths.settingsFile, withGlobalMcp(readSettings(paths.settingsFile).settings, servers));
+    void rebuildMcp();
+  },
+};
+
+// Where an agent's `lotsman_run` lands: the window asks the person, then runs the task (run-requests.ts).
+const runRequests = runRequestHost(listenPaths(), { argv: process.argv, execPath: process.execPath });
+
+// Where an agent's `lotsman_mcp_add` lands: asked about like a task, written only after a yes (ADR 0027).
+const mcpRequests = mcpRequestHost(listenPaths(), mcpStore);
+
+// Where an agent's `lotsman_screenshot` / `lotsman_restart` land, and the restart this copy resumes from.
+const selfControl = selfControlHost(listenPaths());
+
+const hold = holdGesture();
+const listen = listenSwitch();
+
+// **One store and one turn writer for the window's lifetime.** Streamed lines are batched by the writer
+// (`@lotsman/session` turn-writer.ts says why: a write per chunk saturated the main loop and hung the
+// window once a second chat streamed). Every other read or write flushes it first, so the window never
+// reads a file that is missing lines it has already drawn.
+const sessionStore = createSessionStore(paths.sessionsFile);
+const turnWriter = createTurnWriter(sessionStore);
+
+// Priel's touch widgets, if installed. Absent is normal: the app is whole without them.
+const priel = await loadPriel();
+if (process.env.LOTSMAN_PRIEL_LOG) console.log(`lotsman: ${priel.note}`);
+
+// Priel is optional: without libpriel (or with LOTSMAN_PRIEL=0) the composer keeps gjsify's bar.
+usePriel((await loadPrielBar(process.env)).namespace);
+
+// Before any agent starts: they inherit it, and gjsify's devtools bridge then refuses this window,
+// the one that asks a person to approve their tool calls (#151, gjsify ADR 0154).
+process.env[DEVTOOLS_DENY_ENV] = devtoolsDenyValue(process.env, APP_ID);
+
+const status = await runAdwaitaApp({
+  applicationId: APP_ID,
+  onStartup: (app) => {
+    installHoldActions(app, hold);
+    installListenAction(app, listen);
+    // A selectable label that takes the focus selects all of its text, and the transcript is made
+    // of them: opening a session painted the first message as one selection nobody had made.
+    const settings = Gtk.Settings.get_default();
+    if (settings) settings.gtkLabelSelectOnFocus = false;
+  },
+  css: APP_CSS,
+  about: {
+    applicationName: APP_NAME,
+    applicationIcon: APP_ID,
+    developerName: 'JumpLink / Art+Code Studio',
+    version: APP_VERSION,
+    website: 'https://github.com/JumpLink/lotsman',
+    license: 'AGPL-3.0-or-later',
+    comments: _(
+      'An ACP client for GNOME: start a coding agent as a subprocess, watch it work, and answer ' +
+        'the questions it asks. The agent brings its own model, its own tools and its own login — ' +
+        'lotsman shows what it offers and asks before it acts. The same kernel as the command line.',
+    ),
+  },
+  // The same read `lotsman sessions` does, principal filter included: two surfaces listing different
+  // sessions from one file would make one of them wrong, and nobody could say which.
+  createWindow: (app) =>
+    new MainWindow(app, {
+      hooks,
+      agent: agent.command,
+      agentSource: agent.source,
+      ...(emptyView?.kind === 'no-agent' ? { noAgent: emptyView } : {}),
+      ...(notice
+        ? {
+            notice,
+            rememberNotice: (id: typeof notice.id) => {
+              try {
+                writeNotices(noticesPath, markSeen(readNotices(noticesPath).notices, id));
+              } catch (error) {
+                console.log(
+                  `lotsman: could not remember the notice — ${error instanceof Error ? error.message : String(error)}`,
+                );
+              }
+            },
+          }
+        : {}),
+      permissionMode: readSettings(paths.settingsFile).settings.permissionMode ?? 'manual',
+      onPermissionMode: (mode: PermissionMode) => {
+        try {
+          saveSettings(
+            paths.settingsFile,
+            withPermissionMode(readSettings(paths.settingsFile).settings, mode),
+          );
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember the permission mode — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
+      newChat: cwd ? { cwd: rememberedCwd ?? cwd, home: facts.home } : null,
+      ...(savedNewChat ? { newSessionMemory: savedNewChat } : {}),
+      onNewSessionMemory: (memory: NewSessionMemory) => {
+        try {
+          saveSettings(
+            paths.settingsFile,
+            withNewChatMemory(readSettings(paths.settingsFile).settings, memory),
+          );
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember the new chat's settings — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
+      onFolderUsed: (used: string) => {
+        try {
+          saveSettings(paths.settingsFile, withLastCwd(readSettings(paths.settingsFile).settings, used));
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember the folder — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
+      ...(modelPolicy ? { modelPolicy } : {}),
+      configCache: fileConfigCache(configCacheFile()),
+      ...(speech.engine ? { speech: speech.engine } : {}),
+      ...(speech.setup ? { speechSetup: speech.setup } : {}),
+      ...(speech.unavailable ? { speechUnavailable: speech.unavailable } : {}),
+      readAloud: readSettings(paths.settingsFile).settings.readAloud === true,
+      ...(readSettings(paths.settingsFile).settings.conversationIdleSeconds !== undefined
+        ? { conversationIdleSeconds: readSettings(paths.settingsFile).settings.conversationIdleSeconds! }
+        : {}),
+      ...(readSettings(paths.settingsFile).settings.conversationEndOfTurnMs !== undefined
+        ? { conversationEndOfTurnMs: readSettings(paths.settingsFile).settings.conversationEndOfTurnMs! }
+        : {}),
+      dictationAutoSend: readSettings(paths.settingsFile).settings.dictationAutoSend !== false,
+      onDictationAutoSend: (on: boolean) => {
+        try {
+          saveSettings(
+            paths.settingsFile,
+            withDictationAutoSend(readSettings(paths.settingsFile).settings, on),
+          );
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember sending dictation — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
+      onReadAloud: (on: boolean) => {
+        try {
+          saveSettings(paths.settingsFile, withReadAloud(readSettings(paths.settingsFile).settings, on));
+        } catch (error) {
+          console.log(
+            `lotsman: could not remember reading aloud — ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
+      dictation,
+      hold,
+      ...(priel.kit ? { priel: priel.kit } : {}),
+      listen,
+      get mcpServers() {
+        return mcpServers.length > 0 ? mcpServers : undefined;
+      },
+      ...(runRequests ? { runRequests } : {}),
+      mcpRequests,
+      selfControl,
+      // **Only when no agent is pinned.** `LOTSMAN_APP_AGENT` means "this agent, for everything in this window"
+      // — a fixture record naming `opencode` must be answered by the stand-in, not start a real one.
+      // **`LOTSMAN_APP_AGENT_CHOICES` is the one case a pinned stand-in resolves recorded agents**, and it
+      // answers every id with the stand-in, so the picker can be photographed without a real second agent.
+      ...(hooks.agent && hooks.agentChoices
+        ? {
+            newChatAgents: STAND_IN_CHOICES,
+            resolveAgent: async (id: string, source: AgentSource | undefined) => ({
+              agent: {
+                command: { ...agent.command, id },
+                source: source ?? 'host',
+                version: null,
+                isolation: null,
+              },
+            }),
+          }
+        : {}),
+      ...(!hooks.agent && needsPicker(startupChoices) ? { newChatAgents: startupChoices } : {}),
+      ...(hooks.agent
+        ? {}
+        : {
+            resolveAgent: async (id, source) => {
+              try {
+                return resolveRecorded(
+                  id,
+                  source,
+                  sandboxed
+                    ? await gatherResolveContextAsync(paths)
+                    : gatherResolveContext(paths, false, false),
+                );
+              } catch (error) {
+                return { problem: error instanceof Error ? error.message : String(error) };
+              }
+            },
+          }),
+      preferences: {
+        // The file is read afresh on every open and after every choice, so the rows show the file, not a
+        // memory of it. Never a blocking child: with no host answer yet (`detected` null) the PATH walk
+        // is all that runs, and inside a Flatpak the host rows say "Checking…" until `detect` answers.
+        // Outside a Flatpak there is no host question, so `detect` is `null` and the cheap rows are final.
+        load: (detected) => {
+          const file = paths.settingsFile;
+          const { settings, problem, problemKind } = readSettings(file);
+          const context = detected ?? gatherResolveContext(paths, false, false);
+          return settingsChoicesView(context.detections, BUNDLED_AGENTS, settings, {
+            bundledAvailable: context.bundledAvailable,
+            problem,
+            problemKind,
+            backupPath: backupPath(file),
+            hostPending: detected === null && sandboxed,
+            homeDir: GLib.get_home_dir(),
+          });
+        },
+        detect: sandboxed
+          ? async () => {
+              try {
+                return await gatherResolveContextAsync(paths);
+              } catch {
+                // A probe that threw means "no host answer": the cheap rows, now final.
+                return gatherResolveContext(paths, false, false);
+              }
+            }
+          : null,
+        // A read before each write, so a choice here keeps what the other preferences group saved.
+        save: (choice) =>
+          saveSettings(paths.settingsFile, withAgent(readSettings(paths.settingsFile).settings, choice)),
+        loadMode: () => desktopMode(readSettings(paths.settingsFile).settings),
+        saveMode: (mode) =>
+          saveSettings(paths.settingsFile, withDesktopMode(readSettings(paths.settingsFile).settings, mode)),
+        loadMessenger: () => {
+          const { settings } = readSettings(paths.settingsFile);
+          return { active: activeChannels(settings), messenger: messengerSettings(settings) };
+        },
+        saveMessenger: ({ active, messenger }) =>
+          saveSettings(
+            paths.settingsFile,
+            withMessenger(readSettings(paths.settingsFile).settings, active, messenger),
+          ),
+        loadContextLimit: (agentId) =>
+          contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
+        saveContextLimit: (agentId, tokens) =>
+          saveSettings(
+            paths.settingsFile,
+            withContextLimitSetting(readSettings(paths.settingsFile).settings, agentId, tokens),
+          ),
+        loadSpeech: () => speechSetting(readSettings(paths.settingsFile).settings),
+        saveSpeech: (next) => {
+          const result = saveSettings(
+            paths.settingsFile,
+            withSpeech(readSettings(paths.settingsFile).settings, next),
+          );
+          speechProvider = next;
+          return result;
+        },
+        speechKeys,
+        mcp: {
+          ...mcpStore,
+          secrets: mcpSecretStore,
+          oauth: {
+            detect: (url) => detectAuth(url),
+            signedIn: async (name) => (await mcpTokens.load(name).catch(() => null)) !== null,
+            signIn: async (name, url) => {
+              await oauthLogin(name, url, {
+                store: mcpTokens,
+                listen: listenForCallback,
+                open: openInBrowser,
+              });
+              await rebuildMcp();
+            },
+            signOut: async (name) => {
+              await oauthLogout(name, mcpTokens);
+              await rebuildMcp();
+            },
+          },
+          agentServers: readAgentMcpServers,
+        },
+        loadMainSession: () =>
+          readSettings(paths.settingsFile).settings.mainSession?.[DEFAULT_MAIN_SESSION_KEY] ?? {},
+        saveMainSession: (entry) =>
+          saveSettings(
+            paths.settingsFile,
+            withMainSession(readSettings(paths.settingsFile).settings, DEFAULT_MAIN_SESSION_KEY, entry),
+          ),
+      },
+      // The main session (ADR 0021): the pin in the state directory, its settings read per request.
+      mainSession: {
+        pinFile: join(listenPaths().stateDir, MAIN_PIN_FILE),
+        dataDir: paths.dataDir,
+        settings: () => readSettings(paths.settingsFile).settings.mainSession?.[DEFAULT_MAIN_SESSION_KEY],
+        scope: () => readSettings(paths.settingsFile).settings.sessionTools ?? 'all',
+      },
+      // Read whenever an agent process starts, so a saved change reaches the next start (ADR 0020).
+      contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
+      createSession: (record) => {
+        turnWriter.flush();
+        sessionStore.create(record);
+      },
+      renameSession: (id, title) => {
+        turnWriter.flush();
+        return sessionStore.update(id, (record) => withUserTitle(record, title));
+      },
+      setParent: (id, parent) => {
+        turnWriter.flush();
+        sessionStore.update(id, (record) => withParent(record, parent));
+      },
+      loadSessions: () => {
+        turnWriter.flush();
+        return forPrincipal(sessionStore.all(), LOCAL_PRINCIPAL);
+      },
+      appendTurns: (sessionId, entries) => turnWriter.append(sessionId, entries),
+    }),
+});
+
+// Lines still waiting for their batch; the window is gone, so a failure can only be logged.
+try {
+  turnWriter.flush();
+} catch (error) {
+  console.log(`lotsman: transcript write — ${error instanceof Error ? error.message : String(error)}`);
+}
+
+// The app ended without crashing. A quit (Ctrl+Q, the app menu) skips the window's close-request, which
+// is where a clean close clears the interrupted-turn marker; a turn the person quit was ended, not lost.
+try {
+  selfControl.marker.clear();
+} catch (error) {
+  console.log(`lotsman: turn marker — ${error instanceof Error ? error.message : String(error)}`);
+}
+process.exit(status);

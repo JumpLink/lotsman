@@ -1,0 +1,990 @@
+/**
+ * Hands-free conversation — stage 3 of conversation mode (ADR 0010): tap once and talk. Each
+ * finished utterance is handed to the host's send queue; the microphone stays open while the agent
+ * works, and closes only while Lotsman speaks.
+ *
+ * idle → listening ⇄ speaking … → ended
+ *
+ * **The microphone is open only in `listening`** (and in `starting`, while the model loads or a
+ * capture that delivered nothing is opened again). Every other state, and every way out of
+ * `listening` (silence, a tap, an error, Esc), closes the source before it does anything else.
+ * Nothing keeps a PCM source open while idle: a phone with no audio DSP must be able to deep-sleep,
+ * so there is no wake word and listening starts only from an explicit press.
+ *
+ * **The utterance ends in the recogniser.** A streaming engine reports an endpoint after trailing
+ * silence; that is the voice-activity decision (ADR 0010 stage 3). Silence is counted in audio
+ * time, not with a timer, so the whole loop runs against fakes with no clock and makes no sound.
+ *
+ * **Half duplex only while speaking.** The host calls `speechStarted()`; the microphone closes, and
+ * reopens once `whenQuiet` resolves (or at once on `interruptSpeech()`). Lotsman's own voice must never
+ * come back as the person's turn (the 6T echo): `speaking` is asked for every chunk, so a voice that
+ * started without a `speechStarted()` — or during the seconds a recogniser takes to load — still
+ * closes the microphone and drops the half-heard text; and the first `echoTailMs` of audio after a
+ * voice ends are not heard at all, because the room still rings with it.
+ *
+ * **Full duplex with echo cancellation (barge-in).** When the engine offers `echoCancel` and it opens,
+ * the microphone hears an echo-cancelled signal and stays open while Lotsman speaks. What it hears
+ * then is never a turn: it only feeds the barge-in rule (`barge-in.ts`). Once the person is talking,
+ * `interruptVoice` silences Lotsman and their words become the turn; a voice that ends with nobody
+ * talking over it drops what the recogniser made of its residue. Without echo cancellation, or when
+ * it fails to open, the half duplex above stands.
+ *
+ * **The silence timeout counts only while nothing is busy** (`busy`: a turn runs or messages wait).
+ *
+ * **It acknowledges.** `acknowledge` fires once per finished turn, at the endpoint and before
+ * `onSend` — a slow agent must not sound dead while it thinks (ADR 0010 point 2). It never fires for
+ * a turn that ends empty, was cancelled, or is dropped by `stop()`.
+ */
+
+import { BargeInDetector, type BargeInOptions } from './barge-in.ts';
+import { _ } from './i18n.ts';
+import type { RecognitionAvailability } from './transcribe.ts';
+import type { VoicePolicy } from './voice-policy.ts';
+
+/** Audio after Lotsman stopped speaking that is not listened to: the room's echo of its own voice. */
+export const ECHO_TAIL_MS = 300;
+/** Audio kept while the model still loads, in seconds; a load is about 6 s on the OnePlus 6T. */
+export const EARLY_AUDIO_SECONDS = 30;
+/**
+ * Audio kept from before the streaming model's first word, for the second hearing: the model's text
+ * trails the voice, so the utterance began before its first partial did.
+ */
+export const UTTERANCE_LEAD_SECONDS = 2;
+/** The longest utterance heard a second time; a longer one keeps the streaming text. */
+export const UTTERANCE_MAX_SECONDS = 120;
+/**
+ * A press shorter than this is a tap (it switches between push to talk and the conversation); a
+ * longer one is a hold (dictation). Also the moment a press starts to *look* like a recording: until
+ * then nothing on screen changes, so a tap shows only what it switched. 250 ms, as messengers do: a
+ * finger's tap on glass lasts 50 to 150 ms, and at 350 ms the recording look came a beat late.
+ */
+export const TAP_MAX_MS = 250;
+/** Silence after which the mode is left and the microphone closed, unless the host says otherwise. */
+export const DEFAULT_SILENCE_SECONDS = 30;
+/**
+ * How long an open microphone may deliver nothing before it counts as deaf. A capture hands over a
+ * chunk every few tens of milliseconds, silence included, so a gap this long is a broken capture and
+ * never a quiet room: the mode stops saying "Listening", opens the microphone once more, and fails
+ * with a reason when that one is deaf too.
+ */
+export const DEAF_MS = 1500;
+/**
+ * What a read gets on top of `DEAF_MS` before the capture counts as deaf. A main loop that stood
+ * still (a long answer drawn, a throttled phone) makes the watchdog and the read's own wake-up due
+ * at once, the watchdog first: the read gets this long to hand over what was waiting for it.
+ */
+const DEAF_GRACE_MS = 50;
+/** Audio a reopened microphone must deliver before a later gap earns another reopen, in seconds. */
+const HEARING_AGAIN_SECONDS = 1;
+/** `#listen`'s read came back with no chunk in `DEAF_MS`. */
+const DEAF = Symbol('deaf');
+/** The last stretch before a silence end, in which the view warns (and speech or a tap cancels it). */
+export const ENDING_WARNING_SECONDS = 5;
+/**
+ * Trailing silence before an utterance counts as finished: the floor and the default (a pause for
+ * thought is not a turn). The host hands it to the recogniser, whose voice-activity detector ends
+ * the turn at exactly this silence instead of the model's own, later, endpoint.
+ *
+ * Raised from 1200 to 1800 ms on renewed owner feedback (OnePlus 6T, 2026-12-09): a conversational
+ * turn still cut in while the person was still thinking, even after ADR 0010's first 1200 ms gate.
+ * 1200 ms was a measurement taken off-phone with synthetic speech, not a lived pause; 1800 ms is a
+ * second, larger guess in the same direction, not a new measurement — re-measure on the phone before
+ * trusting this number either (ADR 0010, "Silence, the warning and the end of a turn", point 5).
+ */
+export const DEFAULT_END_OF_TURN_MS = 1800;
+
+export function isTap(pressedMs: number): boolean {
+  return pressedMs < TAP_MAX_MS;
+}
+
+/** The microphone as a stream of mono F32 chunks at 16 kHz; `read` is `null` once stopped. */
+export interface PcmSource {
+  start(): void;
+  read(): Promise<Float32Array | null>;
+  /** Idempotent. */
+  stop(): void;
+}
+
+/** What a recogniser knows after a chunk. */
+export interface StreamingFrame {
+  readonly text: string;
+  readonly endpoint: boolean;
+  /**
+   * Who ended the utterance. `vad`: a detector that already waited the end-of-turn silence, with the
+   * final text. Absent or `model`: the model's own rule, which only counts once the text is steady.
+   */
+  readonly endpointSource?: 'vad' | 'model';
+}
+
+/** A streaming recogniser, shaped like gjsify's `StreamingPipeline` so the adapter is one object. */
+export interface StreamingRecognizer {
+  accept(samples: Float32Array): StreamingFrame;
+  /** The text still pending when the audio ended. */
+  finish(): { readonly text: string };
+  /** Start the next utterance on the same model. Absent: the host opens a new recogniser. */
+  reset?(): void;
+  close(): void;
+}
+
+/**
+ * Acoustic echo cancellation for the microphone, opened for the length of one conversation. The host
+ * decides how (PipeWire's echo-cancel module, a DSP); hands-free only decides what follows from it.
+ */
+export interface EchoCancel {
+  /**
+   * Start cancelling Lotsman's voice out of the microphone. `true`: every `openSource()` from now on
+   * yields the cancelled signal. `false` (nothing to cancel with): the microphone stays half duplex.
+   */
+  open(): Promise<boolean>;
+  /**
+   * Still cancelling. A canceller that died mid-conversation (its process gone) answers `false`, and
+   * the next listening is half duplex again: a raw microphone must never stay open over the voice.
+   */
+  readonly running: boolean;
+  /** The conversation ended. Idempotent; undoes everything `open` did. */
+  close(): void;
+}
+
+/**
+ * A second hearing of each finished utterance by a better model than the streaming one. The streaming
+ * model decides when a turn ends and shows the words as they come; what is sent is this one's text.
+ *
+ * Why: the streaming German model is small (70 MB) and on people's speech it gets every fourth word
+ * wrong, where the offline model push to talk uses gets every tenth (ADR 0010, 2026-12-09). The same
+ * speaker got clearly better text from a held button than from a conversation.
+ */
+export interface UtteranceRefiner {
+  /** The conversation begins: start loading, in the background. Must not throw. */
+  prepare(): void;
+  /**
+   * The text of one whole utterance. Rejects, or resolves empty, when it has none to give (model
+   * still loading, no model, nothing heard): the streaming text is sent instead, never nothing.
+   */
+  refine(samples: Float32Array): Promise<string>;
+  /** The conversation ended: give the memory back. Idempotent. */
+  release(): void;
+}
+
+/** What a host gives for hands-free: ports only, nothing here opens a device by itself. */
+export interface ConversationEngine {
+  availability(): Promise<RecognitionAvailability>;
+  install?(signal?: AbortSignal): Promise<void>;
+  /** Throws when no microphone opens. */
+  openSource(): PcmSource;
+  /**
+   * A fresh recogniser per listening, closed with the source. Loads the model off the main loop; ends a
+   * turn after `endOfTurnMs` of silence. Rejects when it cannot load.
+   */
+  openRecognizer(options: { readonly endOfTurnMs: number }): Promise<StreamingRecognizer>;
+  readonly sampleRate: number;
+  readonly engine: string;
+  /** Absent: no echo cancellation here, the microphone closes while Lotsman speaks. */
+  readonly echoCancel?: EchoCancel;
+  /** Absent: the streaming recogniser's own text is what is sent. */
+  readonly refiner?: UtteranceRefiner;
+}
+
+export type HandsFreeState =
+  | { readonly kind: 'idle' }
+  /**
+   * The person asked for the conversation and it is on its way: the engine is asked, the model loads
+   * (about 6 s on a phone). Set in the very call that starts it, so the surface answers the tap at
+   * once and a second tap has something to cancel.
+   */
+  /** `reopening`: the open microphone delivered nothing and is being opened again. */
+  | { readonly kind: 'starting'; readonly reopening?: boolean }
+  | { readonly kind: 'installing' }
+  | {
+      readonly kind: 'listening';
+      readonly partial: string;
+      /** Seconds until the silence timeout ends the mode; set only in the final warning window. */
+      readonly endsIn?: number;
+    }
+  /**
+   * Lotsman is speaking. The microphone is closed, unless `listening`: an echo-cancelled microphone
+   * stays open and the person can talk over the voice (barge-in).
+   */
+  | { readonly kind: 'speaking'; readonly listening?: boolean }
+  | { readonly kind: 'ended'; readonly reason: HandsFreeEnd }
+  | { readonly kind: 'error'; readonly message: string };
+
+export type HandsFreeEnd = 'tap' | 'silence' | 'cancelled' | 'answer-stopped';
+
+export interface HandsFreeOptions {
+  readonly engine: ConversationEngine;
+  readonly voice: VoicePolicy | null;
+  /** The text of a finished turn; the host sends it as a prompt. */
+  readonly onSend: (text: string) => void;
+  readonly onState?: (state: HandsFreeState) => void;
+  /** Resolves when Lotsman is not speaking. The read-aloud seam; absent means always quiet. */
+  readonly whenQuiet?: () => Promise<void>;
+  /**
+   * Whether Lotsman's voice is audible now (speaking or queued). Asked for every chunk: while true,
+   * nothing heard counts, the microphone closes and reopens through `whenQuiet`. Absent: never.
+   */
+  readonly speaking?: () => boolean;
+  /** Audio dropped after a voice ends, in ms, so its echo is not heard. Default `ECHO_TAIL_MS`. */
+  readonly echoTailMs?: number;
+  /** Silence (agent idle, nothing queued) after which the mode ends; 0 = never. Default 30. */
+  readonly silenceSeconds?: number;
+  /** Trailing silence that ends an utterance, in ms. Default and floor 1800 (the model's own rule). */
+  readonly endOfTurnMs?: number;
+  /**
+   * A turn just ended with text: a short local phrase to say before the agent answers. Fire and
+   * forget (it must not delay `onSend`); speaking it is the host's affair. Absent: nothing is said.
+   */
+  readonly acknowledge?: (text: string) => void;
+  /** The agent is working or messages are queued: silence does not count then. */
+  readonly busy?: () => boolean;
+  /** How long an open microphone may deliver nothing, in ms; 0 = no limit. Default `DEAF_MS`. */
+  readonly deafMs?: number;
+  /** The RMS (0..1) of each chunk heard, for the level view. Called on the loop, not per frame. */
+  readonly onLevel?: (level: number) => void;
+  /**
+   * The person talked over Lotsman (barge-in, echo cancellation only): silence the voice now. Must
+   * make `speaking` false. Absent: no barge-in, an echo-cancelled microphone still stays half duplex.
+   */
+  readonly interruptVoice?: () => void;
+  /** Thresholds of the barge-in rule; the defaults are in `barge-in.ts`. */
+  readonly bargeIn?: BargeInOptions;
+}
+
+export class HandsFree {
+  readonly #opts: HandsFreeOptions;
+  #state: HandsFreeState = { kind: 'idle' };
+  #availability: RecognitionAvailability = { kind: 'unavailable', reason: 'not checked yet' };
+  /** Bumped by every start, stop and cancel, so a late answer from an older listening is dropped. */
+  #generation = 0;
+  #source: PcmSource | null = null;
+  #recognizer: StreamingRecognizer | null = null;
+  #abort: AbortController | null = null;
+  #alive = false;
+  /** The engine's echo cancellation is open for this conversation. */
+  #echoCancelled = false;
+  /** The engine's refiner was asked to load for this conversation. */
+  #refining = false;
+  /**
+   * A recogniser begun loading the moment the mode armed, before the microphone opens — the model
+   * load is seconds on a phone (measured ~6 s, OnePlus 6T) and must not run on the clock of the
+   * first utterance. `#listen` consumes this instead of opening its own when the generation still
+   * matches; `#discardPrewarm` closes it unopened if `start()` never reaches `#listen` at all.
+   */
+  #prewarm: { readonly generation: number; readonly promise: Promise<StreamingRecognizer> } | null = null;
+
+  constructor(opts: HandsFreeOptions) {
+    this.#opts = opts;
+  }
+
+  get state(): HandsFreeState {
+    return this.#state;
+  }
+
+  get availability(): RecognitionAvailability {
+    return this.#availability;
+  }
+
+  /** The mode is on: anything but idle, ended or error. */
+  get active(): boolean {
+    const kind = this.#state.kind;
+    return kind === 'starting' || kind === 'installing' || kind === 'listening' || kind === 'speaking';
+  }
+
+  /** Whether the microphone is open right now. The one thing tests ask after every step. */
+  get microphoneOpen(): boolean {
+    return this.#source !== null;
+  }
+
+  /** The microphone stays open while Lotsman speaks, and talking interrupts it. */
+  get fullDuplex(): boolean {
+    return (
+      this.#echoCancelled &&
+      this.#opts.engine.echoCancel?.running === true &&
+      this.#opts.speaking !== undefined &&
+      this.#opts.interruptVoice !== undefined
+    );
+  }
+
+  async refresh(): Promise<RecognitionAvailability> {
+    let availability: RecognitionAvailability;
+    try {
+      availability = await this.#opts.engine.availability();
+    } catch (error) {
+      availability = { kind: 'unavailable', reason: describe(error) };
+    }
+    if (
+      availability.kind === 'ready' &&
+      !availability.local &&
+      this.#opts.voice !== 'any' &&
+      this.#opts.voice !== null
+    ) {
+      availability = {
+        kind: 'unavailable',
+        reason: _('The voice policy allows only engines on this machine.'),
+      };
+    }
+    this.#availability = availability;
+    return availability;
+  }
+
+  /** The one entry point: the mic tap, a shortcut and a hardware key all come here (`app.listen`). */
+  toggle(): void {
+    if (this.active) this.stop('tap');
+    else void this.start();
+  }
+
+  /** Enter the mode. Installs the model first when the engine needs one (the person's tap is the consent). */
+  async start(): Promise<void> {
+    if (this.active) return;
+    const generation = ++this.#generation;
+    // Before anything is awaited: the tap is answered in the tap, and `active` is true from here on,
+    // so a second tap during the load stops this start instead of beginning another beside it.
+    this.#set({ kind: 'starting' });
+    // Next: its load is the longest (about 7 s on a phone), and a text heard before it is
+    // there is sent as the streaming model heard it.
+    this.#prepareRefiner();
+    if (this.#availability.kind !== 'ready') await this.refresh();
+    if (generation !== this.#generation) return;
+    if (this.#availability.kind === 'needs-model' && this.#opts.engine.install) {
+      const abort = (this.#abort = new AbortController());
+      this.#set({ kind: 'installing' });
+      try {
+        await this.#opts.engine.install(abort.signal);
+        await this.refresh();
+      } catch (error) {
+        if (generation === this.#generation) this.#fail(error);
+        return;
+      }
+      if (generation !== this.#generation) return;
+    }
+    if (this.#availability.kind === 'ready') {
+      // Loads in parallel with echo cancellation, not after it: both are seconds-long and neither
+      // depends on the other, so starting them together is the whole saving.
+      this.#beginPrewarm(generation);
+      if (!(await this.#openEchoCancel(generation))) return;
+    }
+    if (this.#availability.kind !== 'ready') {
+      this.#releaseRefiner();
+      this.#set({
+        kind: 'error',
+        message:
+          this.#availability.kind === 'unavailable' ? this.#availability.reason : _('No speech model.'),
+      });
+      return;
+    }
+    await this.#listen(generation);
+  }
+
+  /** Leave the mode and close the microphone. Safe in any state. */
+  stop(reason: HandsFreeEnd = 'cancelled'): void {
+    const wasActive = this.active;
+    this.#generation++;
+    this.#abort?.abort();
+    this.#abort = null;
+    this.#closeMicrophone();
+    this.#closeEchoCancel();
+    this.#releaseRefiner();
+    this.#discardPrewarm();
+    if (wasActive) this.#set({ kind: 'ended', reason });
+  }
+
+  /**
+   * Lotsman starts to speak: the microphone closes (half duplex, ADR 0010) and reopens by itself once
+   * nothing is spoken. Only while listening; a speech that begins during a download changes nothing.
+   */
+  speechStarted(): void {
+    // `speaking` too: a reopen may be loading its recogniser, and it must not open into this voice.
+    const kind = this.#state.kind;
+    if (kind !== 'listening' && kind !== 'speaking') return;
+    if (this.fullDuplex && this.#source !== null) {
+      // The cancelled microphone stays open; the loop hears the voice and applies the barge-in rule.
+      if (kind === 'listening') this.#set({ kind: 'speaking', listening: true });
+      return;
+    }
+    const generation = ++this.#generation;
+    this.#closeMicrophone();
+    this.#set({ kind: 'speaking' });
+    void this.#reopenWhenQuiet(generation);
+  }
+
+  /** A tap while Lotsman speaks: the host has stopped the voice, listen at once. */
+  interruptSpeech(): void {
+    if (this.#state.kind !== 'speaking') return;
+    if (this.#source !== null) {
+      // Full duplex: the microphone is open already; the loop drops what it heard of the voice.
+      this.#set({ kind: 'listening', partial: '' });
+      return;
+    }
+    void this.#listen(++this.#generation, true);
+  }
+
+  /** A tap on the conversation view: the person is still there, the silence timer starts over. */
+  keepAlive(): void {
+    this.#alive = true;
+  }
+
+  /** The agent exited: nothing can answer, so the conversation ends. */
+  agentGone(): void {
+    if (this.active) this.stop('answer-stopped');
+  }
+
+  async #reopenWhenQuiet(generation: number): Promise<void> {
+    try {
+      await this.#opts.whenQuiet?.();
+    } catch {
+      // A speech engine that fails must not strand the mode with a closed microphone.
+    }
+    if (generation !== this.#generation || this.#state.kind !== 'speaking') return;
+    await this.#listen(generation, true);
+  }
+
+  #voiceAudible(): boolean {
+    try {
+      return this.#opts.speaking?.() === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** `afterSpeech`: Lotsman's voice just ended, so the first `echoTailMs` of audio are its echo. */
+  async #listen(generation: number, afterSpeech = false): Promise<void> {
+    const { engine } = this.#opts;
+    const silenceLimit = this.#opts.silenceSeconds ?? DEFAULT_SILENCE_SECONDS;
+    const endOfTurnMs = this.#endOfTurnMs();
+    let source: PcmSource;
+    let recognizer: StreamingRecognizer;
+    // What the microphone delivered while the model was still loading, oldest first.
+    const early: Array<Float32Array | null> = [];
+    let earlySamples = 0;
+    // The read the loading phase has open; the loop below takes it over instead of losing its chunk.
+    let inflight: Promise<Float32Array | null> | null = null;
+    let loaded = false;
+    const deafMs = this.#opts.deafMs ?? DEAF_MS;
+    // When the capture last delivered a chunk (or was opened): a capture that fell silent while the
+    // model loaded is deaf before the first read of the loop below.
+    let heardAt = Date.now();
+    try {
+      source = engine.openSource();
+      // Registered before the (seconds-long) load, so a stop() during it closes the device.
+      this.#source = source;
+      try {
+        // **The microphone runs before the model is there.** The load takes about 6 s on a phone and
+        // the person starts talking at their tap, not at ours: what they say meanwhile is kept and
+        // decoded first. Kept to `EARLY_AUDIO_SECONDS`, the oldest dropped, so a load that hangs
+        // cannot grow without bound.
+        source.start();
+        const opened = source;
+        void (async () => {
+          while (!loaded) {
+            const reading = (inflight = opened.read());
+            const chunk = await reading.catch(() => null);
+            if (inflight !== reading) return;
+            inflight = null;
+            early.push(chunk);
+            if (chunk === null) return;
+            heardAt = Date.now();
+            earlySamples += chunk.length;
+            while (earlySamples > engine.sampleRate * EARLY_AUDIO_SECONDS && early.length > 1) {
+              earlySamples -= early.shift()?.length ?? 0;
+            }
+          }
+        })();
+        // The prewarm from `start()` — begun before the microphone opened — if it is still for this
+        // generation; otherwise (a re-listen after speech, or no prewarm at all) a fresh one.
+        const prewarm = this.#prewarm;
+        this.#prewarm = null;
+        recognizer =
+          prewarm && prewarm.generation === generation
+            ? await prewarm.promise
+            : await engine.openRecognizer({ endOfTurnMs });
+      } catch (error) {
+        source.stop();
+        throw error;
+      }
+      loaded = true;
+      if (generation !== this.#generation) {
+        recognizer.close();
+        source.stop();
+        return;
+      }
+    } catch (error) {
+      loaded = true;
+      if (generation === this.#generation) this.#fail(error);
+      return;
+    }
+    const read = (): Promise<Float32Array | null> => {
+      if (early.length > 0) return Promise.resolve(early.shift() ?? null);
+      const open = inflight;
+      inflight = null;
+      return open ?? source.read();
+    };
+    this.#recognizer = recognizer;
+    // Deaf already: the load took longer than a capture may stay silent, and nothing came. It is
+    // opened again before the bar ever says "Listening".
+    let deafAtLoad = deafMs > 0 && Date.now() - heardAt >= deafMs + DEAF_GRACE_MS;
+    if (!deafAtLoad) this.#set({ kind: 'listening', partial: '' });
+
+    // Counted in audio time, and only while the agent is idle with nothing queued: a person who
+    // waits for a long answer has not gone quiet.
+    let quietSeconds = 0;
+    let partial = '';
+    // Audio time since the text last changed: the trailing silence the person has left.
+    let stableSeconds = 0;
+    let warned = false;
+    // In samples, not seconds: a float countdown can skip one chunk too many.
+    const echoTail = Math.round(
+      (engine.sampleRate * Math.max(0, this.#opts.echoTailMs ?? ECHO_TAIL_MS)) / 1000,
+    );
+    let echoSamples = afterSpeech ? echoTail : 0;
+    // Full duplex: the voice is being heard (through the echo canceller) and nobody has talked over it.
+    let overVoice = false;
+    // The person talked over the voice; until it is silent, what is heard is their turn.
+    let bargedIn = false;
+    const bargeIn = new BargeInDetector(this.#opts.bargeIn);
+    // The audio of the utterance under way, for the second hearing: everything since its first
+    // word, and before that only the last `UTTERANCE_LEAD_SECONDS`.
+    let utterance: Float32Array[] = [];
+    let utteranceSamples = 0;
+    const keep = (chunk: Float32Array): void => {
+      if (!engine.refiner) return;
+      utterance.push(chunk);
+      utteranceSamples += chunk.length;
+      if (partial !== '') return;
+      const lead = engine.sampleRate * UTTERANCE_LEAD_SECONDS;
+      while (utterance.length > 1 && utteranceSamples - (utterance[0]?.length ?? 0) >= lead) {
+        utteranceSamples -= utterance.shift()?.length ?? 0;
+      }
+    };
+    const forget = (): void => {
+      utterance = [];
+      utteranceSamples = 0;
+    };
+    // Set by the watchdog below, which then stops the capture: the read under way ends with `null`,
+    // and that `null` is a deaf microphone, not the end of the stream.
+    let deaf = false;
+    // One timer around each read, not a promise raced against it: the loop keeps its pace, and the
+    // clock does not run while an utterance is being decoded.
+    const watch = (): (() => void) => {
+      if (deafMs <= 0) return () => {};
+      const reading = source;
+      let timer = setTimeout(() => {
+        // Not deaf yet: after a stalled main loop the read is due in this very turn (`DEAF_GRACE_MS`).
+        timer = setTimeout(() => {
+          if (generation !== this.#generation || reading !== source) return;
+          deaf = true;
+          try {
+            reading.stop();
+          } catch {
+            // A capture that is already gone needs no closing.
+          }
+        }, DEAF_GRACE_MS);
+      }, deafMs);
+      return () => clearTimeout(timer);
+    };
+    // The microphone was reopened and has not yet proven itself: `null`, or the samples it still owes.
+    let unproven: number | null = null;
+    try {
+      while (generation === this.#generation) {
+        let chunk: Float32Array | null | typeof DEAF;
+        if (deafAtLoad) {
+          deafAtLoad = false;
+          // Whatever it delivered before it fell silent goes with it, and so does its open read.
+          early.length = 0;
+          inflight = null;
+          try {
+            source.stop();
+          } catch {
+            // A capture that is already gone needs no closing.
+          }
+          chunk = DEAF;
+        } else {
+          const unwatch = watch();
+          try {
+            chunk = await read();
+          } finally {
+            unwatch();
+          }
+          if (generation !== this.#generation) return;
+          if (deaf) {
+            deaf = false;
+            chunk = DEAF;
+          }
+        }
+        if (chunk === DEAF) {
+          // "Listening" with nothing arriving is what this must not go on showing.
+          if (unproven !== null) throw new Error(_('The microphone delivers no sound.'));
+          unproven = engine.sampleRate * HEARING_AGAIN_SECONDS;
+          // While Lotsman speaks the bar says so, and a tap must go on meaning "interrupt".
+          if (!overVoice) this.#set({ kind: 'starting', reopening: true });
+          source = engine.openSource();
+          this.#source = source;
+          source.start();
+          continue;
+        }
+        if (unproven !== null && chunk !== null) {
+          if (this.#state.kind === 'starting') {
+            this.#set(overVoice ? { kind: 'speaking', listening: true } : { kind: 'listening', partial });
+          }
+          unproven -= chunk.length;
+          if (unproven <= 0) unproven = null;
+        }
+        if (chunk === null) {
+          const tail = recognizer.finish().text.trim();
+          this.#closeMicrophone();
+          if (tail !== '') this.#opts.onSend(await this.#finalText(tail, utterance, utteranceSamples));
+          if (generation !== this.#generation) return;
+          this.stop('silence');
+          return;
+        }
+        const seconds = chunk.length / engine.sampleRate;
+        const audible = this.#voiceAudible();
+        if (!audible) bargedIn = false;
+        if (audible && !bargedIn) {
+          if (!this.fullDuplex) {
+            // Lotsman is talking: what was heard so far may be its own voice, so it is dropped with
+            // the recogniser, and the microphone waits for quiet like after `speechStarted()`.
+            this.speechStarted();
+            return;
+          }
+          if (!overVoice) {
+            overVoice = true;
+            bargeIn.reset();
+            if (this.#state.kind !== 'speaking') this.#set({ kind: 'speaking', listening: true });
+          }
+          const level = rms(chunk);
+          this.#opts.onLevel?.(level);
+          // Kept while the voice runs too: a barge-in's first words are in here.
+          keep(chunk);
+          const heard = recognizer.accept(chunk).text.trim();
+          if (bargeIn.hear({ level, ms: seconds * 1000, text: heard })) {
+            // The person is talking: Lotsman stops, and what they said so far opens their turn.
+            overVoice = false;
+            bargedIn = true;
+            this.#interruptVoice();
+            if (generation !== this.#generation) return;
+            partial = heard;
+            stableSeconds = 0;
+            quietSeconds = 0;
+            this.#set({ kind: 'listening', partial });
+          }
+          continue;
+        }
+        if (overVoice) {
+          // The voice ended (or a tap stopped it) with nobody talking over it: what the recogniser
+          // made of it is the residue of Lotsman's own voice, never the person's turn.
+          overVoice = false;
+          partial = '';
+          stableSeconds = 0;
+          echoSamples = echoTail;
+          forget();
+          recognizer = await this.#freshRecognizer(recognizer, endOfTurnMs, generation);
+          if (generation !== this.#generation) return;
+          this.#set({ kind: 'listening', partial: '' });
+        }
+        if (echoSamples > 0) {
+          echoSamples -= chunk.length;
+          continue;
+        }
+        this.#opts.onLevel?.(rms(chunk));
+        keep(chunk);
+        const frame = recognizer.accept(chunk);
+        const current = frame.text.trim();
+        if (current !== partial) stableSeconds = 0;
+        else stableSeconds += seconds;
+        if (current !== '' && current !== partial) {
+          partial = current;
+          this.#set({ kind: 'listening', partial });
+        }
+        const turnEnded = frame.endpointSource === 'vad' || stableSeconds * 1000 >= endOfTurnMs - 1;
+        if (frame.endpoint && current !== '' && turnEnded) {
+          // The microphone stays open: the utterance goes to the host's queue, which decides
+          // between sending now and waiting for the running turn.
+          partial = '';
+          quietSeconds = 0;
+          stableSeconds = 0;
+          warned = false;
+          this.#acknowledge();
+          const heard = utterance;
+          const heardSamples = utteranceSamples;
+          forget();
+          // Sent even when a stop came in during the second hearing: the turn was finished before it.
+          this.#opts.onSend(await this.#finalText(current, heard, heardSamples));
+          if (generation !== this.#generation) return;
+          this.#set({ kind: 'listening', partial: '' });
+          recognizer = await this.#freshRecognizer(recognizer, endOfTurnMs, generation);
+          if (generation !== this.#generation) return;
+          continue;
+        }
+        if (this.#alive) {
+          this.#alive = false;
+          quietSeconds = 0;
+        }
+        if (current === '' && partial === '') {
+          quietSeconds = this.#opts.busy?.() ? 0 : quietSeconds + seconds;
+          if (silenceLimit > 0 && quietSeconds >= silenceLimit) {
+            this.stop('silence');
+            return;
+          }
+        } else {
+          quietSeconds = 0;
+        }
+        // The warning: once on entering the last window, cleared by any speech, tap or busy agent.
+        const inWindow =
+          silenceLimit > 0 && quietSeconds > 0 && silenceLimit - quietSeconds <= ENDING_WARNING_SECONDS;
+        if (inWindow && !warned) {
+          warned = true;
+          this.#set({ kind: 'listening', partial: '', endsIn: silenceLimit - quietSeconds });
+        } else if (!inWindow && warned) {
+          warned = false;
+          this.#set({ kind: 'listening', partial });
+        }
+      }
+    } catch (error) {
+      if (generation === this.#generation) this.#fail(error);
+    }
+  }
+
+  /**
+   * What is sent for a finished utterance: the refiner's text of its audio, or `streamed` when there
+   * is no refiner, it has nothing, it fails or the utterance is too long to hear twice.
+   */
+  async #finalText(streamed: string, chunks: readonly Float32Array[], samples: number): Promise<string> {
+    const refiner = this.#opts.engine.refiner;
+    if (!refiner || !this.#refining || samples === 0) return streamed;
+    if (samples > this.#opts.engine.sampleRate * UTTERANCE_MAX_SECONDS) return streamed;
+    const audio = new Float32Array(samples);
+    let offset = 0;
+    for (const chunk of chunks) {
+      audio.set(chunk, offset);
+      offset += chunk.length;
+    }
+    try {
+      const refined = (await refiner.refine(audio)).trim();
+      return refined === '' ? streamed : refined;
+    } catch {
+      // A second hearing that fails must not cost the person their turn.
+      return streamed;
+    }
+  }
+
+  #prepareRefiner(): void {
+    const refiner = this.#opts.engine.refiner;
+    if (!refiner || this.#refining) return;
+    this.#refining = true;
+    try {
+      refiner.prepare();
+    } catch {
+      // No second hearing is the conversation this mode always had, not an error.
+    }
+  }
+
+  #releaseRefiner(): void {
+    if (!this.#refining) return;
+    this.#refining = false;
+    const refiner = this.#opts.engine.refiner;
+    try {
+      refiner?.release();
+    } catch {
+      // Closing must never throw into a key or gesture handler.
+    }
+  }
+
+  #interruptVoice(): void {
+    try {
+      this.#opts.interruptVoice?.();
+    } catch {
+      // A voice that fails to stop must not cost the person their turn.
+    }
+  }
+
+  /** The floor-clamped silence that ends a turn — one number, read by both the prewarm and `#listen`. */
+  #endOfTurnMs(): number {
+    return Math.max(this.#opts.endOfTurnMs ?? DEFAULT_END_OF_TURN_MS, DEFAULT_END_OF_TURN_MS);
+  }
+
+  /**
+   * Start loading a recogniser now, for `#listen` to pick up later. Idempotent per generation: a
+   * second call for the same `start()` changes nothing, since the first is already racing the clock
+   * that matters.
+   */
+  #beginPrewarm(generation: number): void {
+    if (this.#prewarm?.generation === generation) return;
+    this.#prewarm = {
+      generation,
+      promise: this.#opts.engine.openRecognizer({ endOfTurnMs: this.#endOfTurnMs() }),
+    };
+  }
+
+  /**
+   * Close a prewarmed recogniser that `#listen` will never consume (`stop()` or a failure before the
+   * microphone opened). A rejected prewarm is swallowed here exactly like a closing error elsewhere —
+   * `#listen` is the one place a prewarm's failure is reported, and only when it was waiting on it.
+   */
+  #discardPrewarm(): void {
+    const prewarm = this.#prewarm;
+    this.#prewarm = null;
+    if (!prewarm) return;
+    prewarm.promise.then(
+      (recognizer) => {
+        try {
+          recognizer.close();
+        } catch {
+          // Closing must never throw into a key or gesture handler.
+        }
+      },
+      () => {
+        // Nobody is waiting on this promise any more; its rejection is not this mode's failure.
+      },
+    );
+  }
+
+  /** Opens the engine's echo cancellation; `false` when a stop() came in meanwhile. Never throws. */
+  async #openEchoCancel(generation: number): Promise<boolean> {
+    const echoCancel = this.#opts.engine.echoCancel;
+    if (!echoCancel || this.#echoCancelled) return true;
+    let open = false;
+    try {
+      open = await echoCancel.open();
+    } catch {
+      // No echo cancellation is the half duplex this mode always had, not an error.
+    }
+    if (generation !== this.#generation) {
+      if (open) closeQuietly(echoCancel);
+      return false;
+    }
+    this.#echoCancelled = open;
+    return true;
+  }
+
+  #closeEchoCancel(): void {
+    if (!this.#echoCancelled) return;
+    this.#echoCancelled = false;
+    const echoCancel = this.#opts.engine.echoCancel;
+    if (echoCancel) closeQuietly(echoCancel);
+  }
+
+  #acknowledge(): void {
+    try {
+      this.#opts.acknowledge?.(_('Mmh…'));
+    } catch {
+      // A failing voice must not cost the person their turn.
+    }
+  }
+
+  /** A recogniser for the next utterance: reset in place when it can, else a new one. */
+  async #freshRecognizer(
+    old: StreamingRecognizer,
+    endOfTurnMs: number,
+    generation: number,
+  ): Promise<StreamingRecognizer> {
+    if (old.reset) {
+      old.reset();
+      return old;
+    }
+    const next = await this.#opts.engine.openRecognizer({ endOfTurnMs });
+    // A stop() during the load already closed `old` and the source; `next` would leak.
+    if (generation !== this.#generation) {
+      try {
+        next.close();
+      } catch {
+        // Same.
+      }
+      return next;
+    }
+    this.#recognizer = next;
+    try {
+      old.close();
+    } catch {
+      // Closing must never throw into the loop.
+    }
+    return next;
+  }
+
+  #closeMicrophone(): void {
+    const source = this.#source;
+    const recognizer = this.#recognizer;
+    this.#source = null;
+    this.#recognizer = null;
+    try {
+      source?.stop();
+    } catch {
+      // Closing must never throw into a key or gesture handler.
+    }
+    try {
+      recognizer?.close();
+    } catch {
+      // Same.
+    }
+  }
+
+  #fail(error: unknown): void {
+    this.#generation++;
+    this.#closeMicrophone();
+    this.#closeEchoCancel();
+    this.#releaseRefiner();
+    this.#discardPrewarm();
+    this.#set({ kind: 'error', message: describe(error) });
+  }
+
+  #set(state: HandsFreeState): void {
+    this.#state = state;
+    this.#opts.onState?.(state);
+  }
+}
+
+export function handsFree(opts: HandsFreeOptions): HandsFree {
+  return new HandsFree(opts);
+}
+
+/** Whether a surface may offer hands-free: an engine, and a policy that is not `off`. */
+export function handsFreeOffered(
+  engine: ConversationEngine | null | undefined,
+  voice: VoicePolicy | null,
+): engine is ConversationEngine {
+  return engine != null && voice !== 'off';
+}
+
+/**
+ * `app.listen` as a late-bound switch, the way `HoldGesture` binds the power key: the action can
+ * arrive (D-Bus activation) before the window has a chat to toggle, and a toggle that arrives early
+ * is replayed once, on attach. One entry point for the mic tap, a shortcut and a later hardware key.
+ */
+export class ListenSwitch {
+  #target: (() => void) | null = null;
+  #pending = false;
+
+  attach(toggle: () => void): void {
+    this.#target = toggle;
+    if (this.#pending) {
+      this.#pending = false;
+      toggle();
+    }
+  }
+
+  toggle(): void {
+    if (this.#target) this.#target();
+    else this.#pending = true;
+  }
+}
+
+export function listenSwitch(): ListenSwitch {
+  return new ListenSwitch();
+}
+
+function closeQuietly(echoCancel: EchoCancel): void {
+  try {
+    echoCancel.close();
+  } catch {
+    // Closing must never throw into a key or gesture handler.
+  }
+}
+
+function rms(chunk: Float32Array): number {
+  if (chunk.length === 0) return 0;
+  let sum = 0;
+  for (const value of chunk) sum += value * value;
+  return Math.min(1, Math.sqrt(sum / chunk.length));
+}
+
+function describe(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

@@ -1,0 +1,1107 @@
+/**
+ * `@lotsman/core` — lotsman without a surface.
+ *
+ * Layer 2, between the protocol (`@lotsman/acp`) and whatever is rendering: which agent to start
+ * and how to start it, the session a prompt turn runs in, the view models a chat is drawn from,
+ * and the provider login. The CLI, the Adwaita window and an embedded widget are three consumers
+ * of the same code, which is the whole reason this package exists — see
+ * [ADR 0001](../../../docs/adr/0001-lotsman-as-an-embeddable-widget.md).
+ *
+ * **Nothing here knows a toolkit.** No `gi://`, no yargs, no widget: the pieces that need a
+ * decision take it as an argument. Paths arrive as a `LotsmanPaths`, the agent choice as an
+ * `AgentChoice`, the permission answer as a `ClientGate`. That is what lets a host put lotsman's
+ * conversation in its own data directory, and what keeps every file in here testable on Node as
+ * well as on GJS.
+ *
+ * **One door, and it is this file.** The package exports `.` only, so what a consumer may reach is
+ * a decision made here rather than a side effect of the directory layout. An export added below is
+ * a promise to the widget and to any host; an internal helper stays internal.
+ */
+
+// ── Translation ─────────────────────────────────────────────────────────────────────────────────
+// The library's own gettext domain and the four call sites every string in here goes through. The
+// translator is registered by `@lotsman/widget` (or by lotsman's app), because core must stay importable
+// on Node where GJS's `gettext` module does not exist — ADR 0005.
+export {
+  LOTSMAN_TEXT_DOMAIN,
+  _,
+  _n,
+  _p,
+  N_,
+  fmt,
+  libraryTranslator,
+  hasLibraryTranslator,
+  setLibraryTranslator,
+  type LibraryTranslator,
+} from './i18n.ts';
+
+// ── Where lotsman keeps things ────────────────────────────────────────────────────────────────────
+// The shape, and the layout a host gets. The app's own XDG/`LOTSMAN_*` resolver stays in the app,
+// and `envKnob` is how both sides read a knob under its new name and its old one.
+export { envKnob } from './env.ts';
+// A window lists its own devtools bus name so the agents it starts cannot drive it (#151).
+export { DEVTOOLS_DENY_ENV, devtoolsDenyValue, ownDevtoolsBusName } from './devtools-deny.ts';
+export { lotsmanPathsUnder, type LotsmanPaths } from './paths.ts';
+
+// ── Which agent, and where its private HOME goes ─────────────────────────────────────────────────
+export { describeChoice, type AgentChoice, type AgentChoiceSource } from './agents/choice.ts';
+export {
+  BUNDLED_AGENTS,
+  BUNDLED_CATALOG,
+  BUNDLED_PREFIX,
+  bundledProgram,
+  parseBundledCatalog,
+  type BundledAgent,
+  type BundledArch,
+  type BundledCatalog,
+  type BundledDist,
+} from './agents/catalog.ts';
+export { flatpakAgentModule, type FlatpakAgentModule } from './agents/flatpak-module.ts';
+export {
+  detectAgents,
+  parseVersionOutput,
+  resolveAgent,
+  type AgentDetection,
+  type AgentFacts,
+  type AgentSource,
+  type Resolution,
+} from './agents/detect.ts';
+export {
+  chooseAgent,
+  STAND_IN_AGENT_ID,
+  standInCommand,
+  standInScriptPath,
+  STAND_IN_SCRIPT,
+  type DevAgentChoice,
+} from './agents/dev-agent.ts';
+export {
+  AgentInstallError,
+  distFor,
+  effectiveCatalog,
+  installAgent,
+  installedEntry,
+  installedPath,
+  installRoot,
+  isInstalled,
+  type InstallFailure,
+  type InstallOptions,
+} from './agents/install.ts';
+export { isolationDirs, isolationEnv, prepareIsolation, type IsolationDirs } from './agents/isolation.ts';
+export { DEFAULT_AGENT, findLauncher, launcherIds, LAUNCHERS, requireLauncher } from './agents/launcher.ts';
+export { OPENCODE_COMMAND, OPENCODE_LOGIN } from './agents/opencode.ts';
+export {
+  CLAUDE_COMMAND,
+  CLAUDE_INSTALL_COMMAND,
+  claudeSignInHint,
+  CLAUDE_SIGN_IN_PROGRAM,
+} from './agents/claude.ts';
+export {
+  MCP_SERVERS_ENV,
+  PI_COMMAND,
+  PI_INSTALL_COMMAND,
+  piMcpServers,
+  piSignInHint,
+  withMcpEnv,
+  type PiMcpServer,
+} from './agents/pi.ts';
+export { installCommandFor, signInHintFor } from './agents/host-agents.ts';
+export {
+  gatherAgentFacts,
+  gatherAgentFactsAsync,
+  gatherCwdFacts,
+  gatherResolveContext,
+  gatherResolveContextAsync,
+} from './agents/probe.ts';
+export {
+  bundledCommand,
+  describeResolved,
+  NO_AGENT_MESSAGE,
+  resolveDefault,
+  resolveDefaultWithNote,
+  resolveRecorded,
+  sameCommand,
+  type DefaultResolution,
+  type RecordedResolution,
+  type ResolveContext,
+  type ResolvedAgent,
+  type ResolvedSource,
+} from './agents/resolve.ts';
+export { agentLabel, needsPicker, newChatAgents, type NewChatAgent } from './agents/new-chat.ts';
+export {
+  defaultAgentIndex,
+  defaultNewSessionSpec,
+  EMPTY_NEW_SESSION_MEMORY,
+  newChatCard,
+  parseNewSessionMemory,
+  rememberedFor,
+  rememberNewSession,
+  offeredValues,
+  resolveOffered,
+  resolveWanted,
+  specChoices,
+  unofferedWanted,
+  validateNewSessionSpec,
+  wantedFromChoices,
+  type NewChatCard,
+  type NewChatCardRow,
+  type NewSessionAgent,
+  type NewSessionMemory,
+  type NewSessionSpec,
+  type OfferedValue,
+  type SpecContext,
+  type SpecValidation,
+  type UnofferedWish,
+  type WantedOptions,
+} from './new-session.ts';
+export {
+  currentSandboxFacts,
+  FLATPAK_SPAWN,
+  hostCwdArgv,
+  hostProbeArgv,
+  isSandboxed,
+  toHostCommand,
+  type SandboxFacts,
+} from './agents/sandbox.ts';
+export {
+  needsWindowsShell,
+  parseHostProbeOutput,
+  probeAccepts,
+  resolveSpawnCommand,
+  StdioChannel,
+  stdioTransport,
+  which,
+  whichAsync,
+  type AgentCommand,
+  type StdioChannelOptions,
+} from './agents/stdio.ts';
+export { displayCwd, resolveCwd, type CwdFacts } from './cwd.ts';
+
+// ── Starting an agent, and one prompt turn ───────────────────────────────────────────────────────
+export {
+  openAgent,
+  runTurn,
+  withAuthHint,
+  type AgentHandle,
+  type OpenAgentOptions,
+  type TurnOptions,
+} from './run.ts';
+export type { McpServer } from '@lotsman/acp';
+
+// ── Headless jobs: input in, a typed value out (ADR 0004) ───────────────────────────────────────
+export {
+  JOB_TIMEOUT_MS,
+  JobError,
+  jobPrompt,
+  runJob,
+  type JobErrorKind,
+  type JobLogEntry,
+  type JobOptions,
+  type JobResult,
+} from './job.ts';
+export {
+  AgentSession,
+  type AgentSessionEvents,
+  type AgentSessionOptions,
+  type AgentSnapshot,
+  type BoundSession,
+} from './agent-session.ts';
+export {
+  decideInterrupt,
+  installInterruptHandler,
+  type InterruptAction,
+  type InterruptHandle,
+  type InterruptHooks,
+  type InterruptState,
+} from './interrupt.ts';
+export {
+  conversationRecord,
+  titleFromPrompt,
+  unsavedMessage,
+  type ConversationInput,
+} from './conversation.ts';
+
+// ── The login an agent asks for, and the login lotsman can arrange ────────────────────────────────
+export {
+  arrangeAuth,
+  authPlan,
+  describeAuthMethod,
+  describeAuthMethods,
+  loginCommandFor,
+  type AuthArrangement,
+  type AuthHooks,
+  type AuthPlan,
+} from './auth.ts';
+export {
+  SERVER_KILL_GRACE_MS,
+  SERVER_START_TIMEOUT_MS,
+  serverCommand,
+  startServer,
+  whyNoLoginServer,
+  type OpencodeServer,
+} from './agents/server.ts';
+export {
+  classifyStatus,
+  createLoginApi,
+  LoginApiError,
+  type HttpResponse,
+  type LoginApiErrorKind,
+  type LoginApiOptions,
+  type OpencodeLogin,
+  type Send,
+} from './login/api.ts';
+export {
+  answersFor,
+  EXPIRY_GRACE_MS,
+  MAX_POLL_FAILURES,
+  POLL_MS,
+  runLogin,
+  type LoginApi,
+  type LoginHooks,
+  type LoginMode,
+  type LoginPrompt,
+  type LoginResult,
+  type OAuthAttempt,
+  type OAuthStatus,
+} from './login/flow.ts';
+export {
+  LoginController,
+  type LoginControllerDeps,
+  type LoginSession,
+  type LoginState,
+} from './login/controller.ts';
+export {
+  KEY_METHOD_ID,
+  LOGIN_POLICY,
+  parseIntegrations,
+  parseLoginPolicy,
+  type LoginField,
+  type LoginFieldCondition,
+  type LoginFieldOption,
+  type LoginMethod,
+  type LoginPolicy,
+  type LoginProvider,
+} from './login/providers.ts';
+export {
+  loginUnavailableReason,
+  openLoginSession,
+  openSettingsSession,
+  probeConnections,
+} from './login/session.ts';
+export {
+  connectionFacts,
+  onboardingView,
+  type ConnectionFacts,
+  type OnboardingInput,
+  type OnboardingPath,
+  type OnboardingView,
+} from './onboarding.ts';
+
+// ── Custom providers: lotsman's own opencode config file, read back over the login server ──────────
+export {
+  CUSTOM_PRESETS,
+  LOCAL_MODEL_HINT,
+  MIN_CONTEXT_TOKENS,
+  checkEndpoint,
+  contextWarning,
+  hostReach,
+  reachPrivacyNote,
+  type CustomPreset,
+  type EndpointCheck,
+  type EndpointReach,
+} from './custom/endpoint.ts';
+export {
+  LOCK_STALE_MS,
+  OPENAI_COMPATIBLE_PACKAGE,
+  ProvidersFileBusyError,
+  customProvidersEnv,
+  customProvidersFile,
+  customProvidersFileOf,
+  documentProviderIds,
+  parseProvidersDocument,
+  providerEntry,
+  providerIdProblem,
+  readProvidersDocument,
+  updateProvidersDocument,
+  withProvider,
+  withoutProvider,
+  writeProvidersDocument,
+  type CustomModel,
+  type CustomProvider,
+  type ProvidersDocument,
+} from './custom/file.ts';
+export {
+  MODELS_TIMEOUT_MS,
+  RELOAD_TIMEOUT_MS,
+  createProviderApi,
+  parseConfiguredProviders,
+  parseIdList,
+  parseModelList,
+  probeModels,
+  type ConfiguredProvider,
+  type FetchLike,
+  type ProviderApi,
+  type WaitHooks,
+} from './custom/api.ts';
+export {
+  RESERVED_PROVIDER_IDS,
+  parseModelSpecs,
+  planCustomProvider,
+  planWithListedModels,
+  type CustomProviderFacts,
+  type CustomProviderInput,
+  type CustomProviderPlan,
+  type ListedPlan,
+  type ModelLister,
+} from './custom/plan.ts';
+export {
+  FREE_MODELS_DENIED_NOTE,
+  FREE_MODELS_PRIVACY_NOTE,
+  HOST_READ_ONLY_REASON,
+  NOT_LOTSMAN_COPY_REASON,
+  PROVIDER_PRIVACY_NOTE,
+  ProviderSettingsController,
+  type AddOutcome,
+  type ConnectedRow,
+  type CustomRow,
+  type ProviderSettingsDeps,
+  type ProviderSettingsState,
+  type ProviderSettingsView,
+  type SettingsFiles,
+  type SettingsSession,
+} from './custom/settings.ts';
+
+// ── What a turn is doing, and what went wrong ────────────────────────────────────────────────────
+export {
+  agentExitedEntry,
+  AGENT_EXITED_PREFIX,
+  agentName,
+  agentStatus,
+  isEchoOf,
+  isOnScreen,
+  leavesRunningTurn,
+  permissionDecisionEntry,
+  transition,
+  type AgentAttachment,
+  type AgentStatus,
+  type CancelledBy,
+  type TurnEvent,
+} from './turn.ts';
+export {
+  AUTH_COMMAND,
+  AuthRequiredError,
+  failureAction,
+  failureKind,
+  failureNotice,
+  failureToShow,
+  isQuotaExhausted,
+  staleDialog,
+  type FailureAction,
+  type FailureActionContext,
+  type FailureContext,
+  type FailureKind,
+  type FailureNotice,
+} from './failure.ts';
+
+// ── Confirming an action Lotsman itself takes (ADR 0011, point 3) ───────────────────────────────
+export {
+  CONFIRMATION_HOST_TYPE,
+  ConfirmationBook,
+  WINDOW_SCOPE,
+  confirmThen,
+  confirmationAge,
+  confirmationForCard,
+  confirmationStatusText,
+  expiryText,
+  readConfirmReply,
+  type ConfirmAnswerResult,
+  type Confirmation,
+  type ConfirmationAction,
+  type ConfirmationBookOptions,
+  type ConfirmationDetail,
+  type ConfirmationOutcome,
+  type ConfirmationStatus,
+  type ConfirmedRun,
+  type ExpiryReason,
+} from './confirmation.ts';
+
+// ── Answering the agent's permission request ─────────────────────────────────────────────────────
+export {
+  agentNames,
+  answerFor,
+  changesText,
+  changeText,
+  decideFromView,
+  escapeMnemonic,
+  initialFocusResponseId,
+  isKnownOptionKind,
+  lacksChange,
+  optionLabel,
+  orderOptions,
+  PermissionDesk,
+  permissionView,
+  usableOptions,
+  type NotAnsweredReason,
+  type PermissionChange,
+  type PermissionDecision,
+  type PermissionQuestion,
+  type PermissionView,
+} from './permission.ts';
+export { chunkToText, describe, terminalGate, type Terminal, type TerminalGateOptions } from './policy.ts';
+// The host's two rules about a tool call: one it confirms itself, and an always-allow that lives one
+// session. Absent `hostTools` is lotsman's own behaviour unchanged.
+export {
+  HOST_CONFIRM_NO_ONCE_NOTE,
+  SessionGrants,
+  hostConfirmDecision,
+  hostConfirmed,
+  hostToolProblems,
+  matchesTool,
+  narrowestAllow,
+  narrowestReject,
+  scopedOptions,
+  sessionAnswer,
+  toolGate,
+  toolRefOf,
+  type AlwaysAllowScope,
+  type HostToolMatch,
+  type HostToolPolicy,
+  type ToolGate,
+  type ToolRef,
+} from './host-tools.ts';
+
+// ── The view models a chat is drawn from ─────────────────────────────────────────────────────────
+export {
+  composerView,
+  keepsDraft,
+  offersStop,
+  type ComposerAction,
+  type ComposerInput,
+  type ComposerView,
+  type TurnState,
+  workingElapsed,
+} from './composer-state.ts';
+export {
+  configValue,
+  currentLabel,
+  findControl,
+  MODEL_CATEGORY,
+  projectConfigOptions,
+  type ConfigControl,
+  type ConfigSelectControl,
+  type ConfigSwitchControl,
+  type ConfigValue,
+} from './config.ts';
+export {
+  applyConfigUpdate,
+  configAfterSet,
+  configRequest,
+  configSwitchRequest,
+  configRowInput,
+  configSelection,
+  emptyConfigRow,
+  isConfigChange,
+  isSwitchChange,
+  modelControl,
+  parseConfigOptionSpec,
+  REFUSED,
+  type ConfigRowControl,
+  type ConfigRowSwitch,
+  type ConfigRowInput,
+  type ConfigRowView,
+  type ConfigSelection,
+} from './config-row.ts';
+export { outsideCandidate, outsideReadRequest, readTextSlice } from './outside-read.ts';
+export {
+  autoAllowOption,
+  DEFAULT_PERMISSION_MODE,
+  parsePermissionMode,
+  PERMISSION_MODES,
+  permissionModeDescription,
+  permissionModeName,
+  type PermissionMode,
+} from './permission-mode.ts';
+export {
+  choicesToApply,
+  sanitizeCachedOptions,
+  withChoices,
+  type ConfigCache,
+  type ConfigChoices,
+} from './config-cache.ts';
+export {
+  agentModeBadge,
+  composerMenu,
+  composerSettings,
+  currentName,
+  distinctDetail,
+  modeButton,
+  EFFORT_CATEGORY,
+  NO_COMPOSER_MENU,
+  type ComposerMenu,
+  type ComposerMore,
+  type ComposerPage,
+  type ComposerSettings,
+  type ComposerSettingsRow,
+  type ModeButton,
+  type ComposerToolRow,
+} from './composer-menu.ts';
+export {
+  CommandMemory,
+  commandSuggestions,
+  completionFor,
+  NO_COMMANDS,
+  placeCommand,
+  matchCommands,
+  pickCommand,
+  slashCommandsOf,
+  slashQuery,
+  SUGGESTION_LIMIT,
+  type CommandPick,
+  type SlashCommand,
+} from './slash-commands.ts';
+export {
+  NO_MCP_TOGGLES,
+  activeMcpServers,
+  mcpServerNames,
+  mcpTogglesView,
+  resumePending,
+  toggleMcpServer,
+  type McpToggle,
+  type McpTogglesView,
+} from './mcp-toggles.ts';
+export {
+  FREE_MODEL_WARNING,
+  FREE_MODELS_WITHOUT_SUFFIX,
+  freeModelFirst,
+  freeModelWarningDue,
+  isFreeModel,
+} from './free-models.ts';
+// What a host will let a prompt reach. Absent `modelPolicy` is lotsman's own behaviour unchanged.
+export {
+  allowedModelValues,
+  allowOnlyProviders,
+  denyFreeHostedModels,
+  freeModelInUse,
+  modelInUse,
+  MODEL_DENIED_REASON,
+  MODEL_UNKNOWN_REASON,
+  modelAllowed,
+  modelBlock,
+  ModelDeniedError,
+  providerOffered,
+  type ModelBlock,
+  type ModelDecision,
+  type ModelPolicy,
+} from './model-policy.ts';
+export { fitsInputCap, mcpCallsOf, toTranscript } from './transcript.ts';
+export {
+  FINISHED_TASKS_KEPT,
+  NO_TASKS,
+  agentTasksView,
+  endTurn,
+  foldAsyncTask,
+  foldChildStep,
+  foldSubagent,
+  foldToolCall,
+  hasRunningTask,
+  mergeCallFacts,
+  isTaskOver,
+  stopRunning,
+  taskIcon,
+  taskStateLabel,
+  type AgentTask,
+  type AgentTaskKind,
+  type AgentTaskState,
+  type CallFacts,
+  type AgentTasksView,
+} from './agent-tasks.ts';
+export type { HostRecord, McpCall, ToolCallRecord } from '@lotsman/session';
+export {
+  toTranscriptItems,
+  TranscriptProjection,
+  type AgentItem,
+  type DisclosureItem,
+  type HostItem,
+  type SystemItem,
+  type ThoughtItem,
+  type ToolCallView,
+  type ToolItem,
+  type TranscriptItem,
+  type UserItem,
+} from './transcript-items.ts';
+export { describeUsage, formatCost, formatUsageNumber, USAGE_PREFIX } from './usage.ts';
+export {
+  CLAUDE_RATE_LIMIT_KEY,
+  CONTEXT_FREE_WARNING,
+  effectiveContextSize,
+  foldUsage,
+  LIMIT_WARNING_UTILIZATION,
+  LimitMemory,
+  foldLimits,
+  NO_LIMITS,
+  NO_SESSION_USAGE,
+  NO_USAGE,
+  NO_USAGE_VIEW,
+  resetPhrase,
+  shortCost,
+  shortTokens,
+  usageView,
+  type LimitStatus,
+  type UsageLimit,
+  type UsageOverage,
+  type UsageRow,
+  type UsageSeverity,
+  type SessionUsage,
+  type UsageLimits,
+  type UsageState,
+  type UsageView,
+} from './usage-state.ts';
+export {
+  CLAUDE_AUTO_COMPACT_ENV,
+  CONTEXT_LIMIT_PRESETS,
+  contextLimitChoices,
+  contextLimitOf,
+  contextLimitProblem,
+  contextLimitSupported,
+  MIN_CONTEXT_LIMIT,
+  parseContextLimit,
+  parseTokenCount,
+  withContextLimit,
+  type ContextLimitChoice,
+} from './context-limit.ts';
+export { escapeMarkup, markdownToPango } from './markdown.ts';
+export {
+  followLanded,
+  FOLLOW_MAX_ATTEMPTS,
+  followTarget,
+  isAtBottom,
+  resolveFollow,
+  shouldRetryFollow,
+  type AdjustmentSignal,
+  type FollowInput,
+  type FollowUpdate,
+} from './scroll.ts';
+export {
+  anchoredValue,
+  earlierWindowStart,
+  openWindowStart,
+  trimmedWindowStart,
+  wantsEarlier,
+  TRANSCRIPT_PAGE_SIZE,
+  TRANSCRIPT_TRIM_SLACK,
+  TRANSCRIPT_WINDOW_SIZE,
+} from './transcript-window.ts';
+export { createThrottle, REDRAW_INTERVAL_MS, type Throttle, type ThrottleSchedule } from './throttle.ts';
+
+// ── What the window says when there is no agent, or a notice is owed ─────────────────────────────
+export {
+  DOCS_URL,
+  emptyStateView,
+  INSTALL_COMMAND,
+  NO_AGENT_REMEDY,
+  noticeView,
+  type EmptyStateView,
+  type NoticeView,
+} from './empty-state.ts';
+export { noticeDue, NOTICE_IDS, type NoticeId } from './notices.ts';
+
+// ── `lotsman listen`: tasks, questions to a person, the channel seam (ADR 0003) ─────────────
+export {
+  DEFAULT_PERSON_TIMEOUT_MIN,
+  PERSON_KINDS,
+  REDACTED,
+  holdPerson,
+  isHeld,
+  offerCode,
+  parsePersonReply,
+  peekCode,
+  personRefusal,
+  personText,
+  releasePerson,
+  type PersonHandler,
+  type PersonHost,
+  type PersonKind,
+  type PersonNeededInput,
+  type PersonOutcome,
+  type PersonReply,
+} from './questions/person.ts';
+export { PERSON_TOOL, createPersonHost } from './questions/person-server.ts';
+export { parseDuration } from './questions/duration.ts';
+export {
+  DEFAULT_QUESTION_LIMITS,
+  PERSON_NEEDED_OFF,
+  type PersonNeededConfig,
+  type QuestionLimits,
+  type ReleasedArea,
+  type RightsLevel,
+  type Precheck,
+  type Task,
+} from './task/task.ts';
+export { UsersError, parseUsers, userOf, userProblems, type User } from './users/users.ts';
+export { USERS_SCHEMA } from './users/schema.ts';
+export {
+  deliveryOf,
+  deliveryOfTask,
+  freeModelNotes,
+  unreachableProfileNotes,
+  type Delivery,
+  type MessengerDetail,
+} from './profile/delivery.ts';
+export {
+  createdSince,
+  findQuestions,
+  formatQuestionId,
+  isOpen,
+  isQuestionText,
+  nextQuestionId,
+  normalizeQuestionId,
+  openQuestions,
+  parseAnswer,
+  parseQuestions,
+  pruneQuestions,
+  quickReplies,
+  type AnswerKind,
+  type ParsedAnswer,
+  type Question,
+  type QuestionAction,
+  type QuestionKind,
+  type QuestionStatus,
+} from './questions/question.ts';
+export {
+  callDigest,
+  describeCall,
+  taskGate,
+  stripAlways,
+  type AskOutcome,
+  type GateDecision,
+  type TaskGateOptions,
+  type GateToken,
+} from './task/gate.ts';
+export type { QuestionChannel, QuestionMessage } from './questions/channel.ts';
+export {
+  CHANNEL_NAMES,
+  MESSENGER_DEFAULTS,
+  REQUEST_DEFAULTS,
+  messengerCommand,
+  messengerProblem,
+  requestProblem,
+  requestSettings,
+  type ChannelName,
+  type MessengerSettings,
+  type RequestEnvVariable,
+  type RequestMcpServer,
+  type RequestSettings,
+} from './messenger/settings.ts';
+export {
+  MAX_PARTS,
+  PART_CHARS,
+  chatRequests,
+  matchPrefix,
+  recoverPending,
+  splitForChat,
+  type ChatRequests,
+  type PendingRequest,
+  type PendingStore,
+  type ChatRequestsOptions,
+} from './messenger/requests.ts';
+export { McpToolError, connectMcp, type McpToolInfo, type McpTools } from './messenger/mcp-client.ts';
+export { McpLink } from './messenger/link.ts';
+export { connectMcpServer } from './mcp/connect-server.ts';
+export {
+  DEFAULT_DESCRIBE_CONCURRENCY,
+  DEFAULT_DESCRIBE_TIMEOUT_MS,
+  describeSessionServers,
+  scrubSecrets,
+  type DescribeOptions,
+  type McpServerFailure,
+  type McpServerTools,
+} from './mcp/session-info.ts';
+export {
+  DEFAULT_CAPABILITIES_TOOL,
+  FALLBACK_WAIT_S,
+  negotiateContract,
+  parseCapabilities,
+  waitSeconds,
+  type MessengerContract,
+  type ProtocolCapabilities,
+} from './messenger/contract.ts';
+export {
+  longPollSource,
+  parseWaitResult,
+  type IncomingMessage,
+  type MessagePage,
+  type MessageSource,
+  type NextOptions,
+} from './messenger/source.ts';
+export {
+  RETRY_DELAYS_MS,
+  combineChannels,
+  messengerChannel,
+  messengerText,
+  noticeOf,
+  localDeadline,
+  localTime,
+  routeChannels,
+  sendToPeer,
+  sendToPeerWithIds,
+  type ChannelFailure,
+  type ChannelRoute,
+  type MessengerChannel,
+  type MessengerChannelOptions,
+} from './messenger/channel.ts';
+export { openIds, parseReply, type ReplyIntent } from './messenger/reply.ts';
+export { findRef, memoryRefs, recordRefs, REF_LIMIT, type RefStore, type SentRef } from './messenger/refs.ts';
+export {
+  abortableSleep,
+  chatSays,
+  messageKey,
+  runReceiveLoop,
+  type Cursor,
+  type CursorStore,
+  type ChatCommands,
+  type ReceiveOptions,
+} from './messenger/receive.ts';
+export { chatScope, confirmInChat, confirmationText } from './messenger/confirm.ts';
+export { isId } from './parse.ts';
+export { schemaKeys, type SchemaNode } from './schema.ts';
+export { ProfileOptionError, applyConfigOptions } from './profile/apply.ts';
+export { migrateLegacy, type LegacyMigration } from './profile/legacy.ts';
+export { ProfilesError, parseProfiles, type ConfigOptionValue, type Profile } from './profile/profile.ts';
+export {
+  jobOptionsOf,
+  narrowRights,
+  profileOf,
+  resolveProfile,
+  withPreamble,
+  type ProfileResolvers,
+  type ProfileSession,
+} from './profile/resolve.ts';
+export { PROFILES_SCHEMA } from './profile/schema.ts';
+export { isVoicePolicy, narrowVoice, type VoicePolicy } from './voice-policy.ts';
+export {
+  HostedSpeech,
+  LOCAL_SPEECH,
+  MISTRAL_SPEECH_MODEL,
+  MISTRAL_SPEECH_URL,
+  POCKET_SAMPLE_RATE,
+  RETRY_AFTER_MS,
+  SPEECH_PROVIDERS,
+  decodeBase64,
+  hostedSpeechEngine,
+  isSpeechProvider,
+  pcm16ToWav,
+  speechAudio,
+  speechIsLocal,
+  speechNeedsKey,
+  speechRequest,
+  speechRoute,
+  speechSettingsProblem,
+  type HostedSpeechOptions,
+  type SpeechProviderId,
+  type SpeechProviderSettings,
+  type SpeechRequest,
+  type SpeechResponse,
+} from './hosted-speech.ts';
+export { speakableText, type SpeakableOptions } from './speakable.ts';
+export { sentenceChunker, type SentenceChunker, type SentenceChunkerOptions } from './sentence-chunker.ts';
+export {
+  bindSpeech,
+  readAloud,
+  readAloudOffered,
+  type ReadAloud,
+  type ReadAloudOptions,
+  type SpeechBinding,
+  type SpeechEngine,
+  type SpeechSynthesisLike,
+  type SpeechUtteranceLike,
+} from './read-aloud.ts';
+export {
+  VoiceGate,
+  voiceDownloadFailed,
+  voiceDownloadNotice,
+  voiceDownloadingHeading,
+  voiceProgressFraction,
+  voiceProgressText,
+  voiceUnavailableTooltip,
+  type VoiceAvailability,
+  type VoiceDownloadNotice,
+  type VoiceGateOptions,
+  type VoiceProgress,
+  type VoiceProgressView,
+  type VoiceSetup,
+} from './voice-setup.ts';
+export {
+  RECOGNITION_BUDGET_MS,
+  RECOGNITION_CANDIDATES,
+  MAX_TERMS,
+  TERM_BOOST,
+  dictationInsertion,
+  dictationOffered,
+  formatBytes,
+  recognitionCandidates,
+  termsToPhrases,
+  type CandidateFilter,
+  type ModelNeed,
+  type PcmAudio,
+  type RecognitionAvailability,
+  type RecognitionCandidate,
+  type RecognitionDevice,
+  type Recorder,
+  type SpeechPhrase,
+  type TranscribeOptions,
+  type TranscribeResult,
+  type Transcriber,
+} from './transcribe.ts';
+export {
+  KEEP_WARM_MS,
+  MICROPHONE_TIMEOUT_MS,
+  PushToTalk,
+  modelNeedParts,
+  pushToTalk,
+  type PushToTalkMiss,
+  type PushToTalkOptions,
+  type PushToTalkState,
+  type PushToTalkTimers,
+} from './push-to-talk.ts';
+export { dictationView, missSentence, recordingClock, type DictationView } from './dictation-view.ts';
+export { HoldGesture, holdGesture, type HoldTarget } from './hold-gesture.ts';
+export {
+  DEFAULT_END_OF_TURN_MS,
+  DEFAULT_SILENCE_SECONDS,
+  DEAF_MS,
+  ECHO_TAIL_MS,
+  ENDING_WARNING_SECONDS,
+  HandsFree,
+  ListenSwitch,
+  TAP_MAX_MS,
+  UTTERANCE_LEAD_SECONDS,
+  UTTERANCE_MAX_SECONDS,
+  handsFree,
+  handsFreeOffered,
+  isTap,
+  listenSwitch,
+  type ConversationEngine,
+  type EchoCancel,
+  type HandsFreeEnd,
+  type HandsFreeOptions,
+  type HandsFreeState,
+  type PcmSource,
+  type StreamingFrame,
+  type StreamingRecognizer,
+  type UtteranceRefiner,
+} from './hands-free.ts';
+export { handsFreeView, type HandsFreeView } from './hands-free-view.ts';
+export {
+  VoiceButton,
+  type VoiceButtonConversation,
+  type VoiceButtonFace,
+  type VoiceButtonOptions,
+  type VoiceButtonTalk,
+} from './voice-button.ts';
+export {
+  BARGE_IN_GAP_MS,
+  BARGE_IN_LEVEL,
+  BARGE_IN_SPEECH_MS,
+  BargeInDetector,
+  bargeInDetector,
+  type BargeInChunk,
+  type BargeInOptions,
+} from './barge-in.ts';
+export {
+  conversationView,
+  micView,
+  type ConversationPhase,
+  type ConversationView,
+  type MicInput,
+  type MicMode,
+  type MicView,
+} from './mic-view.ts';
+export {
+  DICTATION_GRACE_MS,
+  SpokenMessages,
+  spokenMessages,
+  type SpokenMessagesOptions,
+} from './spoken-messages.ts';
+export {
+  acceptsImages,
+  fitWithin,
+  hasRoomForImage,
+  IMAGE_ECHO,
+  IMAGE_MAX_COUNT,
+  IMAGE_MAX_EDGE,
+  IMAGE_MAX_PIXELS,
+  IMAGES_REFUSED_PREFIX,
+  ImagesNotAcceptedError,
+  IMAGES_HELD_MAX_BYTES,
+  hasRoomForImageBytes,
+  heldImageBytes,
+  imageBytes,
+  unsentImageCount,
+  unsentImagesLine,
+  PNG_MAX_BYTES,
+  PREVIEW_MAX_EDGE,
+  previewsOf,
+  promptBlocks,
+  type ImagePreview,
+  type PromptImage,
+} from './prompt-images.ts';
+export { PASTE_HOLD_MS, PasteGate } from './paste-gate.ts';
+export {
+  SendQueue,
+  sendQueue,
+  turnRunning,
+  type QueuedMessage,
+  type SendQueueOptions,
+} from './send-queue.ts';
+export {
+  ESCAPE_ARM_MS,
+  EscapeArbiter,
+  escapeArbiter,
+  type EscapeAction,
+  type EscapeContext,
+} from './escape.ts';
+export {
+  SPOKEN_KIND,
+  SPOKEN_REPLY_OPTIONS,
+  spokenText,
+  speakableSentences,
+  type UpdateLike,
+} from './spoken-reply.ts';
+export { VOICE_TURN_CONTEXT, withVoiceContext } from './voice-context.ts';
+export { answerQuestion, type AnswerMode, type AnswerResult } from './questions/answer.ts';
+export { cancelOrphanedPermissions } from './questions/ask.ts';
+export {
+  ModelUnavailableError,
+  REQUEST_TASK,
+  type PrecheckVerdict,
+  type QuestionBook,
+  type RunDeps,
+  type RunLogEntry,
+  type RunOutcome,
+  type RunResult,
+} from './task/deps.ts';
+export { parseVerdict, precheckText } from './task/precheck.ts';
+export { LOCKED, runTask, type TaskRun } from './task/run.ts';
+export { runRequest, type RequestMode, type RequestRun, type RequestRunResult } from './task/request.ts';
+export {
+  TASK_METADATA,
+  TaskFileError,
+  TaskUsageError,
+  narrowServers,
+  parseParamPairs,
+  parseRunArgs,
+  parseSkillTask,
+  renderTask,
+  taskOf,
+  splitWords,
+  type SkillTask,
+  type TaskParam,
+} from './task/skill.ts';
+export {
+  MCP_PROTOCOL_VERSIONS,
+  RPC,
+  createToolServer,
+  type ToolDefinition,
+  type ToolResult,
+  type ToolServer,
+  type ToolServerOptions,
+} from './tool-server.ts';
