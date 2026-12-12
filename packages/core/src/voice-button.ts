@@ -30,6 +30,11 @@ export interface VoiceButtonTalk {
   release(): void;
   /** The press was a tap, or was taken away: drop the recording silently. Absent: `release`. */
   cancel?(): void;
+  /**
+   * The surface took the press away in mid-hold. Absent: `cancel`. Apart from `cancel` because a tap
+   * is the person's own doing and says nothing, while a recording that was taken from them must.
+   */
+  interrupted?(): void;
 }
 
 /** The hands-free conversation, as the button drives it. */
@@ -125,7 +130,9 @@ export class VoiceButton {
   cancelled(): void {
     const press = this.#press;
     this.#press = null;
-    if (press === 'talk') this.#drop();
+    if (press !== 'talk') return;
+    if (this.#talk?.interrupted) this.#talk.interrupted();
+    else this.#drop();
   }
 
   /** Activated without a press: the keyboard, or the tap of a button that does not hold. */

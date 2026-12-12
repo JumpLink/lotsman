@@ -395,6 +395,33 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
     - The probe (`app/tests/probes/mic-widget.ts`) asserts the bounds of bar, options button and
       action button to the pixel across idle, one typed line, a held recording, and every
       conversation state, with a real pointer, on Priel's bar and on the fallback.
+11. **A hold never ends without a word** (2026-12-12, owner report on the 6T: "I just used push to
+    talk but it does not seem to have arrived", again after a restart). **The report was not
+    reproduced.** The app's recorder, run from a second process on the phone with a Bluetooth
+    headset as the default output, delivered frames on every one of three captures; the pointer
+    hold records and queues on both bars in the probe. What cannot be injected is a touch (the
+    headless seat has none), and the headset's link dropped and reconnected three times in the
+    minutes around the report. So the cause is one of the roads below, and the finding that counts
+    is that **each of them was silent**: `PushToTalk` went back to `idle`, or refused the press,
+    without a state the surface could show. A recording that vanishes reads as a message that was
+    sent and lost.
+    - **Every hold that brings no text says why**, once, in the line under the bar
+      (`PushToTalkMiss`, `missSentence`): "The microphone delivered no sound." (the capture was
+      open and gave next to nothing), "Nothing heard." (audio, no words; before, only when the
+      dictation had a place in the queue), "Still transcribing the last recording.", "Dictation is
+      not available: …" with the engine's reason, "Recording interrupted, nothing was sent." (the
+      surface took the press away after it was shown as a recording). A tap still says nothing:
+      the miss is reported at the release of a hold, never at the press.
+    - **The microphone has 5 s to open and 5 s to hand over its buffer** (`MICROPHONE_TIMEOUT_MS`).
+      A capture that hangs ended in `recording` or `transcribing` for good, and every later press
+      was refused without a word until the app was restarted. It now ends as "Dictation failed:
+      The microphone did not start." and the next press records. Push to talk has always recorded
+      from the plain default source; the echo canceller and its own bounded wait (4 s, then the
+      default source) belong to hands-free only.
+    - **An engine that is not available keeps its button pressable** (`DictationView.explains`).
+      Greyed out, its reason was a tooltip, which a phone never shows, and the tap that starts a
+      conversation was lost with it. A press on it asks the engine again, so an "unavailable"
+      from the first check (a download under way, a slow start) no longer stands until a restart.
 
 ## Which model hears what (measured 2026-12-10)
 

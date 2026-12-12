@@ -57,6 +57,7 @@ const busy: DictationView = {
   buttonEnabled: false,
   recording: false,
   installs: false,
+  explains: false,
   tooltip: 'Hold to speak.',
   status: 'Transcribing…',
 };

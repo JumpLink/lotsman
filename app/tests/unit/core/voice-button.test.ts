@@ -123,6 +123,25 @@ export default async function run(): Promise<void> {
       same(log, ['press', 'cancel']);
     });
 
+    await it('a hold that is taken away is reported as interrupted where the host listens for it', async () => {
+      const log: string[] = [];
+      const button = new VoiceButton({
+        talk: {
+          press: () => void log.push('press'),
+          release: () => void log.push('release'),
+          cancel: () => void log.push('cancel'),
+          interrupted: () => void log.push('interrupted'),
+        },
+      });
+      button.pressed();
+      button.cancelled();
+      same(log, ['press', 'interrupted']);
+      // A tap is still the person's own doing: dropped through `cancel`, never as an interruption.
+      button.pressed();
+      button.released(40);
+      same(log, ['press', 'interrupted', 'press', 'cancel']);
+    });
+
     await it('the keyboard does what a tap does', async () => {
       const { button, log } = harness();
       button.activated();
