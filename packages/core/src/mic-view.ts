@@ -15,6 +15,7 @@
 
 import { _ } from './i18n.ts';
 import type { HandsFreeState } from './hands-free.ts';
+import { waitingLine } from './hands-free-view.ts';
 import type { PushToTalkState } from './push-to-talk.ts';
 
 export type MicMode = 'idle' | 'hold' | 'busy';
@@ -87,7 +88,12 @@ export function conversationView(state: HandsFreeState, busy: boolean): Conversa
           status: _('Stops listening soon…'),
           endsIn: state.endsIn,
         };
-      if (state.partial !== '') return { phase: 'listening', showLevel: true, status: state.partial };
+      if (state.partial !== '')
+        return {
+          phase: 'listening',
+          showLevel: true,
+          status: state.waiting ? waitingLine(state.partial) : state.partial,
+        };
       return busy
         ? { phase: 'thinking', showLevel: true, status: _('Thinking… keep talking.') }
         : { phase: 'listening', showLevel: true, status: _('Listening…') };

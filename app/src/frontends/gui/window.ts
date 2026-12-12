@@ -107,6 +107,7 @@ import {
   type ConfigCache,
   type HoldGesture,
   type ListenSwitch,
+  type Patience,
   type PermissionMode,
   unsentImagesLine,
 } from '@lotsman/core';
@@ -353,6 +354,8 @@ export interface MainWindowOptions {
   /** The conversation's two timings from settings.json (ADR 0010). */
   readonly conversationIdleSeconds?: number;
   readonly conversationEndOfTurnMs?: number;
+  /** The pause tolerance of a conversation, read when the microphone opens. Absent: normal. */
+  readonly conversationPatience?: () => Patience;
   /** Push to talk's recogniser and microphone, handed to the widget unchanged. `main.ts` owns the choice. */
   readonly dictation?: AppDictation;
   /** The power-key hold (`app.hold`, `app.hold-cancel`): bound to this window's push to talk once it exists. */
@@ -786,6 +789,7 @@ export class MainWindow extends Adw.ApplicationWindow {
               ...(options.conversationEndOfTurnMs !== undefined
                 ? { endOfTurnMs: options.conversationEndOfTurnMs }
                 : {}),
+              ...(options.conversationPatience ? { patience: options.conversationPatience } : {}),
             },
           }
         : {}),

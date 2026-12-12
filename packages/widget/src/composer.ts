@@ -162,6 +162,12 @@ export interface ComposerOptions {
    */
   readonly onSend?: (text: string, images: readonly PromptImage[]) => void;
   /**
+   * Send what a conversation has heard so far, now (`HandsFreeView.pending`): the action button and
+   * Enter on an empty entry. With text in the entry the ordinary `onSend` runs, and the host adds
+   * what was heard to it. Absent: the button of a conversation only ever ends it.
+   */
+  readonly onSendHeard?: () => void;
+  /**
    * Whether the agent takes images in a prompt: its own word, or `null` while it has not said (no
    * process yet). Only `false` keeps an image from being attached; the controller checks again.
    */
@@ -283,6 +289,7 @@ export class Composer {
   readonly #onConversationTap: (() => void) | undefined;
   #conversationView: ConversationView | null = null;
   readonly #onSend: ((text: string, images: readonly PromptImage[]) => void) | undefined;
+  readonly #onSendHeard: (() => void) | undefined;
   readonly #acceptsImages: (() => boolean | null) | undefined;
   readonly #onNotice: ((text: string) => void) | undefined;
   /** The images of the message being written, above the bar; hidden when there are none. */
@@ -318,6 +325,7 @@ export class Composer {
   constructor(options: ComposerOptions) {
     this.#input = options.input;
     this.#onSend = options.onSend;
+    this.#onSendHeard = options.onSendHeard;
     this.#acceptsImages = options.acceptsImages;
     this.#onNotice = options.onNotice;
     this.#onStop = options.onStop;
@@ -1035,6 +1043,11 @@ export class Composer {
     return this.#handsFreeView?.active === true;
   }
 
+  /** A conversation holds recognised speech that a tap can send now. */
+  #speechPending(): boolean {
+    return this.#onSendHeard !== undefined && this.#handsFreeView?.pending === true;
+  }
+
   /** What stands where the placeholder stands right now, for the headless probe. */
   get hint(): string {
     return this.#hintShown;
@@ -1075,6 +1088,17 @@ export class Composer {
     if (!pressing) {
       if (!active && (view.action === 'stop' || !view.buttonEnabled || !view.entryEditable)) return null;
       if (this.#hasDraft()) return null;
+      // Heard and not sent yet: the same button, in the same place, sends it now. The headset is
+      // back the moment nothing waits, so the way out of the conversation is one tap later at most.
+      if (this.#speechPending()) {
+        return {
+          iconName: SEND_ICON,
+          label: this.#handsFreeView?.tooltip || sendLabel(),
+          sensitive: true,
+          destructive: false,
+          hold: false,
+        };
+      }
     }
     if (face === 'conversation') {
       return {
@@ -1129,6 +1153,10 @@ export class Composer {
    * starts the conversation, or ends it. Push to talk itself has the hold key (`chat.ts`).
    */
   #actionActivated(): void {
+    if (!this.#hasDraft() && this.#speechPending()) {
+      this.#onSendHeard?.();
+      return;
+    }
     const view = composerView(this.#input);
     if (this.#voiceAction(view) === null) {
       this.#activate();
@@ -1179,6 +1207,11 @@ export class Composer {
    * not press it): the text goes to the host, whose queue sends it when the turn ends.
    */
   #submit(): void {
+    // Enter with nothing typed while a conversation has heard something: send that, as the button does.
+    if (!this.#hasDraft() && this.#speechPending()) {
+      this.#onSendHeard?.();
+      return;
+    }
     const view = composerView(this.#input);
     if (view.action === 'stop') {
       // Also the Send of a conversation: what is typed while the agent works is queued (`#render`).
