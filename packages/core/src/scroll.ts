@@ -246,3 +246,25 @@ export function resolveFollow(input: FollowInput): FollowUpdate {
   // do — a pending follow from before the reader's scroll is still pending.
   return { following, lastValue, rearmFollow: following, attemptFollow: true };
 }
+
+/**
+ * Whether the view follows the rows about to be appended: decided before the append, from three
+ * facts in this order.
+ *
+ * - **A message of the person's own always.** Sending is a request to see what was sent, wherever
+ *   the reader had scrolled to.
+ * - **A follow that is still owed.** Something beside the transcript took height (a dictation's row
+ *   above the entry, the keyboard) and the scroll that answers it has not landed: the view is "not
+ *   at the end" without anyone having scrolled. The position alone read that as a reader, switched
+ *   the follow off, and the sent message with every answer after it landed below the screen (owner
+ *   report 2026-12-12, ADR 0010 "The microphone button", point 12).
+ * - **Otherwise the position**, which is what brings a reader who scrolled back to the end into
+ *   following again. A reader who scrolled up has `following` false by `resolveFollow`.
+ */
+export function followOnAppend(input: {
+  readonly ownMessage: boolean;
+  readonly following: boolean;
+  readonly atBottom: boolean;
+}): boolean {
+  return input.ownMessage || input.following || input.atBottom;
+}

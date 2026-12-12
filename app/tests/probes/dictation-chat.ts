@@ -65,20 +65,6 @@ function find<T extends Gtk.Widget>(root: Gtk.Widget, match: (widget: Gtk.Widget
   return null;
 }
 
-/** A mapped label, or an entry's placeholder, shows exactly this text. */
-function shows(root: Gtk.Widget, text: string): boolean {
-  if (root.get_mapped()) {
-    if (root instanceof Gtk.Label && root.label === text) return true;
-    if (root instanceof Gtk.Text && root.placeholderText === text) return true;
-    if (root instanceof Gtk.TextView && 'placeholderText' in root && root.placeholderText === text)
-      return true;
-  }
-  for (let child = root.get_first_child(); child; child = child.get_next_sibling()) {
-    if (shows(child, text)) return true;
-  }
-  return false;
-}
-
 /** Every text on screen, for the line a failure prints: what stood there instead. */
 function texts(root: Gtk.Widget, into: string[] = []): string[] {
   if (root.get_mapped()) {
@@ -171,10 +157,17 @@ function numberedTranscriber(): { transcriber: Transcriber; script: { delayMs: n
   return { transcriber, script };
 }
 
+/** The transcript's scrolled window; the probe has nothing to measure without it. */
+function scrollerOf(chat: LotsmanChat): Gtk.ScrolledWindow {
+  const scroller = chat.keyboardTargets.scroller;
+  if (!(scroller instanceof Gtk.ScrolledWindow)) throw new Error('the chat has no transcript scroller');
+  return scroller;
+}
+
 /** The mapped label in the transcript that carries `text`: the bubble, not the row that waits to be sent. */
 function bubbleWith(chat: LotsmanChat, text: string): Gtk.Label | null {
   return find(
-    chat.keyboardTargets.scroller,
+    scrollerOf(chat),
     (widget): widget is Gtk.Label =>
       widget instanceof Gtk.Label && widget.get_mapped() && widget.label.includes(text),
   );
@@ -184,7 +177,7 @@ function bubbleWith(chat: LotsmanChat, text: string): Gtk.Label | null {
 function placeOf(chat: LotsmanChat, text: string): string {
   const label = bubbleWith(chat, text);
   if (!label) return 'no bubble';
-  const scroller = chat.keyboardTargets.scroller;
+  const scroller = scrollerOf(chat);
   const [ok, bounds] = label.compute_bounds(scroller);
   if (!ok) return 'no bounds';
   const top = bounds.get_y();
@@ -280,7 +273,7 @@ async function check(native: boolean): Promise<void> {
   await dictate(first, 'queued behind the turn');
 
   where = `${bar}, scrolled up`;
-  const adjustment = chat.keyboardTargets.scroller.get_vadjustment();
+  const adjustment = scrollerOf(chat).get_vadjustment();
   if (!adjustment) fail('no transcript to scroll');
   else {
     adjustment.set_value(Math.max(0, adjustment.get_value() - 600));

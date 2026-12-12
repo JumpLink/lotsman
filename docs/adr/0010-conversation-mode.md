@@ -423,6 +423,26 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
       conversation was lost with it. A press on it asks the engine again, so an "unavailable"
       from the first check (a download under way, a slow start) no longer stands until a restart.
 
+12. **A sent message is in view** (2026-12-12, owner follow-up to point 11: "You do seem to have
+    received my voice messages. Then the problem could be that I do not see them in the history.").
+    **Reproduced**, and it is a second cause beside the silent roads of point 11: the message was
+    recorded, recognised and sent, and its bubble was appended below the visible part of the
+    transcript. A dictation puts its row above the entry ("Transcribing…", then the grace row),
+    which shrinks the transcript; until the scroll for that had landed, the view was not at the
+    end, and the append took that position for a reader who had scrolled up. Following was
+    switched off there and stayed off, so every answer after it was out of view as well. Measured
+    in the `dictation-chat` probe at 360×740, a chat of three turns: with 120 ms of recognition
+    the bubble sat 50 px below the pane, with 600 ms 350 px, on both bars; a recognition under
+    30 ms did not show it, which is why the earlier probes were green.
+    - **A follow that is still owed outranks the position** (`followOnAppend`, `core/scroll.ts`).
+      Only a scroll of the reader's own turns following off, as before.
+    - **A message of the person's own always brings the view to the end**, typed or dictated, also
+      for a reader who had scrolled up: sending is a request to see what was sent.
+    - **The regression test** is `app/tests/probes/dictation-chat.ts`: a hold on the voice button
+      of both bars, with fast and slow recognition, in a short and a long chat and after scrolling
+      up, and the assertion that the bubble lies inside the transcript's viewport.
+    - Not verified on the phone's live app, which needs a restart to load the fix.
+
 ## Which model hears what (measured 2026-12-10)
 
 Owner report from the 6T: German said in a conversation comes back half English, while push to talk

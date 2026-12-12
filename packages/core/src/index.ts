@@ -671,6 +671,7 @@ export {
 export { escapeMarkup, markdownToPango } from './markdown.ts';
 export {
   followLanded,
+  followOnAppend,
   FOLLOW_MAX_ATTEMPTS,
   followTarget,
   isAtBottom,
