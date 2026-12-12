@@ -20,8 +20,10 @@
  *   answer changes nothing and is reported as `late`, with the status it lost to.
  * - **Pending ones are never resumed.** The book lives in memory only. A restart starts with an empty
  *   book, so nothing from before it can be approved afterwards.
- * - **One pending per scope.** A scope is one place a person answers: the window, or one chat. A new
- *   proposal in a scope supersedes the pending one, so "yes" always means the one thing on screen.
+ * - **One pending per scope, unless told otherwise.** A scope is one place a person answers: the window,
+ *   or one chat. A new proposal supersedes the pending one, so a typed "yes" means the one thing on
+ *   screen. The window opts out (`supersede: false`): its cards are answered by their own buttons, and
+ *   requests an agent filed side by side must not eat each other.
  *
  * **Why `PermissionDesk` is not this.** An ACP `session/request_permission` offers the agent's own
  * option ids, may queue several at once and has an answer shape (`selected` + id) a yes/no cannot
@@ -97,6 +99,15 @@ export interface ConfirmationBookOptions {
   readonly now?: () => Date;
 }
 
+export interface ProposeOptions {
+  /**
+   * Expire the scope's pending confirmation first (default). `false` keeps it: for independent requests
+   * an agent filed, where superseding one would lose it silently while the agent was told "pending".
+   * Every card then stays on screen and is answered by its own buttons.
+   */
+  readonly supersede?: boolean;
+}
+
 type Listener = (confirmation: Confirmation) => void;
 
 interface Slot {
@@ -122,8 +133,9 @@ export class ConfirmationBook {
   propose(
     scope: string,
     action: ConfirmationAction,
+    options: ProposeOptions = {},
   ): { readonly confirmation: Confirmation; readonly outcome: Promise<ConfirmationOutcome> } {
-    this.expireScope(scope, 'superseded');
+    if (options.supersede !== false) this.expireScope(scope, 'superseded');
     const confirmation: Confirmation = {
       id: `c${this.#next++}`,
       scope,
@@ -238,8 +250,9 @@ export async function confirmThen<T>(
   action: ConfirmationAction,
   run: () => T | Promise<T>,
   onProposed?: (confirmation: Confirmation) => void | Promise<void>,
+  options: ProposeOptions = {},
 ): Promise<ConfirmedRun<T>> {
-  const { confirmation, outcome } = book.propose(scope, action);
+  const { confirmation, outcome } = book.propose(scope, action, options);
   if (onProposed !== undefined) {
     try {
       await onProposed(confirmation);

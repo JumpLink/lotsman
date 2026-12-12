@@ -97,6 +97,21 @@ export default async () => {
       expect(book.answer(first.confirmation.id, true).type).toBe('late');
     });
 
+    await it('requests an agent filed in parallel all stay pending, each answered on its own', async () => {
+      const { book } = bookAt();
+      const runs: string[] = [];
+      const asked = ['a', 'b', 'c'].map((name) =>
+        confirmThen(book, 'window', { ...RUN, summary: `Add ${name}` }, () => runs.push(name), undefined, {
+          supersede: false,
+        }),
+      );
+      expect(book.pending('window').length).toBe(3);
+      for (const confirmation of book.pending('window')) book.answer(confirmation.id, true);
+      const done = await Promise.all(asked);
+      expect(done.every((result) => result.type === 'ran')).toBe(true);
+      expect(runs).toStrictEqual(['a', 'b', 'c']);
+    });
+
     await it('scopes are independent: a chat proposal does not touch the window one', async () => {
       const { book } = bookAt();
       const window = book.propose('window', RUN);

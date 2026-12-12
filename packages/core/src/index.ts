@@ -417,6 +417,7 @@ export {
   type Confirmation,
   type ConfirmationAction,
   type ConfirmationBookOptions,
+  type ProposeOptions,
   type ConfirmationDetail,
   type ConfirmationOutcome,
   type ConfirmationStatus,

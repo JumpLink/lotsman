@@ -1109,14 +1109,21 @@ export class AgentSession {
    * session to record the line in, the question could not be seen, so nothing runs.
    */
   confirm<T>(action: ConfirmationAction, run: () => T | Promise<T>): Promise<ConfirmedRun<T>> {
-    return confirmThen(this.confirmations, WINDOW_SCOPE, action, run, (confirmation) => {
-      this.appendHostEntry({
-        type: CONFIRMATION_HOST_TYPE,
-        text: action.summary,
-        data: { id: confirmation.id, action: { ...action, details: [...action.details] } },
-        icon: 'dialog-warning-symbolic',
-      });
-    });
+    return confirmThen(
+      this.confirmations,
+      WINDOW_SCOPE,
+      action,
+      run,
+      (confirmation) => {
+        this.appendHostEntry({
+          type: CONFIRMATION_HOST_TYPE,
+          text: action.summary,
+          data: { id: confirmation.id, action: { ...action, details: [...action.details] } },
+          icon: 'dialog-warning-symbolic',
+        });
+      },
+      { supersede: false },
+    );
   }
 
   /**
