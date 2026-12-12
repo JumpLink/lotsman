@@ -565,6 +565,8 @@ Owner feedback from the OnePlus 6T: the conversation sometimes ended while the p
       way out is at most one tap later.
     - **Typed text and pending speech are one message**, typed first, then the heard words: the
       person typed before they spoke to the end, and two messages seconds apart read as two requests.
+    - **An utterance already on its way out is not taken again** (review, 2026-12-12): between its
+      end and its send the recogniser still holds the text, and a tap then would have sent it twice.
     - Same button, same place (`setAction` swaps the icon as it does for Send and Stop): nothing
       moves under the finger (point 8 of "The microphone button").
 
@@ -601,3 +603,5 @@ die Post zu warten.", "…als deine Eingabe versteht." as "abe verstehen."), and
 3. **Residue is not a barge-in** (2026-12-12). With the echo canceller the microphone stays open
    while the voice runs, and talking interrupts it. Words the recogniser makes of the microphone
    then that repeat what is being spoken are the canceller's residue: they no longer stop the voice.
+   A single word is compared whole, so "Halt" is not taken for the end of "Inhalt". A fragment that
+   waits keeps only its own audio: an echo dropped during the wait does not reach a second hearing.

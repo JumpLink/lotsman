@@ -337,6 +337,8 @@ export class HandsFree {
   #voiceWas = false;
   /** Bumped by `takePending()`: the loop starts its next utterance from nothing. */
   #flushes = 0;
+  /** An utterance is on its way out (the second hearing runs): `takePending()` has nothing to take. */
+  #sending = false;
 
   constructor(opts: HandsFreeOptions) {
     this.#opts = opts;
@@ -405,7 +407,9 @@ export class HandsFree {
    * on belongs to the next message. `''` when nothing was heard; then nothing changes.
    */
   takePending(): string {
-    if (this.#state.kind !== 'listening') return '';
+    // Between an utterance's end and its send the recogniser still holds its text: taken here too,
+    // it would go out twice.
+    if (this.#state.kind !== 'listening' || this.#sending) return '';
     let tail = '';
     const recognizer = this.#recognizer;
     try {
@@ -593,8 +597,11 @@ export class HandsFree {
     const earlyAt: number[] = [];
     let earlySamples = 0;
     // **The capture time of a chunk.** The stream is continuous, so sample n was recorded at
-    // `base + n / rate`; `base` is the earliest `arrival - n / rate` seen, exact whenever the loop
-    // waited for a chunk (it had caught up), and a lower bound while it runs behind.
+    // `base + n / rate`. Every `arrival - n / rate` is at or after the true start (a chunk arrives
+    // after it was recorded), so the earliest seen is the closest, and the one from a read the loop
+    // had to wait for (it had caught up) is taken as exact. That also follows a gap in the stream
+    // (early audio dropped). What is left of the error says "later than it was", so behind this
+    // stands the comparison of the words (`#echoed`).
     let base = Number.POSITIVE_INFINITY;
     let consumed = 0;
     const capturedAt = (length: number, arrival: number, exact: boolean): number => {
@@ -722,6 +729,8 @@ export class HandsFree {
         utteranceSamples -= utterance.shift()?.length ?? 0;
       }
     };
+    // How much of `utterance` belongs to the held fragment: what comes after may be dropped as echo.
+    let heldChunks = 0;
     const forget = (): void => {
       utterance = [];
       utteranceSamples = 0;
@@ -823,7 +832,14 @@ export class HandsFree {
           const last = recognizer.finish().text;
           const tail = joinFragments(this.#takeHeld(), this.#echoed(last, heardUntil) ? '' : last, languages);
           this.#closeMicrophone();
-          if (tail !== '') this.#opts.onSend(await this.#finalText(tail, utterance, utteranceSamples));
+          if (tail !== '') {
+            this.#sending = true;
+            try {
+              this.#opts.onSend(await this.#finalText(tail, utterance, utteranceSamples));
+            } finally {
+              this.#sending = false;
+            }
+          }
           if (generation !== this.#generation) return;
           this.stop('silence');
           return;
@@ -912,8 +928,13 @@ export class HandsFree {
           const heard = utterance;
           const heardSamples = utteranceSamples;
           forget();
-          // Sent even when a stop came in during the second hearing: the turn was finished before it.
-          this.#opts.onSend(await this.#finalText(text, heard, heardSamples));
+          this.#sending = true;
+          try {
+            // Sent even when a stop came in during the second hearing: the turn was finished before it.
+            this.#opts.onSend(await this.#finalText(text, heard, heardSamples));
+          } finally {
+            this.#sending = false;
+          }
           if (generation !== this.#generation) return;
           this.#set({ kind: 'listening', partial: '' });
         };
@@ -925,6 +946,10 @@ export class HandsFree {
           stableSeconds = 0;
           resumed = false;
           if (this.#held === '') forget();
+          else {
+            // The held fragment's audio stays for the second hearing; the echo's does not.
+            utteranceSamples -= utterance.splice(heldChunks).reduce((sum, part) => sum + part.length, 0);
+          }
           this.#set(
             this.#held === ''
               ? { kind: 'listening', partial: '' }
@@ -948,6 +973,7 @@ export class HandsFree {
           } else {
             // Held, not sent: a pause for thought is not the end of what the person is saying.
             this.#held = said;
+            heldChunks = utterance.length;
             graceSeconds = wait;
             this.#set({ kind: 'listening', partial: said, waiting: true });
           }

@@ -91,6 +91,16 @@ export default async function run(): Promise<void> {
       expect(isEchoWhileSpeaking('stopp', spoken)).toBe(false);
       expect(isEchoWhileSpeaking('', spoken)).toBe(false);
       expect(isEchoWhileSpeaking('stopp', [])).toBe(false);
+      // One word alone is taken whole: "halt" is not the clipped end of "Inhalt".
+      expect(isEchoWhileSpeaking('halt', ['Der Inhalt steht dort.'])).toBe(false);
+      expect(isEchoWhileSpeaking('halt steht dort', ['Der Inhalt steht dort.'])).toBe(true);
+    });
+
+    await it('the price: a reply that is exactly the end of a spoken sentence is taken for it', async () => {
+      const spoken = ['Soll ich den Lautsprecher nehmen oder den Kopfhörer?'];
+      expect(isEcho('Den Kopfhörer.', spoken)).toBe(true);
+      expect(isEcho('Kopfhörer.', spoken)).toBe(false);
+      expect(isEcho('Nimm den Kopfhörer.', spoken)).toBe(false);
     });
   });
 }

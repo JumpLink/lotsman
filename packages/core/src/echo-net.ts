@@ -18,6 +18,10 @@
  * - one word in five may be wrong, so three or four words must all match: "Ja, den Kopfhörer." is the
  *   person, because nobody said "ja".
  *
+ * **The price**: a reply that is exactly the last two words of a spoken sentence ("Den Kopfhörer."
+ * after "…oder den Kopfhörer?"), or three and more of its words in a row, is taken for the echo
+ * within `ECHO_NET_MS`. The person sees that it was ignored and says it again, or differently.
+ *
  * Pure text, no clock: the caller decides when a comparison is due (`ECHO_NET_MS`).
  */
 
@@ -68,7 +72,12 @@ function clipped(heard: string, spoken: string): boolean {
  * The fewest wrong words when `heard` is laid over a run of `spoken` that ends at `end` (exclusive),
  * or anywhere when `end` is absent. Words may be swapped, missing or extra, each counts one.
  */
-function mismatches(heard: readonly string[], spoken: readonly string[], end?: number): number {
+function mismatches(
+  heard: readonly string[],
+  spoken: readonly string[],
+  end?: number,
+  clipping = true,
+): number {
   // Sellers: row i is the cost of matching the first i heard words against a run ending at column j.
   let previous = new Array<number>(spoken.length + 1).fill(0);
   for (let i = 1; i <= heard.length; i++) {
@@ -76,7 +85,7 @@ function mismatches(heard: readonly string[], spoken: readonly string[], end?: n
     for (let j = 1; j <= spoken.length; j++) {
       const word = heard[i - 1] ?? '';
       const against = spoken[j - 1] ?? '';
-      const same = sameWord(word, against) || (i === 1 && clipped(word, against));
+      const same = sameWord(word, against) || (clipping && i === 1 && clipped(word, against));
       row[j] = Math.min(
         (previous[j] ?? 0) + 1,
         (row[j - 1] ?? 0) + 1,
@@ -120,5 +129,6 @@ export function isEchoWhileSpeaking(heard: string, spoken: readonly string[]): b
   if (words.length === 0) return false;
   const said = spoken.flatMap(echoTokens);
   if (said.length === 0) return false;
-  return mismatches(words, said) === 0;
+  // A single word is taken whole: "halt" is not the end of "Inhalt" when it is all that was said.
+  return mismatches(words, said, undefined, words.length > 1) === 0;
 }

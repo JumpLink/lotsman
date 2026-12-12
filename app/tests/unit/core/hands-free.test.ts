@@ -1715,6 +1715,49 @@ export default async function run(): Promise<void> {
       hf.stop('cancelled');
     });
 
+    await it('an echo during the wait is not heard a second time either', async () => {
+      const heardSamples = async (withEcho: boolean): Promise<{ samples: number[]; sent: string }> => {
+        const { engine } = fakeEngine([
+          [{ text: '' }],
+          [
+            ...ended('Ich möchte, dass'),
+            ...(withEcho ? ended('Sicherheitsnetz dazu.') : []),
+            ...ended('du das prüfst'),
+            ...gap(),
+          ],
+        ]);
+        const samples: number[] = [];
+        const refiner: UtteranceRefiner = {
+          prepare: () => {},
+          refine: async (audio) => {
+            samples.push(audio.length);
+            return 'Ich möchte, dass du das prüfst.';
+          },
+          release: () => {},
+        };
+        const sent: string[] = [];
+        const hf = handsFree({
+          engine: { ...engine, refiner },
+          voice: 'local-only',
+          onSend: (t) => sent.push(t),
+          spoken: () => ['Der Textvergleich kommt als Sicherheitsnetz dazu.'],
+          silenceSeconds: 600,
+        });
+        void hf.start();
+        await tick(20);
+        hf.speechStarted();
+        await tick(900);
+        hf.stop('cancelled');
+        return { samples, sent: sent.join('|') };
+      };
+      const clean = await heardSamples(false);
+      const echoed = await heardSamples(true);
+      expect(echoed.sent).toBe('Ich möchte, dass du das prüfst.');
+      expect(echoed.samples.length).toBe(1);
+      // The echo's 1.9 s are not in the audio the second hearing gets.
+      expect(echoed.samples.join(',')).toBe(clean.samples.join(','));
+    });
+
     await it('barge-in: loud residue that repeats the voice does not interrupt it, a person does', async () => {
       const run = async (text: string): Promise<{ interrupts: number; sent: string }> => {
         const loud = { text, level: 0.1 };
@@ -1751,6 +1794,38 @@ export default async function run(): Promise<void> {
   });
 
   await describe('hands-free: send while listening', async () => {
+    await it('takes nothing while an utterance is already on its way out', async () => {
+      // "ja" is a closed answer: sent at its endpoint, after the second hearing. Its text is still
+      // in the recogniser meanwhile, and a Send in that moment must not send it again.
+      const { engine } = fakeEngine([[...ended('ja'), ...gap()]], undefined, undefined, true);
+      let release: (text: string) => void = () => {};
+      let refining = false;
+      const refiner: UtteranceRefiner = {
+        prepare: () => {},
+        refine: () =>
+          new Promise<string>((resolve) => {
+            refining = true;
+            release = resolve;
+          }),
+        release: () => {},
+      };
+      const sent: string[] = [];
+      const hf = handsFree({
+        engine: { ...engine, refiner },
+        voice: 'local-only',
+        onSend: (t) => sent.push(t),
+        silenceSeconds: 600,
+      });
+      void hf.start();
+      for (let i = 0; i < 5000 && !refining; i++) await Promise.resolve();
+      expect(refining).toBe(true);
+      expect(hf.takePending()).toBe('');
+      release('Ja.');
+      await tick(50);
+      expect(sent.join('|')).toBe('Ja.');
+      hf.stop('tap');
+    });
+
     await it('takes the words heard so far, tail included, and goes on listening', async () => {
       const { engine, log } = fakeEngine(
         [
