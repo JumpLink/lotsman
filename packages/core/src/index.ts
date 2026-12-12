@@ -1069,6 +1069,16 @@ export {
   type SendQueueOptions,
 } from './send-queue.ts';
 export {
+  SEND_NOW_CANCEL_MS,
+  SEND_NOW_TRANSCRIBE_MS,
+  SendNow,
+  sendNow,
+  sendNowMissSentence,
+  type SendNowMiss,
+  type SendNowOptions,
+  type SendNowPhase,
+} from './send-now.ts';
+export {
   ESCAPE_ARM_MS,
   EscapeArbiter,
   escapeArbiter,

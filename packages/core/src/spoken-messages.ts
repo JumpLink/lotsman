@@ -49,6 +49,8 @@ export class SpokenMessages {
   readonly #graceMs: number;
   /** The queue place of the dictation that is being decoded right now. */
   #decoding: number | null = null;
+  /** The decoding dictation the person asked to send now: its words are not held for a grace period. */
+  #hurried: number | null = null;
   readonly #timers = new Map<number, ReturnType<typeof setTimeout>>();
   readonly #ends = new Map<number, number>();
   autoSend: boolean;
@@ -75,6 +77,7 @@ export class SpokenMessages {
     if (this.#decoding === null || kind === 'done') return;
     const id = this.#decoding;
     this.#decoding = null;
+    this.#hurried = null;
     const had = this.#opts.queue.remove(id);
     this.#opts.queue.unblocked(this.#opts.turn());
     // A cancel is the person's own doing and an error says its own piece; only silence needs a word.
@@ -84,7 +87,9 @@ export class SpokenMessages {
   /** The words of a dictation. */
   text(text: string): void {
     const id = this.#decoding;
+    const hurried = id !== null && id === this.#hurried;
     this.#decoding = null;
+    this.#hurried = null;
     if (id === null) {
       this.#opts.insert(text);
       return;
@@ -94,6 +99,12 @@ export class SpokenMessages {
       this.#opts.queue.remove(id);
       this.#opts.queue.unblocked(this.#opts.turn());
       this.#opts.insert(text);
+      return;
+    }
+    if (hurried) {
+      // "Send now" was pressed while this one was decoding: the review it would have waited for
+      // has been declined already.
+      this.#opts.queue.fill(id, text, false, this.#opts.turn());
       return;
     }
     // Before `fill`, whose change notice is what makes the surface read the deadline.
@@ -112,11 +123,24 @@ export class SpokenMessages {
     );
   }
 
+  /**
+   * "Send now" (ADR 0010, point 12): every countdown ends here, and the dictation that is still
+   * being decoded will not get one. The messages become ordinary queued ones, in their order.
+   */
+  hurry(): void {
+    this.#hurried = this.#decoding;
+    for (const id of [...this.#timers.keys()]) {
+      this.#endGrace(id);
+      this.#opts.queue.release(id, this.#opts.turn());
+    }
+  }
+
   /** The remove button of a queued message; on one that is still decoding it stops the decode. */
   remove(id: number): void {
     this.#endGrace(id);
     if (id === this.#decoding) {
       this.#decoding = null;
+      this.#hurried = null;
       this.#opts.queue.remove(id);
       this.#opts.cancelDictation();
     } else if (!this.#opts.queue.remove(id)) return;
@@ -137,6 +161,7 @@ export class SpokenMessages {
     this.dispose();
     const decoding = this.#decoding;
     this.#decoding = null;
+    this.#hurried = null;
     this.#opts.queue.clear();
     if (decoding !== null) this.#opts.cancelDictation();
   }

@@ -959,7 +959,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         mcpServers: (this.#options.mcpServers ?? []).map((server) => server.name),
       }),
       start: (spec, prompt, ask, parent) => this.#proposeStart(spec, prompt, ask, parent ?? this.#mainPin),
-      send: (id, text) => this.#sendTo(id, text),
+      send: (id, text, interrupt) => this.#sendTo(id, text, interrupt === true),
       cancel: (id) => {
         const chat = this.#liveChat(id);
         if (!chat?.turnRunning) return false;
@@ -1090,7 +1090,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   }
 
   /** Send for the desk: to the live chat, or to a retired one reopened hidden (`session/load`). */
-  #sendTo(id: string, text: string): 'sent' | 'queued' {
+  #sendTo(id: string, text: string, interrupt = false): 'sent' | 'queued' | 'interrupting' {
     let chat = this.#liveChat(id);
     if (!chat) {
       if ([...this.#retiring.keys()].some((retiring) => retiring.openSessionId === id))
@@ -1109,6 +1109,8 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
     const sent = chat.send(text);
     if (sent === 'ignored') throw new Error('Refused: that session cannot take a message now.');
+    // The chat's own "Send now": the same cancel as Stop, and the queue keeps its order.
+    if (interrupt && sent === 'queued' && chat.sendNow() !== 'sent') return 'interrupting';
     return sent;
   }
 
