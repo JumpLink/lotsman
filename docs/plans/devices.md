@@ -1,0 +1,126 @@
+# Plan: lotsman across devices
+
+**Read this first** after a compaction or a handover. It is the single source of status for the
+devices work; update the step's row and the log after every step.
+
+## Goal
+
+Lotsman instances on one person's devices (desktop, laptop, headless server, phone, VMs with
+another OS) find each other and connect over the fastest path. On top of that:
+
+1. **Questions everywhere.** Open questions (replies and permission requests) appear on every
+   paired device until answered. The first answer wins; the others show "answered on <device>".
+2. **Sessions on other devices.** A new session picks the device it runs on. The sidebar lists the
+   sessions of all devices, remote ones marked with device name and icon, offline ones greyed. An
+   agent may pick a device for a subsession (other OS, stronger machine).
+3. **Internet** last. First the local network and a direct address, which also covers a VPN
+   (WireGuard, Tailscale).
+
+The transport is a shared gjsify package, `@gjsify/peer` (working name), so other apps can reuse
+it.
+
+## Model
+
+- **Peers, not a star.** Every node is equal. A session belongs to the device it runs on; other
+  devices watch and steer it. No data sync, no primary/secondary, no snapshots, no conflict
+  resolution.
+- **Device identity:** Ed25519 signing key, X25519 key, self-signed TLS certificate, key file mode
+  `0600`, never in an environment variable.
+- **Pairing:** QR payload with a single-use 128-bit secret and a MAC over both TLS certificate
+  fingerprints. Keys are pinned; no certificate authority.
+- **Device list** with per-device rights and revocation. Rights: *view*, *answer replies*,
+  *grant permissions*, *start sessions*. A device never gains a right silently.
+- **Discovery:** signed UDP beacon plus a manual address (from the QR code); mDNS via Avahi later.
+- **Channel:** WebSocket over mutual TLS with pinned fingerprints; framed request/response/event
+  protocol with multiplexing and heartbeat. Whoever can listen, listens; both sides may dial.
+- **Path choice:** all candidates in parallel (Happy Eyeballs, RFC 8305), lowest round trip wins,
+  re-measured continuously, switch on network change (`Gio.NetworkMonitor`), reconnect.
+- **WebRTC DataChannel** is the last channel (Phase 5). No own server and every NAT are not both
+  possible: hard NATs need TURN.
+- **Guardrails stay.** Permission requests always reach a person (ADR 0023), never self-approval
+  (ADR 0014), no stored grant (ADR 0003). A remote device is one more channel into
+  `answerQuestion`, checked against its rights on every answer.
+
+## Status legend
+
+`todo` · `doing` · `review` (PR open) · `done` · `blocked` · `skipped`
+
+## Phase 0 — Record the decisions
+
+| # | Step | Repo | Branch / PR | Gate | Status |
+|---|---|---|---|---|---|
+| 0.1 | This plan | lotsman | #244 | PR merged | done |
+| 0.2 | ADR `@gjsify/peer`: identity, pairing, device list with rights, discovery, channel, path choice, protocol | gjsify | gjsify#2828 (ADR 0156) | ADR merged | review |
+| 0.3 | Issues for the gaps: mDNS via Avahi/D-Bus, SPKI pinning, X.509 generation (if `asn1.ts` cannot), TLS `minVersion`/`ciphers` no-ops | gjsify | #2829 #2830 #2831 | issues filed | done |
+| 0.4 | ADR 0030: devices, questions on all devices, sessions on other devices, per-device rights | lotsman | #244 | ADR merged | done |
+| 0.5 | Note in steuererklaerung ADR 0006: channel and pairing come from `@gjsify/peer` | steuererklaerung | steuererklaerung#319 | PR merged | review |
+
+## Phase 1 — `@gjsify/peer` (each step with tests under GJS)
+
+| # | Step | Repo | Branch / PR | Gate | Status |
+|---|---|---|---|---|---|
+| 1.1 | Device identity: keys, self-signed cert, fingerprint, storage | gjsify | delegated (Sonnet child session) | tests green GJS+Node | doing |
+| 1.2 | Pairing (QR payload, single-use secret, MAC over fingerprints), device list with rights and revocation; pure logic | gjsify | delegated (Sonnet child session) | tests green | doing |
+| 1.3 | Channel: WebSocket over mutual TLS, pinned fingerprints, framed protocol, multiplexing, heartbeat | gjsify | delegated (Sonnet child session) | loopback test green | doing |
+| 1.4 | Discovery: signed UDP beacon + manual address | gjsify | — | two-process test green | todo |
+| 1.5 | Path choice: parallel candidates, RTT, network change, reconnect | gjsify | — | tests green | todo |
+| 1.6 | Release; bump all `@gjsify/*` pins in lotsman | gjsify, lotsman | — | lotsman tests green | todo |
+
+## Phase 2 — Questions on all devices
+
+| # | Step | Repo | Branch / PR | Gate | Status |
+|---|---|---|---|---|---|
+| 2.1 | `lotsman devices pair\|list\|rename\|revoke`, rights per device | lotsman | — | tests green | todo |
+| 2.2 | Peer node in `lotsman listen`; `QuestionChannel` "devices"; resend open questions on reconnect; remote answers into `answerQuestion` with origin device and rights check | lotsman | — | tests green | todo |
+| 2.3 | Window: questions from other devices, notification with answer buttons, "answered on X" | lotsman | — | headless screenshot | todo |
+| 2.4 | Publish permission requests of interactive window chats as questions | lotsman | — | tests green | todo |
+| 2.5 | Lock screen: only "Lotsman has a question (session X)" until unlocked | lotsman | — | tests green | todo |
+| 2.6 | Phone as a headless node, end to end | lotsman | — | manual run logged | todo |
+
+## Phase 3 — Move the session host out of the window
+
+Largest refactor. **Own plan first (Opus)**: `SessionDesk` moves into a host without GTK; the
+window connects to it locally; sessions survive a closed window.
+
+| # | Step | Repo | Branch / PR | Gate | Status |
+|---|---|---|---|---|---|
+| 3.0 | Write `docs/plans/session-host.md` | lotsman | — | PR merged | todo |
+
+## Phase 4 — Sessions on other devices
+
+| # | Step | Repo | Branch / PR | Gate | Status |
+|---|---|---|---|---|---|
+| 4.1 | Sidebar: sessions of all devices, device marker, offline greyed | lotsman | — | headless screenshot | todo |
+| 4.2 | New session: "Run where?" with OS and agents per device, cwd on the target | lotsman | — | tests green | todo |
+| 4.3 | `device` param for `lotsman_session_start`; tool `lotsman_devices_list` (OS, arch, agents, projects, online, load) | lotsman | — | tests green | todo |
+| 4.4 | Starting remotely needs the *start sessions* right, else ask the person | lotsman | — | tests green | todo |
+
+## Phase 5 — Internet
+
+| # | Step | Repo | Branch / PR | Gate | Status |
+|---|---|---|---|---|---|
+| 5.1 | WebRTC DataChannel with STUN, optional own TURN | gjsify | — | test green | todo |
+
+Iroh only as a sidecar, so second choice.
+
+## Out of scope here
+
+The tax app adopting `@gjsify/peer` (its own plan). A storage mailbox (folder, WebDAV, S3) for
+offline devices: maybe later, for questions only.
+
+## Open questions
+
+- Questions to offline devices later via a storage mailbox or mail?
+- Is a VPN (WireGuard, Tailscale) already in use between the devices? Then "direct address"
+  covers the internet early.
+- Which device is the first second node: phone, server or VM?
+
+## Log
+
+- 2026-12-12 — Plan written (0.1).
+- 2026-12-12 — ADR 0156 (gjsify#2828), gap issues gjsify#2829–2831; X.509 builder lives inside `@gjsify/peer` (no Node API to extend). ADR 0030 written (0.4).
+- 2026-12-12 — #241 merged a git directory instead of the plan: a worktree of a submodule inherits
+  `core.worktree` from the submodule's config, so `git add -A` staged the gitdir. #243 restored the
+  tree. **Lesson: never `git worktree add` from the hub's submodule checkout; work in a plain clone
+  under `~/Projekte/.worktrees/` and check `git rev-parse --show-toplevel` before the first commit.**
+- 2026-12-12 — 0.5 PR open; 1.1–1.3 delegated to a child session working in a plain clone.
