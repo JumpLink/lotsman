@@ -434,13 +434,19 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
     in the `dictation-chat` probe at 360×740, a chat of three turns: with 120 ms of recognition
     the bubble sat 50 px below the pane, with 600 ms 350 px, on both bars; a recognition under
     30 ms did not show it, which is why the earlier probes were green.
-    - **A follow that is still owed outranks the position** (`followOnAppend`, `core/scroll.ts`).
-      Only a scroll of the reader's own turns following off, as before.
-    - **A message of the person's own always brings the view to the end**, typed or dictated, also
-      for a reader who had scrolled up: sending is a request to see what was sent.
+    - **Following is an intent, not a position** (`followOnAppend`, `core/scroll.ts`). An append
+      follows when the view was following or stands at the end. Following ends where the position
+      moves away from the end by anything but Lotsman's own scroll, as before; the append no
+      longer ends it.
+    - **The person's own send brings the view to the end** (`TranscriptView.followEnd`), at the
+      entry's Send and at a dictation's text, also for a reader who had scrolled up: sending is a
+      request to see what was sent. A prompt a host or a task sends (`LotsmanChat.send`,
+      `prompt`), a message heard in a conversation and one that leaves the queue later move no
+      reader.
     - **The regression test** is `app/tests/probes/dictation-chat.ts`: a hold on the voice button
       of both bars, with fast and slow recognition, in a short and a long chat and after scrolling
-      up, and the assertion that the bubble lies inside the transcript's viewport.
+      up, and the assertion that the bubble lies inside the transcript's viewport, at once and
+      after the answer; a message a host sends leaves a reader who scrolled up where they are.
     - Not verified on the phone's live app, which needs a restart to load the fix.
 
 ## Which model hears what (measured 2026-12-10)
