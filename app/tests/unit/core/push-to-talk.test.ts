@@ -234,7 +234,9 @@ export default async function run(): Promise<void> {
       ptt.press();
       await ptt.release();
       same(misses, [{ kind: 'installing' }]);
-      expect(missSentence(misses[0]!)).toBe('Nothing recorded: the speech model is still downloading.');
+      expect(missSentence(misses[0]!)).toBe(
+        'Nothing recorded: the one-time model download is still running.',
+      );
       expect(started).toBe(0);
       expect(ptt.state.kind).toBe('installing');
 
@@ -244,6 +246,62 @@ export default async function run(): Promise<void> {
       report(0.5);
       expect(ptt.state.kind).toBe('idle');
       expect(ptt.ready).toBe(true);
+    });
+
+    await it('a metered connection is asked before the download, and a no downloads nothing', async () => {
+      let installs = 0;
+      let installed = false;
+      let metered = true;
+      const answers = [false, true];
+      const asked: string[] = [];
+      const ptt = pushToTalk({
+        recorder: { start: async () => {}, stop: async () => audio(2), cancel: () => {} },
+        transcriber: {
+          availability: async () =>
+            installed
+              ? { kind: 'ready', local: true }
+              : { kind: 'needs-model', model: 'parakeet', bytes: 670e6 },
+          install: async () => {
+            installs++;
+            installed = true;
+          },
+          transcribe: async () => ({ text: 'hallo', language: 'de-DE', engine: 'fake' }),
+        },
+        voice: null,
+        timers: fakeTimers(),
+        downloadConsent: {
+          metered: () => metered,
+          confirm: async (notice) => {
+            asked.push(notice.body);
+            return answers.shift() ?? false;
+          },
+        },
+        onText: () => {},
+      });
+      await ptt.refresh();
+      // Two presses while the question is open ask once.
+      const first = ptt.install();
+      const second = ptt.install();
+      await Promise.all([first, second]);
+      expect(asked.length).toBe(1);
+      expect(asked[0]!.includes('downloaded once')).toBe(true);
+      expect(asked[0]!.includes('MB')).toBe(true);
+      expect(installs).toBe(0);
+      expect(ptt.state.kind).toBe('idle');
+      expect(ptt.availability.kind).toBe('needs-model');
+
+      await ptt.install();
+      expect(asked.length).toBe(2);
+      expect(installs).toBe(1);
+      expect(ptt.ready).toBe(true);
+
+      // Off a metered connection nobody is asked.
+      installed = false;
+      metered = false;
+      await ptt.refresh();
+      await ptt.install();
+      expect(asked.length).toBe(2);
+      expect(installs).toBe(2);
     });
 
     await it('a download that fails ends as an error with its reason, not as a download', async () => {

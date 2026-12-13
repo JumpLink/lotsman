@@ -1221,6 +1221,46 @@ export default async function run(): Promise<void> {
       expect(sent.join('|')).toBe('a');
     });
 
+    await it('asks before a download on a metered connection, and a no ends the start', async () => {
+      let ready = false;
+      const { engine, log } = fakeEngine([[...ended('a')]]);
+      const wrapped: ConversationEngine = {
+        ...engine,
+        availability: async () =>
+          ready ? { kind: 'ready', local: true } : { kind: 'needs-model', model: 'm', bytes: 300e6 },
+        install: async () => {
+          ready = true;
+          log.installs++;
+        },
+      };
+      const answers = [false, true];
+      let asked = 0;
+      const sent: string[] = [];
+      const hf = handsFree({
+        engine: wrapped,
+        voice: null,
+        onSend: (t) => sent.push(t),
+        downloadConsent: {
+          metered: () => true,
+          confirm: async () => {
+            asked++;
+            return answers.shift() ?? false;
+          },
+        },
+      });
+      await hf.start();
+      expect(asked).toBe(1);
+      expect(log.installs).toBe(0);
+      expect(log.opens).toBe(0);
+      expect(hf.active).toBe(false);
+      expect(hf.state.kind === 'ended' && hf.state.reason).toBe('cancelled');
+
+      await hf.start();
+      expect(asked).toBe(2);
+      expect(log.installs).toBe(1);
+      expect(sent.join('|')).toBe('a');
+    });
+
     await it('refuses to listen when unavailable, without opening a source', async () => {
       const { engine, log } = fakeEngine([[]], { kind: 'unavailable', reason: 'no backend' });
       const hf = handsFree({ engine, voice: null, onSend: () => {} });

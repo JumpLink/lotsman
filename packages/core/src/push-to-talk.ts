@@ -46,7 +46,7 @@ import {
 } from './transcribe.ts';
 import { ECHO_TAIL_MS, TAP_MAX_MS } from './hands-free.ts';
 import { _ } from './i18n.ts';
-import { downloadPercent } from './model-download.ts';
+import { downloadAllowed, downloadPercent, type DownloadConsent } from './model-download.ts';
 import type { VoicePolicy } from './voice-policy.ts';
 
 export type PushToTalkState =
@@ -103,6 +103,8 @@ export interface PushToTalkOptions {
   readonly minSeconds?: number;
   readonly onState?: (state: PushToTalkState) => void;
   readonly onAvailability?: (availability: RecognitionAvailability) => void;
+  /** Asked before a model download on a metered connection. Absent: a press is consent enough. */
+  readonly downloadConsent?: DownloadConsent;
   /**
    * Stop Lotsman's voice before the microphone opens; true when it was audible. Absent: nothing is
    * spoken here. A true answer cuts the first `echoTailMs` of the recording.
@@ -199,10 +201,23 @@ export class PushToTalk {
     return this.#availability.kind === 'ready' && this.#idleLike();
   }
 
+  /** A metered-connection question is open; a second press must not open another. */
+  #asking = false;
+
   /** Download the model `availability` asked for, through the port. */
   async install(): Promise<void> {
     const { transcriber } = this.#opts;
     if (this.#availability.kind !== 'needs-model' || !transcriber.install || !this.#idleLike()) return;
+    if (this.#asking) return;
+    this.#asking = true;
+    let allowed: boolean;
+    try {
+      allowed = await downloadAllowed(this.#availability.bytes, this.#opts.downloadConsent);
+    } finally {
+      this.#asking = false;
+    }
+    // The question can stay open for long: what was true before it is checked again.
+    if (!allowed || this.#availability.kind !== 'needs-model' || !this.#idleLike()) return;
     const generation = ++this.#generation;
     const abort = (this.#abort = new AbortController());
     this.#set({ kind: 'installing' });

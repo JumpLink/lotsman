@@ -528,6 +528,18 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
       `installing`). It records nothing on purpose: a recording cannot wait out a download of
       minutes. A download that fails ends as "Dictation failed: …" with the reason, and the next
       press starts it again.
+    - **It says that it happens once**: the button's tooltip before the download and the sentence
+      of a hold made during it ("the one-time model download is still running").
+    - **A restart does not start it over.** The download is not resumed by itself, but the next
+      press continues it: gjsify's downloader keeps the `.part`, asks for the rest with a `Range`
+      request, hashes what was already there and reports progress from that offset, so the percent
+      goes on where it stopped. Read in `@gjsify/model-store` 0.64.72, not measured on the phone.
+    - **On a metered connection it asks first** (`DownloadConsent`, `downloadAllowed`). Nothing
+      asked before: the press was the consent, on mobile data too. Now `PushToTalk.install` and
+      `HandsFree.start` ask when `Gio.NetworkMonitor` calls the connection metered, with the
+      size and "downloaded once"; "Not now" leaves the button as it was and ends a conversation
+      that was starting. Off a metered connection nothing changed. It rests on the system marking
+      the modem's connection as metered, which is not verified on the 6T.
     - **Loading, measured again** (6T, own process, model cached, nothing else heavy running):
       5.3 s for the first load and 4.4 s for the second, 1.2 to 1.3 GB resident while loaded.
       This wait is the one point 6 already makes honest: the hold records from the press, the

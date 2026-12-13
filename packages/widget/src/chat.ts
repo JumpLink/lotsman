@@ -38,6 +38,7 @@ import GObject from '@girs/gobject-2.0';
 // `Gdk.KEY_Escape` at runtime; the typelib was loaded either way, because `composer.ts` and the rest
 // import them for real.
 import Gdk from '@girs/gdk-4.0';
+import Gio from '@girs/gio-2.0';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
@@ -66,6 +67,7 @@ import {
   missSentence,
   fmt,
   handsFree,
+  type DownloadConsent,
   type Patience,
   handsFreeOffered,
   handsFreeView,
@@ -507,6 +509,13 @@ export class LotsmanChat extends Adw.Bin {
   /** Decides whether the toggle may go on: the voice must exist, after one explained download. */
   readonly #voice: VoiceGate | null;
   readonly #voiceDialogs = new VoiceDialogs();
+  /** Its own instance: the model question must not close a voice download's progress. */
+  readonly #modelDialogs = new VoiceDialogs();
+  /** A speech model is hundreds of MB: on mobile data the person is asked first (ADR 0010, point 14). */
+  readonly #downloadConsent: DownloadConsent = {
+    metered: () => Gio.NetworkMonitor.get_default().get_network_metered(),
+    confirm: (notice) => this.#modelDialogs.confirm(notice, this),
+  };
   readonly #onReadAloudChanged: ((on: boolean) => void) | undefined;
   /** Push to talk, or `null` when no recogniser was offered or the policy says `off`. */
   readonly #dictation: PushToTalk | null;
@@ -838,6 +847,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#spoken.autoSend = options.dictationAutoSend !== false;
     this.#dictation = dictationOffered(options.dictation?.transcriber, options.profile?.voice ?? null)
       ? pushToTalk({
+          downloadConsent: this.#downloadConsent,
           recorder: options.dictation!.recorder,
           transcriber: options.dictation!.transcriber,
           voice: options.profile?.voice ?? null,
@@ -869,6 +879,7 @@ export class LotsmanChat extends Adw.Bin {
       : null;
     this.#handsFree = handsFreeOffered(options.conversation?.engine, options.profile?.voice ?? null)
       ? handsFree({
+          downloadConsent: this.#downloadConsent,
           engine: options.conversation!.engine,
           voice: options.profile?.voice ?? null,
           // Half duplex: the microphone reopens only after the last sentence has been spoken.

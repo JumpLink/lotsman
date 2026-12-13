@@ -102,8 +102,11 @@ export function dictationView(
     case 'needs-model': {
       const size = formatBytes(availability.bytes);
       const tooltip = size
-        ? fmt(_('Needs {model}, {size}. Click to download.'), { model: availability.model, size })
-        : fmt(_('Needs {model}. Click to download.'), { model: availability.model });
+        ? fmt(_('Needs {model}, {size}, downloaded once. Click to download.'), {
+            model: availability.model,
+            size,
+          })
+        : fmt(_('Needs {model}, downloaded once. Click to download.'), { model: availability.model });
       return { buttonEnabled: true, recording: false, installs: true, explains: false, tooltip, status: '' };
     }
     case 'ready':
@@ -133,7 +136,7 @@ export function missSentence(miss: PushToTalkMiss): string {
     case 'unavailable':
       return fmt(_('Dictation is not available: {reason}'), { reason: miss.reason });
     case 'installing':
-      return _('Nothing recorded: the speech model is still downloading.');
+      return _('Nothing recorded: the one-time model download is still running.');
     case 'interrupted':
       return _('Recording interrupted, nothing was sent.');
   }

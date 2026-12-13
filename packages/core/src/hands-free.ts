@@ -51,7 +51,7 @@
 import { BargeInDetector, type BargeInOptions } from './barge-in.ts';
 import { ECHO_NET_MS, isEcho, isEchoWhileSpeaking } from './echo-net.ts';
 import { _ } from './i18n.ts';
-import { downloadPercent } from './model-download.ts';
+import { downloadAllowed, downloadPercent, type DownloadConsent } from './model-download.ts';
 import type { RecognitionAvailability } from './transcribe.ts';
 import {
   DEFAULT_PATIENCE,
@@ -258,6 +258,8 @@ export interface HandsFreeOptions {
   /** The text of a finished turn; the host sends it as a prompt. */
   readonly onSend: (text: string) => void;
   readonly onState?: (state: HandsFreeState) => void;
+  /** Asked before a model download on a metered connection. Absent: the tap is consent enough. */
+  readonly downloadConsent?: DownloadConsent;
   /** Resolves when Lotsman is not speaking. The read-aloud seam; absent means always quiet. */
   readonly whenQuiet?: () => Promise<void>;
   /**
@@ -439,7 +441,7 @@ export class HandsFree {
     else void this.start();
   }
 
-  /** Enter the mode. Installs the model first when the engine needs one (the person's tap is the consent). */
+  /** Enter the mode. Installs the model first when the engine needs one (the tap is the consent, except on a metered connection). */
   async start(): Promise<void> {
     if (this.active) return;
     const generation = ++this.#generation;
@@ -452,6 +454,13 @@ export class HandsFree {
     if (this.#availability.kind !== 'ready') await this.refresh();
     if (generation !== this.#generation) return;
     if (this.#availability.kind === 'needs-model' && this.#opts.engine.install) {
+      const allowed = await downloadAllowed(this.#availability.bytes, this.#opts.downloadConsent);
+      if (generation !== this.#generation) return;
+      if (!allowed) {
+        // A no leaves the mode as a second tap would: nothing was heard, nothing is sent.
+        this.stop('cancelled');
+        return;
+      }
       const abort = (this.#abort = new AbortController());
       this.#set({ kind: 'installing' });
       try {

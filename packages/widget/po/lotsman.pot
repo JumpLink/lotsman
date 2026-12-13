@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-13 19:35+0100\n"
+"POT-Creation-Date: 2026-12-13 20:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -252,11 +252,11 @@ msgid "Dictation failed: {message}"
 msgstr ""
 
 #: packages/core/src/dictation-view.ts:105
-msgid "Needs {model}, {size}. Click to download."
+msgid "Needs {model}, {size}, downloaded once. Click to download."
 msgstr ""
 
 #: packages/core/src/dictation-view.ts:106
-msgid "Needs {model}. Click to download."
+msgid "Needs {model}, downloaded once. Click to download."
 msgstr ""
 
 #: packages/core/src/dictation-view.ts:128
@@ -276,7 +276,7 @@ msgid "Dictation is not available: {reason}"
 msgstr ""
 
 #: packages/core/src/dictation-view.ts:136
-msgid "Nothing recorded: the speech model is still downloading."
+msgid "Nothing recorded: the one-time model download is still running."
 msgstr ""
 
 #: packages/core/src/dictation-view.ts:138
@@ -411,19 +411,19 @@ msgid ""
 "it to try things out."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:397
+#: packages/core/src/hands-free.ts:399
 msgid "The voice policy allows only engines on this machine."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:481
+#: packages/core/src/hands-free.ts:490
 msgid "No speech model."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:807
+#: packages/core/src/hands-free.ts:816
 msgid "The microphone delivers no sound."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:1195
+#: packages/core/src/hands-free.ts:1204
 msgid "Mmh…"
 msgstr ""
 
@@ -730,12 +730,36 @@ msgstr ""
 msgid "Listening…"
 msgstr ""
 
-#: packages/core/src/model-download.ts:21
+#: packages/core/src/model-download.ts:22
 msgid "Downloading the speech model…"
 msgstr ""
 
-#: packages/core/src/model-download.ts:22
+#: packages/core/src/model-download.ts:23
 msgid "Downloading speech model {percent} %"
+msgstr ""
+
+#: packages/core/src/model-download.ts:48
+msgid "Download on a metered connection?"
+msgstr ""
+
+#: packages/core/src/model-download.ts:52
+msgid ""
+"This connection is metered. The speech model is downloaded once ({size}); "
+"after that, recognition runs on this device."
+msgstr ""
+
+#: packages/core/src/model-download.ts:57
+msgid ""
+"This connection is metered. The speech model is downloaded once; after that, "
+"recognition runs on this device."
+msgstr ""
+
+#: packages/core/src/model-download.ts:59 packages/core/src/voice-setup.ts:57
+msgid "Download"
+msgstr ""
+
+#: packages/core/src/model-download.ts:60 packages/core/src/voice-setup.ts:58
+msgid "Not now"
 msgstr ""
 
 #: packages/core/src/model-policy.ts:211
@@ -855,11 +879,11 @@ msgid_plural "… {count} more lines"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/push-to-talk.ts:272
+#: packages/core/src/push-to-talk.ts:287
 msgid "The microphone did not start."
 msgstr ""
 
-#: packages/core/src/push-to-talk.ts:432
+#: packages/core/src/push-to-talk.ts:447
 msgid "The microphone did not answer."
 msgstr ""
 
@@ -1141,14 +1165,6 @@ msgid ""
 "once and nothing you read leaves the machine."
 msgstr ""
 
-#: packages/core/src/voice-setup.ts:57
-msgid "Download"
-msgstr ""
-
-#: packages/core/src/voice-setup.ts:58
-msgid "Not now"
-msgstr ""
-
 #: packages/core/src/voice-setup.ts:66
 msgid "{done} of {total}"
 msgstr ""
@@ -1189,34 +1205,34 @@ msgstr ""
 msgid "Dismiss warning"
 msgstr ""
 
-#: packages/widget/src/chat.ts:885
+#: packages/widget/src/chat.ts:880
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1145
+#: packages/widget/src/chat.ts:1140
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1212
+#: packages/widget/src/chat.ts:1207
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1422 packages/widget/src/composer.ts:134
+#: packages/widget/src/chat.ts:1415 packages/widget/src/composer.ts:134
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1691
+#: packages/widget/src/chat.ts:1650
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1946
+#: packages/widget/src/chat.ts:1905
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2005
+#: packages/widget/src/chat.ts:2016
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
