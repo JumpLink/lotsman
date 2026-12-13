@@ -126,9 +126,8 @@ export interface MainSessionLimits {
   /** How many levels below a root session a child may be. Absent: `DEFAULT_MAX_DEPTH`. */
   readonly maxDepth?: number;
   /**
-   * Whether a start by the MAIN session asks the person first (the 2026-12-09 amendment of ADR 0021).
-   * Off: its starts run at once; on: the point-4 rule (`startAsksPerson`) decides. Every other
-   * session's starts follow the point-4 rule whatever this says (ADR 0023).
+   * Whether a session's start asks the person first, for every session (ADR 0023, 2026-12-13
+   * amendment). Off: starts run at once; on: the point-4 rule (`startAsksPerson`) decides.
    */
   readonly askBeforeStart: boolean;
 }
@@ -748,10 +747,10 @@ export class SessionDesk {
     const room = this.#roomFor(caller.key);
     if (room) return refused(room);
     const limits = this.#limits;
-    // Only the main session's starts run unasked: it is the one the person set up to start work for
-    // them. A session that is itself a child keeps the point-4 rule, whatever the setting says.
+    // The person's setting decides for every session (ADR 0023, 2026-12-13 amendment): off, an agent
+    // works on its own; a child still inherits nothing and its permission requests reach the person.
     const ask =
-      (!caller.main || limits.askBeforeStart) &&
+      limits.askBeforeStart &&
       startAsksPerson(spec, {
         roots: limits.roots,
         agentMode: this.#host.agentMode(spec),
@@ -979,8 +978,7 @@ export class SessionDesk {
       .agents.map((agent) => agentOffer(agent, this.#host.offered(agent.id)));
     const limits = this.#limits;
     const running = this.#running(caller.key);
-    // What holds for THIS caller, not the raw setting: only the main session's starts can run unasked.
-    const asks = !caller.main || limits.askBeforeStart;
+    const asks = limits.askBeforeStart;
     const maxDepth = limits.maxDepth ?? DEFAULT_MAX_DEPTH;
     const canStart = this.#depth(caller.key) + 1 <= maxDepth;
     const rows =

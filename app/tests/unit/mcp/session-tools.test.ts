@@ -636,11 +636,10 @@ export default async () => {
       expect(deep.ok).toBe(false);
       expect(deep.text).toContain('2 deep');
       expect(r.host.opened.length).toBe(2);
-      // The list says what holds for the one who asks: a child is asked whatever the setting says, and
-      // a session at the depth limit is not offered agents it cannot start on.
+      // The setting holds for a child too (2026-12-13 amendment), and a session at the depth limit is
+      // not offered agents it cannot start on.
       const childList = await r.call('sessions_list', undefined, childToken);
-      expect(childList.text).toContain('a start may ask the person first');
-      expect(childList.data?.['askBeforeStart']).toBe(true);
+      expect(childList.data?.['askBeforeStart']).toBe(false);
       const deepList = await r.call('sessions_list', undefined, deepToken);
       expect(deepList.text).toContain('You cannot start sessions');
       expect(deepList.data?.['canStart']).toBe(false);
