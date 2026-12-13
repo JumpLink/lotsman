@@ -91,6 +91,7 @@ import answerDialog from './unit/core/answer-dialog.test.ts';
 import answerView from './unit/core/answer-view.test.ts';
 import remoteQuestions from './unit/core/remote-questions.test.ts';
 import windowPublish from './unit/core/window-publish.test.ts';
+import lockNotice from './unit/core/lock-notice.test.ts';
 
 import users from './unit/listen/users.test.ts';
 import listenQuestions from './unit/listen/questions.test.ts';
@@ -235,6 +236,7 @@ run({
   answerView,
   remoteQuestions,
   windowPublish,
+  lockNotice,
   users,
   listenQuestions,
   deviceNode,

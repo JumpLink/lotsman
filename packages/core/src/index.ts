@@ -760,6 +760,7 @@ export {
 } from './questions/person.ts';
 export { PERSON_TOOL, createPersonHost } from './questions/person-server.ts';
 export { parseDuration } from './questions/duration.ts';
+export { noticeFor, sessionLabel, type NoticeText } from './questions/lock-notice.ts';
 export {
   localAnswer,
   remoteChoice,

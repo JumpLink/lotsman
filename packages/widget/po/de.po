@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-13 19:17+0100\n"
+"POT-Creation-Date: 2026-12-13 19:25+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -977,7 +977,7 @@ msgid "{id} was answered on {device}"
 msgstr "{id} wurde auf {device} beantwortet"
 
 #: packages/core/src/questions/device-node.ts:488
-#: packages/core/src/questions/remote-view.ts:61
+#: packages/core/src/questions/remote-view.ts:63
 msgid "answered on {device}"
 msgstr "beantwortet auf {device}"
 
@@ -993,27 +993,35 @@ msgstr "auf dem Gerät, das sie gestellt hat, abgebrochen"
 msgid "the device that asked it is revoked"
 msgstr "das Gerät, das sie gestellt hat, wurde widerrufen"
 
-#: packages/core/src/questions/remote-view.ts:62
+#: packages/core/src/questions/lock-notice.ts:32
+msgid "Lotsman has a question (session {session})"
+msgstr "Lotsman hat eine Frage (Sitzung {session})"
+
+#: packages/core/src/questions/lock-notice.ts:38
+msgid "Question from {device}"
+msgstr "Frage von {device}"
+
+#: packages/core/src/questions/remote-view.ts:64
 msgid "expired"
 msgstr "abgelaufen"
 
-#: packages/core/src/questions/remote-view.ts:63
+#: packages/core/src/questions/remote-view.ts:65
 msgid "cancelled"
 msgstr "abgebrochen"
 
-#: packages/core/src/questions/remote-view.ts:106
+#: packages/core/src/questions/remote-view.ts:109
 msgid "Asked on {device}"
 msgstr "Gefragt auf {device}"
 
-#: packages/core/src/questions/remote-view.ts:108
+#: packages/core/src/questions/remote-view.ts:111
 msgid "Sending your answer to {device}…"
 msgstr "Antwort wird an {device} gesendet …"
 
-#: packages/core/src/questions/remote-view.ts:109
+#: packages/core/src/questions/remote-view.ts:112
 msgid "Not delivered yet. Is `lotsman listen` running?"
 msgstr "Noch nicht zugestellt. Läuft `lotsman listen`?"
 
-#: packages/core/src/questions/remote-view.ts:131
+#: packages/core/src/questions/remote-view.ts:134
 msgid "closed"
 msgstr "geschlossen"
 
@@ -1278,35 +1286,35 @@ msgstr "Schließen"
 msgid "Dismiss warning"
 msgstr "Warnung schließen"
 
-#: packages/widget/src/chat.ts:874
+#: packages/widget/src/chat.ts:885
 msgid "Ignored my own voice: “{text}”"
 msgstr "Eigene Stimme überhört: „{text}“"
 
-#: packages/widget/src/chat.ts:1134
+#: packages/widget/src/chat.ts:1145
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 "Von einer Agenten-Sitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1201
+#: packages/widget/src/chat.ts:1212
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1411 packages/widget/src/composer.ts:134
+#: packages/widget/src/chat.ts:1422 packages/widget/src/composer.ts:134
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:1662
+#: packages/widget/src/chat.ts:1691
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1917
+#: packages/widget/src/chat.ts:1946
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:2027
+#: packages/widget/src/chat.ts:2056
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "

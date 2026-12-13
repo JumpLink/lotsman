@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-13 19:17+0100\n"
+"POT-Creation-Date: 2026-12-13 19:25+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -86,8 +86,8 @@ msgid "No"
 msgstr "Nein"
 
 #: app/src/core/question-actions.ts:69
-#: app/src/frontends/gui/remote-questions.ts:159
-#: app/src/frontends/gui/remote-questions.ts:241
+#: app/src/frontends/gui/remote-questions.ts:175
+#: app/src/frontends/gui/remote-questions.ts:264
 msgid "Answer…"
 msgstr "Antworten…"
 
@@ -1351,17 +1351,17 @@ msgid "Nothing to answer"
 msgstr "Nichts zu beantworten"
 
 #: app/src/frontends/gui/answer-window.ts:83
-#: app/src/frontends/gui/remote-questions.ts:192
+#: app/src/frontends/gui/remote-questions.ts:208
 msgid "Later"
 msgstr "Später"
 
 #: app/src/frontends/gui/answer-window.ts:137
-#: app/src/frontends/gui/remote-questions.ts:186
+#: app/src/frontends/gui/remote-questions.ts:202
 msgid "Your answer"
 msgstr "Deine Antwort"
 
 #: app/src/frontends/gui/answer-window.ts:140
-#: app/src/frontends/gui/remote-questions.ts:193
+#: app/src/frontends/gui/remote-questions.ts:209
 msgid "Send"
 msgstr "Senden"
 
@@ -1405,7 +1405,7 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:418
+#: app/src/frontends/gui/main.ts:426
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -2048,8 +2048,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:726
 #: app/src/frontends/gui/session-list.ts:107
-#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1213
-#: app/src/frontends/gui/window.ts:1439
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1226
+#: app/src/frontends/gui/window.ts:1452
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -2100,13 +2100,12 @@ msgstr "Mistral-API-Schlüssel"
 msgid "Mistral API key (stored in the keyring)"
 msgstr "Mistral-API-Schlüssel (im Schlüsselbund gespeichert)"
 
-#: app/src/frontends/gui/remote-questions.ts:51
-#: app/src/frontends/gui/remote-questions.ts:71
+#: app/src/frontends/gui/remote-questions.ts:54
+#: app/src/frontends/gui/remote-questions.ts:84
 msgid "Questions from other devices"
 msgstr "Fragen von anderen Geräten"
 
-#: app/src/frontends/gui/remote-questions.ts:188
-#: app/src/frontends/gui/remote-questions.ts:229
+#: app/src/frontends/gui/remote-questions.ts:204
 msgid "Question from {device}"
 msgstr "Frage von {device}"
 
@@ -2221,10 +2220,10 @@ msgstr ""
 msgid "Copy"
 msgstr "Kopieren"
 
-#: app/src/frontends/gui/window.ts:500
+#: app/src/frontends/gui/window.ts:505
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:501
+#: app/src/frontends/gui/window.ts:506
 msgid "Open"
 msgstr "Öffnen"
