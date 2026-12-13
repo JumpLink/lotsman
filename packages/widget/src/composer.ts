@@ -196,6 +196,8 @@ export interface ComposerOptions {
   readonly onStop?: () => void;
   /** A tap on the bar or a keystroke while a conversation runs: the person is still there. */
   readonly onConversationTap?: () => void;
+  /** The entry's text became empty, by hand or by a send. */
+  readonly onDraftEmptied?: () => void;
   /**
    * Called when a person flips "Read answers aloud" in the options sheet.
    *
@@ -297,6 +299,7 @@ export class Composer {
    */
   readonly #tasks: TaskStrip;
   readonly #onConversationTap: (() => void) | undefined;
+  readonly #onDraftEmptied: (() => void) | undefined;
   #conversationView: ConversationView | null = null;
   readonly #onSend: ((text: string, images: readonly PromptImage[]) => void) | undefined;
   readonly #onSendHeard: (() => void) | undefined;
@@ -345,6 +348,7 @@ export class Composer {
     this.#onStop = options.onStop;
     this.#onQueueRemove = options.onQueueRemove;
     this.#onConversationTap = options.onConversationTap;
+    this.#onDraftEmptied = options.onDraftEmptied;
     this.#onQueueClear = options.onQueueClear;
     this.#onQueueEdit = options.onQueueEdit;
     this.#onQueueSendNow = options.onQueueSendNow;
@@ -472,6 +476,7 @@ export class Composer {
     this.#bar.buffer.connect('changed', () => {
       // Typing is a sign of life as good as speaking: the silence timeout starts over.
       if (this.#conversing) this.#onConversationTap?.();
+      if (this.text() === '') this.#onDraftEmptied?.();
       this.#stripDismissed = false;
       this.#showSuggestions();
       this.#render();

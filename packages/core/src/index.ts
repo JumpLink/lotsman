@@ -1167,6 +1167,12 @@ export {
   type UpdateLike,
 } from './spoken-reply.ts';
 export { VOICE_TURN_CONTEXT, withVoiceContext } from './voice-context.ts';
+export {
+  DICTATED_TURN_CONTEXT,
+  dictationDraft,
+  stillDictated,
+  type DictationDraft,
+} from './dictation-context.ts';
 export { answerQuestion, type AnswerMode, type AnswerResult } from './questions/answer.ts';
 export { cancelOrphanedPermissions } from './questions/ask.ts';
 export {

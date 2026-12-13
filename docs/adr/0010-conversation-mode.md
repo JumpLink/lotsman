@@ -514,6 +514,41 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
       after the answer; a message a host sends leaves a reader who scrolled up where they are.
     - Not verified on the phone's live app, which needs a restart to load the fix.
 
+13. **A dictation says that it is one** (2026-12-13, owner request: "the agent should know that the
+    message was dictated, as it does in a conversation"). A push-to-talk dictation reached the
+    agent like typed text, and the agent took a misheard word at its word: recognition swaps
+    similar-sounding words and stumbles where a sentence mixes two languages. A conversation
+    already says "This message was spoken aloud …" in front of every turn ("Speaking in a
+    conversation", point 3); a dictation said nothing.
+    - **One sentence in front of the message** (`DICTATED_TURN_CONTEXT`, `core/dictation-context.ts`):
+      the message was dictated, it may contain recognition errors, and the agent asks when a word
+      does not fit instead of guessing. It carries **none of the conversation's instructions**
+      about the reply: a dictation's answer is read on screen, with its markdown and its code.
+    - **It belongs to one message, not to the session.** `AgentSession.prompt` takes a `note`
+      beside the text; it is sent after the `turnContext` and in front of the words, never in
+      front of a slash command, and like the context it is **not recorded and not shown**: the
+      bubble and the session record hold what the person said.
+    - **The mark travels with the message** (`QueuedMessage.dictated`): through the grace period,
+      behind a running turn and through "Send now". In a conversation the marker of the
+      conversation stands alone; one marker is enough.
+    - **Edited by hand: kept while at least half of the sent words are the recogniser's**
+      (`stillDictated`). A dictation taken into the entry (a tap on its row, auto-send off, or
+      the hold key in mid-sentence) and corrected in one place has been read only there; the
+      rest is still what the recogniser heard, so the agent is still told. A message the person
+      rewrote, or a typed one with a few dictated words in it, is theirs and goes unmarked.
+      Words are compared without case and punctuation, and each dictated word counts once. The
+      cost of a wrong call is small in both directions: a marker too many makes the agent ask
+      once more, one too few is the behaviour before this point.
+    - **Where the mark is lost, on purpose** (found in review): a draft or a queue carried as
+      plain text (a restart, a chat put aside and taken up again, a message handed back because
+      its pictures were refused) comes back as typed, and so does an entry the person emptied by
+      hand and filled again without dictating. A dictation corrected, queued and tapped out again
+      counts with its corrections as the dictation. Each is a marker too few or too many, not a
+      wrong message. An utterance heard in a conversation carries the mark as well, so one that
+      leaves the queue after the conversation ended is still announced.
+    - Unit tests: the note's place in `session/prompt` and its absence from the record
+      (`agent-session.test.ts`), the mark's way through the queue and the edit rule
+      (`spoken-messages.test.ts`).
 14. **A download says how far it is** (2026-12-13, owner report on the 6T right after a restart: the
     entry said "Das Sprachmodell wird geladen …" and push to talk did not work). **It was a
     download, not a load**: the phone had been set up anew, the model cache was empty, and the
