@@ -514,6 +514,28 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
       after the answer; a message a host sends leaves a reader who scrolled up where they are.
     - Not verified on the phone's live app, which needs a restart to load the fix.
 
+14. **A download says how far it is** (2026-12-13, owner report on the 6T right after a restart: the
+    entry said "Das Sprachmodell wird geladen …" and push to talk did not work). **It was a
+    download, not a load**: the phone had been set up anew, the model cache was empty, and the
+    first press fetched the offline model (670 MB), which took 21 minutes on that link behind
+    one unchanging line. The German line read as "is loading", which is what the report took it
+    for. Nothing stuck: the download ended and dictation worked.
+    - **The line carries the percent** (`downloadingLine`, `core/model-download.ts`): the ports'
+      `install` takes an `onProgress` with the part that has arrived, `PushToTalk` and `HandsFree`
+      keep it as `installing.percent`, one state per whole percent. The German catalogue says
+      "heruntergeladen".
+    - **A hold made during the download says that nothing was recorded** (`PushToTalkMiss`
+      `installing`). It records nothing on purpose: a recording cannot wait out a download of
+      minutes. A download that fails ends as "Dictation failed: …" with the reason, and the next
+      press starts it again.
+    - **Loading, measured again** (6T, own process, model cached, nothing else heavy running):
+      5.3 s for the first load and 4.4 s for the second, 1.2 to 1.3 GB resident while loaded.
+      This wait is the one point 6 already makes honest: the hold records from the press, the
+      model loads beside it, and a release before it is ready stays "Transcribing…".
+    - **Still not warmed at start or on focus.** It would save at most those 5 s on the first
+      short dictation and hold 1.2 GB for it; point 6 stands. The streaming model of a
+      conversation is a second download with the same line.
+
 ## Which model hears what (measured 2026-12-10)
 
 Owner report from the 6T: German said in a conversation comes back half English, while push to talk
