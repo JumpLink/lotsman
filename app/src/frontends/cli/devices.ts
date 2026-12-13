@@ -39,7 +39,9 @@ function readForChange(paths: DevicePaths): DeviceList | null {
   let problem: string | undefined;
   const list = readDevices(paths, (p) => (problem = p));
   if (problem) {
-    err(fmt(_('{problem} — not changing it; fix or move {file} first'), { problem, file: paths.devicesFile }));
+    err(
+      fmt(_('{problem} — not changing it; fix or move {file} first'), { problem, file: paths.devicesFile }),
+    );
     process.exitCode = 1;
     return null;
   }
@@ -126,10 +128,12 @@ async function showCode(paths: DevicePaths, name: string, portOption: number | u
     return;
   }
   writeDevices(paths, list);
-  out(fmt(_('paired with {name} ({id}); it has no rights yet — `lotsman devices allow {id} view`'), {
-    name: paired.name,
-    id: paired.id,
-  }));
+  out(
+    fmt(_('paired with {name} ({id}); it has no rights yet — `lotsman devices allow {id} view`'), {
+      name: paired.name,
+      id: paired.id,
+    }),
+  );
 }
 
 async function scanCode(paths: DevicePaths, name: string, code: string): Promise<void> {
@@ -139,20 +143,33 @@ async function scanCode(paths: DevicePaths, name: string, code: string): Promise
   try {
     payload = parsePairingUri(code);
   } catch (error) {
-    err(fmt(_('that is not a pairing code: {reason}'), { reason: error instanceof Error ? error.message : String(error) }));
+    err(
+      fmt(_('that is not a pairing code: {reason}'), {
+        reason: error instanceof Error ? error.message : String(error),
+      }),
+    );
     process.exitCode = 1;
     return;
   }
-  const endpoint = new PeerEndpoint({ identity: deviceIdentity(paths), app: DEVICES_APP_ID, name, devices: list });
+  const endpoint = new PeerEndpoint({
+    identity: deviceIdentity(paths),
+    app: DEVICES_APP_ID,
+    name,
+    devices: list,
+  });
   try {
     const device = await endpoint.pair(payload);
     writeDevices(paths, list);
-    out(fmt(_('paired with {name} ({id}); it has no rights yet — `lotsman devices allow {id} view`'), {
-      name: device.name,
-      id: device.id,
-    }));
+    out(
+      fmt(_('paired with {name} ({id}); it has no rights yet — `lotsman devices allow {id} view`'), {
+        name: device.name,
+        id: device.id,
+      }),
+    );
   } catch (error) {
-    err(fmt(_('pairing failed: {reason}'), { reason: error instanceof Error ? error.message : String(error) }));
+    err(
+      fmt(_('pairing failed: {reason}'), { reason: error instanceof Error ? error.message : String(error) }),
+    );
     process.exitCode = 1;
   } finally {
     await endpoint.close();
@@ -173,8 +190,14 @@ const command = (listen: ListenPaths): CommandModule => {
           builder: (y) =>
             y
               .positional('code', { type: 'string', describe: _('the code the other device shows') })
-              .option('name', { type: 'string', describe: _('the name this device shows (default: host name)') })
-              .option('port', { type: 'number', describe: _('port to listen on while showing a code (default: any)') }),
+              .option('name', {
+                type: 'string',
+                describe: _('the name this device shows (default: host name)'),
+              })
+              .option('port', {
+                type: 'number',
+                describe: _('port to listen on while showing a code (default: any)'),
+              }),
           handler: async (argv) => {
             const raw = argv as Record<string, unknown>;
             const name = pickArgv<string>(raw, 'name') || hostname();
@@ -229,10 +252,12 @@ const command = (listen: ListenPaths): CommandModule => {
         .command({
           command: 'revoke <device>',
           describe: _('refuse a device from now on (the entry stays, so it stays recognised)'),
-          builder: (y) => y.positional('device', { type: 'string', describe: _('device id, id prefix or name') }),
+          builder: (y) =>
+            y.positional('device', { type: 'string', describe: _('device id, id prefix or name') }),
           handler: (argv) => {
             const list = readForChange(paths);
-            const device = list && pick(list, pickArgv<string>(argv as Record<string, unknown>, 'device') ?? '');
+            const device =
+              list && pick(list, pickArgv<string>(argv as Record<string, unknown>, 'device') ?? '');
             if (!list || !device) return;
             list.revoke(device.id);
             writeDevices(paths, list);
@@ -262,7 +287,12 @@ function rightCommand(verb: 'allow' | 'deny', paths: DevicePaths, rightsHelp: st
       const raw = argv as Record<string, unknown>;
       const { rights, unknown } = parseRights(pickArgv<string[]>(raw, 'right') ?? []);
       if (unknown.length > 0 || rights.length === 0) {
-        err(fmt(_('unknown right: {names} — use {rights}'), { names: unknown.join(', ') || '-', rights: rightsHelp }));
+        err(
+          fmt(_('unknown right: {names} — use {rights}'), {
+            names: unknown.join(', ') || '-',
+            rights: rightsHelp,
+          }),
+        );
         process.exitCode = 1;
         return;
       }
@@ -274,9 +304,16 @@ function rightCommand(verb: 'allow' | 'deny', paths: DevicePaths, rightsHelp: st
         process.exitCode = 1;
         return;
       }
-      const changed = verb === 'allow' ? allowRights(list, device.id, rights) : denyRights(list, device.id, rights);
+      const changed =
+        verb === 'allow' ? allowRights(list, device.id, rights) : denyRights(list, device.id, rights);
       writeDevices(paths, list);
-      out(fmt(_('{name} ({id}): {rights}'), { name: changed.name, id: changed.id, rights: rightsText(changed) }));
+      out(
+        fmt(_('{name} ({id}): {rights}'), {
+          name: changed.name,
+          id: changed.id,
+          rights: rightsText(changed),
+        }),
+      );
     },
   };
 }
