@@ -71,7 +71,8 @@ export function findDevice(list: DeviceList, query: string): DeviceLookup {
   const exact = devices.find((device) => device.id === q);
   if (exact) return { ok: true, device: exact };
   const byPrefix = devices.filter((device) => device.id.startsWith(q));
-  const matches = byPrefix.length > 0 ? byPrefix : devices.filter((device) => device.name.toLowerCase() === q);
+  const matches =
+    byPrefix.length > 0 ? byPrefix : devices.filter((device) => device.name.toLowerCase() === q);
   if (matches.length === 1) return { ok: true, device: matches[0]! };
   return matches.length === 0 ? { ok: false, reason: 'none' } : { ok: false, reason: 'ambiguous', matches };
 }
@@ -94,7 +95,11 @@ export function denyRights(list: DeviceList, id: string, rights: readonly Device
 }
 
 /** A new list with one device renamed; the package's list has no rename. */
-export function renameDevice(list: DeviceList, id: string, name: string): { list: DeviceList; device: Device } {
+export function renameDevice(
+  list: DeviceList,
+  id: string,
+  name: string,
+): { list: DeviceList; device: Device } {
   const trimmed = name.trim();
   if (trimmed === '') throw new Error('a device name cannot be empty');
   const file = list.toJSON();
@@ -105,7 +110,10 @@ export function renameDevice(list: DeviceList, id: string, name: string): { list
 }
 
 /** Whether a device may carry this kind of answer to a question (ADR 0030): permission needs `grant`. */
-export function mayAnswer(device: Pick<Device, 'rights' | 'revokedAt'>, kind: 'permission' | 'reply' | 'person'): boolean {
+export function mayAnswer(
+  device: Pick<Device, 'rights' | 'revokedAt'>,
+  kind: 'permission' | 'reply' | 'person',
+): boolean {
   if (device.revokedAt !== undefined) return false;
   return device.rights.includes(kind === 'permission' ? 'grant' : 'reply');
 }
