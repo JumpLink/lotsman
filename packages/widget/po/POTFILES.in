@@ -34,6 +34,7 @@ packages/core/src/custom/file.ts
 packages/core/src/custom/plan.ts
 packages/core/src/custom/settings.ts
 packages/core/src/cwd.ts
+packages/core/src/devices.ts
 packages/core/src/devtools-deny.ts
 packages/core/src/dictation-view.ts
 packages/core/src/echo-net.ts
@@ -95,6 +96,7 @@ packages/core/src/push-to-talk.ts
 packages/core/src/questions/answer.ts
 packages/core/src/questions/ask.ts
 packages/core/src/questions/channel.ts
+packages/core/src/questions/device-node.ts
 packages/core/src/questions/duration.ts
 packages/core/src/questions/person-server.ts
 packages/core/src/questions/person.ts

@@ -1,0 +1,569 @@
+/**
+ * The peer node of `lotsman listen` and the `devices` question channel (ADR 0030, plan step 2.2).
+ *
+ * Built on `@gjsify/peer`: a TLS endpoint, the signed UDP beacon plus the manual addresses of the
+ * device list, and one `PeerLink` per paired device (parallel path race, reconnect). On top of it:
+ *
+ * - **Out.** Every open question asked *here* goes to each connected device the person gave `view`.
+ *   On (re)connect all questions still open go out again. When a question closes, the origin says
+ *   so (`q.resolved`) and names the device it was answered on.
+ * - **In.** A question from another device is kept in the question store as a **mirror**
+ *   (`Question.origin`), under a local id `R1`, `R2`, … so the window and `lotsman questions` show it.
+ *   A mirror holds no session, no action and no token.
+ * - **Answers.** Answering a mirror sends the text to the origin (`q.answer`). The origin checks the
+ *   channel's device against the rights (`view`, and `grant` for a permission, `reply` for a reply or
+ *   person question; revoked devices never) and then calls `answerQuestion` like any other channel,
+ *   so **the first answer wins** and a yes mints its single-use token **there**, nowhere else.
+ *
+ * An agent never answers: the only way in is a request on a channel of a paired device, and what a
+ * device carries is a person's answer (ADR 0014, ADR 0023). Rights say which *kind* of answer a
+ * device may carry; they are never a stored permission.
+ *
+ * No `gi://` here: the peer package reaches `Gio.NetworkMonitor` itself, and only on GJS.
+ */
+
+import {
+  BeaconService,
+  CandidateBook,
+  PeerEndpoint,
+  PeerLink,
+  RpcError,
+  type BeaconOptions,
+  type Channel,
+  type Device,
+  type DeviceIdentity,
+  type DeviceList,
+  type PeerLinkOptions,
+} from '@gjsify/peer';
+
+import { _, fmt } from '../i18n.ts';
+import type { QuestionBook } from '../task/deps.ts';
+import { DEVICES_APP_ID, mayAnswer, mergeDeviceList } from '../devices.ts';
+import type { AnswerResult } from './answer.ts';
+import type { QuestionChannel } from './channel.ts';
+import {
+  MIRROR_ID_PREFIX,
+  findQuestions,
+  isOpen,
+  nextQuestionId,
+  parseAnswer,
+  type AnswerKind,
+  type Question,
+  type QuestionKind,
+} from './question.ts';
+
+/** What crosses the wire for an open question: what the person is shown, never a session or a digest. */
+export interface WireQuestion {
+  readonly id: string;
+  readonly user: string;
+  readonly task: string;
+  readonly kind: QuestionKind;
+  readonly text: string;
+  readonly createdAt: string;
+  readonly expiresAt: string;
+  readonly acceptsCode?: boolean;
+  readonly deferred?: boolean;
+}
+
+export interface WireResolved {
+  readonly id: string;
+  readonly user: string;
+  readonly status: 'answered' | 'expired' | 'cancelled';
+  readonly answer: AnswerKind | null;
+  /** The name of the device the question was answered on. */
+  readonly by: string;
+}
+
+const TOPIC_OPEN = 'q.open';
+const TOPIC_RESOLVED = 'q.resolved';
+const METHOD_ANSWER = 'q.answer';
+
+/** Answers that did not take: the question stays as it was. */
+const NOT_TAKEN = new Set(['unknown', 'dropped', 'expired', 'busy', 'invalid']);
+
+const ID_PATTERN = /^[A-Za-z]\d{1,6}$/;
+const MAX_TEXT = 20_000;
+
+function isString(value: unknown, max = 500): value is string {
+  return typeof value === 'string' && value.length <= max;
+}
+
+function isDate(value: unknown): value is string {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value));
+}
+
+/** Read an `q.open` payload from a device; anything malformed is `null` and ignored. */
+export function parseWireQuestion(value: unknown): WireQuestion | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const v = value as Record<string, unknown>;
+  if (!isString(v['id'], 16) || !ID_PATTERN.test(v['id'])) return null;
+  if (!isString(v['user']) || !isString(v['task'])) return null;
+  if (v['kind'] !== 'permission' && v['kind'] !== 'reply' && v['kind'] !== 'person') return null;
+  if (!isString(v['text'], MAX_TEXT) || !isDate(v['createdAt']) || !isDate(v['expiresAt'])) return null;
+  return {
+    id: v['id'],
+    user: v['user'],
+    task: v['task'],
+    kind: v['kind'],
+    text: v['text'],
+    createdAt: v['createdAt'],
+    expiresAt: v['expiresAt'],
+    ...(v['acceptsCode'] === true ? { acceptsCode: true } : {}),
+    ...(v['deferred'] === true ? { deferred: true } : {}),
+  };
+}
+
+export function parseWireResolved(value: unknown): WireResolved | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const v = value as Record<string, unknown>;
+  if (!isString(v['id'], 16) || !ID_PATTERN.test(v['id']) || !isString(v['user'])) return null;
+  if (v['status'] !== 'answered' && v['status'] !== 'expired' && v['status'] !== 'cancelled') return null;
+  const answer = v['answer'] === 'yes' || v['answer'] === 'no' || v['answer'] === 'text' ? v['answer'] : null;
+  return {
+    id: v['id'],
+    user: v['user'],
+    status: v['status'],
+    answer,
+    by: isString(v['by'], 200) ? v['by'] : '',
+  };
+}
+
+export interface DeviceNodeOptions {
+  readonly identity: DeviceIdentity;
+  /** The device list. The node keeps it current with `refreshDevices` and never writes it. */
+  readonly devices: DeviceList;
+  /** This device's name, shown to others as the place a question was answered. */
+  readonly name: string;
+  readonly questions: QuestionBook;
+  readonly now?: () => Date;
+  /** What a remote answer ends in: `answerQuestion` over this device's own deps. Same as every channel. */
+  readonly answer: (id: string, text: string) => Promise<AnswerResult>;
+  /** Port and address to listen on; default any port on all interfaces. */
+  readonly port?: number;
+  readonly host?: string;
+  /** `false`: no beacon, manual addresses only. */
+  readonly beacon?: false | Partial<Omit<BeaconOptions, 'identity' | 'app' | 'devices' | 'port'>>;
+  readonly link?: Partial<Omit<PeerLinkOptions, 'candidates'>>;
+  readonly heartbeatMs?: number;
+  readonly deadAfterMs?: number;
+  /** How often the question store is compared with what each device was told. Default 2 s. */
+  readonly syncMs?: number;
+  /** How long a remote answer waits for `answerQuestion` before it reports "continuing". Default 5 s. */
+  readonly answerWaitMs?: number;
+  /** Timeout of a forwarded answer. Default 30 s. */
+  readonly forwardTimeoutMs?: number;
+  readonly log?: (line: string) => void;
+}
+
+const none = (mode: AnswerResult['mode'], message: string, question: Question | null): AnswerResult => ({
+  mode,
+  message,
+  question,
+  run: null,
+});
+
+export class DeviceNode {
+  readonly #options: DeviceNodeOptions;
+  readonly #endpoint: PeerEndpoint;
+  readonly #candidates: CandidateBook;
+  readonly #links = new Map<string, PeerLink>();
+  /** Per connected device: question key → what it was last told (`open`, or the closing status). */
+  readonly #told = new Map<string, Map<string, string>>();
+  /** Who answered a question of ours remotely, so the resolution can name the device. */
+  readonly #answeredBy = new Map<string, string>();
+  #beacon: BeaconService | undefined;
+  #timer: ReturnType<typeof setInterval> | undefined;
+  #port = 0;
+  #stopped = true;
+
+  /** The `QuestionChannel` named `devices`: a message about a question is a reason to sync now. */
+  readonly channel: QuestionChannel;
+
+  constructor(options: DeviceNodeOptions) {
+    this.#options = options;
+    this.#candidates = new CandidateBook(options.devices);
+    this.#endpoint = new PeerEndpoint({
+      identity: options.identity,
+      app: DEVICES_APP_ID,
+      name: options.name,
+      devices: options.devices,
+      handler: (method, params, context) => this.#handle(method, params, context.device),
+      ...(options.heartbeatMs !== undefined ? { heartbeatMs: options.heartbeatMs } : {}),
+      ...(options.deadAfterMs !== undefined ? { deadAfterMs: options.deadAfterMs } : {}),
+    });
+    this.#endpoint.on('channel', (channel: Channel) => this.#attach(channel));
+    this.channel = {
+      name: 'devices',
+      send: () => {
+        this.sync();
+      },
+    };
+  }
+
+  get port(): number {
+    return this.#port;
+  }
+
+  get deviceId(): string {
+    return this.#endpoint.deviceId;
+  }
+
+  /** Whether a channel to this device is open right now. */
+  connected(deviceId: string): boolean {
+    return this.#endpoint.channelFor(deviceId)?.isOpen === true;
+  }
+
+  async start(): Promise<number> {
+    this.#stopped = false;
+    this.#port = await this.#endpoint.listen(this.#options.port ?? 0, this.#options.host ?? '0.0.0.0');
+    if (this.#options.beacon !== false) {
+      const beacon = new BeaconService({
+        identity: this.#options.identity,
+        app: DEVICES_APP_ID,
+        devices: this.#options.devices,
+        port: () => this.#port,
+        ...(this.#options.beacon ?? {}),
+      });
+      beacon.on('error', (error: unknown) => this.#log(`beacon: ${describe(error)}`));
+      beacon.on('discovered', (device: Device, address: string) => {
+        this.#candidates.seen(device.id, address);
+        if (!this.connected(device.id)) this.#links.get(device.id)?.reconnectNow('discovered');
+      });
+      try {
+        await beacon.start();
+        this.#beacon = beacon;
+      } catch (error) {
+        // No beacon (a port in use, no network): manual addresses still work.
+        this.#log(`beacon not started: ${describe(error)}`);
+      }
+    }
+    this.#linkDevices();
+    this.#timer = setInterval(() => this.sync(), this.#options.syncMs ?? 2000);
+    this.#timer.unref?.();
+    return this.#port;
+  }
+
+  async stop(): Promise<void> {
+    this.#stopped = true;
+    if (this.#timer) clearInterval(this.#timer);
+    this.#timer = undefined;
+    this.#beacon?.stop();
+    this.#beacon = undefined;
+    for (const link of this.#links.values()) link.stop();
+    this.#links.clear();
+    await this.#endpoint.close();
+  }
+
+  /** Call after a network change so devices on the LAN notice this one at once. */
+  announce(): void {
+    this.#beacon?.announce();
+  }
+
+  /** Take the device file's current state; starts links to new devices and drops mirrors of revoked ones. */
+  refreshDevices(fresh: DeviceList): boolean {
+    const changed = mergeDeviceList(this.#options.devices, fresh);
+    if (!this.#stopped) this.#linkDevices();
+    this.#dropRevokedMirrors();
+    return changed;
+  }
+
+  // ─── out: our questions to the devices that may see them ─────────────────────────────────────
+
+  /** Compare the store with what each connected device was told, and tell it the difference. */
+  sync(): void {
+    if (this.#stopped) return;
+    this.#dropRevokedMirrors();
+    const now = this.#now();
+    const local = this.#options.questions.read().filter((question) => question.origin === undefined);
+    for (const [deviceId, told] of this.#told) {
+      const channel = this.#endpoint.channelFor(deviceId);
+      const device = this.#options.devices.get(deviceId);
+      if (!channel?.isOpen || !device || device.revokedAt !== undefined) continue;
+      if (!device.rights.includes('view')) continue;
+      for (const question of local) {
+        const key = keyOf(question.user, question.id);
+        const state = told.get(key);
+        try {
+          if (isOpen(question, now)) {
+            if (state === 'open') continue;
+            channel.publish(TOPIC_OPEN, toWire(question));
+            told.set(key, 'open');
+          } else if (state === 'open') {
+            const status = question.status === 'open' ? 'expired' : question.status;
+            const resolved: WireResolved = {
+              id: question.id,
+              user: question.user,
+              status,
+              answer: question.answer,
+              by: this.#answeredBy.get(key) ?? this.#options.name,
+            };
+            channel.publish(TOPIC_RESOLVED, resolved);
+            told.set(key, status);
+          }
+        } catch (error) {
+          this.#log(`${device.name}: ${describe(error)}`);
+        }
+      }
+    }
+  }
+
+  // ─── in: what a device asks of us ─────────────────────────────────────────────────────────────
+
+  async #handle(method: string, params: unknown, who: Device): Promise<unknown> {
+    if (method !== METHOD_ANSWER) throw new RpcError('unknown-method', `no method ${method}`);
+    const p = typeof params === 'object' && params !== null ? (params as Record<string, unknown>) : {};
+    if (!isString(p['id'], 16) || !isString(p['user']) || !isString(p['text'], MAX_TEXT))
+      throw new RpcError('malformed', 'id, user and text are required');
+    const { id, user, text } = { id: p['id'], user: p['user'], text: p['text'] };
+    // The list is read now, not at connect: a right taken away applies to the next answer.
+    const device = this.#options.devices.get(who.id);
+    const question = findQuestions(this.#options.questions.read(), id, user).find(
+      (candidate) => candidate.origin === undefined,
+    );
+    if (!device || device.revokedAt !== undefined) throw new RpcError('forbidden', 'device is revoked');
+    if (!question) throw new RpcError('unknown-question', `there is no question ${id}`);
+    if (!device.rights.includes('view') || !mayAnswer(device, question.kind)) {
+      this.#log(`${device.name}: refused ${question.kind} answer to ${id} (no right)`);
+      throw new RpcError(
+        'forbidden',
+        fmt(_('{device} may not answer this {kind} question'), {
+          device: this.#options.name,
+          kind: question.kind,
+        }),
+      );
+    }
+    const key = keyOf(question.user, question.id);
+    const earlier = this.#answeredBy.get(key);
+    this.#answeredBy.set(key, device.name);
+    const done = this.#options.answer(id, text);
+    const settled = await Promise.race([
+      done.then((result) => ({ result })),
+      new Promise<{ result: null }>((resolve) => {
+        const timer = setTimeout(() => resolve({ result: null }), this.#options.answerWaitMs ?? 5000);
+        timer.unref?.();
+      }),
+    ]);
+    done.catch((error: unknown) => this.#log(`answer ${id}: ${describe(error)}`));
+    if (settled.result === null) {
+      // A reply question is still continuing its session; the store already says answered.
+      this.sync();
+      return { mode: 'continuing', message: _('the answer was taken; the session is continuing') };
+    }
+    const { result } = settled;
+    if (NOT_TAKEN.has(result.mode)) {
+      // Someone else's answer (or none) stands; do not claim this device answered.
+      if (earlier === undefined) this.#answeredBy.delete(key);
+      else this.#answeredBy.set(key, earlier);
+    }
+    this.sync();
+    return { mode: result.mode, message: result.message };
+  }
+
+  // ─── mirrors: the other side of the same conversation ─────────────────────────────────────────
+
+  /**
+   * `deps.forward`: send an answer for a mirror to its origin and report what the origin said. The
+   * origin decides (rights, first answer wins); this side only carries the person's text.
+   */
+  readonly forward = async (question: Question, text: string): Promise<AnswerResult> => {
+    const origin = question.origin;
+    if (!origin) return none('invalid', 'not a mirrored question', question);
+    const channel = this.#endpoint.channelFor(origin.device);
+    if (!channel?.isOpen)
+      return none(
+        'invalid',
+        fmt(_('{device} is not connected; the question stays open'), { device: origin.name }),
+        question,
+      );
+    try {
+      const reply = (await channel.request(
+        METHOD_ANSWER,
+        { id: origin.id, user: question.user, text },
+        this.#options.forwardTimeoutMs ?? 30_000,
+      )) as { mode?: unknown; message?: unknown } | null;
+      const mode = typeof reply?.mode === 'string' ? reply.mode : 'allowed';
+      const message = typeof reply?.message === 'string' ? reply.message.slice(0, 500) : '';
+      if (NOT_TAKEN.has(mode)) {
+        return none(mode as AnswerResult['mode'], message, question);
+      }
+      const updated = this.#closeMirror(origin.device, question.id, {
+        status: 'answered',
+        answer: parseAnswer(text).kind,
+        by: this.#options.name,
+      });
+      return {
+        mode: mode as AnswerResult['mode'],
+        message: fmt(_('{id} was answered on {device}'), { id: `#${question.id}`, device: origin.name }),
+        question: updated ?? question,
+        run: null,
+      };
+    } catch (error) {
+      // A refusal comes back as the origin's own sentence.
+      const message = error instanceof RpcError ? error.message : describe(error);
+      return none('invalid', message, question);
+    }
+  };
+
+  #attach(channel: Channel): void {
+    const deviceId = channel.device.id;
+    this.#told.set(deviceId, new Map());
+    channel.on('event', (topic: string, data: unknown) => this.#onEvent(channel.device, topic, data));
+    channel.once('close', () => {
+      // Only forget if this channel is still the one in the table (a duplicate may have replaced it).
+      if (this.#endpoint.channelFor(deviceId) === undefined) this.#told.delete(deviceId);
+    });
+    // A new channel gets every question still open, via the same diff.
+    this.sync();
+  }
+
+  #onEvent(from: Device, topic: string, data: unknown): void {
+    if (topic === TOPIC_OPEN) {
+      const wire = parseWireQuestion(data);
+      if (wire) this.#upsertMirror(from, wire);
+    } else if (topic === TOPIC_RESOLVED) {
+      const wire = parseWireResolved(data);
+      if (wire) this.#resolveMirror(from, wire);
+    }
+  }
+
+  #upsertMirror(from: Device, wire: WireQuestion): void {
+    const book = this.#options.questions.read();
+    const existing = book.find(
+      (question) =>
+        question.origin?.device === from.id && question.origin.id === wire.id && question.user === wire.user,
+    );
+    const name = this.#options.devices.get(from.id)?.name ?? from.name;
+    const mirror: Question = {
+      id: existing?.id ?? nextQuestionId(book, wire.user, MIRROR_ID_PREFIX),
+      user: wire.user,
+      task: wire.task,
+      kind: wire.kind,
+      sessionId: '',
+      action: null,
+      text: wire.text,
+      createdAt: wire.createdAt,
+      expiresAt: wire.expiresAt,
+      status: 'open',
+      answer: null,
+      answeredAt: null,
+      resolution: null,
+      ...(wire.acceptsCode ? { acceptsCode: true } : {}),
+      ...(wire.deferred ? { deferred: true } : {}),
+      origin: { device: from.id, name, id: wire.id },
+    };
+    this.#options.questions.write(
+      existing ? book.map((question) => (question === existing ? mirror : question)) : [...book, mirror],
+    );
+  }
+
+  #resolveMirror(from: Device, wire: WireResolved): void {
+    const mirror = this.#options.questions
+      .read()
+      .find(
+        (question) =>
+          question.origin?.device === from.id &&
+          question.origin.id === wire.id &&
+          question.user === wire.user,
+      );
+    if (!mirror) return;
+    this.#closeMirror(from.id, mirror.id, wire);
+  }
+
+  #closeMirror(
+    deviceId: string,
+    localId: string,
+    result: { status: 'answered' | 'expired' | 'cancelled'; answer: AnswerKind | null; by: string },
+  ): Question | null {
+    let updated: Question | null = null;
+    const book = this.#options.questions.read().map((question) => {
+      if (question.id !== localId || question.origin?.device !== deviceId) return question;
+      if (question.status === 'answered') return (updated = question); // the first resolution stands
+      updated = {
+        ...question,
+        status: result.status,
+        answer: result.status === 'answered' ? result.answer : null,
+        answeredAt: result.status === 'answered' ? this.#now().toISOString() : null,
+        resolution:
+          result.status === 'answered'
+            ? fmt(_('answered on {device}'), { device: result.by || question.origin.name })
+            : result.status === 'expired'
+              ? _('expired on the device that asked it')
+              : _('cancelled on the device that asked it'),
+      };
+      return updated;
+    });
+    if (updated) this.#options.questions.write(book);
+    return updated;
+  }
+
+  /** A device that is revoked here can no longer be answered to: its open mirrors are cancelled. */
+  #dropRevokedMirrors(): void {
+    const book = this.#options.questions.read();
+    let changed = false;
+    const next = book.map((question) => {
+      if (!question.origin || question.status !== 'open') return question;
+      const device = this.#options.devices.get(question.origin.device);
+      if (device && device.revokedAt === undefined) return question;
+      changed = true;
+      return {
+        ...question,
+        status: 'cancelled' as const,
+        resolution: _('the device that asked it is revoked'),
+      };
+    });
+    if (changed) this.#options.questions.write(next);
+  }
+
+  // ─── links ────────────────────────────────────────────────────────────────────────────────────
+
+  #linkDevices(): void {
+    for (const device of this.#options.devices.list()) {
+      const link = this.#links.get(device.id);
+      if (device.revokedAt !== undefined) {
+        if (link) {
+          link.stop();
+          this.#links.delete(device.id);
+        }
+        continue;
+      }
+      if (link) continue;
+      const created = new PeerLink(this.#endpoint, device.id, {
+        candidates: () => this.#candidates.candidates(device.id),
+        ...this.#options.link,
+      });
+      created.on('error', (error: unknown) => this.#log(`${device.name}: ${describe(error)}`));
+      this.#links.set(device.id, created);
+      created.start().catch((error: unknown) => this.#log(`${device.name}: ${describe(error)}`));
+    }
+  }
+
+  #now(): Date {
+    return (this.#options.now ?? (() => new Date()))();
+  }
+
+  #log(line: string): void {
+    this.#options.log?.(line);
+  }
+}
+
+function keyOf(user: string, id: string): string {
+  return `${user}/${id}`;
+}
+
+function toWire(question: Question): WireQuestion {
+  return {
+    id: question.id,
+    user: question.user,
+    task: question.task,
+    kind: question.kind,
+    text: question.text,
+    createdAt: question.createdAt,
+    expiresAt: question.expiresAt,
+    ...(question.acceptsCode ? { acceptsCode: true } : {}),
+    ...(question.deferred ? { deferred: true } : {}),
+  };
+}
+
+function describe(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

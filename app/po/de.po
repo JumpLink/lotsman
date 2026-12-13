@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-12 21:20+0100\n"
+"POT-Creation-Date: 2026-12-13 13:00+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -476,7 +476,7 @@ msgstr ""
 "versuche es erneut"
 
 #: app/src/frontends/cli/auth.ts:82 app/src/frontends/cli/cancel.ts:66
-#: app/src/frontends/cli/listen-deps.ts:147 app/src/frontends/cli/resume.ts:97
+#: app/src/frontends/cli/listen-deps.ts:150 app/src/frontends/cli/resume.ts:97
 #: app/src/frontends/cli/start.ts:91
 msgid "  [agent] {line}"
 msgstr "  [agent] {line}"
@@ -564,39 +564,40 @@ msgstr ""
 "Chat-Anfragen neu geladen: {what} (eine laufende Anfrage endet, wie sie "
 "begonnen hat)"
 
-#: app/src/frontends/cli/choose.ts:33 app/src/frontends/cli/listen.ts:179
-#: app/src/frontends/cli/listen.ts:281 app/src/frontends/cli/listen.ts:289
-#: app/src/frontends/cli/listen.ts:301 app/src/frontends/cli/listen.ts:345
+#: app/src/frontends/cli/choose.ts:33 app/src/frontends/cli/listen.ts:184
+#: app/src/frontends/cli/listen.ts:326 app/src/frontends/cli/listen.ts:334
+#: app/src/frontends/cli/listen.ts:346 app/src/frontends/cli/listen.ts:390
 msgid "  {line}"
 msgstr "  {line}"
 
-#: app/src/frontends/cli/choose.ts:46 app/src/frontends/cli/listen-deps.ts:140
-#: app/src/frontends/cli/listen.ts:131 app/src/frontends/cli/questions.ts:33
+#: app/src/frontends/cli/choose.ts:46 app/src/frontends/cli/listen-deps.ts:142
+#: app/src/frontends/cli/listen.ts:136 app/src/frontends/cli/listen.ts:258
+#: app/src/frontends/cli/questions.ts:33
 msgid "  {problem}"
 msgstr "  {problem}"
 
-#: app/src/frontends/cli/choose.ts:51 app/src/frontends/cli/listen.ts:194
-#: app/src/frontends/cli/listen.ts:231 app/src/frontends/cli/provider.ts:210
+#: app/src/frontends/cli/choose.ts:51 app/src/frontends/cli/listen.ts:199
+#: app/src/frontends/cli/listen.ts:243 app/src/frontends/cli/provider.ts:210
 msgid "  {note}"
 msgstr "  {note}"
 
-#: app/src/frontends/cli/devices.ts:42
+#: app/src/frontends/cli/devices.ts:43
 msgid "{problem} — not changing it; fix or move {file} first"
 msgstr "{problem} — wird nicht geändert; behebe oder verschiebe zuerst {file}"
 
-#: app/src/frontends/cli/devices.ts:54
+#: app/src/frontends/cli/devices.ts:56
 msgid "\"{query}\" matches more than one device: {ids}"
 msgstr "„{query}“ passt auf mehrere Geräte: {ids}"
 
-#: app/src/frontends/cli/devices.ts:60
+#: app/src/frontends/cli/devices.ts:62
 msgid "no device \"{query}\" — `lotsman devices list` shows the paired ones"
 msgstr "Kein Gerät „{query}“ — `lotsman devices list` zeigt die gekoppelten"
 
-#: app/src/frontends/cli/devices.ts:68
+#: app/src/frontends/cli/devices.ts:70
 msgid "none"
 msgstr "keine"
 
-#: app/src/frontends/cli/devices.ts:118
+#: app/src/frontends/cli/devices.ts:120
 msgid ""
 "Run this on the other device within five minutes (`lotsman devices pair "
 "<code>`):"
@@ -604,15 +605,15 @@ msgstr ""
 "Führe das innerhalb von fünf Minuten auf dem anderen Gerät aus (`lotsman "
 "devices pair <Code>`):"
 
-#: app/src/frontends/cli/devices.ts:120
+#: app/src/frontends/cli/devices.ts:122
 msgid "Waiting for the other device… (Ctrl-C cancels)"
 msgstr "Warte auf das andere Gerät … (Strg+C bricht ab)"
 
-#: app/src/frontends/cli/devices.ts:124
+#: app/src/frontends/cli/devices.ts:126
 msgid "pairing {state}; nothing was added"
 msgstr "Kopplung {state}; es wurde nichts hinzugefügt"
 
-#: app/src/frontends/cli/devices.ts:129 app/src/frontends/cli/devices.ts:150
+#: app/src/frontends/cli/devices.ts:132 app/src/frontends/cli/devices.ts:164
 msgid ""
 "paired with {name} ({id}); it has no rights yet — `lotsman devices allow "
 "{id} view`"
@@ -620,92 +621,97 @@ msgstr ""
 "Gekoppelt mit {name} ({id}); es hat noch keine Rechte — `lotsman devices "
 "allow {id} view`"
 
-#: app/src/frontends/cli/devices.ts:142
+#: app/src/frontends/cli/devices.ts:147
 msgid "that is not a pairing code: {reason}"
 msgstr "Das ist kein Kopplungscode: {reason}"
 
-#: app/src/frontends/cli/devices.ts:155
+#: app/src/frontends/cli/devices.ts:171
 msgid "pairing failed: {reason}"
 msgstr "Kopplung fehlgeschlagen: {reason}"
 
-#: app/src/frontends/cli/devices.ts:167
+#: app/src/frontends/cli/devices.ts:184
 msgid "pair devices and set what each may do"
 msgstr "Geräte koppeln und festlegen, was jedes darf"
 
-#: app/src/frontends/cli/devices.ts:172
+#: app/src/frontends/cli/devices.ts:189
 msgid "show a pairing code, or pair with the code from another device"
-msgstr "einen Kopplungscode anzeigen oder mit dem Code eines anderen Geräts koppeln"
+msgstr ""
+"einen Kopplungscode anzeigen oder mit dem Code eines anderen Geräts koppeln"
 
-#: app/src/frontends/cli/devices.ts:175
+#: app/src/frontends/cli/devices.ts:192
 msgid "the code the other device shows"
 msgstr "der Code, den das andere Gerät anzeigt"
 
-#: app/src/frontends/cli/devices.ts:176
+#: app/src/frontends/cli/devices.ts:195
 msgid "the name this device shows (default: host name)"
 msgstr "der Name, den dieses Gerät zeigt (Standard: Rechnername)"
 
-#: app/src/frontends/cli/devices.ts:177
+#: app/src/frontends/cli/devices.ts:199
 msgid "port to listen on while showing a code (default: any)"
-msgstr "Port, auf dem beim Anzeigen eines Codes gelauscht wird (Standard: beliebig)"
+msgstr ""
+"Port, auf dem beim Anzeigen eines Codes gelauscht wird (Standard: beliebig)"
 
-#: app/src/frontends/cli/devices.ts:188
+#: app/src/frontends/cli/devices.ts:211
 msgid "list the paired devices and their rights"
 msgstr "die gekoppelten Geräte und ihre Rechte auflisten"
 
-#: app/src/frontends/cli/devices.ts:189
+#: app/src/frontends/cli/devices.ts:212
 msgid "print the devices as JSON"
 msgstr "die Geräte als JSON ausgeben"
 
-#: app/src/frontends/cli/devices.ts:197
+#: app/src/frontends/cli/devices.ts:220
 msgid "no paired devices — `lotsman devices pair` starts one"
-msgstr "Keine gekoppelten Geräte — `lotsman devices pair` startet eine Kopplung"
+msgstr ""
+"Keine gekoppelten Geräte — `lotsman devices pair` startet eine Kopplung"
 
-#: app/src/frontends/cli/devices.ts:201
+#: app/src/frontends/cli/devices.ts:224
 msgid "revoked"
 msgstr "widerrufen"
 
-#: app/src/frontends/cli/devices.ts:208
+#: app/src/frontends/cli/devices.ts:231
 msgid "rename a device"
 msgstr "ein Gerät umbenennen"
 
-#: app/src/frontends/cli/devices.ts:211 app/src/frontends/cli/devices.ts:232
-#: app/src/frontends/cli/devices.ts:259
+#: app/src/frontends/cli/devices.ts:234 app/src/frontends/cli/devices.ts:256
+#: app/src/frontends/cli/devices.ts:284
 msgid "device id, id prefix or name"
 msgstr "Geräte-ID, ID-Anfang oder Name"
 
-#: app/src/frontends/cli/devices.ts:212
+#: app/src/frontends/cli/devices.ts:235
 msgid "the new name"
 msgstr "der neue Name"
 
-#: app/src/frontends/cli/devices.ts:222
+#: app/src/frontends/cli/devices.ts:245
 msgid "{id} is now called {name}"
 msgstr "{id} heißt jetzt {name}"
 
-#: app/src/frontends/cli/devices.ts:231
+#: app/src/frontends/cli/devices.ts:254
 msgid "refuse a device from now on (the entry stays, so it stays recognised)"
-msgstr "ein Gerät ab jetzt abweisen (der Eintrag bleibt, das Gerät wird weiter erkannt)"
+msgstr ""
+"ein Gerät ab jetzt abweisen (der Eintrag bleibt, das Gerät wird weiter "
+"erkannt)"
 
-#: app/src/frontends/cli/devices.ts:239
+#: app/src/frontends/cli/devices.ts:264
 msgid "{name} ({id}) is revoked"
 msgstr "{name} ({id}) ist widerrufen"
 
-#: app/src/frontends/cli/devices.ts:255
+#: app/src/frontends/cli/devices.ts:280
 msgid "let a device carry a kind of answer ({rights}, or all)"
 msgstr "einem Gerät eine Art von Antwort erlauben ({rights} oder all)"
 
-#: app/src/frontends/cli/devices.ts:256
+#: app/src/frontends/cli/devices.ts:281
 msgid "take a right away from a device ({rights}, or all)"
 msgstr "einem Gerät ein Recht entziehen ({rights} oder all)"
 
-#: app/src/frontends/cli/devices.ts:265
+#: app/src/frontends/cli/devices.ts:291
 msgid "unknown right: {names} — use {rights}"
 msgstr "Unbekanntes Recht: {names} — erlaubt sind {rights}"
 
-#: app/src/frontends/cli/devices.ts:273
+#: app/src/frontends/cli/devices.ts:303
 msgid "{id} is revoked; pair it again first"
 msgstr "{id} ist widerrufen; koppele es zuerst neu"
 
-#: app/src/frontends/cli/devices.ts:279
+#: app/src/frontends/cli/devices.ts:311
 msgid "{name} ({id}): {rights}"
 msgstr "{name} ({id}): {rights}"
 
@@ -723,42 +729,55 @@ msgstr ""
 msgid "  {warning}"
 msgstr "  {warning}"
 
-#: app/src/frontends/cli/listen.ts:84
+#: app/src/frontends/cli/listen.ts:89
 msgid "  #{questionId}: {message}"
 msgstr "  #{questionId}: {message}"
 
-#: app/src/frontends/cli/listen.ts:114
+#: app/src/frontends/cli/listen.ts:119
 msgid "  #{questionId}: {reason}"
 msgstr "  #{questionId}: {reason}"
 
-#: app/src/frontends/cli/listen.ts:172
+#: app/src/frontends/cli/listen.ts:177
 msgid "  messenger channel not started: {problem}"
 msgstr "  Messenger-Kanal nicht gestartet: {problem}"
 
-#: app/src/frontends/cli/listen.ts:177
+#: app/src/frontends/cli/listen.ts:182
 msgid "  messenger: {line}"
 msgstr "  Messenger: {line}"
 
-#: app/src/frontends/cli/listen.ts:198
+#: app/src/frontends/cli/listen.ts:203 app/src/frontends/cli/listen.ts:262
 msgid "  {name}: {message}"
 msgstr "  {name}: {message}"
 
-#: app/src/frontends/cli/listen.ts:222
+#: app/src/frontends/cli/listen.ts:227
 msgid "answer chat requests and ask the person when an agent has a question"
 msgstr ""
 "Chat-Anfragen beantworten und die Person fragen, wenn ein Agent eine Frage "
 "hat"
 
-#: app/src/frontends/cli/listen.ts:224
+#: app/src/frontends/cli/listen.ts:230
 msgid "do not echo the agents' log lines"
 msgstr "die Logzeilen der Agenten nicht ausgeben"
 
-#: app/src/frontends/cli/listen.ts:242
+#: app/src/frontends/cli/listen.ts:233
+msgid ""
+"port for other paired devices to reach this one (default: any free port)"
+msgstr "Port, über den andere gekoppelte Geräte dieses erreichen (Standard: ein freier Port)"
+
+#: app/src/frontends/cli/listen.ts:255
+msgid "listen is still starting"
+msgstr "listen startet noch"
+
+#: app/src/frontends/cli/listen.ts:259
+msgid "  devices: {line}"
+msgstr "  Geräte: {line}"
+
+#: app/src/frontends/cli/listen.ts:274
 msgid "  {dropped} permission question(s) from an earlier listen cancelled"
 msgstr ""
 "  {dropped} Berechtigungsfrage(n) aus einem früheren listen abgebrochen"
 
-#: app/src/frontends/cli/listen.ts:246
+#: app/src/frontends/cli/listen.ts:278
 msgid ""
 "lotsman listen — listening for chat requests and answers, questions via "
 "{channel}, state in {dir}"
@@ -766,11 +785,19 @@ msgstr ""
 "lotsman listen — hört auf Chat-Anfragen und Antworten, Fragen über "
 "{channel}, Zustand in {dir}"
 
-#: app/src/frontends/cli/listen.ts:261
+#: app/src/frontends/cli/listen.ts:290
+msgid "  devices: listening on port {port} for paired devices"
+msgstr "  Geräte: lauscht auf Port {port} für gekoppelte Geräte"
+
+#: app/src/frontends/cli/listen.ts:294
+msgid "  devices: not started ({reason}); questions stay on this device"
+msgstr "  Geräte: nicht gestartet ({reason}); Fragen bleiben auf diesem Gerät"
+
+#: app/src/frontends/cli/listen.ts:306
 msgid "  stopping: {why}"
 msgstr "  wird beendet: {why}"
 
-#: app/src/frontends/cli/listen.ts:305
+#: app/src/frontends/cli/listen.ts:350
 msgid ""
 "  {left} chat request(s) from an earlier listen were not completed; the chat "
 "was told"
@@ -778,7 +805,7 @@ msgstr ""
 "  {left} Chat-Anfrage(n) aus einem früheren listen wurden nicht "
 "abgeschlossen; der Chat wurde informiert"
 
-#: app/src/frontends/cli/listen.ts:326
+#: app/src/frontends/cli/listen.ts:371
 msgid "  run request: {reason}"
 msgstr "  Ausführungsanfrage: {reason}"
 
@@ -1074,11 +1101,15 @@ msgstr "auch beantwortete, abgelaufene und abgebrochene Fragen auflisten"
 msgid "print the questions as JSON"
 msgstr "die Fragen als JSON ausgeben"
 
-#: app/src/frontends/cli/questions.ts:50
+#: app/src/frontends/cli/questions.ts:49
+msgid "  (on {device})"
+msgstr "  (auf {device})"
+
+#: app/src/frontends/cli/questions.ts:51
 msgid "    {line}"
 msgstr "    {line}"
 
-#: app/src/frontends/cli/questions.ts:52
+#: app/src/frontends/cli/questions.ts:53
 msgid "    → {resolution}"
 msgstr "    → {resolution}"
 
@@ -2158,3 +2189,8 @@ msgstr "Ein anderes Gespräch wartet auf dich"
 #: app/src/frontends/gui/window.ts:497
 msgid "Open"
 msgstr "Öffnen"
+
+#, fuzzy
+#~| msgid "  {name}: {message}"
+#~ msgid "  {name}: {reason}"
+#~ msgstr "  {name}: {message}"

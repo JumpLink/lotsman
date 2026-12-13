@@ -18,6 +18,7 @@ import type { CommandModule } from 'yargs';
 import {
   answerQuestion,
   cancelOrphanedPermissions,
+  combineChannels,
   chatRequests,
   recoverPending,
   connectMcp,
@@ -45,6 +46,8 @@ import {
   type MessengerSettings,
 } from '@lotsman/core';
 
+import { hostname } from 'node:os';
+
 import { currentDialogCommand, openAnswerDialog } from '../../core/answer-dialog.ts';
 import type { ListenPaths } from '../../core/paths.ts';
 import {
@@ -57,6 +60,8 @@ import {
 } from '../../core/messenger-state.ts';
 import { activeChannels, desktopMode, messengerSettings, readSettings } from '../../core/settings.ts';
 import { stderrChannel } from '../../core/stderr-channel.ts';
+import { openDeviceNode } from '../../core/devices-state.ts';
+import { questionBook } from '../../core/question-state.ts';
 import { err, pickArgv } from './output.ts';
 import { createRequestsHolder } from './chat-requests.ts';
 import { readConfig, runDeps, trackedAgents } from './listen-deps.ts';
@@ -221,19 +226,56 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
   command: 'listen',
   describe: _('answer chat requests and ask the person when an agent has a question'),
   builder: (yargs) =>
-    yargs.option('quiet', { type: 'boolean', describe: _("do not echo the agents' log lines") }).strict(),
+    yargs
+      .option('quiet', { type: 'boolean', describe: _("do not echo the agents' log lines") })
+      .option('device-port', {
+        type: 'number',
+        describe: _('port for other paired devices to reach this one (default: any free port)'),
+      })
+      .strict(),
   handler: async (argv) => {
     const raw = argv as Record<string, unknown>;
     const quiet = pickArgv<boolean>(raw, 'quiet') === true;
+    const devicePort = pickArgv<number>(raw, 'devicePort');
 
     const loaded = readConfig(listen);
     if (!loaded) return;
     for (const note of freeModelNotes(loaded.profiles)) err(fmt(_('  {note}'), { note }));
     let ready: RunDeps | null = null;
     const opened = await openChannels(paths, listen.stateDir, loaded.profiles, () => ready);
-    const channel = opened.channel;
+    // The peer node (ADR 0030): questions go to paired devices that may see them, and their answers
+    // end in `answerQuestion` like any channel's. Not started until the deps exist.
+    const peer = openDeviceNode({
+      stateDir: listen.stateDir,
+      name: hostname(),
+      ...(devicePort !== undefined ? { port: devicePort } : {}),
+      questions: questionBook(listen.stateDir, () => new Date()),
+      answer: async (id, text) => {
+        if (!ready)
+          return { mode: 'invalid', message: _('listen is still starting'), question: null, run: null };
+        return answerQuestion(id, text, ready);
+      },
+      onProblem: (problem) => err(fmt(_('  {problem}'), { problem })),
+      log: (line) => err(fmt(_('  devices: {line}'), { line })),
+    });
+    const channel = combineChannels([opened.channel, peer.node.channel], (name, error) =>
+      err(
+        fmt(_('  {name}: {message}'), {
+          name,
+          message: error instanceof Error ? error.message : String(error),
+        }),
+      ),
+    );
     const agents = trackedAgents();
-    const live = runDeps({ paths, listen, loaded, channel, open: agents.open, quiet });
+    const live = runDeps({
+      paths,
+      listen,
+      loaded,
+      channel,
+      open: agents.open,
+      quiet,
+      forward: peer.node.forward,
+    });
     if (!live) return;
     ready = live;
 
@@ -251,6 +293,19 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         },
       ),
     );
+
+    let devicesTimer: ReturnType<typeof setInterval> | undefined;
+    try {
+      const port = await peer.node.start();
+      err(fmt(_('  devices: listening on port {port} for paired devices'), { port }));
+      devicesTimer = setInterval(peer.refresh, 5000);
+    } catch (error) {
+      err(
+        fmt(_('  devices: not started ({reason}); questions stay on this device'), {
+          reason: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    }
 
     let stopping = false;
     let wake: (() => void) | null = null;
@@ -371,6 +426,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       await agents.closeAll();
     } finally {
       clearInterval(requestTimer);
+      if (devicesTimer) clearInterval(devicesTimer);
+      await peer.node.stop();
       book.expireAll('session-ended');
       process.off('SIGINT', onSignal);
       process.off('SIGTERM', onSignal);

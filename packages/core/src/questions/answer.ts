@@ -1,6 +1,6 @@
 /** `lotsman answer <id> <text>` and an answer from the chat: what the text does to the question. */
 
-import { _ } from '../i18n.ts';
+import { _, fmt } from '../i18n.ts';
 import { withPreamble } from '../profile/resolve.ts';
 import { msg, STRINGS } from '../messenger/strings.ts';
 import { withAuthHint } from '../run.ts';
@@ -80,6 +80,20 @@ export async function answerQuestion(idText: string, text: string, deps: RunDeps
     const expired = update(deps, question, { status: 'expired', resolution: 'expired before an answer' });
     deps.log?.({ event: 'expired', task: question.task, detail: { question: question.id } });
     return none('expired', `${label} expired at ${question.expiresAt}; the answer was dropped`, expired);
+  }
+
+  // A mirror is decided on the device that asked it: nothing here continues a session or allows a call.
+  if (question.origin) {
+    if (!deps.forward)
+      return none(
+        'invalid',
+        fmt(_('{label} was asked on {device}; answer it where `lotsman listen` runs'), {
+          label,
+          device: question.origin.name,
+        }),
+        question,
+      );
+    return deps.forward(question, text);
   }
 
   const parsed = parseAnswer(text);

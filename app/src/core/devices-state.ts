@@ -8,7 +8,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { DeviceList, loadOrCreateIdentity, type DeviceIdentity } from '@gjsify/peer';
-import { parseDeviceList, serializeDeviceList } from '@lotsman/core';
+import {
+  DeviceNode,
+  parseDeviceList,
+  serializeDeviceList,
+  type DeviceNodeOptions,
+  type QuestionBook,
+} from '@lotsman/core';
 
 import { ensureDir, writePrivateFile } from './private-file.ts';
 
@@ -39,4 +45,34 @@ export function readDevices(paths: DevicePaths, onProblem?: (problem: string) =>
 
 export function writeDevices(paths: DevicePaths, list: DeviceList): void {
   writePrivateFile(paths.devicesFile, serializeDeviceList(list), 'devices');
+}
+
+/** This device's peer node for `lotsman listen` (ADR 0030); not started, the caller starts and stops it. */
+export function openDeviceNode(options: {
+  readonly stateDir: string;
+  readonly name: string;
+  readonly port?: number;
+  readonly questions: QuestionBook;
+  readonly answer: DeviceNodeOptions['answer'];
+  readonly onProblem: (problem: string) => void;
+  readonly log: (line: string) => void;
+}): { node: DeviceNode; refresh: () => void } {
+  const paths = devicePaths(options.stateDir);
+  const devices = readDevices(paths, options.onProblem);
+  const node = new DeviceNode({
+    identity: deviceIdentity(paths),
+    devices,
+    name: options.name,
+    questions: options.questions,
+    answer: options.answer,
+    ...(options.port !== undefined ? { port: options.port } : {}),
+    log: options.log,
+  });
+  // `lotsman devices` writes the file from another process; a file that cannot be read changes nothing.
+  const refresh = () => {
+    let broken = false;
+    const fresh = readDevices(paths, () => (broken = true));
+    if (!broken) node.refreshDevices(fresh);
+  };
+  return { node, refresh };
 }

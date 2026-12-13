@@ -112,6 +112,8 @@ export interface DepsOptions {
   readonly channel: QuestionChannel;
   readonly open: RunDeps['open'];
   readonly quiet: boolean;
+  /** Carries an answer to a mirrored question to its origin device (the peer node). */
+  readonly forward?: RunDeps['forward'];
 }
 
 function personDefaultMin(paths: LotsmanPaths): number {
@@ -144,6 +146,7 @@ export function runDeps(options: DepsOptions): RunDeps | null {
     personHost: createPersonHost(),
     personDefaultMin: personDefaultMin(options.paths),
     log: actionLog(stateDir, now),
+    ...(options.forward ? { forward: options.forward } : {}),
     ...(options.quiet ? {} : { onAgentLog: (line: string) => err(fmt(_('  [agent] {line}'), { line })) }),
   };
 }

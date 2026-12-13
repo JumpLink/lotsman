@@ -117,3 +117,50 @@ export function mayAnswer(
   if (device.revokedAt !== undefined) return false;
   return device.rights.includes(kind === 'permission' ? 'grant' : 'reply');
 }
+
+/**
+ * Bring the in-memory list up to date with a freshly read file (`lotsman devices` writes it while
+ * `listen` runs): new devices are added, rights and addresses follow the file, a device the file
+ * revokes is revoked here, which closes its channel. A device the file lacks stays; nothing is
+ * un-revoked. Returns whether anything changed.
+ */
+export function mergeDeviceList(into: DeviceList, from: DeviceList): boolean {
+  let changed = false;
+  for (const device of from.list()) {
+    let current = into.get(device.id);
+    if (!current) {
+      current = into.add(
+        {
+          id: device.id,
+          name: device.name,
+          fingerprint: device.fingerprint,
+          publicKey: device.publicKey,
+          addresses: [...device.addresses],
+          rights: [...device.rights],
+          addedAt: device.addedAt,
+        },
+        device.addedAt,
+      );
+      changed = true;
+    } else {
+      const same =
+        current.rights.length === device.rights.length &&
+        current.rights.every((right) => device.rights.includes(right));
+      if (!same) {
+        into.setRights(device.id, [...device.rights]);
+        changed = true;
+      }
+      for (const address of device.addresses) {
+        if (!current.addresses.includes(address)) {
+          into.addAddress(device.id, address);
+          changed = true;
+        }
+      }
+    }
+    if (device.revokedAt !== undefined && current.revokedAt === undefined) {
+      into.revoke(device.id, device.revokedAt);
+      changed = true;
+    }
+  }
+  return changed;
+}
