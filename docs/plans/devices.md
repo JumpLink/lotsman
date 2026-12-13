@@ -110,10 +110,11 @@ offline devices: maybe later, for questions only.
 
 ## Open questions
 
-- Questions to offline devices later via a storage mailbox or mail?
-- Is a VPN (WireGuard, Tailscale) already in use between the devices? Then "direct address"
-  covers the internet early.
-- Which device is the first second node: phone, server or VM?
+- Answered 2026-12-13: open questions reach an offline device on its next connect; no mail, no
+  mailbox (content would cross a third-party server). Maybe later: a content-free hint if no device
+  answered for a while.
+- Answered 2026-12-13: no VPN between the devices, so away from home needs Phase 5.
+- Answered 2026-12-13: the first second node is the phone.
 
 ## Log
 
@@ -133,3 +134,4 @@ offline devices: maybe later, for questions only.
 - 2026-12-13 — 2.1 merged (lotsman#252, #253). 2.2 written: `DeviceNode` in `@lotsman/core` (`questions/device-node.ts`) on `@gjsify/peer` 0.64.72 (endpoint, beacon, one `PeerLink` per device). The node compares the question store with what each connected device was told every 2 s, so a local `lotsman answer`, an expiry and a reconnect all flow through one diff. Mirrors get local ids `R1…` (`Question.origin`), hold no session, action or token, and are excluded from task ceilings. `answerQuestion` hands a mirror to `deps.forward`; without a node (the `lotsman answer` process) a mirror says where to answer it. The origin also requires `view` for a remote answer. Two-node loopback test under GJS and Node. Not done: `lotsman answer R1` from a second process cannot forward (needs the node in `listen`; 2.3 answers from the window through `listen`).
 - 2026-12-13 — Preferences: "Ask before a session is started" moved out of "Main session" into its own "Sessions" group, reworded for every session (lotsman#255, ADR 0023 amendment); German catalogue updated. Not a plan step.
 - 2026-12-13 — 2.3 written. `RemoteQuestionTracker` (`@lotsman/core`, no gi) turns two reads of the store into rows and the events appeared/resolved; `RemoteQuestionStrip` (window) draws them above the session list and sends a `Gio.Notification` with the buttons. The window runs no node: it files `{question, text}` in `answer-requests/` (`app/src/core/answer-inbox.ts`, mirror ids only, dropped after 10 min) and `listen` calls `answerQuestion`, which forwards a mirror. Headless screenshot taken with synthetic mirrors (a headless session has no notification daemon, so the banner itself was not seen). Not done: `lotsman answer R1` as its own process still cannot forward.
+- 2026-12-13 — Open questions answered (see above). Sub-session starts no longer ask (lotsman#255).
