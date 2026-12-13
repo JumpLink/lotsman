@@ -109,6 +109,8 @@ import {
   type ListenSwitch,
   type Patience,
   type PermissionMode,
+  type PermissionQuestion,
+  type WindowQuestions,
   unsentImagesLine,
 } from '@lotsman/core';
 import {
@@ -250,6 +252,8 @@ export interface MainWindowOptions {
   readonly runRequests?: RunRequestHost;
   /** Questions asked on other devices, mirrored into the store by `listen`; answered through it (ADR 0030). */
   readonly remoteQuestions?: RemoteQuestionHost;
+  /** Where this window's permission requests are published so other devices can answer them (plan 2.4). */
+  readonly windowQuestions?: WindowQuestions;
   /** MCP servers an agent proposed with `lotsman_mcp_add`: asked about the same way (ADR 0027). */
   readonly mcpRequests?: RequestHost<McpRequest>;
   /** `lotsman_screenshot` / `lotsman_restart`, and the restart this copy resumes from (ADR 0014). */
@@ -769,6 +773,12 @@ export class MainWindow extends Adw.ApplicationWindow {
         options.onNewSessionMemory?.(this.#newSessionMemory);
       },
       turnContext: () => (chat ? this.#turnContextOf(chat, main) : null),
+      ...(options.windowQuestions
+        ? {
+            publishQuestion: (question: PermissionQuestion, sessionId: string) =>
+              options.windowQuestions?.publish(question.view, sessionId) ?? null,
+          }
+        : {}),
       ...(this.#permissionMode ? { permissionMode: this.#permissionMode } : {}),
       onPermissionMode: (mode) => {
         this.#permissionMode = mode;

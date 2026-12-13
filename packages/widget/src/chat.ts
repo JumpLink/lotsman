@@ -131,6 +131,9 @@ import {
   type UsageView,
   type SpeechEngine,
   type VoiceSetup,
+  type PublishedQuestion,
+  localAnswer,
+  remoteChoice,
 } from '@lotsman/core';
 
 import { Composer } from './composer.ts';
@@ -273,6 +276,12 @@ export interface LotsmanChatOptions {
    * anything. See `HostGateAnswer` for why there is no answer here that allows.
    */
   readonly gate?: (question: PermissionQuestion) => HostGateAnswer | Promise<HostGateAnswer>;
+  /**
+   * Publish a question the person is being asked, so other devices can answer it too (plan 2.4). The card
+   * stays; a remote answer settles it with the agent's own option, and the first answer wins. Absent or
+   * `null`: only the card asks.
+   */
+  readonly publishQuestion?: (question: PermissionQuestion, sessionId: string) => PublishedQuestion | null;
   /**
    * The host's rule about which models a prompt from this chat may reach.
    *
@@ -622,6 +631,7 @@ export class LotsmanChat extends Adw.Bin {
   /** Why no prompt can be sent at all (no agent found), or `undefined`. Feeds the composer. */
   readonly #unavailable: string | undefined;
   readonly #gate: LotsmanChatOptions['gate'];
+  readonly #publish: LotsmanChatOptions['publishQuestion'];
   readonly #hostConversation: LotsmanChatOptions['onConversation'];
   readonly #hostNotice: LotsmanChatOptions['onNotice'];
   readonly #hostActivity: LotsmanChatOptions['onActivity'];
@@ -652,6 +662,7 @@ export class LotsmanChat extends Adw.Bin {
     this._newChatCardHost.child = this.#card.widget;
     this.#newChatAgents = options.resolveAgent && options.newChatAgents ? options.newChatAgents : [];
     this.#gate = options.gate;
+    this.#publish = options.publishQuestion;
     this.#hostConversation = options.onConversation;
     this.#hostNotice = options.onNotice;
     this.#hostActivity = options.onActivity;
@@ -1490,7 +1501,25 @@ export class LotsmanChat extends Adw.Bin {
       }
       if (answer !== 'ask') return null;
     }
-    return this.#permissions.show(question);
+    let published: PublishedQuestion | null = null;
+    try {
+      published = this.#publish?.(question, this.#agent.snapshot.sessionId ?? '') ?? null;
+    } catch {
+      published = null;
+    }
+    if (published === null) return this.#permissions.show(question);
+    // A remote answer settles the card with the agent's own option: the token is minted here.
+    const stop = published.watch((answer) =>
+      this.#permissions.settle(question.id, remoteChoice(question.view, answer)),
+    );
+    let chosen: string | null = null;
+    try {
+      chosen = await this.#permissions.show(question);
+    } finally {
+      stop();
+    }
+    published.settle(localAnswer(question.view, chosen));
+    return chosen;
   }
 
   /**

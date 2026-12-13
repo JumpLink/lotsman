@@ -53,6 +53,8 @@ export function cancelOrphanedPermissions(deps: Pick<RunDeps, 'questions' | 'now
   let count = 0;
   const next = book.map((question) => {
     if (question.kind !== 'permission' || question.status !== 'open') return question;
+    // A window's request lives in the window, which `listen` restarting does not end.
+    if (question.user === 'window' && question.id.startsWith('W')) return question;
     count += 1;
     deps.log?.({ event: 'dropped', task: question.task, detail: { question: question.id, why: 'restart' } });
     return {

@@ -748,6 +748,17 @@ export {
 export { PERSON_TOOL, createPersonHost } from './questions/person-server.ts';
 export { parseDuration } from './questions/duration.ts';
 export {
+  localAnswer,
+  remoteChoice,
+  windowQuestionText,
+  WindowQuestions,
+  WINDOW_ID_PREFIX,
+  WINDOW_TASK,
+  WINDOW_USER,
+  type PublishedQuestion,
+  type RemoteAnswer,
+} from './questions/window-publish.ts';
+export {
   RemoteQuestionTracker,
   RESOLVED_KEEP_MS,
   UNDELIVERED_AFTER_MS,

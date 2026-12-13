@@ -200,6 +200,10 @@ address. `devices.json` is re-read every five seconds, so `devices allow`/`revok
 ![Questions from other devices in the window](design/screenshots/remote-questions.png)
 - An agent never answers: the only way in is a paired device's channel, and it carries a person's answer.
 
+### Your own window's requests on other devices
+
+A permission request in an interactive window chat is also put to your other devices (plan 2.4): the window writes it to the question store as `#W1`, and `listen` mirrors it like any open question. The window's own card stays first. The first answer wins: a yes on another device closes the card and answers the agent's `allow_once` option from the window; a click in the window closes the question everywhere. An "always" is never offered remotely, and a remote answer needs the same rights as for any permission question.
+
 ## Channels
 
 Messages go through one `QuestionChannel` (`packages/core/src/questions/channel.ts`): a desktop
