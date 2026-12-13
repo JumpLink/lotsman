@@ -214,6 +214,57 @@ export default async () => {
       await nodeA.stop();
     });
 
+    await it('mirrors when the origin is the side that dialled', async () => {
+      // The first real run: the desktop (origin) dialled the phone; the phone never dialled.
+      const { a, b } = await pair();
+      const phone = a.list.list()[0]!;
+      allowRights(a.list, phone.id, ['view']);
+      const expired = question({
+        id: 'A0',
+        expiresAt: new Date(Date.now() - 86_400_000).toISOString(),
+      });
+      const bookA = memoryBook([expired, question({ id: 'A1' })]);
+      const bookB = memoryBook();
+      const nodeB = new DeviceNode({
+        identity: b.identity,
+        devices: b.list,
+        name: 'Test Phone',
+        questions: bookB,
+        answer: async () => {
+          throw new Error('B owns no question here');
+        },
+        port: 0,
+        host: '127.0.0.1',
+        beacon: false,
+        ...FAST,
+      });
+      const portB = await nodeB.start();
+      a.list.addAddress(phone.id, `127.0.0.1:${portB}`);
+      const nodeA = new DeviceNode({
+        identity: a.identity,
+        devices: a.list,
+        name: 'Test Desktop',
+        questions: bookA,
+        answer: async () => {
+          throw new Error('unused');
+        },
+        port: 0,
+        host: '127.0.0.1',
+        beacon: false,
+        ...FAST,
+      });
+      await nodeA.start();
+      await until(() => nodeA.connected(phone.id) && nodeB.connected(b.list.list()[0]!.id), 'the channel');
+      await until(() => bookB.read().length === 1, 'the mirror on the accepting side');
+      // A question still marked open past its expiry is not open: it is never sent (the 2026-12-13
+      // run had only such questions, which `lotsman questions --all` printed as "open").
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(bookB.read().length).toBe(1);
+      expect(bookB.read()[0]!.origin?.id).toBe('A1');
+      await nodeA.stop();
+      await nodeB.stop();
+    });
+
     await it('drops a malformed question from the wire', async () => {
       // The wire parsers drop anything that is not a well-formed question.
       const { parseWireQuestion } = await import('@lotsman/core');

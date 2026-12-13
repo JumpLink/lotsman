@@ -290,6 +290,7 @@ export class DeviceNode {
       const device = this.#options.devices.get(deviceId);
       if (!channel?.isOpen || !device || device.revokedAt !== undefined) continue;
       if (!device.rights.includes('view')) continue;
+      let sent = 0;
       for (const question of local) {
         const key = keyOf(question.user, question.id);
         const state = told.get(key);
@@ -298,6 +299,7 @@ export class DeviceNode {
             if (state === 'open') continue;
             channel.publish(TOPIC_OPEN, toWire(question));
             told.set(key, 'open');
+            sent += 1;
           } else if (state === 'open') {
             const status = question.status === 'open' ? 'expired' : question.status;
             const resolved: WireResolved = {
@@ -314,6 +316,7 @@ export class DeviceNode {
           this.#log(`${device.name}: ${describe(error)}`);
         }
       }
+      if (sent > 0) this.#log(`${device.name}: sent ${sent} open question(s)`);
     }
   }
 
@@ -417,6 +420,12 @@ export class DeviceNode {
   #attach(channel: Channel): void {
     const deviceId = channel.device.id;
     this.#told.set(deviceId, new Map());
+    const device = this.#options.devices.get(deviceId);
+    this.#log(
+      `${channel.device.name}: connected (${channel.dialledByUs ? 'dialled' : 'accepted'}), ` +
+        `view ${device?.rights.includes('view') ? 'granted' : 'not granted'}, ` +
+        `${this.#options.questions.read().filter((q) => q.origin === undefined && isOpen(q, this.#now())).length} open here`,
+    );
     channel.on('event', (topic: string, data: unknown) => this.#onEvent(channel.device, topic, data));
     channel.once('close', () => {
       // Only forget if this channel is still the one in the table (a duplicate may have replaced it).
@@ -461,6 +470,7 @@ export class DeviceNode {
       ...(wire.deferred ? { deferred: true } : {}),
       origin: { device: from.id, name, id: wire.id },
     };
+    if (!existing) this.#log(`${name}: received a question (${wire.kind})`);
     this.#options.questions.write(
       existing ? book.map((question) => (question === existing ? mirror : question)) : [...book, mirror],
     );
