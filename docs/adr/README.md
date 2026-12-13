@@ -40,3 +40,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0028](0028-images-in-a-prompt.md) | Images in a prompt | Accepted |
 | [0029](0029-starting-a-session-over.md) | Starting a session over | Accepted |
 | [0030](0030-devices.md) | Devices: questions on every paired device, sessions on another device | Accepted |
+| [0031](0031-sign-in-through-the-agents-own-login.md) | Sign in through the agent's own login | Accepted |

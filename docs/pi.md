@@ -18,7 +18,8 @@ npm install --global @earendil-works/pi-coding-agent pi-acp
 
 `pi-acp` needs Node 22+ and a `pi` of v0.99.0 or newer. Sign in with Pi's own flow: run `pi` in a
 terminal and type `/login`, or set your provider's API key in the environment. Lotsman handles no Pi
-login. `lotsman auth` and `lotsman login --agent pi` print that sentence and start nothing. `pi-acp`
+credential. With a provider, `lotsman auth --agent pi --provider <id>` starts Pi's own `pi auth login <provider>`
+([ADR 0031](adr/0031-sign-in-through-the-agents-own-login.md)); without one it prints that sentence. `pi-acp`
 advertises a terminal login method, but its `authenticate` returns at once without checking, so lotsman
 does not treat it as a login that took.
 

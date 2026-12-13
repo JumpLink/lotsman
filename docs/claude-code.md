@@ -49,9 +49,10 @@ risk. It is not legal advice, and nothing here is promised to users: ask Anthrop
    (`npm install --global @agentclientprotocol/claude-agent-acp`). Bundling needs the Commercial Terms.
    The Flatpak manifest and the bundled-agent catalog carry no Claude entry. Inside a Flatpak the adapter
    is started on the host, exactly like a host opencode.
-2. **No Claude login in Lotsman.** `lotsman auth --agent claude` and `lotsman login` print "sign in with
-   `claude` in a terminal" and start nothing. Lotsman never opens, proxies or stores a Claude flow. This
-   also rules out a provider-connect screen for Claude.
+2. **Only the agent's own login, never Lotsman's.** Lotsman may start the unmodified `claude auth login`
+   (CLI: inherited stdio; window: a subprocess, the browser opened by `claude`) and restart the adapter after
+   a zero exit. It never offers, proxies, parses or stores a Claude flow, token or code, and shows no
+   provider-connect screen for Claude. [ADR 0031](adr/0031-sign-in-through-the-agents-own-login.md).
 3. **API key is the documented way** (`ANTHROPIC_API_KEY` in the environment `claude-agent-acp` starts
    in); a subscription is the person's own choice.
 4. **Say it in plain text.** "Runs Claude Code" is allowed; the name or logo in Lotsman's own name or
