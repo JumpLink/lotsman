@@ -61,6 +61,7 @@ import {
   type NewChatAgent,
   type NewSessionMemory,
   type PermissionMode,
+  WindowQuestions,
 } from '@lotsman/core';
 import { answerArg } from '../../core/answer-dialog.ts';
 import { migratedPaths } from '../../core/migrate.ts';
@@ -369,6 +370,13 @@ const remoteQuestions = {
   answer: (id: string, text: string) => answerInbox(listenPaths().stateDir).submit(id, text),
 };
 
+// This window's own permission requests, published so other devices can answer them too (plan 2.4). What an
+// earlier window left open with nobody holding it is closed first.
+const windowQuestions = new WindowQuestions({
+  questions: questionBook(listenPaths().stateDir, () => new Date()),
+});
+windowQuestions.cancelStale();
+
 // Where an agent's `lotsman_mcp_add` lands: asked about like a task, written only after a yes (ADR 0027).
 const mcpRequests = mcpRequestHost(listenPaths(), mcpStore);
 
@@ -524,6 +532,7 @@ const status = await runAdwaitaApp({
       },
       ...(runRequests ? { runRequests } : {}),
       remoteQuestions,
+      windowQuestions,
       mcpRequests,
       selfControl,
       // **Only when no agent is pinned.** `LOTSMAN_APP_AGENT` means "this agent, for everything in this window"

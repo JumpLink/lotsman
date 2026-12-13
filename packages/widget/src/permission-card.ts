@@ -139,7 +139,7 @@ export interface CardHost {
 
 export class PermissionCards {
   readonly #host: CardHost;
-  readonly #open = new Map<string, () => void>();
+  readonly #open = new Map<string, (id?: string | null) => void>();
   readonly #calls = new Map<string, string>();
   readonly #onWaiting: (toolCallIds: ReadonlySet<string>) => void;
 
@@ -171,10 +171,15 @@ export class PermissionCards {
       const lined = view.toolCallId !== undefined && this.#host.hasToolLine?.(view.toolCallId) === true;
       const showInput = view.subagent !== undefined || view.foreign === true || !lined;
       remove = this.#host.addCard(buildPermissionCard(question, finish, showInput));
-      this.#open.set(question.id, () => finish(null));
+      this.#open.set(question.id, (id = null) => finish(id));
       if (question.view.toolCallId !== undefined) this.#calls.set(question.id, question.view.toolCallId);
       this.#report();
     });
+  }
+
+  /** Answer one open question from elsewhere (another device); a no-op once it is gone. */
+  settle(questionId: string, optionId: string | null): void {
+    this.#open.get(questionId)?.(optionId);
   }
 
   /** Take every card down; each question reads as dismissed, which the core fails closed. */
