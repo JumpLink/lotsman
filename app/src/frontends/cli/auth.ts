@@ -38,6 +38,10 @@ const command = (paths: LotsmanPaths): CommandModule => ({
         type: 'string',
         describe: _('which agent to log in (default: the bundled copy, else your own install)'),
       })
+      .option('provider', {
+        type: 'string',
+        describe: _('Pi: the provider to sign in to (pi auth login <provider>)'),
+      })
       .option('quiet', { type: 'boolean', describe: _("do not echo the agent's log lines") })
       .strict(),
   handler: async (argv) => {
@@ -78,6 +82,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       command: launcher,
       gate: silentGate(),
       runLogin: runInteractively,
+      ...(pickArgv<string>(raw, 'provider') ? { provider: pickArgv<string>(raw, 'provider') } : {}),
       onLog: (line) => {
         if (!quiet) err(fmt(_('  [agent] {line}'), { line }));
       },
@@ -95,6 +100,9 @@ const command = (paths: LotsmanPaths): CommandModule => ({
             ? `logged in — ${launcher.title} accepted "${result.methodId}"`
             : `logged in — ${launcher.title} authenticated with "${result.methodId}"`,
         );
+        return;
+      case 'signed-in':
+        out(fmt(_('signed in — {title} finished its own login'), { title: launcher.title }));
         return;
       case 'sign-in-elsewhere':
         out(result.hint);

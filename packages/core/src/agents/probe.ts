@@ -9,6 +9,7 @@ import { homedir } from 'node:os';
 
 import { BUNDLED_AGENTS, bundledProgram, type BundledAgent } from './catalog.ts';
 import { detectAgents, parseVersionOutput, type AgentFacts } from './detect.ts';
+import { parseNodeMajor } from '../failure.ts';
 import { effectiveCatalog } from './install.ts';
 import { isolationDirs } from './isolation.ts';
 import { LAUNCHERS } from './launcher.ts';
@@ -153,4 +154,11 @@ export function gatherCwdFacts(env: NodeJS.ProcessEnv = process.env): CwdFacts {
     home: env['HOME']?.trim() || homedir() || null,
     exists: isDirectory,
   };
+}
+
+/** Node's major version on this machine, `null` when `node` is not found or answers nothing readable. */
+export function gatherNodeMajor(): number | null {
+  const result = spawnSync('node', ['--version'], { encoding: 'utf8', timeout: VERSION_TIMEOUT_MS });
+  if (result.error || result.status !== 0) return null;
+  return parseNodeMajor(result.stdout ?? '');
 }

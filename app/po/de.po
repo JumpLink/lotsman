@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-13 13:00+0100\n"
+"POT-Creation-Date: 2026-12-13 18:46+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -432,7 +432,7 @@ msgstr ""
 msgid "type the answer in a window"
 msgstr "die Antwort in einem Fenster eingeben"
 
-#: app/src/frontends/cli/answer.ts:80 app/src/frontends/cli/auth.ts:41
+#: app/src/frontends/cli/answer.ts:80 app/src/frontends/cli/auth.ts:45
 #: app/src/frontends/cli/cancel.ts:30 app/src/frontends/cli/resume.ts:48
 #: app/src/frontends/cli/run.ts:27 app/src/frontends/cli/start.ts:57
 msgid "do not echo the agent's log lines"
@@ -456,32 +456,36 @@ msgstr ""
 "bei welchem Agenten angemeldet wird (Standard: die mitgelieferte Kopie, "
 "sonst deine eigene Installation)"
 
-#: app/src/frontends/cli/auth.ts:51 app/src/frontends/cli/login.ts:197
+#: app/src/frontends/cli/auth.ts:43
+msgid "Pi: the provider to sign in to (pi auth login <provider>)"
+msgstr "Pi: der Anbieter, bei dem angemeldet wird (pi auth login <Anbieter>)"
+
+#: app/src/frontends/cli/auth.ts:55 app/src/frontends/cli/login.ts:197
 msgid "  a login here is kept in {data} and is not your own opencode login"
 msgstr ""
 "  ein Login hier wird in {data} gespeichert und ist nicht dein eigener "
 "opencode-Login"
 
-#: app/src/frontends/cli/auth.ts:60
+#: app/src/frontends/cli/auth.ts:64
 msgid "{program} is not on PATH — install it with `{install}`, then try again"
 msgstr ""
 "{program} ist nicht im PATH — installiere es mit `{install}` und versuche es "
 "erneut"
 
-#: app/src/frontends/cli/auth.ts:69 app/src/frontends/cli/login.ts:182
+#: app/src/frontends/cli/auth.ts:73 app/src/frontends/cli/login.ts:182
 msgid ""
 "{program} is not on PATH — install it, or point PATH at it, then try again"
 msgstr ""
 "{program} ist nicht im PATH — installiere es oder ergänze den PATH und "
 "versuche es erneut"
 
-#: app/src/frontends/cli/auth.ts:82 app/src/frontends/cli/cancel.ts:66
+#: app/src/frontends/cli/auth.ts:87 app/src/frontends/cli/cancel.ts:66
 #: app/src/frontends/cli/listen-deps.ts:150 app/src/frontends/cli/resume.ts:97
 #: app/src/frontends/cli/start.ts:91
 msgid "  [agent] {line}"
 msgstr "  [agent] {line}"
 
-#: app/src/frontends/cli/auth.ts:85
+#: app/src/frontends/cli/auth.ts:90
 msgid ""
 "\n"
 "{message}"
@@ -489,11 +493,15 @@ msgstr ""
 "\n"
 "{message}"
 
-#: app/src/frontends/cli/auth.ts:90
+#: app/src/frontends/cli/auth.ts:95
 msgid "{title} needs no authentication."
 msgstr "{title} braucht keine Authentifizierung."
 
-#: app/src/frontends/cli/auth.ts:103
+#: app/src/frontends/cli/auth.ts:105
+msgid "signed in — {title} finished its own login"
+msgstr "angemeldet — {title} hat seine eigene Anmeldung abgeschlossen"
+
+#: app/src/frontends/cli/auth.ts:111
 msgid ""
 "the agent advertised an auth method without an id — nothing lotsman can do "
 "with it"
@@ -501,11 +509,11 @@ msgstr ""
 "der Agent bot eine Anmeldemethode ohne ID an — damit kann lotsman nichts "
 "anfangen"
 
-#: app/src/frontends/cli/auth.ts:113
+#: app/src/frontends/cli/auth.ts:121
 msgid "login command exited with {code} — not authenticated"
 msgstr "Login-Befehl endete mit {code} — nicht angemeldet"
 
-#: app/src/frontends/cli/auth.ts:117
+#: app/src/frontends/cli/auth.ts:125
 msgid "the agent did not accept the login: {message}"
 msgstr "der Agent hat den Login nicht akzeptiert: {message}"
 
@@ -565,8 +573,8 @@ msgstr ""
 "begonnen hat)"
 
 #: app/src/frontends/cli/choose.ts:33 app/src/frontends/cli/listen.ts:184
-#: app/src/frontends/cli/listen.ts:326 app/src/frontends/cli/listen.ts:334
-#: app/src/frontends/cli/listen.ts:346 app/src/frontends/cli/listen.ts:390
+#: app/src/frontends/cli/listen.ts:336 app/src/frontends/cli/listen.ts:344
+#: app/src/frontends/cli/listen.ts:356 app/src/frontends/cli/listen.ts:400
 msgid "  {line}"
 msgstr "  {line}"
 
@@ -745,7 +753,7 @@ msgstr "  Messenger-Kanal nicht gestartet: {problem}"
 msgid "  messenger: {line}"
 msgstr "  Messenger: {line}"
 
-#: app/src/frontends/cli/listen.ts:203 app/src/frontends/cli/listen.ts:262
+#: app/src/frontends/cli/listen.ts:203 app/src/frontends/cli/listen.ts:263
 msgid "  {name}: {message}"
 msgstr "  {name}: {message}"
 
@@ -762,7 +770,9 @@ msgstr "die Logzeilen der Agenten nicht ausgeben"
 #: app/src/frontends/cli/listen.ts:233
 msgid ""
 "port for other paired devices to reach this one (default: any free port)"
-msgstr "Port, über den andere gekoppelte Geräte dieses erreichen (Standard: ein freier Port)"
+msgstr ""
+"Port, über den andere gekoppelte Geräte dieses erreichen (Standard: ein "
+"freier Port)"
 
 #: app/src/frontends/cli/listen.ts:255
 msgid "listen is still starting"
@@ -772,12 +782,12 @@ msgstr "listen startet noch"
 msgid "  devices: {line}"
 msgstr "  Geräte: {line}"
 
-#: app/src/frontends/cli/listen.ts:274
+#: app/src/frontends/cli/listen.ts:284
 msgid "  {dropped} permission question(s) from an earlier listen cancelled"
 msgstr ""
 "  {dropped} Berechtigungsfrage(n) aus einem früheren listen abgebrochen"
 
-#: app/src/frontends/cli/listen.ts:278
+#: app/src/frontends/cli/listen.ts:288
 msgid ""
 "lotsman listen — listening for chat requests and answers, questions via "
 "{channel}, state in {dir}"
@@ -785,19 +795,19 @@ msgstr ""
 "lotsman listen — hört auf Chat-Anfragen und Antworten, Fragen über "
 "{channel}, Zustand in {dir}"
 
-#: app/src/frontends/cli/listen.ts:290
+#: app/src/frontends/cli/listen.ts:300
 msgid "  devices: listening on port {port} for paired devices"
 msgstr "  Geräte: lauscht auf Port {port} für gekoppelte Geräte"
 
-#: app/src/frontends/cli/listen.ts:294
+#: app/src/frontends/cli/listen.ts:304
 msgid "  devices: not started ({reason}); questions stay on this device"
 msgstr "  Geräte: nicht gestartet ({reason}); Fragen bleiben auf diesem Gerät"
 
-#: app/src/frontends/cli/listen.ts:306
+#: app/src/frontends/cli/listen.ts:316
 msgid "  stopping: {why}"
 msgstr "  wird beendet: {why}"
 
-#: app/src/frontends/cli/listen.ts:350
+#: app/src/frontends/cli/listen.ts:360
 msgid ""
 "  {left} chat request(s) from an earlier listen were not completed; the chat "
 "was told"
@@ -805,7 +815,7 @@ msgstr ""
 "  {left} Chat-Anfrage(n) aus einem früheren listen wurden nicht "
 "abgeschlossen; der Chat wurde informiert"
 
-#: app/src/frontends/cli/listen.ts:371
+#: app/src/frontends/cli/listen.ts:381
 msgid "  run request: {reason}"
 msgstr "  Ausführungsanfrage: {reason}"
 
@@ -2006,8 +2016,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:674
 #: app/src/frontends/gui/session-list.ts:107
-#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1194
-#: app/src/frontends/gui/window.ts:1418
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1195
+#: app/src/frontends/gui/window.ts:1419
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -2182,11 +2192,11 @@ msgstr ""
 msgid "Copy"
 msgstr "Kopieren"
 
-#: app/src/frontends/gui/window.ts:496
+#: app/src/frontends/gui/window.ts:497
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:497
+#: app/src/frontends/gui/window.ts:498
 msgid "Open"
 msgstr "Öffnen"
 

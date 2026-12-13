@@ -254,7 +254,11 @@ export function agentStatus(attachment: AgentAttachment): AgentStatus {
       };
     case 'failed':
       return {
-        attached: attachment.kind === 'model' || attachment.kind === 'quota' || attachment.kind === 'denied',
+        attached:
+          attachment.kind === 'model' ||
+          attachment.kind === 'quota' ||
+          attachment.kind === 'denied' ||
+          attachment.kind === 'key',
         note: attachment.message,
       };
   }

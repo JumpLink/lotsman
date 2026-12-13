@@ -22,6 +22,8 @@ const MODEL_RESPONSE = 'choose-model';
 const modelLabel = () => _('Choose another model');
 const LOGIN_RESPONSE = 'login';
 const loginLabel = () => _('Log in…');
+const SIGN_IN_RESPONSE = 'sign-in';
+const signInLabel = () => _('Sign in');
 
 /**
  * The callbacks this dialog may be given, one per `FailureAction`.
@@ -36,6 +38,8 @@ export interface FailureDialogActions {
   readonly onChooseModel?: () => void;
   /** The person chose to log in: open the login dialog. */
   readonly onLogin?: () => void;
+  /** The person chose to sign in: run the agent's own login (ADR 0031). */
+  readonly onSignIn?: () => void;
 }
 
 /**
@@ -82,7 +86,9 @@ export class FailureDialog {
     // copied a string to the clipboard would be a control that points at nothing (`AGENTS.md`'s rule
     // for this window). The sentence already names it.
     if (notice.command !== null) {
-      const alternative = notice.action === 'login' && typeof actions.onLogin === 'function';
+      const alternative =
+        notice.action === 'login' &&
+        (typeof actions.onLogin === 'function' || typeof actions.onSignIn === 'function');
       dialog.body = `${notice.body}\n\n${fmt(alternative ? _('Or run `{command}` in a terminal.') : _('Run `{command}` in a terminal.'), { command: notice.command })}`;
     }
     // **Both halves of the availability test, and neither is the other's job.** `notice.action` is what
@@ -122,6 +128,15 @@ export class FailureDialog {
       dialog.connect('response', (_dialog: Adw.AlertDialog, response: string) => {
         if (response !== LOGIN_RESPONSE) return;
         actions.onLogin?.();
+      });
+    }
+    if (notice.action === 'login' && typeof actions.onSignIn === 'function') {
+      dialog.add_response(SIGN_IN_RESPONSE, signInLabel());
+      dialog.set_response_appearance(SIGN_IN_RESPONSE, Adw.ResponseAppearance.SUGGESTED);
+      dialog.set_default_response(SIGN_IN_RESPONSE);
+      dialog.connect('response', (_dialog: Adw.AlertDialog, response: string) => {
+        if (response !== SIGN_IN_RESPONSE) return;
+        actions.onSignIn?.();
       });
     }
     dialog.connect('response', () => {

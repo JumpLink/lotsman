@@ -28,3 +28,8 @@ export function signInHintFor(agentId: string): string | null {
 export function installCommandFor(agentId: string): string | null {
   return GUIDES[agentId]?.installCommand ?? null;
 }
+
+/** Adapters that are Node scripts (`#!/usr/bin/env node`): a missing or old Node breaks them before they speak. */
+export function needsNode(agentId: string): boolean {
+  return agentId === CLAUDE_COMMAND.id || agentId === PI_COMMAND.id;
+}

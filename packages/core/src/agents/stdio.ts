@@ -117,6 +117,24 @@ export function resolveSpawnCommand(
   return toHostCommand(command, facts);
 }
 
+/**
+ * The agent's process ended with a non-zero code. The code is a field so a classifier reads it as a type
+ * (`127` is a shell's "command not found", what a `#!/usr/bin/env node` adapter gives without Node), and
+ * the message keeps its old wording for the log.
+ */
+export class AgentExitError extends Error {
+  readonly program: string;
+  readonly exitCode: number | null;
+  readonly signal: string | null;
+  constructor(program: string, exitCode: number | null, signal: string | null) {
+    super(`${program} exited with code ${exitCode ?? 'none'}${signal ? ` (${signal})` : ''}`);
+    this.name = 'AgentExitError';
+    this.program = program;
+    this.exitCode = exitCode;
+    this.signal = signal;
+  }
+}
+
 export class StdioChannel implements RawChannel {
   readonly command: AgentCommand;
   #child: ChildProcessWithoutNullStreams;
@@ -202,10 +220,7 @@ export class StdioChannel implements RawChannel {
       // rather than swallow — a crashed agent and a cancelled one look the same otherwise.
       // `program`, not `actual.program`: a message has to name the agent a person recognises.
       this.#hasExited = true;
-      this.#exitReason =
-        code === 0
-          ? undefined
-          : new Error(`${program} exited with code ${code ?? 'none'}${signal ? ` (${signal})` : ''}`);
+      this.#exitReason = code === 0 ? undefined : new AgentExitError(program, code, signal);
       // NOT `#end` here: the process being gone is only half of "the agent has finished talking".
       this.#maybeEnd();
     });

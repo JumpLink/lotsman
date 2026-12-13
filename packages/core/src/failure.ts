@@ -68,14 +68,35 @@
  * therefore *shown* — a dialog, and the caption under the entry — and neither is recorded.
  */
 
-import { _ } from './i18n.ts';
+import { _, fmt } from './i18n.ts';
 import { isAuthRequired, RpcError, UnsupportedCapabilityError } from '@lotsman/acp';
 
+import { AgentExitError } from './agents/stdio.ts';
+import { installCommandFor } from './agents/host-agents.ts';
 import { ModelDeniedError } from './model-policy.ts';
 import type { AgentAttachment } from './turn.ts';
 
 /** What sort of "this did not work" this is. The names are lotsman's, not the protocol's. */
-export type FailureKind = 'auth' | 'model' | 'quota' | 'denied' | 'unsupported' | 'start';
+export type FailureKind =
+  | 'auth'
+  | 'model'
+  | 'quota'
+  | 'denied'
+  | 'unsupported'
+  | 'not-installed'
+  | 'runtime'
+  | 'arch'
+  | 'key'
+  | 'start';
+
+/** The oldest Node the Node-based adapters (`claude-agent-acp`, `pi-acp`) run on. */
+export const MIN_NODE_MAJOR = 22;
+
+/** The major version out of `node --version` output (`v24.1.0`), or `null` when it is not one. */
+export function parseNodeMajor(output: string | null): number | null {
+  const match = /^v?(\d+)\./.exec((output ?? '').trim());
+  return match ? Number(match[1]) : null;
+}
 
 /**
  * The one fact about the turn that decides between `auth` and `model`.
@@ -89,6 +110,44 @@ export type FailureKind = 'auth' | 'model' | 'quota' | 'denied' | 'unsupported' 
 export interface FailureContext {
   /** Whether `session/prompt` has already gone out for this turn. `AgentSession.#promptSent`. */
   readonly promptSent: boolean;
+  /**
+   * Node's major version on this machine, for an adapter that is a Node script: `null` when Node was
+   * not found, `undefined` when the question does not apply or was not asked. A fact gathered by the
+   * caller, never read out of the agent's output.
+   */
+  readonly nodeMajor?: number | null;
+}
+
+/** The error and its `cause` chain, outermost first. `AcpClient` wraps a process end as "did not finish". */
+function causeChain(error: unknown): unknown[] {
+  const chain: unknown[] = [];
+  for (let next = error; next !== undefined && next !== null && chain.length < 6;) {
+    chain.push(next);
+    next = typeof next === 'object' ? (next as { cause?: unknown }).cause : undefined;
+  }
+  return chain;
+}
+
+function errnoCode(error: unknown): string | undefined {
+  for (const link of causeChain(error)) {
+    if (typeof link !== 'object' || link === null) continue;
+    const code = (link as { code?: unknown }).code;
+    if (typeof code === 'string') return code;
+  }
+  return undefined;
+}
+
+/**
+ * The provider answered 401: an RPC error whose `data` carries `statusCode` or `status` 401. A number a
+ * provider set, matched like a code. **Not measured against a real agent yet** — it is the shape the
+ * common HTTP clients put there; a mismatch falls through to the older kinds, never to a wrong one.
+ */
+export function isKeyRejected(error: unknown): boolean {
+  if (!(error instanceof RpcError)) return false;
+  const data = error.data;
+  if (typeof data !== 'object' || data === null) return false;
+  const record = data as { statusCode?: unknown; status?: unknown };
+  return record.statusCode === 401 || record.status === 401;
 }
 
 /**
@@ -153,6 +212,19 @@ export function failureKind(error: unknown, context: FailureContext): FailureKin
   // if a host's policy throws something that happens to look like an `RpcError` further down.
   if (error instanceof ModelDeniedError) return 'denied';
   if (isQuotaExhausted(error)) return 'quota';
+  // The process never started: ENOENT is "no such program", ENOEXEC/EBADARCH is a binary for another CPU.
+  const code = errnoCode(error);
+  if (code === 'ENOENT') return 'not-installed';
+  if (code === 'ENOEXEC' || code === 'EBADARCH') return 'arch';
+  // It started and ended before it spoke. 127 is a shell's "command not found": the adapter's
+  // `#!/usr/bin/env node` line found no Node. An old Node is a fact the caller gathered.
+  const exit = causeChain(error).find((link): link is AgentExitError => link instanceof AgentExitError);
+  if (exit !== undefined && !context.promptSent) {
+    if (exit.exitCode === 127) return 'runtime';
+    const major = context.nodeMajor;
+    if (major !== undefined && (major === null || major < MIN_NODE_MAJOR)) return 'runtime';
+  }
+  if (isKeyRejected(error)) return 'key';
   if (error instanceof AuthRequiredError) return context.promptSent ? 'model' : 'auth';
   if (isAuthRequired(error)) return context.promptSent ? 'model' : 'auth';
   if (error instanceof UnsupportedCapabilityError) return 'unsupported';
@@ -195,7 +267,7 @@ export interface FailureNotice {
  * second remedy, and adding it will break the widget's exhaustive handling rather than silently leaving
  * a button that does nothing.
  */
-export type FailureAction = 'choose-model' | 'login';
+export type FailureAction = 'choose-model' | 'login' | 'sign-in';
 
 /**
  * Whether the dialog's action is available at all.
@@ -213,6 +285,11 @@ export interface FailureActionContext {
    * sentence that names `lotsman auth`, as before.
    */
   readonly login: boolean;
+  /**
+   * The window can start the agent's own login (`windowCanSignIn`, ADR 0031). Wins over `login`, because
+   * an agent with its own login command has no login server for the dialog to drive.
+   */
+  readonly signIn?: boolean;
 }
 
 /**
@@ -226,7 +303,10 @@ export interface FailureActionContext {
  */
 export function failureAction(notice: FailureNotice, context: FailureActionContext): FailureAction | null {
   if (notice.action === 'choose-model') return context.modelChoice ? 'choose-model' : null;
-  if (notice.action === 'login') return context.login ? 'login' : null;
+  if (notice.action === 'login') {
+    if (context.signIn === true) return 'sign-in';
+    return context.login ? 'login' : null;
+  }
   return null;
 }
 
@@ -251,10 +331,11 @@ export const AUTH_COMMAND = 'lotsman auth';
 export function failureToShow(
   attachment: AgentAttachment,
   shown: AgentAttachment | null,
+  agent?: { readonly id: string },
 ): FailureNotice | null {
   if (attachment === shown) return null;
   if (attachment.status !== 'failed') return null;
-  return failureNotice(attachment.kind);
+  return failureNotice(attachment.kind, agent);
 }
 
 /**
@@ -290,7 +371,7 @@ export function staleDialog(shown: AgentAttachment | null, attachment: AgentAtta
  * `'model'` body names the provider but never a model id and never an agent's own words: lotsman does not
  * own the model and cannot know which of its limits bit.
  */
-export function failureNotice(kind: FailureKind): FailureNotice | null {
+export function failureNotice(kind: FailureKind, agent?: { readonly id: string }): FailureNotice | null {
   switch (kind) {
     case 'auth':
       return {
@@ -361,6 +442,47 @@ export function failureNotice(kind: FailureKind): FailureNotice | null {
         ),
         command: null,
         action: null,
+      };
+    case 'not-installed': {
+      const install = agent ? installCommandFor(agent.id) : null;
+      return {
+        heading: _('The agent is not installed'),
+        body: _('Lotsman could not find the agent program on this computer, so nothing was started.'),
+        command: install,
+        action: null,
+      };
+    }
+    case 'runtime':
+      return {
+        heading: _('Node.js is missing or too old'),
+        body: fmt(
+          _(
+            'This agent runs on Node.js {version} or newer. Install or update Node.js, then start a new chat.',
+          ),
+          { version: MIN_NODE_MAJOR },
+        ),
+        command: null,
+        action: null,
+      };
+    case 'arch':
+      return {
+        heading: _('The agent is built for another processor'),
+        body: _(
+          'The program cannot run on this computer, for example an x86-64 build on an arm64 device. ' +
+            'Install the build for this machine (uname -m names it) and try again.',
+        ),
+        command: null,
+        action: null,
+      };
+    case 'key':
+      return {
+        heading: _('The API key was refused'),
+        body: _(
+          'The provider rejected the API key this agent uses. Check the key in the environment the agent ' +
+            'starts in, or sign in again, then send the prompt again.',
+        ),
+        command: null,
+        action: 'login',
       };
     case 'start':
       return null;

@@ -55,6 +55,8 @@ import {
   freeModelWarningDue,
   keepsDraft,
   loginUnavailableReason,
+  windowCanSignIn,
+  gatherNodeMajor,
   onboardingView,
   openLoginSession,
   probeConnections,
@@ -139,6 +141,7 @@ import { ConfigRow } from './config-row.ts';
 import { NewChatCardView } from './new-chat-card.ts';
 import { UsageIndicator } from './usage-indicator.ts';
 import { FailureDialog } from './failure-dialog.ts';
+import { SignInDialog } from './sign-in-dialog.ts';
 import { LoginDialog } from './login-dialog.ts';
 import type { ScrollAreaFactory } from './scroll-area.ts';
 import { VoiceDialogs } from './voice-dialogs.ts';
@@ -560,6 +563,7 @@ export class LotsmanChat extends Adw.Bin {
   readonly #permissions: PermissionCards;
   /** The modal a failure earns. Only ever raised from `#onSnapshot`; `failure.ts` decides what it says. */
   readonly #failures: FailureDialog;
+  readonly #signIn = new SignInDialog();
   readonly #login: LoginDialog;
   /** The Session info page from the most recent `sessionInfoPage()` call — what
    * `openSessionInfoServer` (`LOTSMAN_APP_SESSION_INFO_SERVER`) acts on, since `extraPages` builds a
@@ -700,6 +704,7 @@ export class LotsmanChat extends Adw.Bin {
     });
     this.#agent = new AgentSession({
       command: options.agent,
+      nodeMajor: gatherNodeMajor,
       ...(options.configCache ? { configCache: options.configCache } : {}),
       ...(options.limitMemory ? { limitMemory: options.limitMemory } : {}),
       ...(options.commandMemory ? { commandMemory: options.commandMemory } : {}),
@@ -1376,16 +1381,18 @@ export class LotsmanChat extends Adw.Bin {
     if (this.#background) return;
     const attachment = snapshot.attachment;
     if (staleDialog(this.#shownFailure, attachment)) this.#failures.close();
-    const notice: FailureNotice | null = failureToShow(attachment, this.#shownFailure);
+    const notice: FailureNotice | null = failureToShow(attachment, this.#shownFailure, this.#loginAgent);
     if (notice === null) return;
     this.#shownFailure = attachment;
     const action = failureAction(notice, {
       modelChoice: this.#config.hasModelControl(),
       login: this.hasLogin,
+      signIn: this.canSignIn,
     });
     this.#failures.show(notice, this, {
       ...(action === 'choose-model' ? { onChooseModel: () => this.openModelDropdown() } : {}),
       ...(action === 'login' ? { onLogin: () => this.openLogin() } : {}),
+      ...(action === 'sign-in' ? { onSignIn: () => this.openSignIn() } : {}),
     });
   }
 
@@ -1561,6 +1568,22 @@ export class LotsmanChat extends Adw.Bin {
   /** Whether a login could work at all. A host with `false` leaves its own entry insensitive. */
   get hasLogin(): boolean {
     return loginUnavailableReason(this.#loginAgent) === null;
+  }
+
+  /** Whether the agent has its own login the window can start (ADR 0031). */
+  get canSignIn(): boolean {
+    return windowCanSignIn(this.#loginAgent);
+  }
+
+  /**
+   * Start the agent's own login (`claude auth login`) and wait for it: the agent opens the browser, and the
+   * window sees only the exit code. The agent is restarted after a zero exit.
+   */
+  openSignIn(): void {
+    this.#signIn.show(this, this.#loginAgent, {
+      onSignedIn: () => this.#agent.restartAgent(),
+      onHint: (line) => this.#briefHint(line),
+    });
   }
 
   /**

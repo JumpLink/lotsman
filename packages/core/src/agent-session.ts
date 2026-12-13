@@ -109,6 +109,7 @@ import {
   type McpTogglesView,
 } from './mcp-toggles.ts';
 import { conversationRecord, unsavedMessage } from './conversation.ts';
+import { needsNode } from './agents/host-agents.ts';
 import { failureKind } from './failure.ts';
 import {
   HOST_CONFIRM_NO_ONCE_NOTE,
@@ -406,6 +407,8 @@ export interface AgentSessionOptions {
    * both runtimes without a process anywhere.
    */
   readonly open?: (options: OpenAgentOptions) => Promise<AgentHandle>;
+  /** Node's major version on this machine, `null` if absent (`gatherNodeMajor`); asked only after a Node-based adapter failed to start. */
+  readonly nodeMajor?: () => number | null;
   /** How long a close waits for a cancelled turn. Default `CLOSE_GRACE_MS`. */
   readonly closeGraceMs?: number;
   /**
@@ -462,6 +465,7 @@ export class AgentSession {
   readonly #inheritedEnv: Readonly<Record<string, string | undefined>>;
   readonly #now: () => string;
   readonly #open: (options: OpenAgentOptions) => Promise<AgentHandle>;
+  readonly #nodeMajor: (() => number | null) | undefined;
   readonly #closeGraceMs: number;
   readonly #mcpServers: McpServer[] | undefined;
   /** Servers switched off, per conversation; `#mcpOffPending` is the one that has no session yet. */
@@ -661,6 +665,7 @@ export class AgentSession {
 
   constructor(options: AgentSessionOptions) {
     this.#command = options.command;
+    this.#nodeMajor = options.nodeMajor;
     this.#configCache = options.configCache;
     this.#limitMemory = options.limitMemory ?? new LimitMemory();
     // A limit another chat on this agent heard of is this chat's too.
@@ -2614,12 +2619,15 @@ export class AgentSession {
     // refusal settles it for the same reason (the turn is over, so its question can never be answered);
     // on that path the desk is empty anyway, because the provider answers before it asks for anything.
     this.#failClosed('agent-gone');
-    const kind = failureKind(error, { promptSent: this.#promptSent });
+    const kind = failureKind(error, {
+      promptSent: this.#promptSent,
+      ...(this.#nodeMajor && needsNode(this.#limitAgent()) ? { nodeMajor: this.#nodeMajor() } : {}),
+    });
     // `'denied'` joins the two refusals rather than the `!#promptSent` branch below, and the reason is
     // what that branch does *not* do: it would leave the attachment `failed` with `attached: false`,
     // and this refusal is one the person fixes from the model dropdown — the row and its cache have to
     // survive it. The agent is alive and was never asked anything, which is as attached as it gets.
-    if (kind === 'model' || kind === 'quota' || kind === 'denied') {
+    if (kind === 'model' || kind === 'quota' || kind === 'denied' || kind === 'key') {
       this.#reportModelRefusal(kind, message);
       return;
     }
@@ -2670,7 +2678,7 @@ export class AgentSession {
    * reachable because `cancelledBy` is `'none'` — nobody pressed Stop and the agent did not abandon
    * the turn; the provider refused it, and the window says so in words rather than in a state name.
    */
-  #reportModelRefusal(kind: 'model' | 'quota' | 'denied', message: string): void {
+  #reportModelRefusal(kind: 'model' | 'quota' | 'denied' | 'key', message: string): void {
     this.#setAttachment({ status: 'failed', kind, message });
     this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: 'none' });
   }

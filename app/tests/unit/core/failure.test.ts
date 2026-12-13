@@ -9,6 +9,12 @@ import { describe, expect, it } from '@gjsify/unit';
 
 import {
   AUTH_COMMAND,
+  AgentExitError,
+  MIN_NODE_MAJOR,
+  parseNodeMajor,
+  runSignIn,
+  windowCanSignIn,
+  CLAUDE_COMMAND,
   AuthRequiredError,
   failureAction,
   failureKind,
@@ -344,6 +350,92 @@ export default async function failure(): Promise<void> {
       // Nothing shown, so nothing can be stale *because of* a move — a clean window is not a reason to
       // close anything, and `close()` is a no-op there anyway.
       expect(staleDialog(null, authFailure())).toBe(true);
+    });
+  });
+
+  await describe('failure — what stopped the agent starting, by type', async () => {
+    const spawnError = (code: string): Error => Object.assign(new Error('spawn failed'), { code });
+    const ctx = { promptSent: false };
+
+    await it('ENOENT is not-installed, whatever the message says', () => {
+      expect(failureKind(spawnError('ENOENT'), ctx)).toBe('not-installed');
+      expect(failureKind(Object.assign(new Error('all fine'), { code: 'ENOENT' }), ctx)).toBe(
+        'not-installed',
+      );
+      expect(failureKind(new Error('ENOENT: no such file'), ctx)).toBe('start');
+    });
+
+    await it('ENOEXEC and EBADARCH are a wrong architecture', () => {
+      expect(failureKind(spawnError('ENOEXEC'), ctx)).toBe('arch');
+      expect(failureKind(spawnError('EBADARCH'), ctx)).toBe('arch');
+    });
+
+    await it('exit 127 before the first prompt is a missing Node; other codes are only start', () => {
+      expect(failureKind(new AgentExitError('claude-agent-acp', 127, null), ctx)).toBe('runtime');
+      expect(failureKind(new AgentExitError('claude-agent-acp', 1, null), ctx)).toBe('start');
+      expect(failureKind(new AgentExitError('claude-agent-acp', 127, null), { promptSent: true })).toBe(
+        'start',
+      );
+    });
+
+    await it('reads the process failure through the handshake wrapper (cause chain)', () => {
+      const wrapped = new Error('initialize did not finish: x', {
+        cause: new AgentExitError('claude-agent-acp', 127, null),
+      });
+      expect(failureKind(wrapped, ctx)).toBe('runtime');
+      const missing = new Error('initialize did not finish', { cause: spawnError('ENOENT') });
+      expect(failureKind(missing, ctx)).toBe('not-installed');
+    });
+
+    await it('a Node older than the floor, or none, turns a failed start into runtime', () => {
+      const exit = new AgentExitError('pi-acp', 1, null);
+      expect(failureKind(exit, { promptSent: false, nodeMajor: MIN_NODE_MAJOR - 1 })).toBe('runtime');
+      expect(failureKind(exit, { promptSent: false, nodeMajor: null })).toBe('runtime');
+      expect(failureKind(exit, { promptSent: false, nodeMajor: MIN_NODE_MAJOR })).toBe('start');
+      expect(failureKind(exit, { promptSent: false })).toBe('start');
+      expect(parseNodeMajor('v24.22.3\n')).toBe(24);
+      expect(parseNodeMajor('')).toBe(null);
+    });
+
+    await it('a 401 in the RPC data is an invalid key, and wins over the model refusal', () => {
+      const rejected = new RpcError({ code: -32000, message: 'x', data: { statusCode: 401 } });
+      expect(failureKind(rejected, { promptSent: true })).toBe('key');
+      expect(failureKind(authRequired(), { promptSent: true })).toBe('model');
+    });
+
+    await it('every new kind has a notice; not-installed names the install command', () => {
+      for (const kind of ['not-installed', 'runtime', 'arch', 'key'] as const) {
+        expect(failureNotice(kind)).not.toBe(null);
+      }
+      expect(failureNotice('not-installed', { id: 'claude' })?.command).toContain('claude-agent-acp');
+      expect(failureNotice('not-installed', { id: 'opencode' })?.command).toBe(null);
+    });
+
+    await it('the sign-in action wins over the login server where the window can sign in', () => {
+      const notice = failureNotice('auth');
+      if (notice === null) throw new Error('auth has a notice');
+      expect(failureAction(notice, { modelChoice: false, login: false, signIn: true })).toBe('sign-in');
+      expect(failureAction(notice, { modelChoice: false, login: true })).toBe('login');
+      expect(failureAction(notice, { modelChoice: false, login: false })).toBe(null);
+      expect(windowCanSignIn(CLAUDE_COMMAND)).toBe(true);
+    });
+  });
+
+  await describe('runSignIn — no real login', async () => {
+    await it('a program that does not exist is missing by its error code', async () => {
+      const run = runSignIn({ id: 'x', title: 'X', program: 'lotsman-no-such-program-for-test', args: [] });
+      const result = await run.done;
+      expect(result.kind).toBe('missing');
+    });
+
+    await it('exit 0 is signed in, another code is failed, and cancel is cancelled', async () => {
+      const ok = await runSignIn({ id: 'x', title: 'X', program: 'true', args: [] }).done;
+      expect(ok.kind).toBe('signed-in');
+      const bad = await runSignIn({ id: 'x', title: 'X', program: 'sh', args: ['-c', 'exit 4'] }).done;
+      expect(bad.kind === 'failed' && bad.code).toBe(4);
+      const slow = runSignIn({ id: 'x', title: 'X', program: 'sleep', args: ['30'] });
+      slow.cancel();
+      expect((await slow.done).kind).toBe('cancelled');
     });
   });
 }
