@@ -30,8 +30,8 @@ sub-sessions can run on any registered agent and stay visible to the person.
    children. Only the main session also reads the person's other sessions and holds what the person
    hands over. Like ADR 0021, what a session holds lives in the desk's memory and nowhere else.
 4. **Nothing gets weaker.** A child inherits nothing from its parent. A start asks the person by the
-   rule of ADR 0021 point 4 at every depth below the main session; the main session's own starts
-   run unasked unless `askBeforeStart` is on (ADR 0021, the 2026-12-09 amendment). A child's permission requests go to the person in its own
+   rule of ADR 0021 point 4 only when `askBeforeStart` is on; off (the default), every session's
+   starts run unasked (2026-12-13 amendment, below). A child's permission requests go to the person in its own
    chat, never to the parent agent. No session tool approves anything (ADR 0014).
 5. **Notices go to the parent**, not to the main session: the window delivers each parent's notices
    when that parent is idle.
@@ -49,3 +49,11 @@ sub-sessions can run on any registered agent and stay visible to the person.
   `maxChildren` and `maxDepth`, and by the memory check.
 - A restarted window forgets who holds whom: an agent then reaches only what it starts anew. The
   sidebar still shows the tree from the records.
+
+## Amendment 2026-12-13: the person's setting holds at every depth
+
+The person asked for agents that work on their own to start sub-sessions without a card each time.
+`askBeforeStart` (default off) now decides for every session, not only the main one. What does not
+change: a child inherits no grant, its permission requests reach the person in its own chat, the
+depth and child limits hold, and no session tool approves anything (ADR 0014). A start is the
+person's standing preference, not an agent approving itself.
