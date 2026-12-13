@@ -706,6 +706,24 @@ export {
 } from './empty-state.ts';
 export { noticeDue, NOTICE_IDS, type NoticeId } from './notices.ts';
 
+// ── Paired devices: rights on top of `@gjsify/peer` (ADR 0030) ────────────────────────────
+export {
+  DEVICES_APP_ID,
+  DEVICE_RIGHTS,
+  allowRights,
+  denyRights,
+  findDevice,
+  isDeviceRight,
+  knownRights,
+  mayAnswer,
+  parseDeviceList,
+  parseRights,
+  renameDevice,
+  serializeDeviceList,
+  type DeviceLookup,
+  type DeviceRight,
+} from './devices.ts';
+
 // ── `lotsman listen`: tasks, questions to a person, the channel seam (ADR 0003) ─────────────
 export {
   DEFAULT_PERSON_TIMEOUT_MIN,

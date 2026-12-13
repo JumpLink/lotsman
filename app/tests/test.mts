@@ -75,6 +75,7 @@ import agentTasks from './unit/core/agent-tasks.test.ts';
 import cwd from './unit/core/cwd.test.ts';
 import devtoolsDeny from './unit/core/devtools-deny.test.ts';
 import conversation from './unit/core/conversation.test.ts';
+import devices from './unit/core/devices.test.ts';
 import notices from './unit/core/notices.test.ts';
 import emptyState from './unit/core/empty-state.test.ts';
 import onboarding from './unit/core/onboarding.test.ts';
@@ -215,6 +216,7 @@ run({
   cwd,
   devtoolsDeny,
   conversation,
+  devices,
   notices,
   emptyState,
   onboarding,
