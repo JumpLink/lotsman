@@ -441,6 +441,9 @@ export class HandsFree {
     else void this.start();
   }
 
+  /** The metered-download question of a start is open. */
+  #asking = false;
+
   /** Enter the mode. Installs the model first when the engine needs one (the tap is the consent, except on a metered connection). */
   async start(): Promise<void> {
     if (this.active) return;
@@ -454,7 +457,13 @@ export class HandsFree {
     if (this.#availability.kind !== 'ready') await this.refresh();
     if (generation !== this.#generation) return;
     if (this.#availability.kind === 'needs-model' && this.#opts.engine.install) {
-      const allowed = await downloadAllowed(this.#availability.bytes, this.#opts.downloadConsent);
+      this.#asking = true;
+      let allowed: boolean;
+      try {
+        allowed = await downloadAllowed(this.#availability.bytes, this.#opts.downloadConsent);
+      } finally {
+        this.#asking = false;
+      }
       if (generation !== this.#generation) return;
       if (!allowed) {
         // A no leaves the mode as a second tap would: nothing was heard, nothing is sent.
@@ -498,6 +507,8 @@ export class HandsFree {
   stop(reason: HandsFreeEnd = 'cancelled'): void {
     const wasActive = this.active;
     this.#generation++;
+    // A question still open belongs to a start that is over: its "Download" would do nothing.
+    if (this.#asking) this.#opts.downloadConsent?.dismiss?.();
     // A tap ends the conversation, not the sentence said just before it: what waited is sent. Esc
     // and every other end drop it, as they drop a half-heard partial.
     const held = this.#takeHeld();

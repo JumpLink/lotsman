@@ -40,6 +40,11 @@ export interface DownloadConsent {
   metered(): boolean;
   /** Resolves `true` only for an explicit yes. */
   confirm(notice: DownloadNotice): Promise<boolean>;
+  /**
+   * Take the open question away: what asked it has ended meanwhile, and an answer would do
+   * nothing. `confirm` then resolves as a no. Absent: the question stays until answered.
+   */
+  dismiss?(): void;
 }
 
 export function meteredDownloadNotice(bytes: number | null): DownloadNotice {

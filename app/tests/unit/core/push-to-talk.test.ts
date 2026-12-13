@@ -227,6 +227,9 @@ export default async function run(): Promise<void> {
       // One state per whole percent, and 100 only when everything has arrived.
       same(seen, [undefined, 0, 37, 99]);
       expect(dictationView(ptt.state, ptt.availability).status).toBe('Downloading speech model 99 %');
+      // The button takes a press during the download: that press says why nothing is recorded.
+      expect(dictationView(ptt.state, ptt.availability).explains).toBe(true);
+      expect(ptt.downloading).toBe(true);
       expect(dictationView({ kind: 'installing' }, ptt.availability).status).toBe(
         'Downloading the speech model…',
       );
@@ -305,10 +308,15 @@ export default async function run(): Promise<void> {
     });
 
     await it('a download that fails ends as an error with its reason, not as a download', async () => {
+      // Asked again after the failure: an answer from during the download must not stand.
+      let asked = 0;
       const ptt = pushToTalk({
         recorder: { start: async () => {}, stop: async () => audio(2), cancel: () => {} },
         transcriber: {
-          availability: async () => ({ kind: 'needs-model', model: 'parakeet', bytes: 670e6 }),
+          availability: async () => {
+            asked++;
+            return { kind: 'needs-model', model: 'parakeet', bytes: 670e6 };
+          },
           install: async (_signal, onProgress) => {
             onProgress?.(0.2);
             throw new Error('network gone');
@@ -321,6 +329,8 @@ export default async function run(): Promise<void> {
       });
       await ptt.refresh();
       await ptt.install();
+      expect(asked).toBe(2);
+      expect(ptt.downloading).toBe(false);
       const view = dictationView(ptt.state, ptt.availability);
       expect(view.status).toBe('Dictation failed: network gone');
       // The next press downloads again.

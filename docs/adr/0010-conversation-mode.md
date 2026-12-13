@@ -526,8 +526,12 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
       "heruntergeladen".
     - **A hold made during the download says that nothing was recorded** (`PushToTalkMiss`
       `installing`). It records nothing on purpose: a recording cannot wait out a download of
-      minutes. A download that fails ends as "Dictation failed: …" with the reason, and the next
-      press starts it again.
+      minutes. The on-screen button stays pressable for it (`explains`), and a press that started
+      or met a download is never a tap (`VoiceButtonTalk.downloading`): it neither cancels the
+      download nor switches to the conversation, whose own model would be a second download. A
+      download that fails ends as "Dictation failed: …" and the next press starts it again; the
+      reason is only as good as the engine's, and `@gjsify/speech-recognition` 0.64.72 answers
+      a failed `install` with a bare `false`, so the line is generic until that is fixed there.
     - **It says that it happens once**: the button's tooltip before the download and the sentence
       of a hold made during it ("the one-time model download is still running").
     - **A restart does not start it over.** The download is not resumed by itself, but the next
@@ -538,7 +542,8 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
       asked before: the press was the consent, on mobile data too. Now `PushToTalk.install` and
       `HandsFree.start` ask when `Gio.NetworkMonitor` calls the connection metered, with the
       size and "downloaded once"; "Not now" leaves the button as it was and ends a conversation
-      that was starting. Off a metered connection nothing changed. It rests on the system marking
+      that was starting; a start that ends under the open question takes it away
+      (`DownloadConsent.dismiss`). Off a metered connection nothing changed. It rests on the system marking
       the modem's connection as metered, which is not verified on the 6T.
     - **Loading, measured again** (6T, own process, model cached, nothing else heavy running):
       5.3 s for the first load and 4.4 s for the second, 1.2 to 1.3 GB resident while loaded.

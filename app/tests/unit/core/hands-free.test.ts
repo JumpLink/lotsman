@@ -1261,6 +1261,39 @@ export default async function run(): Promise<void> {
       expect(sent.join('|')).toBe('a');
     });
 
+    await it('takes the download question away when the start ends under it', async () => {
+      const { engine, log } = fakeEngine([[]], { kind: 'needs-model', model: 'm', bytes: 300e6 });
+      let answer!: (yes: boolean) => void;
+      let dismissed = 0;
+      const hf = handsFree({
+        engine: { ...engine, install: async () => void log.installs++ },
+        voice: null,
+        onSend: () => {},
+        downloadConsent: {
+          metered: () => true,
+          confirm: () =>
+            new Promise<boolean>((resolve) => {
+              answer = resolve;
+            }),
+          dismiss: () => {
+            dismissed++;
+            answer(false);
+          },
+        },
+      });
+      const start = hf.start();
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      expect(hf.state.kind).toBe('starting');
+      hf.stop();
+      expect(dismissed).toBe(1);
+      await start;
+      expect(log.installs).toBe(0);
+      expect(hf.active).toBe(false);
+      // With no question open, a stop dismisses nothing.
+      hf.stop();
+      expect(dismissed).toBe(1);
+    });
+
     await it('refuses to listen when unavailable, without opening a source', async () => {
       const { engine, log } = fakeEngine([[]], { kind: 'unavailable', reason: 'no backend' });
       const hf = handsFree({ engine, voice: null, onSend: () => {} });

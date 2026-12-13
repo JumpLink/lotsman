@@ -231,11 +231,22 @@ export class PushToTalk {
     } catch (error) {
       if (generation !== this.#generation) return;
       this.#set({ kind: 'error', message: describe(error) });
+      // What was asked while the download ran may say "unavailable"; with that left standing the
+      // button stays greyed out and the next press cannot start the download again.
+      await this.refresh();
       return;
     }
     if (generation !== this.#generation) return;
     this.#set({ kind: 'idle' });
     await this.refresh();
+  }
+
+  /**
+   * A model download is asked about or runs. A press made now starts no recording, so its release
+   * is no tap to undo: dropping it would cancel the download the press began.
+   */
+  get downloading(): boolean {
+    return this.#asking || this.#state.kind === 'installing';
   }
 
   /** The button or key went down. */

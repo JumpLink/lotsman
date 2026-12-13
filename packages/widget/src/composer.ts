@@ -223,6 +223,8 @@ export interface ComposerOptions {
   readonly onDictationCancel?: () => void;
   /** The press was taken away in mid-hold (`PushToTalk.interrupt()`). Absent: `onDictationCancel`. */
   readonly onDictationInterrupted?: () => void;
+  /** A model download is asked about or runs (`PushToTalk.downloading`): no release is a tap then. */
+  readonly onDictationDownloading?: () => boolean;
   /**
    * Hands-free: start the conversation, or end the one that runs (a tap on the voice button, the
    * switch in the options sheet). **Absent means no hands-free.** Whether one runs is read from
@@ -360,6 +362,7 @@ export class Composer {
               release: onDictationRelease,
               ...(onDictationCancel ? { cancel: onDictationCancel } : {}),
               ...(options.onDictationInterrupted ? { interrupted: options.onDictationInterrupted } : {}),
+              ...(options.onDictationDownloading ? { downloading: options.onDictationDownloading } : {}),
             },
           }
         : {}),

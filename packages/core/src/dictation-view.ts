@@ -73,7 +73,8 @@ export function dictationView(
         buttonEnabled: false,
         recording: false,
         installs: false,
-        explains: false,
+        // Pressable though it cannot record: the press says that the download still runs.
+        explains: true,
         tooltip: hold,
         status: downloadingLine(state.percent),
       };

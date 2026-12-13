@@ -515,6 +515,7 @@ export class LotsmanChat extends Adw.Bin {
   readonly #downloadConsent: DownloadConsent = {
     metered: () => Gio.NetworkMonitor.get_default().get_network_metered(),
     confirm: (notice) => this.#modelDialogs.confirm(notice, this),
+    dismiss: () => this.#modelDialogs.close(),
   };
   readonly #onReadAloudChanged: ((on: boolean) => void) | undefined;
   /** Push to talk, or `null` when no recogniser was offered or the policy says `off`. */
@@ -967,6 +968,7 @@ export class LotsmanChat extends Adw.Bin {
             // `#dictationDown()` already started.
             onDictationCancel: () => this.#dictation?.cancel(),
             onDictationInterrupted: () => this.#dictation?.interrupt(),
+            onDictationDownloading: () => this.#dictation?.downloading === true,
           }
         : {}),
       ...(this.#handsFree
