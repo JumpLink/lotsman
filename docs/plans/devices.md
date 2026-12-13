@@ -62,9 +62,9 @@ it.
 | 1.1 | Device identity: keys, self-signed cert, fingerprint, storage | gjsify | gjsify#2832 | tests green GJS+Node | done |
 | 1.2 | Pairing (QR payload, single-use secret, MAC over fingerprints), device list with rights and revocation; pure logic | gjsify | gjsify#2836 | tests green | done |
 | 1.3 | Channel: WebSocket over mutual TLS, pinned fingerprints, framed protocol, multiplexing, heartbeat | gjsify | gjsify#2837 | loopback test green | done |
-| 1.4 | Discovery: signed UDP beacon + manual address | gjsify | delegated | two-process test green | doing |
-| 1.5 | Path choice: parallel candidates, RTT, network change, reconnect | gjsify | delegated | tests green | doing |
-| 1.6 | Release; bump all `@gjsify/*` pins in lotsman | gjsify, lotsman | — | lotsman tests green | blocked: first npm publish of `@gjsify/peer` needs the owner's OTP |
+| 1.4 | Discovery: signed UDP beacon + manual address | gjsify | gjsify#2839 | two-process test green | done |
+| 1.5 | Path choice: parallel candidates, RTT, network change, reconnect | gjsify | gjsify#2841 | tests green | done |
+| 1.6 | Release; bump all `@gjsify/*` pins in lotsman | gjsify, lotsman | lotsman chore/gjsify-0.64.71 | lotsman tests green | review: pins at 0.64.71 (may predate the beacon/path race fix, gjsify#2839/#2841) |
 
 ## Phase 2 — Questions on all devices
 
@@ -127,3 +127,4 @@ offline devices: maybe later, for questions only.
 - 2026-12-13 — 1.1–1.3 merged (gjsify#2832, #2836, #2837). The channel carries its own RFC 6455
   framing over `@gjsify/tls` because `@gjsify/ws` (libsoup) cannot present client certificates.
   1.4–1.5 delegated. History of lotsman `main` rewritten to drop the #241 merge (no content lost).
+- 2026-12-13 — 1.4–1.5 merged (gjsify#2839, #2841). `@gjsify/peer` 0.64.71 is on npm; 1.6 bumps all `@gjsify/*` pins in lotsman to it (check and GJS+Node tests green). 0.64.71 may predate the beacon/path race fix.
