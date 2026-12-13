@@ -187,7 +187,17 @@ address. `devices.json` is re-read every five seconds, so `devices allow`/`revok
   Then it calls `answerQuestion` as for any channel: the first answer wins, a yes mints its single-use
   token there only, and every mirror ends as "answered on <device>".
 - `lotsman answer R1 …` as a separate process cannot forward (no node in it) and says where to answer;
-  the chat reply, the notification button and later the window go through `listen`.
+  the chat reply and the notification button go through `listen`, and so does the window.
+- **The window** (plan 2.3) shows each mirror above the session list: the question, "Asked on <device>",
+  and the same answers a local question takes (Decline / Allow once, Done, or "Answer…" for a reply).
+  The same question also comes as a notification with those buttons. The window runs no peer node: it
+  files the answer under `answer-requests/` in the state directory and `listen` hands it to
+  `answerQuestion` within a second. Only a mirror's id is accepted there, and a file nobody takes within
+  ten minutes is dropped, so a yes filed while `listen` was down is never applied later. When the
+  question is closed elsewhere the row reads "answered on <device>" for 30 s and the notification is
+  withdrawn. A row still open 15 s after an answer says `lotsman listen` may not be running.
+
+![Questions from other devices in the window](design/screenshots/remote-questions.png)
 - An agent never answers: the only way in is a paired device's channel, and it carries a person's answer.
 
 ## Channels

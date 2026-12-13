@@ -118,7 +118,9 @@ import type { McpServer } from '@lotsman/acp';
 import { fileConfigCache } from '../../core/config-cache.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { answerInbox } from '../../core/answer-inbox.ts';
 import { configCacheFile, listenPaths } from '../../core/paths.ts';
+import { questionBook } from '../../core/question-state.ts';
 import { detectAuth, oauthLogin, oauthLogout, freshBearer, tokenStoreOver } from '../../core/mcp-oauth.ts';
 import { listenForCallback, openInBrowser } from './mcp-login.ts';
 import { mcpRequestHost } from './mcp-requests.ts';
@@ -360,6 +362,13 @@ const mcpStore = {
 // Where an agent's `lotsman_run` lands: the window asks the person, then runs the task (run-requests.ts).
 const runRequests = runRequestHost(listenPaths(), { argv: process.argv, execPath: process.execPath });
 
+// Questions other devices asked, mirrored into the store by `listen`; an answer goes back through `listen`
+// (ADR 0030): the window runs no peer node of its own.
+const remoteQuestions = {
+  read: () => questionBook(listenPaths().stateDir, () => new Date()).read(),
+  answer: (id: string, text: string) => answerInbox(listenPaths().stateDir).submit(id, text),
+};
+
 // Where an agent's `lotsman_mcp_add` lands: asked about like a task, written only after a yes (ADR 0027).
 const mcpRequests = mcpRequestHost(listenPaths(), mcpStore);
 
@@ -514,6 +523,7 @@ const status = await runAdwaitaApp({
         return mcpServers.length > 0 ? mcpServers : undefined;
       },
       ...(runRequests ? { runRequests } : {}),
+      remoteQuestions,
       mcpRequests,
       selfControl,
       // **Only when no agent is pinned.** `LOTSMAN_APP_AGENT` means "this agent, for everything in this window"

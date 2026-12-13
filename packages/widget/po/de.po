@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-13 13:00+0100\n"
+"POT-Creation-Date: 2026-12-13 14:06+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -900,7 +900,9 @@ msgstr "Das Mikrofon hat nicht geantwortet."
 
 #: packages/core/src/questions/answer.ts:90
 msgid "{label} was asked on {device}; answer it where `lotsman listen` runs"
-msgstr "{label} wurde auf {device} gestellt; beantworte sie dort, wo `lotsman listen` läuft"
+msgstr ""
+"{label} wurde auf {device} gestellt; beantworte sie dort, wo `lotsman "
+"listen` läuft"
 
 #: packages/core/src/questions/answer.ts:130
 msgid " or the code"
@@ -923,6 +925,7 @@ msgid "{id} was answered on {device}"
 msgstr "{id} wurde auf {device} beantwortet"
 
 #: packages/core/src/questions/device-node.ts:488
+#: packages/core/src/questions/remote-view.ts:61
 msgid "answered on {device}"
 msgstr "beantwortet auf {device}"
 
@@ -937,6 +940,30 @@ msgstr "auf dem Gerät, das sie gestellt hat, abgebrochen"
 #: packages/core/src/questions/device-node.ts:511
 msgid "the device that asked it is revoked"
 msgstr "das Gerät, das sie gestellt hat, wurde widerrufen"
+
+#: packages/core/src/questions/remote-view.ts:62
+msgid "expired"
+msgstr "abgelaufen"
+
+#: packages/core/src/questions/remote-view.ts:63
+msgid "cancelled"
+msgstr "abgebrochen"
+
+#: packages/core/src/questions/remote-view.ts:106
+msgid "Asked on {device}"
+msgstr "Gefragt auf {device}"
+
+#: packages/core/src/questions/remote-view.ts:108
+msgid "Sending your answer to {device}…"
+msgstr "Antwort wird an {device} gesendet …"
+
+#: packages/core/src/questions/remote-view.ts:109
+msgid "Not delivered yet. Is `lotsman listen` running?"
+msgstr "Noch nicht zugestellt. Läuft `lotsman listen`?"
+
+#: packages/core/src/questions/remote-view.ts:131
+msgid "closed"
+msgstr "geschlossen"
 
 #: packages/core/src/send-now.ts:46
 msgid "Still transcribing, nothing was interrupted."

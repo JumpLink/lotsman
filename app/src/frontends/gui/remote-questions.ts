@@ -1,0 +1,261 @@
+/**
+ * Questions asked on other devices, above the session list (ADR 0030, plan 2.3).
+ *
+ * **The window only shows and relays.** `lotsman listen` holds the peer node and mirrors a question into
+ * the store; this strip reads the store, shows each mirror with the device it came from, and hands an
+ * answer to `listen` through the answer inbox. What a row says and when it goes is
+ * `RemoteQuestionTracker` (`@lotsman/core`, tested on both runtimes); this file only draws it.
+ *
+ * A new question also goes out as a notification with the answer buttons; a click answers through the same
+ * path as the button in the strip. A reply question's notification opens the window, where its answer is
+ * typed. A resolved question withdraws its notification and its row reads "answered on <device>".
+ *
+ * No sound, no microphone: a notification is a banner only.
+ */
+
+import { _, fmt } from '../../i18n.ts';
+import Adw from '@girs/adw-1';
+import Gio from '@girs/gio-2.0';
+import GLib from '@girs/glib-2.0';
+import Gtk from '@girs/gtk-4.0';
+
+import { RemoteQuestionTracker, type Question, type RemoteRow } from '@lotsman/core';
+
+import { quickReplyLabel } from '../../core/question-actions.ts';
+
+/** How often the strip reads the store. `listen` mirrors a question within two seconds of it arriving. */
+const POLL_MS = 1_000;
+
+export interface RemoteQuestionHost {
+  /** The question store, fresh on every call. */
+  read(): Question[];
+  /** Hand an answer to `listen`. Throws when it cannot be filed. */
+  answer(id: string, text: string): void;
+}
+
+export interface RemoteQuestionOptions {
+  readonly host: RemoteQuestionHost;
+  /** The window that the strip sits in; presented when a notification is opened. */
+  readonly window: Gtk.Window;
+  /** The application notifications go through and whose actions the buttons activate. */
+  readonly application: () => Gio.Application | null;
+  readonly now?: () => Date;
+}
+
+export class RemoteQuestionStrip {
+  readonly widget: Gtk.Box;
+  readonly #options: RemoteQuestionOptions;
+  readonly #tracker = new RemoteQuestionTracker();
+  readonly #list = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 8 });
+  readonly #heading = new Gtk.Label({
+    label: _('Questions from other devices'),
+    xalign: 0,
+    cssClasses: ['heading'],
+  });
+  #rows: readonly RemoteRow[] = [];
+  #signature = '';
+  #source: number | null = null;
+  #actionsInstalled = false;
+
+  constructor(options: RemoteQuestionOptions) {
+    this.#options = options;
+    this.widget = new Gtk.Box({
+      orientation: Gtk.Orientation.VERTICAL,
+      spacing: 8,
+      marginTop: 8,
+      marginBottom: 8,
+      marginStart: 8,
+      marginEnd: 8,
+      visible: false,
+    });
+    this.#heading.update_property([Gtk.AccessibleProperty.LABEL], [_('Questions from other devices')]);
+    this.widget.append(this.#heading);
+    this.widget.append(this.#list);
+    this.refresh();
+    this.#source = GLib.timeout_add(GLib.PRIORITY_DEFAULT, POLL_MS, () => {
+      this.refresh();
+      return GLib.SOURCE_CONTINUE;
+    });
+  }
+
+  /** The rows on screen, for a hook that has to say what it showed. */
+  get rows(): readonly RemoteRow[] {
+    return this.#rows;
+  }
+
+  dispose(): void {
+    if (this.#source !== null) GLib.source_remove(this.#source);
+    this.#source = null;
+  }
+
+  /** Read the store and redraw if a row changed. */
+  refresh(): void {
+    this.#installActions();
+    let questions: Question[];
+    try {
+      questions = this.#options.host.read();
+    } catch {
+      return;
+    }
+    const update = this.#tracker.update(questions, (this.#options.now ?? (() => new Date()))());
+    for (const row of update.appeared) this.#notify(row);
+    for (const row of update.resolved) this.#withdraw(row);
+    this.#rows = update.rows;
+    const signature = JSON.stringify(update.rows);
+    if (signature === this.#signature) return;
+    this.#signature = signature;
+    this.#draw();
+  }
+
+  #draw(): void {
+    let child = this.#list.get_first_child();
+    while (child) {
+      const next = child.get_next_sibling();
+      this.#list.remove(child);
+      child = next;
+    }
+    for (const row of this.#rows) this.#list.append(this.#card(row));
+    this.widget.visible = this.#rows.length > 0;
+  }
+
+  #card(row: RemoteRow): Gtk.Widget {
+    const card = new Gtk.Box({
+      orientation: Gtk.Orientation.VERTICAL,
+      spacing: 6,
+      cssClasses: ['card'],
+    });
+    const inner = new Gtk.Box({
+      orientation: Gtk.Orientation.VERTICAL,
+      spacing: 6,
+      marginTop: 10,
+      marginBottom: 10,
+      marginStart: 10,
+      marginEnd: 10,
+    });
+    inner.append(
+      new Gtk.Label({
+        label: row.summary,
+        wrap: true,
+        xalign: 0,
+        selectable: false,
+        maxWidthChars: 40,
+        lines: 4,
+        ellipsize: 3, // Pango.EllipsizeMode.END
+      }),
+    );
+    inner.append(
+      new Gtk.Label({ label: row.status, wrap: true, xalign: 0, cssClasses: ['caption', 'dim-label'] }),
+    );
+    if (row.state === 'open' || row.state === 'undelivered') {
+      const buttons = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 6, homogeneous: true });
+      // The decline first: no answer that allows holds the first place (the permission dialog's rule).
+      const order = [...row.replies].sort((a, b) => (a === b ? 0 : a === 'no' ? -1 : 1));
+      for (const reply of order) {
+        const button = new Gtk.Button({ label: quickReplyLabel(reply, row.kind) });
+        button.connect('clicked', () => this.#answer(row.id, reply));
+        buttons.append(button);
+      }
+      if (row.canType) {
+        const button = new Gtk.Button({ label: _('Answer…') });
+        button.connect('clicked', () => this.#ask(row.id));
+        buttons.append(button);
+      }
+      inner.append(buttons);
+    }
+    card.append(inner);
+    return card;
+  }
+
+  #answer(id: string, text: string): void {
+    try {
+      this.#options.host.answer(id, text);
+    } catch (error) {
+      console.error(`lotsman: ${error instanceof Error ? error.message : String(error)}`);
+      return;
+    }
+    this.#tracker.sent(id, (this.#options.now ?? (() => new Date()))());
+    this.#withdrawId(id);
+    this.refresh();
+  }
+
+  /** The dialog a reply question's answer is typed in. */
+  #ask(id: string): void {
+    const row = this.#rows.find((candidate) => candidate.id === id);
+    if (!row) return;
+    const entry = new Gtk.Entry({ activatesDefault: true, hexpand: true });
+    entry.update_property([Gtk.AccessibleProperty.LABEL], [_('Your answer')]);
+    const dialog = new Adw.AlertDialog({
+      heading: fmt(_('Question from {device}'), { device: row.device }),
+      body: row.text,
+      extraChild: entry,
+    });
+    dialog.add_response('later', _('Later'));
+    dialog.add_response('send', _('Send'));
+    dialog.set_response_appearance('send', Adw.ResponseAppearance.SUGGESTED);
+    dialog.set_default_response('send');
+    dialog.set_close_response('later');
+    dialog.connect('response', (_dialog: Adw.AlertDialog, response: string) => {
+      const text = entry.text.trim();
+      if (response === 'send' && text !== '') this.#answer(id, text);
+    });
+    dialog.present(this.#options.window);
+    entry.grab_focus();
+  }
+
+  #installActions(): void {
+    const app = this.#options.application();
+    if (this.#actionsInstalled || !app) return;
+    this.#actionsInstalled = true;
+    const answer = new Gio.SimpleAction({ name: 'answer-remote', parameterType: GLib.VariantType.new('s') });
+    answer.connect('activate', (_action, parameter) => {
+      const [id, text] = String(parameter?.get_string()[0] ?? '').split(':');
+      if (id && (text === 'yes' || text === 'no')) this.#answer(id, text);
+    });
+    app.add_action(answer);
+    const open = new Gio.SimpleAction({ name: 'open-remote', parameterType: GLib.VariantType.new('s') });
+    open.connect('activate', (_action, parameter) => {
+      this.#options.window.present();
+      const id = String(parameter?.get_string()[0] ?? '');
+      if (this.#rows.find((row) => row.id === id)?.canType) this.#ask(id);
+    });
+    app.add_action(open);
+  }
+
+  #notify(row: RemoteRow): void {
+    const app = this.#options.application();
+    if (!app) return;
+    try {
+      const notification = new Gio.Notification();
+      notification.set_title(fmt(_('Question from {device}'), { device: row.device }));
+      notification.set_body(row.summary);
+      notification.set_default_action_and_target('app.open-remote', new GLib.Variant('s', row.id));
+      // The same buttons as the strip, in the same order: the decline first.
+      for (const reply of [...row.replies].sort((a, b) => (a === b ? 0 : a === 'no' ? -1 : 1))) {
+        notification.add_button_with_target(
+          quickReplyLabel(reply, row.kind),
+          'app.answer-remote',
+          new GLib.Variant('s', `${row.id}:${reply}`),
+        );
+      }
+      if (row.canType)
+        notification.add_button_with_target(_('Answer…'), 'app.open-remote', new GLib.Variant('s', row.id));
+      app.send_notification(`remote-${row.id}`, notification);
+    } catch (error) {
+      console.error(
+        `lotsman: notification failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  #withdraw(row: RemoteRow): void {
+    this.#withdrawId(row.id);
+  }
+
+  #withdrawId(id: string): void {
+    try {
+      this.#options.application()?.withdraw_notification(`remote-${id}`);
+    } catch {
+      // A notification that is already gone is what was wanted.
+    }
+  }
+}
