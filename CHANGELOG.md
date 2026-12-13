@@ -6,6 +6,12 @@ and also records changes that are not a release of their own.
 
 ## Unreleased
 
+### Changed
+
+- **The messenger channel assumes no curlew.** `channel.messenger` has no default command or tool names;
+  an active `messenger` channel without a command is reported at start as a configuration problem.
+  Curlew remains a documented example ([ADR 0008](docs/adr/0008-messenger-channel-as-mcp-contract.md)).
+
 ### Added
 
 - **Devices** ([ADR 0030](docs/adr/0030-devices.md)): `lotsman devices pair|list|rename|revoke|allow|deny`

@@ -926,7 +926,7 @@ export default async () => {
   await describe('channel settings', async () => {
     const problemOf = (raw: string) =>
       'problem' in parseSettings(raw) ? (parseSettings(raw) as { problem: string }).problem : '';
-    await it('reads active and messenger, with defaults for what is left out', async () => {
+    await it('reads active and messenger; what is left out stays empty, no server is assumed', async () => {
       const parsed = parseSettings(
         '{"version":1,"channel":{"active":["desktop","messenger"],"messenger":{"account":"main","peer":"person@example.org"}}}',
       );
@@ -937,7 +937,14 @@ export default async () => {
           channel: {
             desktop: { mode: 'notification' },
             active: ['desktop', 'messenger'],
-            messenger: SETTINGS,
+            messenger: {
+              command: '',
+              args: [],
+              account: 'main',
+              peer: 'person@example.org',
+              sendTool: '',
+              waitTool: '',
+            },
           },
         },
       });

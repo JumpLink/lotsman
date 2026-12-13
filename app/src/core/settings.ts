@@ -66,7 +66,7 @@ export interface ChannelSettings {
   readonly desktop: { readonly mode: DesktopMode };
   /** Which channels `listen` asks on. Absent: the desktop only. Read at start, so a change needs a restart. */
   readonly active?: readonly ChannelName[];
-  /** The messenger's MCP server, account and peer. Absent: its defaults (curlew) with no account. */
+  /** The messenger's MCP server, account and peer. Absent: nothing configured, so the messenger does not start. */
   readonly messenger?: MessengerSettings;
 }
 

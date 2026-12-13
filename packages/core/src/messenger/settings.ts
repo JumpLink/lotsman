@@ -1,11 +1,11 @@
 /**
  * Which messenger server `listen` talks to, and as whom — the shape of `channel.messenger` in
- * settings.json. Curlew is the default, not a requirement: any MCP server that meets the contract
- * (docs/messenger-contract.md) fits, its tools named here.
+ * settings.json. Lotsman assumes no messenger: any MCP server that meets the contract
+ * (docs/messenger-contract.md) fits, and the person names its command and tools.
  *
- * `account` and `peer` have no default (they are the person's own), and may be empty in the file so the
- * settings page can save a half-filled form; `messengerProblem` says what is still missing, and `listen`
- * then runs without the messenger and says why.
+ * Nothing has a default (no command, no tool names, no account, no peer), and fields may be empty in the
+ * file so the settings page can save a half-filled form; `messengerProblem` says what is still missing,
+ * and `listen` then runs without the messenger and says why.
  */
 
 import type { AgentCommand } from '../agents/stdio.ts';
@@ -19,9 +19,9 @@ export interface MessengerSettings {
   readonly command: string;
   /** Its arguments. No secret belongs here: settings.json holds none. */
   readonly args: readonly string[];
-  /** The messenger account to send from (curlew: an account id). */
+  /** The messenger account to send from (e.g. an account id). */
   readonly account: string;
-  /** Who to talk to (curlew: an address). */
+  /** Who to talk to (e.g. an address). */
   readonly peer: string;
   /** The server's tool that sends `{account, to, text, format}`. */
   readonly sendTool: string;
@@ -89,12 +89,12 @@ export const REQUEST_DEFAULTS: RequestSettings = {
 };
 
 export const MESSENGER_DEFAULTS: MessengerSettings = {
-  command: 'curlew',
-  args: ['mcp'],
+  command: '',
+  args: [],
   account: '',
   peer: '',
-  sendTool: 'send_message',
-  waitTool: 'xmpp_wait_reply',
+  sendTool: '',
+  waitTool: '',
 };
 
 export function requestSettings(settings: MessengerSettings): RequestSettings {
@@ -113,7 +113,9 @@ export function requestProblem(settings: RequestSettings, profiles: readonly str
 
 /** What is still missing for the messenger to run, or `null`. */
 export function messengerProblem(settings: MessengerSettings): string | null {
-  const missing = (['command', 'account', 'peer', 'sendTool', 'waitTool'] as const).filter(
+  if (settings.command.trim() === '')
+    return 'channel.messenger has no MCP server command; set channel.messenger.command (and its tools) or remove "messenger" from channel.active';
+  const missing = (['account', 'peer', 'sendTool', 'waitTool'] as const).filter(
     (key) => settings[key].trim() === '',
   );
   return missing.length === 0 ? null : `channel.messenger needs ${missing.join(', ')}`;

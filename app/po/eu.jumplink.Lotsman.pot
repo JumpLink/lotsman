@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-13 19:25+0100\n"
+"POT-Creation-Date: 2026-12-13 20:58+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -549,128 +549,128 @@ msgstr ""
 msgid "  {note}"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:43
+#: app/src/frontends/cli/devices.ts:44
 msgid "{problem} — not changing it; fix or move {file} first"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:56
+#: app/src/frontends/cli/devices.ts:57
 msgid "\"{query}\" matches more than one device: {ids}"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:62
+#: app/src/frontends/cli/devices.ts:63
 msgid "no device \"{query}\" — `lotsman devices list` shows the paired ones"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:70
+#: app/src/frontends/cli/devices.ts:71
 msgid "none"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:120
+#: app/src/frontends/cli/devices.ts:121
 msgid ""
 "Run this on the other device within five minutes (`lotsman devices pair "
 "<code>`):"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:122
+#: app/src/frontends/cli/devices.ts:123
 msgid "Waiting for the other device… (Ctrl-C cancels)"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:126
+#: app/src/frontends/cli/devices.ts:127
 msgid "pairing {state}; nothing was added"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:132 app/src/frontends/cli/devices.ts:164
+#: app/src/frontends/cli/devices.ts:133 app/src/frontends/cli/devices.ts:165
 msgid ""
 "paired with {name} ({id}); it has no rights yet — `lotsman devices allow "
 "{id} view`"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:147
+#: app/src/frontends/cli/devices.ts:148
 msgid "that is not a pairing code: {reason}"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:171
+#: app/src/frontends/cli/devices.ts:172
 msgid "pairing failed: {reason}"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:184
+#: app/src/frontends/cli/devices.ts:185
 msgid "pair devices and set what each may do"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:189
+#: app/src/frontends/cli/devices.ts:190
 msgid "show a pairing code, or pair with the code from another device"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:192
+#: app/src/frontends/cli/devices.ts:193
 msgid "the code the other device shows"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:195
+#: app/src/frontends/cli/devices.ts:196
 msgid "the name this device shows (default: host name)"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:199
+#: app/src/frontends/cli/devices.ts:200
 msgid "port to listen on while showing a code (default: any)"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:211
+#: app/src/frontends/cli/devices.ts:212
 msgid "list the paired devices and their rights"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:212
+#: app/src/frontends/cli/devices.ts:213
 msgid "print the devices as JSON"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:220
+#: app/src/frontends/cli/devices.ts:221
 msgid "no paired devices — `lotsman devices pair` starts one"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:224
+#: app/src/frontends/cli/devices.ts:225
 msgid "revoked"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:231
+#: app/src/frontends/cli/devices.ts:232
 msgid "rename a device"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:234 app/src/frontends/cli/devices.ts:256
-#: app/src/frontends/cli/devices.ts:284
+#: app/src/frontends/cli/devices.ts:235 app/src/frontends/cli/devices.ts:257
+#: app/src/frontends/cli/devices.ts:285
 msgid "device id, id prefix or name"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:235
+#: app/src/frontends/cli/devices.ts:236
 msgid "the new name"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:245
+#: app/src/frontends/cli/devices.ts:246
 msgid "{id} is now called {name}"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:254
+#: app/src/frontends/cli/devices.ts:255
 msgid "refuse a device from now on (the entry stays, so it stays recognised)"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:264
+#: app/src/frontends/cli/devices.ts:265
 msgid "{name} ({id}) is revoked"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:280
+#: app/src/frontends/cli/devices.ts:281
 msgid "let a device carry a kind of answer ({rights}, or all)"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:281
+#: app/src/frontends/cli/devices.ts:282
 msgid "take a right away from a device ({rights}, or all)"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:291
+#: app/src/frontends/cli/devices.ts:292
 msgid "unknown right: {names} — use {rights}"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:303
+#: app/src/frontends/cli/devices.ts:304
 msgid "{id} is revoked; pair it again first"
 msgstr ""
 
-#: app/src/frontends/cli/devices.ts:311
+#: app/src/frontends/cli/devices.ts:312
 msgid "{name} ({id}): {rights}"
 msgstr ""
 
@@ -1264,33 +1264,33 @@ msgstr ""
 msgid "Ctrl+Enter sends, Esc answers later."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:284
-#: app/src/frontends/gui/dictation-engine.ts:548
-#: app/src/frontends/gui/dictation-engine.ts:619
+#: app/src/frontends/gui/dictation-engine.ts:297
+#: app/src/frontends/gui/dictation-engine.ts:565
+#: app/src/frontends/gui/dictation-engine.ts:637
 msgid "Speech recognition is not available here: {detail}"
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:297
-#: app/src/frontends/gui/dictation-engine.ts:561
+#: app/src/frontends/gui/dictation-engine.ts:310
+#: app/src/frontends/gui/dictation-engine.ts:578
 msgid "The speech model is being downloaded. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:300
-#: app/src/frontends/gui/dictation-engine.ts:564
+#: app/src/frontends/gui/dictation-engine.ts:313
+#: app/src/frontends/gui/dictation-engine.ts:581
 msgid "No speech model fits this machine."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:305
-#: app/src/frontends/gui/dictation-engine.ts:568
+#: app/src/frontends/gui/dictation-engine.ts:319
+#: app/src/frontends/gui/dictation-engine.ts:586
 msgid "The speech model could not be installed."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:310
+#: app/src/frontends/gui/dictation-engine.ts:324
 msgid "Expected {rate} Hz audio."
 msgstr ""
 
-#: app/src/frontends/gui/dictation-engine.ts:463
-#: app/src/frontends/gui/dictation-engine.ts:502
+#: app/src/frontends/gui/dictation-engine.ts:480
+#: app/src/frontends/gui/dictation-engine.ts:519
 msgid "No microphone could be opened."
 msgstr ""
 
@@ -1689,9 +1689,10 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:200
 msgid ""
-"Also ask in a chat, through an MCP server such as curlew, and read the reply "
-"as the answer. The first answer wins. A change applies within a minute to a "
-"running lotsman listen; runs under way finish as they were."
+"Also ask in a chat, through an MCP server you set up below (none is built "
+"in), and read the reply as the answer. The first answer wins. A change "
+"applies within a minute to a running lotsman listen; runs under way finish "
+"as they were."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:206

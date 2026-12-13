@@ -37,7 +37,7 @@ export interface QuestionMessage {
 }
 
 export interface QuestionChannel {
-  /** For the log: `desktop`, `stderr`, later `curlew`. */
+  /** For the log: `desktop`, `stderr`, `messenger`. */
   readonly name: string;
   send(user: User, message: QuestionMessage): Promise<void> | void;
 }

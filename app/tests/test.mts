@@ -33,6 +33,7 @@ import job from './unit/core/job.test.ts';
 import usage from './unit/core/usage.test.ts';
 import usageState from './unit/core/usage-state.test.ts';
 import contextLimit from './unit/core/context-limit.test.ts';
+import messengerDefaults from './unit/core/messenger-defaults.test.ts';
 import markdown from './unit/core/markdown.test.ts';
 import policy from './unit/core/policy.test.ts';
 import interrupt from './unit/core/interrupt.test.ts';
@@ -175,6 +176,7 @@ run({
   usage,
   usageState,
   contextLimit,
+  messengerDefaults,
   markdown,
   policy,
   interrupt,

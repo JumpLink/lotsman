@@ -259,9 +259,10 @@ Lotsman sends Markdown and the messenger server renders it for its protocol, spl
 quoted replies; see [the messenger contract](messenger-contract.md). A server older than the contract
 (Curlew before 0.2.0) gets plain text, and Lotsman logs one notice.
 
-lotsman speaks no XMPP. The channel is an MCP client: it starts the configured MCP server (curlew's
-`curlew mcp` by default) over stdio, sends a question with the server's send tool, and long-polls its
-wait-for-reply tool for the answer. Any MCP server with those two tools fits; their names are settings.
+lotsman speaks no XMPP. The channel is an MCP client: it starts the configured MCP server (for example
+curlew's `curlew mcp`) over stdio, sends a question with the server's send tool, and long-polls its
+wait-for-reply tool for the answer. Any MCP server with those two tools fits; their names are settings. Nothing is assumed: with no
+`command` the messenger does not start, and `listen` says so at start.
 
 ```json
 {
@@ -281,13 +282,14 @@ wait-for-reply tool for the answer. Any MCP server with those two tools fits; th
 }
 ```
 
-`command`, `args`, `sendTool` and `waitTool` show their defaults (`capabilitiesTool`, default
-`messaging_capabilities`, names the optional capability tool); `account` and `peer` have none.
+`command`, `args`, `sendTool`, `waitTool`, `account` and `peer` have no defaults; the values above
+are curlew's, as an example (`capabilitiesTool`, default `messaging_capabilities`, names the optional
+capability tool).
 `account` is the messenger account to send from (for curlew its account id, not the address), `peer`
 the address to talk to. No secret belongs in
 `args` (the settings file refuses secret-looking keys). The same fields are under *Preferences →
 Messenger* in the app. `listen` reads `active` and `messenger` once at start, so **restart `listen`
-to apply a change**. Incomplete settings (no account or peer) are reported at start and `listen` runs
+to apply a change**. Incomplete settings (no command, tool, account or peer) are reported at start and `listen` runs
 with the desktop channel alone.
 
 For curlew, three things must hold ([XMPP via Curlew](listen-xmpp-curlew.md) is the step-by-step
