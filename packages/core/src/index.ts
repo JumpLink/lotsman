@@ -761,6 +761,14 @@ export {
 export { PERSON_TOOL, createPersonHost } from './questions/person-server.ts';
 export { parseDuration } from './questions/duration.ts';
 export {
+  RemoteQuestionTracker,
+  RESOLVED_KEEP_MS,
+  UNDELIVERED_AFTER_MS,
+  type RemoteRow,
+  type RemoteState,
+  type RemoteUpdate,
+} from './questions/remote-view.ts';
+export {
   DEFAULT_QUESTION_LIMITS,
   PERSON_NEEDED_OFF,
   type PersonNeededConfig,

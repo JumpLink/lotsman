@@ -71,8 +71,8 @@ it.
 | # | Step | Repo | Branch / PR | Gate | Status |
 |---|---|---|---|---|---|
 | 2.1 | `lotsman devices pair\|list\|rename\|revoke\|allow\|deny`, rights per device | lotsman | feat/devices-cli | tests green | done (lotsman#252, #253; GJS+Node 2521 tests green) |
-| 2.2 | Peer node in `lotsman listen`; `QuestionChannel` "devices"; resend open questions on reconnect; remote answers into `answerQuestion` with origin device and rights check | lotsman | feat/devices-node | tests green | review: PR open, GJS+Node 2523 tests green |
-| 2.3 | Window: questions from other devices, notification with answer buttons, "answered on X" | lotsman | — | headless screenshot | todo |
+| 2.2 | Peer node in `lotsman listen`; `QuestionChannel` "devices"; resend open questions on reconnect; remote answers into `answerQuestion` with origin device and rights check | lotsman | feat/devices-node | tests green | done (lotsman#254) |
+| 2.3 | Window: questions from other devices, notification with answer buttons, "answered on X" | lotsman | feat/window-remote-questions | headless screenshot | review: PR open, GJS+Node 2535 tests green, shot `docs/design/screenshots/remote-questions.png` |
 | 2.4 | Publish permission requests of interactive window chats as questions | lotsman | — | tests green | todo |
 | 2.5 | Lock screen: only "Lotsman has a question (session X)" until unlocked | lotsman | — | tests green | todo |
 | 2.6 | Phone as a headless node, end to end | lotsman | — | manual run logged | todo |
@@ -110,10 +110,11 @@ offline devices: maybe later, for questions only.
 
 ## Open questions
 
-- Questions to offline devices later via a storage mailbox or mail?
-- Is a VPN (WireGuard, Tailscale) already in use between the devices? Then "direct address"
-  covers the internet early.
-- Which device is the first second node: phone, server or VM?
+- Answered 2026-12-13: open questions reach an offline device on its next connect; no mail, no
+  mailbox (content would cross a third-party server). Maybe later: a content-free hint if no device
+  answered for a while.
+- Answered 2026-12-13: no VPN between the devices, so away from home needs Phase 5.
+- Answered 2026-12-13: the first second node is the phone.
 
 ## Log
 
@@ -131,3 +132,6 @@ offline devices: maybe later, for questions only.
 - 2026-12-13 — 1.6 merged (lotsman#251, pins at 0.64.71). 2.1 written (core `devices.ts`, CLI `devices`, German catalogue, docs); `check` is green but the GJS/Node test bundle fails to build: `@gjsify/peer@0.64.71` imports `@gjsify/crypto/asn1`, absent from the published `@gjsify/crypto` exports (0.64.71 and 0.64.72-next.406). Needs a gjsify release.
 - 2026-12-13 — gjsify 0.64.72 is out (`@gjsify/crypto/asn1` exported, beacon/path race fixed). 2.1 bumped all pins to 0.64.72; check and GJS+Node tests green (2521). Note: a stale `~/.cache/gjsify/metadata` made `gjsify install` say "No version of @gjsify/cli satisfies 0.64.72"; clearing it fixed that.
 - 2026-12-13 — 2.1 merged (lotsman#252, #253). 2.2 written: `DeviceNode` in `@lotsman/core` (`questions/device-node.ts`) on `@gjsify/peer` 0.64.72 (endpoint, beacon, one `PeerLink` per device). The node compares the question store with what each connected device was told every 2 s, so a local `lotsman answer`, an expiry and a reconnect all flow through one diff. Mirrors get local ids `R1…` (`Question.origin`), hold no session, action or token, and are excluded from task ceilings. `answerQuestion` hands a mirror to `deps.forward`; without a node (the `lotsman answer` process) a mirror says where to answer it. The origin also requires `view` for a remote answer. Two-node loopback test under GJS and Node. Not done: `lotsman answer R1` from a second process cannot forward (needs the node in `listen`; 2.3 answers from the window through `listen`).
+- 2026-12-13 — Preferences: "Ask before a session is started" moved out of "Main session" into its own "Sessions" group, reworded for every session (lotsman#255, ADR 0023 amendment); German catalogue updated. Not a plan step.
+- 2026-12-13 — 2.3 written. `RemoteQuestionTracker` (`@lotsman/core`, no gi) turns two reads of the store into rows and the events appeared/resolved; `RemoteQuestionStrip` (window) draws them above the session list and sends a `Gio.Notification` with the buttons. The window runs no node: it files `{question, text}` in `answer-requests/` (`app/src/core/answer-inbox.ts`, mirror ids only, dropped after 10 min) and `listen` calls `answerQuestion`, which forwards a mirror. Headless screenshot taken with synthetic mirrors (a headless session has no notification daemon, so the banner itself was not seen). Not done: `lotsman answer R1` as its own process still cannot forward.
+- 2026-12-13 — Open questions answered (see above). Sub-session starts no longer ask (lotsman#255).

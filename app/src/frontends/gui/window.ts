@@ -175,6 +175,7 @@ import {
 import { APP_VERSION } from './constants.ts';
 import { PreferencesDialog, type PreferencesActions } from './preferences.ts';
 import type { PrielKit } from './priel.ts';
+import { RemoteQuestionStrip, type RemoteQuestionHost } from './remote-questions.ts';
 import { showRenameDialog } from './rename-dialog.ts';
 import { showResetDialog } from './reset-dialog.ts';
 import { SessionList } from './session-list.ts';
@@ -248,6 +249,8 @@ const SESSION_INFO_DEADLINE_MS = 45_000;
 export interface MainWindowOptions {
   /** Requests an agent filed with `lotsman_run`: asked about in the open conversation, run after a yes. */
   readonly runRequests?: RunRequestHost;
+  /** Questions asked on other devices, mirrored into the store by `listen`; answered through it (ADR 0030). */
+  readonly remoteQuestions?: RemoteQuestionHost;
   /** MCP servers an agent proposed with `lotsman_mcp_add`: asked about the same way (ADR 0027). */
   readonly mcpRequests?: RequestHost<McpRequest>;
   /** `lotsman_screenshot` / `lotsman_restart`, and the restart this copy resumes from (ADR 0014). */
@@ -519,6 +522,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** The `LOTSMAN_APP_CONFIRM` timers (poll, then settle); both die with the window. */
   #confirmSources = new Set<number>();
   readonly #runRequestSources = new Set<number>();
+  /** Questions from other devices above the session list; `null` without a question store. */
+  #remoteQuestions: RemoteQuestionStrip | null = null;
   #selfControlSource: number | null = null;
   #selfControl: SelfControlHost | null = null;
   /** How many times the staging poll has fired. See `PERMISSION_STAGE_POLL_MS`. */
@@ -632,7 +637,20 @@ export class MainWindow extends Adw.ApplicationWindow {
     const content = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
     content.append(this.#waitingBanner);
     content.append(this.#stack);
-    this._sidebarHost.child = this.#sessions.widget;
+    if (options.remoteQuestions) {
+      this.#remoteQuestions = new RemoteQuestionStrip({
+        host: options.remoteQuestions,
+        window: this,
+        application: () => this.application ?? null,
+      });
+      const sidebar = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
+      this.#sessions.widget.vexpand = true;
+      sidebar.append(this.#remoteQuestions.widget);
+      sidebar.append(this.#sessions.widget);
+      this._sidebarHost.child = sidebar;
+    } else {
+      this._sidebarHost.child = this.#sessions.widget;
+    }
     this._chatHost.child = content;
     // Before any chat is shown, so the first `#show` already points it at that chat's composer.
     this.#keyboardInset = keyboardInsetFor(this);
@@ -1761,6 +1779,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       this.#selfControl?.marker.clear();
       for (const source of this.#runRequestSources) GLib.source_remove(source);
       this.#runRequestSources.clear();
+      this.#remoteQuestions?.dispose();
       for (const source of this.#confirmSources) GLib.source_remove(source);
       this.#confirmSources.clear();
       // Same for the failure-dialog hooks: a window closed between arming them and the failure

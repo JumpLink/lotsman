@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-13 14:06+0100\n"
+"POT-Creation-Date: 2026-12-13 19:17+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -310,95 +310,95 @@ msgstr ""
 msgid "Got it"
 msgstr ""
 
-#: packages/core/src/failure.ts:364
+#: packages/core/src/failure.ts:378
 msgid "The agent wants you to log in first"
 msgstr ""
 
-#: packages/core/src/failure.ts:366
+#: packages/core/src/failure.ts:380
 msgid ""
 "It cannot answer a prompt until somebody has logged in. Everything else "
 "keeps working; the prompt on screen was not sent."
 msgstr ""
 
-#: packages/core/src/failure.ts:376
+#: packages/core/src/failure.ts:390
 msgid "The model refused the request"
 msgstr ""
 
-#: packages/core/src/failure.ts:384
+#: packages/core/src/failure.ts:398
 msgid ""
 "The provider turned this request down. It may be limited by region or rate, "
 "or it may need a login. Choose another model, or run lotsman auth in a "
 "terminal."
 msgstr ""
 
-#: packages/core/src/failure.ts:393
+#: packages/core/src/failure.ts:407
 msgid "This model is not allowed here"
 msgstr ""
 
-#: packages/core/src/failure.ts:401
+#: packages/core/src/failure.ts:415
 msgid ""
 "The app this chat is part of does not allow its data to be sent to this "
 "model, so the prompt was not sent. Choose another model from the list and "
 "send it again."
 msgstr ""
 
-#: packages/core/src/failure.ts:411
+#: packages/core/src/failure.ts:425
 msgid "The provider account has no credit"
 msgstr ""
 
-#: packages/core/src/failure.ts:415
+#: packages/core/src/failure.ts:429
 msgid ""
 "You are logged in, but the provider refused this request because the account "
 "has no credit. Choose a model that is free, or add credit at the provider."
 msgstr ""
 
-#: packages/core/src/failure.ts:423
+#: packages/core/src/failure.ts:437
 msgid "This agent cannot reopen this session"
 msgstr ""
 
-#: packages/core/src/failure.ts:425
+#: packages/core/src/failure.ts:439
 msgid ""
 "It advertises neither session/load nor session/resume, so there is no way "
 "for lotsman to attach it to a conversation that already exists. An agent "
 "lotsman cannot reattach to is refused, not shown as an empty transcript."
 msgstr ""
 
-#: packages/core/src/failure.ts:435
+#: packages/core/src/failure.ts:449
 msgid "The agent is not installed"
 msgstr ""
 
-#: packages/core/src/failure.ts:436
+#: packages/core/src/failure.ts:450
 msgid ""
 "Lotsman could not find the agent program on this computer, so nothing was "
 "started."
 msgstr ""
 
-#: packages/core/src/failure.ts:443
+#: packages/core/src/failure.ts:457
 msgid "Node.js is missing or too old"
 msgstr ""
 
-#: packages/core/src/failure.ts:445
+#: packages/core/src/failure.ts:460
 msgid ""
 "This agent runs on Node.js {version} or newer. Install or update Node.js, "
 "then start a new chat."
 msgstr ""
 
-#: packages/core/src/failure.ts:453
+#: packages/core/src/failure.ts:469
 msgid "The agent is built for another processor"
 msgstr ""
 
-#: packages/core/src/failure.ts:455
+#: packages/core/src/failure.ts:471
 msgid ""
 "The program cannot run on this computer, for example an x86-64 build on an "
 "arm64 device. Install the build for this machine (uname -m names it) and try "
 "again."
 msgstr ""
 
-#: packages/core/src/failure.ts:463
+#: packages/core/src/failure.ts:479
 msgid "The API key was refused"
 msgstr ""
 
-#: packages/core/src/failure.ts:465
+#: packages/core/src/failure.ts:481
 msgid ""
 "The provider rejected the API key this agent uses. Check the key in the "
 "environment the agent starts in, or sign in again, then send the prompt "
@@ -881,6 +881,7 @@ msgid "{id} was answered on {device}"
 msgstr ""
 
 #: packages/core/src/questions/device-node.ts:488
+#: packages/core/src/questions/remote-view.ts:61
 msgid "answered on {device}"
 msgstr ""
 
@@ -894,6 +895,30 @@ msgstr ""
 
 #: packages/core/src/questions/device-node.ts:511
 msgid "the device that asked it is revoked"
+msgstr ""
+
+#: packages/core/src/questions/remote-view.ts:62
+msgid "expired"
+msgstr ""
+
+#: packages/core/src/questions/remote-view.ts:63
+msgid "cancelled"
+msgstr ""
+
+#: packages/core/src/questions/remote-view.ts:106
+msgid "Asked on {device}"
+msgstr ""
+
+#: packages/core/src/questions/remote-view.ts:108
+msgid "Sending your answer to {device}…"
+msgstr ""
+
+#: packages/core/src/questions/remote-view.ts:109
+msgid "Not delivered yet. Is `lotsman listen` running?"
+msgstr ""
+
+#: packages/core/src/questions/remote-view.ts:131
+msgid "closed"
 msgstr ""
 
 #: packages/core/src/send-now.ts:46
@@ -1342,7 +1367,7 @@ msgstr ""
 #: packages/widget/src/login-dialog.ts:228
 #: packages/widget/src/login-dialog.ts:244
 #: packages/widget/src/login-dialog.ts:298
-#: packages/widget/src/sign-in-dialog.ts:84
+#: packages/widget/src/sign-in-dialog.ts:86
 msgid "Close"
 msgstr ""
 
@@ -1817,15 +1842,15 @@ msgid ""
 "are done."
 msgstr ""
 
-#: packages/widget/src/sign-in-dialog.ts:76
+#: packages/widget/src/sign-in-dialog.ts:77
 msgid "Signed in. The agent was restarted."
 msgstr ""
 
-#: packages/widget/src/sign-in-dialog.ts:76
+#: packages/widget/src/sign-in-dialog.ts:78
 msgid "Signed in. Send again once the turn ends."
 msgstr ""
 
-#: packages/widget/src/sign-in-dialog.ts:81
+#: packages/widget/src/sign-in-dialog.ts:83
 msgid "Sign-in did not finish"
 msgstr ""
 

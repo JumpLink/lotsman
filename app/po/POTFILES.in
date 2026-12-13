@@ -1,6 +1,7 @@
 app/src/core/action-log.ts
 app/src/core/agent-mcp.ts
 app/src/core/answer-dialog.ts
+app/src/core/answer-inbox.ts
 app/src/core/answer-view.ts
 app/src/core/build-profile.ts
 app/src/core/config-cache.ts
@@ -76,6 +77,7 @@ app/src/frontends/gui/mcp-requests.ts
 app/src/frontends/gui/model-policy-hook.ts
 app/src/frontends/gui/preferences.ts
 app/src/frontends/gui/priel.ts
+app/src/frontends/gui/remote-questions.ts
 app/src/frontends/gui/rename-dialog.ts
 app/src/frontends/gui/reset-dialog.ts
 app/src/frontends/gui/row-actions.ts

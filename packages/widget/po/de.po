@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-13 14:06+0100\n"
+"POT-Creation-Date: 2026-12-13 19:17+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -22,10 +22,9 @@ msgid ""
 "claude` (it starts `claude auth login` and the browser opens), or set "
 "ANTHROPIC_API_KEY. lotsman never sees or stores the login."
 msgstr ""
-"Claude Code meldet sich über seine eigene Anmeldung an: Führe `lotsman"
-" auth --agent claude` aus (startet `claude auth login`, der Browser öf"
-"fnet sich) oder setze ANTHROPIC_API_KEY. lotsman sieht oder speichert "
-"die Anmeldung nie."
+"Claude Code meldet sich über seine eigene Anmeldung an: Führe `lotsman auth "
+"--agent claude` aus (startet `claude auth login`, der Browser öffnet sich) "
+"oder setze ANTHROPIC_API_KEY. lotsman sieht oder speichert die Anmeldung nie."
 
 #: packages/core/src/agent-session.ts:2767
 msgid "The agent does not offer {values}; its own choice is in use."
@@ -37,10 +36,10 @@ msgid ""
 "<id>` (it starts `pi auth login <id>`), or set the API key of your provider "
 "in its environment. lotsman never sees or stores it."
 msgstr ""
-"Pi meldet sich über seine eigene Anmeldung an: Führe `lotsman auth --a"
-"gent pi --provider <id>` aus (startet `pi auth login <id>`) oder setze"
-" den API-Schlüssel deines Anbieters in dessen Umgebung. lotsman sieht "
-"oder speichert ihn nie."
+"Pi meldet sich über seine eigene Anmeldung an: Führe `lotsman auth --agent "
+"pi --provider <id>` aus (startet `pi auth login <id>`) oder setze den API-"
+"Schlüssel deines Anbieters in dessen Umgebung. lotsman sieht oder speichert "
+"ihn nie."
 
 #: packages/core/src/agent-tasks.ts:230
 msgid "Subagent"
@@ -334,11 +333,11 @@ msgstr ""
 msgid "Got it"
 msgstr "Verstanden"
 
-#: packages/core/src/failure.ts:364
+#: packages/core/src/failure.ts:378
 msgid "The agent wants you to log in first"
 msgstr "Der Agent möchte, dass du dich zuerst anmeldest"
 
-#: packages/core/src/failure.ts:366
+#: packages/core/src/failure.ts:380
 msgid ""
 "It cannot answer a prompt until somebody has logged in. Everything else "
 "keeps working; the prompt on screen was not sent."
@@ -347,11 +346,11 @@ msgstr ""
 "andere funktioniert weiter; der Prompt auf dem Bildschirm wurde nicht "
 "gesendet."
 
-#: packages/core/src/failure.ts:376
+#: packages/core/src/failure.ts:390
 msgid "The model refused the request"
 msgstr "Das Modell hat die Anfrage abgelehnt"
 
-#: packages/core/src/failure.ts:384
+#: packages/core/src/failure.ts:398
 msgid ""
 "The provider turned this request down. It may be limited by region or rate, "
 "or it may need a login. Choose another model, or run lotsman auth in a "
@@ -361,11 +360,11 @@ msgstr ""
 "Region oder Rate begrenzt, oder es braucht einen Login. Wähle ein anderes "
 "Modell oder führe lotsman auth in einem Terminal aus."
 
-#: packages/core/src/failure.ts:393
+#: packages/core/src/failure.ts:407
 msgid "This model is not allowed here"
 msgstr "Dieses Modell ist hier nicht erlaubt"
 
-#: packages/core/src/failure.ts:401
+#: packages/core/src/failure.ts:415
 msgid ""
 "The app this chat is part of does not allow its data to be sent to this "
 "model, so the prompt was not sent. Choose another model from the list and "
@@ -375,11 +374,11 @@ msgstr ""
 "Modell gesendet werden, daher wurde der Prompt nicht gesendet. Wähle ein "
 "anderes Modell aus der Liste und sende ihn erneut."
 
-#: packages/core/src/failure.ts:411
+#: packages/core/src/failure.ts:425
 msgid "The provider account has no credit"
 msgstr "Das Konto beim Anbieter hat kein Guthaben"
 
-#: packages/core/src/failure.ts:415
+#: packages/core/src/failure.ts:429
 msgid ""
 "You are logged in, but the provider refused this request because the account "
 "has no credit. Choose a model that is free, or add credit at the provider."
@@ -388,11 +387,11 @@ msgstr ""
 "Konto kein Guthaben hat. Wähle ein kostenloses Modell oder lade Guthaben "
 "beim Anbieter auf."
 
-#: packages/core/src/failure.ts:423
+#: packages/core/src/failure.ts:437
 msgid "This agent cannot reopen this session"
 msgstr "Dieser Agent kann diese Sitzung nicht wieder öffnen"
 
-#: packages/core/src/failure.ts:425
+#: packages/core/src/failure.ts:439
 msgid ""
 "It advertises neither session/load nor session/resume, so there is no way "
 "for lotsman to attach it to a conversation that already exists. An agent "
@@ -403,57 +402,57 @@ msgstr ""
 "sich lotsman nicht wieder anbinden kann, wird abgelehnt statt als leeres "
 "Protokoll gezeigt."
 
-#: packages/core/src/failure.ts:435
+#: packages/core/src/failure.ts:449
 msgid "The agent is not installed"
 msgstr "Der Agent ist nicht installiert"
 
-#: packages/core/src/failure.ts:436
+#: packages/core/src/failure.ts:450
 msgid ""
 "Lotsman could not find the agent program on this computer, so nothing was "
 "started."
 msgstr ""
-"Lotsman hat das Agent-Programm auf diesem Computer nicht gefunden, des"
-"halb wurde nichts gestartet."
+"Lotsman hat das Agent-Programm auf diesem Computer nicht gefunden, deshalb "
+"wurde nichts gestartet."
 
-#: packages/core/src/failure.ts:443
+#: packages/core/src/failure.ts:457
 msgid "Node.js is missing or too old"
 msgstr "Node.js fehlt oder ist zu alt"
 
-#: packages/core/src/failure.ts:445
+#: packages/core/src/failure.ts:460
 msgid ""
 "This agent runs on Node.js {version} or newer. Install or update Node.js, "
 "then start a new chat."
 msgstr ""
-"Dieser Agent läuft ab Node.js {version}. Installiere oder aktualisiere"
-" Node.js und starte dann einen neuen Chat."
+"Dieser Agent läuft ab Node.js {version}. Installiere oder aktualisiere "
+"Node.js und starte dann einen neuen Chat."
 
-#: packages/core/src/failure.ts:453
+#: packages/core/src/failure.ts:469
 msgid "The agent is built for another processor"
 msgstr "Der Agent ist für einen anderen Prozessor gebaut"
 
-#: packages/core/src/failure.ts:455
+#: packages/core/src/failure.ts:471
 msgid ""
 "The program cannot run on this computer, for example an x86-64 build on an "
 "arm64 device. Install the build for this machine (uname -m names it) and try "
 "again."
 msgstr ""
-"Das Programm läuft auf diesem Computer nicht, zum Beispiel ein x86-64-"
-"Build auf einem arm64-Gerät. Installiere den Build für diese Maschine "
-"(uname -m nennt sie) und versuche es erneut."
+"Das Programm läuft auf diesem Computer nicht, zum Beispiel ein x86-64-Build "
+"auf einem arm64-Gerät. Installiere den Build für diese Maschine (uname -m "
+"nennt sie) und versuche es erneut."
 
-#: packages/core/src/failure.ts:463
+#: packages/core/src/failure.ts:479
 msgid "The API key was refused"
 msgstr "Der API-Schlüssel wurde abgelehnt"
 
-#: packages/core/src/failure.ts:465
+#: packages/core/src/failure.ts:481
 msgid ""
 "The provider rejected the API key this agent uses. Check the key in the "
 "environment the agent starts in, or sign in again, then send the prompt "
 "again."
 msgstr ""
 "Der Anbieter hat den API-Schlüssel dieses Agents abgelehnt. Prüfe den "
-"Schlüssel in der Umgebung, in der der Agent startet, oder melde dich n"
-"eu an, und sende die Eingabe dann erneut."
+"Schlüssel in der Umgebung, in der der Agent startet, oder melde dich neu an, "
+"und sende die Eingabe dann erneut."
 
 #: packages/core/src/free-models.ts:76
 msgid ""
@@ -978,6 +977,7 @@ msgid "{id} was answered on {device}"
 msgstr "{id} wurde auf {device} beantwortet"
 
 #: packages/core/src/questions/device-node.ts:488
+#: packages/core/src/questions/remote-view.ts:61
 msgid "answered on {device}"
 msgstr "beantwortet auf {device}"
 
@@ -992,6 +992,30 @@ msgstr "auf dem Gerät, das sie gestellt hat, abgebrochen"
 #: packages/core/src/questions/device-node.ts:511
 msgid "the device that asked it is revoked"
 msgstr "das Gerät, das sie gestellt hat, wurde widerrufen"
+
+#: packages/core/src/questions/remote-view.ts:62
+msgid "expired"
+msgstr "abgelaufen"
+
+#: packages/core/src/questions/remote-view.ts:63
+msgid "cancelled"
+msgstr "abgebrochen"
+
+#: packages/core/src/questions/remote-view.ts:106
+msgid "Asked on {device}"
+msgstr "Gefragt auf {device}"
+
+#: packages/core/src/questions/remote-view.ts:108
+msgid "Sending your answer to {device}…"
+msgstr "Antwort wird an {device} gesendet …"
+
+#: packages/core/src/questions/remote-view.ts:109
+msgid "Not delivered yet. Is `lotsman listen` running?"
+msgstr "Noch nicht zugestellt. Läuft `lotsman listen`?"
+
+#: packages/core/src/questions/remote-view.ts:131
+msgid "closed"
+msgstr "geschlossen"
 
 #: packages/core/src/send-now.ts:46
 msgid "Still transcribing, nothing was interrupted."
@@ -1453,7 +1477,7 @@ msgstr "Ja"
 #: packages/widget/src/login-dialog.ts:228
 #: packages/widget/src/login-dialog.ts:244
 #: packages/widget/src/login-dialog.ts:298
-#: packages/widget/src/sign-in-dialog.ts:84
+#: packages/widget/src/sign-in-dialog.ts:86
 msgid "Close"
 msgstr "Schließen"
 
@@ -1924,8 +1948,8 @@ msgstr "Werkzeuge"
 #: packages/widget/src/sign-in-dialog.ts:28
 msgid "{program} was not found. Install it with `{install}`, then try again."
 msgstr ""
-"{program} wurde nicht gefunden. Installiere es mit `{install}` und ver"
-"suche es erneut."
+"{program} wurde nicht gefunden. Installiere es mit `{install}` und versuche "
+"es erneut."
 
 #: packages/widget/src/sign-in-dialog.ts:32
 msgid "{program} was not found. Install it, then try again."
@@ -1935,8 +1959,8 @@ msgstr "{program} wurde nicht gefunden. Installiere es und versuche es erneut."
 msgid ""
 "The sign-in ended with exit code {code}. Nothing was changed. Try again."
 msgstr ""
-"Die Anmeldung endete mit Exit-Code {code}. Es wurde nichts geändert. V"
-"ersuche es erneut."
+"Die Anmeldung endete mit Exit-Code {code}. Es wurde nichts geändert. "
+"Versuche es erneut."
 
 #: packages/widget/src/sign-in-dialog.ts:55
 msgid "Finish signing in"
@@ -1947,18 +1971,18 @@ msgid ""
 "{title} opens its own sign-in page in your browser. Come back here when you "
 "are done."
 msgstr ""
-"{title} öffnet seine eigene Anmeldeseite in deinem Browser. Komm danac"
-"h hierher zurück."
+"{title} öffnet seine eigene Anmeldeseite in deinem Browser. Komm danach "
+"hierher zurück."
 
-#: packages/widget/src/sign-in-dialog.ts:76
+#: packages/widget/src/sign-in-dialog.ts:77
 msgid "Signed in. The agent was restarted."
 msgstr "Angemeldet. Der Agent wurde neu gestartet."
 
-#: packages/widget/src/sign-in-dialog.ts:76
+#: packages/widget/src/sign-in-dialog.ts:78
 msgid "Signed in. Send again once the turn ends."
 msgstr "Angemeldet. Sende erneut, sobald der Zug beendet ist."
 
-#: packages/widget/src/sign-in-dialog.ts:81
+#: packages/widget/src/sign-in-dialog.ts:83
 msgid "Sign-in did not finish"
 msgstr "Die Anmeldung wurde nicht abgeschlossen"
 
