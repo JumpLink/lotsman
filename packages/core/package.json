@@ -38,6 +38,7 @@
   ],
   "dependencies": {
     "@gjsify/devtools-protocol": "0.64.71",
+    "@gjsify/peer": "0.64.71",
     "@lotsman/acp": "^0.7.0",
     "@lotsman/session": "^0.7.0",
     "@modelcontextprotocol/sdk": "^1.32.2"

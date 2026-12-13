@@ -8,6 +8,9 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Devices** ([ADR 0030](docs/adr/0030-devices.md)): `lotsman devices pair|list|rename|revoke|allow|deny`
+  pairs another Lotsman instance and sets its rights (`view`, `reply`, `grant`, `start`). Pairing
+  grants none. Identity and device list live in the state directory, `0600`.
 - **Images in a message** ([ADR 0028](docs/adr/0028-images-in-a-prompt.md)): a picture on the
   clipboard can be pasted into the message on both bars. By touch: hold a finger on the entry and
   choose "Paste image", or "Insert image from clipboard" in the options sheet. On a desktop: Ctrl+V,

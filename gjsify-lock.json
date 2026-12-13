@@ -2,6 +2,7 @@
   "lockfileVersion": 4,
   "requested": [
     "@gjsify/media-capture@0.64.71",
+    "@gjsify/peer@0.64.71",
     "@gjsify/speech-recognition@0.64.71",
     "@gjsify/speech-synthesis@0.64.71",
     "yargs@^18.1.0",
@@ -2278,6 +2279,22 @@
       "integrity": "sha512-agXEXDmMmB4lNT3R6szHuLcR3weBCe5oaxO6JsF9JrSAbnA6N/8iqHYRhZ9wUezlZrariUaj1X2M//KfX4OcNA==",
       "dependencies": {
         "@gjsify/utils": "0.64.71"
+      }
+    },
+    "node_modules/@gjsify/peer": {
+      "version": "0.64.71",
+      "resolved": "https://registry.npmjs.org/@gjsify/peer/-/peer-0.64.71.tgz",
+      "integrity": "sha512-K5PdS6vQ/Ti71ISiHO14q06YYMeYl52LauVjfjhvomxfn3Htyk7NBnGM09SldeA1kftVvpC84XxNDBh2cyJQZw==",
+      "dependencies": {
+        "@gjsify/fs": "^0.64.71",
+        "@gjsify/os": "^0.64.71",
+        "@gjsify/net": "^0.64.71",
+        "@gjsify/tls": "^0.64.71",
+        "@gjsify/path": "^0.64.71",
+        "@gjsify/buffer": "^0.64.71",
+        "@gjsify/crypto": "^0.64.71",
+        "@gjsify/events": "^0.64.71",
+        "@gjsify/process": "^0.64.71"
       }
     },
     "node_modules/@gjsify/perf_hooks": {

@@ -43,6 +43,7 @@ lotsman questions [--all] [--json]            # what agents are waiting on
 lotsman answer <id> [text..] [--dialog]       # yes/no or reply
 lotsman run <id> [--param k=v] [--json]       # run a task now
 lotsman tasks | status [--json]               # tasks / running, last runs, questions
+lotsman devices pair [code] | list | rename | revoke | allow | deny   # paired devices, rights view/reply/grant/start (ADR 0030)
 lotsman mcp                                # stdio MCP server: lotsman_status / lotsman_tasks (read-only) and lotsman_run (files a request; the window or `listen` asks, runs only after a yes; ADR 0011; off: settings `ownMcp:false` or LOTSMAN_MCP=0)
 ```
 
@@ -62,7 +63,7 @@ Full text: [docs/guardrails.md](docs/guardrails.md).
   **never** in the repository. Through 0.1.1 the directory was `kurier`; `migratedPaths()` renames
   each old directory once if free, loudly on failure. Every
   `LOTSMAN_*` knob also answers to `KURIER_*` (`envKnob`).
-- There is **no `secret` tier** in files. The one secret: a hosted speech key, in the keyring only
+- The one secret in a file: the device key, `devices/identity.json` under the state directory (`0600`, `0700`, written by `@gjsify/peer`, [ADR 0030](docs/adr/0030-devices.md)); never in an environment variable, a record or the repository. Otherwise there is **no `secret` tier** in files. The one other secret: a hosted speech key, in the keyring only
   ([ADR 0022](docs/adr/0022-speaking-through-a-server.md)). Otherwise lotsman stores no credential: `lotsman auth` runs the agent's own login;
   `lotsman login` holds an API key in memory for one call only. Never put a token in a session record,
   launcher `env`, or file here.

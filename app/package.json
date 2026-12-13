@@ -135,6 +135,7 @@
   },
   "dependencies": {
     "@gjsify/media-capture": "0.64.71",
+    "@gjsify/peer": "0.64.71",
     "@gjsify/speech-recognition": "0.64.71",
     "@gjsify/speech-synthesis": "0.64.71",
     "@lotsman/acp": "^0.7.0",

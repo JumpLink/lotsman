@@ -61,3 +61,24 @@ there. `lotsman start` with no prompt opens a session and stops, which is how yo
 ## `listen` and the task code
 
 `listen` is [ADR 0003](docs/adr/0003-serve-tasks-questions-channel.md); read it before touching `packages/core/src/task/` and `questions/`. A new task field goes into `task/skill.ts` first. Pure logic in core, GI only in `app/src/core/desktop-channel.ts` (imported lazily so `answer` stays GI-free). Guide: [docs/listen.md](docs/listen.md).
+
+## `devices`
+
+[ADR 0030](adr/0030-devices.md), plan [docs/plans/devices.md](plans/devices.md). The state directory holds
+`devices/identity.json` (this device's keys, from `@gjsify/peer`) and `devices/devices.json` (the paired
+devices), both `0600` in a `0700` directory.
+
+- `devices pair` shows a pairing URI (valid five minutes, burned by three wrong attempts) and waits;
+  `devices pair <code>` pairs with the URI another device shows. `--name` sets the name this device
+  shows (default: host name), `--port` the port while showing. The terminal shows the URI as text, no
+  QR image yet.
+- `devices list [--json]` prints id, name and rights; a revoked entry says `revoked`.
+- `devices rename <device> <name..>`, `devices revoke <device>`. `<device>` is an id, a unique id prefix
+  or an exact name. `revoke` keeps the entry, so the device stays recognised and refused.
+- `devices allow|deny <device> <right..>`: rights are `view`, `reply`, `grant`, `start` (or `all`,
+  comma lists allowed). **Pairing grants none**; only `allow` adds one, and a revoked device cannot be
+  allowed. A right says which kind of answer a device may carry, never a stored permission.
+- A command that changes the list refuses to run when `devices.json` cannot be read, instead of writing
+  an empty list over it.
+- Nothing here connects devices after pairing yet: the peer node in `lotsman listen` is plan step 2.2.
+

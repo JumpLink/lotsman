@@ -2,6 +2,7 @@ export { agentsCommand } from './agents.ts';
 export { answerCommand } from './answer.ts';
 export { authCommand } from './auth.ts';
 export { cancelCommand } from './cancel.ts';
+export { devicesCommand } from './devices.ts';
 export { loginCommand } from './login.ts';
 export { mcpCommand } from './mcp.ts';
 export { messengerCommand } from './messenger.ts';

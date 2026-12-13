@@ -70,7 +70,7 @@ it.
 
 | # | Step | Repo | Branch / PR | Gate | Status |
 |---|---|---|---|---|---|
-| 2.1 | `lotsman devices pair\|list\|rename\|revoke`, rights per device | lotsman | — | tests green | todo |
+| 2.1 | `lotsman devices pair\|list\|rename\|revoke\|allow\|deny`, rights per device | lotsman | feat/devices-cli | tests green | blocked: `@gjsify/peer` 0.64.71 imports `@gjsify/crypto/asn1`, which no published `@gjsify/crypto` exports (fixed on gjsify main, unreleased); lotsman cannot bundle it |
 | 2.2 | Peer node in `lotsman listen`; `QuestionChannel` "devices"; resend open questions on reconnect; remote answers into `answerQuestion` with origin device and rights check | lotsman | — | tests green | todo |
 | 2.3 | Window: questions from other devices, notification with answer buttons, "answered on X" | lotsman | — | headless screenshot | todo |
 | 2.4 | Publish permission requests of interactive window chats as questions | lotsman | — | tests green | todo |
@@ -128,3 +128,4 @@ offline devices: maybe later, for questions only.
   framing over `@gjsify/tls` because `@gjsify/ws` (libsoup) cannot present client certificates.
   1.4–1.5 delegated. History of lotsman `main` rewritten to drop the #241 merge (no content lost).
 - 2026-12-13 — 1.4–1.5 merged (gjsify#2839, #2841). `@gjsify/peer` 0.64.71 is on npm; 1.6 bumps all `@gjsify/*` pins in lotsman to it (check and GJS+Node tests green). 0.64.71 may predate the beacon/path race fix.
+- 2026-12-13 — 1.6 merged (lotsman#251, pins at 0.64.71). 2.1 written (core `devices.ts`, CLI `devices`, German catalogue, docs); `check` is green but the GJS/Node test bundle fails to build: `@gjsify/peer@0.64.71` imports `@gjsify/crypto/asn1`, absent from the published `@gjsify/crypto` exports (0.64.71 and 0.64.72-next.406). Needs a gjsify release.
