@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-12 15:33+0100\n"
+"POT-Creation-Date: 2026-12-13 13:00+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -25,7 +25,7 @@ msgid ""
 "on the Agent SDK). lotsman never handles a Claude login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2752
+#: packages/core/src/agent-session.ts:2759
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
@@ -141,65 +141,65 @@ msgstr ""
 msgid "Choose…"
 msgstr ""
 
-#: packages/core/src/confirmation.ts:268
+#: packages/core/src/confirmation.ts:281
 msgid "just now"
 msgstr ""
 
-#: packages/core/src/confirmation.ts:269
+#: packages/core/src/confirmation.ts:282
 msgid "{count} minute ago"
 msgid_plural "{count} minutes ago"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/confirmation.ts:271
+#: packages/core/src/confirmation.ts:284
 msgid "{count} hour ago"
 msgid_plural "{count} hours ago"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/confirmation.ts:273
+#: packages/core/src/confirmation.ts:286
 msgid "{count} day ago"
 msgid_plural "{count} days ago"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/confirmation.ts:280
+#: packages/core/src/confirmation.ts:293
 msgid "Waiting for your answer"
 msgstr ""
 
-#: packages/core/src/confirmation.ts:282
+#: packages/core/src/confirmation.ts:295
 msgid "Approved"
 msgstr ""
 
-#: packages/core/src/confirmation.ts:284
+#: packages/core/src/confirmation.ts:297
 msgid "Declined"
 msgstr ""
 
-#: packages/core/src/confirmation.ts:286
+#: packages/core/src/confirmation.ts:299
 msgid "Expired: {reason}"
 msgstr ""
 
-#: packages/core/src/confirmation.ts:294
+#: packages/core/src/confirmation.ts:307
 msgid "you wrote something else"
 msgstr ""
 
-#: packages/core/src/confirmation.ts:296
+#: packages/core/src/confirmation.ts:309
 msgid "the turn was cancelled"
 msgstr ""
 
-#: packages/core/src/confirmation.ts:298
+#: packages/core/src/confirmation.ts:311
 msgid "the session ended"
 msgstr ""
 
-#: packages/core/src/confirmation.ts:300
+#: packages/core/src/confirmation.ts:313
 msgid "Lotsman restarted"
 msgstr ""
 
-#: packages/core/src/confirmation.ts:302
+#: packages/core/src/confirmation.ts:315
 msgid "a different action was proposed"
 msgstr ""
 
-#: packages/core/src/confirmation.ts:304
+#: packages/core/src/confirmation.ts:317
 msgid "the situation changed"
 msgstr ""
 
@@ -243,7 +243,7 @@ msgid "Recording {time} · release"
 msgstr ""
 
 #: packages/core/src/dictation-view.ts:68 packages/core/src/mic-view.ts:44
-#: packages/widget/src/composer.ts:569
+#: packages/widget/src/composer.ts:570
 msgid "Transcribing…"
 msgstr ""
 
@@ -814,15 +814,51 @@ msgstr ""
 msgid "The microphone did not answer."
 msgstr ""
 
-#: packages/core/src/questions/answer.ts:116
+#: packages/core/src/questions/answer.ts:90
+msgid "{label} was asked on {device}; answer it where `lotsman listen` runs"
+msgstr ""
+
+#: packages/core/src/questions/answer.ts:130
 msgid " or the code"
 msgstr ""
 
-#: packages/core/src/send-now.ts:41
+#: packages/core/src/questions/device-node.ts:329
+msgid "{device} may not answer this {kind} question"
+msgstr ""
+
+#: packages/core/src/questions/device-node.ts:350
+msgid "the answer was taken; the session is continuing"
+msgstr ""
+
+#: packages/core/src/questions/device-node.ts:375
+msgid "{device} is not connected; the question stays open"
+msgstr ""
+
+#: packages/core/src/questions/device-node.ts:396
+msgid "{id} was answered on {device}"
+msgstr ""
+
+#: packages/core/src/questions/device-node.ts:488
+msgid "answered on {device}"
+msgstr ""
+
+#: packages/core/src/questions/device-node.ts:490
+msgid "expired on the device that asked it"
+msgstr ""
+
+#: packages/core/src/questions/device-node.ts:491
+msgid "cancelled on the device that asked it"
+msgstr ""
+
+#: packages/core/src/questions/device-node.ts:511
+msgid "the device that asked it is revoked"
+msgstr ""
+
+#: packages/core/src/send-now.ts:46
 msgid "Still transcribing, nothing was interrupted."
 msgstr ""
 
-#: packages/core/src/send-now.ts:43
+#: packages/core/src/send-now.ts:48
 msgid "Not stopped yet, your messages stay queued."
 msgstr ""
 
@@ -1071,34 +1107,34 @@ msgstr ""
 msgid "Dismiss warning"
 msgstr ""
 
-#: packages/widget/src/chat.ts:865
+#: packages/widget/src/chat.ts:869
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1125
+#: packages/widget/src/chat.ts:1129
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1192
+#: packages/widget/src/chat.ts:1196
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1398 packages/widget/src/composer.ts:133
+#: packages/widget/src/chat.ts:1404 packages/widget/src/composer.ts:134
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1633
+#: packages/widget/src/chat.ts:1639
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1888
+#: packages/widget/src/chat.ts:1894
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1998
+#: packages/widget/src/chat.ts:2004
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -1163,79 +1199,79 @@ msgstr ""
 msgid "Send now"
 msgstr ""
 
-#: packages/widget/src/composer.ts:127
+#: packages/widget/src/composer.ts:128
 msgid ""
 "Send the queued messages now; a running turn is interrupted "
 "(Ctrl+Shift+Enter)"
 msgstr ""
 
-#: packages/widget/src/composer.ts:128
+#: packages/widget/src/composer.ts:129
 msgid "Tap for a hands-free conversation."
 msgstr ""
 
-#: packages/widget/src/composer.ts:129
+#: packages/widget/src/composer.ts:130
 msgid "Hands-free conversation is on. Tap to end it."
 msgstr ""
 
-#: packages/widget/src/composer.ts:130
+#: packages/widget/src/composer.ts:131
 msgid "Paste image"
 msgstr ""
 
-#: packages/widget/src/composer.ts:131
+#: packages/widget/src/composer.ts:132
 msgid "Insert image from clipboard"
 msgstr ""
 
-#: packages/widget/src/composer.ts:132
+#: packages/widget/src/composer.ts:133
 msgid "Attach image…"
 msgstr ""
 
-#: packages/widget/src/composer.ts:134
+#: packages/widget/src/composer.ts:135
 msgid "The image could not be read."
 msgstr ""
 
-#: packages/widget/src/composer.ts:135
+#: packages/widget/src/composer.ts:136
 msgid "The image is too large."
 msgstr ""
 
-#: packages/widget/src/composer.ts:137
+#: packages/widget/src/composer.ts:138
 msgid "A message takes at most {count} images."
 msgstr ""
 
-#: packages/widget/src/composer.ts:138
+#: packages/widget/src/composer.ts:139
 msgid "Too many images are waiting to be sent; send or remove some first."
 msgstr ""
 
-#: packages/widget/src/composer.ts:139
+#: packages/widget/src/composer.ts:140
 msgid "The image was not ready in time and was left out."
 msgstr ""
 
-#: packages/widget/src/composer.ts:141
+#: packages/widget/src/composer.ts:142
 msgid "{count} image"
 msgid_plural "{count} images"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/composer.ts:555
+#: packages/widget/src/composer.ts:556
 msgid "Discard this dictation"
 msgstr ""
 
-#: packages/widget/src/composer.ts:556
+#: packages/widget/src/composer.ts:557
 msgid "Remove this message from the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:632
+#: packages/widget/src/composer.ts:633
 msgid "Clear the queue"
 msgstr ""
 
-#: packages/widget/src/composer.ts:902
+#: packages/widget/src/composer.ts:912
 msgid "Images"
 msgstr ""
 
-#: packages/widget/src/composer.ts:906
+#: packages/widget/src/composer.ts:916
 msgid "Attach image"
 msgstr ""
 
-#: packages/widget/src/composer.ts:1015
+#: packages/widget/src/composer.ts:1025
 msgid "Sends in {seconds} s"
 msgstr ""
 
@@ -1726,19 +1762,19 @@ msgstr ""
 msgid "Running"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:350
+#: packages/widget/src/transcript-view.ts:351
 msgid "Show earlier messages"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:951
+#: packages/widget/src/transcript-view.ts:967
 msgid "Waiting for approval"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1042
+#: packages/widget/src/transcript-view.ts:1058
 msgid "Image in your message"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1178
+#: packages/widget/src/transcript-view.ts:1194
 msgid "Tool call"
 msgstr ""
 

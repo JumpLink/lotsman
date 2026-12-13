@@ -52,12 +52,30 @@ export interface Question {
   readonly deferred?: boolean;
   /** `person` only: the person may reply with a code instead of "done". Never the code itself. */
   readonly acceptsCode?: boolean;
+  /**
+   * Set on a **mirror**: this question was asked on another device (ADR 0030) and lives here only so a
+   * person can see and answer it. Its `id` is local (`R1`, …); `origin.id` is the origin's. An answer
+   * goes to the origin device, which decides; a mirror never starts, continues or allows anything here.
+   */
+  readonly origin?: QuestionOrigin;
+}
+
+/** Where a mirrored question was asked. */
+export interface QuestionOrigin {
+  /** The origin's device id. */
+  readonly device: string;
+  /** The origin's name as this device's list has it, so the question shows where it came from. */
+  readonly name: string;
+  /** The question's id on the origin. */
+  readonly id: string;
 }
 
 export type AnswerKind = 'yes' | 'no' | 'text';
 export type ParsedAnswer = { kind: 'yes' } | { kind: 'no' } | { kind: 'text'; text: string };
 
 const ID_PREFIX = 'A';
+/** Mirrored questions get their own id series, so they never collide with a local `A…` id. */
+export const MIRROR_ID_PREFIX = 'R';
 
 /** `A7` → `#A7`. */
 export function formatQuestionId(id: string): string {
@@ -71,14 +89,18 @@ export function normalizeQuestionId(text: string): string | null {
 }
 
 /** The next free id for a user. Ids are never reused while the list still holds the old question. */
-export function nextQuestionId(questions: readonly Question[], user: string): string {
+export function nextQuestionId(
+  questions: readonly Question[],
+  user: string,
+  prefix: string = ID_PREFIX,
+): string {
   let highest = 0;
   for (const question of questions) {
-    if (question.user !== user || !question.id.startsWith(ID_PREFIX)) continue;
-    const number = Number(question.id.slice(ID_PREFIX.length));
+    if (question.user !== user || !question.id.startsWith(prefix)) continue;
+    const number = Number(question.id.slice(prefix.length));
     if (Number.isInteger(number) && number > highest) highest = number;
   }
-  return `${ID_PREFIX}${highest + 1}`;
+  return `${prefix}${highest + 1}`;
 }
 
 const YES = new Set(['yes', 'y', 'ja', 'j', 'ok', 'okay', 'allow']);
@@ -128,7 +150,10 @@ export function openQuestions(questions: readonly Question[], now: Date): Questi
 /** How many questions a task created since `since` — the per-hour ceiling's count. */
 export function createdSince(questions: readonly Question[], task: string, since: Date): number {
   return questions.filter(
-    (question) => question.task === task && Date.parse(question.createdAt) >= since.getTime(),
+    (question) =>
+      question.origin === undefined &&
+      question.task === task &&
+      Date.parse(question.createdAt) >= since.getTime(),
   ).length;
 }
 

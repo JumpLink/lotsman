@@ -716,6 +716,7 @@ export {
   isDeviceRight,
   knownRights,
   mayAnswer,
+  mergeDeviceList,
   parseDeviceList,
   parseRights,
   renameDevice,
@@ -779,9 +780,11 @@ export {
   parseQuestions,
   pruneQuestions,
   quickReplies,
+  MIRROR_ID_PREFIX,
   type AnswerKind,
   type ParsedAnswer,
   type Question,
+  type QuestionOrigin,
   type QuestionAction,
   type QuestionKind,
   type QuestionStatus,
@@ -797,6 +800,14 @@ export {
   type GateToken,
 } from './task/gate.ts';
 export type { QuestionChannel, QuestionMessage } from './questions/channel.ts';
+export {
+  DeviceNode,
+  parseWireQuestion,
+  parseWireResolved,
+  type DeviceNodeOptions,
+  type WireQuestion,
+  type WireResolved,
+} from './questions/device-node.ts';
 export {
   CHANNEL_NAMES,
   MESSENGER_DEFAULTS,

@@ -34,7 +34,9 @@ const HOUR_MS = 3_600_000;
 
 /** The ceiling that stops a task before any model call, or `null` (ADR 0002 §2). */
 export function ceilingReached(task: Task, questions: readonly Question[], now: Date): string | null {
-  const open = openQuestions(questions, now).filter((question) => question.task === task.id).length;
+  const open = openQuestions(questions, now).filter(
+    (question) => question.origin === undefined && question.task === task.id,
+  ).length;
   if (open >= DEFAULT_QUESTION_LIMITS.maxOpen) return `${open} open question(s), the most this task may have`;
   const lastHour = createdSince(questions, task.id, new Date(now.getTime() - HOUR_MS));
   if (lastHour >= DEFAULT_QUESTION_LIMITS.maxPerHour)

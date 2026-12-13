@@ -11,6 +11,7 @@ import type { StopReason } from '@lotsman/acp';
 
 import type { AgentCommand } from '../agents/stdio.ts';
 import type { Profile } from '../profile/profile.ts';
+import type { AnswerResult } from '../questions/answer.ts';
 import type { QuestionChannel } from '../questions/channel.ts';
 import type { PersonHost } from '../questions/person.ts';
 import type { Question } from '../questions/question.ts';
@@ -71,6 +72,11 @@ export interface RunDeps {
   /** Take the task's run lock; `null` when another run of it holds it. Absent: no cross-process lock. */
   readonly lock?: (task: string) => (() => void) | null;
   readonly log?: (entry: RunLogEntry) => void;
+  /**
+   * Carries an answer to a mirrored question (ADR 0030) to the device that asked it. Absent where no
+   * peer node runs (`lotsman answer` is its own process): a mirror then cannot be answered there.
+   */
+  readonly forward?: (question: Question, text: string) => Promise<AnswerResult>;
   readonly onAgentLog?: (line: string) => void;
 }
 

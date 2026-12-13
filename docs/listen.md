@@ -170,6 +170,26 @@ kinds only, never a prompt or a reply — the one exception is `run-summary`: th
 installs it; the install commands are in its header. After an edit to users.json,
 profiles.json or `settings.json`, run `systemctl --user restart lotsman-listen`.
 
+## Questions on other devices
+
+`listen` is also the peer node of [ADR 0030](adr/0030-devices.md). It listens on a TLS port for devices
+paired with `lotsman devices pair` (`--device-port` fixes the port, default any free one), announces
+itself with the signed UDP beacon and dials every paired device, by beacon sighting or a manual
+address. `devices.json` is re-read every five seconds, so `devices allow`/`revoke` apply without a restart.
+
+- A device with the `view` right receives every open question asked here, and again all still open ones
+  whenever it reconnects. Closing a question (answered anywhere, expired, cancelled) is told to it too.
+- The receiving `listen` keeps a **mirror** in its question store: id `R1`, `R2`, …, marked with the
+  device it was asked on (`lotsman questions` prints `(on <device>)`). A mirror holds no session, no
+  call and no token.
+- Answering a mirror sends the text to the asking device. That device needs `view` plus `grant` (a
+  permission) or `reply` (a reply or person question) for you, else it refuses and nothing changes.
+  Then it calls `answerQuestion` as for any channel: the first answer wins, a yes mints its single-use
+  token there only, and every mirror ends as "answered on <device>".
+- `lotsman answer R1 …` as a separate process cannot forward (no node in it) and says where to answer;
+  the chat reply, the notification button and later the window go through `listen`.
+- An agent never answers: the only way in is a paired device's channel, and it carries a person's answer.
+
 ## Channels
 
 Messages go through one `QuestionChannel` (`packages/core/src/questions/channel.ts`): a desktop

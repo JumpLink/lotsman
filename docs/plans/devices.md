@@ -70,8 +70,8 @@ it.
 
 | # | Step | Repo | Branch / PR | Gate | Status |
 |---|---|---|---|---|---|
-| 2.1 | `lotsman devices pair\|list\|rename\|revoke\|allow\|deny`, rights per device | lotsman | feat/devices-cli | tests green | review: PR open, GJS+Node 2521 tests green |
-| 2.2 | Peer node in `lotsman listen`; `QuestionChannel` "devices"; resend open questions on reconnect; remote answers into `answerQuestion` with origin device and rights check | lotsman | — | tests green | todo |
+| 2.1 | `lotsman devices pair\|list\|rename\|revoke\|allow\|deny`, rights per device | lotsman | feat/devices-cli | tests green | done (lotsman#252, #253; GJS+Node 2521 tests green) |
+| 2.2 | Peer node in `lotsman listen`; `QuestionChannel` "devices"; resend open questions on reconnect; remote answers into `answerQuestion` with origin device and rights check | lotsman | feat/devices-node | tests green | review: PR open, GJS+Node 2523 tests green |
 | 2.3 | Window: questions from other devices, notification with answer buttons, "answered on X" | lotsman | — | headless screenshot | todo |
 | 2.4 | Publish permission requests of interactive window chats as questions | lotsman | — | tests green | todo |
 | 2.5 | Lock screen: only "Lotsman has a question (session X)" until unlocked | lotsman | — | tests green | todo |
@@ -130,3 +130,4 @@ offline devices: maybe later, for questions only.
 - 2026-12-13 — 1.4–1.5 merged (gjsify#2839, #2841). `@gjsify/peer` 0.64.71 is on npm; 1.6 bumps all `@gjsify/*` pins in lotsman to it (check and GJS+Node tests green). 0.64.71 may predate the beacon/path race fix.
 - 2026-12-13 — 1.6 merged (lotsman#251, pins at 0.64.71). 2.1 written (core `devices.ts`, CLI `devices`, German catalogue, docs); `check` is green but the GJS/Node test bundle fails to build: `@gjsify/peer@0.64.71` imports `@gjsify/crypto/asn1`, absent from the published `@gjsify/crypto` exports (0.64.71 and 0.64.72-next.406). Needs a gjsify release.
 - 2026-12-13 — gjsify 0.64.72 is out (`@gjsify/crypto/asn1` exported, beacon/path race fixed). 2.1 bumped all pins to 0.64.72; check and GJS+Node tests green (2521). Note: a stale `~/.cache/gjsify/metadata` made `gjsify install` say "No version of @gjsify/cli satisfies 0.64.72"; clearing it fixed that.
+- 2026-12-13 — 2.1 merged (lotsman#252, #253). 2.2 written: `DeviceNode` in `@lotsman/core` (`questions/device-node.ts`) on `@gjsify/peer` 0.64.72 (endpoint, beacon, one `PeerLink` per device). The node compares the question store with what each connected device was told every 2 s, so a local `lotsman answer`, an expiry and a reconnect all flow through one diff. Mirrors get local ids `R1…` (`Question.origin`), hold no session, action or token, and are excluded from task ceilings. `answerQuestion` hands a mirror to `deps.forward`; without a node (the `lotsman answer` process) a mirror says where to answer it. The origin also requires `view` for a remote answer. Two-node loopback test under GJS and Node. Not done: `lotsman answer R1` from a second process cannot forward (needs the node in `listen`; 2.3 answers from the window through `listen`).

@@ -92,6 +92,7 @@ import answerView from './unit/core/answer-view.test.ts';
 
 import users from './unit/listen/users.test.ts';
 import listenQuestions from './unit/listen/questions.test.ts';
+import deviceNode from './unit/listen/device-node.test.ts';
 import taskGate from './unit/listen/gate.test.ts';
 import runState from './unit/listen/run-state.test.ts';
 import listenRunner from './unit/listen/runner.test.ts';
@@ -232,6 +233,7 @@ run({
   answerView,
   users,
   listenQuestions,
+  deviceNode,
   taskGate,
   runState,
   listenRunner,
