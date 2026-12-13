@@ -197,7 +197,7 @@ const modeRows = (): readonly {
 
 const messengerLine = () =>
   _(
-    'Also ask in a chat, through an MCP server such as curlew, and read the reply as the answer. The first answer wins. A change applies within a minute to a running lotsman listen; runs under way finish as they were.',
+    'Also ask in a chat, through an MCP server you set up below (none is built in), and read the reply as the answer. The first answer wins. A change applies within a minute to a running lotsman listen; runs under way finish as they were.',
   );
 
 type MessengerField = 'command' | 'args' | 'account' | 'peer' | 'sendTool' | 'waitTool';

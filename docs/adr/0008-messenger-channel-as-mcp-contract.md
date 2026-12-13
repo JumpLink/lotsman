@@ -36,8 +36,8 @@ Without `lotsman serve`, messages pile up in the index and nobody answers.
 
 1. **The messenger stays part of Lotsman, but Lotsman speaks no messaging protocol.** It speaks MCP
    against a documented contract. The contract is in [docs/messenger-contract.md](../messenger-contract.md).
-2. **Curlew is the optional default.** Lotsman has no package dependency on it. Any MCP server that
-   meets the contract can take its place.
+2. **Curlew is an example, not a default** (amended 2026-12-13, see the note below). Lotsman has no
+   package dependency on it. Any MCP server that meets the contract can be configured.
 3. **Curlew never calls Lotsman.** There is no AI in Curlew. The daemon receives, `curlew mcp`
    serves, `lotsman serve` reacts and answers. Lotsman keeps one long-running process, for receiving
    only.
@@ -53,6 +53,18 @@ Without `lotsman serve`, messages pile up in the index and nobody answers.
    one implementation and touches no caller.
 7. **Order across repos:** Curlew first, released. Then Lotsman raises its pointer and deletes
    `xmpp-style.ts`, the Curlew constants (8000 characters, 120 s) and its quote stripping.
+
+## Amendment 2026-12-13: no default command
+
+The person decided that Lotsman must not assume Curlew. The messenger channel is a generic MCP channel:
+
+- `channel.messenger` has no default command, args or tool names. The messenger exists only when the
+  person configured a command and its send and wait tools.
+- An active `messenger` channel without a command is reported at start as a configuration problem;
+  `listen` carries on with the other channels and does not crash.
+- Preferences do not imply a built-in messenger. Curlew stays as an example in the docs.
+- Multi-device questions ([ADR 0030](0030-devices.md)) cover the main use case, so the messenger is
+  an optional extra.
 
 ## Consequences
 
