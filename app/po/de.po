@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-13 18:55+0100\n"
+"POT-Creation-Date: 2026-12-13 19:17+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -434,7 +434,7 @@ msgstr ""
 msgid "type the answer in a window"
 msgstr "die Antwort in einem Fenster eingeben"
 
-#: app/src/frontends/cli/answer.ts:80 app/src/frontends/cli/auth.ts:41
+#: app/src/frontends/cli/answer.ts:80 app/src/frontends/cli/auth.ts:45
 #: app/src/frontends/cli/cancel.ts:30 app/src/frontends/cli/resume.ts:48
 #: app/src/frontends/cli/run.ts:27 app/src/frontends/cli/start.ts:57
 msgid "do not echo the agent's log lines"
@@ -458,32 +458,36 @@ msgstr ""
 "bei welchem Agenten angemeldet wird (Standard: die mitgelieferte Kopie, "
 "sonst deine eigene Installation)"
 
-#: app/src/frontends/cli/auth.ts:51 app/src/frontends/cli/login.ts:197
+#: app/src/frontends/cli/auth.ts:43
+msgid "Pi: the provider to sign in to (pi auth login <provider>)"
+msgstr "Pi: der Anbieter, bei dem angemeldet wird (pi auth login <provider>)"
+
+#: app/src/frontends/cli/auth.ts:55 app/src/frontends/cli/login.ts:197
 msgid "  a login here is kept in {data} and is not your own opencode login"
 msgstr ""
 "  ein Login hier wird in {data} gespeichert und ist nicht dein eigener "
 "opencode-Login"
 
-#: app/src/frontends/cli/auth.ts:60
+#: app/src/frontends/cli/auth.ts:64
 msgid "{program} is not on PATH — install it with `{install}`, then try again"
 msgstr ""
 "{program} ist nicht im PATH — installiere es mit `{install}` und versuche es "
 "erneut"
 
-#: app/src/frontends/cli/auth.ts:69 app/src/frontends/cli/login.ts:182
+#: app/src/frontends/cli/auth.ts:73 app/src/frontends/cli/login.ts:182
 msgid ""
 "{program} is not on PATH — install it, or point PATH at it, then try again"
 msgstr ""
 "{program} ist nicht im PATH — installiere es oder ergänze den PATH und "
 "versuche es erneut"
 
-#: app/src/frontends/cli/auth.ts:82 app/src/frontends/cli/cancel.ts:66
+#: app/src/frontends/cli/auth.ts:87 app/src/frontends/cli/cancel.ts:66
 #: app/src/frontends/cli/listen-deps.ts:150 app/src/frontends/cli/resume.ts:97
 #: app/src/frontends/cli/start.ts:91
 msgid "  [agent] {line}"
 msgstr "  [agent] {line}"
 
-#: app/src/frontends/cli/auth.ts:85
+#: app/src/frontends/cli/auth.ts:90
 msgid ""
 "\n"
 "{message}"
@@ -491,11 +495,15 @@ msgstr ""
 "\n"
 "{message}"
 
-#: app/src/frontends/cli/auth.ts:90
+#: app/src/frontends/cli/auth.ts:95
 msgid "{title} needs no authentication."
 msgstr "{title} braucht keine Authentifizierung."
 
-#: app/src/frontends/cli/auth.ts:103
+#: app/src/frontends/cli/auth.ts:105
+msgid "signed in — {title} finished its own login"
+msgstr "angemeldet — {title} hat seine eigene Anmeldung abgeschlossen"
+
+#: app/src/frontends/cli/auth.ts:111
 msgid ""
 "the agent advertised an auth method without an id — nothing lotsman can do "
 "with it"
@@ -503,11 +511,11 @@ msgstr ""
 "der Agent bot eine Anmeldemethode ohne ID an — damit kann lotsman nichts "
 "anfangen"
 
-#: app/src/frontends/cli/auth.ts:113
+#: app/src/frontends/cli/auth.ts:121
 msgid "login command exited with {code} — not authenticated"
 msgstr "Login-Befehl endete mit {code} — nicht angemeldet"
 
-#: app/src/frontends/cli/auth.ts:117
+#: app/src/frontends/cli/auth.ts:125
 msgid "the agent did not accept the login: {message}"
 msgstr "der Agent hat den Login nicht akzeptiert: {message}"
 
@@ -2040,8 +2048,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:726
 #: app/src/frontends/gui/session-list.ts:107
-#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1212
-#: app/src/frontends/gui/window.ts:1436
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1213
+#: app/src/frontends/gui/window.ts:1439
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -2213,10 +2221,10 @@ msgstr ""
 msgid "Copy"
 msgstr "Kopieren"
 
-#: app/src/frontends/gui/window.ts:499
+#: app/src/frontends/gui/window.ts:500
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:500
+#: app/src/frontends/gui/window.ts:501
 msgid "Open"
 msgstr "Öffnen"

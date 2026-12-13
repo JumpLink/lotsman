@@ -47,7 +47,7 @@ export default async () => {
     await it('prints the sign-in hint, exits 1 and starts nothing', async () => {
       const handler = loginCommand(paths).handler as Handler;
       const { text, exit } = await capture(handler, { agent: 'claude' });
-      expect(text.includes('`claude`')).toBe(true);
+      expect(text.includes('claude auth login')).toBe(true);
       expect(text.includes('ANTHROPIC_API_KEY')).toBe(true);
       expect(exit).toBe(1);
     });
@@ -65,8 +65,7 @@ export default async () => {
     await it('lotsman login prints the pi sign-in hint, exits 1 and starts nothing', async () => {
       const handler = loginCommand(paths).handler as Handler;
       const { text, exit } = await capture(handler, { agent: 'pi' });
-      expect(text.includes('`pi`')).toBe(true);
-      expect(text.includes('/login')).toBe(true);
+      expect(text.includes('pi auth login')).toBe(true);
       expect(exit).toBe(1);
     });
   });

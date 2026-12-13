@@ -27,8 +27,8 @@ export const CLAUDE_SIGN_IN_PROGRAM = 'claude';
 /** What `lotsman auth` and the login dialog say instead of running a Claude login. Built per call, so it translates. */
 export function claudeSignInHint(): string {
   return _(
-    'Claude Code signs in through its own flow: run `claude` in a terminal and sign in there, or set ' +
-      'ANTHROPIC_API_KEY (the documented way for tools built on the Agent SDK). lotsman never handles a Claude login.',
+    'Claude Code signs in through its own login: run `lotsman auth --agent claude` (it starts `claude auth login` ' +
+      'and the browser opens), or set ANTHROPIC_API_KEY. lotsman never sees or stores the login.',
   );
 }
 

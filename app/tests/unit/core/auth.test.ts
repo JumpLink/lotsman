@@ -13,6 +13,7 @@ import { DENY_EVERYTHING, classifyAuthMethods } from '@lotsman/acp/gate';
 import type { AuthMethodInfo } from '@lotsman/acp/types';
 
 import {
+  signInCommandFor,
   CLAUDE_COMMAND,
   OPENCODE_COMMAND,
   PI_COMMAND,
@@ -186,32 +187,54 @@ export default async function auth(): Promise<void> {
   });
 
   await describe('arrangeAuth for claude', async () => {
-    await it('prints the sign-in hint and starts nothing, whatever the agent would advertise', async () => {
+    await it("runs claude's own login, opens no handshake, and learns only the exit code", async () => {
       const h = harness({
         command: CLAUDE_COMMAND,
         authMethods: [AGENT],
         onPath: ['claude-agent-acp', 'claude'],
       });
       const result = await h.run();
-      expect(result.kind).toBe('sign-in-elsewhere');
+      expect(result.kind).toBe('signed-in');
       expect(h.opened.length).toBe(0);
-      expect(h.ranLogin.length).toBe(0);
-      if (result.kind !== 'sign-in-elsewhere') return;
-      expect(result.hint.includes('`claude`')).toBe(true);
-      expect(result.hint.includes('ANTHROPIC_API_KEY')).toBe(true);
+      expect(h.ranLogin.length).toBe(1);
+      expect(h.ranLogin[0]?.program).toBe('claude');
+      expect(h.ranLogin[0]?.args.join(' ')).toBe('auth login');
+    });
+
+    await it('reports a non-zero exit as a failed login, and a missing claude as missing', async () => {
+      const failed = await harness({ command: CLAUDE_COMMAND, onPath: ['claude'], loginCode: 3 }).run();
+      expect(failed.kind === 'login-failed' && failed.code).toBe(3);
+      const missing = await harness({ command: CLAUDE_COMMAND, onPath: [] }).run();
+      expect(missing.kind).toBe('login-missing');
     });
   });
 
   await describe('arrangeAuth for pi', async () => {
-    await it('prints the sign-in hint and starts nothing, though pi-acp advertises a terminal login', async () => {
+    await it('keeps the hint without a provider, though pi-acp advertises a terminal login', async () => {
       const h = harness({ command: PI_COMMAND, authMethods: [TERMINAL], onPath: ['pi-acp', 'pi'] });
       const result = await h.run();
       expect(result.kind).toBe('sign-in-elsewhere');
       expect(h.opened.length).toBe(0);
       expect(h.ranLogin.length).toBe(0);
       if (result.kind !== 'sign-in-elsewhere') return;
-      expect(result.hint.includes('`pi`')).toBe(true);
-      expect(result.hint.includes('/login')).toBe(true);
+      expect(result.hint.includes('pi auth login')).toBe(true);
+    });
+
+    await it("runs pi's own login for a provider, and refuses a provider that is not an id", async () => {
+      const h = harness({ command: PI_COMMAND, onPath: ['pi'] });
+      const ok = await arrangeAuth({
+        command: PI_COMMAND,
+        gate: DENY_EVERYTHING,
+        provider: 'openai-codex',
+        lookup: () => '/usr/bin/pi',
+        runLogin: async (command) => {
+          h.ranLogin.push(command);
+          return 0;
+        },
+      });
+      expect(ok.kind).toBe('signed-in');
+      expect(h.ranLogin[0]?.args.join(' ')).toBe('auth login openai-codex');
+      expect(signInCommandFor(PI_COMMAND, { provider: '--api-key; rm' })).toBe(null);
     });
 
     await it('refuses a login command for pi, as for claude', () => {

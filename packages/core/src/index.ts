@@ -104,9 +104,18 @@ export {
   withMcpEnv,
   type PiMcpServer,
 } from './agents/pi.ts';
-export { installCommandFor, signInHintFor } from './agents/host-agents.ts';
+export { installCommandFor, needsNode, signInHintFor } from './agents/host-agents.ts';
+export {
+  runSignIn,
+  signInCommandFor,
+  windowCanSignIn,
+  type SignInOptions,
+  type SignInResult,
+  type SignInRun,
+} from './agents/sign-in.ts';
 export {
   gatherAgentFacts,
+  gatherNodeMajor,
   gatherAgentFactsAsync,
   gatherCwdFacts,
   gatherResolveContext,
@@ -163,6 +172,7 @@ export {
   type SandboxFacts,
 } from './agents/sandbox.ts';
 export {
+  AgentExitError,
   needsWindowsShell,
   parseHostProbeOutput,
   probeAccepts,
@@ -391,6 +401,9 @@ export {
   AuthRequiredError,
   failureAction,
   failureKind,
+  isKeyRejected,
+  MIN_NODE_MAJOR,
+  parseNodeMajor,
   failureNotice,
   failureToShow,
   isQuotaExhausted,

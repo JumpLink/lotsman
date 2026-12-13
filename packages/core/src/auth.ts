@@ -36,6 +36,7 @@ import type { AuthMethodInfo, ClassifiedAuthMethods, ClientGate } from '@lotsman
 import { classifyAuthMethods } from '@lotsman/acp/gate';
 
 import { signInHintFor } from './agents/host-agents.ts';
+import { signInCommandFor } from './agents/sign-in.ts';
 import { DEFAULT_AGENT } from './agents/launcher.ts';
 import { OPENCODE_LOGIN } from './agents/opencode.ts';
 import { which, type AgentCommand } from './agents/stdio.ts';
@@ -126,6 +127,8 @@ export interface AuthHooks {
    * that cannot be shared: the CLI inherits its stdio, a window cannot.
    */
   readonly runLogin: (command: AgentCommand) => Promise<number>;
+  /** Pi only: the provider `pi auth login` signs in to. Without it Pi keeps its hint. */
+  readonly provider?: string;
   /** `which`, injected so a plan can be tested without a PATH. Defaults to the real one. */
   readonly lookup?: (program: string) => string | null;
   /**
@@ -149,6 +152,8 @@ export interface AuthHooks {
 export type AuthArrangement =
   | { readonly kind: 'none' }
   | { readonly kind: 'authenticated'; readonly methodId: string; readonly viaLogin: boolean }
+  /** The agent's own login ran and exited 0 (ADR 0031). Nothing else is known about it, by design. */
+  | { readonly kind: 'signed-in'; readonly command: AgentCommand }
   | { readonly kind: 'unusable' }
   /** The agent signs in through its own tool, outside lotsman: nothing was started, `hint` says what to run. */
   | { readonly kind: 'sign-in-elsewhere'; readonly hint: string }
@@ -164,10 +169,21 @@ export type AuthArrangement =
  * is a child process with a model behind it, and a leaked one is a leaked session too.
  */
 export async function arrangeAuth(hooks: AuthHooks): Promise<AuthArrangement> {
-  // Claude's and Pi's sign-in is the agent's own flow in its own tool: lotsman starts nothing and runs no login.
+  const lookup = hooks.lookup ?? which;
+  // Claude's and Pi's sign-in is the agent's own, unmodified login (ADR 0031): lotsman starts it, passes
+  // nothing in, reads nothing out, and learns only the exit code. No handshake follows: their adapters'
+  // `authenticate` does not check anything, so a second one would prove nothing.
+  const own = signInCommandFor(hooks.command, { provider: hooks.provider });
+  if (own !== null) {
+    if (!lookup(own.program)) return { kind: 'login-missing', command: own };
+    hooks.onStep?.(
+      `running \`${own.program} ${own.args.join(' ')}\` — finish signing in in the browser it opens:`,
+    );
+    const code = await hooks.runLogin(own);
+    return code === 0 ? { kind: 'signed-in', command: own } : { kind: 'login-failed', command: own, code };
+  }
   const hint = signInHintFor(hooks.command.id);
   if (hint !== null) return { kind: 'sign-in-elsewhere', hint };
-  const lookup = hooks.lookup ?? which;
   const open = hooks.open ?? openAgent;
   const first = await open({ command: hooks.command, gate: hooks.gate, onLog: hooks.onLog });
   let plan: AuthPlan;

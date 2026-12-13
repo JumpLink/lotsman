@@ -143,7 +143,7 @@ export default async () => {
 
     await it('names a sign-in hint and an install command for claude and pi, and for opencode neither', async () => {
       expect(signInHintFor('claude')?.includes('ANTHROPIC_API_KEY')).toBe(true);
-      expect(signInHintFor('pi')?.includes('/login')).toBe(true);
+      expect(signInHintFor('pi')?.includes('pi auth login')).toBe(true);
       expect(installCommandFor('claude')?.includes('claude-agent-acp')).toBe(true);
       expect(installCommandFor('pi')).toBe('npm install --global @earendil-works/pi-coding-agent pi-acp');
       expect(signInHintFor('opencode')).toBe(null);

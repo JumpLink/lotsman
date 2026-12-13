@@ -87,6 +87,7 @@ import {
   displayCwd,
   LimitMemory,
   loginUnavailableReason,
+  windowCanSignIn,
   parseConfigOptionSpec,
   type AgentCommand,
   type ConfirmationAction,
@@ -1297,9 +1298,11 @@ export class MainWindow extends Adw.ApplicationWindow {
     // Asked of the agent rather than of a chat, so no chat is built at startup just to answer it.
     const action = new Gio.SimpleAction({
       name: 'login',
-      enabled: loginUnavailableReason(this.#options.agent) === null,
+      enabled: loginUnavailableReason(this.#options.agent) === null || windowCanSignIn(this.#options.agent),
     });
-    action.connect('activate', () => this.#chat.openLogin());
+    action.connect('activate', () =>
+      this.#chat.canSignIn ? this.#chat.openSignIn() : this.#chat.openLogin(),
+    );
     this.add_action(action);
   }
 
@@ -1986,7 +1989,9 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
     if (hooks.login === true) {
       console.log('lotsman: LOTSMAN_APP_LOGIN — opening the login dialog');
-      this.#chat.openLogin();
+      // Same choice the menu entry makes: the agent's own sign-in (ADR 0031) where it has one.
+      if (this.#chat.canSignIn) this.#chat.openSignIn();
+      else this.#chat.openLogin();
     }
   }
 

@@ -16,6 +16,7 @@ packages/core/src/agents/probe.ts
 packages/core/src/agents/resolve.ts
 packages/core/src/agents/sandbox.ts
 packages/core/src/agents/server.ts
+packages/core/src/agents/sign-in.ts
 packages/core/src/agents/stdio.ts
 packages/core/src/agent-tasks.ts
 packages/core/src/auth.ts
@@ -165,6 +166,7 @@ packages/widget/src/provider-settings.ts
 packages/widget/src/scroll-area.ts
 packages/widget/src/session-info-line.ts
 packages/widget/src/session-info-view.ts
+packages/widget/src/sign-in-dialog.ts
 packages/widget/src/task-strip.ts
 packages/widget/src/tool-line.ts
 packages/widget/src/transcript-view.ts
