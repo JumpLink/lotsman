@@ -25,9 +25,11 @@ export interface SpokenMessagesOptions {
   readonly queue: SendQueue;
   /** The agent's turn state, asked at the moment something may be sent. */
   readonly turn: () => TurnState;
-  /** The text goes into the entry: an edit, or a dictation with auto-send off. */
-  /** Into the entry; `images` are the ones a message taken back out of the queue carried. */
-  readonly insert: (text: string, images?: readonly PromptImage[]) => void;
+  /**
+   * The text goes into the entry: an edit, or a dictation with auto-send off. `images` are the ones
+   * a message taken back out of the queue carried; `dictated` says the words are a recogniser's.
+   */
+  readonly insert: (text: string, images: readonly PromptImage[] | undefined, dictated: boolean) => void;
   /**
    * The entry holds text: the dictation is part of what is being written there (the hold key in
    * mid-sentence), so it is inserted, never sent on its own.
@@ -91,14 +93,14 @@ export class SpokenMessages {
     this.#decoding = null;
     this.#hurried = null;
     if (id === null) {
-      this.#opts.insert(text);
+      this.#opts.insert(text, undefined, true);
       return;
     }
     if (!this.autoSend) {
       // Switched off while this one was decoding: its place goes, its words are reviewed.
       this.#opts.queue.remove(id);
       this.#opts.queue.unblocked(this.#opts.turn());
-      this.#opts.insert(text);
+      this.#opts.insert(text, undefined, true);
       return;
     }
     if (hurried) {
@@ -152,7 +154,7 @@ export class SpokenMessages {
     const message = this.#opts.queue.takeMessage(id);
     if (message === null) return;
     this.#endGrace(id);
-    this.#opts.insert(message.text, message.images);
+    this.#opts.insert(message.text, message.images, message.dictated === true);
     this.#opts.queue.unblocked(this.#opts.turn());
   }
 

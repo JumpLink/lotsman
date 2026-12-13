@@ -39,11 +39,16 @@ export interface QueuedMessage {
   readonly pending?: true;
   /** Transcribed, and waiting out the grace period before it may be sent. */
   readonly held?: true;
+  /** Its words came from speech recognition, at most corrected in places: the agent is told so. */
+  readonly dictated?: true;
 }
 
 export interface SendQueueOptions {
-  /** Start a turn with this text; `queued` is true for one that waited (the voice may still be reading). */
-  readonly send: (text: string, queued: boolean, images: readonly PromptImage[]) => void;
+  /**
+   * Start a turn with this text; `queued` is true for one that waited (the voice may still be
+   * reading), `dictated` for words that came from speech recognition as they are.
+   */
+  readonly send: (text: string, queued: boolean, images: readonly PromptImage[], dictated: boolean) => void;
   readonly onChange?: (items: readonly QueuedMessage[]) => void;
 }
 
@@ -74,18 +79,27 @@ export class SendQueue {
    * Send now when nothing is running, queue otherwise. An older message that is still waiting goes
    * first, so the order is always the order of submitting.
    */
-  submit(text: string, state: TurnState, images: readonly PromptImage[] = []): 'sent' | 'queued' | 'ignored' {
+  submit(
+    text: string,
+    state: TurnState,
+    images: readonly PromptImage[] = [],
+    dictated = false,
+  ): 'sent' | 'queued' | 'ignored' {
     const body = text.trim();
     if ((body === '' && images.length === 0) || state === 'gone') return 'ignored';
-    const item = (): QueuedMessage =>
-      images.length > 0 ? { id: this.#nextId++, text: body, images } : { id: this.#nextId++, text: body };
+    const item = (): QueuedMessage => ({
+      id: this.#nextId++,
+      text: body,
+      ...(images.length > 0 ? { images } : {}),
+      ...(dictated ? { dictated: true as const } : {}),
+    });
     if (turnRunning(state)) {
       this.#items.push(item());
       this.#changed();
       return 'queued';
     }
     if (this.#items.length === 0) {
-      this.#opts.send(body, false, images);
+      this.#opts.send(body, false, images, dictated);
       return 'sent';
     }
     this.#items.push(item());
@@ -102,7 +116,7 @@ export class SendQueue {
   }
 
   /**
-   * The text of a reserved message. `hold` keeps it from being sent until `release`; without it the
+   * The text of a reserved message, which is a dictation's. `hold` keeps it from being sent until `release`; without it the
    * message is sent or queued like a typed one. Empty text gives the place up. False when the
    * message is gone (removed meanwhile) or the text was empty.
    */
@@ -114,7 +128,9 @@ export class SendQueue {
       this.remove(id);
       return false;
     }
-    this.#items[index] = hold ? { id, text: body, held: true } : { id, text: body };
+    this.#items[index] = hold
+      ? { id, text: body, held: true, dictated: true }
+      : { id, text: body, dictated: true };
     this.#changed();
     if (!hold) this.#drainIfFree(state);
     return true;
@@ -124,7 +140,7 @@ export class SendQueue {
   release(id: number, state: TurnState): void {
     const index = this.#items.findIndex((item) => item.id === id && item.held);
     if (index < 0) return;
-    this.#items[index] = { id, text: this.#items[index]!.text };
+    this.#items[index] = { id, text: this.#items[index]!.text, dictated: true };
     this.#changed();
     this.#drainIfFree(state);
   }
@@ -188,7 +204,7 @@ export class SendQueue {
     if (!next || next.pending || next.held) return;
     this.#items.shift();
     this.#changed();
-    this.#opts.send(next.text, true, next.images ?? []);
+    this.#opts.send(next.text, true, next.images ?? [], next.dictated === true);
   }
 
   #changed(): void {
