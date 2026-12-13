@@ -222,7 +222,10 @@ export class DeviceNode {
 
   async start(): Promise<number> {
     this.#stopped = false;
-    this.#port = await this.#endpoint.listen(this.#options.port ?? 0, this.#options.host ?? DEVICE_LISTEN_HOST);
+    this.#port = await this.#endpoint.listen(
+      this.#options.port ?? 0,
+      this.#options.host ?? DEVICE_LISTEN_HOST,
+    );
     if (this.#options.beacon !== false) {
       const beacon = new BeaconService({
         identity: this.#options.identity,
