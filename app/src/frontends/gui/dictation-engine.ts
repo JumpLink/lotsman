@@ -33,6 +33,17 @@ import { pipewireEchoCancel } from './echo-cancel.ts';
 /** What the engine needs from the offline model: 16 kHz mono, the id the gjsify manifest names. */
 export const DICTATION_SAMPLE_RATE = 16_000;
 
+/** A download's progress as the ports want it: the part that has arrived, 0 to 1. */
+type Progress = (fraction: number) => void;
+/** gjsify reports bytes per model; a total of 0 (unknown) says nothing. */
+const reportTo = (onProgress?: Progress) =>
+  onProgress
+    ? {
+        onProgress: ({ received, total }: { received: number; total: number }) =>
+          void (total > 0 && onProgress(received / total)),
+      }
+    : {};
+
 export type ModelState = 'available' | 'downloading' | 'downloadable' | 'unavailable';
 
 export interface RecognitionApi {
@@ -43,7 +54,7 @@ export interface RecognitionApi {
   /** Quiet: never downloads. */
   state(): Promise<ModelState>;
   /** Fetch the model. `true` once cached. */
-  install(signal?: AbortSignal): Promise<boolean>;
+  install(signal?: AbortSignal, onProgress?: Progress): Promise<boolean>;
   transcribe(
     samples: Float32Array | string,
     options: {
@@ -98,7 +109,7 @@ export interface StreamingApi {
   backend(): { readonly ok: boolean; readonly detail: string };
   model(): { readonly id: string; readonly bytes: number | null };
   state(): Promise<ModelState>;
-  install(signal?: AbortSignal): Promise<boolean>;
+  install(signal?: AbortSignal, onProgress?: Progress): Promise<boolean>;
   /** A fresh recogniser over the cached model, loaded off the main loop; rejects when it cannot load. */
   open(options: { readonly endOfTurnMs: number }): Promise<StreamingRecognizer>;
 }
@@ -129,11 +140,12 @@ export async function loadGjsify(): Promise<GjsifyApis> {
           bytes: streamingEntry.files.reduce((sum, file) => sum + file.bytes, 0),
         }),
         state: () => speech.available(STREAMING_OPTIONS),
-        install: (signal) =>
+        install: (signal, onProgress) =>
           speech.installStreamingPipeline({
             langs: STREAMING_OPTIONS.langs,
             quality: STREAMING_OPTIONS.quality,
             ...(signal ? { signal } : {}),
+            ...reportTo(onProgress),
           }),
         open: async ({ endOfTurnMs }) => {
           // One model load per conversation (about 6 s on the OnePlus 6T, off the main loop): the next
@@ -160,7 +172,8 @@ export async function loadGjsify(): Promise<GjsifyApis> {
       backend: () => ({ ok: speech.hasRecognitionBackend(), detail: speech.describeRecognitionBackend() }),
       model: () => ({ id: speech.DEFAULT_TRANSCRIBE_MODEL, bytes }),
       state: () => speech.available(options),
-      install: (signal) => speech.install({ ...options, ...(signal ? { signal } : {}) }),
+      install: (signal, onProgress) =>
+        speech.install({ ...options, ...(signal ? { signal } : {}), ...reportTo(onProgress) }),
       transcribe: (samples, opts) =>
         speech.transcribe(samples, {
           ...(opts.lang ? { lang: opts.lang } : {}),
@@ -301,8 +314,9 @@ export function gjsifyTranscriber(api: RecognitionApi, paint: () => Promise<void
       }
     },
 
-    async install(signal?: AbortSignal): Promise<void> {
-      if (!(await api.install(signal))) throw new Error(_('The speech model could not be installed.'));
+    async install(signal?: AbortSignal, onProgress?: Progress): Promise<void> {
+      if (!(await api.install(signal, onProgress)))
+        throw new Error(_('The speech model could not be installed.'));
     },
 
     async transcribe(input, options = {}) {
@@ -357,7 +371,10 @@ export function shareTranscriber(transcriber: Transcriber): () => Transcriber {
     return {
       availability: () => transcriber.availability(),
       ...(transcriber.install
-        ? { install: (signal?: AbortSignal) => transcriber.install?.(signal) ?? Promise.resolve() }
+        ? {
+            install: (signal?: AbortSignal, onProgress?: Progress) =>
+              transcriber.install?.(signal, onProgress) ?? Promise.resolve(),
+          }
         : {}),
       transcribe(input, options) {
         // A transcription loads the model as well, so it is held like a `prepare`.
@@ -564,8 +581,9 @@ export function gjsifyConversation(
           return { kind: 'unavailable', reason: _('No speech model fits this machine.') };
       }
     },
-    async install(signal?: AbortSignal): Promise<void> {
-      if (!(await streaming.install(signal))) throw new Error(_('The speech model could not be installed.'));
+    async install(signal?: AbortSignal, onProgress?: Progress): Promise<void> {
+      if (!(await streaming.install(signal, onProgress)))
+        throw new Error(_('The speech model could not be installed.'));
     },
     openSource: () => gjsifyPcmSource(microphone, echoCancel?.target ?? undefined),
     openRecognizer: (options) => streaming.open(options),

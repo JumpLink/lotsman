@@ -7,6 +7,7 @@
  */
 
 import { _, fmt } from './i18n.ts';
+import { downloadingLine } from './model-download.ts';
 import type { HandsFreeState } from './hands-free.ts';
 
 export interface HandsFreeView {
@@ -40,7 +41,7 @@ export function handsFreeView(state: HandsFreeState): HandsFreeView | null {
         active: true,
         pending: false,
         tooltip: leave,
-        status: _('Downloading the speech model…'),
+        status: downloadingLine(state.percent),
       };
     case 'listening':
       return {

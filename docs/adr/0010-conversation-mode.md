@@ -549,6 +549,44 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
     - Unit tests: the note's place in `session/prompt` and its absence from the record
       (`agent-session.test.ts`), the mark's way through the queue and the edit rule
       (`spoken-messages.test.ts`).
+14. **A download says how far it is** (2026-12-13, owner report on the 6T right after a restart: the
+    entry said "Das Sprachmodell wird geladen …" and push to talk did not work). **It was a
+    download, not a load**: the phone had been set up anew, the model cache was empty, and the
+    first press fetched the offline model (670 MB), which took 21 minutes on that link behind
+    one unchanging line. The German line read as "is loading", which is what the report took it
+    for. Nothing stuck: the download ended and dictation worked.
+    - **The line carries the percent** (`downloadingLine`, `core/model-download.ts`): the ports'
+      `install` takes an `onProgress` with the part that has arrived, `PushToTalk` and `HandsFree`
+      keep it as `installing.percent`, one state per whole percent. The German catalogue says
+      "heruntergeladen".
+    - **A hold made during the download says that nothing was recorded** (`PushToTalkMiss`
+      `installing`). It records nothing on purpose: a recording cannot wait out a download of
+      minutes. The on-screen button stays pressable for it (`explains`), and a press that started
+      or met a download is never a tap (`VoiceButtonTalk.downloading`): it neither cancels the
+      download nor switches to the conversation, whose own model would be a second download. A
+      download that fails ends as "Dictation failed: …" and the next press starts it again; the
+      reason is only as good as the engine's, and `@gjsify/speech-recognition` 0.64.72 answers
+      a failed `install` with a bare `false`, so the line is generic until that is fixed there.
+    - **It says that it happens once**: the button's tooltip before the download and the sentence
+      of a hold made during it ("the one-time model download is still running").
+    - **A restart does not start it over.** The download is not resumed by itself, but the next
+      press continues it: gjsify's downloader keeps the `.part`, asks for the rest with a `Range`
+      request, hashes what was already there and reports progress from that offset, so the percent
+      goes on where it stopped. Read in `@gjsify/model-store` 0.64.72, not measured on the phone.
+    - **On a metered connection it asks first** (`DownloadConsent`, `downloadAllowed`). Nothing
+      asked before: the press was the consent, on mobile data too. Now `PushToTalk.install` and
+      `HandsFree.start` ask when `Gio.NetworkMonitor` calls the connection metered, with the
+      size and "downloaded once"; "Not now" leaves the button as it was and ends a conversation
+      that was starting; a start that ends under the open question takes it away
+      (`DownloadConsent.dismiss`). Off a metered connection nothing changed. It rests on the system marking
+      the modem's connection as metered, which is not verified on the 6T.
+    - **Loading, measured again** (6T, own process, model cached, nothing else heavy running):
+      5.3 s for the first load and 4.4 s for the second, 1.2 to 1.3 GB resident while loaded.
+      This wait is the one point 6 already makes honest: the hold records from the press, the
+      model loads beside it, and a release before it is ready stays "Transcribing…".
+    - **Still not warmed at start or on focus.** It would save at most those 5 s on the first
+      short dictation and hold 1.2 GB for it; point 6 stands. The streaming model of a
+      conversation is a second download with the same line.
 
 ## Which model hears what (measured 2026-12-10)
 

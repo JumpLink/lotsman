@@ -7,7 +7,9 @@
 import { describe, expect, it } from '@gjsify/unit';
 import { TAP_MAX_MS, VoiceButton } from '@lotsman/core';
 
-function harness(offer: { talk?: boolean; conversation?: boolean; cancel?: boolean } = {}) {
+function harness(
+  offer: { talk?: boolean; conversation?: boolean; cancel?: boolean; downloading?: () => boolean } = {},
+) {
   const log: string[] = [];
   let active = false;
   const button = new VoiceButton({
@@ -18,6 +20,7 @@ function harness(offer: { talk?: boolean; conversation?: boolean; cancel?: boole
             press: () => void log.push('press'),
             release: () => void log.push('release'),
             ...(offer.cancel === false ? {} : { cancel: () => void log.push('cancel') }),
+            ...(offer.downloading ? { downloading: offer.downloading } : {}),
           },
         }),
     ...(offer.conversation === false
@@ -65,6 +68,27 @@ export default async function run(): Promise<void> {
       same(log, ['press', 'cancel', 'start']);
       expect(active()).toBe(true);
       expect(button.face).toBe('conversation');
+    });
+
+    await it('a tap that started a model download neither cancels it nor switches', async () => {
+      let downloading = false;
+      const { button, log, active } = harness({ downloading: () => downloading });
+      button.pressed();
+      // The press began the download (or its question) instead of a recording.
+      downloading = true;
+      button.released(TAP_MAX_MS - 1);
+      same(log, ['press', 'release']);
+      expect(active()).toBe(false);
+      expect(button.face).toBe('talk');
+      // A press taken away during the download leaves it alone too.
+      button.pressed();
+      button.cancelled();
+      same(log, ['press', 'release', 'press']);
+      // Once it is there, a tap switches again.
+      downloading = false;
+      button.pressed();
+      button.released(40);
+      same(log, ['press', 'release', 'press', 'press', 'cancel', 'start']);
     });
 
     await it('the next tap ends the conversation and the microphone is back', async () => {

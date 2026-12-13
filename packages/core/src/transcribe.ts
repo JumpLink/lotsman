@@ -58,7 +58,11 @@ export type RecognitionAvailability =
 export interface Transcriber {
   availability(): Promise<RecognitionAvailability>;
   /** Fetch the model `availability()` named. Absent when the engine has nothing to download. */
-  install?(signal?: AbortSignal): Promise<void>;
+  /**
+   * Download the model. `onProgress` gets the part that has arrived, 0 to 1, as often as the
+   * download reports it; a port that cannot tell never calls it.
+   */
+  install?(signal?: AbortSignal, onProgress?: (fraction: number) => void): Promise<void>;
   transcribe(input: PcmAudio | string, options?: TranscribeOptions): Promise<TranscribeResult>;
   /**
    * Load the engine ahead of `transcribe`, off the main loop, and keep it loaded. `transcribe` must

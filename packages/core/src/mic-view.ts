@@ -14,6 +14,7 @@
  */
 
 import { _ } from './i18n.ts';
+import { downloadingLine } from './model-download.ts';
 import type { HandsFreeState } from './hands-free.ts';
 import { waitingLine } from './hands-free-view.ts';
 import type { PushToTalkState } from './push-to-talk.ts';
@@ -77,7 +78,7 @@ export function conversationView(state: HandsFreeState, busy: boolean): Conversa
       // What is said meanwhile is kept and heard first (`EARLY_AUDIO_SECONDS`), so it may say so.
       return { phase: 'preparing', showLevel: false, status: _('Starting… just speak.') };
     case 'installing':
-      return { phase: 'preparing', showLevel: false, status: _('Downloading the speech model…') };
+      return { phase: 'preparing', showLevel: false, status: downloadingLine(state.percent) };
     case 'speaking':
       return { phase: 'speaking', showLevel: false, status: _('Speaking…') };
     case 'listening':

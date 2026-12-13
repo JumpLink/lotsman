@@ -6,6 +6,7 @@
  */
 
 import { _, fmt } from './i18n.ts';
+import { downloadingLine } from './model-download.ts';
 import type { PushToTalkMiss, PushToTalkState } from './push-to-talk.ts';
 import { formatBytes, type RecognitionAvailability } from './transcribe.ts';
 
@@ -72,9 +73,10 @@ export function dictationView(
         buttonEnabled: false,
         recording: false,
         installs: false,
-        explains: false,
+        // Pressable though it cannot record: the press says that the download still runs.
+        explains: true,
         tooltip: hold,
-        status: _('Downloading the speech model…'),
+        status: downloadingLine(state.percent),
       };
     case 'error':
       return {
@@ -101,8 +103,11 @@ export function dictationView(
     case 'needs-model': {
       const size = formatBytes(availability.bytes);
       const tooltip = size
-        ? fmt(_('Needs {model}, {size}. Click to download.'), { model: availability.model, size })
-        : fmt(_('Needs {model}. Click to download.'), { model: availability.model });
+        ? fmt(_('Needs {model}, {size}, downloaded once. Click to download.'), {
+            model: availability.model,
+            size,
+          })
+        : fmt(_('Needs {model}, downloaded once. Click to download.'), { model: availability.model });
       return { buttonEnabled: true, recording: false, installs: true, explains: false, tooltip, status: '' };
     }
     case 'ready':
@@ -131,6 +136,8 @@ export function missSentence(miss: PushToTalkMiss): string {
       return _('Still transcribing the last recording.');
     case 'unavailable':
       return fmt(_('Dictation is not available: {reason}'), { reason: miss.reason });
+    case 'installing':
+      return _('Nothing recorded: the one-time model download is still running.');
     case 'interrupted':
       return _('Recording interrupted, nothing was sent.');
   }

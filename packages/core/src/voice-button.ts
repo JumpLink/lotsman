@@ -35,6 +35,12 @@ export interface VoiceButtonTalk {
    * is the person's own doing and says nothing, while a recording that was taken from them must.
    */
   interrupted?(): void;
+  /**
+   * The press started or met a model download instead of a recording. Its release, short or long,
+   * is then `release` and switches nothing: `cancel` would stop the download the press began, and
+   * the switch would start the conversation's own download beside it. Absent: never.
+   */
+  downloading?(): boolean;
 }
 
 /** The hands-free conversation, as the button drives it. */
@@ -118,7 +124,7 @@ export class VoiceButton {
       this.setConversation(false);
       return;
     }
-    if (!isTap(heldMs)) {
+    if (!isTap(heldMs) || this.#talk?.downloading?.() === true) {
       this.#talk?.release();
       return;
     }
@@ -130,7 +136,7 @@ export class VoiceButton {
   cancelled(): void {
     const press = this.#press;
     this.#press = null;
-    if (press !== 'talk') return;
+    if (press !== 'talk' || this.#talk?.downloading?.() === true) return;
     if (this.#talk?.interrupted) this.#talk.interrupted();
     else this.#drop();
   }

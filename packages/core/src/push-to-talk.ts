@@ -46,11 +46,13 @@ import {
 } from './transcribe.ts';
 import { ECHO_TAIL_MS, TAP_MAX_MS } from './hands-free.ts';
 import { _ } from './i18n.ts';
+import { downloadAllowed, downloadPercent, type DownloadConsent } from './model-download.ts';
 import type { VoicePolicy } from './voice-policy.ts';
 
 export type PushToTalkState =
   | { readonly kind: 'idle' }
-  | { readonly kind: 'installing' }
+  /** The model is being downloaded; `percent` once the download has said how far it is. */
+  | { readonly kind: 'installing'; readonly percent?: number }
   /**
    * The microphone is open or opening. `held`: the press has outlasted a tap, so it is shown as a
    * recording; before that the surface looks as it did at rest.
@@ -74,6 +76,8 @@ export type PushToTalkMiss =
   | { readonly kind: 'no-words' }
   | { readonly kind: 'busy' }
   | { readonly kind: 'unavailable'; readonly reason: string }
+  /** The model is still being downloaded: nothing was recorded. */
+  | { readonly kind: 'installing' }
   | { readonly kind: 'interrupted' };
 
 /** How long the microphone may take to open, and to hand over its buffer at the release. */
@@ -99,6 +103,8 @@ export interface PushToTalkOptions {
   readonly minSeconds?: number;
   readonly onState?: (state: PushToTalkState) => void;
   readonly onAvailability?: (availability: RecognitionAvailability) => void;
+  /** Asked before a model download on a metered connection. Absent: a press is consent enough. */
+  readonly downloadConsent?: DownloadConsent;
   /**
    * Stop Lotsman's voice before the microphone opens; true when it was audible. Absent: nothing is
    * spoken here. A true answer cuts the first `echoTailMs` of the recording.
@@ -195,23 +201,52 @@ export class PushToTalk {
     return this.#availability.kind === 'ready' && this.#idleLike();
   }
 
+  /** A metered-connection question is open; a second press must not open another. */
+  #asking = false;
+
   /** Download the model `availability` asked for, through the port. */
   async install(): Promise<void> {
     const { transcriber } = this.#opts;
     if (this.#availability.kind !== 'needs-model' || !transcriber.install || !this.#idleLike()) return;
+    if (this.#asking) return;
+    this.#asking = true;
+    let allowed: boolean;
+    try {
+      allowed = await downloadAllowed(this.#availability.bytes, this.#opts.downloadConsent);
+    } finally {
+      this.#asking = false;
+    }
+    // The question can stay open for long: what was true before it is checked again.
+    if (!allowed || this.#availability.kind !== 'needs-model' || !this.#idleLike()) return;
     const generation = ++this.#generation;
     const abort = (this.#abort = new AbortController());
     this.#set({ kind: 'installing' });
     try {
-      await transcriber.install(abort.signal);
+      await transcriber.install(abort.signal, (fraction) => {
+        if (generation !== this.#generation || this.#state.kind !== 'installing') return;
+        const percent = downloadPercent(fraction);
+        // One state per whole percent: a download reports every chunk.
+        if (percent !== this.#state.percent) this.#set({ kind: 'installing', percent });
+      });
     } catch (error) {
       if (generation !== this.#generation) return;
       this.#set({ kind: 'error', message: describe(error) });
+      // What was asked while the download ran may say "unavailable"; with that left standing the
+      // button stays greyed out and the next press cannot start the download again.
+      await this.refresh();
       return;
     }
     if (generation !== this.#generation) return;
     this.#set({ kind: 'idle' });
     await this.refresh();
+  }
+
+  /**
+   * A model download is asked about or runs. A press made now starts no recording, so its release
+   * is no tap to undo: dropping it would cancel the download the press began.
+   */
+  get downloading(): boolean {
+    return this.#asking || this.#state.kind === 'installing';
   }
 
   /** The button or key went down. */
@@ -387,11 +422,11 @@ export class PushToTalk {
     void prepare.call(this.#opts.transcriber).catch(() => {});
   }
 
-  /** Why a press now is refused; `null` when nothing is worth saying (an install is on screen). */
+  /** Why a press now is refused; `null` when nothing is worth saying. */
   #refusal(): PushToTalkMiss | null {
     const kind = this.#state.kind;
     if (kind === 'recording' || kind === 'transcribing') return { kind: 'busy' };
-    if (kind === 'installing') return null;
+    if (kind === 'installing') return { kind: 'installing' };
     if (this.#availability.kind === 'unavailable')
       return { kind: 'unavailable', reason: this.#availability.reason };
     return null;
