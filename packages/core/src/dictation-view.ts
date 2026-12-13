@@ -6,6 +6,7 @@
  */
 
 import { _, fmt } from './i18n.ts';
+import { downloadingLine } from './model-download.ts';
 import type { PushToTalkMiss, PushToTalkState } from './push-to-talk.ts';
 import { formatBytes, type RecognitionAvailability } from './transcribe.ts';
 
@@ -74,7 +75,7 @@ export function dictationView(
         installs: false,
         explains: false,
         tooltip: hold,
-        status: _('Downloading the speech model…'),
+        status: downloadingLine(state.percent),
       };
     case 'error':
       return {
@@ -131,6 +132,8 @@ export function missSentence(miss: PushToTalkMiss): string {
       return _('Still transcribing the last recording.');
     case 'unavailable':
       return fmt(_('Dictation is not available: {reason}'), { reason: miss.reason });
+    case 'installing':
+      return _('Nothing recorded: the speech model is still downloading.');
     case 'interrupted':
       return _('Recording interrupted, nothing was sent.');
   }

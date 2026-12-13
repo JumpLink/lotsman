@@ -46,11 +46,13 @@ import {
 } from './transcribe.ts';
 import { ECHO_TAIL_MS, TAP_MAX_MS } from './hands-free.ts';
 import { _ } from './i18n.ts';
+import { downloadPercent } from './model-download.ts';
 import type { VoicePolicy } from './voice-policy.ts';
 
 export type PushToTalkState =
   | { readonly kind: 'idle' }
-  | { readonly kind: 'installing' }
+  /** The model is being downloaded; `percent` once the download has said how far it is. */
+  | { readonly kind: 'installing'; readonly percent?: number }
   /**
    * The microphone is open or opening. `held`: the press has outlasted a tap, so it is shown as a
    * recording; before that the surface looks as it did at rest.
@@ -74,6 +76,8 @@ export type PushToTalkMiss =
   | { readonly kind: 'no-words' }
   | { readonly kind: 'busy' }
   | { readonly kind: 'unavailable'; readonly reason: string }
+  /** The model is still being downloaded: nothing was recorded. */
+  | { readonly kind: 'installing' }
   | { readonly kind: 'interrupted' };
 
 /** How long the microphone may take to open, and to hand over its buffer at the release. */
@@ -203,7 +207,12 @@ export class PushToTalk {
     const abort = (this.#abort = new AbortController());
     this.#set({ kind: 'installing' });
     try {
-      await transcriber.install(abort.signal);
+      await transcriber.install(abort.signal, (fraction) => {
+        if (generation !== this.#generation || this.#state.kind !== 'installing') return;
+        const percent = downloadPercent(fraction);
+        // One state per whole percent: a download reports every chunk.
+        if (percent !== this.#state.percent) this.#set({ kind: 'installing', percent });
+      });
     } catch (error) {
       if (generation !== this.#generation) return;
       this.#set({ kind: 'error', message: describe(error) });
@@ -387,11 +396,11 @@ export class PushToTalk {
     void prepare.call(this.#opts.transcriber).catch(() => {});
   }
 
-  /** Why a press now is refused; `null` when nothing is worth saying (an install is on screen). */
+  /** Why a press now is refused; `null` when nothing is worth saying. */
   #refusal(): PushToTalkMiss | null {
     const kind = this.#state.kind;
     if (kind === 'recording' || kind === 'transcribing') return { kind: 'busy' };
-    if (kind === 'installing') return null;
+    if (kind === 'installing') return { kind: 'installing' };
     if (this.#availability.kind === 'unavailable')
       return { kind: 'unavailable', reason: this.#availability.reason };
     return null;

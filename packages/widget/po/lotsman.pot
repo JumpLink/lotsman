@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-13 19:25+0100\n"
+"POT-Creation-Date: 2026-12-13 19:35+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -230,57 +230,56 @@ msgstr ""
 msgid "Type a limit below"
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:45
+#: packages/core/src/dictation-view.ts:46
 msgid "Hold to speak. The text is added to the message, not sent."
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:58
+#: packages/core/src/dictation-view.ts:59
 msgid "Listening… release to transcribe, Esc cancels."
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:59
+#: packages/core/src/dictation-view.ts:60
 msgid "Recording {time} · release"
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:68 packages/core/src/mic-view.ts:44
+#: packages/core/src/dictation-view.ts:69 packages/core/src/mic-view.ts:45
 #: packages/widget/src/composer.ts:570
 msgid "Transcribing…"
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:77
-#: packages/core/src/hands-free-view.ts:43 packages/core/src/mic-view.ts:80
-msgid "Downloading the speech model…"
-msgstr ""
-
-#: packages/core/src/dictation-view.ts:86
+#: packages/core/src/dictation-view.ts:87
 msgid "Dictation failed: {message}"
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:104
+#: packages/core/src/dictation-view.ts:105
 msgid "Needs {model}, {size}. Click to download."
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:105
+#: packages/core/src/dictation-view.ts:106
 msgid "Needs {model}. Click to download."
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:127
+#: packages/core/src/dictation-view.ts:128
 msgid "The microphone delivered no sound."
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:129
+#: packages/core/src/dictation-view.ts:130
 msgid "Nothing heard."
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:131
+#: packages/core/src/dictation-view.ts:132
 msgid "Still transcribing the last recording."
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:133
+#: packages/core/src/dictation-view.ts:134
 msgid "Dictation is not available: {reason}"
 msgstr ""
 
-#: packages/core/src/dictation-view.ts:135
+#: packages/core/src/dictation-view.ts:136
+msgid "Nothing recorded: the speech model is still downloading."
+msgstr ""
+
+#: packages/core/src/dictation-view.ts:138
 msgid "Recording interrupted, nothing was sent."
 msgstr ""
 
@@ -412,63 +411,63 @@ msgid ""
 "it to try things out."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:391
+#: packages/core/src/hands-free.ts:397
 msgid "The voice policy allows only engines on this machine."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:471
+#: packages/core/src/hands-free.ts:481
 msgid "No speech model."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:797
+#: packages/core/src/hands-free.ts:807
 msgid "The microphone delivers no sound."
 msgstr ""
 
-#: packages/core/src/hands-free.ts:1185
+#: packages/core/src/hands-free.ts:1195
 msgid "Mmh…"
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:27
+#: packages/core/src/hands-free-view.ts:28
 msgid "Tap to stop the conversation."
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:35 packages/core/src/mic-view.ts:76
+#: packages/core/src/hands-free-view.ts:36 packages/core/src/mic-view.ts:77
 msgid "No sound. Opening again…"
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:35 packages/core/src/mic-view.ts:78
+#: packages/core/src/hands-free-view.ts:36 packages/core/src/mic-view.ts:79
 msgid "Starting… just speak."
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:50
+#: packages/core/src/hands-free-view.ts:51
 msgid "Send what was heard now."
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:53
+#: packages/core/src/hands-free-view.ts:54
 msgid "Listening… speak, I send when you stop."
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:63
+#: packages/core/src/hands-free-view.ts:64
 msgid "Tap to interrupt and speak."
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:65
+#: packages/core/src/hands-free-view.ts:66
 msgid "Speaking… talk to interrupt."
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:65 packages/core/src/mic-view.ts:82
+#: packages/core/src/hands-free-view.ts:66 packages/core/src/mic-view.ts:83
 msgid "Speaking…"
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:73
+#: packages/core/src/hands-free-view.ts:74
 msgid "Conversation failed: {message}"
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:82
+#: packages/core/src/hands-free-view.ts:83
 msgid "Conversation ended after silence."
 msgstr ""
 
-#: packages/core/src/hands-free-view.ts:95
+#: packages/core/src/hands-free-view.ts:96
 msgid "Waiting… {text}"
 msgstr ""
 
@@ -715,20 +714,28 @@ msgstr ""
 msgid "{id} needs \"done\"{orCode}."
 msgstr ""
 
-#: packages/core/src/mic-view.ts:41
+#: packages/core/src/mic-view.ts:42
 msgid "Dictating. Release to transcribe."
 msgstr ""
 
-#: packages/core/src/mic-view.ts:88
+#: packages/core/src/mic-view.ts:89
 msgid "Stops listening soon…"
 msgstr ""
 
-#: packages/core/src/mic-view.ts:98
+#: packages/core/src/mic-view.ts:99
 msgid "Thinking… keep talking."
 msgstr ""
 
-#: packages/core/src/mic-view.ts:99
+#: packages/core/src/mic-view.ts:100
 msgid "Listening…"
+msgstr ""
+
+#: packages/core/src/model-download.ts:21
+msgid "Downloading the speech model…"
+msgstr ""
+
+#: packages/core/src/model-download.ts:22
+msgid "Downloading speech model {percent} %"
 msgstr ""
 
 #: packages/core/src/model-policy.ts:211
@@ -848,11 +855,11 @@ msgid_plural "… {count} more lines"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/push-to-talk.ts:263
+#: packages/core/src/push-to-talk.ts:272
 msgid "The microphone did not start."
 msgstr ""
 
-#: packages/core/src/push-to-talk.ts:423
+#: packages/core/src/push-to-talk.ts:432
 msgid "The microphone did not answer."
 msgstr ""
 
@@ -1209,7 +1216,7 @@ msgstr ""
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2056
+#: packages/widget/src/chat.ts:2005
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 

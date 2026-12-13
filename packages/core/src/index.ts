@@ -1027,6 +1027,7 @@ export {
   type PushToTalkState,
   type PushToTalkTimers,
 } from './push-to-talk.ts';
+export { downloadingLine, downloadPercent } from './model-download.ts';
 export { dictationView, missSentence, recordingClock, type DictationView } from './dictation-view.ts';
 export { HoldGesture, holdGesture, type HoldTarget } from './hold-gesture.ts';
 export {

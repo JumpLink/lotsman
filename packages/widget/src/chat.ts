@@ -1991,7 +1991,8 @@ export class LotsmanChat extends Adw.Bin {
   #dictationDown(): void {
     const ptt = this.#dictation;
     if (!ptt) return;
-    if (ptt.availability.kind === 'needs-model') void ptt.install();
+    // A press while the download runs records nothing; `press` notes that, and the release says it.
+    if (ptt.availability.kind === 'needs-model' && ptt.state.kind !== 'installing') void ptt.install();
     else ptt.press();
   }
 

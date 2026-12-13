@@ -185,6 +185,91 @@ export default async function run(): Promise<void> {
       same(misses, []);
     });
 
+    await it('a download says how far it is, and a hold made meanwhile says that nothing was recorded', async () => {
+      let installed = false;
+      let report!: (fraction: number) => void;
+      let finish!: () => void;
+      const misses: PushToTalkMiss[] = [];
+      const seen: (number | undefined)[] = [];
+      let started = 0;
+      const ptt = pushToTalk({
+        recorder: { start: async () => void started++, stop: async () => audio(2), cancel: () => {} },
+        transcriber: {
+          availability: async () =>
+            installed
+              ? { kind: 'ready', local: true }
+              : { kind: 'needs-model', model: 'parakeet', bytes: 670e6 },
+          install: (_signal, onProgress) =>
+            new Promise<void>((resolve) => {
+              report = (fraction) => onProgress?.(fraction);
+              finish = () => {
+                installed = true;
+                resolve();
+              };
+            }),
+          transcribe: async () => ({ text: 'hallo', language: 'de-DE', engine: 'fake' }),
+        },
+        voice: null,
+        timers: fakeTimers(),
+        onState: (state) => {
+          if (state.kind === 'installing') seen.push(state.percent);
+        },
+        onMiss: (miss) => misses.push(miss),
+        onText: () => {},
+      });
+      await ptt.refresh();
+      const install = ptt.install();
+      await settle();
+      report(0.004);
+      report(0.371);
+      report(0.379);
+      report(0.999);
+      // One state per whole percent, and 100 only when everything has arrived.
+      same(seen, [undefined, 0, 37, 99]);
+      expect(dictationView(ptt.state, ptt.availability).status).toBe('Downloading speech model 99 %');
+      expect(dictationView({ kind: 'installing' }, ptt.availability).status).toBe(
+        'Downloading the speech model…',
+      );
+
+      ptt.press();
+      await ptt.release();
+      same(misses, [{ kind: 'installing' }]);
+      expect(missSentence(misses[0]!)).toBe('Nothing recorded: the speech model is still downloading.');
+      expect(started).toBe(0);
+      expect(ptt.state.kind).toBe('installing');
+
+      finish();
+      await install;
+      // A late report of the finished download changes nothing.
+      report(0.5);
+      expect(ptt.state.kind).toBe('idle');
+      expect(ptt.ready).toBe(true);
+    });
+
+    await it('a download that fails ends as an error with its reason, not as a download', async () => {
+      const ptt = pushToTalk({
+        recorder: { start: async () => {}, stop: async () => audio(2), cancel: () => {} },
+        transcriber: {
+          availability: async () => ({ kind: 'needs-model', model: 'parakeet', bytes: 670e6 }),
+          install: async (_signal, onProgress) => {
+            onProgress?.(0.2);
+            throw new Error('network gone');
+          },
+          transcribe: async () => ({ text: 'hallo', language: 'de-DE', engine: 'fake' }),
+        },
+        voice: null,
+        timers: fakeTimers(),
+        onText: () => {},
+      });
+      await ptt.refresh();
+      await ptt.install();
+      const view = dictationView(ptt.state, ptt.availability);
+      expect(view.status).toBe('Dictation failed: network gone');
+      // The next press downloads again.
+      expect(view.installs).toBe(true);
+      expect(view.buttonEnabled).toBe(true);
+    });
+
     await it('a press while the last recording is still decoded says so', async () => {
       let heard!: () => void;
       const timers = fakeTimers();

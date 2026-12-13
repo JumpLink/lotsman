@@ -51,6 +51,7 @@
 import { BargeInDetector, type BargeInOptions } from './barge-in.ts';
 import { ECHO_NET_MS, isEcho, isEchoWhileSpeaking } from './echo-net.ts';
 import { _ } from './i18n.ts';
+import { downloadPercent } from './model-download.ts';
 import type { RecognitionAvailability } from './transcribe.ts';
 import {
   DEFAULT_PATIENCE,
@@ -199,7 +200,11 @@ export interface UtteranceRefiner {
 /** What a host gives for hands-free: ports only, nothing here opens a device by itself. */
 export interface ConversationEngine {
   availability(): Promise<RecognitionAvailability>;
-  install?(signal?: AbortSignal): Promise<void>;
+  /**
+   * Download the model. `onProgress` gets the part that has arrived, 0 to 1, as often as the
+   * download reports it; a port that cannot tell never calls it.
+   */
+  install?(signal?: AbortSignal, onProgress?: (fraction: number) => void): Promise<void>;
   /** Throws when no microphone opens. */
   openSource(): PcmSource;
   /**
@@ -224,7 +229,8 @@ export type HandsFreeState =
    */
   /** `reopening`: the open microphone delivered nothing and is being opened again. */
   | { readonly kind: 'starting'; readonly reopening?: boolean }
-  | { readonly kind: 'installing' }
+  /** The model is being downloaded; `percent` once the download has said how far it is. */
+  | { readonly kind: 'installing'; readonly percent?: number }
   | {
       readonly kind: 'listening';
       readonly partial: string;
@@ -449,7 +455,11 @@ export class HandsFree {
       const abort = (this.#abort = new AbortController());
       this.#set({ kind: 'installing' });
       try {
-        await this.#opts.engine.install(abort.signal);
+        await this.#opts.engine.install(abort.signal, (fraction) => {
+          if (generation !== this.#generation || this.#state.kind !== 'installing') return;
+          const percent = downloadPercent(fraction);
+          if (percent !== this.#state.percent) this.#set({ kind: 'installing', percent });
+        });
         await this.refresh();
       } catch (error) {
         if (generation === this.#generation) this.#fail(error);

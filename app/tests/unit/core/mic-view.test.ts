@@ -75,6 +75,7 @@ export default async function run(): Promise<void> {
         conversationView({ kind: 'starting' }, false),
         conversationView({ kind: 'starting', reopening: true }, false),
         conversationView({ kind: 'installing' }, false),
+        conversationView({ kind: 'installing', percent: 100 }, false),
         conversationView({ kind: 'listening', partial: '' }, false),
         conversationView({ kind: 'listening', partial: '' }, true),
         conversationView({ kind: 'listening', partial: '', endsIn: 5 }, false),
