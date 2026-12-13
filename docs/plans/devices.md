@@ -110,10 +110,11 @@ offline devices: maybe later, for questions only.
 
 ## Open questions
 
-- Questions to offline devices later via a storage mailbox or mail?
-- Is a VPN (WireGuard, Tailscale) already in use between the devices? Then "direct address"
-  covers the internet early.
-- Which device is the first second node: phone, server or VM?
+- Answered 2026-12-13: open questions reach an offline device on its next connect; no mail, no
+  mailbox (content would cross a third-party server). Maybe later: a content-free hint if no device
+  answered for a while.
+- Answered 2026-12-13: no VPN between the devices, so away from home needs Phase 5.
+- Answered 2026-12-13: the first second node is the phone.
 
 ## Log
 
@@ -134,3 +135,4 @@ offline devices: maybe later, for questions only.
 - 2026-12-13 — Preferences: "Ask before a session is started" moved out of "Main session" into its own "Sessions" group, reworded for every session (lotsman#255, ADR 0023 amendment); German catalogue updated. Not a plan step.
 - 2026-12-13 — 2.3 written. `RemoteQuestionTracker` (`@lotsman/core`, no gi) turns two reads of the store into rows and the events appeared/resolved; `RemoteQuestionStrip` (window) draws them above the session list and sends a `Gio.Notification` with the buttons. The window runs no node: it files `{question, text}` in `answer-requests/` (`app/src/core/answer-inbox.ts`, mirror ids only, dropped after 10 min) and `listen` calls `answerQuestion`, which forwards a mirror. Headless screenshot taken with synthetic mirrors (a headless session has no notification daemon, so the banner itself was not seen). Not done: `lotsman answer R1` as its own process still cannot forward.
 - 2026-12-13 — 2.4 written. `WindowQuestions` (`@lotsman/core`, `questions/window-publish.ts`) puts a window chat's permission request into the question store as `W1…` (user `window`), so `listen`'s `DeviceNode` mirrors it to paired devices. The card stays the first place asked. The widget (`publishQuestion` option) watches the store: a remote answer arrives through `answerQuestion`, and the card is settled with the agent's own `allow_once`/`reject_once` — the token is minted in the window, never an `allow_always`. The window's own answer closes the stored question; the first answer wins (a settle on a question no longer open does nothing). At most 3 open window questions are published; a window start cancels what a dead window left, and `listen`'s restart sweep leaves `W` questions alone. Not done: no real two-device run (loopback and unit tests only); a second process writing the store at the same moment can lose an update, and the question then expires.
+- 2026-12-13 — Open questions answered (see above). Sub-session starts no longer ask (lotsman#255).
