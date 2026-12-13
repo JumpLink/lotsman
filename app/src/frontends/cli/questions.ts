@@ -45,7 +45,11 @@ const command = (_paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       return;
     }
     for (const question of shown) {
-      const status = isOpen(question, now) ? `open until ${question.expiresAt}` : question.status;
+      const status = isOpen(question, now)
+        ? `open until ${question.expiresAt}`
+        : question.status === 'open'
+          ? `expired ${question.expiresAt}`
+          : question.status;
       const where = question.origin ? fmt(_('  (on {device})'), { device: question.origin.name }) : '';
       out(`${formatQuestionId(question.id)}  ${question.task}  ${question.kind}  ${status}${where}`);
       for (const line of question.text.split('\n')) out(fmt(_('    {line}'), { line }));
