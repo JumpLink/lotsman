@@ -295,6 +295,8 @@ export class PreferencesDialog {
     if (speech) page.add(speech);
     const patience = this.#patienceGroup();
     if (patience) page.add(patience);
+    const sessions = this.#sessionsGroup();
+    if (sessions) page.add(sessions);
     const main = this.#mainSessionGroup();
     if (main) page.add(main);
     dialog.add(page);
@@ -664,6 +666,56 @@ export class PreferencesDialog {
   }
 
   /**
+   * Settings that hold for every session, not only the main one (ADR 0023, amendment 2026-12-13).
+   * Stored with the main session's file, because that is where `askBeforeStart` always lived.
+   */
+  #sessionsGroup(): Adw.PreferencesGroup | null {
+    const load = this.#actions.loadMainSession;
+    const store = this.#actions.saveMainSession;
+    if (!load || !store) return null;
+    const group = new Adw.PreferencesGroup({ title: _('Sessions') });
+    const current = (): MainSessionSettings => {
+      try {
+        return load();
+      } catch {
+        return {};
+      }
+    };
+    const save = (change: (entry: MainSessionSettings) => MainSessionSettings): void => {
+      if (this.#readOnly) return;
+      try {
+        const { backup } = store(change(current()));
+        if (backup !== null) this.#backup = backup;
+        this.#error = null;
+      } catch (error) {
+        this.#error = fmt(_('Could not save your choice: {reason}'), {
+          reason: error instanceof Error ? error.message : String(error),
+        });
+      }
+      GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+        if (this.#dialog) this.#render();
+        return GLib.SOURCE_REMOVE;
+      });
+    };
+    const entry = current();
+    // Off by default (ADR 0021, amendment 2026-12-09); it governs every session since ADR 0023's amendment.
+    const ask = new Adw.SwitchRow({
+      title: _('Ask before a session is started'),
+      subtitle: _(
+        'When an agent wants to start a session, show it filled in and run it only once you send it. A Manual start in one of the folders under Main session still runs at once.',
+      ),
+      active: entry.askBeforeStart === true,
+    });
+    ask.connect('notify::active', () => {
+      if (this.#rendering) return;
+      const on = ask.active;
+      save(({ askBeforeStart: _old, ...rest }) => (on ? { ...rest, askBeforeStart: true } : rest));
+    });
+    group.add(ask);
+    return group;
+  }
+
+  /**
    * The main session (ADR 0021): its own folder, the roots it may start children in, and how many at
    * once. Read on every request, so a change here applies without a restart.
    */
@@ -696,20 +748,6 @@ export class PreferencesDialog {
       });
     };
     const entry = current();
-    // Off by default (ADR 0021, amendment 2026-12-09): the main session starts what it decides on.
-    const ask = new Adw.SwitchRow({
-      title: _('Ask before it starts a session'),
-      subtitle: _(
-        'Show each session it wants to start, filled in, and run it only once you send it. A Manual start in one of the folders below still runs at once.',
-      ),
-      active: entry.askBeforeStart === true,
-    });
-    ask.connect('notify::active', () => {
-      if (this.#rendering) return;
-      const on = ask.active;
-      save(({ askBeforeStart: _old, ...rest }) => (on ? { ...rest, askBeforeStart: true } : rest));
-    });
-    group.add(ask);
     const folder = new Adw.EntryRow({ title: _('Folder'), text: entry.cwd ?? '', showApplyButton: true });
     folder.connect('apply', () => {
       const value = folder.get_text().trim();
