@@ -39,7 +39,7 @@ export interface QueuedMessage {
   readonly pending?: true;
   /** Transcribed, and waiting out the grace period before it may be sent. */
   readonly held?: true;
-  /** Its words came from speech recognition and nobody edited them: the agent is told so. */
+  /** Its words came from speech recognition, at most corrected in places: the agent is told so. */
   readonly dictated?: true;
 }
 

@@ -41,3 +41,35 @@ export function stillDictated(sent: string, dictated: readonly string[]): boolea
   }
   return kept * 2 >= words.length;
 }
+
+/**
+ * The dictations in the entry that were not sent yet: what `stillDictated` compares a sent message
+ * with, so a dictation corrected by hand is still announced as one.
+ */
+export interface DictationDraft {
+  /** A dictation went into the entry. */
+  add(text: string): void;
+  /**
+   * The entry is empty: it holds no dictation any more. Without this a person who deleted a
+   * dictation and typed the same sentence would send a typed message marked as dictated.
+   */
+  emptied(): void;
+  /**
+   * The entry is sent as `message`: whether it still counts as dictated. `heard` is what a
+   * conversation heard and appended to it, a dictation of its own. Forgets the draft.
+   */
+  sent(message: string, heard?: string): boolean;
+}
+
+export function dictationDraft(): DictationDraft {
+  let parts: string[] = [];
+  return {
+    add: (text) => void parts.push(text),
+    emptied: () => void (parts = []),
+    sent: (message, heard = '') => {
+      const drafted = parts;
+      parts = [];
+      return stillDictated(message, heard === '' ? drafted : [...drafted, heard]);
+    },
+  };
+}

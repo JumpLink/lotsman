@@ -86,7 +86,8 @@ import {
   type SendQueue,
   SPOKEN_KIND,
   DICTATED_TURN_CONTEXT,
-  stillDictated,
+  dictationDraft,
+  type DictationDraft,
   VOICE_TURN_CONTEXT,
   pushToTalk,
   readAloud,
@@ -533,10 +534,9 @@ export class LotsmanChat extends Adw.Bin {
     queue: this.#queue,
     turn: () => this.#agent.snapshot.state,
     insert: (text, images, dictated) => {
-      // An entry the person emptied by hand holds no dictation any more.
-      if (!this.#composer.hasDraft) this.#draftDictations = [];
-      if (dictated) this.#draftDictations.push(text);
+      // After the insert: replacing a selection may empty the entry on the way, which forgets.
       this.#composer.insertAtCursor(text);
+      if (dictated) this.#draftDictations.add(text);
       if (images?.length) this.#composer.restoreImages(images);
     },
     composing: () => this.#composer.hasDraft,
@@ -557,13 +557,13 @@ export class LotsmanChat extends Adw.Bin {
     onPhase: (phase) => this.#composer?.setSendNowBusy(phase !== 'idle'),
   });
   /**
-   * The dictations that went into the entry and were not sent yet: what `stillDictated` compares
-   * the sent text with, so a dictation corrected by hand is still announced as one.
+   * The dictations in the entry that were not sent yet. An entry emptied by hand forgets them
+   * (`onDraftEmptied`), so a sentence typed afterwards is the person's own.
    */
-  #draftDictations: string[] = [];
+  readonly #draftDictations: DictationDraft = dictationDraft();
   /** Empty the entry, and with it what is known about the dictations in it. */
   #clearEntry(): void {
-    this.#draftDictations = [];
+    this.#draftDictations.emptied();
     this.#composer.clearDraft();
   }
   /** Double Esc: the first press arms the cancel, a second inside the window cancels. */
@@ -943,6 +943,7 @@ export class LotsmanChat extends Adw.Bin {
       config: this.#config,
       scrollArea: options.scrollArea,
       onSend: (text, images) => this.#onSend(text, images),
+      onDraftEmptied: () => this.#draftDictations.emptied(),
       acceptsImages: () => this.#agent.acceptsImages,
       onNotice: (text) => this.#briefHint(text),
       onQueueRemove: (id) => this.#spoken.remove(id),
@@ -1272,8 +1273,6 @@ export class LotsmanChat extends Adw.Bin {
    */
   #onSend(text: string, images: readonly PromptImage[] = []): void {
     if ((text.trim() === '' && images.length === 0) || this.#unavailable) return;
-    const drafted = this.#draftDictations;
-    this.#clearEntry();
     // The person's own act: they see what they sent, also after scrolling up (`followEnd`).
     this.#transcript.followEnd();
     // What a conversation heard and has not sent goes with it, after the typed text: one message,
@@ -1281,7 +1280,9 @@ export class LotsmanChat extends Adw.Bin {
     const heard = this.#handsFree?.takePending() ?? '';
     const message = heard === '' ? text : text.trim() === '' ? heard : `${text.trimEnd()} ${heard}`;
     // What was heard counts as a dictation of its own: `message` is the entry's text and the heard words.
-    const dictated = stillDictated(message, heard === '' ? drafted : [...drafted, heard]);
+    // Asked before the entry is cleared: clearing forgets the draft's dictations.
+    const dictated = this.#draftDictations.sent(message, heard);
+    this.#clearEntry();
     this.#queue.submit(message, this.#agent.snapshot.state, images, dictated);
   }
 

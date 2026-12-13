@@ -3,6 +3,7 @@
 import { describe, expect, it } from '@gjsify/unit';
 import {
   DICTATED_TURN_CONTEXT,
+  dictationDraft,
   sendQueue,
   spokenMessages,
   stillDictated,
@@ -286,6 +287,34 @@ export default async function run(): Promise<void> {
       expect(stillDictated('eins zwei drei vier', ['eins', 'drei vier'])).toBe(true);
       // A word counts once: repeating a dictated word does not make a typed sentence dictated.
       expect(stillDictated('ja ja ja ja ja', ['ja'])).toBe(false);
+    });
+
+    await it('forgets the dictations of an entry that was emptied by hand', async () => {
+      const heard = 'Bitte öffne die Datei Kurier und prüfe den Test.';
+      const draft = dictationDraft();
+      draft.add(heard);
+      expect(draft.sent(heard)).toBe(true);
+      // Sending forgets: the same words typed afterwards are the person's.
+      expect(draft.sent(heard)).toBe(false);
+      // Deleted and typed again, even word for word: typed.
+      draft.add(heard);
+      draft.emptied();
+      expect(draft.sent(heard)).toBe(false);
+      // A dictation after the emptying counts again, and only that one.
+      draft.add('eins zwei');
+      draft.emptied();
+      draft.add('drei vier');
+      expect(draft.sent('eins zwei drei vier fünf')).toBe(false);
+      draft.add('drei vier');
+      expect(draft.sent('drei vier fünf')).toBe(true);
+    });
+
+    await it('counts what a conversation heard as a dictation of its own', async () => {
+      const draft = dictationDraft();
+      expect(draft.sent('getippt und gehört dazu', 'und gehört dazu')).toBe(true);
+      expect(draft.sent('ein langer getippter Satz mit vielen eigenen Worten dazu', 'dazu')).toBe(false);
+      draft.add('eins zwei');
+      expect(draft.sent('eins zwei drei vier', 'drei vier')).toBe(true);
     });
 
     await it('says what a dictation is without the instructions of a spoken reply', async () => {
