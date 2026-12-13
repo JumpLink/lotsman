@@ -178,6 +178,7 @@ import { APP_VERSION } from './constants.ts';
 import { PreferencesDialog, type PreferencesActions } from './preferences.ts';
 import type { PrielKit } from './priel.ts';
 import { RemoteQuestionStrip, type RemoteQuestionHost } from './remote-questions.ts';
+import { watchScreenLock, type ScreenLock } from './screen-lock.ts';
 import { showRenameDialog } from './rename-dialog.ts';
 import { showResetDialog } from './reset-dialog.ts';
 import { SessionList } from './session-list.ts';
@@ -528,6 +529,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   readonly #runRequestSources = new Set<number>();
   /** Questions from other devices above the session list; `null` without a question store. */
   #remoteQuestions: RemoteQuestionStrip | null = null;
+  readonly #screenLock: ScreenLock = watchScreenLock();
   #selfControlSource: number | null = null;
   #selfControl: SelfControlHost | null = null;
   /** How many times the staging poll has fired. See `PERMISSION_STAGE_POLL_MS`. */
@@ -646,6 +648,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         host: options.remoteQuestions,
         window: this,
         application: () => this.application ?? null,
+        screenLock: this.#screenLock,
       });
       const sidebar = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
       this.#sessions.widget.vexpand = true;
@@ -1790,6 +1793,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       for (const source of this.#runRequestSources) GLib.source_remove(source);
       this.#runRequestSources.clear();
       this.#remoteQuestions?.dispose();
+      this.#screenLock.dispose();
       for (const source of this.#confirmSources) GLib.source_remove(source);
       this.#confirmSources.clear();
       // Same for the failure-dialog hooks: a window closed between arming them and the failure

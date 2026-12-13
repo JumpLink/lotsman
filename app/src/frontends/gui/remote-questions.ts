@@ -19,9 +19,10 @@ import Gio from '@girs/gio-2.0';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
-import { RemoteQuestionTracker, type Question, type RemoteRow } from '@lotsman/core';
+import { noticeFor, RemoteQuestionTracker, type Question, type RemoteRow } from '@lotsman/core';
 
 import { quickReplyLabel } from '../../core/question-actions.ts';
+import { NO_SCREEN_LOCK, type ScreenLock } from './screen-lock.ts';
 
 /** How often the strip reads the store. `listen` mirrors a question within two seconds of it arriving. */
 const POLL_MS = 1_000;
@@ -40,6 +41,8 @@ export interface RemoteQuestionOptions {
   /** The application notifications go through and whose actions the buttons activate. */
   readonly application: () => Gio.Application | null;
   readonly now?: () => Date;
+  /** Whether the screen is locked; a locked screen gets a notification that says nothing of the question. */
+  readonly screenLock?: ScreenLock;
 }
 
 export class RemoteQuestionStrip {
@@ -56,9 +59,19 @@ export class RemoteQuestionStrip {
   #signature = '';
   #source: number | null = null;
   #actionsInstalled = false;
+  readonly #lock: ScreenLock;
+  /** Questions whose notification went out in its locked form and is owed the full one. */
+  readonly #owed = new Set<string>();
 
   constructor(options: RemoteQuestionOptions) {
     this.#options = options;
+    this.#lock = options.screenLock ?? NO_SCREEN_LOCK;
+    this.#lock.onChange((locked) => {
+      if (locked) return;
+      // Unlocked: the questions still open get their full notification, replacing the bare one.
+      for (const row of this.#rows) if (this.#owed.delete(row.id) && row.state === 'open') this.#notify(row);
+      this.#owed.clear();
+    });
     this.widget = new Gtk.Box({
       orientation: Gtk.Orientation.VERTICAL,
       spacing: 8,
@@ -99,7 +112,10 @@ export class RemoteQuestionStrip {
     }
     const update = this.#tracker.update(questions, (this.#options.now ?? (() => new Date()))());
     for (const row of update.appeared) this.#notify(row);
-    for (const row of update.resolved) this.#withdraw(row);
+    for (const row of update.resolved) {
+      this.#owed.delete(row.id);
+      this.#withdraw(row);
+    }
     this.#rows = update.rows;
     const signature = JSON.stringify(update.rows);
     if (signature === this.#signature) return;
@@ -225,10 +241,17 @@ export class RemoteQuestionStrip {
     const app = this.#options.application();
     if (!app) return;
     try {
+      const locked = this.#lock.locked;
+      const text = noticeFor(row, locked);
+      if (locked) this.#owed.add(row.id);
       const notification = new Gio.Notification();
-      notification.set_title(fmt(_('Question from {device}'), { device: row.device }));
-      notification.set_body(row.summary);
+      notification.set_title(text.title);
+      if (text.body !== null) notification.set_body(text.body);
       notification.set_default_action_and_target('app.open-remote', new GLib.Variant('s', row.id));
+      if (!text.buttons) {
+        app.send_notification(`remote-${row.id}`, notification);
+        return;
+      }
       // The same buttons as the strip, in the same order: the decline first.
       for (const reply of [...row.replies].sort((a, b) => (a === b ? 0 : a === 'no' ? -1 : 1))) {
         notification.add_button_with_target(

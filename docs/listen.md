@@ -204,6 +204,8 @@ address. `devices.json` is re-read every five seconds, so `devices allow`/`revok
 
 A permission request in an interactive window chat is also put to your other devices (plan 2.4): the window writes it to the question store as `#W1`, and `listen` mirrors it like any open question. The window's own card stays first. The first answer wins: a yes on another device closes the card and answers the agent's `allow_once` option from the window; a click in the window closes the question everywhere. An "always" is never offered remotely, and a remote answer needs the same rights as for any permission question.
 
+On a locked screen the notification for a question from another device says only "Lotsman has a question (session X)": no device, no text, no answer buttons. When you unlock, it is replaced by the full one. The lock state comes from the desktop's screen saver service (GNOME or freedesktop); without one the screen counts as unlocked.
+
 ## Channels
 
 Messages go through one `QuestionChannel` (`packages/core/src/questions/channel.ts`): a desktop

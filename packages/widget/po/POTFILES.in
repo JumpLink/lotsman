@@ -99,10 +99,12 @@ packages/core/src/questions/ask.ts
 packages/core/src/questions/channel.ts
 packages/core/src/questions/device-node.ts
 packages/core/src/questions/duration.ts
+packages/core/src/questions/lock-notice.ts
 packages/core/src/questions/person-server.ts
 packages/core/src/questions/person.ts
 packages/core/src/questions/question.ts
 packages/core/src/questions/remote-view.ts
+packages/core/src/questions/window-publish.ts
 packages/core/src/read-aloud.ts
 packages/core/src/run.ts
 packages/core/src/schema.ts

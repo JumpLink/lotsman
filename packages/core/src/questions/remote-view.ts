@@ -25,6 +25,8 @@ export interface RemoteRow {
   /** The mirror's local id, `R1`. */
   readonly id: string;
   readonly kind: QuestionKind;
+  /** The task (or session name) the question belongs to. */
+  readonly task: string;
   /** The name of the device the question was asked on. */
   readonly device: string;
   /** The question, cut to a summary. */
@@ -91,6 +93,7 @@ export class RemoteQuestionTracker {
       const base = {
         id: question.id,
         kind: question.kind,
+        task: question.task,
         device,
         summary: summarize(question.text),
         text: question.text,
