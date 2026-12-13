@@ -523,6 +523,8 @@ export class AgentSession {
   #turnImages: readonly PromptImage[] = [];
   /** The text of that turn, kept so a refused message can be handed back. */
   #turnText = '';
+  /** What the surface says about this one message (a dictation), in front of it like `turnContext`. */
+  #turnNote: string | null = null;
   /** What `#handle` was started from, so a session recorded on the other copy can replace it. */
   #handleCommand: AgentCommand | null = null;
   #agentName = '';
@@ -1141,8 +1143,11 @@ export class AgentSession {
    *
    * Resolves when the turn has settled. The window's `onSend` is a callback and ignores the promise;
    * `stop()` and `shutdown()` are what wait on it.
+   *
+   * `note` is context for this one message, sent in front of it and never recorded or shown: how
+   * the message came about (dictated), where `turnContext` is what holds for every turn.
    */
-  async prompt(text: string, images: readonly PromptImage[] = []): Promise<void> {
+  async prompt(text: string, images: readonly PromptImage[] = [], note: string | null = null): Promise<void> {
     // Whatever was waiting for a yes was asked about a situation the person has just left.
     this.confirmations.expireScope(WINDOW_SCOPE, 'new-message');
     // Exclusive by construction (`bind` clears the one, `startConversation` the other).
@@ -1157,6 +1162,7 @@ export class AgentSession {
     if (this.#turn) return;
     this.#turnImages = images;
     this.#turnText = body;
+    this.#turnNote = note;
     const previews = images.length > 0 ? { images: previewsOf(images) } : {};
 
     this.#cancelRequested = false;
@@ -1180,6 +1186,7 @@ export class AgentSession {
       this.#turn = null;
       this.#turnImages = [];
       this.#turnText = '';
+      this.#turnNote = null;
       this.#turnSession = null;
       // A subagent call belongs to the turn that made it; one the agent never closed must not spin on.
       // A child session's subagent is left running: a background one outlives the turn (ADR 0016).
@@ -1399,7 +1406,7 @@ export class AgentSession {
    */
   #withTurnContext(body: string): string {
     if (body.startsWith('/')) return body;
-    const context = this.#turnContext?.();
+    const context = [this.#turnContext?.(), this.#turnNote].filter((part) => part).join('\n\n');
     return context ? `${context}\n\n${body}` : body;
   }
 
@@ -1535,12 +1542,14 @@ export class AgentSession {
     // The turn's updates go through the connection-lifetime listener (`#watchTasks`), which hands them
     // to this feed while it is set — up to the moment the turn has settled, so nothing that arrives
     // between the prompt's answer and this line falls between the turn and the out-of-turn path.
-    this.#turnFeed = (notification) => this.#onUpdate(notification, body, session.id);
+    // What goes over the wire: the person's words behind the turn's context and the message's note.
+    const sent = this.#withTurnContext(body);
+    this.#turnFeed = (notification) => this.#onUpdate(notification, body, sent, session.id);
     let stopReason: StopReason;
     try {
       ({ stopReason } = await runTurn(handle.client, {
         sessionId: session.id,
-        text: this.#withTurnContext(body),
+        text: sent,
         ...(images.length > 0 ? { images } : {}),
         onUpdate: () => {},
       }));
@@ -1562,7 +1571,12 @@ export class AgentSession {
     return this.#cancelRequested ? this.#cancelKind() : 'agent';
   }
 
-  #onUpdate(notification: Parameters<typeof toTranscript>[0], body: string, sessionId: SessionId): void {
+  #onUpdate(
+    notification: Parameters<typeof toTranscript>[0],
+    body: string,
+    sent: string,
+    sessionId: SessionId,
+  ): void {
     // **The config row moves on its own notification, before the transcript filter below.** A
     // `config_option_update` is the agent saying what its options now are, and it is the *only* way
     // the row learns about a change it did not ask for: opencode pushes one when the model changes and
@@ -1586,7 +1600,9 @@ export class AgentSession {
       if (entry.kind !== 'user') return true;
       // An echoed image block is the picture the prompt's own line already shows.
       if (this.#turnImages.length > 0 && entry.text === IMAGE_ECHO) return false;
-      return !isEchoOf(entry.text, body);
+      // The agent echoes what it was sent, which is the context and the note in front of the words:
+      // an echo of that is ours as well, and it must not put the note into a second bubble.
+      return !isEchoOf(entry.text, body) && !isEchoOf(entry.text, sent);
     });
     this.#record(sessionId, entries);
   }
@@ -1624,7 +1640,7 @@ export class AgentSession {
         // to filter an echo of. A load's replay never lands here: `#agentSession` names the new session
         // only once the load has answered. The adapter announces such a turn as an async task ("Claude is
         // working"), so the strip shows that the agent works.
-        this.#onUpdate(notification, '', notification.sessionId);
+        this.#onUpdate(notification, '', '', notification.sessionId);
       }
       // A child session's own updates: its tool calls move its row. Its transcript is not written into
       // the parent's record; the row is what the parent's chat shows of it.

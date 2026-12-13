@@ -85,6 +85,8 @@ import {
   type SendNow,
   type SendQueue,
   SPOKEN_KIND,
+  DICTATED_TURN_CONTEXT,
+  stillDictated,
   VOICE_TURN_CONTEXT,
   pushToTalk,
   readAloud,
@@ -519,7 +521,7 @@ export class LotsmanChat extends Adw.Bin {
   readonly #handsFree: HandsFree | null;
   /** Messages typed or spoken while a turn runs; FIFO, one turn each (ADR 0010, "The queue"). */
   readonly #queue: SendQueue = sendQueue({
-    send: (text, queued, images) => this.#startTurn(text, queued, images),
+    send: (text, queued, images, dictated) => this.#startTurn(text, queued, images, dictated),
     onChange: (items) => {
       this.#composer?.setQueue(items, this.#spoken.graceEnds);
       this.#sendNow.queueChanged();
@@ -530,7 +532,10 @@ export class LotsmanChat extends Adw.Bin {
   readonly #spoken: SpokenMessages = spokenMessages({
     queue: this.#queue,
     turn: () => this.#agent.snapshot.state,
-    insert: (text, images) => {
+    insert: (text, images, dictated) => {
+      // An entry the person emptied by hand holds no dictation any more.
+      if (!this.#composer.hasDraft) this.#draftDictations = [];
+      if (dictated) this.#draftDictations.push(text);
       this.#composer.insertAtCursor(text);
       if (images?.length) this.#composer.restoreImages(images);
     },
@@ -551,6 +556,16 @@ export class LotsmanChat extends Adw.Bin {
     onMiss: (miss) => this.#briefHint(sendNowMissSentence(miss)),
     onPhase: (phase) => this.#composer?.setSendNowBusy(phase !== 'idle'),
   });
+  /**
+   * The dictations that went into the entry and were not sent yet: what `stillDictated` compares
+   * the sent text with, so a dictation corrected by hand is still announced as one.
+   */
+  #draftDictations: string[] = [];
+  /** Empty the entry, and with it what is known about the dictations in it. */
+  #clearEntry(): void {
+    this.#draftDictations = [];
+    this.#composer.clearDraft();
+  }
   /** Double Esc: the first press arms the cancel, a second inside the window cancels. */
   readonly #escape: EscapeArbiter = escapeArbiter(() => GLib.get_monotonic_time() / 1000);
   #hintTimer = 0;
@@ -900,7 +915,9 @@ export class LotsmanChat extends Adw.Bin {
             }
           },
           // A spoken utterance never touches what is typed in the entry.
-          onSend: (text) => void this.#queue.submit(text, this.#agent.snapshot.state),
+          // Marked as dictated: one that leaves the queue after the conversation ended has lost the
+          // conversation's own marker, and `#startTurn` drops this one while the conversation is on.
+          onSend: (text) => void this.#queue.submit(text, this.#agent.snapshot.state, [], true),
           onState: (state) => {
             // Answers are spoken for exactly as long as the conversation is on; leaving it (tap, Esc,
             // silence) silences what is still being spoken. The toggle is not involved.
@@ -1143,7 +1160,7 @@ export class LotsmanChat extends Adw.Bin {
       return true;
     }
     this.#card.setProposal(_('Proposed by an agent session. Nothing runs until you send it.'));
-    this.#composer.clearDraft();
+    this.#clearEntry();
     this.restoreDraft(prompt);
     return true;
   }
@@ -1255,21 +1272,24 @@ export class LotsmanChat extends Adw.Bin {
    */
   #onSend(text: string, images: readonly PromptImage[] = []): void {
     if ((text.trim() === '' && images.length === 0) || this.#unavailable) return;
-    this.#composer.clearDraft();
+    const drafted = this.#draftDictations;
+    this.#clearEntry();
     // The person's own act: they see what they sent, also after scrolling up (`followEnd`).
     this.#transcript.followEnd();
     // What a conversation heard and has not sent goes with it, after the typed text: one message,
     // not a typed one and a spoken one a few seconds apart that the agent reads as two requests.
     const heard = this.#handsFree?.takePending() ?? '';
     const message = heard === '' ? text : text.trim() === '' ? heard : `${text.trimEnd()} ${heard}`;
-    this.#queue.submit(message, this.#agent.snapshot.state, images);
+    // What was heard counts as a dictation of its own: `message` is the entry's text and the heard words.
+    const dictated = stillDictated(message, heard === '' ? drafted : [...drafted, heard]);
+    this.#queue.submit(message, this.#agent.snapshot.state, images, dictated);
   }
 
   /** Send while listening: what was heard so far goes out now, and the conversation goes on. */
   #sendHeard(): void {
     if (this.#unavailable) return;
     const heard = this.#handsFree?.takePending() ?? '';
-    if (heard !== '') this.#queue.submit(heard, this.#agent.snapshot.state);
+    if (heard !== '') this.#queue.submit(heard, this.#agent.snapshot.state, [], true);
   }
 
   /**
@@ -1293,9 +1313,11 @@ export class LotsmanChat extends Adw.Bin {
    * the moment the turn ends, while the last sentence may still be spoken. A fresh one silences the
    * last answer: a person who has started the next thing has stopped listening to the previous one.
    */
-  #startTurn(text: string, queued: boolean, images: readonly PromptImage[] = []): void {
+  #startTurn(text: string, queued: boolean, images: readonly PromptImage[] = [], dictated = false): void {
     if (!queued) this.#readAloud?.stop();
-    void this.#agent.prompt(text, images);
+    // A conversation says "spoken aloud" for every turn already (`turnContext`); one marker is enough.
+    const note = dictated && this.#handsFree?.active !== true ? DICTATED_TURN_CONTEXT : null;
+    void this.#agent.prompt(text, images, note);
   }
 
   /**
@@ -1313,7 +1335,7 @@ export class LotsmanChat extends Adw.Bin {
     // `keepsDraft` is the decision and it lives in core; the widget only carries it out. An agent
     // that exited can never receive what is in the entry, and leaving it there collects words that
     // go nowhere — so `gone` is the one state that discards it.
-    if (!keepsDraft(snapshot.state)) this.#composer.clearDraft();
+    if (!keepsDraft(snapshot.state)) this.#clearEntry();
     if (snapshot.attachment.status === 'gone') this.#permissions.close();
     this.#endOrStopReading(snapshot.state);
     this.#sendNow.turnMoved(snapshot.state);
@@ -1749,7 +1771,7 @@ export class LotsmanChat extends Adw.Bin {
    * a sentence in hand has already passed it.
    */
   prompt(text: string): void {
-    this.#composer.clearDraft();
+    this.#clearEntry();
     this.#readAloud?.stop();
     void this.#agent.prompt(text);
   }
@@ -1801,7 +1823,7 @@ export class LotsmanChat extends Adw.Bin {
 
   /** Empty the entry. */
   clearDraft(): void {
-    this.#composer.clearDraft();
+    this.#clearEntry();
   }
 
   /**
@@ -1823,7 +1845,7 @@ export class LotsmanChat extends Adw.Bin {
   dropUnsent(): void {
     this.#logUnsentImages();
     this.#spoken.clear();
-    this.#composer.clearDraft();
+    this.#clearEntry();
   }
 
   /**

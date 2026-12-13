@@ -784,6 +784,32 @@ export default async () => {
       expect(call.prompt[0]!.text).toBe('/compact');
     });
 
+    await it("sends a message's own note after the context, and records neither", async () => {
+      const h = harness({ turnContext: () => 'SPOKEN-STYLE' });
+      await h.session.prompt('wie spät ist es?', [], 'DICTATED');
+      await h.session.prompt('und jetzt?');
+      const calls = h.agent
+        .calls('session/prompt')
+        .map((c) => (c.params as { prompt: { text: string }[] }).prompt[0]!.text);
+      expect(calls[0]).toBe('SPOKEN-STYLE\n\nDICTATED\n\nwie spät ist es?');
+      // The note belongs to one message: the next one goes without it.
+      expect(calls[1]).toBe('SPOKEN-STYLE\n\nund jetzt?');
+      const shown = h.entries.filter((e) => e.kind === 'user').map((e) => e.text);
+      // `FixtureAgent` echoes what it was sent, context and note included: that echo is no second bubble.
+      expect(shown).toStrictEqual(['wie spät ist es?', 'und jetzt?']);
+      expect(shown.some((text) => text.includes('DICTATED') || text.includes('SPOKEN-STYLE'))).toBe(false);
+    });
+
+    await it('sends a note alone when there is no context, and none in front of a command', async () => {
+      const h = harness();
+      await h.session.prompt('hallo', [], 'DICTATED');
+      await h.session.prompt('/compact', [], 'DICTATED');
+      const calls = h.agent
+        .calls('session/prompt')
+        .map((c) => (c.params as { prompt: { text: string }[] }).prompt[0]!.text);
+      expect(calls).toStrictEqual(['DICTATED\n\nhallo', '/compact']);
+    });
+
     await it('adds nothing when the context is null', async () => {
       const h = harness({ turnContext: () => null });
       await h.session.prompt('hallo');

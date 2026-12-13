@@ -1,7 +1,14 @@
 /** A dictation's way through the send queue, against a fake clock-free queue: a 20 ms grace period. */
 
 import { describe, expect, it } from '@gjsify/unit';
-import { sendQueue, spokenMessages, type TurnState } from '@lotsman/core';
+import {
+  DICTATED_TURN_CONTEXT,
+  sendQueue,
+  spokenMessages,
+  stillDictated,
+  VOICE_TURN_CONTEXT,
+  type TurnState,
+} from '@lotsman/core';
 
 const GRACE_MS = 20;
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -190,6 +197,103 @@ export default async function run(): Promise<void> {
       h.spoken.text('mid-flight');
       expect(h.queue.size).toBe(0);
       expect(h.entry.join('|')).toBe('mid-flight');
+    });
+  });
+
+  await describe('spoken messages — what the agent is told', async () => {
+    /** Sent messages and entry insertions with their `dictated` flag. */
+    function told(autoSend = true) {
+      const sent: [string, boolean][] = [];
+      const entry: [string, boolean][] = [];
+      let turn: TurnState = 'idle';
+      const queue = sendQueue({
+        send: (text, _queued, _images, dictated) => void sent.push([text, dictated]),
+        onChange: () => {},
+      });
+      const spoken = spokenMessages({
+        queue,
+        turn: () => turn,
+        insert: (text, _images, dictated) => void entry.push([text, dictated]),
+        cancelDictation: () => {},
+        autoSend,
+        graceMs: GRACE_MS,
+        now: () => 0,
+      });
+      return { queue, spoken, sent, entry, setTurn: (state: TurnState) => void (turn = state) };
+    }
+
+    await it('marks a dictation that sends itself, and not a typed message', async () => {
+      const h = told();
+      h.queue.submit('getippt', 'idle');
+      h.spoken.state('transcribing');
+      h.spoken.text('gesprochen');
+      await sleep(GRACE_MS * 3);
+      expect(h.sent).toStrictEqual([
+        ['getippt', false],
+        ['gesprochen', true],
+      ]);
+    });
+
+    await it('keeps the mark while the dictation waits behind a running turn, and with "Send now"', async () => {
+      const h = told();
+      h.setTurn('thinking');
+      h.spoken.state('transcribing');
+      h.spoken.text('wartet');
+      h.spoken.hurry();
+      h.queue.submit('getippt dahinter', 'thinking');
+      expect(h.sent.length).toBe(0);
+      h.setTurn('idle');
+      h.queue.turnEnded('thinking');
+      h.queue.turnEnded('idle');
+      expect(h.sent).toStrictEqual([['wartet', true]]);
+    });
+
+    await it('hands a dictation to the entry as dictated: tapped out of the queue, or auto-send off', async () => {
+      const h = told();
+      h.spoken.state('transcribing');
+      h.spoken.text('zum korrigieren');
+      h.spoken.edit(h.queue.items[0]!.id);
+      expect(h.entry).toStrictEqual([['zum korrigieren', true]]);
+
+      const off = told(false);
+      off.spoken.state('transcribing');
+      off.spoken.text('zur durchsicht');
+      expect(off.entry).toStrictEqual([['zur durchsicht', true]]);
+      expect(off.sent.length).toBe(0);
+    });
+
+    await it('hands a typed message that is tapped out of the queue back as typed', async () => {
+      const h = told();
+      h.queue.submit('getippt', 'thinking');
+      h.spoken.edit(h.queue.items[0]!.id);
+      expect(h.entry).toStrictEqual([['getippt', false]]);
+    });
+
+    await it('still counts a dictation corrected in one place, not one rewritten or a typed message', async () => {
+      const heard = 'Bitte öffne die Datei Kurier und prüfe den Test.';
+      expect(stillDictated(heard, [heard])).toBe(true);
+      expect(stillDictated('Bitte öffne die Datei Courier und prüfe den Test!', [heard])).toBe(true);
+      expect(stillDictated('Schau dir stattdessen das Protokoll von gestern an.', [heard])).toBe(false);
+      // A few dictated words in a typed message: the message is the person's.
+      expect(
+        stillDictated('Ich meine damit die Datei in dem anderen Ordner, nicht diese hier.', ['die Datei']),
+      ).toBe(false);
+      expect(stillDictated('nur getippt', [])).toBe(false);
+      expect(stillDictated('', [heard])).toBe(false);
+      // Exactly half is still a dictation, one word less is not; several dictations add up.
+      expect(stillDictated('eins zwei drei vier', ['eins zwei'])).toBe(true);
+      expect(stillDictated('eins zwei drei vier fünf', ['eins zwei'])).toBe(false);
+      expect(stillDictated('eins zwei drei vier', ['eins', 'drei vier'])).toBe(true);
+      // A word counts once: repeating a dictated word does not make a typed sentence dictated.
+      expect(stillDictated('ja ja ja ja ja', ['ja'])).toBe(false);
+    });
+
+    await it('says what a dictation is without the instructions of a spoken reply', async () => {
+      expect(DICTATED_TURN_CONTEXT.includes('dictated')).toBe(true);
+      expect(DICTATED_TURN_CONTEXT.includes('ask')).toBe(true);
+      expect(DICTATED_TURN_CONTEXT.includes('read aloud')).toBe(false);
+      expect(DICTATED_TURN_CONTEXT.includes('markdown')).toBe(false);
+      expect(DICTATED_TURN_CONTEXT === VOICE_TURN_CONTEXT).toBe(false);
     });
   });
 }
