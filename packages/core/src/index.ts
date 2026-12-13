@@ -834,6 +834,7 @@ export {
 } from './task/gate.ts';
 export type { QuestionChannel, QuestionMessage } from './questions/channel.ts';
 export {
+  DEVICE_LISTEN_HOST,
   DeviceNode,
   parseWireQuestion,
   parseWireResolved,

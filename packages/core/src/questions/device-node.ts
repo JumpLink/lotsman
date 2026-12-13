@@ -128,6 +128,13 @@ export function parseWireResolved(value: unknown): WireResolved | null {
   };
 }
 
+/**
+ * Where a device endpoint listens: every interface. `@gjsify/peer` defaults to loopback, but the
+ * addresses a pairing code and the beacon announce are LAN addresses, so a loopback listener is
+ * unreachable from any other device (found in the first two-device run, 2026-12-13).
+ */
+export const DEVICE_LISTEN_HOST = '0.0.0.0';
+
 export interface DeviceNodeOptions {
   readonly identity: DeviceIdentity;
   /** The device list. The node keeps it current with `refreshDevices` and never writes it. */
@@ -215,7 +222,10 @@ export class DeviceNode {
 
   async start(): Promise<number> {
     this.#stopped = false;
-    this.#port = await this.#endpoint.listen(this.#options.port ?? 0, this.#options.host ?? '0.0.0.0');
+    this.#port = await this.#endpoint.listen(
+      this.#options.port ?? 0,
+      this.#options.host ?? DEVICE_LISTEN_HOST,
+    );
     if (this.#options.beacon !== false) {
       const beacon = new BeaconService({
         identity: this.#options.identity,

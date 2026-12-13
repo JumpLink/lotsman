@@ -56,13 +56,16 @@ function parse(text: string, filedAt: number, now: number): AnswerRequest | null
 
 export function answerInbox(stateDir: string): AnswerInbox {
   const dir = join(stateDir, 'answer-requests');
+  // Two answers in the same millisecond must still sort in the order they were filed: a sequence
+  // number between time and uuid keeps the name order the filing order within this process.
+  let sequence = 0;
   return {
     submit: (question, text) => {
       if (!MIRROR_ID.test(question)) throw new Error(`${question} is not a mirrored question`);
       if (text.trim() === '') throw new Error('an answer needs text');
       ensureDir(dir);
       writePrivateFile(
-        join(dir, `${Date.now()}-${randomUUID()}.json`),
+        join(dir, `${Date.now()}-${String(sequence++).padStart(6, '0')}-${randomUUID()}.json`),
         `${JSON.stringify({ question, text })}\n`,
         'answer',
       );

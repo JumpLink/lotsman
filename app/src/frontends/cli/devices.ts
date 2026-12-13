@@ -14,6 +14,7 @@ import type { Argv, CommandModule } from 'yargs';
 import { PairingSession, PeerEndpoint, parsePairingUri, type Device, type DeviceList } from '@gjsify/peer';
 import {
   DEVICES_APP_ID,
+  DEVICE_LISTEN_HOST,
   DEVICE_RIGHTS,
   allowRights,
   denyRights,
@@ -105,7 +106,7 @@ async function showCode(paths: DevicePaths, name: string, portOption: number | u
     devices: list,
     pairing: () => session,
   });
-  const port = await endpoint.listen(portOption ?? 0);
+  const port = await endpoint.listen(portOption ?? 0, DEVICE_LISTEN_HOST);
   session = new PairingSession({
     app: DEVICES_APP_ID,
     deviceId: identity.deviceId,
