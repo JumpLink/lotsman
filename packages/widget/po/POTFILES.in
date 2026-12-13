@@ -101,6 +101,7 @@ packages/core/src/questions/duration.ts
 packages/core/src/questions/person-server.ts
 packages/core/src/questions/person.ts
 packages/core/src/questions/question.ts
+packages/core/src/questions/remote-view.ts
 packages/core/src/read-aloud.ts
 packages/core/src/run.ts
 packages/core/src/schema.ts

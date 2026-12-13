@@ -839,6 +839,7 @@ msgid "{id} was answered on {device}"
 msgstr ""
 
 #: packages/core/src/questions/device-node.ts:488
+#: packages/core/src/questions/remote-view.ts:61
 msgid "answered on {device}"
 msgstr ""
 
@@ -852,6 +853,30 @@ msgstr ""
 
 #: packages/core/src/questions/device-node.ts:511
 msgid "the device that asked it is revoked"
+msgstr ""
+
+#: packages/core/src/questions/remote-view.ts:62
+msgid "expired"
+msgstr ""
+
+#: packages/core/src/questions/remote-view.ts:63
+msgid "cancelled"
+msgstr ""
+
+#: packages/core/src/questions/remote-view.ts:106
+msgid "Asked on {device}"
+msgstr ""
+
+#: packages/core/src/questions/remote-view.ts:108
+msgid "Sending your answer to {device}…"
+msgstr ""
+
+#: packages/core/src/questions/remote-view.ts:109
+msgid "Not delivered yet. Is `lotsman listen` running?"
+msgstr ""
+
+#: packages/core/src/questions/remote-view.ts:131
+msgid "closed"
 msgstr ""
 
 #: packages/core/src/send-now.ts:46

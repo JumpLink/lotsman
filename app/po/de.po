@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-13 18:46+0100\n"
+"POT-Creation-Date: 2026-12-13 18:55+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -86,6 +86,8 @@ msgid "No"
 msgstr "Nein"
 
 #: app/src/core/question-actions.ts:69
+#: app/src/frontends/gui/remote-questions.ts:159
+#: app/src/frontends/gui/remote-questions.ts:241
 msgid "Answer…"
 msgstr "Antworten…"
 
@@ -564,20 +566,20 @@ msgstr ""
 "Chat-Anfragen neu geladen: {what} (eine laufende Anfrage endet, wie sie "
 "begonnen hat)"
 
-#: app/src/frontends/cli/choose.ts:33 app/src/frontends/cli/listen.ts:184
-#: app/src/frontends/cli/listen.ts:336 app/src/frontends/cli/listen.ts:344
-#: app/src/frontends/cli/listen.ts:356 app/src/frontends/cli/listen.ts:400
+#: app/src/frontends/cli/choose.ts:33 app/src/frontends/cli/listen.ts:185
+#: app/src/frontends/cli/listen.ts:337 app/src/frontends/cli/listen.ts:345
+#: app/src/frontends/cli/listen.ts:357 app/src/frontends/cli/listen.ts:418
 msgid "  {line}"
 msgstr "  {line}"
 
 #: app/src/frontends/cli/choose.ts:46 app/src/frontends/cli/listen-deps.ts:142
-#: app/src/frontends/cli/listen.ts:136 app/src/frontends/cli/listen.ts:258
+#: app/src/frontends/cli/listen.ts:137 app/src/frontends/cli/listen.ts:259
 #: app/src/frontends/cli/questions.ts:33
 msgid "  {problem}"
 msgstr "  {problem}"
 
-#: app/src/frontends/cli/choose.ts:51 app/src/frontends/cli/listen.ts:199
-#: app/src/frontends/cli/listen.ts:243 app/src/frontends/cli/provider.ts:210
+#: app/src/frontends/cli/choose.ts:51 app/src/frontends/cli/listen.ts:200
+#: app/src/frontends/cli/listen.ts:244 app/src/frontends/cli/provider.ts:210
 msgid "  {note}"
 msgstr "  {note}"
 
@@ -729,57 +731,57 @@ msgstr ""
 msgid "  {warning}"
 msgstr "  {warning}"
 
-#: app/src/frontends/cli/listen.ts:89
+#: app/src/frontends/cli/listen.ts:90
 msgid "  #{questionId}: {message}"
 msgstr "  #{questionId}: {message}"
 
-#: app/src/frontends/cli/listen.ts:119
+#: app/src/frontends/cli/listen.ts:120
 msgid "  #{questionId}: {reason}"
 msgstr "  #{questionId}: {reason}"
 
-#: app/src/frontends/cli/listen.ts:177
+#: app/src/frontends/cli/listen.ts:178
 msgid "  messenger channel not started: {problem}"
 msgstr "  Messenger-Kanal nicht gestartet: {problem}"
 
-#: app/src/frontends/cli/listen.ts:182
+#: app/src/frontends/cli/listen.ts:183
 msgid "  messenger: {line}"
 msgstr "  Messenger: {line}"
 
-#: app/src/frontends/cli/listen.ts:203 app/src/frontends/cli/listen.ts:263
+#: app/src/frontends/cli/listen.ts:204 app/src/frontends/cli/listen.ts:264
 msgid "  {name}: {message}"
 msgstr "  {name}: {message}"
 
-#: app/src/frontends/cli/listen.ts:227
+#: app/src/frontends/cli/listen.ts:228
 msgid "answer chat requests and ask the person when an agent has a question"
 msgstr ""
 "Chat-Anfragen beantworten und die Person fragen, wenn ein Agent eine Frage "
 "hat"
 
-#: app/src/frontends/cli/listen.ts:230
+#: app/src/frontends/cli/listen.ts:231
 msgid "do not echo the agents' log lines"
 msgstr "die Logzeilen der Agenten nicht ausgeben"
 
-#: app/src/frontends/cli/listen.ts:233
+#: app/src/frontends/cli/listen.ts:234
 msgid ""
 "port for other paired devices to reach this one (default: any free port)"
 msgstr ""
 "Port, über den andere gekoppelte Geräte dieses erreichen (Standard: ein "
 "freier Port)"
 
-#: app/src/frontends/cli/listen.ts:255
+#: app/src/frontends/cli/listen.ts:256
 msgid "listen is still starting"
 msgstr "listen startet noch"
 
-#: app/src/frontends/cli/listen.ts:259
+#: app/src/frontends/cli/listen.ts:260
 msgid "  devices: {line}"
 msgstr "  Geräte: {line}"
 
-#: app/src/frontends/cli/listen.ts:284
+#: app/src/frontends/cli/listen.ts:285
 msgid "  {dropped} permission question(s) from an earlier listen cancelled"
 msgstr ""
 "  {dropped} Berechtigungsfrage(n) aus einem früheren listen abgebrochen"
 
-#: app/src/frontends/cli/listen.ts:288
+#: app/src/frontends/cli/listen.ts:289
 msgid ""
 "lotsman listen — listening for chat requests and answers, questions via "
 "{channel}, state in {dir}"
@@ -787,19 +789,19 @@ msgstr ""
 "lotsman listen — hört auf Chat-Anfragen und Antworten, Fragen über "
 "{channel}, Zustand in {dir}"
 
-#: app/src/frontends/cli/listen.ts:300
+#: app/src/frontends/cli/listen.ts:301
 msgid "  devices: listening on port {port} for paired devices"
 msgstr "  Geräte: lauscht auf Port {port} für gekoppelte Geräte"
 
-#: app/src/frontends/cli/listen.ts:304
+#: app/src/frontends/cli/listen.ts:305
 msgid "  devices: not started ({reason}); questions stay on this device"
 msgstr "  Geräte: nicht gestartet ({reason}); Fragen bleiben auf diesem Gerät"
 
-#: app/src/frontends/cli/listen.ts:316
+#: app/src/frontends/cli/listen.ts:317
 msgid "  stopping: {why}"
 msgstr "  wird beendet: {why}"
 
-#: app/src/frontends/cli/listen.ts:360
+#: app/src/frontends/cli/listen.ts:361
 msgid ""
 "  {left} chat request(s) from an earlier listen were not completed; the chat "
 "was told"
@@ -807,9 +809,17 @@ msgstr ""
 "  {left} Chat-Anfrage(n) aus einem früheren listen wurden nicht "
 "abgeschlossen; der Chat wurde informiert"
 
-#: app/src/frontends/cli/listen.ts:381
+#: app/src/frontends/cli/listen.ts:382
 msgid "  run request: {reason}"
 msgstr "  Ausführungsanfrage: {reason}"
+
+#: app/src/frontends/cli/listen.ts:396
+msgid "  window answer: {message}"
+msgstr "  Antwort aus dem Fenster: {message}"
+
+#: app/src/frontends/cli/listen.ts:399
+msgid "  window answer: {reason}"
+msgstr "  Antwort aus dem Fenster: {reason}"
 
 #: app/src/frontends/cli/login.ts:123
 msgid ""
@@ -1333,14 +1343,17 @@ msgid "Nothing to answer"
 msgstr "Nichts zu beantworten"
 
 #: app/src/frontends/gui/answer-window.ts:83
+#: app/src/frontends/gui/remote-questions.ts:192
 msgid "Later"
 msgstr "Später"
 
 #: app/src/frontends/gui/answer-window.ts:137
+#: app/src/frontends/gui/remote-questions.ts:186
 msgid "Your answer"
 msgstr "Deine Antwort"
 
 #: app/src/frontends/gui/answer-window.ts:140
+#: app/src/frontends/gui/remote-questions.ts:193
 msgid "Send"
 msgstr "Senden"
 
@@ -1384,7 +1397,7 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:409
+#: app/src/frontends/gui/main.ts:418
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -2027,8 +2040,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:726
 #: app/src/frontends/gui/session-list.ts:107
-#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1194
-#: app/src/frontends/gui/window.ts:1418
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1212
+#: app/src/frontends/gui/window.ts:1436
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -2078,6 +2091,16 @@ msgstr "Mistral-API-Schlüssel"
 #: app/src/frontends/gui/preferences.ts:915
 msgid "Mistral API key (stored in the keyring)"
 msgstr "Mistral-API-Schlüssel (im Schlüsselbund gespeichert)"
+
+#: app/src/frontends/gui/remote-questions.ts:51
+#: app/src/frontends/gui/remote-questions.ts:71
+msgid "Questions from other devices"
+msgstr "Fragen von anderen Geräten"
+
+#: app/src/frontends/gui/remote-questions.ts:188
+#: app/src/frontends/gui/remote-questions.ts:229
+msgid "Question from {device}"
+msgstr "Frage von {device}"
 
 #: app/src/frontends/gui/rename-dialog.ts:32
 msgid "Session name"
@@ -2190,15 +2213,10 @@ msgstr ""
 msgid "Copy"
 msgstr "Kopieren"
 
-#: app/src/frontends/gui/window.ts:496
+#: app/src/frontends/gui/window.ts:499
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:497
+#: app/src/frontends/gui/window.ts:500
 msgid "Open"
 msgstr "Öffnen"
-
-#, fuzzy
-#~| msgid "  {name}: {message}"
-#~ msgid "  {name}: {reason}"
-#~ msgstr "  {name}: {message}"

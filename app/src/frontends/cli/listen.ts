@@ -67,6 +67,7 @@ import { createRequestsHolder } from './chat-requests.ts';
 import { readConfig, runDeps, trackedAgents } from './listen-deps.ts';
 import { mcpServersFor } from '../../core/own-mcp.ts';
 import { chatCommands } from './tools.ts';
+import { answerInbox } from '../../core/answer-inbox.ts';
 import { runInbox } from '../../core/run-inbox.ts';
 import { confirmedRun, type Confirm } from './task-commands.ts';
 
@@ -386,6 +387,23 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       }
     };
     const requestTimer = setInterval(serveRequests, 1000);
+    // Answers the window filed for questions mirrored from other devices: `answerQuestion` forwards each to
+    // the device that asked it, the same call every channel ends in (ADR 0030). The window runs no node.
+    const answers = answerInbox(listen.stateDir);
+    const serveAnswers = () => {
+      for (const request of answers.take()) {
+        void answerQuestion(request.question, request.text, live)
+          .then((result) => err(fmt(_('  window answer: {message}'), { message: result.message })))
+          .catch((error: unknown) =>
+            err(
+              fmt(_('  window answer: {reason}'), {
+                reason: error instanceof Error ? error.message : String(error),
+              }),
+            ),
+          );
+      }
+    };
+    const answerTimer = setInterval(serveAnswers, 1000);
     const receive = (signal: AbortSignal) =>
       runReceiveLoop({
         link: messenger!.link,
@@ -426,6 +444,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       await agents.closeAll();
     } finally {
       clearInterval(requestTimer);
+      clearInterval(answerTimer);
       if (devicesTimer) clearInterval(devicesTimer);
       await peer.node.stop();
       book.expireAll('session-ended');

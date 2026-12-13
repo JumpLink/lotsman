@@ -89,6 +89,7 @@ import server from './unit/core/server.test.ts';
 import questionActions from './unit/core/question-actions.test.ts';
 import answerDialog from './unit/core/answer-dialog.test.ts';
 import answerView from './unit/core/answer-view.test.ts';
+import remoteQuestions from './unit/core/remote-questions.test.ts';
 
 import users from './unit/listen/users.test.ts';
 import listenQuestions from './unit/listen/questions.test.ts';
@@ -231,6 +232,7 @@ run({
   questionActions,
   answerDialog,
   answerView,
+  remoteQuestions,
   users,
   listenQuestions,
   deviceNode,
