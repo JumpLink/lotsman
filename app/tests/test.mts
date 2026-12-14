@@ -64,6 +64,7 @@ import settingsView from './unit/core/settings-view.test.ts';
 import scroll from './unit/core/scroll.test.ts';
 import transcriptWindow from './unit/core/transcript-window.test.ts';
 import sessionGroups from './unit/core/session-groups.test.ts';
+import treeCollapse from './unit/core/tree-collapse.test.ts';
 import transcriptItems from './unit/core/transcript-items.test.ts';
 import transcriptProjection from './unit/core/transcript-projection.test.ts';
 import turn from './unit/core/turn.test.ts';
@@ -214,6 +215,7 @@ run({
   scroll,
   transcriptWindow,
   sessionGroups,
+  treeCollapse,
   transcriptItems,
   transcriptProjection,
   turn,
