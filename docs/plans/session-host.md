@@ -103,8 +103,8 @@ session. A permission card raised with no window open is published as a question
 |---|---|---|---|---|
 | 3.0 | This plan | #279 | PR merged | done |
 | 3.1 | refactor: `ChatBackend` interface; `LotsmanChat` takes an optional backend factory (default `AgentSession`) | #281 | tests green, no behaviour change | done |
-| 3.2 | `HostedSession`: one `AgentSession`, many viewers, late-join state, first card answer wins | feat/hosted-session | tests green (fixture agent, two viewers) | review |
-| 3.3 | Host calls with principals (`person` only wired), `SessionService` with the desk port; `app/tests/support/session-host.ts` replaced by it | feat/session-service | session-tool tests green on the service | todo |
+| 3.2 | `HostedSession`: one `AgentSession`, many viewers, late-join state, first card answer wins | #282 | tests green (fixture agent, two viewers) | done |
+| 3.3 | Host calls with principals (`person` only wired), `SessionService` with the desk port; `app/tests/support/session-host.ts` replaced by it | feat/session-service | session-tool tests green on the service | review |
 | 3.4 | Generalise `NodeLock` to a lock file per role; `host.lock` | refactor/process-lock | tests green | todo |
 | 3.5 | Local link (loopback + token) and `RemoteBackend`; loopback test drives a chat through the proxy | feat/local-link | two-process-shaped loopback test | todo |
 | 3.6 | Window: chats on the service (in process); `SessionHost` implementation leaves `window.ts` | feat/window-on-host | headless probe + tests | todo |
@@ -126,3 +126,4 @@ Rows 4.5–4.9 of [devices.md](devices.md) follow on the host calls.
 - 2026-12-14 — Plan written (3.0). Loopback + token instead of a Unix socket: `@gjsify/net` has no
   `path` listen/connect yet; the link sits behind one interface so a socket can replace it.
 - 2026-12-14 — 3.1 merged (#281): `ChatBackend` is a `Pick` of `AgentSession`; `LotsmanChat` takes `backend`. 3.2 written: `HostedSession` (`host/hosted-session.ts`) fans events out, replays state to a late viewer, a viewer's `shutdown` detaches; a card is answered by the first viewer (`onPermissionSettled` to the others), waits when every viewer left, `cancelled` only when the host ends.
+- 2026-12-14 — 3.2 merged (#282). 3.3 written: `SessionService` (`host/session-service.ts`) keeps hosted sessions by slot, finds them by session id, `backend` is a `ChatBackendFactory`, `retireIdle` ends unwatched idle ones, `busy` says whether the host must stay up. `callHost`/`mayCall` (`host/host-calls.ts`): principals person/device/session; ops list/prompt/cancel/stop/answer; a device answers `allow_once` only, an agent never answers a card. The desk's test host now runs its children on the service (refactor). `start` stays the desk's (asks the person through a viewer); its device form is 4.5/4.7.
