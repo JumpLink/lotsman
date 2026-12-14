@@ -1244,6 +1244,7 @@ export {
   MCP_PROTOCOL_VERSIONS,
   RPC,
   createToolServer,
+  type ToolContext,
   type ToolDefinition,
   type ToolResult,
   type ToolServer,

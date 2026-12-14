@@ -30,7 +30,19 @@ export interface ToolDefinition {
   /** JSON Schema of the arguments; an object, as MCP requires. */
   readonly inputSchema: Readonly<Record<string, unknown>>;
   /** The result's text, and the same facts as data. A throw becomes a tool error (`isError`), not a protocol error. */
-  readonly run: (args: Readonly<Record<string, unknown>>) => Promise<ToolResult> | ToolResult;
+  readonly run: (
+    args: Readonly<Record<string, unknown>>,
+    context?: ToolContext,
+  ) => Promise<ToolResult> | ToolResult;
+}
+
+/** What a running tool may do besides returning: tell the caller it is still working. */
+export interface ToolContext {
+  /**
+   * An MCP `notifications/progress` for this call. A no-op when the caller sent no `progressToken`.
+   * Agents that reset their tool timeout on progress (pi does) keep waiting; the others ignore it.
+   */
+  readonly progress: (progress: number, message?: string) => void;
 }
 
 export interface ToolResult {
@@ -48,10 +60,13 @@ export interface ToolServerOptions {
 
 export interface ToolServer {
   /** The reply to one message; `null` when it was a notification or carried no id. */
-  handle(message: unknown): Promise<Record<string, unknown> | null>;
+  handle(message: unknown, notify?: Notify): Promise<Record<string, unknown> | null>;
   /** The reply to one line of text, as the line to write back; `null` for nothing to say. */
-  handleLine(line: string): Promise<string | null>;
+  handleLine(line: string, notify?: (line: string) => void): Promise<string | null>;
 }
+
+/** Where a server-initiated message (a progress notification) goes while a call runs. */
+export type Notify = (message: Record<string, unknown>) => void;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -64,14 +79,26 @@ function failure(id: unknown, code: number, message: string): Record<string, unk
 export function createToolServer(options: ToolServerOptions): ToolServer {
   const byName = new Map(options.tools.map((tool) => [tool.name, tool]));
 
-  const call = async (params: unknown): Promise<Record<string, unknown> | string> => {
+  const call = async (params: unknown, notify?: Notify): Promise<Record<string, unknown> | string> => {
     if (!isRecord(params) || typeof params['name'] !== 'string') return 'tools/call needs a tool name';
     const tool = byName.get(params['name']);
     if (!tool) return `unknown tool "${params['name']}"`;
     const args = params['arguments'];
     if (args !== undefined && !isRecord(args)) return 'arguments must be an object';
     try {
-      const result = await tool.run(args ?? {});
+      const meta = params['_meta'];
+      const token = isRecord(meta) ? meta['progressToken'] : undefined;
+      const context: ToolContext = {
+        progress: (progress, message) => {
+          if (!notify || (typeof token !== 'string' && typeof token !== 'number')) return;
+          notify({
+            jsonrpc: '2.0',
+            method: 'notifications/progress',
+            params: { progressToken: token, progress, ...(message ? { message } : {}) },
+          });
+        },
+      };
+      const result = await tool.run(args ?? {}, context);
       return {
         content: [
           { type: 'text', text: result.text },
@@ -90,7 +117,7 @@ export function createToolServer(options: ToolServerOptions): ToolServer {
     }
   };
 
-  const handle = async (message: unknown): Promise<Record<string, unknown> | null> => {
+  const handle = async (message: unknown, notify?: Notify): Promise<Record<string, unknown> | null> => {
     if (!isRecord(message) || typeof message['method'] !== 'string')
       return isRecord(message) && 'id' in message ? null : failure(null, RPC.invalidRequest, 'not a request');
     const { method, id, params } = message as { method: string; id?: unknown; params?: unknown };
@@ -120,7 +147,7 @@ export function createToolServer(options: ToolServerOptions): ToolServer {
           })),
         });
       case 'tools/call': {
-        const result = await call(params);
+        const result = await call(params, notify);
         return typeof result === 'string' ? failure(id, RPC.invalidParams, result) : ok(result);
       }
       default:
@@ -130,7 +157,7 @@ export function createToolServer(options: ToolServerOptions): ToolServer {
 
   return {
     handle,
-    async handleLine(line) {
+    async handleLine(line, notifyLine) {
       if (line.trim() === '') return null;
       let message: unknown;
       try {
@@ -138,7 +165,10 @@ export function createToolServer(options: ToolServerOptions): ToolServer {
       } catch {
         return JSON.stringify(failure(null, RPC.parse, 'parse error'));
       }
-      const reply = await handle(message);
+      const reply = await handle(
+        message,
+        notifyLine ? (note) => notifyLine(JSON.stringify(note)) : undefined,
+      );
       return reply ? JSON.stringify(reply) : null;
     },
   };
