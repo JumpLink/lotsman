@@ -49,5 +49,27 @@ show it only where that agent runs.
 - The answer text sits in the `0600` question store for up to one poll of the window (1 s). A window
   that dies first leaves it there until the question is pruned; `cancelStale` closes the question on
   the next window start.
-- A long wait depends on the agent's own MCP call timeout; when the agent gives up first, the
-  question stays open in the chat until it is answered or the turn ends.
+- A long wait depended on the agent's own MCP call timeout; see the amendment below.
+
+## Amendment 2026-12-14: a bounded wait per call, resumed by id
+
+A real test showed pi giving up after a few minutes ("not answered within the timeout period") while
+Lotsman keeps the question 12 h. Agents cap an MCP tool call themselves. Found: pi's `mcp.json`
+`timeout` is 60 s per request by default and progress notifications reset it (`docs/mcp.md`); the MCP
+SDK's default request timeout is also 60 s; opencode's newer MCP core defaults to 12 h
+(`DEFAULT_EXECUTION_TIMEOUT` in `packages/core/src/mcp/client.ts`), but the installed v2.4.5 and any
+per-server `timeout` may be far shorter. So:
+
+6. **One call waits 30 s** (6 slices of 5 s), below every default above. If the person has not
+   answered, the result is "Still open", `status: "pending"` and the question's `id`. The agent calls
+   `lotsman_ask_person` again with only `{"id": …}`; that waits on the **same** request: the card stays
+   open, nothing is filed or mirrored again. An answer given between two calls waits in the control
+   response and is returned by the next call. A malformed id, or an id with other arguments, is refused.
+7. **Progress.** After each 5 s slice the server sends `notifications/progress` when the call carried
+   a `progressToken`, so agents that reset their timeout on progress (pi) keep the call alive.
+   Others ignore it; the 30 s bound covers them.
+8. **Fail closed is unchanged.** "Still open" is not an answer and says so; no call returns a guessed or
+   default answer. The window's wait is still the 12 h question lifetime.
+
+Not covered: a call chain on an id whose window has gone never ends by itself; the agent decides
+when to stop asking.

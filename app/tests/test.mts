@@ -110,6 +110,7 @@ import mcpTools from './unit/mcp/tools.test.ts';
 import selfControl from './unit/mcp/self-control.test.ts';
 import sessionTools from './unit/mcp/session-tools.test.ts';
 import mainSession from './unit/mcp/main-session.test.ts';
+import askPersonWait from './unit/mcp/ask-person-wait.test.ts';
 import sessionReset from './unit/mcp/session-reset.test.ts';
 import task from './unit/task/task.test.ts';
 import profile from './unit/profile/profile.test.ts';
@@ -256,6 +257,7 @@ run({
   selfControl,
   sessionTools,
   mainSession,
+  askPersonWait,
   sessionReset,
   task,
   profile,

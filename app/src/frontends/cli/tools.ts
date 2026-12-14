@@ -220,26 +220,40 @@ export function selfControlTools(control: ControlInbox, wait: WaitOptions = {}):
 }
 
 /**
- * How long `lotsman_ask_person` waits at most: as long as a question stays open (12 h). There is no
- * shorter timeout that would pick an answer; when it runs out the answer is "not answered".
+ * How long ONE `lotsman_ask_person` call waits (ADR 0032, 2026-12-14 amendment): 6 slices of 5 s = 30 s,
+ * with a progress notification after each. Agents cap an MCP tool call: pi 60 s per request by default
+ * (`timeout` in mcp.json; progress resets it), the MCP SDK's own default is 60 s, opencode's newer MCP
+ * core 12 h but older builds and `timeout` settings far less. 30 s is below every known default. The
+ * question itself stays open 12 h; a call that runs out says "still open" and the agent calls again
+ * with the id. Nothing here picks an answer.
  */
-const ASK_WAIT: WaitOptions = { pollMs: 500, maxPolls: (12 * 3_600_000) / 500 };
+export const ASK_SLICE: WaitOptions = { pollMs: 500, maxPolls: 10 };
+export const ASK_SLICES = 6;
+const REQUEST_ID = /^[0-9a-f-]{36}$/;
 
 /**
  * `lotsman_ask_person` (ADR 0032): the window shows the question in the asking chat and on every paired
  * device, and the call returns the person's answer. Nothing answers it but the person: no session tool,
- * no agent, no default. No answer is a "not answered" result, never a guessed one.
+ * no agent, no default. No answer is a "not answered" result, never a guessed one. A call that waits
+ * its bound without an answer returns "still open" with the id; `id` resumes the same question.
  */
-export function askPersonTool(control: ControlInbox, token: string, wait: WaitOptions = {}): ToolDefinition {
+export function askPersonTool(
+  control: ControlInbox,
+  token: string,
+  wait: WaitOptions = {},
+  slices: number = ASK_SLICES,
+): ToolDefinition {
   return {
     name: TOOL_ASK_PERSON,
     description:
       'Ask the person a question and wait for the answer, when you cannot go on without their decision ' +
       'or information (which option, a missing fact, a go-ahead). The question appears in this chat and ' +
-      'on all their devices; the call returns when they answer, which may take a long time. Give short ' +
+      'on all their devices. The call waits about 30 seconds; if the person has not answered by then ' +
+      'the result is "still open" with an id: call this tool again with only that id to keep waiting ' +
+      'for the same question (it is not asked twice), and repeat until you get the answer. Give short ' +
       'choices when the answer is one of a few; the person may always type their own answer instead. ' +
-      'If nobody answers, the result is "not answered": then do not guess an answer. Ask one question ' +
-      'at a time, and only what you cannot find out yourself.',
+      'If the result is "not answered", do not guess an answer. Ask one question at a time, and only ' +
+      'what you cannot find out yourself.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -251,22 +265,40 @@ export function askPersonTool(control: ControlInbox, token: string, wait: WaitOp
           description: 'Up to 6 short answers to pick from. Omit for a free-text answer.',
         },
         context: { type: 'string', description: 'What the person needs to know to answer. Optional.' },
+        id: {
+          type: 'string',
+          description:
+            'The id of a question that is "still open": keep waiting for it. Give nothing else with it.',
+        },
       },
-      required: ['question'],
       additionalProperties: false,
     },
-    run: async (args) => {
-      const id = control.submit('person_ask', { args, token });
-      const answer = await control.wait(id, { ...ASK_WAIT, ...wait });
-      if (!answer)
-        return {
-          text:
-            'Not answered: no Lotsman window took the question, or nobody answered in time. The person ' +
-            'gave no answer; do not assume one.',
-          data: { status: 'not_answered', reason: 'no answer arrived' },
-        };
-      if (!answer.ok) throw new Error(answer.text);
-      return { text: answer.text, ...(answer.data ? { data: { ...answer.data } } : {}) };
+    run: async (args, context) => {
+      let id: string;
+      if (args['id'] !== undefined) {
+        const given = args['id'];
+        if (typeof given !== 'string' || !REQUEST_ID.test(given))
+          throw new Error('"id" is not a question id');
+        if (Object.keys(args).length > 1) throw new Error('give only "id" to keep waiting for a question');
+        id = given;
+      } else {
+        if (typeof args['question'] !== 'string') throw new Error('"question" must be non-empty text');
+        id = control.submit('person_ask', { args, token });
+      }
+      for (let slice = 1; slice <= slices; slice++) {
+        const answer = await control.wait(id, { ...ASK_SLICE, ...wait });
+        if (answer) {
+          if (!answer.ok) throw new Error(answer.text);
+          return { text: answer.text, ...(answer.data ? { data: { ...answer.data } } : {}) };
+        }
+        context?.progress(slice, 'waiting for the person');
+      }
+      return {
+        text:
+          `Still open: the person has not answered yet. The question stays open; call ${TOOL_ASK_PERSON} ` +
+          `again with {"id": "${id}"} to keep waiting for it. Do not ask it again and do not assume an answer.`,
+        data: { status: 'pending', id },
+      };
     },
   };
 }
