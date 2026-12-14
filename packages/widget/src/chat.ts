@@ -46,8 +46,11 @@ import type { AgentSource, SessionRecord, TranscriptEntry } from '@lotsman/sessi
 
 import {
   _,
-  AgentSession,
+  type AgentSession,
+  type ChatBackend,
+  type ChatBackendFactory,
   LoginController,
+  ownAgentSession,
   agentStatus,
   displayCwd,
   failureAction,
@@ -188,6 +191,11 @@ export type HostGateAnswer = 'ask' | 'decline';
  * handle on it, and the widget never becomes a second opinion about where sessions live.
  */
 export interface LotsmanChatOptions {
+  /**
+   * Builds the controller this chat drives (plan session-host 3.1). Absent: an `AgentSession` of its own,
+   * in this process. A session host passes its hosted session or a proxy instead.
+   */
+  readonly backend?: ChatBackendFactory;
   /** Where each agent's last-offered options are kept, so a new chat shows them before the first message. */
   readonly configCache?: ConfigCache;
   /**
@@ -643,7 +651,7 @@ export class LotsmanChat extends Adw.Bin {
    */
   #freeModelDismissed: string | null = null;
   /** The turn machinery. One per widget, one agent subprocess behind it. */
-  readonly #agent: AgentSession;
+  readonly #agent: ChatBackend;
   /** The session on screen, or `null` while none is. */
   #openRecord: SessionRecord | null = null;
   readonly #newChat: LotsmanChatOptions['newChat'];
@@ -753,7 +761,7 @@ export class LotsmanChat extends Adw.Bin {
       // The card lists the sheet's rows, so it is redrawn whenever they are.
       onSettings: () => this.#renderCard(),
     });
-    this.#agent = new AgentSession({
+    this.#agent = (options.backend ?? ownAgentSession)({
       command: options.agent,
       nodeMajor: gatherNodeMajor,
       ...(options.configCache ? { configCache: options.configCache } : {}),

@@ -215,6 +215,7 @@ export {
   type AgentSnapshot,
   type BoundSession,
 } from './agent-session.ts';
+export { ownAgentSession, type ChatBackend, type ChatBackendFactory } from './host/chat-backend.ts';
 export {
   decideInterrupt,
   installInterruptHandler,
