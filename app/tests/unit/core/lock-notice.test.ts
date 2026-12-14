@@ -15,6 +15,8 @@ const row: RemoteRow = {
   status: 'asked on Server',
   replies: ['yes', 'no'],
   canType: false,
+  local: false,
+  target: null,
 };
 
 export default async () => {

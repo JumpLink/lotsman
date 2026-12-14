@@ -1,5 +1,12 @@
 /**
- * Questions asked on other devices, above the session list (ADR 0030, plan 2.3).
+ * Open questions, above the session list: this window's own and those asked on other devices (ADR 0030,
+ * plan 2.3; ADR 0034).
+ *
+ * **A pointer, not the place to answer.** A question that has a card (a chat's permission request or
+ * `lotsman_ask_person`, here or on another device) is answered on that card: the row and its notification
+ * jump there through the question's `QuestionTarget`, the same path for a local and a remote question.
+ * Only a question without a card (a task's question on another device's `listen`) keeps its answer
+ * buttons here, because there is no transcript to go to.
  *
  * **The window only shows and relays.** `lotsman listen` holds the peer node and mirrors a question into
  * the store; this strip reads the store, shows each mirror with the device it came from, and hands an
@@ -19,7 +26,15 @@ import Gio from '@girs/gio-2.0';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
-import { noticeFor, RemoteQuestionTracker, type Question, type RemoteRow } from '@lotsman/core';
+import {
+  decodeTarget,
+  encodeTarget,
+  noticeFor,
+  RemoteQuestionTracker,
+  type Question,
+  type QuestionTarget,
+  type RemoteRow,
+} from '@lotsman/core';
 
 import { quickReplyLabel } from '../../core/question-actions.ts';
 import { NO_SCREEN_LOCK, type ScreenLock } from './screen-lock.ts';
@@ -43,15 +58,21 @@ export interface RemoteQuestionOptions {
   readonly now?: () => Date;
   /** Whether the screen is locked; a locked screen gets a notification that says nothing of the question. */
   readonly screenLock?: ScreenLock;
+  /** This device's name; with it the strip also points at this window's own questions. */
+  readonly here?: string;
+  /** Go to the card of a question (ADR 0034). The window routes; the strip only says where. */
+  readonly jump?: (target: QuestionTarget) => void;
+  /** Whether the card is on screen now: such a row is not repeated in the strip, nor notified. */
+  readonly shown?: (target: QuestionTarget) => boolean;
 }
 
 export class RemoteQuestionStrip {
   readonly widget: Gtk.Box;
   readonly #options: RemoteQuestionOptions;
-  readonly #tracker = new RemoteQuestionTracker();
+  readonly #tracker: RemoteQuestionTracker;
   readonly #list = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 8 });
   readonly #heading = new Gtk.Label({
-    label: _('Questions from other devices'),
+    label: _('Open questions'),
     xalign: 0,
     cssClasses: ['heading'],
   });
@@ -65,6 +86,7 @@ export class RemoteQuestionStrip {
 
   constructor(options: RemoteQuestionOptions) {
     this.#options = options;
+    this.#tracker = new RemoteQuestionTracker(options.here !== undefined ? { here: options.here } : {});
     this.#lock = options.screenLock ?? NO_SCREEN_LOCK;
     this.#lock.onChange((locked) => {
       if (locked) return;
@@ -81,7 +103,7 @@ export class RemoteQuestionStrip {
       marginEnd: 8,
       visible: false,
     });
-    this.#heading.update_property([Gtk.AccessibleProperty.LABEL], [_('Questions from other devices')]);
+    this.#heading.update_property([Gtk.AccessibleProperty.LABEL], [_('Open questions')]);
     this.widget.append(this.#heading);
     this.widget.append(this.#list);
     this.refresh();
@@ -117,7 +139,7 @@ export class RemoteQuestionStrip {
       this.#withdraw(row);
     }
     this.#rows = update.rows;
-    const signature = JSON.stringify(update.rows);
+    const signature = JSON.stringify(this.#visibleRows());
     if (signature === this.#signature) return;
     this.#signature = signature;
     this.#draw();
@@ -130,8 +152,21 @@ export class RemoteQuestionStrip {
       this.#list.remove(child);
       child = next;
     }
-    for (const row of this.#rows) this.#list.append(this.#card(row));
-    this.widget.visible = this.#rows.length > 0;
+    const rows = this.#visibleRows();
+    for (const row of rows) this.#list.append(this.#card(row));
+    this.widget.visible = rows.length > 0;
+  }
+
+  /** Rows whose card is not already in front of the person. */
+  #visibleRows(): RemoteRow[] {
+    const shown = this.#options.shown;
+    return this.#rows.filter((row) => !(row.state !== 'resolved' && row.target && shown?.(row.target)));
+  }
+
+  /** Go to a row's card, or open the window when it has none. */
+  jumpTo(target: QuestionTarget | null): void {
+    this.#options.window.present();
+    if (target) this.#options.jump?.(target);
   }
 
   #card(row: RemoteRow): Gtk.Widget {
@@ -162,7 +197,17 @@ export class RemoteQuestionStrip {
     inner.append(
       new Gtk.Label({ label: row.status, wrap: true, xalign: 0, cssClasses: ['caption', 'dim-label'] }),
     );
-    if (row.state === 'open' || row.state === 'undelivered') {
+    const target = row.target;
+    if (target && this.#options.jump && row.state !== 'resolved') {
+      // The card is where it is answered; the row only leads there.
+      const show = new Gtk.Button({ label: _('Show'), halign: Gtk.Align.END });
+      show.update_property(
+        [Gtk.AccessibleProperty.LABEL],
+        [fmt(_('Show the question from {device}'), { device: row.device })],
+      );
+      show.connect('clicked', () => this.jumpTo(target));
+      inner.append(show);
+    } else if (row.state === 'open' || row.state === 'undelivered') {
       const buttons = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 6, homogeneous: true });
       // The decline first: no answer that allows holds the first place (the permission dialog's rule).
       const order = [...row.replies].sort((a, b) => (a === b ? 0 : a === 'no' ? -1 : 1));
@@ -235,11 +280,19 @@ export class RemoteQuestionStrip {
       if (this.#rows.find((row) => row.id === id)?.canType) this.#ask(id);
     });
     app.add_action(open);
+    // One action for every question with a card, local or remote (ADR 0034).
+    const go = new Gio.SimpleAction({ name: 'open-question', parameterType: GLib.VariantType.new('s') });
+    go.connect('activate', (_action, parameter) =>
+      this.jumpTo(decodeTarget(String(parameter?.get_string()[0] ?? ''))),
+    );
+    app.add_action(go);
   }
 
   #notify(row: RemoteRow): void {
     const app = this.#options.application();
     if (!app) return;
+    // This window's own question while the person is looking at the window: the card is enough.
+    if (row.local && this.#options.window.is_active) return;
     try {
       const locked = this.#lock.locked;
       const text = noticeFor(row, locked);
@@ -247,6 +300,15 @@ export class RemoteQuestionStrip {
       const notification = new Gio.Notification();
       notification.set_title(text.title);
       if (text.body !== null) notification.set_body(text.body);
+      if (row.target) {
+        // A tap leads to the card; the card is where it is answered.
+        notification.set_default_action_and_target(
+          'app.open-question',
+          new GLib.Variant('s', encodeTarget(row.target)),
+        );
+        app.send_notification(`remote-${row.id}`, notification);
+        return;
+      }
       notification.set_default_action_and_target('app.open-remote', new GLib.Variant('s', row.id));
       if (!text.buttons) {
         app.send_notification(`remote-${row.id}`, notification);

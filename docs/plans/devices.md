@@ -91,12 +91,21 @@ window connects to it locally; sessions survive a closed window.
 
 ## Phase 4 — Sessions on other devices
 
+Pulled forward before Phase 3 for reading and answering (ADR 0034): the origin serves from its own
+records and question store, so a `listen` node and a window node both serve. Session text crosses
+only the pinned device channel and is cached in memory only. Prompting a remote session waits for
+Phase 3 and reuses the same request shape.
+
 | # | Step | Repo | Branch / PR | Gate | Status |
 |---|---|---|---|---|---|
-| 4.1 | Sidebar: sessions of all devices, device marker, offline greyed | lotsman | — | headless screenshot | todo |
-| 4.2 | New session: "Run where?" with OS and agents per device, cwd on the target | lotsman | — | tests green | todo |
-| 4.3 | `device` param for `lotsman_session_start`; tool `lotsman_devices_list` (OS, arch, agents, projects, online, load) | lotsman | — | tests green | todo |
-| 4.4 | Starting remotely needs the *start sessions* right, else ask the person | lotsman | — | tests green | todo |
+| 4.0 | One jump target (device, session, card id) for every question; notification and strip point at the card, local and remote alike (ADR 0034) | lotsman | feat/question-target | probe + screenshots at 360 px and desktop, tests green | review: PR open |
+| 4.1 | Protocol on the device channel: `s.list`, `s.read {id, after?}` (needs `view`, checked per call); `q.open` carries session id and the card (ADR 0034 §4) | lotsman | — | two-node loopback test | todo |
+| 4.2 | `RemoteSessions` in the window: memory-only lists and transcripts per device, poll 2 s while open, dropped on disconnect, lost `view` or window close | lotsman | — | tests green | todo |
+| 4.3 | Sidebar: sessions of other devices grouped per device, *waits for you* mark, offline greyed; read-only transcript page; the remote card answered inline (`reply`/`grant` on the origin); strip only a pointer | lotsman | — | headless screenshots at 360 px and desktop | todo |
+| 4.4 | "answered on <device>" log line in `listen` and the window | lotsman | — | tests green | todo |
+| 4.5 | New session: "Run where?" with OS and agents per device, cwd on the target (after Phase 3; `s.prompt`/`s.start` take the 4.1 call shape) | lotsman | — | tests green | todo |
+| 4.6 | `device` param for `lotsman_session_start`; tool `lotsman_devices_list` (OS, arch, agents, projects, online, load) | lotsman | — | tests green | todo |
+| 4.7 | Starting remotely needs the *start sessions* right, else ask the person | lotsman | — | tests green | todo |
 
 ## Phase 5 — Internet
 
@@ -147,3 +156,4 @@ offline devices: maybe later, for questions only.
 - 2026-12-14 — 2.7 follow-up: pi gave up on a long `lotsman_ask_person` (60 s default MCP timeout, progress resets it; opencode core 12 h default, older builds shorter). The tool now waits 30 s per call and answers "Still open" with the id; a call with `{id}` waits on the same control request (no new card, no second mirror); an answer between calls stays in the control response. `createToolServer` passes a `ToolContext.progress` and the `lotsman mcp` writes `notifications/progress` per 5 s when the call has a `progressToken`. ADR 0032 amended. Synthetic tests (`ask-person-wait.test.ts`), GJS+Node green. Not done: not re-run against real pi/opencode.
 - 2026-12-14 — 2.9 written (ADR 0033). *Scan a code* under the paste field: camera button and image-file button. `decodeQr` (`@lotsman/core`, `qr-decode.ts`, pure TS, versions 1–40, L/M/Q/H, Reed–Solomon, rotated/mirrored/inside a larger picture); `classifyScannedCode` lets only a `parsePairingUri`-valid text through, which fills the field and waits for *Pair* in a dialog; anything else is shown as rejected. Camera: Camera portal → PipeWire fd → `pipewiresrc`, `zbar` in the pipeline when installed, else `decodeQr` on every third frame; no camera, no portal in a Flatpak or no GStreamer base: the button is off and the row says a screenshot still works. GNOME 51 runtime has `pipewiresrc`/`appsink`/`videoconvertscale` and no `zbar`; no `finish-args` change. Tests (synthetic): the QR in `devices-pair.png`, encoder round trips, damage, rotation, classification. Probe (`app/tests/probes/devices-page.ts`) under headless-run at 360 px: shots `devices-scan.png`, `devices-scan-confirm.png`; a still picture through the real GStreamer pipeline read the code with `zbar` and with `decodeQr`; the file path read it too. Found on the way: `1 << 30` inside a template literal made xgettext skip the rest of a file. Not done: no real camera, no portal dialog, no run on the phone.
 - 2026-12-14 — Default rights changed (ADR 0030 amendment): a new pairing gets all rights (view, reply, grant, start) on both sides, from `DeviceManager`; CLI message and the scan-confirm dialog name them; the empty-list hint changed. Existing pairings untouched; switches and `devices deny` still revoke. `start` stays subject to `askBeforeStart`. Tests (synthetic): both sides list all four, deny takes one away.
+- 2026-12-14 — Phase 4 pulled forward and re-planned (4.0–4.7, ADR 0034). 4.0 written: `QuestionTarget` (`@lotsman/core`, `questions/question-target.ts`) names every question's card by device, session and id on that device; `RemoteQuestionTracker({ here })` also lists the window's own `W…` questions; the strip is titled *Open questions* and gives a question with a card *Show* instead of answer buttons; its notification opens `app.open-question` and has no buttons; `LotsmanChat.revealQuestion` scrolls to the card and focuses the card itself. Probe `app/tests/probes/question-jump.ts` (shots `question-jump.png`, `question-jump-360.png`). Not done: remote targets route nowhere until 4.1–4.3 (the origin does not send the session yet); a question beyond the 3 published per window has no row.

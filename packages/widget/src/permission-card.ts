@@ -141,6 +141,7 @@ export class PermissionCards {
   readonly #host: CardHost;
   readonly #open = new Map<string, (id?: string | null) => void>();
   readonly #calls = new Map<string, string>();
+  readonly #cards = new Map<string, Gtk.Widget>();
   readonly #onWaiting: (toolCallIds: ReadonlySet<string>) => void;
 
   constructor(host: CardHost, onWaiting: (toolCallIds: ReadonlySet<string>) => void = () => {}) {
@@ -163,6 +164,7 @@ export class PermissionCards {
       const finish = (id: string | null): void => {
         if (!this.#open.delete(question.id)) return;
         this.#calls.delete(question.id);
+        this.#cards.delete(question.id);
         remove?.();
         this.#report();
         resolve(id);
@@ -170,11 +172,18 @@ export class PermissionCards {
       const { view } = question;
       const lined = view.toolCallId !== undefined && this.#host.hasToolLine?.(view.toolCallId) === true;
       const showInput = view.subagent !== undefined || view.foreign === true || !lined;
-      remove = this.#host.addCard(buildPermissionCard(question, finish, showInput));
+      const card = buildPermissionCard(question, finish, showInput);
+      this.#cards.set(question.id, card);
+      remove = this.#host.addCard(card);
       this.#open.set(question.id, (id = null) => finish(id));
       if (question.view.toolCallId !== undefined) this.#calls.set(question.id, question.view.toolCallId);
       this.#report();
     });
+  }
+
+  /** The card of an open question, for a jump to it (ADR 0034). */
+  card(questionId: string): Gtk.Widget | null {
+    return this.#cards.get(questionId) ?? null;
   }
 
   /** Answer one open question from elsewhere (another device); a no-op once it is gone. */

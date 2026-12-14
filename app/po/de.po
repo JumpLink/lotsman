@@ -86,8 +86,8 @@ msgid "No"
 msgstr "Nein"
 
 #: app/src/core/question-actions.ts:69
-#: app/src/frontends/gui/remote-questions.ts:175
-#: app/src/frontends/gui/remote-questions.ts:264
+#: app/src/frontends/gui/remote-questions.ts:220
+#: app/src/frontends/gui/remote-questions.ts:326
 msgid "Answer…"
 msgstr "Antworten…"
 
@@ -1322,17 +1322,17 @@ msgid "Nothing to answer"
 msgstr "Nichts zu beantworten"
 
 #: app/src/frontends/gui/answer-window.ts:83
-#: app/src/frontends/gui/remote-questions.ts:208
+#: app/src/frontends/gui/remote-questions.ts:253
 msgid "Later"
 msgstr "Später"
 
 #: app/src/frontends/gui/answer-window.ts:137
-#: app/src/frontends/gui/remote-questions.ts:202
+#: app/src/frontends/gui/remote-questions.ts:247
 msgid "Your answer"
 msgstr "Deine Antwort"
 
 #: app/src/frontends/gui/answer-window.ts:140
-#: app/src/frontends/gui/remote-questions.ts:209
+#: app/src/frontends/gui/remote-questions.ts:254
 msgid "Send"
 msgstr "Senden"
 
@@ -2177,8 +2177,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:732
 #: app/src/frontends/gui/session-list.ts:107
-#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1239
-#: app/src/frontends/gui/window.ts:1465
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1275
+#: app/src/frontends/gui/window.ts:1501
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -2292,12 +2292,20 @@ msgstr "Kamera wird gestartet…"
 msgid "Point the camera at the code on the other device."
 msgstr "Richte die Kamera auf den Code auf dem anderen Gerät."
 
-#: app/src/frontends/gui/remote-questions.ts:54
-#: app/src/frontends/gui/remote-questions.ts:84
-msgid "Questions from other devices"
-msgstr "Fragen von anderen Geräten"
+#: app/src/frontends/gui/remote-questions.ts:75
+#: app/src/frontends/gui/remote-questions.ts:106
+msgid "Open questions"
+msgstr "Offene Fragen"
 
-#: app/src/frontends/gui/remote-questions.ts:204
+#: app/src/frontends/gui/remote-questions.ts:203
+msgid "Show"
+msgstr "Zeigen"
+
+#: app/src/frontends/gui/remote-questions.ts:206
+msgid "Show the question from {device}"
+msgstr "Frage von {device} zeigen"
+
+#: app/src/frontends/gui/remote-questions.ts:249
 msgid "Question from {device}"
 msgstr "Frage von {device}"
 
@@ -2416,11 +2424,11 @@ msgstr ""
 msgid "Copy"
 msgstr "Kopieren"
 
-#: app/src/frontends/gui/window.ts:506
+#: app/src/frontends/gui/window.ts:509
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:507
+#: app/src/frontends/gui/window.ts:510
 msgid "Open"
 msgstr "Öffnen"
 
@@ -2434,6 +2442,9 @@ msgstr ""
 
 #~ msgid "Pair one below, then turn on what it may do."
 #~ msgstr "Koppele unten eines und schalte dann ein, was es darf."
+
+#~ msgid "Questions from other devices"
+#~ msgstr "Fragen von anderen Geräten"
 
 #~ msgid "{problem} — not changing it; fix or move {file} first"
 #~ msgstr ""

@@ -788,6 +788,16 @@ export {
 } from './questions/person.ts';
 export { PERSON_TOOL, createPersonHost } from './questions/person-server.ts';
 export { parseDuration } from './questions/duration.ts';
+export {
+  decodeTarget,
+  encodeTarget,
+  routeTarget,
+  sameTarget,
+  targetOf,
+  type QuestionTarget,
+  type Route,
+  type RouteContext,
+} from './questions/question-target.ts';
 export { noticeFor, sessionLabel, type NoticeText } from './questions/lock-notice.ts';
 export {
   localAnswer,
@@ -818,6 +828,7 @@ export {
   type RemoteRow,
   type RemoteState,
   type RemoteUpdate,
+  type TrackerOptions,
 } from './questions/remote-view.ts';
 export {
   DEFAULT_QUESTION_LIMITS,
