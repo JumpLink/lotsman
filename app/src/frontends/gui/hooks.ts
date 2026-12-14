@@ -125,6 +125,13 @@ export interface LotsmanHooks extends FrameworkHooks {
   stop?: boolean;
 
   /**
+   * `LOTSMAN_APP_CLOSE` — close the window as its close button does, at the point `LOTSMAN_APP_STOP` runs
+   * (plan session-host 3.8): with a turn running the window goes to the background and closes itself once
+   * the turn is done.
+   */
+  close?: boolean;
+
+  /**
    * `LOTSMAN_APP_STOP_ESCAPE` — dismiss the open permission dialog **the way Escape does**, and stop
    * nothing else.
    *
@@ -373,6 +380,7 @@ export function readHooks(env: Record<string, string | undefined> = process.env)
     // that ignores its own off-switch. **The rules themselves live in `hook-value.ts`**, which has no
     // `gi://` in it and is therefore tested on both runtimes — this function is the wiring.
     stop: hookFlag(env, 'STOP'),
+    close: hookFlag(env, 'CLOSE'),
     stopEscape: hookFlag(env, 'STOP_ESCAPE'),
     dismissFailure: hookFlag(env, 'DISMISS_FAILURE'),
     // A list, read here because a variable's syntax is read here: the decision of *which* session to
