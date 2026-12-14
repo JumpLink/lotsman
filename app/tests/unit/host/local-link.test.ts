@@ -100,6 +100,8 @@ export default async () => {
       const v = viewer();
       const backend = remoteBackends(caller)({ command: OPENCODE_COMMAND, events: v.events });
       expect(backend.turnRunning).toBe(false);
+      backend.startConversation('/fixture');
+      expect(backend.snapshot.startsConversation).toBe(true);
       backend.bind({ id: 'ses_fixture_link_1', cwd: '/fixture' });
       const turn = backend.prompt('do a thing');
       expect(await until(() => v.asked.length === 1)).toBe(true);
@@ -141,9 +143,17 @@ export default async () => {
       const view = asChatBackend(remote);
       expect(await until(() => second.asked.length === 1)).toBe(true);
       expect(view.permissionWaiting).toBe(true);
+      // A third viewer that opens the live record by id joins it instead of starting a second agent.
+      const third = viewer();
+      const joiner = remoteBackends(again)({ command: OPENCODE_COMMAND, events: third.events });
+      joiner.bind({ id: 'ses_fixture_link_2', cwd: '/fixture' });
+      expect(await until(() => third.asked.length === 1)).toBe(true);
+      expect(service.all.length).toBe(1);
+      expect(service.find('ses_fixture_link_2')?.viewers).toBe(2);
       second.answer('reject');
       expect(await until(() => agent.permissionOutcomes.length === 1)).toBe(true);
       await view.shutdown();
+      expect(view.turnRunning).toBe(false);
       expect(service.find('ses_fixture_link_2')).not.toBe(undefined);
       again.link.close();
       await service.close(0);

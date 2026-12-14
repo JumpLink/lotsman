@@ -142,6 +142,11 @@ export class HostedSession {
         if (key === 'bind') return bind;
         // A viewer that has left decides nothing: its close path must not settle a card another viewer shows.
         if (key === 'dismissPermission' && !viewers.has(events)) return () => undefined;
+        // A window closing is this viewer leaving, not an answer: the card waits for another viewer.
+        if (key === 'dismissPermission')
+          return (reason: Parameters<ChatBackend['dismissPermission']>[0]) => {
+            if (reason !== 'window-closed') controller.dismissPermission(reason);
+          };
         const value = Reflect.get(target, key, target) as unknown;
         return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(target) : value;
       },

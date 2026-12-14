@@ -1,0 +1,66 @@
+import { describe, expect, it } from '@gjsify/unit';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { NodeLock, OPENCODE_COMMAND, SessionService } from '@lotsman/core';
+
+import {
+  connectSessionHost,
+  holdHostLock,
+  hostFiles,
+  startSessionHost,
+} from '../../../src/core/session-host.ts';
+
+const optionsFor = () => ({ command: OPENCODE_COMMAND });
+
+/** The lock as another live process (the parent) holds it: one process cannot race itself. */
+const heldElsewhere = (stateDir: string, kind: 'listen' | 'window') => {
+  const lock = new NodeLock({ file: hostFiles(stateDir).lock, pid: process.ppid });
+  expect(lock.acquire(kind).ok).toBe(true);
+  return lock;
+};
+
+export default async () => {
+  await describe('session host — one per profile', async () => {
+    await it('listen hosts, a window connects, the address goes with the host', async () => {
+      const stateDir = mkdtempSync(join(tmpdir(), 'lotsman-host-state-'));
+      const started = await startSessionHost({
+        kind: 'listen',
+        stateDir,
+        service: new SessionService(),
+        optionsFor,
+      });
+      if (!('host' in started)) throw new Error('listen did not host');
+      const caller = await connectSessionHost(stateDir);
+      expect(caller).not.toBe(null);
+      expect(await caller!.call('list')).toStrictEqual([]);
+      caller!.link.close();
+      await started.host.close(0);
+      expect(existsSync(hostFiles(stateDir).address)).toBe(false);
+      expect(await connectSessionHost(stateDir)).toBe(null);
+    });
+
+    await it('a window that hosts keeps listen from hosting, and nobody connects to it', async () => {
+      const stateDir = mkdtempSync(join(tmpdir(), 'lotsman-host-state-'));
+      const lock = heldElsewhere(stateDir, 'window');
+      const listen = await startSessionHost({
+        kind: 'listen',
+        stateDir,
+        service: new SessionService(),
+        optionsFor,
+      });
+      expect('heldBy' in listen && listen.heldBy.kind).toBe('window');
+      expect(holdHostLock(stateDir)).toBe(null);
+      expect(await connectSessionHost(stateDir)).toBe(null);
+      lock.release();
+    });
+
+    await it('a listen lock without its address is not connected to', async () => {
+      const stateDir = mkdtempSync(join(tmpdir(), 'lotsman-host-state-'));
+      const lock = heldElsewhere(stateDir, 'listen');
+      expect(await connectSessionHost(stateDir)).toBe(null);
+      lock.release();
+    });
+  });
+};

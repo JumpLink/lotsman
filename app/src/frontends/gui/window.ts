@@ -106,6 +106,7 @@ import {
   type AgentSessionOptions,
   type HostedSession,
   type SessionService,
+  type ChatBackendFactory,
 } from '@lotsman/core';
 import {
   modelInUse,
@@ -267,6 +268,11 @@ export interface MainWindowOptions {
    * session there, so it can outlive the chat. Absent: each chat owns its controller, as before.
    */
   readonly sessionService?: SessionService;
+  /**
+   * Set when `lotsman listen` hosts this profile (plan session-host 3.7): every chat is a viewer of a
+   * session there, built from plain values; the store and the agents are `listen`'s.
+   */
+  readonly remoteBackend?: ChatBackendFactory;
   /** Requests an agent filed with `lotsman_run`: asked about in the open conversation, run after a yes. */
   readonly runRequests?: RunRequestHost;
   /** Questions asked on other devices, mirrored into the store by `listen`; answered through it (ADR 0030). */
@@ -789,7 +795,8 @@ export class MainWindow extends Adw.ApplicationWindow {
     let hosted: HostedSession | null = null;
     const service = options.sessionService;
     const built = new LotsmanChat({
-      ...(service
+      ...(options.remoteBackend ? { backend: options.remoteBackend } : {}),
+      ...(service && !options.remoteBackend
         ? {
             backend: (backendOptions: AgentSessionOptions) => {
               const made = service.host(backendOptions);

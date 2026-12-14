@@ -96,8 +96,8 @@ window connects to it locally; sessions survive a closed window.
 
 | # | Step | Repo | Branch / PR | Gate | Status |
 |---|---|---|---|---|---|
-| 3.0 | Write `docs/plans/session-host.md` | lotsman | docs/plan-session-host | PR merged | review |
-| 3.1–3.8 | Steps of [session-host.md](session-host.md): `ChatBackend`, `HostedSession`, `SessionService`, host lock, local link, window on the host, `listen` host, closed window | lotsman | — | per step | todo |
+| 3.0 | Write `docs/plans/session-host.md` | lotsman | #279 | PR merged | done |
+| 3.1–3.8 | Steps of [session-host.md](session-host.md): `ChatBackend`, `HostedSession`, `SessionService`, host lock, local link, window on the host, `listen` host, closed window | lotsman | #281–#286, feat/listen-host | per step | done once 3.7 merges (3.4 skipped; open points in session-host.md log) |
 
 ## Phase 4 — Sessions on other devices
 
@@ -173,6 +173,7 @@ offline devices: maybe later, for questions only.
 - 2026-12-14 — Phase 4 pulled forward and re-planned (4.0–4.7, ADR 0034). 4.0 written: `QuestionTarget` (`@lotsman/core`, `questions/question-target.ts`) names every question's card by device, session and id on that device; `RemoteQuestionTracker({ here })` also lists the window's own `W…` questions; the strip is titled *Open questions* and gives a question with a card *Show* instead of answer buttons; its notification opens `app.open-question` and has no buttons; `LotsmanChat.revealQuestion` scrolls to the card and focuses the card itself. Probe `app/tests/probes/question-jump.ts` (shots `question-jump.png`, `question-jump-360.png`). Not done: remote targets route nowhere until 4.1–4.3 (the origin does not send the session yet); a question beyond the 3 published per window has no row.
 - 2026-12-14 — The person set the end goal: remote sessions are used exactly like local ones (type, cancel, answer), agents may start sessions on other devices and talk to other sessions. Goals 3–4 and rows 4.8–4.9 added.
 - 2026-12-14 — 3.0: [session-host.md](session-host.md) written. Host in core (`host/`), one per profile by lock, window is a viewer over `ChatBackend`, calls carry a principal so 4.5–4.9 are rows of one table.
+- 2026-12-15 — 3.1–3.8: sessions run in a GTK-free host (`packages/core/src/host/`), in `listen` when it runs, else in the app process; a closed window leaves them running. Open for 4.x: the desk port in `window.ts`, publishing a card of a `listen`-hosted session with no window, listing `listen`'s live sessions in a new window. Details in [session-host.md](session-host.md).
 - 2026-12-14 — The person added: files and images (screenshots, pasted images) travel between devices, also pasted into a remote session. Goal 5 and rows 4.10–4.11 added.
 - 2026-12-15 — 4.9: ADR 0035 (proposed) written: send/read/ask tools on `h.prompt`/`h.read`, an `agent {device, session}` principal, label on every prompt shown in the target transcript, no card answers, hop/cycle/rate limits. Open questions for the person at its end.
 - 2026-12-15 — 4.10/4.11: ADR 0036 (proposed) written: offer/chunk/done frames (256 KiB, hash, caps), right `files` per call, inbox `devices/inbox/<device>/` 0600, never auto-opened, 7-day retention; remote paste becomes an ACP image block on the origin; `lotsman_file_send`; blob API proposed for `@gjsify/peer`. Open questions at its end.

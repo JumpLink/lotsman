@@ -76,6 +76,7 @@ import agentSession from './unit/core/agent-session.test.ts';
 import hostedSession from './unit/host/hosted-session.test.ts';
 import hostCalls from './unit/host/host-calls.test.ts';
 import localLink from './unit/host/local-link.test.ts';
+import sessionHost from './unit/core/session-host.test.ts';
 import agentTasks from './unit/core/agent-tasks.test.ts';
 import cwd from './unit/core/cwd.test.ts';
 import devtoolsDeny from './unit/core/devtools-deny.test.ts';
@@ -230,6 +231,7 @@ run({
   hostedSession,
   hostCalls,
   localLink,
+  sessionHost,
   agentTasks,
   mcpToggles,
   sessionInfo,

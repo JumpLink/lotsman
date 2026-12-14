@@ -64,7 +64,9 @@ import {
   WindowQuestions,
   envKnob,
   SessionService,
+  remoteBackends,
 } from '@lotsman/core';
+import { connectSessionHost, holdHostLock } from '../../core/session-host.ts';
 import { answerArg } from '../../core/answer-dialog.ts';
 import { migratedPaths } from '../../core/migrate.ts';
 import { markSeen, readNotices, writeNotices } from '../../core/notices.ts';
@@ -421,6 +423,11 @@ const sessionStore = createSessionStore(paths.sessionsFile);
 
 // The session host of this process (plan session-host): every chat's agent is a hosted session here.
 const sessionService = new SessionService();
+// One host per profile (plan session-host 3.7): when `lotsman listen` hosts, every chat of this window is
+// a viewer there and survives the window; otherwise this process hosts and holds the lock.
+const remoteHost = await connectSessionHost(listenPaths().stateDir);
+const hostLock = remoteHost ? null : holdHostLock(listenPaths().stateDir);
+if (remoteHost) console.log('lotsman: sessions run in lotsman listen');
 const turnWriter = createTurnWriter(sessionStore);
 
 // Priel's touch widgets, if installed. Absent is normal: the app is whole without them.
@@ -464,6 +471,7 @@ const status = await runAdwaitaApp({
     new MainWindow(app, {
       hooks,
       sessionService,
+      ...(remoteHost ? { remoteBackend: remoteBackends(remoteHost) } : {}),
       agent: agent.command,
       agentSource: agent.source,
       ...(emptyView?.kind === 'no-agent' ? { noAgent: emptyView } : {}),
@@ -742,5 +750,7 @@ try {
 }
 // What a window did not end (it closed with nothing running, so it shut no chat down) ends here.
 await sessionService.close();
+hostLock?.release();
+remoteHost?.link.close();
 await windowNode.dispose();
 process.exit(status);

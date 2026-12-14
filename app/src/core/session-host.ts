@@ -1,0 +1,177 @@
+/**
+ * Where this profile's session host runs, and how a window reaches it (plan session-host 3.7).
+ *
+ * One host per profile: `host/host.lock` in the state directory, the same `NodeLock` (pid, kind,
+ * heartbeat) as the device node's. `lotsman listen` hosts when the lock is free; it never takes it from a
+ * window, whose sessions would die with the handover. A window hosts in its own process when the lock is
+ * free and connects to `listen`'s host over the local link when `listen` holds it.
+ *
+ * The link's address (`host.json`, the token in it, `0600`) lives under `$XDG_RUNTIME_DIR` (memory only,
+ * gone at logout), named after the state directory so two profiles never meet. Without a runtime
+ * directory it falls back to the state directory.
+ *
+ * No `gi://`.
+ */
+
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+
+import {
+  LinkCaller,
+  NodeLock,
+  SessionService,
+  connectLink,
+  gatherResolveContext,
+  listenLink,
+  readHostFile,
+  removeHostFile,
+  resolveRecorded,
+  serveHostLink,
+  writeHostFile,
+  type AgentSessionOptions,
+  type HostSessionSpec,
+  type LinkServer,
+  type LotsmanPaths,
+  type NodeKind,
+} from '@lotsman/core';
+import { createSessionStore, createTurnWriter } from '@lotsman/session';
+
+import { fileConfigCache } from './config-cache.ts';
+import { configCacheFile } from './paths.ts';
+import { contextLimitSetting, readSettings } from './settings.ts';
+
+export interface HostFiles {
+  readonly lock: string;
+  readonly address: string;
+}
+
+export function hostFiles(stateDir: string, env: NodeJS.ProcessEnv = process.env): HostFiles {
+  const runtime = env['XDG_RUNTIME_DIR'];
+  const key = createHash('sha256').update(stateDir).digest('hex').slice(0, 16);
+  return {
+    lock: join(stateDir, 'host', 'host.lock'),
+    address: runtime ? join(runtime, 'lotsman', `host-${key}.json`) : join(stateDir, 'host', 'host.json'),
+  };
+}
+
+/** How often a host touches its lock; well inside `STALE_MS`. */
+export const HOST_HEARTBEAT_MS = 5000;
+
+/**
+ * The controller options of a session a window opens on this host: the store, the agent resolution and
+ * the caches of this process, the plain values from the window.
+ */
+export function hostSessionOptions(paths: LotsmanPaths): {
+  optionsFor: (spec: HostSessionSpec) => Omit<AgentSessionOptions, 'events'>;
+  flush: () => void;
+} {
+  const store = createSessionStore(paths.sessionsFile);
+  const writer = createTurnWriter(store);
+  const configCache = fileConfigCache(configCacheFile());
+  return {
+    flush: () => writer.flush(),
+    optionsFor: (spec) => ({
+      ...spec,
+      inlinePermissions: true,
+      configCache,
+      inheritedEnv: process.env,
+      append: (id, entries) => writer.append(id, entries),
+      create: (record) => {
+        writer.flush();
+        store.create(record);
+      },
+      contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
+      resolveAgent: async (id, source) => {
+        try {
+          return resolveRecorded(id, source, gatherResolveContext(paths, false, false));
+        } catch (error) {
+          return { problem: error instanceof Error ? error.message : String(error) };
+        }
+      },
+    }),
+  };
+}
+
+export interface RunningHost {
+  readonly service: SessionService;
+  readonly link: LinkServer;
+  close(graceMs?: number): Promise<void>;
+}
+
+/**
+ * Take `host.lock` as `kind` and serve the local link. `null` (and the holder) when another process
+ * hosts this profile.
+ */
+export async function startSessionHost(options: {
+  readonly kind: NodeKind;
+  readonly stateDir: string;
+  readonly service: SessionService;
+  readonly optionsFor: (spec: HostSessionSpec) => Omit<AgentSessionOptions, 'events'>;
+  readonly onClose?: () => void;
+}): Promise<{ host: RunningHost } | { heldBy: { pid: number; kind: NodeKind } }> {
+  const files = hostFiles(options.stateDir);
+  const lock = new NodeLock({ file: files.lock });
+  const took = lock.acquire(options.kind);
+  if (!took.ok) return { heldBy: took.heldBy };
+  let link: LinkServer;
+  try {
+    link = await listenLink((socket) =>
+      serveHostLink(socket, { service: options.service, optionsFor: options.optionsFor }),
+    );
+    writeHostFile(files.address, link.address);
+  } catch (error) {
+    lock.release();
+    throw error;
+  }
+  const timer = setInterval(() => lock.touch(), HOST_HEARTBEAT_MS);
+  let closed = false;
+  return {
+    host: {
+      service: options.service,
+      link,
+      close: async (graceMs) => {
+        if (closed) return;
+        closed = true;
+        clearInterval(timer);
+        await options.service.close(graceMs);
+        await link.close();
+        removeHostFile(files.address);
+        lock.release();
+        options.onClose?.();
+      },
+    },
+  };
+}
+
+/**
+ * Connect to `listen`'s host when it holds this profile's lock, else `null`: the caller hosts itself.
+ * A window never connects to another window's host (each window process is its own app).
+ */
+export async function connectSessionHost(stateDir: string): Promise<LinkCaller | null> {
+  const files = hostFiles(stateDir);
+  const holder = new NodeLock({ file: files.lock }).holder();
+  if (!holder || holder.kind !== 'listen') return null;
+  const address = readHostFile(files.address);
+  if (!address || address.pid !== holder.pid) return null;
+  try {
+    return new LinkCaller(await connectLink(address));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A window that hosts in its own process takes the lock too, without a link (nobody connects to a
+ * window), so a `listen` started later does not host a second time. `null` when another holds it.
+ */
+export function holdHostLock(stateDir: string, kind: NodeKind = 'window'): { release(): void } | null {
+  const lock = new NodeLock({ file: hostFiles(stateDir).lock });
+  if (!lock.acquire(kind).ok) return null;
+  const timer = setInterval(() => lock.touch(), HOST_HEARTBEAT_MS);
+  return {
+    release: () => {
+      clearInterval(timer);
+      lock.release();
+    },
+  };
+}

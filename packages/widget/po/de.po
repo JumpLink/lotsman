@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-14 17:20+0100\n"
+"POT-Creation-Date: 2026-12-15 00:04+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -26,7 +26,7 @@ msgstr ""
 "--agent claude` aus (startet `claude auth login`, der Browser öffnet sich) "
 "oder setze ANTHROPIC_API_KEY. lotsman sieht oder speichert die Anmeldung nie."
 
-#: packages/core/src/agent-session.ts:2801
+#: packages/core/src/agent-session.ts:2806
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr "Der Agent bietet {values} nicht an; seine eigene Wahl gilt."
 
@@ -480,7 +480,9 @@ msgstr "Der Anbieter begrenzt die Anfragen"
 msgid ""
 "This is temporary. Wait until the limit ends, or choose another model for "
 "the next message."
-msgstr "Das ist vorübergehend. Warte, bis das Limit endet, oder wähle für die nächste Nachricht ein anderes Modell."
+msgstr ""
+"Das ist vorübergehend. Warte, bis das Limit endet, oder wähle für die "
+"nächste Nachricht ein anderes Modell."
 
 #: packages/core/src/failure.ts:520
 msgid "This agent cannot reopen this session"
@@ -491,7 +493,10 @@ msgid ""
 "It advertises neither session/load nor session/resume, so there is no way "
 "for lotsman to attach it to a conversation that already exists. Start a new "
 "chat to continue; the conversation is not shown as an empty transcript."
-msgstr "Er bietet weder session/load noch session/resume an, daher kann Lotsman ihn nicht an eine bestehende Unterhaltung anhängen. Starte einen neuen Chat, um weiterzumachen; die Unterhaltung wird nicht als leeres Protokoll angezeigt."
+msgstr ""
+"Er bietet weder session/load noch session/resume an, daher kann Lotsman ihn "
+"nicht an eine bestehende Unterhaltung anhängen. Starte einen neuen Chat, um "
+"weiterzumachen; die Unterhaltung wird nicht als leeres Protokoll angezeigt."
 
 #: packages/core/src/failure.ts:532
 msgid "The agent is not installed"
@@ -1449,35 +1454,35 @@ msgstr "Schließen"
 msgid "Dismiss warning"
 msgstr "Warnung schließen"
 
-#: packages/widget/src/chat.ts:927
+#: packages/widget/src/chat.ts:937
 msgid "Ignored my own voice: “{text}”"
 msgstr "Eigene Stimme überhört: „{text}“"
 
-#: packages/widget/src/chat.ts:1193
+#: packages/widget/src/chat.ts:1203
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 "Von einer Agenten-Sitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1260
+#: packages/widget/src/chat.ts:1270
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1479 packages/widget/src/composer.ts:134
+#: packages/widget/src/chat.ts:1489 packages/widget/src/composer.ts:134
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:1798
+#: packages/widget/src/chat.ts:1808
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:2053
+#: packages/widget/src/chat.ts:2063
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:2164
+#: packages/widget/src/chat.ts:2174
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "

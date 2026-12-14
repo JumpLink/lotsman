@@ -82,6 +82,15 @@ export function specOf(options: AgentSessionOptions): HostSessionSpec {
   };
 }
 
+/** What a detached viewer reports as off, so a closing window does not wait on a turn it left. */
+const DETACHED_IDLE = new Set([
+  'agentRunning',
+  'turnRunning',
+  'tasksRunning',
+  'permissionWaiting',
+  'permissionAsked',
+]);
+
 const NOOP_EVENTS: AgentSessionEvents = { onSnapshot: () => undefined, onEntries: () => undefined };
 
 /** A viewer of a hosted session in another process. */
@@ -168,7 +177,20 @@ export class RemoteBackend {
     return this.#caller.call('call', { sub, method, args: args as Frame[string], ...extra });
   }
 
+  /**
+   * The local effect a surface reads right after a command, before the host's `state` frame arrives:
+   * `startConversation` makes a conversation pending at once, as it does in process. The next state
+   * frame replaces it with the host's.
+   */
+  expect(method: string): void {
+    if (method !== 'startConversation') return;
+    const snapshot = this.#state['snapshot'] as Record<string, unknown> | null;
+    if (snapshot) this.#state = { ...this.#state, snapshot: { ...snapshot, startsConversation: true } };
+  }
+
   read(key: string): unknown {
+    // A viewer that left runs nothing here: the session goes on in the host, not in this process.
+    if (this.#detached && DETACHED_IDLE.has(key)) return false;
     return this.#state[key];
   }
 
@@ -210,6 +232,7 @@ export function asChatBackend(remote: RemoteBackend): ChatBackend {
       if (typeof key === 'string' && commands.has(key))
         return (...args: unknown[]) => {
           const sent = remote.command(key, args);
+          remote.expect(key);
           // A fire-and-forget command's failure is a notice, not an unhandled rejection.
           sent.catch(() => undefined);
           return sent;
