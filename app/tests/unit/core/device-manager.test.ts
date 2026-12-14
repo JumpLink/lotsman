@@ -150,7 +150,7 @@ export default async () => {
       expect(deviceStatus(view({ lastSeen: Date.now() })).startsWith('Last seen ')).toBe(true);
     });
 
-    await it('pairs two devices over loopback: no rights, either side lists the other', async () => {
+    await it('pairs two devices over loopback: all rights, either side lists the other', async () => {
       await withState(async (root) => {
         const shower = new DeviceManager({
           store: deviceStore(devicePaths(join(root, 'a'))),
@@ -175,8 +175,12 @@ export default async () => {
         expect(finished.device?.name).toBe('Scanner');
         expect(offer.state()).toBe('used');
         expect(shower.list().devices[0]!.name).toBe('Scanner');
-        expect(shower.list().devices[0]!.rights.length).toBe(0);
+        expect(shower.list().devices[0]!.rights.join(',')).toBe('view,reply,grant,start');
         expect(scanner.list().devices[0]!.name).toBe('Shower');
+        expect(scanner.list().devices[0]!.rights.join(',')).toBe('view,reply,grant,start');
+        expect(paired.ok && paired.message.includes('with rights view, reply, grant, start')).toBe(true);
+        const denied = scanner.deny(scanner.list().devices[0]!.id, ['start']);
+        expect(denied.ok && denied.device.rights.join(',')).toBe('view,reply,grant');
         // The code is single-use.
         const again = await scanner.pairWith(offer.uri);
         expect(again.ok).toBe(false);

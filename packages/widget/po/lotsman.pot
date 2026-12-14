@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-14 16:01+0100\n"
+"POT-Creation-Date: 2026-12-14 17:10+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -286,15 +286,15 @@ msgstr ""
 
 #: packages/core/src/device-manager.ts:278
 #: packages/core/src/device-manager.ts:326
-#: packages/core/src/device-manager.ts:393
+#: packages/core/src/device-manager.ts:394
 msgid "pairing failed: {reason}"
 msgstr ""
 
 #: packages/core/src/device-manager.ts:334
-#: packages/core/src/device-manager.ts:388
+#: packages/core/src/device-manager.ts:389
 msgid ""
-"paired with {name} ({id}); it has no rights yet — `lotsman devices allow "
-"{id} view`"
+"paired with {name} ({id}) with rights {rights}; `lotsman devices deny {id} "
+"<right>` takes one away"
 msgstr ""
 
 #: packages/core/src/device-manager.ts:341
@@ -966,7 +966,7 @@ msgstr ""
 msgid "a damaged pairing code ({reason})"
 msgstr ""
 
-#: packages/core/src/qr-scan.ts:34
+#: packages/core/src/qr-scan.ts:36
 msgid "not a pairing code"
 msgstr ""
 

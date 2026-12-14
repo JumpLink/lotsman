@@ -247,7 +247,7 @@ export class DeviceManager {
 
   /**
    * Open a pairing code: listens on `port` (default any), offers the LAN addresses and waits for the
-   * other device to pair. The device lands in the list with **no rights**; a person turns one on.
+   * other device to pair. The device lands in the list with every right (ADR 0030 amendment, 2026-12-14); a person can turn any off.
    */
   async offerPairing(options: { port?: number } = {}): Promise<PairingOffer | Failure> {
     const { store } = this.#options;
@@ -312,7 +312,7 @@ export class DeviceManager {
                 fingerprint: device.fingerprint,
                 publicKey: device.publicKey,
                 addresses: [...device.addresses],
-                rights: [],
+                rights: [...DEVICE_RIGHTS],
                 addedAt: device.addedAt,
               },
               device.addedAt,
@@ -331,8 +331,10 @@ export class DeviceManager {
         return {
           device: paired as Device,
           message: fmt(
-            _('paired with {name} ({id}); it has no rights yet — `lotsman devices allow {id} view`'),
-            { name: (paired as Device).name, id: (paired as Device).id },
+            _(
+              'paired with {name} ({id}) with rights {rights}; `lotsman devices deny {id} <right>` takes one away',
+            ),
+            { name: (paired as Device).name, id: (paired as Device).id, rights: DEVICE_RIGHTS.join(', ') },
           ),
         };
       }
@@ -353,7 +355,7 @@ export class DeviceManager {
     };
   }
 
-  /** Pair with the code another device shows. The device lands in the list with no rights. */
+  /** Pair with the code another device shows. The device lands in the list with every right. */
   async pairWith(code: string): Promise<Done<{ device: DeviceView; message: string }> | Failure> {
     const { store } = this.#options;
     const { list, problem } = store.read();
@@ -380,13 +382,16 @@ export class DeviceManager {
     });
     try {
       const device = await endpoint.pair(payload);
+      list.setRights(device.id, [...DEVICE_RIGHTS]);
       store.write(list);
       return {
         ok: true,
-        device: view(device, false),
+        device: view(list.get(device.id) ?? device, false),
         message: fmt(
-          _('paired with {name} ({id}); it has no rights yet — `lotsman devices allow {id} view`'),
-          { name: device.name, id: device.id },
+          _(
+            'paired with {name} ({id}) with rights {rights}; `lotsman devices deny {id} <right>` takes one away',
+          ),
+          { name: device.name, id: device.id, rights: DEVICE_RIGHTS.join(', ') },
         ),
       };
     } catch (error) {

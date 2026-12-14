@@ -189,10 +189,16 @@ export class DevicesPage {
     this.#paste.text = scanned.uri;
     const dialog = new Adw.AlertDialog({
       heading: fmt(_('Pair with {name}?'), { name: scanned.name }),
-      body: fmt(_('The scanned code is from “{name}” ({id}). It can do nothing until you turn a right on.'), {
-        name: scanned.name,
-        id: scanned.id,
-      }),
+      body: fmt(
+        _(
+          'The scanned code is from “{name}” ({id}). It will get all rights ({rights}); you can turn each off afterwards.',
+        ),
+        {
+          rights: DEVICE_RIGHTS.join(', '),
+          name: scanned.name,
+          id: scanned.id,
+        },
+      ),
     });
     dialog.add_response(CANCEL, _('Cancel'));
     dialog.add_response(PAIR, _('Pair'));
@@ -249,7 +255,7 @@ export class DevicesPage {
     if (devices.length === 0) {
       const empty = new Adw.ActionRow({
         title: _('No paired devices'),
-        subtitle: _('Pair one below, then turn on what it may do.'),
+        subtitle: _('A device you pair gets all rights; turn off what it may not do.'),
       });
       this.#devices.add(empty);
       this.#rows.push(empty);

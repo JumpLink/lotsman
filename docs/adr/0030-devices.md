@@ -100,3 +100,22 @@ instead of the bundle's own. Rejected: a silent fallback or sharing one director
 because the development profile exists so a dev build never touches real state; and a "no listen
 running" banner alone, which reports the mismatch but does not fix it. An unknown profile is an error.
 Running both pairs means two `listen` units, each with its own device identity and port.
+
+## Amendment: a new pairing gets all rights (2026-12-14)
+
+After the first real phone pairing the person decided: a newly paired device gets every right (`view`,
+`reply`, `grant`, `start`) instead of none. The extra step (open the page, turn four switches on) confused
+them, and it protected nothing the pairing had not already.
+
+Reasoning: pairing needs physical access to both devices (a code or QR, valid five minutes, then
+certificate pinning), and every paired device belongs to one person. A device that got this far is as
+trusted as the one that paired it. Rights stay revocable per device (the switches, `lotsman devices deny`).
+The default lives in `DeviceManager` (`packages/core`), so `lotsman devices pair` and Preferences → Devices
+behave alike, on both sides of a pairing. The CLI says which rights were given; the scan-confirm dialog
+says it before *Pair*. Pairings made earlier are not changed.
+
+`start` means the device may start a session here without asking; it does not override `askBeforeStart`
+(ADR 0032 and the profile): when that is on, the person is still asked, whichever device asks. As before,
+rights gate which device may carry an answer, never who answers; an agent still cannot approve itself.
+Rejected: keeping none as default with a hint; making only `view` and `reply` default (a second step the
+person would hit anyway).
