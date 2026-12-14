@@ -49,7 +49,14 @@ packages/core/src/free-models.ts
 packages/core/src/hands-free.ts
 packages/core/src/hands-free-view.ts
 packages/core/src/hold-gesture.ts
+packages/core/src/host/chat-backend.ts
 packages/core/src/hosted-speech.ts
+packages/core/src/host/host-calls.ts
+packages/core/src/host/hosted-session.ts
+packages/core/src/host/host-server.ts
+packages/core/src/host/local-link.ts
+packages/core/src/host/remote-backend.ts
+packages/core/src/host/session-service.ts
 packages/core/src/host-tools.ts
 packages/core/src/i18n.ts
 packages/core/src/index.ts

@@ -16,6 +16,7 @@ import { homedir } from 'node:os';
 import type { CommandModule } from 'yargs';
 
 import {
+  SessionService,
   answerQuestion,
   cancelOrphanedPermissions,
   combineChannels,
@@ -68,6 +69,7 @@ import { createRequestsHolder } from './chat-requests.ts';
 import { readConfig, runDeps, trackedAgents } from './listen-deps.ts';
 import { mcpServersFor } from '../../core/own-mcp.ts';
 import { chatCommands } from './tools.ts';
+import { hostSessionOptions, startSessionHost, type RunningHost } from '../../core/session-host.ts';
 import { answerInbox } from '../../core/answer-inbox.ts';
 import { runInbox } from '../../core/run-inbox.ts';
 import { confirmedRun, type Confirm } from './task-commands.ts';
@@ -327,6 +329,35 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       );
     }
 
+    // The session host of this profile (plan session-host 3.7): a window connects and its chats run
+    // here, so they outlive it. Never taken from a window that hosts its own.
+    const hostOptions = hostSessionOptions(paths);
+    let sessionHost: RunningHost | null = null;
+    try {
+      const started = await startSessionHost({
+        kind: 'listen',
+        stateDir: listen.stateDir,
+        service: new SessionService(),
+        optionsFor: hostOptions.optionsFor,
+      });
+      if ('host' in started) {
+        sessionHost = started.host;
+        err(_('  sessions: a window opened now runs its chats here'));
+      } else
+        err(
+          fmt(_('  sessions: {kind} (pid {pid}) hosts the sessions of this profile; not hosting'), {
+            kind: started.heldBy.kind,
+            pid: started.heldBy.pid,
+          }),
+        );
+    } catch (error) {
+      err(
+        fmt(_('  sessions: not hosted ({reason})'), {
+          reason: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    }
+
     let stopping = false;
     let wake: (() => void) | null = null;
     const abort = new AbortController();
@@ -467,6 +498,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       if (devicesTimer) clearInterval(devicesTimer);
       await peer.node.stop();
       lock.release();
+      await sessionHost?.close();
+      hostOptions.flush();
       book.expireAll('session-ended');
       process.off('SIGINT', onSignal);
       process.off('SIGTERM', onSignal);

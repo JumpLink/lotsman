@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-14 18:07+0100\n"
+"POT-Creation-Date: 2026-12-14 23:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -534,20 +534,20 @@ msgid ""
 "chat requests reloaded: {what} (a request in progress finishes as it was)"
 msgstr ""
 
-#: app/src/frontends/cli/choose.ts:33 app/src/frontends/cli/listen.ts:186
-#: app/src/frontends/cli/listen.ts:356 app/src/frontends/cli/listen.ts:364
-#: app/src/frontends/cli/listen.ts:376 app/src/frontends/cli/listen.ts:437
+#: app/src/frontends/cli/choose.ts:33 app/src/frontends/cli/listen.ts:188
+#: app/src/frontends/cli/listen.ts:387 app/src/frontends/cli/listen.ts:395
+#: app/src/frontends/cli/listen.ts:407 app/src/frontends/cli/listen.ts:468
 msgid "  {line}"
 msgstr ""
 
 #: app/src/frontends/cli/choose.ts:46 app/src/frontends/cli/listen-deps.ts:142
-#: app/src/frontends/cli/listen.ts:138 app/src/frontends/cli/listen.ts:260
+#: app/src/frontends/cli/listen.ts:140 app/src/frontends/cli/listen.ts:262
 #: app/src/frontends/cli/questions.ts:33
 msgid "  {problem}"
 msgstr ""
 
-#: app/src/frontends/cli/choose.ts:51 app/src/frontends/cli/listen.ts:201
-#: app/src/frontends/cli/listen.ts:245 app/src/frontends/cli/provider.ts:210
+#: app/src/frontends/cli/choose.ts:51 app/src/frontends/cli/listen.ts:203
+#: app/src/frontends/cli/listen.ts:247 app/src/frontends/cli/provider.ts:210
 msgid "  {note}"
 msgstr ""
 
@@ -649,90 +649,104 @@ msgstr ""
 msgid "  {warning}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:91
+#: app/src/frontends/cli/listen.ts:93
 msgid "  #{questionId}: {message}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:121
+#: app/src/frontends/cli/listen.ts:123
 msgid "  #{questionId}: {reason}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:179
+#: app/src/frontends/cli/listen.ts:181
 msgid "  messenger channel not started: {problem}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:184
+#: app/src/frontends/cli/listen.ts:186
 msgid "  messenger: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:205 app/src/frontends/cli/listen.ts:265
+#: app/src/frontends/cli/listen.ts:207 app/src/frontends/cli/listen.ts:267
 msgid "  {name}: {message}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:229
+#: app/src/frontends/cli/listen.ts:231
 msgid "answer chat requests and ask the person when an agent has a question"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:232
+#: app/src/frontends/cli/listen.ts:234
 msgid "do not echo the agents' log lines"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:235
+#: app/src/frontends/cli/listen.ts:237
 msgid ""
 "port for other paired devices to reach this one (default: any free port)"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:257
+#: app/src/frontends/cli/listen.ts:259
 msgid "listen is still starting"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:261
+#: app/src/frontends/cli/listen.ts:263
 msgid "  devices: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:286
+#: app/src/frontends/cli/listen.ts:288
 msgid "  {dropped} permission question(s) from an earlier listen cancelled"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:290
+#: app/src/frontends/cli/listen.ts:292
 msgid ""
 "lotsman listen — listening for chat requests and answers, questions via "
 "{channel}, state in {dir}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:308
+#: app/src/frontends/cli/listen.ts:310
 msgid ""
 "  devices: {kind} (pid {pid}) already runs the device node of this profile; "
 "not starting a second"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:315
+#: app/src/frontends/cli/listen.ts:317
 msgid "  devices: listening on port {port} for paired devices"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:324
+#: app/src/frontends/cli/listen.ts:326
 msgid "  devices: not started ({reason}); questions stay on this device"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:336
+#: app/src/frontends/cli/listen.ts:345
+msgid "  sessions: a window opened now runs its chats here"
+msgstr ""
+
+#: app/src/frontends/cli/listen.ts:348
+msgid ""
+"  sessions: {kind} (pid {pid}) hosts the sessions of this profile; not "
+"hosting"
+msgstr ""
+
+#: app/src/frontends/cli/listen.ts:355
+msgid "  sessions: not hosted ({reason})"
+msgstr ""
+
+#: app/src/frontends/cli/listen.ts:367
 msgid "  stopping: {why}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:380
+#: app/src/frontends/cli/listen.ts:411
 msgid ""
 "  {left} chat request(s) from an earlier listen were not completed; the chat "
 "was told"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:401
+#: app/src/frontends/cli/listen.ts:432
 msgid "  run request: {reason}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:415
+#: app/src/frontends/cli/listen.ts:446
 msgid "  window answer: {message}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:418
+#: app/src/frontends/cli/listen.ts:449
 msgid "  window answer: {reason}"
 msgstr ""
 
@@ -1418,7 +1432,7 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:452
+#: app/src/frontends/gui/main.ts:463
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1989,8 +2003,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:732
 #: app/src/frontends/gui/session-list.ts:108
-#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1272
-#: app/src/frontends/gui/window.ts:1498
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1318
+#: app/src/frontends/gui/window.ts:1544
 msgid "Main session"
 msgstr ""
 
@@ -2240,11 +2254,11 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:509
+#: app/src/frontends/gui/window.ts:532
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:510
+#: app/src/frontends/gui/window.ts:533
 msgid "Open"
 msgstr ""
 
