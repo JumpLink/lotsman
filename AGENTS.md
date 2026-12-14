@@ -44,7 +44,7 @@ lotsman answer <id> [text..] [--dialog]       # yes/no or reply
 lotsman run <id> [--param k=v] [--json]       # run a task now
 lotsman tasks | status [--json]               # tasks / running, last runs, questions
 lotsman devices pair [code] | list | rename | revoke | allow | deny   # paired devices, rights view/reply/grant/start (ADR 0030)
-lotsman mcp                                # stdio MCP server: lotsman_status / lotsman_tasks (read-only) and lotsman_run (files a request; the window or `listen` asks, runs only after a yes; ADR 0011; off: settings `ownMcp:false` or LOTSMAN_MCP=0)
+lotsman mcp                                # stdio MCP server: lotsman_status / lotsman_tasks (read-only) and lotsman_run (files a request; the window or `listen` asks, runs only after a yes; ADR 0011; lotsman_ask_person in every window chat, answered only by the person, ADR 0032; off: settings `ownMcp:false` or LOTSMAN_MCP=0)
 ```
 
 Full behaviour, bundled-agent precedence and one-turn semantics:

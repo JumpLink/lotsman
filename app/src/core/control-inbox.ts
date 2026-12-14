@@ -35,6 +35,8 @@ export const SESSION_KINDS = [
   'sessions_list',
   'session_stop',
   'session_reset',
+  // ADR 0032: an agent asks the person a question. Only the person answers it, in the chat or on a device.
+  'person_ask',
 ] as const;
 export type SessionKind = (typeof SESSION_KINDS)[number];
 
@@ -68,6 +70,12 @@ export const MAIN_TOKEN_ENV = 'LOTSMAN_MAIN_TOKEN';
  * first and falls back to `MAIN_TOKEN_ENV`, which an older window still sets.
  */
 export const SESSION_TOKEN_ENV = 'LOTSMAN_SESSION_TOKEN';
+
+/**
+ * Set to `ask` on a chat whose token carries `lotsman_ask_person` only (ADR 0032): the person turned the
+ * session tools off for it (`sessionTools` `"main"` or `"off"`), but every chat may ask the person.
+ */
+export const TOOLS_SCOPE_ENV = 'LOTSMAN_TOOLS_SCOPE';
 
 /**
  * The proof a request carries that its filer holds `token`: a SHA-256 over the token and the request id.

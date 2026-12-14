@@ -111,6 +111,7 @@ import {
   type Patience,
   type PermissionMode,
   type PermissionQuestion,
+  type PersonAsk,
   type WindowQuestions,
   unsentImagesLine,
 } from '@lotsman/core';
@@ -753,6 +754,10 @@ export class MainWindow extends Adw.ApplicationWindow {
     else if (!main && scope === 'all' && options.mcpServers) {
       token = this.#desk.issue(() => chat?.openSessionId ?? null);
       mcpServers = withSessionToken(options.mcpServers, token);
+    } else if (options.mcpServers) {
+      // Every chat may ask the person (ADR 0032), even where the session tools are off for it.
+      token = this.#desk.issue(() => chat?.openSessionId ?? null, true);
+      mcpServers = withSessionToken(options.mcpServers, token, true);
     }
     const built = new LotsmanChat({
       agent: options.agent,
@@ -781,6 +786,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         ? {
             publishQuestion: (question: PermissionQuestion, sessionId: string) =>
               options.windowQuestions?.publish(question.view, sessionId) ?? null,
+            publishAsk: (ask: PersonAsk, sessionId: string) =>
+              options.windowQuestions?.publishAsk(ask, sessionId) ?? null,
           }
         : {}),
       ...(this.#permissionMode ? { permissionMode: this.#permissionMode } : {}),
@@ -992,6 +999,12 @@ export class MainWindow extends Adw.ApplicationWindow {
       }),
       start: (spec, prompt, ask, parent) => this.#proposeStart(spec, prompt, ask, parent ?? this.#mainPin),
       send: (id, text, interrupt) => this.#sendTo(id, text, interrupt === true),
+      // ADR 0032: the asking session's own chat shows the card; a session without a live chat is not asked.
+      ask: async (id, ask) => {
+        const chat = this.#liveChat(id);
+        if (!chat) return { kind: 'not-answered', why: 'the asking session has no open chat' };
+        return chat.askPerson(ask);
+      },
       cancel: (id) => {
         const chat = this.#liveChat(id);
         if (!chat?.turnRunning) return false;

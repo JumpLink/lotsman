@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-13 20:58+0100\n"
+"POT-Creation-Date: 2026-12-13 23:28+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1121,15 +1121,15 @@ msgstr "auch beantwortete, abgelaufene und abgebrochene Fragen auflisten"
 msgid "print the questions as JSON"
 msgstr "die Fragen als JSON ausgeben"
 
-#: app/src/frontends/cli/questions.ts:49
+#: app/src/frontends/cli/questions.ts:53
 msgid "  (on {device})"
 msgstr "  (auf {device})"
 
-#: app/src/frontends/cli/questions.ts:51
+#: app/src/frontends/cli/questions.ts:55
 msgid "    {line}"
 msgstr "    {line}"
 
-#: app/src/frontends/cli/questions.ts:53
+#: app/src/frontends/cli/questions.ts:57
 msgid "    → {resolution}"
 msgstr "    → {resolution}"
 
@@ -2049,8 +2049,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:726
 #: app/src/frontends/gui/session-list.ts:107
-#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1226
-#: app/src/frontends/gui/window.ts:1452
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1239
+#: app/src/frontends/gui/window.ts:1465
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -2169,17 +2169,21 @@ msgid "Start a chat with the + button above. Your sessions are listed here."
 msgstr ""
 "Beginne mit dem +-Knopf oben einen Chat. Deine Sitzungen stehen dann hier."
 
-#: app/src/frontends/gui/session-list.ts:607
+#: app/src/frontends/gui/session-list.ts:591
+msgid "waits for you"
+msgstr "wartet auf dich"
+
+#: app/src/frontends/gui/session-list.ts:611
 msgid "{count} sub-session"
 msgid_plural "{count} sub-sessions"
 msgstr[0] "{count} Untersitzung"
 msgstr[1] "{count} Untersitzungen"
 
-#: app/src/frontends/gui/session-list.ts:630
+#: app/src/frontends/gui/session-list.ts:634
 msgid "Started by an agent"
 msgstr "Von einem Agenten gestartet"
 
-#: app/src/frontends/gui/session-list.ts:643
+#: app/src/frontends/gui/session-list.ts:647
 msgid "Sub-session of {parent}"
 msgstr "Untersitzung von {parent}"
 
@@ -2221,10 +2225,13 @@ msgstr ""
 msgid "Copy"
 msgstr "Kopieren"
 
-#: app/src/frontends/gui/window.ts:505
+#: app/src/frontends/gui/window.ts:506
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:506
+#: app/src/frontends/gui/window.ts:507
 msgid "Open"
 msgstr "Öffnen"
+
+#~ msgid "Waits for you"
+#~ msgstr "Wartet auf dich"

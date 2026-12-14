@@ -88,6 +88,7 @@ export {
   type ProviderSettingsPageOptions,
 } from './provider-settings.ts';
 // The page behind `LotsmanChat.sessionInfoPage()`, for a host that has the servers but no chat.
+export { AskCards, buildAskCard, type AskEnd } from './ask-card.ts';
 export { SessionInfoPage } from './session-info-view.ts';
 export { OnboardingPage, createOnboardingPage, type OnboardingHandlers } from './onboarding-page.ts';
 // What the onboarding page is decided from, and what the probe that answers it costs: a private

@@ -17,7 +17,7 @@ import type { ListenPaths } from '../../core/paths.ts';
 import { controlInbox } from '../../core/control-inbox.ts';
 import { runInbox } from '../../core/run-inbox.ts';
 import { migrateConfig } from './listen-deps.ts';
-import { lotsmanTools, MAIN_TOKEN_ENV, SESSION_TOKEN_ENV } from './tools.ts';
+import { lotsmanTools, MAIN_TOKEN_ENV, SESSION_TOKEN_ENV, TOOLS_SCOPE_ENV } from './tools.ts';
 
 export const MCP_SERVER_NAME = 'lotsman';
 /** The version of the tool surface, not of the app: bump it when a tool's name or arguments change. */
@@ -40,6 +40,8 @@ const command = (_paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         controlInbox(listen.stateDir),
         {},
         process.env[SESSION_TOKEN_ENV]?.trim() || process.env[MAIN_TOKEN_ENV]?.trim() || null,
+        undefined,
+        process.env[TOOLS_SCOPE_ENV]?.trim() === 'ask',
       ),
     });
     const lines = createInterface({ input: process.stdin });

@@ -63,6 +63,8 @@ export interface WireQuestion {
   readonly expiresAt: string;
   readonly acceptsCode?: boolean;
   readonly deferred?: boolean;
+  /** A window chat's `lotsman_ask_person` (ADR 0032): the offered answers. */
+  readonly choices?: readonly string[];
 }
 
 export interface WireResolved {
@@ -110,7 +112,12 @@ export function parseWireQuestion(value: unknown): WireQuestion | null {
     expiresAt: v['expiresAt'],
     ...(v['acceptsCode'] === true ? { acceptsCode: true } : {}),
     ...(v['deferred'] === true ? { deferred: true } : {}),
+    ...(wireChoices(v['choices']) ? { choices: v['choices'] as string[] } : {}),
   };
+}
+
+function wireChoices(value: unknown): boolean {
+  return Array.isArray(value) && value.length <= 6 && value.every((choice) => isString(choice, 200));
 }
 
 export function parseWireResolved(value: unknown): WireResolved | null {
@@ -359,6 +366,7 @@ export class DeviceNode {
     done.catch((error: unknown) => this.#log(`answer ${id}: ${describe(error)}`));
     if (settled.result === null) {
       // A reply question is still continuing its session; the store already says answered.
+      this.#markAnsweredOn(question, device.name);
       this.sync();
       return { mode: 'continuing', message: _('the answer was taken; the session is continuing') };
     }
@@ -367,9 +375,18 @@ export class DeviceNode {
       // Someone else's answer (or none) stands; do not claim this device answered.
       if (earlier === undefined) this.#answeredBy.delete(key);
       else this.#answeredBy.set(key, earlier);
-    }
+    } else this.#markAnsweredOn(question, device.name);
     this.sync();
     return { mode: result.mode, message: result.message };
+  }
+
+  /** The window shows "answered on <device>" (ADR 0032): note the device on the answered question. */
+  #markAnsweredOn(question: Question, name: string): void {
+    const book = this.#options.questions.read();
+    const mine = (q: Question): boolean =>
+      q.id === question.id && q.user === question.user && q.origin === undefined && q.status === 'answered';
+    if (!book.some(mine)) return;
+    this.#options.questions.write(book.map((q) => (mine(q) ? { ...q, answeredOn: name } : q)));
   }
 
   // ─── mirrors: the other side of the same conversation ─────────────────────────────────────────
@@ -468,6 +485,7 @@ export class DeviceNode {
       resolution: null,
       ...(wire.acceptsCode ? { acceptsCode: true } : {}),
       ...(wire.deferred ? { deferred: true } : {}),
+      ...(wire.choices ? { choices: [...wire.choices] } : {}),
       origin: { device: from.id, name, id: wire.id },
     };
     if (!existing) this.#log(`${name}: received a question (${wire.kind})`);
@@ -581,6 +599,7 @@ function toWire(question: Question): WireQuestion {
     expiresAt: question.expiresAt,
     ...(question.acceptsCode ? { acceptsCode: true } : {}),
     ...(question.deferred ? { deferred: true } : {}),
+    ...(question.choices && question.choices.length > 0 ? { choices: [...question.choices] } : {}),
   };
 }
 

@@ -19,6 +19,7 @@ import { createHash } from 'node:crypto';
 import { changesText, type PermissionView } from '../permission.ts';
 import type { QuestionBook } from '../task/deps.ts';
 import { DEFAULT_QUESTION_LIMITS } from '../task/task.ts';
+import { personAskText, readAskAnswer, type AskAnswer, type PersonAsk } from './person-ask.ts';
 import { nextQuestionId, openQuestions, type Question } from './question.ts';
 
 export const WINDOW_ID_PREFIX = 'W';
@@ -62,6 +63,21 @@ export interface PublishedQuestion {
   watch(onAnswer: (answer: RemoteAnswer) => void): () => void;
   /** The window decided (or nobody did). A no-op when the question is no longer open: first answer wins. */
   settle(answer: RemoteAnswer | 'cancelled'): void;
+}
+
+/** A window chat's `lotsman_ask_person`, published (ADR 0032). */
+export interface PublishedAsk {
+  readonly id: string;
+  /**
+   * Call `onAnswer` once with another device's answer, or `onGone` once when the question was closed from
+   * outside without one (cancelled, expired). Returns the stop function.
+   */
+  watch(
+    onAnswer: (answer: AskAnswer, where: string | null) => void,
+    onGone: (why: string) => void,
+  ): () => void;
+  /** The window's card was answered (or nobody did). A no-op once the question is no longer open. */
+  settle(answer: AskAnswer | 'cancelled'): void;
 }
 
 export interface WindowQuestionsOptions {
@@ -123,6 +139,91 @@ export class WindowQuestions {
     };
     this.#options.questions.write([...book, question]);
     return this.#handle(question.id);
+  }
+
+  /**
+   * Publish an agent's question to the person (ADR 0032) as a `reply` question. `null` when too many
+   * window questions are open: the card in the chat still asks.
+   */
+  publishAsk(ask: PersonAsk, sessionId: string): PublishedAsk | null {
+    const now = this.#now();
+    const book = this.#options.questions.read();
+    const open = openQuestions(book, now).filter(
+      (question) => question.user === WINDOW_USER && question.origin === undefined,
+    ).length;
+    if (open >= DEFAULT_QUESTION_LIMITS.maxOpen) return null;
+    const question: Question = {
+      id: nextQuestionId(book, WINDOW_USER, WINDOW_ID_PREFIX),
+      user: WINDOW_USER,
+      task: WINDOW_TASK,
+      kind: 'reply',
+      sessionId,
+      action: null,
+      text: personAskText(ask),
+      createdAt: now.toISOString(),
+      expiresAt: new Date(now.getTime() + DEFAULT_QUESTION_LIMITS.expiresMs).toISOString(),
+      status: 'open',
+      answer: null,
+      answeredAt: null,
+      resolution: null,
+      ...(ask.choices.length > 0 ? { choices: [...ask.choices] } : {}),
+    };
+    this.#options.questions.write([...book, question]);
+    return this.#askHandle(question.id, ask);
+  }
+
+  #askHandle(id: string, ask: PersonAsk): PublishedAsk {
+    const mine = (q: Question): boolean => q.id === id && q.user === WINDOW_USER;
+    return {
+      id,
+      watch: (onAnswer, onGone) => {
+        let done = false;
+        const stop = (): void => {
+          done = true;
+          clearInterval(timer);
+        };
+        const timer = setInterval(() => {
+          if (done) return;
+          const book = this.#options.questions.read();
+          const current = book.find(mine);
+          if (current === undefined) return stop();
+          if (current.status === 'answered' && typeof current.reply === 'string') {
+            stop();
+            // The text leaves the store as soon as it is read: it went to the agent, not to a file.
+            this.#options.questions.write(
+              book.map((q) => {
+                if (!mine(q)) return q;
+                const { reply: _reply, ...rest } = q;
+                return rest;
+              }),
+            );
+            const answer = readAskAnswer(ask, current.reply);
+            if (answer === null) onGone('the answer was empty');
+            else onAnswer(answer, current.answeredOn ?? null);
+          } else if (current.status !== 'open') {
+            stop();
+            onGone(current.status === 'expired' ? 'the question expired' : 'the question was cancelled');
+          }
+        }, this.#options.pollMs ?? POLL_MS);
+        (timer as { unref?: () => void }).unref?.();
+        return stop;
+      },
+      settle: (answer) => {
+        const book = this.#options.questions.read();
+        const current = book.find(mine);
+        if (current === undefined || current.status !== 'open') return;
+        const patch: Partial<Question> =
+          answer === 'cancelled'
+            ? { status: 'cancelled', resolution: 'not answered in the window' }
+            : {
+                status: 'answered',
+                answer: 'text',
+                answeredAt: this.#now().toISOString(),
+                resolution: 'answered in the window',
+              };
+        this.#options.questions.write(book.map((q) => (mine(q) ? { ...q, ...patch } : q)));
+      },
+    };
   }
 
   #current(id: string): Question | undefined {

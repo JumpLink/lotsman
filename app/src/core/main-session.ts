@@ -23,7 +23,7 @@ import type { McpServer } from '@lotsman/acp';
 import type { SessionConfigOption } from '@lotsman/acp/types';
 import { projectConfigOptions } from '@lotsman/core';
 
-import { MAIN_TOKEN_ENV, SESSION_TOKEN_ENV } from './control-inbox.ts';
+import { MAIN_TOKEN_ENV, SESSION_TOKEN_ENV, TOOLS_SCOPE_ENV } from './control-inbox.ts';
 import { OWN_MCP_NAME } from './own-mcp.ts';
 import { writePrivateFile } from './private-file.ts';
 import type { LiveSession } from './session-desk.ts';
@@ -84,17 +84,22 @@ export function withMainToken(servers: readonly McpServer[], token: string): Mcp
 }
 
 /** `servers` with a session's own token (ADR 0023) in Lotsman's own server, like `withMainToken`. */
-export function withSessionToken(servers: readonly McpServer[], token: string): McpServer[] {
-  return withToken(servers, token, SESSION_TOKEN_ENV);
+export function withSessionToken(servers: readonly McpServer[], token: string, askOnly = false): McpServer[] {
+  return withToken(servers, token, SESSION_TOKEN_ENV, askOnly);
 }
 
-function withToken(servers: readonly McpServer[], token: string, name: string): McpServer[] {
+function withToken(servers: readonly McpServer[], token: string, name: string, askOnly = false): McpServer[] {
   return servers.map((server) => {
     if (server.name !== OWN_MCP_NAME || server.type === 'http' || server.type === 'sse') return server;
     const env = server.env.filter(
-      (variable) => variable.name !== MAIN_TOKEN_ENV && variable.name !== SESSION_TOKEN_ENV,
+      (variable) =>
+        variable.name !== MAIN_TOKEN_ENV &&
+        variable.name !== SESSION_TOKEN_ENV &&
+        variable.name !== TOOLS_SCOPE_ENV,
     );
     env.push({ name, value: token });
+    // ADR 0032: a chat without the session tools still gets `lotsman_ask_person`, and only that.
+    if (askOnly) env.push({ name: TOOLS_SCOPE_ENV, value: 'ask' });
     return { ...server, env };
   });
 }

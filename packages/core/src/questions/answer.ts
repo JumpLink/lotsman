@@ -18,6 +18,7 @@ import {
   type Question,
 } from './question.ts';
 import { isHeld, offerCode, parsePersonReply } from './person.ts';
+import { WINDOW_USER } from './window-publish.ts';
 
 /** How `lotsman answer` continued a session, or why it did not. */
 export type AnswerMode =
@@ -114,6 +115,25 @@ export async function answerQuestion(idText: string, text: string, deps: RunDeps
     return {
       mode: parsed.kind === 'yes' ? 'allowed' : 'declined',
       message: `${label} ${parsed.kind === 'yes' ? 'allowed once' : 'declined'}; the waiting run picks it up`,
+      question: answered,
+      run: null,
+    };
+  }
+
+  // A window chat's `lotsman_ask_person` (ADR 0032): the window holds the waiting call and reads the text.
+  if (question.kind === 'reply' && question.user === WINDOW_USER) {
+    if (text.trim() === '') return none('invalid', `${label} needs an answer in words`, question);
+    const answered = update(deps, question, {
+      status: 'answered',
+      answer: 'text',
+      answeredAt: now.toISOString(),
+      reply: text.trim(),
+      resolution: 'answered; the waiting chat picks it up',
+    });
+    deps.log?.({ event: 'answer', task: question.task, detail: { question: question.id, answer: 'text' } });
+    return {
+      mode: 'allowed',
+      message: `${label} answered; the waiting chat picks it up`,
       question: answered,
       run: null,
     };

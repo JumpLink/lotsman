@@ -58,6 +58,15 @@ export interface Question {
    * goes to the origin device, which decides; a mirror never starts, continues or allows anything here.
    */
   readonly origin?: QuestionOrigin;
+  /** A window chat's `lotsman_ask_person` (ADR 0032): the offered answers; the person may type instead. */
+  readonly choices?: readonly string[];
+  /**
+   * A window chat's `lotsman_ask_person` only: the answer text, carried from `listen` to the window that
+   * holds the waiting call. The window takes it out of the store as soon as it has read it.
+   */
+  readonly reply?: string;
+  /** The device a person answered on, when it was not this one. */
+  readonly answeredOn?: string;
 }
 
 /** Where a mirrored question was asked. */
