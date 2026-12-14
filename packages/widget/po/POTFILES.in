@@ -37,6 +37,7 @@ packages/core/src/custom/settings.ts
 packages/core/src/cwd.ts
 packages/core/src/devices.ts
 packages/core/src/devtools-deny.ts
+packages/core/src/dictation-context.ts
 packages/core/src/dictation-view.ts
 packages/core/src/echo-net.ts
 packages/core/src/empty-state.ts
@@ -101,6 +102,7 @@ packages/core/src/questions/channel.ts
 packages/core/src/questions/device-node.ts
 packages/core/src/questions/duration.ts
 packages/core/src/questions/lock-notice.ts
+packages/core/src/questions/person-ask.ts
 packages/core/src/questions/person-server.ts
 packages/core/src/questions/person.ts
 packages/core/src/questions/question.ts
@@ -141,6 +143,7 @@ packages/core/src/voice-button.ts
 packages/core/src/voice-context.ts
 packages/core/src/voice-policy.ts
 packages/core/src/voice-setup.ts
+packages/widget/src/ask-card.ts
 packages/widget/src/chat.blp
 packages/widget/src/chat.ts
 packages/widget/src/command-menu.ts

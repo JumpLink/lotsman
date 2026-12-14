@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-13 20:34+0100\n"
+"POT-Creation-Date: 2026-12-13 23:28+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -26,7 +26,7 @@ msgstr ""
 "--agent claude` aus (startet `claude auth login`, der Browser öffnet sich) "
 "oder setze ANTHROPIC_API_KEY. lotsman sieht oder speichert die Anmeldung nie."
 
-#: packages/core/src/agent-session.ts:2767
+#: packages/core/src/agent-session.ts:2783
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr "Der Agent bietet {values} nicht an; seine eigene Wahl gilt."
 
@@ -258,43 +258,44 @@ msgid "Recording {time} · release"
 msgstr "Aufnahme {time} · loslassen"
 
 #: packages/core/src/dictation-view.ts:69 packages/core/src/mic-view.ts:45
-#: packages/widget/src/composer.ts:570
+#: packages/widget/src/composer.ts:578
 msgid "Transcribing…"
 msgstr "Wird umgeschrieben …"
 
-#: packages/core/src/dictation-view.ts:87
+#: packages/core/src/dictation-view.ts:88
 msgid "Dictation failed: {message}"
 msgstr "Diktat fehlgeschlagen: {message}"
 
-#: packages/core/src/dictation-view.ts:105
-msgid "Needs {model}, {size}, downloaded once. Click to download."
-msgstr "Benötigt {model}, {size}, einmaliger Download. Klicken zum Herunterladen."
-
 #: packages/core/src/dictation-view.ts:106
+msgid "Needs {model}, {size}, downloaded once. Click to download."
+msgstr ""
+"Benötigt {model}, {size}, einmaliger Download. Klicken zum Herunterladen."
+
+#: packages/core/src/dictation-view.ts:110
 msgid "Needs {model}, downloaded once. Click to download."
 msgstr "Benötigt {model}, einmaliger Download. Klicken zum Herunterladen."
 
-#: packages/core/src/dictation-view.ts:128
+#: packages/core/src/dictation-view.ts:132
 msgid "The microphone delivered no sound."
 msgstr "Das Mikrofon hat keinen Ton geliefert."
 
-#: packages/core/src/dictation-view.ts:130
+#: packages/core/src/dictation-view.ts:134
 msgid "Nothing heard."
 msgstr "Nichts gehört."
 
-#: packages/core/src/dictation-view.ts:132
+#: packages/core/src/dictation-view.ts:136
 msgid "Still transcribing the last recording."
 msgstr "Die letzte Aufnahme wird noch umgeschrieben."
 
-#: packages/core/src/dictation-view.ts:134
+#: packages/core/src/dictation-view.ts:138
 msgid "Dictation is not available: {reason}"
 msgstr "Diktat nicht verfügbar: {reason}"
 
-#: packages/core/src/dictation-view.ts:136
+#: packages/core/src/dictation-view.ts:140
 msgid "Nothing recorded: the one-time model download is still running."
 msgstr "Nichts aufgenommen: Der einmalige Modell-Download läuft noch."
 
-#: packages/core/src/dictation-view.ts:138
+#: packages/core/src/dictation-view.ts:142
 msgid "Recording interrupted, nothing was sent."
 msgstr "Aufnahme unterbrochen, nichts gesendet."
 
@@ -467,15 +468,15 @@ msgstr ""
 msgid "The voice policy allows only engines on this machine."
 msgstr "Die Sprachrichtlinie erlaubt nur Engines auf diesem Rechner."
 
-#: packages/core/src/hands-free.ts:490
+#: packages/core/src/hands-free.ts:499
 msgid "No speech model."
 msgstr "Kein Sprachmodell."
 
-#: packages/core/src/hands-free.ts:816
+#: packages/core/src/hands-free.ts:827
 msgid "The microphone delivers no sound."
 msgstr "Das Mikrofon liefert keinen Ton."
 
-#: packages/core/src/hands-free.ts:1204
+#: packages/core/src/hands-free.ts:1215
 msgid "Mmh…"
 msgstr "Mmh…"
 
@@ -824,11 +825,11 @@ msgstr "Sprachmodell wird heruntergeladen …"
 msgid "Downloading speech model {percent} %"
 msgstr "Sprachmodell-Download: {percent} %"
 
-#: packages/core/src/model-download.ts:48
+#: packages/core/src/model-download.ts:53
 msgid "Download on a metered connection?"
 msgstr "Über getaktete Verbindung herunterladen?"
 
-#: packages/core/src/model-download.ts:52
+#: packages/core/src/model-download.ts:57
 msgid ""
 "This connection is metered. The speech model is downloaded once ({size}); "
 "after that, recognition runs on this device."
@@ -836,7 +837,7 @@ msgstr ""
 "Diese Verbindung ist getaktet. Das Sprachmodell wird einmal heruntergeladen "
 "({size}); danach läuft die Erkennung auf diesem Gerät."
 
-#: packages/core/src/model-download.ts:57
+#: packages/core/src/model-download.ts:62
 msgid ""
 "This connection is metered. The speech model is downloaded once; after that, "
 "recognition runs on this device."
@@ -844,11 +845,11 @@ msgstr ""
 "Diese Verbindung ist getaktet. Das Sprachmodell wird einmal heruntergeladen; "
 "danach läuft die Erkennung auf diesem Gerät."
 
-#: packages/core/src/model-download.ts:59 packages/core/src/voice-setup.ts:57
+#: packages/core/src/model-download.ts:64 packages/core/src/voice-setup.ts:57
 msgid "Download"
 msgstr "Herunterladen"
 
-#: packages/core/src/model-download.ts:60 packages/core/src/voice-setup.ts:58
+#: packages/core/src/model-download.ts:65 packages/core/src/voice-setup.ts:58
 msgid "Not now"
 msgstr "Jetzt nicht"
 
@@ -977,54 +978,54 @@ msgid_plural "… {count} more lines"
 msgstr[0] "… {count} weitere Zeile"
 msgstr[1] "… {count} weitere Zeilen"
 
-#: packages/core/src/push-to-talk.ts:287
+#: packages/core/src/push-to-talk.ts:298
 msgid "The microphone did not start."
 msgstr "Das Mikrofon ist nicht gestartet."
 
-#: packages/core/src/push-to-talk.ts:447
+#: packages/core/src/push-to-talk.ts:458
 msgid "The microphone did not answer."
 msgstr "Das Mikrofon hat nicht geantwortet."
 
-#: packages/core/src/questions/answer.ts:90
+#: packages/core/src/questions/answer.ts:91
 msgid "{label} was asked on {device}; answer it where `lotsman listen` runs"
 msgstr ""
 "{label} wurde auf {device} gestellt; beantworte sie dort, wo `lotsman "
 "listen` läuft"
 
-#: packages/core/src/questions/answer.ts:130
+#: packages/core/src/questions/answer.ts:150
 msgid " or the code"
 msgstr " oder den Code"
 
-#: packages/core/src/questions/device-node.ts:329
+#: packages/core/src/questions/device-node.ts:349
 msgid "{device} may not answer this {kind} question"
 msgstr "{device} darf diese Frage (Art: {kind}) nicht beantworten"
 
-#: packages/core/src/questions/device-node.ts:350
+#: packages/core/src/questions/device-node.ts:371
 msgid "the answer was taken; the session is continuing"
 msgstr "Die Antwort wurde angenommen; die Sitzung läuft weiter"
 
-#: packages/core/src/questions/device-node.ts:375
+#: packages/core/src/questions/device-node.ts:405
 msgid "{device} is not connected; the question stays open"
 msgstr "{device} ist nicht verbunden; die Frage bleibt offen"
 
-#: packages/core/src/questions/device-node.ts:396
+#: packages/core/src/questions/device-node.ts:426
 msgid "{id} was answered on {device}"
 msgstr "{id} wurde auf {device} beantwortet"
 
-#: packages/core/src/questions/device-node.ts:488
+#: packages/core/src/questions/device-node.ts:526
 #: packages/core/src/questions/remote-view.ts:63
 msgid "answered on {device}"
 msgstr "beantwortet auf {device}"
 
-#: packages/core/src/questions/device-node.ts:490
+#: packages/core/src/questions/device-node.ts:528
 msgid "expired on the device that asked it"
 msgstr "auf dem Gerät, das sie gestellt hat, abgelaufen"
 
-#: packages/core/src/questions/device-node.ts:491
+#: packages/core/src/questions/device-node.ts:529
 msgid "cancelled on the device that asked it"
 msgstr "auf dem Gerät, das sie gestellt hat, abgebrochen"
 
-#: packages/core/src/questions/device-node.ts:511
+#: packages/core/src/questions/device-node.ts:549
 msgid "the device that asked it is revoked"
 msgstr "das Gerät, das sie gestellt hat, wurde widerrufen"
 
@@ -1287,6 +1288,34 @@ msgstr "Die Stimme konnte nicht geladen werden: {message}"
 msgid "Reading aloud is not available here: {reason}"
 msgstr "Vorlesen ist hier nicht verfügbar: {reason}"
 
+#: packages/widget/src/ask-card.ts:37
+msgid "The agent asks you"
+msgstr "Der Agent fragt dich"
+
+#: packages/widget/src/ask-card.ts:72
+msgid "Or answer in your own words"
+msgstr "Oder antworte in eigenen Worten"
+
+#: packages/widget/src/ask-card.ts:72
+msgid "Your answer"
+msgstr "Deine Antwort"
+
+#: packages/widget/src/ask-card.ts:74 packages/widget/src/composer.ts:116
+msgid "Send"
+msgstr "Senden"
+
+#: packages/widget/src/ask-card.ts:94
+msgid "Answer: {answer}"
+msgstr "Antwort: {answer}"
+
+#: packages/widget/src/ask-card.ts:96
+msgid "Answered on {device}"
+msgstr "Beantwortet auf {device}"
+
+#: packages/widget/src/ask-card.ts:98
+msgid "Not answered"
+msgstr "Nicht beantwortet"
+
 #: packages/widget/src/chat.blp:68
 msgid "New chat"
 msgstr "Neuer Chat"
@@ -1313,35 +1342,35 @@ msgstr "Schließen"
 msgid "Dismiss warning"
 msgstr "Warnung schließen"
 
-#: packages/widget/src/chat.ts:880
+#: packages/widget/src/chat.ts:925
 msgid "Ignored my own voice: “{text}”"
 msgstr "Eigene Stimme überhört: „{text}“"
 
-#: packages/widget/src/chat.ts:1140
+#: packages/widget/src/chat.ts:1191
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 "Von einer Agenten-Sitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1207
+#: packages/widget/src/chat.ts:1258
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1415 packages/widget/src/composer.ts:134
+#: packages/widget/src/chat.ts:1477 packages/widget/src/composer.ts:134
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:1650
+#: packages/widget/src/chat.ts:1778
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:1905
+#: packages/widget/src/chat.ts:2033
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:2016
+#: packages/widget/src/chat.ts:2144
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
@@ -1367,10 +1396,6 @@ msgstr "Befehle suchen"
 #: packages/widget/src/command-menu.ts:88
 msgid "No matching command"
 msgstr "Kein passender Befehl"
-
-#: packages/widget/src/composer.ts:116
-msgid "Send"
-msgstr "Senden"
 
 #: packages/widget/src/composer.ts:117
 msgid "Stop"
@@ -1463,27 +1488,27 @@ msgid_plural "{count} images"
 msgstr[0] "{count} Bild"
 msgstr[1] "{count} Bilder"
 
-#: packages/widget/src/composer.ts:556
+#: packages/widget/src/composer.ts:564
 msgid "Discard this dictation"
 msgstr "Dieses Diktat verwerfen"
 
-#: packages/widget/src/composer.ts:557
+#: packages/widget/src/composer.ts:565
 msgid "Remove this message from the queue"
 msgstr "Diese Nachricht aus der Warteschlange entfernen"
 
-#: packages/widget/src/composer.ts:633
+#: packages/widget/src/composer.ts:641
 msgid "Clear the queue"
 msgstr "Warteschlange leeren"
 
-#: packages/widget/src/composer.ts:912
+#: packages/widget/src/composer.ts:920
 msgid "Images"
 msgstr "Bilder"
 
-#: packages/widget/src/composer.ts:916
+#: packages/widget/src/composer.ts:924
 msgid "Attach image"
 msgstr "Bild anhängen"
 
-#: packages/widget/src/composer.ts:1025
+#: packages/widget/src/composer.ts:1033
 msgid "Sends in {seconds} s"
 msgstr "Wird in {seconds} s gesendet"
 

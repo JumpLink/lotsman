@@ -138,6 +138,9 @@ import {
   type UsageView,
   type SpeechEngine,
   type VoiceSetup,
+  type PersonAskOutcome,
+  type PersonAsk,
+  type PublishedAsk,
   type PublishedQuestion,
   localAnswer,
   remoteChoice,
@@ -154,6 +157,7 @@ import { LoginDialog } from './login-dialog.ts';
 import type { ScrollAreaFactory } from './scroll-area.ts';
 import { VoiceDialogs } from './voice-dialogs.ts';
 import { createOnboardingPage, type OnboardingPage } from './onboarding-page.ts';
+import { AskCards } from './ask-card.ts';
 import { PermissionCards } from './permission-card.ts';
 import { createProviderSettingsPage } from './provider-settings.ts';
 import { SessionInfoPage } from './session-info-view.ts';
@@ -290,6 +294,11 @@ export interface LotsmanChatOptions {
    * `null`: only the card asks.
    */
   readonly publishQuestion?: (question: PermissionQuestion, sessionId: string) => PublishedQuestion | null;
+  /**
+   * Publish an agent's question to the person (`lotsman_ask_person`, ADR 0032), so other devices can
+   * answer it too. The card stays; the first answer wins. Absent or `null`: only the card asks.
+   */
+  readonly publishAsk?: (ask: PersonAsk, sessionId: string) => PublishedAsk | null;
   /**
    * The host's rule about which models a prompt from this chat may reach.
    *
@@ -595,6 +604,8 @@ export class LotsmanChat extends Adw.Bin {
    * than stacks.
    */
   readonly #permissions: PermissionCards;
+  readonly #asks: AskCards;
+  readonly #publishAsk: LotsmanChatOptions['publishAsk'];
   /** The modal a failure earns. Only ever raised from `#onSnapshot`; `failure.ts` decides what it says. */
   readonly #failures: FailureDialog;
   readonly #signIn = new SignInDialog();
@@ -692,6 +703,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#newChatAgents = options.resolveAgent && options.newChatAgents ? options.newChatAgents : [];
     this.#gate = options.gate;
     this.#publish = options.publishQuestion;
+    this.#publishAsk = options.publishAsk;
     this.#hostConversation = options.onConversation;
     this.#hostNotice = options.onNotice;
     this.#hostActivity = options.onActivity;
@@ -719,6 +731,7 @@ export class LotsmanChat extends Adw.Bin {
     // this with the record's own agent: a stored session may have run on the other copy.
     this.#transcript.setAgentName(options.agent.id);
     this.#permissions = new PermissionCards(this.#transcript, (ids) => this.#transcript.setWaiting(ids));
+    this.#asks = new AskCards(this.#transcript);
     // **Before the controller, and that order is deliberate.** `onConfig` is a closure over this
     // field, so a controller that emitted a config view from its own constructor would reach a
     // `#config` that does not exist yet.
@@ -1080,6 +1093,7 @@ export class LotsmanChat extends Adw.Bin {
     });
     // `bind` stopped a turn that belongs to another chat; its question, if any, is already settled.
     this.#permissions.close();
+    this.#asks.close('the chat moved to another session');
     this.#transcript.setAgentName(record.agent);
     this.#transcript.setEntries(record.turns);
     // Named, not indexed: `'empty'`/`'open'` read at the assignment and a `Gtk.Stack` is a map, so
@@ -1128,6 +1142,7 @@ export class LotsmanChat extends Adw.Bin {
     );
     this.#renderCard();
     this.#permissions.close();
+    this.#asks.close('the chat started a new session');
     this.#transcript.setEntries([]);
     this._stack.visibleChildName = this.#unavailable ? 'no-agent' : this.#newPage();
   }
@@ -1317,6 +1332,7 @@ export class LotsmanChat extends Adw.Bin {
   #cancelTurn(): void {
     this.#agent.dismissPermission('turn-cancelled');
     this.#permissions.close();
+    this.#asks.close('the person stopped the turn');
     this.#agent.stop();
     // Silence with it: the answer being read is the answer the person just ended.
     this.#readAloud?.stop();
@@ -1350,7 +1366,10 @@ export class LotsmanChat extends Adw.Bin {
     // that exited can never receive what is in the entry, and leaving it there collects words that
     // go nowhere — so `gone` is the one state that discards it.
     if (!keepsDraft(snapshot.state)) this.#clearEntry();
-    if (snapshot.attachment.status === 'gone') this.#permissions.close();
+    if (snapshot.attachment.status === 'gone') {
+      this.#permissions.close();
+      this.#asks.close('the agent is gone');
+    }
     this.#endOrStopReading(snapshot.state);
     this.#sendNow.turnMoved(snapshot.state);
     this.#renderDictation();
@@ -1529,6 +1548,38 @@ export class LotsmanChat extends Adw.Bin {
     try {
       return await this.#askSurface(question);
     } finally {
+      this.#hostActivity?.();
+    }
+  }
+
+  /**
+   * An agent's question to the person (`lotsman_ask_person`, ADR 0032): a card in this chat, published to
+   * other devices when the host says so, and the first answer wins. No answer is `not-answered`, never a
+   * guessed one.
+   */
+  async askPerson(ask: PersonAsk): Promise<PersonAskOutcome> {
+    const shown = this.#asks.show(ask);
+    this.#hostActivity?.();
+    let published: PublishedAsk | null = null;
+    try {
+      published = this.#publishAsk?.(ask, this.#agent.snapshot.sessionId ?? '') ?? null;
+    } catch {
+      published = null;
+    }
+    const stop = published?.watch(
+      (answer, where) => shown.settle({ answer, where }),
+      (why) => shown.settle({ why }),
+    );
+    try {
+      const end = await shown.done;
+      if ('answer' in end) {
+        if (end.where === null) published?.settle(end.answer);
+        return { kind: 'answered', answer: end.answer, where: end.where };
+      }
+      published?.settle('cancelled');
+      return { kind: 'not-answered', why: end.why };
+    } finally {
+      stop?.();
       this.#hostActivity?.();
     }
   }
@@ -2275,7 +2326,8 @@ export class LotsmanChat extends Adw.Bin {
     return (
       this.#agent.snapshot.state === 'waiting-for-you' ||
       this.#agent.permissionWaiting ||
-      this.#agent.confirmations.pending().length > 0
+      this.#agent.confirmations.pending().length > 0 ||
+      this.#asks.open > 0
     );
   }
 

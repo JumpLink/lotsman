@@ -35,7 +35,11 @@ import { resolve } from 'node:path';
 
 import type { SessionConfigOption } from '@lotsman/acp/types';
 import {
+  askResult,
   isFreeModel,
+  parsePersonAsk,
+  type PersonAskOutcome,
+  type PersonAsk,
   offeredValues,
   projectConfigOptions,
   resolveOffered,
@@ -115,6 +119,11 @@ export interface SessionHost {
    * tells the desk the new id with `moved` when the fresh session has one.
    */
   reset(id: string, note: string | null): void;
+  /**
+   * Ask the person `ask` in session `id`'s chat (ADR 0032) and resolve with what they answered, or a
+   * "not answered" when nobody did. Absent: the question is refused.
+   */
+  ask?(id: string, ask: PersonAsk): Promise<PersonAskOutcome>;
 }
 
 /** `settings.json` `mainSession.<profile id>`, as far as stage 2 reads it. */
@@ -155,6 +164,8 @@ interface Caller {
   readonly key: string;
   /** The session id, when known. */
   readonly id: string | null;
+  /** A token that carries `lotsman_ask_person` only (ADR 0032): every session request is refused. */
+  readonly askOnly?: boolean;
 }
 
 /** Longer parent chains than this are a bug, not a tree; the walk stops rather than loop. */
@@ -439,6 +450,8 @@ export class SessionDesk {
   readonly #ended = new Set<string>();
   /** Every token but the main one, and how to learn which session its chat holds now. */
   readonly #issued = new Map<string, () => string | null>();
+  /** Tokens of `#issued` that carry `lotsman_ask_person` only (ADR 0032). */
+  readonly #askOnly = new Set<string>();
   /** The last status each interested session was seen in, for the transitions a notice reports. */
   readonly #seen = new Map<string, SessionStatus>();
   /** Notices per holder key, waiting for its next idle moment: one line per session, the latest wins. */
@@ -468,16 +481,18 @@ export class SessionDesk {
    * A token for one more session's `lotsman mcp` (ADR 0023). `sessionOf` names the session its chat
    * holds at the moment a request comes in, `null` before it has one. Kept in memory only.
    */
-  issue(sessionOf: () => string | null): string {
+  issue(sessionOf: () => string | null, askOnly = false): string {
     if (!this.#mint) throw new Error('this desk mints no tokens');
     const token = this.#mint();
     this.#issued.set(token, sessionOf);
+    if (askOnly) this.#askOnly.add(token);
     return token;
   }
 
   /** Forget a token: its chat is gone, so a request proving it is refused. */
   revoke(token: string): void {
     this.#issued.delete(token);
+    this.#askOnly.delete(token);
   }
 
   /** The holder key of a session id: the main session's id is `MAIN`. */
@@ -661,8 +676,9 @@ export class SessionDesk {
       if (!proofMatches(token, request)) continue;
       const id = sessionOf();
       if (id === null) return 'Refused: this session has no id yet; send its first message first.';
-      if (id === this.#mainId()) return { main: true, key: MAIN, id };
-      return { main: false, key: id, id };
+      const askOnly = this.#askOnly.has(token);
+      if (id === this.#mainId()) return { main: true, key: MAIN, id, askOnly };
+      return { main: false, key: id, id, askOnly };
     }
     if (this.#token === null && this.#issued.size === 0)
       return 'Refused: no session holds the session tools in this Lotsman.';
@@ -674,8 +690,12 @@ export class SessionDesk {
     const caller = this.#callerOf(request);
     if (typeof caller === 'string') return refused(caller);
     const args = request.args ?? {};
+    if (caller.askOnly === true && request.kind !== 'person_ask')
+      return refused('Refused: this session does not hold the session tools.');
     try {
       switch (request.kind) {
+        case 'person_ask':
+          return await this.#ask(caller, args);
         case 'session_start':
           return await this.#start(caller, args);
         case 'session_send':
@@ -694,6 +714,20 @@ export class SessionDesk {
     } catch (error) {
       return refused(error instanceof Error ? error.message : String(error));
     }
+  }
+
+  /**
+   * `lotsman_ask_person` (ADR 0032): the question goes to the person in the asking session's own chat
+   * and on their devices. The desk only finds the chat; it never answers, and nothing here has a default.
+   */
+  async #ask(caller: Caller, args: Record<string, unknown>): Promise<ControlResponse> {
+    const ask = parsePersonAsk(args);
+    if (caller.id === null)
+      return refused('Refused: this session has no id yet; send its first message first.');
+    if (!this.#host.ask) return refused('Refused: this Lotsman cannot ask the person from a chat.');
+    const outcome = await this.#host.ask(caller.id, ask);
+    const { text, data } = askResult(outcome);
+    return { ok: true, text, data };
   }
 
   /**

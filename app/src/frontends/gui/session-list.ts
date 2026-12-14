@@ -585,7 +585,11 @@ function buildRow(
   const slot = new Gtk.Stack({ visible: false, valign: Gtk.Align.CENTER });
   slot.add_named(new Gtk.Box(), 'none');
   slot.add_named(new Gtk.Spinner({ widthRequest: 16, heightRequest: 16 }), 'running');
-  slot.add_named(new Gtk.Image({ iconName: 'dialog-question-symbolic', cssClasses: ['accent'] }), 'waiting');
+  // "Waits for you": a permission request or an agent's question (ADR 0032) is open in this session.
+  const waits = new Gtk.Box({ spacing: 4 });
+  waits.append(new Gtk.Image({ iconName: 'dialog-question-symbolic', cssClasses: ['accent'] }));
+  waits.append(new Gtk.Label({ label: _('waits for you'), cssClasses: ['accent', 'caption'] }));
+  slot.add_named(waits, 'waiting');
   // The time closes the title line, where every conversation list keeps it: the eye runs down one
   // column of titles and one of times, and the line under them is left to say where.
   const when = new Gtk.Label({

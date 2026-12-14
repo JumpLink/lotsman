@@ -37,8 +37,9 @@ export const TOOL_SESSION_READ = 'lotsman_session_read';
 export const TOOL_SESSIONS_LIST = 'lotsman_sessions_list';
 export const TOOL_SESSION_STOP = 'lotsman_session_stop';
 export const TOOL_SESSION_RESET = 'lotsman_session_reset';
+export const TOOL_ASK_PERSON = 'lotsman_ask_person';
 
-export { MAIN_TOKEN_ENV, SESSION_TOKEN_ENV } from '../../core/control-inbox.ts';
+export { MAIN_TOKEN_ENV, SESSION_TOKEN_ENV, TOOLS_SCOPE_ENV } from '../../core/control-inbox.ts';
 
 /** The tools. Two read; `lotsman_run` only proposes — nothing here runs a task, sends a message or changes a file. */
 export function lotsmanTools(
@@ -48,6 +49,7 @@ export function lotsmanTools(
   wait: WaitOptions = {},
   mainToken: string | null = null,
   mcp: McpInbox = mcpInbox(listen.stateDir),
+  askOnly = false,
 ): readonly ToolDefinition[] {
   return [
     {
@@ -164,7 +166,8 @@ export function lotsmanTools(
       },
     },
     ...(control ? selfControlTools(control, wait) : []),
-    ...(control && mainToken ? sessionTools(control, mainToken, wait) : []),
+    ...(control && mainToken ? [askPersonTool(control, mainToken, wait)] : []),
+    ...(control && mainToken && !askOnly ? sessionTools(control, mainToken, wait) : []),
   ];
 }
 
@@ -214,6 +217,58 @@ export function selfControlTools(control: ControlInbox, wait: WaitOptions = {}):
       },
     },
   ];
+}
+
+/**
+ * How long `lotsman_ask_person` waits at most: as long as a question stays open (12 h). There is no
+ * shorter timeout that would pick an answer; when it runs out the answer is "not answered".
+ */
+const ASK_WAIT: WaitOptions = { pollMs: 500, maxPolls: (12 * 3_600_000) / 500 };
+
+/**
+ * `lotsman_ask_person` (ADR 0032): the window shows the question in the asking chat and on every paired
+ * device, and the call returns the person's answer. Nothing answers it but the person: no session tool,
+ * no agent, no default. No answer is a "not answered" result, never a guessed one.
+ */
+export function askPersonTool(control: ControlInbox, token: string, wait: WaitOptions = {}): ToolDefinition {
+  return {
+    name: TOOL_ASK_PERSON,
+    description:
+      'Ask the person a question and wait for the answer, when you cannot go on without their decision ' +
+      'or information (which option, a missing fact, a go-ahead). The question appears in this chat and ' +
+      'on all their devices; the call returns when they answer, which may take a long time. Give short ' +
+      'choices when the answer is one of a few; the person may always type their own answer instead. ' +
+      'If nobody answers, the result is "not answered": then do not guess an answer. Ask one question ' +
+      'at a time, and only what you cannot find out yourself.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        question: { type: 'string', description: 'The question, in one or two sentences.' },
+        choices: {
+          type: 'array',
+          items: { type: 'string' },
+          maxItems: 6,
+          description: 'Up to 6 short answers to pick from. Omit for a free-text answer.',
+        },
+        context: { type: 'string', description: 'What the person needs to know to answer. Optional.' },
+      },
+      required: ['question'],
+      additionalProperties: false,
+    },
+    run: async (args) => {
+      const id = control.submit('person_ask', { args, token });
+      const answer = await control.wait(id, { ...ASK_WAIT, ...wait });
+      if (!answer)
+        return {
+          text:
+            'Not answered: no Lotsman window took the question, or nobody answered in time. The person ' +
+            'gave no answer; do not assume one.',
+          data: { status: 'not_answered', reason: 'no answer arrived' },
+        };
+      if (!answer.ok) throw new Error(answer.text);
+      return { text: answer.text, ...(answer.data ? { data: { ...answer.data } } : {}) };
+    },
+  };
 }
 
 /** A start waits for the window to answer with the new id (the window gives up after 20 s and says "pending"). */

@@ -204,6 +204,12 @@ address. `devices.json` is re-read every five seconds, so `devices allow`/`revok
 
 A permission request in an interactive window chat is also put to your other devices (plan 2.4): the window writes it to the question store as `#W1`, and `listen` mirrors it like any open question. The window's own card stays first. The first answer wins: a yes on another device closes the card and answers the agent's `allow_once` option from the window; a click in the window closes the question everywhere. An "always" is never offered remotely, and a remote answer needs the same rights as for any permission question.
 
+### An agent asks you: `lotsman_ask_person`
+
+Any window chat's agent can ask you a question and wait (ADR 0032, plan 2.7). The question shows as a card in that chat, with its choices and a text field, and the sidebar marks the session "waits for you". It is also written to the question store as a `#W…` reply question with its choices numbered, so `listen` mirrors it to your paired devices; answer with a choice's number or words, or your own text (`reply` right). The first answer wins; the card then says "Answered on <device>". Nothing answers it but you: no answer returns "Not answered" to the agent.
+
+![An agent's question in the chat, and the sidebar mark](design/screenshots/ask-person.png)
+
 On a locked screen the notification for a question from another device says only "Lotsman has a question (session X)": no device, no text, no answer buttons. When you unlock, it is replaced by the full one. The lock state comes from the desktop's screen saver service (GNOME or freedesktop); without one the screen counts as unlocked.
 
 ## Channels

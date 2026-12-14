@@ -769,9 +769,20 @@ export {
   WINDOW_ID_PREFIX,
   WINDOW_TASK,
   WINDOW_USER,
+  type PublishedAsk,
   type PublishedQuestion,
   type RemoteAnswer,
 } from './questions/window-publish.ts';
+export {
+  askResult,
+  MAX_ASK_CHOICES,
+  parsePersonAsk,
+  personAskText,
+  readAskAnswer,
+  type AskAnswer,
+  type PersonAskOutcome,
+  type PersonAsk,
+} from './questions/person-ask.ts';
 export {
   RemoteQuestionTracker,
   RESOLVED_KEEP_MS,

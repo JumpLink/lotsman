@@ -47,12 +47,14 @@ import {
   SessionDesk,
   startAsksPerson,
   type MainSessionLimits,
+  type SessionHost,
 } from '../../../src/core/session-desk.ts';
 import { parseSettings } from '../../../src/core/settings.ts';
 import type { ListenPaths } from '../../../src/core/paths.ts';
 import {
   lotsmanTools,
   TOOL_SESSION_READ,
+  TOOL_ASK_PERSON,
   TOOL_SESSION_RESET,
   TOOL_SESSION_SEND,
   TOOL_SESSION_START,
@@ -199,6 +201,7 @@ export default async () => {
           'sessions_list',
           'session_stop',
           'session_reset',
+          'person_ask',
         ]);
         for (const kind of SESSION_KINDS) expect(CONTROL_KINDS).toContain(kind);
         const inbox = controlInbox(dir);
@@ -265,6 +268,7 @@ export default async () => {
         const plain = lotsmanTools(listen(dir), undefined, control).map((tool) => tool.name);
         const main = lotsmanTools(listen(dir), undefined, control, {}, TOKEN).map((tool) => tool.name);
         expect(main.filter((name) => !plain.includes(name))).toStrictEqual([
+          TOOL_ASK_PERSON,
           TOOL_SESSION_START,
           TOOL_SESSION_SEND,
           TOOL_SESSION_READ,
@@ -273,6 +277,11 @@ export default async () => {
           TOOL_SESSION_RESET,
         ]);
         for (const name of main) expect(SELF_APPROVAL.test(name)).toBe(false);
+        // A chat without the session tools still asks the person (ADR 0032), and has nothing else.
+        const askOnly = lotsmanTools(listen(dir), undefined, control, {}, TOKEN, undefined, true);
+        expect(askOnly.map((tool) => tool.name).filter((name) => !plain.includes(name))).toStrictEqual([
+          TOOL_ASK_PERSON,
+        ]);
         expect(lotsmanTools(listen(dir), undefined, undefined, {}, TOKEN).map((t) => t.name)).toStrictEqual(
           lotsmanTools(listen(dir)).map((t) => t.name),
         );
@@ -723,6 +732,51 @@ export default async () => {
       const solo = rig({ token: null });
       const own = solo.desk.issue(() => 'ses_solo');
       expect((await solo.call('sessions_list', {}, own)).ok).toBe(true);
+    });
+  });
+
+  await describe('asking the person (ADR 0032)', async () => {
+    await it("goes to the asking session's own chat and returns the person's answer", async () => {
+      const r = rig();
+      const asked: string[] = [];
+      (r.host as SessionHost).ask = async (id, ask) => {
+        asked.push(`${id}: ${ask.question} [${ask.choices.join('|')}]`);
+        return { kind: 'answered', answer: { text: 'Blue', choice: true }, where: 'phone' };
+      };
+      const token = r.desk.issue(() => 'ses_child', true);
+      const answer = await r.call(
+        'person_ask',
+        { question: 'Which colour?', choices: ['Red', 'Blue'] },
+        token,
+      );
+      expect(asked).toStrictEqual(['ses_child: Which colour? [Red|Blue]']);
+      expect(answer.ok).toBe(true);
+      expect(answer.text).toContain('Blue');
+      expect(answer.data?.['device']).toBe('phone');
+    });
+
+    await it('says "not answered" when nobody answered, and never guesses', async () => {
+      const r = rig();
+      (r.host as SessionHost).ask = async () => ({
+        kind: 'not-answered',
+        why: 'the person stopped the turn',
+      });
+      const token = r.desk.issue(() => 'ses_child');
+      const answer = await r.call('person_ask', { question: 'Go on?', choices: ['Yes', 'No'] }, token);
+      expect(answer.text.startsWith('Not answered')).toBe(true);
+      expect(answer.data?.['status']).toBe('not_answered');
+      expect(answer.text).not.toContain('Yes');
+    });
+
+    await it('an ask-only token is refused every session request; a bad question is refused', async () => {
+      const r = rig();
+      (r.host as SessionHost).ask = async () => ({ kind: 'not-answered', why: 'x' });
+      const token = r.desk.issue(() => 'ses_child', true);
+      expect((await r.call('sessions_list', {}, token)).ok).toBe(false);
+      expect((await r.call('session_start', START, token)).ok).toBe(false);
+      expect((await r.call('person_ask', { question: '' }, token)).ok).toBe(false);
+      expect((await r.call('person_ask', { question: 'q', choices: ['a', 'a'] }, token)).ok).toBe(false);
+      expect((await r.call('person_ask', { question: 'q', answer: 'yes' }, token)).ok).toBe(false);
     });
   });
 
