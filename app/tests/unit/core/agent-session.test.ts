@@ -19,6 +19,7 @@ import {
   OPENCODE_COMMAND,
   composerView,
   failureNotice,
+  failureToShow,
   unsavedMessage,
   type AgentCommand,
   type AgentSnapshot,
@@ -54,6 +55,8 @@ const AT = '2026-10-01T12:00:00.000Z';
 interface Harness {
   readonly session: AgentSession;
   readonly agent: FixtureAgent;
+  /** Every agent stand-in started, in order; `agent` is the first. */
+  readonly agents: FixtureAgent[];
   readonly snapshots: AgentSnapshot[];
   readonly entries: TranscriptEntry[];
   readonly persisted: { sessionId: string; entries: TranscriptEntry[] }[];
@@ -112,6 +115,11 @@ interface HarnessOptions extends FixtureAgentOptions {
   resolveAgent?: (id: string, source: AgentSource | undefined) => Promise<RecordedResolution>;
   /** `close()` returns a promise that `finishClose()` resolves, like a process that is still ending. */
   slowClose?: boolean;
+  /**
+   * Every `open` after the first starts a new agent stand-in with these options (the first agent exited):
+   * the synthetic process a restart reaches.
+   */
+  respawn?: FixtureAgentOptions;
   /** Refuse every `open` after the first: the fixture has one transport, so a second process cannot be real. */
   failAfterFirstOpen?: boolean;
   mcpServers?: McpServer[];
@@ -150,6 +158,7 @@ interface HarnessOptions extends FixtureAgentOptions {
  */
 function harness(options: HarnessOptions = {}): Harness {
   const agent = new FixtureAgent(options);
+  const agents: FixtureAgent[] = [agent];
   const snapshots: AgentSnapshot[] = [];
   const entries: TranscriptEntry[] = [];
   const persisted: { sessionId: string; entries: TranscriptEntry[] }[] = [];
@@ -225,8 +234,9 @@ function harness(options: HarnessOptions = {}): Harness {
       if (options.failWith) throw options.failWith;
       if (options.failAfterFirstOpen && opened.length > 1)
         throw new Error('the second process could not start');
+      if (options.respawn && opened.length > 1) agents.push(new FixtureAgent(options.respawn));
       const client = new AcpClient({
-        transport: agent.transport,
+        transport: (agents[agents.length - 1] ?? agent).transport,
         gate: openOptions.gate,
         ...(openOptions.airExtensions ? { airExtensions: true } : {}),
       });
@@ -248,6 +258,7 @@ function harness(options: HarnessOptions = {}): Harness {
   return {
     session,
     agent,
+    agents,
     snapshots,
     entries,
     persisted,
@@ -1626,12 +1637,12 @@ export default async () => {
       return h;
     }
 
-    await it('says the true thing before: the composer and the agent note both point at New chat', async () => {
+    await it('keeps the composer usable: the next prompt restarts the agent', async () => {
       const h = await exited();
       const view = composerView({ ...h.session.snapshot, agent: h.session.agent });
-      expect(view.reason).toContain('New chat');
-      expect(h.session.agent.note).toContain('New chat');
-      expect(h.session.agent.note).not.toContain('window');
+      expect(view.buttonEnabled).toBe(true);
+      expect(view.entryEditable).toBe(true);
+      expect(h.session.agent.attached).toBe(true);
     });
 
     await it('retires the dead handle and offers a usable composer', async () => {
@@ -1667,6 +1678,100 @@ export default async () => {
       h.finishClose();
       await next;
       expect(h.opened.length).toBe(2);
+    });
+  });
+
+  await describe('agent-session — a prompt after the agent exited mid-turn (issue #274)', async () => {
+    async function exited(options: HarnessOptions): Promise<Harness> {
+      const h = harness({ holdTurn: true, ...options });
+      const sent = h.session.prompt('first');
+      await h.flush();
+      h.agent.vanish('the agent process ended with code 1');
+      await sent;
+      expect(h.session.snapshot.state).toBe('gone');
+      return h;
+    }
+
+    await it('restarts the agent, reattaches with session/load, then sends the prompt', async () => {
+      const h = await exited({ respawn: {} });
+      await h.session.prompt('second');
+      const second = h.agents[1];
+      expect(h.opened.length).toBe(2);
+      expect(h.closed()).toBe(1);
+      const methods = second?.sent.map((entry) => entry.method) ?? [];
+      expect(methods).toContain('session/load');
+      expect(methods).not.toContain('session/new');
+      expect(methods.indexOf('session/load')).toBeLessThan(methods.indexOf('session/prompt'));
+      expect(h.session.snapshot.state).toBe('idle');
+      expect(h.session.snapshot.sessionId).toBe(SESSION.id);
+      expect(h.session.snapshot.attachment.status).toBe('attached');
+    });
+
+    await it('falls back to session/resume when the agent cannot load', async () => {
+      const h = await exited({ respawn: { omitLoadSession: true } });
+      await h.session.prompt('second');
+      const methods = h.agents[1]?.sent.map((entry) => entry.method) ?? [];
+      expect(methods).toContain('session/resume');
+      expect(methods).not.toContain('session/load');
+      expect(methods).toContain('session/prompt');
+      expect(h.session.snapshot.state).toBe('idle');
+    });
+
+    await it('with neither: unsupported, nothing sent, and the reason is on screen', async () => {
+      const h = await exited({
+        respawn: { omitLoadSession: true, capabilities: { sessionCapabilities: {} } },
+      });
+      await h.session.prompt('second');
+      const methods = h.agents[1]?.sent.map((entry) => entry.method) ?? [];
+      expect(methods).not.toContain('session/prompt');
+      const attachment = h.session.snapshot.attachment;
+      expect(attachment.status === 'failed' && attachment.kind).toBe('unsupported');
+      expect(h.session.snapshot.state).toBe('idle');
+      expect(composerView({ ...h.session.snapshot, agent: h.session.agent }).reason.length).toBeGreaterThan(
+        0,
+      );
+      const notice = failureToShow(attachment, null);
+      expect(notice?.body).toContain('Start a new chat');
+    });
+  });
+
+  await describe('agent-session — a provider rate limit', async () => {
+    const limit = (data: unknown) => ({ promptError: { code: -32_603, message: 'x', data } });
+
+    await it('is classified by type, keeps the agent, and says when it ends from retry_after', async () => {
+      const h = harness(limit({ type: 'rate_limit_error', retry_after: 13_320 }));
+      await h.session.prompt('hello');
+      const attachment = h.session.snapshot.attachment;
+      expect(attachment.status === 'failed' && attachment.kind).toBe('rate-limit');
+      expect(attachment.status === 'failed' && attachment.message).toContain('3 h 42 min');
+      expect(h.session.snapshot.state).toBe('idle');
+      expect(h.session.agent.attached).toBe(true);
+      const view = composerView({ ...h.session.snapshot, agent: h.session.agent });
+      expect(view.buttonEnabled).toBe(true);
+    });
+
+    await it('offers to choose another model, with the end time in the dialog', async () => {
+      const h = harness(limit({ status: 429, retry_after: 600 }));
+      await h.session.prompt('hello');
+      const notice = failureToShow(h.session.snapshot.attachment, null);
+      expect(notice?.action).toBe('choose-model');
+      expect(notice?.body).toContain('10 min');
+    });
+
+    await it('without retry_after still classifies, and says no time was named', async () => {
+      const h = harness(limit({ errorName: 'rate_limit_error' }));
+      await h.session.prompt('hello');
+      const attachment = h.session.snapshot.attachment;
+      expect(attachment.status === 'failed' && attachment.kind).toBe('rate-limit');
+    });
+
+    await it('is not guessed from wording', async () => {
+      const h = harness({
+        promptError: { code: -32_603, message: 'rate limit exceeded, too many requests' },
+      });
+      await h.session.prompt('hello');
+      const attachment = h.session.snapshot.attachment;
+      expect(attachment.status === 'failed' && attachment.kind).not.toBe('rate-limit');
     });
   });
 

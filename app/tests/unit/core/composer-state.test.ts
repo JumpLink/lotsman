@@ -141,15 +141,17 @@ export default async () => {
         ).toBe(false);
       });
 
-      await it('does not outrank a dead agent', async () => {
-        const gone = from('idle', { status: 'gone', reason: 'x' }, null);
-        expect(composerView({ ...gone, startsConversation: true }).buttonEnabled).toBe(false);
+      await it('does not outrank a failed agent', async () => {
+        const failed = from('idle', { status: 'failed', kind: 'start', message: 'x' }, null);
+        expect(composerView({ ...failed, startsConversation: true }).buttonEnabled).toBe(false);
       });
     });
 
     await describe('with no agent attached', async () => {
       await it('shows a disabled send that says why', async () => {
-        const view = composerView(from('idle', { status: 'gone', reason: 'exited with code 1' }));
+        const view = composerView(
+          from('idle', { status: 'failed', kind: 'start', message: 'no such program' }),
+        );
         expect(view.action).toBe('send');
         expect(view.buttonEnabled).toBe(false);
         expect(view.reason.length).toBeGreaterThan(0);
@@ -176,12 +178,12 @@ export default async () => {
         expect(view.reason).toBe(message);
       });
 
-      await it('names why the agent exited, so it is a sentence and not a shrug', async () => {
+      await it('stays usable and says the next message restarts the agent', async () => {
         const view = composerView(from('gone', { status: 'gone', reason: 'exited with code 1' }));
-        expect(view.buttonEnabled).toBe(false);
-        // `gone` is a *turn* state, so the composer says the turn's own sentence. The agent's reason is
-        // on screen in the transcript line the controller wrote, where it belongs to the conversation.
-        expect(view.reason.length).toBeGreaterThan(0);
+        expect(view.buttonEnabled).toBe(true);
+        expect(view.entryEditable).toBe(true);
+        expect(view.reason).toBe('');
+        expect(view.status.length).toBeGreaterThan(0);
       });
     });
 
@@ -208,15 +210,15 @@ export default async () => {
     });
 
     await describe('after the agent exited', async () => {
-      await it('offers nothing, and says the session is over', async () => {
+      await it('stays usable, because a dead process is not a dead session', async () => {
         const view = composerView(at('gone'));
-        expect(view.buttonEnabled).toBe(false);
-        expect(view.entryEditable).toBe(false);
-        expect(view.reason.length).toBeGreaterThan(0);
+        expect(view.buttonEnabled).toBe(true);
+        expect(view.entryEditable).toBe(true);
+        expect(view.reason).toBe('');
       });
 
-      await it('offers nothing even though a draft could be typed', async () => {
-        expect(composerView(from('gone', NOTHING)).buttonEnabled).toBe(false);
+      await it('still needs a session to send to', async () => {
+        expect(composerView(from('gone', { status: 'gone', reason: 'x' }, null)).buttonEnabled).toBe(false);
       });
     });
 
@@ -244,9 +246,9 @@ export default async () => {
         }
       });
 
-      await it('never leaves the entry editable while the agent is gone', async () => {
+      await it('keeps the entry editable after the agent exited', async () => {
         for (const attachment of attachments) {
-          expect(composerView(from('gone', attachment)).entryEditable).toBe(false);
+          expect(composerView(from('gone', attachment)).entryEditable).toBe(true);
         }
       });
 
@@ -270,10 +272,10 @@ export default async () => {
         expect(keepsDraft('stopped')).toBe(true);
       });
 
-      await it('survives every state but the exited one', async () => {
+      await it('survives every state, the exited one included', async () => {
         expect(keepsDraft('idle')).toBe(true);
         expect(keepsDraft('waiting-for-you')).toBe(true);
-        expect(keepsDraft('gone')).toBe(false);
+        expect(keepsDraft('gone')).toBe(true);
       });
     });
   });

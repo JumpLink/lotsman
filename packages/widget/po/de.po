@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-14 17:10+0100\n"
+"POT-Creation-Date: 2026-12-14 17:20+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -26,7 +26,7 @@ msgstr ""
 "--agent claude` aus (startet `claude auth login`, der Browser öffnet sich) "
 "oder setze ANTHROPIC_API_KEY. lotsman sieht oder speichert die Anmeldung nie."
 
-#: packages/core/src/agent-session.ts:2783
+#: packages/core/src/agent-session.ts:2801
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr "Der Agent bietet {values} nicht an; seine eigene Wahl gilt."
 
@@ -134,13 +134,11 @@ msgstr "Arbeitet — der Agent antwortet."
 msgid "The agent is waiting for your answer."
 msgstr "Der Agent wartet auf deine Antwort."
 
-#: packages/core/src/composer-state.ts:151
-msgid "The agent exited. Press New chat to send another prompt."
-msgstr ""
-"Der Agent wurde beendet. Wähle „Neuer Chat“, um einen weiteren Prompt zu "
-"senden."
+#: packages/core/src/composer-state.ts:189
+msgid "The agent exited. Your next message restarts it."
+msgstr "Der Agent wurde beendet. Deine nächste Nachricht startet ihn neu."
 
-#: packages/core/src/composer-state.ts:203
+#: packages/core/src/composer-state.ts:202
 msgid "Stopped."
 msgstr "Gestoppt."
 
@@ -285,7 +283,7 @@ msgstr "{id} ist widerrufen; koppele es zuerst neu"
 
 #: packages/core/src/device-manager.ts:226
 #: packages/core/src/device-manager.ts:258
-#: packages/core/src/device-manager.ts:363
+#: packages/core/src/device-manager.ts:365
 msgid "{problem} — not changing it; fix or move the device list first"
 msgstr ""
 "{problem} — wird nicht geändert; behebe oder verschiebe zuerst die "
@@ -301,12 +299,12 @@ msgstr "Kein Gerät „{query}“ — `lotsman devices list` zeigt die gekoppelt
 
 #: packages/core/src/device-manager.ts:278
 #: packages/core/src/device-manager.ts:326
-#: packages/core/src/device-manager.ts:394
+#: packages/core/src/device-manager.ts:398
 msgid "pairing failed: {reason}"
 msgstr "Kopplung fehlgeschlagen: {reason}"
 
-#: packages/core/src/device-manager.ts:334
-#: packages/core/src/device-manager.ts:389
+#: packages/core/src/device-manager.ts:335
+#: packages/core/src/device-manager.ts:392
 msgid ""
 "paired with {name} ({id}) with rights {rights}; `lotsman devices deny {id} "
 "<right>` takes one away"
@@ -314,11 +312,11 @@ msgstr ""
 "Gekoppelt mit {name} ({id}) mit den Rechten {rights}; `lotsman devices deny "
 "{id} <right>` nimmt eines weg"
 
-#: packages/core/src/device-manager.ts:341
+#: packages/core/src/device-manager.ts:343
 msgid "pairing {state}; nothing was added"
 msgstr "Kopplung {state}; es wurde nichts hinzugefügt"
 
-#: packages/core/src/device-manager.ts:372
+#: packages/core/src/device-manager.ts:374
 msgid "that is not a pairing code: {reason}"
 msgstr "Das ist kein Kopplungscode: {reason}"
 
@@ -412,11 +410,19 @@ msgstr ""
 msgid "Got it"
 msgstr "Verstanden"
 
-#: packages/core/src/failure.ts:378
+#: packages/core/src/failure.ts:247
+msgid "The provider did not say when the limit ends."
+msgstr "Der Anbieter hat nicht gesagt, wann das Limit endet."
+
+#: packages/core/src/failure.ts:251
+msgid "The limit ends in about {duration} (around {time})."
+msgstr "Das Limit endet in etwa {duration} (gegen {time} Uhr)."
+
+#: packages/core/src/failure.ts:452
 msgid "The agent wants you to log in first"
 msgstr "Der Agent möchte, dass du dich zuerst anmeldest"
 
-#: packages/core/src/failure.ts:380
+#: packages/core/src/failure.ts:454
 msgid ""
 "It cannot answer a prompt until somebody has logged in. Everything else "
 "keeps working; the prompt on screen was not sent."
@@ -425,11 +431,11 @@ msgstr ""
 "andere funktioniert weiter; der Prompt auf dem Bildschirm wurde nicht "
 "gesendet."
 
-#: packages/core/src/failure.ts:390
+#: packages/core/src/failure.ts:464
 msgid "The model refused the request"
 msgstr "Das Modell hat die Anfrage abgelehnt"
 
-#: packages/core/src/failure.ts:398
+#: packages/core/src/failure.ts:472
 msgid ""
 "The provider turned this request down. It may be limited by region or rate, "
 "or it may need a login. Choose another model, or run lotsman auth in a "
@@ -439,11 +445,11 @@ msgstr ""
 "Region oder Rate begrenzt, oder es braucht einen Login. Wähle ein anderes "
 "Modell oder führe lotsman auth in einem Terminal aus."
 
-#: packages/core/src/failure.ts:407
+#: packages/core/src/failure.ts:481
 msgid "This model is not allowed here"
 msgstr "Dieses Modell ist hier nicht erlaubt"
 
-#: packages/core/src/failure.ts:415
+#: packages/core/src/failure.ts:489
 msgid ""
 "The app this chat is part of does not allow its data to be sent to this "
 "model, so the prompt was not sent. Choose another model from the list and "
@@ -453,11 +459,11 @@ msgstr ""
 "Modell gesendet werden, daher wurde der Prompt nicht gesendet. Wähle ein "
 "anderes Modell aus der Liste und sende ihn erneut."
 
-#: packages/core/src/failure.ts:425
+#: packages/core/src/failure.ts:499
 msgid "The provider account has no credit"
 msgstr "Das Konto beim Anbieter hat kein Guthaben"
 
-#: packages/core/src/failure.ts:429
+#: packages/core/src/failure.ts:503
 msgid ""
 "You are logged in, but the provider refused this request because the account "
 "has no credit. Choose a model that is free, or add credit at the provider."
@@ -466,26 +472,32 @@ msgstr ""
 "Konto kein Guthaben hat. Wähle ein kostenloses Modell oder lade Guthaben "
 "beim Anbieter auf."
 
-#: packages/core/src/failure.ts:437
+#: packages/core/src/failure.ts:511
+msgid "The provider is limiting requests"
+msgstr "Der Anbieter begrenzt die Anfragen"
+
+#: packages/core/src/failure.ts:513
+msgid ""
+"This is temporary. Wait until the limit ends, or choose another model for "
+"the next message."
+msgstr "Das ist vorübergehend. Warte, bis das Limit endet, oder wähle für die nächste Nachricht ein anderes Modell."
+
+#: packages/core/src/failure.ts:520
 msgid "This agent cannot reopen this session"
 msgstr "Dieser Agent kann diese Sitzung nicht wieder öffnen"
 
-#: packages/core/src/failure.ts:439
+#: packages/core/src/failure.ts:522
 msgid ""
 "It advertises neither session/load nor session/resume, so there is no way "
-"for lotsman to attach it to a conversation that already exists. An agent "
-"lotsman cannot reattach to is refused, not shown as an empty transcript."
-msgstr ""
-"Er bietet weder session/load noch session/resume an, daher kann lotsman ihn "
-"nicht an eine bereits bestehende Unterhaltung anbinden. Ein Agent, an den "
-"sich lotsman nicht wieder anbinden kann, wird abgelehnt statt als leeres "
-"Protokoll gezeigt."
+"for lotsman to attach it to a conversation that already exists. Start a new "
+"chat to continue; the conversation is not shown as an empty transcript."
+msgstr "Er bietet weder session/load noch session/resume an, daher kann Lotsman ihn nicht an eine bestehende Unterhaltung anhängen. Starte einen neuen Chat, um weiterzumachen; die Unterhaltung wird nicht als leeres Protokoll angezeigt."
 
-#: packages/core/src/failure.ts:449
+#: packages/core/src/failure.ts:532
 msgid "The agent is not installed"
 msgstr "Der Agent ist nicht installiert"
 
-#: packages/core/src/failure.ts:450
+#: packages/core/src/failure.ts:533
 msgid ""
 "Lotsman could not find the agent program on this computer, so nothing was "
 "started."
@@ -493,11 +505,11 @@ msgstr ""
 "Lotsman hat das Agent-Programm auf diesem Computer nicht gefunden, deshalb "
 "wurde nichts gestartet."
 
-#: packages/core/src/failure.ts:457
+#: packages/core/src/failure.ts:540
 msgid "Node.js is missing or too old"
 msgstr "Node.js fehlt oder ist zu alt"
 
-#: packages/core/src/failure.ts:460
+#: packages/core/src/failure.ts:543
 msgid ""
 "This agent runs on Node.js {version} or newer. Install or update Node.js, "
 "then start a new chat."
@@ -505,11 +517,11 @@ msgstr ""
 "Dieser Agent läuft ab Node.js {version}. Installiere oder aktualisiere "
 "Node.js und starte dann einen neuen Chat."
 
-#: packages/core/src/failure.ts:469
+#: packages/core/src/failure.ts:552
 msgid "The agent is built for another processor"
 msgstr "Der Agent ist für einen anderen Prozessor gebaut"
 
-#: packages/core/src/failure.ts:471
+#: packages/core/src/failure.ts:554
 msgid ""
 "The program cannot run on this computer, for example an x86-64 build on an "
 "arm64 device. Install the build for this machine (uname -m names it) and try "
@@ -519,11 +531,11 @@ msgstr ""
 "auf einem arm64-Gerät. Installiere den Build für diese Maschine (uname -m "
 "nennt sie) und versuche es erneut."
 
-#: packages/core/src/failure.ts:479
+#: packages/core/src/failure.ts:562
 msgid "The API key was refused"
 msgstr "Der API-Schlüssel wurde abgelehnt"
 
-#: packages/core/src/failure.ts:481
+#: packages/core/src/failure.ts:564
 msgid ""
 "The provider rejected the API key this agent uses. Check the key in the "
 "environment the agent starts in, or sign in again, then send the prompt "

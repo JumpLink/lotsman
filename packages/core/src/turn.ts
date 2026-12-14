@@ -87,10 +87,9 @@ export type TurnEvent =
  * surface that is handed `undefined` renders nothing and a person staring at an empty line learns
  * nothing. Each of those cases is a real question and the answers are the plan's, not guesses:
  *
- * - **`prompt` from `gone` does not resurrect the agent.** `composer-state.ts` calls `gone` terminal —
- *   an agent that exited is not coming back for *that* chat, and a window that quietly grew a second
- *   agent would be holding two subprocesses behind one Stop button. The one way out is `chat-reset`
- *   (New chat), which also retires the dead handle, so the next prompt starts a fresh agent on purpose.
+ * - **`prompt` from `gone` starts a turn.** A dead process is not a dead session (issue #274): the
+ *   controller has already retired the dead handle, so the prompt starts one fresh agent and reattaches
+ *   the session. `chat-reset` (New chat) still leaves `gone` for a different conversation.
  * - **`turn-ended` outranks `permission-answered`.** A turn that ended while a dialog was open (Stop
  *   answers the dialog `cancelled`, per the schema) must not be dragged back to `thinking`.
  * - **`agent-gone` wins over everything.** Nothing that arrives after the transport ended describes a
@@ -99,10 +98,10 @@ export type TurnEvent =
 export function transition(state: TurnState, event: TurnEvent): TurnState {
   switch (event.kind) {
     case 'prompt':
-      // `gone` is terminal, so it is the one state a prompt does not leave. `waiting-for-you` is
-      // unreachable here (a prompt is sent while idle), and answering `thinking` for it is the
-      // honest default: a turn that starts is a turn that works.
-      return state === 'gone' ? 'gone' : 'thinking';
+      // A prompt leaves `gone` too: the session outlives its process, so the controller restarts the
+      // agent and reattaches (issue #274). `waiting-for-you` is unreachable here (a prompt is sent
+      // while idle), and answering `thinking` for it is the honest default.
+      return 'thinking';
 
     case 'permission-asked':
       // Only from `thinking`. From `idle` there is no turn to be interrupted by a question, and
@@ -248,15 +247,15 @@ export function agentStatus(attachment: AgentAttachment): AgentStatus {
     case 'attached':
       return { attached: true, note: '' };
     case 'gone':
-      return {
-        attached: false,
-        note: `The agent exited${attachment.reason ? ` (${attachment.reason})` : ''}. Press New chat to send another prompt.`,
-      };
+      // A prompt has somewhere to go: it restarts the agent and reattaches the session. The exit reason
+      // is in the transcript line, and the composer's status says the next message restarts the agent.
+      return { attached: true, note: '' };
     case 'failed':
       return {
         attached:
           attachment.kind === 'model' ||
           attachment.kind === 'quota' ||
+          attachment.kind === 'rate-limit' ||
           attachment.kind === 'denied' ||
           attachment.kind === 'key',
         note: attachment.message,

@@ -232,6 +232,8 @@ export interface FixtureAgentOptions {
    * meaningless — `session/load` would fail first — and the option says so by not being exclusive.
    */
   promptAuth?: boolean;
+  /** Answer `session/prompt` with this JSON-RPC error (a provider's typed refusal in `data`). */
+  promptError?: { code: number; message: string; data?: unknown };
   /** Send `_meta` on every response, plus an unknown capability marker, to prove passthrough. */
   chattyMeta?: boolean;
   /** How many pages `session/list` answers before the cursor runs out. Defaults to 1. */
@@ -584,6 +586,10 @@ export class FixtureAgent {
               message: 'Authentication required: provider authentication required',
             }),
           );
+          return;
+        }
+        if (this.#options.promptError) {
+          this.#send(encodeFailure(id as RequestId, this.#options.promptError));
           return;
         }
         const sessionId = String(params?.['sessionId'] ?? SESSION_ID);

@@ -34,9 +34,9 @@
  * unless it is on screen.
  *
  * The states are the plan's (§6) and no others: `idle | thinking | waiting-for-you | stopped | gone`.
- * `gone` is terminal for its chat — an agent that exited mid-turn is not coming back there, so text typed
- * then could never be sent, and an entry that still invites a prompt collects words that go nowhere. New
- * chat is the way out: it retires the dead agent and the next prompt starts a fresh one.
+ * `gone` is not terminal (issue #274): the session outlives its process, so the composer stays usable and
+ * the next prompt restarts the agent and reattaches. Only an agent that can neither load nor resume the
+ * session refuses, as a failed attachment, and New chat is the way out then.
  */
 
 import { _ } from './i18n.ts';
@@ -141,18 +141,6 @@ export function composerView(input: ComposerInput): ComposerView {
     };
   }
 
-  if (state === 'gone') {
-    return {
-      action: 'send',
-      buttonEnabled: false,
-      entryEditable: false,
-      // The turn's own state is the reason here, not the agent's: the turn is what ended. The agent
-      // sentence would say the same thing in words that belong to a different failure.
-      reason: _('The agent exited. Press New chat to send another prompt.'),
-      status: '',
-    };
-  }
-
   if (!agent.attached) {
     return {
       action: 'send',
@@ -191,6 +179,17 @@ export function composerView(input: ComposerInput): ComposerView {
     };
   }
 
+  if (state === 'gone') {
+    return {
+      action: 'send',
+      buttonEnabled: true,
+      entryEditable: true,
+      reason: '',
+      // The last turn was never answered; the next prompt restarts the agent first.
+      status: _('The agent exited. Your next message restarts it.'),
+    };
+  }
+
   if (state === 'stopped') {
     return {
       action: 'send',
@@ -208,9 +207,9 @@ export function composerView(input: ComposerInput): ComposerView {
   return { action: 'send', buttonEnabled: true, entryEditable: true, reason: '', status: '' };
 }
 
-/** Whether the draft survives a state change. Stop keeps it; an exited agent discards it. */
-export function keepsDraft(state: TurnState): boolean {
-  return state !== 'gone';
+/** Whether the draft survives a state change. Always: an exited agent is restarted by the next prompt. */
+export function keepsDraft(_state: TurnState): boolean {
+  return true;
 }
 
 /** Stop is offered only where a turn is actually running. */

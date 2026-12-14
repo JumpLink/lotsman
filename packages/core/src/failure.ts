@@ -81,6 +81,7 @@ export type FailureKind =
   | 'auth'
   | 'model'
   | 'quota'
+  | 'rate-limit'
   | 'denied'
   | 'unsupported'
   | 'not-installed'
@@ -186,6 +187,73 @@ export function isQuotaExhausted(error: unknown): boolean {
   );
 }
 
+/** Wire types a provider sets on a rate limit. Matched like codes, never like sentences. */
+const RATE_LIMIT_TYPES = new Set(['rate_limit_error', 'rate_limit', 'provider.rate_limit']);
+
+/** The record `data` is, one level into `error` too (the shape `{type:'error', error:{type}}` nests it). */
+function dataRecords(error: RpcError): Record<string, unknown>[] {
+  const data = error.data;
+  if (typeof data !== 'object' || data === null) return [];
+  const nested = (data as { error?: unknown }).error;
+  return typeof nested === 'object' && nested !== null
+    ? [data as Record<string, unknown>, nested as Record<string, unknown>]
+    : [data as Record<string, unknown>];
+}
+
+/**
+ * A provider rate limit, by the type the provider set (`rate_limit_error`) or HTTP status 429.
+ * `retryAfterSeconds` is the provider's `retry_after`, for display only: lotsman never schedules
+ * anything from it. `null` when the provider gave none. Returns `null` for anything else.
+ */
+export function rateLimitOf(error: unknown): { readonly retryAfterSeconds: number | null } | null {
+  for (const link of causeChain(error)) {
+    if (!(link instanceof RpcError)) continue;
+    const records = dataRecords(link);
+    const limited = records.some(
+      (data) =>
+        (typeof data['type'] === 'string' && RATE_LIMIT_TYPES.has(data['type'])) ||
+        (typeof data['errorName'] === 'string' && RATE_LIMIT_TYPES.has(data['errorName'])) ||
+        data['status'] === 429 ||
+        data['statusCode'] === 429,
+    );
+    if (!limited) continue;
+    for (const data of records) {
+      const after = data['retry_after'] ?? data['retryAfter'];
+      if (typeof after === 'number' && Number.isFinite(after) && after > 0) {
+        return { retryAfterSeconds: after };
+      }
+    }
+    return { retryAfterSeconds: null };
+  }
+  return null;
+}
+
+/** "3 h 42 min", "12 min", "under a minute": a duration to read, rounded up to the minute. */
+function durationText(seconds: number): string {
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  if (minutes >= 60) {
+    const rest = minutes % 60;
+    return rest === 0 ? `${Math.floor(minutes / 60)} h` : `${Math.floor(minutes / 60)} h ${rest} min`;
+  }
+  return `${minutes} min`;
+}
+
+/**
+ * When a rate limit ends, as a sentence. **Display only**: nothing waits on it and nothing retries
+ * because of it. Without a `retry_after` the sentence says the provider named no time.
+ */
+export function rateLimitSentence(retryAfterSeconds: number | null, nowMs: number): string {
+  if (retryAfterSeconds === null) {
+    return _('The provider did not say when the limit ends.');
+  }
+  const end = new Date(nowMs + retryAfterSeconds * 1000);
+  const clock = `${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}`;
+  return fmt(_('The limit ends in about {duration} (around {time}).'), {
+    duration: durationText(retryAfterSeconds),
+    time: clock,
+  });
+}
+
 /**
  * The one classification, and the only place an error is asked which kind of failure it is.
  *
@@ -212,6 +280,7 @@ export function failureKind(error: unknown, context: FailureContext): FailureKin
   // if a host's policy throws something that happens to look like an `RpcError` further down.
   if (error instanceof ModelDeniedError) return 'denied';
   if (isQuotaExhausted(error)) return 'quota';
+  if (rateLimitOf(error) !== null) return 'rate-limit';
   // The process never started: ENOENT is "no such program", ENOEXEC/EBADARCH is a binary for another CPU.
   const code = errnoCode(error);
   if (code === 'ENOENT') return 'not-installed';
@@ -335,7 +404,12 @@ export function failureToShow(
 ): FailureNotice | null {
   if (attachment === shown) return null;
   if (attachment.status !== 'failed') return null;
-  return failureNotice(attachment.kind, agent);
+  const notice = failureNotice(attachment.kind, agent);
+  // The rate limit's end is in the attachment's own message, built from `retry_after` (display only).
+  if (notice !== null && attachment.kind === 'rate-limit') {
+    return { ...notice, body: `${notice.body}\n\n${attachment.message}` };
+  }
+  return notice;
 }
 
 /**
@@ -432,13 +506,22 @@ export function failureNotice(kind: FailureKind, agent?: { readonly id: string }
         command: null,
         action: 'choose-model',
       };
+    case 'rate-limit':
+      return {
+        heading: _('The provider is limiting requests'),
+        body: _(
+          'This is temporary. Wait until the limit ends, or choose another model for the next message.',
+        ),
+        command: null,
+        action: 'choose-model',
+      };
     case 'unsupported':
       return {
         heading: _('This agent cannot reopen this session'),
         body: _(
           'It advertises neither session/load nor session/resume, so there is no way for lotsman to ' +
-            'attach it to a conversation that already exists. An agent lotsman cannot reattach to is ' +
-            'refused, not shown as an empty transcript.',
+            'attach it to a conversation that already exists. Start a new chat to continue; the ' +
+            'conversation is not shown as an empty transcript.',
         ),
         command: null,
         action: null,
