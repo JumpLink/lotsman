@@ -97,7 +97,7 @@ window connects to it locally; sessions survive a closed window.
 | # | Step | Repo | Branch / PR | Gate | Status |
 |---|---|---|---|---|---|
 | 3.0 | Write `docs/plans/session-host.md` | lotsman | #279 | PR merged | done |
-| 3.1–3.8 | Steps of [session-host.md](session-host.md): `ChatBackend`, `HostedSession`, `SessionService`, host lock, local link, window on the host, `listen` host, closed window | lotsman | #281–#286, feat/listen-host | per step | done once 3.7 merges (3.4 skipped; open points in session-host.md log) |
+| 3.1–3.8 | Steps of [session-host.md](session-host.md): `ChatBackend`, `HostedSession`, `SessionService`, host lock, local link, window on the host, `listen` host, closed window | lotsman | #281–#289 | per step | done (3.4 skipped; open points in session-host.md log) |
 
 ## Phase 4 — Sessions on other devices
 
