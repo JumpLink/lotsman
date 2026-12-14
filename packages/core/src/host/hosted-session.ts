@@ -74,6 +74,23 @@ export class HostedSession {
     return [...this.#cards.keys()];
   }
 
+  /** The permission question still open with this id, or `null`. */
+  card(questionId: string): PermissionQuestion | null {
+    return this.#cards.get(questionId)?.question ?? null;
+  }
+
+  /**
+   * Answer an open card from a host call (a device, ADR 0030), as a viewer's card would. `false` when it
+   * is no longer open: the first answer won elsewhere. Who may answer is the caller's check
+   * (`host-calls.ts`), not this one's.
+   */
+  answer(questionId: string, optionId: string | null): boolean {
+    const card = this.#cards.get(questionId);
+    if (!card) return false;
+    card.answer(optionId);
+    return true;
+  }
+
   attach(events: ViewerEvents): HostedView {
     if (this.#ended) throw new Error('the session has ended');
     this.#viewers.add(events);
