@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-14 17:55+0100\n"
+"POT-Creation-Date: 2026-12-14 18:07+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -2369,36 +2369,36 @@ msgid "Start a chat with the + button above. Your sessions are listed here."
 msgstr ""
 "Beginne mit dem +-Knopf oben einen Chat. Deine Sitzungen stehen dann hier."
 
-#: app/src/frontends/gui/session-list.ts:462
-#: app/src/frontends/gui/session-list.ts:675
+#: app/src/frontends/gui/session-list.ts:469
+#: app/src/frontends/gui/session-list.ts:686
 msgid "{count} sub-session"
 msgid_plural "{count} sub-sessions"
 msgstr[0] "{count} Untersitzung"
 msgstr[1] "{count} Untersitzungen"
 
-#: app/src/frontends/gui/session-list.ts:464
+#: app/src/frontends/gui/session-list.ts:471
 msgid "Hide sub-sessions"
 msgstr "Untersitzungen ausblenden"
 
-#: app/src/frontends/gui/session-list.ts:464
+#: app/src/frontends/gui/session-list.ts:471
 msgid "Show sub-sessions"
 msgstr "Untersitzungen einblenden"
 
-#: app/src/frontends/gui/session-list.ts:494
+#: app/src/frontends/gui/session-list.ts:502
 msgid "{count} sub-session waits for you"
 msgid_plural "{count} sub-sessions wait for you"
 msgstr[0] "{count} Untersitzung wartet auf dich"
 msgstr[1] "{count} Untersitzungen warten auf dich"
 
-#: app/src/frontends/gui/session-list.ts:655
+#: app/src/frontends/gui/session-list.ts:666
 msgid "waits for you"
 msgstr "wartet auf dich"
 
-#: app/src/frontends/gui/session-list.ts:698
+#: app/src/frontends/gui/session-list.ts:709
 msgid "Started by an agent"
 msgstr "Von einem Agenten gestartet"
 
-#: app/src/frontends/gui/session-list.ts:723
+#: app/src/frontends/gui/session-list.ts:734
 msgid "Sub-session of {parent}"
 msgstr "Untersitzung von {parent}"
 

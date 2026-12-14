@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-14 17:20+0100\n"
+"POT-Creation-Date: 2026-12-14 18:07+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1988,9 +1988,9 @@ msgid ""
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:732
-#: app/src/frontends/gui/session-list.ts:107
-#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1275
-#: app/src/frontends/gui/window.ts:1501
+#: app/src/frontends/gui/session-list.ts:108
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1272
+#: app/src/frontends/gui/window.ts:1498
 msgid "Main session"
 msgstr ""
 
@@ -2130,63 +2130,78 @@ msgstr ""
 msgid "Rename"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:81
+#: app/src/frontends/gui/session-list.ts:82
 msgid "The session you are looking at."
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:84
+#: app/src/frontends/gui/session-list.ts:85
 msgid "Running"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:84
+#: app/src/frontends/gui/session-list.ts:85
 msgid "Waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:86
+#: app/src/frontends/gui/session-list.ts:87
 #: app/src/frontends/gui/window.blp:275
 msgid "Rename…"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:88
+#: app/src/frontends/gui/session-list.ts:89
 #: app/src/frontends/gui/window.blp:281
 msgid "Start Over…"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:89
+#: app/src/frontends/gui/session-list.ts:90
 msgid "Hand over to the main session"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:90
+#: app/src/frontends/gui/session-list.ts:91
 msgid "Tell the main session when it is done"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:182
+#: app/src/frontends/gui/session-list.ts:190
 msgid "Could not read the sessions"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:195
+#: app/src/frontends/gui/session-list.ts:203
 msgid "No sessions yet"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:196
+#: app/src/frontends/gui/session-list.ts:204
 msgid "Start a chat with the + button above. Your sessions are listed here."
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:591
-msgid "waits for you"
-msgstr ""
-
-#: app/src/frontends/gui/session-list.ts:611
+#: app/src/frontends/gui/session-list.ts:469
+#: app/src/frontends/gui/session-list.ts:686
 msgid "{count} sub-session"
 msgid_plural "{count} sub-sessions"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/session-list.ts:634
+#: app/src/frontends/gui/session-list.ts:471
+msgid "Hide sub-sessions"
+msgstr ""
+
+#: app/src/frontends/gui/session-list.ts:471
+msgid "Show sub-sessions"
+msgstr ""
+
+#: app/src/frontends/gui/session-list.ts:502
+msgid "{count} sub-session waits for you"
+msgid_plural "{count} sub-sessions wait for you"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/frontends/gui/session-list.ts:666
+msgid "waits for you"
+msgstr ""
+
+#: app/src/frontends/gui/session-list.ts:709
 msgid "Started by an agent"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:647
+#: app/src/frontends/gui/session-list.ts:734
 msgid "Sub-session of {parent}"
 msgstr ""
 
