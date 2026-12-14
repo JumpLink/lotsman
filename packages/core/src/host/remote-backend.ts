@@ -1,0 +1,226 @@
+/**
+ * A `ChatBackend` over a link (plan session-host 3.5): what a window drives when another process holds
+ * the session host. Commands are `call` frames; the getters read the last `state` frame the host sent
+ * (one arrives before every event and after every command); the events are the host's, by name.
+ *
+ * Only plain values cross. The controller options with functions in them (the store, the agent
+ * resolution, the caches) are the host's own (`HostServerOptions.optionsFor`); a viewer sends a
+ * {@link HostSessionSpec}. The viewer's `turnContext` is computed here and sent with each prompt.
+ *
+ * **Not over the link:** the window's run confirmations (`confirm`, `stageConfirmation`). Their `run`
+ * is a function of the window's process; a remote viewer fails them closed (`expired`), as a chat with
+ * no session does. `confirmations` is an empty book of this viewer's.
+ *
+ * Until the host answered `open`, the getters are those of a controller that has not started (a
+ * fresh `AgentSession` in this process, never started), so a surface built synchronously draws an
+ * empty chat and not `undefined`.
+ *
+ * No `gi://`.
+ */
+
+import { AgentSession, type AgentSessionEvents, type AgentSessionOptions } from '../agent-session.ts';
+import { ConfirmationBook } from '../confirmation.ts';
+import type { ChatBackend, ChatBackendFactory } from './chat-backend.ts';
+import type { Frame, LinkCaller } from './local-link.ts';
+
+/** The getters a surface reads; sent as the `state` frame. */
+export const CHAT_BACKEND_GETTERS = [
+  'acceptsImages',
+  'activeMcpServers',
+  'agentRunning',
+  'commands',
+  'configOptions',
+  'confirmationReady',
+  'mcpToggles',
+  'permissionAsked',
+  'permissionMode',
+  'permissionWaiting',
+  'snapshot',
+  'startedWith',
+  'tasksRunning',
+  'turnRunning',
+  'turnSessionId',
+  'usage',
+] as const;
+
+/** The commands a remote viewer may send. */
+export const CHAT_BACKEND_METHODS = [
+  'appendHostEntry',
+  'bind',
+  'chooseNewChatAgent',
+  'chooseNewChatFolder',
+  'chooseNewChatMode',
+  'chooseNewChatOptions',
+  'dismissPermission',
+  'prompt',
+  'restartAgent',
+  'setConfigOption',
+  'setConfigSwitch',
+  'setMcpServer',
+  'setPermissionMode',
+  'stageConfigOption',
+  'stagePermissionRequest',
+  'startConversation',
+  'stop',
+] as const;
+
+/** What a viewer may ask the host to start a session from: plain values only. */
+export interface HostSessionSpec {
+  readonly command: AgentSessionOptions['command'];
+  readonly source?: AgentSessionOptions['source'];
+  readonly permissionMode?: AgentSessionOptions['permissionMode'];
+  readonly mcpServers?: AgentSessionOptions['mcpServers'];
+}
+
+/** The plain part of a viewer's controller options. */
+export function specOf(options: AgentSessionOptions): HostSessionSpec {
+  return {
+    command: options.command,
+    ...(options.source ? { source: options.source } : {}),
+    ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
+    ...(options.mcpServers ? { mcpServers: options.mcpServers } : {}),
+  };
+}
+
+const NOOP_EVENTS: AgentSessionEvents = { onSnapshot: () => undefined, onEntries: () => undefined };
+
+/** A viewer of a hosted session in another process. */
+export class RemoteBackend {
+  readonly #caller: LinkCaller;
+  readonly #events: AgentSessionEvents;
+  readonly #turnContext: (() => string | null) | undefined;
+  readonly #book = new ConfirmationBook();
+  readonly #ready: Promise<number | null>;
+  #state: Record<string, unknown>;
+  #sub: number | null = null;
+  #detached = false;
+  #unlisten: () => void = () => undefined;
+
+  constructor(caller: LinkCaller, options: AgentSessionOptions, target: { readonly attach?: string } = {}) {
+    this.#caller = caller;
+    this.#events = options.events;
+    this.#turnContext = options.turnContext;
+    const blank = new AgentSession({ command: options.command, events: NOOP_EVENTS });
+    this.#state = Object.fromEntries(
+      CHAT_BACKEND_GETTERS.map((key) => [key, (blank as unknown as Record<string, unknown>)[key] ?? null]),
+    );
+    const pending: Frame[] = [];
+    this.#unlisten = caller.listen((frame) => {
+      if (this.#sub === null) pending.push(frame);
+      else if (frame['sub'] === this.#sub) this.#frame(frame);
+    });
+    const opened = target.attach
+      ? caller.call('attach', { id: target.attach })
+      : caller.call('open', { spec: specOf(options) as unknown as Frame[string] });
+    this.#ready = opened.then(
+      (value) => {
+        const { sub, state } = value as { sub: number; state: Record<string, unknown> };
+        this.#sub = sub;
+        this.#state = state;
+        for (const frame of pending.splice(0)) if (frame['sub'] === sub) this.#frame(frame);
+        if (this.#detached) void caller.call('detach', { sub }).catch(() => undefined);
+        return sub;
+      },
+      (error: unknown) => {
+        this.#events.onNotice?.(error instanceof Error ? error.message : String(error));
+        return null;
+      },
+    );
+    caller.link.onClose(() => {
+      if (!this.#detached) this.#events.onNotice?.('The session host went away.');
+    });
+  }
+
+  /** The id of this viewer on the host, once it answered. */
+  get ready(): Promise<number | null> {
+    return this.#ready;
+  }
+
+  get confirmations(): ConfirmationBook {
+    return this.#book;
+  }
+
+  confirm(): Promise<{
+    readonly type: 'not-run';
+    readonly outcome: { readonly type: 'expired'; readonly reason: 'session-ended' };
+  }> {
+    return Promise.resolve({ type: 'not-run', outcome: { type: 'expired', reason: 'session-ended' } });
+  }
+
+  stageConfirmation(): { readonly id: string; readonly done: ReturnType<RemoteBackend['confirm']> } {
+    return { id: '', done: this.confirm() };
+  }
+
+  /** A viewer's shutdown leaves the session running (3.8); the host ends it. */
+  async shutdown(): Promise<void> {
+    if (this.#detached) return;
+    this.#detached = true;
+    this.#unlisten();
+    const sub = this.#sub;
+    if (sub !== null) await this.#caller.call('detach', { sub }).catch(() => undefined);
+  }
+
+  /** Send one command; resolves with the host's answer. */
+  async command(method: string, args: readonly unknown[]): Promise<unknown> {
+    const sub = await this.#ready;
+    if (sub === null || this.#detached) throw new Error('not connected to the session host');
+    const extra = method === 'prompt' ? { context: this.#turnContext?.() ?? null } : {};
+    return this.#caller.call('call', { sub, method, args: args as Frame[string], ...extra });
+  }
+
+  read(key: string): unknown {
+    return this.#state[key];
+  }
+
+  #frame(frame: Frame): void {
+    const event = frame['event'];
+    if (event === 'state') {
+      this.#state = { ...this.#state, ...(frame['data'] as Record<string, unknown>) };
+      return;
+    }
+    if (typeof event !== 'string') return;
+    const handler = (this.#events as unknown as Record<string, ((...a: unknown[]) => unknown) | undefined>)[
+      event
+    ];
+    const args = Array.isArray(frame['data']) ? (frame['data'] as unknown[]) : [];
+    const ask = frame['ask'];
+    let result: unknown;
+    try {
+      result = handler?.(...args);
+    } catch (error) {
+      result = undefined;
+      console.log(`lotsman: a host event failed — ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (typeof ask !== 'string') return;
+    void Promise.resolve(result).then(
+      (value) =>
+        this.#caller.call('reply', { ask, value: (value ?? null) as Frame[string] }).catch(() => undefined),
+      () => undefined,
+    );
+  }
+}
+
+/** `RemoteBackend` as the `ChatBackend` a surface drives. */
+export function asChatBackend(remote: RemoteBackend): ChatBackend {
+  const commands = new Set<string>(CHAT_BACKEND_METHODS);
+  const getters = new Set<string>(CHAT_BACKEND_GETTERS);
+  return new Proxy(remote as unknown as ChatBackend, {
+    get(target, key) {
+      if (typeof key === 'string' && getters.has(key)) return remote.read(key);
+      if (typeof key === 'string' && commands.has(key))
+        return (...args: unknown[]) => {
+          const sent = remote.command(key, args);
+          // A fire-and-forget command's failure is a notice, not an unhandled rejection.
+          sent.catch(() => undefined);
+          return sent;
+        };
+      const value = Reflect.get(target, key, target) as unknown;
+      return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(remote) : value;
+    },
+  });
+}
+
+/** Every chat on the host behind `caller`: a new session for each, or `attach` an id. */
+export function remoteBackends(caller: LinkCaller): ChatBackendFactory {
+  return (options) => asChatBackend(new RemoteBackend(caller, options));
+}
