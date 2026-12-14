@@ -325,6 +325,7 @@ cannot be flipped between two states inside one run.
 | Variable | What it presses |
 | --- | --- |
 | `LOTSMAN_APP_STOP=1` | the composer's **Stop**, once the turn is running |
+| `LOTSMAN_APP_CLOSE=1` | the window's close button, 1.5 s after the start hooks: with a turn running the window goes to the background and closes once it is done (plan session-host 3.8) |
 | `LOTSMAN_APP_STOP_ESCAPE=1` | the open permission dialog, the way Escape does |
 | `LOTSMAN_APP_DISMISS_FAILURE=1` | the failure dialog's own **Close** |
 | `LOTSMAN_APP_CHOOSE_MODEL=1` | the `'model'` failure dialog's **Choose another model** (issue #2) |

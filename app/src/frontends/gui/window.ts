@@ -256,6 +256,11 @@ const SESSION_INFO_DEADLINE_MS = 45_000;
  * (and may fail, which belongs to the sidebar's error page), the other writes a line per streamed chunk.
  * A `SessionStore` would drag `create`/`update`/`remove` in beside them.
  */
+/** How often a window closed into the background looks whether its sessions are done. */
+const BACKGROUND_CHECK_MS = 2000;
+/** How long `LOTSMAN_APP_CLOSE` waits before it presses close. */
+const CLOSE_HOOK_DELAY_MS = 1500;
+
 export interface MainWindowOptions {
   /**
    * The session host of this app process (plan session-host 3.6): every chat's controller is a hosted
@@ -485,6 +490,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   readonly #desk: SessionDesk;
   /** Each chat's hosted session, when the app runs a session host (plan session-host 3.6). */
   readonly #hosted = new Map<LotsmanChat, HostedSession>();
+  /** The check that closes a backgrounded window once its sessions are done (plan session-host 3.8). */
+  #backgroundSource: number | null = null;
   /** Starts the desk filed that have no session yet, by chat: settled with its id, or `null`. */
   readonly #proposed = new Map<LotsmanChat, (id: string | null) => void>();
   /** Each non-main chat's session token (ADR 0023), revoked when the chat goes. */
@@ -1836,6 +1843,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #watchCloseRequest(): void {
     this.connect('close-request', () => {
       if (this.#closing) return false;
+      if (this.#keepInBackground()) return true;
       // **A dialog is a reason to run the close path, even with nothing running.** It is modal, so it
       // blocks the window — and a close-request it swallows would leave a window that cannot be
       // closed.
@@ -1927,6 +1935,34 @@ export class MainWindow extends Adw.ApplicationWindow {
       })();
       return true;
     });
+  }
+
+  /**
+   * A closed window whose sessions still work goes to the background instead (plan session-host 3.8):
+   * hidden, every chat and its hosted session untouched, so a running turn finishes and a card still
+   * waits for the person (published to other devices and notified, ADR 0030, 0034). Opening Lotsman
+   * again shows the same window. Once nothing works any more the window closes for real, through the
+   * whole close path. Quit (Ctrl+Q) still ends everything.
+   */
+  #keepInBackground(): boolean {
+    const service = this.#options.sessionService;
+    if (!service?.busy) return false;
+    this.set_visible(false);
+    console.log(
+      `lotsman: window closed; ${service.all.filter((h) => h.openCards.length || h.controller.turnRunning).length} session(s) keep running`,
+    );
+    if (this.#backgroundSource === null)
+      this.#backgroundSource = GLib.timeout_add(GLib.PRIORITY_DEFAULT, BACKGROUND_CHECK_MS, () => {
+        if (this.get_visible()) {
+          this.#backgroundSource = null;
+          return GLib.SOURCE_REMOVE;
+        }
+        if (service.busy) return GLib.SOURCE_CONTINUE;
+        this.#backgroundSource = null;
+        this.close();
+        return GLib.SOURCE_REMOVE;
+      });
+    return true;
   }
 
   /**
@@ -2071,6 +2107,14 @@ export class MainWindow extends Adw.ApplicationWindow {
       }
     }
     this.#applyStopHook(hooks);
+    if (hooks.close === true) {
+      // After the window is up and the turn has begun: a close before the first frame is not the button.
+      GLib.timeout_add(GLib.PRIORITY_DEFAULT, CLOSE_HOOK_DELAY_MS, () => {
+        console.log('lotsman: LOTSMAN_APP_CLOSE — closing the window');
+        this.close();
+        return GLib.SOURCE_REMOVE;
+      });
+    }
     this.#applyNewChatHook(hooks);
     this.#applyNewChatMidTurnHook(hooks);
     this.#applyFailureHooks(hooks);
