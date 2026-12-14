@@ -22,6 +22,7 @@
  */
 
 import { _, fmt } from '../../i18n.ts';
+import { DevicesPage, type DevicesPageActions } from './devices-page.ts';
 import { McpServersPage, type McpPageActions } from './mcp-page.ts';
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
@@ -110,6 +111,8 @@ export interface PreferencesActions {
   readonly saveMainSession?: (entry: MainSessionSettings) => { readonly backup: string | null };
   /** The global MCP servers (ADR 0027). Absent: no MCP servers page. */
   readonly mcp?: McpPageActions;
+  /** Paired devices and pairing (ADR 0030). Absent: no Devices page. */
+  readonly devices?: DevicesPageActions;
 }
 
 /** What the dialog asks of the chat on screen: the window it last heard of, and a restart. */
@@ -301,6 +304,8 @@ export class PreferencesDialog {
     if (main) page.add(main);
     dialog.add(page);
     if (this.#actions.mcp) dialog.add(new McpServersPage(this.#actions.mcp).page);
+    const devices = this.#actions.devices ? new DevicesPage(this.#actions.devices) : null;
+    if (devices) dialog.add(devices.page);
     for (const extra of this.#extraPages()) dialog.add(extra);
     this.#dialog = dialog;
     this.#group = group;
@@ -309,6 +314,7 @@ export class PreferencesDialog {
     this.#backup = null;
     this.#detected = null;
     dialog.connect('closed', () => {
+      devices?.dispose();
       if (this.#dialog === dialog) this.#dialog = null;
       this.#rows = [];
       this.#checks.clear();

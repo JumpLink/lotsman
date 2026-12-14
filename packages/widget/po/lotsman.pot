@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-13 23:28+0100\n"
+"POT-Creation-Date: 2026-12-14 14:22+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -228,6 +228,81 @@ msgstr ""
 
 #: packages/core/src/context-limit.ts:127
 msgid "Type a limit below"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:96
+msgid "Revoked"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:97
+msgid "Connected now"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:98
+msgid "Not seen yet"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:99
+msgid "Last seen {when}"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:108
+msgid "View questions"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:110
+msgid "Answer replies"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:112
+msgid "Grant permissions"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:114
+msgid "Start sessions"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:198
+msgid "unknown right: {names} — use {rights}"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:206
+msgid "{id} is revoked; pair it again first"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:226
+#: packages/core/src/device-manager.ts:258
+#: packages/core/src/device-manager.ts:363
+msgid "{problem} — not changing it; fix or move the device list first"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:235
+msgid "\"{query}\" matches more than one device: {ids}"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:239
+msgid "no device \"{query}\" — `lotsman devices list` shows the paired ones"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:278
+#: packages/core/src/device-manager.ts:326
+#: packages/core/src/device-manager.ts:393
+msgid "pairing failed: {reason}"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:334
+#: packages/core/src/device-manager.ts:388
+msgid ""
+"paired with {name} ({id}); it has no rights yet — `lotsman devices allow "
+"{id} view`"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:341
+msgid "pairing {state}; nothing was added"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:372
+msgid "that is not a pairing code: {reason}"
 msgstr ""
 
 #: packages/core/src/dictation-view.ts:46
@@ -895,36 +970,36 @@ msgstr ""
 msgid " or the code"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:349
+#: packages/core/src/questions/device-node.ts:365
 msgid "{device} may not answer this {kind} question"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:371
+#: packages/core/src/questions/device-node.ts:387
 msgid "the answer was taken; the session is continuing"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:405
+#: packages/core/src/questions/device-node.ts:421
 msgid "{device} is not connected; the question stays open"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:426
+#: packages/core/src/questions/device-node.ts:442
 msgid "{id} was answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:526
+#: packages/core/src/questions/device-node.ts:542
 #: packages/core/src/questions/remote-view.ts:63
 msgid "answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:528
+#: packages/core/src/questions/device-node.ts:544
 msgid "expired on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:529
+#: packages/core/src/questions/device-node.ts:545
 msgid "cancelled on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:549
+#: packages/core/src/questions/device-node.ts:565
 msgid "the device that asked it is revoked"
 msgstr ""
 

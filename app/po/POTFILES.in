@@ -33,6 +33,7 @@ app/src/core/settings.ts
 app/src/core/settings-view.ts
 app/src/core/skills.ts
 app/src/core/stderr-channel.ts
+app/src/core/window-node.ts
 app/src/frontends/cli/agents.ts
 app/src/frontends/cli/answer.ts
 app/src/frontends/cli/auth.ts
@@ -63,6 +64,7 @@ app/src/frontends/gui/answer-window.ts
 app/src/frontends/gui/chat-pool.ts
 app/src/frontends/gui/constants.ts
 app/src/frontends/gui/css.ts
+app/src/frontends/gui/devices-page.ts
 app/src/frontends/gui/dictation-engine.ts
 app/src/frontends/gui/dictation-hook.ts
 app/src/frontends/gui/echo-cancel.ts

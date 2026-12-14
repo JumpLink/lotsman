@@ -63,12 +63,15 @@ The window of `build:app:dev` (profile `development`) keeps questions, the answe
 of one never reach the other. Start the matching `listen` with the profile of the window:
 
 ```sh
-lotsman listen --profile development      # or LOTSMAN_PROFILE=development
+lotsman listen --profile development      # installed binary
+LOTSMAN_PROFILE=development gjsify run …  # from a checkout
 ```
 
-`--profile` works on every command (`questions`, `answer`, `devices`, `status`). To run both pairs on
-one machine, copy `data/lotsman-listen.service` to `lotsman-listen-devel.service` and add
-`--profile development` to `ExecStart`.
+Under `gjsify run`, `--profile` is swallowed by `gjs` itself and never reaches Lotsman: use the
+environment variable there. `LOTSMAN_PROFILE=development` works for every command (`questions`,
+`answer`, `devices`, `status`, `listen`); the installed binary takes either. To run both pairs on one
+machine, copy `data/lotsman-listen.service` to `lotsman-listen-devel.service` and add
+`Environment=LOTSMAN_PROFILE=development` (or `--profile development` to `ExecStart`).
 
 ### Precheck
 
@@ -213,6 +216,20 @@ address. `devices.json` is re-read every five seconds, so `devices allow`/`revok
 
 ![Questions from other devices in the window](design/screenshots/remote-questions.png)
 - An agent never answers: the only way in is a paired device's channel, and it carries a person's answer.
+
+### Devices page and the window's own node
+
+*Preferences → Devices* does what `lotsman devices` does, on one shared core (`DeviceManager` in
+`@lotsman/core`): the paired devices with connected now / last seen, the four rights as switches
+(view, reply, grant, start), rename, revoke; "Pair a device" shows this device's code as a QR and as text
+(valid 5 minutes, used once, like `devices pair`) and takes another device's code. It works at 360 px.
+
+The window runs the device node itself when no `listen` of the same profile does, so a phone with only
+the window open receives and answers questions. Never two nodes per profile: the node holds
+`devices/node.lock` in the state directory (pid, kind, heartbeat; stale after 30 s). A starting
+`listen` wins: it asks the window to hand over (`devices/node.lock.yield`) and takes the node; the
+window takes it back when `listen` ends. A second `listen` is refused. `LOTSMAN_DEVICES=0` keeps the
+window from running a node.
 
 ### Your own window's requests on other devices
 

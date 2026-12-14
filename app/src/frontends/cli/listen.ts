@@ -25,6 +25,7 @@ import {
   requestSettings,
   sendToPeer,
   deliveryOf,
+  acquireForListen,
   deliveryOfTask,
   freeModelNotes,
   McpLink,
@@ -60,7 +61,7 @@ import {
 } from '../../core/messenger-state.ts';
 import { activeChannels, desktopMode, messengerSettings, readSettings } from '../../core/settings.ts';
 import { stderrChannel } from '../../core/stderr-channel.ts';
-import { openDeviceNode } from '../../core/devices-state.ts';
+import { devicePaths, nodeLock, openDeviceNode } from '../../core/devices-state.ts';
 import { questionBook } from '../../core/question-state.ts';
 import { err, pickArgv } from './output.ts';
 import { createRequestsHolder } from './chat-requests.ts';
@@ -296,11 +297,29 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     );
 
     let devicesTimer: ReturnType<typeof setInterval> | undefined;
+    // One node per profile: a window that runs it hands it over, another `listen` keeps it (plan 2.8).
+    const lock = nodeLock(devicePaths(listen.stateDir));
     try {
-      const port = await peer.node.start();
-      err(fmt(_('  devices: listening on port {port} for paired devices'), { port }));
-      devicesTimer = setInterval(peer.refresh, 5000);
+      const other = await acquireForListen(lock);
+      if (other) {
+        err(
+          fmt(
+            _(
+              '  devices: {kind} (pid {pid}) already runs the device node of this profile; not starting a second',
+            ),
+            { kind: other.kind, pid: other.pid },
+          ),
+        );
+      } else {
+        const port = await peer.node.start();
+        err(fmt(_('  devices: listening on port {port} for paired devices'), { port }));
+        devicesTimer = setInterval(() => {
+          peer.refresh();
+          lock.touch();
+        }, 5000);
+      }
     } catch (error) {
+      lock.release();
       err(
         fmt(_('  devices: not started ({reason}); questions stay on this device'), {
           reason: error instanceof Error ? error.message : String(error),
@@ -447,6 +466,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       clearInterval(answerTimer);
       if (devicesTimer) clearInterval(devicesTimer);
       await peer.node.stop();
+      lock.release();
       book.expireAll('session-ended');
       process.off('SIGINT', onSignal);
       process.off('SIGTERM', onSignal);
