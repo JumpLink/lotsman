@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-14 16:01+0100\n"
+"POT-Creation-Date: 2026-12-14 17:10+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -301,18 +301,18 @@ msgstr "Kein Gerät „{query}“ — `lotsman devices list` zeigt die gekoppelt
 
 #: packages/core/src/device-manager.ts:278
 #: packages/core/src/device-manager.ts:326
-#: packages/core/src/device-manager.ts:393
+#: packages/core/src/device-manager.ts:394
 msgid "pairing failed: {reason}"
 msgstr "Kopplung fehlgeschlagen: {reason}"
 
 #: packages/core/src/device-manager.ts:334
-#: packages/core/src/device-manager.ts:388
+#: packages/core/src/device-manager.ts:389
 msgid ""
-"paired with {name} ({id}); it has no rights yet — `lotsman devices allow "
-"{id} view`"
+"paired with {name} ({id}) with rights {rights}; `lotsman devices deny {id} "
+"<right>` takes one away"
 msgstr ""
-"Gekoppelt mit {name} ({id}); es hat noch keine Rechte — `lotsman devices "
-"allow {id} view`"
+"Gekoppelt mit {name} ({id}) mit den Rechten {rights}; `lotsman devices deny "
+"{id} <right>` nimmt eines weg"
 
 #: packages/core/src/device-manager.ts:341
 msgid "pairing {state}; nothing was added"
@@ -1069,7 +1069,7 @@ msgstr "Das Mikrofon hat nicht geantwortet."
 msgid "a damaged pairing code ({reason})"
 msgstr "ein beschädigter Kopplungscode ({reason})"
 
-#: packages/core/src/qr-scan.ts:34
+#: packages/core/src/qr-scan.ts:36
 msgid "not a pairing code"
 msgstr "kein Kopplungscode"
 
