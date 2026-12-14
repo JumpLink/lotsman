@@ -47,9 +47,11 @@ const command = (_paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     const lines = createInterface({ input: process.stdin });
     const pending = new Set<Promise<void>>();
     lines.on('line', (line) => {
-      const task = server.handleLine(line).then((reply) => {
-        if (reply !== null) process.stdout.write(`${reply}\n`);
-      });
+      const task = server
+        .handleLine(line, (note) => process.stdout.write(`${note}\n`))
+        .then((reply) => {
+          if (reply !== null) process.stdout.write(`${reply}\n`);
+        });
       pending.add(task);
       void task.finally(() => pending.delete(task));
     });
