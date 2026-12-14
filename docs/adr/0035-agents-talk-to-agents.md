@@ -1,0 +1,123 @@
+# 35. Agents talk to agents, on this device and on others
+
+- Status: **Proposed**
+- Date: 2026-12-15
+- Deciders: Pascal Garber
+- Related: [ADR 0014](0014-agent-control-of-lotsman.md) (no self-approval),
+  [ADR 0016](0016-agent-tasks-and-air-extensions.md) (requests from other sessions are labelled),
+  [ADR 0021](0021-the-main-session.md), [ADR 0023](0023-session-tools-in-every-session.md) (session
+  tools, the tree, limits), [ADR 0030](0030-devices.md) (devices, rights),
+  [ADR 0032](0032-asking-the-person.md) (`lotsman_ask_person`),
+  [ADR 0034](0034-questions-are-answered-on-their-card.md) (`s.list`/`s.read`, frames),
+  [session-host.md](../plans/session-host.md) (host calls, principals), [plan](../plans/devices.md) 4.9
+
+## Context
+
+Goal 4 of the devices plan: an agent may send a prompt to another session, read it and ask it a
+question, also on another device. Today `lotsman_session_send`/`read` exist (ADR 0023), but only
+within the caller's own subtree, only on this device, and the receiving transcript does not say who
+wrote. Phase 3 gave every caller one call table with a principal (`packages/core/src/host/host-calls.ts`:
+`person`, `device`, `session`); `mayCall` already refuses every card answer to a `session`.
+
+Two things must not happen: an agent becoming a second person (answering what was meant for the
+person), and two agents prompting each other without end.
+
+## Decision
+
+### 1. The tools
+
+Session tools in `lotsman mcp`, extended rather than added where one exists:
+
+| Tool | Args | Host call | Returns |
+|---|---|---|---|
+| `lotsman_session_send` | `session`, `text`, `device?` | `h.prompt` | queued/started, never the answer |
+| `lotsman_session_read` | `session`, `after?`, `device?` | `h.read` (ADR 0034 `s.read` shape) | entries after `after`, capped (`READ_CAP_BYTES` per answer) |
+| `lotsman_session_ask` | `session`, `question`, `device?`, `id?` | `h.prompt` + wait for the turn's end | the answer text of that turn, or "Still open" with an id (ADR 0032 amendment: 30 s per call, resumed by `id`) |
+| `lotsman_sessions_list` | `device?` | `h.list` / `s.list` | as today, plus device |
+
+`ask` is `send` plus a wait on *that* turn: it returns the target's reply text of the turn it caused,
+nothing else. A target busy with another turn queues the prompt as a person's send would.
+
+### 2. Every call is labelled, and the label is shown
+
+- A call carries an **origin**: `{device, session, label}` of the asking session. Lotsman sets it from
+  the token (local) or from the channel plus the remote origin's claim (remote); the agent cannot
+  write it.
+- On the target the prompt goes to the agent prefixed by one line Lotsman writes
+  (`[From session "<label>" on <device>]`), and the transcript entry is a **prompt by an agent**, drawn
+  like a person's message but marked with the sender (name, device, a link to it when visible).
+  `sessions.json` records it with an `from` field (display only, like `parent`; guardrail 1: never a
+  key that grants).
+- The asking session's own transcript shows the tool call as today.
+
+### 3. Rights: same as a person's, per call
+
+Every call reaches `callHost` with a principal and is checked when it arrives:
+
+- **Local**, principal `session {id}`: the desk decides reach. New default: reach is the caller's
+  subtree (ADR 0023) **plus** sessions the person marked *open to agents* (a per-session switch,
+  in memory only, off by default; the main session keeps its wider reach). A session outside reach is
+  answered "not reachable", never "does not exist" vs "forbidden" distinctly.
+- **Remote**, a new principal `agent {device, session}`: the target device checks the rights it gave
+  the asking *device* (ADR 0030), exactly as for a person there: `view` for `read`/`list`, `start` for
+  `send`/`ask` (the 4.8 "drive" right). The target's own reach rule then applies too: only sessions
+  marked open to agents, or started by that remote session (4.6). Both checks, every call.
+- A device right never grows because an agent uses it; an agent on device A has at most what device
+  A has on device B, never more.
+
+### 4. An agent never answers what is meant for the person
+
+- `h.answer` on any card (permission or `lotsman_ask_person`) from an `agent` or `session` principal
+  is refused (already in `mayCall`; the `agent` row copies it).
+- A target that, during a turn an agent caused, raises a permission request or asks the person: the
+  card goes to the **person**, on the target, labelled "while answering <session> on <device>", and is
+  mirrored like every window question (ADR 0030, 0034). The asking agent sees only that the target is
+  waiting (`activity: waiting`), never the card's content or a way to settle it.
+- The prompt prefix tells the target that the text comes from an agent; it is not the person's word
+  and confers nothing. Auto mode (ADR 0013) of the target still applies only to what the person chose
+  for that chat.
+
+### 5. Loop and runaway limits
+
+- **Hop depth.** A prompt carries `hops` (1 for a direct call). A send made by a session during a turn
+  caused by an agent prompt inherits `hops + 1`. Over `maxHops` (default 3) the call is refused with a
+  sentence naming the limit. The chain is carried by Lotsman on the turn, not by the agent.
+- **No cycles.** A turn's chain of session ids is carried with it; a send to a session already in the
+  chain is refused.
+- **Rate.** Per asking session: at most `maxAgentSends` (default 6) sends/asks per minute and one open
+  `ask` per target. Per target: at most 3 agent prompts queued; more is refused, not dropped silently.
+- **Size.** `MAX_MESSAGE_LENGTH` (64 KiB) per text, as today.
+- All four in `settings.json` `agentCalls`, and each refusal is a line in both transcripts.
+
+### 6. Mapping onto the host calls and the wire
+
+- `host-calls.ts`: `HOST_OPS` gains `read` and `ask` is not an op (it is `prompt` plus the
+  `HostedSession` turn-end event on the caller's side). `Principal` gains
+  `{ kind: 'agent'; device: string; session: string; rights: readonly DeviceRight[] }`; `mayCall` gets
+  the row: like `device` for `list`/`read`/`prompt`/`cancel`, never `answer`, never `stop`.
+- `h.prompt` args gain `origin {device?, session, label}` and `hops`, set by the desk or the node, not
+  taken from the tool's arguments.
+- On the device channel (ADR 0034 §4 frames) `s.prompt {id, text, origin, hops}` and `s.read` are the
+  same calls; the node maps a frame with an `origin.session` to the `agent` principal, one without to
+  `device`. Nothing else is added to the wire.
+- `cancel` by an agent: only a turn it caused. `stop` and `start` stay ADR 0023/4.6 paths.
+
+## Consequences
+
+- Agents on different launchers and devices can split work, and the person sees in every transcript
+  who wrote what.
+- The person decides which sessions are open to agents; nothing is reachable by default outside a
+  session's own subtree.
+- A misbehaving pair of agents stops at the hop, cycle or rate limit with a visible line, not by the
+  person noticing a bill.
+
+## Open questions for the person
+
+1. Should sessions outside an agent's subtree be reachable at all, and if so is a per-session
+   *open to agents* switch the right handle, or one setting for all?
+2. Is `start` the right device right for a remote agent's `send`/`ask`, or should agents get their own
+   right (e.g. `agents`) so a device can let its person drive but not its agents?
+3. Defaults: `maxHops` 3, 6 sends/min per session, 3 queued agent prompts per target — acceptable?
+4. Should the label line be sent to the target agent (it then knows it talks to an agent) or only
+   shown in the transcript?
+5. May an agent `cancel` a turn it caused on another session, or is cancel the person's only?
