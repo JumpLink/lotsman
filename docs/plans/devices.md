@@ -117,7 +117,7 @@ Phase 3 and reuses the same request shape.
 | 4.6 | `device` param for `lotsman_session_start`; tool `lotsman_devices_list` (OS, arch, agents, projects, online, load) | lotsman | — | tests green | todo |
 | 4.7 | Starting remotely needs the *start sessions* right, else ask the person | lotsman | — | tests green | todo |
 | 4.8 | Remote transcript writable: prompt, cancel, model/mode switch through `s.prompt`/`s.cancel` (after Phase 3); the same `LotsmanChat`, no remote-only chat | lotsman | — | two-node loopback test | todo |
-| 4.9 | Agent ↔ agent: tools `lotsman_session_send` / `lotsman_session_read` / ask another session, local and on other devices; a call is labelled with the asking session, needs `start`/`reply` like a person's, never answers a permission card (ADR needed) | lotsman | — | ADR + tests green | todo |
+| 4.9 | Agent ↔ agent: tools `lotsman_session_send` / `lotsman_session_read` / ask another session, local and on other devices; a call is labelled with the asking session, needs `start`/`reply` like a person's, never answers a permission card ([ADR 0035](../adr/0035-agents-talk-to-agents.md), proposed) | lotsman | docs/adr-agent-to-agent | ADR + tests green | review: ADR PR open |
 | 4.10 | File transfer on the device channel: chunked, size-capped, hash-checked, needs a right per call; lands in the origin's state dir (0600), never auto-opened (ADR needed; maybe `@gjsify/peer`) | lotsman, gjsify | — | ADR + two-node loopback test | todo |
 | 4.11 | Uses: paste/drop an image into a remote composer (ACP image block on the origin), screenshots from one device into a session on another, agent tool to send a file to a session/device, "Send to device" in the UI | lotsman | — | tests + probe screenshot | todo |
 
@@ -174,3 +174,4 @@ offline devices: maybe later, for questions only.
 - 2026-12-14 — The person set the end goal: remote sessions are used exactly like local ones (type, cancel, answer), agents may start sessions on other devices and talk to other sessions. Goals 3–4 and rows 4.8–4.9 added.
 - 2026-12-14 — 3.0: [session-host.md](session-host.md) written. Host in core (`host/`), one per profile by lock, window is a viewer over `ChatBackend`, calls carry a principal so 4.5–4.9 are rows of one table.
 - 2026-12-14 — The person added: files and images (screenshots, pasted images) travel between devices, also pasted into a remote session. Goal 5 and rows 4.10–4.11 added.
+- 2026-12-15 — 4.9: ADR 0035 (proposed) written: send/read/ask tools on `h.prompt`/`h.read`, an `agent {device, session}` principal, label on every prompt shown in the target transcript, no card answers, hop/cycle/rate limits. Open questions for the person at its end.

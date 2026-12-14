@@ -43,3 +43,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0031](0031-sign-in-through-the-agents-own-login.md) | Sign in through the agent's own login | Accepted |
 | [0032](0032-asking-the-person.md) | An agent asks the person, from any chat and any device | Accepted |
 | [0033](0033-scanning-a-pairing-code.md) | Scanning a pairing code: camera portal, GStreamer, a decoder in core | Accepted |
+| [0035](0035-agents-talk-to-agents.md) | Agents talk to agents, on this device and on others | Proposed |
