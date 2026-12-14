@@ -35,6 +35,7 @@ packages/core/src/custom/file.ts
 packages/core/src/custom/plan.ts
 packages/core/src/custom/settings.ts
 packages/core/src/cwd.ts
+packages/core/src/device-manager.ts
 packages/core/src/devices.ts
 packages/core/src/devtools-deny.ts
 packages/core/src/dictation-context.ts
@@ -96,12 +97,14 @@ packages/core/src/profile/resolve.ts
 packages/core/src/profile/schema.ts
 packages/core/src/prompt-images.ts
 packages/core/src/push-to-talk.ts
+packages/core/src/qr.ts
 packages/core/src/questions/answer.ts
 packages/core/src/questions/ask.ts
 packages/core/src/questions/channel.ts
 packages/core/src/questions/device-node.ts
 packages/core/src/questions/duration.ts
 packages/core/src/questions/lock-notice.ts
+packages/core/src/questions/node-lock.ts
 packages/core/src/questions/person-ask.ts
 packages/core/src/questions/person-server.ts
 packages/core/src/questions/person.ts

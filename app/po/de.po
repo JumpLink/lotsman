@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-13 23:28+0100\n"
+"POT-Creation-Date: 2026-12-14 14:51+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -281,8 +281,9 @@ msgstr "Neu beginnen?"
 msgid "Start Over"
 msgstr "Neu beginnen"
 
-#: app/src/core/session-reset.ts:130 app/src/frontends/gui/mcp-page.ts:262
-#: app/src/frontends/gui/mcp-page.ts:289
+#: app/src/core/session-reset.ts:130 app/src/frontends/gui/devices-page.ts:224
+#: app/src/frontends/gui/devices-page.ts:274
+#: app/src/frontends/gui/mcp-page.ts:262 app/src/frontends/gui/mcp-page.ts:289
 #: app/src/frontends/gui/rename-dialog.ts:39
 msgid "Cancel"
 msgstr "Abbrechen"
@@ -574,40 +575,28 @@ msgstr ""
 "Chat-Anfragen neu geladen: {what} (eine laufende Anfrage endet, wie sie "
 "begonnen hat)"
 
-#: app/src/frontends/cli/choose.ts:33 app/src/frontends/cli/listen.ts:185
-#: app/src/frontends/cli/listen.ts:337 app/src/frontends/cli/listen.ts:345
-#: app/src/frontends/cli/listen.ts:357 app/src/frontends/cli/listen.ts:418
+#: app/src/frontends/cli/choose.ts:33 app/src/frontends/cli/listen.ts:186
+#: app/src/frontends/cli/listen.ts:356 app/src/frontends/cli/listen.ts:364
+#: app/src/frontends/cli/listen.ts:376 app/src/frontends/cli/listen.ts:437
 msgid "  {line}"
 msgstr "  {line}"
 
 #: app/src/frontends/cli/choose.ts:46 app/src/frontends/cli/listen-deps.ts:142
-#: app/src/frontends/cli/listen.ts:137 app/src/frontends/cli/listen.ts:259
+#: app/src/frontends/cli/listen.ts:138 app/src/frontends/cli/listen.ts:260
 #: app/src/frontends/cli/questions.ts:33
 msgid "  {problem}"
 msgstr "  {problem}"
 
-#: app/src/frontends/cli/choose.ts:51 app/src/frontends/cli/listen.ts:200
-#: app/src/frontends/cli/listen.ts:244 app/src/frontends/cli/provider.ts:210
+#: app/src/frontends/cli/choose.ts:51 app/src/frontends/cli/listen.ts:201
+#: app/src/frontends/cli/listen.ts:245 app/src/frontends/cli/provider.ts:210
 msgid "  {note}"
 msgstr "  {note}"
 
-#: app/src/frontends/cli/devices.ts:44
-msgid "{problem} — not changing it; fix or move {file} first"
-msgstr "{problem} — wird nicht geändert; behebe oder verschiebe zuerst {file}"
-
-#: app/src/frontends/cli/devices.ts:57
-msgid "\"{query}\" matches more than one device: {ids}"
-msgstr "„{query}“ passt auf mehrere Geräte: {ids}"
-
-#: app/src/frontends/cli/devices.ts:63
-msgid "no device \"{query}\" — `lotsman devices list` shows the paired ones"
-msgstr "Kein Gerät „{query}“ — `lotsman devices list` zeigt die gekoppelten"
-
-#: app/src/frontends/cli/devices.ts:71
+#: app/src/frontends/cli/devices.ts:31
 msgid "none"
 msgstr "keine"
 
-#: app/src/frontends/cli/devices.ts:121
+#: app/src/frontends/cli/devices.ts:51
 msgid ""
 "Run this on the other device within five minutes (`lotsman devices pair "
 "<code>`):"
@@ -615,113 +604,85 @@ msgstr ""
 "Führe das innerhalb von fünf Minuten auf dem anderen Gerät aus (`lotsman "
 "devices pair <Code>`):"
 
-#: app/src/frontends/cli/devices.ts:123
+#: app/src/frontends/cli/devices.ts:53
 msgid "Waiting for the other device… (Ctrl-C cancels)"
 msgstr "Warte auf das andere Gerät … (Strg+C bricht ab)"
 
-#: app/src/frontends/cli/devices.ts:127
-msgid "pairing {state}; nothing was added"
-msgstr "Kopplung {state}; es wurde nichts hinzugefügt"
-
-#: app/src/frontends/cli/devices.ts:133 app/src/frontends/cli/devices.ts:165
-msgid ""
-"paired with {name} ({id}); it has no rights yet — `lotsman devices allow "
-"{id} view`"
-msgstr ""
-"Gekoppelt mit {name} ({id}); es hat noch keine Rechte — `lotsman devices "
-"allow {id} view`"
-
-#: app/src/frontends/cli/devices.ts:148
-msgid "that is not a pairing code: {reason}"
-msgstr "Das ist kein Kopplungscode: {reason}"
-
-#: app/src/frontends/cli/devices.ts:172
-msgid "pairing failed: {reason}"
-msgstr "Kopplung fehlgeschlagen: {reason}"
-
-#: app/src/frontends/cli/devices.ts:185
+#: app/src/frontends/cli/devices.ts:83
 msgid "pair devices and set what each may do"
 msgstr "Geräte koppeln und festlegen, was jedes darf"
 
-#: app/src/frontends/cli/devices.ts:190
+#: app/src/frontends/cli/devices.ts:88
 msgid "show a pairing code, or pair with the code from another device"
 msgstr ""
 "einen Kopplungscode anzeigen oder mit dem Code eines anderen Geräts koppeln"
 
-#: app/src/frontends/cli/devices.ts:193
+#: app/src/frontends/cli/devices.ts:91
 msgid "the code the other device shows"
 msgstr "der Code, den das andere Gerät anzeigt"
 
-#: app/src/frontends/cli/devices.ts:196
+#: app/src/frontends/cli/devices.ts:94
 msgid "the name this device shows (default: host name)"
 msgstr "der Name, den dieses Gerät zeigt (Standard: Rechnername)"
 
-#: app/src/frontends/cli/devices.ts:200
+#: app/src/frontends/cli/devices.ts:98
 msgid "port to listen on while showing a code (default: any)"
 msgstr ""
 "Port, auf dem beim Anzeigen eines Codes gelauscht wird (Standard: beliebig)"
 
-#: app/src/frontends/cli/devices.ts:212
+#: app/src/frontends/cli/devices.ts:113
 msgid "list the paired devices and their rights"
 msgstr "die gekoppelten Geräte und ihre Rechte auflisten"
 
-#: app/src/frontends/cli/devices.ts:213
+#: app/src/frontends/cli/devices.ts:114
 msgid "print the devices as JSON"
 msgstr "die Geräte als JSON ausgeben"
 
-#: app/src/frontends/cli/devices.ts:221
+#: app/src/frontends/cli/devices.ts:123
 msgid "no paired devices — `lotsman devices pair` starts one"
 msgstr ""
 "Keine gekoppelten Geräte — `lotsman devices pair` startet eine Kopplung"
 
-#: app/src/frontends/cli/devices.ts:225
+#: app/src/frontends/cli/devices.ts:127
 msgid "revoked"
 msgstr "widerrufen"
 
-#: app/src/frontends/cli/devices.ts:232
+#: app/src/frontends/cli/devices.ts:134
 msgid "rename a device"
 msgstr "ein Gerät umbenennen"
 
-#: app/src/frontends/cli/devices.ts:235 app/src/frontends/cli/devices.ts:257
-#: app/src/frontends/cli/devices.ts:285
+#: app/src/frontends/cli/devices.ts:137 app/src/frontends/cli/devices.ts:151
+#: app/src/frontends/cli/devices.ts:176
 msgid "device id, id prefix or name"
 msgstr "Geräte-ID, ID-Anfang oder Name"
 
-#: app/src/frontends/cli/devices.ts:236
+#: app/src/frontends/cli/devices.ts:138
 msgid "the new name"
 msgstr "der neue Name"
 
-#: app/src/frontends/cli/devices.ts:246
+#: app/src/frontends/cli/devices.ts:143
 msgid "{id} is now called {name}"
 msgstr "{id} heißt jetzt {name}"
 
-#: app/src/frontends/cli/devices.ts:255
+#: app/src/frontends/cli/devices.ts:149
 msgid "refuse a device from now on (the entry stays, so it stays recognised)"
 msgstr ""
 "ein Gerät ab jetzt abweisen (der Eintrag bleibt, das Gerät wird weiter "
 "erkannt)"
 
-#: app/src/frontends/cli/devices.ts:265
+#: app/src/frontends/cli/devices.ts:155
 msgid "{name} ({id}) is revoked"
 msgstr "{name} ({id}) ist widerrufen"
 
-#: app/src/frontends/cli/devices.ts:281
+#: app/src/frontends/cli/devices.ts:172
 msgid "let a device carry a kind of answer ({rights}, or all)"
 msgstr "einem Gerät eine Art von Antwort erlauben ({rights} oder all)"
 
-#: app/src/frontends/cli/devices.ts:282
+#: app/src/frontends/cli/devices.ts:173
 msgid "take a right away from a device ({rights}, or all)"
 msgstr "einem Gerät ein Recht entziehen ({rights} oder all)"
 
-#: app/src/frontends/cli/devices.ts:292
-msgid "unknown right: {names} — use {rights}"
-msgstr "Unbekanntes Recht: {names} — erlaubt sind {rights}"
-
-#: app/src/frontends/cli/devices.ts:304
-msgid "{id} is revoked; pair it again first"
-msgstr "{id} ist widerrufen; koppele es zuerst neu"
-
-#: app/src/frontends/cli/devices.ts:312
+#: app/src/frontends/cli/devices.ts:184
 msgid "{name} ({id}): {rights}"
 msgstr "{name} ({id}): {rights}"
 
@@ -739,57 +700,57 @@ msgstr ""
 msgid "  {warning}"
 msgstr "  {warning}"
 
-#: app/src/frontends/cli/listen.ts:90
+#: app/src/frontends/cli/listen.ts:91
 msgid "  #{questionId}: {message}"
 msgstr "  #{questionId}: {message}"
 
-#: app/src/frontends/cli/listen.ts:120
+#: app/src/frontends/cli/listen.ts:121
 msgid "  #{questionId}: {reason}"
 msgstr "  #{questionId}: {reason}"
 
-#: app/src/frontends/cli/listen.ts:178
+#: app/src/frontends/cli/listen.ts:179
 msgid "  messenger channel not started: {problem}"
 msgstr "  Messenger-Kanal nicht gestartet: {problem}"
 
-#: app/src/frontends/cli/listen.ts:183
+#: app/src/frontends/cli/listen.ts:184
 msgid "  messenger: {line}"
 msgstr "  Messenger: {line}"
 
-#: app/src/frontends/cli/listen.ts:204 app/src/frontends/cli/listen.ts:264
+#: app/src/frontends/cli/listen.ts:205 app/src/frontends/cli/listen.ts:265
 msgid "  {name}: {message}"
 msgstr "  {name}: {message}"
 
-#: app/src/frontends/cli/listen.ts:228
+#: app/src/frontends/cli/listen.ts:229
 msgid "answer chat requests and ask the person when an agent has a question"
 msgstr ""
 "Chat-Anfragen beantworten und die Person fragen, wenn ein Agent eine Frage "
 "hat"
 
-#: app/src/frontends/cli/listen.ts:231
+#: app/src/frontends/cli/listen.ts:232
 msgid "do not echo the agents' log lines"
 msgstr "die Logzeilen der Agenten nicht ausgeben"
 
-#: app/src/frontends/cli/listen.ts:234
+#: app/src/frontends/cli/listen.ts:235
 msgid ""
 "port for other paired devices to reach this one (default: any free port)"
 msgstr ""
 "Port, über den andere gekoppelte Geräte dieses erreichen (Standard: ein "
 "freier Port)"
 
-#: app/src/frontends/cli/listen.ts:256
+#: app/src/frontends/cli/listen.ts:257
 msgid "listen is still starting"
 msgstr "listen startet noch"
 
-#: app/src/frontends/cli/listen.ts:260
+#: app/src/frontends/cli/listen.ts:261
 msgid "  devices: {line}"
 msgstr "  Geräte: {line}"
 
-#: app/src/frontends/cli/listen.ts:285
+#: app/src/frontends/cli/listen.ts:286
 msgid "  {dropped} permission question(s) from an earlier listen cancelled"
 msgstr ""
 "  {dropped} Berechtigungsfrage(n) aus einem früheren listen abgebrochen"
 
-#: app/src/frontends/cli/listen.ts:289
+#: app/src/frontends/cli/listen.ts:290
 msgid ""
 "lotsman listen — listening for chat requests and answers, questions via "
 "{channel}, state in {dir}"
@@ -797,19 +758,25 @@ msgstr ""
 "lotsman listen — hört auf Chat-Anfragen und Antworten, Fragen über "
 "{channel}, Zustand in {dir}"
 
-#: app/src/frontends/cli/listen.ts:301
+#: app/src/frontends/cli/listen.ts:308
+msgid ""
+"  devices: {kind} (pid {pid}) already runs the device node of this profile; "
+"not starting a second"
+msgstr "  Geräte: {kind} (pid {pid}) betreibt bereits den Geräteknoten dieses Profils; ein zweiter wird nicht gestartet"
+
+#: app/src/frontends/cli/listen.ts:315
 msgid "  devices: listening on port {port} for paired devices"
 msgstr "  Geräte: lauscht auf Port {port} für gekoppelte Geräte"
 
-#: app/src/frontends/cli/listen.ts:305
+#: app/src/frontends/cli/listen.ts:324
 msgid "  devices: not started ({reason}); questions stay on this device"
 msgstr "  Geräte: nicht gestartet ({reason}); Fragen bleiben auf diesem Gerät"
 
-#: app/src/frontends/cli/listen.ts:317
+#: app/src/frontends/cli/listen.ts:336
 msgid "  stopping: {why}"
 msgstr "  wird beendet: {why}"
 
-#: app/src/frontends/cli/listen.ts:361
+#: app/src/frontends/cli/listen.ts:380
 msgid ""
 "  {left} chat request(s) from an earlier listen were not completed; the chat "
 "was told"
@@ -817,15 +784,15 @@ msgstr ""
 "  {left} Chat-Anfrage(n) aus einem früheren listen wurden nicht "
 "abgeschlossen; der Chat wurde informiert"
 
-#: app/src/frontends/cli/listen.ts:382
+#: app/src/frontends/cli/listen.ts:401
 msgid "  run request: {reason}"
 msgstr "  Ausführungsanfrage: {reason}"
 
-#: app/src/frontends/cli/listen.ts:396
+#: app/src/frontends/cli/listen.ts:415
 msgid "  window answer: {message}"
 msgstr "  Antwort aus dem Fenster: {message}"
 
-#: app/src/frontends/cli/listen.ts:399
+#: app/src/frontends/cli/listen.ts:418
 msgid "  window answer: {reason}"
 msgstr "  Antwort aus dem Fenster: {reason}"
 
@@ -1369,6 +1336,107 @@ msgstr "Senden"
 msgid "Ctrl+Enter sends, Esc answers later."
 msgstr "Strg+Eingabe sendet, Esc antwortet später."
 
+#: app/src/frontends/gui/devices-page.ts:69
+msgid "Devices"
+msgstr "Geräte"
+
+#: app/src/frontends/gui/devices-page.ts:73
+msgid "Paired devices"
+msgstr "Gekoppelte Geräte"
+
+#: app/src/frontends/gui/devices-page.ts:77
+msgid "Pair a device"
+msgstr "Gerät koppeln"
+
+#: app/src/frontends/gui/devices-page.ts:79
+msgid ""
+"Show this device’s code and enter it on the other device, or paste the other "
+"device’s code here. A new device may do nothing until you turn a right on."
+msgstr "Zeige den Code dieses Geräts und gib ihn am anderen Gerät ein, oder füge hier den Code des anderen Geräts ein. Ein neues Gerät darf nichts, bis du ein Recht einschaltest."
+
+#: app/src/frontends/gui/devices-page.ts:82
+msgid "Show code"
+msgstr "Code anzeigen"
+
+#: app/src/frontends/gui/devices-page.ts:86
+msgid "This device’s pairing code"
+msgstr "Kopplungscode dieses Geräts"
+
+#: app/src/frontends/gui/devices-page.ts:87
+msgid "Valid for 5 minutes, used once"
+msgstr "5 Minuten gültig, nur einmal verwendbar"
+
+#: app/src/frontends/gui/devices-page.ts:91
+msgid "Code from another device"
+msgstr "Code von einem anderen Gerät"
+
+#: app/src/frontends/gui/devices-page.ts:124
+msgid ""
+"This window receives questions from your devices and takes your answers."
+msgstr "Dieses Fenster empfängt Fragen deiner Geräte und nimmt deine Antworten entgegen."
+
+#: app/src/frontends/gui/devices-page.ts:126
+msgid "`lotsman listen` runs on this device and carries the questions."
+msgstr "`lotsman listen` läuft auf diesem Gerät und übernimmt die Fragen."
+
+#: app/src/frontends/gui/devices-page.ts:128
+msgid "Devices reach this one while the window or `lotsman listen` runs."
+msgstr "Geräte erreichen dieses, solange das Fenster oder `lotsman listen` läuft."
+
+#: app/src/frontends/gui/devices-page.ts:156
+msgid "No paired devices"
+msgstr "Keine gekoppelten Geräte"
+
+#: app/src/frontends/gui/devices-page.ts:157
+msgid "Pair one below, then turn on what it may do."
+msgstr "Koppele unten eines und schalte dann ein, was es darf."
+
+#: app/src/frontends/gui/devices-page.ts:198
+#: app/src/frontends/gui/mcp-page.ts:296
+#: app/src/frontends/gui/mcp-requests.ts:38
+msgid "Name"
+msgstr "Name"
+
+#: app/src/frontends/gui/devices-page.ts:206
+msgid "Revoke…"
+msgstr "Widerrufen …"
+
+#: app/src/frontends/gui/devices-page.ts:210
+msgid "Revoke this device"
+msgstr "Dieses Gerät widerrufen"
+
+#: app/src/frontends/gui/devices-page.ts:211
+msgid "It is refused from now on. Pair it again to bring it back."
+msgstr "Es wird ab jetzt abgewiesen. Koppele es neu, um es zurückzuholen."
+
+#: app/src/frontends/gui/devices-page.ts:221
+msgid "Revoke {name}?"
+msgstr "{name} widerrufen?"
+
+#: app/src/frontends/gui/devices-page.ts:222
+msgid "It can no longer see or answer questions. You can pair it again later."
+msgstr "Es kann keine Fragen mehr sehen oder beantworten. Du kannst es später neu koppeln."
+
+#: app/src/frontends/gui/devices-page.ts:225
+msgid "Revoke"
+msgstr "Widerrufen"
+
+#: app/src/frontends/gui/devices-page.ts:256
+msgid "Scan with the other device"
+msgstr "Mit dem anderen Gerät scannen"
+
+#: app/src/frontends/gui/devices-page.ts:269
+msgid "Copy code"
+msgstr "Code kopieren"
+
+#: app/src/frontends/gui/devices-page.ts:272
+msgid "Code copied"
+msgstr "Code kopiert"
+
+#: app/src/frontends/gui/devices-page.ts:283
+msgid "Valid for {time}"
+msgstr "Gültig noch {time}"
+
 #: app/src/frontends/gui/dictation-engine.ts:297
 #: app/src/frontends/gui/dictation-engine.ts:565
 #: app/src/frontends/gui/dictation-engine.ts:637
@@ -1405,7 +1473,7 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:426
+#: app/src/frontends/gui/main.ts:452
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1511,14 +1579,14 @@ msgid "None found"
 msgstr "Keine gefunden"
 
 #: app/src/frontends/gui/mcp-page.ts:240
-#: app/src/frontends/gui/preferences.ts:567
-#: app/src/frontends/gui/preferences.ts:691
-#: app/src/frontends/gui/preferences.ts:741
-#: app/src/frontends/gui/preferences.ts:819
-#: app/src/frontends/gui/preferences.ts:853
-#: app/src/frontends/gui/preferences.ts:958
-#: app/src/frontends/gui/preferences.ts:983
-#: app/src/frontends/gui/preferences.ts:1002
+#: app/src/frontends/gui/preferences.ts:573
+#: app/src/frontends/gui/preferences.ts:697
+#: app/src/frontends/gui/preferences.ts:747
+#: app/src/frontends/gui/preferences.ts:825
+#: app/src/frontends/gui/preferences.ts:859
+#: app/src/frontends/gui/preferences.ts:964
+#: app/src/frontends/gui/preferences.ts:989
+#: app/src/frontends/gui/preferences.ts:1008
 msgid "Could not save your choice: {reason}"
 msgstr "Deine Auswahl konnte nicht gespeichert werden: {reason}"
 
@@ -1561,11 +1629,6 @@ msgstr "Speichern"
 #: app/src/frontends/gui/mcp-page.ts:290
 msgid "Add"
 msgstr "Hinzufügen"
-
-#: app/src/frontends/gui/mcp-page.ts:296
-#: app/src/frontends/gui/mcp-requests.ts:38
-msgid "Name"
-msgstr "Name"
 
 #: app/src/frontends/gui/mcp-page.ts:299
 msgid "Kind"
@@ -1686,7 +1749,7 @@ msgstr "Gib den Schlüssel für diesen Header ein oder lass den Header leer."
 
 #
 #: app/src/frontends/gui/mcp-page.ts:513
-#: app/src/frontends/gui/preferences.ts:921
+#: app/src/frontends/gui/preferences.ts:927
 msgid "Could not store the key in the keyring: {reason}"
 msgstr ""
 "Der Schlüssel konnte nicht im Schlüsselbund gespeichert werden: {reason}"
@@ -1742,7 +1805,7 @@ msgstr ""
 msgid "Added \"{name}\"."
 msgstr "„{name}“ hinzugefügt."
 
-#: app/src/frontends/gui/preferences.ts:133
+#: app/src/frontends/gui/preferences.ts:136
 msgid ""
 "Which voice reads the answers aloud. A server receives the text of every "
 "answer it speaks; a profile marked local-only always uses the local voice."
@@ -1751,7 +1814,7 @@ msgstr ""
 "Antwort, die er spricht; ein Profil mit local-only nutzt immer die lokale "
 "Stimme."
 
-#: app/src/frontends/gui/preferences.ts:138
+#: app/src/frontends/gui/preferences.ts:141
 msgid ""
 "How long a hands-free conversation waits before it sends what you said. A "
 "short answer goes out sooner; a sentence that breaks off in the middle waits "
@@ -1762,59 +1825,59 @@ msgstr ""
 "wartet am längsten, und was du währenddessen sagst, kommt in dieselbe "
 "Nachricht."
 
-#: app/src/frontends/gui/preferences.ts:150
+#: app/src/frontends/gui/preferences.ts:153
 msgid "Short pause"
 msgstr "Kurze Pause"
 
-#: app/src/frontends/gui/preferences.ts:150
+#: app/src/frontends/gui/preferences.ts:153
 msgid "Normal pause"
 msgstr "Normale Pause"
 
-#: app/src/frontends/gui/preferences.ts:150
+#: app/src/frontends/gui/preferences.ts:153
 msgid "Long pause"
 msgstr "Lange Pause"
 
-#: app/src/frontends/gui/preferences.ts:151
+#: app/src/frontends/gui/preferences.ts:154
 msgid "Sends after {finished} s, after an unfinished sentence {unfinished} s."
 msgstr ""
 "Sendet nach {finished} s, nach einem unfertigen Satz nach {unfinished} s."
 
-#: app/src/frontends/gui/preferences.ts:161
+#: app/src/frontends/gui/preferences.ts:164
 msgid "Local voice"
 msgstr "Lokale Stimme"
 
-#: app/src/frontends/gui/preferences.ts:162
+#: app/src/frontends/gui/preferences.ts:165
 msgid "Speaks on this computer. Nothing leaves it."
 msgstr "Spricht auf diesem Computer. Nichts verlässt ihn."
 
-#: app/src/frontends/gui/preferences.ts:166
+#: app/src/frontends/gui/preferences.ts:169
 msgid "Pocket server"
 msgstr "Pocket-Server"
 
-#: app/src/frontends/gui/preferences.ts:167
+#: app/src/frontends/gui/preferences.ts:170
 msgid "A Kyutai Pocket TTS server you run, at the address below."
 msgstr ""
 "Ein Kyutai-Pocket-TTS-Server, den du betreibst, unter der Adresse unten."
 
-#: app/src/frontends/gui/preferences.ts:171
+#: app/src/frontends/gui/preferences.ts:174
 msgid "Mistral (hosted)"
 msgstr "Mistral (gehostet)"
 
-#: app/src/frontends/gui/preferences.ts:172
+#: app/src/frontends/gui/preferences.ts:175
 msgid ""
 "Voxtral TTS. Mistral receives the text of each answer. Needs an API key."
 msgstr ""
 "Voxtral TTS. Mistral erhält den Text jeder Antwort. Braucht einen API-"
 "Schlüssel."
 
-#: app/src/frontends/gui/preferences.ts:176
+#: app/src/frontends/gui/preferences.ts:179
 msgid ""
 "A change applies the next time lotsman starts. This window keeps its agent."
 msgstr ""
 "Eine Änderung gilt beim nächsten Start von lotsman. Dieses Fenster behält "
 "seinen Agenten."
 
-#: app/src/frontends/gui/preferences.ts:179
+#: app/src/frontends/gui/preferences.ts:182
 msgid ""
 "How lotsman listen shows a question an agent asks. A change applies to the "
 "next question."
@@ -1822,24 +1885,24 @@ msgstr ""
 "Wie lotsman listen eine Frage eines Agenten anzeigt. Eine Änderung gilt für "
 "die nächste Frage."
 
-#: app/src/frontends/gui/preferences.ts:188
+#: app/src/frontends/gui/preferences.ts:191
 msgid "Notification"
 msgstr "Benachrichtigung"
 
-#: app/src/frontends/gui/preferences.ts:189
+#: app/src/frontends/gui/preferences.ts:192
 msgid "Buttons answer in a window, or allow and decline at once."
 msgstr ""
 "Schaltflächen antworten in einem Fenster oder erlauben und lehnen sofort ab."
 
-#: app/src/frontends/gui/preferences.ts:193
+#: app/src/frontends/gui/preferences.ts:196
 msgid "Answer window"
 msgstr "Antwortfenster"
 
-#: app/src/frontends/gui/preferences.ts:194
+#: app/src/frontends/gui/preferences.ts:197
 msgid "The window opens as soon as a question arrives."
 msgstr "Das Fenster öffnet sich, sobald eine Frage eintrifft."
 
-#: app/src/frontends/gui/preferences.ts:200
+#: app/src/frontends/gui/preferences.ts:203
 msgid ""
 "Also ask in a chat, through an MCP server you set up below (none is built "
 "in), and read the reply as the answer. The first answer wins. A change "
@@ -1851,31 +1914,31 @@ msgstr ""
 "Die erste Antwort gewinnt. Eine Änderung gilt innerhalb einer Minute für ein "
 "laufendes lotsman listen; laufende Läufe enden wie begonnen."
 
-#: app/src/frontends/gui/preferences.ts:206
+#: app/src/frontends/gui/preferences.ts:209
 msgid "MCP server command"
 msgstr "Befehl des MCP-Servers"
 
-#: app/src/frontends/gui/preferences.ts:207
+#: app/src/frontends/gui/preferences.ts:210
 msgid "Arguments (separated by spaces)"
 msgstr "Argumente (durch Leerzeichen getrennt)"
 
-#: app/src/frontends/gui/preferences.ts:208
+#: app/src/frontends/gui/preferences.ts:211
 msgid "Account"
 msgstr "Konto"
 
-#: app/src/frontends/gui/preferences.ts:209
+#: app/src/frontends/gui/preferences.ts:212
 msgid "Send to"
 msgstr "Senden an"
 
-#: app/src/frontends/gui/preferences.ts:210
+#: app/src/frontends/gui/preferences.ts:213
 msgid "Send tool"
 msgstr "Sende-Werkzeug"
 
-#: app/src/frontends/gui/preferences.ts:211
+#: app/src/frontends/gui/preferences.ts:214
 msgid "Wait-for-reply tool"
 msgstr "Werkzeug zum Warten auf Antwort"
 
-#: app/src/frontends/gui/preferences.ts:216
+#: app/src/frontends/gui/preferences.ts:219
 msgid ""
 "Where Claude Code compacts the conversation on its own. The chat on screen "
 "restarts its agent between turns to use it; other chats use it when their "
@@ -1885,7 +1948,7 @@ msgstr ""
 "startet seinen Agenten zwischen zwei Durchgängen neu, um es zu nutzen; "
 "andere Chats nutzen es beim nächsten Start ihres Agenten."
 
-#: app/src/frontends/gui/preferences.ts:221
+#: app/src/frontends/gui/preferences.ts:224
 msgid ""
 "The session you talk to and that hands work to others. It starts sessions on "
 "its own, at most this many at once. A change applies to its next request."
@@ -1894,7 +1957,7 @@ msgstr ""
 "startet Sitzungen selbst, höchstens so viele gleichzeitig. Eine Änderung "
 "gilt ab ihrer nächsten Anfrage."
 
-#: app/src/frontends/gui/preferences.ts:226
+#: app/src/frontends/gui/preferences.ts:229
 msgid ""
 "A message that answers no question starts an agent run, and the answer comes "
 "back in the chat. A change applies the next time lotsman listen starts."
@@ -1903,141 +1966,141 @@ msgstr ""
 "die Antwort kommt im Chat zurück. Eine Änderung gilt beim nächsten Start von "
 "lotsman listen."
 
-#: app/src/frontends/gui/preferences.ts:232
+#: app/src/frontends/gui/preferences.ts:235
 msgid "Prefix that always starts a request"
 msgstr "Präfix, das immer eine Anfrage einleitet"
 
-#: app/src/frontends/gui/preferences.ts:233
+#: app/src/frontends/gui/preferences.ts:236
 msgid "Profile (from profiles.json)"
 msgstr "Profil (aus profiles.json)"
 
-#: app/src/frontends/gui/preferences.ts:234
+#: app/src/frontends/gui/preferences.ts:237
 msgid "Preamble for a new session"
 msgstr "Einleitung für eine neue Sitzung"
 
-#: app/src/frontends/gui/preferences.ts:235
+#: app/src/frontends/gui/preferences.ts:238
 msgid "Working directory (empty: home)"
 msgstr "Arbeitsverzeichnis (leer: Home)"
 
-#: app/src/frontends/gui/preferences.ts:236
+#: app/src/frontends/gui/preferences.ts:239
 msgid "MCP servers (name=command args; …)"
 msgstr "MCP-Server (Name=Befehl Args; …)"
 
-#: app/src/frontends/gui/preferences.ts:237
+#: app/src/frontends/gui/preferences.ts:240
 msgid "MCP server environment (server:NAME=value; …)"
 msgstr "MCP-Server-Umgebung (server:NAME=Wert; …)"
 
-#: app/src/frontends/gui/preferences.ts:277
+#: app/src/frontends/gui/preferences.ts:280
 #: app/src/frontends/gui/window.blp:249
 msgid "Preferences"
 msgstr "Einstellungen"
 
-#: app/src/frontends/gui/preferences.ts:280
-#: app/src/frontends/gui/preferences.ts:287
+#: app/src/frontends/gui/preferences.ts:283
+#: app/src/frontends/gui/preferences.ts:290
 msgid "Agent"
 msgstr "Agent"
 
-#: app/src/frontends/gui/preferences.ts:378
+#: app/src/frontends/gui/preferences.ts:384
 msgid "Could not read the settings: {reason}"
 msgstr "Die Einstellungen konnten nicht gelesen werden: {reason}"
 
-#: app/src/frontends/gui/preferences.ts:421
+#: app/src/frontends/gui/preferences.ts:427
 msgid "The earlier settings file was moved to {path}."
 msgstr "Die frühere Einstellungsdatei wurde nach {path} verschoben."
 
-#: app/src/frontends/gui/preferences.ts:429
+#: app/src/frontends/gui/preferences.ts:435
 msgid "Questions"
 msgstr "Fragen"
 
-#: app/src/frontends/gui/preferences.ts:455
+#: app/src/frontends/gui/preferences.ts:461
 msgid "Messenger"
 msgstr "Messenger"
 
-#: app/src/frontends/gui/preferences.ts:459
+#: app/src/frontends/gui/preferences.ts:465
 msgid "Ask on the desktop"
 msgstr "Auf dem Desktop fragen"
 
-#: app/src/frontends/gui/preferences.ts:459
+#: app/src/frontends/gui/preferences.ts:465
 msgid "Ask in the messenger"
 msgstr "Im Messenger fragen"
 
-#: app/src/frontends/gui/preferences.ts:495
+#: app/src/frontends/gui/preferences.ts:501
 msgid "Context limit"
 msgstr "Kontextlimit"
 
-#: app/src/frontends/gui/preferences.ts:503
+#: app/src/frontends/gui/preferences.ts:509
 msgid "Other limit in tokens, such as 300k"
 msgstr "Anderes Limit in Tokens, etwa 300k"
 
-#: app/src/frontends/gui/preferences.ts:537
+#: app/src/frontends/gui/preferences.ts:543
 msgid "Type a number of tokens, such as 300k."
 msgstr "Eine Anzahl Tokens eingeben, etwa 300k."
 
-#: app/src/frontends/gui/preferences.ts:565
+#: app/src/frontends/gui/preferences.ts:571
 msgid ""
 "A turn is running: the chat on screen uses the new limit from its next start."
 msgstr ""
 "Ein Durchgang läuft: Der angezeigte Chat nutzt das neue Limit ab seinem "
 "nächsten Start."
 
-#: app/src/frontends/gui/preferences.ts:579
+#: app/src/frontends/gui/preferences.ts:585
 msgid "Requests from the chat"
 msgstr "Anfragen aus dem Chat"
 
-#: app/src/frontends/gui/preferences.ts:589
+#: app/src/frontends/gui/preferences.ts:595
 msgid "Start a run for a chat message"
 msgstr "Für eine Chat-Nachricht einen Lauf starten"
 
-#: app/src/frontends/gui/preferences.ts:624
+#: app/src/frontends/gui/preferences.ts:630
 msgid "MCP server environment: {problem}"
 msgstr "MCP-Server-Umgebung: {problem}"
 
-#: app/src/frontends/gui/preferences.ts:627
+#: app/src/frontends/gui/preferences.ts:633
 msgid "The prefix must not be empty."
 msgstr "Das Präfix darf nicht leer sein."
 
-#: app/src/frontends/gui/preferences.ts:633
+#: app/src/frontends/gui/preferences.ts:639
 msgid "Ask before a write"
 msgstr "Vor dem Schreiben fragen"
 
-#: app/src/frontends/gui/preferences.ts:634
+#: app/src/frontends/gui/preferences.ts:640
 msgid "Off: a request may only read, and every permission request is declined."
 msgstr ""
 "Aus: Eine Anfrage darf nur lesen, und jede Berechtigungsanfrage wird "
 "abgelehnt."
 
-#: app/src/frontends/gui/preferences.ts:642
+#: app/src/frontends/gui/preferences.ts:648
 msgid "Follow-up window (minutes)"
 msgstr "Folgefenster (Minuten)"
 
-#: app/src/frontends/gui/preferences.ts:643
+#: app/src/frontends/gui/preferences.ts:649
 msgid "A message this soon after an answer continues that session. 0: never."
 msgstr ""
 "Eine Nachricht kurz nach einer Antwort setzt diese Sitzung fort. 0: nie."
 
-#: app/src/frontends/gui/preferences.ts:650
+#: app/src/frontends/gui/preferences.ts:656
 msgid "Runs at the same time"
 msgstr "Gleichzeitige Läufe"
 
-#: app/src/frontends/gui/preferences.ts:657
+#: app/src/frontends/gui/preferences.ts:663
 msgid "Wait for you (minutes)"
 msgstr "Auf dich warten (Minuten)"
 
-#: app/src/frontends/gui/preferences.ts:658
+#: app/src/frontends/gui/preferences.ts:664
 msgid "How long a task waits when only you can go on. Then it is deferred."
 msgstr ""
 "Wie lange eine Aufgabe wartet, wenn nur du weitermachen kannst. Danach wird "
 "sie zurückgestellt."
 
-#: app/src/frontends/gui/preferences.ts:676
+#: app/src/frontends/gui/preferences.ts:682
 msgid "Sessions"
 msgstr "Sitzungen"
 
-#: app/src/frontends/gui/preferences.ts:703
+#: app/src/frontends/gui/preferences.ts:709
 msgid "Ask before a session is started"
 msgstr "Fragen, bevor eine Sitzung gestartet wird"
 
-#: app/src/frontends/gui/preferences.ts:705
+#: app/src/frontends/gui/preferences.ts:711
 msgid ""
 "When an agent wants to start a session, show it filled in and run it only "
 "once you send it. A Manual start in one of the folders under Main session "
@@ -2047,57 +2110,57 @@ msgstr ""
 "erst, wenn du sie absendest. Ein Start mit „Manuell“ in einem der Ordner "
 "unter „Hauptsitzung“ läuft weiterhin sofort."
 
-#: app/src/frontends/gui/preferences.ts:726
+#: app/src/frontends/gui/preferences.ts:732
 #: app/src/frontends/gui/session-list.ts:107
 #: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1239
 #: app/src/frontends/gui/window.ts:1465
 msgid "Main session"
 msgstr "Hauptsitzung"
 
-#: app/src/frontends/gui/preferences.ts:751
+#: app/src/frontends/gui/preferences.ts:757
 msgid "Folder"
 msgstr "Ordner"
 
-#: app/src/frontends/gui/preferences.ts:755
+#: app/src/frontends/gui/preferences.ts:761
 msgid "The folder must be an absolute path."
 msgstr "Der Ordner muss ein absoluter Pfad sein."
 
-#: app/src/frontends/gui/preferences.ts:760
+#: app/src/frontends/gui/preferences.ts:766
 msgid "Folders it may start sessions in without asking (separated by :)"
 msgstr ""
 "Ordner, in denen sie Sitzungen ohne Nachfrage starten darf (getrennt durch :)"
 
-#: app/src/frontends/gui/preferences.ts:767
+#: app/src/frontends/gui/preferences.ts:773
 msgid "Not an absolute path: {path}"
 msgstr "Kein absoluter Pfad: {path}"
 
-#: app/src/frontends/gui/preferences.ts:772
+#: app/src/frontends/gui/preferences.ts:778
 msgid "Sessions it may run at once"
 msgstr "Sitzungen, die sie gleichzeitig laufen lassen darf"
 
-#: app/src/frontends/gui/preferences.ts:798
+#: app/src/frontends/gui/preferences.ts:804
 msgid "Conversation"
 msgstr "Gespräch"
 
-#: app/src/frontends/gui/preferences.ts:843
+#: app/src/frontends/gui/preferences.ts:849
 msgid "Voice"
 msgstr "Stimme"
 
-#: app/src/frontends/gui/preferences.ts:883
+#: app/src/frontends/gui/preferences.ts:889
 msgid "Pocket server address, such as http://192.168.1.20:8020"
 msgstr "Adresse des Pocket-Servers, etwa http://192.168.1.20:8020"
 
-#: app/src/frontends/gui/preferences.ts:894
+#: app/src/frontends/gui/preferences.ts:900
 msgid "Voice (empty: the server's default)"
 msgstr "Stimme (leer: die Vorgabe des Servers)"
 
-#: app/src/frontends/gui/preferences.ts:905
-#: app/src/frontends/gui/preferences.ts:915
+#: app/src/frontends/gui/preferences.ts:911
+#: app/src/frontends/gui/preferences.ts:921
 msgid "Mistral API key"
 msgstr "Mistral-API-Schlüssel"
 
-#: app/src/frontends/gui/preferences.ts:907
-#: app/src/frontends/gui/preferences.ts:915
+#: app/src/frontends/gui/preferences.ts:913
+#: app/src/frontends/gui/preferences.ts:921
 msgid "Mistral API key (stored in the keyring)"
 msgstr "Mistral-API-Schlüssel (im Schlüsselbund gespeichert)"
 
@@ -2233,11 +2296,45 @@ msgstr "Ein anderes Gespräch wartet auf dich"
 msgid "Open"
 msgstr "Öffnen"
 
+#: app/src/index.ts:68
+msgid ""
+"use the directories of this build profile (development: the window of "
+"build:app:dev)"
+msgstr ""
+"die Verzeichnisse dieses Build-Profils verwenden (development: das Fenster "
+"von build:app:dev)"
+
+#~ msgid "{problem} — not changing it; fix or move {file} first"
+#~ msgstr ""
+#~ "{problem} — wird nicht geändert; behebe oder verschiebe zuerst {file}"
+
+#~ msgid "\"{query}\" matches more than one device: {ids}"
+#~ msgstr "„{query}“ passt auf mehrere Geräte: {ids}"
+
+#~ msgid "no device \"{query}\" — `lotsman devices list` shows the paired ones"
+#~ msgstr "Kein Gerät „{query}“ — `lotsman devices list` zeigt die gekoppelten"
+
+#~ msgid "pairing {state}; nothing was added"
+#~ msgstr "Kopplung {state}; es wurde nichts hinzugefügt"
+
+#~ msgid ""
+#~ "paired with {name} ({id}); it has no rights yet — `lotsman devices allow "
+#~ "{id} view`"
+#~ msgstr ""
+#~ "Gekoppelt mit {name} ({id}); es hat noch keine Rechte — `lotsman devices "
+#~ "allow {id} view`"
+
+#~ msgid "that is not a pairing code: {reason}"
+#~ msgstr "Das ist kein Kopplungscode: {reason}"
+
+#~ msgid "pairing failed: {reason}"
+#~ msgstr "Kopplung fehlgeschlagen: {reason}"
+
+#~ msgid "unknown right: {names} — use {rights}"
+#~ msgstr "Unbekanntes Recht: {names} — erlaubt sind {rights}"
+
+#~ msgid "{id} is revoked; pair it again first"
+#~ msgstr "{id} ist widerrufen; koppele es zuerst neu"
+
 #~ msgid "Waits for you"
 #~ msgstr "Wartet auf dich"
-
-#: app/src/index.ts:50
-msgid ""
-"use the directories of this build profile (development: the window of build:app:dev)"
-msgstr ""
-"die Verzeichnisse dieses Build-Profils verwenden (development: das Fenster von build:app:dev)"

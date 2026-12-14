@@ -62,6 +62,7 @@ import {
   type NewSessionMemory,
   type PermissionMode,
   WindowQuestions,
+  envKnob,
 } from '@lotsman/core';
 import { answerArg } from '../../core/answer-dialog.ts';
 import { migratedPaths } from '../../core/migrate.ts';
@@ -122,6 +123,7 @@ import { join } from 'node:path';
 import { answerInbox } from '../../core/answer-inbox.ts';
 import { configCacheFile, listenPaths } from '../../core/paths.ts';
 import { questionBook } from '../../core/question-state.ts';
+import { windowDevices } from '../../core/window-node.ts';
 import { detectAuth, oauthLogin, oauthLogout, freshBearer, tokenStoreOver } from '../../core/mcp-oauth.ts';
 import { listenForCallback, openInBrowser } from './mcp-login.ts';
 import { mcpRequestHost } from './mcp-requests.ts';
@@ -365,10 +367,34 @@ const runRequests = runRequestHost(listenPaths(), { argv: process.argv, execPath
 
 // Questions other devices asked, mirrored into the store by `listen`; an answer goes back through `listen`
 // (ADR 0030): the window runs no peer node of its own.
+// When no `listen` of this profile runs, the window is the node itself (plan 2.8); `LOTSMAN_DEVICES=0` turns
+// that off. The answer then goes straight to the device that asked; otherwise it is filed for `listen`.
+const deviceLog = (line: string) => console.log(`lotsman: ${line}`);
+const windowNode = windowDevices({
+  stateDir: listenPaths().stateDir,
+  questions: questionBook(listenPaths().stateDir, () => new Date()),
+  log: deviceLog,
+});
+const devicesOn = !['0', 'false'].includes(envKnob(process.env, 'DEVICES') ?? '');
 const remoteQuestions = {
   read: () => questionBook(listenPaths().stateDir, () => new Date()).read(),
-  answer: (id: string, text: string) => answerInbox(listenPaths().stateDir).submit(id, text),
+  answer: (id: string, text: string) => {
+    const direct = windowNode.answerMirror(id, text);
+    if (!direct) return answerInbox(listenPaths().stateDir).submit(id, text);
+    direct.then(
+      (result) => deviceLog(`answer: ${result.message}`),
+      (error: unknown) => deviceLog(`answer: ${error instanceof Error ? error.message : String(error)}`),
+    );
+  },
 };
+if (devicesOn) {
+  const tickNode = () => void windowNode.tick().catch((error: unknown) => deviceLog(String(error)));
+  tickNode();
+  GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 3, () => {
+    tickNode();
+    return GLib.SOURCE_CONTINUE;
+  });
+}
 
 // This window's own permission requests, published so other devices can answer them too (plan 2.4). What an
 // earlier window left open with nobody holding it is closed first.
@@ -636,6 +662,7 @@ const status = await runAdwaitaApp({
           return result;
         },
         speechKeys,
+        devices: { manager: windowNode.manager, nodeState: () => windowNode.keeper.state },
         mcp: {
           ...mcpStore,
           secrets: mcpSecretStore,
@@ -708,4 +735,5 @@ try {
 } catch (error) {
   console.log(`lotsman: turn marker — ${error instanceof Error ? error.message : String(error)}`);
 }
+await windowNode.dispose();
 process.exit(status);

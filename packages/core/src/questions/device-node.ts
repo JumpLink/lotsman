@@ -169,6 +169,13 @@ export interface DeviceNodeOptions {
   readonly log?: (line: string) => void;
 }
 
+/** Whether a device is connected to this node now, and when it was last seen: what the Devices page shows. */
+export interface DevicePresence {
+  readonly id: string;
+  readonly connected: boolean;
+  readonly lastSeen: number | null;
+}
+
 const none = (mode: AnswerResult['mode'], message: string, question: Question | null): AnswerResult => ({
   mode,
   message,
@@ -225,6 +232,15 @@ export class DeviceNode {
   /** Whether a channel to this device is open right now. */
   connected(deviceId: string): boolean {
     return this.#endpoint.channelFor(deviceId)?.isOpen === true;
+  }
+
+  /** Every paired device: connected now, and last seen. Written to the presence file for other processes. */
+  presence(): DevicePresence[] {
+    return this.#options.devices.list().map((device) => ({
+      id: device.id,
+      connected: device.revokedAt === undefined && this.connected(device.id),
+      lastSeen: device.lastSeen ?? null,
+    }));
   }
 
   async start(): Promise<number> {

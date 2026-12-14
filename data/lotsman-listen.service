@@ -8,7 +8,9 @@
 # a task on a timer, add your own timer that calls `lotsman run <id>` (docs/tasks.md).
 #
 # The development window (`build:app:dev`) keeps its state in lotsman-devel/, not lotsman/. For that window
-# run a second copy of this unit with `listen --profile development --quiet` (ADR 0030, amendment).
+# run a second copy of this unit with `Environment=LOTSMAN_PROFILE=development` (ADR 0030, amendment).
+# Under `gjsify run` a `--profile` flag is swallowed by gjs; the environment variable always works.
+# The window runs the device node itself while no `listen` of its profile runs (plan 2.8); `listen` takes it over.
 #
 # Point ExecStart at your own `lotsman`. `listen` reads users.json, profiles.json and settings.json at
 # start: `systemctl --user restart lotsman-listen` after editing them. A task's SKILL.md is read per run.

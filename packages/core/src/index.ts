@@ -737,6 +737,32 @@ export {
   type DeviceLookup,
   type DeviceRight,
 } from './devices.ts';
+export {
+  DeviceManager,
+  PAIRING_WINDOW_MS,
+  candidateAddresses,
+  deviceStatus,
+  rightLabel,
+  type DeviceManagerOptions,
+  type DeviceStore,
+  type DeviceView,
+  type Done,
+  type Failure,
+  type PairingOffer,
+} from './device-manager.ts';
+export { encodeQr, qrPixels, type QrLevel, type QrMatrix } from './qr.ts';
+export {
+  NodeKeeper,
+  NodeLock,
+  STALE_MS,
+  acquireForListen,
+  type KeeperState,
+  type KeptNode,
+  type NodeHolder,
+  type NodeKeeperOptions,
+  type NodeKind,
+  type NodeLockOptions,
+} from './questions/node-lock.ts';
 
 // ── `lotsman listen`: tasks, questions to a person, the channel seam (ADR 0003) ─────────────
 export {
@@ -850,6 +876,7 @@ export {
   parseWireQuestion,
   parseWireResolved,
   type DeviceNodeOptions,
+  type DevicePresence,
   type WireQuestion,
   type WireResolved,
 } from './questions/device-node.ts';

@@ -10,6 +10,9 @@ import { join } from 'node:path';
 import { DeviceList, loadOrCreateIdentity, type DeviceIdentity } from '@gjsify/peer';
 import {
   DeviceNode,
+  NodeLock,
+  type DevicePresence,
+  type DeviceStore,
   parseDeviceList,
   serializeDeviceList,
   type DeviceNodeOptions,
@@ -22,11 +25,21 @@ export interface DevicePaths {
   readonly dir: string;
   readonly identityFile: string;
   readonly devicesFile: string;
+  /** Who runs this profile's peer node (`listen` or the window); see `NodeLock`. */
+  readonly nodeLockFile: string;
+  /** Who is connected, as the process running the node last wrote it. */
+  readonly presenceFile: string;
 }
 
 export function devicePaths(stateDir: string): DevicePaths {
   const dir = join(stateDir, 'devices');
-  return { dir, identityFile: join(dir, 'identity.json'), devicesFile: join(dir, 'devices.json') };
+  return {
+    dir,
+    identityFile: join(dir, 'identity.json'),
+    devicesFile: join(dir, 'devices.json'),
+    nodeLockFile: join(dir, 'node.lock'),
+    presenceFile: join(dir, 'presence.json'),
+  };
 }
 
 /** This device's identity; generated on first use. The directory is made `0700` before the key lands in it. */
@@ -45,6 +58,56 @@ export function readDevices(paths: DevicePaths, onProblem?: (problem: string) =>
 
 export function writeDevices(paths: DevicePaths, list: DeviceList): void {
   writePrivateFile(paths.devicesFile, serializeDeviceList(list), 'devices');
+}
+
+/** The two files as the shared `DeviceManager` reads and writes them. */
+export function deviceStore(paths: DevicePaths): DeviceStore {
+  return {
+    read: () => {
+      let problem: string | undefined;
+      const list = readDevices(paths, (p) => (problem = p));
+      return problem ? { list, problem } : { list };
+    },
+    write: (list) => writeDevices(paths, list),
+    presence: () => readPresence(paths),
+    identity: () => deviceIdentity(paths),
+  };
+}
+
+/** A presence file older than this is a node that is gone: nobody is connected. */
+const PRESENCE_FRESH_MS = 20_000;
+
+/** What the node's process wrote; a stale file keeps its last-seen times but says nobody is connected. */
+export function readPresence(paths: DevicePaths, now: () => number = Date.now): DevicePresence[] {
+  try {
+    const file = JSON.parse(readFileSync(paths.presenceFile, 'utf8')) as {
+      writtenAt?: string;
+      devices?: DevicePresence[];
+    };
+    const fresh = now() - Date.parse(file.writtenAt ?? '') <= PRESENCE_FRESH_MS;
+    return (file.devices ?? []).map((entry) => ({ ...entry, connected: fresh && entry.connected === true }));
+  } catch {
+    return [];
+  }
+}
+
+export function writePresence(paths: DevicePaths, devices: readonly DevicePresence[]): void {
+  // A new node knows nothing of the last one's sightings: the later time of the two stays.
+  const before = new Map(readPresence(paths).map((entry) => [entry.id, entry.lastSeen ?? 0]));
+  const merged = devices.map((entry) => {
+    const seen = Math.max(entry.lastSeen ?? 0, before.get(entry.id) ?? 0);
+    return { ...entry, lastSeen: seen > 0 ? seen : null };
+  });
+  writePrivateFile(
+    paths.presenceFile,
+    `${JSON.stringify({ writtenAt: new Date().toISOString(), devices: merged })}\n`,
+    'presence',
+  );
+}
+
+/** The lock that keeps `listen` and the window from both running a node for this profile. */
+export function nodeLock(paths: DevicePaths): NodeLock {
+  return new NodeLock({ file: paths.nodeLockFile });
 }
 
 /** This device's peer node for `lotsman listen` (ADR 0030); not started, the caller starts and stops it. */
@@ -73,6 +136,11 @@ export function openDeviceNode(options: {
     let broken = false;
     const fresh = readDevices(paths, () => (broken = true));
     if (!broken) node.refreshDevices(fresh);
+    try {
+      writePresence(paths, node.presence());
+    } catch (error) {
+      options.log(`presence not written: ${error instanceof Error ? error.message : String(error)}`);
+    }
   };
   return { node, refresh };
 }
