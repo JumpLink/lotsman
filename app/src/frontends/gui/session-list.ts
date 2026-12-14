@@ -478,13 +478,7 @@ export class SessionList {
     const record = this.#records[index];
     const slot = this.#slots[index];
     if (!record || !slot) return;
-    const activity = this.#shownActivity(record.id);
-    slot.visibleChildName = activity ?? 'none';
-    const spinner = slot.get_child_by_name('running');
-    // A spinner left spinning on a hidden page still costs frames on the phone.
-    if (spinner instanceof Gtk.Spinner) spinner.spinning = activity === 'running';
-    slot.visible = activity !== null;
-    slot.tooltipText = activity === null ? null : activityLabel(activity);
+    showActivity(slot, this.#shownActivity(record.id));
     const row = this.#list.get_row_at_index(index);
     if (row) this.#describe(row);
   }
@@ -634,6 +628,33 @@ export class SessionList {
 }
 
 /**
+ * The activity mark at the end of a row's title line: a spinner while a turn runs, the accent question
+ * icon while it waits for the person. Hidden while idle, so an idle row is unchanged. Shared by the
+ * rows of this device and those of other devices (ADR 0034).
+ */
+export function activitySlot(): Gtk.Stack {
+  const slot = new Gtk.Stack({ visible: false, valign: Gtk.Align.CENTER });
+  slot.add_named(new Gtk.Box(), 'none');
+  slot.add_named(new Gtk.Spinner({ widthRequest: 16, heightRequest: 16 }), 'running');
+  // "Waits for you": a permission request or an agent's question (ADR 0032) is open in this session.
+  const waits = new Gtk.Box({ spacing: 4 });
+  waits.append(new Gtk.Image({ iconName: 'dialog-question-symbolic', cssClasses: ['accent'] }));
+  waits.append(new Gtk.Label({ label: _('waits for you'), cssClasses: ['accent', 'caption'] }));
+  slot.add_named(waits, 'waiting');
+  return slot;
+}
+
+/** Draw a mark from `activitySlot`; its tooltip is what a screen reader hears with the row. */
+export function showActivity(slot: Gtk.Stack, activity: RowActivity | null): void {
+  slot.visibleChildName = activity ?? 'none';
+  const spinner = slot.get_child_by_name('running');
+  // A spinner left spinning on a hidden page still costs frames on the phone.
+  if (spinner instanceof Gtk.Spinner) spinner.spinning = activity === 'running';
+  slot.visible = activity !== null;
+  slot.tooltipText = activity === null ? null : activityLabel(activity);
+}
+
+/**
  * One session: its label and when, and under them where it ran.
  *
  * `Gtk.Label`s rather than an `Adw.ActionRow`, because `ActionRow.title` is **markup by default** and
@@ -655,16 +676,7 @@ function buildRow(
     ellipsize: Pango.EllipsizeMode.END,
     cssClasses: [CSS.sessionTitle],
   });
-  // The activity mark at the end of the title line: a spinner while a turn runs, the accent
-  // question icon while it waits for the person. Hidden while idle, so an idle row is unchanged.
-  const slot = new Gtk.Stack({ visible: false, valign: Gtk.Align.CENTER });
-  slot.add_named(new Gtk.Box(), 'none');
-  slot.add_named(new Gtk.Spinner({ widthRequest: 16, heightRequest: 16 }), 'running');
-  // "Waits for you": a permission request or an agent's question (ADR 0032) is open in this session.
-  const waits = new Gtk.Box({ spacing: 4 });
-  waits.append(new Gtk.Image({ iconName: 'dialog-question-symbolic', cssClasses: ['accent'] }));
-  waits.append(new Gtk.Label({ label: _('waits for you'), cssClasses: ['accent', 'caption'] }));
-  slot.add_named(waits, 'waiting');
+  const slot = activitySlot();
   // The time closes the title line, where every conversation list keeps it: the eye runs down one
   // column of titles and one of times, and the line under them is left to say where.
   const when = new Gtk.Label({
