@@ -1,0 +1,202 @@
+/**
+ * One live session in the session host, and every surface that watches it (plan session-host 3.2).
+ *
+ * The host builds the controller once, with its own events; each viewer (a window chat, later a proxy for
+ * another process or device) `attach`es and gets a `ChatBackend` of its own. Commands go straight to the
+ * controller; events fan out to every viewer. What a viewer joining late needs to draw the same chat
+ * (snapshot, config row, permission mode, MCP toggles, tasks, usage, commands, the conversation and the
+ * cards still open) is kept and replayed on `attach`. Transcript lines are not replayed: they are in the
+ * store, and a viewer reads them when it opens the record.
+ *
+ * **A permission card is answered once (guardrail 2).** Every viewer shows it; the first viewer that
+ * answers decides, the others hear `onPermissionSettled` and take their card down. A viewer that detaches
+ * takes nothing with it: its cards stop counting, the question waits for another viewer, and there is no
+ * timeout. Only the host ending answers it, `cancelled`, through the controller's own close path.
+ *
+ * **A viewer's `shutdown` is a detach.** Closing a window must not end the session; the host ends it with
+ * `end()`.
+ *
+ * No `gi://`.
+ */
+
+import type { AgentSession, AgentSessionEvents, AgentSnapshot } from '../agent-session.ts';
+import type { PermissionQuestion } from '../permission.ts';
+import type { ChatBackend } from './chat-backend.ts';
+
+/** What a viewer hears: the controller's events, `onPermissionSettled` included. */
+export type ViewerEvents = AgentSessionEvents;
+
+/** A viewer's handle: the controller as a `ChatBackend`, plus `detach`. */
+export interface HostedView extends ChatBackend {
+  detach(): void;
+}
+
+type Cached = {
+  snapshot?: AgentSnapshot;
+  config?: Parameters<NonNullable<AgentSessionEvents['onConfig']>>[0];
+  mode?: Parameters<NonNullable<AgentSessionEvents['onPermissionMode']>>[0];
+  mcp?: Parameters<NonNullable<AgentSessionEvents['onMcpToggles']>>[0];
+  tasks?: Parameters<NonNullable<AgentSessionEvents['onTasks']>>[0];
+  usage?: Parameters<NonNullable<AgentSessionEvents['onUsage']>>[0];
+  commands?: Parameters<NonNullable<AgentSessionEvents['onCommands']>>[0];
+  conversation?: Parameters<NonNullable<AgentSessionEvents['onConversation']>>;
+};
+
+interface OpenCard {
+  readonly question: PermissionQuestion;
+  readonly answer: (optionId: string | null) => void;
+}
+
+export class HostedSession {
+  readonly #controller: ChatBackend;
+  readonly #viewers = new Set<ViewerEvents>();
+  readonly #cache: Cached = {};
+  readonly #cards = new Map<string, OpenCard>();
+  #closer: (() => void) | null = null;
+  #ended = false;
+
+  /** `create` builds the controller with the events it is given (`new AgentSession({ ...options, events })`). */
+  constructor(create: (events: AgentSessionEvents) => AgentSession | ChatBackend) {
+    this.#controller = create(this.#events());
+  }
+
+  /** The controller itself, for the host's own calls (desk, device). */
+  get controller(): ChatBackend {
+    return this.#controller;
+  }
+
+  get viewers(): number {
+    return this.#viewers.size;
+  }
+
+  /** Ids of the permission questions nobody has answered yet. */
+  get openCards(): readonly string[] {
+    return [...this.#cards.keys()];
+  }
+
+  attach(events: ViewerEvents): HostedView {
+    if (this.#ended) throw new Error('the session has ended');
+    this.#viewers.add(events);
+    const c = this.#cache;
+    if (c.snapshot) events.onSnapshot(c.snapshot);
+    if (c.config) events.onConfig?.(c.config);
+    if (c.mode !== undefined) events.onPermissionMode?.(c.mode, false);
+    if (c.mcp) events.onMcpToggles?.(c.mcp);
+    if (c.tasks) events.onTasks?.(c.tasks);
+    if (c.usage) events.onUsage?.(c.usage);
+    if (c.commands) events.onCommands?.(c.commands);
+    if (c.conversation) events.onConversation?.(...c.conversation);
+    for (const card of this.#cards.values()) this.#show(events, card);
+    return this.#view(events);
+  }
+
+  /** End the session: cancel what runs and shut the agent down. Every open card ends `cancelled`. */
+  async end(graceMs?: number): Promise<void> {
+    if (this.#ended) return;
+    this.#ended = true;
+    this.#viewers.clear();
+    await this.#controller.shutdown(graceMs);
+    this.#closer?.();
+    for (const card of [...this.#cards.values()]) card.answer(null);
+  }
+
+  #view(events: ViewerEvents): HostedView {
+    const controller = this.#controller;
+    const detach = (): void => {
+      this.#viewers.delete(events);
+    };
+    return new Proxy(controller as HostedView, {
+      get(target, key) {
+        if (key === 'detach') return detach;
+        if (key === 'shutdown') return async () => detach();
+        const value = Reflect.get(target, key, target) as unknown;
+        return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+      },
+    });
+  }
+
+  #each(call: (viewer: ViewerEvents) => void): void {
+    for (const viewer of [...this.#viewers]) {
+      try {
+        call(viewer);
+      } catch {
+        // One viewer's throw must not keep the others from hearing it.
+      }
+    }
+  }
+
+  #show(viewer: ViewerEvents, card: OpenCard): void {
+    const asked = viewer.onPermission?.(card.question);
+    if (!asked) return;
+    void asked.then(
+      (optionId) => {
+        if (this.#viewers.has(viewer)) card.answer(optionId ?? null);
+      },
+      () => undefined,
+    );
+  }
+
+  #events(): AgentSessionEvents {
+    const c = this.#cache;
+    return {
+      onSnapshot: (snapshot) => {
+        c.snapshot = snapshot;
+        this.#each((v) => v.onSnapshot(snapshot));
+      },
+      onEntries: (entries) => this.#each((v) => v.onEntries(entries)),
+      onNotice: (message) => this.#each((v) => v.onNotice?.(message)),
+      onImagesRefused: (text, images) => this.#each((v) => v.onImagesRefused?.(text, images)),
+      onCloser: (close) => {
+        this.#closer = close;
+      },
+      onConfig: (view) => {
+        c.config = view;
+        this.#each((v) => v.onConfig?.(view));
+      },
+      onPermissionMode: (mode, chosen) => {
+        c.mode = mode;
+        this.#each((v) => v.onPermissionMode?.(mode, chosen));
+      },
+      onMcpToggles: (view) => {
+        c.mcp = view;
+        this.#each((v) => v.onMcpToggles?.(view));
+      },
+      onTasks: (view) => {
+        c.tasks = view;
+        this.#each((v) => v.onTasks?.(view));
+      },
+      onUsage: (view) => {
+        c.usage = view;
+        this.#each((v) => v.onUsage?.(view));
+      },
+      onCommands: (commands) => {
+        c.commands = commands;
+        this.#each((v) => v.onCommands?.(commands));
+      },
+      onConversation: (record, current) => {
+        c.conversation = [record, current];
+        this.#each((v) => v.onConversation?.(record, current));
+      },
+      onPermission: (question) =>
+        new Promise<string | null>((resolve) => {
+          const card: OpenCard = {
+            question,
+            answer: (optionId) => {
+              if (this.#cards.get(question.id) !== card) return;
+              this.#cards.delete(question.id);
+              resolve(optionId);
+              this.#each((v) => v.onPermissionSettled?.(question.id, optionId));
+            },
+          };
+          this.#cards.set(question.id, card);
+          for (const viewer of [...this.#viewers]) this.#show(viewer, card);
+        }),
+      onHostConfirm: async (question) => {
+        for (const viewer of this.#viewers) {
+          if (viewer.onHostConfirm) return viewer.onHostConfirm(question);
+        }
+        return false;
+      },
+    };
+  }
+}
