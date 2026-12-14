@@ -94,16 +94,22 @@ export class HostedSession {
   attach(events: ViewerEvents): HostedView {
     if (this.#ended) throw new Error('the session has ended');
     this.#viewers.add(events);
-    const c = this.#cache;
-    if (c.snapshot) events.onSnapshot(c.snapshot);
-    if (c.config) events.onConfig?.(c.config);
-    if (c.mode !== undefined) events.onPermissionMode?.(c.mode, false);
-    if (c.mcp) events.onMcpToggles?.(c.mcp);
-    if (c.tasks) events.onTasks?.(c.tasks);
-    if (c.usage) events.onUsage?.(c.usage);
-    if (c.commands) events.onCommands?.(c.commands);
-    if (c.conversation) events.onConversation?.(...c.conversation);
-    for (const card of this.#cards.values()) this.#show(events, card);
+    // **After the caller has its view, not inside `attach`.** A chat widget attaches from its own
+    // constructor, before its composer and transcript exist; a replay there would draw into nothing.
+    // The cache is read when the replay runs, so it is the latest state, not the state at attach.
+    queueMicrotask(() => {
+      if (!this.#viewers.has(events)) return;
+      const c = this.#cache;
+      if (c.snapshot) events.onSnapshot(c.snapshot);
+      if (c.config) events.onConfig?.(c.config);
+      if (c.mode !== undefined) events.onPermissionMode?.(c.mode, false);
+      if (c.mcp) events.onMcpToggles?.(c.mcp);
+      if (c.tasks) events.onTasks?.(c.tasks);
+      if (c.usage) events.onUsage?.(c.usage);
+      if (c.commands) events.onCommands?.(c.commands);
+      if (c.conversation) events.onConversation?.(...c.conversation);
+      for (const card of this.#cards.values()) this.#show(events, card);
+    });
     return this.#view(events);
   }
 
@@ -119,13 +125,23 @@ export class HostedSession {
 
   #view(events: ViewerEvents): HostedView {
     const controller = this.#controller;
+    const viewers = this.#viewers;
     const detach = (): void => {
-      this.#viewers.delete(events);
+      viewers.delete(events);
+    };
+    // A viewer that opens the session the controller already holds re-binds nothing: a `bind` would
+    // expire the session's confirmations and re-emit under a running turn another viewer started.
+    const bind = (session: Parameters<ChatBackend['bind']>[0]): void => {
+      if (session !== null && session.id === controller.snapshot.sessionId) return;
+      controller.bind(session);
     };
     return new Proxy(controller as HostedView, {
       get(target, key) {
         if (key === 'detach') return detach;
         if (key === 'shutdown') return async () => detach();
+        if (key === 'bind') return bind;
+        // A viewer that has left decides nothing: its close path must not settle a card another viewer shows.
+        if (key === 'dismissPermission' && !viewers.has(events)) return () => undefined;
         const value = Reflect.get(target, key, target) as unknown;
         return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(target) : value;
       },

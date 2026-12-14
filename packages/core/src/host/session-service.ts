@@ -62,6 +62,17 @@ export class SessionService {
     return { slot, hosted, view };
   }
 
+  /** End one hosted session, bound or not (a chat retired before its first prompt), and forget it. */
+  async release(hosted: HostedSession, graceMs?: number): Promise<void> {
+    for (const [slot, held] of this.#slots) {
+      if (held !== hosted) continue;
+      this.#slots.delete(slot);
+      await hosted.end(graceMs);
+      this.#onChange();
+      return;
+    }
+  }
+
   /** Every hosted session, oldest first. */
   get all(): readonly HostedSession[] {
     return [...this.#slots.values()];

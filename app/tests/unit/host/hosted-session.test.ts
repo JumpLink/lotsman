@@ -78,6 +78,8 @@ export default async () => {
       await view.prompt('hello');
       const late = viewer();
       host.attach(late.events);
+      expect(late.snapshots.length).toBe(0);
+      await Promise.resolve();
       expect(late.snapshots.length).toBe(1);
       expect(late.snapshots[0]?.sessionId).toBe(SESSION.id);
       await host.end(0);
@@ -129,6 +131,7 @@ export default async () => {
       expect(host.openCards.length).toBe(1);
       const b = viewer();
       host.attach(b.events);
+      await Promise.resolve();
       expect(b.asked.length).toBe(1);
       b.answer('allow');
       await turn;
