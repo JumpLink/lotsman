@@ -811,6 +811,8 @@ export class LotsmanChat extends Adw.Bin {
         // and resolves with the id that was pressed. It decides nothing about that id — a dismissal
         // arrives as an id the agent never offered, and what it means is `permission.ts`'s to say.
         onPermission: (question) => this.#ask(question),
+        // Another viewer of the same hosted session answered (plan session-host 3.2).
+        onPermissionSettled: (questionId, optionId) => this.#permissions.settle(questionId, optionId),
         // **The host's own dialog, for a tool the host confirms.** The widget draws nothing here and
         // decides nothing: it forwards the question and the answer, and `host-tools.ts` says what a
         // `true` is worth. Absent `confirmTool` never reaches this line — the controller reads the

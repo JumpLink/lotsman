@@ -101,9 +101,9 @@ session. A permission card raised with no window open is published as a question
 
 | # | Step | Branch / PR | Gate | Status |
 |---|---|---|---|---|
-| 3.0 | This plan | docs/plan-session-host | PR merged | review |
-| 3.1 | refactor: `ChatBackend` interface; `LotsmanChat` takes an optional backend factory (default `AgentSession`) | refactor/chat-backend | tests green, no behaviour change | todo |
-| 3.2 | `HostedSession`: one `AgentSession`, many viewers, late-join state, first card answer wins | feat/hosted-session | tests green (fixture agent, two viewers) | todo |
+| 3.0 | This plan | #279 | PR merged | done |
+| 3.1 | refactor: `ChatBackend` interface; `LotsmanChat` takes an optional backend factory (default `AgentSession`) | #281 | tests green, no behaviour change | done |
+| 3.2 | `HostedSession`: one `AgentSession`, many viewers, late-join state, first card answer wins | feat/hosted-session | tests green (fixture agent, two viewers) | review |
 | 3.3 | Host calls with principals (`person` only wired), `SessionService` with the desk port; `app/tests/support/session-host.ts` replaced by it | feat/session-service | session-tool tests green on the service | todo |
 | 3.4 | Generalise `NodeLock` to a lock file per role; `host.lock` | refactor/process-lock | tests green | todo |
 | 3.5 | Local link (loopback + token) and `RemoteBackend`; loopback test drives a chat through the proxy | feat/local-link | two-process-shaped loopback test | todo |
@@ -125,3 +125,4 @@ Rows 4.5–4.9 of [devices.md](devices.md) follow on the host calls.
 
 - 2026-12-14 — Plan written (3.0). Loopback + token instead of a Unix socket: `@gjsify/net` has no
   `path` listen/connect yet; the link sits behind one interface so a socket can replace it.
+- 2026-12-14 — 3.1 merged (#281): `ChatBackend` is a `Pick` of `AgentSession`; `LotsmanChat` takes `backend`. 3.2 written: `HostedSession` (`host/hosted-session.ts`) fans events out, replays state to a late viewer, a viewer's `shutdown` detaches; a card is answered by the first viewer (`onPermissionSettled` to the others), waits when every viewer left, `cancelled` only when the host ends.

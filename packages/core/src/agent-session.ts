@@ -237,6 +237,11 @@ export interface AgentSessionEvents {
    */
   onHostConfirm?(question: PermissionQuestion): boolean | Promise<boolean>;
   /**
+   * A card this surface shows was answered by another surface watching the same session (a session
+   * host's viewer, plan session-host 3.2): take it down with that answer. Never sent by the controller.
+   */
+  onPermissionSettled?(questionId: string, optionId: string | null): void;
+  /**
    * The agent's configuration row changed: new options, a set in flight, or a refusal.
    *
    * **A separate callback from `onSnapshot`, and the reason is the frequency.** The snapshot is the
