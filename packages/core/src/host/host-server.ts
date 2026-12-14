@@ -53,6 +53,7 @@ interface Viewer {
   readonly sub: number;
   readonly hosted: HostedSession;
   readonly view: HostedView;
+  readonly events: ViewerEvents;
 }
 
 /** Serve one link until it closes. */
@@ -106,8 +107,9 @@ export function serveHostLink(link: FrameSocket, options: HostServerOptions): vo
   const adopt = (build: (events: ViewerEvents) => { hosted: HostedSession; view: HostedView }): Viewer => {
     const sub = nextSub++;
     let viewer: Viewer | null = null;
-    const made = build(eventsFor(sub, () => viewer?.view ?? null));
-    viewer = { sub, ...made };
+    const events = eventsFor(sub, () => viewers.get(sub)?.view ?? viewer?.view ?? null);
+    const made = build(events);
+    viewer = { sub, ...made, events };
     viewers.set(sub, viewer);
     return viewer;
   };
@@ -162,6 +164,20 @@ export function serveHostLink(link: FrameSocket, options: HostServerOptions): vo
       if (typeof method !== 'string' || !(CHAT_BACKEND_METHODS as readonly string[]).includes(method))
         throw new Error('not a session command');
       const list = Array.isArray(args['args']) ? (args['args'] as unknown[]) : [];
+      // Opening a session that already runs here (a window reopened after it closed) joins it: a
+      // second controller on one session would be two agents writing one transcript.
+      const target = method === 'bind' ? (list[0] as { id?: unknown } | null) : null;
+      const live = target && typeof target.id === 'string' ? options.service.find(target.id) : undefined;
+      if (live && live !== viewer.hosted) {
+        viewer.view.detach();
+        const own = viewer.hosted;
+        if (own.viewers === 0 && own.controller.snapshot.sessionId === null)
+          await options.service.release(own);
+        const joined: Viewer = { ...viewer, hosted: live, view: live.attach(viewer.events) };
+        viewers.set(viewer.sub, joined);
+        link.send({ sub: viewer.sub, event: 'state', data: backendState(joined.view) });
+        return null;
+      }
       if ('context' in args) contexts.set(viewer.hosted, (args['context'] as string | null) ?? null);
       const fn = (viewer.view as unknown as Record<string, (...a: unknown[]) => unknown>)[method]!;
       const value = await fn(...list);
