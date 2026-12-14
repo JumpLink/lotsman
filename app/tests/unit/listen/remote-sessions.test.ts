@@ -1,0 +1,300 @@
+/**
+ * Sessions of other devices (ADR 0034, plan 4.1–4.2): two peer nodes on loopback. The origin serves
+ * `s.list` and `s.read` from synthetic records only with `view`, checked per call; a window question
+ * crosses with its session and its card (no `*_always`); the viewer's `RemoteSessions` follows a
+ * transcript in memory. Real TLS channels, synthetic devices and sessions, no beacon.
+ */
+
+import { describe, expect, it } from '@gjsify/unit';
+
+import { DeviceList, PairingSession, PeerEndpoint, generateIdentity, parsePairingUri } from '@gjsify/peer';
+import type { DeviceIdentity } from '@gjsify/peer';
+import {
+  DEVICES_APP_ID,
+  DeviceNode,
+  READ_WINDOW,
+  RemoteSessions,
+  allowRights,
+  cardAnswer,
+  denyRights,
+  parseQuestionCard,
+  permissionCard,
+  readTranscript,
+  targetOf,
+  toWireEntry,
+  type Question,
+  type QuestionBook,
+  type SessionFetcher,
+  type WireTranscript,
+} from '@lotsman/core';
+import { newSession, type SessionRecord, type TranscriptEntry } from '@lotsman/session';
+
+function memoryBook(initial: Question[] = []): QuestionBook {
+  let list = initial;
+  return { read: () => list.map((q) => ({ ...q })), write: (next) => void (list = next) };
+}
+
+async function until(check: () => boolean, what: string, ms = 8000): Promise<void> {
+  const end = Date.now() + ms;
+  while (!check()) {
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
+
+async function pair(): Promise<{
+  a: { identity: DeviceIdentity; list: DeviceList };
+  b: { identity: DeviceIdentity; list: DeviceList };
+}> {
+  const a = { identity: generateIdentity(), list: new DeviceList() };
+  const b = { identity: generateIdentity(), list: new DeviceList() };
+  let session: PairingSession | undefined;
+  const shower = new PeerEndpoint({
+    identity: a.identity,
+    app: DEVICES_APP_ID,
+    name: 'Test Desktop',
+    devices: a.list,
+    pairing: () => session,
+  });
+  const port = await shower.listen(0, '127.0.0.1');
+  session = new PairingSession({
+    app: DEVICES_APP_ID,
+    deviceId: a.identity.deviceId,
+    fingerprint: a.identity.fingerprint,
+    name: 'Test Desktop',
+    addresses: [`127.0.0.1:${port}`],
+  });
+  const scanner = new PeerEndpoint({
+    identity: b.identity,
+    app: DEVICES_APP_ID,
+    name: 'Test Phone',
+    devices: b.list,
+  });
+  await scanner.pair(parsePairingUri(session.uri));
+  await scanner.close();
+  await shower.close();
+  return { a, b };
+}
+
+const FAST = { link: { baseDelayMs: 40, maxDelayMs: 200, staggerMs: 20 }, syncMs: 50 };
+
+function entry(i: number, patch: Partial<TranscriptEntry> = {}): TranscriptEntry {
+  return {
+    kind: i % 2 === 0 ? 'user' : 'agent',
+    text: `synthetic line ${i}`,
+    at: new Date(2026, 0, 1, 0, 0, i).toISOString(),
+    ...patch,
+  };
+}
+
+function record(id: string, turns: TranscriptEntry[]): SessionRecord {
+  const base = newSession({
+    id,
+    agent: 'stand-in',
+    cwd: '/synthetic/home/project-x',
+    title: `Synthetic ${id}`,
+    at: new Date(2026, 0, 1).toISOString(),
+  });
+  return { ...base, turns };
+}
+
+const VIEW = {
+  tool: 'synthetic_tool',
+  kind: 'execute',
+  locations: ['/synthetic/file'],
+  rawInput: '{"cmd":"synthetic"}',
+  options: [
+    { optionId: 'a1', kind: 'allow_once' as const, name: 'Allow' },
+    { optionId: 'a2', kind: 'allow_always' as const, name: 'Always' },
+    { optionId: 'r1', kind: 'reject_once' as const, name: 'No' },
+  ],
+};
+
+export default async () => {
+  await describe('remote sessions: wire shapes', async () => {
+    await it('a card drops every *_always, and the wire cannot put one back', async () => {
+      const card = permissionCard(VIEW);
+      expect(card.kind === 'permission' && card.options.map((o) => o.kind)).toStrictEqual([
+        'allow_once',
+        'reject_once',
+      ]);
+      const forged = {
+        ...card,
+        options: [
+          ...(card.kind === 'permission' ? card.options : []),
+          { optionId: 'x', kind: 'allow_always', name: 'x' },
+        ],
+      };
+      const back = parseQuestionCard(JSON.parse(JSON.stringify(forged)));
+      expect(back?.kind === 'permission' && back.options.length).toBe(2);
+      if (card.kind === 'permission') {
+        expect(cardAnswer(card, 'a1')).toBe('yes');
+        expect(cardAnswer(card, 'r1')).toBe('no');
+        expect(cardAnswer(card, null)).toBe('no');
+      }
+    });
+
+    await it('a transcript line carries no tool input and no images', async () => {
+      const line = toWireEntry(
+        entry(1, {
+          kind: 'tool',
+          tool: { kind: 'execute', title: 'Run', status: 'completed', rawInput: { secret: 'synthetic' } },
+          images: [{ mimeType: 'image/png', data: 'AAAA', width: 1, height: 1 }],
+        }),
+      );
+      expect(JSON.stringify(line).includes('secret')).toBe(false);
+      expect(JSON.stringify(line).includes('AAAA')).toBe(false);
+      expect(line.tool).toStrictEqual({ kind: 'execute', title: 'Run', status: 'completed' });
+    });
+
+    await it('reads the newest window, then on from an index', async () => {
+      const long = record(
+        'ses_long',
+        Array.from({ length: READ_WINDOW + 20 }, (_u, i) => entry(i)),
+      );
+      const first = readTranscript(long);
+      expect(first.from).toBe(20);
+      expect(first.entries.length).toBe(READ_WINDOW);
+      expect(readTranscript(long, long.turns.length - 2).entries.length).toBe(2);
+      expect(readTranscript(long, 0).from).toBe(20); // too far back: a snapshot again
+    });
+
+    await it('the viewer follows, and takes a new snapshot when a session starts over', async () => {
+      let turns = [entry(0), entry(1)];
+      const fetcher: SessionFetcher = {
+        listSessions: async () => [],
+        readSession: async (_d, id, after): Promise<WireTranscript> =>
+          readTranscript(record(id, turns), after),
+      };
+      const remote = new RemoteSessions(fetcher);
+      expect(await remote.follow('dev', 'ses_1')).toBe(true);
+      expect(await remote.follow('dev', 'ses_1')).toBe(false);
+      turns = [...turns, entry(2)];
+      expect(await remote.follow('dev', 'ses_1')).toBe(true);
+      expect(remote.transcript('dev', 'ses_1').map((e) => e.text)).toStrictEqual([
+        'synthetic line 0',
+        'synthetic line 1',
+        'synthetic line 2',
+      ]);
+      turns = [entry(9)];
+      await remote.follow('dev', 'ses_1');
+      expect(remote.transcript('dev', 'ses_1').map((e) => e.text)).toStrictEqual(['synthetic line 9']);
+    });
+  });
+
+  await describe('remote sessions: two nodes on loopback', async () => {
+    await it('serves sessions with view only, sends a window question with its card, follows a transcript', async () => {
+      const { a, b } = await pair();
+      const phone = a.list.list()[0]!;
+      const desktop = b.list.list()[0]!;
+      denyRights(a.list, phone.id, ['view', 'reply', 'grant', 'start']);
+      const records = [record('ses_a', [entry(0), entry(1)]), record('ses_b', [entry(0)])];
+      const now = Date.now();
+      const bookA = memoryBook([
+        {
+          id: 'W1',
+          user: 'window',
+          task: 'window',
+          kind: 'permission',
+          sessionId: 'ses_a',
+          action: { tool: VIEW.tool, kind: VIEW.kind, digest: 'd'.repeat(64) },
+          text: 'Allow synthetic_tool?',
+          createdAt: new Date(now - 1000).toISOString(),
+          expiresAt: new Date(now + 3_600_000).toISOString(),
+          status: 'open',
+          answer: null,
+          answeredAt: null,
+          resolution: null,
+          card: permissionCard(VIEW),
+        },
+      ]);
+      const logA: string[] = [];
+      const answered: string[] = [];
+      const nodeA = new DeviceNode({
+        identity: a.identity,
+        devices: a.list,
+        name: 'Test Desktop',
+        questions: bookA,
+        answer: async (id, text) => {
+          answered.push(`${id}:${text}`);
+          bookA.write(
+            bookA
+              .read()
+              .map((q) =>
+                q.id === id
+                  ? { ...q, status: 'answered', answer: 'yes', answeredAt: new Date().toISOString() }
+                  : q,
+              ),
+          );
+          return { mode: 'allowed', message: 'ok', question: null, run: null };
+        },
+        sessions: { records: () => records, running: (id) => id === 'ses_b' },
+        port: 0,
+        host: '127.0.0.1',
+        beacon: false,
+        log: (line) => logA.push(line),
+        ...FAST,
+      });
+      const bookB = memoryBook();
+      const logB: string[] = [];
+      const nodeB = new DeviceNode({
+        identity: b.identity,
+        devices: b.list,
+        name: 'Test Phone',
+        questions: bookB,
+        answer: async () => {
+          throw new Error('B owns no question');
+        },
+        port: 0,
+        host: '127.0.0.1',
+        beacon: false,
+        log: (line) => logB.push(line),
+        ...FAST,
+      });
+      const portA = await nodeA.start();
+      b.list.addAddress(desktop.id, `127.0.0.1:${portA}`);
+      await nodeB.start();
+      try {
+        await until(() => nodeA.connected(phone.id) && nodeB.connected(desktop.id), 'the channel');
+
+        let refused = '';
+        await nodeB.listSessions(desktop.id).catch((error: Error) => void (refused = error.message));
+        expect(refused.includes('does not show its sessions')).toBe(true);
+
+        allowRights(a.list, phone.id, ['view', 'grant']);
+        const sessions = await nodeB.listSessions(desktop.id);
+        expect(sessions.map((s) => [s.id, s.folder, s.activity ?? null])).toStrictEqual([
+          ['ses_a', 'project-x', 'waiting'],
+          ['ses_b', 'project-x', 'running'],
+        ]);
+        expect(JSON.stringify(sessions).includes('/synthetic/home')).toBe(false);
+
+        const remote = new RemoteSessions(nodeB);
+        expect(await remote.refresh(desktop.id, 'Test Desktop', true)).toBe(true);
+        expect(remote.has(desktop.id, 'ses_a')).toBe(true);
+        await remote.follow(desktop.id, 'ses_a');
+        expect(remote.transcript(desktop.id, 'ses_a').length).toBe(2);
+        records[0] = { ...records[0]!, turns: [...records[0]!.turns, entry(2)] };
+        expect(await remote.follow(desktop.id, 'ses_a')).toBe(true);
+        expect(remote.transcript(desktop.id, 'ses_a').length).toBe(3);
+
+        await until(() => bookB.read().length === 1, 'the mirror');
+        const mirror = bookB.read()[0]!;
+        expect(targetOf(mirror)).toStrictEqual({ device: desktop.id, sessionId: 'ses_a', question: 'W1' });
+        expect(mirror.card?.kind === 'permission' && mirror.card.options.length).toBe(2);
+
+        const result = await nodeB.forward(mirror, 'yes');
+        expect(result.mode).toBe('allowed');
+        expect(answered).toStrictEqual(['W1:yes']);
+        expect(logA.some((line) => line === 'W1 answered on Test Phone')).toBe(true);
+
+        denyRights(a.list, phone.id, ['view']);
+        expect(await remote.refresh(desktop.id, 'Test Desktop', true)).toBe(true);
+        expect(remote.devices().length).toBe(0); // view taken away: forgotten
+      } finally {
+        await nodeB.stop();
+        await nodeA.stop();
+      }
+    });
+  });
+};

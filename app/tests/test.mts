@@ -108,6 +108,7 @@ import lockNotice from './unit/core/lock-notice.test.ts';
 import users from './unit/listen/users.test.ts';
 import listenQuestions from './unit/listen/questions.test.ts';
 import deviceNode from './unit/listen/device-node.test.ts';
+import remoteSessions from './unit/listen/remote-sessions.test.ts';
 import taskGate from './unit/listen/gate.test.ts';
 import runState from './unit/listen/run-state.test.ts';
 import listenRunner from './unit/listen/runner.test.ts';
@@ -265,6 +266,7 @@ run({
   users,
   listenQuestions,
   deviceNode,
+  remoteSessions,
   taskGate,
   runState,
   listenRunner,

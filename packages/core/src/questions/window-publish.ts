@@ -21,6 +21,7 @@ import type { QuestionBook } from '../task/deps.ts';
 import { DEFAULT_QUESTION_LIMITS } from '../task/task.ts';
 import { personAskText, readAskAnswer, type AskAnswer, type PersonAsk } from './person-ask.ts';
 import { nextQuestionId, openQuestions, type Question } from './question.ts';
+import { askCard, permissionCard } from './question-card.ts';
 
 export const WINDOW_ID_PREFIX = 'W';
 export const WINDOW_USER = 'window';
@@ -130,6 +131,7 @@ export class WindowQuestions {
       sessionId,
       action: { tool: view.tool, kind: view.kind || null, digest },
       text: windowQuestionText(view),
+      card: permissionCard(view),
       createdAt: now.toISOString(),
       expiresAt: new Date(now.getTime() + DEFAULT_QUESTION_LIMITS.expiresMs).toISOString(),
       status: 'open',
@@ -167,6 +169,7 @@ export class WindowQuestions {
       answeredAt: null,
       resolution: null,
       ...(ask.choices.length > 0 ? { choices: [...ask.choices] } : {}),
+      card: askCard(ask),
     };
     this.#options.questions.write([...book, question]);
     return this.#askHandle(question.id, ask);

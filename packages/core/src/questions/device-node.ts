@@ -36,9 +36,12 @@ import {
   type PeerLinkOptions,
 } from '@gjsify/peer';
 
+import type { SessionRecord } from '@lotsman/session';
+
 import { _, fmt } from '../i18n.ts';
+import { mayCall } from '../host/host-calls.ts';
 import type { QuestionBook } from '../task/deps.ts';
-import { DEVICES_APP_ID, mayAnswer, mergeDeviceList } from '../devices.ts';
+import { DEVICES_APP_ID, knownRights, mayAnswer, mergeDeviceList } from '../devices.ts';
 import type { AnswerResult } from './answer.ts';
 import type { QuestionChannel } from './channel.ts';
 import {
@@ -51,6 +54,18 @@ import {
   type Question,
   type QuestionKind,
 } from './question.ts';
+import { parseQuestionCard, type QuestionCard } from './question-card.ts';
+import {
+  METHOD_READ,
+  METHOD_SESSIONS,
+  parseWireSessions,
+  parseWireTranscript,
+  readTranscript,
+  toWireSession,
+  type WireSession,
+  type WireTranscript,
+} from './remote-sessions.ts';
+import { WINDOW_ID_PREFIX, WINDOW_USER } from './window-publish.ts';
 
 /** What crosses the wire for an open question: what the person is shown, never a session or a digest. */
 export interface WireQuestion {
@@ -65,6 +80,10 @@ export interface WireQuestion {
   readonly deferred?: boolean;
   /** A window chat's `lotsman_ask_person` (ADR 0032): the offered answers. */
   readonly choices?: readonly string[];
+  /** A window question only (ADR 0034): the session it waits in, so the viewer can go to its card. */
+  readonly sessionId?: string;
+  /** A window question only: what its card shows, so the viewer draws the same card. */
+  readonly card?: QuestionCard;
 }
 
 export interface WireResolved {
@@ -113,8 +132,12 @@ export function parseWireQuestion(value: unknown): WireQuestion | null {
     ...(v['acceptsCode'] === true ? { acceptsCode: true } : {}),
     ...(v['deferred'] === true ? { deferred: true } : {}),
     ...(wireChoices(v['choices']) ? { choices: v['choices'] as string[] } : {}),
+    ...(isString(v['sessionId'], 200) && v['sessionId'] !== '' ? { sessionId: v['sessionId'] } : {}),
+    ...withCard(parseQuestionCard(v['card'])),
   };
 }
+
+const withCard = (card: QuestionCard | null): { card?: QuestionCard } => (card ? { card } : {});
 
 function wireChoices(value: unknown): boolean {
   return Array.isArray(value) && value.length <= 6 && value.every((choice) => isString(choice, 200));
@@ -167,6 +190,18 @@ export interface DeviceNodeOptions {
   /** Timeout of a forwarded answer. Default 30 s. */
   readonly forwardTimeoutMs?: number;
   readonly log?: (line: string) => void;
+  /**
+   * The sessions this device serves to a device with `view` (`s.list`, `s.read`, ADR 0034). Absent:
+   * it serves none and answers both with an empty list.
+   */
+  readonly sessions?: SessionSource;
+}
+
+/** Where the node reads the sessions it serves: the records, fresh on every call. */
+export interface SessionSource {
+  records(): readonly SessionRecord[];
+  /** Whether a turn runs in this session now; absent: never said. */
+  running?(sessionId: string): boolean;
 }
 
 /** Whether a device is connected to this node now, and when it was last seen: what the Devices page shows. */
@@ -346,6 +381,7 @@ export class DeviceNode {
   // ─── in: what a device asks of us ─────────────────────────────────────────────────────────────
 
   async #handle(method: string, params: unknown, who: Device): Promise<unknown> {
+    if (method === METHOD_SESSIONS || method === METHOD_READ) return this.#serveSessions(method, params, who);
     if (method !== METHOD_ANSWER) throw new RpcError('unknown-method', `no method ${method}`);
     const p = typeof params === 'object' && params !== null ? (params as Record<string, unknown>) : {};
     if (!isString(p['id'], 16) || !isString(p['user']) || !isString(p['text'], MAX_TEXT))
@@ -383,6 +419,7 @@ export class DeviceNode {
     if (settled.result === null) {
       // A reply question is still continuing its session; the store already says answered.
       this.#markAnsweredOn(question, device.name);
+      this.#log(`${id} answered on ${device.name}`);
       this.sync();
       return { mode: 'continuing', message: _('the answer was taken; the session is continuing') };
     }
@@ -391,9 +428,77 @@ export class DeviceNode {
       // Someone else's answer (or none) stands; do not claim this device answered.
       if (earlier === undefined) this.#answeredBy.delete(key);
       else this.#answeredBy.set(key, earlier);
-    } else this.#markAnsweredOn(question, device.name);
+    } else {
+      this.#markAnsweredOn(question, device.name);
+      this.#log(`${id} answered on ${device.name}`);
+    }
     this.sync();
     return { mode: result.mode, message: result.message };
+  }
+
+  /**
+   * `s.list` and `s.read` (ADR 0034 §4): the list is read now, not at connect, so a `view` taken away
+   * applies to the next call. Only lines of the records cross, never tool input or images.
+   */
+  #serveSessions(method: string, params: unknown, who: Device): unknown {
+    const device = this.#options.devices.get(who.id);
+    if (!device || device.revokedAt !== undefined) throw new RpcError('forbidden', 'device is revoked');
+    // The same table the session host checks (`mayCall`), so 4.8's `s.prompt`/`s.cancel` are rows of it.
+    if (!mayCall({ kind: 'device', id: device.id, rights: knownRights(device) }, 'list').ok)
+      throw new RpcError(
+        'forbidden',
+        fmt(_('{device} does not show its sessions to you'), { device: this.#options.name }),
+      );
+    const records = this.#options.sessions?.records() ?? [];
+    if (method === METHOD_SESSIONS) {
+      const now = this.#now();
+      const waiting = new Set(
+        this.#options.questions
+          .read()
+          .filter((q) => q.origin === undefined && q.sessionId !== '' && isOpen(q, now))
+          .map((q) => q.sessionId),
+      );
+      const running = this.#options.sessions?.running;
+      return {
+        sessions: records.map((record) =>
+          toWireSession(
+            record,
+            waiting.has(record.id) ? 'waiting' : running?.(record.id) ? 'running' : undefined,
+          ),
+        ),
+      };
+    }
+    const p = typeof params === 'object' && params !== null ? (params as Record<string, unknown>) : {};
+    const id = p['id'];
+    const after = p['after'];
+    if (!isString(id, 200)) throw new RpcError('malformed', 'id is required');
+    if (after !== undefined && !(Number.isInteger(after) && (after as number) >= 0))
+      throw new RpcError('malformed', 'after is an index');
+    const record = records.find((candidate) => candidate.id === id);
+    if (!record) throw new RpcError('unknown-session', `there is no session ${id}`);
+    return readTranscript(record, after as number | undefined);
+  }
+
+  /** The sessions of a connected device (`s.list`); throws when it is not connected or refuses. */
+  async listSessions(deviceId: string): Promise<WireSession[]> {
+    const reply = await this.#request(deviceId, METHOD_SESSIONS, {});
+    const sessions = parseWireSessions(reply);
+    if (!sessions) throw new Error('a malformed session list');
+    return sessions;
+  }
+
+  /** A transcript window of a session on a connected device (`s.read`). */
+  async readSession(deviceId: string, id: string, after?: number): Promise<WireTranscript> {
+    const reply = await this.#request(deviceId, METHOD_READ, after === undefined ? { id } : { id, after });
+    const transcript = parseWireTranscript(reply);
+    if (!transcript || transcript.id !== id) throw new Error('a malformed transcript');
+    return transcript;
+  }
+
+  async #request(deviceId: string, method: string, params: unknown): Promise<unknown> {
+    const channel = this.#endpoint.channelFor(deviceId);
+    if (!channel?.isOpen) throw new Error('not connected');
+    return channel.request(method, params, this.#options.forwardTimeoutMs ?? 30_000);
   }
 
   /** The window shows "answered on <device>" (ADR 0032): note the device on the answered question. */
@@ -490,7 +595,7 @@ export class DeviceNode {
       user: wire.user,
       task: wire.task,
       kind: wire.kind,
-      sessionId: '',
+      sessionId: wire.sessionId ?? '',
       action: null,
       text: wire.text,
       createdAt: wire.createdAt,
@@ -502,6 +607,7 @@ export class DeviceNode {
       ...(wire.acceptsCode ? { acceptsCode: true } : {}),
       ...(wire.deferred ? { deferred: true } : {}),
       ...(wire.choices ? { choices: [...wire.choices] } : {}),
+      ...(wire.card ? { card: wire.card } : {}),
       origin: { device: from.id, name, id: wire.id },
     };
     if (!existing) this.#log(`${name}: received a question (${wire.kind})`);
@@ -520,7 +626,9 @@ export class DeviceNode {
           question.user === wire.user,
       );
     if (!mirror) return;
-    this.#closeMirror(from.id, mirror.id, wire);
+    const closed = this.#closeMirror(from.id, mirror.id, wire);
+    if (closed?.status === 'answered' && mirror.status === 'open')
+      this.#log(`${mirror.id} answered on ${wire.by || mirror.origin!.name}`);
   }
 
   #closeMirror(
@@ -616,6 +724,10 @@ function toWire(question: Question): WireQuestion {
     ...(question.acceptsCode ? { acceptsCode: true } : {}),
     ...(question.deferred ? { deferred: true } : {}),
     ...(question.choices && question.choices.length > 0 ? { choices: [...question.choices] } : {}),
+    // The session and the card only for a window question: a task's session has no card to go to.
+    ...(question.user === WINDOW_USER && question.id.startsWith(WINDOW_ID_PREFIX) && question.sessionId !== ''
+      ? { sessionId: question.sessionId, ...(question.card ? { card: question.card } : {}) }
+      : {}),
   };
 }
 
