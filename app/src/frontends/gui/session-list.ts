@@ -39,6 +39,7 @@ import {
   timeLabelOf,
   type TreeRow,
 } from '../../core/session-groups.ts';
+import { ancestorsOf, CollapseState, descendantsOf, visibleRows } from '../../core/tree-collapse.ts';
 import type { RowActivity } from './chat-pool.ts';
 import { CSS } from './css.ts';
 import type { PrielKit, PrielRefreshView, PrielSwipeSpec } from './priel.ts';
@@ -142,6 +143,13 @@ export class SessionList {
   #rows: Gtk.ListBoxRow[] = [];
   /** Which conversations run or wait, by id; kept across a rebuild of the rows. */
   #activity: ReadonlyMap<string, RowActivity> = new Map();
+  /** Which parents are expanded; memory only, kept across rebuilds. Collapsed by default. */
+  readonly #collapse = new CollapseState();
+  /** The current tree, for ancestor and descendant lookups. */
+  #tree: TreeRow[] = [];
+  #below = new Map<string, string[]>();
+  /** Each row's expander, by session id. */
+  #expanders = new Map<string, Gtk.ToggleButton>();
   /** The pinned main session: its row goes first, under a header of its own. */
   #mainId: string | null = null;
 
@@ -372,10 +380,17 @@ export class SessionList {
     const tree = nestTree(ordered);
     this.#records = tree.map((row) => row.record);
     this.#depths = tree.map((row) => row.depth);
+    this.#tree = tree;
+    this.#below = descendantsOf(tree);
+    this.#expanders = new Map();
     this.#slots = [];
     for (const node of tree) {
       const record = node.record;
-      const { row, slot } = buildRow(node, now, (content) => this.#wrapRow(record, content));
+      const { row, slot, expander } = buildRow(node, now, (content) => this.#wrapRow(record, content));
+      if (expander) {
+        this.#expanders.set(record.id, expander);
+        expander.connect('toggled', () => this.#setExpanded(record.id, expander.active));
+      }
       this.#rows.push(row);
       this.#slots.push(slot);
       this.#list.append(row);
@@ -390,6 +405,7 @@ export class SessionList {
     const open = this.#rowOf(this.#openId);
     this.#openId = open ? this.#openId : null;
     this.#mark(open);
+    this.#applyCollapse();
     this.#records.forEach((_record, index) => this.#applyActivity(index));
     this.#show(this.#records.length === 0 ? 'empty' : 'list');
   }
@@ -409,9 +425,52 @@ export class SessionList {
   setActivity(activity: ReadonlyMap<string, RowActivity>): void {
     const before = this.#activity;
     this.#activity = new Map(activity);
+    // A collapsed parent shows what happens beneath it, so a change in a child redraws its ancestors too.
+    const touched = new Set<string>();
+    for (const record of this.#records) {
+      if (before.get(record.id) === activity.get(record.id)) continue;
+      touched.add(record.id);
+      for (const up of ancestorsOf(this.#tree, record.id)) touched.add(up);
+    }
     this.#records.forEach((record, index) => {
-      if (before.get(record.id) !== activity.get(record.id)) this.#applyActivity(index);
+      if (touched.has(record.id)) this.#applyActivity(index);
     });
+  }
+
+  /** What a row's slot shows: its own activity, or — collapsed — the strongest one beneath it. */
+  #shownActivity(id: string): RowActivity | null {
+    const own = this.#activity.get(id) ?? null;
+    if (own === 'waiting' || this.#collapse.isExpanded(id)) return own;
+    const kids = (this.#below.get(id) ?? []).map((kid) => this.#activity.get(kid));
+    return kids.includes('waiting') ? 'waiting' : (own ?? (kids.includes('running') ? 'running' : null));
+  }
+
+  /** How many sub-sessions under this row wait for the person. */
+  #waitingBelow(id: string): number {
+    return (this.#below.get(id) ?? []).filter((kid) => this.#activity.get(kid) === 'waiting').length;
+  }
+
+  #setExpanded(id: string, expanded: boolean): void {
+    if (!this.#collapse.set(id, expanded)) return;
+    this.#applyCollapse();
+  }
+
+  /** Show or hide rows from the collapse state, and bring each expander and parent slot up to date. */
+  #applyCollapse(): void {
+    const shown = visibleRows(this.#tree, this.#collapse);
+    this.#rows.forEach((row, index) => (row.visible = shown[index] ?? true));
+    for (const [id, button] of this.#expanders) {
+      const expanded = this.#collapse.isExpanded(id);
+      if (button.active !== expanded) button.active = expanded;
+      button.iconName = expanded ? 'pan-down-symbolic' : 'pan-end-symbolic';
+      const count = this.#tree.find((row) => row.record.id === id)?.children ?? 0;
+      button.update_property(
+        [Gtk.AccessibleProperty.LABEL],
+        [fmt(_n('{count} sub-session', '{count} sub-sessions', count), { count })],
+      );
+      button.tooltipText = expanded ? _('Hide sub-sessions') : _('Show sub-sessions');
+    }
+    this.#records.forEach((_record, index) => this.#applyActivity(index));
   }
 
   /** Draw one row's slot and say it to a screen reader. */
@@ -419,7 +478,7 @@ export class SessionList {
     const record = this.#records[index];
     const slot = this.#slots[index];
     if (!record || !slot) return;
-    const activity = this.#activity.get(record.id) ?? null;
+    const activity = this.#shownActivity(record.id);
     slot.visibleChildName = activity ?? 'none';
     const spinner = slot.get_child_by_name('running');
     // A spinner left spinning on a hidden page still costs frames on the phone.
@@ -433,10 +492,18 @@ export class SessionList {
   /** The row's accessible description: the open mark and the activity, whichever apply. */
   #describe(row: Gtk.ListBoxRow): void {
     const record = this.#records[row.get_index()];
-    const activity = record ? (this.#activity.get(record.id) ?? null) : null;
+    const activity = record ? this.#shownActivity(record.id) : null;
+    const hidden = record ? this.#waitingBelow(record.id) : 0;
     const parts = [
       ...(row === this.#marked ? [openSessionDesc()] : []),
       ...(activity === null ? [] : [activityLabel(activity)]),
+      ...(hidden > 0 && !this.#collapse.isExpanded(record?.id ?? '')
+        ? [
+            fmt(_n('{count} sub-session waits for you', '{count} sub-sessions wait for you', hidden), {
+              count: hidden,
+            }),
+          ]
+        : []),
     ];
     row.update_property([Gtk.AccessibleProperty.DESCRIPTION], [parts.join(' ')]);
   }
@@ -451,8 +518,16 @@ export class SessionList {
 
   /** Mark a session as the open one, without activating it. Returns it, or `undefined`. */
   select(id: string): SessionRecord | undefined {
-    const row = this.#rowOf(id);
+    let row = this.#rowOf(id);
     if (!row) return undefined;
+    // A jump to a sub-session opens its parents, so the row it lands on is on screen.
+    let opened = false;
+    for (const up of ancestorsOf(this.#tree, id)) opened = this.#collapse.set(up, true) || opened;
+    if (opened) {
+      this.#applyCollapse();
+      row = this.#rowOf(id);
+      if (!row) return undefined;
+    }
     this.#openId = id;
     this.#mark(row);
     return this.#records[row.get_index()];
@@ -570,7 +645,7 @@ function buildRow(
   node: TreeRow,
   now: Date,
   wrap: (content: Gtk.Widget) => Gtk.Widget,
-): { row: Gtk.ListBoxRow; slot: Gtk.Stack } {
+): { row: Gtk.ListBoxRow; slot: Gtk.Stack; expander: Gtk.ToggleButton | null } {
   const record = node.record;
   const title = new Gtk.Label({
     label: labelOf(record),
@@ -634,6 +709,18 @@ function buildRow(
     mark.tooltipText = _('Started by an agent');
     head.prepend(mark);
   }
+  // The expander: a real button, so Tab reaches it and Space/Enter toggle it. Collapsed by default;
+  // the list owns the state and sets `active` / the label in `#applyCollapse`.
+  let expander: Gtk.ToggleButton | null = null;
+  if (node.children > 0) {
+    expander = new Gtk.ToggleButton({
+      iconName: 'pan-end-symbolic',
+      cssClasses: ['flat', 'circular'],
+      valign: Gtk.Align.CENTER,
+      focusOnClick: false,
+    });
+    head.prepend(expander);
+  }
   box.append(head);
   box.append(where);
 
@@ -646,7 +733,7 @@ function buildRow(
       [Gtk.AccessibleProperty.DESCRIPTION],
       [fmt(_('Sub-session of {parent}'), { parent: labelOf(node.parent) })],
     );
-  return { row, slot };
+  return { row, slot, expander };
 }
 
 /**
