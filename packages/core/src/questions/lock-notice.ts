@@ -26,7 +26,10 @@ export function sessionLabel(row: Pick<RemoteRow, 'task' | 'device'>): string {
   return row.task === WINDOW_TASK ? row.device : row.task;
 }
 
-export function noticeFor(row: RemoteRow, locked: boolean): NoticeText {
+export function noticeFor(
+  row: Pick<RemoteRow, 'task' | 'device' | 'summary'> & { readonly local?: boolean },
+  locked: boolean,
+): NoticeText {
   if (locked) {
     return {
       title: fmt(_('Lotsman has a question (session {session})'), { session: sessionLabel(row) }),
@@ -35,7 +38,9 @@ export function noticeFor(row: RemoteRow, locked: boolean): NoticeText {
     };
   }
   return {
-    title: fmt(_('Question from {device}'), { device: row.device }),
+    title: row.local
+      ? _('A session waits for you')
+      : fmt(_('Question from {device}'), { device: row.device }),
     body: row.summary,
     buttons: true,
   };

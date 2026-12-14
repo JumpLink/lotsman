@@ -110,6 +110,7 @@ packages/core/src/questions/node-lock.ts
 packages/core/src/questions/person-ask.ts
 packages/core/src/questions/person-server.ts
 packages/core/src/questions/person.ts
+packages/core/src/questions/question-target.ts
 packages/core/src/questions/question.ts
 packages/core/src/questions/remote-view.ts
 packages/core/src/questions/window-publish.ts

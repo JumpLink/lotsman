@@ -114,11 +114,15 @@ export class AskCards {
   }
 
   /** Show `ask`; the promise ends with the first answer, here or through `settle`. */
-  show(ask: PersonAsk): { readonly done: Promise<AskEnd>; settle(end: AskEnd): void } {
+  show(ask: PersonAsk): {
+    readonly done: Promise<AskEnd>;
+    readonly card: Gtk.Widget;
+    settle(end: AskEnd): void;
+  } {
     const key = this.#next++;
     let finish: (end: AskEnd) => void = () => {};
+    const card = buildAskCard(ask, (answer) => finish({ answer, where: null }));
     const done = new Promise<AskEnd>((resolve) => {
-      const card = buildAskCard(ask, (answer) => finish({ answer, where: null }));
       this.#host.addCard(card);
       finish = (end) => {
         if (!this.#open.delete(key)) return;
@@ -127,7 +131,7 @@ export class AskCards {
       };
       this.#open.set(key, (end) => finish(end));
     });
-    return { done, settle: (end) => finish(end) };
+    return { done, card, settle: (end) => finish(end) };
   }
 
   /** The chat goes: every open ask ends unanswered. */

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-14 16:01+0100\n"
+"POT-Creation-Date: 2026-12-14 17:10+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -87,8 +87,8 @@ msgid "No"
 msgstr ""
 
 #: app/src/core/question-actions.ts:69
-#: app/src/frontends/gui/remote-questions.ts:175
-#: app/src/frontends/gui/remote-questions.ts:264
+#: app/src/frontends/gui/remote-questions.ts:220
+#: app/src/frontends/gui/remote-questions.ts:326
 msgid "Answer…"
 msgstr ""
 
@@ -1217,17 +1217,17 @@ msgid "Nothing to answer"
 msgstr ""
 
 #: app/src/frontends/gui/answer-window.ts:83
-#: app/src/frontends/gui/remote-questions.ts:208
+#: app/src/frontends/gui/remote-questions.ts:253
 msgid "Later"
 msgstr ""
 
 #: app/src/frontends/gui/answer-window.ts:137
-#: app/src/frontends/gui/remote-questions.ts:202
+#: app/src/frontends/gui/remote-questions.ts:247
 msgid "Your answer"
 msgstr ""
 
 #: app/src/frontends/gui/answer-window.ts:140
-#: app/src/frontends/gui/remote-questions.ts:209
+#: app/src/frontends/gui/remote-questions.ts:254
 msgid "Send"
 msgstr ""
 
@@ -1279,7 +1279,7 @@ msgstr ""
 
 #: app/src/frontends/gui/devices-page.ts:137
 #: app/src/frontends/gui/devices-page.ts:141
-#: app/src/frontends/gui/qr-scanner.ts:310
+#: app/src/frontends/gui/qr-scanner.ts:360
 msgid "Scan QR code"
 msgstr ""
 
@@ -1989,8 +1989,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:732
 #: app/src/frontends/gui/session-list.ts:107
-#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1239
-#: app/src/frontends/gui/window.ts:1465
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1275
+#: app/src/frontends/gui/window.ts:1501
 msgid "Main session"
 msgstr ""
 
@@ -2040,69 +2040,77 @@ msgstr ""
 msgid "Mistral API key (stored in the keyring)"
 msgstr ""
 
-#: app/src/frontends/gui/qr-scanner.ts:131
+#: app/src/frontends/gui/qr-scanner.ts:158
 msgid "Camera access was not granted"
 msgstr ""
 
-#: app/src/frontends/gui/qr-scanner.ts:164
+#: app/src/frontends/gui/qr-scanner.ts:203
 msgid "The camera did not start"
 msgstr ""
 
-#: app/src/frontends/gui/qr-scanner.ts:176
-#: app/src/frontends/gui/qr-scanner.ts:178
+#: app/src/frontends/gui/qr-scanner.ts:217
+#: app/src/frontends/gui/qr-scanner.ts:219
 msgid "The camera stopped"
 msgstr ""
 
-#: app/src/frontends/gui/qr-scanner.ts:208
+#: app/src/frontends/gui/qr-scanner.ts:249
 msgid "GStreamer is not available"
 msgstr ""
 
-#: app/src/frontends/gui/qr-scanner.ts:217
+#: app/src/frontends/gui/qr-scanner.ts:258
 msgid ""
 "Scanning with the camera needs GStreamer’s base plugins. You can still scan "
 "a screenshot."
 msgstr ""
 
-#: app/src/frontends/gui/qr-scanner.ts:219
+#: app/src/frontends/gui/qr-scanner.ts:260
 msgid "No camera found. You can still scan a screenshot."
 msgstr ""
 
-#: app/src/frontends/gui/qr-scanner.ts:221
+#: app/src/frontends/gui/qr-scanner.ts:262
 msgid "No camera is available here. You can still scan a screenshot."
 msgstr ""
 
-#: app/src/frontends/gui/qr-scanner.ts:223
+#: app/src/frontends/gui/qr-scanner.ts:265
 msgid ""
 "Scanning with the camera needs GStreamer’s PipeWire plugin. You can still "
 "scan a screenshot."
 msgstr ""
 
-#: app/src/frontends/gui/qr-scanner.ts:232
+#: app/src/frontends/gui/qr-scanner.ts:275
 msgid "Images"
 msgstr ""
 
-#: app/src/frontends/gui/qr-scanner.ts:236
+#: app/src/frontends/gui/qr-scanner.ts:280
 msgid "Scan a code from an image"
 msgstr ""
 
-#: app/src/frontends/gui/qr-scanner.ts:294
+#: app/src/frontends/gui/qr-scanner.ts:344
 msgid "Camera preview"
 msgstr ""
 
-#: app/src/frontends/gui/qr-scanner.ts:297
+#: app/src/frontends/gui/qr-scanner.ts:347
 msgid "Starting the camera…"
 msgstr ""
 
-#: app/src/frontends/gui/qr-scanner.ts:337
+#: app/src/frontends/gui/qr-scanner.ts:387
 msgid "Point the camera at the code on the other device."
 msgstr ""
 
-#: app/src/frontends/gui/remote-questions.ts:54
-#: app/src/frontends/gui/remote-questions.ts:84
-msgid "Questions from other devices"
+#: app/src/frontends/gui/remote-questions.ts:75
+#: app/src/frontends/gui/remote-questions.ts:106
+msgid "Open questions"
 msgstr ""
 
-#: app/src/frontends/gui/remote-questions.ts:204
+#: app/src/frontends/gui/remote-questions.ts:203
+msgid "Show"
+msgstr ""
+
+#: app/src/frontends/gui/remote-questions.ts:206
+msgid "Show the question from {device}"
+msgstr ""
+
+#: app/src/frontends/gui/remote-questions.ts:249
 msgid "Question from {device}"
 msgstr ""
 
@@ -2217,11 +2225,11 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:506
+#: app/src/frontends/gui/window.ts:509
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:507
+#: app/src/frontends/gui/window.ts:510
 msgid "Open"
 msgstr ""
 

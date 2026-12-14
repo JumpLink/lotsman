@@ -707,6 +707,29 @@ export class TranscriptView {
     };
   }
 
+  /**
+   * Scroll a card into view and give it the keyboard focus (ADR 0034): the target of a jump from a
+   * notification or the question list. The card itself takes the focus, never one of its buttons, so a
+   * stray Enter after the jump answers nothing. On an idle, after the allocation (see `#scrollToEnd`).
+   */
+  revealCard(card: Gtk.Widget): boolean {
+    if (card.get_parent() !== this.#column) return false;
+    this.#followPending = false;
+    GLib.idle_add(GLib.PRIORITY_LOW, () => {
+      const adjustment = this.#scroller.get_vadjustment();
+      // `translate_coordinates`, not `compute_point`: the latter needs graphene, which no package here imports.
+      const [ok, , y] = card.translate_coordinates(this.#column, 0, 0);
+      if (adjustment && ok) {
+        const top = Math.max(0, y - 12);
+        adjustment.set_value(Math.min(top, adjustment.get_upper() - adjustment.get_page_size()));
+      }
+      card.focusable = true;
+      card.grab_focus();
+      return GLib.SOURCE_REMOVE;
+    });
+    return true;
+  }
+
   /** Whether a tool line for this call is in the transcript (`CardHost.hasToolLine`). */
   hasToolLine(toolCallId: string): boolean {
     return this.#items.some((item) => item.kind === 'tool' && item.call?.toolCallId === toolCallId);

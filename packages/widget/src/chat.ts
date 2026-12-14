@@ -605,6 +605,8 @@ export class LotsmanChat extends Adw.Bin {
    */
   readonly #permissions: PermissionCards;
   readonly #asks: AskCards;
+  /** Published question id (`W3`) → its card, while it is open: where a jump lands (ADR 0034). */
+  readonly #targets = new Map<string, () => Gtk.Widget | null>();
   readonly #publishAsk: LotsmanChatOptions['publishAsk'];
   /** The modal a failure earns. Only ever raised from `#onSnapshot`; `failure.ts` decides what it says. */
   readonly #failures: FailureDialog;
@@ -1570,6 +1572,7 @@ export class LotsmanChat extends Adw.Bin {
       (answer, where) => shown.settle({ answer, where }),
       (why) => shown.settle({ why }),
     );
+    if (published) this.#targets.set(published.id, () => shown.card);
     try {
       const end = await shown.done;
       if ('answer' in end) {
@@ -1580,8 +1583,23 @@ export class LotsmanChat extends Adw.Bin {
       return { kind: 'not-answered', why: end.why };
     } finally {
       stop?.();
+      if (published) this.#targets.delete(published.id);
       this.#hostActivity?.();
     }
+  }
+
+  /**
+   * Scroll to the open card of a published question (`W3`) and focus it: the end of a jump from a
+   * notification or the question list (ADR 0034). `false` when this chat holds no such open card.
+   */
+  revealQuestion(questionId: string): boolean {
+    const card = this.#targets.get(questionId)?.();
+    return card ? this.#transcript.revealCard(card) : false;
+  }
+
+  /** Whether this chat holds the open card of a published question. */
+  holdsQuestion(questionId: string): boolean {
+    return this.#targets.has(questionId);
   }
 
   async #askSurface(question: PermissionQuestion): Promise<string | null> {
@@ -1606,11 +1624,13 @@ export class LotsmanChat extends Adw.Bin {
     const stop = published.watch((answer) =>
       this.#permissions.settle(question.id, remoteChoice(question.view, answer)),
     );
+    this.#targets.set(published.id, () => this.#permissions.card(question.id));
     let chosen: string | null = null;
     try {
       chosen = await this.#permissions.show(question);
     } finally {
       stop();
+      this.#targets.delete(published.id);
     }
     published.settle(localAnswer(question.view, chosen));
     return chosen;
