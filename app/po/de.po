@@ -2235,3 +2235,9 @@ msgstr "Öffnen"
 
 #~ msgid "Waits for you"
 #~ msgstr "Wartet auf dich"
+
+#: app/src/index.ts:50
+msgid ""
+"use the directories of this build profile (development: the window of build:app:dev)"
+msgstr ""
+"die Verzeichnisse dieses Build-Profils verwenden (development: das Fenster von build:app:dev)"

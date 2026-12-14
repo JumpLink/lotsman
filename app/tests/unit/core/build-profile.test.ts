@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { BASE_APP_ID, appIdFor, dirNameFor } from '../../../src/core/build-profile.ts';
+import { BASE_APP_ID, appIdFor, dirNameFor, profileForRun } from '../../../src/core/build-profile.ts';
 import { migratedPaths } from '../../../src/core/migrate.ts';
 import { configCacheFile, listenPaths, lotsmanPaths } from '../../../src/core/paths.ts';
 
@@ -16,6 +16,33 @@ const ENV = {
 };
 
 export default async () => {
+  await describe('profileForRun: window and listen agree on one directory', async () => {
+    await it("a default bundle with --profile development reads the window's state directory", async () => {
+      const profile = profileForRun(['listen', '--profile', 'development'], {}, 'default');
+      expect(profile).toBe('development');
+      expect(listenPaths(ENV, dirNameFor(profile)).stateDir).toBe('/x/state/lotsman-devel');
+      expect(profileForRun(['listen', '--profile=development'], {}, 'default')).toBe('development');
+    });
+
+    await it('without a flag or variable the bundle keeps its own profile; the flag beats the variable', async () => {
+      expect(profileForRun(['listen'], {}, 'default')).toBe('default');
+      expect(profileForRun(['listen'], { LOTSMAN_PROFILE: 'development' }, 'default')).toBe('development');
+      expect(profileForRun(['listen', '--profile', 'default'], { LOTSMAN_PROFILE: 'development' })).toBe(
+        'default',
+      );
+    });
+
+    await it('an unknown profile is an error', async () => {
+      let message = '';
+      try {
+        profileForRun(['--profile', 'devel'], {}, 'default');
+      } catch (e) {
+        message = (e as Error).message;
+      }
+      expect(message.includes('unknown profile')).toBe(true);
+    });
+  });
+
   await describe('build profile ids and directory names', async () => {
     await it('the default profile keeps the id and the lotsman directory', async () => {
       expect(appIdFor('default')).toBe(BASE_APP_ID);

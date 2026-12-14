@@ -86,3 +86,17 @@ Lotsman puts on top.
 - An agent gains no new way to approve itself: rights gate which device may *carry* a person's
   answer, never who answers.
 - Internet use (WebRTC, TURN) comes through `@gjsify/peer` later and changes nothing here.
+
+## Amendment: one profile per window and `listen` (2026-12-14)
+
+A real two-device test showed that the development window (`build:app:dev`) wrote its questions to
+`lotsman-devel/` while the systemd `listen` (a default bundle) read `lotsman/`: nothing crossed, for
+questions, the answer inbox and the device list alike. The directory name comes from the build profile
+(`build-profile.ts`), fixed at build time.
+
+Rule: a window and the `listen` that serves it must resolve the same directory. The CLI takes
+`--profile default|development` (or `LOTSMAN_PROFILE`; the flag wins) and uses that profile's directories
+instead of the bundle's own. Rejected: a silent fallback or sharing one directory between profiles,
+because the development profile exists so a dev build never touches real state; and a "no listen
+running" banner alone, which reports the mismatch but does not fix it. An unknown profile is an error.
+Running both pairs means two `listen` units, each with its own device identity and port.

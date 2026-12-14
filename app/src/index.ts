@@ -38,7 +38,8 @@ import {
   sessionsCommand,
   startCommand,
 } from './frontends/cli/index.ts';
-import { builtVersion } from './core/build-profile.ts';
+import { _ } from './i18n.ts';
+import { builtVersion, dirNameFor, profileForRun } from './core/build-profile.ts';
 import { gjsMainLoop, runMain } from './core/main.ts';
 import { migratedPaths } from './core/migrate.ts';
 import { listenPaths } from './core/paths.ts';
@@ -47,8 +48,11 @@ import { listenPaths } from './core/paths.ts';
 // one-time move from the directories lotsman wrote happens here too (`core/migrate.ts`), and its
 // notes go to stderr: a directory that moved — or could not be moved — is something *about* the
 // answer, never the answer a pipe is reading.
-const { paths, notes } = migratedPaths();
-const listen = listenPaths();
+// `--profile development` (or LOTSMAN_PROFILE) points a default-profile bundle at the development window's
+// directories, so `lotsman listen --profile development` serves the window of `build:app:dev` (ADR 0030).
+const profile = profileForRun(process.argv.slice(2));
+const { paths, notes } = migratedPaths(process.env, profile);
+const listen = listenPaths(process.env, dirNameFor(profile));
 for (const note of notes) console.error(`lotsman: ${note}`);
 
 function reportError(err: unknown): void {
@@ -58,6 +62,12 @@ function reportError(err: unknown): void {
 
 const parseArgs = () => {
   const cli = yargs(hideBin(process.argv))
+    .option('profile', {
+      type: 'string',
+      choices: ['default', 'development'],
+      describe: _('use the directories of this build profile (development: the window of build:app:dev)'),
+      global: true,
+    })
     .command(startCommand(paths))
     .command(sessionsCommand(paths))
     .command(resumeCommand(paths))

@@ -56,6 +56,20 @@ are missing; `listen` prints one notice, never changes the old file and does not
 
 Runs of one task never overlap, across `listen`, `lotsman run` and `lotsman answer` alike.
 
+### Window and `listen` must share a profile
+
+The window of `build:app:dev` (profile `development`) keeps questions, the answer inbox and devices in
+`~/.local/state/lotsman-devel/`; the normal `lotsman listen` reads `~/.local/state/lotsman/`. Questions
+of one never reach the other. Start the matching `listen` with the profile of the window:
+
+```sh
+lotsman listen --profile development      # or LOTSMAN_PROFILE=development
+```
+
+`--profile` works on every command (`questions`, `answer`, `devices`, `status`). To run both pairs on
+one machine, copy `data/lotsman-listen.service` to `lotsman-listen-devel.service` and add
+`--profile development` to `ExecStart`.
+
 ### Precheck
 
 A task's precheck (a cheap turn that answers `WORK` or `NOTHING`) runs when the task starts, by

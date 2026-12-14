@@ -38,6 +38,28 @@ export function dirNameFor(profile: BuildProfile): string {
   return profile === 'development' ? `${BASE_DIR_NAME}-devel` : BASE_DIR_NAME;
 }
 
+/**
+ * The profile a CLI run works on (ADR 0030, amendment): `--profile <name>` wins over `LOTSMAN_PROFILE`,
+ * else the profile this bundle was built for. Only `development` and `default` exist; anything else is
+ * an error, never a silent fallback to the wrong directory.
+ */
+export function profileForRun(
+  argv: readonly string[],
+  env: NodeJS.ProcessEnv = process.env,
+  built: BuildProfile = buildProfile,
+): BuildProfile {
+  let asked: string | undefined;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!;
+    if (arg === '--profile') asked = argv[i + 1];
+    else if (arg.startsWith('--profile=')) asked = arg.slice('--profile='.length);
+  }
+  asked ??= env['LOTSMAN_PROFILE']?.trim() || undefined;
+  if (asked === undefined) return built;
+  if (asked === 'development' || asked === 'default') return asked;
+  throw new Error(`unknown profile "${asked}": use "default" or "development"`);
+}
+
 /** This build's app id and directory name. */
 export const APP_ID_NOW = appIdFor(buildProfile);
 export const DIR_NAME_NOW = dirNameFor(buildProfile);
