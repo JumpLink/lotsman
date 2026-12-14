@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-14 17:10+0100\n"
+"POT-Creation-Date: 2026-12-14 17:20+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -25,7 +25,7 @@ msgid ""
 "ANTHROPIC_API_KEY. lotsman never sees or stores the login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2783
+#: packages/core/src/agent-session.ts:2801
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
@@ -125,11 +125,11 @@ msgstr ""
 msgid "The agent is waiting for your answer."
 msgstr ""
 
-#: packages/core/src/composer-state.ts:151
-msgid "The agent exited. Press New chat to send another prompt."
+#: packages/core/src/composer-state.ts:189
+msgid "The agent exited. Your next message restarts it."
 msgstr ""
 
-#: packages/core/src/composer-state.ts:203
+#: packages/core/src/composer-state.ts:202
 msgid "Stopped."
 msgstr ""
 
@@ -272,7 +272,7 @@ msgstr ""
 
 #: packages/core/src/device-manager.ts:226
 #: packages/core/src/device-manager.ts:258
-#: packages/core/src/device-manager.ts:363
+#: packages/core/src/device-manager.ts:365
 msgid "{problem} — not changing it; fix or move the device list first"
 msgstr ""
 
@@ -286,22 +286,22 @@ msgstr ""
 
 #: packages/core/src/device-manager.ts:278
 #: packages/core/src/device-manager.ts:326
-#: packages/core/src/device-manager.ts:394
+#: packages/core/src/device-manager.ts:398
 msgid "pairing failed: {reason}"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:334
-#: packages/core/src/device-manager.ts:389
+#: packages/core/src/device-manager.ts:335
+#: packages/core/src/device-manager.ts:392
 msgid ""
 "paired with {name} ({id}) with rights {rights}; `lotsman devices deny {id} "
 "<right>` takes one away"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:341
+#: packages/core/src/device-manager.ts:343
 msgid "pairing {state}; nothing was added"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:372
+#: packages/core/src/device-manager.ts:374
 msgid "that is not a pairing code: {reason}"
 msgstr ""
 
@@ -384,95 +384,113 @@ msgstr ""
 msgid "Got it"
 msgstr ""
 
-#: packages/core/src/failure.ts:378
+#: packages/core/src/failure.ts:247
+msgid "The provider did not say when the limit ends."
+msgstr ""
+
+#: packages/core/src/failure.ts:251
+msgid "The limit ends in about {duration} (around {time})."
+msgstr ""
+
+#: packages/core/src/failure.ts:452
 msgid "The agent wants you to log in first"
 msgstr ""
 
-#: packages/core/src/failure.ts:380
+#: packages/core/src/failure.ts:454
 msgid ""
 "It cannot answer a prompt until somebody has logged in. Everything else "
 "keeps working; the prompt on screen was not sent."
 msgstr ""
 
-#: packages/core/src/failure.ts:390
+#: packages/core/src/failure.ts:464
 msgid "The model refused the request"
 msgstr ""
 
-#: packages/core/src/failure.ts:398
+#: packages/core/src/failure.ts:472
 msgid ""
 "The provider turned this request down. It may be limited by region or rate, "
 "or it may need a login. Choose another model, or run lotsman auth in a "
 "terminal."
 msgstr ""
 
-#: packages/core/src/failure.ts:407
+#: packages/core/src/failure.ts:481
 msgid "This model is not allowed here"
 msgstr ""
 
-#: packages/core/src/failure.ts:415
+#: packages/core/src/failure.ts:489
 msgid ""
 "The app this chat is part of does not allow its data to be sent to this "
 "model, so the prompt was not sent. Choose another model from the list and "
 "send it again."
 msgstr ""
 
-#: packages/core/src/failure.ts:425
+#: packages/core/src/failure.ts:499
 msgid "The provider account has no credit"
 msgstr ""
 
-#: packages/core/src/failure.ts:429
+#: packages/core/src/failure.ts:503
 msgid ""
 "You are logged in, but the provider refused this request because the account "
 "has no credit. Choose a model that is free, or add credit at the provider."
 msgstr ""
 
-#: packages/core/src/failure.ts:437
+#: packages/core/src/failure.ts:511
+msgid "The provider is limiting requests"
+msgstr ""
+
+#: packages/core/src/failure.ts:513
+msgid ""
+"This is temporary. Wait until the limit ends, or choose another model for "
+"the next message."
+msgstr ""
+
+#: packages/core/src/failure.ts:520
 msgid "This agent cannot reopen this session"
 msgstr ""
 
-#: packages/core/src/failure.ts:439
+#: packages/core/src/failure.ts:522
 msgid ""
 "It advertises neither session/load nor session/resume, so there is no way "
-"for lotsman to attach it to a conversation that already exists. An agent "
-"lotsman cannot reattach to is refused, not shown as an empty transcript."
+"for lotsman to attach it to a conversation that already exists. Start a new "
+"chat to continue; the conversation is not shown as an empty transcript."
 msgstr ""
 
-#: packages/core/src/failure.ts:449
+#: packages/core/src/failure.ts:532
 msgid "The agent is not installed"
 msgstr ""
 
-#: packages/core/src/failure.ts:450
+#: packages/core/src/failure.ts:533
 msgid ""
 "Lotsman could not find the agent program on this computer, so nothing was "
 "started."
 msgstr ""
 
-#: packages/core/src/failure.ts:457
+#: packages/core/src/failure.ts:540
 msgid "Node.js is missing or too old"
 msgstr ""
 
-#: packages/core/src/failure.ts:460
+#: packages/core/src/failure.ts:543
 msgid ""
 "This agent runs on Node.js {version} or newer. Install or update Node.js, "
 "then start a new chat."
 msgstr ""
 
-#: packages/core/src/failure.ts:469
+#: packages/core/src/failure.ts:552
 msgid "The agent is built for another processor"
 msgstr ""
 
-#: packages/core/src/failure.ts:471
+#: packages/core/src/failure.ts:554
 msgid ""
 "The program cannot run on this computer, for example an x86-64 build on an "
 "arm64 device. Install the build for this machine (uname -m names it) and try "
 "again."
 msgstr ""
 
-#: packages/core/src/failure.ts:479
+#: packages/core/src/failure.ts:562
 msgid "The API key was refused"
 msgstr ""
 
-#: packages/core/src/failure.ts:481
+#: packages/core/src/failure.ts:564
 msgid ""
 "The provider rejected the API key this agent uses. Check the key in the "
 "environment the agent starts in, or sign in again, then send the prompt "

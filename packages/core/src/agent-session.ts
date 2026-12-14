@@ -110,7 +110,7 @@ import {
 } from './mcp-toggles.ts';
 import { conversationRecord, unsavedMessage } from './conversation.ts';
 import { needsNode } from './agents/host-agents.ts';
-import { failureKind } from './failure.ts';
+import { failureKind, rateLimitOf, rateLimitSentence } from './failure.ts';
 import {
   HOST_CONFIRM_NO_ONCE_NOTE,
   SessionGrants,
@@ -938,7 +938,12 @@ export class AgentSession {
       // Without this the dead handle would be reused and the composer's "Press New chat" would be a lie.
       this.#retireAfterPrevious();
       this.#attachment = { status: 'none' };
-    } else if (failed.status === 'failed' && failed.kind !== 'model' && failed.kind !== 'quota') {
+    } else if (
+      failed.status === 'failed' &&
+      failed.kind !== 'model' &&
+      failed.kind !== 'quota' &&
+      failed.kind !== 'rate-limit'
+    ) {
       this.#attachment = this.#handle ? { status: 'attached', name: this.#agentName } : { status: 'none' };
     }
     this.#mcpOffPending = new Set();
@@ -1167,6 +1172,9 @@ export class AgentSession {
 
     this.#cancelRequested = false;
     this.#leaving = false;
+    // An agent that exited mid-turn left its session behind (issue #274): this prompt starts a fresh
+    // process, which `#runTurn` reattaches to the session (`session/load`, else `session/resume`).
+    if (this.#attachment.status === 'gone') this.#attachment = { status: 'none' };
     if (!('pending' in target)) {
       this.#turnSession = target.id;
       this.#record(target.id, [
@@ -2643,6 +2651,14 @@ export class AgentSession {
     // what that branch does *not* do: it would leave the attachment `failed` with `attached: false`,
     // and this refusal is one the person fixes from the model dropdown — the row and its cache have to
     // survive it. The agent is alive and was never asked anything, which is as attached as it gets.
+    if (kind === 'rate-limit') {
+      const limit = rateLimitOf(error);
+      this.#reportModelRefusal(
+        kind,
+        rateLimitSentence(limit?.retryAfterSeconds ?? null, Date.parse(this.#now())),
+      );
+      return;
+    }
     if (kind === 'model' || kind === 'quota' || kind === 'denied' || kind === 'key') {
       this.#reportModelRefusal(kind, message);
       return;
@@ -2666,6 +2682,8 @@ export class AgentSession {
     this.#emitConfig();
     this.#setAttachment({ status: 'gone', reason: message });
     this.#move({ kind: 'agent-gone', reason: message });
+    // The dead handle is useless and would be reused as if alive; the next prompt starts a fresh agent.
+    void this.#retireAfterPrevious();
   }
 
   /**
@@ -2694,7 +2712,7 @@ export class AgentSession {
    * reachable because `cancelledBy` is `'none'` — nobody pressed Stop and the agent did not abandon
    * the turn; the provider refused it, and the window says so in words rather than in a state name.
    */
-  #reportModelRefusal(kind: 'model' | 'quota' | 'denied' | 'key', message: string): void {
+  #reportModelRefusal(kind: 'model' | 'quota' | 'rate-limit' | 'denied' | 'key', message: string): void {
     this.#setAttachment({ status: 'failed', kind, message });
     this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: 'none' });
   }

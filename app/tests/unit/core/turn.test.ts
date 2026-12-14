@@ -48,10 +48,8 @@ export default async () => {
         expect(transition('stopped', PROMPT)).toBe('thinking');
       });
 
-      await it('a prompt does not resurrect a gone agent', async () => {
-        // `gone` is terminal (composer-state's own rule): a window that quietly grew a second agent
-        // would be holding two subprocesses behind one Stop button.
-        expect(transition('gone', PROMPT)).toBe('gone');
+      await it('a prompt leaves gone: the controller restarts the agent (issue #274)', async () => {
+        expect(transition('gone', PROMPT)).toBe('thinking');
       });
     });
 
@@ -187,8 +185,9 @@ export default async () => {
       { attachment: { status: 'none' }, attached: true, mentions: '' },
       { attachment: { status: 'attaching' }, attached: false, mentions: 'Starting the agent' },
       { attachment: { status: 'attached', name: 'OpenCode 2.0.19' }, attached: true, mentions: '' },
-      { attachment: { status: 'gone', reason: 'exited with code 1' }, attached: false, mentions: 'code 1' },
-      { attachment: { status: 'gone', reason: '' }, attached: false, mentions: 'exited' },
+      // A dead process is not a dead session: a prompt has somewhere to go (issue #274).
+      { attachment: { status: 'gone', reason: 'exited with code 1' }, attached: true, mentions: '' },
+      { attachment: { status: 'gone', reason: '' }, attached: true, mentions: '' },
       {
         attachment: { status: 'failed', kind: 'auth', message: 'run `lotsman auth`, then try again' },
         attached: false,

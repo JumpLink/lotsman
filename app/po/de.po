@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-14 17:10+0100\n"
+"POT-Creation-Date: 2026-12-14 17:20+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -281,9 +281,9 @@ msgstr "Neu beginnen?"
 msgid "Start Over"
 msgstr "Neu beginnen"
 
-#: app/src/core/session-reset.ts:130 app/src/frontends/gui/devices-page.ts:198
-#: app/src/frontends/gui/devices-page.ts:320
-#: app/src/frontends/gui/devices-page.ts:370
+#: app/src/core/session-reset.ts:130 app/src/frontends/gui/devices-page.ts:203
+#: app/src/frontends/gui/devices-page.ts:325
+#: app/src/frontends/gui/devices-page.ts:375
 #: app/src/frontends/gui/mcp-page.ts:262 app/src/frontends/gui/mcp-page.ts:289
 #: app/src/frontends/gui/rename-dialog.ts:39
 msgid "Cancel"
@@ -1418,7 +1418,7 @@ msgstr ""
 msgid "Pair with {name}?"
 msgstr "Mit {name} koppeln?"
 
-#: app/src/frontends/gui/devices-page.ts:192
+#: app/src/frontends/gui/devices-page.ts:194
 msgid ""
 "The scanned code is from “{name}” ({id}). It will get all rights ({rights}); "
 "you can turn each off afterwards."
@@ -1426,79 +1426,80 @@ msgstr ""
 "Der gescannte Code stammt von „{name}“ ({id}). Das Gerät bekommt alle Rechte "
 "({rights}); du kannst jedes danach ausschalten."
 
-#: app/src/frontends/gui/devices-page.ts:199
+#: app/src/frontends/gui/devices-page.ts:204
 msgid "Pair"
 msgstr "Koppeln"
 
-#: app/src/frontends/gui/devices-page.ts:220
+#: app/src/frontends/gui/devices-page.ts:225
 msgid ""
 "This window receives questions from your devices and takes your answers."
 msgstr ""
 "Dieses Fenster empfängt Fragen deiner Geräte und nimmt deine Antworten "
 "entgegen."
 
-#: app/src/frontends/gui/devices-page.ts:222
+#: app/src/frontends/gui/devices-page.ts:227
 msgid "`lotsman listen` runs on this device and carries the questions."
 msgstr "`lotsman listen` läuft auf diesem Gerät und übernimmt die Fragen."
 
-#: app/src/frontends/gui/devices-page.ts:224
+#: app/src/frontends/gui/devices-page.ts:229
 msgid "Devices reach this one while the window or `lotsman listen` runs."
 msgstr ""
 "Geräte erreichen dieses, solange das Fenster oder `lotsman listen` läuft."
 
-#: app/src/frontends/gui/devices-page.ts:252
+#: app/src/frontends/gui/devices-page.ts:257
 msgid "No paired devices"
 msgstr "Keine gekoppelten Geräte"
 
-#: app/src/frontends/gui/devices-page.ts:253
+#: app/src/frontends/gui/devices-page.ts:258
 msgid "A device you pair gets all rights; turn off what it may not do."
-msgstr "Ein gekoppeltes Gerät bekommt alle Rechte; schalte aus, was es nicht darf."
+msgstr ""
+"Ein gekoppeltes Gerät bekommt alle Rechte; schalte aus, was es nicht darf."
 
-#: app/src/frontends/gui/devices-page.ts:294
+#: app/src/frontends/gui/devices-page.ts:299
 #: app/src/frontends/gui/mcp-page.ts:296
 #: app/src/frontends/gui/mcp-requests.ts:38
 msgid "Name"
 msgstr "Name"
 
-#: app/src/frontends/gui/devices-page.ts:302
+#: app/src/frontends/gui/devices-page.ts:307
 msgid "Revoke…"
 msgstr "Widerrufen …"
 
-#: app/src/frontends/gui/devices-page.ts:306
+#: app/src/frontends/gui/devices-page.ts:311
 msgid "Revoke this device"
 msgstr "Dieses Gerät widerrufen"
 
-#: app/src/frontends/gui/devices-page.ts:307
+#: app/src/frontends/gui/devices-page.ts:312
 msgid "It is refused from now on. Pair it again to bring it back."
 msgstr "Es wird ab jetzt abgewiesen. Koppele es neu, um es zurückzuholen."
 
-#: app/src/frontends/gui/devices-page.ts:317
+#: app/src/frontends/gui/devices-page.ts:322
 msgid "Revoke {name}?"
 msgstr "{name} widerrufen?"
 
-#: app/src/frontends/gui/devices-page.ts:318
+#: app/src/frontends/gui/devices-page.ts:323
 msgid "It can no longer see or answer questions. You can pair it again later."
 msgstr ""
 "Es kann keine Fragen mehr sehen oder beantworten. Du kannst es später neu "
 "koppeln."
 
-#: app/src/frontends/gui/devices-page.ts:321
+#: app/src/frontends/gui/devices-page.ts:326
 msgid "Revoke"
 msgstr "Widerrufen"
 
-#: app/src/frontends/gui/devices-page.ts:352
+#: app/src/frontends/gui/devices-page.ts:357
 msgid "Scan with the other device"
 msgstr "Mit dem anderen Gerät scannen"
 
-#: app/src/frontends/gui/devices-page.ts:365
+#: app/src/frontends/gui/devices-page.ts:370
 msgid "Copy code"
 msgstr "Code kopieren"
 
-#: app/src/frontends/gui/devices-page.ts:368
+#: app/src/frontends/gui/devices-page.ts:373
 msgid "Code copied"
 msgstr "Code kopiert"
 
-#: app/src/frontends/gui/devices-page.ts:379
+#: app/src/frontends/gui/devices-page.ts:384
 msgid "Valid for {time}"
 msgstr "Gültig noch {time}"
 
