@@ -2052,3 +2052,8 @@ msgstr ""
 #: app/src/frontends/gui/window.ts:507
 msgid "Open"
 msgstr ""
+
+#: app/src/index.ts:50
+msgid ""
+"use the directories of this build profile (development: the window of build:app:dev)"
+msgstr ""

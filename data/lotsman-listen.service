@@ -7,6 +7,9 @@
 # `listen` only receives (chat requests, answers, question notices); it starts no task by itself. To run
 # a task on a timer, add your own timer that calls `lotsman run <id>` (docs/tasks.md).
 #
+# The development window (`build:app:dev`) keeps its state in lotsman-devel/, not lotsman/. For that window
+# run a second copy of this unit with `listen --profile development --quiet` (ADR 0030, amendment).
+#
 # Point ExecStart at your own `lotsman`. `listen` reads users.json, profiles.json and settings.json at
 # start: `systemctl --user restart lotsman-listen` after editing them. A task's SKILL.md is read per run.
 
