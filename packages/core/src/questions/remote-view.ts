@@ -11,6 +11,7 @@
 
 import { _, fmt } from '../i18n.ts';
 import { isOpen, quickReplies, type Question, type QuestionKind } from './question.ts';
+import { targetOf, type QuestionTarget } from './question-target.ts';
 
 /** A resolved row stays this long, so the person sees where it was answered before it goes. */
 export const RESOLVED_KEEP_MS = 30_000;
@@ -40,6 +41,10 @@ export interface RemoteRow {
   readonly replies: readonly ('yes' | 'no')[];
   /** Whether a text answer makes sense (reply questions). */
   readonly canType: boolean;
+  /** Asked in this window (a chat's permission request or `lotsman_ask_person`), not on another device. */
+  readonly local: boolean;
+  /** The card to jump to (ADR 0034); `null` when the question has none, e.g. a task's question elsewhere. */
+  readonly target: QuestionTarget | null;
 }
 
 export interface RemoteUpdate {
@@ -65,7 +70,26 @@ function resolvedLine(question: Question): string {
   return question.resolution ?? _('cancelled');
 }
 
+export interface TrackerOptions {
+  /**
+   * Also track this window's own open questions (`W…`), shown as asked on `here`. Absent: mirrors only,
+   * as before ADR 0034.
+   */
+  readonly here?: string;
+}
+
+/**
+ * The open questions a window points at: mirrors from other devices and, with `here`, its own chats'
+ * questions. One row shape and one target for both, so a notification or a row jumps to the card the
+ * same way wherever the question was asked (ADR 0034).
+ */
 export class RemoteQuestionTracker {
+  readonly #here: string | null;
+
+  constructor(options: TrackerOptions = {}) {
+    this.#here = options.here ?? null;
+  }
+
   /** Mirror ids seen open, with what was shown, so a resolution can still name the row. */
   readonly #open = new Map<string, RemoteRow>();
   /** Resolved rows, until `RESOLVED_KEEP_MS` after they were first seen resolved. */
@@ -83,13 +107,17 @@ export class RemoteQuestionTracker {
     const appeared: RemoteRow[] = [];
     const resolved: RemoteRow[] = [];
     const rows: RemoteRow[] = [];
+    const here = this.#here;
     const mirrors = questions
-      .filter((question) => question.origin !== undefined)
+      .filter(
+        (question) => question.origin !== undefined || (here !== null && targetOf(question)?.device === null),
+      )
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     const seen = new Set<string>();
     for (const question of mirrors) {
       seen.add(question.id);
-      const device = question.origin!.name;
+      const local = question.origin === undefined;
+      const device = local ? here! : question.origin!.name;
       const base = {
         id: question.id,
         kind: question.kind,
@@ -99,13 +127,16 @@ export class RemoteQuestionTracker {
         text: question.text,
         replies: quickReplies(question.kind),
         canType: question.kind === 'reply',
+        local,
+        target: targetOf(question),
       };
       if (isOpen(question, now)) {
         const sentAt = this.#sent.get(question.id);
         const state: RemoteState =
           sentAt === undefined ? 'open' : at - sentAt >= UNDELIVERED_AFTER_MS ? 'undelivered' : 'sending';
-        const status =
-          state === 'open'
+        const status = local
+          ? _('Waiting in this window')
+          : state === 'open'
             ? fmt(_('Asked on {device}'), { device })
             : state === 'sending'
               ? fmt(_('Sending your answer to {device}…'), { device })
