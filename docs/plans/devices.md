@@ -13,7 +13,12 @@ another OS) find each other and connect over the fastest path. On top of that:
 2. **Sessions on other devices.** A new session picks the device it runs on. The sidebar lists the
    sessions of all devices, remote ones marked with device name and icon, offline ones greyed. An
    agent may pick a device for a subsession (other OS, stronger machine).
-3. **Internet** last. First the local network and a direct address, which also covers a VPN
+3. **Remote sessions as if local.** Every paired device can type into, cancel and answer any
+   session of any other device, with the same chat surface as a local one (Phase 3 + 4.8).
+4. **Agents talk to agents.** An agent may start sessions on other devices, send a prompt to
+   another session and ask it a question; every such call goes through the same rights and
+   cards as a person's (4.6, 4.9).
+5. **Internet** last. First the local network and a direct address, which also covers a VPN
    (WireGuard, Tailscale).
 
 The transport is a shared gjsify package, `@gjsify/peer` (working name), so other apps can reuse
@@ -106,6 +111,8 @@ Phase 3 and reuses the same request shape.
 | 4.5 | New session: "Run where?" with OS and agents per device, cwd on the target (after Phase 3; `s.prompt`/`s.start` take the 4.1 call shape) | lotsman | — | tests green | todo |
 | 4.6 | `device` param for `lotsman_session_start`; tool `lotsman_devices_list` (OS, arch, agents, projects, online, load) | lotsman | — | tests green | todo |
 | 4.7 | Starting remotely needs the *start sessions* right, else ask the person | lotsman | — | tests green | todo |
+| 4.8 | Remote transcript writable: prompt, cancel, model/mode switch through `s.prompt`/`s.cancel` (after Phase 3); the same `LotsmanChat`, no remote-only chat | lotsman | — | two-node loopback test | todo |
+| 4.9 | Agent ↔ agent: tools `lotsman_session_send` / `lotsman_session_read` / ask another session, local and on other devices; a call is labelled with the asking session, needs `start`/`reply` like a person's, never answers a permission card (ADR needed) | lotsman | — | ADR + tests green | todo |
 
 ## Phase 5 — Internet
 
@@ -157,3 +164,4 @@ offline devices: maybe later, for questions only.
 - 2026-12-14 — 2.9 written (ADR 0033). *Scan a code* under the paste field: camera button and image-file button. `decodeQr` (`@lotsman/core`, `qr-decode.ts`, pure TS, versions 1–40, L/M/Q/H, Reed–Solomon, rotated/mirrored/inside a larger picture); `classifyScannedCode` lets only a `parsePairingUri`-valid text through, which fills the field and waits for *Pair* in a dialog; anything else is shown as rejected. Camera: Camera portal → PipeWire fd → `pipewiresrc`, `zbar` in the pipeline when installed, else `decodeQr` on every third frame; no camera, no portal in a Flatpak or no GStreamer base: the button is off and the row says a screenshot still works. GNOME 51 runtime has `pipewiresrc`/`appsink`/`videoconvertscale` and no `zbar`; no `finish-args` change. Tests (synthetic): the QR in `devices-pair.png`, encoder round trips, damage, rotation, classification. Probe (`app/tests/probes/devices-page.ts`) under headless-run at 360 px: shots `devices-scan.png`, `devices-scan-confirm.png`; a still picture through the real GStreamer pipeline read the code with `zbar` and with `decodeQr`; the file path read it too. Found on the way: `1 << 30` inside a template literal made xgettext skip the rest of a file. Not done: no real camera, no portal dialog, no run on the phone.
 - 2026-12-14 — Default rights changed (ADR 0030 amendment): a new pairing gets all rights (view, reply, grant, start) on both sides, from `DeviceManager`; CLI message and the scan-confirm dialog name them; the empty-list hint changed. Existing pairings untouched; switches and `devices deny` still revoke. `start` stays subject to `askBeforeStart`. Tests (synthetic): both sides list all four, deny takes one away.
 - 2026-12-14 — Phase 4 pulled forward and re-planned (4.0–4.7, ADR 0034). 4.0 written: `QuestionTarget` (`@lotsman/core`, `questions/question-target.ts`) names every question's card by device, session and id on that device; `RemoteQuestionTracker({ here })` also lists the window's own `W…` questions; the strip is titled *Open questions* and gives a question with a card *Show* instead of answer buttons; its notification opens `app.open-question` and has no buttons; `LotsmanChat.revealQuestion` scrolls to the card and focuses the card itself. Probe `app/tests/probes/question-jump.ts` (shots `question-jump.png`, `question-jump-360.png`). Not done: remote targets route nowhere until 4.1–4.3 (the origin does not send the session yet); a question beyond the 3 published per window has no row.
+- 2026-12-14 — The person set the end goal: remote sessions are used exactly like local ones (type, cancel, answer), agents may start sessions on other devices and talk to other sessions. Goals 3–4 and rows 4.8–4.9 added.
