@@ -74,6 +74,7 @@ import confirmation from './unit/core/confirmation.test.ts';
 import hostTools from './unit/core/host-tools.test.ts';
 import agentSession from './unit/core/agent-session.test.ts';
 import hostedSession from './unit/host/hosted-session.test.ts';
+import hostCalls from './unit/host/host-calls.test.ts';
 import agentTasks from './unit/core/agent-tasks.test.ts';
 import cwd from './unit/core/cwd.test.ts';
 import devtoolsDeny from './unit/core/devtools-deny.test.ts';
@@ -226,6 +227,7 @@ run({
   hostTools,
   agentSession,
   hostedSession,
+  hostCalls,
   agentTasks,
   mcpToggles,
   sessionInfo,

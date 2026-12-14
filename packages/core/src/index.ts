@@ -218,6 +218,24 @@ export {
 export { ownAgentSession, type ChatBackend, type ChatBackendFactory } from './host/chat-backend.ts';
 export { HostedSession, type HostedView, type ViewerEvents } from './host/hosted-session.ts';
 export {
+  SessionService,
+  statusOf,
+  type LiveStatus,
+  type SessionServiceOptions,
+} from './host/session-service.ts';
+export {
+  HOST_OPS,
+  callHost,
+  isHostOp,
+  mayCall,
+  type CallResult,
+  type CardKind,
+  type Decision,
+  type HostOp,
+  type LiveEntry,
+  type Principal,
+} from './host/host-calls.ts';
+export {
   decideInterrupt,
   installInterruptHandler,
   type InterruptAction,

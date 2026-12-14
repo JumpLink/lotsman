@@ -1,0 +1,154 @@
+import { describe, expect, it } from '@gjsify/unit';
+
+import { AcpClient } from '@lotsman/acp/client';
+import {
+  AgentSession,
+  OPENCODE_COMMAND,
+  SessionService,
+  callHost,
+  mayCall,
+  type AgentSessionOptions,
+  type PermissionQuestion,
+  type Principal,
+} from '@lotsman/core';
+
+import { FixtureAgent } from '../../support/fixture-agent.ts';
+
+const PERSON: Principal = { kind: 'person' };
+const AGENT: Principal = { kind: 'session', id: 'ses_fixture_asker' };
+const device = (...rights: ('view' | 'reply' | 'grant' | 'start')[]): Principal => ({
+  kind: 'device',
+  id: 'dev_fixture_1',
+  rights,
+});
+const OPTIONS = [
+  { optionId: 'allow', name: 'Allow once', kind: 'allow_once' as const },
+  { optionId: 'always', name: 'Always', kind: 'allow_always' as const },
+  { optionId: 'reject', name: 'Reject', kind: 'reject_once' as const },
+];
+
+function service(agent: FixtureAgent): SessionService {
+  return new SessionService({
+    build: (options: AgentSessionOptions) =>
+      new AgentSession({
+        ...options,
+        open: async (o) => {
+          const client = new AcpClient({ transport: agent.transport, gate: o.gate });
+          await client.initialize();
+          return { client, logLines: [], agentInfo: 'FixtureAgent 0.1.0', close: () => client.close() };
+        },
+      }),
+  });
+}
+
+const until = async (done: () => boolean): Promise<void> => {
+  for (let i = 0; i < 2000 && !done(); i += 1) await new Promise((r) => setTimeout(r, 1));
+};
+
+/** A session asking a permission, one viewer that never answers. */
+async function asking(): Promise<{ svc: SessionService; agent: FixtureAgent; id: string; question: string }> {
+  const agent = new FixtureAgent({ permissionOptions: OPTIONS });
+  const svc = service(agent);
+  const asked: PermissionQuestion[] = [];
+  const { view } = svc.host({
+    command: OPENCODE_COMMAND,
+    events: {
+      onSnapshot: () => undefined,
+      onEntries: () => undefined,
+      onPermission: (q) => {
+        asked.push(q);
+        return new Promise(() => undefined);
+      },
+    },
+  });
+  view.bind({ id: 'ses_fixture_host_2', cwd: '/fixture' });
+  void view.prompt('do a thing');
+  await until(() => asked.length === 1);
+  return { svc, agent, id: 'ses_fixture_host_2', question: asked[0]!.id };
+}
+
+export default async () => {
+  await describe('host-calls — who may do what', async () => {
+    await it('the person may do everything', async () => {
+      for (const op of ['list', 'prompt', 'cancel', 'stop', 'answer'] as const)
+        expect(mayCall(PERSON, op, 'permission').ok).toBe(true);
+    });
+
+    await it('a device needs view to list, start to drive, grant or reply for a card', async () => {
+      expect(mayCall(device(), 'list').ok).toBe(false);
+      expect(mayCall(device('view'), 'list').ok).toBe(true);
+      expect(mayCall(device('view'), 'prompt').ok).toBe(false);
+      expect(mayCall(device('start'), 'prompt').ok).toBe(true);
+      expect(mayCall(device('view', 'reply'), 'answer', 'permission').ok).toBe(false);
+      expect(mayCall(device('view', 'grant'), 'answer', 'permission').ok).toBe(true);
+      expect(mayCall(device('view', 'reply'), 'answer', 'ask').ok).toBe(true);
+    });
+
+    await it('an agent never answers a card', async () => {
+      expect(mayCall(AGENT, 'answer', 'permission').ok).toBe(false);
+      expect(mayCall(AGENT, 'answer', 'ask').ok).toBe(false);
+      expect(mayCall(AGENT, 'prompt').ok).toBe(true);
+    });
+  });
+
+  await describe('host-calls — served on live sessions', async () => {
+    await it('lists a live session with its open card', async () => {
+      const { svc, id, question } = await asking();
+      const listed = await callHost(svc, PERSON, 'list', {});
+      expect(listed).toStrictEqual({
+        ok: true,
+        value: [{ id, status: 'waiting', viewers: 1, cards: [question] }],
+      });
+      await svc.close(0);
+    });
+
+    await it('a device with grant answers once; an always and an agent are refused', async () => {
+      const { svc, agent, id, question } = await asking();
+      expect((await callHost(svc, AGENT, 'answer', { id, question, option: 'allow' })).ok).toBe(false);
+      expect((await callHost(svc, device('view'), 'answer', { id, question, option: 'allow' })).ok).toBe(
+        false,
+      );
+      const always = await callHost(svc, device('view', 'grant'), 'answer', {
+        id,
+        question,
+        option: 'always',
+      });
+      expect(always.ok).toBe(false);
+      const once = await callHost(svc, device('view', 'grant'), 'answer', { id, question, option: 'allow' });
+      expect(once).toStrictEqual({ ok: true, value: true });
+      await until(() => agent.permissionOutcomes.length === 1);
+      expect(agent.permissionOutcomes[0]?.outcome).toStrictEqual({ outcome: 'selected', optionId: 'allow' });
+      const late = await callHost(svc, PERSON, 'answer', { id, question, option: 'reject' });
+      expect(late.ok).toBe(false);
+      await svc.close(0);
+    });
+
+    await it('a prompt while a turn runs is refused; stop ends the session', async () => {
+      const { svc, id } = await asking();
+      expect((await callHost(svc, PERSON, 'prompt', { id, text: 'more' })).ok).toBe(false);
+      expect((await callHost(svc, device('view'), 'stop', { id })).ok).toBe(false);
+      expect(await callHost(svc, PERSON, 'stop', { id })).toStrictEqual({ ok: true, value: true });
+      expect(svc.find(id)).toBe(undefined);
+    });
+
+    await it('an unknown session is refused, not guessed', async () => {
+      const svc = service(new FixtureAgent());
+      expect((await callHost(svc, PERSON, 'prompt', { id: 'ses_none', text: 'hi' })).ok).toBe(false);
+    });
+
+    await it('a viewer that leaves keeps the session; retireIdle ends it once idle', async () => {
+      const agent = new FixtureAgent();
+      const svc = service(agent);
+      const { view } = svc.host({
+        command: OPENCODE_COMMAND,
+        events: { onSnapshot: () => undefined, onEntries: () => undefined },
+      });
+      view.bind({ id: 'ses_fixture_host_3', cwd: '/fixture' });
+      await view.prompt('hello');
+      await view.shutdown();
+      expect(svc.status('ses_fixture_host_3')).toBe('idle');
+      expect(await svc.retireIdle()).toBe(1);
+      expect(svc.status('ses_fixture_host_3')).toBe(null);
+    });
+  });
+};
