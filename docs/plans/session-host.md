@@ -1,0 +1,127 @@
+# Plan: the session host out of the window
+
+Phase 3 of [devices.md](devices.md). **Read this first** after a compaction or a handover; update the
+step's row and the log after every step. Decisions: [ADR 0021](../adr/0021-the-main-session.md),
+[0023](../adr/0023-session-tools-in-every-session.md), [0030](../adr/0030-devices.md),
+[0032](../adr/0032-asking-the-person.md), [0034](../adr/0034-questions-are-answered-on-their-card.md).
+
+## Goal
+
+Today every agent process belongs to a `LotsmanChat` widget: the widget builds the `AgentSession`
+(`packages/widget/src/chat.ts`), the window's `ChatPool` holds the widgets and implements the
+`SessionHost` port of `SessionDesk`. Closing the window ends every session.
+
+After Phase 3:
+
+1. **A host without GTK owns the sessions.** One `HostedSession` per live session holds the
+   `AgentSession`, the permission and ask cards still open, and the snapshot a late viewer needs.
+   `SessionDesk` is fed by the host, not by the window.
+2. **One host per profile**, in `lotsman listen` or in the GUI app process, never both: the
+   `node.lock` pattern of the device node (`questions/node-lock.ts`) with its own file.
+3. **The window is a viewer.** Every `LotsmanChat` drives a `ChatBackend`; in process that is the
+   hosted session itself, across a process a proxy over a local connection. The widget does not know
+   which.
+4. **Sessions survive a closed window.** The app process keeps the host while a turn runs; `listen`
+   keeps it as long as it runs.
+5. **Rows 4.5–4.9 are thin layers.** Every caller (the person in a window, a paired device, an agent
+   through its session tools) reaches the host through one call table with a *principal*; the rights
+   check is the only thing that differs.
+
+## Model
+
+### The pieces
+
+| Piece | Where | What |
+|---|---|---|
+| `ChatBackend` | `@lotsman/core` `host/chat-backend.ts` | The part of `AgentSession` a surface uses: commands (prompt, stop, config, permission mode, MCP toggle, bind, new-chat choices) and getters, plus `subscribe(events)`. `AgentSession` implements it unchanged. |
+| `HostedSession` | `@lotsman/core` `host/hosted-session.ts` | One `AgentSession` and **many** viewers: fans every event out, keeps the last snapshot, config view, usage and the open cards so a viewer that joins late draws the same chat. A permission card is answered by the first viewer that answers; the others see it settled. |
+| `SessionService` | `@lotsman/core` `host/session-service.ts` | The map of hosted sessions by id (and the new-chat slots before an id exists), retirement of idle ones, and the `SessionHost` port of `SessionDesk` (moved from the window). |
+| Host calls | `@lotsman/core` `host/host-calls.ts` | One table: `h.list`, `h.read`, `h.open` (subscribe), `h.close`, `h.prompt`, `h.cancel`, `h.start`, `h.stop`, `h.config`, `h.mode`, `h.mcp`, `h.answer` (a card). Each takes a **principal** and is checked when it arrives. |
+| `HostLock` | `@lotsman/core` `questions/node-lock.ts`, generalised | `host/host.lock` beside `devices/node.lock`; same heartbeat and staleness. |
+| Local link | `@lotsman/core` `host/local-link.ts` | Line-framed JSON over loopback TCP with a per-start 256-bit token (`host.json`, `0600`, `$XDG_RUNTIME_DIR/<profile>/`). Same call/event frames as the device channel. |
+| `RemoteBackend` | `@lotsman/core` `host/remote-backend.ts` | A `ChatBackend` over a link: commands are calls, events come from `h.open`. Used by the window when another process holds the host, and in 4.8 over the device channel. |
+
+`SessionDesk` stays in `app/src/core` (it reads app settings) and gets its `SessionHost` from the
+service instead of the window. Its rules do not change.
+
+### Principals and rights
+
+A call names who asks; the host checks it on every call (guardrail 1: a link is a scope, never a
+permission).
+
+| Principal | Comes from | May |
+|---|---|---|
+| `person` | a window on this machine (the local link proves the token) | everything a window does today |
+| `device` `{id}` | the device channel (4.8) | `h.list`/`h.read`/`h.open` with `view`; `h.prompt`/`h.cancel`/`h.config` with `start` (one right for "drive a session"; ADR 0030 amendment in 4.8); `h.start` with `start` else ask the person (4.7); `h.answer` on a card with `reply`/`grant` by the card's kind |
+| `session` `{id}` | a session tool (`lotsman mcp`, desk token) | what `SessionDesk` allows: its subtree, the start limits; `h.answer` **never** on a permission card (ADR 0014); an ask card only through ADR 0032's own path |
+
+The device and session rows are written in 4.8/4.9; 3.x ships `person` only and the table that
+makes the others a row each.
+
+### The wire
+
+Frames are the device channel's shape (ADR 0034 §4): a call `{id, op, args}`, an answer
+`{id, ok, value|error}`, an event `{sub, event, data}`. `s.prompt {id, text}` and `s.start {spec,
+prompt}` of 4.5/4.8 are `h.prompt`/`h.start` with a `device` principal; the device node maps one to
+the other and adds nothing else.
+
+Events of `h.open {id}`: `snapshot`, `entries`, `notice`, `config`, `usage`, `card` (permission or
+ask, with its key), `settled` (a card answered, by whom), `closed`. The first event after `h.open` is
+a `state` frame with all of them at once.
+
+### Where the host runs
+
+- `listen` takes `host.lock` at start when free. It **never** takes it from a live window host (its
+  sessions would die with the handover); a window host that has no live session yields like the
+  node does.
+- The GUI app process takes it when free. When `listen` holds it, the window connects over the local
+  link and builds every chat on a `RemoteBackend`.
+- A host that ends (process exit) ends its sessions the way a closing window does today (cancel,
+  grace, terminate). A viewer whose link drops shows the chat as disconnected and reconnects; on a new
+  host it reopens with `session/load` like a retired chat.
+
+### A closed window
+
+The app process holds itself (`Gio.Application.hold`) while the host has a running turn, an open
+card or a queued send; the window may close. It releases when the last one ends, and the process
+quits as it does today. Reopening the window (`activate`) reattaches every chat to its hosted
+session. A permission card raised with no window open is published as a question (2.4) and notified
+(4.0 target), so it reaches the person anyway; there is still no timeout and no default yes.
+
+### What stays
+
+- Guardrails 1–4 unchanged. A remote or agent call never answers a permission card it may not;
+  `*_always` options stay off remote cards (ADR 0034 §4).
+- The file inboxes (`control-inbox`, `answer-inbox`, `run-inbox`) stay; the host serves the
+  `control-inbox` where the window did.
+- Transcripts stay in `sessions.json`; the host writes, viewers read events. Nothing new on disk
+  except the lock and `host.json` (no session text).
+
+## Steps
+
+| # | Step | Branch / PR | Gate | Status |
+|---|---|---|---|---|
+| 3.0 | This plan | docs/plan-session-host | PR merged | review |
+| 3.1 | refactor: `ChatBackend` interface; `LotsmanChat` takes an optional backend factory (default `AgentSession`) | refactor/chat-backend | tests green, no behaviour change | todo |
+| 3.2 | `HostedSession`: one `AgentSession`, many viewers, late-join state, first card answer wins | feat/hosted-session | tests green (fixture agent, two viewers) | todo |
+| 3.3 | Host calls with principals (`person` only wired), `SessionService` with the desk port; `app/tests/support/session-host.ts` replaced by it | feat/session-service | session-tool tests green on the service | todo |
+| 3.4 | Generalise `NodeLock` to a lock file per role; `host.lock` | refactor/process-lock | tests green | todo |
+| 3.5 | Local link (loopback + token) and `RemoteBackend`; loopback test drives a chat through the proxy | feat/local-link | two-process-shaped loopback test | todo |
+| 3.6 | Window: chats on the service (in process); `SessionHost` implementation leaves `window.ts` | feat/window-on-host | headless probe + tests | todo |
+| 3.7 | `listen` runs the host; the window connects when it does | feat/listen-host | loopback test, headless probe | todo |
+| 3.8 | Closed window: app holds while turns run; reopen reattaches | feat/host-outlives-window | headless probe | todo |
+
+Rows 4.5–4.9 of [devices.md](devices.md) follow on the host calls.
+
+## Risks
+
+- `chat.ts` reaches into `AgentSession` in ~37 places; 3.1 must keep every one behind the interface
+  without changing behaviour. Probes and the full unit suite are the gate.
+- Two viewers and one card: the first answer wins, as for mirrored questions; a stale card must not
+  send a second answer to the agent.
+- Hands-free voice and dictation run in the window; they stay viewer-side and only send prompts.
+
+## Log
+
+- 2026-12-14 — Plan written (3.0). Loopback + token instead of a Unix socket: `@gjsify/net` has no
+  `path` listen/connect yet; the link sits behind one interface so a socket can replace it.
