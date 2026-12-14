@@ -38,7 +38,8 @@ function rawModules(version: number): number {
   return result;
 }
 
-const rawCodewords = (version: number) => Math.floor(rawModules(version) / 8);
+/** Data plus error-correction codewords a version holds. Shared with the decoder. */
+export const rawCodewords = (version: number) => Math.floor(rawModules(version) / 8);
 
 function dataCodewords(version: number, level: QrLevel): number {
   return rawCodewords(version) - ECC_PER_BLOCK[level][version]! * BLOCKS[level][version]!;
@@ -132,7 +133,8 @@ function alignmentPositions(version: number): number[] {
   if (version === 1) return [];
   const count = Math.floor(version / 7) + 2;
   const size = version * 4 + 17;
-  const step = Math.ceil((version * 4 + 4) / (count * 2 - 2)) * 2;
+  // Holds for versions 1–40 (version 32's step is 26, not 28); the decoder reads up to 40.
+  const step = Math.floor((version * 8 + count * 3 + 5) / (count * 4 - 4)) * 2;
   const result = [6];
   for (let pos = size - 7; result.length < count; pos -= step) result.splice(1, 0, pos);
   return result;
@@ -233,7 +235,32 @@ function placeCodewords(grid: Grid, codewords: readonly number[]): void {
   }
 }
 
-function inMask(mask: number, x: number, y: number): boolean {
+/** Which modules of a version are function patterns (finder, timing, alignment, format, version). */
+export function qrFunctionModules(version: number): readonly (readonly boolean[])[] {
+  const grid = new Grid(version * 4 + 17);
+  drawFunctionPatterns(grid, version);
+  return grid.fixed;
+}
+
+/** The order data bits sit in: `[x, y]` of every non-function module, the zigzag of ISO/IEC 18004. */
+export function qrDataOrder(fixed: readonly (readonly boolean[])[]): [number, number][] {
+  const size = fixed.length;
+  const out: [number, number][] = [];
+  for (let right = size - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5;
+    for (let vert = 0; vert < size; vert++) {
+      for (let j = 0; j < 2; j++) {
+        const x = right - j;
+        const upward = ((right + 1) & 2) === 0;
+        const y = upward ? size - 1 - vert : vert;
+        if (!fixed[y]![x]) out.push([x, y]);
+      }
+    }
+  }
+  return out;
+}
+
+export function inMask(mask: number, x: number, y: number): boolean {
   switch (mask) {
     case 0:
       return (x + y) % 2 === 0;

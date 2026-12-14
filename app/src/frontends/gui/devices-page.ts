@@ -10,6 +10,10 @@
  *
  * A right is a switch the person turns on **here, for that device**; pairing grants none (ADR 0030). A
  * revoked device keeps its row so it stays recognised and refused; its switches are off and disabled.
+ *
+ * Under the paste field, "Scan a code" reads the other device's code with the camera or from a picture
+ * file (`qr-scanner.ts`, ADR 0033). A scanned text goes through `classifyScannedCode`: a pairing code
+ * fills the field and the person confirms before pairing starts; anything else is shown as rejected.
  */
 
 import { _, fmt } from '../../i18n.ts';
@@ -19,6 +23,7 @@ import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
 import {
+  classifyScannedCode,
   DEVICE_RIGHTS,
   deviceStatus,
   encodeQr,
@@ -30,16 +35,21 @@ import {
   type PairingOffer,
 } from '@lotsman/core';
 
+import { scanWithCamera, systemQrScanner, type QrScanner } from './qr-scanner.ts';
+
 export interface DevicesPageActions {
   readonly manager: DeviceManager;
   /** Who runs the device node of this profile: this window, `lotsman listen`, or nobody yet. */
   readonly nodeState: () => KeeperState;
+  /** Camera and file scanning; the system one when absent. */
+  readonly scanner?: QrScanner;
 }
 
 /** How often the list is read again while the page is open. */
 const POLL_SECONDS = 3;
 
 const REVOKE = 'revoke';
+const PAIR = 'pair';
 const CANCEL = 'cancel';
 
 /** The picture of a pairing code: 8 px per module, so it scales down cleanly to any width. */
@@ -54,6 +64,8 @@ export class DevicesPage {
   readonly #devices: Adw.PreferencesGroup;
   readonly #pair: Adw.PreferencesGroup;
   readonly #show: Adw.ActionRow;
+  readonly #paste: Adw.EntryRow;
+  readonly #scanner: QrScanner;
   #rows: Gtk.Widget[] = [];
   #signature = '';
   #open = new Set<string>();
@@ -89,18 +101,11 @@ export class DevicesPage {
     this.#show.add_suffix(showButton);
     this.#pair.add(this.#show);
     const paste = new Adw.EntryRow({ title: _('Code from another device'), showApplyButton: true });
-    paste.connect('apply', () => {
-      const code = paste.text.trim();
-      if (code === '') return;
-      paste.sensitive = false;
-      void this.#actions.manager.pairWith(code).then((result) => {
-        paste.sensitive = true;
-        if (result.ok) paste.text = '';
-        this.#toast(result.message);
-        this.#refresh(true);
-      });
-    });
+    paste.connect('apply', () => this.#pairWithField());
+    this.#paste = paste;
     this.#pair.add(paste);
+    this.#scanner = actions.scanner ?? systemQrScanner();
+    this.#pair.add(this.#scanRow());
     this.page.add(this.#devices);
     this.page.add(this.#pair);
     this.#refresh(true);
@@ -108,6 +113,96 @@ export class DevicesPage {
       this.#refresh(false);
       return GLib.SOURCE_CONTINUE;
     });
+  }
+
+  #pairWithField(): void {
+    const paste = this.#paste;
+    const code = paste.text.trim();
+    if (code === '') return;
+    paste.sensitive = false;
+    void this.#actions.manager.pairWith(code).then((result) => {
+      paste.sensitive = true;
+      if (result.ok) paste.text = '';
+      this.#toast(result.message);
+      this.#refresh(true);
+    });
+  }
+
+  /** "Scan a code": camera and picture file. Without a camera its button is off and the row says why. */
+  #scanRow(): Adw.ActionRow {
+    const subtitle = _('With the camera, or from a screenshot');
+    const row = new Adw.ActionRow({ title: _('Scan a code'), subtitle });
+    const camera = new Gtk.Button({
+      iconName: 'camera-photo-symbolic',
+      tooltipText: _('Scan QR code'),
+      valign: Gtk.Align.CENTER,
+      sensitive: false,
+    });
+    camera.update_property([Gtk.AccessibleProperty.LABEL], [_('Scan QR code')]);
+    camera.add_css_class('flat');
+    camera.connect('clicked', () => {
+      void scanWithCamera(this.page, () => this.#scanner.openCamera()).then((text) => {
+        if (text !== null) this.#scanned(text);
+      });
+    });
+    const file = new Gtk.Button({
+      iconName: 'image-x-generic-symbolic',
+      tooltipText: _('Scan from an image file'),
+      valign: Gtk.Align.CENTER,
+    });
+    file.update_property([Gtk.AccessibleProperty.LABEL], [_('Scan from an image file')]);
+    file.add_css_class('flat');
+    file.connect('clicked', () => {
+      void this.#scanner.scanFile(this.page).then(({ text, dismissed }) => {
+        if (dismissed) return;
+        if (text === null) this.#toast(_('No QR code found in that picture'));
+        else this.#scanned(text);
+      });
+    });
+    row.add_suffix(camera);
+    row.add_suffix(file);
+    void this.#scanner.cameraProblem().then((problem) => {
+      camera.sensitive = problem === null;
+      if (problem !== null) {
+        row.subtitle = problem;
+        camera.tooltipText = problem;
+      }
+    });
+    return row;
+  }
+
+  /** A scanned text: a pairing code is put in the field and confirmed; anything else is refused. */
+  #scanned(text: string): void {
+    const scanned = classifyScannedCode(text);
+    if (scanned.kind === 'rejected') {
+      const dialog = new Adw.AlertDialog({
+        heading: _('Not a pairing code'),
+        body: fmt(_('The scanned code is {reason}, so nothing was paired:\n\n{text}'), {
+          reason: scanned.reason,
+          text: scanned.preview,
+        }),
+      });
+      dialog.add_response(CANCEL, _('Close'));
+      dialog.present(this.page);
+      return;
+    }
+    this.#paste.text = scanned.uri;
+    const dialog = new Adw.AlertDialog({
+      heading: fmt(_('Pair with {name}?'), { name: scanned.name }),
+      body: fmt(_('The scanned code is from “{name}” ({id}). It can do nothing until you turn a right on.'), {
+        name: scanned.name,
+        id: scanned.id,
+      }),
+    });
+    dialog.add_response(CANCEL, _('Cancel'));
+    dialog.add_response(PAIR, _('Pair'));
+    dialog.set_response_appearance(PAIR, Adw.ResponseAppearance.SUGGESTED);
+    dialog.set_default_response(PAIR);
+    dialog.set_close_response(CANCEL);
+    dialog.connect('response', (_dialog: Adw.AlertDialog, response: string) => {
+      if (response === PAIR) this.#pairWithField();
+    });
+    dialog.present(this.page);
   }
 
   /** Stop polling and close an open pairing code; called when the dialog closes. */

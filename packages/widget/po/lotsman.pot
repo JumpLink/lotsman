@@ -962,6 +962,14 @@ msgstr ""
 msgid "The microphone did not answer."
 msgstr ""
 
+#: packages/core/src/qr-scan.ts:33
+msgid "a damaged pairing code ({reason})"
+msgstr ""
+
+#: packages/core/src/qr-scan.ts:34
+msgid "not a pairing code"
+msgstr ""
+
 #: packages/core/src/questions/answer.ts:91
 msgid "{label} was asked on {device}; answer it where `lotsman listen` runs"
 msgstr ""

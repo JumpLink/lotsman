@@ -97,6 +97,8 @@ packages/core/src/profile/resolve.ts
 packages/core/src/profile/schema.ts
 packages/core/src/prompt-images.ts
 packages/core/src/push-to-talk.ts
+packages/core/src/qr-decode.ts
+packages/core/src/qr-scan.ts
 packages/core/src/qr.ts
 packages/core/src/questions/answer.ts
 packages/core/src/questions/ask.ts

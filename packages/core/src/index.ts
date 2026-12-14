@@ -751,6 +751,8 @@ export {
   type PairingOffer,
 } from './device-manager.ts';
 export { encodeQr, qrPixels, type QrLevel, type QrMatrix } from './qr.ts';
+export { decodeQr, decodeQrMatrix, type QrImage } from './qr-decode.ts';
+export { classifyScannedCode, type ScannedCode } from './qr-scan.ts';
 export {
   NodeKeeper,
   NodeLock,
