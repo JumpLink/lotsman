@@ -236,6 +236,30 @@ export {
   type Principal,
 } from './host/host-calls.ts';
 export {
+  FrameSocket,
+  LinkCaller,
+  MAX_FRAME_BYTES,
+  connectLink,
+  listenLink,
+  newHostToken,
+  readHostFile,
+  removeHostFile,
+  writeHostFile,
+  type Frame,
+  type HostAddress,
+  type LinkServer,
+} from './host/local-link.ts';
+export { backendState, serveHostLink, type HostServerOptions } from './host/host-server.ts';
+export {
+  CHAT_BACKEND_GETTERS,
+  CHAT_BACKEND_METHODS,
+  RemoteBackend,
+  asChatBackend,
+  remoteBackends,
+  specOf,
+  type HostSessionSpec,
+} from './host/remote-backend.ts';
+export {
   decideInterrupt,
   installInterruptHandler,
   type InterruptAction,
