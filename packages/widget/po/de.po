@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-14 14:22+0100\n"
+"POT-Creation-Date: 2026-12-14 16:01+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -287,7 +287,9 @@ msgstr "{id} ist widerrufen; koppele es zuerst neu"
 #: packages/core/src/device-manager.ts:258
 #: packages/core/src/device-manager.ts:363
 msgid "{problem} — not changing it; fix or move the device list first"
-msgstr "{problem} — wird nicht geändert; behebe oder verschiebe zuerst die Geräteliste"
+msgstr ""
+"{problem} — wird nicht geändert; behebe oder verschiebe zuerst die "
+"Geräteliste"
 
 #: packages/core/src/device-manager.ts:235
 msgid "\"{query}\" matches more than one device: {ids}"
@@ -308,7 +310,9 @@ msgstr "Kopplung fehlgeschlagen: {reason}"
 msgid ""
 "paired with {name} ({id}); it has no rights yet — `lotsman devices allow "
 "{id} view`"
-msgstr "Gekoppelt mit {name} ({id}); es hat noch keine Rechte — `lotsman devices allow {id} view`"
+msgstr ""
+"Gekoppelt mit {name} ({id}); es hat noch keine Rechte — `lotsman devices "
+"allow {id} view`"
 
 #: packages/core/src/device-manager.ts:341
 msgid "pairing {state}; nothing was added"
@@ -1060,6 +1064,14 @@ msgstr "Das Mikrofon ist nicht gestartet."
 #: packages/core/src/push-to-talk.ts:458
 msgid "The microphone did not answer."
 msgstr "Das Mikrofon hat nicht geantwortet."
+
+#: packages/core/src/qr-scan.ts:33
+msgid "a damaged pairing code ({reason})"
+msgstr "ein beschädigter Kopplungscode ({reason})"
+
+#: packages/core/src/qr-scan.ts:34
+msgid "not a pairing code"
+msgstr "kein Kopplungscode"
 
 #: packages/core/src/questions/answer.ts:91
 msgid "{label} was asked on {device}; answer it where `lotsman listen` runs"

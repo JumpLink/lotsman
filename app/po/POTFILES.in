@@ -79,6 +79,7 @@ app/src/frontends/gui/mcp-requests.ts
 app/src/frontends/gui/model-policy-hook.ts
 app/src/frontends/gui/preferences.ts
 app/src/frontends/gui/priel.ts
+app/src/frontends/gui/qr-scanner.ts
 app/src/frontends/gui/remote-questions.ts
 app/src/frontends/gui/rename-dialog.ts
 app/src/frontends/gui/reset-dialog.ts

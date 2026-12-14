@@ -1,7 +1,10 @@
 /**
  * Preferences → Devices (ADR 0030, plan 2.8) at phone width, over a throwaway state directory with
- * synthetic devices: the list (one device expanded), then the page with a pairing code shown.
- * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-list.png` and `<prefix>-pair.png`.
+ * synthetic devices: the list (one device expanded), then the page with a pairing code shown, then the
+ * scan view (ADR 0033) with a synthetic frame, then a still picture of a synthetic pairing code read
+ * through the real GStreamer pipeline, once with `zbar` (when installed) and once with `decodeQr`.
+ * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-list.png`, `<prefix>-pair.png`, `<prefix>-scan.png`
+ * and `<prefix>-scan-confirm.png`. No camera is used.
  *
  * ```sh
  * ./node_modules/.bin/gjsify build app/tests/probes/devices-page.ts --app gjs --outfile /tmp/devices-page.gjs.mjs
@@ -13,14 +16,46 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import Adw from '@girs/adw-1';
+import GdkPixbuf from '@girs/gdkpixbuf-2.0';
+import Gio from '@girs/gio-2.0';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
 import { DeviceList } from '@gjsify/peer';
-import { DeviceManager, allowRights } from '@lotsman/core';
+import { DeviceManager, allowRights, encodeQr, qrPixels } from '@lotsman/core';
 
 import { devicePaths, deviceStore, writeDevices, writePresence } from '../../src/core/devices-state.ts';
 import { DevicesPage } from '../../src/frontends/gui/devices-page.ts';
+import {
+  decodeFile,
+  gstFrameSource,
+  systemQrScanner,
+  scanWithCamera,
+  type FrameSource,
+  type QrScanner,
+} from '../../src/frontends/gui/qr-scanner.ts';
+
+const PAIRING =
+  'gjsify-peer:1?app=eu.jumplink.Lotsman&id=abcdefghijklmnopqrstuvwxyz&fp=' +
+  '0123456789abcdef'.repeat(4) +
+  '&s=AAECAwQFBgcICQoLDA0ODw&n=Test%20phone&a=192.0.2.7%3A4242';
+
+/** A grey camera-like frame with the code in the middle, RGBA. */
+function syntheticFrame(): { width: number; height: number; data: Uint8Array } {
+  const code = qrPixels(encodeQr(PAIRING, 'L'), 5, 4);
+  const width = 640;
+  const height = 480;
+  const data = new Uint8Array(width * height * 4);
+  const left = (width - code.width) >> 1;
+  const top = (height - code.width) >> 1;
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const inside = x >= left && y >= top && x < left + code.width && y < top + code.width;
+      const v = inside ? code.pixels[(y - top) * code.width + (x - left)]! : 90 + ((x + y) >> 4);
+      data.set([v, v, v, 255], (y * width + x) * 4);
+    }
+  return { width, height, data };
+}
 
 const pause = (ms: number) =>
   new Promise<void>((resolve) =>
@@ -76,7 +111,25 @@ void (async () => {
     name: () => 'Probe desktop',
     addresses: (port) => [`192.168.1.20:${port}`],
   });
-  const page = new DevicesPage({ manager, nodeState: () => 'running' });
+  const stillPng = join(root, 'code.png');
+  const frame = syntheticFrame();
+  GdkPixbuf.Pixbuf.new_from_bytes(
+    new GLib.Bytes(frame.data),
+    GdkPixbuf.Colorspace.RGB,
+    true,
+    8,
+    frame.width,
+    frame.height,
+    frame.width * 4,
+  ).savev(stillPng, 'png', [], []);
+  const still = (zbar: boolean) =>
+    gstFrameSource(`filesrc location=${stillPng} ! pngdec ! imagefreeze`, { zbar });
+  const scanner: QrScanner = {
+    cameraProblem: async () => null,
+    openCamera: async () => still(true),
+    scanFile: async () => ({ text: null, dismissed: true }),
+  };
+  const page = new DevicesPage({ manager, nodeState: () => 'running', scanner });
   const dialog = new Adw.PreferencesDialog({ title: 'Preferences' });
   dialog.add(page.page);
   dialog.present(window);
@@ -95,6 +148,43 @@ void (async () => {
   const scroller = find(dialog, (w) => w instanceof Gtk.ScrolledWindow) as Gtk.ScrolledWindow | null;
   if (scroller) scroller.vadjustment.value = scroller.vadjustment.upper;
   await shoot(window, 'pair');
+
+  // The scan view with a frame that is never read: what the person sees while aiming.
+  const aiming: FrameSource = {
+    decodesHere: false,
+    poll: () => ({ frame: syntheticFrame() }),
+    stop: () => undefined,
+  };
+  const pending = scanWithCamera(page.page, async () => aiming);
+  await pause(800);
+  await shoot(window, 'scan');
+  const open = find(
+    window,
+    (w) => w instanceof Adw.Dialog && w.title === 'Scan QR code',
+  ) as Adw.Dialog | null;
+  open?.close();
+  print(`aiming closed: ${String(await pending)}`);
+
+  // The real pipeline over a still picture: with zbar if installed, then with decodeQr.
+  for (const zbar of [true, false]) {
+    const text = await scanWithCamera(page.page, async () => still(zbar));
+    print(
+      `pipeline zbar=${zbar}: ${text === PAIRING ? 'read the pairing code' : `MISMATCH ${String(text)}`}`,
+    );
+  }
+  // A picture file, as the file chooser would hand it over.
+  print(
+    `file: ${decodeFile(Gio.File.new_for_path(stillPng)) === PAIRING ? 'read the pairing code' : 'MISMATCH'}`,
+  );
+  print(`this session's camera: ${(await systemQrScanner().cameraProblem()) ?? 'usable'}`);
+  // The scan button: a pairing code goes into the field and waits for the person.
+  const scanButton = find(
+    dialog,
+    (w) => w instanceof Gtk.Button && w.tooltipText === 'Scan QR code',
+  ) as Gtk.Button | null;
+  scanButton?.emit('clicked');
+  await pause(1500);
+  await shoot(window, 'scan-confirm');
   page.dispose();
   rmSync(root, { recursive: true, force: true });
   loop.quit();

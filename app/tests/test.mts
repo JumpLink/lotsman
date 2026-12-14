@@ -80,6 +80,7 @@ import devices from './unit/core/devices.test.ts';
 import deviceManager from './unit/core/device-manager.test.ts';
 import nodeLock from './unit/core/node-lock.test.ts';
 import qr from './unit/core/qr.test.ts';
+import qrDecode from './unit/core/qr-decode.test.ts';
 import notices from './unit/core/notices.test.ts';
 import emptyState from './unit/core/empty-state.test.ts';
 import onboarding from './unit/core/onboarding.test.ts';
@@ -231,6 +232,7 @@ run({
   deviceManager,
   nodeLock,
   qr,
+  qrDecode,
   notices,
   emptyState,
   onboarding,

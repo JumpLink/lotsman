@@ -271,8 +271,9 @@ msgstr ""
 msgid "Start Over"
 msgstr ""
 
-#: app/src/core/session-reset.ts:130 app/src/frontends/gui/devices-page.ts:224
-#: app/src/frontends/gui/devices-page.ts:274
+#: app/src/core/session-reset.ts:130 app/src/frontends/gui/devices-page.ts:197
+#: app/src/frontends/gui/devices-page.ts:319
+#: app/src/frontends/gui/devices-page.ts:369
 #: app/src/frontends/gui/mcp-page.ts:262 app/src/frontends/gui/mcp-page.ts:289
 #: app/src/frontends/gui/rename-dialog.ts:39
 msgid "Cancel"
@@ -1207,6 +1208,7 @@ msgid "print the tasks as JSON"
 msgstr ""
 
 #: app/src/frontends/gui/answer-window.ts:47
+#: app/src/frontends/gui/devices-page.ts:185
 msgid "Close"
 msgstr ""
 
@@ -1233,104 +1235,152 @@ msgstr ""
 msgid "Ctrl+Enter sends, Esc answers later."
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:69
+#: app/src/frontends/gui/devices-page.ts:81
 msgid "Devices"
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:73
+#: app/src/frontends/gui/devices-page.ts:85
 msgid "Paired devices"
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:77
+#: app/src/frontends/gui/devices-page.ts:89
 msgid "Pair a device"
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:79
+#: app/src/frontends/gui/devices-page.ts:91
 msgid ""
 "Show this device’s code and enter it on the other device, or paste the other "
 "device’s code here. A new device may do nothing until you turn a right on."
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:82
+#: app/src/frontends/gui/devices-page.ts:94
 msgid "Show code"
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:86
+#: app/src/frontends/gui/devices-page.ts:98
 msgid "This device’s pairing code"
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:87
+#: app/src/frontends/gui/devices-page.ts:99
 msgid "Valid for 5 minutes, used once"
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:91
+#: app/src/frontends/gui/devices-page.ts:103
 msgid "Code from another device"
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:124
+#: app/src/frontends/gui/devices-page.ts:133
+msgid "With the camera, or from a screenshot"
+msgstr ""
+
+#: app/src/frontends/gui/devices-page.ts:134
+msgid "Scan a code"
+msgstr ""
+
+#: app/src/frontends/gui/devices-page.ts:137
+#: app/src/frontends/gui/devices-page.ts:141
+#: app/src/frontends/gui/qr-scanner.ts:310
+msgid "Scan QR code"
+msgstr ""
+
+#: app/src/frontends/gui/devices-page.ts:150
+#: app/src/frontends/gui/devices-page.ts:153
+msgid "Scan from an image file"
+msgstr ""
+
+#: app/src/frontends/gui/devices-page.ts:158
+msgid "No QR code found in that picture"
+msgstr ""
+
+#: app/src/frontends/gui/devices-page.ts:179
+msgid "Not a pairing code"
+msgstr ""
+
+#: app/src/frontends/gui/devices-page.ts:180
+msgid ""
+"The scanned code is {reason}, so nothing was paired:\n"
+"\n"
+"{text}"
+msgstr ""
+
+#: app/src/frontends/gui/devices-page.ts:191
+msgid "Pair with {name}?"
+msgstr ""
+
+#: app/src/frontends/gui/devices-page.ts:192
+msgid ""
+"The scanned code is from “{name}” ({id}). It can do nothing until you turn a "
+"right on."
+msgstr ""
+
+#: app/src/frontends/gui/devices-page.ts:198
+msgid "Pair"
+msgstr ""
+
+#: app/src/frontends/gui/devices-page.ts:219
 msgid ""
 "This window receives questions from your devices and takes your answers."
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:126
+#: app/src/frontends/gui/devices-page.ts:221
 msgid "`lotsman listen` runs on this device and carries the questions."
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:128
+#: app/src/frontends/gui/devices-page.ts:223
 msgid "Devices reach this one while the window or `lotsman listen` runs."
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:156
+#: app/src/frontends/gui/devices-page.ts:251
 msgid "No paired devices"
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:157
+#: app/src/frontends/gui/devices-page.ts:252
 msgid "Pair one below, then turn on what it may do."
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:198
+#: app/src/frontends/gui/devices-page.ts:293
 #: app/src/frontends/gui/mcp-page.ts:296
 #: app/src/frontends/gui/mcp-requests.ts:38
 msgid "Name"
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:206
+#: app/src/frontends/gui/devices-page.ts:301
 msgid "Revoke…"
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:210
+#: app/src/frontends/gui/devices-page.ts:305
 msgid "Revoke this device"
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:211
+#: app/src/frontends/gui/devices-page.ts:306
 msgid "It is refused from now on. Pair it again to bring it back."
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:221
+#: app/src/frontends/gui/devices-page.ts:316
 msgid "Revoke {name}?"
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:222
+#: app/src/frontends/gui/devices-page.ts:317
 msgid "It can no longer see or answer questions. You can pair it again later."
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:225
+#: app/src/frontends/gui/devices-page.ts:320
 msgid "Revoke"
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:256
+#: app/src/frontends/gui/devices-page.ts:351
 msgid "Scan with the other device"
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:269
+#: app/src/frontends/gui/devices-page.ts:364
 msgid "Copy code"
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:272
+#: app/src/frontends/gui/devices-page.ts:367
 msgid "Code copied"
 msgstr ""
 
-#: app/src/frontends/gui/devices-page.ts:283
+#: app/src/frontends/gui/devices-page.ts:378
 msgid "Valid for {time}"
 msgstr ""
 
@@ -1988,6 +2038,63 @@ msgstr ""
 #: app/src/frontends/gui/preferences.ts:913
 #: app/src/frontends/gui/preferences.ts:921
 msgid "Mistral API key (stored in the keyring)"
+msgstr ""
+
+#: app/src/frontends/gui/qr-scanner.ts:131
+msgid "Camera access was not granted"
+msgstr ""
+
+#: app/src/frontends/gui/qr-scanner.ts:164
+msgid "The camera did not start"
+msgstr ""
+
+#: app/src/frontends/gui/qr-scanner.ts:176
+#: app/src/frontends/gui/qr-scanner.ts:178
+msgid "The camera stopped"
+msgstr ""
+
+#: app/src/frontends/gui/qr-scanner.ts:208
+msgid "GStreamer is not available"
+msgstr ""
+
+#: app/src/frontends/gui/qr-scanner.ts:217
+msgid ""
+"Scanning with the camera needs GStreamer’s base plugins. You can still scan "
+"a screenshot."
+msgstr ""
+
+#: app/src/frontends/gui/qr-scanner.ts:219
+msgid "No camera found. You can still scan a screenshot."
+msgstr ""
+
+#: app/src/frontends/gui/qr-scanner.ts:221
+msgid "No camera is available here. You can still scan a screenshot."
+msgstr ""
+
+#: app/src/frontends/gui/qr-scanner.ts:223
+msgid ""
+"Scanning with the camera needs GStreamer’s PipeWire plugin. You can still "
+"scan a screenshot."
+msgstr ""
+
+#: app/src/frontends/gui/qr-scanner.ts:232
+msgid "Images"
+msgstr ""
+
+#: app/src/frontends/gui/qr-scanner.ts:236
+msgid "Scan a code from an image"
+msgstr ""
+
+#: app/src/frontends/gui/qr-scanner.ts:294
+msgid "Camera preview"
+msgstr ""
+
+#: app/src/frontends/gui/qr-scanner.ts:297
+msgid "Starting the camera…"
+msgstr ""
+
+#: app/src/frontends/gui/qr-scanner.ts:337
+msgid "Point the camera at the code on the other device."
 msgstr ""
 
 #: app/src/frontends/gui/remote-questions.ts:54
