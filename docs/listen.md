@@ -215,6 +215,18 @@ address. `devices.json` is re-read every five seconds, so `devices allow`/`revok
   withdrawn. A row still open 15 s after an answer says `lotsman listen` may not be running.
 
 ![Questions from other devices in the window](design/screenshots/remote-questions.png)
+
+- **Open questions point at their card** ([ADR 0034](adr/0034-questions-are-answered-on-their-card.md)).
+  The strip is titled *Open questions* and also lists this window's own open questions (a chat's
+  permission request or `lotsman_ask_person`), "Waiting in this window". A question that has a card
+  gets *Show* instead of answer buttons, and its notification has no buttons: a tap opens the session,
+  scrolls to the card and focuses the card itself, never a button. Every question has one target
+  (device, session, question id on that device), so a local and a remote question take the same path.
+  A row whose card is on screen is not repeated, and a local question is not notified while the window
+  is active. Only a question without a card (a task question of another device's `listen`) keeps its
+  answer buttons. A mirror from an older origin carries no session and stays answerable in the strip.
+
+![The question list leads to the card](design/screenshots/question-jump.png)
 - An agent never answers: the only way in is a paired device's channel, and it carries a person's answer.
 
 ### Devices page and the window's own node

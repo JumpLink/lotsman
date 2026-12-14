@@ -87,8 +87,8 @@ msgid "No"
 msgstr ""
 
 #: app/src/core/question-actions.ts:69
-#: app/src/frontends/gui/remote-questions.ts:175
-#: app/src/frontends/gui/remote-questions.ts:264
+#: app/src/frontends/gui/remote-questions.ts:220
+#: app/src/frontends/gui/remote-questions.ts:326
 msgid "Answer…"
 msgstr ""
 
@@ -1217,17 +1217,17 @@ msgid "Nothing to answer"
 msgstr ""
 
 #: app/src/frontends/gui/answer-window.ts:83
-#: app/src/frontends/gui/remote-questions.ts:208
+#: app/src/frontends/gui/remote-questions.ts:253
 msgid "Later"
 msgstr ""
 
 #: app/src/frontends/gui/answer-window.ts:137
-#: app/src/frontends/gui/remote-questions.ts:202
+#: app/src/frontends/gui/remote-questions.ts:247
 msgid "Your answer"
 msgstr ""
 
 #: app/src/frontends/gui/answer-window.ts:140
-#: app/src/frontends/gui/remote-questions.ts:209
+#: app/src/frontends/gui/remote-questions.ts:254
 msgid "Send"
 msgstr ""
 
@@ -1989,8 +1989,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:732
 #: app/src/frontends/gui/session-list.ts:107
-#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1239
-#: app/src/frontends/gui/window.ts:1465
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1275
+#: app/src/frontends/gui/window.ts:1501
 msgid "Main session"
 msgstr ""
 
@@ -2097,12 +2097,20 @@ msgstr ""
 msgid "Point the camera at the code on the other device."
 msgstr ""
 
-#: app/src/frontends/gui/remote-questions.ts:54
-#: app/src/frontends/gui/remote-questions.ts:84
-msgid "Questions from other devices"
+#: app/src/frontends/gui/remote-questions.ts:75
+#: app/src/frontends/gui/remote-questions.ts:106
+msgid "Open questions"
 msgstr ""
 
-#: app/src/frontends/gui/remote-questions.ts:204
+#: app/src/frontends/gui/remote-questions.ts:203
+msgid "Show"
+msgstr ""
+
+#: app/src/frontends/gui/remote-questions.ts:206
+msgid "Show the question from {device}"
+msgstr ""
+
+#: app/src/frontends/gui/remote-questions.ts:249
 msgid "Question from {device}"
 msgstr ""
 
@@ -2217,11 +2225,11 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:506
+#: app/src/frontends/gui/window.ts:509
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:507
+#: app/src/frontends/gui/window.ts:510
 msgid "Open"
 msgstr ""
 

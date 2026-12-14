@@ -78,6 +78,7 @@ import GObject from '@girs/gobject-2.0';
 // The no-agent page's widgets are the template's; the one `Gtk` this file builds is the stack that
 // holds the chats and the two idle pages.
 import Gtk from '@girs/gtk-4.0';
+import { hostname } from 'node:os';
 
 import { labelOf, type AgentSource, type SessionRecord, type TranscriptEntry } from '@lotsman/session';
 
@@ -112,6 +113,8 @@ import {
   type PermissionMode,
   type PermissionQuestion,
   type PersonAsk,
+  type QuestionTarget,
+  routeTarget,
   type WindowQuestions,
   unsentImagesLine,
 } from '@lotsman/core';
@@ -650,6 +653,13 @@ export class MainWindow extends Adw.ApplicationWindow {
         window: this,
         application: () => this.application ?? null,
         screenLock: this.#screenLock,
+        here: hostname(),
+        jump: (target) => this.#jumpToQuestion(target),
+        shown: (target) =>
+          target.device === null &&
+          this.isActive &&
+          (!this._split.collapsed || this._split.showContent) &&
+          this.#pool.visible?.holdsQuestion(target.question) === true,
       });
       const sidebar = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
       this.#sessions.widget.vexpand = true;
@@ -903,6 +913,29 @@ export class MainWindow extends Adw.ApplicationWindow {
       this.#deliverNotices();
       this.#waitingBanner.revealed = this.#pool.waitingHidden() !== undefined;
       this.#scheduleSweep();
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
+  /**
+   * Go to a question's card (ADR 0034): open the session it waits in, then scroll to the card and focus
+   * it. The route is decided in core (`routeTarget`); a target with nowhere to go leaves the window as is.
+   */
+  #jumpToQuestion(target: QuestionTarget): void {
+    const route = routeTarget(target, {
+      hasLocal: (id) => this.#pool.find(id) !== undefined || this.#records.some((record) => record.id === id),
+    });
+    if (route.kind !== 'local') return;
+    const chat = this.#pool.find(route.sessionId);
+    const record = this.#sessions.select(route.sessionId);
+    if (chat !== this.#pool.visible) {
+      if (record) this.#open(record);
+      else if (chat) this.#show(chat);
+    }
+    this._split.showContent = true;
+    // After the open has put the chat on screen: its transcript has to be allocated to scroll.
+    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      this.#pool.find(route.sessionId)?.revealQuestion(route.question);
       return GLib.SOURCE_REMOVE;
     });
   }
