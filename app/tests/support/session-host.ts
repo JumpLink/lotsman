@@ -1,8 +1,8 @@
 /**
- * A `SessionHost` over real `AgentSession`s, for the session-tool tests and the stand-in probe.
+ * A `SessionHost` over the `SessionService`'s hosted sessions, for the session-tool tests and the stand-in probe.
  *
  * **The window's job, without the window.** The real host is the GTK window with its chat pool; this one
- * keeps one `AgentSession` per child, records what `create`/`append` write, and reports a child's status
+ * keeps one hosted session per child, records what `create`/`append` write, and reports a child's status
  * from its snapshot the way the window does. Each child runs on the launcher its spec names, while the
  * controller is built with the main session's command, so a start on another launcher goes through
  * `resolveAgent` exactly as a New chat on another agent does: the cross-provider path.
@@ -12,8 +12,9 @@
  */
 
 import {
-  AgentSession,
+  SessionService,
   openAgent,
+  type ChatBackend,
   type AgentCommand,
   type AgentHandle,
   type NewSessionSpec,
@@ -58,7 +59,7 @@ export interface TestSessionHostOptions {
 }
 
 interface Child {
-  readonly session: AgentSession;
+  readonly session: ChatBackend;
   readonly command: AgentCommand;
   readonly spec: NewSessionSpec;
   turn: Promise<void>;
@@ -77,6 +78,8 @@ export class TestSessionHost implements SessionHost {
   /** The resets the desk filed (ADR 0029), in order: carried out by `startOver`, as the window does on idle. */
   readonly resets: { id: string; note: string | null }[] = [];
   desk: SessionDesk | null = null;
+  /** The production host map: every child is a hosted session, as in the window and `listen`. */
+  readonly service = new SessionService();
   memAvailable: number | null;
   #started = 0;
 
@@ -90,7 +93,7 @@ export class TestSessionHost implements SessionHost {
     return this.#records;
   }
 
-  child(id: string): AgentSession | undefined {
+  child(id: string): ChatBackend | undefined {
     return this.#children.get(id)?.session;
   }
 
@@ -148,7 +151,7 @@ export class TestSessionHost implements SessionHost {
     const index = this.#started++;
     const open = this.#options.open?.(command, index);
     let id: string | null = null;
-    const session = new AgentSession({
+    const { view: session } = this.service.host({
       // Built with the main session's command, like the window's chat: the child's launcher comes in
       // through `resolveAgent`, so a start on another launcher is the New-chat path, not a second one.
       command: main,
@@ -222,7 +225,7 @@ export class TestSessionHost implements SessionHost {
   async end(id: string): Promise<void> {
     const child = this.#children.get(id);
     if (!child) return;
-    await child.session.shutdown(50);
+    await this.service.end(id, 50);
     this.#children.delete(id);
   }
 
@@ -240,7 +243,7 @@ export class TestSessionHost implements SessionHost {
     const child = filed ? this.#children.get(filed.id) : undefined;
     if (!filed || !child) return null;
     await child.turn;
-    await child.session.shutdown(50);
+    await this.service.end(filed.id, 50);
     this.#children.delete(filed.id);
     const body = filed.note === null ? prompt : `${carryOverContext(filed.note)}\n\n${prompt}`;
     const fresh = await this.#open(child.spec, body);
