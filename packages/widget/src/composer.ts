@@ -43,8 +43,8 @@
  * **Nothing here is markup.** `ChatEntry` wraps a `Gtk.TextView`, which has no markup rendering, and
  * the status line is a plain label.
  *
- * **`clearDraft` is a method rather than a side effect of `setState`.** Whether a draft survives a
- * state change is a decision, and it lives in `core/composer-state.ts` as `keepsDraft`.
+ * **`clearDraft` is a method rather than a side effect of `setState`.** No state change clears the
+ * draft; the caller clears it when the person sends.
  */
 
 import Adw from '@girs/adw-1';
@@ -1266,7 +1266,7 @@ export class Composer {
     this.#activate();
   }
 
-  /** Empty the entry. The *caller* decides whether to — see `keepsDraft`. */
+  /** Empty the entry. The *caller* decides whether to. */
   clearDraft(): void {
     this.#bar.setText('');
     this.#images.clear();

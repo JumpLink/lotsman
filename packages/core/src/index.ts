@@ -530,7 +530,6 @@ export {
 // ── The view models a chat is drawn from ─────────────────────────────────────────────────────────
 export {
   composerView,
-  keepsDraft,
   offersStop,
   type ComposerAction,
   type ComposerInput,

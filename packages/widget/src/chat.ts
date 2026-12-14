@@ -57,7 +57,6 @@ import {
   failureToShow,
   FREE_MODEL_WARNING,
   freeModelWarningDue,
-  keepsDraft,
   loginUnavailableReason,
   windowCanSignIn,
   gatherNodeMajor,
@@ -1307,9 +1306,8 @@ export class LotsmanChat extends Adw.Bin {
    * **The prompt is written down before the turn starts, and by this file rather than by the
    * controller.** The controller's `prompt()` appends it too — through the same `append` the stream
    * uses, so a crash cannot lose the message — and the widget draws it, because the widget that will
-   * show it is the one that has to decide it is shown. The draft is cleared here for the same reason
-   * `keepsDraft` exists in core: sending is a person clearing their own message, which is not the
-   * same event as a state change arriving.
+   * show it is the one that has to decide it is shown. The draft is cleared here: sending is a
+   * person clearing their own message, and no state change clears it.
    */
   #onSend(text: string, images: readonly PromptImage[] = []): void {
     if ((text.trim() === '' && images.length === 0) || this.#unavailable) return;
@@ -1374,10 +1372,6 @@ export class LotsmanChat extends Adw.Bin {
    */
   #onSnapshot(snapshot: AgentSnapshot): void {
     this.#composer.setInput(composerInput(snapshot, this.#unavailable));
-    // `keepsDraft` is the decision and it lives in core; the widget only carries it out. An agent
-    // that exited can never receive what is in the entry, and leaving it there collects words that
-    // go nowhere — so `gone` is the one state that discards it.
-    if (!keepsDraft(snapshot.state)) this.#clearEntry();
     if (snapshot.attachment.status === 'gone') {
       this.#permissions.close();
       this.#asks.close('the agent is gone');

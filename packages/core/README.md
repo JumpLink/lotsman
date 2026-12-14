@@ -201,7 +201,7 @@ labels them that way on the onboarding page; treat the same rule as yours (see
 Pure functions from state to "what to draw", tested on Node and GJS. Use them to build your own surface.
 
 - Transcript: `toTranscript`, `toTranscriptItems` and the `…Item` types, `describeUsage`, `formatCost`.
-- Composer: `composerView`, `keepsDraft`, `offersStop`.
+- Composer: `composerView`, `offersStop`.
 - Agent options (model, effort, mode): `projectConfigOptions`, `findControl`, `configValue`, and the row
   model `configRowInput`, `configSelection`, `applyConfigUpdate`, `modelControl`.
 - Turn and status: `transition`, `agentStatus`, `leavesRunningTurn`, `AgentStatus`, `TurnEvent`.
