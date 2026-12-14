@@ -63,6 +63,7 @@ import {
   type PermissionMode,
   WindowQuestions,
   envKnob,
+  SessionService,
 } from '@lotsman/core';
 import { answerArg } from '../../core/answer-dialog.ts';
 import { migratedPaths } from '../../core/migrate.ts';
@@ -417,6 +418,9 @@ const listen = listenSwitch();
 // window once a second chat streamed). Every other read or write flushes it first, so the window never
 // reads a file that is missing lines it has already drawn.
 const sessionStore = createSessionStore(paths.sessionsFile);
+
+// The session host of this process (plan session-host): every chat's agent is a hosted session here.
+const sessionService = new SessionService();
 const turnWriter = createTurnWriter(sessionStore);
 
 // Priel's touch widgets, if installed. Absent is normal: the app is whole without them.
@@ -459,6 +463,7 @@ const status = await runAdwaitaApp({
   createWindow: (app) =>
     new MainWindow(app, {
       hooks,
+      sessionService,
       agent: agent.command,
       agentSource: agent.source,
       ...(emptyView?.kind === 'no-agent' ? { noAgent: emptyView } : {}),
@@ -735,5 +740,7 @@ try {
 } catch (error) {
   console.log(`lotsman: turn marker — ${error instanceof Error ? error.message : String(error)}`);
 }
+// What a window did not end (it closed with nothing running, so it shut no chat down) ends here.
+await sessionService.close();
 await windowNode.dispose();
 process.exit(status);

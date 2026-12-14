@@ -103,6 +103,9 @@ import {
   type NoticeView,
   type RecordedResolution,
   type SkillTask,
+  type AgentSessionOptions,
+  type HostedSession,
+  type SessionService,
 } from '@lotsman/core';
 import {
   modelInUse,
@@ -254,6 +257,11 @@ const SESSION_INFO_DEADLINE_MS = 45_000;
  * A `SessionStore` would drag `create`/`update`/`remove` in beside them.
  */
 export interface MainWindowOptions {
+  /**
+   * The session host of this app process (plan session-host 3.6): every chat's controller is a hosted
+   * session there, so it can outlive the chat. Absent: each chat owns its controller, as before.
+   */
+  readonly sessionService?: SessionService;
   /** Requests an agent filed with `lotsman_run`: asked about in the open conversation, run after a yes. */
   readonly runRequests?: RunRequestHost;
   /** Questions asked on other devices, mirrored into the store by `listen`; answered through it (ADR 0030). */
@@ -475,6 +483,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   #mainPin: string | null = null;
   /** The session tools' desk (ADR 0021); built in the constructor, once the token is known. */
   readonly #desk: SessionDesk;
+  /** Each chat's hosted session, when the app runs a session host (plan session-host 3.6). */
+  readonly #hosted = new Map<LotsmanChat, HostedSession>();
   /** Starts the desk filed that have no session yet, by chat: settled with its id, or `null`. */
   readonly #proposed = new Map<LotsmanChat, (id: string | null) => void>();
   /** Each non-main chat's session token (ADR 0023), revoked when the chat goes. */
@@ -769,7 +779,18 @@ export class MainWindow extends Adw.ApplicationWindow {
       token = this.#desk.issue(() => chat?.openSessionId ?? null, true);
       mcpServers = withSessionToken(options.mcpServers, token, true);
     }
+    let hosted: HostedSession | null = null;
+    const service = options.sessionService;
     const built = new LotsmanChat({
+      ...(service
+        ? {
+            backend: (backendOptions: AgentSessionOptions) => {
+              const made = service.host(backendOptions);
+              hosted = made.hosted;
+              return made.view;
+            },
+          }
+        : {}),
       agent: options.agent,
       newChat,
       ...(options.agentSource ? { agentSource: options.agentSource } : {}),
@@ -865,6 +886,8 @@ export class MainWindow extends Adw.ApplicationWindow {
       onActivity: () => this.#onActivity(),
     });
     chat = built;
+    const made = hosted as HostedSession | null;
+    if (made) this.#hosted.set(built, made);
     if (token !== null) this.#tokens.set(built, token);
     if (main) this.#mainChats.add(built);
     built.setForeground(false);
@@ -990,11 +1013,20 @@ export class MainWindow extends Adw.ApplicationWindow {
       .catch((error: unknown) =>
         console.log(`lotsman: retiring a chat — ${error instanceof Error ? error.message : String(error)}`),
       )
+      .then(() => this.#release(chat))
       .finally(() => {
         this.#retiring.delete(chat);
         this.#stack.remove(chat);
       });
     this.#retiring.set(chat, done);
+  }
+
+  /** End a gone chat's hosted session (plan session-host 3.6): the chat detached, the agent goes too. */
+  async #release(chat: LotsmanChat): Promise<void> {
+    const hosted = this.#hosted.get(chat);
+    if (!hosted) return;
+    this.#hosted.delete(chat);
+    await this.#options.sessionService?.release(hosted);
   }
 
   // ─── the session tools (ADR 0021 stage 2) ────────────────────────────────────────────────────
@@ -1880,7 +1912,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       void (async () => {
         // Settled, not all: one agent that fails to stop must not keep the window open.
         const results = await Promise.allSettled([
-          ...chats.map((chat) => chat.shutdown()),
+          ...chats.map((chat) => chat.shutdown().then(() => this.#release(chat))),
           ...this.#retiring.values(),
         ]);
         for (const result of results)
