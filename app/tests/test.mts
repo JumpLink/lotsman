@@ -103,6 +103,7 @@ import remoteQuestions from './unit/core/remote-questions.test.ts';
 import questionTarget from './unit/core/question-target.test.ts';
 import windowPublish from './unit/core/window-publish.test.ts';
 import unwatchedCards from './unit/core/unwatched-cards.test.ts';
+import deskHost from './unit/core/desk-host.test.ts';
 import personAsk from './unit/core/person-ask.test.ts';
 import lockNotice from './unit/core/lock-notice.test.ts';
 
@@ -263,6 +264,7 @@ run({
   questionTarget,
   windowPublish,
   unwatchedCards,
+  deskHost,
   personAsk,
   lockNotice,
   users,
