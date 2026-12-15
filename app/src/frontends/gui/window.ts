@@ -188,6 +188,7 @@ import { PreferencesDialog, type PreferencesActions } from './preferences.ts';
 import type { PrielKit } from './priel.ts';
 import { RemoteQuestionStrip, type RemoteQuestionHost } from './remote-questions.ts';
 import { RemoteSessionsPane, type RemoteSessionsHost } from './remote-sessions.ts';
+import { RemoteRows, remoteKey } from '../../core/remote-rows.ts';
 import { watchScreenLock, type ScreenLock } from './screen-lock.ts';
 import { showRenameDialog } from './rename-dialog.ts';
 import { showResetDialog } from './reset-dialog.ts';
@@ -661,6 +662,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (options.mcpRequests) this.#serveRunRequests(options.mcpRequests);
     this.#sessions = new SessionList({
       onOpen: (record) => this.#open(record),
+      onOpenRemote: (origin) => void this.#remoteSessions?.open(origin.device, origin.sessionId),
       ...(options.priel ? { priel: options.priel, onRefresh: () => this.#refreshSessions() } : {}),
       ...(options.renameSession ? { onRename: (record: SessionRecord) => this.#rename(record.id) } : {}),
       ...(options.newChat !== null
@@ -718,6 +720,8 @@ export class MainWindow extends Adw.ApplicationWindow {
           this._split.showContent = true;
         },
         log: (line) => console.log(`lotsman: ${line}`),
+        // One list for every device (ADR 0034 amendment §8): the rows stand among this device's own.
+        onDevices: (devices) => this.#sessions.setRemote(RemoteRows.from(devices, null)),
       });
       this.#remoteSessions = pane;
       this.#stack.add_named(pane.page, 'remote');
@@ -736,17 +740,8 @@ export class MainWindow extends Adw.ApplicationWindow {
       this.#sessions.widget.vexpand = true;
       if (this.#remoteQuestions) sidebar.append(this.#remoteQuestions.widget);
       sidebar.append(this.#sessions.widget);
-      // Other devices' sessions under this device's (ADR 0034), scrolled on their own so a long remote
-      // list never pushes the local one off a phone.
-      if (this.#remoteSessions)
-        sidebar.append(
-          new Gtk.ScrolledWindow({
-            child: this.#remoteSessions.sidebar,
-            hscrollbarPolicy: Gtk.PolicyType.NEVER,
-            propagateNaturalHeight: true,
-            maxContentHeight: 320,
-          }),
-        );
+      // Other devices' sessions stand in the list itself; only the "listen holds the node" line is here.
+      if (this.#remoteSessions) sidebar.prepend(this.#remoteSessions.sidebar);
       this._sidebarHost.child = sidebar;
     } else {
       this._sidebarHost.child = this.#sessions.widget;
@@ -778,6 +773,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#installRename(app);
     this.#installReset();
     this.#installMainSession();
+    this.#installOnlyHere();
     // The voice belongs to the chat on screen: a hold or a listen never reaches a hidden one.
     options.hold?.attach({
       press: () => void this.#pool.visible?.holdPress(() => options.hold?.held === true),
@@ -1026,6 +1022,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(remote ? { hasRemote: (device: string, id: string) => remote.has(device, id) } : {}),
     });
     if (route.kind === 'remote') {
+      this.#sessions.select(remoteKey(route.device, route.sessionId));
       void remote?.open(route.device, route.sessionId, route.question);
       return;
     }
@@ -1445,6 +1442,21 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (!this.#options.mainSession) return;
     const action = new Gio.SimpleAction({ name: 'main-session', enabled: this.#options.newChat !== null });
     action.connect('activate', () => this.#openMain());
+    this.add_action(action);
+  }
+
+  /**
+   * `win.only-this-device`: the menu's *Only this device* (ADR 0034 amendment §8) hides the rows of
+   * other devices. Memory only, off by default; without a device pane the entry shows insensitive.
+   */
+  #installOnlyHere(): void {
+    if (!this.#options.remoteSessions) return;
+    const action = Gio.SimpleAction.new_stateful('only-this-device', null, GLib.Variant.new_boolean(false));
+    action.connect('change-state', (_action, value) => {
+      const on = value?.get_boolean() ?? false;
+      action.set_state(GLib.Variant.new_boolean(on));
+      this.#sessions.setOnlyHere(on);
+    });
     this.add_action(action);
   }
 

@@ -51,6 +51,14 @@ export const APP_CSS = `
 .navigation-sidebar.flush-rows > row > box {
   padding: 0 8px;
 }
+
+/* The device chip on a row of another device (ADR 0034 §8): a small pill, so the eye finds the
+   remote rows without a group of their own. */
+.lotsman-device-chip {
+  padding: 0 6px;
+  border-radius: 999px;
+  background-color: alpha(currentColor, 0.08);
+}
 `.trim();
 
 /**
@@ -63,6 +71,7 @@ export const CSS = {
   sessionTitle: 'lotsman-session-title',
   dateHeader: 'lotsman-date-header',
   openRow: 'lotsman-open-row',
+  deviceChip: 'lotsman-device-chip',
   calm: WIDGET_CSS_CLASSES.calm,
   dim: DIM,
 } as const;

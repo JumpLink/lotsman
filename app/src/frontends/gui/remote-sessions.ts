@@ -1,6 +1,6 @@
 /**
- * Sessions of other devices in the window (ADR 0034 §8, plan 4.3, 4.8): a group per device under the
- * session list, and a page for one session that is **the same `LotsmanChat`** as a local one, over a
+ * Sessions of other devices in the window (ADR 0034 §8 as amended, plan 4.12, 4.8): their rows go into
+ * the one session list (`onDevices`, `SessionList.setRemote`), and a page for one session that is **the same `LotsmanChat`** as a local one, over a
  * `ChatBackend` whose calls go through a tunnel to the origin's session host (`RemoteBackend`, `resume`).
  * The origin checks every call against this device's rights: `view` follows, `start` prompts, cancels
  * and switches the model or mode, `grant` answers a card. Without a tunnel (an older origin, no right to
@@ -42,10 +42,8 @@ import {
 import { newSession, type SessionRecord } from '@lotsman/session';
 import type { LotsmanChat } from '@lotsman/widget';
 
-import { CollapseState } from '../../core/tree-collapse.ts';
 import type { RemotePeer } from '../../core/remote-peers.ts';
 import { CSS } from './css.ts';
-import { activitySlot, showActivity } from './session-list.ts';
 
 export interface RemoteSessionsHost {
   /** Paired devices the node knows: the window's own, or `listen`'s over the link. */
@@ -68,6 +66,8 @@ export interface RemoteSessionsOptions {
   /** The window's chat, built like a local one on `backend`, not added to the window's own chats. */
   readonly chat: (backend: ChatBackendFactory) => LotsmanChat;
   readonly log?: (line: string) => void;
+  /** The devices and their sessions changed: the window puts them into its session list. */
+  readonly onDevices?: (devices: readonly RemoteDevice[]) => void;
 }
 
 /** A remote session on screen, and the chat drawing it. */
@@ -105,14 +105,22 @@ function recordOf(session: WireSession, entries: readonly WireEntry[]): SessionR
 }
 
 export class RemoteSessionsPane {
-  readonly sidebar = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4, visible: false });
+  readonly sidebar = new Gtk.Label({
+    label: _('Sessions of other devices are not shown while `lotsman listen` runs the device node.'),
+    wrap: true,
+    xalign: 0,
+    marginStart: 12,
+    marginEnd: 12,
+    marginTop: 8,
+    marginBottom: 8,
+    visible: false,
+    cssClasses: [CSS.dim, 'caption'],
+  });
   readonly page = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
   readonly #options: RemoteSessionsOptions;
   readonly #sessions: RemoteSessions;
   readonly #title = new Gtk.Label({ xalign: 0, ellipsize: Pango.EllipsizeMode.END, cssClasses: ['heading'] });
   readonly #subtitle = new Gtk.Label({ xalign: 0, wrap: true, cssClasses: [CSS.dim, 'caption'] });
-  /** Which device groups are open; a group starts closed and its heading says whether a session waits. */
-  readonly #collapse = new CollapseState();
   #open: OpenPage | null = null;
   /** "Run where?" on screen, before its chat. */
   #form: Gtk.Widget | null = null;
@@ -133,8 +141,6 @@ export class RemoteSessionsPane {
     head.append(this.#title);
     head.append(this.#subtitle);
     this.page.append(head);
-    this.sidebar.marginTop = 8;
-    this.sidebar.marginBottom = 8;
   }
 
   /** Whether a session of another device can be shown (`routeTarget`'s `hasRemote`). */
@@ -157,10 +163,6 @@ export class RemoteSessionsPane {
   async open(device: string, sessionId: string, question?: string): Promise<void> {
     const session = this.#sessions.session(device, sessionId);
     if (!session) return;
-    if (this.#collapse.set(`device:${device}`, true)) {
-      this.#signature = '';
-      this.#drawSidebar();
-    }
     if (this.#open?.device !== device || this.#open.sessionId !== sessionId) {
       this.#close();
       let caller: LinkCaller | null = null;
@@ -399,142 +401,17 @@ export class RemoteSessionsPane {
     void open.chat.shutdown().finally(() => open.caller?.link.close());
   }
 
+  /**
+   * The rows go into the one session list (ADR 0034 amendment §8) through `onDevices`; the sidebar
+   * itself keeps only the line that says why nothing is shown when `listen` holds the node.
+   */
   #drawSidebar(): void {
     const devices = this.#sessions.devices();
     const held = devices.length === 0 && this.#options.host.listenHoldsNode?.() === true;
     const signature = JSON.stringify([held, devices]);
     if (signature === this.#signature) return;
     this.#signature = signature;
-    for (let child = this.sidebar.get_first_child(); child;) {
-      const next = child.get_next_sibling();
-      this.sidebar.remove(child);
-      child = next;
-    }
-    if (held) {
-      this.sidebar.append(
-        new Gtk.Label({
-          label: _('Sessions of other devices are not shown while `lotsman listen` runs the device node.'),
-          wrap: true,
-          xalign: 0,
-          marginStart: 12,
-          marginEnd: 12,
-          cssClasses: [CSS.dim, 'caption'],
-        }),
-      );
-    }
-    for (const device of devices) this.sidebar.append(this.#group(device));
-    this.sidebar.visible = held || devices.length > 0;
-  }
-
-  #group(device: RemoteDevice): Gtk.Widget {
-    const key = `device:${device.id}`;
-    const expanded = this.#collapse.isExpanded(key);
-    const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2, sensitive: device.online });
-    const heading = new Gtk.Box({ spacing: 6 });
-    heading.append(new Gtk.Image({ iconName: expanded ? 'pan-down-symbolic' : 'pan-end-symbolic' }));
-    heading.append(
-      new Gtk.Label({
-        label: device.online ? device.name : fmt(_('{device} (offline)'), { device: device.name }),
-        xalign: 0,
-        hexpand: true,
-        ellipsize: Pango.EllipsizeMode.END,
-        cssClasses: [CSS.dateHeader, CSS.dim],
-      }),
-    );
-    // Closed, the heading still carries the strongest mark of its sessions: *waits for you* first.
-    const marks = device.sessions.map((session) => session.activity);
-    const mark = marks.includes('waiting') ? 'waiting' : marks.includes('running') ? 'running' : null;
-    if (!expanded && mark) {
-      const slot = activitySlot();
-      showActivity(slot, mark);
-      heading.append(slot);
-    }
-    const toggle = new Gtk.Button({
-      child: heading,
-      cssClasses: ['flat'],
-      marginStart: 6,
-      marginEnd: 6,
-      marginTop: 4,
-    });
-    toggle.update_property(
-      [Gtk.AccessibleProperty.LABEL],
-      [fmt(_('Sessions on {device}'), { device: device.name })],
-    );
-    toggle.update_state([Gtk.AccessibleState.EXPANDED], [expanded]);
-    toggle.connect('clicked', () => {
-      this.#collapse.toggle(key);
-      this.#signature = '';
-      this.#drawSidebar();
-    });
-    toggle.hexpand = true;
-    const row = new Gtk.Box();
-    row.append(toggle);
-    if (device.online && this.#options.host.tunnel) {
-      const add = new Gtk.Button({
-        iconName: 'list-add-symbolic',
-        cssClasses: ['flat'],
-        valign: Gtk.Align.CENTER,
-        marginEnd: 6,
-        tooltipText: fmt(_('New session on {device}'), { device: device.name }),
-      });
-      add.update_property(
-        [Gtk.AccessibleProperty.LABEL],
-        [fmt(_('New session on {device}'), { device: device.name })],
-      );
-      add.connect('clicked', () => void this.newSession(device.id));
-      row.append(add);
-    }
-    box.append(row);
-    if (!expanded) return box;
-    const list = new Gtk.ListBox({
-      selectionMode: Gtk.SelectionMode.NONE,
-      cssClasses: ['navigation-sidebar'],
-    });
-    list.update_property(
-      [Gtk.AccessibleProperty.LABEL],
-      [fmt(_('Sessions on {device}'), { device: device.name })],
-    );
-    const sessions = [...device.sessions].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    for (const session of sessions) list.append(this.#row(session));
-    list.connect('row-activated', (_list, row) => {
-      const session = sessions[row.get_index()];
-      if (session) void this.open(device.id, session.id);
-    });
-    if (sessions.length === 0) {
-      box.append(
-        new Gtk.Label({
-          label: _('No sessions'),
-          xalign: 0,
-          marginStart: 12,
-          cssClasses: [CSS.dim, 'caption'],
-        }),
-      );
-    } else box.append(list);
-    return box;
-  }
-
-  #row(session: WireSession): Gtk.ListBoxRow {
-    const title = new Gtk.Label({
-      label: session.label,
-      xalign: 0,
-      hexpand: true,
-      ellipsize: Pango.EllipsizeMode.END,
-      cssClasses: [CSS.sessionTitle],
-    });
-    const slot = activitySlot();
-    showActivity(slot, session.activity ?? null);
-    const head = new Gtk.Box({ spacing: 8 });
-    head.append(title);
-    head.append(slot);
-    const where = new Gtk.Label({
-      label: [session.agent, session.folder].filter((part) => part !== '').join(' · '),
-      xalign: 0,
-      ellipsize: Pango.EllipsizeMode.END,
-      cssClasses: [CSS.dim, 'caption'],
-    });
-    const content = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2 });
-    content.append(head);
-    content.append(where);
-    return new Gtk.ListBoxRow({ child: content });
+    this.sidebar.visible = held;
+    this.#options.onDevices?.(devices);
   }
 }

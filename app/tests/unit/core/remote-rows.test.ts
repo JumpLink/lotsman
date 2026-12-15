@@ -1,0 +1,103 @@
+import { describe, expect, it } from '@gjsify/unit';
+
+import { newSession, type SessionRecord } from '@lotsman/session';
+
+import { isRemoteKey, mergeRows, RemoteRows, remoteKey } from '../../../src/core/remote-rows.ts';
+import { groupByDate, nestTree } from '../../../src/core/session-groups.ts';
+
+const local = (id: string, at: string, parent?: string): SessionRecord => ({
+  ...newSession({ id, agent: 'alpha', cwd: '/synthetic', title: id, at }),
+  ...(parent ? { parent } : {}),
+});
+
+const wire = (id: string, updatedAt: string, extra: Record<string, string> = {}) => ({
+  id,
+  agent: 'beta',
+  folder: 'proj',
+  label: `label ${id}`,
+  updatedAt,
+  ...extra,
+});
+
+export default async () => {
+  await describe('remote rows', async () => {
+    const rows = RemoteRows.from(
+      [
+        {
+          id: 'dev-b',
+          name: 'Phone',
+          online: false,
+          sessions: [
+            wire('r1', '2026-09-30T12:00:00.000Z', { activity: 'waiting' }),
+            wire('r2', '2026-09-30T08:00:00.000Z', { parent: 'r1' }),
+            wire('r3', '2026-09-30T09:00:00.000Z', { parent: 'l1', parentDevice: 'here' }),
+          ],
+        },
+      ],
+      'here',
+    );
+
+    await it('keys a remote session apart from every local id', async () => {
+      expect(rows.records.map((record) => record.id)).toStrictEqual([
+        remoteKey('dev-b', 'r1'),
+        remoteKey('dev-b', 'r2'),
+        remoteKey('dev-b', 'r3'),
+      ]);
+      expect(isRemoteKey(remoteKey('dev-b', 'r1'))).toBe(true);
+      expect(isRemoteKey('r1')).toBe(false);
+    });
+
+    await it('tells a row its device, name, online state and own id', async () => {
+      expect(rows.of(remoteKey('dev-b', 'r1'))).toStrictEqual({
+        device: 'dev-b',
+        name: 'Phone',
+        online: false,
+        sessionId: 'r1',
+        activity: 'waiting',
+      });
+      expect(rows.of('l1')).toBe(undefined);
+      expect([...rows.activity()]).toStrictEqual([[remoteKey('dev-b', 'r1'), 'waiting']]);
+    });
+
+    await it('sorts local and remote rows together by activity', async () => {
+      const merged = mergeRows([local('l1', '2026-09-30T10:00:00.000Z')], rows, false);
+      const order = groupByDate(merged, new Date('2026-09-30T13:00:00.000Z')).flatMap((group) =>
+        group.records.map((record) => record.id),
+      );
+      expect(order).toStrictEqual([
+        remoteKey('dev-b', 'r1'),
+        'l1',
+        remoteKey('dev-b', 'r3'),
+        remoteKey('dev-b', 'r2'),
+      ]);
+    });
+
+    await it('nests a child under its parent on the same device and on this one', async () => {
+      const tree = nestTree(mergeRows([local('l1', '2026-09-30T10:00:00.000Z')], rows, false));
+      const parentOf = new Map(tree.map((row) => [row.record.id, row.parent?.id]));
+      expect(parentOf.get(remoteKey('dev-b', 'r2'))).toBe(remoteKey('dev-b', 'r1'));
+      expect(parentOf.get(remoteKey('dev-b', 'r3'))).toBe('l1');
+    });
+
+    await it('nests under a parent on a third device by its key', async () => {
+      const third = RemoteRows.from(
+        [
+          {
+            id: 'dev-c',
+            name: 'Server',
+            online: true,
+            sessions: [wire('c1', '2026-09-30T10:00:00.000Z', { parent: 'r1', parentDevice: 'dev-b' })],
+          },
+        ],
+        'here',
+      );
+      expect(third.records[0]?.parent).toBe(remoteKey('dev-b', 'r1'));
+    });
+
+    await it('only this device leaves the remote rows out', async () => {
+      expect(mergeRows([local('l1', '2026-09-30T10:00:00.000Z')], rows, true).map((r) => r.id)).toStrictEqual(
+        ['l1'],
+      );
+    });
+  });
+};
