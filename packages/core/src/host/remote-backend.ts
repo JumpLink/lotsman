@@ -105,7 +105,15 @@ export class RemoteBackend {
   #detached = false;
   #unlisten: () => void = () => undefined;
 
-  constructor(caller: LinkCaller, options: AgentSessionOptions, target: { readonly attach?: string } = {}) {
+  /**
+   * `target.attach` joins a live session; `target.resume` joins it, or has the host start a stored one
+   * (a paired device's session, plan 4.8). Neither: a new session from `options`.
+   */
+  constructor(
+    caller: LinkCaller,
+    options: AgentSessionOptions,
+    target: { readonly attach?: string; readonly resume?: string } = {},
+  ) {
     this.#caller = caller;
     this.#events = options.events;
     this.#turnContext = options.turnContext;
@@ -120,7 +128,9 @@ export class RemoteBackend {
     });
     const opened = target.attach
       ? caller.call('attach', { id: target.attach })
-      : caller.call('open', { spec: specOf(options) as unknown as Frame[string] });
+      : target.resume
+        ? caller.call('resume', { id: target.resume })
+        : caller.call('open', { spec: specOf(options) as unknown as Frame[string] });
     this.#ready = opened.then(
       (value) => {
         const { sub, state } = value as { sub: number; state: Record<string, unknown> };

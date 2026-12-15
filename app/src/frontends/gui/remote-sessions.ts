@@ -1,14 +1,17 @@
 /**
- * Sessions of other devices in the window (ADR 0034 §8, plan 4.3): a group per device under the
- * session list, and a read-only page for one session with its open questions as the same cards.
+ * Sessions of other devices in the window (ADR 0034 §8, plan 4.3, 4.8): a group per device under the
+ * session list, and a page for one session that is **the same `LotsmanChat`** as a local one, over a
+ * `ChatBackend` whose calls go through a tunnel to the origin's session host (`RemoteBackend`, `resume`).
+ * The origin checks every call against this device's rights: `view` follows, `start` prompts, cancels
+ * and switches the model or mode, `grant` answers a card. Without a tunnel (an older origin, no right to
+ * start a stored session) the chat shows the polled transcript and says why it cannot send.
  *
  * **Memory only.** Lists and transcripts live in a `RemoteSessions` (`@lotsman/core`) for the window's
  * lifetime; nothing is written. A device that goes offline keeps its last list, greyed; one that is
  * revoked or takes `view` away disappears.
  *
- * **Answers** go the way every remote answer goes: the host files the person's text for the mirror,
- * and the origin decides (`reply`/`grant`), first answer wins. The card waits greyed until the origin
- * says the question is closed, then says where it was answered.
+ * **Cards** are the hosted session's own, drawn by the chat (without `*_always`, ADR 0034 §4); the
+ * strip's mirrors still answer through the origin (`reply`/`grant`), first answer wins.
  *
  * **Through whichever process runs the node.** The window's own node, or `lotsman listen`'s over the
  * session host's link (`devices.*` calls). Only when `listen` holds the node and no link reaches it does
@@ -20,14 +23,22 @@ import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
 
 import {
+  LinkCaller,
+  RemoteBackend,
   RemoteSessions,
+  TunnelLink,
+  asChatBackend,
   isOpen,
+  transcriptEntryOf,
+  type ChatBackendFactory,
   type Question,
   type RemoteDevice,
   type SessionFetcher,
+  type WireEntry,
   type WireSession,
 } from '@lotsman/core';
-import { LotsmanReader, type ReaderCard } from '@lotsman/widget';
+import { newSession, type SessionRecord } from '@lotsman/session';
+import type { LotsmanChat } from '@lotsman/widget';
 
 import { CollapseState } from '../../core/tree-collapse.ts';
 import type { RemotePeer } from '../../core/remote-peers.ts';
@@ -44,20 +55,51 @@ export interface RemoteSessionsHost {
   answer(mirrorId: string, text: string): void;
   /** Whether a `listen` holds the node and the window cannot reach it: nothing shown, the sidebar says why. */
   listenHoldsNode?(): boolean;
+  /** A caller to the device's session host (plan 4.8); absent or rejecting: the chat only reads. */
+  tunnel?(device: string): Promise<LinkCaller>;
 }
 
 export interface RemoteSessionsOptions {
   readonly host: RemoteSessionsHost;
   /** Put `page` on screen: the window shows it in its content pane. */
   readonly show: () => void;
+  /** The window's chat, built like a local one on `backend`, not added to the window's own chats. */
+  readonly chat: (backend: ChatBackendFactory) => LotsmanChat;
   readonly log?: (line: string) => void;
 }
 
-/** A remote session on screen, and the reader drawing it. */
+/** A remote session on screen, and the chat drawing it. */
 interface OpenPage {
   readonly device: string;
   readonly sessionId: string;
-  readonly reader: LotsmanReader;
+  readonly chat: LotsmanChat;
+  readonly caller: LinkCaller | null;
+  /** The origin's host took this chat as a viewer: live events, and what the device's rights allow. */
+  live: boolean;
+  /** How many polled lines the chat was opened with; `-1` before the first. */
+  shown: number;
+}
+
+/** A link that is already gone: the chat built on it reads only. */
+function goneLink(): LinkCaller {
+  const link = new TunnelLink(
+    () => undefined,
+    () => undefined,
+  );
+  link.ended();
+  return new LinkCaller(link);
+}
+
+/** A remote session as the chat opens it: the folder's last segment, never the origin's path. */
+function recordOf(session: WireSession, entries: readonly WireEntry[]): SessionRecord {
+  const base = newSession({
+    id: session.id,
+    agent: session.agent,
+    cwd: session.folder,
+    title: session.label,
+    at: session.updatedAt,
+  });
+  return { ...base, turns: entries.map(transcriptEntryOf) };
 }
 
 export class RemoteSessionsPane {
@@ -103,7 +145,7 @@ export class RemoteSessionsPane {
       open !== null &&
       open.device === device &&
       open.sessionId === sessionId &&
-      open.reader.holdsQuestion(question)
+      open.chat.holdsQuestion(question)
     );
   }
 
@@ -117,17 +159,44 @@ export class RemoteSessionsPane {
     }
     if (this.#open?.device !== device || this.#open.sessionId !== sessionId) {
       this.#close();
-      const reader = new LotsmanReader((id, text) => this.#answer(device, id, text));
-      reader.widget.vexpand = true;
-      this.page.append(reader.widget);
-      this.#open = { device, sessionId, reader };
+      let caller: LinkCaller | null = null;
+      try {
+        caller = (await this.#options.host.tunnel?.(device)) ?? null;
+      } catch (error) {
+        this.#options.log?.(`remote chat: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      // Another click won the race while the tunnel opened.
+      if (this.#open) caller?.link.close();
+      if (this.#open) return;
+      let remote: RemoteBackend | null = null;
+      const chat = this.#options.chat((options) => {
+        remote = new RemoteBackend(caller ?? goneLink(), options, { resume: sessionId });
+        return asChatBackend(remote);
+      });
+      chat.vexpand = true;
+      this.page.append(chat);
+      const page: OpenPage = { device, sessionId, chat, caller, live: false, shown: -1 };
+      this.#open = page;
+      const ready = (remote as RemoteBackend | null)?.ready;
+      void ready?.then((sub) => {
+        page.live = sub !== null;
+        if (this.#open === page) this.#drawSubtitle();
+      });
     }
-    const name = this.#sessions.devices().find((entry) => entry.id === device)?.name ?? device;
     this.#title.label = session.label;
-    this.#subtitle.label = fmt(_('On {device} · read only'), { device: name });
+    this.#drawSubtitle();
     this.#options.show();
     await this.#follow();
-    if (question) this.#open?.reader.revealQuestion(question);
+    if (question) this.#open?.chat.revealQuestion(question);
+  }
+
+  #drawSubtitle(): void {
+    const open = this.#open;
+    if (!open) return;
+    const name = this.#sessions.devices().find((entry) => entry.id === open.device)?.name ?? open.device;
+    this.#subtitle.label = open.live
+      ? fmt(_('Session on {device}'), { device: name })
+      : fmt(_('On {device} · read only'), { device: name });
   }
 
   /** The first open card of a listed remote session, for `LOTSMAN_APP_REMOTE_CARD`. */
@@ -140,6 +209,12 @@ export class RemoteSessionsPane {
         return { device: origin.device, sessionId: question.sessionId, question: origin.id };
     }
     return null;
+  }
+
+  /** Send `text` in the remote chat on screen, as the entry would; `'ignored'` when none is live. */
+  send(text: string): 'sent' | 'queued' | 'ignored' {
+    const open = this.#open;
+    return open?.live ? open.chat.send(text) : 'ignored';
   }
 
   /** Press a button of the page on screen by its label, as a click would; whether one was there. */
@@ -201,38 +276,24 @@ export class RemoteSessionsPane {
       this.#options.log?.(`remote session: ${error instanceof Error ? error.message : String(error)}`);
     }
     if (this.#open !== open) return;
-    open.reader.setEntries(this.#sessions.transcript(open.device, open.sessionId));
-    const { cards, closed } = this.#cardsOf(open.device, open.sessionId);
-    open.reader.setCards(cards, closed);
-  }
-
-  /** The mirrors of this session: open ones as cards, answered ones as the line that replaces a card. */
-  #cardsOf(device: string, sessionId: string): { cards: ReaderCard[]; closed: Map<string, string> } {
-    const now = new Date();
-    const cards: ReaderCard[] = [];
-    const closed = new Map<string, string>();
-    for (const question of this.#options.host.questions()) {
-      const origin = question.origin;
-      if (!origin || origin.device !== device || question.sessionId !== sessionId || !question.card) continue;
-      if (isOpen(question, now)) cards.push({ id: origin.id, card: question.card });
-      else if (question.resolution) closed.set(origin.id, question.resolution);
-    }
-    return { cards, closed };
-  }
-
-  #answer(device: string, originId: string, text: string): void {
-    const mirror = this.#options.host
-      .questions()
-      .find((question) => question.origin?.device === device && question.origin.id === originId);
-    if (mirror) this.#options.host.answer(mirror.id, text);
+    // Live, the chat hears the origin's own events; the poll only fills it once. Not live, every poll
+    // that brought lines redraws the stored transcript.
+    if (open.live && open.shown >= 0) return;
+    const entries = this.#sessions.transcript(open.device, open.sessionId);
+    const session = this.#sessions.session(open.device, open.sessionId);
+    if (!session || entries.length === open.shown) return;
+    open.shown = entries.length;
+    open.chat.open(recordOf(session, entries));
   }
 
   #close(): void {
     const open = this.#open;
     if (!open) return;
-    this.#sessions.unfollow(open.device, open.sessionId);
-    this.page.remove(open.reader.widget);
     this.#open = null;
+    this.#sessions.unfollow(open.device, open.sessionId);
+    this.page.remove(open.chat);
+    // The chat leaves as a viewer; the session goes on at its origin.
+    void open.chat.shutdown().finally(() => open.caller?.link.close());
   }
 
   #drawSidebar(): void {

@@ -50,6 +50,9 @@ import {
   UnwatchedCards,
   type DeviceDesk,
   WindowQuestions,
+  knownRights,
+  serveHostLink,
+  type FrameLink,
 } from '@lotsman/core';
 
 import { hostname } from 'node:os';
@@ -68,7 +71,7 @@ import {
 } from '../../core/messenger-state.ts';
 import { activeChannels, desktopMode, messengerSettings, readSettings } from '../../core/settings.ts';
 import { stderrChannel } from '../../core/stderr-channel.ts';
-import { devicePaths, deviceStore, nodeLock, openDeviceNode } from '../../core/devices-state.ts';
+import { devicePaths, deviceStore, nodeLock, openDeviceNode, readDevices } from '../../core/devices-state.ts';
 import { remotePeers } from '../../core/remote-peers.ts';
 import { questionBook } from '../../core/question-state.ts';
 import { err, pickArgv } from './output.ts';
@@ -259,6 +262,9 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     const sessionStore = createSessionStore(paths.sessionsFile);
     let sessionHost: RunningHost | null = null;
     let unwatched: UnwatchedCards | null = null;
+    // A device's chat on a session of this one (plan 4.8): served by this process's host, with the
+    // device as the principal. The window's own host is not reachable from here; its tunnel is closed.
+    let serveTunnel: (deviceId: string, link: FrameLink) => void = (_device, link) => link.close();
     const peer = openDeviceNode({
       stateDir: listen.stateDir,
       name: hostname(),
@@ -277,6 +283,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         records: () => forPrincipal(sessionStore.all(), LOCAL_PRINCIPAL),
         running: (id) => sessionHost?.service.status(id) === 'running',
       },
+      tunnels: (deviceId, link) => serveTunnel(deviceId, link),
     });
     const channel = combineChannels([opened.channel, peer.node.channel], (name, error) =>
       err(
@@ -326,6 +333,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       peers: () => remotePeers(deviceManager.list().devices, peer.node.presence()),
       listSessions: (device) => peer.node.listSessions(device),
       readSession: (device, id, after) => peer.node.readSession(device, id, after),
+      openTunnel: (device) => peer.node.openTunnel(device),
       answer: async (id, text) => {
         if (!ready) return _('listen is still starting');
         const result = await answerQuestion(id, text, ready);
@@ -373,9 +381,22 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         service: new SessionService(),
         optionsFor: hostOptions.optionsFor,
         devices: () => (nodeRunning ? deviceDesk : null),
+        resume: hostOptions.resume,
+        deviceRights: (id) => {
+          const device = readDevices(devicePaths(listen.stateDir)).get(id);
+          return device && device.revokedAt === undefined ? knownRights(device) : null;
+        },
       });
       if ('host' in started) {
         sessionHost = started.host;
+        const hosted = started.host.service;
+        serveTunnel = (deviceId, link) =>
+          serveHostLink(link, {
+            service: hosted,
+            optionsFor: hostOptions.optionsFor,
+            resume: hostOptions.resume,
+            principal: () => peer.node.principalOf(deviceId),
+          });
         const service = started.host.service;
         // A card of a session no window shows is published as a question, so a device or
         // `lotsman answer` can decide it (a window that views the session publishes its own).

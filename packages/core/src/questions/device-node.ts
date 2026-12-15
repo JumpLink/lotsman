@@ -39,7 +39,9 @@ import {
 import type { SessionRecord } from '@lotsman/session';
 
 import { _, fmt } from '../i18n.ts';
-import { mayCall } from '../host/host-calls.ts';
+import { mayCall, type Principal } from '../host/host-calls.ts';
+import type { FrameLink } from '../host/local-link.ts';
+import { TUNNEL_TOPIC, TunnelLink, parseTunnelFrame } from '../host/tunnel.ts';
 import type { QuestionBook } from '../task/deps.ts';
 import { DEVICES_APP_ID, knownRights, mayAnswer, mergeDeviceList } from '../devices.ts';
 import type { AnswerResult } from './answer.ts';
@@ -195,6 +197,11 @@ export interface DeviceNodeOptions {
    * it serves none and answers both with an empty list.
    */
   readonly sessions?: SessionSource;
+  /**
+   * Serve a tunnel a paired device opened (plan 4.8): the session host's calls with this device as the
+   * principal (`principalOf`). Absent: a tunnel is closed at once and the device's chat says so.
+   */
+  readonly tunnels?: (deviceId: string, link: FrameLink) => void;
 }
 
 /** Where the node reads the sessions it serves: the records, fresh on every call. */
@@ -227,6 +234,9 @@ export class DeviceNode {
   readonly #told = new Map<string, Map<string, string>>();
   /** Who answered a question of ours remotely, so the resolution can name the device. */
   readonly #answeredBy = new Map<string, string>();
+  /** Open tunnels by `origin|viewer:device:t`: the end this node holds. */
+  readonly #tunnels = new Map<string, TunnelLink>();
+  #nextTunnel = 1;
   #beacon: BeaconService | undefined;
   #timer: ReturnType<typeof setInterval> | undefined;
   #port = 0;
@@ -313,6 +323,8 @@ export class DeviceNode {
 
   async stop(): Promise<void> {
     this.#stopped = true;
+    for (const tunnel of [...this.#tunnels.values()]) tunnel.ended();
+    this.#tunnels.clear();
     if (this.#timer) clearInterval(this.#timer);
     this.#timer = undefined;
     this.#beacon?.stop();
@@ -501,6 +513,71 @@ export class DeviceNode {
     return channel.request(method, params, this.#options.forwardTimeoutMs ?? 30_000);
   }
 
+  /**
+   * A paired device as the session host sees it: its rights in this node's list, read now, so a right
+   * taken away applies to its next call. A revoked or unknown device has none.
+   */
+  principalOf(deviceId: string): Principal {
+    const device = this.#options.devices.get(deviceId);
+    const rights = device && device.revokedAt === undefined ? knownRights(device) : [];
+    return { kind: 'device', id: deviceId, rights };
+  }
+
+  /**
+   * A tunnel to the session host of a connected device (plan 4.8): a `LinkCaller` over it follows and
+   * drives that device's sessions as far as the device lets this one. Throws when it is not connected.
+   */
+  openTunnel(deviceId: string): FrameLink {
+    const channel = this.#endpoint.channelFor(deviceId);
+    if (!channel?.isOpen) throw new Error('not connected');
+    const t = `${this.#nextTunnel++}`;
+    return this.#tunnel(channel, 'viewer', t);
+  }
+
+  #tunnel(channel: Channel, side: 'origin' | 'viewer', t: string): TunnelLink {
+    const key = `${side}:${channel.device.id}:${t}`;
+    const to = side === 'viewer' ? 'origin' : 'viewer';
+    const link = new TunnelLink(
+      (f) => {
+        if (channel.isOpen) channel.publish(TUNNEL_TOPIC, { t, to, f });
+      },
+      () => {
+        if (channel.isOpen) channel.publish(TUNNEL_TOPIC, { t, to, end: true });
+      },
+    );
+    this.#tunnels.set(key, link);
+    link.onClose(() => {
+      if (this.#tunnels.get(key) === link) this.#tunnels.delete(key);
+    });
+    return link;
+  }
+
+  #onTunnel(channel: Channel, data: unknown): void {
+    const frame = parseTunnelFrame(data);
+    if (!frame) return;
+    // A frame `to: origin` is for the end this node serves, `to: viewer` for one it opened.
+    const side = frame.to;
+    const key = `${side}:${channel.device.id}:${frame.t}`;
+    let link = this.#tunnels.get(key);
+    if (frame.end) {
+      link?.ended();
+      this.#tunnels.delete(key);
+      return;
+    }
+    if (!link) {
+      if (side !== 'origin') return;
+      const device = this.#options.devices.get(channel.device.id);
+      const serve = this.#options.tunnels;
+      if (!device || device.revokedAt !== undefined || !serve) {
+        channel.publish(TUNNEL_TOPIC, { t: frame.t, to: 'viewer', end: true });
+        return;
+      }
+      link = this.#tunnel(channel, 'origin', frame.t);
+      serve(channel.device.id, link);
+    }
+    link.deliver(frame.f!);
+  }
+
   /** The window shows "answered on <device>" (ADR 0032): note the device on the answered question. */
   #markAnsweredOn(question: Question, name: string): void {
     const book = this.#options.questions.read();
@@ -564,8 +641,16 @@ export class DeviceNode {
         `view ${device?.rights.includes('view') ? 'granted' : 'not granted'}, ` +
         `${this.#options.questions.read().filter((q) => q.origin === undefined && isOpen(q, this.#now())).length} open here`,
     );
-    channel.on('event', (topic: string, data: unknown) => this.#onEvent(channel.device, topic, data));
+    channel.on('event', (topic: string, data: unknown) =>
+      topic === TUNNEL_TOPIC ? this.#onTunnel(channel, data) : this.#onEvent(channel.device, topic, data),
+    );
     channel.once('close', () => {
+      // A tunnel lives as long as its channel: the viewer's chat says the host went away.
+      for (const [key, tunnel] of [...this.#tunnels])
+        if (key.split(':')[1] === deviceId) {
+          this.#tunnels.delete(key);
+          tunnel.ended();
+        }
       // Only forget if this channel is still the one in the table (a duplicate may have replaced it).
       if (this.#endpoint.channelFor(deviceId) === undefined) this.#told.delete(deviceId);
     });

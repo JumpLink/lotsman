@@ -84,6 +84,15 @@ export default async () => {
       expect(mayCall(device('view', 'reply'), 'answer', 'ask').ok).toBe(true);
     });
 
+    await it('a device reads with view; config and resume drive, so they need start', async () => {
+      expect(mayCall(device(), 'read').ok).toBe(false);
+      expect(mayCall(device('view'), 'read').ok).toBe(true);
+      for (const op of ['config', 'resume'] as const) {
+        expect(mayCall(device('view'), op).ok).toBe(false);
+        expect(mayCall(device('start'), op).ok).toBe(true);
+      }
+    });
+
     await it('an agent never answers a card', async () => {
       expect(mayCall(AGENT, 'answer', 'permission').ok).toBe(false);
       expect(mayCall(AGENT, 'answer', 'ask').ok).toBe(false);

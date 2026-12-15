@@ -68,8 +68,10 @@ import {
   remoteBackends,
   callHost,
   parseLiveEntries,
+  relayTunnel,
+  serveHostLink,
 } from '@lotsman/core';
-import { connectSessionHost, holdHostLock } from '../../core/session-host.ts';
+import { connectSessionHost, holdHostLock, hostSessionOptions } from '../../core/session-host.ts';
 import { remoteSource } from '../../core/remote-source.ts';
 import { answerArg } from '../../core/answer-dialog.ts';
 import { migratedPaths } from '../../core/migrate.ts';
@@ -390,6 +392,23 @@ const windowNode = windowDevices({
     },
     running: (id) => sessionService.status(id) === 'running',
   },
+  // A device's chat on a session here (plan 4.8): this window's host with the device as the principal,
+  // or `listen`'s, which reads the device's rights from its own list (`as-device`).
+  tunnels: (deviceId, link) => {
+    if (remoteHost)
+      return relayTunnel(link, deviceId, async () => {
+        const caller = await connectSessionHost(listenPaths().stateDir);
+        if (!caller) throw new Error('lotsman listen is not reachable');
+        return caller;
+      });
+    const own = hostSessionOptions(paths, { store: sessionStore, writer: turnWriter });
+    serveHostLink(link, {
+      service: sessionService,
+      optionsFor: own.optionsFor,
+      resume: own.resume,
+      principal: () => windowNode.principalOf(deviceId),
+    });
+  },
 });
 const devicesOn = !['0', 'false'].includes(envKnob(process.env, 'DEVICES') ?? '');
 const remoteQuestions = {
@@ -456,8 +475,10 @@ const remoteDevices = remoteSource(
     state: () => windowNode.keeper.state,
     peers: () => windowNode.peers(),
     fetcher: windowNode.fetcher,
+    openTunnel: (device) => windowNode.openTunnel(device),
   },
   () => (listenDevices && !remoteHost!.link.closed ? listenDevices : null),
+  () => connectSessionHost(listenPaths().stateDir),
 );
 // With `listen` hosting, an open `W…` may be its card of a session no window shows: not stale.
 if (!remoteHost) windowQuestions.cancelStale();
@@ -622,6 +643,7 @@ const status = await runAdwaitaApp({
               questions: () => remoteQuestions.read(),
               answer: (id: string, text: string) => remoteQuestions.answer(id, text),
               listenHoldsNode: () => remoteDevices.listenHoldsNode(),
+              tunnel: (device: string) => remoteDevices.tunnel(device),
             },
           }
         : {}),

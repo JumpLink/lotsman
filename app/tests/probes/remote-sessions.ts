@@ -18,6 +18,7 @@ import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
 import {
+  OPENCODE_COMMAND,
   permissionCard,
   type PermissionView,
   type Question,
@@ -25,6 +26,7 @@ import {
   type WireSession,
 } from '@lotsman/core';
 
+import { LotsmanChat } from '@lotsman/widget';
 import { RemoteQuestionStrip } from '../../src/frontends/gui/remote-questions.ts';
 import { RemoteSessionsPane } from '../../src/frontends/gui/remote-sessions.ts';
 
@@ -144,6 +146,7 @@ function main(): void {
       answer: (id, text) => answers.push(`${id}:${text}`),
     },
     show: () => (content.visibleChildName = 'remote'),
+    chat: (backend) => new LotsmanChat({ backend, agent: OPENCODE_COMMAND, newChat: null }),
   });
   content.add_named(pane.page, 'remote');
   const strip = new RemoteQuestionStrip({
