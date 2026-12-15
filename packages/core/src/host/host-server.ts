@@ -103,13 +103,19 @@ export interface HostInfo {
 export function parseHostInfo(value: unknown): HostInfo | null {
   if (!value || typeof value !== 'object') return null;
   const v = value as Record<string, unknown>;
-  if (typeof v['os'] !== 'string' || typeof v['arch'] !== 'string' || typeof v['home'] !== 'string') return null;
+  if (typeof v['os'] !== 'string' || typeof v['arch'] !== 'string' || typeof v['home'] !== 'string')
+    return null;
   if (!Array.isArray(v['agents'])) return null;
   const agents = v['agents'].filter(
     (a): a is { id: string; label: string } =>
       !!a && typeof a === 'object' && typeof a.id === 'string' && typeof a.label === 'string',
   );
-  return { os: v['os'], arch: v['arch'], home: v['home'], agents: agents.map((a) => ({ id: a.id, label: a.label })) };
+  return {
+    os: v['os'],
+    arch: v['arch'],
+    home: v['home'],
+    agents: agents.map((a) => ({ id: a.id, label: a.label })),
+  };
 }
 
 /** The commands a device may send on a session it follows, and the right each one is checked as. */
@@ -274,7 +280,8 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       const agent = args['agent'];
       const cwd = args['cwd'];
       if (typeof agent !== 'string' || agent === '') throw new Error('no agent');
-      if (typeof cwd !== 'string' || !cwd.startsWith('/')) throw new Error('the folder is not an absolute path');
+      if (typeof cwd !== 'string' || !cwd.startsWith('/'))
+        throw new Error('the folder is not an absolute path');
       if (!options.startFor) throw new Error('this host starts no sessions for devices');
       const made = options.startFor({ agent, cwd });
       const viewer = adopt((events) => {

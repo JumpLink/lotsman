@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-15 10:41+0100\n"
+"POT-Creation-Date: 2026-12-15 11:10+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -535,8 +535,8 @@ msgid ""
 msgstr ""
 
 #: app/src/frontends/cli/choose.ts:33 app/src/frontends/cli/listen.ts:198
-#: app/src/frontends/cli/listen.ts:453 app/src/frontends/cli/listen.ts:461
-#: app/src/frontends/cli/listen.ts:473 app/src/frontends/cli/listen.ts:535
+#: app/src/frontends/cli/listen.ts:457 app/src/frontends/cli/listen.ts:465
+#: app/src/frontends/cli/listen.ts:477 app/src/frontends/cli/listen.ts:539
 msgid "  {line}"
 msgstr ""
 
@@ -714,43 +714,43 @@ msgstr ""
 msgid "  devices: not started ({reason}); questions stay on this device"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:409
+#: app/src/frontends/cli/listen.ts:413
 msgid "  sessions: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:411
+#: app/src/frontends/cli/listen.ts:415
 msgid "  sessions: a window opened now runs its chats here"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:414
+#: app/src/frontends/cli/listen.ts:418
 msgid ""
 "  sessions: {kind} (pid {pid}) hosts the sessions of this profile; not "
 "hosting"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:421
+#: app/src/frontends/cli/listen.ts:425
 msgid "  sessions: not hosted ({reason})"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:433
+#: app/src/frontends/cli/listen.ts:437
 msgid "  stopping: {why}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:477
+#: app/src/frontends/cli/listen.ts:481
 msgid ""
 "  {left} chat request(s) from an earlier listen were not completed; the chat "
 "was told"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:498
+#: app/src/frontends/cli/listen.ts:502
 msgid "  run request: {reason}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:512
+#: app/src/frontends/cli/listen.ts:516
 msgid "  window answer: {message}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:515
+#: app/src/frontends/cli/listen.ts:519
 msgid "  window answer: {reason}"
 msgstr ""
 
@@ -1436,7 +1436,7 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:517
+#: app/src/frontends/gui/main.ts:519
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1902,6 +1902,7 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:283
 #: app/src/frontends/gui/preferences.ts:290
+#: app/src/frontends/gui/remote-sessions.ts:260
 msgid "Agent"
 msgstr ""
 
@@ -2007,8 +2008,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:732
 #: app/src/frontends/gui/session-list.ts:108
-#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1460
-#: app/src/frontends/gui/window.ts:1686
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1466
+#: app/src/frontends/gui/window.ts:1692
 msgid "Main session"
 msgstr ""
 
@@ -2132,30 +2133,62 @@ msgstr ""
 msgid "Question from {device}"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:198
+#: app/src/frontends/gui/remote-sessions.ts:216
+#: app/src/frontends/gui/remote-sessions.ts:285
+msgid "New session"
+msgstr ""
+
+#: app/src/frontends/gui/remote-sessions.ts:217
+#: app/src/frontends/gui/remote-sessions.ts:298
 msgid "Session on {device}"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:199
+#: app/src/frontends/gui/remote-sessions.ts:239
+msgid "This window reaches no device node."
+msgstr ""
+
+#: app/src/frontends/gui/remote-sessions.ts:248
+msgid "That device offers no agent to start."
+msgstr ""
+
+#: app/src/frontends/gui/remote-sessions.ts:253
+msgid "Run where? {device} · {os} {arch}"
+msgstr ""
+
+#: app/src/frontends/gui/remote-sessions.ts:263
+#: app/src/frontends/gui/remote-sessions.ts:266
+msgid "Folder on {device}"
+msgstr ""
+
+#: app/src/frontends/gui/remote-sessions.ts:273
+msgid "Start"
+msgstr ""
+
+#: app/src/frontends/gui/remote-sessions.ts:299
 msgid "On {device} · read only"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:307
+#: app/src/frontends/gui/remote-sessions.ts:416
 msgid ""
 "Sessions of other devices are not shown while `lotsman listen` runs the "
 "device node."
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:328
+#: app/src/frontends/gui/remote-sessions.ts:437
 msgid "{device} (offline)"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:352
-#: app/src/frontends/gui/remote-sessions.ts:368
+#: app/src/frontends/gui/remote-sessions.ts:461
+#: app/src/frontends/gui/remote-sessions.ts:495
 msgid "Sessions on {device}"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:379
+#: app/src/frontends/gui/remote-sessions.ts:478
+#: app/src/frontends/gui/remote-sessions.ts:482
+msgid "New session on {device}"
+msgstr ""
+
+#: app/src/frontends/gui/remote-sessions.ts:506
 msgid "No sessions"
 msgstr ""
 
