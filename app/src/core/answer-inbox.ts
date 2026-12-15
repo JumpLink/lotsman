@@ -31,7 +31,7 @@ export interface AnswerRequest {
   readonly text: string;
 }
 
-export interface AnswerInbox {
+interface AnswerInbox {
   /** File an answer. Throws for an id that is not a mirror's, or empty text. */
   submit(question: string, text: string): void;
   /** Every answer filed and still fresh, oldest first, each removed as it is returned. */

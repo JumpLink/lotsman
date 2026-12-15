@@ -38,13 +38,13 @@ export const SESSION_KINDS = [
   // ADR 0032: an agent asks the person a question. Only the person answers it, in the chat or on a device.
   'person_ask',
 ] as const;
-export type SessionKind = (typeof SESSION_KINDS)[number];
+type SessionKind = (typeof SESSION_KINDS)[number];
 
 /** Everything an agent can ask its own Lotsman to do: a picture, a restart (ADR 0014), and the session kinds. */
 export const CONTROL_KINDS = ['screenshot', 'restart', ...SESSION_KINDS] as const;
-export type ControlKind = (typeof CONTROL_KINDS)[number];
+type ControlKind = (typeof CONTROL_KINDS)[number];
 
-export function isSessionKind(kind: ControlKind): kind is SessionKind {
+function isSessionKind(kind: ControlKind): kind is SessionKind {
   return (SESSION_KINDS as readonly string[]).includes(kind);
 }
 
@@ -90,7 +90,7 @@ export function proofMatches(token: string, request: Pick<ControlRequest, 'id' |
   return token !== '' && request.proof !== undefined && request.proof === proofOf(token, request.id);
 }
 
-export interface SubmitOptions {
+interface SubmitOptions {
   readonly args?: Readonly<Record<string, unknown>>;
   /** The main session's token; written as a proof, never as itself. */
   readonly token?: string;

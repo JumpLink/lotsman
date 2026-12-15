@@ -27,7 +27,7 @@ import type { ControlRequest, ControlResponse } from './control-inbox.ts';
 import { ensureDir, writePrivateFile } from './private-file.ts';
 
 /** How many 0.2 s looks the wrapper makes before it starts the new copy regardless (20 s). */
-export const EXIT_WAIT_LOOKS = 100;
+const EXIT_WAIT_LOOKS = 100;
 
 /** A resume record older than this is ignored: it belongs to a restart that never finished. */
 export const RESUME_MAX_AGE_MS = 120_000;
@@ -45,7 +45,7 @@ export function resumeText(version: string): string {
   return `Lotsman restarted, version ${version}.`;
 }
 
-export interface RelaunchFacts {
+interface RelaunchFacts {
   /** `process.argv`: the entry script is the second element. */
   readonly argv: readonly string[];
   readonly execPath: string;
@@ -121,7 +121,7 @@ export function relaunchCommand(facts: RelaunchFacts): string[] | null {
 
 // ─── the resume record ────────────────────────────────────────────────────────────────────────
 
-export interface ResumeRecord {
+interface ResumeRecord {
   /** The conversation that was open, or `null` when none was (nothing to resume then). */
   readonly sessionId: string | null;
   /** The version that asked for the restart, or that was running the interrupted turn. */
@@ -138,7 +138,7 @@ export interface ResumeRecord {
  * Why this copy resumes a conversation: a `lotsman_restart`, or a turn that was still running when the last
  * copy ended without closing (a crash, a kill, the phone going down).
  */
-export type ResumeReason = 'restart' | 'interrupted';
+type ResumeReason = 'restart' | 'interrupted';
 
 export type Resume = ResumeRecord & { readonly reason: ResumeReason };
 
@@ -334,7 +334,7 @@ export function resumeAction(version: string): ConfirmationAction {
 
 // ─── the orchestration ────────────────────────────────────────────────────────────────────────
 
-export interface RestartDeps {
+interface RestartDeps {
   readonly stateDir: string;
   readonly sessionId: string | null;
   readonly version: string;

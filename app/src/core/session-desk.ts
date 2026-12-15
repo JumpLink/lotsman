@@ -55,7 +55,7 @@ import { proofMatches, type ControlRequest, type ControlResponse } from './contr
 import type { MainSessionSettings } from './settings.ts';
 
 /** What `lotsman_session_read` and `lotsman_sessions_list` say a session is doing. */
-export type SessionStatus = 'idle' | 'running' | 'waiting' | 'failed' | 'ended';
+type SessionStatus = 'idle' | 'running' | 'waiting' | 'failed' | 'ended';
 
 /** What the window knows of a live session: one with a chat (and so maybe an agent process) right now. */
 export interface LiveSession {
@@ -65,7 +65,7 @@ export interface LiveSession {
 }
 
 /** How a start ended, as the window reports it. `null`: nothing started (declined, abandoned, failed). */
-export type StartOutcome = string | null;
+type StartOutcome = string | null;
 
 /** What the desk asks of the window. Everything a session tool does goes through one of these. */
 export interface SessionHost {
@@ -173,13 +173,13 @@ const MAX_WALK = 64;
 /** A start is refused below this much `MemAvailable`: 1 GiB, in KiB. */
 export const MIN_MEM_AVAILABLE_KIB = 1024 * 1024;
 /** `lotsman_session_read` returns at most this many bytes of the latest answer. */
-export const READ_CAP_BYTES = 4096;
+const READ_CAP_BYTES = 4096;
 /** The longest message `send` and `start` take, in characters. */
-export const MAX_MESSAGE_LENGTH = 64 * 1024;
+const MAX_MESSAGE_LENGTH = 64 * 1024;
 /** The longest carry-over note a reset takes (ADR 0029): a few sentences, not a transcript. */
 export const MAX_RESET_NOTE_LENGTH = 2000;
 /** How long a start that asks nobody waits for the new session's id before it answers "pending". */
-export const START_ANSWER_MS = 20_000;
+const START_ANSWER_MS = 20_000;
 
 /**
  * Agent mode values that switch the agent's own permission questions off. A rule, not a list of
