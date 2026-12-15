@@ -29,6 +29,7 @@ import {
   serveHostLink,
   writeHostFile,
   type AgentSessionOptions,
+  type DeviceDesk,
   type HostSessionSpec,
   type LinkServer,
   type LotsmanPaths,
@@ -108,6 +109,8 @@ export async function startSessionHost(options: {
   readonly service: SessionService;
   readonly optionsFor: (spec: HostSessionSpec) => Omit<AgentSessionOptions, 'events'>;
   readonly onClose?: () => void;
+  /** The device node this process runs, for a window's `devices.*` calls (ADR 0034 §8). */
+  readonly devices?: () => DeviceDesk | null;
 }): Promise<{ host: RunningHost } | { heldBy: { pid: number; kind: NodeKind } }> {
   const files = hostFiles(options.stateDir);
   const lock = new NodeLock({ file: files.lock });
@@ -116,7 +119,11 @@ export async function startSessionHost(options: {
   let link: LinkServer;
   try {
     link = await listenLink((socket) =>
-      serveHostLink(socket, { service: options.service, optionsFor: options.optionsFor }),
+      serveHostLink(socket, {
+        service: options.service,
+        optionsFor: options.optionsFor,
+        ...(options.devices ? { devices: options.devices } : {}),
+      }),
     );
     writeHostFile(files.address, link.address);
   } catch (error) {

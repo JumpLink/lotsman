@@ -46,7 +46,9 @@ import {
   type Profile,
   type RunDeps,
   type MessengerSettings,
+  DeviceManager,
   UnwatchedCards,
+  type DeviceDesk,
   WindowQuestions,
 } from '@lotsman/core';
 
@@ -66,7 +68,8 @@ import {
 } from '../../core/messenger-state.ts';
 import { activeChannels, desktopMode, messengerSettings, readSettings } from '../../core/settings.ts';
 import { stderrChannel } from '../../core/stderr-channel.ts';
-import { devicePaths, nodeLock, openDeviceNode } from '../../core/devices-state.ts';
+import { devicePaths, deviceStore, nodeLock, openDeviceNode } from '../../core/devices-state.ts';
+import { remotePeers } from '../../core/remote-peers.ts';
 import { questionBook } from '../../core/question-state.ts';
 import { err, pickArgv } from './output.ts';
 import { createRequestsHolder } from './chat-requests.ts';
@@ -312,6 +315,23 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     );
 
     let devicesTimer: ReturnType<typeof setInterval> | undefined;
+    let nodeRunning = false;
+    // A window of this profile reads other devices' sessions and answers their cards through this
+    // node, over the session host's link (ADR 0034 §8): it runs no node of its own while this one does.
+    const deviceManager = new DeviceManager({
+      store: deviceStore(devicePaths(listen.stateDir)),
+      name: () => hostname(),
+    });
+    const deviceDesk: DeviceDesk = {
+      peers: () => remotePeers(deviceManager.list().devices, peer.node.presence()),
+      listSessions: (device) => peer.node.listSessions(device),
+      readSession: (device, id, after) => peer.node.readSession(device, id, after),
+      answer: async (id, text) => {
+        if (!ready) return _('listen is still starting');
+        const result = await answerQuestion(id, text, ready);
+        return result.message;
+      },
+    };
     // One node per profile: a window that runs it hands it over, another `listen` keeps it (plan 2.8).
     const lock = nodeLock(devicePaths(listen.stateDir));
     try {
@@ -327,6 +347,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         );
       } else {
         const port = await peer.node.start();
+        nodeRunning = true;
         err(fmt(_('  devices: listening on port {port} for paired devices'), { port }));
         devicesTimer = setInterval(() => {
           peer.refresh();
@@ -351,6 +372,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         stateDir: listen.stateDir,
         service: new SessionService(),
         optionsFor: hostOptions.optionsFor,
+        devices: () => (nodeRunning ? deviceDesk : null),
       });
       if ('host' in started) {
         sessionHost = started.host;
@@ -522,6 +544,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       clearInterval(cardTimer);
       unwatched?.close();
       if (devicesTimer) clearInterval(devicesTimer);
+      nodeRunning = false;
       await peer.node.stop();
       lock.release();
       await sessionHost?.close();

@@ -14,6 +14,7 @@
  *   viewer's turn context at send time (the window's `turnContext`, which only the window can compute).
  * - `reply {sub, ask, value}`: a viewer's answer to a card or a host confirm it was shown.
  * - `detach {sub}`: the viewer leaves; the session goes on (a closed window, 3.8).
+ * - `devices.*`: other devices' sessions through this process's device node (`device-desk.ts`).
  *
  * Events (`{sub, event, data}`): every `AgentSessionEvents` callback by name, each preceded by a
  * `state` frame with every getter a surface reads, so a handler that reads the controller sees the state
@@ -23,6 +24,7 @@
  */
 
 import type { AgentSessionEvents, AgentSessionOptions } from '../agent-session.ts';
+import { callDevices, isDeviceOp, type DeviceDesk } from './device-desk.ts';
 import { callHost, isHostOp, type Principal } from './host-calls.ts';
 import type { HostedSession, HostedView, ViewerEvents } from './hosted-session.ts';
 import { CHAT_BACKEND_GETTERS, CHAT_BACKEND_METHODS, type HostSessionSpec } from './remote-backend.ts';
@@ -40,6 +42,8 @@ export interface HostServerOptions {
    */
   readonly optionsFor: (spec: HostSessionSpec) => Omit<AgentSessionOptions, 'events'>;
   readonly log?: (line: string) => void;
+  /** The device node of this process, while it runs one; `null` or absent: `devices.*` calls fail. */
+  readonly devices?: () => DeviceDesk | null;
 }
 
 /** The getters of a viewer, as plain values. */
@@ -183,6 +187,11 @@ export function serveHostLink(link: FrameSocket, options: HostServerOptions): vo
       const value = await fn(...list);
       link.send({ sub: viewer.sub, event: 'state', data: backendState(viewer.view) });
       return value === undefined ? null : value;
+    }
+    if (isDeviceOp(op)) {
+      const desk = options.devices?.() ?? null;
+      if (!desk) throw new Error('no device node runs here');
+      return callDevices(desk, op, args);
     }
     if (isHostOp(op)) {
       const result = await callHost(options.service, PERSON, op, args);

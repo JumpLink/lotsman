@@ -253,6 +253,17 @@ export {
 } from './host/local-link.ts';
 export { backendState, serveHostLink, type HostServerOptions } from './host/host-server.ts';
 export {
+  DEVICE_OPS,
+  callDevices,
+  isDeviceOp,
+  linkedDevices,
+  parseDevicePeers,
+  type DeviceDesk,
+  type DeviceOp,
+  type DevicePeer,
+  type LinkedDevices,
+} from './host/device-desk.ts';
+export {
   CHAT_BACKEND_GETTERS,
   CHAT_BACKEND_METHODS,
   RemoteBackend,
