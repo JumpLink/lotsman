@@ -15,6 +15,8 @@
 
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
+import { realpathSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 
 import {
   LinkCaller,
@@ -22,6 +24,7 @@ import {
   SessionService,
   connectLink,
   gatherResolveContext,
+  newChatAgents,
   listenLink,
   readHostFile,
   removeHostFile,
@@ -30,6 +33,8 @@ import {
   writeHostFile,
   type AgentSessionOptions,
   type BoundSession,
+  type HostInfo,
+  type HostServerOptions,
   type DeviceDesk,
   type DeviceRight,
   type HostSessionSpec,
@@ -80,12 +85,44 @@ export function hostSessionOptions(
   flush: () => void;
   /** A stored session as a device resumes it (plan 4.8): the host's own record and resolution. */
   resume: (id: string) => { spec: HostSessionSpec; session: BoundSession } | null;
+  /** This machine for a device's "Run where?" (plan 4.5). */
+  info: () => HostInfo;
+  /** A device's new session by agent key (`id:source`, from `info`) and folder, resolved here. */
+  startFor: NonNullable<HostServerOptions['startFor']>;
 } {
   const store = shared?.store ?? createSessionStore(paths.sessionsFile);
   const writer = shared?.writer ?? createTurnWriter(store);
   const configCache = fileConfigCache(configCacheFile());
+  const context = () => gatherResolveContext(paths, false, false);
   return {
     flush: () => writer.flush(),
+    info: () => ({
+      os: process.platform,
+      arch: process.arch,
+      home: homedir(),
+      agents: newChatAgents(context(), null).map((agent) => ({
+        id: `${agent.id}:${agent.source}`,
+        label: agent.label,
+      })),
+    }),
+    startFor: ({ agent, cwd }) => {
+      const [id, source] = agent.split(':');
+      if (!id || (source !== 'host' && source !== 'bundled')) throw new Error(`unknown agent ${agent}`);
+      let folder: string;
+      try {
+        folder = realpathSync(cwd);
+      } catch {
+        throw new Error(`there is no folder ${cwd} here`);
+      }
+      if (!statSync(folder).isDirectory()) throw new Error(`${cwd} is not a folder here`);
+      const resolved = resolveRecorded(id, source, context());
+      if ('problem' in resolved) throw new Error(resolved.problem);
+      return {
+        spec: { command: resolved.agent.command, source: resolved.agent.source },
+        agent: { id, source },
+        cwd: folder,
+      };
+    },
     resume: (id) => {
       writer.flush();
       // Only what `s.list` shows a device: this machine's own sessions.
@@ -155,6 +192,9 @@ export async function startSessionHost(options: {
   readonly resume?: (id: string) => { spec: HostSessionSpec; session: BoundSession } | null;
   /** A device's rights in this profile's list, for a node in another process relaying its tunnel. */
   readonly deviceRights?: (id: string) => readonly DeviceRight[] | null;
+  /** A device's "Run where?" (plan 4.5). */
+  readonly info?: HostServerOptions['info'];
+  readonly startFor?: HostServerOptions['startFor'];
 }): Promise<{ host: RunningHost } | { heldBy: { pid: number; kind: NodeKind } }> {
   const files = hostFiles(options.stateDir);
   const lock = new NodeLock({ file: files.lock });
@@ -169,6 +209,8 @@ export async function startSessionHost(options: {
         ...(options.devices ? { devices: options.devices } : {}),
         ...(options.resume ? { resume: options.resume } : {}),
         ...(options.deviceRights ? { deviceRights: options.deviceRights } : {}),
+        ...(options.info ? { info: options.info } : {}),
+        ...(options.startFor ? { startFor: options.startFor } : {}),
       }),
     );
     writeHostFile(files.address, link.address);

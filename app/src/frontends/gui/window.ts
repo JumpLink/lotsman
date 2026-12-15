@@ -1050,15 +1050,24 @@ export class MainWindow extends Adw.ApplicationWindow {
     GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
       const card = pane.firstCard();
       if (!card) return GLib.SOURCE_CONTINUE;
-      console.log(`lotsman: LOTSMAN_APP_REMOTE_CARD — showing ${card.question} on ${card.device}`);
-      this.#jumpToQuestion({ device: card.device, sessionId: card.sessionId, question: card.question });
+      if (label === 'new') {
+        // "Run where?" on that device, its first agent and the folder it suggests (plan 4.5).
+        console.log(`lotsman: LOTSMAN_APP_REMOTE_CARD — new session on ${card.device}`);
+        void pane.newSession(card.device).then(() => {
+          const pressed = pane.press(_('Start'));
+          console.log(`lotsman: LOTSMAN_APP_REMOTE_CARD — ${pressed ? 'started' : 'no start button'}`);
+        });
+      } else {
+        console.log(`lotsman: LOTSMAN_APP_REMOTE_CARD — showing ${card.question} on ${card.device}`);
+        this.#jumpToQuestion({ device: card.device, sessionId: card.sessionId, question: card.question });
+      }
       if (prompt !== undefined)
         GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
           const sent = pane.send(prompt);
           console.log(`lotsman: LOTSMAN_APP_REMOTE_PROMPT — ${sent}`);
           return sent === 'ignored' ? GLib.SOURCE_CONTINUE : GLib.SOURCE_REMOVE;
         });
-      if (label !== 'open')
+      if (label !== 'open' && label !== 'new')
         GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 4, () => {
           const pressed = pane.press(label);
           console.log(`lotsman: LOTSMAN_APP_REMOTE_CARD — ${pressed ? 'pressed' : 'no button'} ${label}`);

@@ -163,6 +163,17 @@ const node: DeviceNode = new DeviceNode({
       optionsFor: (spec) => ({ ...spec }),
       resume: (id) =>
         id === session.id ? { spec: { command: OPENCODE_COMMAND }, session: { id, cwd: session.cwd } } : null,
+      info: () => ({
+        os: 'linux',
+        arch: 'x64',
+        home: '/synthetic/project-x',
+        agents: [{ id: 'fixture:host', label: 'Fixture agent' }],
+      }),
+      startFor: ({ agent: id, cwd }) => {
+        if (id !== 'fixture:host') throw new Error(`unknown agent ${id}`);
+        if (!cwd.startsWith('/synthetic/')) throw new Error(`there is no folder ${cwd} here`);
+        return { spec: { command: OPENCODE_COMMAND }, agent: { id: 'fixture', source: 'host' }, cwd };
+      },
       principal: () => node.principalOf(deviceId),
     }),
   port: 0,

@@ -29,6 +29,8 @@ import {
   TunnelLink,
   asChatBackend,
   isOpen,
+  parseHostInfo,
+  type HostInfo,
   transcriptEntryOf,
   type ChatBackendFactory,
   type Question,
@@ -112,6 +114,8 @@ export class RemoteSessionsPane {
   /** Which device groups are open; a group starts closed and its heading says whether a session waits. */
   readonly #collapse = new CollapseState();
   #open: OpenPage | null = null;
+  /** "Run where?" on screen, before its chat. */
+  #form: Gtk.Widget | null = null;
   #signature = '';
   #busy = false;
 
@@ -168,26 +172,122 @@ export class RemoteSessionsPane {
       // Another click won the race while the tunnel opened.
       if (this.#open) caller?.link.close();
       if (this.#open) return;
-      let remote: RemoteBackend | null = null;
-      const chat = this.#options.chat((options) => {
-        remote = new RemoteBackend(caller ?? goneLink(), options, { resume: sessionId });
-        return asChatBackend(remote);
-      });
-      chat.vexpand = true;
-      this.page.append(chat);
-      const page: OpenPage = { device, sessionId, chat, caller, live: false, shown: -1 };
-      this.#open = page;
-      const ready = (remote as RemoteBackend | null)?.ready;
-      void ready?.then((sub) => {
-        page.live = sub !== null;
-        if (this.#open === page) this.#drawSubtitle();
-      });
+      this.#mount(device, sessionId, caller, { resume: sessionId });
     }
     this.#title.label = session.label;
     this.#drawSubtitle();
     this.#options.show();
     await this.#follow();
     if (question) this.#open?.chat.revealQuestion(question);
+  }
+
+  /** The chat on `caller`, on screen as the open page. */
+  #mount(
+    device: string,
+    sessionId: string,
+    caller: LinkCaller | null,
+    target: { readonly resume: string } | { readonly start: { agent: string; cwd: string } },
+  ): void {
+    let remote: RemoteBackend | null = null;
+    const chat = this.#options.chat((options) => {
+      remote = new RemoteBackend(caller ?? goneLink(), options, target);
+      return asChatBackend(remote);
+    });
+    chat.vexpand = true;
+    this.page.append(chat);
+    const page: OpenPage = { device, sessionId, chat, caller, live: false, shown: -1 };
+    this.#open = page;
+    const ready = (remote as RemoteBackend | null)?.ready;
+    void ready?.then((sub) => {
+      page.live = sub !== null;
+      if (this.#open === page) this.#drawSubtitle();
+    });
+  }
+
+  /**
+   * "Run where?" on `device` (plan 4.5): its OS and agents from its host (`info`), a folder typed as a
+   * path there, then the same chat on a session that host starts (`start`). Its host checks `start`.
+   */
+  async newSession(device: string): Promise<void> {
+    this.#close();
+    if (this.#form) this.page.remove(this.#form);
+    this.#form = null;
+    const name = this.#sessions.devices().find((entry) => entry.id === device)?.name ?? device;
+    this.#title.label = _('New session');
+    this.#subtitle.label = fmt(_('Session on {device}'), { device: name });
+    const form = new Gtk.Box({
+      orientation: Gtk.Orientation.VERTICAL,
+      spacing: 12,
+      marginStart: 12,
+      marginEnd: 12,
+      marginTop: 12,
+      vexpand: true,
+    });
+    this.#form = form;
+    this.page.append(form);
+    this.#options.show();
+    const problem = new Gtk.Label({ wrap: true, xalign: 0, visible: false, cssClasses: ['error'] });
+    form.append(problem);
+    const fail = (error: unknown): void => {
+      problem.label = error instanceof Error ? error.message : String(error);
+      problem.visible = true;
+    };
+    let caller: LinkCaller;
+    let info: HostInfo | null;
+    try {
+      const opened = this.#options.host.tunnel?.(device);
+      if (!opened) throw new Error(_('This window reaches no device node.'));
+      caller = await opened;
+      info = parseHostInfo(await caller.call('info'));
+    } catch (error) {
+      return fail(error);
+    }
+    if (this.#form !== form) return caller.link.close();
+    if (!info || info.agents.length === 0) {
+      caller.link.close();
+      return fail(_('That device offers no agent to start.'));
+    }
+    const agents = info.agents;
+    form.append(
+      new Gtk.Label({
+        label: fmt(_('Run where? {device} · {os} {arch}'), { device: name, os: info.os, arch: info.arch }),
+        xalign: 0,
+        wrap: true,
+        cssClasses: ['heading'],
+      }),
+    );
+    const agent = Gtk.DropDown.new_from_strings(agents.map((entry) => entry.label));
+    agent.update_property([Gtk.AccessibleProperty.LABEL], [_('Agent')]);
+    form.append(agent);
+    const folder = new Gtk.Entry({ text: info.home, hexpand: true });
+    folder.update_property([Gtk.AccessibleProperty.LABEL], [fmt(_('Folder on {device}'), { device: name })]);
+    form.append(
+      new Gtk.Label({
+        label: fmt(_('Folder on {device}'), { device: name }),
+        xalign: 0,
+        cssClasses: [CSS.dim, 'caption'],
+      }),
+    );
+    form.append(folder);
+    const start = new Gtk.Button({
+      label: _('Start'),
+      cssClasses: ['suggested-action', 'pill'],
+      halign: Gtk.Align.END,
+    });
+    form.append(start);
+    const go = (): void => {
+      const chosen = agents[agent.selected];
+      if (!chosen) return;
+      problem.visible = false;
+      if (this.#form !== form) return;
+      this.page.remove(form);
+      this.#form = null;
+      this.#title.label = _('New session');
+      this.#mount(device, '', caller, { start: { agent: chosen.id, cwd: folder.text.trim() } });
+      this.#drawSubtitle();
+    };
+    start.connect('clicked', go);
+    folder.connect('activate', go);
   }
 
   #drawSubtitle(): void {
@@ -269,7 +369,8 @@ export class RemoteSessionsPane {
 
   async #follow(): Promise<void> {
     const open = this.#open;
-    if (!open) return;
+    // A session started here has no id in the device's list yet: the chat hears it live.
+    if (!open || open.sessionId === '') return;
     try {
       await this.#sessions.follow(open.device, open.sessionId);
     } catch (error) {
@@ -287,6 +388,8 @@ export class RemoteSessionsPane {
   }
 
   #close(): void {
+    if (this.#form) this.page.remove(this.#form);
+    this.#form = null;
     const open = this.#open;
     if (!open) return;
     this.#open = null;
@@ -363,7 +466,25 @@ export class RemoteSessionsPane {
       this.#signature = '';
       this.#drawSidebar();
     });
-    box.append(toggle);
+    toggle.hexpand = true;
+    const row = new Gtk.Box();
+    row.append(toggle);
+    if (device.online && this.#options.host.tunnel) {
+      const add = new Gtk.Button({
+        iconName: 'list-add-symbolic',
+        cssClasses: ['flat'],
+        valign: Gtk.Align.CENTER,
+        marginEnd: 6,
+        tooltipText: fmt(_('New session on {device}'), { device: device.name }),
+      });
+      add.update_property(
+        [Gtk.AccessibleProperty.LABEL],
+        [fmt(_('New session on {device}'), { device: device.name })],
+      );
+      add.connect('clicked', () => void this.newSession(device.id));
+      row.append(add);
+    }
+    box.append(row);
     if (!expanded) return box;
     const list = new Gtk.ListBox({
       selectionMode: Gtk.SelectionMode.NONE,

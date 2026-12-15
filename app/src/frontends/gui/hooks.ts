@@ -350,7 +350,8 @@ export interface LotsmanHooks extends FrameworkHooks {
    * `LOTSMAN_APP_REMOTE_CARD` — once a card of another device's session is known, jump to it as the
    * strip's *Show* would; any value but `open` is then the label of the card button to press 4 s later
    * (e.g. `Allow`), through the button's own `clicked`. For the end-to-end run with `listen` and a
-   * second device: the inline card is a click away and nothing else reaches it headless.
+   * second device: the inline card is a click away and nothing else reaches it headless. `new` opens
+   * "Run where?" on that card's device instead and presses *Start* with its first agent and folder.
    */
   remoteCard?: string;
 

@@ -27,6 +27,7 @@ import {
   connectLink,
   denyRights,
   listenLink,
+  parseHostInfo,
   pipedTunnel,
   relayTunnel,
   serveHostLink,
@@ -111,6 +112,21 @@ function hostService(agent: FixtureAgent): SessionService {
 const STORED = 'ses_fixture_tunnel';
 const hostOptions = (service: SessionService) => ({
   service,
+  info: () => ({
+    os: 'linux',
+    arch: 'x64',
+    home: '/synthetic',
+    agents: [{ id: 'opencode:host', label: 'OpenCode' }],
+  }),
+  startFor: ({ agent, cwd }: { agent: string; cwd: string }) => {
+    if (agent !== 'opencode:host') throw new Error(`unknown agent ${agent}`);
+    if (cwd !== '/synthetic/project') throw new Error(`there is no folder ${cwd} here`);
+    return {
+      spec: { command: OPENCODE_COMMAND },
+      agent: { id: 'opencode', source: 'host' as const },
+      cwd,
+    };
+  },
   optionsFor: (spec: { command: AgentSessionOptions['command'] }) => ({ ...spec }),
   resume: (id: string) =>
     id === STORED
@@ -266,6 +282,47 @@ export default async () => {
         nodes.deny('start');
         expect(await failure(raw.command('prompt', ['again']))).toContain('may not drive');
         expect(await failure(raw.command('setPermissionMode', ['auto']))).toContain('may not drive');
+        await backend.shutdown();
+        caller.link.close();
+      } finally {
+        await nodes.stop();
+        await service.close(0);
+      }
+    });
+
+    await it('run where: info needs view, a new session needs start and a folder there (4.5)', async () => {
+      const agent = new FixtureAgent();
+      const service = hostService(agent);
+      const nodes = await twoNodes((origin, deviceId, link) =>
+        serveHostLink(link, { ...hostOptions(service), principal: () => origin.principalOf(deviceId) }),
+      );
+      try {
+        const caller = new LinkCaller(nodes.viewerNode.openTunnel(nodes.desktopId));
+        expect(await failure(caller.call('info'))).toContain('may not view');
+        nodes.allow('view');
+        const info = parseHostInfo(await caller.call('info'));
+        expect(info?.os).toBe('linux');
+        expect(info?.agents.map((a) => a.id)).toStrictEqual(['opencode:host']);
+        const start = (agentId: string, cwd: string) => caller.call('start', { agent: agentId, cwd });
+        expect(await failure(start('opencode:host', '/synthetic/project'))).toContain('may not drive');
+        nodes.allow('start');
+        expect(await failure(start('/usr/bin/sh', '/synthetic/project'))).toContain('unknown agent');
+        expect(await failure(start('opencode:host', 'relative'))).toContain('absolute');
+        expect(await failure(start('opencode:host', '/elsewhere'))).toContain('no folder');
+        expect(service.all.length).toBe(0);
+
+        const v = viewer();
+        const raw = new RemoteBackend(
+          caller,
+          { command: OPENCODE_COMMAND, events: v.events },
+          { start: { agent: 'opencode:host', cwd: '/synthetic/project' } },
+        );
+        const backend = asChatBackend(raw);
+        expect(await raw.ready).not.toBe(null);
+        await backend.prompt('synthetic request');
+        expect(await until(() => agent.prompts.length === 1)).toBe(true);
+        expect(await until(() => !backend.turnRunning)).toBe(true);
+        expect(service.all.length).toBe(1);
         await backend.shutdown();
         caller.link.close();
       } finally {

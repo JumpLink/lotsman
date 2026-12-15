@@ -406,6 +406,8 @@ const windowNode = windowDevices({
       service: sessionService,
       optionsFor: own.optionsFor,
       resume: own.resume,
+      info: own.info,
+      startFor: own.startFor,
       principal: () => windowNode.principalOf(deviceId),
     });
   },

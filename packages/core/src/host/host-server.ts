@@ -39,6 +39,7 @@
 import type { AgentSessionEvents, AgentSessionOptions } from '../agent-session.ts';
 import { callDevices, isDeviceOp, type DeviceDesk } from './device-desk.ts';
 import type { BoundSession } from '../agent-session.ts';
+import type { AgentSource } from '@lotsman/session';
 import type { DeviceRight } from '../devices.ts';
 import type { PermissionQuestion } from '../permission.ts';
 import { callHost, isHostOp, mayCall, type CheckOp, type Principal } from './host-calls.ts';
@@ -73,6 +74,48 @@ export interface HostServerOptions {
   readonly resume?: (id: string) => { spec: HostSessionSpec; session: BoundSession } | null;
   /** A paired device's rights in this host's own list, for `as-device`; `null` when unknown or revoked. */
   readonly deviceRights?: (id: string) => readonly DeviceRight[] | null;
+  /** What this machine offers a device that starts a session here (plan 4.5); absent: `info` fails. */
+  readonly info?: () => HostInfo;
+  /**
+   * A new session a device asked for, by agent id and folder (plan 4.5): the host's own resolution of
+   * that agent, never a command line from the device. Throws for an unknown agent or a folder that is
+   * not an existing directory here. Absent: a device starts nothing.
+   */
+  readonly startFor?: (request: { readonly agent: string; readonly cwd: string }) => {
+    readonly spec: HostSessionSpec;
+    readonly agent: { readonly id: string; readonly source: AgentSource };
+    readonly cwd: string;
+  };
+}
+
+/** A machine as a device picks it in "Run where?" (plan 4.5): plain values, no paths but the home. */
+export interface HostInfo {
+  /** `process.platform`, e.g. `linux`. */
+  readonly os: string;
+  readonly arch: string;
+  /** Where a folder path is suggested from; the device types a path on this machine. */
+  readonly home: string;
+  /** The agents a new session here can run, as the new-chat picker shows them. */
+  readonly agents: readonly { readonly id: string; readonly label: string }[];
+}
+
+/** `info`'s answer, checked: a malformed one is `null`. */
+export function parseHostInfo(value: unknown): HostInfo | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  if (typeof v['os'] !== 'string' || typeof v['arch'] !== 'string' || typeof v['home'] !== 'string')
+    return null;
+  if (!Array.isArray(v['agents'])) return null;
+  const agents = v['agents'].filter(
+    (a): a is { id: string; label: string } =>
+      !!a && typeof a === 'object' && typeof a.id === 'string' && typeof a.label === 'string',
+  );
+  return {
+    os: v['os'],
+    arch: v['arch'],
+    home: v['home'],
+    agents: agents.map((a) => ({ id: a.id, label: a.label })),
+  };
 }
 
 /** The commands a device may send on a session it follows, and the right each one is checked as. */
@@ -223,6 +266,29 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
         return { hosted: made.hosted, view: made.view };
       });
       viewer.view.bind(stored.session);
+      return { sub: viewer.sub, state: backendState(viewer.view) };
+    }
+    if (op === 'info') {
+      check('read');
+      if (!options.info) throw new Error('this host offers no new sessions');
+      return options.info();
+    }
+    if (op === 'start') {
+      // A device's new session (plan 4.5): agent and folder by name, resolved here.
+      if (!isDevice()) throw new Error('a window opens its sessions with open');
+      check('start');
+      const agent = args['agent'];
+      const cwd = args['cwd'];
+      if (typeof agent !== 'string' || agent === '') throw new Error('no agent');
+      if (typeof cwd !== 'string' || !cwd.startsWith('/'))
+        throw new Error('the folder is not an absolute path');
+      if (!options.startFor) throw new Error('this host starts no sessions for devices');
+      const made = options.startFor({ agent, cwd });
+      const viewer = adopt((events) => {
+        const hosted = options.service.host({ ...options.optionsFor(made.spec), events });
+        return { hosted: hosted.hosted, view: hosted.view };
+      });
+      viewer.view.startConversation(made.cwd, made.agent);
       return { sub: viewer.sub, state: backendState(viewer.view) };
     }
     if (op === 'open') {
