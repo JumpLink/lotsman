@@ -107,6 +107,8 @@ import {
   type HostedSession,
   type SessionService,
   type ChatBackendFactory,
+  type LiveEntry,
+  liveActivity,
 } from '@lotsman/core';
 import {
   modelInUse,
@@ -143,7 +145,7 @@ import { notRunText, runAction } from '../cli/task-commands.ts';
 import type { McpRequest } from '../../core/mcp-inbox.ts';
 import type { RequestHost, RunRequestHost } from './run-requests.ts';
 import { buildProfile } from '../../core/build-profile.ts';
-import { ChatPool, type ChatFacts } from './chat-pool.ts';
+import { ChatPool, type ChatFacts, type RowActivity } from './chat-pool.ts';
 import {
   interruptedText,
   resumeAction,
@@ -280,6 +282,11 @@ export interface MainWindowOptions {
   readonly remoteQuestions?: RemoteQuestionHost;
   /** Sessions of other devices, read through the window's node (ADR 0034); absent: none shown. */
   readonly remoteSessions?: RemoteSessionsHost;
+  /**
+   * The sessions the host runs now (`list`), read every 2 s: a session that runs or waits with no chat
+   * of this window on it (one `listen` hosts, or one a closed window left running) still gets its mark.
+   */
+  readonly hostLive?: () => Promise<readonly LiveEntry[]>;
   /** Where this window's permission requests are published so other devices can answer them (plan 2.4). */
   readonly windowQuestions?: WindowQuestions;
   /** MCP servers an agent proposed with `lotsman_mcp_add`: asked about the same way (ADR 0027). */
@@ -561,6 +568,9 @@ export class MainWindow extends Adw.ApplicationWindow {
   #remoteQuestions: RemoteQuestionStrip | null = null;
   #remoteSessions: RemoteSessionsPane | null = null;
   #remoteTimer = 0;
+  /** What the host said runs or waits, by session id; this window's own chats win over it. */
+  #hostActivity: ReadonlyMap<string, RowActivity> = new Map();
+  #hostTimer = 0;
   readonly #screenLock: ScreenLock = watchScreenLock();
   #selfControlSource: number | null = null;
   #selfControl: SelfControlHost | null = null;
@@ -706,6 +716,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         () => (tick(), GLib.SOURCE_CONTINUE),
       );
     }
+    if (options.hostLive) this.#watchHost(options.hostLive);
     if (this.#remoteQuestions || this.#remoteSessions) {
       const sidebar = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
       this.#sessions.widget.vexpand = true;
@@ -981,7 +992,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (this.#activitySource !== null || this.#closing) return;
     this.#activitySource = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
       this.#activitySource = null;
-      this.#sessions.setActivity(this.#pool.activity());
+      this.#showActivity();
       for (const chat of this.#pool.all) if (chat.openSessionId) this.#desk.observe(chat.openSessionId);
       this.#deliverNotices();
       this.#waitingBanner.revealed = this.#pool.waitingHidden() !== undefined;
@@ -1017,6 +1028,48 @@ export class MainWindow extends Adw.ApplicationWindow {
       this.#pool.find(route.sessionId)?.revealQuestion(route.question);
       return GLib.SOURCE_REMOVE;
     });
+  }
+
+  /** The row marks: the host's live sessions, overlaid by this window's own chats. */
+  #showActivity(): void {
+    this.#sessions.setActivity(new Map([...this.#hostActivity, ...this.#pool.activity()]));
+  }
+
+  /**
+   * Ask the host every 2 s which sessions run or wait. A live id the list does not have yet (started in
+   * `listen` after this window read the store) reloads the list once.
+   */
+  #watchHost(read: () => Promise<readonly LiveEntry[]>): void {
+    let busy = false;
+    const asked = new Set<string>();
+    const tick = (): void => {
+      if (busy || this.#closing) return;
+      busy = true;
+      read()
+        .then((entries) => {
+          if (this.#closing) return;
+          const next = liveActivity(entries);
+          // Once per id: a live session the store does not list (another profile's) must not reload every tick.
+          const unknown = entries.some(
+            (entry) => !this.#records.some((record) => record.id === entry.id) && !asked.has(entry.id),
+          );
+          for (const entry of entries) asked.add(entry.id);
+          const same =
+            next.size === this.#hostActivity.size &&
+            [...next].every(([id, mark]) => this.#hostActivity.get(id) === mark);
+          this.#hostActivity = next;
+          if (unknown) this.#refreshSessions();
+          if (!same) this.#showActivity();
+        })
+        .catch(() => undefined)
+        .finally(() => (busy = false));
+    };
+    tick();
+    this.#hostTimer = GLib.timeout_add_seconds(
+      GLib.PRIORITY_DEFAULT,
+      2,
+      () => (tick(), GLib.SOURCE_CONTINUE),
+    );
   }
 
   /** Whether a question's card is in front of the person now: its strip row is then not repeated. */
@@ -1240,7 +1293,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     const renamed = renameSession(id, title);
     this.#records = this.#records.map((record) => (record.id === id ? renamed : record));
     this.#sessions.setSessions(this.#records);
-    this.#sessions.setActivity(this.#pool.activity());
+    this.#showActivity();
     if (this.#openRecord?.id === id) {
       this.#setOpenRecord(renamed);
       this.#nameContent(renamed);
@@ -1686,7 +1739,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       }
       this.#records = this.#records.map((record) => (record.id === id ? renamed : record));
       this.#sessions.setSessions(this.#records);
-      this.#sessions.setActivity(this.#pool.activity());
+      this.#showActivity();
       if (this.#openRecord?.id === id) {
         this.#setOpenRecord(renamed);
         this.#nameContent(renamed);
@@ -1752,7 +1805,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#settleProposal(chat, record.id);
     this.#records = [record, ...this.#records.filter((existing) => existing.id !== record.id)];
     this.#sessions.setSessions(this.#records);
-    this.#sessions.setActivity(this.#pool.activity());
+    this.#showActivity();
     // A chat the person has left while its first prompt was on the way gets its row, not the pane.
     if (!current || chat !== this.#pool.visible) return;
     this.#sessions.select(record.id);
@@ -1939,6 +1992,8 @@ export class MainWindow extends Adw.ApplicationWindow {
       this.#runRequestSources.clear();
       this.#remoteQuestions?.dispose();
       if (this.#remoteTimer) GLib.source_remove(this.#remoteTimer);
+      if (this.#hostTimer) GLib.source_remove(this.#hostTimer);
+      this.#hostTimer = 0;
       this.#remoteTimer = 0;
       this.#remoteSessions?.dispose();
       this.#screenLock.dispose();

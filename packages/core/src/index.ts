@@ -226,6 +226,8 @@ export {
 export {
   HOST_OPS,
   callHost,
+  liveActivity,
+  parseLiveEntries,
   isHostOp,
   mayCall,
   type CallResult,

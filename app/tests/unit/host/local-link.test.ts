@@ -14,7 +14,12 @@ import {
   readHostFile,
   remoteBackends,
   serveHostLink,
+  UnwatchedCards,
+  WindowQuestions,
+  liveActivity,
+  parseLiveEntries,
   writeHostFile,
+  type Question,
   type AgentSessionOptions,
   type AgentSnapshot,
   type PermissionQuestion,
@@ -156,6 +161,49 @@ export default async () => {
       expect(view.turnRunning).toBe(false);
       expect(service.find('ses_fixture_link_2')).not.toBe(undefined);
       again.link.close();
+      await service.close(0);
+      await server.close();
+    });
+  });
+
+  await describe('local-link — a new window over a running host', async () => {
+    await it("lists the host's live sessions, and a card nobody shows becomes a question", async () => {
+      const agent = new FixtureAgent({ permissionOptions: OPTIONS });
+      const { service, server, caller } = await hostAndWindow(agent);
+      let book: Question[] = [];
+      const questions = { read: () => book, write: (next: Question[]) => void (book = next) };
+      const cards = new UnwatchedCards({
+        sessions: () => service.all,
+        publish: (view, id) => new WindowQuestions({ questions, pollMs: 5 }).publish(view, id),
+      });
+      const first = viewer();
+      const backend = remoteBackends(caller)({ command: OPENCODE_COMMAND, events: first.events });
+      backend.bind({ id: 'ses_fixture_link_live', cwd: '/fixture' });
+      void backend.prompt('do a thing').catch(() => undefined);
+      expect(await until(() => first.asked.length === 1)).toBe(true);
+      cards.reconcile();
+      expect(book.length).toBe(0); // a viewer shows it
+      caller.link.close();
+      expect(await until(() => service.find('ses_fixture_link_live')?.viewers === 0)).toBe(true);
+      cards.reconcile();
+      expect(book.map((q) => [q.id, q.status, q.sessionId])).toStrictEqual([
+        ['W1', 'open', 'ses_fixture_link_live'],
+      ]);
+
+      // A new window: it reads the live list before it opens anything.
+      const fresh = new LinkCaller(await connectLink(server.address));
+      const live = parseLiveEntries(await fresh.call('list'));
+      expect(live.map((entry) => [entry.id, entry.status, entry.viewers])).toStrictEqual([
+        ['ses_fixture_link_live', 'waiting', 0],
+      ]);
+      expect(liveActivity(live).get('ses_fixture_link_live')).toBe('waiting');
+
+      // Answered on another device: the card gets allow_once and the turn goes on.
+      book = book.map((q) => ({ ...q, status: 'answered' as const, answer: 'yes' as const }));
+      expect(await until(() => agent.permissionOutcomes.length === 1)).toBe(true);
+      expect(agent.permissionOutcomes[0]?.outcome).toStrictEqual({ outcome: 'selected', optionId: 'allow' });
+      cards.close();
+      fresh.link.close();
       await service.close(0);
       await server.close();
     });

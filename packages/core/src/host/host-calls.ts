@@ -162,3 +162,32 @@ function answer(
   }
   return done(hosted.answer(question, option as string | null));
 }
+
+/**
+ * A `list` answer as it came off a link: entries that do not have the shape are dropped, not trusted.
+ * A window reads it to mark the sessions its host runs (a new window over `listen`'s host).
+ */
+export function parseLiveEntries(value: unknown): LiveEntry[] {
+  if (!Array.isArray(value)) return [];
+  const out: LiveEntry[] = [];
+  for (const item of value) {
+    if (typeof item !== 'object' || item === null) continue;
+    const v = item as Record<string, unknown>;
+    const status = v['status'];
+    if (typeof v['id'] !== 'string' || v['id'] === '') continue;
+    if (status !== 'idle' && status !== 'running' && status !== 'waiting' && status !== 'failed') continue;
+    const cards = Array.isArray(v['cards'])
+      ? v['cards'].filter((c): c is string => typeof c === 'string')
+      : [];
+    out.push({ id: v['id'], status, viewers: typeof v['viewers'] === 'number' ? v['viewers'] : 0, cards });
+  }
+  return out;
+}
+
+/** The marks a session list shows for live sessions: a turn runs, or a card waits for the person. */
+export function liveActivity(entries: readonly LiveEntry[]): Map<string, 'running' | 'waiting'> {
+  const marks = new Map<string, 'running' | 'waiting'>();
+  for (const entry of entries)
+    if (entry.status === 'running' || entry.status === 'waiting') marks.set(entry.id, entry.status);
+  return marks;
+}

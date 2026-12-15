@@ -65,6 +65,8 @@ import {
   envKnob,
   SessionService,
   remoteBackends,
+  callHost,
+  parseLiveEntries,
 } from '@lotsman/core';
 import { connectSessionHost, holdHostLock } from '../../core/session-host.ts';
 import { answerArg } from '../../core/answer-dialog.ts';
@@ -481,6 +483,13 @@ const status = await runAdwaitaApp({
     new MainWindow(app, {
       hooks,
       sessionService,
+      // The sessions the host runs: `listen`'s over the link, else this process's own service.
+      hostLive: remoteHost
+        ? async () => parseLiveEntries(await remoteHost.call('list'))
+        : async () => {
+            const result = await callHost(sessionService, { kind: 'person' }, 'list', {});
+            return result.ok ? parseLiveEntries(result.value) : [];
+          },
       ...(remoteHost ? { remoteBackend: remoteBackends(remoteHost) } : {}),
       agent: agent.command,
       agentSource: agent.source,
