@@ -87,11 +87,31 @@ export interface HostServerOptions {
    * Absent: refused with the rights' reason.
    */
   readonly askStart?: (request: StartRequest) => Promise<boolean>;
+  /**
+   * Write a started session's parent (ADR 0034 amendment §11), display only: `device` is the paired
+   * device the parent runs on, absent when it runs here.
+   */
+  readonly setParent?: (id: string, parent: string, device?: string) => void;
   readonly startFor?: (request: { readonly agent: string; readonly cwd: string }) => {
     readonly spec: HostSessionSpec;
     readonly agent: { readonly id: string; readonly source: AgentSource };
     readonly cwd: string;
   };
+}
+
+/**
+ * A `start`'s `parent` (ADR 0034 amendment §11): `{id, onCaller: true}` for a session on the device
+ * that asks, `{id, device}` for one on another paired device, `{id}` for one here. Malformed: none.
+ */
+function parentOf(value: unknown, caller: string): { id: string; device?: string } | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  const id = v['id'];
+  if (typeof id !== 'string' || id === '' || id.length > 200) return null;
+  if (v['onCaller'] === true) return caller === '' ? { id } : { id, device: caller };
+  const device = v['device'];
+  if (typeof device === 'string' && device !== '' && device.length <= 200) return { id, device };
+  return { id };
 }
 
 /** What a device without `start` asks this machine's person to allow, once (plan 4.7). */
@@ -317,12 +337,29 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       if (typeof cwd !== 'string' || !cwd.startsWith('/'))
         throw new Error('the folder is not an absolute path');
       if (!options.startFor) throw new Error('this host starts no sessions for devices');
+      const parent = parentOf(args['parent'], deviceId());
       // Resolved before the person is asked: they are asked about what would run, not a typo.
       const made = options.startFor({ agent, cwd });
       const asked = !mayCall(principalOf(), 'start').ok;
       await mayStart({ device: deviceId(), agent, cwd: made.cwd });
+      const setParent = options.setParent;
       const viewer = adopt((events) => {
-        const hosted = options.service.host({ ...options.optionsFor(made.spec), events });
+        const withParent: typeof events =
+          parent && setParent
+            ? {
+                ...events,
+                // The record exists by now (`create` comes first); its parent is written once.
+                onConversation: (record, current) => {
+                  try {
+                    setParent(record.id, parent.id, parent.device);
+                  } catch {
+                    // Display only: a parent that cannot be written leaves a root row, nothing worse.
+                  }
+                  events.onConversation?.(record, current);
+                },
+              }
+            : events;
+        const hosted = options.service.host({ ...options.optionsFor(made.spec), events: withParent });
         return { hosted: hosted.hosted, view: hosted.view };
       });
       viewer.view.startConversation(made.cwd, made.agent);

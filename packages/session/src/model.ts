@@ -187,6 +187,11 @@ export interface SessionRecord {
    * in the window's desk and dies with the process (guardrail 1). Absent: started by the person.
    */
   parent?: SessionId;
+  /**
+   * The paired device `parent` runs on, when it is not this one (ADR 0034 amendment §11): a session
+   * started here as the child of another device's session. **Display only**, like `parent`.
+   */
+  parentDevice?: string;
 }
 
 /** What `lotsman start` needs to open a session. The clock is injected, so the model stays pure. */
@@ -253,8 +258,12 @@ export function withUserTitle(record: SessionRecord, title: string): SessionReco
 }
 
 /** Record which session started `record` (ADR 0023). Display only, like `userTitle`; `updatedAt` stays. */
-export function withParent(record: SessionRecord, parent: SessionId): SessionRecord {
-  return parent === '' || parent === record.id ? record : { ...record, parent };
+export function withParent(record: SessionRecord, parent: SessionId, device?: string): SessionRecord {
+  if (parent === '' || (parent === record.id && device === undefined)) return record;
+  const { parentDevice: _old, ...rest } = record;
+  return device === undefined || device === ''
+    ? { ...rest, parent }
+    : { ...rest, parent, parentDevice: device };
 }
 
 /** The sessions `parent` started, in the order given. */

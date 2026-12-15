@@ -94,6 +94,13 @@ export default async () => {
       expect(third.records[0]?.parent).toBe(remoteKey('dev-b', 'r1'));
     });
 
+    await it('nests a local child under its parent on another device', async () => {
+      const child = { ...local('l2', '2026-09-30T11:00:00.000Z', 'r1'), parentDevice: 'dev-b' };
+      const tree = nestTree(mergeRows([child], rows, false));
+      expect(tree.find((row) => row.record.id === 'l2')?.parent?.id).toBe(remoteKey('dev-b', 'r1'));
+      expect(mergeRows([child], rows, true)[0]?.parent).toBe('r1');
+    });
+
     await it('only this device leaves the remote rows out', async () => {
       expect(mergeRows([local('l1', '2026-09-30T10:00:00.000Z')], rows, true).map((r) => r.id)).toStrictEqual(
         ['l1'],

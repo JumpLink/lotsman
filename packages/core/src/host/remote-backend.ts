@@ -94,6 +94,16 @@ const DETACHED_IDLE = new Set([
 const NOOP_EVENTS: AgentSessionEvents = { onSnapshot: () => undefined, onEntries: () => undefined };
 
 /** A viewer of a hosted session in another process. */
+/**
+ * A new session's parent as `start` takes it: on the calling device (`onCaller`), on another paired
+ * device (`device`), or on the target itself (neither).
+ */
+export interface StartParent {
+  readonly id: string;
+  readonly onCaller?: true;
+  readonly device?: string;
+}
+
 export class RemoteBackend {
   readonly #caller: LinkCaller;
   readonly #events: AgentSessionEvents;
@@ -116,7 +126,12 @@ export class RemoteBackend {
     target: {
       readonly attach?: string;
       readonly resume?: string;
-      readonly start?: { readonly agent: string; readonly cwd: string };
+      readonly start?: {
+        readonly agent: string;
+        readonly cwd: string;
+        /** The new session's parent (ADR 0034 amendment §11), as `start`'s `parent` takes it. */
+        readonly parent?: StartParent;
+      };
     } = {},
   ) {
     this.#caller = caller;
@@ -136,7 +151,11 @@ export class RemoteBackend {
       : target.resume
         ? caller.call('resume', { id: target.resume })
         : target.start
-          ? caller.call('start', { agent: target.start.agent, cwd: target.start.cwd })
+          ? caller.call('start', {
+              agent: target.start.agent,
+              cwd: target.start.cwd,
+              ...(target.start.parent ? { parent: { ...target.start.parent } } : {}),
+            })
           : caller.call('open', { spec: specOf(options) as unknown as Frame[string] });
     this.#ready = opened.then(
       (value) => {

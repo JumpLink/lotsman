@@ -12,6 +12,7 @@ import type { DeviceIdentity } from '@gjsify/peer';
 import {
   DEVICES_APP_ID,
   DeviceNode,
+  PARENT_ON_READER,
   READ_WINDOW,
   RemoteSessions,
   allowRights,
@@ -188,7 +189,13 @@ export default async () => {
       const phone = a.list.list()[0]!;
       const desktop = b.list.list()[0]!;
       denyRights(a.list, phone.id, ['view', 'reply', 'grant', 'start']);
-      const records = [record('ses_a', [entry(0), entry(1)]), record('ses_b', [entry(0)])];
+      // A child of a session on the reading phone, and one of a session on a third device (§11).
+      const records = [
+        record('ses_a', [entry(0), entry(1)]),
+        record('ses_b', [entry(0)]),
+        { ...record('ses_c', []), parent: 'ses_on_phone', parentDevice: phone.id },
+        { ...record('ses_d', []), parent: 'ses_third', parentDevice: 'dev_synthetic_third' },
+      ];
       const now = Date.now();
       const bookA = memoryBook([
         {
@@ -266,6 +273,12 @@ export default async () => {
         expect(sessions.map((s) => [s.id, s.folder, s.activity ?? null])).toStrictEqual([
           ['ses_a', 'project-x', 'waiting'],
           ['ses_b', 'project-x', 'running'],
+          ['ses_c', 'project-x', null],
+          ['ses_d', 'project-x', null],
+        ]);
+        expect(sessions.slice(2).map((s) => [s.parent, s.parentDevice])).toStrictEqual([
+          ['ses_on_phone', PARENT_ON_READER],
+          ['ses_third', 'dev_synthetic_third'],
         ]);
         expect(JSON.stringify(sessions).includes('/synthetic/home')).toBe(false);
 

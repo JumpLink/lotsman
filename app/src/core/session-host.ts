@@ -49,6 +49,7 @@ import {
   forPrincipal,
   type SessionStore,
   type TurnWriter,
+  withParent,
 } from '@lotsman/session';
 
 import { fileConfigCache } from './config-cache.ts';
@@ -89,6 +90,8 @@ export function hostSessionOptions(
   info: () => HostInfo;
   /** A device's new session by agent key (`id:source`, from `info`) and folder, resolved here. */
   startFor: NonNullable<HostServerOptions['startFor']>;
+  /** A started session's parent, display only (ADR 0034 amendment §11). */
+  setParent: NonNullable<HostServerOptions['setParent']>;
 } {
   const store = shared?.store ?? createSessionStore(paths.sessionsFile);
   const writer = shared?.writer ?? createTurnWriter(store);
@@ -96,6 +99,10 @@ export function hostSessionOptions(
   const context = () => gatherResolveContext(paths, false, false);
   return {
     flush: () => writer.flush(),
+    setParent: (id, parent, device) => {
+      writer.flush();
+      store.update(id, (record) => withParent(record, parent, device));
+    },
     info: () => ({
       os: process.platform,
       arch: process.arch,
@@ -195,6 +202,7 @@ export async function startSessionHost(options: {
   /** A device's "Run where?" (plan 4.5). */
   readonly info?: HostServerOptions['info'];
   readonly startFor?: HostServerOptions['startFor'];
+  readonly setParent?: HostServerOptions['setParent'];
 }): Promise<{ host: RunningHost } | { heldBy: { pid: number; kind: NodeKind } }> {
   const files = hostFiles(options.stateDir);
   const lock = new NodeLock({ file: files.lock });
@@ -211,6 +219,7 @@ export async function startSessionHost(options: {
         ...(options.deviceRights ? { deviceRights: options.deviceRights } : {}),
         ...(options.info ? { info: options.info } : {}),
         ...(options.startFor ? { startFor: options.startFor } : {}),
+        ...(options.setParent ? { setParent: options.setParent } : {}),
       }),
     );
     writeHostFile(files.address, link.address);

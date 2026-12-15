@@ -9,6 +9,7 @@
  * Pure, no `gi://`: the window hands in what `RemoteSessions` holds.
  */
 
+import { PARENT_ON_READER } from '@lotsman/core';
 import { newSession, type SessionRecord } from '@lotsman/session';
 
 /** One remote session as the list needs it (a `WireSession` with its device). */
@@ -76,7 +77,7 @@ export class RemoteRows {
         const parent =
           session.parent === undefined
             ? undefined
-            : parentDevice === here
+            : parentDevice === PARENT_ON_READER || parentDevice === here
               ? session.parent
               : remoteKey(parentDevice, session.parent);
         records.push({
@@ -120,5 +121,11 @@ export function mergeRows(
   remote: RemoteRows,
   onlyHere: boolean,
 ): SessionRecord[] {
-  return onlyHere ? [...local] : [...local, ...remote.records];
+  // A local child of another device's session nests under that session's row.
+  const own = local.map((record) =>
+    record.parent !== undefined && record.parentDevice !== undefined && !onlyHere
+      ? { ...record, parent: remoteKey(record.parentDevice, record.parent) }
+      : record,
+  );
+  return onlyHere ? own : [...own, ...remote.records];
 }

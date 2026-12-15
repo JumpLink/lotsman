@@ -34,8 +34,16 @@ export interface WireSession {
   readonly label: string;
   readonly updatedAt: string;
   readonly parent?: string;
+  /**
+   * Where `parent` runs, when not on the serving device (ADR 0034 amendment §11): `here` means the
+   * device that asked for the list, any other value a paired device's id. Absent: on the serving device.
+   */
+  readonly parentDevice?: string;
   readonly activity?: RemoteActivity;
 }
+
+/** `WireSession.parentDevice` for a parent on the device that reads the list. */
+export const PARENT_ON_READER = 'here';
 
 export interface WireEntry {
   readonly kind: EntryKind;
@@ -60,7 +68,18 @@ function lastSegment(path: string): string {
   return parts[parts.length - 1] ?? '';
 }
 
-export function toWireSession(record: SessionRecord, activity?: RemoteActivity): WireSession {
+/** `reader` is the asking device's id: a parent there is sent as `PARENT_ON_READER`. */
+export function toWireSession(
+  record: SessionRecord,
+  activity?: RemoteActivity,
+  reader?: string,
+): WireSession {
+  const parentDevice =
+    record.parent === undefined || record.parentDevice === undefined
+      ? undefined
+      : record.parentDevice === reader
+        ? PARENT_ON_READER
+        : record.parentDevice;
   return {
     id: record.id,
     agent: cap(record.agent, 100),
@@ -68,6 +87,7 @@ export function toWireSession(record: SessionRecord, activity?: RemoteActivity):
     label: cap(labelOf(record), 300),
     updatedAt: record.updatedAt,
     ...(record.parent !== undefined ? { parent: record.parent } : {}),
+    ...(parentDevice !== undefined ? { parentDevice } : {}),
     ...(activity !== undefined ? { activity } : {}),
   };
 }
@@ -137,6 +157,9 @@ export function parseWireSessions(value: unknown): WireSession[] | null {
       label: v['label'],
       updatedAt: v['updatedAt'],
       ...(isText(v['parent'], 200) ? { parent: v['parent'] } : {}),
+      ...(isText(v['parent'], 200) && isText(v['parentDevice'], 200)
+        ? { parentDevice: v['parentDevice'] }
+        : {}),
       ...(activity ? { activity } : {}),
     });
   }
