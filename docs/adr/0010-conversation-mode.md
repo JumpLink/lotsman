@@ -432,11 +432,12 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
       (`session/cancel`, an open permission question answered as cancelled, the partial answer
       kept and the turn ended as `stopped`), and lets the queue's existing edge send. Nothing is
       taken out of the queue by it, so nothing can be sent twice or lost.
-    - **Where.** A line of actions under the queued rows, above the entry: "Send now" at the start
-      (icon and words, 34 px high), "Clear the queue" at the end as before. It is there whenever
-      something is queued, so the rows do not jump when a turn starts or ends; with no turn running
-      it only skips a countdown. Stop on the bar stays Stop. While a press is on its way the button
-      is insensitive.
+    - **Where.** ~~A line of actions under the queued rows~~ — superseded 2026-12-15 (person's
+      request): "Send now" is the bar's own button. Idle it is Send; a turn running with nothing
+      queued it is Stop (red); a turn running with a message queued it is Send now
+      (`composerView`'s `send-now`, pure in core). One button, three faces, no second control that
+      does the same thing. With no turn running a held countdown is skipped by Ctrl+Shift+Enter only.
+      While a press is on its way the button is insensitive. "Clear the queue" stays under the rows.
     - **Key: Ctrl+Shift+Enter.** Enter sends, Ctrl+Enter and Shift+Enter break the line, so the
       remaining chord is the one that reads "send, harder". A typed draft is queued first and goes
       out with the rest, in its place at the end. (A draft whose pasted picture is still

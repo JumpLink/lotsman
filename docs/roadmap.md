@@ -15,6 +15,16 @@ the decision lives.
   `@gjsify/media-capture`; without the sherpa backend or model the button is disabled with the reason.
   GStreamer is a hard runtime dependency of the GUI, not an optional one. Hands-free and barge-in (stages 3–4): [ADR 0010](adr/0010-conversation-mode.md).
 - **Claude billing** — the Claude Code adapter is built (`claude-agent-acp`, host install only); whether a subscription is metered through it is open: [claude-code.md](claude-code.md).
+- **Backgrounding a running shell on "Send now"** (opencode's Ctrl+B) — not reachable over ACP,
+  checked 2026-12-15 against `refs/acp/schema.v1.json` and opencode's ACP source
+  (`packages/cli/src/acp`, opencode 2.4.5). The TUI's `session.background` calls opencode's own
+  HTTP API (`client.api.session.background`), not an ACP method; `initialize` advertises no
+  capability or `_meta` key for it, and the only extension method is `_session/steering`
+  (advertised as top-level `_meta.steering.supported`, "interim until ACP has native mid-turn
+  steering"). So "Send now" cancels the turn and does not background anything. Would need an ACP
+  extension upstream (opencode, file by hand) and, before use, a capability check (Trap 2).
+  `_session/steering` is a separate candidate for "Send now" without a cancel; using it needs an
+  ADR, since guardrail 4 forbids parsing `_meta`.
 - **Agent picker follow-ups** — New chat's drop-down lists detected launchers only; it does not remember the last choice, and the CLI `lotsman start --agent` is unchanged. A per-agent login state in the picker is not built.
 
 See also the non-goals in [docs/vision.md](vision.md): no agent or model of Lotsman's own, no package
