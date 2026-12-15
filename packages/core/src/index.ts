@@ -260,6 +260,7 @@ export {
   serveHostLink,
   type HostInfo,
   type HostServerOptions,
+  type StartRequest,
 } from './host/host-server.ts';
 export {
   TUNNEL_TOPIC,

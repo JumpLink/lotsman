@@ -38,6 +38,7 @@ import {
   type PermissionQuestion,
   type Question,
   type QuestionBook,
+  type StartRequest,
 } from '@lotsman/core';
 
 import { FixtureAgent } from '../../support/fixture-agent.ts';
@@ -323,6 +324,54 @@ export default async () => {
         expect(await until(() => agent.prompts.length === 1)).toBe(true);
         expect(await until(() => !backend.turnRunning)).toBe(true);
         expect(service.all.length).toBe(1);
+        await backend.shutdown();
+        caller.link.close();
+      } finally {
+        await nodes.stop();
+        await service.close(0);
+      }
+    });
+
+    await it('no start: the person here is asked, a yes drives that one session (4.7)', async () => {
+      const agent = new FixtureAgent();
+      const service = hostService(agent);
+      const asked: StartRequest[] = [];
+      let yes = false;
+      const nodes = await twoNodes((origin, deviceId, link) =>
+        serveHostLink(link, {
+          ...hostOptions(service),
+          principal: () => origin.principalOf(deviceId),
+          askStart: (request) => {
+            asked.push(request);
+            return Promise.resolve(yes);
+          },
+        }),
+      );
+      try {
+        nodes.allow('view');
+        const caller = new LinkCaller(nodes.viewerNode.openTunnel(nodes.desktopId));
+        const target = { start: { agent: 'opencode:host', cwd: '/synthetic/project' } };
+        // A typo is refused before anybody is asked.
+        expect(
+          await failure(caller.call('start', { agent: 'nope:host', cwd: '/synthetic/project' })),
+        ).toContain('unknown agent');
+        expect(asked.length).toBe(0);
+        expect(await failure(caller.call('start', target.start))).toContain('said no');
+        expect(asked).toStrictEqual([
+          { device: nodes.phoneId, agent: 'opencode:host', cwd: '/synthetic/project' },
+        ]);
+        expect(service.all.length).toBe(0);
+
+        yes = true;
+        const v = viewer();
+        const raw = new RemoteBackend(caller, { command: OPENCODE_COMMAND, events: v.events }, target);
+        const backend = asChatBackend(raw);
+        expect(await raw.ready).not.toBe(null);
+        await backend.prompt('synthetic request');
+        expect(await until(() => agent.prompts.length === 1)).toBe(true);
+        expect(await until(() => !backend.turnRunning)).toBe(true);
+        // The yes was for this session: a stored one is still not started for this device.
+        expect(await failure(caller.call('resume', { id: STORED }))).toContain('may not drive');
         await backend.shutdown();
         caller.link.close();
       } finally {
