@@ -177,3 +177,4 @@ offline devices: maybe later, for questions only.
 - 2026-12-14 — The person added: files and images (screenshots, pasted images) travel between devices, also pasted into a remote session. Goal 5 and rows 4.10–4.11 added.
 - 2026-12-15 — 4.9: ADR 0035 (proposed) written: send/read/ask tools on `h.prompt`/`h.read`, an `agent {device, session}` principal, label on every prompt shown in the target transcript, no card answers, hop/cycle/rate limits. Open questions for the person at its end.
 - 2026-12-15 — 4.10/4.11: ADR 0036 (proposed) written: offer/chunk/done frames (256 KiB, hash, caps), right `files` per call, inbox `devices/inbox/<device>/` 0600, never auto-opened, 7-day retention; remote paste becomes an ACP image block on the origin; `lotsman_file_send`; blob API proposed for `@gjsify/peer`. Open questions at its end.
+- 2026-12-15 — The person accepted the proposed answers to the open questions of ADR 0035 and 0036; both are Accepted.

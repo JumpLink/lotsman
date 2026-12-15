@@ -1,6 +1,6 @@
 # 35. Agents talk to agents, on this device and on others
 
-- Status: **Proposed**
+- Status: **Accepted** (2026-12-15, the person took the proposed answers)
 - Date: 2026-12-15
 - Deciders: Pascal Garber
 - Related: [ADR 0014](0014-agent-control-of-lotsman.md) (no self-approval),
@@ -111,13 +111,12 @@ Every call reaches `callHost` with a principal and is checked when it arrives:
 - A misbehaving pair of agents stops at the hop, cycle or rate limit with a visible line, not by the
   person noticing a bill.
 
-## Open questions for the person
+## Decided by the person (2026-12-15)
 
-1. Should sessions outside an agent's subtree be reachable at all, and if so is a per-session
-   *open to agents* switch the right handle, or one setting for all?
-2. Is `start` the right device right for a remote agent's `send`/`ask`, or should agents get their own
-   right (e.g. `agents`) so a device can let its person drive but not its agents?
-3. Defaults: `maxHops` 3, 6 sends/min per session, 3 queued agent prompts per target — acceptable?
-4. Should the label line be sent to the target agent (it then knows it talks to an agent) or only
-   shown in the transcript?
-5. May an agent `cancel` a turn it caused on another session, or is cancel the person's only?
+1. One setting for all sessions, not a per-session switch. Sessions outside an agent's subtree
+   are reachable when it is on.
+2. A remote agent's `send`/`ask` uses the device's existing `start` right; no separate right.
+3. Defaults stay: `maxHops` 3, 6 sends per minute per session, 3 queued agent prompts per target.
+4. The label line is sent to the target agent too, so it knows another agent is talking.
+5. An agent may `cancel` a turn it caused on another session; other turns stay the person's.
+
