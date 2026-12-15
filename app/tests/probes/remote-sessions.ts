@@ -1,6 +1,6 @@
 /**
- * Sessions of another device in the sidebar and their read-only page (ADR 0034, plan 4.3), on the real
- * `RemoteSessionsPane`, `LotsmanReader` and `RemoteQuestionStrip`. Synthetic devices, sessions and
+ * Sessions of other devices in the one session list and their page (ADR 0034 amendment §8, plan 4.12),
+ * on the real `SessionList`, `RemoteSessionsPane`, `LotsmanChat` and `RemoteQuestionStrip`. Synthetic devices, sessions and
  * questions only; the fetcher answers from memory, no node runs.
  *
  * ```sh
@@ -8,8 +8,9 @@
  * LOTSMAN_PROBE_SHOT=/tmp/remote <werkstatt>/scripts/headless-run --size 360x720 -- ./node_modules/.bin/gjsify run /tmp/remote-sessions.gjs.mjs
  * ```
  *
- * Checks that a device group starts closed with its *waits for you* mark, that a jump from the strip
- * opens the group and the page with the card, that answering the card hands the text to the mirror,
+ * Checks that remote rows stand among the local ones sorted by activity, with a device chip, a child
+ * under its parent (collapsed), an offline device greyed; that *Only this device* hides them; that a
+ * jump from the strip opens the page with the card, that answering the card hands the text to the mirror,
  * and that the answered card is replaced by "answered on <device>". `LOTSMAN_PROBE_WIDTH=1100` lays it
  * out side by side. Exits 1 on a failure.
  */
@@ -29,6 +30,9 @@ import {
 import { LotsmanChat } from '@lotsman/widget';
 import { RemoteQuestionStrip } from '../../src/frontends/gui/remote-questions.ts';
 import { RemoteSessionsPane } from '../../src/frontends/gui/remote-sessions.ts';
+import { SessionList } from '../../src/frontends/gui/session-list.ts';
+import { RemoteRows, remoteKey } from '../../src/core/remote-rows.ts';
+import { newSession, type SessionRecord } from '@lotsman/session';
 
 Adw.init();
 let failures = 0;
@@ -57,6 +61,24 @@ function findLabel(widget: Gtk.Widget, text: string): boolean {
   return false;
 }
 
+/** The session titles of the list's rows, in order. */
+function rowTitles(widget: Gtk.Widget): string[] {
+  const out: string[] = [];
+  const walk = (node: Gtk.Widget): void => {
+    if (node instanceof Gtk.Label && node.has_css_class('lotsman-session-title')) out.push(node.label);
+    for (let child = node.get_first_child(); child; child = child.get_next_sibling()) walk(child);
+  };
+  walk(widget);
+  return out;
+}
+
+function visibleTitle(widget: Gtk.Widget, title: string): boolean {
+  if (widget instanceof Gtk.Label && widget.label === title) return widget.is_visible();
+  for (let child = widget.get_first_child(); child; child = child.get_next_sibling())
+    if (visibleTitle(child, title)) return true;
+  return false;
+}
+
 function shoot(window: Gtk.Window, file: string): void {
   const snapshot = new Gtk.Snapshot();
   new Gtk.WidgetPaintable({ widget: window }).snapshot(snapshot, window.get_width(), window.get_height());
@@ -67,6 +89,7 @@ function shoot(window: Gtk.Window, file: string): void {
 }
 
 const DESK = 'dev_synthetic_desk';
+const LAPTOP = 'dev_synthetic_laptop';
 const now = Date.now();
 const iso = (ago: number): string => new Date(now - ago).toISOString();
 const sessions: WireSession[] = [
@@ -93,6 +116,33 @@ const sessions: WireSession[] = [
     label: 'Fix flaky test',
     updatedAt: iso(86_400_000),
   },
+  {
+    id: 'ses_four',
+    agent: 'synthetic-agent',
+    folder: 'project-x',
+    label: 'Parser sub-task',
+    updatedAt: iso(120_000),
+    parent: 'ses_one',
+  },
+];
+const laptopSessions: WireSession[] = [
+  { id: 'ses_l', agent: 'synthetic-agent', folder: 'notes', label: 'Old notes', updatedAt: iso(300_000) },
+];
+const localRecords: SessionRecord[] = [
+  newSession({
+    id: 'loc_a',
+    agent: 'opencode',
+    cwd: '/synthetic/here',
+    title: 'Local work',
+    at: iso(30_000),
+  }),
+  newSession({
+    id: 'loc_b',
+    agent: 'opencode',
+    cwd: '/synthetic/here',
+    title: 'Local draft',
+    at: iso(240_000),
+  }),
 ];
 const entries: WireEntry[] = Array.from({ length: 8 }, (_unused, i) => ({
   kind: i % 2 === 0 ? 'user' : 'agent',
@@ -137,9 +187,12 @@ function main(): void {
   content.add_named(new Gtk.Label({ label: 'local chat' }), 'local');
   const pane = new RemoteSessionsPane({
     host: {
-      peers: () => [{ id: DESK, name: 'Synthetic desk', online: true }],
+      peers: () => [
+        { id: DESK, name: 'Synthetic desk', online: true },
+        { id: LAPTOP, name: 'Synthetic laptop', online: true },
+      ],
       fetcher: {
-        listSessions: async () => sessions,
+        listSessions: async (device) => (device === DESK ? sessions : laptopSessions),
         readSession: async (_device, id) => ({ id, total: entries.length, from: 0, entries }),
       },
       questions: () => questions,
@@ -147,7 +200,17 @@ function main(): void {
     },
     show: () => (content.visibleChildName = 'remote'),
     chat: (backend) => new LotsmanChat({ backend, agent: OPENCODE_COMMAND, newChat: null }),
+    onDevices: (devices) => list.setRemote(RemoteRows.from(devices, null)),
   });
+  const opened: string[] = [];
+  const list = new SessionList({
+    onOpen: (record) => opened.push(record.id),
+    onOpenRemote: (origin) => {
+      opened.push(`${origin.device}/${origin.sessionId}`);
+      void pane.open(origin.device, origin.sessionId);
+    },
+  });
+  list.setSessions(localRecords);
   content.add_named(pane.page, 'remote');
   const strip = new RemoteQuestionStrip({
     host: { read: () => questions, answer: () => {} },
@@ -166,7 +229,10 @@ function main(): void {
   const sidebar = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, widthRequest: narrow ? -1 : 320 });
   sidebar.append(strip.widget);
   sidebar.append(pane.sidebar);
+  list.widget.vexpand = true;
+  sidebar.append(list.widget);
   const layout = new Gtk.Box({ orientation: narrow ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL });
+  if (narrow) sidebar.heightRequest = 420;
   layout.append(sidebar);
   layout.append(content);
   window.content = layout;
@@ -179,15 +245,28 @@ function main(): void {
     void (async () => {
       await pane.tick();
       await pause(500);
-      check('the device group is shown', pane.sidebar.visible && findLabel(pane.sidebar, 'Synthetic desk'));
-      check('a closed group lists no session', !findLabel(pane.sidebar, 'Refactor the parser'));
+      const titles = rowTitles(list.widget);
+      check(
+        'remote rows stand among local ones, newest first',
+        titles.slice(0, 4).join('|') === 'Local work|Refactor the parser|Release notes|Local draft',
+        titles.join('|'),
+      );
+      check('a remote row carries its device chip', findLabel(list.widget, 'Synthetic desk'));
+      check('a child is under its parent, collapsed', !visibleTitle(list.widget, 'Parser sub-task'));
+      list.select(remoteKey(DESK, 'ses_four'));
+      check('selecting the child opens its parent', visibleTitle(list.widget, 'Parser sub-task'));
+      list.setOnlyHere(true);
+      check(
+        'only this device hides the remote rows',
+        rowTitles(list.widget).join('|') === 'Local work|Local draft',
+      );
+      list.setOnlyHere(false);
       if (prefix) shoot(window, `${prefix}-sidebar.png`);
       const show = findButton(strip.widget, 'Show');
       check('the remote question is a pointer with Show', show !== null);
       check('the strip has no answer buttons', findButton(strip.widget, 'Allow once') === null);
       show?.emit('clicked');
       await pause(700);
-      check('the jump opens the group', findLabel(pane.sidebar, 'Refactor the parser'));
       check('the page is on screen', content.visibleChildName === 'remote');
       check('the page holds the card', pane.holdsQuestion(DESK, 'ses_one', 'W1'));
       strip.refresh();

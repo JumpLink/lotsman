@@ -267,6 +267,12 @@ menu primary_menu {
       label: _("Main session");
       action: "win.main-session";
     }
+
+    // `win.only-this-device` (ADR 0034 amendment §8): hide the rows of other devices.
+    item {
+      label: _("Only this device");
+      action: "win.only-this-device";
+    }
   }
 
   // `win.rename` exists only when the host can store a name, and is disabled while no session is open.

@@ -39,6 +39,7 @@ import {
   timeLabelOf,
   type TreeRow,
 } from '../../core/session-groups.ts';
+import { mergeRows, RemoteRows, type RemoteOrigin } from '../../core/remote-rows.ts';
 import { ancestorsOf, CollapseState, descendantsOf, visibleRows } from '../../core/tree-collapse.ts';
 import type { RowActivity } from './chat-pool.ts';
 import { CSS } from './css.ts';
@@ -54,6 +55,8 @@ type RowMenuWrap = (content: Gtk.Widget, menu: Gio.MenuModel) => Gtk.Widget;
 export interface SessionListOptions {
   /** A row was activated — by click, tap or Enter. Fires again for the row that is already open. */
   readonly onOpen: (record: SessionRecord) => void;
+  /** A row of another device was activated (ADR 0034 amendment §8). */
+  readonly onOpenRemote?: (origin: RemoteOrigin) => void;
   /** Priel's widgets, when installed: the list scrolls like a phone and a pull down calls `onRefresh`. */
   readonly priel?: PrielKit;
   /** The pull to refresh asked for a re-read. The host calls `endRefresh` when it is done. */
@@ -152,6 +155,12 @@ export class SessionList {
   #expanders = new Map<string, Gtk.ToggleButton>();
   /** The pinned main session: its row goes first, under a header of its own. */
   #mainId: string | null = null;
+  /** This device's records, as last given; the list is these plus `#remote`. */
+  #local: readonly SessionRecord[] = [];
+  /** Sessions of other devices, as rows of the same list (ADR 0034 amendment §8). */
+  #remote: RemoteRows = RemoteRows.empty;
+  /** *Only this device*: the remote rows are left out. Memory only. */
+  #onlyHere = false;
 
   constructor(options: SessionListOptions) {
     // `NONE`, and not `SINGLE`. Measured on GTK 4.22.5: in `SINGLE` mode activating a row selects it
@@ -172,7 +181,9 @@ export class SessionList {
       const record = this.#records[row.get_index()];
       if (!record) return;
       this.select(record.id);
-      options.onOpen(record);
+      const origin = this.#remote.of(record.id);
+      if (origin) options.onOpenRemote?.(origin);
+      else options.onOpen(record);
     });
 
     const hasMenu = Boolean(options.onRename || options.onReset || options.onHandOver || options.onSubscribe);
@@ -253,6 +264,8 @@ export class SessionList {
    */
   /** What this row offers, in menu order. */
   #actionsOf(record: SessionRecord): RowAction[] {
+    // A remote row is renamed, started over and handed over on its own device.
+    if (this.#remote.of(record.id)) return [];
     const options = this.#menuOptions;
     const handlers = {
       rename: Boolean(options.onRename),
@@ -361,6 +374,29 @@ export class SessionList {
    * rebuild cannot leave a stale index behind — which is the bug a hand-patched row list gets.
    */
   setSessions(records: readonly SessionRecord[], now: Date = new Date()): void {
+    this.#local = records;
+    this.#rebuild(now);
+  }
+
+  /** The sessions of other devices, standing in the same list as this device's (ADR 0034 §8). */
+  setRemote(rows: RemoteRows): void {
+    this.#remote = rows;
+    this.#rebuild(new Date());
+  }
+
+  /** *Only this device*: hide or show the rows of other devices. */
+  setOnlyHere(onlyHere: boolean): void {
+    if (this.#onlyHere === onlyHere) return;
+    this.#onlyHere = onlyHere;
+    this.#rebuild(new Date());
+  }
+
+  get onlyHere(): boolean {
+    return this.#onlyHere;
+  }
+
+  #rebuild(now: Date): void {
+    const records = mergeRows(this.#local, this.#remote, this.#onlyHere);
     this.#now = now;
     // **Rows first, then `#records`** — and that order is load-bearing.
     // GTK calls the header func for rows it is removing as well: measured, removing a three-row
@@ -386,7 +422,12 @@ export class SessionList {
     this.#slots = [];
     for (const node of tree) {
       const record = node.record;
-      const { row, slot, expander } = buildRow(node, now, (content) => this.#wrapRow(record, content));
+      const { row, slot, expander } = buildRow(
+        node,
+        now,
+        (content) => this.#wrapRow(record, content),
+        this.#remote.of(record.id),
+      );
       if (expander) {
         this.#expanders.set(record.id, expander);
         expander.connect('toggled', () => this.#setExpanded(record.id, expander.active));
@@ -439,15 +480,20 @@ export class SessionList {
 
   /** What a row's slot shows: its own activity, or — collapsed — the strongest one beneath it. */
   #shownActivity(id: string): RowActivity | null {
-    const own = this.#activity.get(id) ?? null;
+    const own = this.#activityOf(id);
     if (own === 'waiting' || this.#collapse.isExpanded(id)) return own;
-    const kids = (this.#below.get(id) ?? []).map((kid) => this.#activity.get(kid));
+    const kids = (this.#below.get(id) ?? []).map((kid) => this.#activityOf(kid));
     return kids.includes('waiting') ? 'waiting' : (own ?? (kids.includes('running') ? 'running' : null));
   }
 
   /** How many sub-sessions under this row wait for the person. */
   #waitingBelow(id: string): number {
-    return (this.#below.get(id) ?? []).filter((kid) => this.#activity.get(kid) === 'waiting').length;
+    return (this.#below.get(id) ?? []).filter((kid) => this.#activityOf(kid) === 'waiting').length;
+  }
+
+  /** A local row's activity from the window, a remote one's from its origin's list. */
+  #activityOf(id: string): RowActivity | null {
+    return this.#activity.get(id) ?? this.#remote.of(id)?.activity ?? null;
   }
 
   #setExpanded(id: string, expanded: boolean): void {
@@ -488,8 +534,10 @@ export class SessionList {
     const record = this.#records[row.get_index()];
     const activity = record ? this.#shownActivity(record.id) : null;
     const hidden = record ? this.#waitingBelow(record.id) : 0;
+    const origin = record ? this.#remote.of(record.id) : undefined;
     const parts = [
       ...(row === this.#marked ? [openSessionDesc()] : []),
+      ...(origin ? [deviceDesc(origin)] : []),
       ...(activity === null ? [] : [activityLabel(activity)]),
       ...(hidden > 0 && !this.#collapse.isExpanded(record?.id ?? '')
         ? [
@@ -666,6 +714,7 @@ function buildRow(
   node: TreeRow,
   now: Date,
   wrap: (content: Gtk.Widget) => Gtk.Widget,
+  origin?: RemoteOrigin,
 ): { row: Gtk.ListBoxRow; slot: Gtk.Stack; expander: Gtk.ToggleButton | null } {
   const record = node.record;
   const title = new Gtk.Label({
@@ -735,10 +784,18 @@ function buildRow(
     head.append(expander);
   }
   box.append(head);
-  box.append(where);
+  if (origin) {
+    // The device chip: the one thing that tells a remote row from a local one.
+    const line = new Gtk.Box({ spacing: 6 });
+    line.append(deviceChip(origin));
+    line.append(where);
+    box.append(line);
+  } else box.append(where);
 
   // The bins go directly into the row, as Priel asks, so the row is what they mark.
   const row = new Gtk.ListBoxRow({ child: wrap(box) });
+  // Offline: greyed with its last list (ADR 0034 §8), still opens its last transcript.
+  if (origin && !origin.online) row.add_css_class(CSS.dim);
   // The accessible name is the label, not "label, agent, dir, time" read as one run-on sentence.
   row.update_property([Gtk.AccessibleProperty.LABEL], [labelOf(record)]);
   if (node.parent)
@@ -747,6 +804,29 @@ function buildRow(
       [fmt(_('Sub-session of {parent}'), { parent: labelOf(node.parent) })],
     );
   return { row, slot, expander };
+}
+
+/** What a screen reader hears for a remote row's chip. */
+function deviceDesc(origin: RemoteOrigin): string {
+  return origin.online
+    ? fmt(_('On {device}'), { device: origin.name })
+    : fmt(_('On {device}, offline'), { device: origin.name });
+}
+
+/** A small computer icon and the device's name. */
+export function deviceChip(origin: Pick<RemoteOrigin, 'name' | 'online'>): Gtk.Widget {
+  const chip = new Gtk.Box({ spacing: 3, valign: Gtk.Align.CENTER, cssClasses: [CSS.deviceChip] });
+  chip.append(new Gtk.Image({ iconName: 'computer-symbolic', pixelSize: 12 }));
+  chip.append(
+    new Gtk.Label({
+      label: origin.online ? origin.name : fmt(_('{device} (offline)'), { device: origin.name }),
+      ellipsize: Pango.EllipsizeMode.END,
+      maxWidthChars: 16,
+      cssClasses: ['caption'],
+    }),
+  );
+  chip.tooltipText = deviceDesc({ ...origin, device: '', sessionId: '' });
+  return chip;
 }
 
 /**

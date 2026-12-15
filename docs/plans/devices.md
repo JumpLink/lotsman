@@ -120,7 +120,7 @@ Phase 3 and reuses the same request shape.
 | 4.9 | Agent ↔ agent: tools `lotsman_session_send` / `lotsman_session_read` / ask another session, local and on other devices; a call is labelled with the asking session, needs `start`/`reply` like a person's, never answers a permission card ([ADR 0035](../adr/0035-agents-talk-to-agents.md), proposed) | lotsman | #287 | ADR + tests green | ADR merged (proposed); tests todo |
 | 4.10 | File transfer on the device channel: chunked, size-capped, hash-checked, needs a right per call; lands in the origin's state dir (0600), never auto-opened ([ADR 0036](../adr/0036-files-across-devices.md), proposed; blob API in `@gjsify/peer`) | lotsman, gjsify | docs/adr-files-across-devices | ADR + two-node loopback test | done (lotsman#288) |
 | 4.11 | Uses: paste/drop an image into a remote composer (ACP image block on the origin), screenshots from one device into a session on another, agent tool to send a file to a session/device, "Send to device" in the UI (ADR 0036 §4) | lotsman | — | tests + probe screenshot | todo |
-| 4.12 | One session list for every device (ADR 0034 amendment §8): same row, sort, tree and collapse; device chip, offline greyed; filter *Only this device* | lotsman | — | headless screenshots at 360 px and desktop, tests green | todo |
+| 4.12 | One session list for every device (ADR 0034 amendment §8): same row, sort, tree and collapse; device chip, offline greyed; filter *Only this device* | lotsman | — | headless screenshots at 360 px and desktop, tests green | review |
 | 4.13 | Device row on the new-chat card and on a new sub-session (ADR 0034 §10); cross-device parent on `start` and `s.list` (§11) | lotsman | — | two-node loopback test, screenshots | todo |
 
 ## Phase 5 — Internet
@@ -190,3 +190,12 @@ offline devices: maybe later, for questions only.
   2–3. ADR 0034 amended (one list, device chip, device row on every new session, parent across
   devices); 4.3 replaced by 4.12, 4.5's regular flow is 4.13, 4.6 takes `device` as id or name and
   `lotsman_sessions_list` gains devices.
+- 2026-12-15 — 4.12 written. `RemoteRows` (`app/src/core/remote-rows.ts`, no gi) turns the devices'
+  lists into `SessionRecord`s keyed `remote:<device>:<id>` with the parent rewritten to its row's key
+  (same device, this device, a third one); `SessionList.setRemote` merges them with the local records,
+  so sort, date headers, tree and collapse are one code path. A remote row has a device chip
+  (`deviceChip`), no row menu, is dimmed when offline, opens through `onOpenRemote`; *Only this device*
+  in the main menu (`win.only-this-device`, memory only). The per-device groups and their "+" are gone
+  (4.13 brings the device row to the regular new session). Probe `remote-sessions.ts` (shots
+  `one-session-list.png`, `-360.png`). Found, not caused here: the probe's card checks fail on `main`
+  too since 4.8 (the page is a `LotsmanChat` without a tunnel, so the mirror's card is not drawn).
