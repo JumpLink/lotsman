@@ -1045,13 +1045,19 @@ export class MainWindow extends Adw.ApplicationWindow {
   }
 
   /** `LOTSMAN_APP_REMOTE_CARD`: jump to the first remote card once known, then maybe press `label`. */
-  #remoteCardHook(label: string): void {
+  #remoteCardHook(label: string, prompt?: string): void {
     const pane = this.#remoteSessions!;
     GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
       const card = pane.firstCard();
       if (!card) return GLib.SOURCE_CONTINUE;
       console.log(`lotsman: LOTSMAN_APP_REMOTE_CARD — showing ${card.question} on ${card.device}`);
       this.#jumpToQuestion({ device: card.device, sessionId: card.sessionId, question: card.question });
+      if (prompt !== undefined)
+        GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
+          const sent = pane.send(prompt);
+          console.log(`lotsman: LOTSMAN_APP_REMOTE_PROMPT — ${sent}`);
+          return sent === 'ignored' ? GLib.SOURCE_CONTINUE : GLib.SOURCE_REMOVE;
+        });
       if (label !== 'open')
         GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 4, () => {
           const pressed = pane.press(label);
@@ -2137,7 +2143,8 @@ export class MainWindow extends Adw.ApplicationWindow {
    * the collapsed content pane and its back button are reachable without a pointer.
    */
   #applyDevHooks(hooks: LotsmanHooks): void {
-    if (hooks.remoteCard !== undefined && this.#remoteSessions) this.#remoteCardHook(hooks.remoteCard);
+    if (hooks.remoteCard !== undefined && this.#remoteSessions)
+      this.#remoteCardHook(hooks.remoteCard, hooks.remotePrompt);
     if (hooks.session !== undefined) {
       const record = this.#sessions.select(hooks.session);
       if (record) this.#open(record);

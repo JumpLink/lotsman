@@ -353,6 +353,12 @@ export interface LotsmanHooks extends FrameworkHooks {
    * second device: the inline card is a click away and nothing else reaches it headless.
    */
   remoteCard?: string;
+
+  /**
+   * `LOTSMAN_APP_REMOTE_PROMPT` — with `LOTSMAN_APP_REMOTE_CARD=open`: once the remote chat is live, send
+   * this text in it as the entry would (plan 4.8). Synthetic text only.
+   */
+  remotePrompt?: string;
 }
 
 /**
@@ -420,6 +426,7 @@ export function readHooks(env: Record<string, string | undefined> = process.env)
       : {}),
     dictation: hookFlag(env, 'DICTATION'),
     remoteCard: hookValue(env, 'REMOTE_CARD'),
+    remotePrompt: hookValue(env, 'REMOTE_PROMPT'),
     thinking: hookFlag(env, 'THINKING'),
     prompt: hookValue(env, 'PROMPT'),
     menu: hookValue(env, 'MENU'),

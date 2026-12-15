@@ -2,7 +2,8 @@
  * A second device on loopback for an end-to-end run of `lotsman listen` and the window (ADR 0034 §8):
  * pairs itself with the profile in `LOTSMAN_STATE_DIR` (writes that profile's `devices/devices.json`,
  * creates its identity if there is none), then runs a device node with one synthetic session and one
- * open permission card, and prints every answer it gets.
+ * open permission card, and prints every answer it gets. With `start`, the profile resumes that session
+ * on a fixture agent through the device tunnel (plan 4.8) and prompts it.
  *
  * ```sh
  * ./node_modules/.bin/gjsify build app/tests/probes/standin-device.ts --app node --outfile /tmp/standin-device.mjs
@@ -16,13 +17,21 @@
 import { DeviceList, PairingSession, PeerEndpoint, generateIdentity, parsePairingUri } from '@gjsify/peer';
 import {
   DEVICES_APP_ID,
+  AgentSession,
   DeviceNode,
+  OPENCODE_COMMAND,
+  SessionService,
   allowRights,
+  serveHostLink,
+  type AgentSessionOptions,
   permissionCard,
   type Question,
   type QuestionBook,
 } from '@lotsman/core';
 import { newSession, type SessionRecord } from '@lotsman/session';
+import { AcpClient } from '@lotsman/acp/client';
+
+import { FixtureAgent } from '../support/fixture-agent.ts';
 
 import { devicePaths, deviceIdentity, readDevices, writeDevices } from '../../src/core/devices-state.ts';
 
@@ -65,7 +74,7 @@ await shower.close();
 
 const profileHere = self.list.list()[0]!;
 // The profile may see this device's sessions and decide its cards.
-allowRights(self.list, profileHere.id, ['view', 'grant', 'reply']);
+allowRights(self.list, profileHere.id, ['view', 'grant', 'reply', 'start']);
 
 const at = (s: number): string => new Date(Date.now() - 60_000 + s * 1000).toISOString();
 const session: SessionRecord = {
@@ -114,7 +123,20 @@ const book: QuestionBook = {
   write: (next) => void (questions = next),
 };
 
-const node = new DeviceNode({
+const agent = new FixtureAgent({ permissionOptions: VIEW.options });
+const service = new SessionService({
+  build: (options: AgentSessionOptions) =>
+    new AgentSession({
+      ...options,
+      open: async (o) => {
+        const client = new AcpClient({ transport: agent.transport, gate: o.gate });
+        await client.initialize();
+        return { client, logLines: [], agentInfo: 'FixtureAgent 0.1.0', close: () => client.close() };
+      },
+    }),
+});
+
+const node: DeviceNode = new DeviceNode({
   identity: self.identity,
   devices: self.list,
   name: NAME,
@@ -133,7 +155,16 @@ const node = new DeviceNode({
     );
     return { mode: 'allowed', message: `${id} allowed`, question: null, run: null };
   },
-  sessions: { records: () => [session], running: () => false },
+  sessions: { records: () => [session], running: (id) => service.status(id) === 'running' },
+  // The profile writes to the session (plan 4.8): a host on a fixture agent, the profile as principal.
+  tunnels: (deviceId, link) =>
+    serveHostLink(link, {
+      service,
+      optionsFor: (spec) => ({ ...spec }),
+      resume: (id) =>
+        id === session.id ? { spec: { command: OPENCODE_COMMAND }, session: { id, cwd: session.cwd } } : null,
+      principal: () => node.principalOf(deviceId),
+    }),
   port: 0,
   host: '127.0.0.1',
   beacon: false,

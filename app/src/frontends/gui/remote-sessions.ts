@@ -211,6 +211,12 @@ export class RemoteSessionsPane {
     return null;
   }
 
+  /** Send `text` in the remote chat on screen, as the entry would; `'ignored'` when none is live. */
+  send(text: string): 'sent' | 'queued' | 'ignored' {
+    const open = this.#open;
+    return open?.live ? open.chat.send(text) : 'ignored';
+  }
+
   /** Press a button of the page on screen by its label, as a click would; whether one was there. */
   press(label: string): boolean {
     const find = (widget: Gtk.Widget): Gtk.Button | null => {
