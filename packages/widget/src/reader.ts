@@ -12,10 +12,10 @@ import {
   cardAnswer,
   cardAsk,
   cardPermissionQuestion,
+  transcriptEntryOf as entryOf,
   type QuestionCard,
   type WireEntry,
 } from '@lotsman/core';
-import type { TranscriptEntry } from '@lotsman/session';
 
 import { buildAskCard } from './ask-card.ts';
 import { buildPermissionCard } from './permission-card.ts';
@@ -25,16 +25,6 @@ import { TranscriptView } from './transcript-view.ts';
 export interface ReaderCard {
   readonly id: string;
   readonly card: QuestionCard;
-}
-
-/** A line of the wire as the transcript draws it. A host line lost its payload on the way: it is a note. */
-function entryOf(entry: WireEntry): TranscriptEntry {
-  return {
-    kind: entry.kind === 'host' ? 'system' : entry.kind,
-    text: entry.text,
-    at: entry.at,
-    ...(entry.tool ? { tool: { ...entry.tool } } : {}),
-  };
 }
 
 export class LotsmanReader {

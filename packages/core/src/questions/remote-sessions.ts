@@ -104,6 +104,16 @@ export function readTranscript(record: SessionRecord, after?: number): WireTrans
   return { id: record.id, total, from: start, entries: record.turns.slice(start).map(toWireEntry) };
 }
 
+/** A line of the wire as a transcript draws it. A host line lost its payload on the way: it is a note. */
+export function transcriptEntryOf(entry: WireEntry): TranscriptEntry {
+  return {
+    kind: entry.kind === 'host' ? 'system' : entry.kind,
+    text: entry.text,
+    at: entry.at,
+    ...(entry.tool ? { tool: { ...entry.tool } } : {}),
+  };
+}
+
 const KINDS: ReadonlySet<string> = new Set(['user', 'agent', 'thought', 'tool', 'system', 'host']);
 const isText = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.length <= max + 1;

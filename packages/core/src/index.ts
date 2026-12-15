@@ -877,6 +877,7 @@ export {
   parseWireTranscript,
   readTranscript,
   toWireEntry,
+  transcriptEntryOf,
   toWireSession,
   type RemoteActivity,
   type RemoteDevice,
