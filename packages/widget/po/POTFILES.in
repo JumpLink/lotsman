@@ -58,6 +58,7 @@ packages/core/src/host/local-link.ts
 packages/core/src/host/remote-backend.ts
 packages/core/src/host/session-service.ts
 packages/core/src/host-tools.ts
+packages/core/src/host/unwatched-cards.ts
 packages/core/src/i18n.ts
 packages/core/src/index.ts
 packages/core/src/interrupt.ts

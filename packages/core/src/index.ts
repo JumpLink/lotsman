@@ -853,6 +853,7 @@ export {
   type CardOption,
   type QuestionCard,
 } from './questions/question-card.ts';
+export { UnwatchedCards, type CardSource, type UnwatchedCardsOptions } from './host/unwatched-cards.ts';
 export {
   METHOD_READ,
   METHOD_SESSIONS,
