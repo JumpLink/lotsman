@@ -45,6 +45,7 @@ import { TUNNEL_TOPIC, TunnelLink, parseTunnelFrame } from '../host/tunnel.ts';
 import type { QuestionBook } from '../task/deps.ts';
 import { DEVICES_APP_ID, knownRights, mayAnswer, mergeDeviceList } from '../devices.ts';
 import type { AnswerResult } from './answer.ts';
+import { PresenceGrace } from './presence-grace.ts';
 import type { QuestionChannel } from './channel.ts';
 import {
   MIRROR_ID_PREFIX,
@@ -185,6 +186,8 @@ export interface DeviceNodeOptions {
   readonly link?: Partial<Omit<PeerLinkOptions, 'candidates'>>;
   readonly heartbeatMs?: number;
   readonly deadAfterMs?: number;
+  /** How long a device stays online after its last channel closed (a path swap). Default 5 s. */
+  readonly onlineGraceMs?: number;
   /** How often the question store is compared with what each device was told. Default 2 s. */
   readonly syncMs?: number;
   /** How long a remote answer waits for `answerQuestion` before it reports "continuing". Default 5 s. */
@@ -237,6 +240,7 @@ export class DeviceNode {
   /** Open tunnels by `origin|viewer:device:t`: the end this node holds. */
   readonly #tunnels = new Map<string, TunnelLink>();
   #nextTunnel = 1;
+  readonly #presence: PresenceGrace;
   #beacon: BeaconService | undefined;
   #timer: ReturnType<typeof setInterval> | undefined;
   #port = 0;
@@ -248,6 +252,7 @@ export class DeviceNode {
   constructor(options: DeviceNodeOptions) {
     this.#options = options;
     this.#candidates = new CandidateBook(options.devices);
+    this.#presence = new PresenceGrace(options.onlineGraceMs ?? 5000, () => this.#now().getTime());
     this.#endpoint = new PeerEndpoint({
       identity: options.identity,
       app: DEVICES_APP_ID,
@@ -283,7 +288,8 @@ export class DeviceNode {
   presence(): DevicePresence[] {
     return this.#options.devices.list().map((device) => ({
       id: device.id,
-      connected: device.revokedAt === undefined && this.connected(device.id),
+      connected:
+        device.revokedAt === undefined && (this.connected(device.id) || this.#presence.online(device.id)),
       lastSeen: device.lastSeen ?? null,
     }));
   }
@@ -636,11 +642,13 @@ export class DeviceNode {
     const deviceId = channel.device.id;
     this.#told.set(deviceId, new Map());
     const device = this.#options.devices.get(deviceId);
-    this.#log(
-      `${channel.device.name}: connected (${channel.dialledByUs ? 'dialled' : 'accepted'}), ` +
-        `view ${device?.rights.includes('view') ? 'granted' : 'not granted'}, ` +
-        `${this.#options.questions.read().filter((q) => q.origin === undefined && isOpen(q, this.#now())).length} open here`,
-    );
+    // A path swap is no news: log only when the device comes online.
+    if (this.#presence.opened(deviceId))
+      this.#log(
+        `${channel.device.name}: connected (${channel.dialledByUs ? 'dialled' : 'accepted'}), ` +
+          `view ${device?.rights.includes('view') ? 'granted' : 'not granted'}, ` +
+          `${this.#options.questions.read().filter((q) => q.origin === undefined && isOpen(q, this.#now())).length} open here`,
+      );
     channel.on('event', (topic: string, data: unknown) =>
       topic === TUNNEL_TOPIC ? this.#onTunnel(channel, data) : this.#onEvent(channel.device, topic, data),
     );
@@ -652,7 +660,10 @@ export class DeviceNode {
           tunnel.ended();
         }
       // Only forget if this channel is still the one in the table (a duplicate may have replaced it).
-      if (this.#endpoint.channelFor(deviceId) === undefined) this.#told.delete(deviceId);
+      if (this.#endpoint.channelFor(deviceId) === undefined) {
+        this.#told.delete(deviceId);
+        this.#presence.closed(deviceId);
+      }
     });
     // A new channel gets every question still open, via the same diff.
     this.sync();

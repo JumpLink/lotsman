@@ -999,6 +999,7 @@ export {
   type WireQuestion,
   type WireResolved,
 } from './questions/device-node.ts';
+export { PresenceGrace } from './questions/presence-grace.ts';
 export {
   CHANNEL_NAMES,
   MESSENGER_DEFAULTS,
