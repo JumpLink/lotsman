@@ -5,7 +5,15 @@
  * No `gi://`.
  */
 
-import type { LinkedDevices, SessionFetcher, WireSession, WireTranscript } from '@lotsman/core';
+import {
+  LinkCaller,
+  pipedTunnel,
+  type FrameLink,
+  type LinkedDevices,
+  type SessionFetcher,
+  type WireSession,
+  type WireTranscript,
+} from '@lotsman/core';
 
 import type { RemotePeer } from './remote-peers.ts';
 
@@ -14,6 +22,8 @@ export interface OwnNode {
   readonly state: () => string;
   peers(): RemotePeer[];
   readonly fetcher: SessionFetcher;
+  /** A tunnel to a device's session host through the window's node; throws while it runs none. */
+  openTunnel?(device: string): FrameLink;
 }
 
 export interface RemoteSource {
@@ -21,9 +31,19 @@ export interface RemoteSource {
   readonly fetcher: SessionFetcher;
   /** `listen` holds the node and the window has no link to it: nothing to show, the sidebar says so. */
   listenHoldsNode(): boolean;
+  /**
+   * A caller to a device's session host (plan 4.8): through the window's node, or through `listen`'s
+   * (a fresh local link piped into the tunnel, `devices.pipe`). Rejects when neither reaches it.
+   */
+  tunnel(device: string): Promise<LinkCaller>;
 }
 
-export function remoteSource(own: OwnNode, linked: () => LinkedDevices | null): RemoteSource {
+export function remoteSource(
+  own: OwnNode,
+  linked: () => LinkedDevices | null,
+  /** A fresh link to `listen`'s session host, for a pipe; absent: no pipe through `listen`. */
+  connectListen?: () => Promise<LinkCaller | null>,
+): RemoteSource {
   const via = (): LinkedDevices | null => (own.state() === 'listen' ? linked() : null);
   return {
     peers: async () => {
@@ -37,5 +57,15 @@ export function remoteSource(own: OwnNode, linked: () => LinkedDevices | null): 
         (via()?.fetcher ?? own.fetcher).readSession(device, id, after),
     },
     listenHoldsNode: () => own.state() === 'listen' && linked() === null,
+    tunnel: async (device) => {
+      if (via() && connectListen)
+        return pipedTunnel(async () => {
+          const caller = await connectListen();
+          if (!caller) throw new Error('lotsman listen is not reachable');
+          return caller;
+        }, device);
+      if (!own.openTunnel) throw new Error('no node in this window');
+      return new LinkCaller(own.openTunnel(device));
+    },
   };
 }

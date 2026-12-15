@@ -700,6 +700,19 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (options.remoteSessions) {
       const pane = new RemoteSessionsPane({
         host: options.remoteSessions,
+        // The same chat as a local one, on the tunnel's backend; nothing is written to this device's
+        // store — the session's record stays at its origin.
+        chat: (backend) =>
+          new LotsmanChat({
+            backend,
+            agent: options.agent,
+            newChat: null,
+            allowCustomProviders: false,
+            ...(options.priel
+              ? { scroller: (child: Gtk.Widget) => options.priel!.newScrollView(child) }
+              : {}),
+            ...(options.priel ? { textGuard: (label: Gtk.Label) => options.priel!.guardText(label) } : {}),
+          }),
         show: () => {
           this.#showPage('remote');
           this._split.showContent = true;

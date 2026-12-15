@@ -122,6 +122,8 @@ export function openDeviceNode(options: {
   readonly log: (line: string) => void;
   /** The sessions this device shows to a device with `view` (ADR 0034). */
   readonly sessions?: SessionSource;
+  /** Serve a device's tunnel to this profile's session host (plan 4.8). */
+  readonly tunnels?: DeviceNodeOptions['tunnels'];
 }): { node: DeviceNode; refresh: () => void } {
   const paths = devicePaths(options.stateDir);
   const devices = readDevices(paths, options.onProblem);
@@ -132,6 +134,7 @@ export function openDeviceNode(options: {
     questions: options.questions,
     answer: options.answer,
     ...(options.sessions ? { sessions: options.sessions } : {}),
+    ...(options.tunnels ? { tunnels: options.tunnels } : {}),
     ...(options.port !== undefined ? { port: options.port } : {}),
     log: options.log,
   });

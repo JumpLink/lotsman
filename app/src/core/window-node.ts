@@ -15,6 +15,8 @@ import {
   NodeKeeper,
   answerQuestion,
   type AnswerResult,
+  type FrameLink,
+  type Principal,
   type QuestionBook,
   type RunDeps,
   type SessionFetcher,
@@ -65,6 +67,10 @@ export interface WindowDevices {
   peers(): RemotePeer[];
   /** Reads sessions of other devices through this window's node; rejects while it runs none. */
   readonly fetcher: SessionFetcher;
+  /** A tunnel to a device's session host through this window's node (plan 4.8); throws while it runs none. */
+  openTunnel(device: string): FrameLink;
+  /** A device as this window's host sees it, its rights read now (plan 4.8). */
+  principalOf(device: string): Principal;
   dispose(): Promise<void>;
 }
 
@@ -74,6 +80,8 @@ export function windowDevices(options: {
   readonly log?: (line: string) => void;
   /** The sessions this window shows to devices with `view` (ADR 0034). */
   readonly sessions?: SessionSource;
+  /** Serve a device's tunnel to this profile's session host (plan 4.8). */
+  readonly tunnels?: (deviceId: string, link: FrameLink) => void;
 }): WindowDevices {
   const paths = devicePaths(options.stateDir);
   const lock = nodeLock(paths);
@@ -95,6 +103,7 @@ export function windowDevices(options: {
         onProblem: (problem) => log(problem),
         log: (line) => log(`devices: ${line}`),
         ...(options.sessions ? { sessions: options.sessions } : {}),
+        ...(options.tunnels ? { tunnels: options.tunnels } : {}),
       });
       const fwd: NonNullable<RunDeps['forward']> = (question, text) => peer.node.forward(question, text);
       deps = windowAnswerDeps(options.questions, fwd);
@@ -141,6 +150,12 @@ export function windowDevices(options: {
           ? running.readSession(device, id, after)
           : Promise.reject(new Error('no node in this window')),
     },
+    openTunnel: (device) => {
+      if (!running) throw new Error('no node in this window');
+      return running.openTunnel(device);
+    },
+    principalOf: (device) =>
+      running ? running.principalOf(device) : { kind: 'device', id: device, rights: [] },
     dispose: () => keeper.dispose(),
   };
 }

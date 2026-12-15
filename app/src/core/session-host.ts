@@ -29,13 +29,22 @@ import {
   serveHostLink,
   writeHostFile,
   type AgentSessionOptions,
+  type BoundSession,
   type DeviceDesk,
+  type DeviceRight,
   type HostSessionSpec,
   type LinkServer,
   type LotsmanPaths,
   type NodeKind,
 } from '@lotsman/core';
-import { createSessionStore, createTurnWriter } from '@lotsman/session';
+import {
+  LOCAL_PRINCIPAL,
+  createSessionStore,
+  createTurnWriter,
+  forPrincipal,
+  type SessionStore,
+  type TurnWriter,
+} from '@lotsman/session';
 
 import { fileConfigCache } from './config-cache.ts';
 import { configCacheFile } from './paths.ts';
@@ -62,15 +71,46 @@ export const HOST_HEARTBEAT_MS = 5000;
  * The controller options of a session a window opens on this host: the store, the agent resolution and
  * the caches of this process, the plain values from the window.
  */
-export function hostSessionOptions(paths: LotsmanPaths): {
+export function hostSessionOptions(
+  paths: LotsmanPaths,
+  /** The process's own store and writer, when it has them: one writer per file and process. */
+  shared?: { readonly store: SessionStore; readonly writer: TurnWriter },
+): {
   optionsFor: (spec: HostSessionSpec) => Omit<AgentSessionOptions, 'events'>;
   flush: () => void;
+  /** A stored session as a device resumes it (plan 4.8): the host's own record and resolution. */
+  resume: (id: string) => { spec: HostSessionSpec; session: BoundSession } | null;
 } {
-  const store = createSessionStore(paths.sessionsFile);
-  const writer = createTurnWriter(store);
+  const store = shared?.store ?? createSessionStore(paths.sessionsFile);
+  const writer = shared?.writer ?? createTurnWriter(store);
   const configCache = fileConfigCache(configCacheFile());
   return {
     flush: () => writer.flush(),
+    resume: (id) => {
+      writer.flush();
+      // Only what `s.list` shows a device: this machine's own sessions.
+      const record = forPrincipal(store.all(), LOCAL_PRINCIPAL).find((candidate) => candidate.id === id);
+      if (!record) return null;
+      let resolved;
+      try {
+        resolved = resolveRecorded(
+          record.agent,
+          record.agentSource,
+          gatherResolveContext(paths, false, false),
+        );
+      } catch (error) {
+        throw new Error(error instanceof Error ? error.message : String(error));
+      }
+      if ('problem' in resolved) throw new Error(resolved.problem);
+      return {
+        spec: { command: resolved.agent.command, source: resolved.agent.source },
+        session: {
+          id: record.id,
+          cwd: record.cwd,
+          agent: record.agentSource ? { id: record.agent, source: record.agentSource } : { id: record.agent },
+        },
+      };
+    },
     optionsFor: (spec) => ({
       ...spec,
       inlinePermissions: true,
@@ -111,6 +151,10 @@ export async function startSessionHost(options: {
   readonly onClose?: () => void;
   /** The device node this process runs, for a window's `devices.*` calls (ADR 0034 §8). */
   readonly devices?: () => DeviceDesk | null;
+  /** A stored session as a device resumes it (plan 4.8). */
+  readonly resume?: (id: string) => { spec: HostSessionSpec; session: BoundSession } | null;
+  /** A device's rights in this profile's list, for a node in another process relaying its tunnel. */
+  readonly deviceRights?: (id: string) => readonly DeviceRight[] | null;
 }): Promise<{ host: RunningHost } | { heldBy: { pid: number; kind: NodeKind } }> {
   const files = hostFiles(options.stateDir);
   const lock = new NodeLock({ file: files.lock });
@@ -123,6 +167,8 @@ export async function startSessionHost(options: {
         service: options.service,
         optionsFor: options.optionsFor,
         ...(options.devices ? { devices: options.devices } : {}),
+        ...(options.resume ? { resume: options.resume } : {}),
+        ...(options.deviceRights ? { deviceRights: options.deviceRights } : {}),
       }),
     );
     writeHostFile(files.address, link.address);
