@@ -484,6 +484,9 @@ const status = await runAdwaitaApp({
       hooks,
       sessionService,
       // The sessions the host runs: `listen`'s over the link, else this process's own service.
+      ...(remoteHost
+        ? { hostCancel: (id: string) => void remoteHost.call('cancel', { id }).catch(() => undefined) }
+        : {}),
       hostLive: remoteHost
         ? async () => parseLiveEntries(await remoteHost.call('list'))
         : async () => {

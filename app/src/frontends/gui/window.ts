@@ -286,6 +286,8 @@ export interface MainWindowOptions {
    * of this window on it (one `listen` hosts, or one a closed window left running) still gets its mark.
    */
   readonly hostLive?: () => Promise<readonly LiveEntry[]>;
+  /** Cancel a turn the host runs for a session no chat here holds (`listen`'s, over the link). */
+  readonly hostCancel?: (id: string) => void;
   /** Where this window's permission requests are published so other devices can answer them (plan 2.4). */
   readonly windowQuestions?: WindowQuestions;
   /** MCP servers an agent proposed with `lotsman_mcp_add`: asked about the same way (ADR 0027). */
@@ -1154,64 +1156,82 @@ export class MainWindow extends Adw.ApplicationWindow {
    * session host for a session no chat of this window holds (`listen`'s, or one a closed chat left).
    */
   #sessionHost(): SessionHost {
-    return deskHost({
-      records: () => {
-        try {
-          return this.#loadSessions();
-        } catch {
-          return this.#records;
-        }
+    const service = this.#options.sessionService;
+    const hostCancel = this.#options.hostCancel;
+    return deskHost(
+      {
+        records: () => {
+          try {
+            return this.#loadSessions();
+          } catch {
+            return this.#records;
+          }
+        },
+        chat: (id) => {
+          const chat = this.#liveChat(id);
+          return chat ? liveOf(chat) : null;
+        },
+        cancelChat: (id) => {
+          const chat = this.#liveChat(id);
+          if (!chat) return null;
+          if (!chat.turnRunning) return false;
+          chat.stop();
+          return true;
+        },
+        // No picker list when only one agent is offered: that one, the window's own, is still startable.
+        agents: () =>
+          this.#options.newChatAgents?.length
+            ? this.#options.newChatAgents
+            : [
+                {
+                  id: this.#options.agent.id,
+                  source: this.#options.agentSource ?? 'host',
+                  label: this.#options.agent.title ?? this.#options.agent.id,
+                },
+              ],
+        defaultCwd: () => this.#lastCwd ?? this.#options.newChat?.cwd ?? GLib.get_home_dir(),
+        mcpServers: () => (this.#options.mcpServers ?? []).map((server) => server.name),
+        start: (spec, prompt, ask, parent) => this.#proposeStart(spec, prompt, ask, parent ?? this.#mainPin),
+        send: (id, text, interrupt) => this.#sendTo(id, text, interrupt === true),
+        // ADR 0032: the asking session's own chat shows the card; a session without a live chat is not asked.
+        ask: async (id, ask) => {
+          const chat = this.#liveChat(id);
+          if (!chat) return { kind: 'not-answered', why: 'the asking session has no open chat' };
+          return chat.askPerson(ask);
+        },
+        end: (id) => this.#endSession(id),
+        // The model the live main chat runs. A retired one's is not known, and unknown counts as free.
+        mainModel: () => {
+          const main = this.#mainPin === null ? this.#freshMain() : this.#pool.find(this.#mainPin);
+          return main ? modelInUse(main.configOptions) : null;
+        },
+        modelOf: (id) => {
+          const chat = this.#pool.find(id);
+          return chat ? modelInUse(chat.configOptions) : null;
+        },
+        // The same cache New chat's card reads: what each agent offered when it last answered.
+        offered: (agentId) => this.#options.configCache?.read(agentId) ?? null,
+        rename: (id, title) => this.#applyTitle(id, title),
+        reset: (id, note) => {
+          this.#resetWishes.set(id, note);
+          this.#watchResets();
+        },
       },
-      chat: (id) => {
-        const chat = this.#liveChat(id);
-        return chat ? liveOf(chat) : null;
+      {
+        status: (id) => service?.status(id) ?? this.#hostActivity.get(id) ?? null,
+        cancel: (id) => {
+          const hosted = service?.find(id);
+          if (hosted) {
+            if (!hosted.controller.turnRunning) return false;
+            hosted.controller.stop();
+            return true;
+          }
+          if (this.#hostActivity.get(id) !== 'running' || !hostCancel) return false;
+          hostCancel(id);
+          return true;
+        },
       },
-      cancelChat: (id) => {
-        const chat = this.#liveChat(id);
-        if (!chat) return null;
-        if (!chat.turnRunning) return false;
-        chat.stop();
-        return true;
-      },
-      // No picker list when only one agent is offered: that one, the window's own, is still startable.
-      agents: () =>
-        this.#options.newChatAgents?.length
-          ? this.#options.newChatAgents
-          : [
-              {
-                id: this.#options.agent.id,
-                source: this.#options.agentSource ?? 'host',
-                label: this.#options.agent.title ?? this.#options.agent.id,
-              },
-            ],
-      defaultCwd: () => this.#lastCwd ?? this.#options.newChat?.cwd ?? GLib.get_home_dir(),
-      mcpServers: () => (this.#options.mcpServers ?? []).map((server) => server.name),
-      start: (spec, prompt, ask, parent) => this.#proposeStart(spec, prompt, ask, parent ?? this.#mainPin),
-      send: (id, text, interrupt) => this.#sendTo(id, text, interrupt === true),
-      // ADR 0032: the asking session's own chat shows the card; a session without a live chat is not asked.
-      ask: async (id, ask) => {
-        const chat = this.#liveChat(id);
-        if (!chat) return { kind: 'not-answered', why: 'the asking session has no open chat' };
-        return chat.askPerson(ask);
-      },
-      end: (id) => this.#endSession(id),
-      // The model the live main chat runs. A retired one's is not known, and unknown counts as free.
-      mainModel: () => {
-        const main = this.#mainPin === null ? this.#freshMain() : this.#pool.find(this.#mainPin);
-        return main ? modelInUse(main.configOptions) : null;
-      },
-      modelOf: (id) => {
-        const chat = this.#pool.find(id);
-        return chat ? modelInUse(chat.configOptions) : null;
-      },
-      // The same cache New chat's card reads: what each agent offered when it last answered.
-      offered: (agentId) => this.#options.configCache?.read(agentId) ?? null,
-      rename: (id, title) => this.#applyTitle(id, title),
-      reset: (id, note) => {
-        this.#resetWishes.set(id, note);
-        this.#watchResets();
-      },
-    });
+    );
   }
 
   /**
