@@ -207,3 +207,10 @@ offline devices: maybe later, for questions only.
   back to the window's new chat. 4.7's ask-to-start still applies at the origin. Probe
   `device-row.ts` (shots `device-row.png`, `-360.png`). Not done: the draft typed before switching is
   not carried over; no run of the whole window with the stand-in device for this step.
+- 2026-12-15 — Housekeeping. #308: the composer has one button (send / stop / send now); opencode's Ctrl+B
+  (background a running tool) is not reachable over ACP (#307). #311: `@gjsify/peer` is on `next`
+  (blob transfer, gjsify#2844; the flap fix, gjsify#2845: only the winning path is upgraded) and a
+  device stays online 5 s after its last channel closed. #327: a session's parent may be on another
+  device (`parentDevice`, display only). #328: the settings mode test no longer depends on the umask.
+  Open: receive-loop suite timeouts under GJS (#315), the `remote-sessions` card probe (#316), the
+  `device` parameter for the AI (4.6, #317), the device row for sub-sessions and drafts (#319).
