@@ -29,7 +29,7 @@ import {
 import { LotsmanReader, type ReaderCard } from '@lotsman/widget';
 
 import { CollapseState } from '../../core/tree-collapse.ts';
-import type { RemotePeer } from '../../core/window-node.ts';
+import type { RemotePeer } from '../../core/remote-peers.ts';
 import { CSS } from './css.ts';
 import { activitySlot, showActivity } from './session-list.ts';
 
