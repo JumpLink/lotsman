@@ -75,6 +75,14 @@ device must lead to its card the same way. One path, one card widget, for every 
    device's name, offline groups greyed with their last list until the window closes. Rows carry the
    same activity mark (*waits for you*) as local rows. Tapping a row opens a read-only transcript page;
    a tap on a remote question uses the same route.
+   **An offline device keeps its last list, greyed, until the window closes; it is not dropped after a
+   grace period.** A list that vanishes when a phone sleeps for a minute hides the card the person was
+   about to answer; greyed, the person sees it is stale. Dropped only on revoke, lost `view` or window
+   close (memory only either way).
+9. **When `listen` holds the node** the window runs none and reads through `listen`'s: `devices.peers`,
+   `devices.list`, `devices.read` and `devices.answer` on the session host's local link (`host.json`
+   token, `device-desk.ts`). No second node, no second protocol: `listen` relays `s.list`/`s.read` and a
+   mirror's answer; the origin still checks `view`/`grant`/`reply` per call.
 
 ## Consequences
 
