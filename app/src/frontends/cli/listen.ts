@@ -50,6 +50,8 @@ import {
 
 import { hostname } from 'node:os';
 
+import { LOCAL_PRINCIPAL, createSessionStore, forPrincipal } from '@lotsman/session';
+
 import { currentDialogCommand, openAnswerDialog } from '../../core/answer-dialog.ts';
 import type { ListenPaths } from '../../core/paths.ts';
 import {
@@ -249,6 +251,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     const opened = await openChannels(paths, listen.stateDir, loaded.profiles, () => ready);
     // The peer node (ADR 0030): questions go to paired devices that may see them, and their answers
     // end in `answerQuestion` like any channel's. Not started until the deps exist.
+    const sessionStore = createSessionStore(paths.sessionsFile);
     const peer = openDeviceNode({
       stateDir: listen.stateDir,
       name: hostname(),
@@ -261,6 +264,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       },
       onProblem: (problem) => err(fmt(_('  {problem}'), { problem })),
       log: (line) => err(fmt(_('  devices: {line}'), { line })),
+      // Sessions of this device for a device with `view` (ADR 0034): read from the file per call.
+      sessions: { records: () => forPrincipal(sessionStore.all(), LOCAL_PRINCIPAL) },
     });
     const channel = combineChannels([opened.channel, peer.node.channel], (name, error) =>
       err(

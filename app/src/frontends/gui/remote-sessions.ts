@@ -1,0 +1,323 @@
+/**
+ * Sessions of other devices in the window (ADR 0034 §8, plan 4.3): a group per device under the
+ * session list, and a read-only page for one session with its open questions as the same cards.
+ *
+ * **Memory only.** Lists and transcripts live in a `RemoteSessions` (`@lotsman/core`) for the window's
+ * lifetime; nothing is written. A device that goes offline keeps its last list, greyed; one that is
+ * revoked or takes `view` away disappears.
+ *
+ * **Answers** go the way every remote answer goes: the host files the person's text for the mirror,
+ * and the origin decides (`reply`/`grant`), first answer wins. The card waits greyed until the origin
+ * says the question is closed, then says where it was answered.
+ *
+ * **Only while the window runs the node.** With `lotsman listen` holding it the window has no channel
+ * to read from, and the sidebar says so in one line.
+ */
+
+import { _, fmt } from '../../i18n.ts';
+import Gtk from '@girs/gtk-4.0';
+import Pango from '@girs/pango-1.0';
+
+import {
+  RemoteSessions,
+  isOpen,
+  type Question,
+  type RemoteDevice,
+  type SessionFetcher,
+  type WireSession,
+} from '@lotsman/core';
+import { LotsmanReader, type ReaderCard } from '@lotsman/widget';
+
+import { CollapseState } from '../../core/tree-collapse.ts';
+import type { RemotePeer } from '../../core/window-node.ts';
+import { CSS } from './css.ts';
+import { activitySlot, showActivity } from './session-list.ts';
+
+export interface RemoteSessionsHost {
+  /** Paired devices the window's node knows; empty while it runs none. */
+  peers(): RemotePeer[];
+  readonly fetcher: SessionFetcher;
+  /** The question store, fresh: the mirrors are the cards of a remote session. */
+  questions(): Question[];
+  /** Hand an answer to a mirror on (the strip's `RemoteQuestionHost.answer`). */
+  answer(mirrorId: string, text: string): void;
+  /** Whether a `listen` holds the node: then nothing is shown and the sidebar says why. */
+  listenHoldsNode?(): boolean;
+}
+
+export interface RemoteSessionsOptions {
+  readonly host: RemoteSessionsHost;
+  /** Put `page` on screen: the window shows it in its content pane. */
+  readonly show: () => void;
+  readonly log?: (line: string) => void;
+}
+
+/** A remote session on screen, and the reader drawing it. */
+interface OpenPage {
+  readonly device: string;
+  readonly sessionId: string;
+  readonly reader: LotsmanReader;
+}
+
+export class RemoteSessionsPane {
+  readonly sidebar = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4, visible: false });
+  readonly page = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
+  readonly #options: RemoteSessionsOptions;
+  readonly #sessions: RemoteSessions;
+  readonly #title = new Gtk.Label({ xalign: 0, ellipsize: Pango.EllipsizeMode.END, cssClasses: ['heading'] });
+  readonly #subtitle = new Gtk.Label({ xalign: 0, wrap: true, cssClasses: [CSS.dim, 'caption'] });
+  /** Which device groups are open; a group starts closed and its heading says whether a session waits. */
+  readonly #collapse = new CollapseState();
+  #open: OpenPage | null = null;
+  #signature = '';
+  #busy = false;
+
+  constructor(options: RemoteSessionsOptions) {
+    this.#options = options;
+    this.#sessions = new RemoteSessions(options.host.fetcher);
+    const head = new Gtk.Box({
+      orientation: Gtk.Orientation.VERTICAL,
+      spacing: 2,
+      marginTop: 8,
+      marginBottom: 8,
+      marginStart: 12,
+      marginEnd: 12,
+    });
+    head.append(this.#title);
+    head.append(this.#subtitle);
+    this.page.append(head);
+    this.sidebar.marginTop = 8;
+    this.sidebar.marginBottom = 8;
+  }
+
+  /** Whether a session of another device can be shown (`routeTarget`'s `hasRemote`). */
+  has(device: string, sessionId: string): boolean {
+    return this.#sessions.has(device, sessionId);
+  }
+
+  /** Whether the page on screen holds the open card of this question. */
+  holdsQuestion(device: string, sessionId: string, question: string): boolean {
+    const open = this.#open;
+    return (
+      open !== null &&
+      open.device === device &&
+      open.sessionId === sessionId &&
+      open.reader.holdsQuestion(question)
+    );
+  }
+
+  /** Open a session's page; with `question`, scroll to its card once the transcript is in. */
+  async open(device: string, sessionId: string, question?: string): Promise<void> {
+    const session = this.#sessions.session(device, sessionId);
+    if (!session) return;
+    if (this.#collapse.set(`device:${device}`, true)) {
+      this.#signature = '';
+      this.#drawSidebar();
+    }
+    if (this.#open?.device !== device || this.#open.sessionId !== sessionId) {
+      this.#close();
+      const reader = new LotsmanReader((id, text) => this.#answer(device, id, text));
+      reader.widget.vexpand = true;
+      this.page.append(reader.widget);
+      this.#open = { device, sessionId, reader };
+    }
+    const name = this.#sessions.devices().find((entry) => entry.id === device)?.name ?? device;
+    this.#title.label = session.label;
+    this.#subtitle.label = fmt(_('On {device} · read only'), { device: name });
+    this.#options.show();
+    await this.#follow();
+    if (question) this.#open?.reader.revealQuestion(question);
+  }
+
+  /** The page left the screen: stop following, forget the transcript. */
+  hide(): void {
+    this.#close();
+  }
+
+  /** Every few seconds: lists of every peer, and the open transcript. Never two at once. */
+  async tick(): Promise<void> {
+    if (this.#busy) return;
+    this.#busy = true;
+    try {
+      const peers = this.#options.host.peers();
+      const known = new Set(peers.map((peer) => peer.id));
+      for (const device of this.#sessions.devices())
+        if (!known.has(device.id)) this.#sessions.forget(device.id);
+      for (const peer of peers) await this.#sessions.refresh(peer.id, peer.name, peer.online);
+      this.#drawSidebar();
+      await this.#follow();
+    } finally {
+      this.#busy = false;
+    }
+  }
+
+  /** The window closes: nothing stays. */
+  dispose(): void {
+    this.#close();
+    this.#sessions.clear();
+  }
+
+  async #follow(): Promise<void> {
+    const open = this.#open;
+    if (!open) return;
+    try {
+      await this.#sessions.follow(open.device, open.sessionId);
+    } catch (error) {
+      this.#options.log?.(`remote session: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (this.#open !== open) return;
+    open.reader.setEntries(this.#sessions.transcript(open.device, open.sessionId));
+    const { cards, closed } = this.#cardsOf(open.device, open.sessionId);
+    open.reader.setCards(cards, closed);
+  }
+
+  /** The mirrors of this session: open ones as cards, answered ones as the line that replaces a card. */
+  #cardsOf(device: string, sessionId: string): { cards: ReaderCard[]; closed: Map<string, string> } {
+    const now = new Date();
+    const cards: ReaderCard[] = [];
+    const closed = new Map<string, string>();
+    for (const question of this.#options.host.questions()) {
+      const origin = question.origin;
+      if (!origin || origin.device !== device || question.sessionId !== sessionId || !question.card) continue;
+      if (isOpen(question, now)) cards.push({ id: origin.id, card: question.card });
+      else if (question.resolution) closed.set(origin.id, question.resolution);
+    }
+    return { cards, closed };
+  }
+
+  #answer(device: string, originId: string, text: string): void {
+    const mirror = this.#options.host
+      .questions()
+      .find((question) => question.origin?.device === device && question.origin.id === originId);
+    if (mirror) this.#options.host.answer(mirror.id, text);
+  }
+
+  #close(): void {
+    const open = this.#open;
+    if (!open) return;
+    this.#sessions.unfollow(open.device, open.sessionId);
+    this.page.remove(open.reader.widget);
+    this.#open = null;
+  }
+
+  #drawSidebar(): void {
+    const devices = this.#sessions.devices();
+    const held = devices.length === 0 && this.#options.host.listenHoldsNode?.() === true;
+    const signature = JSON.stringify([held, devices]);
+    if (signature === this.#signature) return;
+    this.#signature = signature;
+    for (let child = this.sidebar.get_first_child(); child;) {
+      const next = child.get_next_sibling();
+      this.sidebar.remove(child);
+      child = next;
+    }
+    if (held) {
+      this.sidebar.append(
+        new Gtk.Label({
+          label: _('Sessions of other devices are not shown while `lotsman listen` runs the device node.'),
+          wrap: true,
+          xalign: 0,
+          marginStart: 12,
+          marginEnd: 12,
+          cssClasses: [CSS.dim, 'caption'],
+        }),
+      );
+    }
+    for (const device of devices) this.sidebar.append(this.#group(device));
+    this.sidebar.visible = held || devices.length > 0;
+  }
+
+  #group(device: RemoteDevice): Gtk.Widget {
+    const key = `device:${device.id}`;
+    const expanded = this.#collapse.isExpanded(key);
+    const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2, sensitive: device.online });
+    const heading = new Gtk.Box({ spacing: 6 });
+    heading.append(new Gtk.Image({ iconName: expanded ? 'pan-down-symbolic' : 'pan-end-symbolic' }));
+    heading.append(
+      new Gtk.Label({
+        label: device.online ? device.name : fmt(_('{device} (offline)'), { device: device.name }),
+        xalign: 0,
+        hexpand: true,
+        ellipsize: Pango.EllipsizeMode.END,
+        cssClasses: [CSS.dateHeader, CSS.dim],
+      }),
+    );
+    // Closed, the heading still carries the strongest mark of its sessions: *waits for you* first.
+    const marks = device.sessions.map((session) => session.activity);
+    const mark = marks.includes('waiting') ? 'waiting' : marks.includes('running') ? 'running' : null;
+    if (!expanded && mark) {
+      const slot = activitySlot();
+      showActivity(slot, mark);
+      heading.append(slot);
+    }
+    const toggle = new Gtk.Button({
+      child: heading,
+      cssClasses: ['flat'],
+      marginStart: 6,
+      marginEnd: 6,
+      marginTop: 4,
+    });
+    toggle.update_property(
+      [Gtk.AccessibleProperty.LABEL],
+      [fmt(_('Sessions on {device}'), { device: device.name })],
+    );
+    toggle.update_state([Gtk.AccessibleState.EXPANDED], [expanded]);
+    toggle.connect('clicked', () => {
+      this.#collapse.toggle(key);
+      this.#signature = '';
+      this.#drawSidebar();
+    });
+    box.append(toggle);
+    if (!expanded) return box;
+    const list = new Gtk.ListBox({
+      selectionMode: Gtk.SelectionMode.NONE,
+      cssClasses: ['navigation-sidebar'],
+    });
+    list.update_property(
+      [Gtk.AccessibleProperty.LABEL],
+      [fmt(_('Sessions on {device}'), { device: device.name })],
+    );
+    const sessions = [...device.sessions].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    for (const session of sessions) list.append(this.#row(session));
+    list.connect('row-activated', (_list, row) => {
+      const session = sessions[row.get_index()];
+      if (session) void this.open(device.id, session.id);
+    });
+    if (sessions.length === 0) {
+      box.append(
+        new Gtk.Label({
+          label: _('No sessions'),
+          xalign: 0,
+          marginStart: 12,
+          cssClasses: [CSS.dim, 'caption'],
+        }),
+      );
+    } else box.append(list);
+    return box;
+  }
+
+  #row(session: WireSession): Gtk.ListBoxRow {
+    const title = new Gtk.Label({
+      label: session.label,
+      xalign: 0,
+      hexpand: true,
+      ellipsize: Pango.EllipsizeMode.END,
+      cssClasses: [CSS.sessionTitle],
+    });
+    const slot = activitySlot();
+    showActivity(slot, session.activity ?? null);
+    const head = new Gtk.Box({ spacing: 8 });
+    head.append(title);
+    head.append(slot);
+    const where = new Gtk.Label({
+      label: [session.agent, session.folder].filter((part) => part !== '').join(' · '),
+      xalign: 0,
+      ellipsize: Pango.EllipsizeMode.END,
+      cssClasses: [CSS.dim, 'caption'],
+    });
+    const content = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2 });
+    content.append(head);
+    content.append(where);
+    return new Gtk.ListBoxRow({ child: content });
+  }
+}
