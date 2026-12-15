@@ -31,6 +31,13 @@ export function isHostOp(value: unknown): value is HostOp {
   return typeof value === 'string' && (HOST_OPS as readonly string[]).includes(value);
 }
 
+/**
+ * What `mayCall` checks: a host op, or what a viewer does on a link (`host-server.ts`): `read` follows a
+ * session (attach, its events), `config` changes its model, mode or option, `resume` starts the agent of a
+ * stored session that no host runs yet.
+ */
+export type CheckOp = HostOp | 'read' | 'config' | 'resume';
+
 /** What a card is, for the rights check: a tool permission or a question to the person. */
 export type CardKind = 'permission' | 'ask';
 
@@ -39,7 +46,7 @@ export type Decision = { readonly ok: true } | { readonly ok: false; readonly wh
 const OK: Decision = { ok: true };
 
 /** Whether `principal` may make call `op` (on a card of `card` for `answer`). Pure. */
-export function mayCall(principal: Principal, op: HostOp, card?: CardKind): Decision {
+export function mayCall(principal: Principal, op: CheckOp, card?: CardKind): Decision {
   if (principal.kind === 'person') return OK;
   if (principal.kind === 'session') {
     if (op === 'answer' && card !== 'ask') return { ok: false, why: 'an agent never answers a permission' };
@@ -49,10 +56,13 @@ export function mayCall(principal: Principal, op: HostOp, card?: CardKind): Deci
   const has = (right: DeviceRight): boolean => principal.rights.includes(right);
   switch (op) {
     case 'list':
+    case 'read':
       return has('view') ? OK : { ok: false, why: 'this device may not view sessions here' };
     case 'prompt':
     case 'cancel':
     case 'stop':
+    case 'config':
+    case 'resume':
       return has('start') ? OK : { ok: false, why: 'this device may not drive sessions here' };
     case 'answer': {
       const right: DeviceRight = card === 'ask' ? 'reply' : 'grant';

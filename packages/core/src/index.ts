@@ -232,6 +232,7 @@ export {
   mayCall,
   type CallResult,
   type CardKind,
+  type CheckOp,
   type Decision,
   type HostOp,
   type LiveEntry,
