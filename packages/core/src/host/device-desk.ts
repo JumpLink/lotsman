@@ -1,0 +1,125 @@
+/**
+ * Other devices' sessions through the process that runs the device node (ADR 0034 §8, plan 4.2).
+ *
+ * One node per profile: when `lotsman listen` holds it, a window has no channel of its own to another
+ * device. It asks `listen` over the local link it already holds for the session host (the token in
+ * `host.json` proved it is this machine's user), and `listen` asks the device on its node. No second
+ * node, no second protocol: these calls are the device channel's `s.list`/`s.read` and a mirror's answer,
+ * relayed. The other device still checks `view`/`reply`/`grant` per call; the link adds no right.
+ *
+ * Calls (each `{id, op, args}`):
+ * - `devices.peers`: the paired devices the node knows, `{id, name, online}`.
+ * - `devices.list {device}` / `devices.read {device, id, after?}`: what `s.list`/`s.read` answered.
+ * - `devices.answer {id, text}`: answer a mirror (`R…`) as `lotsman answer` would; the result's message.
+ *
+ * No `gi://`.
+ */
+
+import type { LinkCaller } from './local-link.ts';
+import {
+  parseWireSessions,
+  parseWireTranscript,
+  type SessionFetcher,
+  type WireSession,
+  type WireTranscript,
+} from '../questions/remote-sessions.ts';
+
+export interface DevicePeer {
+  readonly id: string;
+  readonly name: string;
+  readonly online: boolean;
+}
+
+/** What the node's owner (`listen`) offers a window over the link. */
+export interface DeviceDesk extends SessionFetcher {
+  peers(): readonly DevicePeer[];
+  /** Answer a mirror through the node; resolves to the line `lotsman answer` would print. */
+  answer(id: string, text: string): Promise<string>;
+}
+
+export const DEVICE_OPS = ['devices.peers', 'devices.list', 'devices.read', 'devices.answer'] as const;
+export type DeviceOp = (typeof DEVICE_OPS)[number];
+
+export function isDeviceOp(value: unknown): value is DeviceOp {
+  return typeof value === 'string' && (DEVICE_OPS as readonly string[]).includes(value);
+}
+
+const text = (value: unknown, what: string): string => {
+  if (typeof value !== 'string' || value === '') throw new Error(`no ${what}`);
+  return value;
+};
+
+/** Serve one device call; `args` came off the wire and is checked here. Throws the error to send back. */
+export async function callDevices(
+  desk: DeviceDesk,
+  op: DeviceOp,
+  args: Readonly<Record<string, unknown>>,
+): Promise<unknown> {
+  switch (op) {
+    case 'devices.peers':
+      return desk.peers().map((peer) => ({ id: peer.id, name: peer.name, online: peer.online }));
+    case 'devices.list':
+      return { sessions: await desk.listSessions(text(args['device'], 'device')) };
+    case 'devices.read': {
+      const after = args['after'];
+      if (after !== undefined && (!Number.isInteger(after) || (after as number) < 0))
+        throw new Error('bad position');
+      return desk.readSession(
+        text(args['device'], 'device'),
+        text(args['id'], 'session id'),
+        after as number | undefined,
+      );
+    }
+    case 'devices.answer': {
+      const answer = args['text'];
+      if (typeof answer !== 'string') throw new Error('no answer');
+      return desk.answer(text(args['id'], 'question id'), answer);
+    }
+  }
+}
+
+/** A `devices.peers` answer as it came off the link: entries without the shape are dropped. */
+export function parseDevicePeers(value: unknown): DevicePeer[] {
+  if (!Array.isArray(value)) return [];
+  const out: DevicePeer[] = [];
+  for (const item of value) {
+    if (typeof item !== 'object' || item === null) continue;
+    const v = item as Record<string, unknown>;
+    if (typeof v['id'] !== 'string' || v['id'] === '' || typeof v['name'] !== 'string') continue;
+    out.push({ id: v['id'], name: v['name'], online: v['online'] === true });
+  }
+  return out;
+}
+
+/** The window's end: the same shape as its own node's, every call over the link. */
+export interface LinkedDevices {
+  peers(): Promise<DevicePeer[]>;
+  readonly fetcher: SessionFetcher;
+  answer(id: string, text: string): Promise<string>;
+}
+
+export function linkedDevices(caller: LinkCaller): LinkedDevices {
+  return {
+    peers: async () => parseDevicePeers(await caller.call('devices.peers')),
+    fetcher: {
+      listSessions: async (device: string): Promise<WireSession[]> => {
+        const sessions = parseWireSessions(await caller.call('devices.list', { device }));
+        if (!sessions) throw new Error('a malformed session list');
+        return sessions;
+      },
+      readSession: async (device: string, id: string, after?: number): Promise<WireTranscript> => {
+        const reply = await caller.call(
+          'devices.read',
+          after === undefined ? { device, id } : { device, id, after },
+        );
+        const transcript = parseWireTranscript(reply);
+        if (!transcript || transcript.id !== id) throw new Error('a malformed transcript');
+        return transcript;
+      },
+    },
+    answer: async (id, text) => {
+      const reply = await caller.call('devices.answer', { id, text });
+      return typeof reply === 'string' ? reply : '';
+    },
+  };
+}

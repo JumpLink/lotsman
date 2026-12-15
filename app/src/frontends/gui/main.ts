@@ -40,6 +40,7 @@ import {
 
 import {
   BUNDLED_AGENTS,
+  linkedDevices,
   DEVTOOLS_DENY_ENV,
   NO_AGENT_MESSAGE,
   chooseAgent,
@@ -69,6 +70,7 @@ import {
   parseLiveEntries,
 } from '@lotsman/core';
 import { connectSessionHost, holdHostLock } from '../../core/session-host.ts';
+import { remoteSource } from '../../core/remote-source.ts';
 import { answerArg } from '../../core/answer-dialog.ts';
 import { migratedPaths } from '../../core/migrate.ts';
 import { markSeen, readNotices, writeNotices } from '../../core/notices.ts';
@@ -394,6 +396,15 @@ const remoteQuestions = {
   read: () => questionBook(listenPaths().stateDir, () => new Date()).read(),
   answer: (id: string, text: string) => {
     const direct = windowNode.answerMirror(id, text);
+    // `listen` holds the node: straight through its link, the inbox only when the link fails.
+    const linked = windowNode.keeper.state === 'listen' ? listenDevices : null;
+    if (!direct && linked) {
+      linked.answer(id, text).then(
+        (message) => deviceLog(`answer: ${message}`),
+        () => answerInbox(listenPaths().stateDir).submit(id, text),
+      );
+      return;
+    }
     if (!direct) return answerInbox(listenPaths().stateDir).submit(id, text);
     direct.then(
       (result) => deviceLog(`answer: ${result.message}`),
@@ -438,6 +449,16 @@ const sessionService = new SessionService();
 const remoteHost = await connectSessionHost(listenPaths().stateDir);
 const hostLock = remoteHost ? null : holdHostLock(listenPaths().stateDir);
 if (remoteHost) console.log('lotsman: sessions run in lotsman listen');
+// Other devices' sessions through `listen`'s node over the same link, while it holds the node (ADR 0034 §8).
+const listenDevices = remoteHost ? linkedDevices(remoteHost) : null;
+const remoteDevices = remoteSource(
+  {
+    state: () => windowNode.keeper.state,
+    peers: () => windowNode.peers(),
+    fetcher: windowNode.fetcher,
+  },
+  () => (listenDevices && !remoteHost!.link.closed ? listenDevices : null),
+);
 // With `listen` hosting, an open `W…` may be its card of a session no window shows: not stale.
 if (!remoteHost) windowQuestions.cancelStale();
 const turnWriter = createTurnWriter(sessionStore);
@@ -596,11 +617,11 @@ const status = await runAdwaitaApp({
       ...(devicesOn
         ? {
             remoteSessions: {
-              peers: () => windowNode.peers(),
-              fetcher: windowNode.fetcher,
+              peers: () => remoteDevices.peers(),
+              fetcher: remoteDevices.fetcher,
               questions: () => remoteQuestions.read(),
               answer: (id: string, text: string) => remoteQuestions.answer(id, text),
-              listenHoldsNode: () => windowNode.keeper.state === 'listen',
+              listenHoldsNode: () => remoteDevices.listenHoldsNode(),
             },
           }
         : {}),

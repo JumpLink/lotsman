@@ -1,0 +1,295 @@
+/**
+ * Other devices' sessions through `listen`'s node (ADR 0034 §8): the window runs no node while `listen`
+ * holds it, and reads lists and transcripts and answers a card over the session host's link. Two peer
+ * nodes on loopback (the origin, and `listen`'s), a real local link in front of `listen`'s, synthetic
+ * devices and sessions.
+ */
+
+import { describe, expect, it } from '@gjsify/unit';
+
+import { DeviceList, PairingSession, PeerEndpoint, generateIdentity, parsePairingUri } from '@gjsify/peer';
+import type { DeviceIdentity } from '@gjsify/peer';
+import {
+  DEVICES_APP_ID,
+  DeviceNode,
+  LinkCaller,
+  RemoteSessions,
+  SessionService,
+  allowRights,
+  connectLink,
+  linkedDevices,
+  listenLink,
+  parseDevicePeers,
+  permissionCard,
+  serveHostLink,
+  type DeviceDesk,
+  type Question,
+  type QuestionBook,
+} from '@lotsman/core';
+import { newSession, type SessionRecord, type TranscriptEntry } from '@lotsman/session';
+
+import { remotePeers } from '../../../src/core/remote-peers.ts';
+import { remoteSource } from '../../../src/core/remote-source.ts';
+
+function memoryBook(initial: Question[] = []): QuestionBook {
+  let list = initial;
+  return { read: () => list.map((q) => ({ ...q })), write: (next) => void (list = next) };
+}
+
+async function until(check: () => boolean, what: string, ms = 8000): Promise<void> {
+  const end = Date.now() + ms;
+  while (!check()) {
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
+
+async function pair(): Promise<{
+  a: { identity: DeviceIdentity; list: DeviceList };
+  b: { identity: DeviceIdentity; list: DeviceList };
+}> {
+  const a = { identity: generateIdentity(), list: new DeviceList() };
+  const b = { identity: generateIdentity(), list: new DeviceList() };
+  let session: PairingSession | undefined;
+  const shower = new PeerEndpoint({
+    identity: a.identity,
+    app: DEVICES_APP_ID,
+    name: 'Test Desktop',
+    devices: a.list,
+    pairing: () => session,
+  });
+  const port = await shower.listen(0, '127.0.0.1');
+  session = new PairingSession({
+    app: DEVICES_APP_ID,
+    deviceId: a.identity.deviceId,
+    fingerprint: a.identity.fingerprint,
+    name: 'Test Desktop',
+    addresses: [`127.0.0.1:${port}`],
+  });
+  const scanner = new PeerEndpoint({
+    identity: b.identity,
+    app: DEVICES_APP_ID,
+    name: 'Test Phone',
+    devices: b.list,
+  });
+  await scanner.pair(parsePairingUri(session.uri));
+  await scanner.close();
+  await shower.close();
+  return { a, b };
+}
+
+const FAST = { link: { baseDelayMs: 40, maxDelayMs: 200, staggerMs: 20 }, syncMs: 50 };
+
+function entry(i: number, patch: Partial<TranscriptEntry> = {}): TranscriptEntry {
+  return {
+    kind: i % 2 === 0 ? 'user' : 'agent',
+    text: `synthetic line ${i}`,
+    at: new Date(2026, 0, 1, 0, 0, i).toISOString(),
+    ...patch,
+  };
+}
+
+function record(id: string, turns: TranscriptEntry[]): SessionRecord {
+  const base = newSession({
+    id,
+    agent: 'stand-in',
+    cwd: '/synthetic/home/project-x',
+    title: `Synthetic ${id}`,
+    at: new Date(2026, 0, 1).toISOString(),
+  });
+  return { ...base, turns };
+}
+
+const VIEW = {
+  tool: 'synthetic_tool',
+  kind: 'execute',
+  locations: ['/synthetic/file'],
+  rawInput: '{"cmd":"synthetic"}',
+  options: [
+    { optionId: 'a1', kind: 'allow_once' as const, name: 'Allow' },
+    { optionId: 'a2', kind: 'allow_always' as const, name: 'Always' },
+    { optionId: 'r1', kind: 'reject_once' as const, name: 'No' },
+  ],
+};
+
+export default async () => {
+  await describe('devices through listen: pure parts', async () => {
+    await it('peers: revoked and unknown devices are not shown', async () => {
+      const peers = remotePeers(
+        [
+          { id: 'd1', name: 'One' },
+          { id: 'd2', name: 'Two', revoked: true },
+          { id: 'd3', name: 'Three' },
+        ],
+        [
+          { id: 'd1', connected: false, lastSeen: null },
+          { id: 'd2', connected: true, lastSeen: null },
+        ],
+      );
+      expect(peers).toStrictEqual([{ id: 'd1', name: 'One', online: false }]);
+      expect(parseDevicePeers([{ id: 'x', name: 'X', online: true }, { id: 1 }, 'junk'])).toStrictEqual([
+        { id: 'x', name: 'X', online: true },
+      ]);
+      expect(parseDevicePeers(null)).toStrictEqual([]);
+    });
+
+    await it("the window reads its own node, or listen's link while listen holds the node", async () => {
+      let state = 'running';
+      let link: ReturnType<typeof linkedDevices> | null = null;
+      const own = {
+        state: () => state,
+        peers: () => [{ id: 'own', name: 'Own', online: true }],
+        fetcher: {
+          listSessions: () => Promise.resolve([]),
+          readSession: () => Promise.reject(new Error('own')),
+        },
+      };
+      const source = remoteSource(own, () => link);
+      expect((await source.peers())[0]?.id).toBe('own');
+      state = 'listen';
+      expect(source.listenHoldsNode()).toBe(true);
+      expect(await source.peers()).toStrictEqual([{ id: 'own', name: 'Own', online: true }]);
+      link = {
+        peers: () => Promise.resolve([{ id: 'far', name: 'Far', online: false }]),
+        fetcher: own.fetcher,
+        answer: () => Promise.resolve(''),
+      };
+      expect(source.listenHoldsNode()).toBe(false);
+      expect((await source.peers())[0]?.id).toBe('far');
+    });
+  });
+
+  await describe('devices through listen: two nodes and a link', async () => {
+    await it('lists, follows and answers a card of another device through listen', async () => {
+      const { a, b } = await pair();
+      const phone = a.list.list()[0]!;
+      const desktop = b.list.list()[0]!;
+      allowRights(a.list, phone.id, ['view', 'grant']);
+      const records = [record('ses_a', [entry(0), entry(1)])];
+      const now = Date.now();
+      const bookA = memoryBook([
+        {
+          id: 'W1',
+          user: 'window',
+          task: 'window',
+          kind: 'permission',
+          sessionId: 'ses_a',
+          action: { tool: VIEW.tool, kind: VIEW.kind, digest: 'd'.repeat(64) },
+          text: 'Allow synthetic_tool?',
+          createdAt: new Date(now - 1000).toISOString(),
+          expiresAt: new Date(now + 3_600_000).toISOString(),
+          status: 'open',
+          answer: null,
+          answeredAt: null,
+          resolution: null,
+          card: permissionCard(VIEW),
+        },
+      ]);
+      const answered: string[] = [];
+      const origin = new DeviceNode({
+        identity: a.identity,
+        devices: a.list,
+        name: 'Test Desktop',
+        questions: bookA,
+        answer: async (id, text) => {
+          answered.push(`${id}:${text}`);
+          return { mode: 'allowed', message: 'ok', question: null, run: null };
+        },
+        sessions: { records: () => records, running: () => false },
+        port: 0,
+        host: '127.0.0.1',
+        beacon: false,
+        log: () => undefined,
+        ...FAST,
+      });
+      const bookB = memoryBook();
+      // `listen`'s node: a mirror's answer goes to the origin, as `answerQuestion` does with `forward`.
+      const listenNode = new DeviceNode({
+        identity: b.identity,
+        devices: b.list,
+        name: 'Test Phone',
+        questions: bookB,
+        answer: async () => {
+          throw new Error('listen owns no question');
+        },
+        port: 0,
+        host: '127.0.0.1',
+        beacon: false,
+        log: () => undefined,
+        ...FAST,
+      });
+      let running = false;
+      const desk: DeviceDesk = {
+        peers: () => remotePeers([{ id: desktop.id, name: 'Test Desktop' }], listenNode.presence()),
+        listSessions: (device) => listenNode.listSessions(device),
+        readSession: (device, id, after) => listenNode.readSession(device, id, after),
+        answer: async (id, text) => {
+          const mirror = bookB.read().find((q) => q.id === id);
+          if (!mirror) return 'no such question';
+          return (await listenNode.forward(mirror, text)).message;
+        },
+      };
+      const server = await listenLink((link) =>
+        serveHostLink(link, {
+          service: new SessionService(),
+          optionsFor: () => {
+            throw new Error('no sessions in this test');
+          },
+          devices: () => (running ? desk : null),
+        }),
+      );
+      const caller = new LinkCaller(await connectLink(server.address));
+      const window = linkedDevices(caller);
+      const portA = await origin.start();
+      b.list.addAddress(desktop.id, `127.0.0.1:${portA}`);
+      try {
+        let refused = '';
+        await window.peers().catch((error: Error) => void (refused = error.message));
+        expect(refused).toBe('no device node runs here');
+
+        await listenNode.start();
+        running = true;
+        await until(() => listenNode.connected(desktop.id), 'the channel');
+
+        const source = remoteSource(
+          {
+            state: () => 'listen',
+            peers: () => [],
+            fetcher: {
+              listSessions: () => Promise.reject(new Error('no node in this window')),
+              readSession: () => Promise.reject(new Error('no node in this window')),
+            },
+          },
+          () => window,
+        );
+        const peers = await source.peers();
+        expect(peers).toStrictEqual([{ id: desktop.id, name: 'Test Desktop', online: true }]);
+
+        const remote = new RemoteSessions(source.fetcher);
+        expect(await remote.refresh(desktop.id, 'Test Desktop', true)).toBe(true);
+        expect(remote.has(desktop.id, 'ses_a')).toBe(true);
+        await remote.follow(desktop.id, 'ses_a');
+        expect(remote.transcript(desktop.id, 'ses_a').length).toBe(2);
+        records[0] = { ...records[0]!, turns: [...records[0]!.turns, entry(2)] };
+        expect(await remote.follow(desktop.id, 'ses_a')).toBe(true);
+        expect(remote.transcript(desktop.id, 'ses_a').length).toBe(3);
+
+        let bad = '';
+        await caller
+          .call('devices.read', { device: desktop.id, id: 'ses_a', after: -1 })
+          .catch((error: Error) => void (bad = error.message));
+        expect(bad).toBe('bad position');
+
+        await until(() => bookB.read().length === 1, 'the mirror');
+        const mirror = bookB.read()[0]!;
+        expect(typeof (await window.answer(mirror.id, 'yes'))).toBe('string');
+        expect(answered).toStrictEqual(['W1:yes']);
+      } finally {
+        caller.link.close();
+        await server.close();
+        await listenNode.stop();
+        await origin.stop();
+      }
+    });
+  });
+};

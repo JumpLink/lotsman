@@ -23,7 +23,10 @@ import {
   type WireTranscript,
 } from '@lotsman/core';
 
+import { remotePeers, type RemotePeer } from './remote-peers.ts';
 import { devicePaths, deviceStore, nodeLock, openDeviceNode } from './devices-state.ts';
+
+export type { RemotePeer } from './remote-peers.ts';
 
 /** What `answerQuestion` needs in a window: the store and the way to a mirror's origin; no tasks, no agents. */
 export function windowAnswerDeps(
@@ -63,12 +66,6 @@ export interface WindowDevices {
   /** Reads sessions of other devices through this window's node; rejects while it runs none. */
   readonly fetcher: SessionFetcher;
   dispose(): Promise<void>;
-}
-
-export interface RemotePeer {
-  readonly id: string;
-  readonly name: string;
-  readonly online: boolean;
 }
 
 export function windowDevices(options: {
@@ -134,11 +131,7 @@ export function windowDevices(options: {
     peers: () => {
       const node = running;
       if (!node) return [];
-      const presence = new Map(node.presence().map((entry) => [entry.id, entry.connected]));
-      return manager
-        .list()
-        .devices.filter((device) => !device.revoked && presence.has(device.id))
-        .map((device) => ({ id: device.id, name: device.name, online: presence.get(device.id) === true }));
+      return remotePeers(manager.list().devices, node.presence());
     },
     fetcher: {
       listSessions: (device: string): Promise<WireSession[]> =>

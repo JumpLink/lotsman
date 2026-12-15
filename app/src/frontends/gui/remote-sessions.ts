@@ -10,8 +10,9 @@
  * and the origin decides (`reply`/`grant`), first answer wins. The card waits greyed until the origin
  * says the question is closed, then says where it was answered.
  *
- * **Only while the window runs the node.** With `lotsman listen` holding it the window has no channel
- * to read from, and the sidebar says so in one line.
+ * **Through whichever process runs the node.** The window's own node, or `lotsman listen`'s over the
+ * session host's link (`devices.*` calls). Only when `listen` holds the node and no link reaches it does
+ * the sidebar say so in one line.
  */
 
 import { _, fmt } from '../../i18n.ts';
@@ -29,19 +30,19 @@ import {
 import { LotsmanReader, type ReaderCard } from '@lotsman/widget';
 
 import { CollapseState } from '../../core/tree-collapse.ts';
-import type { RemotePeer } from '../../core/window-node.ts';
+import type { RemotePeer } from '../../core/remote-peers.ts';
 import { CSS } from './css.ts';
 import { activitySlot, showActivity } from './session-list.ts';
 
 export interface RemoteSessionsHost {
-  /** Paired devices the window's node knows; empty while it runs none. */
-  peers(): RemotePeer[];
+  /** Paired devices the node knows: the window's own, or `listen`'s over the link. */
+  peers(): RemotePeer[] | Promise<RemotePeer[]>;
   readonly fetcher: SessionFetcher;
   /** The question store, fresh: the mirrors are the cards of a remote session. */
   questions(): Question[];
   /** Hand an answer to a mirror on (the strip's `RemoteQuestionHost.answer`). */
   answer(mirrorId: string, text: string): void;
-  /** Whether a `listen` holds the node: then nothing is shown and the sidebar says why. */
+  /** Whether a `listen` holds the node and the window cannot reach it: nothing shown, the sidebar says why. */
   listenHoldsNode?(): boolean;
 }
 
@@ -129,6 +130,33 @@ export class RemoteSessionsPane {
     if (question) this.#open?.reader.revealQuestion(question);
   }
 
+  /** The first open card of a listed remote session, for `LOTSMAN_APP_REMOTE_CARD`. */
+  firstCard(): { device: string; sessionId: string; question: string } | null {
+    const now = new Date();
+    for (const question of this.#options.host.questions()) {
+      const origin = question.origin;
+      if (!origin || !question.sessionId || !question.card || !isOpen(question, now)) continue;
+      if (this.#sessions.has(origin.device, question.sessionId))
+        return { device: origin.device, sessionId: question.sessionId, question: origin.id };
+    }
+    return null;
+  }
+
+  /** Press a button of the page on screen by its label, as a click would; whether one was there. */
+  press(label: string): boolean {
+    const find = (widget: Gtk.Widget): Gtk.Button | null => {
+      if (widget instanceof Gtk.Button && widget.label === label) return widget;
+      for (let child = widget.get_first_child(); child; child = child.get_next_sibling()) {
+        const found = find(child);
+        if (found) return found;
+      }
+      return null;
+    };
+    const button = find(this.page);
+    button?.emit('clicked');
+    return button !== null;
+  }
+
   /** The page left the screen: stop following, forget the transcript. */
   hide(): void {
     this.#close();
@@ -139,7 +167,14 @@ export class RemoteSessionsPane {
     if (this.#busy) return;
     this.#busy = true;
     try {
-      const peers = this.#options.host.peers();
+      let peers: RemotePeer[];
+      try {
+        peers = await this.#options.host.peers();
+      } catch (error) {
+        // `listen` went away or runs no node yet: keep what is shown, greyed like an offline device.
+        this.#options.log?.(`remote sessions: ${error instanceof Error ? error.message : String(error)}`);
+        peers = this.#sessions.devices().map((device) => ({ ...device, online: false }));
+      }
       const known = new Set(peers.map((peer) => peer.id));
       for (const device of this.#sessions.devices())
         if (!known.has(device.id)) this.#sessions.forget(device.id);
