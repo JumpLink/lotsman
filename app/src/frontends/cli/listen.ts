@@ -46,6 +46,8 @@ import {
   type Profile,
   type RunDeps,
   type MessengerSettings,
+  UnwatchedCards,
+  WindowQuestions,
 } from '@lotsman/core';
 
 import { hostname } from 'node:os';
@@ -252,6 +254,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     // The peer node (ADR 0030): questions go to paired devices that may see them, and their answers
     // end in `answerQuestion` like any channel's. Not started until the deps exist.
     const sessionStore = createSessionStore(paths.sessionsFile);
+    let sessionHost: RunningHost | null = null;
+    let unwatched: UnwatchedCards | null = null;
     const peer = openDeviceNode({
       stateDir: listen.stateDir,
       name: hostname(),
@@ -265,7 +269,11 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       onProblem: (problem) => err(fmt(_('  {problem}'), { problem })),
       log: (line) => err(fmt(_('  devices: {line}'), { line })),
       // Sessions of this device for a device with `view` (ADR 0034): read from the file per call.
-      sessions: { records: () => forPrincipal(sessionStore.all(), LOCAL_PRINCIPAL) },
+      // "running" from the host below, once it runs.
+      sessions: {
+        records: () => forPrincipal(sessionStore.all(), LOCAL_PRINCIPAL),
+        running: (id) => sessionHost?.service.status(id) === 'running',
+      },
     });
     const channel = combineChannels([opened.channel, peer.node.channel], (name, error) =>
       err(
@@ -337,7 +345,6 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     // The session host of this profile (plan session-host 3.7): a window connects and its chats run
     // here, so they outlive it. Never taken from a window that hosts its own.
     const hostOptions = hostSessionOptions(paths);
-    let sessionHost: RunningHost | null = null;
     try {
       const started = await startSessionHost({
         kind: 'listen',
@@ -347,6 +354,17 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       });
       if ('host' in started) {
         sessionHost = started.host;
+        const service = started.host.service;
+        // A card of a session no window shows is published as a question, so a device or
+        // `lotsman answer` can decide it (a window that views the session publishes its own).
+        const windowQuestions = new WindowQuestions({
+          questions: questionBook(listen.stateDir, () => new Date()),
+        });
+        unwatched = new UnwatchedCards({
+          sessions: () => service.all,
+          publish: (view, sessionId) => windowQuestions.publish(view, sessionId),
+          log: (line) => err(fmt(_('  sessions: {line}'), { line })),
+        });
         err(_('  sessions: a window opened now runs its chats here'));
       } else
         err(
@@ -459,6 +477,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       }
     };
     const answerTimer = setInterval(serveAnswers, 1000);
+    const cardTimer = setInterval(() => unwatched?.reconcile(), 1000);
     const receive = (signal: AbortSignal) =>
       runReceiveLoop({
         link: messenger!.link,
@@ -500,6 +519,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     } finally {
       clearInterval(requestTimer);
       clearInterval(answerTimer);
+      clearInterval(cardTimer);
+      unwatched?.close();
       if (devicesTimer) clearInterval(devicesTimer);
       await peer.node.stop();
       lock.release();

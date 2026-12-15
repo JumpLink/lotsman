@@ -413,7 +413,6 @@ if (devicesOn) {
 const windowQuestions = new WindowQuestions({
   questions: questionBook(listenPaths().stateDir, () => new Date()),
 });
-windowQuestions.cancelStale();
 
 // Where an agent's `lotsman_mcp_add` lands: asked about like a task, written only after a yes (ADR 0027).
 const mcpRequests = mcpRequestHost(listenPaths(), mcpStore);
@@ -437,6 +436,8 @@ const sessionService = new SessionService();
 const remoteHost = await connectSessionHost(listenPaths().stateDir);
 const hostLock = remoteHost ? null : holdHostLock(listenPaths().stateDir);
 if (remoteHost) console.log('lotsman: sessions run in lotsman listen');
+// With `listen` hosting, an open `W…` may be its card of a session no window shows: not stale.
+if (!remoteHost) windowQuestions.cancelStale();
 const turnWriter = createTurnWriter(sessionStore);
 
 // Priel's touch widgets, if installed. Absent is normal: the app is whole without them.
