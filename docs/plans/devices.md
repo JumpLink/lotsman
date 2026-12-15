@@ -118,7 +118,7 @@ Phase 3 and reuses the same request shape.
 | 4.7 | Starting remotely needs the *start sessions* right, else ask the person | lotsman | — | tests green | todo |
 | 4.8 | Remote transcript writable: prompt, cancel, model/mode switch through `s.prompt`/`s.cancel` (after Phase 3); the same `LotsmanChat`, no remote-only chat | lotsman | — | two-node loopback test | todo |
 | 4.9 | Agent ↔ agent: tools `lotsman_session_send` / `lotsman_session_read` / ask another session, local and on other devices; a call is labelled with the asking session, needs `start`/`reply` like a person's, never answers a permission card ([ADR 0035](../adr/0035-agents-talk-to-agents.md), proposed) | lotsman | #287 | ADR + tests green | ADR merged (proposed); tests todo |
-| 4.10 | File transfer on the device channel: chunked, size-capped, hash-checked, needs a right per call; lands in the origin's state dir (0600), never auto-opened ([ADR 0036](../adr/0036-files-across-devices.md), proposed; blob API in `@gjsify/peer`) | lotsman, gjsify | docs/adr-files-across-devices | ADR + two-node loopback test | review: ADR PR open |
+| 4.10 | File transfer on the device channel: chunked, size-capped, hash-checked, needs a right per call; lands in the origin's state dir (0600), never auto-opened ([ADR 0036](../adr/0036-files-across-devices.md), proposed; blob API in `@gjsify/peer`) | lotsman, gjsify | docs/adr-files-across-devices | ADR + two-node loopback test | done (lotsman#288) |
 | 4.11 | Uses: paste/drop an image into a remote composer (ACP image block on the origin), screenshots from one device into a session on another, agent tool to send a file to a session/device, "Send to device" in the UI (ADR 0036 §4) | lotsman | — | tests + probe screenshot | todo |
 
 ## Phase 5 — Internet
