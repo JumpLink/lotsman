@@ -235,6 +235,16 @@ export class TranscriptView {
   );
   /** Tool calls whose permission card is open: their row says so rather than "pending". */
   #waiting: ReadonlySet<string> = new Set();
+  /**
+   * The running turn's sentence (`ComposerView.turnNote`), small and dim under the newest row like a
+   * typing indicator. Not an item: it is not part of the record, and it goes when the turn ends.
+   * Still text, no motion (surface-rules, "Motion costs a whole frame").
+   */
+  readonly #turnNote = new Gtk.Label({
+    xalign: 0,
+    wrap: true,
+    cssClasses: ['dim-label', 'caption', CSS.turnNote],
+  });
   /** Who the agent bubbles are captioned with; set from the open record, before its entries. */
   #agentName = '';
   /**
@@ -759,6 +769,30 @@ export class TranscriptView {
     this.#rows.push(row);
     this.#column.append(row);
     this.#guardText(row);
+    this.#keepNoteLast();
+  }
+
+  /** Show the running turn's sentence under the newest row, or take it away with `''`. */
+  setTurnNote(text: string): void {
+    this.#turnNote.label = text;
+    this.#keepNoteLast();
+  }
+
+  /** The note follows the newest row: re-appended after it, since GTK 4's box has no move. */
+  #keepNoteLast(): void {
+    const shown = this.#turnNote.get_parent() === this.#column;
+    if (this.#turnNote.label === '') {
+      if (shown) this.#column.remove(this.#turnNote);
+      return;
+    }
+    if (shown && this.#turnNote.get_prev_sibling() === (this.#rows.at(-1) ?? null)) return;
+    if (shown) this.#column.remove(this.#turnNote);
+    this.#column.append(this.#turnNote);
+  }
+
+  /** The turn note as shown, for the headless probe; `''` while none is. */
+  get turnNote(): string {
+    return this.#turnNote.get_parent() === this.#column ? this.#turnNote.label : '';
   }
 
   /**

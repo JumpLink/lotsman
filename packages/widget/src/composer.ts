@@ -123,9 +123,10 @@ const pushToTalkSwitchLabel = () => _('Hold to speak. Tap for a hands-free conve
 const handsFreeLabel = () => _('Hands-free conversation');
 const autoSendLabel = () => _('Send dictation automatically');
 const editQueuedLabel = () => _('Edit this message');
-const sendNowLabel = () => _('Send now');
+/** Stop with a message waiting: the one button's third face (`composerView`'s `send-now`). */
 const sendNowTooltip = () =>
   _('Send the queued messages now; a running turn is interrupted (Ctrl+Shift+Enter)');
+const SEND_NOW_ICON = 'media-skip-forward-symbolic';
 const handsFreeStartLabel = () => _('Tap for a hands-free conversation.');
 const handsFreeEndLabel = () => _('Hands-free conversation is on. Tap to end it.');
 const pasteImageLabel = () => _('Paste image');
@@ -318,8 +319,9 @@ export class Composer {
   readonly #onQueueEdit: ((id: number) => void) | undefined;
   readonly #onQueueSendNow: (() => void) | undefined;
   /** The "Send now" button of the queue as last built, and whether its request is on its way. */
-  #sendNowButton: Gtk.Button | null = null;
   #sendNowBusy = false;
+  /** A message waits in the queue: Stop becomes Send now. */
+  #hasQueued = false;
   #dictationAutoSend: boolean;
   /** The countdown labels of held messages, by the monotonic time (ms) their grace ends. */
   #countdowns: { label: Gtk.Label; until: number }[] = [];
@@ -465,7 +467,7 @@ export class Composer {
         }),
     });
     this.#config.addSheetRow({
-      visible: () => composerView(this.#input).entryEditable,
+      visible: () => this.#view().entryEditable,
       build: (close) =>
         navRow(attachImageLabel(), null, () => {
           close();
@@ -619,23 +621,13 @@ export class Composer {
       this.#pendingQueued = pending;
       this.#render();
     }
-    this.#sendNowButton = null;
-    if (items.length === 0) return;
-    // One line under the rows, where the eye is: "Send now" at the start, the clear at the end. Stop
-    // stays Stop on the bar; this is the queue's own action and says what it does.
-    const actions = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 6 });
-    if (this.#onQueueSendNow) {
-      const now = new Gtk.Button({
-        child: new Adw.ButtonContent({ iconName: 'media-skip-forward-symbolic', label: sendNowLabel() }),
-        tooltipText: sendNowTooltip(),
-        sensitive: !this.#sendNowBusy,
-        cssClasses: ['flat', CSS.queueSendNow],
-      });
-      now.update_property([Gtk.AccessibleProperty.LABEL], [sendNowTooltip()]);
-      now.connect('clicked', () => this.#onQueueSendNow?.());
-      this.#sendNowButton = now;
-      actions.append(now);
+    const queued = items.length > 0 && this.#onQueueSendNow !== undefined;
+    if (queued !== this.#hasQueued) {
+      this.#hasQueued = queued;
+      this.#render();
     }
+    // "Send now" is the bar's own button now (Stop with a message waiting), not a second one here.
+    const actions = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 6 });
     if (items.length > 1) {
       const clear = new Gtk.Button({
         label: _('Clear the queue'),
@@ -652,13 +644,14 @@ export class Composer {
 
   /** A "Send now" is on its way (waiting for a transcription, or for the turn to stop): no second press. */
   setSendNowBusy(busy: boolean): void {
+    if (busy === this.#sendNowBusy) return;
     this.#sendNowBusy = busy;
-    this.#sendNowButton?.set_sensitive(!busy);
+    this.#render();
   }
 
-  /** The queue's "Send now" button, for the headless probe; `null` while nothing is queued. */
-  get sendNowButton(): Gtk.Button | null {
-    return this.#sendNowButton;
+  /** The composer's view with the queue folded in: the one place `composerView` is asked. */
+  #view(): ReturnType<typeof composerView> {
+    return composerView({ ...this.#input, queued: this.#hasQueued });
   }
 
   /**
@@ -886,8 +879,8 @@ export class Composer {
     let sent = false;
     const held = this.#pastes.send(() => {
       // Asked again when it goes, not when it was pressed: a held Send goes up to three seconds later.
-      const view = composerView(this.#input);
-      if (!this.#hasDraft() || (view.action !== 'stop' && !view.buttonEnabled)) return;
+      const view = this.#view();
+      if (!this.#hasDraft() || (view.action === 'send' && !view.buttonEnabled)) return;
       sent = true;
       this.#onSend?.(this.text(), this.#images.images);
     });
@@ -1012,8 +1005,8 @@ export class Composer {
    * takes**, so a command picked while a turn runs is queued like any message rather than pressing Stop.
    */
   #pick(command: SlashCommand, from: 'strip' | 'menu'): void {
-    const view = composerView(this.#input);
-    const canSend = view.action === 'stop' || view.buttonEnabled;
+    const view = this.#view();
+    const canSend = view.action !== 'send' || view.buttonEnabled;
     const pick = placeCommand(command, this.#rawText(), from, canSend);
     this.#bar.setText(pick.text);
     if (pick.sends) {
@@ -1170,7 +1163,7 @@ export class Composer {
     const pressing = this.#voice.pressing;
     const active = this.#conversing;
     if (!pressing) {
-      if (!active && (view.action === 'stop' || !view.buttonEnabled || !view.entryEditable)) return null;
+      if (!active && (view.action !== 'send' || !view.buttonEnabled || !view.entryEditable)) return null;
       if (this.#hasDraft()) return null;
       // Heard and not sent yet: the same button, in the same place, sends it now. The headset is
       // back the moment nothing waits, so the way out of the conversation is one tap later at most.
@@ -1241,7 +1234,7 @@ export class Composer {
       this.#onSendHeard?.();
       return;
     }
-    const view = composerView(this.#input);
+    const view = this.#view();
     if (this.#voiceAction(view) === null) {
       this.#activate();
       return;
@@ -1259,10 +1252,11 @@ export class Composer {
    *
    * **`emit('clicked')` and not the callback**: calling `onStop` directly would be a second way to
    * press Stop, and the two would drift the moment the handler grew a step. **A no-op when the button
-   * is not Stop**: the turn may have settled since the hook fired, and clicking Send would send a prompt.
+   * is not Stop or Send now**: the turn may have settled since the hook fired, and clicking Send would
+   * send a prompt. With a message queued the button is Send now, and the press is that.
    */
   stop(): void {
-    if (composerView(this.#input).action !== 'stop') return;
+    if (this.#view().action === 'send') return;
     this.#activate();
   }
 
@@ -1296,8 +1290,8 @@ export class Composer {
       this.#onSendHeard?.();
       return;
     }
-    const view = composerView(this.#input);
-    if (view.action === 'stop') {
+    const view = this.#view();
+    if (view.action !== 'send') {
       // Also the Send of a conversation: what is typed while the agent works is queued (`#render`).
       if (this.#hasDraft()) this.#send();
       return;
@@ -1306,10 +1300,14 @@ export class Composer {
   }
 
   #activate(): void {
-    const view = composerView(this.#input);
+    const view = this.#view();
     if (!view.buttonEnabled) return;
     if (this.#sendsOverTurn(view)) {
       this.#submit();
+      return;
+    }
+    if (view.action === 'send-now') {
+      if (!this.#sendNowBusy) this.#onQueueSendNow?.();
       return;
     }
     if (view.action === 'stop') {
@@ -1325,7 +1323,7 @@ export class Composer {
    * everywhere, and the button never turns into Stop under a thumb that meant to send.
    */
   #sendsOverTurn(view: ReturnType<typeof composerView>): boolean {
-    return view.action === 'stop' && this.#conversing && this.#hasDraft();
+    return view.action !== 'send' && this.#conversing && this.#hasDraft();
   }
 
   /** Render the whole composer from `composerView`; rebuilt rather than diffed. */
@@ -1340,16 +1338,19 @@ export class Composer {
       }
       return;
     }
-    const view = composerView(this.#input);
-    const isStop = view.action === 'stop' && !this.#sendsOverTurn(view);
-    const name = isStop ? stopLabel() : sendLabel();
+    const view = this.#view();
+    const over = this.#sendsOverTurn(view);
+    const isStop = view.action === 'stop' && !over;
+    const isNow = view.action === 'send-now' && !over;
+    const name = isStop ? stopLabel() : isNow ? sendNowTooltip() : sendLabel();
 
     // The label is never blank: `view.reason` is `''` exactly when the button works, so it is the
-    // action's own name plus the reason when there is one. Stop is destructive, Send suggested.
+    // action's own name plus the reason when there is one. Stop is destructive, Send and Send now
+    // suggested. Send now is off while one is already on its way, so a second tap cancels nothing.
     this.#action = this.#voiceAction(view) ?? {
-      iconName: isStop ? STOP_ICON : SEND_ICON,
+      iconName: isStop ? STOP_ICON : isNow ? SEND_NOW_ICON : SEND_ICON,
       label: view.reason ? `${name} — ${view.reason}` : name,
-      sensitive: view.buttonEnabled,
+      sensitive: view.buttonEnabled && !(isNow && this.#sendNowBusy),
       destructive: isStop,
       hold: false,
     };

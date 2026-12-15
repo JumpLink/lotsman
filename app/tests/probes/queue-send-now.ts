@@ -1,17 +1,20 @@
 /**
- * "Send now" on the send queue, through the real `LotsmanChat` and on **both** bars — Priel's native
+ * "Send now" on the composer's one button, through the real `LotsmanChat` and on **both** bars — Priel's native
  * one and the gjsify fallback (ADR 0010, point 12). The agent is the stand-in, a real ACP peer, made
  * slow enough that a turn is still running when the button is pressed.
  *
  * It proves, per bar:
- * - two messages queued behind a running turn show the "Send now" action above the entry;
+ * - the one button's three faces: Send while idle, Stop while a turn runs with nothing queued, Send
+ *   now with a message queued — and no line under the entry while the turn runs, the turn's
+ *   sentence sits under the newest bubble instead;
  * - a press interrupts the turn: the first queued message is out long before the turn would have
  *   ended by itself, and the interrupted answer is shorter than a whole one;
  * - the order is kept, one turn each: the second message follows the turn of the first;
  * - a second press while the first is on its way is not a second cancel (the next turn is whole).
  *
  * The key (Ctrl+Shift+Enter) is not pressed here: GTK 4 has no synthetic key events. It calls the
- * same `sendNow()` the button does.
+ * same `sendNow()` the button does. The button is pressed through `chat.stop()`, the composer's own
+ * activation, which is what the `LOTSMAN_APP_STOP` hook uses.
  *
  * ```sh
  * ./node_modules/.bin/gjsify build app/tests/probes/queue-send-now.ts --app gjs --outfile /tmp/queue-send-now.gjs.mjs
@@ -19,8 +22,8 @@
  *   ./node_modules/.bin/gjsify run /tmp/queue-send-now.gjs.mjs
  * ```
  *
- * `PROBE_PNG` is a path prefix: `<prefix>-<bar>-queued.png` and `<prefix>-<bar>-sent.png` at the
- * phone size. Exits 1 on any failure; without libpriel the Priel half is skipped with a line.
+ * `PROBE_PNG` is a path prefix: `<prefix>-<bar>-{idle,stop,queued,sent}.png` at the window size
+ * (`PROBE_WIDTH`, default 360). Exits 1 on any failure; without libpriel the Priel half is skipped with a line.
  */
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
@@ -77,12 +80,10 @@ function find<T extends Gtk.Widget>(root: Gtk.Widget, match: (widget: Gtk.Widget
   return null;
 }
 
-const sendNowButton = (root: Gtk.Widget) =>
-  find(
-    root,
-    (widget): widget is Gtk.Button =>
-      widget instanceof Gtk.Button && widget.has_css_class('lotsman-queue-send-now') && widget.get_mapped(),
-  );
+const STOP_ICON = 'process-stop-symbolic';
+const SEND_NOW_ICON = 'media-skip-forward-symbolic';
+const face = (chat: LotsmanChat) => chat.composerAction?.iconName ?? '';
+const showsSendNow = (chat: LotsmanChat) => face(chat) === SEND_NOW_ICON && chat.composerAction?.sensitive;
 
 function shoot(window: Gtk.Window, name: string): void {
   const prefix = GLib.getenv('PROBE_PNG');
@@ -108,7 +109,8 @@ async function check(native: boolean): Promise<void> {
     newChat: { cwd, home: null },
     appendTurns: (_id, entries) => void stored.push(...entries.map((entry) => JSON.stringify(entry))),
   });
-  const window = new Gtk.Window({ defaultWidth: 360, defaultHeight: 740 });
+  const width = Number(GLib.getenv('PROBE_WIDTH') ?? '360');
+  const window = new Gtk.Window({ defaultWidth: width, defaultHeight: width > 360 ? 800 : 740 });
   window.set_child(chat);
   window.present();
   chat.newChat();
@@ -117,24 +119,25 @@ async function check(native: boolean): Promise<void> {
   const order = () => ['eins', 'zwei', 'drei'].filter((text) => stored.some((entry) => entry.includes(text)));
   const position = (text: string) => stored.findIndex((entry) => entry.includes(text));
 
+  if (face(chat) === STOP_ICON || face(chat) === SEND_NOW_ICON) fail(`idle shows ${face(chat)}, not Send`);
+  shoot(window, `${where}-idle`);
   if (chat.send('eins') !== 'sent') fail('the first message was not sent');
   if (!(await soon('no turn started', () => chat.turnRunning, 4000))) return void window.destroy();
   // One sentence in: the turn is in the middle of its answer, with three more to come.
   await soon('nothing streamed', () => chat.streamed > 0, 4 * DELAY_MS);
+  await soon('a running turn with nothing queued is not Stop', () => face(chat) === STOP_ICON, 1000);
+  await soon('no turn note under the newest bubble', () => chat.turnNote !== '', 1000);
+  shoot(window, `${where}-stop`);
   if (chat.send('zwei') !== 'queued') fail('"zwei" was not queued behind the running turn');
   if (chat.send('drei') !== 'queued') fail('"drei" was not queued behind the running turn');
-  await sleep(250);
-  const button = sendNowButton(chat);
-  if (!button) {
-    fail('no "Send now" above the entry with two messages queued');
+  if (!(await soon('the button is not Send now with two messages queued', () => !!showsSendNow(chat), 1000)))
     return void window.destroy();
-  }
-  if (button.get_height() < 34) fail(`"Send now" is ${button.get_height()} px high, under 34`);
+  await sleep(250);
   shoot(window, `${where}-queued`);
 
   const streamedAtPress = chat.streamed;
   const pressed = GLib.get_monotonic_time();
-  button.emit('clicked');
+  chat.stop();
   // The same press again, at once: the first one is on its way and this one must change nothing.
   if (chat.sendNow() !== 'interrupting') fail('a second press was not answered with "interrupting"');
   if (
@@ -152,7 +155,7 @@ async function check(native: boolean): Promise<void> {
   if (chat.streamed - streamedAtPress >= SENTENCES - 1)
     fail('the interrupted turn streamed its whole answer after the press');
   if (!chat.turnRunning) fail('no turn is running for "zwei"');
-  if (!sendNowButton(chat)) fail('"Send now" is gone while "drei" still waits');
+  if (face(chat) !== SEND_NOW_ICON) fail('"Send now" is gone while "drei" still waits');
   await sleep(200);
   shoot(window, `${where}-sent`);
 
@@ -166,8 +169,9 @@ async function check(native: boolean): Promise<void> {
     12 * DELAY_MS,
   );
   if (chat.queued !== 0) fail(`the queue still holds ${chat.queued}`);
-  if (sendNowButton(chat)) fail('"Send now" is still there over an empty queue');
+  if (face(chat) === SEND_NOW_ICON) fail('"Send now" is still there over an empty queue');
   await soon('the last turn did not end', () => !chat.turnRunning, 12 * DELAY_MS);
+  await soon('the turn note outlived the turn', () => chat.turnNote === '', 1000);
   if (chat.streamed - streamedBeforeZwei < 2 * SENTENCES - 1)
     fail(`the two turns after the press streamed ${chat.streamed - streamedBeforeZwei} lines: one was cut`);
   if (!(position('eins') < position('zwei') && position('zwei') < position('drei')))
