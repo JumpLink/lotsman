@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-15 08:20+0100\n"
+"POT-Creation-Date: 2026-12-15 10:36+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -996,40 +996,40 @@ msgstr ""
 msgid " or the code"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:401
+#: packages/core/src/questions/device-node.ts:413
 msgid "{device} may not answer this {kind} question"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:424
+#: packages/core/src/questions/device-node.ts:436
 msgid "the answer was taken; the session is continuing"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:450
+#: packages/core/src/questions/device-node.ts:462
 msgid "{device} does not show its sessions to you"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:526
+#: packages/core/src/questions/device-node.ts:603
 msgid "{device} is not connected; the question stays open"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:547
+#: packages/core/src/questions/device-node.ts:624
 msgid "{id} was answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:650
+#: packages/core/src/questions/device-node.ts:735
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:652
+#: packages/core/src/questions/device-node.ts:737
 msgid "expired on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:653
+#: packages/core/src/questions/device-node.ts:738
 msgid "cancelled on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:673
+#: packages/core/src/questions/device-node.ts:758
 msgid "the device that asked it is revoked"
 msgstr ""
 

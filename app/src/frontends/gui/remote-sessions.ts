@@ -195,7 +195,7 @@ export class RemoteSessionsPane {
     if (!open) return;
     const name = this.#sessions.devices().find((entry) => entry.id === open.device)?.name ?? open.device;
     this.#subtitle.label = open.live
-      ? fmt(_('On {device}'), { device: name })
+      ? fmt(_('Session on {device}'), { device: name })
       : fmt(_('On {device} · read only'), { device: name });
   }
 
