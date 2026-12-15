@@ -893,6 +893,8 @@ export class AgentSession {
     this.confirmations.expireAll('session-ended');
     this.#session = session;
     this.#pending = null;
+    // Opening a chat is a try again, as New chat is: each prompt resolves its session's agent anew.
+    this.#forgiveStartFailure();
     this.#permissionMode = (session && this.#modeBySession.get(session.id)) ?? this.#defaultPermissionMode;
     this.#events.onPermissionMode?.(this.#permissionMode, false);
     // **The row follows the agent, and the cache makes coming back possible.** The options on screen
@@ -943,13 +945,8 @@ export class AgentSession {
       // Without this the dead handle would be reused and the composer's "Press New chat" would be a lie.
       this.#retireAfterPrevious();
       this.#attachment = { status: 'none' };
-    } else if (
-      failed.status === 'failed' &&
-      failed.kind !== 'model' &&
-      failed.kind !== 'quota' &&
-      failed.kind !== 'rate-limit'
-    ) {
-      this.#attachment = this.#handle ? { status: 'attached', name: this.#agentName } : { status: 'none' };
+    } else {
+      this.#forgiveStartFailure();
     }
     this.#mcpOffPending = new Set();
     this.#state = transition(this.#state, { kind: 'chat-reset' });
@@ -959,6 +956,24 @@ export class AgentSession {
     this.#emitTasks();
     this.#emitUsage();
     this.#emitCommands();
+  }
+
+  /**
+   * Drop a failed start so Send works again. A start failure (a missing program, a login trap) belongs to
+   * the agent one session needed, and its cause is fixed outside the window: kept, it disabled Send for
+   * every other session and for the retry after the fix. A `model`, `quota` or `rate-limit` refusal stays,
+   * because the agent answered and the composer already lets the person send again.
+   */
+  #forgiveStartFailure(): void {
+    const failed = this.#attachment;
+    if (
+      failed.status !== 'failed' ||
+      failed.kind === 'model' ||
+      failed.kind === 'quota' ||
+      failed.kind === 'rate-limit'
+    )
+      return;
+    this.#attachment = this.#handle ? { status: 'attached', name: this.#agentName } : { status: 'none' };
   }
 
   /**

@@ -746,6 +746,23 @@ export default async () => {
       expect(h.opened.length).toBe(0);
     });
 
+    await it('lets a chat opened after a missing agent send again, and finds it once it is back', async () => {
+      let installed = false;
+      const h = harness({
+        bind: false,
+        resolveAgent: async () => (installed ? found() : { problem: 'pi is not found here' }),
+      });
+      h.session.bind({ ...SESSION, agent: { id: 'pi', source: 'host' } });
+      await h.session.prompt('hello');
+      expect(h.session.snapshot.attachment.status).toBe('failed');
+      h.session.bind({ id: 'ses_other', cwd: '/synthetic', agent: { id: 'opencode', source: 'host' } });
+      expect(h.session.snapshot.attachment.status).toBe('none');
+      installed = true;
+      h.session.bind({ ...SESSION, agent: { id: 'pi', source: 'host' } });
+      await h.session.prompt('again');
+      expect(h.opened).toStrictEqual([BUNDLED]);
+    });
+
     await it('does not restart the process for a second session on the same copy', async () => {
       const h = harness({ bind: false, resolveAgent: found });
       h.session.bind({ ...SESSION, agent: { id: 'opencode', source: 'bundled' } });
