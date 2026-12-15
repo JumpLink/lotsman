@@ -843,6 +843,34 @@ export {
 } from './questions/question-target.ts';
 export { noticeFor, sessionLabel, type NoticeText } from './questions/lock-notice.ts';
 export {
+  CARD_INPUT_MAX,
+  askCard,
+  cardAnswer,
+  cardAsk,
+  cardPermissionQuestion,
+  parseQuestionCard,
+  permissionCard,
+  type CardOption,
+  type QuestionCard,
+} from './questions/question-card.ts';
+export {
+  METHOD_READ,
+  METHOD_SESSIONS,
+  READ_WINDOW,
+  RemoteSessions,
+  parseWireSessions,
+  parseWireTranscript,
+  readTranscript,
+  toWireEntry,
+  toWireSession,
+  type RemoteActivity,
+  type RemoteDevice,
+  type SessionFetcher,
+  type WireEntry,
+  type WireSession,
+  type WireTranscript,
+} from './questions/remote-sessions.ts';
+export {
   localAnswer,
   remoteChoice,
   windowQuestionText,
@@ -933,6 +961,7 @@ export {
   parseWireResolved,
   type DeviceNodeOptions,
   type DevicePresence,
+  type SessionSource,
   type WireQuestion,
   type WireResolved,
 } from './questions/device-node.ts';

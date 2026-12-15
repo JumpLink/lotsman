@@ -19,6 +19,8 @@
  * Pure over its arguments: the list is a value, the clock a parameter.
  */
 
+import type { QuestionCard } from './question-card.ts';
+
 export type QuestionKind = 'permission' | 'reply' | 'person';
 export type QuestionStatus = 'open' | 'answered' | 'expired' | 'cancelled';
 
@@ -67,6 +69,8 @@ export interface Question {
   readonly reply?: string;
   /** The device a person answered on, when it was not this one. */
   readonly answeredOn?: string;
+  /** A window question (ADR 0034): what its card shows, sent with it so another device draws the same card. */
+  readonly card?: QuestionCard;
 }
 
 /** Where a mirrored question was asked. */

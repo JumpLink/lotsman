@@ -1,0 +1,288 @@
+/**
+ * Sessions of other devices, read only (ADR 0034 §4–§8, plan 4.1–4.2).
+ *
+ * **On the wire.** `s.list` answers the origin's sessions as `WireSession`s: id, agent, the working
+ * folder's last segment (never the full path), label, `updatedAt`, `parent` and `activity`. `s.read`
+ * answers a window of the transcript as `WireEntry`s: kind, text, time and a tool line's kind, title and
+ * status. **No tool input, no images, no host payload** cross. Both need `view`, checked when a call
+ * arrives (`DeviceNode`).
+ *
+ * **In memory.** `RemoteSessions` keeps what a viewer was told, per device, and nothing else: no file,
+ * no store. A device that disconnects or loses `view` is dropped with `forget`; the window drops the
+ * whole cache when it closes. Phase 3 (prompting a remote session) adds a call of the same shape
+ * (`s.prompt`); nothing here assumes the transcript cannot grow from this side.
+ *
+ * Pure: no `gi://`, no timer. The window drives the polls.
+ */
+
+import { labelOf, type EntryKind, type SessionRecord, type TranscriptEntry } from '@lotsman/session';
+
+export const METHOD_SESSIONS = 's.list';
+export const METHOD_READ = 's.read';
+/** How many entries a snapshot carries: the transcript window's own size. */
+export const READ_WINDOW = 150;
+const TEXT_MAX = 20_000;
+const LIST_MAX = 500;
+
+export type RemoteActivity = 'waiting' | 'running';
+
+export interface WireSession {
+  readonly id: string;
+  readonly agent: string;
+  /** The working folder's last segment, never the full path. */
+  readonly folder: string;
+  readonly label: string;
+  readonly updatedAt: string;
+  readonly parent?: string;
+  readonly activity?: RemoteActivity;
+}
+
+export interface WireEntry {
+  readonly kind: EntryKind;
+  readonly text: string;
+  readonly at: string;
+  readonly tool?: { readonly kind?: string; readonly title?: string; readonly status?: string };
+}
+
+export interface WireTranscript {
+  readonly id: string;
+  /** How many entries the session has now. */
+  readonly total: number;
+  /** The index of `entries[0]`. */
+  readonly from: number;
+  readonly entries: readonly WireEntry[];
+}
+
+const cap = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)}…` : text);
+
+function lastSegment(path: string): string {
+  const parts = path.split(/[\\/]+/).filter((part) => part !== '');
+  return parts[parts.length - 1] ?? '';
+}
+
+export function toWireSession(record: SessionRecord, activity?: RemoteActivity): WireSession {
+  return {
+    id: record.id,
+    agent: cap(record.agent, 100),
+    folder: cap(lastSegment(record.cwd), 200),
+    label: cap(labelOf(record), 300),
+    updatedAt: record.updatedAt,
+    ...(record.parent !== undefined ? { parent: record.parent } : {}),
+    ...(activity !== undefined ? { activity } : {}),
+  };
+}
+
+/** One line of a record as it may cross: the line's own text and a tool line's head, nothing else. */
+export function toWireEntry(entry: TranscriptEntry): WireEntry {
+  const tool = entry.tool;
+  return {
+    kind: entry.kind,
+    text: cap(entry.text, TEXT_MAX),
+    at: entry.at,
+    ...(tool
+      ? {
+          tool: {
+            ...(tool.kind !== undefined ? { kind: cap(tool.kind, 40) } : {}),
+            ...(tool.title !== undefined ? { title: cap(tool.title, 500) } : {}),
+            ...(tool.status !== undefined ? { status: cap(tool.status, 40) } : {}),
+          },
+        }
+      : {}),
+  };
+}
+
+/**
+ * The answer to `s.read`: without `after` the newest `READ_WINDOW` entries, with `after` the entries
+ * from that index on (at most `READ_WINDOW`, so a long gap is a snapshot again).
+ */
+export function readTranscript(record: SessionRecord, after?: number): WireTranscript {
+  const total = record.turns.length;
+  const start =
+    after === undefined || after > total || total - after > READ_WINDOW
+      ? Math.max(0, total - READ_WINDOW)
+      : after;
+  return { id: record.id, total, from: start, entries: record.turns.slice(start).map(toWireEntry) };
+}
+
+const KINDS: ReadonlySet<string> = new Set(['user', 'agent', 'thought', 'tool', 'system', 'host']);
+const isText = (value: unknown, max: number): value is string =>
+  typeof value === 'string' && value.length <= max + 1;
+const isDate = (value: unknown): value is string =>
+  typeof value === 'string' && Number.isFinite(Date.parse(value));
+
+export function parseWireSessions(value: unknown): WireSession[] | null {
+  const list = (value as { sessions?: unknown } | null)?.sessions;
+  if (!Array.isArray(list) || list.length > LIST_MAX) return null;
+  const out: WireSession[] = [];
+  for (const item of list) {
+    if (typeof item !== 'object' || item === null) return null;
+    const v = item as Record<string, unknown>;
+    if (!isText(v['id'], 200) || !isText(v['agent'], 101) || !isText(v['folder'], 201)) return null;
+    if (!isText(v['label'], 301) || !isDate(v['updatedAt'])) return null;
+    const activity = v['activity'] === 'waiting' || v['activity'] === 'running' ? v['activity'] : undefined;
+    out.push({
+      id: v['id'],
+      agent: v['agent'],
+      folder: v['folder'],
+      label: v['label'],
+      updatedAt: v['updatedAt'],
+      ...(isText(v['parent'], 200) ? { parent: v['parent'] } : {}),
+      ...(activity ? { activity } : {}),
+    });
+  }
+  return out;
+}
+
+export function parseWireTranscript(value: unknown): WireTranscript | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const v = value as Record<string, unknown>;
+  const { total, from, entries } = v;
+  if (!isText(v['id'], 200) || !Number.isInteger(total) || !Number.isInteger(from)) return null;
+  if (!Array.isArray(entries) || entries.length > READ_WINDOW) return null;
+  const out: WireEntry[] = [];
+  for (const item of entries) {
+    if (typeof item !== 'object' || item === null) return null;
+    const e = item as Record<string, unknown>;
+    if (!KINDS.has(e['kind'] as string) || !isText(e['text'], TEXT_MAX) || !isDate(e['at'])) return null;
+    const t =
+      typeof e['tool'] === 'object' && e['tool'] !== null ? (e['tool'] as Record<string, unknown>) : null;
+    out.push({
+      kind: e['kind'] as EntryKind,
+      text: e['text'],
+      at: e['at'],
+      ...(t
+        ? {
+            tool: {
+              ...(isText(t['kind'], 41) ? { kind: t['kind'] } : {}),
+              ...(isText(t['title'], 501) ? { title: t['title'] } : {}),
+              ...(isText(t['status'], 41) ? { status: t['status'] } : {}),
+            },
+          }
+        : {}),
+    });
+  }
+  return { id: v['id'], total: total as number, from: from as number, entries: out };
+}
+
+/** What a viewer asks of another device: `DeviceNode.listSessions` / `readSession`. */
+export interface SessionFetcher {
+  listSessions(device: string): Promise<WireSession[]>;
+  readSession(device: string, id: string, after?: number): Promise<WireTranscript>;
+}
+
+/** One device's sessions as the viewer last heard them. */
+export interface RemoteDevice {
+  readonly id: string;
+  readonly name: string;
+  readonly online: boolean;
+  readonly sessions: readonly WireSession[];
+}
+
+interface Followed {
+  entries: WireEntry[];
+  /** The index of `entries[0]` on the origin. */
+  from: number;
+  total: number;
+}
+
+/**
+ * The viewer's memory of other devices' sessions. Lists are kept while a device is offline (greyed,
+ * "last heard") until `forget` or the window closes; transcripts only while followed.
+ */
+export class RemoteSessions {
+  readonly #fetcher: SessionFetcher;
+  readonly #devices = new Map<string, { name: string; online: boolean; sessions: WireSession[] }>();
+  readonly #followed = new Map<string, Followed>();
+
+  constructor(fetcher: SessionFetcher) {
+    this.#fetcher = fetcher;
+  }
+
+  /** Every device heard from, in the order first seen. */
+  devices(): RemoteDevice[] {
+    return [...this.#devices].map(([id, d]) => ({ id, ...d }));
+  }
+
+  has(device: string, sessionId: string): boolean {
+    return this.#devices.get(device)?.sessions.some((session) => session.id === sessionId) === true;
+  }
+
+  session(device: string, sessionId: string): WireSession | null {
+    return this.#devices.get(device)?.sessions.find((session) => session.id === sessionId) ?? null;
+  }
+
+  /**
+   * Ask a device for its list. `online: false` keeps the last list, greyed; a refusal (no `view` any
+   * more) or a broken answer forgets the device. Returns whether anything shown changed.
+   */
+  async refresh(device: string, name: string, online: boolean): Promise<boolean> {
+    const known = this.#devices.get(device);
+    if (!online) {
+      if (!known || !known.online) return false;
+      known.online = false;
+      return true;
+    }
+    let sessions: WireSession[];
+    try {
+      sessions = await this.#fetcher.listSessions(device);
+    } catch {
+      return this.forget(device);
+    }
+    const before = JSON.stringify(known ?? null);
+    this.#devices.set(device, { name, online: true, sessions });
+    return JSON.stringify(this.#devices.get(device)) !== before;
+  }
+
+  /** Drop everything about a device (revoked, `view` taken away). */
+  forget(device: string): boolean {
+    for (const key of [...this.#followed.keys()])
+      if (key.startsWith(`${device}\u001f`)) this.#followed.delete(key);
+    return this.#devices.delete(device);
+  }
+
+  /** The transcript as last read; empty before the first `follow`. */
+  transcript(device: string, sessionId: string): readonly WireEntry[] {
+    return this.#followed.get(keyOf(device, sessionId))?.entries ?? [];
+  }
+
+  /**
+   * Read on from where the viewer is: a snapshot the first time, then only new entries. A shorter
+   * `total` means the session started over, and the viewer takes a new snapshot. Returns whether the
+   * transcript changed.
+   */
+  async follow(device: string, sessionId: string): Promise<boolean> {
+    const key = keyOf(device, sessionId);
+    const known = this.#followed.get(key);
+    const after = known ? known.from + known.entries.length : undefined;
+    const answer = await this.#fetcher.readSession(device, sessionId, after);
+    if (!known || answer.total < known.total || answer.from !== after) {
+      this.#followed.set(key, { entries: [...answer.entries], from: answer.from, total: answer.total });
+      return true;
+    }
+    known.total = answer.total;
+    if (answer.entries.length === 0) return false;
+    known.entries.push(...answer.entries);
+    // Keep the window the size a snapshot has, so a long watch does not grow without end.
+    const over = known.entries.length - READ_WINDOW * 2;
+    if (over > 0) {
+      known.entries.splice(0, over);
+      known.from += over;
+    }
+    return true;
+  }
+
+  /** Stop following a transcript (its page closed). */
+  unfollow(device: string, sessionId: string): void {
+    this.#followed.delete(keyOf(device, sessionId));
+  }
+
+  /** The window closes: nothing stays. */
+  clear(): void {
+    this.#devices.clear();
+    this.#followed.clear();
+  }
+}
+
+function keyOf(device: string, sessionId: string): string {
+  return `${device}\u001f${sessionId}`;
+}
