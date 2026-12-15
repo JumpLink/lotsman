@@ -27,6 +27,11 @@
  * a missing session is the more fundamental problem, and a caption about choosing another model in a
  * window that has no agent would point at a dropdown that is not there.
  *
+ * **A running turn's sentence is not the composer's** (person's request, 2026-12-15): the line under
+ * the entry made the bar taller while the agent worked, and it said what the transcript already
+ * shows. It is `turnNote` now, drawn small and dim under the newest bubble like a typing indicator,
+ * and `status` is empty while a turn runs.
+ *
  * **`status` is a second line, not a second `reason`.** `reason` explains why a *disabled* control is
  * disabled and is therefore empty exactly when the button works. A running turn is the case where the
  * button works and the person still needs to know what is happening — "Working" is the difference
@@ -45,8 +50,12 @@ import type { AgentStatus } from './turn.ts';
 
 export type TurnState = 'idle' | 'thinking' | 'waiting-for-you' | 'stopped' | 'gone';
 
-/** The single button's behaviour. Its meaning never changes shape. */
-export type ComposerAction = 'send' | 'stop';
+/**
+ * The single button's behaviour. Its meaning never changes shape. `send-now` is Stop with a message
+ * waiting: the press interrupts the turn and the queue sends at once (`send-now.ts`), so there is no
+ * second button beside the queue that does the same thing.
+ */
+export type ComposerAction = 'send' | 'stop' | 'send-now';
 
 /** Everything the composer renders from. See the file header for why each one is somebody else's. */
 export interface ComposerInput {
@@ -76,10 +85,15 @@ export interface ComposerInput {
    * where the agent has already answered.
    */
   readonly modelBlock?: ModelBlock | null;
+  /**
+   * A message is queued behind the running turn. Turns Stop into Send now; meaningless when no turn
+   * runs, because an idle queue sends by itself. Absent means no.
+   */
+  readonly queued?: boolean;
 }
 
 export interface ComposerView {
-  /** What the one button does. `stop` while a turn runs, `send` otherwise. */
+  /** What the one button does: `stop` while a turn runs, `send-now` if a message also waits, else `send`. */
   readonly action: ComposerAction;
   /** The button is sensitive. False wherever `reason` has something to say. */
   readonly buttonEnabled: boolean;
@@ -94,6 +108,8 @@ export interface ComposerView {
   readonly reasonOnPage?: true;
   /** What is happening, when `reason` has nothing to say. Empty where there is nothing to report. */
   readonly status: string;
+  /** The running turn's sentence, for under the newest bubble. Empty unless a turn runs. */
+  readonly turnNote: string;
 }
 
 /** Nothing to send to yet, because nothing is started yet — but nothing is open either. */
@@ -116,15 +132,16 @@ export function composerView(input: ComposerInput): ComposerView {
 
   if (state === 'thinking' || state === 'waiting-for-you') {
     return {
-      action: 'stop',
+      action: input.queued === true ? 'send-now' : 'stop',
       // Stop stays live while the turn runs. It is the one control that must work with nothing else
       // finished, so nothing may take it away — including a missing agent, which is why this branch
       // does not consult `agent` or `sessionId`.
       buttonEnabled: true,
       entryEditable: true,
-      // Not a reason for a sensitive button; the label says "Stop" and the status line says why.
+      // Not a reason for a sensitive button; the label says "Stop" and the turn note says why.
       reason: '',
-      status:
+      status: '',
+      turnNote:
         state === 'thinking'
           ? _('Working — the agent is answering.')
           : _('The agent is waiting for your answer.'),
@@ -138,6 +155,7 @@ export function composerView(input: ComposerInput): ComposerView {
       entryEditable: false,
       reason: input.unavailable,
       status: '',
+      turnNote: '',
     };
   }
 
@@ -152,6 +170,7 @@ export function composerView(input: ComposerInput): ComposerView {
       // anything from rendering an empty reason under a disabled button.
       reason: agent.note || nothingToSendTo(),
       status: '',
+      turnNote: '',
     };
   }
 
@@ -164,6 +183,7 @@ export function composerView(input: ComposerInput): ComposerView {
       // The empty state above the composer already says to pick or start a chat.
       reasonOnPage: true,
       status: '',
+      turnNote: '',
     };
   }
 
@@ -176,6 +196,7 @@ export function composerView(input: ComposerInput): ComposerView {
       entryEditable: true,
       reason: input.modelBlock.reason,
       status: '',
+      turnNote: '',
     };
   }
 
@@ -187,6 +208,7 @@ export function composerView(input: ComposerInput): ComposerView {
       reason: '',
       // The last turn was never answered; the next prompt restarts the agent first.
       status: _('The agent exited. Your next message restarts it.'),
+      turnNote: '',
     };
   }
 
@@ -200,21 +222,22 @@ export function composerView(input: ComposerInput): ComposerView {
       // short: nothing is running, the turn ended early, and a person needs to know that their last
       // message was cut off rather than answered.
       status: _('Stopped.'),
+      turnNote: '',
     };
   }
 
   // idle, attached, with a session to send to.
-  return { action: 'send', buttonEnabled: true, entryEditable: true, reason: '', status: '' };
+  return { action: 'send', buttonEnabled: true, entryEditable: true, reason: '', status: '', turnNote: '' };
 }
 
-/** Stop is offered only where a turn is actually running. */
+/** Stop (or Send now, its queued form) is offered only where a turn is actually running. */
 export function offersStop(state: TurnState): boolean {
   return (
     composerView({
       state,
       agent: { attached: true, note: '' },
       sessionId: 'session',
-    }).action === 'stop'
+    }).action !== 'send'
   );
 }
 

@@ -92,18 +92,50 @@ export default async () => {
       });
     });
 
-    await describe('the status line — what is happening when nothing is disabled', async () => {
-      await it('says a working turn is working', async () => {
-        // The difference between a window that looks stuck and a window that is busy, and it is
-        // invisible in a screenshot unless it is on screen.
+    await describe('send now — Stop with a message waiting', async () => {
+      await it('turns Stop into Send now while a message is queued', async () => {
+        expect(composerView({ ...at('thinking'), queued: true }).action).toBe('send-now');
+        expect(composerView({ ...at('waiting-for-you'), queued: true }).action).toBe('send-now');
+        expect(composerView({ ...at('thinking'), queued: true }).buttonEnabled).toBe(true);
+      });
+
+      await it('is plain Stop again once the queue is empty', async () => {
+        expect(composerView({ ...at('thinking'), queued: false }).action).toBe('stop');
+      });
+
+      await it('never appears without a running turn, since an idle queue sends by itself', async () => {
+        for (const state of ['idle', 'stopped', 'gone'] as const) {
+          expect(composerView({ ...at(state), queued: true }).action).toBe('send');
+        }
+      });
+
+      await it('still outranks a missing agent', async () => {
+        expect(composerView({ ...from('thinking', NOTHING, null), queued: true }).action).toBe('send-now');
+      });
+    });
+
+    await describe('the status line and the turn note', async () => {
+      await it('draws nothing under the entry while a turn runs', async () => {
+        expect(composerView(at('thinking')).status).toBe('');
+        expect(composerView(at('waiting-for-you')).status).toBe('');
+      });
+
+      await it('says a working turn is working, under the newest bubble', async () => {
         const view = composerView(at('thinking'));
-        expect(view.status.length).toBeGreaterThan(0);
+        expect(view.turnNote.length).toBeGreaterThan(0);
         expect(view.reason).toBe('');
       });
 
       await it('says a question is open, which is a different thing from working', async () => {
-        const status = composerView(at('waiting-for-you')).status;
-        expect(status).not.toBe(composerView(at('thinking')).status);
+        const note = composerView(at('waiting-for-you')).turnNote;
+        expect(note.length).toBeGreaterThan(0);
+        expect(note).not.toBe(composerView(at('thinking')).turnNote);
+      });
+
+      await it('has no turn note unless a turn runs', async () => {
+        for (const state of ['idle', 'stopped', 'gone'] as const) {
+          expect(composerView(at(state)).turnNote).toBe('');
+        }
       });
 
       await it('says a stopped turn was stopped, next to a button that works', async () => {
