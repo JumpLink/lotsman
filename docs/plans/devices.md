@@ -110,7 +110,7 @@ Phase 3 and reuses the same request shape.
 |---|---|---|---|---|---|
 | 4.0 | One jump target (device, session, card id) for every question; notification and strip point at the card, local and remote alike (ADR 0034) | lotsman | feat/question-target | probe + screenshots at 360 px and desktop, tests green | review: PR open |
 | 4.1 | Protocol on the device channel: `s.list`, `s.read {id, after?}` (needs `view`, checked per call); `q.open` carries session id and the card (ADR 0034 §4) | lotsman | — | two-node loopback test | done (#293) |
-| 4.2 | `RemoteSessions` in the window: memory-only lists and transcripts per device, poll 2 s while open, dropped on disconnect, lost `view` or window close | lotsman | — | tests green | done (#296) |
+| 4.2 | `RemoteSessions` in the window: memory-only lists and transcripts per device, poll 2 s while open; an offline device keeps its last list greyed until window close (ADR 0034 §8), dropped on revoke, lost `view` or window close; read through `listen`'s node over the local link when it holds the node (§9) | lotsman | feat/remote-via-listen | tests green | done (#296); via listen: #302 |
 | 4.3 | Sidebar: sessions of other devices grouped per device, *waits for you* mark, offline greyed; read-only transcript page; the remote card answered inline (`reply`/`grant` on the origin); strip only a pointer | lotsman | — | headless screenshots at 360 px and desktop | done (#296) |
 | 4.4 | "answered on <device>" log line in `listen` and the window | lotsman | — | tests green | done (#293, #296) |
 | 4.5 | New session: "Run where?" with OS and agents per device, cwd on the target (after Phase 3; `s.prompt`/`s.start` take the 4.1 call shape) | lotsman | — | tests green | todo |
