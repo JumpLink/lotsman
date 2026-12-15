@@ -81,11 +81,26 @@ export interface HostServerOptions {
    * that agent, never a command line from the device. Throws for an unknown agent or a folder that is
    * not an existing directory here. Absent: a device starts nothing.
    */
+  /**
+   * A device without `start` wants to start a new session (plan 4.7): ask this machine's person.
+   * `true` allows that one session for this link — its prompts, cancel and switches — and nothing else.
+   * Absent: refused with the rights' reason.
+   */
+  readonly askStart?: (request: StartRequest) => Promise<boolean>;
   readonly startFor?: (request: { readonly agent: string; readonly cwd: string }) => {
     readonly spec: HostSessionSpec;
     readonly agent: { readonly id: string; readonly source: AgentSource };
     readonly cwd: string;
   };
+}
+
+/** What a device without `start` asks this machine's person to allow, once (plan 4.7). */
+export interface StartRequest {
+  readonly device: string;
+  /** The agent key from `info`, e.g. `opencode:host`. */
+  readonly agent: string;
+  /** The folder as this machine resolved it. */
+  readonly cwd: string;
 }
 
 /** A machine as a device picks it in "Run where?" (plan 4.5): plain values, no paths but the home. */
@@ -168,6 +183,24 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
   let nextAsk = 1;
   let principalOf: () => Principal = options.principal ?? (() => PERSON);
   const isDevice = (): boolean => principalOf().kind === 'device';
+  /** Sessions this machine's person let a device without `start` drive, on this link (plan 4.7). */
+  const allowedOnce = new WeakSet<HostedSession>();
+  /** `start`, or the person's yes to this request; throws the rights' reason or the refusal. */
+  const mayStart = async (request: StartRequest): Promise<void> => {
+    const allowed = mayCall(principalOf(), 'start');
+    if (allowed.ok) return;
+    if (!options.askStart) throw new Error(allowed.why);
+    if (!(await options.askStart(request))) throw new Error('the person here said no');
+  };
+  /** Like `check`, but a session the person allowed is driven without `start`. */
+  const checkOn = (hosted: HostedSession, op: CheckOp): void => {
+    if (allowedOnce.has(hosted) && (op === 'prompt' || op === 'cancel' || op === 'config')) return;
+    check(op);
+  };
+  const deviceId = (): string => {
+    const principal = principalOf();
+    return principal.kind === 'device' ? principal.id : '';
+  };
   const check = (op: CheckOp): void => {
     const allowed = mayCall(principalOf(), op);
     if (!allowed.ok) throw new Error(allowed.why);
@@ -258,6 +291,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
         const viewer = adopt((events) => ({ hosted: live, view: live.attach(events) }));
         return { sub: viewer.sub, state: backendState(viewer.view) };
       }
+      // Opening a stored session to read it asks nobody: without `start` it stays read-only (4.8).
       check('resume');
       const stored = options.resume?.(id) ?? null;
       if (!stored) throw new Error(`there is no session ${id} here`);
@@ -276,19 +310,23 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
     if (op === 'start') {
       // A device's new session (plan 4.5): agent and folder by name, resolved here.
       if (!isDevice()) throw new Error('a window opens its sessions with open');
-      check('start');
+      check('read');
       const agent = args['agent'];
       const cwd = args['cwd'];
       if (typeof agent !== 'string' || agent === '') throw new Error('no agent');
       if (typeof cwd !== 'string' || !cwd.startsWith('/'))
         throw new Error('the folder is not an absolute path');
       if (!options.startFor) throw new Error('this host starts no sessions for devices');
+      // Resolved before the person is asked: they are asked about what would run, not a typo.
       const made = options.startFor({ agent, cwd });
+      const asked = !mayCall(principalOf(), 'start').ok;
+      await mayStart({ device: deviceId(), agent, cwd: made.cwd });
       const viewer = adopt((events) => {
         const hosted = options.service.host({ ...options.optionsFor(made.spec), events });
         return { hosted: hosted.hosted, view: hosted.view };
       });
       viewer.view.startConversation(made.cwd, made.agent);
+      if (asked) allowedOnce.add(viewer.hosted);
       return { sub: viewer.sub, state: backendState(viewer.view) };
     }
     if (op === 'open') {
@@ -398,7 +436,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
   const deviceCall = async (viewer: Viewer, method: string, list: unknown[]): Promise<unknown> => {
     const op = DEVICE_COMMANDS[method];
     if (!op) throw new Error('a device may not do that here');
-    check(op);
+    checkOn(viewer.hosted, op);
     if (method === 'bind') {
       const target = list[0] as { id?: unknown } | null;
       if (!target || target.id !== viewer.hosted.controller.snapshot.sessionId)

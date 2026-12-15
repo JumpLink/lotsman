@@ -72,6 +72,7 @@ import {
   serveHostLink,
 } from '@lotsman/core';
 import { connectSessionHost, holdHostLock, hostSessionOptions } from '../../core/session-host.ts';
+import { askToStart } from './ask-start.ts';
 import { remoteSource } from '../../core/remote-source.ts';
 import { answerArg } from '../../core/answer-dialog.ts';
 import { migratedPaths } from '../../core/migrate.ts';
@@ -408,6 +409,13 @@ const windowNode = windowDevices({
       resume: own.resume,
       info: own.info,
       startFor: own.startFor,
+      // No `start`: this window's person decides, once (plan 4.7).
+      askStart: (request) =>
+        askToStart(
+          request,
+          windowNode.peers().find((peer) => peer.id === request.device)?.name ?? request.device,
+          own.info().agents.find((agent) => agent.id === request.agent)?.label ?? request.agent,
+        ),
       principal: () => windowNode.principalOf(deviceId),
     });
   },

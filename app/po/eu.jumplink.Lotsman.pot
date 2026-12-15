@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-15 11:10+0100\n"
+"POT-Creation-Date: 2026-12-15 11:19+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -66,7 +66,7 @@ msgstr ""
 msgid "from task {task}"
 msgstr ""
 
-#: app/src/core/question-actions.ts:53
+#: app/src/core/question-actions.ts:53 app/src/frontends/gui/ask-start.ts:33
 msgid "Allow once"
 msgstr ""
 
@@ -1253,6 +1253,20 @@ msgstr ""
 msgid "Ctrl+Enter sends, Esc answers later."
 msgstr ""
 
+#: app/src/frontends/gui/ask-start.ts:24
+msgid "Start a session for {device}?"
+msgstr ""
+
+#: app/src/frontends/gui/ask-start.ts:27
+msgid ""
+"“{device}” may not start sessions here. It asks to run {agent} in {folder}. "
+"Allowing lets it use this one session; its rights stay as they are."
+msgstr ""
+
+#: app/src/frontends/gui/ask-start.ts:32
+msgid "Deny"
+msgstr ""
+
 #: app/src/frontends/gui/devices-page.ts:81
 msgid "Devices"
 msgstr ""
@@ -1436,7 +1450,7 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:519
+#: app/src/frontends/gui/main.ts:526
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -2008,8 +2022,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:732
 #: app/src/frontends/gui/session-list.ts:108
-#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1466
-#: app/src/frontends/gui/window.ts:1692
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1475
+#: app/src/frontends/gui/window.ts:1701
 msgid "Main session"
 msgstr ""
 
@@ -2161,6 +2175,7 @@ msgid "Folder on {device}"
 msgstr ""
 
 #: app/src/frontends/gui/remote-sessions.ts:273
+#: app/src/frontends/gui/window.ts:1057
 msgid "Start"
 msgstr ""
 

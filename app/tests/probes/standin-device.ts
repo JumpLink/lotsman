@@ -21,7 +21,10 @@ import {
   DeviceNode,
   OPENCODE_COMMAND,
   SessionService,
+  LinkCaller,
   allowRights,
+  denyRights,
+  parseHostInfo,
   serveHostLink,
   type AgentSessionOptions,
   permissionCard,
@@ -183,7 +186,29 @@ const node: DeviceNode = new DeviceNode({
 });
 const port = await node.start();
 profile.list.addAddress(self.identity.deviceId, `127.0.0.1:${port}`);
+// `STANDIN_ASK_START=1`: the profile does not give the stand-in `start`; the stand-in then asks to
+// start a session there, so the window asks its person (plan 4.7).
+const askStart = process.env['STANDIN_ASK_START'] === '1';
+if (askStart) {
+  allowRights(profile.list, self.identity.deviceId, ['view']);
+  denyRights(profile.list, self.identity.deviceId, ['start']);
+}
 writeDevices(paths, profile.list);
+if (askStart)
+  void (async () => {
+    while (!node.connected(profileHere.id)) await new Promise((r) => setTimeout(r, 500));
+    const caller = new LinkCaller(node.openTunnel(profileHere.id));
+    try {
+      const info = parseHostInfo(await caller.call('info'));
+      const agent = info?.agents[0]?.id;
+      if (!agent) throw new Error('the profile offers no agent');
+      console.log(`standin-device: asking to start ${agent} in /tmp`);
+      await caller.call('start', { agent, cwd: '/tmp' });
+      console.log('standin-device: START ALLOWED');
+    } catch (error) {
+      console.log(`standin-device: START REFUSED ${error instanceof Error ? error.message : String(error)}`);
+    }
+  })();
 console.log(`standin-device: paired as ${self.identity.deviceId.slice(0, 8)}, listening on ${port}`);
 const stop = (): void => void node.stop().then(() => process.exit(0));
 process.on('SIGINT', stop);
