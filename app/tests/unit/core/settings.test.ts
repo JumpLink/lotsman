@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from '@gjsify/unit';
 
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -430,6 +430,8 @@ export default async () => {
       await withTempDir(async (dir) => {
         const shared = join(dir, 'shared');
         mkdirSync(shared, { mode: 0o755 });
+        // mkdir's mode is cut by the umask, so set it explicitly.
+        chmodSync(shared, 0o755);
         writeSettings(join(shared, 'settings.json'), BUNDLED);
         expect(statSync(shared).mode & 0o777).toBe(0o755);
       });
