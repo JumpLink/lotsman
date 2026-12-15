@@ -71,8 +71,8 @@ device must lead to its card the same way. One path, one card widget, for every 
    it; the viewer then asks the host. Sending a prompt to a remote session (`s.prompt`, needs `start` or a
    new right) is Phase 3 and fits the same call shape; nothing here assumes the transcript is read only
    except the missing composer.
-8. **The sidebar** lists remote sessions in a group per device below the local ones, headed by the
-   device's name, offline groups greyed with their last list until the window closes. Rows carry the
+8. **The sidebar** (*superseded 2026-12-15, see the amendment below*) lists remote sessions in a group
+   per device below the local ones, headed by the device's name, offline groups greyed with their last list until the window closes. Rows carry the
    same activity mark (*waits for you*) as local rows. Tapping a row opens a read-only transcript page;
    a tap on a remote question uses the same route.
    **An offline device keeps its last list, greyed, until the window closes; it is not dropped after a
@@ -93,3 +93,32 @@ device must lead to its card the same way. One path, one card widget, for every 
 - A remote transcript is as fresh as its last poll (2 s while open); a very long session shows its
   newest 150 entries, older ones on request.
 - Every right is still a right to *carry* a person's answer or to *see*; none lets an agent decide.
+
+## Amendment: one list for every device (2026-12-15)
+
+The person tested #296/#304 on real devices: a group per device at the bottom of the sidebar makes a
+remote session a second-class one, and a new session could pick its device only through the "+" of
+that group. Goals 2–3 of the plan ask for sessions of every device to be used alike. §8 is replaced:
+
+8. **One list.** Remote sessions stand in the same session list as local ones, with the same row
+   widget, sorted together by activity (`updatedAt`), under the same date headers, nested in the same
+   tree (a child under its parent, also when the two run on different devices) and collapsed the same
+   way. A remote row differs only by a **device chip** (computer icon and the device's name) on its
+   second line; a row of an offline device is greyed with its last list, as before. A filter *Only
+   this device* in the sidebar's menu hides the remote rows (memory only, off by default). The list
+   keys a remote row `remote:<device>:<id>`, so a local id never meets a remote one.
+10. **Choosing the device is part of every new session.** The new-chat card (the regular *New
+    session*) has a *Device* row: *This device* first and default, then every online paired device
+    with `view` (its OS and agents from its host's `info`); a device without `start` stays offered, and
+    starting there asks its person (plan 4.7). On another device the card's agent list and folder are
+    that device's (the folder is a path there, its home suggested). The same row is on a new
+    sub-session a person starts from a row's menu, so a child may run on another device than its
+    parent.
+11. **A parent across devices.** `start {agent, cwd, parent?}` takes the parent as `{device, id}`;
+    the origin stores it as `parent` and `parentDevice` (display only, like `parent`; guardrail 1),
+    and `s.list` sends both. A viewer nests a row under `parentDevice`'s session, or under its own
+    local one when `parentDevice` is this device.
+
+Rejected: keeping the per-device groups and adding the chip (the groups were the complaint); a
+separate *Remote* tab (the same split, one level up); hiding offline devices' rows (§8's reason
+stands).

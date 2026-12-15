@@ -68,7 +68,7 @@ Lotsman puts on top.
 
 - A session belongs to the device it runs on. Other devices with `view` see it in the sidebar,
   marked with the device's name and icon; sessions of an offline device stay listed, greyed.
-- "Run where?" in the new-session dialog lists devices with their OS, architecture and agents;
+- "Run where?" in the new-session dialog (the card's *Device* row, ADR 0034 amendment) lists devices with their OS, architecture and agents;
   the working folder is a path on the target.
 - `lotsman_session_start` gets an optional `device`; a new read-only tool `lotsman_devices_list`
   reports OS, architecture, agents, projects, online state and load. Starting on another device
