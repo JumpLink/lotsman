@@ -36,7 +36,7 @@ export function isHostOp(value: unknown): value is HostOp {
  * session (attach, its events), `config` changes its model, mode or option, `resume` starts the agent of a
  * stored session that no host runs yet.
  */
-export type CheckOp = HostOp | 'read' | 'config' | 'resume';
+export type CheckOp = HostOp | 'read' | 'config' | 'resume' | 'start';
 
 /** What a card is, for the rights check: a tool permission or a question to the person. */
 export type CardKind = 'permission' | 'ask';
@@ -63,6 +63,7 @@ export function mayCall(principal: Principal, op: CheckOp, card?: CardKind): Dec
     case 'stop':
     case 'config':
     case 'resume':
+    case 'start':
       return has('start') ? OK : { ok: false, why: 'this device may not drive sessions here' };
     case 'answer': {
       const right: DeviceRight = card === 'ask' ? 'reply' : 'grant';
