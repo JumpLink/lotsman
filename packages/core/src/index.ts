@@ -248,6 +248,7 @@ export {
   removeHostFile,
   writeHostFile,
   type Frame,
+  type FrameLink,
   type HostAddress,
   type LinkServer,
 } from './host/local-link.ts';

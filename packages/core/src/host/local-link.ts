@@ -67,8 +67,22 @@ function sameToken(a: string, b: string): boolean {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-/** One end of a link: frames in, frames out. */
-export class FrameSocket {
+/**
+ * One end of a link, whatever carries it: a loopback socket (`FrameSocket`), or a tunnel over the device
+ * channel (`tunnel.ts`). What the frames mean is the server's and the caller's; this only moves them.
+ */
+export interface FrameLink {
+  readonly closed: boolean;
+  /** The one handler of incoming frames; a second call replaces the first. */
+  onFrame(handler: (frame: Frame) => void): void;
+  /** Runs once when the link closes (at once when it already is); returns the way to unregister. */
+  onClose(handler: () => void): () => void;
+  send(frame: Frame): void;
+  close(): void;
+}
+
+/** One end of a link over a socket: frames in, frames out. */
+export class FrameSocket implements FrameLink {
   readonly #socket: Socket;
   #buffer = '';
   #closed = false;
@@ -214,12 +228,12 @@ export async function connectLink(
  * rejects when the link closes.
  */
 export class LinkCaller {
-  readonly link: FrameSocket;
+  readonly link: FrameLink;
   readonly #waiting = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   readonly #listeners = new Set<(frame: Frame) => void>();
   #next = 1;
 
-  constructor(link: FrameSocket) {
+  constructor(link: FrameLink) {
     this.link = link;
     link.onFrame((frame) => {
       const id = frame['id'];

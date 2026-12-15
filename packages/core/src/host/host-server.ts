@@ -28,7 +28,7 @@ import { callDevices, isDeviceOp, type DeviceDesk } from './device-desk.ts';
 import { callHost, isHostOp, type Principal } from './host-calls.ts';
 import type { HostedSession, HostedView, ViewerEvents } from './hosted-session.ts';
 import { CHAT_BACKEND_GETTERS, CHAT_BACKEND_METHODS, type HostSessionSpec } from './remote-backend.ts';
-import type { Frame, FrameSocket } from './local-link.ts';
+import type { Frame, FrameLink } from './local-link.ts';
 import type { SessionService } from './session-service.ts';
 
 const PERSON: Principal = { kind: 'person' };
@@ -61,7 +61,7 @@ interface Viewer {
 }
 
 /** Serve one link until it closes. */
-export function serveHostLink(link: FrameSocket, options: HostServerOptions): void {
+export function serveHostLink(link: FrameLink, options: HostServerOptions): void {
   const viewers = new Map<number, Viewer>();
   const asks = new Map<string, (value: unknown) => void>();
   const contexts = new WeakMap<HostedSession, string | null>();
