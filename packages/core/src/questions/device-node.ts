@@ -186,7 +186,7 @@ export interface DeviceNodeOptions {
   readonly link?: Partial<Omit<PeerLinkOptions, 'candidates'>>;
   readonly heartbeatMs?: number;
   readonly deadAfterMs?: number;
-  /** How long a device stays online after its last channel closed (a path swap). Default 5 s. */
+  /** How long a device stays online after its last channel closed (a path swap). Default 3 s. */
   readonly onlineGraceMs?: number;
   /** How often the question store is compared with what each device was told. Default 2 s. */
   readonly syncMs?: number;
@@ -252,7 +252,7 @@ export class DeviceNode {
   constructor(options: DeviceNodeOptions) {
     this.#options = options;
     this.#candidates = new CandidateBook(options.devices);
-    this.#presence = new PresenceGrace(options.onlineGraceMs ?? 5000, () => this.#now().getTime());
+    this.#presence = new PresenceGrace(options.onlineGraceMs ?? 3000, () => this.#now().getTime());
     this.#endpoint = new PeerEndpoint({
       identity: options.identity,
       app: DEVICES_APP_ID,

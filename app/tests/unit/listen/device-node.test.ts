@@ -265,6 +265,75 @@ export default async () => {
       await nodeB.stop();
     });
 
+    await it('graces a brief channel swap and logs connected only on a state change', async () => {
+      const { a, b } = await pair();
+      const phone = a.list.list()[0]!;
+      const desktop = b.list.list()[0]!;
+      let t = Date.parse('2026-01-01T00:00:00.000Z');
+      const logs: string[] = [];
+      const nodeA = new DeviceNode({
+        identity: a.identity,
+        devices: a.list,
+        name: 'Test Desktop',
+        questions: memoryBook(),
+        answer: async () => {
+          throw new Error('unused');
+        },
+        port: 0,
+        host: '127.0.0.1',
+        beacon: false,
+        now: () => new Date(t),
+        onlineGraceMs: 3000,
+        log: (line) => logs.push(line),
+        ...FAST,
+      });
+      const makeB = () =>
+        new DeviceNode({
+          identity: b.identity,
+          devices: b.list,
+          name: 'Test Phone',
+          questions: memoryBook(),
+          answer: async () => {
+            throw new Error('unused');
+          },
+          port: 0,
+          host: '127.0.0.1',
+          beacon: false,
+          ...FAST,
+        });
+      let nodeB = makeB();
+      const portA = await nodeA.start();
+      b.list.addAddress(desktop.id, `127.0.0.1:${portA}`);
+      await nodeB.start();
+      const connectedLogs = () => logs.filter((line) => line.includes(': connected')).length;
+      await until(() => nodeA.connected(phone.id) && connectedLogs() === 1, 'first connect');
+      const online = () => nodeA.presence().find((d) => d.id === phone.id)?.connected === true;
+
+      // A swap inside the grace: the channel is gone, presence stays online, no new log line.
+      await nodeB.stop();
+      await until(() => !nodeA.connected(phone.id), 'the first channel to close');
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(online()).toBe(true);
+      nodeB = makeB();
+      await nodeB.start();
+      await until(() => nodeA.connected(phone.id), 'the swap channel');
+      expect(online()).toBe(true);
+      expect(connectedLogs()).toBe(1);
+
+      // A loss longer than the grace goes offline; coming back logs "connected" again.
+      await nodeB.stop();
+      await until(() => !nodeA.connected(phone.id), 'the channel to close');
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      t += 3000;
+      expect(online()).toBe(false);
+      nodeB = makeB();
+      await nodeB.start();
+      await until(() => nodeA.connected(phone.id) && connectedLogs() === 2, 'the reconnect');
+      expect(online()).toBe(true);
+      await nodeA.stop();
+      await nodeB.stop();
+    });
+
     await it('drops a malformed question from the wire', async () => {
       // The wire parsers drop anything that is not a well-formed question.
       const { parseWireQuestion } = await import('@lotsman/core');
