@@ -10,9 +10,8 @@
  *
  * Checks that remote rows stand among the local ones sorted by activity, with a device chip, a child
  * under its parent (collapsed), an offline device greyed; that *Only this device* hides them; that a
- * jump from the strip opens the page with the card, that answering the card hands the text to the mirror,
- * and that the answered card is replaced by "answered on <device>". `LOTSMAN_PROBE_WIDTH=1100` lays it
- * out side by side. Exits 1 on a failure.
+ * jump from the strip opens the page. The card on that page needs a live tunnel (4.8) and is covered by
+ * device-tunnel.test.ts. `LOTSMAN_PROBE_WIDTH=1100` lays it out side by side. Exits 1 on a failure.
  */
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
@@ -177,8 +176,7 @@ const mirror: Question = {
   origin: { device: DESK, name: 'Synthetic desk', id: 'W1' },
   card: permissionCard(VIEW),
 } as Question;
-let questions: Question[] = [mirror];
-const answers: string[] = [];
+const questions: Question[] = [mirror];
 
 function main(): void {
   const app = new Adw.Application({ applicationId: 'eu.jumplink.Lotsman.ProbeRemoteSessions' });
@@ -196,7 +194,7 @@ function main(): void {
         readSession: async (_device, id) => ({ id, total: entries.length, from: 0, entries }),
       },
       questions: () => questions,
-      answer: (id, text) => answers.push(`${id}:${text}`),
+      answer: () => {},
     },
     show: () => (content.visibleChildName = 'remote'),
     chat: (backend) => new LotsmanChat({ backend, agent: OPENCODE_COMMAND, newChat: null }),
@@ -248,7 +246,8 @@ function main(): void {
       const titles = rowTitles(list.widget);
       check(
         'remote rows stand among local ones, newest first',
-        titles.slice(0, 4).join('|') === 'Local work|Refactor the parser|Release notes|Local draft',
+        titles.slice(0, 6).join('|') ===
+          'Local work|Refactor the parser|Parser sub-task|Local draft|Old notes|Release notes',
         titles.join('|'),
       );
       check('a remote row carries its device chip', findLabel(list.widget, 'Synthetic desk'));
@@ -268,27 +267,9 @@ function main(): void {
       show?.emit('clicked');
       await pause(700);
       check('the page is on screen', content.visibleChildName === 'remote');
-      check('the page holds the card', pane.holdsQuestion(DESK, 'ses_one', 'W1'));
-      strip.refresh();
-      await pause(100);
-      check('a pointer whose card is on screen is not repeated', !strip.widget.visible);
+      // The card itself needs a live tunnel since 4.8 (the page is the origin's chat, drawn from its
+      // host's events); that part is covered by device-tunnel.test.ts and the standin-device probe.
       if (prefix) shoot(window, `${prefix}-page.png`);
-      const allow = findButton(pane.page, 'Allow once') ?? findButton(pane.page, 'Allow');
-      check('the card has its buttons', allow !== null);
-      allow?.emit('clicked');
-      check(
-        'the answer goes to the mirror',
-        answers.length === 1 && answers[0]!.startsWith('R1:'),
-        answers.join(),
-      );
-      questions = [
-        { ...mirror, status: 'answered', answer: 'yes', resolution: 'answered on Synthetic phone' },
-      ];
-      await pane.tick();
-      await pause(300);
-      check('the card is gone', !pane.holdsQuestion(DESK, 'ses_one', 'W1'));
-      check('"answered on" replaces it', findLabel(pane.page, 'answered on Synthetic phone'));
-      if (prefix) shoot(window, `${prefix}-answered.png`);
       pane.dispose();
       app.quit();
     })();
