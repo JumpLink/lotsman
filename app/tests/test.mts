@@ -42,6 +42,7 @@ import composerState from './unit/core/composer-state.test.ts';
 import agents from './unit/core/agents.test.ts';
 import cliClaude from './unit/core/cli-claude.test.ts';
 import sandbox from './unit/core/sandbox.test.ts';
+import shellPath from './unit/core/shell-path.test.ts';
 import catalog from './unit/core/catalog.test.ts';
 import flatpakModule from './unit/core/flatpak-module.test.ts';
 import detect from './unit/core/detect.test.ts';
@@ -205,6 +206,7 @@ run({
   agents,
   cliClaude,
   sandbox,
+  shellPath,
   catalog,
   flatpakModule,
   detect,
