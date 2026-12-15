@@ -186,6 +186,7 @@ import { APP_VERSION } from './constants.ts';
 import { PreferencesDialog, type PreferencesActions } from './preferences.ts';
 import type { PrielKit } from './priel.ts';
 import { RemoteQuestionStrip, type RemoteQuestionHost } from './remote-questions.ts';
+import { RemoteSessionsPane, type RemoteSessionsHost } from './remote-sessions.ts';
 import { watchScreenLock, type ScreenLock } from './screen-lock.ts';
 import { showRenameDialog } from './rename-dialog.ts';
 import { showResetDialog } from './reset-dialog.ts';
@@ -277,6 +278,8 @@ export interface MainWindowOptions {
   readonly runRequests?: RunRequestHost;
   /** Questions asked on other devices, mirrored into the store by `listen`; answered through it (ADR 0030). */
   readonly remoteQuestions?: RemoteQuestionHost;
+  /** Sessions of other devices, read through the window's node (ADR 0034); absent: none shown. */
+  readonly remoteSessions?: RemoteSessionsHost;
   /** Where this window's permission requests are published so other devices can answer them (plan 2.4). */
   readonly windowQuestions?: WindowQuestions;
   /** MCP servers an agent proposed with `lotsman_mcp_add`: asked about the same way (ADR 0027). */
@@ -556,6 +559,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   readonly #runRequestSources = new Set<number>();
   /** Questions from other devices above the session list; `null` without a question store. */
   #remoteQuestions: RemoteQuestionStrip | null = null;
+  #remoteSessions: RemoteSessionsPane | null = null;
+  #remoteTimer = 0;
   readonly #screenLock: ScreenLock = watchScreenLock();
   #selfControlSource: number | null = null;
   #selfControl: SelfControlHost | null = null;
@@ -678,16 +683,45 @@ export class MainWindow extends Adw.ApplicationWindow {
         screenLock: this.#screenLock,
         here: hostname(),
         jump: (target) => this.#jumpToQuestion(target),
-        shown: (target) =>
-          target.device === null &&
-          this.isActive &&
-          (!this._split.collapsed || this._split.showContent) &&
-          this.#pool.visible?.holdsQuestion(target.question) === true,
+        shown: (target) => this.#isOnScreen(target),
       });
+    }
+    if (options.remoteSessions) {
+      const pane = new RemoteSessionsPane({
+        host: options.remoteSessions,
+        show: () => {
+          this.#showPage('remote');
+          this._split.showContent = true;
+        },
+        log: (line) => console.log(`lotsman: ${line}`),
+      });
+      this.#remoteSessions = pane;
+      this.#stack.add_named(pane.page, 'remote');
+      const tick = (): void =>
+        void pane.tick().catch((error: unknown) => console.log(`lotsman: ${String(error)}`));
+      tick();
+      this.#remoteTimer = GLib.timeout_add_seconds(
+        GLib.PRIORITY_DEFAULT,
+        2,
+        () => (tick(), GLib.SOURCE_CONTINUE),
+      );
+    }
+    if (this.#remoteQuestions || this.#remoteSessions) {
       const sidebar = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
       this.#sessions.widget.vexpand = true;
-      sidebar.append(this.#remoteQuestions.widget);
+      if (this.#remoteQuestions) sidebar.append(this.#remoteQuestions.widget);
       sidebar.append(this.#sessions.widget);
+      // Other devices' sessions under this device's (ADR 0034), scrolled on their own so a long remote
+      // list never pushes the local one off a phone.
+      if (this.#remoteSessions)
+        sidebar.append(
+          new Gtk.ScrolledWindow({
+            child: this.#remoteSessions.sidebar,
+            hscrollbarPolicy: Gtk.PolicyType.NEVER,
+            propagateNaturalHeight: true,
+            maxContentHeight: 320,
+          }),
+        );
       this._sidebarHost.child = sidebar;
     } else {
       this._sidebarHost.child = this.#sessions.widget;
@@ -912,6 +946,7 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** Put `chat` on screen; the one it replaces goes quiet and keeps running. */
   #show(chat: LotsmanChat): void {
+    this.#remoteSessions?.hide();
     const previous = this.#pool.visible;
     if (previous && previous !== chat) previous.setForeground(false);
     if (previous && previous !== chat) this.#setAside(previous);
@@ -926,7 +961,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   }
 
   /** One of the window's own pages instead of a chat. */
-  #showPage(name: 'closed' | 'no-agent'): void {
+  #showPage(name: 'closed' | 'no-agent' | 'remote'): void {
+    if (name !== 'remote') this.#remoteSessions?.hide();
     const previous = this.#pool.visible;
     previous?.setForeground(false);
     this.#pool.hide();
@@ -959,9 +995,15 @@ export class MainWindow extends Adw.ApplicationWindow {
    * it. The route is decided in core (`routeTarget`); a target with nowhere to go leaves the window as is.
    */
   #jumpToQuestion(target: QuestionTarget): void {
+    const remote = this.#remoteSessions;
     const route = routeTarget(target, {
       hasLocal: (id) => this.#pool.find(id) !== undefined || this.#records.some((record) => record.id === id),
+      ...(remote ? { hasRemote: (device: string, id: string) => remote.has(device, id) } : {}),
     });
+    if (route.kind === 'remote') {
+      void remote?.open(route.device, route.sessionId, route.question);
+      return;
+    }
     if (route.kind !== 'local') return;
     const chat = this.#pool.find(route.sessionId);
     const record = this.#sessions.select(route.sessionId);
@@ -975,6 +1017,16 @@ export class MainWindow extends Adw.ApplicationWindow {
       this.#pool.find(route.sessionId)?.revealQuestion(route.question);
       return GLib.SOURCE_REMOVE;
     });
+  }
+
+  /** Whether a question's card is in front of the person now: its strip row is then not repeated. */
+  #isOnScreen(target: QuestionTarget): boolean {
+    if (!this.isActive || (this._split.collapsed && !this._split.showContent)) return false;
+    if (target.device === null) return this.#pool.visible?.holdsQuestion(target.question) === true;
+    return (
+      this.#stack.visibleChildName === 'remote' &&
+      this.#remoteSessions?.holdsQuestion(target.device, target.sessionId, target.question) === true
+    );
   }
 
   /** The banner's Open: show the hidden chat that waits, the way its sidebar row would. */
@@ -1886,6 +1938,9 @@ export class MainWindow extends Adw.ApplicationWindow {
       for (const source of this.#runRequestSources) GLib.source_remove(source);
       this.#runRequestSources.clear();
       this.#remoteQuestions?.dispose();
+      if (this.#remoteTimer) GLib.source_remove(this.#remoteTimer);
+      this.#remoteTimer = 0;
+      this.#remoteSessions?.dispose();
       this.#screenLock.dispose();
       for (const source of this.#confirmSources) GLib.source_remove(source);
       this.#confirmSources.clear();

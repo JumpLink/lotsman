@@ -377,6 +377,15 @@ const windowNode = windowDevices({
   stateDir: listenPaths().stateDir,
   questions: questionBook(listenPaths().stateDir, () => new Date()),
   log: deviceLog,
+  // Sessions shown to a device with `view` (ADR 0034): the store and the host are declared below and
+  // read per call; "running" comes from the session host, so it holds after the window closed.
+  sessions: {
+    records: () => {
+      turnWriter.flush();
+      return forPrincipal(sessionStore.all(), LOCAL_PRINCIPAL);
+    },
+    running: (id) => sessionService.status(id) === 'running',
+  },
 });
 const devicesOn = !['0', 'false'].includes(envKnob(process.env, 'DEVICES') ?? '');
 const remoteQuestions = {
@@ -571,6 +580,17 @@ const status = await runAdwaitaApp({
       },
       ...(runRequests ? { runRequests } : {}),
       remoteQuestions,
+      ...(devicesOn
+        ? {
+            remoteSessions: {
+              peers: () => windowNode.peers(),
+              fetcher: windowNode.fetcher,
+              questions: () => remoteQuestions.read(),
+              answer: (id: string, text: string) => remoteQuestions.answer(id, text),
+              listenHoldsNode: () => windowNode.keeper.state === 'listen',
+            },
+          }
+        : {}),
       windowQuestions,
       mcpRequests,
       selfControl,

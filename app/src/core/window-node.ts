@@ -11,11 +11,16 @@ import { hostname } from 'node:os';
 
 import {
   DeviceManager,
+  type DeviceNode,
   NodeKeeper,
   answerQuestion,
   type AnswerResult,
   type QuestionBook,
   type RunDeps,
+  type SessionFetcher,
+  type SessionSource,
+  type WireSession,
+  type WireTranscript,
 } from '@lotsman/core';
 
 import { devicePaths, deviceStore, nodeLock, openDeviceNode } from './devices-state.ts';
@@ -50,13 +55,28 @@ export interface WindowDevices {
   tick(): Promise<void>;
   /** Answer a question mirrored from another device through this window's node; `null` when it does not run one. */
   answerMirror(id: string, text: string): Promise<AnswerResult> | null;
+  /**
+   * The paired devices that are not revoked, with whether the node reaches them now (ADR 0034). Empty
+   * while the window runs no node (`listen` holds it): then the window shows no remote sessions.
+   */
+  peers(): RemotePeer[];
+  /** Reads sessions of other devices through this window's node; rejects while it runs none. */
+  readonly fetcher: SessionFetcher;
   dispose(): Promise<void>;
+}
+
+export interface RemotePeer {
+  readonly id: string;
+  readonly name: string;
+  readonly online: boolean;
 }
 
 export function windowDevices(options: {
   readonly stateDir: string;
   readonly questions: QuestionBook;
   readonly log?: (line: string) => void;
+  /** The sessions this window shows to devices with `view` (ADR 0034). */
+  readonly sessions?: SessionSource;
 }): WindowDevices {
   const paths = devicePaths(options.stateDir);
   const lock = nodeLock(paths);
@@ -64,6 +84,7 @@ export function windowDevices(options: {
   let refresh: (() => void) | null = null;
   let forward: NonNullable<RunDeps['forward']> | null = null;
   let deps: RunDeps | null = null;
+  let running: DeviceNode | null = null;
 
   const keeper = new NodeKeeper({
     lock,
@@ -76,18 +97,21 @@ export function windowDevices(options: {
         answer: (id, text) => answerQuestion(id, text, deps!),
         onProblem: (problem) => log(problem),
         log: (line) => log(`devices: ${line}`),
+        ...(options.sessions ? { sessions: options.sessions } : {}),
       });
       const fwd: NonNullable<RunDeps['forward']> = (question, text) => peer.node.forward(question, text);
       deps = windowAnswerDeps(options.questions, fwd);
       return {
         start: async () => {
           await peer.node.start();
+          running = peer.node;
           forward = fwd;
           refresh = peer.refresh;
         },
         stop: async () => {
           forward = null;
           refresh = null;
+          running = null;
           await peer.node.stop();
         },
       };
@@ -107,6 +131,23 @@ export function windowDevices(options: {
       refresh?.();
     },
     answerMirror: (id, text) => (forward && deps ? answerQuestion(id, text, deps) : null),
+    peers: () => {
+      const node = running;
+      if (!node) return [];
+      const presence = new Map(node.presence().map((entry) => [entry.id, entry.connected]));
+      return manager
+        .list()
+        .devices.filter((device) => !device.revoked && presence.has(device.id))
+        .map((device) => ({ id: device.id, name: device.name, online: presence.get(device.id) === true }));
+    },
+    fetcher: {
+      listSessions: (device: string): Promise<WireSession[]> =>
+        running ? running.listSessions(device) : Promise.reject(new Error('no node in this window')),
+      readSession: (device: string, id: string, after?: number): Promise<WireTranscript> =>
+        running
+          ? running.readSession(device, id, after)
+          : Promise.reject(new Error('no node in this window')),
+    },
     dispose: () => keeper.dispose(),
   };
 }

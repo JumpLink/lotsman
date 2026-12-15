@@ -17,6 +17,7 @@ import {
   serializeDeviceList,
   type DeviceNodeOptions,
   type QuestionBook,
+  type SessionSource,
 } from '@lotsman/core';
 
 import { ensureDir, writePrivateFile } from './private-file.ts';
@@ -119,6 +120,8 @@ export function openDeviceNode(options: {
   readonly answer: DeviceNodeOptions['answer'];
   readonly onProblem: (problem: string) => void;
   readonly log: (line: string) => void;
+  /** The sessions this device shows to a device with `view` (ADR 0034). */
+  readonly sessions?: SessionSource;
 }): { node: DeviceNode; refresh: () => void } {
   const paths = devicePaths(options.stateDir);
   const devices = readDevices(paths, options.onProblem);
@@ -128,6 +131,7 @@ export function openDeviceNode(options: {
     name: options.name,
     questions: options.questions,
     answer: options.answer,
+    ...(options.sessions ? { sessions: options.sessions } : {}),
     ...(options.port !== undefined ? { port: options.port } : {}),
     log: options.log,
   });
