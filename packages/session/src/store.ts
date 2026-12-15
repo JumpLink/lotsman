@@ -259,6 +259,11 @@ function isEntryImage(value: unknown): boolean {
 function sanitizeTitles(record: SessionRecord): void {
   if (!record || typeof record !== 'object') return;
   if ('parent' in record && (typeof record.parent !== 'string' || record.parent === '')) delete record.parent;
+  if (
+    'parentDevice' in record &&
+    (typeof record.parentDevice !== 'string' || record.parentDevice === '' || record.parent === undefined)
+  )
+    delete record.parentDevice;
   for (const key of ['userTitle', 'agentTitle'] as const) {
     if (key in record && (typeof record[key] !== 'string' || record[key]?.trim() === '')) delete record[key];
   }

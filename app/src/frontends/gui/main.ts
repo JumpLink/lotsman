@@ -409,6 +409,7 @@ const windowNode = windowDevices({
       resume: own.resume,
       info: own.info,
       startFor: own.startFor,
+      setParent: own.setParent,
       // No `start`: this window's person decides, once (plan 4.7).
       askStart: (request) =>
         askToStart(

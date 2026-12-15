@@ -482,6 +482,7 @@ export class DeviceNode {
           toWireSession(
             record,
             waiting.has(record.id) ? 'waiting' : running?.(record.id) ? 'running' : undefined,
+            device.id,
           ),
         ),
       };
