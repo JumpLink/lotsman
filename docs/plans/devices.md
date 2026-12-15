@@ -199,3 +199,11 @@ offline devices: maybe later, for questions only.
   (4.13 brings the device row to the regular new session). Probe `remote-sessions.ts` (shots
   `one-session-list.png`, `-360.png`). Found, not caused here: the probe's card checks fail on `main`
   too since 4.8 (the page is a `LotsmanChat` without a tunnel, so the mirror's card is not drawn).
+- 2026-12-15 — 4.13 part 1: the new-chat card has a *Device* row (`NewChatCardView.setDevices`,
+  `LotsmanChat` `newChatDevices`/`onNewChatDevice`): *This device* first and default, then the online
+  devices with OS, arch and agents from their host's `info` (asked once per device while online,
+  `RemoteSessionsPane.info`), from `deviceChoices` (`app/src/core/device-choice.ts`). Another device
+  opens that device's form (agents and folder there), which has the same row; *This device* there goes
+  back to the window's new chat. 4.7's ask-to-start still applies at the origin. Probe
+  `device-row.ts` (shots `device-row.png`, `-360.png`). Not done: the draft typed before switching is
+  not carried over; no run of the whole window with the stand-in device for this step.

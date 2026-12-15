@@ -189,6 +189,7 @@ import type { PrielKit } from './priel.ts';
 import { RemoteQuestionStrip, type RemoteQuestionHost } from './remote-questions.ts';
 import { RemoteSessionsPane, type RemoteSessionsHost } from './remote-sessions.ts';
 import { RemoteRows, remoteKey } from '../../core/remote-rows.ts';
+import { deviceChoices, type DeviceChoice } from '../../core/device-choice.ts';
 import { watchScreenLock, type ScreenLock } from './screen-lock.ts';
 import { showRenameDialog } from './rename-dialog.ts';
 import { showResetDialog } from './reset-dialog.ts';
@@ -721,7 +722,12 @@ export class MainWindow extends Adw.ApplicationWindow {
         },
         log: (line) => console.log(`lotsman: ${line}`),
         // One list for every device (ADR 0034 amendment §8): the rows stand among this device's own.
-        onDevices: (devices) => this.#sessions.setRemote(RemoteRows.from(devices, null)),
+        onDevices: (devices) => {
+          this.#sessions.setRemote(RemoteRows.from(devices, null));
+          for (const chat of this.#pool.all) chat.refreshNewChatDevices();
+        },
+        onLocal: () => this.#startNewChat(),
+        choices: () => this.#deviceChoices(),
       });
       this.#remoteSessions = pane;
       this.#stack.add_named(pane.page, 'remote');
@@ -882,6 +888,16 @@ export class MainWindow extends Adw.ApplicationWindow {
         options.onNewSessionMemory?.(this.#newSessionMemory);
       },
       turnContext: () => (chat ? this.#turnContextOf(chat, main) : null),
+      // Where a new chat runs (ADR 0034 amendment §10); the main session stays on this device.
+      ...(this.#options.remoteSessions && !main
+        ? {
+            newChatDevices: () => this.#deviceChoices(),
+            onNewChatDevice: (index: number) => {
+              const chosen = this.#deviceChoices()[index];
+              if (chosen?.id) void this.#remoteSessions?.newSession(chosen.id);
+            },
+          }
+        : {}),
       ...(options.windowQuestions
         ? {
             publishQuestion: (question: PermissionQuestion, sessionId: string) =>
@@ -1458,6 +1474,12 @@ export class MainWindow extends Adw.ApplicationWindow {
       this.#sessions.setOnlyHere(on);
     });
     this.add_action(action);
+  }
+
+  /** The *Device* row's entries: this device, then the online devices the window lists. */
+  #deviceChoices(): DeviceChoice[] {
+    const pane = this.#remoteSessions;
+    return pane ? deviceChoices(hostname(), pane.devices(), (id) => pane.info(id)) : [];
   }
 
   #openMain(): void {
