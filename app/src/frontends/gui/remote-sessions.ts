@@ -44,6 +44,7 @@ import type { LotsmanChat } from '@lotsman/widget';
 
 import type { RemotePeer } from '../../core/remote-peers.ts';
 import { CSS } from './css.ts';
+import type { DeviceChoice } from '../../core/device-choice.ts';
 
 export interface RemoteSessionsHost {
   /** Paired devices the node knows: the window's own, or `listen`'s over the link. */
@@ -68,6 +69,10 @@ export interface RemoteSessionsOptions {
   readonly log?: (line: string) => void;
   /** The devices and their sessions changed: the window puts them into its session list. */
   readonly onDevices?: (devices: readonly RemoteDevice[]) => void;
+  /** *This device* chosen on the form's *Device* row: the window opens its own new chat. */
+  readonly onLocal?: () => void;
+  /** The *Device* row's entries, *this device* first (`deviceChoices`). */
+  readonly choices?: () => readonly DeviceChoice[];
 }
 
 /** A remote session on screen, and the chat drawing it. */
@@ -126,6 +131,8 @@ export class RemoteSessionsPane {
   #form: Gtk.Widget | null = null;
   #signature = '';
   #busy = false;
+  /** What each online device's host said about itself (`info`); dropped when it goes offline. */
+  readonly #infos = new Map<string, HostInfo | null>();
 
   constructor(options: RemoteSessionsOptions) {
     this.#options = options;
@@ -141,6 +148,45 @@ export class RemoteSessionsPane {
     head.append(this.#title);
     head.append(this.#subtitle);
     this.page.append(head);
+  }
+
+  /** The devices with their last lists, as the window shows them. */
+  devices(): readonly RemoteDevice[] {
+    return this.#sessions.devices();
+  }
+
+  /** A device's OS, arch and agents, once its host answered `info`. */
+  info(device: string): HostInfo | null | undefined {
+    return this.#infos.get(device);
+  }
+
+  /** Ask each online device's host once for its OS and agents; never waits, never twice at once. */
+  #learnInfo(peers: readonly RemotePeer[]): void {
+    const tunnel = this.#options.host.tunnel;
+    for (const peer of peers) {
+      if (!peer.online) {
+        this.#infos.delete(peer.id);
+        continue;
+      }
+      if (!tunnel || this.#infos.has(peer.id)) continue;
+      this.#infos.set(peer.id, null);
+      void tunnel(peer.id)
+        .then(async (caller) => {
+          try {
+            const info = parseHostInfo(await caller.call('info'));
+            this.#infos.set(peer.id, info);
+            if (info) {
+              this.#signature = '';
+              this.#drawSidebar();
+            }
+          } finally {
+            caller.link.close();
+          }
+        })
+        .catch((error: unknown) =>
+          this.#options.log?.(`device info: ${error instanceof Error ? error.message : String(error)}`),
+        );
+    }
   }
 
   /** Whether a session of another device can be shown (`routeTarget`'s `hasRemote`). */
@@ -228,6 +274,7 @@ export class RemoteSessionsPane {
     this.#form = form;
     this.page.append(form);
     this.#options.show();
+    form.append(this.#deviceRow(device));
     const problem = new Gtk.Label({ wrap: true, xalign: 0, visible: false, cssClasses: ['error'] });
     form.append(problem);
     const fail = (error: unknown): void => {
@@ -290,6 +337,31 @@ export class RemoteSessionsPane {
     };
     start.connect('clicked', go);
     folder.connect('activate', go);
+  }
+
+  /**
+   * The same *Device* row as on the new-chat card (ADR 0034 §10): switching to *this device* hands back
+   * to the window's own new chat, another device redraws this form for it.
+   */
+  #deviceRow(device: string): Gtk.Widget {
+    const choices = this.#options.choices?.() ?? [];
+    const here = choices.findIndex((choice) => choice.id === device);
+    const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4 });
+    if (choices.length < 2 || here < 0) return box;
+    box.append(new Gtk.Label({ label: _('Device'), xalign: 0, cssClasses: [CSS.dim, 'caption'] }));
+    const drop = Gtk.DropDown.new_from_strings(choices.map((choice) => choice.title));
+    drop.selected = here;
+    drop.update_property([Gtk.AccessibleProperty.LABEL], [_('Device')]);
+    drop.connect('notify::selected', () => {
+      const chosen = choices[drop.selected];
+      if (!chosen || chosen.id === device) return;
+      if (chosen.id === null) {
+        this.#close();
+        this.#options.onLocal?.();
+      } else void this.newSession(chosen.id);
+    });
+    box.append(drop);
+    return box;
   }
 
   #drawSubtitle(): void {
@@ -356,6 +428,7 @@ export class RemoteSessionsPane {
       for (const device of this.#sessions.devices())
         if (!known.has(device.id)) this.#sessions.forget(device.id);
       for (const peer of peers) await this.#sessions.refresh(peer.id, peer.name, peer.online);
+      this.#learnInfo(peers);
       this.#drawSidebar();
       await this.#follow();
     } finally {

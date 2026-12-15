@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-15 18:07+0100\n"
+"POT-Creation-Date: 2026-12-15 18:18+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1458,35 +1458,35 @@ msgstr "Schließen"
 msgid "Dismiss warning"
 msgstr "Warnung schließen"
 
-#: packages/widget/src/chat.ts:937
+#: packages/widget/src/chat.ts:955
 msgid "Ignored my own voice: “{text}”"
 msgstr "Eigene Stimme überhört: „{text}“"
 
-#: packages/widget/src/chat.ts:1203
+#: packages/widget/src/chat.ts:1222
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 "Von einer Agenten-Sitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1270
+#: packages/widget/src/chat.ts:1294
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1487 packages/widget/src/composer.ts:135
+#: packages/widget/src/chat.ts:1511 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:1806
+#: packages/widget/src/chat.ts:1830
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:2061
+#: packages/widget/src/chat.ts:2085
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:2172
+#: packages/widget/src/chat.ts:2196
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
@@ -1858,33 +1858,43 @@ msgstr "Verkleinern"
 msgid "Zoom In"
 msgstr "Vergrößern"
 
-#: packages/widget/src/new-chat-card.ts:55
+#: packages/widget/src/new-chat-card.ts:67
 msgid "Settings for this chat"
 msgstr "Einstellungen für diesen Chat"
 
-#: packages/widget/src/new-chat-card.ts:59
+#: packages/widget/src/new-chat-card.ts:71
 #: packages/widget/src/session-info-view.ts:60
 msgid "MCP servers"
 msgstr "MCP-Server"
 
-#: packages/widget/src/new-chat-card.ts:60
+#: packages/widget/src/new-chat-card.ts:72
 msgid "Tools this chat may use. Choose them before the first message."
 msgstr ""
 "Werkzeuge, die dieser Chat nutzen darf. Wähle sie vor der ersten Nachricht."
 
-#: packages/widget/src/new-chat-card.ts:98
+#: packages/widget/src/new-chat-card.ts:124
+msgid "Device"
+msgstr "Gerät"
+
+#: packages/widget/src/new-chat-card.ts:125
+#: packages/widget/src/new-chat-card.ts:131
+#: packages/widget/src/new-chat-card.ts:145
+msgid "Where the agent runs"
+msgstr "Wo der Agent läuft"
+
+#: packages/widget/src/new-chat-card.ts:150
 msgid ""
 "Set them before the first message. Model and effort can still change later."
 msgstr ""
 "Vor der ersten Nachricht festlegen. Modell und Aufwand lassen sich später "
 "noch ändern."
 
-#: packages/widget/src/new-chat-card.ts:167
-#: packages/widget/src/new-chat-card.ts:178
+#: packages/widget/src/new-chat-card.ts:219
+#: packages/widget/src/new-chat-card.ts:230
 msgid "Agent"
 msgstr "Agent"
 
-#: packages/widget/src/new-chat-card.ts:203
+#: packages/widget/src/new-chat-card.ts:255
 msgid "Choose the working folder for this chat"
 msgstr "Arbeitsordner für diesen Chat wählen"
 

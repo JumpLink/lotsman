@@ -33,6 +33,14 @@ export interface NewChatCardOptions {
   readonly onFolder: () => void;
   /** A server's switch was flipped on the card. */
   readonly onMcpToggle?: (name: string, on: boolean) => void;
+  /** The person picked the device at `index` of the list last given to `setDevices` (ADR 0034 §10). */
+  readonly onDevice?: (index: number) => void;
+}
+
+/** One entry of the card's *Device* row: a name and a line under it (OS, agents, offline). */
+export interface NewChatDeviceLabel {
+  readonly title: string;
+  readonly detail: string;
 }
 
 export class NewChatCardView {
@@ -43,6 +51,10 @@ export class NewChatCardView {
   #agentLabels: readonly string[] = [];
   #rows: Gtk.Widget[] = [];
   readonly #tools: Adw.PreferencesGroup;
+  /** The *Device* row's group: shown only when another device can be chosen. */
+  readonly #where: Adw.PreferencesGroup;
+  #deviceRow: Adw.ComboRow | null = null;
+  #deviceKey = '';
   #toolRows = new Map<string, Adw.SwitchRow>();
   /** True while `setMcpToggles` moves a switch itself, so that move is not read as a click. */
   #syncing = false;
@@ -60,7 +72,9 @@ export class NewChatCardView {
       description: _('Tools this chat may use. Choose them before the first message.'),
       visible: false,
     });
+    this.#where = new Adw.PreferencesGroup({ visible: false });
     const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 24 });
+    column.append(this.#where);
     column.append(this.#group);
     column.append(this.#tools);
     this.widget = new Adw.Clamp({
@@ -91,6 +105,44 @@ export class NewChatCardView {
       this.#selecting = true;
       this.#agentRow.selected = Math.max(0, selected);
       this.#selecting = false;
+    }
+  }
+
+  /**
+   * Where the chat runs (ADR 0034 amendment §10): *This device* first, then the paired devices. One
+   * entry hides the row; a choice that does not exist is not offered. Rebuilt only when the list changes.
+   */
+  setDevices(devices: readonly NewChatDeviceLabel[], selected: number): void {
+    this.#where.visible = devices.length > 1;
+    const key = JSON.stringify(devices);
+    if (key !== this.#deviceKey) {
+      this.#deviceKey = key;
+      if (this.#deviceRow) this.#where.remove(this.#deviceRow);
+      this.#deviceRow = null;
+      if (devices.length > 1) {
+        const row = new Adw.ComboRow({
+          title: _('Device'),
+          subtitle: _('Where the agent runs'),
+          useMarkup: false,
+          model: new Gtk.StringList({ strings: devices.map((device) => device.title) }),
+        });
+        const details = devices.map((device) => device.detail);
+        const showDetail = (): void => {
+          row.subtitle = details[row.selected] || _('Where the agent runs');
+        };
+        row.connect('notify::selected', () => {
+          showDetail();
+          if (!this.#selecting) this.#options.onDevice?.(row.selected);
+        });
+        this.#deviceRow = row;
+        this.#where.add(row);
+      }
+    }
+    if (this.#deviceRow) {
+      this.#selecting = true;
+      this.#deviceRow.selected = Math.max(0, selected);
+      this.#selecting = false;
+      this.#deviceRow.subtitle = devices[this.#deviceRow.selected]?.detail || _('Where the agent runs');
     }
   }
 

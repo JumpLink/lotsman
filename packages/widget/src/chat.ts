@@ -153,7 +153,7 @@ import { Composer } from './composer.ts';
 import type { BarAction } from './message-bar.ts';
 import { installWidgetCss } from './css.ts';
 import { ConfigRow } from './config-row.ts';
-import { NewChatCardView } from './new-chat-card.ts';
+import { NewChatCardView, type NewChatDeviceLabel } from './new-chat-card.ts';
 import { UsageIndicator } from './usage-indicator.ts';
 import { FailureDialog } from './failure-dialog.ts';
 import { SignInDialog } from './sign-in-dialog.ts';
@@ -240,6 +240,16 @@ export interface LotsmanChatOptions {
    * remember them for the next New chat. The model and effort are only the ones the person chose.
    */
   readonly onNewSessionUsed?: (spec: NewSessionSpec) => void;
+  /**
+   * The devices a new chat may run on (ADR 0034 amendment §10), *this device* first; read each time a
+   * new chat opens and on `refreshNewChatDevices`. Absent or one entry: the card has no *Device* row.
+   */
+  readonly newChatDevices?: () => readonly NewChatDeviceLabel[];
+  /**
+   * The person chose another device on the card (`index` > 0 of `newChatDevices`). The host takes the
+   * new chat there; the card goes back to *this device*, so returning finds it as it was.
+   */
+  readonly onNewChatDevice?: (index: number) => void;
   /** Write a new conversation's record. `SessionStore.create`. */
   readonly createSession?: (record: SessionRecord) => void;
   /** Persist streamed transcript lines. Called once per arriving batch, in order. */
@@ -691,6 +701,7 @@ export class LotsmanChat extends Adw.Bin {
   readonly #modelPolicy: ModelPolicy | undefined;
   readonly #confirmTool: LotsmanChatOptions['confirmTool'];
   readonly #allowCustomProviders: boolean;
+  readonly #devices: Pick<LotsmanChatOptions, 'newChatDevices' | 'onNewChatDevice'>;
 
   constructor(options: LotsmanChatOptions) {
     super();
@@ -702,6 +713,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#onFolderUsed = options.onFolderUsed;
     this.#newSessionMemory = options.newSessionMemory ?? (() => EMPTY_NEW_SESSION_MEMORY);
     this.#onNewSessionUsed = options.onNewSessionUsed;
+    this.#devices = { newChatDevices: options.newChatDevices, onNewChatDevice: options.onNewChatDevice };
     this.#card = new NewChatCardView({
       onAgent: (index) => this.#chooseNewChatAgent(index),
       onPage: (page, anchor) => {
@@ -709,6 +721,11 @@ export class LotsmanChat extends Adw.Bin {
       },
       onFolder: () => this.#chooseFolder(),
       onMcpToggle: (name, on) => this.#agent.setMcpServer(name, on),
+      onDevice: (index) => {
+        if (index <= 0) return;
+        this.#devices.onNewChatDevice?.(index);
+        this.refreshNewChatDevices();
+      },
     });
     this._newChatCardHost.child = this.#card.widget;
     this.#newChatAgents = options.resolveAgent && options.newChatAgents ? options.newChatAgents : [];
@@ -1154,6 +1171,7 @@ export class LotsmanChat extends Adw.Bin {
       this.#newChatAgentIndex,
     );
     this.#renderCard();
+    this.refreshNewChatDevices();
     this.#permissions.close();
     this.#asks.close('the chat started a new session');
     this.#transcript.setEntries([]);
@@ -1251,6 +1269,11 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /** Redraw the card from the composer's sheet as it stands. Only while a new chat is waiting. */
+  /** Redraw the card's *Device* row from `newChatDevices`, *this device* selected. */
+  refreshNewChatDevices(): void {
+    this.#card.setDevices(this.#devices.newChatDevices?.() ?? [], 0);
+  }
+
   #renderCard(): void {
     // Called from the config row's own constructor, before the card exists.
     if (this.#card === undefined || this.#waitingCwd === null || !this.#newChat) return;

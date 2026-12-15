@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-15 11:37+0100\n"
+"POT-Creation-Date: 2026-12-15 18:31+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -64,6 +64,18 @@ msgstr ""
 
 #: app/src/core/answer-view.ts:98
 msgid "from task {task}"
+msgstr ""
+
+#: app/src/core/device-choice.ts:38
+msgid "This device"
+msgstr ""
+
+#: app/src/core/device-choice.ts:50
+msgid "{os} {arch} · no agent"
+msgstr ""
+
+#: app/src/core/device-choice.ts:51
+msgid "{os} {arch} · {agents}"
 msgstr ""
 
 #: app/src/core/question-actions.ts:53 app/src/frontends/gui/ask-start.ts:33
@@ -1916,7 +1928,7 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:283
 #: app/src/frontends/gui/preferences.ts:290
-#: app/src/frontends/gui/remote-sessions.ts:262
+#: app/src/frontends/gui/remote-sessions.ts:309
 msgid "Agent"
 msgstr ""
 
@@ -2022,8 +2034,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:732
 #: app/src/frontends/gui/session-list.ts:111
-#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1487
-#: app/src/frontends/gui/window.ts:1713
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1509
+#: app/src/frontends/gui/window.ts:1735
 msgid "Main session"
 msgstr ""
 
@@ -2147,45 +2159,50 @@ msgstr ""
 msgid "Question from {device}"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:109
+#: app/src/frontends/gui/remote-sessions.ts:114
 msgid ""
 "Sessions of other devices are not shown while `lotsman listen` runs the "
 "device node."
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:218
-#: app/src/frontends/gui/remote-sessions.ts:287
+#: app/src/frontends/gui/remote-sessions.ts:264
+#: app/src/frontends/gui/remote-sessions.ts:334
 msgid "New session"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:219
-#: app/src/frontends/gui/remote-sessions.ts:300
+#: app/src/frontends/gui/remote-sessions.ts:265
+#: app/src/frontends/gui/remote-sessions.ts:372
 msgid "Session on {device}"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:241
+#: app/src/frontends/gui/remote-sessions.ts:288
 msgid "This window reaches no device node."
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:250
+#: app/src/frontends/gui/remote-sessions.ts:297
 msgid "That device offers no agent to start."
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:255
+#: app/src/frontends/gui/remote-sessions.ts:302
 msgid "Run where? {device} · {os} {arch}"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:265
-#: app/src/frontends/gui/remote-sessions.ts:268
+#: app/src/frontends/gui/remote-sessions.ts:312
+#: app/src/frontends/gui/remote-sessions.ts:315
 msgid "Folder on {device}"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:275
-#: app/src/frontends/gui/window.ts:1054
+#: app/src/frontends/gui/remote-sessions.ts:322
+#: app/src/frontends/gui/window.ts:1070
 msgid "Start"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:301
+#: app/src/frontends/gui/remote-sessions.ts:351
+#: app/src/frontends/gui/remote-sessions.ts:354
+msgid "Device"
+msgstr ""
+
+#: app/src/frontends/gui/remote-sessions.ts:373
 msgid "On {device} · read only"
 msgstr ""
 
@@ -2331,11 +2348,11 @@ msgstr ""
 msgid "Only this device"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:544
+#: app/src/frontends/gui/window.ts:545
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:545
+#: app/src/frontends/gui/window.ts:546
 msgid "Open"
 msgstr ""
 
