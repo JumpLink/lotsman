@@ -1,6 +1,6 @@
 # 36. Files across devices
 
-- Status: **Proposed**
+- Status: **Accepted** (2026-12-15, the person took the proposed answers)
 - Date: 2026-12-15
 - Deciders: Pascal Garber
 - Related: [ADR 0028](0028-images-in-a-prompt.md) (image sizes, `promptBlocks`),
@@ -107,12 +107,12 @@ interface, so the swap changes no caller.
 - Large files are slow over base64 JSON (~33 % overhead); a binary frame type in `@gjsify/peer` can
   replace it later without changing this ADR's rules.
 
-## Open questions for the person
+## Decided by the person (2026-12-15)
 
-1. A new right `files`, or reuse `start`/`reply`? Should new pairings get it by default?
-2. Caps: 64 MiB per file, 512 MiB per sending device, 7 days retention — acceptable?
-3. Should `lotsman_file_send` always ask before reading the file on the sending side, also in Auto?
-4. May a received file be handed to a local agent with one click ("Attach to session…"), or only by
-   *Save as…* first?
-5. OK to write the `@gjsify/peer` blob API ADR in gjsify now, or keep the transfer in Lotsman until a
-   second app needs it?
+1. `files` is a new right, and new pairings get it by default like the other rights (ADR 0030
+   amendment of 2026-12-14).
+2. Caps stay: 64 MiB per file, 512 MiB per sending device, 7 days retention.
+3. `lotsman_file_send` always asks before reading the file on the sending side, also in Auto.
+4. A received file may be handed to a local agent with one click (*Attach to session…*).
+5. The `@gjsify/peer` blob API ADR is written in gjsify now.
+
