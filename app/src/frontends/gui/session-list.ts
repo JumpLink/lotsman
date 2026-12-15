@@ -719,7 +719,8 @@ function buildRow(
       valign: Gtk.Align.CENTER,
       focusOnClick: false,
     });
-    head.prepend(expander);
+    // After the time, not before the title: a leading button pushed a parent's title right of its siblings'.
+    head.append(expander);
   }
   box.append(head);
   box.append(where);
