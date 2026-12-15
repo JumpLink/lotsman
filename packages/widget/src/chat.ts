@@ -45,6 +45,7 @@ import Gtk from '@girs/gtk-4.0';
 import type { AgentSource, SessionRecord, TranscriptEntry } from '@lotsman/session';
 
 import {
+  composerView,
   _,
   type AgentSession,
   type ChatBackend,
@@ -149,6 +150,7 @@ import {
 } from '@lotsman/core';
 
 import { Composer } from './composer.ts';
+import type { BarAction } from './message-bar.ts';
 import { installWidgetCss } from './css.ts';
 import { ConfigRow } from './config-row.ts';
 import { NewChatCardView } from './new-chat-card.ts';
@@ -1371,7 +1373,10 @@ export class LotsmanChat extends Adw.Bin {
    * having two sources of truth about whether the agent is alive.
    */
   #onSnapshot(snapshot: AgentSnapshot): void {
-    this.#composer.setInput(composerInput(snapshot, this.#unavailable));
+    const input = composerInput(snapshot, this.#unavailable);
+    this.#composer.setInput(input);
+    // The turn's sentence sits under the newest bubble now, not under the entry.
+    this.#transcript.setTurnNote(composerView(input).turnNote);
     if (snapshot.attachment.status === 'gone') {
       this.#permissions.close();
       this.#asks.close('the agent is gone');
@@ -2234,9 +2239,22 @@ export class LotsmanChat extends Adw.Bin {
     return controller;
   }
 
-  /** Press Stop, through the composer's own handler — so the ordering the widget contributes holds. */
+  /**
+   * Press the composer's button while a turn runs — Stop, or Send now with a message queued — through
+   * the composer's own handler, so the ordering the widget contributes holds.
+   */
   stop(): void {
     this.#composer.stop();
+  }
+
+  /** What the composer's one button shows right now, for the headless probe. */
+  get composerAction(): BarAction | null {
+    return this.#composer.action;
+  }
+
+  /** The running turn's sentence under the newest bubble, for the headless probe; `''` while none. */
+  get turnNote(): string {
+    return this.#transcript.turnNote;
   }
 
   /** Name an ending nobody chose, before the dialog goes down. See `AgentSession.dismissPermission`. */

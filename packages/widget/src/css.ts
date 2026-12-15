@@ -80,6 +80,11 @@ button.lotsman-tool-row-opens {
   margin-top: 16px;
 }
 
+/* The running turn's sentence under the newest bubble, like a typing indicator (\`transcript-view.ts\`). */
+.lotsman-turn-note {
+  margin-top: 6px;
+}
+
 /* A message bubble — **the person's own messages only**, which is what makes it a bubble rather than
    a row type. Adwaita has no name for one: \`Adw.StatusPage\`'s icons and \`.card\` are the toolkit's
    idea of an inset surface, and a card per message is a wall of borders in a long conversation. So
@@ -188,7 +193,6 @@ button.lotsman-tool-row-opens {
 /* A queued message is a button only so it can be tapped to edit: it reads as the line of text it was. */
 .lotsman-queued-message { padding: 2px 4px; min-height: 0; font-weight: normal; }
 /* The queue's "Send now": quiet like the rows above it, and still a thumb's target on a phone. */
-.lotsman-queue-send-now { padding: 2px 10px; min-height: 34px; font-weight: normal; }
 .lotsman-menu-detail {
   opacity: 0.65;
 }
@@ -339,6 +343,7 @@ export const CSS = {
   transcriptText: 'lotsman-transcript-text',
   gateInput: 'gate-input',
   gap: 'lotsman-gap',
+  turnNote: 'lotsman-turn-note',
   toolRow: 'lotsman-tool-row',
   toolRowOpens: 'lotsman-tool-row-opens',
   bubble: 'lotsman-bubble',
@@ -353,7 +358,6 @@ export const CSS = {
   optionsButton: 'lotsman-options-button',
   usageLine: 'lotsman-usage-line',
   queuedMessage: 'lotsman-queued-message',
-  queueSendNow: 'lotsman-queue-send-now',
   menuDetail: 'lotsman-menu-detail',
   pill: 'lotsman-pill',
   toolCard: 'lotsman-tool-card',

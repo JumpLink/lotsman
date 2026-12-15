@@ -127,8 +127,12 @@ entire point of the `packages/acp` ↔ `app` split.
 
 ## Queue and Esc
 
-- While a turn runs the entry stays editable and Enter queues; the button stays Stop. Queued messages
-  are rows above the entry, each removable. Cancelling a turn never empties the queue; the next
+- While a turn runs the entry stays editable and Enter queues. The one button is Send while idle,
+  Stop while a turn runs and nothing is queued, and Send now while a turn runs and a message is
+  queued (`composerView`, `send-now`): it interrupts the turn and the queue sends at once. No second
+  Send-now button. Queued messages are rows above the entry, each removable.
+- The running turn's sentence ("Working — the agent is answering.") is not under the entry: it is
+  `ComposerView.turnNote`, small and dim under the newest bubble, gone when the turn ends. Cancelling a turn never empties the queue; the next
   message is sent as soon as the cancelled turn ends. Clearing is its own button.
 - Esc is decided in one place (`EscapeArbiter`): speaking → stop speech only; turn running → first
   press shows a 1.5 s hint, second cancels; idle with a conversation → end it. Never bind Esc
