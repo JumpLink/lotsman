@@ -130,6 +130,33 @@ export class RemoteSessionsPane {
     if (question) this.#open?.reader.revealQuestion(question);
   }
 
+  /** The first open card of a listed remote session, for `LOTSMAN_APP_REMOTE_CARD`. */
+  firstCard(): { device: string; sessionId: string; question: string } | null {
+    const now = new Date();
+    for (const question of this.#options.host.questions()) {
+      const origin = question.origin;
+      if (!origin || !question.sessionId || !question.card || !isOpen(question, now)) continue;
+      if (this.#sessions.has(origin.device, question.sessionId))
+        return { device: origin.device, sessionId: question.sessionId, question: origin.id };
+    }
+    return null;
+  }
+
+  /** Press a button of the page on screen by its label, as a click would; whether one was there. */
+  press(label: string): boolean {
+    const find = (widget: Gtk.Widget): Gtk.Button | null => {
+      if (widget instanceof Gtk.Button && widget.label === label) return widget;
+      for (let child = widget.get_first_child(); child; child = child.get_next_sibling()) {
+        const found = find(child);
+        if (found) return found;
+      }
+      return null;
+    };
+    const button = find(this.page);
+    button?.emit('clicked');
+    return button !== null;
+  }
+
   /** The page left the screen: stop following, forget the transcript. */
   hide(): void {
     this.#close();
