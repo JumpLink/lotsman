@@ -16,7 +16,7 @@ export type BuildProfile = 'default' | 'development';
 export const BASE_APP_ID = 'eu.jumplink.Lotsman';
 
 /** The directory name the default profile owns under XDG config, data, state and cache. */
-export const BASE_DIR_NAME = 'lotsman';
+const BASE_DIR_NAME = 'lotsman';
 
 /** The profile this build was made for. A plain `tsc` or test run has no define: `default`. */
 export const buildProfile: BuildProfile =

@@ -22,7 +22,7 @@ import {
 
 import { ensureDir, writePrivateFile } from './private-file.ts';
 
-export interface DevicePaths {
+interface DevicePaths {
   readonly dir: string;
   readonly identityFile: string;
   readonly devicesFile: string;
