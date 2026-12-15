@@ -1,0 +1,350 @@
+/**
+ * A session of another device, written to (plan 4.8): the session host's own calls carried through a
+ * tunnel on the device channel, with the device as the principal. Two peer nodes on loopback, a fixture
+ * agent on the origin, synthetic devices and sessions only.
+ *
+ * - `view` follows a live session; `start` resumes a stored one, prompts, cancels and switches the model.
+ * - A card reaches the device without its `*_always` options; a yes needs `grant` and is `allow_once`.
+ * - A right taken away applies to the next call.
+ * - Through `listen` (`devices.pipe`) and to a host in another process (`as-device`), the same.
+ */
+
+import { describe, expect, it } from '@gjsify/unit';
+
+import { DeviceList, PairingSession, PeerEndpoint, generateIdentity, parsePairingUri } from '@gjsify/peer';
+import type { DeviceIdentity } from '@gjsify/peer';
+import { AcpClient } from '@lotsman/acp/client';
+import {
+  AgentSession,
+  DEVICES_APP_ID,
+  DeviceNode,
+  LinkCaller,
+  OPENCODE_COMMAND,
+  RemoteBackend,
+  SessionService,
+  allowRights,
+  asChatBackend,
+  connectLink,
+  denyRights,
+  listenLink,
+  pipedTunnel,
+  relayTunnel,
+  serveHostLink,
+  type AgentSessionOptions,
+  type ChatBackend,
+  type DeviceDesk,
+  type FrameLink,
+  type PermissionQuestion,
+  type Question,
+  type QuestionBook,
+} from '@lotsman/core';
+
+import { FixtureAgent } from '../../support/fixture-agent.ts';
+
+const OPTIONS = [
+  { optionId: 'allow', name: 'Allow once', kind: 'allow_once' as const },
+  { optionId: 'always', name: 'Always', kind: 'allow_always' as const },
+  { optionId: 'reject', name: 'Reject', kind: 'reject_once' as const },
+];
+
+function memoryBook(initial: Question[] = []): QuestionBook {
+  let list = initial;
+  return { read: () => list.map((q) => ({ ...q })), write: (next) => void (list = next) };
+}
+
+const until = async (done: () => boolean, ms = 8000): Promise<boolean> => {
+  for (let i = 0; i < ms && !done(); i += 10) await new Promise((r) => setTimeout(r, 10));
+  return done();
+};
+
+async function pair(): Promise<{
+  a: { identity: DeviceIdentity; list: DeviceList };
+  b: { identity: DeviceIdentity; list: DeviceList };
+}> {
+  const a = { identity: generateIdentity(), list: new DeviceList() };
+  const b = { identity: generateIdentity(), list: new DeviceList() };
+  let session: PairingSession | undefined;
+  const shower = new PeerEndpoint({
+    identity: a.identity,
+    app: DEVICES_APP_ID,
+    name: 'Test Desktop',
+    devices: a.list,
+    pairing: () => session,
+  });
+  const port = await shower.listen(0, '127.0.0.1');
+  session = new PairingSession({
+    app: DEVICES_APP_ID,
+    deviceId: a.identity.deviceId,
+    fingerprint: a.identity.fingerprint,
+    name: 'Test Desktop',
+    addresses: [`127.0.0.1:${port}`],
+  });
+  const scanner = new PeerEndpoint({
+    identity: b.identity,
+    app: DEVICES_APP_ID,
+    name: 'Test Phone',
+    devices: b.list,
+  });
+  await scanner.pair(parsePairingUri(session.uri));
+  await scanner.close();
+  await shower.close();
+  return { a, b };
+}
+
+const FAST = { link: { baseDelayMs: 40, maxDelayMs: 200, staggerMs: 20 }, syncMs: 50 };
+
+function hostService(agent: FixtureAgent): SessionService {
+  return new SessionService({
+    build: (options: AgentSessionOptions) =>
+      new AgentSession({
+        ...options,
+        open: async (o) => {
+          const client = new AcpClient({ transport: agent.transport, gate: o.gate });
+          await client.initialize();
+          return { client, logLines: [], agentInfo: 'FixtureAgent 0.1.0', close: () => client.close() };
+        },
+      }),
+  });
+}
+
+/** What the origin's host serves a device: its own record, never what the device sent. */
+const STORED = 'ses_fixture_tunnel';
+const hostOptions = (service: SessionService) => ({
+  service,
+  optionsFor: (spec: { command: AgentSessionOptions['command'] }) => ({ ...spec }),
+  resume: (id: string) =>
+    id === STORED
+      ? { spec: { command: OPENCODE_COMMAND }, session: { id: STORED, cwd: '/synthetic/project' } }
+      : null,
+});
+
+function viewer() {
+  const asked: PermissionQuestion[] = [];
+  const notices: string[] = [];
+  let answer: (option: string | null) => void = () => undefined;
+  const events = {
+    onSnapshot: () => undefined,
+    onEntries: () => undefined,
+    onNotice: (message: string) => void notices.push(message),
+    onPermission: (q: PermissionQuestion) =>
+      new Promise<string | null>((resolve) => {
+        asked.push(q);
+        answer = resolve;
+      }),
+  };
+  return { events, asked, notices, answer: (o: string | null) => answer(o) };
+}
+
+/** Two nodes, the origin serving tunnels with `serve`; the phone's rights on the desktop are `rights`. */
+async function twoNodes(serve: (origin: DeviceNode, deviceId: string, link: FrameLink) => void) {
+  const { a, b } = await pair();
+  const phone = a.list.list()[0]!;
+  const desktop = b.list.list()[0]!;
+  denyRights(a.list, phone.id, ['view', 'reply', 'grant', 'start']);
+  let originRef: DeviceNode | null = null;
+  const origin = new DeviceNode({
+    identity: a.identity,
+    devices: a.list,
+    name: 'Test Desktop',
+    questions: memoryBook(),
+    answer: async () => ({ mode: 'invalid', message: '', question: null, run: null }),
+    tunnels: (deviceId, link) => serve(originRef!, deviceId, link),
+    port: 0,
+    host: '127.0.0.1',
+    beacon: false,
+    log: () => undefined,
+    ...FAST,
+  });
+  originRef = origin;
+  const viewerNode = new DeviceNode({
+    identity: b.identity,
+    devices: b.list,
+    name: 'Test Phone',
+    questions: memoryBook(),
+    answer: async () => ({ mode: 'invalid', message: '', question: null, run: null }),
+    port: 0,
+    host: '127.0.0.1',
+    beacon: false,
+    log: () => undefined,
+    ...FAST,
+  });
+  const port = await origin.start();
+  b.list.addAddress(desktop.id, `127.0.0.1:${port}`);
+  await viewerNode.start();
+  if (!(await until(() => viewerNode.connected(desktop.id)))) throw new Error('no channel');
+  return {
+    origin,
+    viewerNode,
+    phoneId: phone.id,
+    desktopId: desktop.id,
+    allow: (...rights: ('view' | 'reply' | 'grant' | 'start')[]) => allowRights(a.list, phone.id, rights),
+    deny: (...rights: ('view' | 'reply' | 'grant' | 'start')[]) => denyRights(a.list, phone.id, rights),
+    stop: async () => {
+      await viewerNode.stop();
+      await origin.stop();
+    },
+  };
+}
+
+function remote(
+  caller: LinkCaller,
+  v: ReturnType<typeof viewer>,
+): { backend: ChatBackend; raw: RemoteBackend } {
+  const raw = new RemoteBackend(caller, { command: OPENCODE_COMMAND, events: v.events }, { resume: STORED });
+  return { backend: asChatBackend(raw), raw };
+}
+
+const failure = async (p: Promise<unknown>): Promise<string> => {
+  try {
+    await p;
+    return '';
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+};
+
+export default async () => {
+  await describe('device tunnel — a remote session written to (plan 4.8)', async () => {
+    await it('view reads, start drives; a card comes without "always" and needs grant', async () => {
+      const agent = new FixtureAgent({ permissionOptions: OPTIONS });
+      const service = hostService(agent);
+      const nodes = await twoNodes((origin, deviceId, link) =>
+        serveHostLink(link, { ...hostOptions(service), principal: () => origin.principalOf(deviceId) }),
+      );
+      try {
+        // No right: the stored session is not even read.
+        let caller = new LinkCaller(nodes.viewerNode.openTunnel(nodes.desktopId));
+        expect(await failure(caller.call('resume', { id: STORED }))).toContain('may not view');
+        // `view` alone: a stored session is not started for a device that may not drive.
+        nodes.allow('view');
+        expect(await failure(caller.call('resume', { id: STORED }))).toContain('may not drive');
+        expect(service.all.length).toBe(0);
+        caller.link.close();
+
+        nodes.allow('start');
+        caller = new LinkCaller(nodes.viewerNode.openTunnel(nodes.desktopId));
+        const v = viewer();
+        const { backend, raw } = remote(caller, v);
+        expect(await raw.ready).not.toBe(null);
+        expect(service.find(STORED)).toBeDefined();
+        // A device opens no new session and runs no other command.
+        expect(await failure(caller.call('open', { spec: { command: OPENCODE_COMMAND } }))).toContain(
+          'does not open',
+        );
+        expect(await failure(raw.command('restartAgent', []))).toContain('may not do that');
+        expect(await failure(raw.command('bind', [{ id: 'ses_other', cwd: '/x' }]))).toContain('follows');
+        expect(await failure(caller.call('devices.peers'))).toContain('reaches no other device');
+
+        const turn = backend.prompt('synthetic request');
+        expect(await until(() => v.asked.length === 1)).toBe(true);
+        expect(v.asked[0]!.view.options.map((o) => o.optionId).sort()).toStrictEqual(['allow', 'reject']);
+        expect(service.find(STORED)?.openCards.length).toBe(1);
+        // No `grant`: the answer is refused and the card stays open.
+        const ask = (await new Promise<string>((resolve) => {
+          const stop = caller.listen((frame) => {
+            if (typeof frame['ask'] === 'string') {
+              stop();
+              resolve(frame['ask'] as string);
+            }
+          });
+          // The card already went out; ask the host to show it again by attaching a second viewer.
+          void caller.call('attach', { id: STORED });
+        })) as string;
+        expect(await failure(caller.call('reply', { ask, value: 'allow' }))).toContain('may not grant');
+        nodes.allow('grant');
+        expect(await failure(caller.call('reply', { ask, value: 'always' }))).toContain('never always');
+        expect(await caller.call('reply', { ask, value: 'allow' })).toBe(true);
+        expect(await until(() => agent.permissionOutcomes.length === 1)).toBe(true);
+        expect(agent.permissionOutcomes[0]?.outcome).toStrictEqual({
+          outcome: 'selected',
+          optionId: 'allow',
+        });
+        await turn;
+        expect(await until(() => !backend.turnRunning)).toBe(true);
+
+        // `start` taken away: the next prompt is refused, reading goes on.
+        nodes.deny('start');
+        expect(await failure(raw.command('prompt', ['again']))).toContain('may not drive');
+        expect(await failure(raw.command('setPermissionMode', ['auto']))).toContain('may not drive');
+        await backend.shutdown();
+        caller.link.close();
+      } finally {
+        await nodes.stop();
+        await service.close(0);
+      }
+    });
+
+    await it('through listen: the window pipes its local link into the tunnel', async () => {
+      const agent = new FixtureAgent();
+      const service = hostService(agent);
+      const nodes = await twoNodes((origin, deviceId, link) =>
+        serveHostLink(link, { ...hostOptions(service), principal: () => origin.principalOf(deviceId) }),
+      );
+      nodes.allow('view', 'start');
+      const desk: DeviceDesk = {
+        peers: () => [],
+        listSessions: () => Promise.resolve([]),
+        readSession: () => Promise.reject(new Error('unused')),
+        answer: () => Promise.resolve(''),
+        openTunnel: (device) => nodes.viewerNode.openTunnel(device),
+      };
+      const server = await listenLink((link) =>
+        serveHostLink(link, {
+          service: new SessionService(),
+          optionsFor: () => {
+            throw new Error('no sessions in listen here');
+          },
+          devices: () => desk,
+        }),
+      );
+      try {
+        const caller = await pipedTunnel(
+          async () => new LinkCaller(await connectLink(server.address)),
+          nodes.desktopId,
+        );
+        const v = viewer();
+        const { backend, raw } = remote(caller, v);
+        expect(await raw.ready).not.toBe(null);
+        await backend.prompt('synthetic request');
+        expect(await until(() => agent.sent.some((m) => m.method === 'session/prompt'))).toBe(true);
+        expect(await until(() => !backend.turnRunning)).toBe(true);
+        await backend.shutdown();
+        caller.link.close();
+      } finally {
+        await server.close();
+        await nodes.stop();
+        await service.close(0);
+      }
+    });
+
+    await it('to a host in another process: as-device, rights from that host’s own list', async () => {
+      const agent = new FixtureAgent();
+      const service = hostService(agent);
+      let rights: ('view' | 'start')[] = ['view'];
+      const host = await listenLink((link) =>
+        serveHostLink(link, { ...hostOptions(service), deviceRights: () => rights }),
+      );
+      const nodes = await twoNodes((_origin, deviceId, link) =>
+        relayTunnel(link, deviceId, async () => new LinkCaller(await connectLink(host.address))),
+      );
+      try {
+        const caller = new LinkCaller(nodes.viewerNode.openTunnel(nodes.desktopId));
+        expect(await failure(caller.call('resume', { id: STORED }))).toContain('may not drive');
+        rights = ['view', 'start'];
+        const v = viewer();
+        const { backend, raw } = remote(caller, v);
+        expect(await raw.ready).not.toBe(null);
+        await backend.prompt('synthetic request');
+        expect(await until(() => !backend.turnRunning)).toBe(true);
+        // `as-device` only first: a relayed link cannot become the person again.
+        expect(await failure(caller.call('as-device', { device: 'x' }))).not.toBe('');
+        await backend.shutdown();
+        caller.link.close();
+      } finally {
+        await nodes.stop();
+        await host.close();
+        await service.close(0);
+      }
+    });
+  });
+};

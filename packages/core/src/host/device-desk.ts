@@ -11,11 +11,13 @@
  * - `devices.peers`: the paired devices the node knows, `{id, name, online}`.
  * - `devices.list {device}` / `devices.read {device, id, after?}`: what `s.list`/`s.read` answered.
  * - `devices.answer {id, text}`: answer a mirror (`R…`) as `lotsman answer` would; the result's message.
+ * - `devices.pipe {device}`: this link becomes a tunnel to that device's session host (plan 4.8); every
+ *   later frame is the device's, checked there against this device's rights (`host-server.ts`).
  *
  * No `gi://`.
  */
 
-import type { LinkCaller } from './local-link.ts';
+import type { FrameLink, LinkCaller } from './local-link.ts';
 import {
   parseWireSessions,
   parseWireTranscript,
@@ -35,6 +37,8 @@ export interface DeviceDesk extends SessionFetcher {
   peers(): readonly DevicePeer[];
   /** Answer a mirror through the node; resolves to the line `lotsman answer` would print. */
   answer(id: string, text: string): Promise<string>;
+  /** A tunnel to the device's session host (plan 4.8); absent: `devices.pipe` is refused. */
+  openTunnel?(device: string): FrameLink;
 }
 
 export const DEVICE_OPS = ['devices.peers', 'devices.list', 'devices.read', 'devices.answer'] as const;

@@ -253,7 +253,16 @@ export {
   type HostAddress,
   type LinkServer,
 } from './host/local-link.ts';
-export { backendState, serveHostLink, type HostServerOptions } from './host/host-server.ts';
+export { backendState, deviceCard, serveHostLink, type HostServerOptions } from './host/host-server.ts';
+export {
+  TUNNEL_TOPIC,
+  TunnelLink,
+  parseTunnelFrame,
+  pipeLinks,
+  pipedTunnel,
+  relayTunnel,
+  type TunnelFrame,
+} from './host/tunnel.ts';
 export {
   DEVICE_OPS,
   callDevices,

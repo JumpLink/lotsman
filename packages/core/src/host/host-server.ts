@@ -14,7 +14,20 @@
  *   viewer's turn context at send time (the window's `turnContext`, which only the window can compute).
  * - `reply {sub, ask, value}`: a viewer's answer to a card or a host confirm it was shown.
  * - `detach {sub}`: the viewer leaves; the session goes on (a closed window, 3.8).
+ * - `resume {id}`: a viewer of a stored session: `attach` when it is live, else the host starts its agent
+ *   from the host's own record (`HostServerOptions.resume`), never from what the caller sent.
+ * - `as-device {device}`: from here on this link speaks for a paired device (the device node of another
+ *   process relays a device's tunnel here, plan 4.8). Only as the first call; rights come from this host's
+ *   own device list (`deviceRights`), read on every call.
  * - `devices.*`: other devices' sessions through this process's device node (`device-desk.ts`).
+ *
+ * **Principals (plan 4.8).** A link is a `person` unless the server was given a device principal (a
+ * tunnel from a paired device, `tunnel.ts`) or the link said `as-device`. A device's every call is checked
+ * with `mayCall` when it arrives: `attach`/`resume` of a live session need `view` (`read`); `resume` of a
+ * stored one, `prompt`, `stop` (cancel) and the model/mode/option commands need `start`; a card answer
+ * needs `grant` and is never an `*_always` (ADR 0030, 0034 §4), so those options never reach it. A device
+ * opens no new session (`open`, plan 4.5), runs no host confirmation and no other command, and reaches no
+ * `devices.*` call.
  *
  * Events (`{sub, event, data}`): every `AgentSessionEvents` callback by name, each preceded by a
  * `state` frame with every getter a surface reads, so a handler that reads the controller sees the state
@@ -25,11 +38,15 @@
 
 import type { AgentSessionEvents, AgentSessionOptions } from '../agent-session.ts';
 import { callDevices, isDeviceOp, type DeviceDesk } from './device-desk.ts';
-import { callHost, isHostOp, type Principal } from './host-calls.ts';
+import type { BoundSession } from '../agent-session.ts';
+import type { DeviceRight } from '../devices.ts';
+import type { PermissionQuestion } from '../permission.ts';
+import { callHost, isHostOp, mayCall, type CheckOp, type Principal } from './host-calls.ts';
 import type { HostedSession, HostedView, ViewerEvents } from './hosted-session.ts';
 import { CHAT_BACKEND_GETTERS, CHAT_BACKEND_METHODS, type HostSessionSpec } from './remote-backend.ts';
 import type { Frame, FrameLink } from './local-link.ts';
 import type { SessionService } from './session-service.ts';
+import { pipeLinks } from './tunnel.ts';
 
 const PERSON: Principal = { kind: 'person' };
 
@@ -44,6 +61,43 @@ export interface HostServerOptions {
   readonly log?: (line: string) => void;
   /** The device node of this process, while it runs one; `null` or absent: `devices.*` calls fail. */
   readonly devices?: () => DeviceDesk | null;
+  /**
+   * Who speaks on this link, read on every call so a right taken away applies to the next one. Absent:
+   * the person (the local link's token proved this machine's user).
+   */
+  readonly principal?: () => Principal;
+  /**
+   * A stored session as the host would start it: the spec from the host's own resolution of the record's
+   * agent and the session to bind. `null` when there is no such record. Absent: `resume` only joins.
+   */
+  readonly resume?: (id: string) => { spec: HostSessionSpec; session: BoundSession } | null;
+  /** A paired device's rights in this host's own list, for `as-device`; `null` when unknown or revoked. */
+  readonly deviceRights?: (id: string) => readonly DeviceRight[] | null;
+}
+
+/** The commands a device may send on a session it follows, and the right each one is checked as. */
+const DEVICE_COMMANDS: Readonly<Record<string, CheckOp>> = {
+  prompt: 'prompt',
+  stop: 'cancel',
+  setConfigOption: 'config',
+  setConfigSwitch: 'config',
+  stageConfigOption: 'config',
+  setPermissionMode: 'config',
+  // Opening the session it follows: a no-op on the host (`HostedView.bind`); any other target is refused.
+  bind: 'read',
+  // A device's card going away is that viewer leaving, never an answer (`#reply` answers).
+  dismissPermission: 'read',
+};
+
+/** A card as a device sees it: without the options it may not choose (a remote yes is `allow_once`). */
+export function deviceCard(question: PermissionQuestion): PermissionQuestion {
+  return {
+    ...question,
+    view: {
+      ...question.view,
+      options: question.view.options.filter((o) => o.kind !== 'allow_always' && o.kind !== 'reject_always'),
+    },
+  };
 }
 
 /** The getters of a viewer, as plain values. */
@@ -65,26 +119,42 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
   const viewers = new Map<number, Viewer>();
   const asks = new Map<string, (value: unknown) => void>();
   const contexts = new WeakMap<HostedSession, string | null>();
+  /** What each open ask is, so a device's reply is checked as what it answers. */
+  const askKinds = new Map<string, { event: string; question?: PermissionQuestion; sub: number }>();
   let nextSub = 1;
   let nextAsk = 1;
+  let principalOf: () => Principal = options.principal ?? (() => PERSON);
+  const isDevice = (): boolean => principalOf().kind === 'device';
+  const check = (op: CheckOp): void => {
+    const allowed = mayCall(principalOf(), op);
+    if (!allowed.ok) throw new Error(allowed.why);
+  };
 
   const answer = (id: unknown, result: { ok: true; value: unknown } | { ok: false; error: string }): void =>
     link.send({ id: id as number, ...result });
 
   const eventsFor = (sub: number, view: () => HostedView | null): ViewerEvents => {
+    const device = isDevice();
     const emit = (event: string, data: unknown): void => {
       const current = view();
       if (current) link.send({ sub, event: 'state', data: backendState(current) });
       link.send({ sub, event, data: data as Frame[string] });
     };
-    const ask = <T>(event: string, data: unknown, fallback: T): Promise<T> =>
+    const ask = <T>(event: string, data: unknown, fallback: T, original?: PermissionQuestion): Promise<T> =>
       new Promise<T>((resolve) => {
         const key = `${sub}:${nextAsk++}`;
-        asks.set(key, (value) => resolve(value as T));
+        const question =
+          original ?? (Array.isArray(data) ? (data[0] as PermissionQuestion | undefined) : undefined);
+        askKinds.set(key, { event, sub, ...(question ? { question } : {}) });
+        asks.set(key, (value) => {
+          askKinds.delete(key);
+          resolve(value as T);
+        });
         const current = view();
         if (current) link.send({ sub, event: 'state', data: backendState(current) });
         link.send({ sub, event, data: data as Frame[string], ask: key });
         link.onClose(() => {
+          askKinds.delete(key);
           if (asks.delete(key)) resolve(fallback);
         });
       });
@@ -102,9 +172,16 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       onConversation: (record, current) => emit('onConversation', [record, current]),
       onPermissionSettled: (question, option) => emit('onPermissionSettled', [question, option]),
       // A link that drops is a viewer that never answered: the card waits for another (guardrail 2).
-      onPermission: (question) => ask<string | null | undefined>('onPermission', [question], undefined),
-      onHostConfirm: (question) => ask<boolean>('onHostConfirm', [question], false),
+      onPermission: (question) =>
+        ask<string | null | undefined>(
+          'onPermission',
+          [device ? deviceCard(question) : question],
+          undefined,
+          question,
+        ),
     };
+    // A host confirmation runs a function of this machine's window; a device is never asked it.
+    if (!device) events.onHostConfirm = (question) => ask<boolean>('onHostConfirm', [question], false);
     return events;
   };
 
@@ -119,7 +196,37 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
   };
 
   const serve = async (op: string, args: Frame): Promise<unknown> => {
+    if (op === 'as-device') {
+      const id = args['device'];
+      if (typeof id !== 'string' || id === '') throw new Error('no device');
+      if (!options.deviceRights) throw new Error('this host knows no devices');
+      if (principalOf().kind !== 'person' || viewers.size > 0 || nextSub > 1)
+        throw new Error('as-device is the first call of a link');
+      const rights = options.deviceRights;
+      principalOf = () => ({ kind: 'device', id, rights: rights(id) ?? [] });
+      return true;
+    }
+    if (op === 'resume') {
+      const id = args['id'];
+      if (typeof id !== 'string' || id === '') throw new Error('no session id');
+      check('read');
+      const live = options.service.find(id);
+      if (live) {
+        const viewer = adopt((events) => ({ hosted: live, view: live.attach(events) }));
+        return { sub: viewer.sub, state: backendState(viewer.view) };
+      }
+      check('resume');
+      const stored = options.resume?.(id) ?? null;
+      if (!stored) throw new Error(`there is no session ${id} here`);
+      const viewer = adopt((events) => {
+        const made = options.service.host({ ...options.optionsFor(stored.spec), events });
+        return { hosted: made.hosted, view: made.view };
+      });
+      viewer.view.bind(stored.session);
+      return { sub: viewer.sub, state: backendState(viewer.view) };
+    }
     if (op === 'open') {
+      if (isDevice()) throw new Error('a device does not open new sessions here');
       const spec = args['spec'] as HostSessionSpec | undefined;
       if (!spec || typeof spec !== 'object' || typeof spec.command !== 'object')
         throw new Error('no session spec');
@@ -141,6 +248,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
     if (op === 'attach') {
       const id = args['id'];
       if (typeof id !== 'string') throw new Error('no session id');
+      check('read');
       const hosted = options.service.find(id);
       if (!hosted) throw new Error(`session ${id} is not live here`);
       const viewer = adopt((events) => ({ hosted, view: hosted.attach(events) }));
@@ -150,6 +258,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       const key = args['ask'];
       const resolve = typeof key === 'string' ? asks.get(key) : undefined;
       if (!resolve) return false;
+      if (isDevice()) checkDeviceReply(askKinds.get(key as string), args['value']);
       asks.delete(key as string);
       resolve(args['value']);
       return true;
@@ -168,6 +277,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       if (typeof method !== 'string' || !(CHAT_BACKEND_METHODS as readonly string[]).includes(method))
         throw new Error('not a session command');
       const list = Array.isArray(args['args']) ? (args['args'] as unknown[]) : [];
+      if (isDevice()) return deviceCall(viewer, method, list);
       // Opening a session that already runs here (a window reopened after it closed) joins it: a
       // second controller on one session would be two agents writing one transcript.
       const target = method === 'bind' ? (list[0] as { id?: unknown } | null) : null;
@@ -189,22 +299,83 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       return value === undefined ? null : value;
     }
     if (isDeviceOp(op)) {
+      if (isDevice()) throw new Error('a device reaches no other device through this host');
       const desk = options.devices?.() ?? null;
       if (!desk) throw new Error('no device node runs here');
       return callDevices(desk, op, args);
     }
     if (isHostOp(op)) {
-      const result = await callHost(options.service, PERSON, op, args);
+      const result = await callHost(options.service, principalOf(), op, args);
       if (!result.ok) throw new Error(result.error);
       return result.value;
     }
     throw new Error(`unknown call ${op}`);
   };
 
+  /** A device's answer to a card: only a permission card, with `grant`, never an "always". */
+  const checkDeviceReply = (
+    kind: { event: string; question?: PermissionQuestion } | undefined,
+    value: unknown,
+  ): void => {
+    if (!kind || kind.event !== 'onPermission' || !kind.question)
+      throw new Error('a device answers only a card');
+    const allowed = mayCall(principalOf(), 'answer', 'permission');
+    if (!allowed.ok) throw new Error(allowed.why);
+    if (value === null || value === undefined) return;
+    const option = kind.question.view.options.find((o) => o.optionId === value);
+    if (!option) throw new Error('not one of the agent’s options');
+    if (option.kind === 'allow_always' || option.kind === 'reject_always')
+      throw new Error('a device answers once, never always');
+  };
+
+  /** One command of a device's viewer, checked per call; the device's turn context is not used. */
+  const deviceCall = async (viewer: Viewer, method: string, list: unknown[]): Promise<unknown> => {
+    const op = DEVICE_COMMANDS[method];
+    if (!op) throw new Error('a device may not do that here');
+    check(op);
+    if (method === 'bind') {
+      const target = list[0] as { id?: unknown } | null;
+      if (!target || target.id !== viewer.hosted.controller.snapshot.sessionId)
+        throw new Error('a device follows the session it opened');
+    }
+    if (method === 'dismissPermission') return null;
+    const fn = (viewer.view as unknown as Record<string, (...a: unknown[]) => unknown>)[method]!;
+    let value: unknown;
+    if (method === 'prompt') {
+      // Text only: an image or file from a device is ADR 0036's own call with its own right.
+      if (typeof list[0] !== 'string' || list[0].trim() === '') throw new Error('no text');
+      if (viewer.hosted.controller.turnRunning) throw new Error('a turn is running; cancel it or wait');
+      // Not awaited: the call says it went out. The turn's end is a state frame like every change.
+      void Promise.resolve(fn(list[0]))
+        .catch(() => undefined)
+        .finally(() => link.send({ sub: viewer.sub, event: 'state', data: backendState(viewer.view) }));
+      value = 'sent';
+    } else value = await fn(...list);
+    link.send({ sub: viewer.sub, event: 'state', data: backendState(viewer.view) });
+    return value === undefined ? null : value;
+  };
+
   link.onFrame((frame) => {
     const id = frame['id'];
     const op = frame['op'];
     const args = (frame['args'] ?? {}) as Frame;
+    if (op === 'devices.pipe') {
+      // Not through `serve`: once answered, this link is the tunnel and nothing here reads it again.
+      const desk = options.devices?.() ?? null;
+      const device = args['device'];
+      if (isDevice() || viewers.size > 0)
+        return answer(id, { ok: false, error: 'a pipe is a fresh link of this machine' });
+      if (!desk?.openTunnel) return answer(id, { ok: false, error: 'no device node runs here' });
+      if (typeof device !== 'string' || device === '') return answer(id, { ok: false, error: 'no device' });
+      let tunnel: FrameLink;
+      try {
+        tunnel = desk.openTunnel(device);
+      } catch (error) {
+        return answer(id, { ok: false, error: error instanceof Error ? error.message : String(error) });
+      }
+      answer(id, { ok: true, value: true });
+      return pipeLinks(link, tunnel);
+    }
     if (typeof op !== 'string' || typeof args !== 'object')
       return answer(id, { ok: false, error: 'bad frame' });
     serve(op, args).then(
