@@ -3,7 +3,6 @@ import { describe, expect, it } from '@gjsify/unit';
 import {
   agentStatus,
   composerView,
-  keepsDraft,
   offersStop,
   type AgentAttachment,
   type ComposerInput,
@@ -263,19 +262,6 @@ export default async () => {
             }
           }
         }
-      });
-    });
-
-    await describe('the draft', async () => {
-      await it('survives Stop, which is the point of Stop', async () => {
-        expect(keepsDraft('thinking')).toBe(true);
-        expect(keepsDraft('stopped')).toBe(true);
-      });
-
-      await it('survives every state, the exited one included', async () => {
-        expect(keepsDraft('idle')).toBe(true);
-        expect(keepsDraft('waiting-for-you')).toBe(true);
-        expect(keepsDraft('gone')).toBe(true);
       });
     });
   });

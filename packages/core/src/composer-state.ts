@@ -207,11 +207,6 @@ export function composerView(input: ComposerInput): ComposerView {
   return { action: 'send', buttonEnabled: true, entryEditable: true, reason: '', status: '' };
 }
 
-/** Whether the draft survives a state change. Always: an exited agent is restarted by the next prompt. */
-export function keepsDraft(_state: TurnState): boolean {
-  return true;
-}
-
 /** Stop is offered only where a turn is actually running. */
 export function offersStop(state: TurnState): boolean {
   return (
