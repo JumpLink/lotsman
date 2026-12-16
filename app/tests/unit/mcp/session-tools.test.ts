@@ -665,7 +665,7 @@ export default async () => {
       const list = await r.call('sessions_list');
       expect(list.text).toContain('Synthetic desk  online  linux x64, agents: opencode');
       expect(list.text).toContain('Synthetic phone  offline  not asked yet');
-      expect((list.data?.['devices'] as unknown[]).length).toBe(2);
+      expect((list.data?.['devices'] as unknown[] | undefined)?.length ?? 0).toBe(2);
     });
 
     await it('says in a notice when an unasked start fails after its pending answer went out', async () => {
