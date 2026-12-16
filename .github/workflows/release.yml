@@ -120,6 +120,10 @@ jobs:
       - name: Build the GUI app bundle (Node, for macOS + Windows)
         run: gjsify workspace lotsman-cli build:app:node
 
+      # `gjsify.ship.executables` packs the `lotsman` CLI next to the app; ship never builds it.
+      - name: Build the CLI bundle (GJS)
+        run: gjsify workspace lotsman-cli build:gjs
+
       # Pinned by version AND digest, the same shape gjsify's own CI image uses. The RUNTIME pin
       # is the load-bearing half: appimagetool otherwise fetches it per-arch from type2-runtime's
       # rolling `continuous` tag on every pack, so two packs of one build would not be
