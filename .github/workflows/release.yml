@@ -396,7 +396,8 @@ jobs:
                     then {type: "dir", path: ".", skip: [".git", ".flatpak-builder", "flatpak-build", "repo"]}
                     else . end)' \
             eu.jumplink.Lotsman.json > eu.jumplink.Lotsman.ci.json
-          jq -e '[.modules[].sources[]? | select(type == "object" and .type == "git")] | length == 0' eu.jumplink.Lotsman.ci.json >/dev/null
+          # Only lotsman's own source becomes the checkout; other modules (Priel) stay pinned git.
+          jq -e '[.modules[] | select(.name == "lotsman") | .sources[]? | select(type == "object" and .type == "git")] | length == 0' eu.jumplink.Lotsman.ci.json >/dev/null
 
       # The manifest's build-commands run `gjsify install`/`build`/`build:app` INSIDE the sandbox —
       # no host-side install or build step belongs here.
