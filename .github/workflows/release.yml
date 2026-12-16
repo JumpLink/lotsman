@@ -67,7 +67,8 @@ jobs:
     permissions:
       contents: read
     container:
-      image: fedora:44
+      # Fedora's registry: Docker Hub refused GitHub runners' pulls (2026-12-16).
+      image: quay.io/fedora/fedora:44
     steps:
       - name: Install system prerequisites
         run: >
@@ -305,7 +306,8 @@ jobs:
     permissions:
       contents: read
     container:
-      image: fedora:44
+      # Fedora's registry: Docker Hub refused GitHub runners' pulls (2026-12-16).
+      image: quay.io/fedora/fedora:44
       options: --privileged
     steps:
       - name: Install system prerequisites
