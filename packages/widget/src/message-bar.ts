@@ -3,9 +3,11 @@
  * status line. **Priel's `ComposerBar` when libpriel is there, gjsify's when it is not.**
  *
  * **Priel is optional at runtime, never at build time.** It is a native library with a typelib; a PC
- * or a Flatpak without it must behave as before, so nothing in this package imports `gi://Priel` at
- * load. The app loads it once (`loadPriel`) and hands the namespace to `usePriel`; a `Composer` built
- * before that, or with `LOTSMAN_PRIEL=0`, gets the gjsify bar. The types are `import type`, erased.
+ * or a Flatpak without it must behave as before, so the one value import is gjsify's `&optional` form
+ * (ADR 0087): a shim that yields the namespace or `undefined` and never throws, on GJS and on the node
+ * target, where a dynamic `import('gi://…')` cannot work. The app reads it once (`loadPriel`) and hands
+ * the namespace to `usePriel`; a `Composer` built before that, or with `LOTSMAN_PRIEL=0`, gets the
+ * gjsify bar. The other Priel imports are `import type`, erased.
  *
  * **Both sides are reduced to `MessageBar`**, so `composer.ts` has one send path and one set of
  * behaviours and never asks which bar it holds.
@@ -27,6 +29,7 @@ import type GObject from '@girs/gobject-2.0';
 import type Gtk from '@girs/gtk-4.0';
 import GtkNs from '@girs/gtk-4.0';
 import type Priel from '@girs/priel-0';
+import PrielOptional from 'gi://Priel?version=0&optional';
 import { ComposerBar } from '@gjsify/adwaita-extended';
 
 import { createKeyboardInset, type KeyboardInset } from './keyboard-inset.ts';
@@ -100,9 +103,6 @@ export function keyboardInsetFor(window: Gtk.Window): KeyboardInset | null {
   return createKeyboardInset(window, priel);
 }
 
-/** `gi://` is assembled at run time so the bundler does not list libpriel as a hard dependency. */
-const specifier = ['gi:/', '/Priel', '?version=0'].join('');
-
 /**
  * Try Priel once. Never throws: a missing, half-installed or wrong-architecture library is `null`
  * with the reason in `note`, because the app is complete without it. `LOTSMAN_PRIEL=0`/`false` is off.
@@ -113,8 +113,8 @@ export async function loadPriel(
   const value = env.LOTSMAN_PRIEL?.trim().toLowerCase();
   if (value === '0' || value === 'false') return { namespace: null, note: 'priel: off (LOTSMAN_PRIEL)' };
   try {
-    const namespace = (await import(specifier)).default as PrielNamespace;
-    return { namespace, note: 'priel: present' };
+    if (!PrielOptional) throw new Error('Priel 0 is not available');
+    return { namespace: PrielOptional, note: 'priel: present' };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     return { namespace: null, note: `priel: absent (${reason.split('\n')[0]})` };

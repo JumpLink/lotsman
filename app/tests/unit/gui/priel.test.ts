@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from '@gjsify/unit';
 
+import { prielIsOff } from '../../../src/frontends/gui/priel-prefix.ts';
 import {
   kitOf,
   loadPriel,
@@ -114,6 +115,17 @@ export default async function run(): Promise<void> {
       expect(result.kit).toBe(null);
     });
 
+    await it('is absent when the optional import yields nothing, as where libpriel is not installed', async () => {
+      const result = await loadPriel(
+        deps({
+          importNamespace: async () => {
+            throw new Error('Priel 0 is not available');
+          },
+        }),
+      );
+      expect(result.note).toBe('priel: absent (Priel 0 is not available)');
+    });
+
     await it('is off for LOTSMAN_PRIEL=0 and never imports', async () => {
       let imported = false;
       const result = await loadPriel(
@@ -127,6 +139,15 @@ export default async function run(): Promise<void> {
       );
       expect(result.kit).toBe(null);
       expect(imported).toBe(false);
+    });
+  });
+
+  await describe('the off switch', async () => {
+    await it('is 0 or false in any case, and nothing else', async () => {
+      expect(prielIsOff({ LOTSMAN_PRIEL: '0' })).toBe(true);
+      expect(prielIsOff({ LOTSMAN_PRIEL: ' False ' })).toBe(true);
+      expect(prielIsOff({ LOTSMAN_PRIEL: '1' })).toBe(false);
+      expect(prielIsOff({})).toBe(false);
     });
   });
 
