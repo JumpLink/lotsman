@@ -67,6 +67,17 @@ export interface LiveSession {
 /** How a start ended, as the window reports it. `null`: nothing started (declined, abandoned, failed). */
 type StartOutcome = string | null;
 
+/** A paired device as `lotsman_sessions_list` names it: what the person sees in the Device row. */
+export interface DeskDevice {
+  readonly id: string;
+  readonly name: string;
+  readonly online: boolean;
+  /** From the device's host `info`; absent until it answered. */
+  readonly os?: string;
+  readonly arch?: string;
+  readonly agents?: readonly string[];
+}
+
 /** What the desk asks of the window. Everything a session tool does goes through one of these. */
 export interface SessionHost {
   /** The sessions the window lists, freshly read: the person's own and the main session's children. */
@@ -93,6 +104,8 @@ export interface SessionHost {
   cancel(id: string): boolean;
   /** End the session: cancel what runs and shut its agent down. Its record stays. */
   end(id: string): Promise<void>;
+  /** The paired devices this window lists, for `lotsman_sessions_list`. Absent: no device node. */
+  devices?(): readonly DeskDevice[];
   /** `MemAvailable` in KiB, or `null` when it cannot be read. */
   memAvailableKiB(): number | null;
   /**
@@ -378,6 +391,12 @@ export function noticeFor(before: SessionStatus | undefined, after: LiveSession 
 }
 
 const refused = (text: string): ControlResponse => ({ ok: false, text });
+
+function deviceText(device: DeskDevice): string {
+  const what = device.os ? `${device.os} ${device.arch ?? ''}`.trim() : 'not asked yet';
+  const agents = device.agents && device.agents.length > 0 ? `, agents: ${device.agents.join(', ')}` : '';
+  return `${device.name}  ${device.online ? 'online' : 'offline'}  ${what}${agents}`;
+}
 
 /** "claude, model fable, effort high, auto, in /path", for the start's answer. */
 function describeSpec(spec: NewSessionSpec): string {
@@ -1010,6 +1029,7 @@ export class SessionDesk {
     const agents = this.#host
       .specContext()
       .agents.map((agent) => agentOffer(agent, this.#host.offered(agent.id)));
+    const devices = this.#host.devices?.() ?? [];
     const limits = this.#limits;
     const running = this.#running(caller.key);
     const asks = limits.askBeforeStart;
@@ -1037,11 +1057,20 @@ export class SessionDesk {
             ...agents.map(offerText),
           ]
         : [`You cannot start sessions: sessions may only go ${maxDepth} deep.`]),
+      ...(devices.length > 0 ? ['', 'Paired devices (read-only here):', ...devices.map(deviceText)] : []),
     ].join('\n');
     return {
       ok: true,
       text,
-      data: { sessions, agents, running, maxChildren: limits.maxChildren, askBeforeStart: asks, canStart },
+      data: {
+        sessions,
+        agents,
+        devices,
+        running,
+        maxChildren: limits.maxChildren,
+        askBeforeStart: asks,
+        canStart,
+      },
     };
   }
 

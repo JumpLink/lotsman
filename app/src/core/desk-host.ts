@@ -18,7 +18,7 @@ import type { LiveStatus, NewChatAgent, NewSessionSpec } from '@lotsman/core';
 import type { SessionRecord } from '@lotsman/session';
 
 import { agentModeOf } from './main-session.ts';
-import { memAvailableFrom, type LiveSession, type SessionHost } from './session-desk.ts';
+import { memAvailableFrom, type DeskDevice, type LiveSession, type SessionHost } from './session-desk.ts';
 
 /** What only a window can do for the desk. */
 export interface DeskWindow {
@@ -33,6 +33,7 @@ export interface DeskWindow {
   start: SessionHost['start'];
   send: SessionHost['send'];
   ask?: SessionHost['ask'];
+  devices?(): readonly DeskDevice[];
   end: SessionHost['end'];
   mainModel(): string | null;
   modelOf(id: string): string | null;
@@ -84,6 +85,7 @@ export function deskHost(window: DeskWindow, host?: DeskHostSide): SessionHost {
     start: (spec, prompt, ask, parent) => window.start(spec, prompt, ask, parent),
     send: (id, text, interrupt) => window.send(id, text, interrupt),
     ...(window.ask ? { ask: window.ask } : {}),
+    ...(window.devices ? { devices: () => window.devices?.() ?? [] } : {}),
     cancel: (id) => window.cancelChat(id) ?? host?.cancel(id) ?? false,
     end: (id) => window.end(id),
     memAvailableKiB: memAvailable,

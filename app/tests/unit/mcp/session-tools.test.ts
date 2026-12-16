@@ -655,6 +655,19 @@ export default async () => {
       expect((await r.call('sessions_list')).data?.['askBeforeStart']).toBe(false);
     });
 
+    await it('lists the paired devices, read-only, with what their host said', async () => {
+      const r = rig();
+      expect((await r.call('sessions_list')).data?.['devices']).toStrictEqual([]);
+      r.host.devices = () => [
+        { id: 'dev1', name: 'Synthetic desk', online: true, os: 'linux', arch: 'x64', agents: ['opencode'] },
+        { id: 'dev2', name: 'Synthetic phone', online: false },
+      ];
+      const list = await r.call('sessions_list');
+      expect(list.text).toContain('Synthetic desk  online  linux x64, agents: opencode');
+      expect(list.text).toContain('Synthetic phone  offline  not asked yet');
+      expect((list.data?.['devices'] as unknown[] | undefined)?.length ?? 0).toBe(2);
+    });
+
     await it('says in a notice when an unasked start fails after its pending answer went out', async () => {
       const r = rig();
       let fail: () => void = () => {};

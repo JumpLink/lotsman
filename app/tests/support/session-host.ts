@@ -24,7 +24,7 @@ import {
 import type { SessionConfigOption } from '@lotsman/acp/types';
 import { appendTurns, type SessionRecord } from '@lotsman/session';
 
-import type { LiveSession, SessionDesk, SessionHost } from '../../src/core/session-desk.ts';
+import type { DeskDevice, LiveSession, SessionDesk, SessionHost } from '../../src/core/session-desk.ts';
 import { carryOverContext } from '../../src/core/session-reset.ts';
 
 /** A start the desk asked the person about: the filled card, waiting for a Start or a dismissal. */
@@ -78,6 +78,8 @@ export class TestSessionHost implements SessionHost {
   /** The resets the desk filed (ADR 0029), in order: carried out by `startOver`, as the window does on idle. */
   readonly resets: { id: string; note: string | null }[] = [];
   desk: SessionDesk | null = null;
+  /** The paired devices `sessions_list` names; a test sets it. */
+  devices: () => readonly DeskDevice[] = () => [];
   /** The production host map: every child is a hosted session, as in the window and `listen`. */
   readonly service = new SessionService();
   memAvailable: number | null;

@@ -180,6 +180,7 @@ import {
 import {
   mainSessionLimits,
   SessionDesk,
+  type DeskDevice,
   type LiveSession,
   type SessionHost,
 } from '../../core/session-desk.ts';
@@ -1226,6 +1227,7 @@ export class MainWindow extends Adw.ApplicationWindow {
             return this.#records;
           }
         },
+        devices: () => this.#deskDevices(),
         chat: (id) => {
           const chat = this.#liveChat(id);
           return chat ? liveOf(chat) : null;
@@ -1477,6 +1479,20 @@ export class MainWindow extends Adw.ApplicationWindow {
   }
 
   /** The *Device* row's entries: this device, then the online devices the window lists. */
+  /** The paired devices for `lotsman_sessions_list`; nothing without a remote pane. */
+  #deskDevices(): DeskDevice[] {
+    const pane = this.#remoteSessions;
+    return (pane?.devices() ?? []).map((device) => {
+      const info = pane?.info(device.id);
+      return {
+        id: device.id,
+        name: device.name,
+        online: device.online,
+        ...(info ? { os: info.os, arch: info.arch, agents: info.agents.map((agent) => agent.label) } : {}),
+      };
+    });
+  }
+
   #deviceChoices(): DeviceChoice[] {
     const pane = this.#remoteSessions;
     return pane ? deviceChoices(hostname(), pane.devices(), (id) => pane.info(id)) : [];
