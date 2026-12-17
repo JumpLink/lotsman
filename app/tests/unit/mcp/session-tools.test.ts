@@ -1180,6 +1180,44 @@ export default async () => {
         expect(back.text).toContain('circle');
       });
 
+      await it("open reach never ends or interrupts the person's session; cancel only a turn it caused", async () => {
+        const r = rig({
+          fixture: { holdTurn: true },
+          records: [ownSession('ses_own_1', 'the answer')],
+          mainModel: 'paid-model',
+          limits: open,
+        });
+        const child = (await r.call('session_start', START)).data?.['id'] as string;
+        const token = r.desk.issue(() => child);
+        expect((await r.call('session_stop', { id: 'ses_own_1', end: true }, token)).ok).toBe(false);
+        expect((await r.call('session_stop', { id: 'ses_own_1' }, token)).ok).toBe(false);
+        const interrupt = await r.call(
+          'session_send',
+          { id: 'ses_own_1', message: 'x', interrupt: true },
+          token,
+        );
+        expect(interrupt.ok).toBe(false);
+        expect(r.host.sent.length).toBe(0);
+      });
+
+      await it('the session that caused a turn may cancel it', async () => {
+        const r = rig({
+          fixture: { holdTurn: true },
+          mainModel: 'paid-model',
+          limits: open,
+          mainId: () => 'ses_main',
+        });
+        const a = (await r.call('session_start', START)).data?.['id'] as string;
+        const b = (await r.call('session_start', START)).data?.['id'] as string;
+        const tokenA = r.desk.issue(() => a);
+        const tokenB = r.desk.issue(() => b);
+        expect((await r.call('session_send', { id: b, message: 'go' }, tokenA)).ok).toBe(true);
+        // b is the main session's child, not a's: a reaches it only through what it caused.
+        expect((await r.call('session_stop', { id: b }, tokenA)).ok).toBe(true);
+        expect((await r.call('session_stop', { id: a }, tokenB)).ok).toBe(false);
+        expect((await r.call('session_stop', { id: b, end: true }, tokenA)).ok).toBe(false);
+      });
+
       await it('ask sends and answers with the reply of that turn', async () => {
         const r = rig({ mainModel: 'paid-model' });
         const id = (await r.call('session_start', START)).data?.['id'] as string;

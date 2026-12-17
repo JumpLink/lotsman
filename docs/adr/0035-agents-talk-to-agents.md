@@ -129,4 +129,7 @@ Every call reaches `callHost` with a principal and is checked when it arrives:
   with `ask`). The tools keep their existing argument names (`id`, `message`).
 - **Open:** `device?` on send/read/ask/list and the `agent` principal (§3, §6); the transcript drawing
   an agent's message with its sender and a `from` field (§2); the card label "while answering …"
-  (§4); `cancel` of a turn the agent caused (decision 5).
+  (§4).
+- **Cancel (2026-12-17):** outside its subtree an agent may cancel (`session_stop`, or `send` with
+  `interrupt`) only the turn its own message started; ending stays the subtree's. Before this, `open`
+  had widened stop and interrupt to every session.
