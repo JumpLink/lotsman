@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-17 13:27+0100\n"
+"POT-Creation-Date: 2026-12-17 18:52+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -297,6 +297,7 @@ msgstr "Neu beginnen"
 #: app/src/frontends/gui/devices-page.ts:325
 #: app/src/frontends/gui/devices-page.ts:375
 #: app/src/frontends/gui/mcp-page.ts:262 app/src/frontends/gui/mcp-page.ts:289
+#: app/src/frontends/gui/received-files.ts:153
 #: app/src/frontends/gui/rename-dialog.ts:39
 msgid "Cancel"
 msgstr "Abbrechen"
@@ -589,8 +590,8 @@ msgstr ""
 "begonnen hat)"
 
 #: app/src/frontends/cli/choose.ts:33 app/src/frontends/cli/listen.ts:199
-#: app/src/frontends/cli/listen.ts:462 app/src/frontends/cli/listen.ts:470
-#: app/src/frontends/cli/listen.ts:482 app/src/frontends/cli/listen.ts:544
+#: app/src/frontends/cli/listen.ts:467 app/src/frontends/cli/listen.ts:475
+#: app/src/frontends/cli/listen.ts:487 app/src/frontends/cli/listen.ts:549
 msgid "  {line}"
 msgstr "  {line}"
 
@@ -787,15 +788,15 @@ msgstr "  Geräte: lauscht auf Port {port} für gekoppelte Geräte"
 msgid "  devices: not started ({reason}); questions stay on this device"
 msgstr "  Geräte: nicht gestartet ({reason}); Fragen bleiben auf diesem Gerät"
 
-#: app/src/frontends/cli/listen.ts:418
+#: app/src/frontends/cli/listen.ts:423
 msgid "  sessions: {line}"
 msgstr "  Sitzungen: {line}"
 
-#: app/src/frontends/cli/listen.ts:420
+#: app/src/frontends/cli/listen.ts:425
 msgid "  sessions: a window opened now runs its chats here"
 msgstr "  Sitzungen: ein jetzt geöffnetes Fenster führt seine Chats hier aus"
 
-#: app/src/frontends/cli/listen.ts:423
+#: app/src/frontends/cli/listen.ts:428
 msgid ""
 "  sessions: {kind} (pid {pid}) hosts the sessions of this profile; not "
 "hosting"
@@ -803,15 +804,15 @@ msgstr ""
 "  Sitzungen: {kind} (PID {pid}) führt die Sitzungen dieses Profils aus; hier "
 "nicht"
 
-#: app/src/frontends/cli/listen.ts:430
+#: app/src/frontends/cli/listen.ts:435
 msgid "  sessions: not hosted ({reason})"
 msgstr "  Sitzungen: nicht hier ausgeführt ({reason})"
 
-#: app/src/frontends/cli/listen.ts:442
+#: app/src/frontends/cli/listen.ts:447
 msgid "  stopping: {why}"
 msgstr "  wird beendet: {why}"
 
-#: app/src/frontends/cli/listen.ts:486
+#: app/src/frontends/cli/listen.ts:491
 msgid ""
 "  {left} chat request(s) from an earlier listen were not completed; the chat "
 "was told"
@@ -819,15 +820,15 @@ msgstr ""
 "  {left} Chat-Anfrage(n) aus einem früheren listen wurden nicht "
 "abgeschlossen; der Chat wurde informiert"
 
-#: app/src/frontends/cli/listen.ts:507
+#: app/src/frontends/cli/listen.ts:512
 msgid "  run request: {reason}"
 msgstr "  Ausführungsanfrage: {reason}"
 
-#: app/src/frontends/cli/listen.ts:521
+#: app/src/frontends/cli/listen.ts:526
 msgid "  window answer: {message}"
 msgstr "  Antwort aus dem Fenster: {message}"
 
-#: app/src/frontends/cli/listen.ts:524
+#: app/src/frontends/cli/listen.ts:529
 msgid "  window answer: {reason}"
 msgstr "  Antwort aus dem Fenster: {reason}"
 
@@ -1588,7 +1589,7 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:528
+#: app/src/frontends/gui/main.ts:534
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -2112,7 +2113,7 @@ msgstr "Einstellungen"
 
 #: app/src/frontends/gui/preferences.ts:283
 #: app/src/frontends/gui/preferences.ts:290
-#: app/src/frontends/gui/remote-sessions.ts:349
+#: app/src/frontends/gui/remote-sessions.ts:402
 msgid "Agent"
 msgstr "Agent"
 
@@ -2228,8 +2229,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:732
 #: app/src/frontends/gui/session-list.ts:117
-#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1551
-#: app/src/frontends/gui/window.ts:1777
+#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1606
+#: app/src/frontends/gui/window.ts:1832
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -2343,6 +2344,86 @@ msgstr "Kamera wird gestartet…"
 msgid "Point the camera at the code on the other device."
 msgstr "Richte die Kamera auf den Code auf dem anderen Gerät."
 
+#: app/src/frontends/gui/received-files.ts:44
+#: app/src/frontends/gui/window.blp:273
+msgid "Received Files"
+msgstr "Empfangene Dateien"
+
+#: app/src/frontends/gui/received-files.ts:54
+msgid "{what} failed: {reason}"
+msgstr "{what} fehlgeschlagen: {reason}"
+
+#: app/src/frontends/gui/received-files.ts:65
+msgid "Reading the inbox"
+msgstr "Eingang lesen"
+
+#: app/src/frontends/gui/received-files.ts:71
+msgid "No Received Files"
+msgstr "Keine empfangenen Dateien"
+
+#: app/src/frontends/gui/received-files.ts:73
+msgid ""
+"Files a paired device sends to this one show up here. They are deleted after "
+"7 days."
+msgstr ""
+"Dateien, die ein gekoppeltes Gerät an dieses sendet, erscheinen hier. Sie "
+"werden nach 7 Tagen gelöscht."
+
+#: app/src/frontends/gui/received-files.ts:80
+msgid "Nothing here opens by itself. Files are deleted after 7 days."
+msgstr "Hier öffnet sich nichts von selbst. Dateien werden nach 7 Tagen gelöscht."
+
+#: app/src/frontends/gui/received-files.ts:93
+msgid "From {device} · {size} · {when}"
+msgstr "Von {device} · {size} · {when}"
+
+#: app/src/frontends/gui/received-files.ts:100
+#: app/src/frontends/gui/window.ts:559
+msgid "Open"
+msgstr "Öffnen"
+
+#: app/src/frontends/gui/received-files.ts:108
+msgid "Opening"
+msgstr "Öffnen"
+
+#: app/src/frontends/gui/received-files.ts:114
+#: app/src/frontends/gui/received-files.ts:115
+msgid "Save As…"
+msgstr "Speichern unter …"
+
+#: app/src/frontends/gui/received-files.ts:127
+msgid "Saved as {name}"
+msgstr "Gespeichert als {name}"
+
+#: app/src/frontends/gui/received-files.ts:129
+msgid "Saving"
+msgstr "Speichern"
+
+#: app/src/frontends/gui/received-files.ts:136
+msgid "Attach to Open Session"
+msgstr "An offene Sitzung anhängen"
+
+#: app/src/frontends/gui/received-files.ts:142
+msgid "Open a session first"
+msgstr "Öffne zuerst eine Sitzung"
+
+#: app/src/frontends/gui/received-files.ts:145
+#: app/src/frontends/gui/received-files.ts:154
+msgid "Delete"
+msgstr "Löschen"
+
+#: app/src/frontends/gui/received-files.ts:147
+msgid "Delete File?"
+msgstr "Datei löschen?"
+
+#: app/src/frontends/gui/received-files.ts:148
+msgid "“{name}” from {device} is deleted from this device."
+msgstr "„{name}“ von {device} wird von diesem Gerät gelöscht."
+
+#: app/src/frontends/gui/received-files.ts:164
+msgid "Deleting"
+msgstr "Löschen"
+
 #: app/src/frontends/gui/remote-questions.ts:75
 #: app/src/frontends/gui/remote-questions.ts:106
 msgid "Open questions"
@@ -2360,7 +2441,7 @@ msgstr "Frage von {device} zeigen"
 msgid "Question from {device}"
 msgstr "Frage von {device}"
 
-#: app/src/frontends/gui/remote-sessions.ts:127
+#: app/src/frontends/gui/remote-sessions.ts:135
 msgid ""
 "Sessions of other devices are not shown while `lotsman listen` runs the "
 "device node."
@@ -2368,44 +2449,44 @@ msgstr ""
 "Sitzungen anderer Geräte werden nicht angezeigt, solange `lotsman listen` "
 "den Geräteknoten betreibt."
 
-#: app/src/frontends/gui/remote-sessions.ts:304
-#: app/src/frontends/gui/remote-sessions.ts:374
+#: app/src/frontends/gui/remote-sessions.ts:357
+#: app/src/frontends/gui/remote-sessions.ts:427
 msgid "New session"
 msgstr "Neue Sitzung"
 
-#: app/src/frontends/gui/remote-sessions.ts:305
-#: app/src/frontends/gui/remote-sessions.ts:414
+#: app/src/frontends/gui/remote-sessions.ts:358
+#: app/src/frontends/gui/remote-sessions.ts:467
 msgid "Session on {device}"
 msgstr "Sitzung auf {device}"
 
-#: app/src/frontends/gui/remote-sessions.ts:328
+#: app/src/frontends/gui/remote-sessions.ts:381
 msgid "This window reaches no device node."
 msgstr "Dieses Fenster erreicht keinen Geräteknoten."
 
-#: app/src/frontends/gui/remote-sessions.ts:337
+#: app/src/frontends/gui/remote-sessions.ts:390
 msgid "That device offers no agent to start."
 msgstr "Dieses Gerät bietet keinen Agenten zum Starten an."
 
-#: app/src/frontends/gui/remote-sessions.ts:342
+#: app/src/frontends/gui/remote-sessions.ts:395
 msgid "Run where? {device} · {os} {arch}"
 msgstr "Wo ausführen? {device} · {os} {arch}"
 
-#: app/src/frontends/gui/remote-sessions.ts:352
-#: app/src/frontends/gui/remote-sessions.ts:355
+#: app/src/frontends/gui/remote-sessions.ts:405
+#: app/src/frontends/gui/remote-sessions.ts:408
 msgid "Folder on {device}"
 msgstr "Ordner auf {device}"
 
-#: app/src/frontends/gui/remote-sessions.ts:362
-#: app/src/frontends/gui/window.ts:1084
+#: app/src/frontends/gui/remote-sessions.ts:415
+#: app/src/frontends/gui/window.ts:1095
 msgid "Start"
 msgstr "Starten"
 
-#: app/src/frontends/gui/remote-sessions.ts:393
-#: app/src/frontends/gui/remote-sessions.ts:396
+#: app/src/frontends/gui/remote-sessions.ts:446
+#: app/src/frontends/gui/remote-sessions.ts:449
 msgid "Device"
 msgstr "Gerät"
 
-#: app/src/frontends/gui/remote-sessions.ts:415
+#: app/src/frontends/gui/remote-sessions.ts:468
 msgid "On {device} · read only"
 msgstr "Auf {device} · nur lesen"
 
@@ -2438,12 +2519,12 @@ msgid "Waiting for you"
 msgstr "Wartet auf dich"
 
 #: app/src/frontends/gui/session-list.ts:92
-#: app/src/frontends/gui/window.blp:281
+#: app/src/frontends/gui/window.blp:287
 msgid "Rename…"
 msgstr "Umbenennen…"
 
 #: app/src/frontends/gui/session-list.ts:94
-#: app/src/frontends/gui/window.blp:287
+#: app/src/frontends/gui/window.blp:293
 msgid "Start Over…"
 msgstr "Neu beginnen…"
 
@@ -2555,17 +2636,13 @@ msgstr ""
 msgid "Copy"
 msgstr "Kopieren"
 
-#: app/src/frontends/gui/window.blp:273
+#: app/src/frontends/gui/window.blp:279
 msgid "Only this device"
 msgstr "Nur dieses Gerät"
 
-#: app/src/frontends/gui/window.ts:548
+#: app/src/frontends/gui/window.ts:558
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
-
-#: app/src/frontends/gui/window.ts:549
-msgid "Open"
-msgstr "Öffnen"
 
 #: app/src/index.ts:68
 msgid ""

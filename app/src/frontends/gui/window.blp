@@ -268,6 +268,12 @@ menu primary_menu {
       action: "win.main-session";
     }
 
+    // `win.received-files` (ADR 0036 §3): what paired devices sent here. Absent without a device node.
+    item {
+      label: _("Received Files");
+      action: "win.received-files";
+    }
+
     // `win.only-this-device` (ADR 0034 amendment §8): hide the rows of other devices.
     item {
       label: _("Only this device");

@@ -194,6 +194,8 @@ import { RemoteSessionsPane, type RemoteSessionsHost } from './remote-sessions.t
 import { RemoteRows, remoteKey } from '../../core/remote-rows.ts';
 import { deviceChoices, type DeviceChoice } from '../../core/device-choice.ts';
 import { watchScreenLock, type ScreenLock } from './screen-lock.ts';
+import { isPictureName, type FileInbox } from '../../core/file-inbox.ts';
+import { showReceivedFiles } from './received-files.ts';
 import { showRenameDialog } from './rename-dialog.ts';
 import { showResetDialog } from './reset-dialog.ts';
 import { SessionList } from './session-list.ts';
@@ -295,6 +297,8 @@ export interface MainWindowOptions {
   readonly hostCancel?: (id: string) => void;
   /** Which session on `listen`'s host filed a control request, by its proof (#353); see `SessionHost.vouch`. */
   readonly hostVouch?: SessionHost['vouch'];
+  /** The files paired devices sent (ADR 0036 §3), for *Received Files*. Absent: no device node, no entry. */
+  readonly receivedFiles?: FileInbox;
   /** Where this window's permission requests are published so other devices can answer them (plan 2.4). */
   readonly windowQuestions?: WindowQuestions;
   /** MCP servers an agent proposed with `lotsman_mcp_add`: asked about the same way (ADR 0027). */
@@ -792,6 +796,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#installReset();
     this.#installMainSession();
     this.#installOnlyHere();
+    this.#installReceivedFiles();
     // The voice belongs to the chat on screen: a hold or a listen never reaches a hidden one.
     options.hold?.attach({
       press: () => void this.#pool.visible?.holdPress(() => options.hold?.held === true),
@@ -1515,6 +1520,29 @@ export class MainWindow extends Adw.ApplicationWindow {
       const on = value?.get_boolean() ?? false;
       action.set_state(GLib.Variant.new_boolean(on));
       this.#sessions.setOnlyHere(on);
+    });
+    this.add_action(action);
+  }
+
+  /**
+   * `win.received-files` (ADR 0036 §3): the inbox of files paired devices sent. *Attach* goes to the
+   * chat on screen: a picture as a pasted one, anything else as its path in the entry. Never sent.
+   */
+  #installReceivedFiles(): void {
+    const inbox = this.#options.receivedFiles;
+    if (!inbox) return;
+    const action = new Gio.SimpleAction({ name: 'received-files' });
+    action.connect('activate', () => {
+      const chat = this.#pool.visible;
+      showReceivedFiles(this, {
+        inbox,
+        attach: chat
+          ? (file) => {
+              if (isPictureName(file.name) && chat.attachImageFile(file.path)) return;
+              chat.restoreDraft(`${file.path} `);
+            }
+          : null,
+      });
     });
     this.add_action(action);
   }
@@ -2406,6 +2434,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       });
     }
     this.#applyNewChatHook(hooks);
+    this.#applyWinActionHook(hooks);
     this.#applyNewChatMidTurnHook(hooks);
     this.#applyFailureHooks(hooks);
     this.#applyPreferencesHooks(hooks);
@@ -2428,6 +2457,17 @@ export class MainWindow extends Adw.ApplicationWindow {
    * the empty composer *after* a chat exists, and a New chat in the middle of the first answer would
    * photograph a half-streamed one. Nothing running: it fires at once.
    */
+  /** `LOTSMAN_APP_WIN_ACTION`: one window action, through `lookup_action` for the reason `#applyNewChatHook` gives. */
+  #applyWinActionHook(hooks: LotsmanHooks): void {
+    const name = hooks.winAction;
+    if (!name) return;
+    const action = this.lookup_action(name);
+    console.log(
+      `lotsman: LOTSMAN_APP_WIN_ACTION — ${action ? `activating win.${name}` : `no action win.${name}`}`,
+    );
+    action?.activate(null);
+  }
+
   #applyNewChatHook(hooks: LotsmanHooks): void {
     if (hooks.newChat !== true) return;
     const press = (): void => {

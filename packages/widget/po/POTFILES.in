@@ -16,6 +16,7 @@ packages/core/src/agents/probe.ts
 packages/core/src/agents/resolve.ts
 packages/core/src/agents/sandbox.ts
 packages/core/src/agents/server.ts
+packages/core/src/agents/shell-path.ts
 packages/core/src/agents/sign-in.ts
 packages/core/src/agents/stdio.ts
 packages/core/src/agent-tasks.ts
@@ -45,6 +46,7 @@ packages/core/src/empty-state.ts
 packages/core/src/env.ts
 packages/core/src/escape.ts
 packages/core/src/failure.ts
+packages/core/src/files.ts
 packages/core/src/free-models.ts
 packages/core/src/hands-free.ts
 packages/core/src/hands-free-view.ts
@@ -92,6 +94,7 @@ packages/core/src/model-policy.ts
 packages/core/src/new-session.ts
 packages/core/src/notices.ts
 packages/core/src/onboarding.ts
+packages/core/src/origin-line.ts
 packages/core/src/outside-read.ts
 packages/core/src/parse.ts
 packages/core/src/paste-gate.ts
@@ -120,6 +123,7 @@ packages/core/src/questions/node-lock.ts
 packages/core/src/questions/person-ask.ts
 packages/core/src/questions/person-server.ts
 packages/core/src/questions/person.ts
+packages/core/src/questions/presence-grace.ts
 packages/core/src/questions/question-card.ts
 packages/core/src/questions/question-target.ts
 packages/core/src/questions/question.ts

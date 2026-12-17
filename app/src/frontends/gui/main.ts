@@ -133,6 +133,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { answerInbox } from '../../core/answer-inbox.ts';
 import { configCacheFile, listenPaths } from '../../core/paths.ts';
+import { FileInbox } from '../../core/file-inbox.ts';
 import { questionBook } from '../../core/question-state.ts';
 import { windowDevices } from '../../core/window-node.ts';
 import { detectAuth, oauthLogin, oauthLogout, freshBearer, tokenStoreOver } from '../../core/mcp-oauth.ts';
@@ -657,6 +658,10 @@ const status = await runAdwaitaApp({
       },
       ...(runRequests ? { runRequests } : {}),
       remoteQuestions,
+      // The inbox `listen` or this window's node writes to: one per profile, under its state directory.
+      ...(devicesOn
+        ? { receivedFiles: new FileInbox(join(listenPaths().stateDir, 'devices', 'inbox')) }
+        : {}),
       ...(devicesOn
         ? {
             remoteSessions: {

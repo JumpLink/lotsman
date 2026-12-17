@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-17 15:47+0100\n"
+"POT-Creation-Date: 2026-12-17 18:52+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1020,20 +1020,20 @@ msgstr ""
 msgid "{id} was answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:798
+#: packages/core/src/questions/device-node.ts:814
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:800
+#: packages/core/src/questions/device-node.ts:816
 msgid "expired on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:801
+#: packages/core/src/questions/device-node.ts:817
 msgid "cancelled on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:821
+#: packages/core/src/questions/device-node.ts:837
 msgid "the device that asked it is revoked"
 msgstr ""
 
@@ -1373,11 +1373,11 @@ msgstr ""
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2085
+#: packages/widget/src/chat.ts:2090
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2196
+#: packages/widget/src/chat.ts:2201
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 

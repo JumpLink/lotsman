@@ -1,4 +1,5 @@
 app/src/core/action-log.ts
+app/src/core/agent-calls.ts
 app/src/core/agent-mcp.ts
 app/src/core/answer-dialog.ts
 app/src/core/answer-inbox.ts
@@ -11,6 +12,7 @@ app/src/core/desk-host.ts
 app/src/core/desktop-channel.ts
 app/src/core/device-choice.ts
 app/src/core/devices-state.ts
+app/src/core/file-inbox.ts
 app/src/core/global-mcp.ts
 app/src/core/legacy-migration.ts
 app/src/core/main-session.ts
@@ -88,6 +90,7 @@ app/src/frontends/gui/model-policy-hook.ts
 app/src/frontends/gui/preferences.ts
 app/src/frontends/gui/priel.ts
 app/src/frontends/gui/qr-scanner.ts
+app/src/frontends/gui/received-files.ts
 app/src/frontends/gui/remote-questions.ts
 app/src/frontends/gui/remote-sessions.ts
 app/src/frontends/gui/rename-dialog.ts

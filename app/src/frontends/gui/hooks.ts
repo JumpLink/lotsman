@@ -265,6 +265,11 @@ export interface LotsmanHooks extends FrameworkHooks {
    * (`win.new-chat`), the call a click and `<Ctrl>n` make. A flag, so `LOTSMAN_APP_NEW_CHAT=0` stays where it is.
    */
   newChat?: boolean;
+  /**
+   * `LOTSMAN_APP_WIN_ACTION=<name>` — activate one window action (`win.<name>`, without the prefix)
+   * once the window is up, so a dialog behind a menu entry can be photographed.
+   */
+  winAction?: string;
 
   /**
    * `LOTSMAN_APP_NEW_CHAT_MIDTURN` — press New chat **while a turn is streaming**: once the agent has
@@ -411,6 +416,7 @@ export function readHooks(env: Record<string, string | undefined> = process.env)
     login: hookFlag(env, 'LOGIN'),
     onboarding: hookFlag(env, 'ONBOARDING'),
     newChat: hookFlag(env, 'NEW_CHAT'),
+    winAction: hookValue(env, 'WIN_ACTION'),
     newChatMidTurn: hookFlag(env, 'NEW_CHAT_MIDTURN'),
     agentChoices: hookFlag(env, 'AGENT_CHOICES'),
     cwd: hookValue(env, 'CWD'),
