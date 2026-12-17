@@ -1083,6 +1083,21 @@ export default async () => {
       expect(await r.host.startOver('nothing filed')).toBe(null);
     });
 
+    await it('a parked token follows its session when it starts over', async () => {
+      const r = rig({ mainModel: 'paid-model' });
+      await r.call('session_start', START);
+      const token = r.desk.issue(() => 'ses_beta_1');
+      await r.call('session_start', START, token);
+      await r.host.settle('ses_beta_1');
+      await r.host.settle('ses_beta_2');
+      // Its chat retired on idle: the agent keeps proving the token.
+      r.desk.park(token);
+      await r.call('session_reset', {}, token);
+      expect(await r.host.startOver('A new topic.')).toBe('ses_beta_3');
+      const sent = await r.call('session_send', { id: 'ses_beta_2', message: 'still yours?' }, token);
+      expect(sent.ok).toBe(true);
+    });
+
     await it('the main session starts over and still holds its children: their notice reaches the new one', async () => {
       let main: string | null = 'ses_main_1';
       const r = rig({ mainId: () => main });
