@@ -292,6 +292,7 @@ export {
   asChatBackend,
   remoteBackends,
   specOf,
+  startOnDevice,
   type HostSessionSpec,
 } from './host/remote-backend.ts';
 export {

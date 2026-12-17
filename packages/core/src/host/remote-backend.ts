@@ -19,6 +19,7 @@
  */
 
 import { AgentSession, type AgentSessionEvents, type AgentSessionOptions } from '../agent-session.ts';
+import type { AgentCommand } from '../agents/stdio.ts';
 import { ConfirmationBook } from '../confirmation.ts';
 import type { ChatBackend, ChatBackendFactory } from './chat-backend.ts';
 import type { Frame, LinkCaller } from './local-link.ts';
@@ -282,4 +283,39 @@ export function asChatBackend(remote: RemoteBackend): ChatBackend {
 /** Every chat on the host behind `caller`: a new session for each, or `attach` an id. */
 export function remoteBackends(caller: LinkCaller): ChatBackendFactory {
   return (options) => asChatBackend(new RemoteBackend(caller, options));
+}
+
+/**
+ * Start a session on another device's host and send its first message, without a page on screen
+ * (`lotsman_session_start` with `device`, #317). The same `start` call the "Run where?" form makes, so
+ * the origin checks `start` (or asks its person, 4.7) exactly as for a person. Resolves with the new
+ * session's id once the origin filed it, or `null` when it refused or did not answer in `waitMs`.
+ * The viewer then leaves; the session runs on at its origin (3.8).
+ */
+export async function startOnDevice(
+  caller: LinkCaller,
+  start: { readonly agent: string; readonly cwd: string; readonly parent?: StartParent },
+  prompt: string,
+  command: AgentCommand,
+  waitMs = 20_000,
+): Promise<string | null> {
+  let filed: (id: string) => void = () => undefined;
+  const id = new Promise<string>((resolve) => (filed = resolve));
+  const events: AgentSessionEvents = {
+    onSnapshot: () => undefined,
+    onEntries: () => undefined,
+    onConversation: (record) => filed(record.id),
+  };
+  const raw = new RemoteBackend(caller, { command, events }, { start });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    if ((await raw.ready) === null) return null;
+    // Not awaited: it settles when the turn ends, and the session is filed before that.
+    void raw.command('prompt', [prompt]).catch(() => undefined);
+    const late = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), waitMs)));
+    return await Promise.race([id, late]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    await raw.shutdown();
+  }
 }

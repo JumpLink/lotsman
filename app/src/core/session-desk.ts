@@ -75,7 +75,7 @@ export interface DeskDevice {
   /** From the device's host `info`; absent until it answered. */
   readonly os?: string;
   readonly arch?: string;
-  readonly agents?: readonly string[];
+  readonly agents?: readonly { readonly id: string; readonly label: string }[];
 }
 
 /** What the desk asks of the window. Everything a session tool does goes through one of these. */
@@ -106,6 +106,18 @@ export interface SessionHost {
   end(id: string): Promise<void>;
   /** The paired devices this window lists, for `lotsman_sessions_list`. Absent: no device node. */
   devices?(): readonly DeskDevice[];
+  /**
+   * Start a session on paired device `device` (#317) with an agent key its host offered and a folder
+   * there, send `prompt`, and resolve with the new session's id, or `null` when nothing started. The
+   * device's host checks `start` or asks its person (plan 4.7), as for the person's own start.
+   * `parent` is the asking session, shown under it across devices. Absent: no device node.
+   */
+  startOn?(
+    device: string,
+    start: { readonly agent: string; readonly cwd: string },
+    prompt: string,
+    parent: string | null,
+  ): Promise<string | null>;
   /** `MemAvailable` in KiB, or `null` when it cannot be read. */
   memAvailableKiB(): number | null;
   /**
@@ -394,7 +406,10 @@ const refused = (text: string): ControlResponse => ({ ok: false, text });
 
 function deviceText(device: DeskDevice): string {
   const what = device.os ? `${device.os} ${device.arch ?? ''}`.trim() : 'not asked yet';
-  const agents = device.agents && device.agents.length > 0 ? `, agents: ${device.agents.join(', ')}` : '';
+  const agents =
+    device.agents && device.agents.length > 0
+      ? `, agents: ${device.agents.map((agent) => agent.label).join(', ')}`
+      : '';
   return `${device.name}  ${device.online ? 'online' : 'offline'}  ${what}${agents}`;
 }
 
@@ -783,9 +798,10 @@ export class SessionDesk {
   }
 
   async #start(caller: Caller, args: Record<string, unknown>): Promise<ControlResponse> {
-    const extra = onlyKeys(args, ['settings', 'prompt']);
+    const extra = onlyKeys(args, ['settings', 'prompt', 'device']);
     if (extra) return refused(extra);
     const prompt = messageOf(args['prompt'], 'prompt');
+    if (args['device'] !== undefined) return this.#startOn(caller, args['device'], args['settings'], prompt);
     const checked = validateNewSessionSpec(args['settings'] ?? {}, this.#host.specContext());
     if (!checked.ok) return refused(`Refused: ${checked.problems.join('; ')}.`);
     const maxDepth = this.#limits.maxDepth ?? DEFAULT_MAX_DEPTH;
@@ -871,6 +887,64 @@ export class SessionDesk {
       ok: true,
       text: `Started session ${id} on ${describeSpec(spec)}.`,
       data: { status: 'started', id, ...specData(spec) },
+    };
+  }
+
+  /**
+   * `lotsman_session_start` with `device` (#317, plan 4.6): the same start a person makes from the
+   * Device row, so the device's host checks it. Only agent, folder and title cross for now: model,
+   * effort, mode and MCP narrowing are the device's own settings and cannot be checked from here.
+   */
+  async #startOn(
+    caller: Caller,
+    wanted: unknown,
+    settings: unknown,
+    prompt: string,
+  ): Promise<ControlResponse> {
+    const devices = this.#host.devices?.() ?? [];
+    if (!this.#host.startOn || devices.length === 0)
+      return refused('Refused: no paired device can be reached from this Lotsman.');
+    if (typeof wanted !== 'string' || wanted.trim() === '') return refused('Refused: "device" must be text.');
+    const key = wanted.trim().toLowerCase();
+    const device = devices.find((d) => d.id === wanted || d.name.toLowerCase() === key);
+    if (!device)
+      return refused(
+        `Refused: no paired device "${wanted}". Paired: ${devices.map((d) => d.name).join(', ')}.`,
+      );
+    if (!device.online) return refused(`Refused: ${device.name} is offline.`);
+    const s = typeof settings === 'object' && settings !== null ? (settings as Record<string, unknown>) : {};
+    const extra = onlyKeys(s, ['agent', 'cwd']);
+    if (extra)
+      return refused(
+        `Refused: ${extra}; a start on another device takes only agent and cwd (the model is ` +
+          `that device's own).`,
+      );
+    const agentWish = typeof s['agent'] === 'string' ? s['agent'].toLowerCase() : '';
+    const offered = device.agents ?? [];
+    const agent = offered.find(
+      (a) =>
+        a.id.toLowerCase() === agentWish ||
+        a.id.split(':')[0] === agentWish ||
+        a.label.toLowerCase() === agentWish,
+    );
+    if (!agent)
+      return refused(
+        offered.length === 0
+          ? `Refused: ${device.name} has not said yet which agents it offers; try again shortly.`
+          : `Refused: ${device.name} offers no agent "${String(s['agent'])}". Offered: ${offered.map((a) => a.label).join(', ')}.`,
+      );
+    const cwd = s['cwd'];
+    if (typeof cwd !== 'string' || !cwd.startsWith('/'))
+      return refused(`Refused: "cwd" must be an absolute path on ${device.name}.`);
+    const maxDepth = this.#limits.maxDepth ?? DEFAULT_MAX_DEPTH;
+    if (this.#depth(caller.key) + 1 > maxDepth)
+      return refused(`Refused: sessions may only go ${maxDepth} deep.`);
+    const id = await this.#host.startOn(device.id, { agent: agent.id, cwd }, prompt, caller.id);
+    if (id === null) return refused(`The session did not start on ${device.name}.`);
+    return {
+      ok: true,
+      text: `Started session ${id} on ${device.name} (${agent.label}, ${cwd}). It runs there; read it with lotsman_sessions_list.`,
+      data: { status: 'started', id, device: device.id, agent: agent.id, cwd },
     };
   }
 

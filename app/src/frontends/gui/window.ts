@@ -1228,6 +1228,7 @@ export class MainWindow extends Adw.ApplicationWindow {
           }
         },
         devices: () => this.#deskDevices(),
+        startOn: (device, start, prompt, parent) => this.#startOnDevice(device, start, prompt, parent),
         chat: (id) => {
           const chat = this.#liveChat(id);
           return chat ? liveOf(chat) : null;
@@ -1488,9 +1489,21 @@ export class MainWindow extends Adw.ApplicationWindow {
         id: device.id,
         name: device.name,
         online: device.online,
-        ...(info ? { os: info.os, arch: info.arch, agents: info.agents.map((agent) => agent.label) } : {}),
+        ...(info ? { os: info.os, arch: info.arch, agents: info.agents } : {}),
       };
     });
+  }
+
+  /** `lotsman_session_start` with `device` (#317): through the pane's tunnel, no page on screen. */
+  async #startOnDevice(
+    device: string,
+    start: { readonly agent: string; readonly cwd: string },
+    prompt: string,
+    parent: string | null,
+  ): Promise<string | null> {
+    const pane = this.#remoteSessions;
+    if (!pane) return null;
+    return pane.startHeadless(device, start, prompt, parent, this.#options.agent);
   }
 
   #deviceChoices(): DeviceChoice[] {

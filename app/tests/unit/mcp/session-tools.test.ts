@@ -32,6 +32,7 @@ import {
   type ControlRequest,
 } from '../../../src/core/control-inbox.ts';
 import { handleControl, type ControlDeps } from '../../../src/core/self-control.ts';
+import type { DeskDevice } from '../../../src/core/session-desk.ts';
 import {
   capTail,
   DEFAULT_MAX_CHILDREN,
@@ -659,13 +660,100 @@ export default async () => {
       const r = rig();
       expect((await r.call('sessions_list')).data?.['devices']).toStrictEqual([]);
       r.host.devices = () => [
-        { id: 'dev1', name: 'Synthetic desk', online: true, os: 'linux', arch: 'x64', agents: ['opencode'] },
+        {
+          id: 'dev1',
+          name: 'Synthetic desk',
+          online: true,
+          os: 'linux',
+          arch: 'x64',
+          agents: [{ id: 'opencode:host', label: 'opencode' }],
+        },
         { id: 'dev2', name: 'Synthetic phone', online: false },
       ];
       const list = await r.call('sessions_list');
       expect(list.text).toContain('Synthetic desk  online  linux x64, agents: opencode');
       expect(list.text).toContain('Synthetic phone  offline  not asked yet');
       expect((list.data?.['devices'] as unknown[] | undefined)?.length ?? 0).toBe(2);
+    });
+
+    await describe('a start on another device (#317)', async () => {
+      const DESK: DeskDevice = {
+        id: 'dev1',
+        name: 'Synthetic desk',
+        online: true,
+        os: 'linux',
+        arch: 'x64',
+        agents: [{ id: 'opencode:host', label: 'opencode' }],
+      };
+      const onDevice = (settings: Record<string, unknown>, device: unknown = 'Synthetic desk') => ({
+        device,
+        settings: { agent: 'opencode', cwd: '/synthetic/remote', ...settings },
+        prompt: 'Count the files.',
+      });
+      const withDevices = (...devices: DeskDevice[]) => {
+        const r = rig({ mainId: () => 'ses_main' });
+        r.host.devices = () => devices;
+        return r;
+      };
+
+      await it('starts by device name or id, with the agent and folder there', async () => {
+        const r = withDevices(DESK);
+        const started = await r.call('session_start', onDevice({}));
+        expect(started.ok).toBe(true);
+        expect(started.text).toContain('ses_remote_1');
+        expect(started.text).toContain('Synthetic desk');
+        expect(r.host.remoteStarts).toStrictEqual([
+          {
+            device: 'dev1',
+            agent: 'opencode:host',
+            cwd: '/synthetic/remote',
+            prompt: 'Count the files.',
+            parent: 'ses_main',
+          },
+        ]);
+        expect((await r.call('session_start', onDevice({}, 'dev1'))).ok).toBe(true);
+        expect((await r.call('session_start', onDevice({}, 'synthetic DESK'))).ok).toBe(true);
+        // Nothing opened here.
+        expect(r.host.opened.length).toBe(0);
+      });
+
+      await it('refuses an unknown or offline device, naming the paired ones', async () => {
+        const r = withDevices(DESK, { id: 'dev2', name: 'Synthetic phone', online: false });
+        const unknown = await r.call('session_start', onDevice({}, 'Nowhere'));
+        expect(unknown.ok).toBe(false);
+        expect(unknown.text).toContain('Synthetic desk');
+        const offline = await r.call('session_start', onDevice({}, 'Synthetic phone'));
+        expect(offline.ok).toBe(false);
+        expect(offline.text).toContain('offline');
+        expect(r.host.remoteStarts.length).toBe(0);
+      });
+
+      await it('refuses an agent the device does not offer, and a folder that is not absolute', async () => {
+        const r = withDevices(DESK);
+        const agent = await r.call('session_start', onDevice({ agent: 'claude' }));
+        expect(agent.ok).toBe(false);
+        expect(agent.text).toContain('opencode');
+        expect((await r.call('session_start', onDevice({ cwd: 'relative' }))).ok).toBe(false);
+        expect((await r.call('session_start', onDevice({ cwd: undefined }))).ok).toBe(false);
+        expect(r.host.remoteStarts.length).toBe(0);
+      });
+
+      await it('refuses settings a start on another device cannot carry yet', async () => {
+        const r = withDevices(DESK);
+        const model = await r.call('session_start', onDevice({ model: 'x' }));
+        expect(model.ok).toBe(false);
+        expect(model.text).toContain('model');
+        expect(r.host.remoteStarts.length).toBe(0);
+      });
+
+      await it('says when the device did not start it', async () => {
+        const r = withDevices(DESK);
+        r.host.remoteId = null;
+        expect((await r.call('session_start', onDevice({}))).ok).toBe(false);
+        const none = withDevices(DESK);
+        none.host.startOn = undefined;
+        expect((await none.call('session_start', onDevice({}))).ok).toBe(false);
+      });
     });
 
     await it('says in a notice when an unasked start fails after its pending answer went out', async () => {
