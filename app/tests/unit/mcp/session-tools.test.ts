@@ -593,7 +593,11 @@ export default async () => {
       const main = ownSession('ses_main', 'main words');
       const child = { ...ownSession('ses_child', 'child words'), parent: 'ses_main' };
       const grandchild = { ...ownSession('ses_grand', 'grand words'), parent: 'ses_child' };
-      const remote = { ...ownSession('ses_remote', 'remote words'), parent: 'ses_far', parentDevice: 'dev-x' };
+      const remote = {
+        ...ownSession('ses_remote', 'remote words'),
+        parent: 'ses_far',
+        parentDevice: 'dev-x',
+      };
       const r = rig({ records: [main, child, grandchild, remote], mainId: () => 'ses_main' });
       expect(r.desk.holds('ses_child')).toBe(true);
       expect(r.desk.holds('ses_grand', 'ses_child')).toBe(true);
