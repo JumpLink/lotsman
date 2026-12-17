@@ -10,6 +10,7 @@ import type { ConfigCache } from '@lotsman/core';
 import type { AgentSource, SessionRecord, TranscriptEntry } from '@lotsman/session';
 
 import {
+  AGENT_REFUSED_PREFIX,
   AgentSession,
   CLAUDE_AUTO_COMPACT_ENV,
   CLAUDE_COMMAND,
@@ -1789,6 +1790,42 @@ export default async () => {
       await h.session.prompt('hello');
       const attachment = h.session.snapshot.attachment;
       expect(attachment.status === 'failed' && attachment.kind).not.toBe('rate-limit');
+    });
+  });
+
+  await describe('agent-session — a prompt the living agent answers with an error', async () => {
+    // Measured on pi-acp 0.0.36: `/compact` on a short session is answered with JSON-RPC `-32603
+    // "pi compact failed: Nothing to compact (session too small)"`. The process is alive and answered;
+    // treating that as an exit retired it and left a window promising a restart it never did.
+    const refused = () =>
+      harness({
+        promptError: { code: -32_603, message: 'Internal error', data: { details: 'Nothing to compact' } },
+      });
+
+    await it('ends the turn and keeps the agent attached', async () => {
+      const h = refused();
+      await h.session.prompt('/compact');
+      expect(h.session.snapshot.state).toBe('idle');
+      expect(h.session.snapshot.attachment.status).toBe('attached');
+      expect(h.session.agentRunning).toBe(true);
+    });
+
+    await it('writes the refusal to the transcript, not an exit', async () => {
+      const h = refused();
+      await h.session.prompt('/compact');
+      const texts = h.entries.map((entry) => entry.text);
+      expect(texts.some((text) => text.includes('exited during this turn'))).toBe(false);
+      const line = h.entries.find((entry) => entry.kind === 'system');
+      expect(line?.text).toContain(AGENT_REFUSED_PREFIX);
+      expect(line?.text).toContain('Internal error');
+    });
+
+    await it('sends the next message to the same process', async () => {
+      const h = refused();
+      await h.session.prompt('/compact');
+      const starts = h.snapshots.filter((s) => s.attachment.status === 'attaching').length;
+      await h.session.prompt('hello');
+      expect(h.snapshots.filter((s) => s.attachment.status === 'attaching').length).toBe(starts);
     });
   });
 

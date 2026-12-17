@@ -462,6 +462,8 @@ export {
 // ── What a turn is doing, and what went wrong ────────────────────────────────────────────────────
 export {
   agentExitedEntry,
+  agentRefusedEntry,
+  AGENT_REFUSED_PREFIX,
   AGENT_EXITED_PREFIX,
   agentName,
   agentStatus,

@@ -289,6 +289,21 @@ export function isEchoOf(chunkText: string, promptSent: string): boolean {
 }
 
 /**
+ * The system line for a prompt the agent answered with a JSON-RPC error while staying alive.
+ *
+ * Not `agentExitedEntry`: the process answered, so "exited" would be false. pi-acp 0.0.36 answers
+ * `/compact` on a short session this way (`-32603`, "Nothing to compact").
+ */
+export const AGENT_REFUSED_PREFIX = 'the agent answered this message with an error';
+
+/** Without `sessionId` for the first message of a chat, which has no record yet, only a pane. */
+export function agentRefusedEntry(at: string, reason: string, sessionId?: SessionId): TranscriptEntry {
+  const why = reason ? ` (${reason})` : '';
+  const text = `${AGENT_REFUSED_PREFIX}${why}`;
+  return sessionId ? { kind: 'system', at, sessionId, text } : { kind: 'system', at, text };
+}
+
+/**
  * The system line for an agent that exited during a turn.
  *
  * **The plan's words, because the line's whole job is not to invent an ending.** §6: the turn has no
