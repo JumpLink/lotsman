@@ -29,7 +29,7 @@
  * same rule the CLI's Ctrl-C obeys (`AGENTS.md`).
  */
 
-import type { AcpClient, McpServer, RequestPermissionRequest } from '@lotsman/acp';
+import { RpcError, type AcpClient, type McpServer, type RequestPermissionRequest } from '@lotsman/acp';
 import {
   narrowAsyncTaskNotification,
   narrowSubagentNotification,
@@ -160,6 +160,7 @@ import { contextLimitOf, withContextLimit } from './context-limit.ts';
 import { withMcpEnv } from './agents/pi.ts';
 import {
   agentExitedEntry,
+  agentRefusedEntry,
   agentStatus,
   isEchoOf,
   isOnScreen,
@@ -2681,6 +2682,19 @@ export class AgentSession {
     }
     if (kind === 'model' || kind === 'quota' || kind === 'denied' || kind === 'key') {
       this.#reportModelRefusal(kind, message);
+      return;
+    }
+    if (this.#promptSent && error instanceof RpcError) {
+      // **Answered, not gone.** A transport that ends rejects the pending prompt with a plain Error
+      // ("did not finish", `AcpClient`); an `RpcError` is the agent's own reply, so the process is alive
+      // and attached. Retiring it here left the window promising a restart (pi-acp's `/compact` on a
+      // short session). The turn ends, the reply goes on record, and the next message uses this process.
+      const sessionId = this.#turnSession;
+      const { sessionId: _none, ...line } = agentRefusedEntry(sessionId ?? '', this.#now(), message);
+      // No session yet (the first message of a chat): there is no record to write to, only a pane.
+      if (sessionId) this.#record(sessionId, [{ ...line, sessionId }]);
+      else this.#events.onEntries([line]);
+      this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: 'none' });
       return;
     }
     if (!this.#promptSent) {
