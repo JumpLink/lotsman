@@ -10,7 +10,7 @@ run cap, #315) do not block a merge; a new failure does.
 | # | Topic | Issue | Plan row | Status |
 |---|---|---|---|---|
 | 0 | A prompt answered with an error kept the agent "exited" and the composer blocked | — | — | done (#333) |
-| 1 | Session list flickers: remote rows vanish on a transient `s.list` failure | #334 | 4.12 | in progress |
+| 1 | Session list flickers: remote rows vanish on a transient `s.list` failure | #334 | 4.12 | done (PR) |
 | 2 | `device` parameter on `lotsman_session_start` | #317 | 4.6 | todo |
 | 3 | Device row for sub-sessions and drafts | #319 | 4.13 | todo |
 | 4 | Agents talk to agents (ADR 0035) | #320 | 4.9 | todo |
@@ -25,3 +25,7 @@ Upstream notes found on the way (filed by hand by the person): #335 (pi-acp `/co
 
 - 2026-12-17 — Plan written. #333 merged: an `RpcError` answer to a sent prompt ends the turn and keeps
   the agent; a message sent while `gone` restarts the agent.
+- 2026-12-17 — #334: the flicker was `RemoteSessions.refresh` forgetting a device on *any* failed
+  `s.list` (timeout, channel closed inside the 5 s presence grace). Only a `forbidden` forgets now;
+  the code crosses `listen`'s link (`code` on the error frame). The list still rebuilds when a
+  remote session's time or activity changes; that is a real change, not the flicker.
