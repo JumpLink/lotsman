@@ -26,6 +26,8 @@ import {
   LinkCaller,
   RemoteBackend,
   startOnDevice,
+  talkOnDevice,
+  type DeviceTalk,
   type StartParent,
   type AgentCommand,
   RemoteSessions,
@@ -241,6 +243,34 @@ export class RemoteSessionsPane {
     } finally {
       caller.link.close();
     }
+  }
+
+  /** An agent's message to a session there (ADR 0035 §3), headless; that device checks it. */
+  async talkHeadless(
+    device: string,
+    id: string,
+    text: string,
+    from: { readonly session: string; readonly label: string },
+    waitMs: number | null,
+    command: AgentCommand,
+  ): Promise<DeviceTalk> {
+    const caller = await this.#options.host.tunnel?.(device);
+    if (!caller) throw new Error('that device cannot be reached from here');
+    try {
+      return await talkOnDevice(caller, from, id, text, command, waitMs);
+    } finally {
+      caller.link.close();
+    }
+  }
+
+  /** A device's sessions, fresh, for a session tool. */
+  listFor(device: string): Promise<readonly WireSession[]> {
+    return this.#options.host.fetcher.listSessions(device);
+  }
+
+  /** A session's latest window there, for a session tool. */
+  async readFor(device: string, id: string): Promise<readonly WireEntry[]> {
+    return (await this.#options.host.fetcher.readSession(device, id)).entries;
   }
 
   /** Open a session's page; with `question`, scroll to its card once the transcript is in. */

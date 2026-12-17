@@ -319,3 +319,68 @@ export async function startOnDevice(
     await raw.shutdown();
   }
 }
+
+const TALK_POLL_MS = 100;
+
+/** What a message to a session on a paired device came to (ADR 0035 §1). */
+export type DeviceTalk =
+  | { readonly status: 'sent' }
+  | { readonly status: 'answered'; readonly answer: string }
+  | { readonly status: 'open' };
+
+/**
+ * An agent's message to session `id` on the device behind `caller` (ADR 0035 §3): the link first speaks
+ * for `from` (`as-agent`), so that host checks its device's rights and its own reach rule and writes the
+ * sender line itself. `waitMs` `null` is `send`; a number is `ask`, answered with the reply of the turn
+ * it caused, or `open` when that turn has not ended in time. Throws what the host refused.
+ */
+export async function talkOnDevice(
+  caller: LinkCaller,
+  from: { readonly session: string; readonly label: string },
+  id: string,
+  text: string,
+  command: AgentCommand,
+  waitMs: number | null,
+): Promise<DeviceTalk> {
+  await caller.call('as-agent', { session: from.session, label: from.label });
+  const said: string[] = [];
+  let poke: () => void = () => undefined;
+  let refused = '';
+  const events: AgentSessionEvents = {
+    onNotice: (message) => {
+      if (refused === '') refused = message;
+    },
+    onSnapshot: () => poke(),
+    onEntries: (entries) => {
+      for (const entry of entries) if (entry.kind === 'agent') said.push(entry.text);
+      poke();
+    },
+  };
+  const raw = new RemoteBackend(caller, { command, events }, { resume: id });
+  try {
+    if ((await raw.ready) === null) throw new Error(refused || `session ${id} did not open there`);
+    await raw.command('prompt', [text]);
+    if (waitMs === null) return { status: 'sent' };
+    // Polled as well as poked: a state frame updates the viewer without an event of its own.
+    let ran = false;
+    const ended = new Promise<boolean>((resolve) => {
+      const finish = (done: boolean): void => {
+        clearTimeout(timer);
+        clearInterval(tick);
+        poke = () => undefined;
+        resolve(done);
+      };
+      const timer = setTimeout(() => finish(false), waitMs);
+      const tick = setInterval(() => poke(), TALK_POLL_MS);
+      poke = () => {
+        if (raw.read('turnRunning') === true) ran = true;
+        else if (ran || said.length > 0) finish(true);
+      };
+      poke();
+    });
+    if (!(await ended)) return { status: 'open' };
+    return { status: 'answered', answer: said.join('').trim() };
+  } finally {
+    await raw.shutdown();
+  }
+}

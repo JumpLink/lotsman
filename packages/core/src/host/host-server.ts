@@ -48,6 +48,7 @@ import { CHAT_BACKEND_GETTERS, CHAT_BACKEND_METHODS, type HostSessionSpec } from
 import type { Frame, FrameLink } from './local-link.ts';
 import type { SessionService } from './session-service.ts';
 import { pipeLinks } from './tunnel.ts';
+import { originLine } from '../origin-line.ts';
 
 const PERSON: Principal = { kind: 'person' };
 
@@ -92,6 +93,16 @@ export interface HostServerOptions {
    * device the parent runs on, absent when it runs here.
    */
   readonly setParent?: (id: string, parent: string, device?: string) => void;
+  /**
+   * Whether an agent on a paired device may reach session `target` here (ADR 0035 §3): this machine's
+   * own reach rule — open to agents, or started by that remote session. Absent: no agent reaches any.
+   */
+  readonly agentReach?: (
+    target: string,
+    from: { readonly device: string; readonly session: string },
+  ) => boolean;
+  /** A paired device's name, for the sender line of an agent's message; absent: "another device". */
+  readonly deviceName?: (id: string) => string | null;
   readonly startFor?: (request: { readonly agent: string; readonly cwd: string }) => {
     readonly spec: HostSessionSpec;
     readonly agent: { readonly id: string; readonly source: AgentSource };
@@ -202,7 +213,16 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
   let nextSub = 1;
   let nextAsk = 1;
   let principalOf: () => Principal = options.principal ?? (() => PERSON);
-  const isDevice = (): boolean => principalOf().kind === 'device';
+  const isDevice = (): boolean => principalOf().kind !== 'person' && principalOf().kind !== 'session';
+  /** For an agent principal, the reach rule here; anything else passes. */
+  const reach = (target: string): void => {
+    const principal = principalOf();
+    if (principal.kind !== 'agent') return;
+    if (!options.agentReach?.(target, { device: principal.device, session: principal.session }))
+      throw new Error(`session ${target} is not reachable for agents here`);
+  };
+  /** The label an agent principal sent with `as-agent`, for the sender line. */
+  let agentLabel: string | null = null;
   /** Sessions this machine's person let a device without `start` drive, on this link (plan 4.7). */
   const allowedOnce = new WeakSet<HostedSession>();
   /** `start`, or the person's yes to this request; throws the rights' reason or the refusal. */
@@ -219,7 +239,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
   };
   const deviceId = (): string => {
     const principal = principalOf();
-    return principal.kind === 'device' ? principal.id : '';
+    return principal.kind === 'device' ? principal.id : principal.kind === 'agent' ? principal.device : '';
   };
   const check = (op: CheckOp): void => {
     const allowed = mayCall(principalOf(), op);
@@ -304,10 +324,29 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       principalOf = () => ({ kind: 'device', id, rights: rights(id) ?? [] });
       return true;
     }
+    if (op === 'as-agent') {
+      // ADR 0035 §3: a device's link speaks for one of its agents from here on, never back.
+      const session = args['session'];
+      const label = args['label'];
+      if (typeof session !== 'string' || session === '' || session.length > 200)
+        throw new Error('no sending session');
+      if (label !== undefined && (typeof label !== 'string' || label.length > 200))
+        throw new Error('a bad label');
+      const base = principalOf;
+      if (base().kind !== 'device' || viewers.size > 0)
+        throw new Error('as-agent is the first call of a device link');
+      agentLabel = typeof label === 'string' && label !== '' ? label : session;
+      principalOf = () => {
+        const p = base();
+        return p.kind === 'device' ? { kind: 'agent', device: p.id, session, rights: p.rights } : p;
+      };
+      return true;
+    }
     if (op === 'resume') {
       const id = args['id'];
       if (typeof id !== 'string' || id === '') throw new Error('no session id');
       check('read');
+      reach(id);
       const live = options.service.find(id);
       if (live) {
         const viewer = adopt((events) => ({ hosted: live, view: live.attach(events) }));
@@ -333,6 +372,8 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       // A device's new session (plan 4.5): agent and folder by name, resolved here.
       if (!isDevice()) throw new Error('a window opens its sessions with open');
       check('read');
+      if (principalOf().kind === 'agent')
+        throw new Error('an agent on another device starts no session here');
       const agent = args['agent'];
       const cwd = args['cwd'];
       if (typeof agent !== 'string' || agent === '') throw new Error('no agent');
@@ -392,6 +433,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       const id = args['id'];
       if (typeof id !== 'string') throw new Error('no session id');
       check('read');
+      reach(id);
       const hosted = options.service.find(id);
       if (!hosted) throw new Error(`session ${id} is not live here`);
       const viewer = adopt((events) => ({ hosted, view: hosted.attach(events) }));
@@ -488,6 +530,14 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       // Text only: an image or file from a device is ADR 0036's own call with its own right.
       if (typeof list[0] !== 'string' || list[0].trim() === '') throw new Error('no text');
       if (viewer.hosted.controller.turnRunning) throw new Error('a turn is running; cancel it or wait');
+      // An agent's message carries the line this machine writes (ADR 0035 §2): the device name is this
+      // host's own, so a remote agent cannot claim to be someone else.
+      const principal = principalOf();
+      if (principal.kind === 'agent') {
+        reach(viewer.hosted.controller.snapshot.sessionId ?? '');
+        const device = options.deviceName?.(principal.device) ?? 'another device';
+        list = [`${originLine(agentLabel, device)}\n${list[0]}`];
+      }
       // Not awaited: the call says it went out. The turn's end is a state frame like every change.
       void Promise.resolve(fn(list[0]))
         .catch(() => undefined)

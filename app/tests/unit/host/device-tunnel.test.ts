@@ -40,6 +40,7 @@ import {
   type QuestionBook,
   type StartRequest,
   startOnDevice,
+  talkOnDevice,
 } from '@lotsman/core';
 
 import { FixtureAgent } from '../../support/fixture-agent.ts';
@@ -431,6 +432,85 @@ export default async () => {
         caller.link.close();
       } finally {
         await server.close();
+        await nodes.stop();
+        await service.close(0);
+      }
+    });
+
+    await it('an agent on another device: as-agent, the reach here, the sender line (ADR 0035 §3)', async () => {
+      const agent = new FixtureAgent();
+      const service = hostService(agent);
+      let open = false;
+      const reached: { target: string; device: string; session: string }[] = [];
+      const nodes = await twoNodes((origin, deviceId, link) =>
+        serveHostLink(link, {
+          ...hostOptions(service),
+          principal: () => origin.principalOf(deviceId),
+          deviceName: () => 'Test Phone',
+          agentReach: (target, from) => {
+            reached.push({ target, ...from });
+            return open;
+          },
+        }),
+      );
+      try {
+        nodes.allow('view', 'start');
+        let caller = new LinkCaller(nodes.viewerNode.openTunnel(nodes.desktopId));
+        expect(await failure(caller.call('as-agent', {}))).toContain('session');
+        await caller.call('as-agent', { session: 'ses_remote_sender', label: 'Synthetic sender' });
+        // Not open to agents here: not reachable, and nothing is started.
+        expect(await failure(caller.call('resume', { id: STORED }))).toContain('not reachable');
+        expect(service.all.length).toBe(0);
+        expect(reached[0]).toStrictEqual({
+          target: STORED,
+          device: nodes.phoneId,
+          session: 'ses_remote_sender',
+        });
+        expect(await failure(caller.call('info'))).toBe('');
+        expect(
+          await failure(caller.call('start', { agent: 'opencode:host', cwd: '/synthetic/project' })),
+        ).toContain('agent');
+        caller.link.close();
+
+        open = true;
+        caller = new LinkCaller(nodes.viewerNode.openTunnel(nodes.desktopId));
+        await caller.call('as-agent', { session: 'ses_remote_sender', label: 'Synthetic sender' });
+        const v = viewer();
+        const { backend, raw } = remote(caller, v);
+        expect(await raw.ready).not.toBe(null);
+        expect(await failure(raw.command('setPermissionMode', ['auto']))).not.toBe('');
+        await backend.prompt('How many?');
+        expect(await until(() => agent.prompts.length === 1)).toBe(true);
+        const sent = agent.prompts[0]!.map((block) => ('text' in block ? block.text : '')).join('');
+        expect(sent).toContain('[From session "Synthetic sender" on Test Phone]\nHow many?');
+        expect(await until(() => !backend.turnRunning)).toBe(true);
+        expect(await failure(caller.call('as-agent', { session: 'x' }))).not.toBe('');
+        await backend.shutdown();
+        caller.link.close();
+        // The whole ask in one call, as the desk makes it.
+        const talk = await talkOnDevice(
+          new LinkCaller(nodes.viewerNode.openTunnel(nodes.desktopId)),
+          { session: 'ses_remote_sender', label: 'Synthetic sender' },
+          STORED,
+          'Again?',
+          OPENCODE_COMMAND,
+          2000,
+        );
+        expect(talk).toStrictEqual({ status: 'answered', answer: 'answer' });
+        open = false;
+        expect(
+          await failure(
+            talkOnDevice(
+              new LinkCaller(nodes.viewerNode.openTunnel(nodes.desktopId)),
+              { session: 'ses_remote_sender', label: 'x' },
+              STORED,
+              'Once more?',
+              OPENCODE_COMMAND,
+              null,
+            ),
+          ),
+        ).toContain('not reachable');
+      } finally {
         await nodes.stop();
         await service.close(0);
       }

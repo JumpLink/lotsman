@@ -93,6 +93,20 @@ export default async () => {
       }
     });
 
+    await it("an agent on another device has its device's rights, minus answer, stop, config, start", async () => {
+      const remoteAgent = (...rights: ('view' | 'reply' | 'grant' | 'start')[]) =>
+        ({ kind: 'agent', device: 'dev_synthetic', session: 'ses_remote', rights }) as const;
+      expect(mayCall(remoteAgent(), 'list').ok).toBe(false);
+      expect(mayCall(remoteAgent('view'), 'read').ok).toBe(true);
+      expect(mayCall(remoteAgent('view'), 'prompt').ok).toBe(false);
+      for (const op of ['prompt', 'cancel', 'resume'] as const)
+        expect(mayCall(remoteAgent('start'), op).ok).toBe(true);
+      const all = remoteAgent('view', 'reply', 'grant', 'start');
+      for (const op of ['stop', 'config', 'start'] as const) expect(mayCall(all, op).ok).toBe(false);
+      expect(mayCall(all, 'answer', 'ask').ok).toBe(false);
+      expect(mayCall(all, 'answer', 'permission').ok).toBe(false);
+    });
+
     await it('an agent never answers a card', async () => {
       expect(mayCall(AGENT, 'answer', 'permission').ok).toBe(false);
       expect(mayCall(AGENT, 'answer', 'ask').ok).toBe(false);

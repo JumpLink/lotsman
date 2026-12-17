@@ -35,6 +35,9 @@ export interface DeskWindow {
   ask?: SessionHost['ask'];
   devices?(): readonly DeskDevice[];
   startOn?: SessionHost['startOn'];
+  talkOn?: SessionHost['talkOn'];
+  listOn?: SessionHost['listOn'];
+  readOn?: SessionHost['readOn'];
   end: SessionHost['end'];
   mainModel(): string | null;
   modelOf(id: string): string | null;
@@ -88,6 +91,9 @@ export function deskHost(window: DeskWindow, host?: DeskHostSide): SessionHost {
     ...(window.ask ? { ask: window.ask } : {}),
     ...(window.devices ? { devices: () => window.devices?.() ?? [] } : {}),
     ...(window.startOn ? { startOn: window.startOn } : {}),
+    ...(window.talkOn ? { talkOn: window.talkOn } : {}),
+    ...(window.listOn ? { listOn: window.listOn } : {}),
+    ...(window.readOn ? { readOn: window.readOn } : {}),
     cancel: (id) => window.cancelChat(id) ?? host?.cancel(id) ?? false,
     end: (id) => window.end(id),
     memAvailableKiB: memAvailable,

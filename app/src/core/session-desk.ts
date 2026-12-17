@@ -49,6 +49,9 @@ import {
   type NewSessionSpec,
   type OfferedValue,
   type SpecContext,
+  type DeviceTalk,
+  type WireEntry,
+  type WireSession,
 } from '@lotsman/core';
 import { labelOf, type SessionRecord } from '@lotsman/session';
 
@@ -119,6 +122,22 @@ export interface SessionHost {
     prompt: string,
     parent: string | null,
   ): Promise<string | null>;
+  /**
+   * An agent's message to session `id` on paired device `device` (ADR 0035 §3): that device's host
+   * checks the rights it gave this device and its own reach rule, and writes the sender line. `waitMs`
+   * `null` sends; a number waits for the reply of that turn. Throws what the device refused.
+   */
+  talkOn?(
+    device: string,
+    id: string,
+    text: string,
+    from: { readonly session: string; readonly label: string },
+    waitMs: number | null,
+  ): Promise<DeviceTalk>;
+  /** The sessions on paired device `device` (`s.list`, its `view` right). */
+  listOn?(device: string): Promise<readonly WireSession[]>;
+  /** The latest window of a session on paired device `device` (`s.read`). */
+  readOn?(device: string, id: string): Promise<readonly WireEntry[]>;
   /** `MemAvailable` in KiB, or `null` when it cannot be read. */
   memAvailableKiB(): number | null;
   /**
@@ -273,14 +292,19 @@ export function memAvailableFrom(meminfo: string): number | null {
 }
 
 /** The text of the latest answer: the agent lines after the last prompt, chunks joined, runs apart. */
-export function latestAnswer(record: SessionRecord): string {
+export function latestAnswer(record: Pick<SessionRecord, 'turns'>): string {
+  return latestAnswerOf(record.turns);
+}
+
+/** `latestAnswer` of any line list, another device's transcript window too. */
+function latestAnswerOf(turns: readonly { readonly kind: string; readonly text: string }[]): string {
   let start = 0;
-  record.turns.forEach((turn, index) => {
+  turns.forEach((turn, index) => {
     if (turn.kind === 'user') start = index + 1;
   });
   const runs: string[] = [];
   let run: string[] = [];
-  for (const turn of record.turns.slice(start)) {
+  for (const turn of turns.slice(start)) {
     if (turn.kind === 'agent') run.push(turn.text);
     else if (run.length > 0) {
       runs.push(run.join(''));
@@ -764,6 +788,15 @@ export class SessionDesk {
     if (caller.askOnly === true && request.kind !== 'person_ask')
       return refused('Refused: this session does not hold the session tools.');
     try {
+      const kind = request.kind;
+      if (
+        args['device'] !== undefined &&
+        (kind === 'session_send' ||
+          kind === 'session_ask' ||
+          kind === 'session_read' ||
+          kind === 'sessions_list')
+      )
+        return await this.#onDevice(caller, kind, args);
       switch (request.kind) {
         case 'person_ask':
           return await this.#ask(caller, args);
@@ -940,17 +973,9 @@ export class SessionDesk {
     settings: unknown,
     prompt: string,
   ): Promise<ControlResponse> {
-    const devices = this.#host.devices?.() ?? [];
-    if (!this.#host.startOn || devices.length === 0)
-      return refused('Refused: no paired device can be reached from this Lotsman.');
-    if (typeof wanted !== 'string' || wanted.trim() === '') return refused('Refused: "device" must be text.');
-    const key = wanted.trim().toLowerCase();
-    const device = devices.find((d) => d.id === wanted || d.name.toLowerCase() === key);
-    if (!device)
-      return refused(
-        `Refused: no paired device "${wanted}". Paired: ${devices.map((d) => d.name).join(', ')}.`,
-      );
-    if (!device.online) return refused(`Refused: ${device.name} is offline.`);
+    if (!this.#host.startOn) return refused('Refused: no paired device can be reached from this Lotsman.');
+    const device = this.#deviceOf(wanted);
+    if ('ok' in device) return device;
     const s = typeof settings === 'object' && settings !== null ? (settings as Record<string, unknown>) : {};
     const extra = onlyKeys(s, ['agent', 'cwd']);
     if (extra)
@@ -984,6 +1009,115 @@ export class SessionDesk {
       ok: true,
       text: `Started session ${id} on ${device.name} (${agent.label}, ${cwd}). It runs there; read it with lotsman_sessions_list.`,
       data: { status: 'started', id, device: device.id, agent: agent.id, cwd },
+    };
+  }
+
+  /** A paired, online device by id or name (any case), or why not. */
+  #deviceOf(wanted: unknown): DeskDevice | ControlResponse {
+    const devices = this.#host.devices?.() ?? [];
+    if (devices.length === 0) return refused('Refused: no paired device can be reached from this Lotsman.');
+    if (typeof wanted !== 'string' || wanted.trim() === '') return refused('Refused: "device" must be text.');
+    const key = wanted.trim().toLowerCase();
+    const device = devices.find((d) => d.id === wanted || d.name.toLowerCase() === key);
+    if (!device)
+      return refused(
+        `Refused: no paired device "${wanted}". Paired: ${devices.map((d) => d.name).join(', ')}.`,
+      );
+    if (!device.online) return refused(`Refused: ${device.name} is offline.`);
+    return device;
+  }
+
+  /**
+   * `send`, `ask`, `read` and `list` with `device` (ADR 0035 §3). The device decides reach and rights;
+   * here only the caller's own limits apply, and an interrupt never crosses. Its text counts as private:
+   * this side cannot know that device's data tier.
+   */
+  async #onDevice(
+    caller: Caller,
+    kind: 'session_send' | 'session_ask' | 'session_read' | 'sessions_list',
+    args: Record<string, unknown>,
+  ): Promise<ControlResponse> {
+    const device = this.#deviceOf(args['device']);
+    if ('ok' in device) return device;
+    const { device: _device, ...rest } = args;
+    if (kind === 'sessions_list') {
+      const extra = onlyKeys(rest, []);
+      if (extra) return refused(extra);
+      if (!this.#host.listOn) return refused(`Refused: ${device.name} cannot be listed from here.`);
+      const sessions = await this.#host.listOn(device.id);
+      const rows = sessions.map((row) => `${row.id}  ${row.activity ?? 'idle'}  ${row.agent}  ${row.label}`);
+      return {
+        ok: true,
+        text:
+          rows.length === 0
+            ? `No sessions on ${device.name}.`
+            : [`Sessions on ${device.name}:`, ...rows].join('\n'),
+        data: { device: device.id, sessions },
+      };
+    }
+    if (kind === 'session_read') {
+      const id = this.#idOf(rest, ['id']);
+      if (!this.#host.readOn) return refused(`Refused: ${device.name} cannot be read from here.`);
+      const entries = await this.#host.readOn(device.id, id);
+      const model = caller.main
+        ? this.#host.mainModel()
+        : caller.id === null
+          ? null
+          : (this.#host.modelOf?.(caller.id) ?? null);
+      const head = `Session ${id} on ${device.name}.`;
+      if (model === null || isFreeModel(model))
+        return {
+          ok: true,
+          text: `${head} Its text is withheld: another device's session may hold private data and you run on a free or unknown model.`,
+          data: { id, device: device.id, withheld: true },
+        };
+      const answer = capTail(latestAnswerOf(entries), READ_CAP_BYTES);
+      return {
+        ok: true,
+        text: answer.text === '' ? `${head} No answer yet.` : `${head} Latest answer:\n${answer.text}`,
+        data: { id, device: device.id, answer: answer.text, truncated: answer.truncated },
+      };
+    }
+    const ask = kind === 'session_ask';
+    const id = this.#idOf(rest, ask ? ['id', 'question'] : ['id', 'message', 'interrupt']);
+    if (rest['interrupt'] === true) return refused('Refused: an interrupt does not cross devices.');
+    const message = messageOf(rest[ask ? 'question' : 'message'], ask ? 'question' : 'message');
+    if (caller.id === null)
+      return refused('Refused: this session has no id yet; send its first message first.');
+    if (!this.#host.talkOn) return refused(`Refused: ${device.name} cannot be reached from here.`);
+    const to = `${device.id}/${id}`;
+    const limit = this.#calls.check(caller.key, to);
+    if (limit) return refused(limit);
+    const record = this.#host.records().find((candidate) => candidate.id === caller.id);
+    const label = caller.main ? 'main session' : record ? labelOf(record) : caller.id;
+    const talk = await this.#host.talkOn(
+      device.id,
+      id,
+      message,
+      { session: caller.id, label },
+      ask ? ASK_WAIT_MS : null,
+    );
+    this.#calls.sent(caller.key, to, 'sent');
+    if (talk.status === 'sent')
+      return {
+        ok: true,
+        text: `Sent to session ${id} on ${device.name}.`,
+        data: { status: 'sent', id, device: device.id },
+      };
+    if (talk.status === 'open')
+      return {
+        ok: true,
+        text: `Still open: session ${id} on ${device.name} has not finished that turn. Read it later with session_read and device.`,
+        data: { status: 'open', id, device: device.id },
+      };
+    const answer = capTail(talk.answer, READ_CAP_BYTES);
+    return {
+      ok: true,
+      text:
+        answer.text === ''
+          ? `Session ${id} on ${device.name} answered nothing.`
+          : `Session ${id} on ${device.name}:\n${answer.text}`,
+      data: { status: 'answered', id, device: device.id, answer: answer.text, truncated: answer.truncated },
     };
   }
 

@@ -30,6 +30,23 @@ const MINUTE_MS = 60_000;
 /** The sender line lives in `@lotsman/core`, where a transcript reads it back. */
 export { originLine } from '@lotsman/core';
 
+/**
+ * This machine's reach rule for an agent on a paired device (ADR 0035 §3), checked after its device's
+ * rights: with agent calls open, any session stored here; otherwise only one that remote session started
+ * here (its record names it as parent on that device). Both read on every call.
+ */
+export function remoteAgentReach(
+  open: () => boolean,
+  records: () => readonly { readonly id: string; readonly parent?: string; readonly parentDevice?: string }[],
+): (target: string, from: { readonly device: string; readonly session: string }) => boolean {
+  return (target, from) => {
+    const record = records().find((candidate) => candidate.id === target);
+    if (!record) return false;
+    if (open()) return true;
+    return record.parent === from.session && record.parentDevice === from.device;
+  };
+}
+
 export class AgentCallBook {
   readonly #limits: () => AgentCallLimits;
   readonly #now: () => number;

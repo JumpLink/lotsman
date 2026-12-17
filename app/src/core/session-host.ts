@@ -53,7 +53,9 @@ import {
 } from '@lotsman/session';
 
 import { fileConfigCache } from './config-cache.ts';
-import { configCacheFile } from './paths.ts';
+import { configCacheFile, listenPaths } from './paths.ts';
+import { remoteAgentReach } from './agent-calls.ts';
+import { devicePaths, readDevices } from './devices-state.ts';
 import { contextLimitSetting, readSettings } from './settings.ts';
 
 export interface HostFiles {
@@ -92,12 +94,21 @@ export function hostSessionOptions(
   startFor: NonNullable<HostServerOptions['startFor']>;
   /** A started session's parent, display only (ADR 0034 amendment §11). */
   setParent: NonNullable<HostServerOptions['setParent']>;
+  /** This machine's reach rule for an agent on a paired device (ADR 0035 §3), read per call. */
+  agentReach: NonNullable<HostServerOptions['agentReach']>;
+  /** A paired device's name in this profile's list, for an agent's sender line. */
+  deviceName: NonNullable<HostServerOptions['deviceName']>;
 } {
   const store = shared?.store ?? createSessionStore(paths.sessionsFile);
   const writer = shared?.writer ?? createTurnWriter(store);
   const configCache = fileConfigCache(configCacheFile());
   const context = () => gatherResolveContext(paths, false, false);
   return {
+    agentReach: remoteAgentReach(
+      () => readSettings(paths.settingsFile).settings.agentCalls?.open === true,
+      () => forPrincipal(store.all(), LOCAL_PRINCIPAL),
+    ),
+    deviceName: (id) => readDevices(devicePaths(listenPaths().stateDir)).get(id)?.name ?? null,
     flush: () => writer.flush(),
     setParent: (id, parent, device) => {
       writer.flush();
@@ -203,6 +214,8 @@ export async function startSessionHost(options: {
   readonly info?: HostServerOptions['info'];
   readonly startFor?: HostServerOptions['startFor'];
   readonly setParent?: HostServerOptions['setParent'];
+  readonly agentReach?: HostServerOptions['agentReach'];
+  readonly deviceName?: HostServerOptions['deviceName'];
 }): Promise<{ host: RunningHost } | { heldBy: { pid: number; kind: NodeKind } }> {
   const files = hostFiles(options.stateDir);
   const lock = new NodeLock({ file: files.lock });
@@ -220,6 +233,8 @@ export async function startSessionHost(options: {
         ...(options.info ? { info: options.info } : {}),
         ...(options.startFor ? { startFor: options.startFor } : {}),
         ...(options.setParent ? { setParent: options.setParent } : {}),
+        ...(options.agentReach ? { agentReach: options.agentReach } : {}),
+        ...(options.deviceName ? { deviceName: options.deviceName } : {}),
       }),
     );
     writeHostFile(files.address, link.address);

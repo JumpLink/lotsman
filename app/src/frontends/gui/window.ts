@@ -1246,6 +1246,15 @@ export class MainWindow extends Adw.ApplicationWindow {
         },
         devices: () => this.#deskDevices(),
         startOn: (device, start, prompt, parent) => this.#startOnDevice(device, start, prompt, parent),
+        talkOn: (device, id, text, from, waitMs) => {
+          const pane = this.#remoteSessions;
+          if (!pane) return Promise.reject(new Error('no device node runs here'));
+          return pane.talkHeadless(device, id, text, from, waitMs, this.#options.agent);
+        },
+        listOn: (device) =>
+          this.#remoteSessions?.listFor(device) ?? Promise.reject(new Error('no device node runs here')),
+        readOn: (device, id) =>
+          this.#remoteSessions?.readFor(device, id) ?? Promise.reject(new Error('no device node runs here')),
         chat: (id) => {
           const chat = this.#liveChat(id);
           return chat ? liveOf(chat) : null;
