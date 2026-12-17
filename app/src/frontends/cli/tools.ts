@@ -43,6 +43,25 @@ export const TOOL_ASK_PERSON = 'lotsman_ask_person';
 export { MAIN_TOKEN_ENV, SESSION_TOKEN_ENV, TOOLS_SCOPE_ENV } from '../../core/control-inbox.ts';
 
 /** The tools. Two read; `lotsman_run` only proposes — nothing here runs a task, sends a message or changes a file. */
+/**
+ * The rule every agent with the session tools has to know (the "Smartphone" session of 2026-12-17
+ * started research agents with `setsid nohup claude -p … &` and `opencode run …`: invisible in Lotsman,
+ * not stoppable, no transcript, and one background job took its own process down). Said in the start
+ * tool, in the server's `instructions`, and in Pi's system prompt (`pi-extension`, same words).
+ */
+export const SUBAGENT_RULE =
+  'Your subagents are Lotsman sessions. A subagent, helper agent, parallel agents, delegating or ' +
+  'handing off work all mean lotsman_session_start (agent claude, opencode or pi, as ' +
+  'lotsman_sessions_list shows; several calls run in parallel). Never start an agent CLI from the ' +
+  'shell (claude -p, opencode run, pi -p, codex exec, with or without nohup, setsid or &): such an ' +
+  'agent is invisible to the person, cannot be stopped, keeps no transcript, and a background job ' +
+  'can end your own process.';
+
+/** The server's `instructions`: the subagent rule where the session tools are, else none. */
+export function lotsmanInstructions(token: string | null, askOnly: boolean): string | null {
+  return token !== null && token !== '' && !askOnly ? SUBAGENT_RULE : null;
+}
+
 export function lotsmanTools(
   listen: ListenPaths,
   inbox: RunInbox = runInbox(listen.stateDir),
@@ -341,6 +360,7 @@ export function sessionTools(
     {
       name: TOOL_SESSION_START,
       description:
+        `${SUBAGENT_RULE} ` +
         'Start a new session (a chat with a coding agent) for work of more than one step. Give the ' +
         'settings and the first message. The new session is your child: the person sees it under yours. ' +
         'Started by the main session it runs at once with exactly these settings, unless the person turned ' +
