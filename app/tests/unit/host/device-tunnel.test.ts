@@ -39,6 +39,7 @@ import {
   type Question,
   type QuestionBook,
   type StartRequest,
+  startOnDevice,
 } from '@lotsman/core';
 
 import { FixtureAgent } from '../../support/fixture-agent.ts';
@@ -284,6 +285,7 @@ export default async () => {
         expect(await failure(raw.command('prompt', ['again']))).toContain('may not drive');
         expect(await failure(raw.command('setPermissionMode', ['auto']))).toContain('may not drive');
         await backend.shutdown();
+
         caller.link.close();
       } finally {
         await nodes.stop();
@@ -325,6 +327,17 @@ export default async () => {
         expect(await until(() => !backend.turnRunning)).toBe(true);
         expect(service.all.length).toBe(1);
         await backend.shutdown();
+
+        // The AI's start on a device (#317): the same call, no page; the id comes back, the session runs on.
+        const id = await startOnDevice(
+          caller,
+          { agent: 'opencode:host', cwd: '/synthetic/project' },
+          'second synthetic request',
+          OPENCODE_COMMAND,
+        );
+        expect(typeof id).toBe('string');
+        expect(await until(() => agent.prompts.length === 2)).toBe(true);
+        expect(service.all.length).toBe(2);
         caller.link.close();
       } finally {
         await nodes.stop();

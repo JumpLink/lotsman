@@ -80,6 +80,19 @@ export class TestSessionHost implements SessionHost {
   desk: SessionDesk | null = null;
   /** The paired devices `sessions_list` names; a test sets it. */
   devices: () => readonly DeskDevice[] = () => [];
+  /** The starts on another device (#317), in order; `startOn` answers with `remoteId`. */
+  readonly remoteStarts: {
+    device: string;
+    agent: string;
+    cwd: string;
+    prompt: string;
+    parent: string | null;
+  }[] = [];
+  remoteId: string | null = 'ses_remote_1';
+  startOn?: SessionHost['startOn'] = (device, start, prompt, parent) => {
+    this.remoteStarts.push({ device, ...start, prompt, parent });
+    return Promise.resolve(this.remoteId);
+  };
   /** The production host map: every child is a hosted session, as in the window and `listen`. */
   readonly service = new SessionService();
   memAvailable: number | null;

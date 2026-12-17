@@ -25,6 +25,8 @@ import Pango from '@girs/pango-1.0';
 import {
   LinkCaller,
   RemoteBackend,
+  startOnDevice,
+  type AgentCommand,
   RemoteSessions,
   TunnelLink,
   asChatBackend,
@@ -203,6 +205,31 @@ export class RemoteSessionsPane {
       open.sessionId === sessionId &&
       open.chat.holdsQuestion(question)
     );
+  }
+
+  /**
+   * Start a session on `device` and send its first message without opening a page (#317): the
+   * asking session's child, shown under it across devices. `null` when no tunnel or nothing started.
+   */
+  async startHeadless(
+    device: string,
+    start: { readonly agent: string; readonly cwd: string },
+    prompt: string,
+    parent: string | null,
+    command: AgentCommand,
+  ): Promise<string | null> {
+    const caller = await this.#options.host.tunnel?.(device);
+    if (!caller) return null;
+    try {
+      return await startOnDevice(
+        caller,
+        { ...start, ...(parent ? { parent: { id: parent, onCaller: true as const } } : {}) },
+        prompt,
+        command,
+      );
+    } finally {
+      caller.link.close();
+    }
   }
 
   /** Open a session's page; with `question`, scroll to its card once the transcript is in. */

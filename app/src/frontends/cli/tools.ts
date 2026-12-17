@@ -372,6 +372,13 @@ export function sessionTools(
             additionalProperties: false,
           },
           prompt: { type: 'string', description: 'The first message to the new session.' },
+          device: {
+            type: 'string',
+            description:
+              'Run it on a paired device instead (its id or name, as lotsman_sessions_list shows it). ' +
+              'Then settings take only agent (one that device offers) and cwd (an absolute path there); ' +
+              'that device checks the start and may ask its person first.',
+          },
         },
         required: ['settings', 'prompt'],
         additionalProperties: false,
