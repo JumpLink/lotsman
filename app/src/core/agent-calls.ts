@@ -27,15 +27,8 @@ export const DEFAULT_AGENT_CALLS: AgentCallLimits = {
 
 const MINUTE_MS = 60_000;
 
-/**
- * The line Lotsman puts in front of an agent's message, so the target and the person reading its
- * transcript know who wrote (ADR 0035 §2, point 4). `title` `null`: the main session. Written by
- * Lotsman from the token, never from the tool's arguments.
- */
-export function originLine(title: string | null): string {
-  if (title === null) return '[From the main session on this device]';
-  return `[From session "${title.replaceAll('"', "'")}" on this device]`;
-}
+/** The sender line lives in `@lotsman/core`, where a transcript reads it back. */
+export { originLine } from '@lotsman/core';
 
 export class AgentCallBook {
   readonly #limits: () => AgentCallLimits;

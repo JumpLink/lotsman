@@ -58,6 +58,7 @@
  * **A host line is never merged.** See `HostItem`.
  */
 
+import { parseOrigin, type MessageOrigin } from './origin-line.ts';
 import { _n, fmt } from './i18n.ts';
 import { IMAGES_REFUSED_PREFIX } from './prompt-images.ts';
 import { AGENT_TITLE_PREFIX } from './transcript.ts';
@@ -94,6 +95,8 @@ export interface UserItem {
   readonly at: string;
   /** Previews of the images the message carried, in order. Absent when it had none. */
   readonly images?: readonly EntryImage[];
+  /** Another session wrote it (ADR 0035 §2): `text` is then the message without Lotsman's line. */
+  readonly from?: MessageOrigin;
 }
 
 /** The agent's answer. Merged across chunks, so one of these is one answer however it streamed. */
@@ -440,10 +443,13 @@ function toItem(run: Run): TranscriptItem {
   // System lines are whole lines, so they are joined by a newline; stream fragments are not.
   const text = run.chunks.join(run.kind === 'system' ? '\n' : '').trim();
   switch (run.kind) {
-    case 'user':
+    case 'user': {
+      const origin = run.entry.prompt ? parseOrigin(text) : null;
+      const said = origin ? { text: origin.body.trim(), from: origin.from } : { text };
       return run.entry.images?.length
-        ? { kind: 'user', text, at: run.at, images: run.entry.images }
-        : { kind: 'user', text, at: run.at };
+        ? { kind: 'user', ...said, at: run.at, images: run.entry.images }
+        : { kind: 'user', ...said, at: run.at };
+    }
     case 'agent':
       return { kind: 'agent', text, at: run.at };
     case 'system':

@@ -1377,3 +1377,4 @@ export {
   type ToolServer,
   type ToolServerOptions,
 } from './tool-server.ts';
+export { originLine, parseOrigin, type MessageOrigin } from './origin-line.ts';
