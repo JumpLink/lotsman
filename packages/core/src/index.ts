@@ -1380,4 +1380,4 @@ export {
   type ToolServerOptions,
 } from './tool-server.ts';
 export { originLine, parseOrigin, type MessageOrigin } from './origin-line.ts';
-export { FILE_MAX_BYTES, FILE_RETENTION_MS, INBOX_MAX_BYTES, displayName } from './files.ts';
+export { FILE_MAX_BYTES, FILE_RETENTION_MS, INBOX_MAX_BYTES, displayName, promptOf } from './files.ts';

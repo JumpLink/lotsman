@@ -412,6 +412,7 @@ const windowNode = windowDevices({
       setParent: own.setParent,
       agentReach: own.agentReach,
       deviceName: own.deviceName,
+      takeImage: own.takeImage,
       // No `start`: this window's person decides, once (plan 4.7).
       askStart: (request) =>
         askToStart(
@@ -489,6 +490,7 @@ const remoteDevices = remoteSource(
     peers: () => windowNode.peers(),
     fetcher: windowNode.fetcher,
     openTunnel: (device) => windowNode.openTunnel(device),
+    sendFile: (device, bytes, offer) => windowNode.sendFile(device, bytes, offer),
   },
   () => (listenDevices && !remoteHost!.link.closed ? listenDevices : null),
   () => connectSessionHost(listenPaths().stateDir),
@@ -657,6 +659,11 @@ const status = await runAdwaitaApp({
               answer: (id: string, text: string) => remoteQuestions.answer(id, text),
               listenHoldsNode: () => remoteDevices.listenHoldsNode(),
               tunnel: (device: string) => remoteDevices.tunnel(device),
+              upload: (
+                device: string,
+                bytes: Uint8Array,
+                offer: { name?: string; mime?: string; meta?: unknown },
+              ) => remoteDevices.upload(device, bytes, offer),
             },
           }
         : {}),

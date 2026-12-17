@@ -11,6 +11,14 @@ export const INBOX_MAX_BYTES = 512 * 1024 * 1024;
 /** A received file is deleted this long after it arrived. */
 export const FILE_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** The session an offer's image is for (`meta.prompt`, ADR 0036 §4), or `null` for a plain file. */
+export function promptOf(offer: { readonly meta?: unknown }): string | null {
+  const meta = offer.meta;
+  if (typeof meta !== 'object' || meta === null) return null;
+  const prompt = (meta as { prompt?: unknown }).prompt;
+  return typeof prompt === 'string' && prompt !== '' ? prompt : null;
+}
+
 /**
  * The name a sender gave, for display only: its last path segment, without control characters, at
  * most 200 characters. Never used as a path (the stored name is the transfer id).

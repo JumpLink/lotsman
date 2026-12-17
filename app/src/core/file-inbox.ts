@@ -10,7 +10,7 @@ import { chmodSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writ
 import { join } from 'node:path';
 
 import type { BlobDecision } from '@gjsify/peer';
-import { FILE_MAX_BYTES, FILE_RETENTION_MS, INBOX_MAX_BYTES, displayName } from '@lotsman/core';
+import { FILE_MAX_BYTES, FILE_RETENTION_MS, INBOX_MAX_BYTES, displayName, promptOf } from '@lotsman/core';
 
 /** A received file as the inbox lists it. */
 export interface ReceivedFile {
@@ -28,6 +28,8 @@ export interface ReceivedFile {
 }
 
 interface Sidecar {
+  /** Set for an image sent with a prompt: it waits for that session's prompt, never listed. */
+  prompt?: string;
   name: string;
   from: string;
   size: number;
@@ -65,11 +67,13 @@ export class FileInbox {
   received(
     deviceId: string,
     from: string,
-    offer: { readonly tid: string; readonly name: string; readonly size: number },
+    offer: { readonly tid: string; readonly name: string; readonly size: number; readonly meta?: unknown },
     path: string,
   ): void {
     chmodSync(path, 0o600);
+    const prompt = promptOf(offer);
     const sidecar: Sidecar = {
+      ...(prompt !== null ? { prompt } : {}),
       name: displayName(offer.name),
       from,
       size: statSync(path).size,
@@ -84,7 +88,16 @@ export class FileInbox {
     for (const device of this.#devices())
       for (const id of this.#ids(device)) {
         const sidecar = this.#sidecar(device, id);
-        if (sidecar) files.push({ id, device, ...sidecar, path: join(this.#root, device, id) });
+        if (sidecar && sidecar.prompt === undefined)
+          files.push({
+            id,
+            device,
+            name: sidecar.name,
+            from: sidecar.from,
+            size: sidecar.size,
+            at: sidecar.at,
+            path: join(this.#root, device, id),
+          });
       }
     return files.sort((a, b) => b.at.localeCompare(a.at));
   }
@@ -112,6 +125,22 @@ export class FileInbox {
         }
       }
     return gone;
+  }
+
+  /**
+   * The bytes of an image `device` sent for `session`'s prompt, once: the file goes as it is read, so
+   * a transfer id cannot be replayed and the bytes never stay (§4). `null` if there is no such image.
+   */
+  take(deviceId: string, id: string, session: string): Uint8Array | null {
+    if (!SAFE_ID.test(deviceId) || !SAFE_ID.test(id)) return null;
+    if (this.#sidecar(deviceId, id)?.prompt !== session) return null;
+    try {
+      return new Uint8Array(readFileSync(join(this.#root, deviceId, id)));
+    } catch {
+      return null;
+    } finally {
+      this.remove(deviceId, id);
+    }
   }
 
   /** Delete one file and its sidecar. */

@@ -18,6 +18,9 @@
  * No `gi://`.
  */
 
+import { Buffer } from 'node:buffer';
+
+import type { PromptImage } from '../prompt-images.ts';
 import { AgentSession, type AgentSessionEvents, type AgentSessionOptions } from '../agent-session.ts';
 import type { AgentCommand } from '../agents/stdio.ts';
 import { ConfirmationBook } from '../confirmation.ts';
@@ -109,6 +112,9 @@ export class RemoteBackend {
   readonly #caller: LinkCaller;
   readonly #events: AgentSessionEvents;
   readonly #turnContext: (() => string | null) | undefined;
+  readonly #upload:
+    | ((bytes: Uint8Array, image: { readonly mimeType: string }) => Promise<string>)
+    | undefined;
   readonly #book = new ConfirmationBook();
   readonly #ready: Promise<number | null>;
   #state: Record<string, unknown>;
@@ -133,11 +139,17 @@ export class RemoteBackend {
         /** The new session's parent (ADR 0034 amendment §11), as `start`'s `parent` takes it. */
         readonly parent?: StartParent;
       };
+      /**
+       * Sends one image's bytes ahead as a file (ADR 0036 §4) and gives its transfer id; a device link
+       * cannot carry them inline. Absent: images go inline, as to this machine's own host.
+       */
+      readonly upload?: (bytes: Uint8Array, image: { readonly mimeType: string }) => Promise<string>;
     } = {},
   ) {
     this.#caller = caller;
     this.#events = options.events;
     this.#turnContext = options.turnContext;
+    this.#upload = target.upload;
     const blank = new AgentSession({ command: options.command, events: NOOP_EVENTS });
     this.#state = Object.fromEntries(
       CHAT_BACKEND_GETTERS.map((key) => [key, (blank as unknown as Record<string, unknown>)[key] ?? null]),
@@ -211,7 +223,17 @@ export class RemoteBackend {
     const sub = await this.#ready;
     if (sub === null || this.#detached) throw new Error('not connected to the session host');
     const extra = method === 'prompt' ? { context: this.#turnContext?.() ?? null } : {};
+    if (method === 'prompt' && Array.isArray(args[1]) && args[1].length > 0 && this.#upload)
+      args = [args[0], await this.#uploaded(args[1] as readonly PromptImage[])];
     return this.#caller.call('call', { sub, method, args: args as Frame[string], ...extra });
+  }
+
+  /** Each image's bytes go first; the prompt then names them by transfer id. */
+  async #uploaded(images: readonly PromptImage[]): Promise<unknown[]> {
+    const sent: unknown[] = [];
+    for (const { data, ...rest } of images)
+      sent.push({ ...rest, tid: await this.#upload!(new Uint8Array(Buffer.from(data, 'base64')), rest) });
+    return sent;
   }
 
   /**

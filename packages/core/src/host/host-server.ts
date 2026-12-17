@@ -49,6 +49,49 @@ import type { Frame, FrameLink } from './local-link.ts';
 import type { SessionService } from './session-service.ts';
 import { pipeLinks } from './tunnel.ts';
 import { originLine } from '../origin-line.ts';
+import { Buffer } from 'node:buffer';
+import { IMAGE_MAX_COUNT, PNG_MAX_BYTES, PREVIEW_MAX_EDGE, type PromptImage } from '../prompt-images.ts';
+
+const WIRE_IMAGE_TYPES = new Set(['image/png', 'image/jpeg']);
+
+/**
+ * A prompt's images as a viewer sent them: inline `data` from this machine, a transfer id `tid` from
+ * a device. The receiver checks ADR 0028's limits again; the sender scaled, but is not trusted to.
+ */
+function wireImages(raw: unknown, take: (tid: string) => string, byFile: boolean): PromptImage[] {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) throw new Error('bad images');
+  if (raw.length > IMAGE_MAX_COUNT) throw new Error(`at most ${IMAGE_MAX_COUNT} images`);
+  return raw.map((item: unknown): PromptImage => {
+    const image = (item ?? {}) as Record<string, unknown>;
+    const { mimeType, width, height, tid, preview } = image;
+    if (typeof mimeType !== 'string' || !WIRE_IMAGE_TYPES.has(mimeType)) throw new Error('not a PNG or JPEG');
+    if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height)) throw new Error('bad image size');
+    const p = (preview ?? {}) as Record<string, unknown>;
+    if (
+      typeof p['data'] !== 'string' ||
+      typeof p['mimeType'] !== 'string' ||
+      typeof p['width'] !== 'number' ||
+      typeof p['height'] !== 'number' ||
+      Math.max(p['width'], p['height']) > PREVIEW_MAX_EDGE
+    )
+      throw new Error('bad image preview');
+    let data: string;
+    if (byFile) {
+      if (typeof tid !== 'string') throw new Error('a device sends an image as a file first');
+      data = take(tid);
+    } else if (typeof image['data'] === 'string') data = image['data'];
+    else throw new Error('no image data');
+    if (Buffer.byteLength(data, 'base64') > PNG_MAX_BYTES) throw new Error('the image is too large');
+    return {
+      mimeType,
+      data,
+      width: width as number,
+      height: height as number,
+      preview: { mimeType: p['mimeType'], data: p['data'], width: p['width'], height: p['height'] },
+    };
+  });
+}
 
 const PERSON: Principal = { kind: 'person' };
 
@@ -103,6 +146,11 @@ export interface HostServerOptions {
   ) => boolean;
   /** A paired device's name, for the sender line of an agent's message; absent: "another device". */
   readonly deviceName?: (id: string) => string | null;
+  /**
+   * The bytes of an image a device sent ahead for `session`'s prompt (ADR 0036 §4), taken once.
+   * Absent: a device's prompt carries no image.
+   */
+  readonly takeImage?: (device: string, tid: string, session: string) => Uint8Array | null;
   readonly startFor?: (request: { readonly agent: string; readonly cwd: string }) => {
     readonly spec: HostSessionSpec;
     readonly agent: { readonly id: string; readonly source: AgentSource };
@@ -527,19 +575,31 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
     const fn = (viewer.view as unknown as Record<string, (...a: unknown[]) => unknown>)[method]!;
     let value: unknown;
     if (method === 'prompt') {
-      // Text only: an image or file from a device is ADR 0036's own call with its own right.
       if (typeof list[0] !== 'string' || list[0].trim() === '') throw new Error('no text');
+      const principal = principalOf();
+      const from =
+        principal.kind === 'device' ? principal.id : principal.kind === 'agent' ? principal.device : null;
+      // A device's image came ahead as a file with its own right (ADR 0036 §4); only this machine inlines.
+      const images = wireImages(
+        list[1],
+        (tid) => {
+          if (from === null) throw new Error('an image here is sent inline');
+          const bytes = options.takeImage?.(from, tid, viewer.hosted.controller.snapshot.sessionId ?? '');
+          if (!bytes) throw new Error('that image did not arrive here as a file');
+          return Buffer.from(bytes).toString('base64');
+        },
+        from !== null,
+      );
       if (viewer.hosted.controller.turnRunning) throw new Error('a turn is running; cancel it or wait');
       // An agent's message carries the line this machine writes (ADR 0035 §2): the device name is this
       // host's own, so a remote agent cannot claim to be someone else.
-      const principal = principalOf();
       if (principal.kind === 'agent') {
         reach(viewer.hosted.controller.snapshot.sessionId ?? '');
         const device = options.deviceName?.(principal.device) ?? 'another device';
         list = [`${originLine(agentLabel, device)}\n${list[0]}`];
       }
       // Not awaited: the call says it went out. The turn's end is a state frame like every change.
-      void Promise.resolve(fn(list[0]))
+      void Promise.resolve(fn(list[0], images))
         .catch(() => undefined)
         .finally(() => link.send({ sub: viewer.sub, event: 'state', data: backendState(viewer.view) }));
       value = 'sent';

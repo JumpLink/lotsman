@@ -69,6 +69,12 @@ export interface WindowDevices {
   readonly fetcher: SessionFetcher;
   /** A tunnel to a device's session host through this window's node (plan 4.8); throws while it runs none. */
   openTunnel(device: string): FrameLink;
+  /** Send bytes to a device as a file (ADR 0036); resolves with the transfer id once it has them. */
+  sendFile(
+    device: string,
+    bytes: Uint8Array,
+    offer: { readonly name?: string; readonly mime?: string; readonly meta?: unknown },
+  ): Promise<string>;
   /** A device as this window's host sees it, its rights read now (plan 4.8). */
   principalOf(device: string): Principal;
   dispose(): Promise<void>;
@@ -150,6 +156,8 @@ export function windowDevices(options: {
           ? running.readSession(device, id, after)
           : Promise.reject(new Error('no node in this window')),
     },
+    sendFile: (device, bytes, offer) =>
+      running ? running.sendFile(device, bytes, offer) : Promise.reject(new Error('no node in this window')),
     openTunnel: (device) => {
       if (!running) throw new Error('no node in this window');
       return running.openTunnel(device);

@@ -24,7 +24,7 @@
 
 import { basename } from 'node:path';
 import type { BlobDecision, BlobOffer } from '@gjsify/peer';
-import { FILE_MAX_BYTES } from '../files.ts';
+import { FILE_MAX_BYTES, promptOf } from '../files.ts';
 import {
   BeaconService,
   CandidateBook,
@@ -706,6 +706,9 @@ export class DeviceNode {
     if (!this.#options.files) return { accept: false, why: `${this.#options.name} takes no files` };
     if (!knownRights(device).includes('files'))
       return { accept: false, why: `${this.#options.name} takes no files from you` };
+    // An image for a prompt drives that session (§2), like `s.prompt`.
+    if (promptOf(offer) !== null && !knownRights(device).includes('start'))
+      return { accept: false, why: `${this.#options.name} takes no prompts from you` };
     if (offer.size > FILE_MAX_BYTES)
       return { accept: false, why: `the file is larger than ${FILE_MAX_BYTES / (1024 * 1024)} MiB` };
     return this.#options.files.accept(device, offer);
@@ -715,10 +718,23 @@ export class DeviceNode {
    * Send the file at `path` to a connected device (ADR 0036); resolves once it confirmed the hash.
    * Throws when it is not connected or refused, with its reason.
    */
-  async sendFile(deviceId: string, path: string, name = basename(path)): Promise<void> {
+  async sendFile(
+    deviceId: string,
+    source: string | Uint8Array,
+    offer: { readonly name?: string; readonly mime?: string; readonly meta?: unknown } = {},
+  ): Promise<string> {
     const channel = this.#endpoint.channelFor(deviceId);
     if (!channel?.isOpen) throw new Error('not connected');
-    await channel.sendBlob({ name }, path);
+    const name = offer.name ?? (typeof source === 'string' ? basename(source) : 'file');
+    const { tid } = await channel.sendBlob(
+      {
+        name,
+        ...(offer.mime !== undefined ? { mime: offer.mime } : {}),
+        ...(offer.meta !== undefined ? { meta: offer.meta } : {}),
+      },
+      source,
+    );
+    return tid;
   }
 
   #onEvent(from: Device, topic: string, data: unknown): void {

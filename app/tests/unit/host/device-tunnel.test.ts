@@ -9,11 +9,16 @@
  * - Through `listen` (`devices.pipe`) and to a host in another process (`as-device`), the same.
  */
 
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { describe, expect, it } from '@gjsify/unit';
 
 import { DeviceList, PairingSession, PeerEndpoint, generateIdentity, parsePairingUri } from '@gjsify/peer';
 import type { DeviceIdentity } from '@gjsify/peer';
 import { AcpClient } from '@lotsman/acp/client';
+import { FileInbox } from '../../../src/core/file-inbox.ts';
 import {
   AgentSession,
   DEVICES_APP_ID,
@@ -155,7 +160,10 @@ function viewer() {
 }
 
 /** Two nodes, the origin serving tunnels with `serve`; the phone's rights on the desktop are `rights`. */
-async function twoNodes(serve: (origin: DeviceNode, deviceId: string, link: FrameLink) => void) {
+async function twoNodes(
+  serve: (origin: DeviceNode, deviceId: string, link: FrameLink) => void,
+  files?: ConstructorParameters<typeof DeviceNode>[0]['files'],
+) {
   const { a, b } = await pair();
   const phone = a.list.list()[0]!;
   const desktop = b.list.list()[0]!;
@@ -168,6 +176,7 @@ async function twoNodes(serve: (origin: DeviceNode, deviceId: string, link: Fram
     questions: memoryBook(),
     answer: async () => ({ mode: 'invalid', message: '', question: null, run: null }),
     tunnels: (deviceId, link) => serve(originRef!, deviceId, link),
+    ...(files ? { files } : {}),
     port: 0,
     host: '127.0.0.1',
     beacon: false,
@@ -196,7 +205,8 @@ async function twoNodes(serve: (origin: DeviceNode, deviceId: string, link: Fram
     viewerNode,
     phoneId: phone.id,
     desktopId: desktop.id,
-    allow: (...rights: ('view' | 'reply' | 'grant' | 'start')[]) => allowRights(a.list, phone.id, rights),
+    allow: (...rights: ('view' | 'reply' | 'grant' | 'start' | 'files')[]) =>
+      allowRights(a.list, phone.id, rights),
     deny: (...rights: ('view' | 'reply' | 'grant' | 'start')[]) => denyRights(a.list, phone.id, rights),
     stop: async () => {
       await viewerNode.stop();
@@ -513,6 +523,79 @@ export default async () => {
       } finally {
         await nodes.stop();
         await service.close(0);
+      }
+    });
+
+    await it('an image in a remote prompt travels as a file, needs files and start, and is not kept (ADR 0036 §4)', async () => {
+      const agent = new FixtureAgent();
+      const service = hostService(agent);
+      const dir = mkdtempSync(join(tmpdir(), 'lotsman-prompt-image-'));
+      const inbox = new FileInbox(dir);
+      const nodes = await twoNodes(
+        (origin, deviceId, link) =>
+          serveHostLink(link, {
+            ...hostOptions(service),
+            principal: () => origin.principalOf(deviceId),
+            takeImage: (device, tid, session) => inbox.take(device, tid, session),
+          }),
+        {
+          accept: (device, offer) => inbox.accept(device.id, offer),
+          received: (device, offer, path) => inbox.received(device.id, device.name, offer, path),
+        },
+      );
+      try {
+        nodes.allow('view', 'start');
+        const caller = new LinkCaller(nodes.viewerNode.openTunnel(nodes.desktopId));
+        const v = viewer();
+        const raw = new RemoteBackend(
+          caller,
+          { command: OPENCODE_COMMAND, events: v.events },
+          {
+            resume: STORED,
+            upload: (bytes, image) =>
+              nodes.viewerNode.sendFile(nodes.desktopId, bytes, {
+                name: 'pasted.png',
+                mime: image.mimeType,
+                meta: { prompt: STORED },
+              }),
+          },
+        );
+        const backend = asChatBackend(raw);
+        expect(await raw.ready).not.toBe(null);
+        const png =
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==';
+        const image = {
+          mimeType: 'image/png',
+          data: png,
+          width: 1,
+          height: 1,
+          preview: { mimeType: 'image/png', data: png, width: 1, height: 1 },
+        };
+        // `start` without `files`: the bytes are refused before any prompt goes out.
+        expect(await failure(raw.command('prompt', ['Look', [image]]))).toContain('files');
+        expect(agent.prompts.length).toBe(0);
+        nodes.allow('files');
+        await backend.prompt('Look', [image]);
+        expect(await until(() => agent.prompts.length === 1)).toBe(true);
+        const block = agent.prompts[0]!.find((b) => b.type === 'image') as { data: string; mimeType: string };
+        expect(block.data).toBe(png);
+        expect(block.mimeType).toBe('image/png');
+        // Taken once: the inbox holds nothing, and a tid cannot be replayed.
+        expect(inbox.list().length).toBe(0);
+        expect(inbox.used(nodes.phoneId)).toBe(0);
+        expect(await until(() => !backend.turnRunning)).toBe(true);
+        // A device may not send the bytes inline instead.
+        expect(
+          await failure(
+            caller.call('call', { sub: (await raw.ready)!, method: 'prompt', args: ['x', [image]] }),
+          ),
+        ).toContain('file');
+        await backend.shutdown();
+        caller.link.close();
+      } finally {
+        await nodes.stop();
+        await service.close(0);
+        rmSync(dir, { recursive: true, force: true });
       }
     });
 

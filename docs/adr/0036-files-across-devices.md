@@ -125,5 +125,11 @@ interface, so the swap changes no caller.
   (`app/src/core/file-inbox.ts`) holds the per-device cap, the `0700`/`0600` modes, the sidecar with the
   display name (`displayName`, never a path) and the 7-day prune, run at start and hourly by
   `openDeviceNode`; a revoked device's files go on prune. `DeviceNode.sendFile` sends one.
-- **Open:** the inbox in the window (Open / Save as… / Delete / Attach to session…), images in a remote
-  prompt (§4), `lotsman_file_send`, "Send to device…".
+- **Images in a remote prompt (2026-12-17):** `RemoteBackend`'s `upload` sends each image ahead with
+  `meta: {prompt: <session>}` (`promptOf`); the offer then also needs `start`. The prompt frame names
+  the images by `tid`; the host takes each once from the inbox (`FileInbox.take`, the file goes as it
+  is read, never listed) and checks ADR 0028's limits again. A device may not send image bytes inline.
+  While `listen` holds the node the window cannot upload, and the host refuses the image with a
+  sentence.
+- **Open:** the inbox in the window (Open / Save as… / Delete / Attach to session…),
+  `lotsman_file_send`, "Send to device…", uploads through `listen`'s node.

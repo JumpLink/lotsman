@@ -408,6 +408,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
             setParent: hostOptions.setParent,
             agentReach: hostOptions.agentReach,
             deviceName: hostOptions.deviceName,
+            takeImage: hostOptions.takeImage,
             principal: () => peer.node.principalOf(deviceId),
           });
         const service = started.host.service;
