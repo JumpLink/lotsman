@@ -22,6 +22,7 @@
  * only the file it is kept in.
  */
 
+import type { AgentCallLimits } from './agent-calls.ts';
 import { chmodSync, readFileSync, renameSync } from 'node:fs';
 
 import {
@@ -124,6 +125,12 @@ export interface Settings {
    */
   readonly mainSession?: Readonly<Record<string, MainSessionSettings>>;
   /**
+   * Agents talking to agents (ADR 0035 §5): `open` lets agents reach sessions outside their own
+   * subtree; the rest are the loop limits. Absent keys take `DEFAULT_AGENT_CALLS`. Display and limits
+   * only: never a grant (guardrail 1).
+   */
+  readonly agentCalls?: Partial<AgentCallLimits>;
+  /**
    * Which sessions get the session tools (ADR 0023): `all` (every session, each with its own token),
    * `main` (only the main session, as ADR 0021 had it) or `off`. Absent: `all`.
    */
@@ -216,6 +223,7 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'speech' &&
       key !== 'newChat' &&
       key !== 'mainSession' &&
+      key !== 'agentCalls' &&
       key !== 'sessionTools'
     )
       return { problem: unknownField('', key), kind };
@@ -262,6 +270,8 @@ export function parseSettings(raw: string): ParsedSettings {
   if (typeof newChat === 'string') return { problem: newChat, kind };
   const mainSession = parseMainSession(value['mainSession']);
   if (typeof mainSession === 'string') return { problem: mainSession, kind };
+  const agentCalls = parseAgentCalls(value['agentCalls']);
+  if (typeof agentCalls === 'string') return { problem: agentCalls, kind };
   const sessionTools = value['sessionTools'];
   if (
     sessionTools !== undefined &&
@@ -292,6 +302,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(speech ? { speech } : {}),
       ...(newChat.agent || newChat.byAgent ? { newChat } : {}),
       ...(mainSession ? { mainSession } : {}),
+      ...(agentCalls ? { agentCalls } : {}),
       ...(sessionTools !== undefined ? { sessionTools } : {}),
     },
   });
@@ -326,6 +337,24 @@ function parseContextLimits(value: unknown): Readonly<Record<string, number>> | 
     limits[id] = tokens;
   }
   return Object.keys(limits).length > 0 ? limits : null;
+}
+
+/** `agentCalls` (ADR 0035 §5): a switch and three whole-number limits, 1 or more. */
+function parseAgentCalls(value: unknown): Partial<AgentCallLimits> | null | string {
+  if (value === undefined || value === null) return null;
+  if (!isRecord(value)) return '"agentCalls" must be an object';
+  const out: { -readonly [K in keyof AgentCallLimits]?: AgentCallLimits[K] } = {};
+  for (const [key, raw] of Object.entries(value)) {
+    if (key === 'open') {
+      if (typeof raw !== 'boolean') return '"agentCalls.open" must be true or false';
+      out.open = raw;
+    } else if (key === 'maxHops' || key === 'maxSendsPerMinute' || key === 'maxQueued') {
+      if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 1)
+        return `"agentCalls.${key}" must be a whole number, 1 or more`;
+      out[key] = raw;
+    } else return unknownField('agentCalls.', key);
+  }
+  return Object.keys(out).length > 0 ? out : null;
 }
 
 /** `mainSession`: per profile id, a folder, roots (absolute paths) and a child limit. */

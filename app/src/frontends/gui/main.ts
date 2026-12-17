@@ -798,6 +798,7 @@ const status = await runAdwaitaApp({
         dataDir: paths.dataDir,
         settings: () => readSettings(paths.settingsFile).settings.mainSession?.[DEFAULT_MAIN_SESSION_KEY],
         scope: () => readSettings(paths.settingsFile).settings.sessionTools ?? 'all',
+        agentCalls: () => readSettings(paths.settingsFile).settings.agentCalls,
       },
       // Read whenever an agent process starts, so a saved change reaches the next start (ADR 0020).
       contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),

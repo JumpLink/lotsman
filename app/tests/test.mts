@@ -128,6 +128,7 @@ import listenChatText from './unit/listen/chat-text.test.ts';
 import mcpTools from './unit/mcp/tools.test.ts';
 import selfControl from './unit/mcp/self-control.test.ts';
 import sessionTools from './unit/mcp/session-tools.test.ts';
+import agentCalls from './unit/mcp/agent-calls.test.ts';
 import mainSession from './unit/mcp/main-session.test.ts';
 import askPersonWait from './unit/mcp/ask-person-wait.test.ts';
 import sessionReset from './unit/mcp/session-reset.test.ts';
@@ -294,6 +295,7 @@ run({
   mcpTools,
   selfControl,
   sessionTools,
+  agentCalls,
   mainSession,
   askPersonWait,
   sessionReset,

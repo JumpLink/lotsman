@@ -30,6 +30,7 @@
  * The answers are for a model, in English and not translated, like the tool descriptions.
  */
 
+import { AgentCallBook, DEFAULT_AGENT_CALLS, originLine, type AgentCallLimits } from './agent-calls.ts';
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -164,14 +165,20 @@ export interface MainSessionLimits {
    * amendment). Off: starts run at once; on: the point-4 rule (`startAsksPerson`) decides.
    */
   readonly askBeforeStart: boolean;
+  /** Agents talking to agents (ADR 0035): reach and the loop limits. Absent: `DEFAULT_AGENT_CALLS`. */
+  readonly agentCalls?: AgentCallLimits;
 }
 
 export const DEFAULT_MAX_CHILDREN = 2;
 export const DEFAULT_MAX_DEPTH = 2;
 
 /** The limits from a `mainSession` entry; absent: no roots, `DEFAULT_MAX_CHILDREN`, `DEFAULT_MAX_DEPTH`, no question. */
-export function mainSessionLimits(entry: MainSessionSettings | undefined): MainSessionLimits {
+export function mainSessionLimits(
+  entry: MainSessionSettings | undefined,
+  agentCalls?: Partial<AgentCallLimits>,
+): MainSessionLimits {
   return {
+    agentCalls: { ...DEFAULT_AGENT_CALLS, ...agentCalls },
     roots: entry?.roots ?? [],
     maxChildren: entry?.maxChildren ?? DEFAULT_MAX_CHILDREN,
     maxDepth: entry?.maxDepth ?? DEFAULT_MAX_DEPTH,
@@ -205,6 +212,8 @@ const MAX_MESSAGE_LENGTH = 64 * 1024;
 export const MAX_RESET_NOTE_LENGTH = 2000;
 /** How long a start that asks nobody waits for the new session's id before it answers "pending". */
 const START_ANSWER_MS = 20_000;
+/** How long one `lotsman_session_ask` call waits for the turn it caused (ADR 0032 amendment: 30 s). */
+const ASK_WAIT_MS = 30_000;
 
 /**
  * Agent mode values that switch the agent's own permission questions off. A rule, not a list of
@@ -498,6 +507,13 @@ export class SessionDesk {
   readonly #pendingStarts = new Map<string, number>();
   /** Keys asked starts' "set aside" notices apart; never shown. */
   #declined = 0;
+  /** Hops, cycles, rate and queue of agent messages (ADR 0035 §5). */
+  readonly #calls = new AgentCallBook(() => this.#limits.agentCalls ?? DEFAULT_AGENT_CALLS);
+  /** Turns an `ask` waits for, by target id: done once the target ran past `users` person/agent prompts. */
+  readonly #turnWaits = new Map<string, { users: number; done: (status: SessionStatus) => void }[]>();
+  /** Asks still open after one call's wait, by the id handed back; resumed with `ask`. */
+  readonly #openAsks = new Map<string, { key: string; target: string; until: Promise<SessionStatus> }>();
+  #asked = 0;
 
   constructor(options: SessionDeskOptions) {
     this.#host = options.host;
@@ -617,8 +633,13 @@ export class SessionDesk {
    * to its holder; the person's other sessions never do, even when the main session has read them.
    */
   observe(id: string): void {
+    const now = this.#host.live(id);
+    if (now?.status !== 'running') {
+      this.#calls.idle(this.#keyOf(id));
+      this.#settleWaits(id, now?.status ?? 'idle');
+    }
     if (!this.#interested(id) || this.#ended.has(id)) return;
-    const live = this.#host.live(id);
+    const live = now;
     const event = noticeFor(this.#seen.get(id), live);
     this.#seen.set(id, live?.status ?? 'idle');
     if (event === null) return;
@@ -663,6 +684,7 @@ export class SessionDesk {
    */
   moved(from: string, to: string): void {
     if (from === to) return;
+    this.#calls.moved(from, to);
     for (const [child, holder] of this.#held) if (holder === from) this.#held.set(child, to);
     const holder = this.#held.get(from);
     if (holder !== undefined) {
@@ -734,6 +756,8 @@ export class SessionDesk {
           return await this.#start(caller, args);
         case 'session_send':
           return this.#send(caller, args);
+        case 'session_ask':
+          return await this.#askSession(caller, args);
         case 'session_read':
           return this.#read(caller, args);
         case 'sessions_list':
@@ -1002,6 +1026,7 @@ export class SessionDesk {
    * theirs), and not one it ended.
    */
   #holdOrRefuse(caller: Caller, id: string): void {
+    if (this.#open && id !== caller.id) return;
     if (!this.#below(id, caller.key))
       throw new Error(
         caller.main
@@ -1010,21 +1035,51 @@ export class SessionDesk {
       );
   }
 
+  /** Agent calls reach beyond the caller's subtree (ADR 0035 §3, one switch for all sessions). */
+  get #open(): boolean {
+    return (this.#limits.agentCalls ?? DEFAULT_AGENT_CALLS).open;
+  }
+
+  /** What the main session or a session is called in the line in front of its message. */
+  #originOf(caller: Caller): string {
+    if (caller.main) return originLine(null);
+    const record = this.#host.records().find((candidate) => candidate.id === caller.id);
+    return originLine(record ? labelOf(record) : (caller.id ?? 'unknown'));
+  }
+
+  /**
+   * Deliver an agent's message to `id`: reach, the loop limits, and the sender line in front.
+   * A refusal is an answer, never a throw past `handle`.
+   */
+  #deliver(
+    caller: Caller,
+    id: string,
+    message: string,
+    interrupt: boolean,
+  ): ControlResponse | 'sent' | 'queued' | 'interrupting' {
+    // The same reach as `stop`, which is what an interrupt is: a session it may send to, it may cancel.
+    this.#holdOrRefuse(caller, id);
+    if (this.#ended.has(id)) return refused(`Refused: session ${id} was ended.`);
+    const limit = this.#calls.check(caller.key, this.#keyOf(id));
+    if (limit) return refused(limit);
+    // A retired child is reopened, which starts its agent again: the same limit and check as a start.
+    if (this.#host.live(id) === null) {
+      const room = this.#roomFor(this.#held.get(id) ?? caller.key);
+      if (room) return refused(room);
+    }
+    const how = this.#host.send(id, `${this.#originOf(caller)}\n${message}`, interrupt);
+    this.#calls.sent(caller.key, this.#keyOf(id), how);
+    return how;
+  }
+
   #send(caller: Caller, args: Record<string, unknown>): ControlResponse {
     const id = this.#idOf(args, ['id', 'message', 'interrupt']);
     const message = messageOf(args['message'], 'message');
     const interrupt = args['interrupt'];
     if (interrupt !== undefined && typeof interrupt !== 'boolean')
       return refused('"interrupt" must be true or false');
-    // The same reach as `stop`, which is what an interrupt is: a session it may send to, it may cancel.
-    this.#holdOrRefuse(caller, id);
-    if (this.#ended.has(id)) return refused(`Refused: session ${id} was ended.`);
-    // A retired child is reopened, which starts its agent again: the same limit and check as a start.
-    if (this.#host.live(id) === null) {
-      const room = this.#roomFor(this.#held.get(id) ?? caller.key);
-      if (room) return refused(room);
-    }
-    const how = this.#host.send(id, message, interrupt === true);
+    const how = this.#deliver(caller, id, message, interrupt === true);
+    if (typeof how !== 'string') return how;
     this.observe(id);
     const text =
       how === 'interrupting'
@@ -1035,6 +1090,73 @@ export class SessionDesk {
     return { ok: true, text, data: { status: how, id } };
   }
 
+  /**
+   * `lotsman_session_ask` (ADR 0035 §1): `send` plus a wait on the turn it caused, answered with that
+   * turn's reply as `read` gives it. After `ASK_WAIT_MS` the call answers "still open" with an id; a
+   * call with `ask` waits again. Never a card's content: a target waiting on its person says so.
+   */
+  async #askSession(caller: Caller, args: Record<string, unknown>): Promise<ControlResponse> {
+    const extra = onlyKeys(args, ['id', 'question', 'ask']);
+    if (extra) return refused(extra);
+    let open: { key: string; target: string; until: Promise<SessionStatus> };
+    let askId: string;
+    if (args['ask'] !== undefined) {
+      askId = String(args['ask']);
+      const found = this.#openAsks.get(askId);
+      if (!found || found.key !== caller.key) return refused(`No open ask ${askId}.`);
+      open = found;
+    } else {
+      const id = this.#idOf(args, ['id', 'question']);
+      const question = messageOf(args['question'], 'question');
+      const record = this.#host.records().find((candidate) => candidate.id === id);
+      const users = record ? record.turns.filter((turn) => turn.kind === 'user').length : 0;
+      const until = new Promise<SessionStatus>((done) => {
+        const waits = this.#turnWaits.get(id) ?? [];
+        waits.push({ users, done });
+        this.#turnWaits.set(id, waits);
+      });
+      const how = this.#deliver(caller, id, question, false);
+      if (typeof how !== 'string') {
+        this.#turnWaits.delete(id);
+        return how;
+      }
+      askId = `ask_${++this.#asked}`;
+      open = { key: caller.key, target: id, until };
+      this.#openAsks.set(askId, open);
+    }
+    const status = await Promise.race([open.until, this.#sleep(ASK_WAIT_MS).then(() => null)]);
+    if (status === null)
+      return {
+        ok: true,
+        text: `Still open: session ${open.target} has not finished that turn. Ask again with ask="${askId}".`,
+        data: { status: 'open', ask: askId, id: open.target },
+      };
+    this.#openAsks.delete(askId);
+    if (status === 'waiting')
+      return {
+        ok: true,
+        text: `Session ${open.target} is waiting for its person; their answer is theirs to give.`,
+        data: { status: 'waiting', id: open.target },
+      };
+    const read = this.#read(caller, { id: open.target });
+    return { ...read, data: { ...read.data, status: 'answered' } };
+  }
+
+  /** `id` was seen not running: every ask whose turn has gone out and ended is answered. */
+  #settleWaits(id: string, status: SessionStatus): void {
+    const waits = this.#turnWaits.get(id);
+    if (!waits) return;
+    const record = this.#host.records().find((candidate) => candidate.id === id);
+    const users = record ? record.turns.filter((turn) => turn.kind === 'user').length : 0;
+    const left = waits.filter((wait) => {
+      if (users <= wait.users && status !== 'waiting') return true;
+      wait.done(status);
+      return false;
+    });
+    if (left.length > 0) this.#turnWaits.set(id, left);
+    else this.#turnWaits.delete(id);
+  }
+
   #status(id: string): SessionStatus {
     if (this.#ended.has(id)) return 'ended';
     return this.#host.live(id)?.status ?? 'idle';
@@ -1042,7 +1164,7 @@ export class SessionDesk {
 
   /** What `caller` may read and list: the main session everything, any other session its own subtree. */
   #visible(caller: Caller, id: string): boolean {
-    return caller.main || this.#below(id, caller.key);
+    return caller.main || this.#open || this.#below(id, caller.key);
   }
 
   /**
