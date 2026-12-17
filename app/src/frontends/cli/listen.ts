@@ -17,6 +17,7 @@ import type { CommandModule } from 'yargs';
 
 import {
   SessionService,
+  adoptShellPath,
   answerQuestion,
   cancelOrphanedPermissions,
   combineChannels,
@@ -251,6 +252,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     const raw = argv as Record<string, unknown>;
     const quiet = pickArgv<boolean>(raw, 'quiet') === true;
     const devicePort = pickArgv<number>(raw, 'devicePort');
+    // Started by systemd, `listen` has the user manager's PATH, not the one the agents were installed into.
+    adoptShellPath();
 
     const loaded = readConfig(listen);
     if (!loaded) return;

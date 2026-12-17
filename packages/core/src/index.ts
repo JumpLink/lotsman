@@ -168,9 +168,11 @@ export {
   hostCwdArgv,
   hostProbeArgv,
   isSandboxed,
+  shellPathArgv,
   toHostCommand,
   type SandboxFacts,
 } from './agents/sandbox.ts';
+export { adoptShellPath, mergePath, readShellPath } from './agents/shell-path.ts';
 export {
   AgentExitError,
   needsWindowsShell,

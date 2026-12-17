@@ -206,6 +206,19 @@ const HOST_EXEC = HOST_INNER_PRELUDE;
  */
 const HOST_PROBE = `exec 0<&3 1>&4 3<&- 4>&-\n${RC_PATH_AGAIN}\ncommand -v -- "$0"`;
 
+/** The PATH the person's own shell ends up with, after the rc and the login files. */
+const SHELL_PATH = `exec 0<&3 1>&4 3<&- 4>&-\n${RC_PATH_AGAIN}\nprintf %s "$PATH"`;
+
+/**
+ * The `/bin/sh` arguments that print the person's shell PATH, run directly rather than through
+ * `flatpak-spawn`. For a process that is not sandboxed but was not started from that shell either:
+ * `lotsman listen` under systemd inherits the user manager's PATH, which has no `~/.nvm` or
+ * `~/.opencode/bin` in it. The same wrapper as a host call, so the rc rules above hold for both.
+ */
+export function shellPathArgv(): string[] {
+  return ['-c', HOST_OUTER, SHELL_PATH];
+}
+
 /** `--env=K=V` tokens for `flatpak-spawn`. One argv entry each; no shell ever sees these. */
 /** The inner script of a host question about the directory: what `pwd` says in the host's login shell. */
 const HOST_CWD = 'exec 0<&3 1>&4 3<&- 4>&-\npwd';
