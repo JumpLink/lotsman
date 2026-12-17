@@ -81,6 +81,9 @@ export function buildPermissionCard(
   } else if (view.foreign === true) {
     card.append(text(_('From another session'), [CSS.dim, 'caption']));
   }
+  if (view.answering !== undefined) {
+    card.append(text(fmt(_('While answering {session}'), { session: view.answering }), [CSS.dim, 'caption']));
+  }
 
   const home = GLib.get_home_dir();
   const where = view.locations[0];

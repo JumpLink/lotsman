@@ -29,6 +29,7 @@
  * same rule the CLI's Ctrl-C obeys (`AGENTS.md`).
  */
 
+import { parseOrigin } from './origin-line.ts';
 import { RpcError, type AcpClient, type McpServer, type RequestPermissionRequest } from '@lotsman/acp';
 import {
   narrowAsyncTaskNotification,
@@ -2035,9 +2036,12 @@ export class AgentSession {
         // The same projection the desk will make of the same request — one pure function of one
         // message, so there is no second opinion to drift, and `host-tools.ts` decides over exactly
         // the options a dialog could have shown.
-        const about: Pick<PermissionView, 'subagent' | 'foreign' | 'changeNotShown'> = {
+        // Read from the line Lotsman wrote on the turn's prompt, like the transcript does.
+        const answering = parseOrigin(this.#turnText)?.from.session;
+        const about: Pick<PermissionView, 'subagent' | 'foreign' | 'changeNotShown' | 'answering'> = {
           ...(subagent !== undefined ? { subagent } : {}),
           ...(from.foreign ? { foreign: true as const } : {}),
+          ...(answering !== undefined ? { answering } : {}),
           // No tool line in this chat shows a subagent's call, so the card says when nothing shows the change.
           ...(elsewhere && lacksChange(request) ? { changeNotShown: true as const } : {}),
         };
@@ -2142,7 +2146,7 @@ export class AgentSession {
   async #ask(
     request: RequestPermissionRequest,
     narrowed?: readonly PermissionOption[],
-    from?: Pick<PermissionView, 'subagent' | 'foreign' | 'changeNotShown'>,
+    from?: Pick<PermissionView, 'subagent' | 'foreign' | 'changeNotShown' | 'answering'>,
   ): Promise<PermissionDecision> {
     this.#askedPermissions = true;
     return this.#waitingForYou(() => this.#desk.ask(request, narrowed, from));
