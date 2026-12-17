@@ -112,6 +112,8 @@ export function rightLabel(right: DeviceRight): string {
       return _('Grant permissions');
     case 'start':
       return _('Start sessions');
+    case 'files':
+      return _('Send files');
   }
 }
 

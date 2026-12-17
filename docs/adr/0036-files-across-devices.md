@@ -116,3 +116,14 @@ interface, so the swap changes no caller.
 4. A received file may be handed to a local agent with one click (*Attach to session…*).
 5. The `@gjsify/peer` blob API ADR is written in gjsify now.
 
+
+## Implementation status
+
+- **Transfer, right, inbox (2026-12-17):** `@gjsify/peer`'s blob API (§5 exists there) carries the
+  bytes. The `files` right is in `DEVICE_RIGHTS`; `DeviceNode` checks the device, the right and
+  `FILE_MAX_BYTES` on every offer and refuses when no `files` handler is set. `FileInbox`
+  (`app/src/core/file-inbox.ts`) holds the per-device cap, the `0700`/`0600` modes, the sidecar with the
+  display name (`displayName`, never a path) and the 7-day prune, run at start and hourly by
+  `openDeviceNode`; a revoked device's files go on prune. `DeviceNode.sendFile` sends one.
+- **Open:** the inbox in the window (Open / Save as… / Delete / Attach to session…), images in a remote
+  prompt (§4), `lotsman_file_send`, "Send to device…".

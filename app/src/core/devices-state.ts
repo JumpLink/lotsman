@@ -4,6 +4,7 @@
  * devices and their rights, `0600`). Neither holds a credential in the sense of guardrail 1.
  */
 
+import { FileInbox } from './file-inbox.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -124,9 +125,22 @@ export function openDeviceNode(options: {
   readonly sessions?: SessionSource;
   /** Serve a device's tunnel to this profile's session host (plan 4.8). */
   readonly tunnels?: DeviceNodeOptions['tunnels'];
-}): { node: DeviceNode; refresh: () => void } {
+}): { node: DeviceNode; refresh: () => void; inbox: FileInbox } {
   const paths = devicePaths(options.stateDir);
   const devices = readDevices(paths, options.onProblem);
+  // ADR 0036 §3: files land in the state directory, never in a working folder; pruned at start and hourly.
+  const inbox = new FileInbox(join(options.stateDir, 'devices', 'inbox'));
+  const prune = () => {
+    try {
+      inbox.prune();
+      for (const device of devices.list()) if (device.revokedAt !== undefined) inbox.forget(device.id);
+    } catch (error) {
+      options.log(`inbox not pruned: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+  prune();
+  const timer = setInterval(prune, 60 * 60 * 1000) as unknown as { unref?: () => void };
+  timer.unref?.();
   const node = new DeviceNode({
     identity: deviceIdentity(paths),
     devices,
@@ -135,6 +149,13 @@ export function openDeviceNode(options: {
     answer: options.answer,
     ...(options.sessions ? { sessions: options.sessions } : {}),
     ...(options.tunnels ? { tunnels: options.tunnels } : {}),
+    files: {
+      accept: (device, offer) => inbox.accept(device.id, offer),
+      received: (device, offer, path) => {
+        inbox.received(device.id, device.name, offer, path);
+        options.log(`${device.name}: sent a file (${offer.size} bytes), in the inbox`);
+      },
+    },
     ...(options.port !== undefined ? { port: options.port } : {}),
     log: options.log,
   });
@@ -149,5 +170,5 @@ export function openDeviceNode(options: {
       options.log(`presence not written: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
-  return { node, refresh };
+  return { node, refresh, inbox };
 }
