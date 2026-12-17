@@ -120,3 +120,13 @@ Every call reaches `callHost` with a principal and is checked when it arrives:
 4. The label line is sent to the target agent too, so it knows another agent is talking.
 5. An agent may `cancel` a turn it caused on another session; other turns stay the person's.
 
+
+## Implementation status
+
+- **On this device (2026-12-17):** `agentCalls` in `settings.json` (`open`, `maxHops`,
+  `maxSendsPerMinute`, `maxQueued`; `core/agent-calls.ts`), the sender line in front of every agent
+  message, reach beyond the subtree while `open`, and `lotsman_session_ask` (30 s per call, resumed
+  with `ask`). The tools keep their existing argument names (`id`, `message`).
+- **Open:** `device?` on send/read/ask/list and the `agent` principal (§3, §6); the transcript drawing
+  an agent's message with its sender and a `from` field (§2); the card label "while answering …"
+  (§4); `cancel` of a turn the agent caused (decision 5).

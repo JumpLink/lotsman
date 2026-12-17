@@ -33,6 +33,7 @@ import {
 } from '../../../src/core/control-inbox.ts';
 import { handleControl, type ControlDeps } from '../../../src/core/self-control.ts';
 import type { DeskDevice } from '../../../src/core/session-desk.ts';
+import { DEFAULT_AGENT_CALLS, originLine } from '../../../src/core/agent-calls.ts';
 import {
   capTail,
   DEFAULT_MAX_CHILDREN,
@@ -54,6 +55,7 @@ import { parseSettings } from '../../../src/core/settings.ts';
 import type { ListenPaths } from '../../../src/core/paths.ts';
 import {
   lotsmanTools,
+  TOOL_SESSION_ASK,
   TOOL_SESSION_READ,
   TOOL_ASK_PERSON,
   TOOL_SESSION_RESET,
@@ -203,6 +205,7 @@ export default async () => {
           'session_stop',
           'session_reset',
           'person_ask',
+          'session_ask',
         ]);
         for (const kind of SESSION_KINDS) expect(CONTROL_KINDS).toContain(kind);
         const inbox = controlInbox(dir);
@@ -272,6 +275,7 @@ export default async () => {
           TOOL_ASK_PERSON,
           TOOL_SESSION_START,
           TOOL_SESSION_SEND,
+          TOOL_SESSION_ASK,
           TOOL_SESSION_READ,
           TOOL_SESSIONS_LIST,
           TOOL_SESSION_STOP,
@@ -365,6 +369,12 @@ export default async () => {
         maxChildren: DEFAULT_MAX_CHILDREN,
         maxDepth: DEFAULT_MAX_DEPTH,
         askBeforeStart: false,
+        agentCalls: DEFAULT_AGENT_CALLS,
+      });
+      expect(mainSessionLimits(undefined, { open: true, maxHops: 2 }).agentCalls).toStrictEqual({
+        ...DEFAULT_AGENT_CALLS,
+        open: true,
+        maxHops: 2,
       });
       expect(
         mainSessionLimits({ roots: [ROOT], maxChildren: 4, maxDepth: 3, askBeforeStart: true }),
@@ -373,6 +383,7 @@ export default async () => {
         maxChildren: 4,
         maxDepth: 3,
         askBeforeStart: true,
+        agentCalls: DEFAULT_AGENT_CALLS,
       });
     });
 
@@ -434,6 +445,18 @@ export default async () => {
         expect(
           'problem' in parseSettings(JSON.stringify({ version: 1, agent: null, mainSession: bad })),
         ).toBe(true);
+      // ADR 0035 §5: the agent-call limits, top level; a key that would grant is refused.
+      const calls = parseSettings(
+        JSON.stringify({ version: 1, agent: null, agentCalls: { open: true, maxSendsPerMinute: 2 } }),
+      );
+      expect('settings' in calls && calls.settings.agentCalls).toStrictEqual({
+        open: true,
+        maxSendsPerMinute: 2,
+      });
+      for (const bad of [{ open: 'yes' }, { maxHops: 0 }, { maxQueued: -1 }, { grants: true }])
+        expect('problem' in parseSettings(JSON.stringify({ version: 1, agent: null, agentCalls: bad }))).toBe(
+          true,
+        );
     });
 
     await it('settings take maxDepth and the sessionTools scope (ADR 0023)', async () => {
@@ -1078,10 +1101,78 @@ export default async () => {
       expect(sent.ok).toBe(true);
       expect(sent.data?.['status']).toBe('interrupting');
       expect(sent.text.startsWith('Interrupting:')).toBe(true);
-      expect(r.host.sent.map((message) => message.text).join('|')).toBe('stop that');
+      expect(r.host.sent.map((message) => message.text).join('|')).toBe(`${originLine(null)}\nstop that`);
       // Without the flag a busy session queues and its turn is left alone, as before.
       const queued = await r.call('session_send', { id, message: 'and then this' });
       expect(queued.data?.['status']).toBe('queued');
+    });
+
+    await describe('agents talk to agents (ADR 0035, on this device)', async () => {
+      const open = { agentCalls: { ...DEFAULT_AGENT_CALLS, open: true } };
+
+      await it('every message says who sent it, in a line Lotsman writes', async () => {
+        const r = rig({ fixture: { holdTurn: true }, mainModel: 'paid-model' });
+        const id = (await r.call('session_start', START)).data?.['id'] as string;
+        await r.call('session_send', { id, message: 'and this' });
+        expect(r.host.sent[0]?.text).toBe(`${originLine(null)}\nand this`);
+      });
+
+      await it("the person's sessions are reachable only while agent calls are open", async () => {
+        const closed = rig({ records: [ownSession('ses_own_1', 'the answer')], mainModel: 'paid-model' });
+        expect((await closed.call('session_send', { id: 'ses_own_1', message: 'hi' })).ok).toBe(false);
+        const r = rig({
+          records: [ownSession('ses_own_1', 'the answer')],
+          mainModel: 'paid-model',
+          limits: open,
+        });
+        const child = (await r.call('session_start', START)).data?.['id'] as string;
+        await r.host.settle(child);
+        const token = r.desk.issue(() => child);
+        // A child reads and sends outside its own subtree once the switch is on.
+        expect((await r.call('session_read', { id: 'ses_own_1' }, token)).ok).toBe(true);
+        expect((await r.call('sessions_list', undefined, token)).text).toContain('ses_own_1');
+      });
+
+      await it('a send over the rate is refused with a sentence', async () => {
+        const r = rig({
+          fixture: { holdTurn: true },
+          mainModel: 'paid-model',
+          limits: { agentCalls: { ...DEFAULT_AGENT_CALLS, maxSendsPerMinute: 1 } },
+        });
+        const id = (await r.call('session_start', START)).data?.['id'] as string;
+        expect((await r.call('session_send', { id, message: 'one' })).ok).toBe(true);
+        const two = await r.call('session_send', { id, message: 'two' });
+        expect(two.ok).toBe(false);
+        expect(two.text).toContain('a minute');
+        expect(r.host.sent.length).toBe(1);
+      });
+
+      await it('a child may not send back to the session that sent to it', async () => {
+        const r = rig({
+          fixture: { holdTurn: true },
+          mainModel: 'paid-model',
+          limits: open,
+          mainId: () => 'ses_main',
+        });
+        const id = (await r.call('session_start', START)).data?.['id'] as string;
+        const childToken = r.desk.issue(() => id);
+        await r.call('session_send', { id, message: 'go on' });
+        const back = await r.call('session_send', { id: 'ses_main', message: 'and you' }, childToken);
+        expect(back.ok).toBe(false);
+        expect(back.text).toContain('circle');
+      });
+
+      await it('ask sends and answers with the reply of that turn', async () => {
+        const r = rig({ mainModel: 'paid-model' });
+        const id = (await r.call('session_start', START)).data?.['id'] as string;
+        await r.host.settle(id);
+        r.desk.observe(id);
+        const asked = await r.call('session_ask', { id, question: 'How many?' });
+        expect(asked.ok).toBe(true);
+        expect(asked.data?.['status']).toBe('answered');
+        expect(asked.text).toContain('answer');
+        expect(r.host.sent[0]?.text).toBe(`${originLine(null)}\nHow many?`);
+      });
     });
 
     await it("interrupt reaches no further than send: never the person's own session", async () => {

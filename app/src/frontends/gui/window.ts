@@ -69,6 +69,7 @@
  * visible one; only the close path speaks to all of them.
  */
 
+import type { AgentCallLimits } from '../../core/agent-calls.ts';
 import { _ } from '../../i18n.ts';
 import Adw from '@girs/adw-1';
 import Gdk from '@girs/gdk-4.0';
@@ -358,6 +359,8 @@ export interface MainWindowOptions {
     readonly settings: () => MainSessionSettings | undefined;
     /** Which sessions get the session tools (ADR 0023), read when a chat is built. Absent: `all`. */
     readonly scope?: () => SessionToolsScope;
+    /** Agents talking to agents (ADR 0035), read per request. Absent: the defaults. */
+    readonly agentCalls?: () => Partial<AgentCallLimits> | undefined;
   };
   /** Record which session started `id` (ADR 0023, display only). Absent: the sidebar shows no tree. */
   readonly setParent?: (id: string, parent: string) => void;
@@ -657,7 +660,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#desk = new SessionDesk({
       host: this.#sessionHost(),
       token: this.#mainToken,
-      limits: () => mainSessionLimits(options.mainSession?.settings()),
+      limits: () => mainSessionLimits(options.mainSession?.settings(), options.mainSession?.agentCalls?.()),
       mainId: () => this.#mainPin,
       mint: mintMainToken,
       onNotice: () => this.#onActivity(),
