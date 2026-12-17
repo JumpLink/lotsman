@@ -21,7 +21,7 @@ export interface ReceivedFilesOptions {
   readonly attach: ((file: ReceivedFile) => void) | null;
 }
 
-/** When a file arrived, as the row says it: "today 14:02" style, from the locale. */
+/** When a file arrived, as date and time in the locale's own format. */
 function arrived(at: string): string {
   const date = GLib.DateTime.new_from_iso8601(at, null);
   return date ? (date.to_local()?.format('%x %X') ?? at) : at;
