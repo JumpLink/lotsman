@@ -133,7 +133,14 @@ Every call reaches `callHost` with a principal and is checked when it arrives:
   disagree with it. Display only either way (guardrail 1).
 - **Card label (2026-12-17):** a permission card in a turn another session's message started says
   "While answering <session>" (`PermissionView.answering`, read from the turn's origin line).
-- **Open:** `device?` on send/read/ask/list and the `agent` principal (§3, §6).
+- **Other devices (2026-12-17):** `device` on `session_send`, `session_ask`, `session_read` and
+  `sessions_list`. Send and ask go through the device tunnel as the `agent` principal (`as-agent`, then
+  `resume` + `prompt`, `talkOnDevice`): that host checks its device's rights (`mayCall`: like the device,
+  never `answer`, `stop`, `config` or `start`) and its own reach (`remoteAgentReach`: open to agents, or
+  started by that remote session), and writes the sender line with the device name from its own list.
+  An interrupt never crosses; ask waits up to 30 s and then says "still open", with no resumable id.
+  Amends §3: `read` and `list` use the device's `s.read`/`s.list` with its `view` right, which shows
+  that device's person nothing new; another device's text counts as private for the free-model rule.
 - **Cancel (2026-12-17):** outside its subtree an agent may cancel (`session_stop`, or `send` with
   `interrupt`) only the turn its own message started; ending stays the subtree's. Before this, `open`
   had widened stop and interrupt to every session.

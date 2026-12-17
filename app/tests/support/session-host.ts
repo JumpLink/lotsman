@@ -93,6 +93,24 @@ export class TestSessionHost implements SessionHost {
     this.remoteStarts.push({ device, ...start, prompt, parent });
     return Promise.resolve(this.remoteId);
   };
+  /** Agent calls to sessions on another device (ADR 0035 §3), in order; `talkOn` answers `talk`. */
+  readonly talks: {
+    device: string;
+    id: string;
+    text: string;
+    from: { session: string; label: string };
+    waitMs: number | null;
+  }[] = [];
+  talk: Awaited<ReturnType<NonNullable<SessionHost['talkOn']>>> = { status: 'sent' };
+  talkOn?: SessionHost['talkOn'] = (device, id, text, from, waitMs) => {
+    this.talks.push({ device, id, text, from: { ...from }, waitMs });
+    return Promise.resolve(this.talk);
+  };
+  /** What `listOn`/`readOn` answer for another device. */
+  remoteSessions: Awaited<ReturnType<NonNullable<SessionHost['listOn']>>> = [];
+  remoteEntries: Awaited<ReturnType<NonNullable<SessionHost['readOn']>>> = [];
+  listOn?: SessionHost['listOn'] = () => Promise.resolve(this.remoteSessions);
+  readOn?: SessionHost['readOn'] = () => Promise.resolve(this.remoteEntries);
   /** The production host map: every child is a hosted session, as in the window and `listen`. */
   readonly service = new SessionService();
   memAvailable: number | null;

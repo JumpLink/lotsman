@@ -388,6 +388,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         info: hostOptions.info,
         startFor: hostOptions.startFor,
         setParent: hostOptions.setParent,
+        agentReach: hostOptions.agentReach,
+        deviceName: hostOptions.deviceName,
         deviceRights: (id) => {
           const device = readDevices(devicePaths(listen.stateDir)).get(id);
           return device && device.revokedAt === undefined ? knownRights(device) : null;
@@ -404,6 +406,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
             info: hostOptions.info,
             startFor: hostOptions.startFor,
             setParent: hostOptions.setParent,
+            agentReach: hostOptions.agentReach,
+            deviceName: hostOptions.deviceName,
             principal: () => peer.node.principalOf(deviceId),
           });
         const service = started.host.service;

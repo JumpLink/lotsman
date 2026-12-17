@@ -293,6 +293,8 @@ export {
   remoteBackends,
   specOf,
   startOnDevice,
+  talkOnDevice,
+  type DeviceTalk,
   type HostSessionSpec,
 } from './host/remote-backend.ts';
 export {

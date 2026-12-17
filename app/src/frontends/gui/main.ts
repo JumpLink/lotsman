@@ -410,6 +410,8 @@ const windowNode = windowDevices({
       info: own.info,
       startFor: own.startFor,
       setParent: own.setParent,
+      agentReach: own.agentReach,
+      deviceName: own.deviceName,
       // No `start`: this window's person decides, once (plan 4.7).
       askStart: (request) =>
         askToStart(

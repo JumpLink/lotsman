@@ -22,7 +22,18 @@ import { statusOf, type LiveStatus, type SessionService } from './session-servic
 export type Principal =
   | { readonly kind: 'person' }
   | { readonly kind: 'device'; readonly id: string; readonly rights: readonly DeviceRight[] }
-  | { readonly kind: 'session'; readonly id: string };
+  | { readonly kind: 'session'; readonly id: string }
+  /**
+   * An agent on a paired device (ADR 0035 §3): at most what its device may do here, minus what only a
+   * person does (answer a card, stop a session, change a model, start one). Its device's rights are
+   * read on every call, like a device's.
+   */
+  | {
+      readonly kind: 'agent';
+      readonly device: string;
+      readonly session: string;
+      readonly rights: readonly DeviceRight[];
+    };
 
 export const HOST_OPS = ['list', 'prompt', 'cancel', 'stop', 'answer'] as const;
 export type HostOp = (typeof HOST_OPS)[number];
@@ -52,6 +63,11 @@ export function mayCall(principal: Principal, op: CheckOp, card?: CardKind): Dec
     if (op === 'answer' && card !== 'ask') return { ok: false, why: 'an agent never answers a permission' };
     if (op === 'answer') return { ok: false, why: 'only the person answers a question' };
     return OK;
+  }
+  if (principal.kind === 'agent') {
+    if (op === 'answer') return { ok: false, why: 'an agent never answers a card' };
+    if (op === 'stop' || op === 'config' || op === 'start')
+      return { ok: false, why: 'an agent on another device may not do that here' };
   }
   const has = (right: DeviceRight): boolean => principal.rights.includes(right);
   switch (op) {

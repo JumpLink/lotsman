@@ -21,7 +21,7 @@ import {
   type NewSessionSpec,
   type OpenAgentOptions,
 } from '@lotsman/core';
-import { newSession, type SessionRecord } from '@lotsman/session';
+import { labelOf, newSession, type SessionRecord } from '@lotsman/session';
 
 import {
   CONTROL_KINDS,
@@ -767,6 +767,80 @@ export default async () => {
         expect(model.ok).toBe(false);
         expect(model.text).toContain('model');
         expect(r.host.remoteStarts.length).toBe(0);
+      });
+
+      await it('send, ask, read and list reach a session on another device (ADR 0035 §3)', async () => {
+        const r = rig({ mainId: () => 'ses_main', mainModel: 'paid-model' });
+        r.host.devices = () => [DESK];
+        const child = (await r.call('session_start', START)).data?.['id'] as string;
+        await r.host.settle(child);
+        const token = r.desk.issue(() => child);
+        const sent = await r.call(
+          'session_send',
+          { id: 'ses_far', message: 'Hi', device: 'Synthetic desk' },
+          token,
+        );
+        expect(sent.ok).toBe(true);
+        expect(r.host.talks[0]).toStrictEqual({
+          device: 'dev1',
+          id: 'ses_far',
+          text: 'Hi',
+          from: { session: child, label: labelOf(r.host.records().find((x) => x.id === child)!) },
+          waitMs: null,
+        });
+        // Nothing was sent here.
+        expect(r.host.sent.length).toBe(0);
+        r.host.talk = { status: 'answered', answer: 'Forty-two.' };
+        const asked = await r.call(
+          'session_ask',
+          { id: 'ses_far', question: 'How many?', device: 'dev1' },
+          token,
+        );
+        expect(asked.ok).toBe(true);
+        expect(asked.text).toContain('Forty-two.');
+        expect(r.host.talks[1]?.waitMs).not.toBe(null);
+        r.host.talk = { status: 'open' };
+        expect(
+          (await r.call('session_ask', { id: 'ses_far', question: 'x', device: 'dev1' }, token)).text,
+        ).toContain('Still open');
+        // A refusal there is the answer here.
+        r.host.talkOn = () => Promise.reject(new Error('session ses_far is not reachable for agents here'));
+        const no = await r.call('session_send', { id: 'ses_far', message: 'x', device: 'dev1' }, token);
+        expect(no.ok).toBe(false);
+        expect(no.text).toContain('not reachable');
+        // An interrupt never crosses.
+        expect(
+          (
+            await r.call(
+              'session_send',
+              { id: 'ses_far', message: 'x', device: 'dev1', interrupt: true },
+              token,
+            )
+          ).ok,
+        ).toBe(false);
+
+        r.host.remoteSessions = [
+          {
+            id: 'ses_far',
+            agent: 'opencode',
+            folder: 'remote',
+            label: 'Far work',
+            updatedAt: '2026-12-17T10:00:00.000Z',
+          },
+        ];
+        const listed = await r.call('sessions_list', { device: 'Synthetic desk' }, token);
+        expect(listed.ok).toBe(true);
+        expect(listed.text).toContain('Far work');
+        r.host.remoteEntries = [
+          { kind: 'user', text: 'q', at: '2026-12-17T10:00:00.000Z' },
+          { kind: 'agent', text: 'The far answer.', at: '2026-12-17T10:00:01.000Z' },
+        ];
+        // The caller runs on an unknown model: another device's text is withheld, as for a private one here.
+        const withheld = await r.call('session_read', { id: 'ses_far', device: 'dev1' }, token);
+        expect(withheld.ok).toBe(true);
+        expect(withheld.text).not.toContain('The far answer.');
+        const main = await r.call('session_read', { id: 'ses_far', device: 'dev1' });
+        expect(main.text).toContain('The far answer.');
       });
 
       await it('says when the device did not start it', async () => {

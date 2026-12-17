@@ -4,7 +4,12 @@
  */
 import { describe, expect, it } from '@gjsify/unit';
 
-import { AgentCallBook, DEFAULT_AGENT_CALLS, originLine } from '../../../src/core/agent-calls.ts';
+import {
+  AgentCallBook,
+  DEFAULT_AGENT_CALLS,
+  originLine,
+  remoteAgentReach,
+} from '../../../src/core/agent-calls.ts';
 
 function book(limits: Partial<typeof DEFAULT_AGENT_CALLS> = {}) {
   let now = 0;
@@ -16,6 +21,33 @@ function book(limits: Partial<typeof DEFAULT_AGENT_CALLS> = {}) {
 }
 
 export default async function run(): Promise<void> {
+  await describe('remoteAgentReach (ADR 0035 §3)', async () => {
+    const from = { device: 'dev_phone', session: 'ses_sender' };
+    const records = [
+      { id: 'ses_child', parent: 'ses_sender', parentDevice: 'dev_phone' },
+      { id: 'ses_same_id_elsewhere', parent: 'ses_sender' },
+      { id: 'ses_person' },
+    ];
+    await it('closed: only a session that remote session started here', async () => {
+      const reach = remoteAgentReach(
+        () => false,
+        () => records,
+      );
+      expect(reach('ses_child', from)).toBe(true);
+      expect(reach('ses_same_id_elsewhere', from)).toBe(false);
+      expect(reach('ses_person', from)).toBe(false);
+      expect(reach('ses_unknown', from)).toBe(false);
+    });
+    await it('open to agents: any stored session here', async () => {
+      const reach = remoteAgentReach(
+        () => true,
+        () => records,
+      );
+      expect(reach('ses_person', from)).toBe(true);
+      expect(reach('ses_unknown', from)).toBe(false);
+    });
+  });
+
   await describe('agent calls (ADR 0035 §5)', async () => {
     await it('defaults: closed, 3 hops, 6 sends a minute, 3 queued', async () => {
       expect(DEFAULT_AGENT_CALLS).toStrictEqual({
