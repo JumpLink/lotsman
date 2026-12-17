@@ -56,6 +56,7 @@ import {
 import { labelOf, type SessionRecord } from '@lotsman/session';
 
 import { proofMatches, type ControlRequest, type ControlResponse } from './control-inbox.ts';
+import type { TokenScope } from './main-session.ts';
 import type { MainSessionSettings } from './settings.ts';
 
 /** What `lotsman_session_read` and `lotsman_sessions_list` say a session is doing. */
@@ -108,6 +109,12 @@ export interface SessionHost {
   cancel(id: string): boolean;
   /** End the session: cancel what runs and shut its agent down. Its record stays. */
   end(id: string): Promise<void>;
+  /**
+   * Which live session on the session host filed `request`, by its proof (#353): its agent outlived an
+   * earlier window and proves a token this desk never minted. `id` is that session's id now (`null`
+   * before its first message). Absent, or `null`: no session there proves it.
+   */
+  vouch?(request: ControlRequest): Promise<{ readonly id: string | null; readonly scope: TokenScope } | null>;
   /** The paired devices this window lists, for `lotsman_sessions_list`. Absent: no device node. */
   devices?(): readonly DeskDevice[];
   /**
@@ -785,8 +792,29 @@ export class SessionDesk {
     this.#onNotice?.();
   }
 
-  /** Who proves which token, or a refusal. */
-  #callerOf(request: ControlRequest): Caller | string {
+  /**
+   * Who proves which token, or a refusal. A token this desk does not know may still be one an earlier
+   * window minted for an agent the session host kept running: the host vouches for it by the proof.
+   */
+  async #callerOf(request: ControlRequest): Promise<Caller | string> {
+    const local = this.#localCallerOf(request);
+    if (typeof local !== 'string' || !this.#host.vouch) return local;
+    let vouched: Awaited<ReturnType<NonNullable<SessionHost['vouch']>>> = null;
+    try {
+      vouched = await this.#host.vouch(request);
+    } catch {
+      return local;
+    }
+    if (vouched === null) return local;
+    const { id, scope } = vouched;
+    if (scope === 'main' || (id !== null && id === this.#mainId()))
+      return { main: true, key: MAIN, id: this.#mainId(), ...(scope === 'ask' ? { askOnly: true } : {}) };
+    if (id === null) return 'Refused: this session has no id yet; send its first message first.';
+    if (this.#ended.has(id)) return local;
+    return { main: false, key: id, id, askOnly: scope === 'ask' };
+  }
+
+  #localCallerOf(request: ControlRequest): Caller | string {
     if (this.#token !== null && proofMatches(this.#token, request)) {
       const id = this.#mainId();
       return { main: true, key: MAIN, id };
@@ -806,7 +834,7 @@ export class SessionDesk {
 
   /** Serve one request from the control inbox. Never throws: every problem is an answer. */
   async handle(request: ControlRequest): Promise<ControlResponse> {
-    const caller = this.#callerOf(request);
+    const caller = await this.#callerOf(request);
     if (typeof caller === 'string') return refused(caller);
     const args = request.args ?? {};
     if (caller.askOnly === true && request.kind !== 'person_ask')

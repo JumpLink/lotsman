@@ -45,17 +45,19 @@ export class SessionService {
   host(options: AgentSessionOptions): { slot: number; hosted: HostedSession; view: HostedView } {
     const slot = this.#next++;
     const { events, ...rest } = options;
-    const hosted = new HostedSession((fanOut) =>
-      this.#build({
-        ...rest,
-        events: {
-          ...fanOut,
-          onSnapshot: (snapshot) => {
-            fanOut.onSnapshot(snapshot);
-            this.#onChange();
+    const hosted = new HostedSession(
+      (fanOut) =>
+        this.#build({
+          ...rest,
+          events: {
+            ...fanOut,
+            onSnapshot: (snapshot) => {
+              fanOut.onSnapshot(snapshot);
+              this.#onChange();
+            },
           },
-        },
-      }),
+        }),
+      rest.mcpServers,
     );
     this.#slots.set(slot, hosted);
     const view = hosted.attach(events);

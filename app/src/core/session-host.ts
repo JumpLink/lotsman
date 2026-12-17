@@ -58,6 +58,7 @@ import { configCacheFile, listenPaths } from './paths.ts';
 import { remoteAgentReach } from './agent-calls.ts';
 import { devicePaths, readDevices } from './devices-state.ts';
 import { contextLimitSetting, readSettings } from './settings.ts';
+import { vouchFor } from './main-session.ts';
 
 export interface HostFiles {
   readonly lock: string;
@@ -240,6 +241,7 @@ export async function startSessionHost(options: {
         ...(options.setParent ? { setParent: options.setParent } : {}),
         ...(options.agentReach ? { agentReach: options.agentReach } : {}),
         ...(options.deviceName ? { deviceName: options.deviceName } : {}),
+        vouch: vouchFor,
       }),
     );
     writeHostFile(files.address, link.address);

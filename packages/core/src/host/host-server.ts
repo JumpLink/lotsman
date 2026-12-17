@@ -151,6 +151,16 @@ export interface HostServerOptions {
    * Absent: a device's prompt carries no image.
    */
   readonly takeImage?: (device: string, tid: string, session: string) => Uint8Array | null;
+  /**
+   * Which scope the token behind a control request's proof gives, read from one agent's MCP servers:
+   * `null` when they hold no token with that proof. A window that restarted asks with `vouch` which
+   * live session filed a request, so an agent that outlived it keeps its tools (#353). The token never
+   * crosses the link; only the request (id and proof) does. Absent: `vouch` answers `null`.
+   */
+  readonly vouch?: (
+    servers: NonNullable<AgentSessionOptions['mcpServers']>,
+    request: unknown,
+  ) => string | null;
   readonly startFor?: (request: { readonly agent: string; readonly cwd: string }) => {
     readonly spec: HostSessionSpec;
     readonly agent: { readonly id: string; readonly source: AgentSource };
@@ -410,6 +420,15 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       });
       viewer.view.bind(stored.session);
       return { sub: viewer.sub, state: backendState(viewer.view) };
+    }
+    if (op === 'vouch') {
+      if (principalOf().kind !== 'person') throw new Error('only a window of this machine asks that');
+      if (!options.vouch) return null;
+      for (const hosted of options.service.all) {
+        const scope = hosted.mcpServers ? options.vouch(hosted.mcpServers, args['request']) : null;
+        if (scope !== null) return { id: hosted.controller.snapshot.sessionId, scope };
+      }
+      return null;
     }
     if (op === 'info') {
       check('read');

@@ -23,7 +23,7 @@ import type { McpServer } from '@lotsman/acp';
 import type { SessionConfigOption } from '@lotsman/acp/types';
 import { projectConfigOptions } from '@lotsman/core';
 
-import { MAIN_TOKEN_ENV, SESSION_TOKEN_ENV, TOOLS_SCOPE_ENV } from './control-inbox.ts';
+import { MAIN_TOKEN_ENV, proofMatches, SESSION_TOKEN_ENV, TOOLS_SCOPE_ENV } from './control-inbox.ts';
 import { OWN_MCP_NAME } from './own-mcp.ts';
 import { writePrivateFile } from './private-file.ts';
 import type { LiveSession } from './session-desk.ts';
@@ -86,6 +86,37 @@ export function withMainToken(servers: readonly McpServer[], token: string): Mcp
 /** `servers` with a session's own token (ADR 0023) in Lotsman's own server, like `withMainToken`. */
 export function withSessionToken(servers: readonly McpServer[], token: string, askOnly = false): McpServer[] {
   return withToken(servers, token, SESSION_TOKEN_ENV, askOnly);
+}
+
+/** What a token held by an agent's `lotsman mcp` gives: the main session's, a session's, or ask only. */
+export type TokenScope = 'main' | 'session' | 'ask';
+
+/**
+ * Which scope `servers` give the filer of `request`, by its proof (#353): `null` when no token in
+ * Lotsman's own server matches it. The host answers a restarted window's `vouch` with this; the
+ * token stays where it is, only the request crosses the link.
+ */
+export function vouchFor(servers: readonly McpServer[], request: unknown): TokenScope | null {
+  if (!request || typeof request !== 'object') return null;
+  const { id, proof } = request as Record<string, unknown>;
+  if (typeof id !== 'string' || typeof proof !== 'string') return null;
+  for (const server of servers) {
+    if (server.name !== OWN_MCP_NAME || server.type === 'http' || server.type === 'sse') continue;
+    const value = (name: string) => server.env.find((variable) => variable.name === name)?.value ?? '';
+    if (proofMatches(value(MAIN_TOKEN_ENV), { id, proof })) return 'main';
+    if (proofMatches(value(SESSION_TOKEN_ENV), { id, proof }))
+      return value(TOOLS_SCOPE_ENV) === 'ask' ? 'ask' : 'session';
+  }
+  return null;
+}
+
+/** A host's `vouch` answer, checked: anything malformed is no answer. */
+export function vouchedOf(value: unknown): { id: string | null; scope: TokenScope } | null {
+  if (!value || typeof value !== 'object') return null;
+  const { id, scope } = value as Record<string, unknown>;
+  if (scope !== 'main' && scope !== 'session' && scope !== 'ask') return null;
+  if (id !== null && (typeof id !== 'string' || id === '')) return null;
+  return { id, scope };
 }
 
 function withToken(servers: readonly McpServer[], token: string, name: string, askOnly = false): McpServer[] {

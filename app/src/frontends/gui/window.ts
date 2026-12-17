@@ -293,6 +293,8 @@ export interface MainWindowOptions {
   readonly hostLive?: () => Promise<readonly LiveEntry[]>;
   /** Cancel a turn the host runs for a session no chat here holds (`listen`'s, over the link). */
   readonly hostCancel?: (id: string) => void;
+  /** Which session on `listen`'s host filed a control request, by its proof (#353); see `SessionHost.vouch`. */
+  readonly hostVouch?: SessionHost['vouch'];
   /** Where this window's permission requests are published so other devices can answer them (plan 2.4). */
   readonly windowQuestions?: WindowQuestions;
   /** MCP servers an agent proposed with `lotsman_mcp_add`: asked about the same way (ADR 0027). */
@@ -1318,6 +1320,7 @@ export class MainWindow extends Adw.ApplicationWindow {
           hostCancel(id);
           return true;
         },
+        ...(this.#options.hostVouch ? { vouch: this.#options.hostVouch } : {}),
       },
     );
   }

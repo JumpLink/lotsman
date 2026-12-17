@@ -67,3 +67,18 @@ now rebuilds the tree from the records' `parent` field when it starts. Only the 
 comes back. No token survives a restart, a request still has to prove a live token, and every call
 is checked again (guardrail 1). A record with `parentDevice` is not restored: that parent runs on
 another device and holds the child there.
+
+## Amendment 2026-12-17: tokens outlive a window restart (#353)
+
+A session that `lotsman listen` hosts outlives the window, and its `lotsman mcp` keeps proving the
+token the old window minted. The new window's desk never knew that token. Two ways out were
+rejected: writing tokens to a file adds a secret tier lotsman does not have, and restarting
+`listen` with the window kills every agent it hosts.
+
+Instead the desk asks the session host to **vouch** for a proof it does not know. The host checks
+the proof against the token in each live agent's MCP environment, which it holds in memory anyway,
+and answers with that session's id now and the token's scope (`main`, `session`, `ask`). Only
+the request (id and proof) crosses the link, never the token, and only a window of this machine
+may ask. The answer follows a start-over by itself, because the agent is the same process. A
+`lotsman_restart` for `listen` is not added: with vouching a window restart no longer needs one,
+and restarting `listen` ends every agent it hosts, which only the person should decide.

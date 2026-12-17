@@ -19,7 +19,12 @@
  * No `gi://`.
  */
 
-import type { AgentSession, AgentSessionEvents, AgentSnapshot } from '../agent-session.ts';
+import type {
+  AgentSession,
+  AgentSessionEvents,
+  AgentSessionOptions,
+  AgentSnapshot,
+} from '../agent-session.ts';
 import type { PermissionQuestion } from '../permission.ts';
 import type { ChatBackend } from './chat-backend.ts';
 
@@ -55,9 +60,19 @@ export class HostedSession {
   #closer: (() => void) | null = null;
   #ended = false;
 
+  /**
+   * The MCP servers its agent was started with, as given. Read only by the host's `vouch` (a window
+   * that restarted learns which session proves a token); never sent over a link.
+   */
+  readonly mcpServers: AgentSessionOptions['mcpServers'];
+
   /** `create` builds the controller with the events it is given (`new AgentSession({ ...options, events })`). */
-  constructor(create: (events: AgentSessionEvents) => AgentSession | ChatBackend) {
+  constructor(
+    create: (events: AgentSessionEvents) => AgentSession | ChatBackend,
+    mcpServers?: AgentSessionOptions['mcpServers'],
+  ) {
     this.#controller = create(this.#events());
+    this.mcpServers = mcpServers;
   }
 
   /** The controller itself, for the host's own calls (desk, device). */
