@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-17 13:27+0100\n"
+"POT-Creation-Date: 2026-12-17 15:24+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -26,7 +26,7 @@ msgstr ""
 "--agent claude` aus (startet `claude auth login`, der Browser öffnet sich) "
 "oder setze ANTHROPIC_API_KEY. lotsman sieht oder speichert die Anmeldung nie."
 
-#: packages/core/src/agent-session.ts:2835
+#: packages/core/src/agent-session.ts:2839
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr "Der Agent bietet {values} nicht an; seine eigene Wahl gilt."
 
@@ -1042,33 +1042,33 @@ msgstr "Erlaubt Lesen und Bearbeiten einmalig, fragt bei allem anderen."
 msgid "Asks before every action."
 msgstr "Fragt vor jeder Aktion."
 
-#: packages/core/src/permission.ts:108
+#: packages/core/src/permission.ts:110
 msgid "Allow once"
 msgstr "Einmal erlauben"
 
-#: packages/core/src/permission.ts:109
+#: packages/core/src/permission.ts:111
 msgid "Always allow"
 msgstr "Immer erlauben"
 
-#: packages/core/src/permission.ts:110 packages/core/src/permission.ts:384
-#: packages/widget/src/permission-card.ts:124
+#: packages/core/src/permission.ts:112 packages/core/src/permission.ts:386
+#: packages/widget/src/permission-card.ts:127
 msgid "Decline"
 msgstr "Ablehnen"
 
-#: packages/core/src/permission.ts:111
+#: packages/core/src/permission.ts:113
 msgid "Always decline"
 msgstr "Immer ablehnen"
 
-#: packages/core/src/permission.ts:384
-#: packages/widget/src/permission-card.ts:125
+#: packages/core/src/permission.ts:386
+#: packages/widget/src/permission-card.ts:128
 msgid "Allow"
 msgstr "Erlauben"
 
-#: packages/core/src/permission.ts:409
+#: packages/core/src/permission.ts:411
 msgid "The agent calls these: {names}"
 msgstr "Der Agent ruft diese auf: {names}"
 
-#: packages/core/src/permission.ts:507
+#: packages/core/src/permission.ts:509
 msgid "… {count} more line"
 msgid_plural "… {count} more lines"
 msgstr[0] "… {count} weitere Zeile"
@@ -1906,15 +1906,19 @@ msgstr "Subagent: {name}"
 msgid "From another session"
 msgstr "Aus einer anderen Sitzung"
 
-#: packages/widget/src/permission-card.ts:94
+#: packages/widget/src/permission-card.ts:85
+msgid "While answering {session}"
+msgstr "Beim Beantworten von {session}"
+
+#: packages/widget/src/permission-card.ts:97
 msgid "The agent did not send the input."
 msgstr "Der Agent hat die Eingabe nicht mitgeschickt."
 
-#: packages/widget/src/permission-card.ts:102
+#: packages/widget/src/permission-card.ts:105
 msgid "The change is not shown: the agent did not send it."
 msgstr "Die Änderung wird nicht gezeigt: Der Agent hat sie nicht mitgeschickt."
 
-#: packages/widget/src/permission-card.ts:129
+#: packages/widget/src/permission-card.ts:132
 msgid "Always in this chat"
 msgstr "Immer in diesem Chat"
 

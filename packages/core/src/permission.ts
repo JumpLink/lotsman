@@ -72,6 +72,8 @@ export type PermissionView = {
    * child, a subagent not announced yet). Still asked, labelled, never answered by Auto or a grant.
    */
   foreign?: true;
+  /** The session whose message started this turn (ADR 0035 §4): the card says "while answering" it. */
+  answering?: string;
   /** An edit-like call whose change is in no content the request or the session carries. */
   changeNotShown?: true;
   /**
@@ -660,7 +662,7 @@ export class PermissionDesk {
   ask(
     request: RequestPermissionRequest,
     narrowed?: readonly PermissionOption[],
-    from?: Pick<PermissionView, 'subagent' | 'foreign' | 'changeNotShown'>,
+    from?: Pick<PermissionView, 'subagent' | 'foreign' | 'changeNotShown' | 'answering'>,
   ): Promise<PermissionDecision> {
     // Who asks is the caller's to know (it maps child sessions, ADR 0016); a label, not a choice.
     const projected = { ...permissionView(request), ...from };

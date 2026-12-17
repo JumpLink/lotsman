@@ -131,8 +131,9 @@ Every call reaches `callHost` with a principal and is checked when it arrives:
   <device>", read from the line Lotsman wrote (`parseOrigin`, `@lotsman/core`). Amends §2: no `from`
   field in `sessions.json`; the stored text already carries the line, and a second field could
   disagree with it. Display only either way (guardrail 1).
-- **Open:** `device?` on send/read/ask/list and the `agent` principal (§3, §6); the card label
-  "while answering …" (§4).
+- **Card label (2026-12-17):** a permission card in a turn another session's message started says
+  "While answering <session>" (`PermissionView.answering`, read from the turn's origin line).
+- **Open:** `device?` on send/read/ask/list and the `agent` principal (§3, §6).
 - **Cancel (2026-12-17):** outside its subtree an agent may cancel (`session_stop`, or `send` with
   `interrupt`) only the turn its own message started; ending stays the subtree's. Before this, `open`
   had widened stop and interrupt to every session.

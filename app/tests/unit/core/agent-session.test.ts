@@ -3056,6 +3056,21 @@ export default async () => {
       expect(line?.text).toContain('(subagent: Explore)');
     });
 
+    await it('a card in a turn another session caused names that session (ADR 0035 §4)', async () => {
+      const person = surface();
+      const h = harness({ onPermission: person.onPermission });
+      void h.session.prompt('[From session "Synthetic sender" on this device]\nRead it');
+      const outcome = h.agent.requestPermission({
+        sessionId: SESSION.id,
+        toolCall: { toolCallId: 'call_answering', title: 'Read a file', kind: 'read' },
+        options: OPTIONS,
+      });
+      await h.waitUntil(() => person.questions.length === 1);
+      expect(person.questions[0]!.view.answering).toBe('Synthetic sender');
+      person.answer('no');
+      await outcome;
+    });
+
     await it('asks a request from a session it cannot place, labelled, and Auto does not answer it', async () => {
       // An opencode child, a subagent whose spawn has not arrived: not cancelled, put to the person.
       const person = surface();
