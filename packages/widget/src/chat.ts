@@ -1975,6 +1975,11 @@ export class LotsmanChat extends Adw.Bin {
     if (line !== null) console.warn(line);
   }
 
+  /** Attach a picture from a file to the entry. **Never sends.** False, with a sentence, when it is not one. */
+  attachImageFile(path: string): boolean {
+    return this.#composer.attachImageFile(path);
+  }
+
   /** Put text back into the entry for review. **Never sends.** */
   restoreDraft(text: string): void {
     this.#composer.insertAtCursor(text);

@@ -131,5 +131,9 @@ interface, so the swap changes no caller.
   is read, never listed) and checks ADR 0028's limits again. A device may not send image bytes inline.
   While `listen` holds the node the window cannot upload, and the host refuses the image with a
   sentence.
-- **Open:** the inbox in the window (Open / Save as… / Delete / Attach to session…),
-  `lotsman_file_send`, "Send to device…", uploads through `listen`'s node.
+- **The inbox in the window (2026-12-17):** *Received Files* in the main menu
+  (`app/src/frontends/gui/received-files.ts`) lists the inbox, newest first. *Open* goes through
+  `Gtk.FileLauncher`, *Save as…* copies the file out and deletes it here (`FileInbox.saveAs`), *Delete*
+  asks first. *Attach to Open Session* puts a picture into the visible chat's entry as a pasted one,
+  and any other file as its path. It never sends.
+- **Open:** `lotsman_file_send`, "Send to device…", uploads through `listen`'s node.

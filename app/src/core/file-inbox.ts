@@ -6,7 +6,16 @@
  * size it was given while the bytes arrive.
  */
 
-import { chmodSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
 import type { BlobDecision } from '@gjsify/peer';
@@ -37,6 +46,15 @@ interface Sidecar {
 }
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const PICTURE = /\.(png|jpe?g|gif|webp)$/i;
+
+/**
+ * Whether *Attach to session* hands a received file over as a picture (ADR 0028's paste path) or as
+ * its path in the draft. By the sender's name only: the bytes are checked again when they are read.
+ */
+export function isPictureName(name: string): boolean {
+  return PICTURE.test(name);
+}
 const SIDECAR = '.json';
 
 export class FileInbox {
@@ -141,6 +159,23 @@ export class FileInbox {
     } finally {
       this.remove(deviceId, id);
     }
+  }
+
+  /** One listed file, or `null`: an image waiting for a prompt is not one. */
+  find(deviceId: string, id: string): ReceivedFile | null {
+    if (!SAFE_ID.test(deviceId) || !SAFE_ID.test(id)) return null;
+    return this.list().find((file) => file.device === deviceId && file.id === id) ?? null;
+  }
+
+  /**
+   * *Save as…* (§3): copy the file to `target`, then delete it here; from then on Lotsman forgets it.
+   * Throws when the file is gone or the copy failed, and keeps it in the inbox then.
+   */
+  saveAs(deviceId: string, id: string, target: string): void {
+    const file = this.find(deviceId, id);
+    if (!file) throw new Error('that file is no longer in the inbox');
+    copyFileSync(file.path, target);
+    this.remove(deviceId, id);
   }
 
   /** Delete one file and its sidecar. */

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-17 15:47+0100\n"
+"POT-Creation-Date: 2026-12-17 18:52+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1124,20 +1124,20 @@ msgstr "{device} ist nicht verbunden; die Frage bleibt offen"
 msgid "{id} was answered on {device}"
 msgstr "{id} wurde auf {device} beantwortet"
 
-#: packages/core/src/questions/device-node.ts:798
+#: packages/core/src/questions/device-node.ts:814
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr "beantwortet auf {device}"
 
-#: packages/core/src/questions/device-node.ts:800
+#: packages/core/src/questions/device-node.ts:816
 msgid "expired on the device that asked it"
 msgstr "auf dem Gerät, das sie gestellt hat, abgelaufen"
 
-#: packages/core/src/questions/device-node.ts:801
+#: packages/core/src/questions/device-node.ts:817
 msgid "cancelled on the device that asked it"
 msgstr "auf dem Gerät, das sie gestellt hat, abgebrochen"
 
-#: packages/core/src/questions/device-node.ts:821
+#: packages/core/src/questions/device-node.ts:837
 msgid "the device that asked it is revoked"
 msgstr "das Gerät, das sie gestellt hat, wurde widerrufen"
 
@@ -1486,11 +1486,11 @@ msgstr "Dieser Agent nimmt keine Bilder an."
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:2085
+#: packages/widget/src/chat.ts:2090
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:2196
+#: packages/widget/src/chat.ts:2201
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "

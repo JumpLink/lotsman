@@ -22,7 +22,7 @@ import {
   type QuestionBook,
 } from '@lotsman/core';
 
-import { FileInbox } from '../../../src/core/file-inbox.ts';
+import { FileInbox, isPictureName } from '../../../src/core/file-inbox.ts';
 
 async function pair(): Promise<{
   a: { identity: DeviceIdentity; list: DeviceList };
@@ -125,6 +125,31 @@ export default async () => {
         expect(inbox.prune()).toBe(1);
         expect(inbox.list().length).toBe(0);
         expect(inbox.used('dev_a')).toBe(0);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    await it('save as moves a file out and the inbox forgets it; attach knows a picture by its name', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'lotsman-inbox-'));
+      try {
+        const inbox = new FileInbox(join(dir, 'inbox'));
+        const tid = 'd'.repeat(32);
+        const decision = inbox.accept('dev_a', { tid, name: 'photo.PNG', size: 10 });
+        if (!decision.accept) throw new Error('refused');
+        const path = join(decision.dir, tid);
+        writeFileSync(path, 'synthetic!');
+        inbox.received('dev_a', 'Test Phone', { tid, name: 'photo.PNG', size: 10 }, path);
+        expect(inbox.find('dev_a', tid)?.name).toBe('photo.PNG');
+        expect(inbox.find('dev_a', '../x')).toBeNull();
+        expect(isPictureName('photo.PNG')).toBe(true);
+        expect(isPictureName('notes.txt')).toBe(false);
+        const target = join(dir, 'saved.png');
+        inbox.saveAs('dev_a', tid, target);
+        expect(readFileSync(target, 'utf8')).toBe('synthetic!');
+        expect(inbox.list().length).toBe(0);
+        expect(inbox.find('dev_a', tid)).toBeNull();
+        expect(() => inbox.saveAs('dev_a', tid, join(dir, 'again.png'))).toThrow();
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
