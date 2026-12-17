@@ -549,6 +549,21 @@ export class SessionDesk {
     this.#realpath = options.realpath;
     this.#onNotice = options.onNotice;
     this.#mint = options.mint;
+    this.#restoreTree();
+  }
+
+  /**
+   * Who started whom survives a restart (#349): the records' `parent` puts each child back under the
+   * session that started it, so that session still reaches its subtree. Only reach comes back; a
+   * token never does, and every call is checked again (guardrail 1). A parent on another device is
+   * that device's to hold.
+   */
+  #restoreTree(): void {
+    for (const record of this.#host.records()) {
+      if (record.parent === undefined || record.parentDevice !== undefined) continue;
+      if (record.parent === record.id || this.#held.has(record.id)) continue;
+      this.#held.set(record.id, this.#keyOf(record.parent));
+    }
   }
 
   /**
