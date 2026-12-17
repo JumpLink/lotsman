@@ -22,6 +22,9 @@
  * No `gi://` here: the peer package reaches `Gio.NetworkMonitor` itself, and only on GJS.
  */
 
+import { basename } from 'node:path';
+import type { BlobDecision, BlobOffer } from '@gjsify/peer';
+import { FILE_MAX_BYTES } from '../files.ts';
 import {
   BeaconService,
   CandidateBook,
@@ -205,6 +208,15 @@ export interface DeviceNodeOptions {
    * principal (`principalOf`). Absent: a tunnel is closed at once and the device's chat says so.
    */
   readonly tunnels?: (deviceId: string, link: FrameLink) => void;
+  /**
+   * Files from paired devices (ADR 0036). The node checks the device and its `files` right and the
+   * per-file cap; `accept` says where it lands (and may refuse, e.g. a full inbox), `received` gets
+   * the stored file. Absent: every offer is refused.
+   */
+  readonly files?: {
+    accept(device: Device, offer: BlobOffer & { readonly tid: string }): BlobDecision;
+    received(device: Device, offer: BlobOffer & { readonly tid: string }, path: string): void;
+  };
 }
 
 /** Where the node reads the sessions it serves: the records, fresh on every call. */
@@ -641,6 +653,24 @@ export class DeviceNode {
 
   #attach(channel: Channel): void {
     const deviceId = channel.device.id;
+    // ADR 0036: every offer is checked when it arrives, against the list as it is now.
+    const offers = new Map<string, BlobOffer & { tid: string }>();
+    channel.onBlobOffer((offer) => {
+      const decision = this.#offer(deviceId, offer);
+      if (decision.accept) offers.set(offer.tid, offer);
+      else this.#log(`${channel.device.name}: refused a file (${decision.why})`);
+      return decision;
+    });
+    channel.onBlobDone((result) => {
+      const offer = offers.get(result.tid);
+      offers.delete(result.tid);
+      const device = this.#options.devices.get(deviceId);
+      if ('error' in result) {
+        this.#log(`${channel.device.name}: a file did not arrive (${result.error})`);
+        return;
+      }
+      if (offer && device) this.#options.files?.received(device, offer, result.path);
+    });
     this.#told.set(deviceId, new Map());
     const device = this.#options.devices.get(deviceId);
     // A path swap is no news: log only when the device comes online.
@@ -668,6 +698,27 @@ export class DeviceNode {
     });
     // A new channel gets every question still open, via the same diff.
     this.sync();
+  }
+
+  #offer(deviceId: string, offer: BlobOffer & { tid: string }): BlobDecision {
+    const device = this.#options.devices.get(deviceId);
+    if (!device || device.revokedAt !== undefined) return { accept: false, why: 'device is revoked' };
+    if (!this.#options.files) return { accept: false, why: `${this.#options.name} takes no files` };
+    if (!knownRights(device).includes('files'))
+      return { accept: false, why: `${this.#options.name} takes no files from you` };
+    if (offer.size > FILE_MAX_BYTES)
+      return { accept: false, why: `the file is larger than ${FILE_MAX_BYTES / (1024 * 1024)} MiB` };
+    return this.#options.files.accept(device, offer);
+  }
+
+  /**
+   * Send the file at `path` to a connected device (ADR 0036); resolves once it confirmed the hash.
+   * Throws when it is not connected or refused, with its reason.
+   */
+  async sendFile(deviceId: string, path: string, name = basename(path)): Promise<void> {
+    const channel = this.#endpoint.channelFor(deviceId);
+    if (!channel?.isOpen) throw new Error('not connected');
+    await channel.sendBlob({ name }, path);
   }
 
   #onEvent(from: Device, topic: string, data: unknown): void {

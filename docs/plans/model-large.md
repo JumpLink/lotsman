@@ -14,7 +14,7 @@ run cap, #315) do not block a merge; a new failure does.
 | 2 | `device` parameter on `lotsman_session_start` | #317 | 4.6 | done (#337) |
 | 3 | Device row for sub-sessions and drafts | #319 | 4.13 | done (#338) |
 | 4 | Agents talk to agents (ADR 0035) | #320 | 4.9 | part 1 (PR) |
-| 5 | Files and images across devices (ADR 0036) | #321 | 4.11 | todo |
+| 5 | Files and images across devices (ADR 0036) | #321 | 4.11 | part 1 (PR) |
 | 6 | ADR: steer a running turn | #322 | — | todo |
 | 7 | Design: messenger look, own colour, avatars | #323 | — | todo |
 | 8 | Devices over the internet (Phase 5) | #324 | 5.1 | todo |
