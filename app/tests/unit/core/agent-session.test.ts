@@ -10,6 +10,7 @@ import type { ConfigCache } from '@lotsman/core';
 import type { AgentSource, SessionRecord, TranscriptEntry } from '@lotsman/session';
 
 import {
+  AGENT_REFUSED_PREFIX,
   AgentSession,
   CLAUDE_AUTO_COMPACT_ENV,
   CLAUDE_COMMAND,
@@ -1813,6 +1814,7 @@ export default async () => {
       const texts = h.entries.map((entry) => entry.text);
       expect(texts.some((text) => text.includes('exited during this turn'))).toBe(false);
       const line = h.entries.find((entry) => entry.kind === 'system');
+      expect(line?.text).toContain(AGENT_REFUSED_PREFIX);
       expect(line?.text).toContain('Internal error');
     });
 

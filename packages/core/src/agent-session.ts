@@ -2632,7 +2632,8 @@ export class AgentSession {
    * nor resume (trap 2) — has no turn to report, so the state goes back to `idle` and the reason lives on
    * the attachment, where the composer shows it beside the button that will not work. The third is a
    * prompt that went out and came back refused — `#reportModelRefusal` below, and it is neither of the
-   * two, because the agent is still there.
+   * two, because the agent is still there. Any other `RpcError` to a sent prompt is the fourth: the agent
+   * answered with an error, so the turn ends with that answer on record and the process stays attached.
    *
    * An agent that died *during* the handshake counts as the second case, for the same reason: no prompt
    * was ever sent, so a transcript line claiming "the agent exited during this turn" would be about a
@@ -2690,9 +2691,8 @@ export class AgentSession {
       // and attached. Retiring it here left the window promising a restart (pi-acp's `/compact` on a
       // short session). The turn ends, the reply goes on record, and the next message uses this process.
       const sessionId = this.#turnSession;
-      const { sessionId: _none, ...line } = agentRefusedEntry(sessionId ?? '', this.#now(), message);
-      // No session yet (the first message of a chat): there is no record to write to, only a pane.
-      if (sessionId) this.#record(sessionId, [{ ...line, sessionId }]);
+      const line = agentRefusedEntry(this.#now(), message, sessionId ?? undefined);
+      if (sessionId) this.#record(sessionId, [line]);
       else this.#events.onEntries([line]);
       this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: 'none' });
       return;

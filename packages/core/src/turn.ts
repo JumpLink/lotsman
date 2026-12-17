@@ -296,9 +296,11 @@ export function isEchoOf(chunkText: string, promptSent: string): boolean {
  */
 export const AGENT_REFUSED_PREFIX = 'the agent answered this message with an error';
 
-export function agentRefusedEntry(sessionId: SessionId, at: string, reason: string): TranscriptEntry {
+/** Without `sessionId` for the first message of a chat, which has no record yet, only a pane. */
+export function agentRefusedEntry(at: string, reason: string, sessionId?: SessionId): TranscriptEntry {
   const why = reason ? ` (${reason})` : '';
-  return { kind: 'system', at, sessionId, text: `${AGENT_REFUSED_PREFIX}${why}` };
+  const text = `${AGENT_REFUSED_PREFIX}${why}`;
+  return sessionId ? { kind: 'system', at, sessionId, text } : { kind: 'system', at, text };
 }
 
 /**
