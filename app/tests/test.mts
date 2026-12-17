@@ -26,6 +26,7 @@ import configRow from './unit/core/config-row.test.ts';
 import mcpToggles from './unit/core/mcp-toggles.test.ts';
 import sessionInfo from './unit/core/session-info.test.ts';
 import piMcp from './unit/core/pi-mcp.test.ts';
+import subagents from './unit/mcp/subagents.test.ts';
 import failure from './unit/core/failure.test.ts';
 import freeModels from './unit/core/free-models.test.ts';
 import modelPolicy from './unit/core/model-policy.test.ts';
@@ -252,6 +253,7 @@ run({
   mcpToggles,
   sessionInfo,
   piMcp,
+  subagents,
   cwd,
   devtoolsDeny,
   conversation,

@@ -56,6 +56,8 @@ export interface ToolServerOptions {
   readonly name: string;
   readonly version: string;
   readonly tools: readonly ToolDefinition[];
+  /** MCP's `instructions` in the `initialize` answer: what a client puts in front of its model. Absent: none. */
+  readonly instructions?: string;
 }
 
 export interface ToolServer {
@@ -134,6 +136,7 @@ export function createToolServer(options: ToolServerOptions): ToolServer {
           protocolVersion: version,
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: options.name, version: options.version },
+          ...(options.instructions ? { instructions: options.instructions } : {}),
         });
       }
       case 'ping':
