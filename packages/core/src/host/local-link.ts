@@ -223,6 +223,13 @@ export async function connectLink(
   });
 }
 
+/** The host's error text, with its `code` when the host sent one (a device's `forbidden`). */
+function linkError(frame: Frame): Error {
+  const error = new Error(typeof frame['error'] === 'string' ? frame['error'] : 'failed');
+  const code = frame['code'];
+  return typeof code === 'string' ? Object.assign(error, { code }) : error;
+}
+
 /**
  * Calls over a link, answered by id. `call` rejects with the host's error text; every call still out
  * rejects when the link closes.
@@ -242,7 +249,7 @@ export class LinkCaller {
         if (!waiting) return;
         this.#waiting.delete(id);
         if (frame['ok'] === true) waiting.resolve(frame['value']);
-        else waiting.reject(new Error(typeof frame['error'] === 'string' ? frame['error'] : 'failed'));
+        else waiting.reject(linkError(frame));
         return;
       }
       for (const listener of [...this.#listeners]) listener(frame);

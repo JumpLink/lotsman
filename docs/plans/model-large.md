@@ -1,0 +1,31 @@
+# Plan: the `model:large` topics
+
+The order the person set on 2026-12-17, worked through one topic at a time: an issue if none exists,
+its own branch, tests first, a PR, a two-axis review (standards and spec), fixes, merge on green CI.
+Background and the device steps: [devices.md](devices.md).
+
+Timeouts that also fail on `main` (the `receive loop` suite, the ADR 0011 confirm tests, the 120 s
+run cap, #315) do not block a merge; a new failure does.
+
+| # | Topic | Issue | Plan row | Status |
+|---|---|---|---|---|
+| 0 | A prompt answered with an error kept the agent "exited" and the composer blocked | — | — | done (#333) |
+| 1 | Session list flickers: remote rows vanish on a transient `s.list` failure | #334 | 4.12 | done (PR) |
+| 2 | `device` parameter on `lotsman_session_start` | #317 | 4.6 | todo |
+| 3 | Device row for sub-sessions and drafts | #319 | 4.13 | todo |
+| 4 | Agents talk to agents (ADR 0035) | #320 | 4.9 | todo |
+| 5 | Files and images across devices (ADR 0036) | #321 | 4.11 | todo |
+| 6 | ADR: steer a running turn | #322 | — | todo |
+| 7 | Design: messenger look, own colour, avatars | #323 | — | todo |
+| 8 | Devices over the internet (Phase 5) | #324 | 5.1 | todo |
+
+Upstream notes found on the way (filed by hand by the person): #335 (pi-acp `/compact`).
+
+## Log
+
+- 2026-12-17 — Plan written. #333 merged: an `RpcError` answer to a sent prompt ends the turn and keeps
+  the agent; a message sent while `gone` restarts the agent.
+- 2026-12-17 — #334: the flicker was `RemoteSessions.refresh` forgetting a device on *any* failed
+  `s.list` (timeout, channel closed inside the 5 s presence grace). Only a `forbidden` forgets now;
+  the code crosses `listen`'s link (`code` on the error frame). The list still rebuilds when a
+  remote session's time or activity changes; that is a real change, not the flicker.

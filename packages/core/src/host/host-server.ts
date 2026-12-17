@@ -226,8 +226,10 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
     if (!allowed.ok) throw new Error(allowed.why);
   };
 
-  const answer = (id: unknown, result: { ok: true; value: unknown } | { ok: false; error: string }): void =>
-    link.send({ id: id as number, ...result });
+  const answer = (
+    id: unknown,
+    result: { ok: true; value: unknown } | { ok: false; error: string; code?: string },
+  ): void => link.send({ id: id as number, ...result });
 
   const eventsFor = (sub: number, view: () => HostedView | null): ViewerEvents => {
     const device = isDevice();
@@ -521,8 +523,15 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       return answer(id, { ok: false, error: 'bad frame' });
     serve(op, args).then(
       (value) => answer(id, { ok: true, value }),
-      (error: unknown) =>
-        answer(id, { ok: false, error: error instanceof Error ? error.message : String(error) }),
+      (error: unknown) => {
+        // The code goes along (a device's `forbidden`), so a viewer can tell a refusal from a timeout.
+        const code = (error as { code?: unknown } | null)?.code;
+        answer(id, {
+          ok: false,
+          error: error instanceof Error ? error.message : String(error),
+          ...(typeof code === 'string' ? { code } : {}),
+        });
+      },
     );
   });
   link.onClose(() => {
