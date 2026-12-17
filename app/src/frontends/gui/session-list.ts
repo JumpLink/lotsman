@@ -74,6 +74,8 @@ export interface SessionListOptions {
    */
   readonly interest?: (id: string) => 'main' | 'held' | 'subscribed' | null;
   /** "Hand over to the main session": it gets a notice on every finished turn and may steer it. */
+  /** New sub-session from the row's menu (ADR 0034 §10, #319): a new chat under this row. */
+  readonly onSubSession?: (record: SessionRecord) => void;
   readonly onHandOver?: (record: SessionRecord) => void;
   /** "Tell the main session when it is done": one notice when the session goes idle or fails. */
   readonly onSubscribe?: (record: SessionRecord) => void;
@@ -90,12 +92,14 @@ const activityLabel = (activity: RowActivity): string =>
 const renameLabel = () => _('Rename…');
 /** The same words as the header menu's entry in `window.blp`. */
 const resetLabel = () => _('Start Over…');
+const subSessionLabel = () => _('New Sub-Session');
 const handOverLabel = () => _('Hand over to the main session');
 const subscribeLabel = () => _('Tell the main session when it is done');
 /** Each row action's words, shared by the menu item and the swipe's announcement. */
 const actionLabels: Record<RowAction, () => string> = {
   rename: renameLabel,
   reset: resetLabel,
+  'sub-session': subSessionLabel,
   'hand-over': handOverLabel,
   subscribe: subscribeLabel,
 };
@@ -104,6 +108,8 @@ const swipeLook: Record<RowAction, Pick<PrielSwipeSpec, 'iconName' | 'role'>> = 
   rename: { iconName: 'document-edit-symbolic', role: 'accent' },
   // Never shown: `swipeSidesOf` gives start over no side.
   reset: { iconName: 'view-refresh-symbolic', role: 'accent' },
+  // Never shown either: a swipe side holds the row's own actions.
+  'sub-session': { iconName: 'list-add-symbolic', role: 'accent' },
   'hand-over': { iconName: 'send-to-symbolic', role: 'success' },
   subscribe: { iconName: 'alarm-symbolic', role: 'success' },
 };
@@ -186,7 +192,13 @@ export class SessionList {
       else options.onOpen(record);
     });
 
-    const hasMenu = Boolean(options.onRename || options.onReset || options.onHandOver || options.onSubscribe);
+    const hasMenu = Boolean(
+      options.onRename ||
+      options.onReset ||
+      options.onSubSession ||
+      options.onHandOver ||
+      options.onSubscribe,
+    );
     this.#menuOptions = options;
     this.#rowMenuWrap = hasMenu ? (options.priel?.newContextBin ?? null) : null;
     this.#swipeWrap = hasMenu ? (options.priel?.newSwipeBin ?? null) : null;
@@ -270,6 +282,7 @@ export class SessionList {
     const handlers = {
       rename: Boolean(options.onRename),
       reset: Boolean(options.onReset),
+      subSession: Boolean(options.onSubSession),
       handOver: Boolean(options.onHandOver),
       subscribe: Boolean(options.onSubscribe),
     };
@@ -321,6 +334,7 @@ export class SessionList {
     const handlers = {
       rename: options.onRename,
       reset: options.onReset,
+      'sub-session': options.onSubSession,
       'hand-over': options.onHandOver,
       subscribe: options.onSubscribe,
     };

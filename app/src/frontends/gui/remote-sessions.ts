@@ -26,6 +26,7 @@ import {
   LinkCaller,
   RemoteBackend,
   startOnDevice,
+  type StartParent,
   type AgentCommand,
   RemoteSessions,
   TunnelLink,
@@ -72,7 +73,7 @@ export interface RemoteSessionsOptions {
   /** The devices and their sessions changed: the window puts them into its session list. */
   readonly onDevices?: (devices: readonly RemoteDevice[]) => void;
   /** *This device* chosen on the form's *Device* row: the window opens its own new chat. */
-  readonly onLocal?: () => void;
+  readonly onLocal?: (carry: NewSessionCarry) => void;
   /** The *Device* row's entries, *this device* first (`deviceChoices`). */
   readonly choices?: () => readonly DeviceChoice[];
 }
@@ -109,6 +110,16 @@ function recordOf(session: WireSession, entries: readonly WireEntry[]): SessionR
     at: session.updatedAt,
   });
   return { ...base, turns: entries.map(transcriptEntryOf) };
+}
+
+/**
+ * What a new session takes along when the person switches its device (ADR 0034 §10, #319): the
+ * session it goes under, and what they had typed. The draft is text only, like every carried draft.
+ */
+export interface NewSessionCarry {
+  /** The local session it is a sub-session of; the origin stores it as `parent` on this device. */
+  readonly parent?: string;
+  readonly draft?: string;
 }
 
 export class RemoteSessionsPane {
@@ -261,7 +272,9 @@ export class RemoteSessionsPane {
     device: string,
     sessionId: string,
     caller: LinkCaller | null,
-    target: { readonly resume: string } | { readonly start: { agent: string; cwd: string } },
+    target:
+      | { readonly resume: string }
+      | { readonly start: { agent: string; cwd: string; parent?: StartParent } },
   ): void {
     let remote: RemoteBackend | null = null;
     const chat = this.#options.chat((options) => {
@@ -283,7 +296,7 @@ export class RemoteSessionsPane {
    * "Run where?" on `device` (plan 4.5): its OS and agents from its host (`info`), a folder typed as a
    * path there, then the same chat on a session that host starts (`start`). Its host checks `start`.
    */
-  async newSession(device: string): Promise<void> {
+  async newSession(device: string, carry: NewSessionCarry = {}): Promise<void> {
     this.#close();
     if (this.#form) this.page.remove(this.#form);
     this.#form = null;
@@ -301,7 +314,7 @@ export class RemoteSessionsPane {
     this.#form = form;
     this.page.append(form);
     this.#options.show();
-    form.append(this.#deviceRow(device));
+    form.append(this.#deviceRow(device, carry));
     const problem = new Gtk.Label({ wrap: true, xalign: 0, visible: false, cssClasses: ['error'] });
     form.append(problem);
     const fail = (error: unknown): void => {
@@ -359,7 +372,9 @@ export class RemoteSessionsPane {
       this.page.remove(form);
       this.#form = null;
       this.#title.label = _('New session');
-      this.#mount(device, '', caller, { start: { agent: chosen.id, cwd: folder.text.trim() } });
+      const parent = carry.parent ? { parent: { id: carry.parent, onCaller: true as const } } : {};
+      this.#mount(device, '', caller, { start: { agent: chosen.id, cwd: folder.text.trim(), ...parent } });
+      if (carry.draft) this.#open?.chat.restoreDraft(carry.draft);
       this.#drawSubtitle();
     };
     start.connect('clicked', go);
@@ -370,7 +385,7 @@ export class RemoteSessionsPane {
    * The same *Device* row as on the new-chat card (ADR 0034 §10): switching to *this device* hands back
    * to the window's own new chat, another device redraws this form for it.
    */
-  #deviceRow(device: string): Gtk.Widget {
+  #deviceRow(device: string, carry: NewSessionCarry): Gtk.Widget {
     const choices = this.#options.choices?.() ?? [];
     const here = choices.findIndex((choice) => choice.id === device);
     const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4 });
@@ -384,8 +399,8 @@ export class RemoteSessionsPane {
       if (!chosen || chosen.id === device) return;
       if (chosen.id === null) {
         this.#close();
-        this.#options.onLocal?.();
-      } else void this.newSession(chosen.id);
+        this.#options.onLocal?.(carry);
+      } else void this.newSession(chosen.id, carry);
     });
     box.append(drop);
     return box;

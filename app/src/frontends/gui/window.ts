@@ -494,6 +494,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   readonly #limitMemory = new LimitMemory();
   /** The unsent text of a retired conversation, put back when it is opened again. */
   readonly #drafts = new Map<string, string>();
+  /** A new chat started as a sub-session (#319): its parent, written once it has an id. */
+  readonly #newChatParent = new WeakMap<LotsmanChat, string>();
   /** Retired chats whose agent is still being shut down; a close waits for them. */
   readonly #retiring = new Map<LotsmanChat, Promise<void>>();
   #sweepSource: number | null = null;
@@ -677,6 +679,9 @@ export class MainWindow extends Adw.ApplicationWindow {
             onSubscribe: (record: SessionRecord) => this.#desk.subscribe(record.id),
           }
         : {}),
+      ...(options.newChat !== null && !options.noAgent
+        ? { onSubSession: (record: SessionRecord) => this.#startNewChat(record.id) }
+        : {}),
     });
     this.#sessions.setMainId(this.#mainPin);
     // **The two TypeScript-built widgets into the template's two hosts.** The session list, and the
@@ -727,7 +732,7 @@ export class MainWindow extends Adw.ApplicationWindow {
           this.#sessions.setRemote(RemoteRows.from(devices, null));
           for (const chat of this.#pool.all) chat.refreshNewChatDevices();
         },
-        onLocal: () => this.#startNewChat(),
+        onLocal: (carry) => this.#startNewChat(carry.parent ?? null, carry.draft),
         choices: () => this.#deviceChoices(),
       });
       this.#remoteSessions = pane;
@@ -895,7 +900,15 @@ export class MainWindow extends Adw.ApplicationWindow {
             newChatDevices: () => this.#deviceChoices(),
             onNewChatDevice: (index: number) => {
               const chosen = this.#deviceChoices()[index];
-              if (chosen?.id) void this.#remoteSessions?.newSession(chosen.id);
+              if (!chosen?.id || !this.#remoteSessions) return;
+              // The draft and the parent go along (#319); the text leaves this card, so it is not twice.
+              const parent = chat ? this.#newChatParent.get(chat) : undefined;
+              const draft = chat?.unsent ?? '';
+              chat?.clearDraft();
+              void this.#remoteSessions.newSession(chosen.id, {
+                ...(parent ? { parent } : {}),
+                ...(draft.trim() !== '' ? { draft } : {}),
+              });
             },
           }
         : {}),
@@ -1887,7 +1900,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    * conversation shows. Both halves together are one event. Since ADR 0015 New chat stops nothing:
    * the chat that was on screen keeps its turn running behind the new one.
    */
-  #startNewChat(): void {
+  #startNewChat(parent: string | null = null, draft?: string): void {
     if (this.#options.newChat === null) return;
     this.#awaitedOpen = null;
     this.#setOpenRecord(null);
@@ -1900,6 +1913,9 @@ export class MainWindow extends Adw.ApplicationWindow {
       // New chat over a proposed card is the person setting the proposal aside: the start is declined.
       this.#settleProposal(chat, null);
       chat.newChat();
+      if (parent !== null) this.#newChatParent.set(chat, parent);
+      else this.#newChatParent.delete(chat);
+      if (draft) chat.restoreDraft(draft);
       this.#show(chat);
     }
     this._contentPage.title = APP_NAME;
@@ -1918,6 +1934,18 @@ export class MainWindow extends Adw.ApplicationWindow {
    */
   #onConversation(chat: LotsmanChat, record: SessionRecord, current: boolean): void {
     this.#settleProposal(chat, record.id);
+    const parent = this.#newChatParent.get(chat);
+    this.#newChatParent.delete(chat);
+    if (parent !== undefined && this.#options.setParent) {
+      try {
+        this.#options.setParent(record.id, parent);
+        record = { ...record, parent };
+      } catch (error) {
+        console.log(
+          `lotsman: parent of ${record.id} — ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
     this.#records = [record, ...this.#records.filter((existing) => existing.id !== record.id)];
     this.#sessions.setSessions(this.#records);
     this.#showActivity();
