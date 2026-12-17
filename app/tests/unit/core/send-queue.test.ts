@@ -183,7 +183,20 @@ export default async function run(): Promise<void> {
       h.queue.turnEnded('gone');
       expect(h.sent.length).toBe(0);
       expect(h.queue.size).toBe(1);
-      expect(h.queue.submit('b', 'gone')).toBe('ignored');
+    });
+
+    await it('a message sent while gone restarts the agent, oldest first', async () => {
+      // The composer says "Your next message restarts it" and the controller does (issue #274); the
+      // queue swallowing the message was the window where nobody could write any more.
+      const h = harness();
+      h.queue.turnEnded('thinking');
+      h.queue.submit('a', 'thinking');
+      h.queue.turnEnded('gone');
+      expect(h.queue.submit('b', 'gone')).toBe('queued');
+      expect(h.sent.join('|')).toBe('a');
+      const fresh = harness();
+      expect(fresh.queue.submit('c', 'gone')).toBe('sent');
+      expect(fresh.sent.join('|')).toBe('c');
     });
 
     await it('a snapshot that stays idle sends nothing twice', async () => {

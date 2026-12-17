@@ -86,7 +86,9 @@ export class SendQueue {
     dictated = false,
   ): 'sent' | 'queued' | 'ignored' {
     const body = text.trim();
-    if ((body === '' && images.length === 0) || state === 'gone') return 'ignored';
+    // `gone` sends too: the controller restarts the agent for a prompt (issue #274), and the composer
+    // says so. Only the *automatic* drains below wait for a person to send first.
+    if (body === '' && images.length === 0) return 'ignored';
     const item = (): QueuedMessage => ({
       id: this.#nextId++,
       text: body,
