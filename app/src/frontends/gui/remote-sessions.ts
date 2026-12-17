@@ -63,6 +63,12 @@ export interface RemoteSessionsHost {
   listenHoldsNode?(): boolean;
   /** A caller to the device's session host (plan 4.8); absent or rejecting: the chat only reads. */
   tunnel?(device: string): Promise<LinkCaller>;
+  /** Bytes to a device as a file (ADR 0036 §4): how a pasted image reaches a session there. */
+  upload?(
+    device: string,
+    bytes: Uint8Array,
+    offer: { readonly name?: string; readonly mime?: string; readonly meta?: unknown },
+  ): Promise<string>;
 }
 
 export interface RemoteSessionsOptions {
@@ -308,7 +314,24 @@ export class RemoteSessionsPane {
   ): void {
     let remote: RemoteBackend | null = null;
     const chat = this.#options.chat((options) => {
-      remote = new RemoteBackend(caller ?? goneLink(), options, target);
+      const upload = this.#options.host.upload;
+      // An image is for the session as the host knows it; a new one has its id once it started.
+      const session = (): string =>
+        ((remote?.read('snapshot') as { sessionId?: string | null } | null)?.sessionId ?? sessionId) ||
+        sessionId;
+      remote = new RemoteBackend(caller ?? goneLink(), options, {
+        ...target,
+        ...(upload
+          ? {
+              upload: (bytes: Uint8Array, image: { readonly mimeType: string }) =>
+                upload(device, bytes, {
+                  name: image.mimeType === 'image/png' ? 'image.png' : 'image.jpg',
+                  mime: image.mimeType,
+                  meta: { prompt: session() },
+                }),
+            }
+          : {}),
+      });
       return asChatBackend(remote);
     });
     chat.vexpand = true;

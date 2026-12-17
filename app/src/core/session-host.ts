@@ -13,6 +13,7 @@
  * No `gi://`.
  */
 
+import { FileInbox } from './file-inbox.ts';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { realpathSync, statSync } from 'node:fs';
@@ -98,6 +99,8 @@ export function hostSessionOptions(
   agentReach: NonNullable<HostServerOptions['agentReach']>;
   /** A paired device's name in this profile's list, for an agent's sender line. */
   deviceName: NonNullable<HostServerOptions['deviceName']>;
+  /** An image a device sent ahead for a prompt, from this profile's inbox, taken once (ADR 0036 §4). */
+  takeImage: NonNullable<HostServerOptions['takeImage']>;
 } {
   const store = shared?.store ?? createSessionStore(paths.sessionsFile);
   const writer = shared?.writer ?? createTurnWriter(store);
@@ -108,6 +111,8 @@ export function hostSessionOptions(
       () => readSettings(paths.settingsFile).settings.agentCalls?.open === true,
       () => forPrincipal(store.all(), LOCAL_PRINCIPAL),
     ),
+    takeImage: (device, tid, session) =>
+      new FileInbox(join(listenPaths().stateDir, 'devices', 'inbox')).take(device, tid, session),
     deviceName: (id) => readDevices(devicePaths(listenPaths().stateDir)).get(id)?.name ?? null,
     flush: () => writer.flush(),
     setParent: (id, parent, device) => {

@@ -24,6 +24,11 @@ export interface OwnNode {
   readonly fetcher: SessionFetcher;
   /** A tunnel to a device's session host through the window's node; throws while it runs none. */
   openTunnel?(device: string): FrameLink;
+  sendFile?(
+    device: string,
+    bytes: Uint8Array,
+    offer: { readonly name?: string; readonly mime?: string; readonly meta?: unknown },
+  ): Promise<string>;
 }
 
 export interface RemoteSource {
@@ -36,6 +41,15 @@ export interface RemoteSource {
    * (a fresh local link piped into the tunnel, `devices.pipe`). Rejects when neither reaches it.
    */
   tunnel(device: string): Promise<LinkCaller>;
+  /**
+   * Bytes to a device as a file, through the window's own node (ADR 0036 §4). While `listen` holds the
+   * node it rejects: an image then cannot reach that device, and the host there says so.
+   */
+  upload(
+    device: string,
+    bytes: Uint8Array,
+    offer: { readonly name?: string; readonly mime?: string; readonly meta?: unknown },
+  ): Promise<string>;
 }
 
 export function remoteSource(
@@ -55,6 +69,11 @@ export function remoteSource(
         (via()?.fetcher ?? own.fetcher).listSessions(device),
       readSession: (device: string, id: string, after?: number): Promise<WireTranscript> =>
         (via()?.fetcher ?? own.fetcher).readSession(device, id, after),
+    },
+    upload: (device, bytes, offer) => {
+      if (via() || !own.sendFile)
+        return Promise.reject(new Error('images reach a device only from the window holding the node'));
+      return own.sendFile(device, bytes, offer);
     },
     listenHoldsNode: () => own.state() === 'listen' && linked() === null,
     tunnel: async (device) => {
