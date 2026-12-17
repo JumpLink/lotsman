@@ -6,7 +6,7 @@ import { describe, expect, it } from '@gjsify/unit';
 
 import { rowActionsOf, swipeSidesOf } from '../../../src/frontends/gui/row-actions.ts';
 
-const all = { rename: true, reset: false, handOver: true, subscribe: true };
+const all = { rename: true, reset: false, subSession: false, handOver: true, subscribe: true };
 
 export default async function run(): Promise<void> {
   await describe('row actions', async () => {
@@ -35,8 +35,15 @@ export default async function run(): Promise<void> {
       expect(rowActionsOf(withReset, true, null).join()).toBe('rename,reset,hand-over,subscribe');
     });
 
+    await it('offers a new sub-session on every row, after start over (#319)', async () => {
+      const withSub = { ...all, reset: true, subSession: true };
+      expect(rowActionsOf(withSub, false, null).join()).toBe('rename,reset,sub-session');
+      expect(rowActionsOf(withSub, true, 'main').join()).toBe('rename,reset,sub-session');
+      expect(swipeSidesOf(rowActionsOf(withSub, true, 'main')).start).toBe(null);
+    });
+
     await it('never offers an action without a handler', async () => {
-      const none = { rename: false, reset: false, handOver: false, subscribe: false };
+      const none = { rename: false, reset: false, subSession: false, handOver: false, subscribe: false };
       expect(rowActionsOf(none, true, null).length).toBe(0);
       expect(rowActionsOf({ ...none, subscribe: true }, true, null).join()).toBe('subscribe');
     });

@@ -7,7 +7,7 @@
  */
 
 /** The `row.*` actions `SessionList` installs, by their action names. */
-export type RowAction = 'rename' | 'reset' | 'hand-over' | 'subscribe';
+export type RowAction = 'rename' | 'reset' | 'sub-session' | 'hand-over' | 'subscribe';
 
 /** The main session's interest in a row (ADR 0021); `null` when it has none. */
 export type RowInterest = 'main' | 'held' | 'subscribed' | null;
@@ -17,6 +17,8 @@ export interface RowHandlers {
   readonly rename: boolean;
   /** Start over (ADR 0029): on every row, the main session's too. */
   readonly reset: boolean;
+  /** New sub-session (ADR 0034 §10, #319): a new chat under this row, on any device. */
+  readonly subSession: boolean;
   readonly handOver: boolean;
   readonly subscribe: boolean;
 }
@@ -32,6 +34,7 @@ export function rowActionsOf(handlers: RowHandlers, mainPinned: boolean, interes
   const actions: RowAction[] = [];
   if (handlers.rename) actions.push('rename');
   if (handlers.reset) actions.push('reset');
+  if (handlers.subSession) actions.push('sub-session');
   const effective = mainPinned ? interest : 'main';
   if (effective !== 'main' && effective !== 'held') {
     if (handlers.handOver) actions.push('hand-over');
