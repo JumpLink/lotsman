@@ -8,6 +8,7 @@ import {
   groupByDate,
   groupOf,
   nestTree,
+  keepTreePlace,
   timeLabelOf,
 } from '../../../src/core/session-groups.ts';
 
@@ -43,6 +44,28 @@ const shape = (groups: readonly { label: string; records: readonly SessionRecord
 const MALFORMED = 'not-a-timestamp';
 
 export default async () => {
+  await describe('keepTreePlace', async () => {
+    const at = '2026-12-17T11:00:00.000Z';
+    const parent = newSession({ id: 'ses_parent', agent: 'pi', cwd: '/synthetic/elsewhere', at });
+    const stored = {
+      ...newSession({ id: 'ses_child', agent: 'pi', cwd: '/synthetic/project', at }),
+      parent: 'ses_parent',
+    };
+    await it('a record from the chat, which knows no parent, keeps the one the list had', async () => {
+      const fromChat = newSession({ id: 'ses_child', agent: 'pi', cwd: '/synthetic/project', at });
+      const kept = keepTreePlace(fromChat, [parent, stored]);
+      expect(kept.parent).toBe('ses_parent');
+      // So it nests under a parent in another folder.
+      expect(nestTree([parent, kept]).map((row) => row.depth)).toStrictEqual([0, 1]);
+    });
+    await it('a parent the record carries wins, and an unknown record stays as it is', async () => {
+      const moved = { ...stored, parent: 'ses_other' };
+      expect(keepTreePlace(moved, [stored]).parent).toBe('ses_other');
+      const lone = newSession({ id: 'ses_lone', agent: 'pi', cwd: '/synthetic/project', at });
+      expect(keepTreePlace(lone, [stored])).toBe(lone);
+    });
+  });
+
   await describe('groupOf — calendar-day buckets', async () => {
     await it('puts anything from earlier today in today', async () => {
       expect(groupOf(dayOffset(0, 0, 1), NOW)).toBe('today');

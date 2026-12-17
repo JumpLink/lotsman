@@ -539,6 +539,21 @@ export class SessionDesk {
     return token;
   }
 
+  /**
+   * Keep a token for the session its chat held, after the chat is gone (retired on idle). Its agent
+   * can outlive the chat, hosted elsewhere or reattached, and still proves this token; revoking it
+   * cut that session off from its tools. A chat that held no session yet has nothing to keep it for.
+   */
+  park(token: string): void {
+    const sessionOf = this.#issued.get(token);
+    const id = sessionOf?.() ?? null;
+    if (id === null) {
+      this.revoke(token);
+      return;
+    }
+    this.#issued.set(token, () => (this.#ended.has(id) ? null : id));
+  }
+
   /** Forget a token: its chat is gone, so a request proving it is refused. */
   revoke(token: string): void {
     this.#issued.delete(token);

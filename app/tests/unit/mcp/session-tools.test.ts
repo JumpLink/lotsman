@@ -1107,6 +1107,24 @@ export default async () => {
       expect(queued.data?.['status']).toBe('queued');
     });
 
+    await it('a retired chat parks its token: the session keeps its tools (bug 2026-12-17)', async () => {
+      const r = rig({ mainModel: 'paid-model' });
+      const id = (await r.call('session_start', START)).data?.['id'] as string;
+      await r.host.settle(id);
+      let open: string | null = id;
+      const token = r.desk.issue(() => open);
+      // The chat is retired: its widget forgets the session, the agent behind it runs on.
+      r.desk.park(token);
+      open = null;
+      const listed = await r.call('sessions_list', undefined, token);
+      expect(listed.ok).toBe(true);
+      expect(listed.text).not.toContain('does not hold the session tools');
+      // A chat that never held a session has nothing to park for.
+      const blank = r.desk.issue(() => null);
+      r.desk.park(blank);
+      expect((await r.call('sessions_list', undefined, blank)).ok).toBe(false);
+    });
+
     await describe('agents talk to agents (ADR 0035, on this device)', async () => {
       const open = { agentCalls: { ...DEFAULT_AGENT_CALLS, open: true } };
 
