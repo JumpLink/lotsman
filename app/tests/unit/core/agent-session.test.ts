@@ -1798,7 +1798,9 @@ export default async () => {
     // "pi compact failed: Nothing to compact (session too small)"`. The process is alive and answered;
     // treating that as an exit retired it and left a window promising a restart it never did.
     const refused = () =>
-      harness({ promptError: { code: -32_603, message: 'Internal error', data: { details: 'Nothing to compact' } } });
+      harness({
+        promptError: { code: -32_603, message: 'Internal error', data: { details: 'Nothing to compact' } },
+      });
 
     await it('ends the turn and keeps the agent attached', async () => {
       const h = refused();
