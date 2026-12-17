@@ -36,8 +36,8 @@ sub-sessions can run on any registered agent and stay visible to the person.
 5. **Notices go to the parent**, not to the main session: the window delivers each parent's notices
    when that parent is idle.
 6. **The tree is shown.** The record gets an optional `parent` field, written once the child has an
-   id. It is display only: the sidebar puts children under their parent, indented, with a mark
-   "Started by an agent", and the parent row counts its sub-sessions. It never decides reach.
+   id. The sidebar puts children under their parent, indented, with a mark
+   "Started by an agent", and the parent row counts its sub-sessions. Since the 2026-12-17 amendment it also rebuilds the tree after a restart.
 7. **Off switch:** `settings.json` `sessionTools`: `"all"` (default), `"main"` (ADR 0021 as it was),
    `"off"`.
 
@@ -57,3 +57,13 @@ The person asked for agents that work on their own to start sub-sessions without
 change: a child inherits no grant, its permission requests reach the person in its own chat, the
 depth and child limits hold, and no session tool approves anything (ADR 0014). A start is the
 person's standing preference, not an agent approving itself.
+
+## Amendment 2026-12-17: the tree survives a restart (#349)
+
+Point 6 said `parent` never decides reach. That made a restart cut every parent off from its
+children: the desk's tree lived in memory only, so a parent that called `session_stop` or
+`session_send` on its own child was refused as "not one you or your children started". The desk
+now rebuilds the tree from the records' `parent` field when it starts. Only the parent–child link
+comes back. No token survives a restart, a request still has to prove a live token, and every call
+is checked again (guardrail 1). A record with `parentDevice` is not restored: that parent runs on
+another device and holds the child there.

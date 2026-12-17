@@ -183,8 +183,9 @@ export interface SessionRecord {
   turns: TranscriptEntry[];
   /**
    * The session that started this one through the session tools (ADR 0023). **Display only**: the
-   * sidebar draws the tree from it. It never decides what a session may reach, which lives in memory
-   * in the window's desk and dies with the process (guardrail 1). Absent: started by the person.
+   * sidebar draws the tree from it, and a restarted desk puts the child back under its parent from it
+   * (#349). It grants nothing: no token survives, every call is checked again (guardrail 1). Absent:
+   * started by the person.
    */
   parent?: SessionId;
   /**

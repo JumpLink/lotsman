@@ -589,6 +589,22 @@ export default async () => {
       expect(r.host.opened.length).toBe(0);
     });
 
+    await it('a restarted desk still knows who started whom, from the records', async () => {
+      const main = ownSession('ses_main', 'main words');
+      const child = { ...ownSession('ses_child', 'child words'), parent: 'ses_main' };
+      const grandchild = { ...ownSession('ses_grand', 'grand words'), parent: 'ses_child' };
+      const remote = { ...ownSession('ses_remote', 'remote words'), parent: 'ses_far', parentDevice: 'dev-x' };
+      const r = rig({ records: [main, child, grandchild, remote], mainId: () => 'ses_main' });
+      expect(r.desk.holds('ses_child')).toBe(true);
+      expect(r.desk.holds('ses_grand', 'ses_child')).toBe(true);
+      expect(r.desk.holderOf('ses_remote')).toBeNull();
+      const token = r.desk.issue(() => 'ses_child');
+      const refused = await r.call('session_stop', { id: 'ses_remote' }, token);
+      expect(refused.text).toContain('not one you or your children started');
+      const stopped = await r.call('session_stop', { id: 'ses_grand' }, token);
+      expect(stopped.text).not.toContain('Refused');
+    });
+
     await it('lists the agents with their models, efforts and modes, and not the main session itself', async () => {
       const main = ownSession('ses_main', 'main words');
       const r = rig({ records: [main, ownSession('ses_own_1', 'x')], offered: { beta: ALIASED } });
