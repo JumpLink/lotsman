@@ -114,7 +114,11 @@ export interface SessionHost {
    * earlier window and proves a token this desk never minted. `id` is that session's id now (`null`
    * before its first message). Absent, or `null`: no session there proves it.
    */
-  vouch?(request: ControlRequest): Promise<{ readonly id: string | null; readonly scope: TokenScope } | null>;
+  vouch?(request: ControlRequest): Promise<{
+    readonly id: string | null;
+    readonly scope: TokenScope;
+    readonly model?: string | null;
+  } | null>;
   /** The paired devices this window lists, for `lotsman_sessions_list`. Absent: no device node. */
   devices?(): readonly DeskDevice[];
   /**
@@ -224,6 +228,8 @@ interface Caller {
   readonly id: string | null;
   /** A token that carries `lotsman_ask_person` only (ADR 0032): every session request is refused. */
   readonly askOnly?: boolean;
+  /** The model its host reported when it vouched; read when no chat of this window holds the session. */
+  readonly model?: string | null;
 }
 
 /** Longer parent chains than this are a bug, not a tree; the walk stops rather than loop. */
@@ -807,11 +813,12 @@ export class SessionDesk {
     }
     if (vouched === null) return local;
     const { id, scope } = vouched;
+    const model = vouched.model ?? null;
     if (scope === 'main' || (id !== null && id === this.#mainId()))
       return { main: true, key: MAIN, id: this.#mainId(), ...(scope === 'ask' ? { askOnly: true } : {}) };
     if (id === null) return 'Refused: this session has no id yet; send its first message first.';
     if (this.#ended.has(id)) return local;
-    return { main: false, key: id, id, askOnly: scope === 'ask' };
+    return { main: false, key: id, id, askOnly: scope === 'ask', model };
   }
 
   #localCallerOf(request: ControlRequest): Caller | string {
@@ -1115,7 +1122,7 @@ export class SessionDesk {
         ? this.#host.mainModel()
         : caller.id === null
           ? null
-          : (this.#host.modelOf?.(caller.id) ?? null);
+          : (this.#host.modelOf?.(caller.id) ?? caller.model ?? null);
       const head = `Session ${id} on ${device.name}.`;
       if (model === null || isFreeModel(model))
         return {
@@ -1385,7 +1392,7 @@ export class SessionDesk {
       ? this.#host.mainModel()
       : caller.id === null
         ? null
-        : (this.#host.modelOf?.(caller.id) ?? null);
+        : (this.#host.modelOf?.(caller.id) ?? caller.model ?? null);
     const withheld = this.#host.dataTier(id) !== 'public' && (model === null || isFreeModel(model));
     const head = `Session ${title} (${id}): ${status}.`;
     if (withheld)

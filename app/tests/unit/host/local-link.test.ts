@@ -231,7 +231,15 @@ export default async () => {
       expect(await until(() => !backend.turnRunning)).toBe(true);
       const request = { id: 'r1', proof: proofOf('synthetic-old-window-token', 'r1') };
       const vouched = await caller.call('vouch', { request });
-      expect(vouchedOf(vouched)).toStrictEqual({ id: 'ses_fixture_vouch_1', scope: 'session' });
+      expect(vouchedOf(vouched)).toStrictEqual({
+        id: 'ses_fixture_vouch_1',
+        scope: 'session',
+        model: 'openrouter/openai/gpt-6.1-sol',
+      });
+      expect(vouchedOf({ id: 'x', scope: 'session', model: 'anthropic/claude-opus-5-5' })?.model).toBe(
+        'anthropic/claude-opus-5-5',
+      );
+      expect(vouchedOf({ id: 'x', scope: 'session', model: 7 })?.model).toBe(null);
       expect(JSON.stringify(vouched)).not.toContain('synthetic-old-window-token');
       const wrong = { id: 'r2', proof: proofOf('another-token', 'r2') };
       expect(await caller.call('vouch', { request: wrong })).toBe(null);
@@ -254,7 +262,11 @@ export default async () => {
         ),
       ).toBe(null);
       expect(vouchedOf({ id: 'x', scope: 'root' })).toBe(null);
-      expect(vouchedOf({ id: null, scope: 'session' })).toStrictEqual({ id: null, scope: 'session' });
+      expect(vouchedOf({ id: null, scope: 'session' })).toStrictEqual({
+        id: null,
+        scope: 'session',
+        model: null,
+      });
     });
   });
 };

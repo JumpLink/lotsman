@@ -36,6 +36,7 @@
  * No `gi://`.
  */
 
+import { modelInUse } from '../model-policy.ts';
 import type { AgentSessionEvents, AgentSessionOptions } from '../agent-session.ts';
 import { callDevices, isDeviceOp, type DeviceDesk } from './device-desk.ts';
 import type { BoundSession } from '../agent-session.ts';
@@ -426,7 +427,12 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       if (!options.vouch) return null;
       for (const hosted of options.service.all) {
         const scope = hosted.mcpServers ? options.vouch(hosted.mcpServers, args['request']) : null;
-        if (scope !== null) return { id: hosted.controller.snapshot.sessionId, scope };
+        if (scope !== null)
+          return {
+            id: hosted.controller.snapshot.sessionId,
+            scope,
+            model: modelInUse(hosted.controller.configOptions),
+          };
       }
       return null;
     }

@@ -111,12 +111,15 @@ export function vouchFor(servers: readonly McpServer[], request: unknown): Token
 }
 
 /** A host's `vouch` answer, checked: anything malformed is no answer. */
-export function vouchedOf(value: unknown): { id: string | null; scope: TokenScope } | null {
+export function vouchedOf(
+  value: unknown,
+): { id: string | null; scope: TokenScope; model: string | null } | null {
   if (!value || typeof value !== 'object') return null;
-  const { id, scope } = value as Record<string, unknown>;
+  const { id, scope, model } = value as Record<string, unknown>;
   if (scope !== 'main' && scope !== 'session' && scope !== 'ask') return null;
   if (id !== null && (typeof id !== 'string' || id === '')) return null;
-  return { id, scope };
+  // The model the vouched session runs on (#357): the window holds no chat for it, so only its host knows.
+  return { id, scope, model: typeof model === 'string' && model !== '' ? model : null };
 }
 
 function withToken(servers: readonly McpServer[], token: string, name: string, askOnly = false): McpServer[] {
