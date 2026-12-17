@@ -16,6 +16,7 @@ import {
   RemoteSessions,
   SessionService,
   allowRights,
+  denyRights,
   connectLink,
   linkedDevices,
   listenLink,
@@ -284,6 +285,17 @@ export default async () => {
         const mirror = bookB.read()[0]!;
         expect(typeof (await window.answer(mirror.id, 'yes'))).toBe('string');
         expect(answered).toStrictEqual(['W1:yes']);
+
+        // A refusal keeps its code across listen's link, so the window can tell it from a timeout
+        // and drop the rows of a device that took `view` away (#334).
+        denyRights(a.list, phone.id, ['view']);
+        let code: unknown;
+        await source.fetcher
+          .listSessions(desktop.id)
+          .catch((error: unknown) => void (code = (error as { code?: unknown }).code));
+        expect(code).toBe('forbidden');
+        expect(await remote.refresh(desktop.id, 'Test Desktop', true)).toBe(true);
+        expect(remote.has(desktop.id, 'ses_a')).toBe(false);
       } finally {
         caller.link.close();
         await server.close();

@@ -197,6 +197,14 @@ export function parseWireTranscript(value: unknown): WireTranscript | null {
   return { id: v['id'], total: total as number, from: from as number, entries: out };
 }
 
+/**
+ * A device said no, by code: `@gjsify/peer`'s `RpcError` and the local link both carry it. Matched
+ * like a code, never by wording.
+ */
+function isRefusal(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'forbidden';
+}
+
 /** What a viewer asks of another device: `DeviceNode.listSessions` / `readSession`. */
 export interface SessionFetcher {
   listSessions(device: string): Promise<WireSession[]>;
@@ -245,8 +253,11 @@ export class RemoteSessions {
   }
 
   /**
-   * Ask a device for its list. `online: false` keeps the last list, greyed; a refusal (no `view` any
-   * more) or a broken answer forgets the device. Returns whether anything shown changed.
+   * Ask a device for its list. `online: false` keeps the last list, greyed; a refusal (`forbidden`:
+   * revoked, no `view` any more) forgets the device. Any other failure — a timeout, a channel that
+   * closed inside presence's grace, a malformed answer — keeps the last list as it was: forgetting
+   * there made the rows vanish and return on the next poll (#334). Returns whether anything shown
+   * changed.
    */
   async refresh(device: string, name: string, online: boolean): Promise<boolean> {
     const known = this.#devices.get(device);
@@ -258,8 +269,8 @@ export class RemoteSessions {
     let sessions: WireSession[];
     try {
       sessions = await this.#fetcher.listSessions(device);
-    } catch {
-      return this.forget(device);
+    } catch (error) {
+      return isRefusal(error) ? this.forget(device) : false;
     }
     const before = JSON.stringify(known ?? null);
     this.#devices.set(device, { name, online: true, sessions });

@@ -183,6 +183,57 @@ export default async () => {
     });
   });
 
+  await describe('remote sessions: a failed list (#334)', async () => {
+    const listed = [
+      {
+        id: 'ses_1',
+        agent: 'opencode',
+        folder: 'synthetic',
+        label: 'One',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+    const failing = (error: unknown) => {
+      let fail = false;
+      const fetcher: SessionFetcher = {
+        listSessions: async () => {
+          if (fail) throw error;
+          return listed;
+        },
+        readSession: async () => {
+          throw new Error('not read here');
+        },
+      };
+      return { remote: new RemoteSessions(fetcher), failNow: () => void (fail = true) };
+    };
+
+    await it('keeps the last list when the device does not answer in time', async () => {
+      const { remote, failNow } = failing(
+        Object.assign(new Error('no answer to s.list'), { code: 'timeout' }),
+      );
+      expect(await remote.refresh('dev', 'Phone', true)).toBe(true);
+      failNow();
+      expect(await remote.refresh('dev', 'Phone', true)).toBe(false);
+      expect(remote.has('dev', 'ses_1')).toBe(true);
+    });
+
+    await it('keeps the last list when the channel is not open yet', async () => {
+      const { remote, failNow } = failing(new Error('not connected'));
+      await remote.refresh('dev', 'Phone', true);
+      failNow();
+      await remote.refresh('dev', 'Phone', true);
+      expect(remote.has('dev', 'ses_1')).toBe(true);
+    });
+
+    await it('forgets the device on a refusal', async () => {
+      const { remote, failNow } = failing(Object.assign(new Error('no view'), { code: 'forbidden' }));
+      await remote.refresh('dev', 'Phone', true);
+      failNow();
+      expect(await remote.refresh('dev', 'Phone', true)).toBe(true);
+      expect(remote.devices()).toStrictEqual([]);
+    });
+  });
+
   await describe('remote sessions: two nodes on loopback', async () => {
     await it('serves sessions with view only, sends a window question with its card, follows a transcript', async () => {
       const { a, b } = await pair();
