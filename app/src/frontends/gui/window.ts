@@ -69,6 +69,7 @@
  * visible one; only the close path speaks to all of them.
  */
 
+import { keepTreePlace } from '../../core/session-groups.ts';
 import type { AgentCallLimits } from '../../core/agent-calls.ts';
 import { _ } from '../../i18n.ts';
 import Adw from '@girs/adw-1';
@@ -1197,7 +1198,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** Shut a hidden chat's agent down and drop the widget, keeping its unsent text for the next open. */
   #retire(chat: LotsmanChat, keepDraft = true): void {
     this.#pool.remove(chat);
-    this.#revokeToken(chat);
+    this.#parkToken(chat);
     this.#settleProposal(chat, null);
     this.#resetSlots.delete(chat);
     this.#carry.delete(chat);
@@ -1357,6 +1358,17 @@ export class MainWindow extends Adw.ApplicationWindow {
       this._split.showContent = true;
     }
     return settled;
+  }
+
+  /**
+   * A retired chat's token stays valid for its session: the agent behind it may run on (hosted by
+   * `lotsman listen`) or be attached again with the same token in its MCP server's environment.
+   */
+  #parkToken(chat: LotsmanChat): void {
+    const token = this.#tokens.get(chat);
+    if (token === undefined) return;
+    this.#tokens.delete(chat);
+    this.#desk.park(token);
   }
 
   /** Forget a gone chat's session token, so a request that proves it is refused. */
@@ -1949,6 +1961,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         );
       }
     }
+    record = keepTreePlace(record, this.#records);
     this.#records = [record, ...this.#records.filter((existing) => existing.id !== record.id)];
     this.#sessions.setSessions(this.#records);
     this.#showActivity();

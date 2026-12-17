@@ -225,3 +225,20 @@ export function nestTree(ordered: readonly SessionRecord[]): TreeRow[] {
   for (const record of ordered) place(record, 0, null);
   return rows;
 }
+
+/**
+ * A record the chat hands over (`onConversation`) was built by the agent session, which knows nothing
+ * of the tree: it carries no `parent`. Put over the list's copy, it would lift a child out from under
+ * its parent until the next reload. The place in the tree is kept from the copy the list had; a
+ * record that names a parent itself wins.
+ */
+export function keepTreePlace(record: SessionRecord, known: readonly SessionRecord[]): SessionRecord {
+  if (record.parent !== undefined) return record;
+  const before = known.find((candidate) => candidate.id === record.id);
+  if (!before || before.parent === undefined) return record;
+  return {
+    ...record,
+    parent: before.parent,
+    ...(before.parentDevice !== undefined ? { parentDevice: before.parentDevice } : {}),
+  };
+}
