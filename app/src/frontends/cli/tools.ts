@@ -458,7 +458,8 @@ export function sessionTools(
       name: TOOL_SESSION_STOP,
       description:
         'Cancel the running turn of a session below you, or with end=true end the session and shut its ' +
-        "agent down. You cannot stop the person's own sessions.",
+        "agent down. You cannot stop the person's own sessions; you may cancel a turn your own message " +
+        'started in a session outside your subtree, never end it.',
       inputSchema: {
         type: 'object',
         properties: { id, end: { type: 'boolean', description: 'End the session, not only its turn.' } },

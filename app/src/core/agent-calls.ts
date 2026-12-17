@@ -78,6 +78,11 @@ export class AgentCallBook {
     if (how !== 'sent') this.#queued.set(to, (this.#queued.get(to) ?? 0) + 1);
   }
 
+  /** Whether `from` sent the message behind `to`'s current turn (ADR 0035 decision 5: it may cancel it). */
+  caused(from: string, to: string): boolean {
+    return this.#chains.get(to)?.at(-1) === from;
+  }
+
   /** `key` was seen not running: its chain and its queue count are over. */
   idle(key: string): void {
     this.#chains.delete(key);

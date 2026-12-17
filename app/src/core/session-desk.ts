@@ -1038,10 +1038,13 @@ export class SessionDesk {
 
   /**
    * The reach rule for `send` and `stop`: only a session in the caller's subtree (its children and
-   * theirs), and not one it ended.
+   * theirs), and not one it ended. `reach` widens it: `open` is a plain send while agent calls are
+   * open (ADR 0035 decision 1), `caused` a cancel of the turn the caller's own message started
+   * (decision 5). Ending, and cancelling anything else, stays the subtree's.
    */
-  #holdOrRefuse(caller: Caller, id: string): void {
-    if (this.#open && id !== caller.id) return;
+  #holdOrRefuse(caller: Caller, id: string, reach: 'own' | 'open' | 'caused' = 'own'): void {
+    if (reach === 'open' && this.#open && id !== caller.id) return;
+    if (reach === 'caused' && this.#calls.caused(caller.key, this.#keyOf(id))) return;
     if (!this.#below(id, caller.key))
       throw new Error(
         caller.main
@@ -1072,8 +1075,8 @@ export class SessionDesk {
     message: string,
     interrupt: boolean,
   ): ControlResponse | 'sent' | 'queued' | 'interrupting' {
-    // The same reach as `stop`, which is what an interrupt is: a session it may send to, it may cancel.
-    this.#holdOrRefuse(caller, id);
+    // An interrupt is a cancel: outside the subtree only of a turn this caller caused.
+    this.#holdOrRefuse(caller, id, interrupt ? 'caused' : 'open');
     if (this.#ended.has(id)) return refused(`Refused: session ${id} was ended.`);
     const limit = this.#calls.check(caller.key, this.#keyOf(id));
     if (limit) return refused(limit);
@@ -1316,7 +1319,7 @@ export class SessionDesk {
     const id = this.#idOf(args, ['id', 'end']);
     const end = args['end'];
     if (end !== undefined && typeof end !== 'boolean') return refused('"end" must be true or false');
-    this.#holdOrRefuse(caller, id);
+    this.#holdOrRefuse(caller, id, end === true ? 'own' : 'caused');
     if (this.#ended.has(id))
       return { ok: true, text: `Session ${id} was already ended.`, data: { id, status: 'ended' } };
     if (end === true) {
