@@ -102,7 +102,8 @@ import {
   withGlobalMcp,
   DEFAULT_MAIN_SESSION_KEY,
 } from '../../core/settings.ts';
-import { MAIN_PIN_FILE } from '../../core/main-session.ts';
+import { MAIN_PIN_FILE, vouchedOf } from '../../core/main-session.ts';
+import type { ControlRequest } from '../../core/control-inbox.ts';
 import { settingsChoicesView } from '../../core/settings-view.ts';
 import { runAnswerWindow } from './answer-window.ts';
 import { APP_CSS } from './css.ts';
@@ -542,7 +543,13 @@ const status = await runAdwaitaApp({
       sessionService,
       // The sessions the host runs: `listen`'s over the link, else this process's own service.
       ...(remoteHost
-        ? { hostCancel: (id: string) => void remoteHost.call('cancel', { id }).catch(() => undefined) }
+        ? {
+            hostCancel: (id: string) => void remoteHost.call('cancel', { id }).catch(() => undefined),
+            hostVouch: async (request: ControlRequest) =>
+              vouchedOf(
+                await remoteHost.call('vouch', { request: { id: request.id, proof: request.proof } }),
+              ),
+          }
         : {}),
       hostLive: remoteHost
         ? async () => parseLiveEntries(await remoteHost.call('list'))

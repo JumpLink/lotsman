@@ -609,6 +609,37 @@ export default async () => {
       expect(stopped.text).not.toContain('Refused');
     });
 
+    await it('a token an earlier window minted is served when the session host vouches for it (#353)', async () => {
+      const main = ownSession('ses_main', 'main words');
+      const child = { ...ownSession('ses_child', 'child words'), parent: 'ses_main' };
+      const grandchild = { ...ownSession('ses_grand', 'grand words'), parent: 'ses_child' };
+      const r = rig({ records: [main, child, grandchild], mainId: () => 'ses_main' });
+      const vouches = new Map<string, { id: string | null; scope: 'main' | 'session' | 'ask' }>([
+        ['old-child-token', { id: 'ses_child', scope: 'session' }],
+        ['old-main-token', { id: 'ses_main', scope: 'main' }],
+        ['old-ask-token', { id: 'ses_child', scope: 'ask' }],
+        ['old-fresh-token', { id: null, scope: 'session' }],
+      ]);
+      Object.assign(r.host, {
+        vouch: async (request: { id: string; proof?: string }) => {
+          for (const [token, answer] of vouches)
+            if (request.proof === proofOf(token, request.id)) return answer;
+          return null;
+        },
+      });
+      const asChild = await r.call('session_stop', { id: 'ses_grand' }, 'old-child-token');
+      expect(asChild.text).not.toContain('Refused');
+      const asMain = await r.call('session_stop', { id: 'ses_child' }, 'old-main-token');
+      expect(asMain.text).not.toContain('Refused');
+      expect((await r.call('sessions_list', {}, 'old-ask-token')).text).toContain(
+        'does not hold the session tools',
+      );
+      expect((await r.call('sessions_list', {}, 'old-fresh-token')).text).toContain('no id yet');
+      expect((await r.call('sessions_list', {}, 'unknown-token')).text).toContain(
+        'does not hold the session tools',
+      );
+    });
+
     await it('lists the agents with their models, efforts and modes, and not the main session itself', async () => {
       const main = ownSession('ses_main', 'main words');
       const r = rig({ records: [main, ownSession('ses_own_1', 'x')], offered: { beta: ALIASED } });

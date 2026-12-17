@@ -51,6 +51,8 @@ export interface DeskHostSide {
   status(id: string): LiveStatus | null;
   /** Cancel the running turn on the host; `false` when none ran or the host does not hold it. */
   cancel(id: string): boolean;
+  /** Which session on the host filed a control request (#353). Absent: the host vouches for none. */
+  readonly vouch?: SessionHost['vouch'];
 }
 
 function isFolder(path: string): boolean {
@@ -107,5 +109,6 @@ export function deskHost(window: DeskWindow, host?: DeskHostSide): SessionHost {
     offered: (agentId) => window.offered(agentId),
     rename: (id, title) => window.rename(id, title),
     reset: (id, note) => window.reset(id, note),
+    ...(host?.vouch ? { vouch: host.vouch } : {}),
   };
 }

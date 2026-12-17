@@ -25,6 +25,9 @@ import {
   type PermissionQuestion,
 } from '@lotsman/core';
 
+import { proofOf } from '../../../src/core/control-inbox.ts';
+import { vouchedOf, vouchFor, withMainToken, withSessionToken } from '../../../src/core/main-session.ts';
+import { OWN_MCP_NAME } from '../../../src/core/own-mcp.ts';
 import { FixtureAgent } from '../../support/fixture-agent.ts';
 
 const OPTIONS = [
@@ -38,7 +41,7 @@ const until = async (done: () => boolean, ms = 4000): Promise<boolean> => {
 };
 
 /** A host process and a window process, in one: a service behind a link, and a caller in front. */
-async function hostAndWindow(agent: FixtureAgent) {
+async function hostAndWindow(agent: FixtureAgent, extra: Partial<Parameters<typeof serveHostLink>[1]> = {}) {
   const stored: { kind: string }[] = [];
   const service = new SessionService({
     build: (options: AgentSessionOptions) =>
@@ -55,6 +58,7 @@ async function hostAndWindow(agent: FixtureAgent) {
     serveHostLink(link, {
       service,
       optionsFor: (spec) => ({ ...spec, append: (_id, entries) => void stored.push(...entries) }),
+      ...extra,
     }),
   );
   const caller = new LinkCaller(await connectLink(server.address));
@@ -206,6 +210,51 @@ export default async () => {
       fresh.link.close();
       await service.close(0);
       await server.close();
+    });
+  });
+
+  await describe('local-link — vouching for a token after a window restart (#353)', async () => {
+    await it('names the live session whose agent proves the token, and never sends the token', async () => {
+      const agent = new FixtureAgent({ sessionId: 'ses_fixture_vouch_1' });
+      const { service, server, caller } = await hostAndWindow(agent, { vouch: vouchFor });
+      const servers = withSessionToken(
+        [{ name: OWN_MCP_NAME, command: '/synthetic/lotsman', args: ['mcp'], env: [] }],
+        'synthetic-old-window-token',
+      );
+      const backend = remoteBackends(caller)({
+        command: OPENCODE_COMMAND,
+        mcpServers: servers,
+        events: viewer().events,
+      });
+      backend.startConversation('/fixture');
+      await backend.prompt('hello');
+      expect(await until(() => !backend.turnRunning)).toBe(true);
+      const request = { id: 'r1', proof: proofOf('synthetic-old-window-token', 'r1') };
+      const vouched = await caller.call('vouch', { request });
+      expect(vouchedOf(vouched)).toStrictEqual({ id: 'ses_fixture_vouch_1', scope: 'session' });
+      expect(JSON.stringify(vouched)).not.toContain('synthetic-old-window-token');
+      const wrong = { id: 'r2', proof: proofOf('another-token', 'r2') };
+      expect(await caller.call('vouch', { request: wrong })).toBe(null);
+      await service.close(0);
+      await server.close();
+    });
+
+    await it('the scope follows the env: ask only, and the main token', () => {
+      const own = (env: { name: string; value: string }[]) => [
+        { name: OWN_MCP_NAME, command: '/synthetic/lotsman', args: ['mcp'], env },
+      ];
+      const request = { id: 'r3', proof: proofOf('t', 'r3') };
+      expect(vouchFor(withSessionToken(own([]), 't', true), request)).toBe('ask');
+      expect(vouchFor(withMainToken(own([]), 't'), request)).toBe('main');
+      expect(vouchFor(withMainToken(own([]), 't'), { id: 'r4', proof: proofOf('t', 'r3') })).toBe(null);
+      expect(
+        vouchFor(
+          [{ name: 'other', command: '/x', args: [], env: [{ name: 'LOTSMAN_SESSION_TOKEN', value: 't' }] }],
+          request,
+        ),
+      ).toBe(null);
+      expect(vouchedOf({ id: 'x', scope: 'root' })).toBe(null);
+      expect(vouchedOf({ id: null, scope: 'session' })).toStrictEqual({ id: null, scope: 'session' });
     });
   });
 };
