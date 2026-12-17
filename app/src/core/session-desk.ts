@@ -519,6 +519,8 @@ export class SessionDesk {
   readonly #issued = new Map<string, () => string | null>();
   /** Tokens of `#issued` that carry `lotsman_ask_person` only (ADR 0032). */
   readonly #askOnly = new Set<string>();
+  /** Parked tokens and the session each one stands for; `moved` keeps it current across a start over. */
+  readonly #parked = new Map<string, string>();
   /** The last status each interested session was seen in, for the transitions a notice reports. */
   readonly #seen = new Map<string, SessionStatus>();
   /** Notices per holder key, waiting for its next idle moment: one line per session, the latest wins. */
@@ -590,13 +592,18 @@ export class SessionDesk {
       this.revoke(token);
       return;
     }
-    this.#issued.set(token, () => (this.#ended.has(id) ? null : id));
+    this.#parked.set(token, id);
+    this.#issued.set(token, () => {
+      const now = this.#parked.get(token);
+      return now === undefined || this.#ended.has(now) ? null : now;
+    });
   }
 
   /** Forget a token: its chat is gone, so a request proving it is refused. */
   revoke(token: string): void {
     this.#issued.delete(token);
     this.#askOnly.delete(token);
+    this.#parked.delete(token);
   }
 
   /** The holder key of a session id: the main session's id is `MAIN`. */
@@ -739,6 +746,8 @@ export class SessionDesk {
   moved(from: string, to: string): void {
     if (from === to) return;
     this.#calls.moved(from, to);
+    // A parked token's agent is the one that started over: it proves the same token for the new id.
+    for (const [token, id] of this.#parked) if (id === from) this.#parked.set(token, to);
     for (const [child, holder] of this.#held) if (holder === from) this.#held.set(child, to);
     const holder = this.#held.get(from);
     if (holder !== undefined) {
