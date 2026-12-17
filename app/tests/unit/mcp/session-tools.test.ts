@@ -640,6 +640,27 @@ export default async () => {
       );
     });
 
+    await it("a vouched session's model comes from its host: Claude through Meridian reads private text", async () => {
+      const main = ownSession('ses_main', 'main words');
+      const child = { ...ownSession('ses_child', 'child words'), parent: 'ses_main' };
+      const grandchild = { ...ownSession('ses_grand', 'grand words'), parent: 'ses_child' };
+      const r = rig({ records: [main, child, grandchild], mainId: () => 'ses_main' });
+      Object.assign(r.host, {
+        dataTier: () => 'private',
+        modelOf: () => null,
+        vouch: async (request: { id: string; proof?: string }) =>
+          request.proof === proofOf('old-claude', request.id)
+            ? { id: 'ses_child', scope: 'session', model: 'meridian/claude-opus-5-5' }
+            : request.proof === proofOf('old-free', request.id)
+              ? { id: 'ses_child', scope: 'session', model: 'opencode/deepseek-v4.1-flash-free' }
+              : null,
+      });
+      const trusted = await r.call('session_read', { id: 'ses_grand' }, 'old-claude');
+      expect(trusted.data?.['withheld']).not.toBe(true);
+      const free = await r.call('session_read', { id: 'ses_grand' }, 'old-free');
+      expect(free.data?.['withheld']).toBe(true);
+    });
+
     await it('lists the agents with their models, efforts and modes, and not the main session itself', async () => {
       const main = ownSession('ses_main', 'main words');
       const r = rig({ records: [main, ownSession('ses_own_1', 'x')], offered: { beta: ALIASED } });
