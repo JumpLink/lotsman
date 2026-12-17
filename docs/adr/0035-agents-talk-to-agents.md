@@ -127,9 +127,12 @@ Every call reaches `callHost` with a principal and is checked when it arrives:
   `maxSendsPerMinute`, `maxQueued`; `core/agent-calls.ts`), the sender line in front of every agent
   message, reach beyond the subtree while `open`, and `lotsman_session_ask` (30 s per call, resumed
   with `ask`). The tools keep their existing argument names (`id`, `message`).
-- **Open:** `device?` on send/read/ask/list and the `agent` principal (§3, §6); the transcript drawing
-  an agent's message with its sender and a `from` field (§2); the card label "while answering …"
-  (§4).
+- **Transcript (2026-12-17):** an agent's message is drawn under a caption "From <session> on
+  <device>", read from the line Lotsman wrote (`parseOrigin`, `@lotsman/core`). Amends §2: no `from`
+  field in `sessions.json`; the stored text already carries the line, and a second field could
+  disagree with it. Display only either way (guardrail 1).
+- **Open:** `device?` on send/read/ask/list and the `agent` principal (§3, §6); the card label
+  "while answering …" (§4).
 - **Cancel (2026-12-17):** outside its subtree an agent may cancel (`session_stop`, or `send` with
   `interrupt`) only the turn its own message started; ending stays the subtree's. Before this, `open`
   had widened stop and interrupt to every session.

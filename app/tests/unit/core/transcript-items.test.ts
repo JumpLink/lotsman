@@ -2,7 +2,7 @@ import { describe, expect, it } from '@gjsify/unit';
 
 import { labelOf, newSession, type TranscriptEntry } from '@lotsman/session';
 
-import { toTranscriptItems, type TranscriptItem } from '@lotsman/core';
+import { originLine, parseOrigin, toTranscriptItems, type TranscriptItem } from '@lotsman/core';
 
 const AT = '2026-09-30T10:00:00.000Z';
 const LATER = '2026-09-30T10:00:01.000Z';
@@ -35,6 +35,31 @@ const textOf = (item: TranscriptItem | undefined): string | null | undefined =>
   item === undefined ? undefined : 'text' in item ? item.text : item.detail;
 
 export default async () => {
+  await describe('a message another session sent (ADR 0035 §2)', async () => {
+    const at = '2026-12-17T10:00:00.000Z';
+    await it('reads the sender from the line Lotsman wrote, and shows the message without it', async () => {
+      const items = toTranscriptItems([
+        { kind: 'user', text: `${originLine('Count "files"')}\nHow many?`, at, prompt: true },
+      ]);
+      expect(items[0]).toStrictEqual({
+        kind: 'user',
+        text: 'How many?',
+        at,
+        from: { session: "Count 'files'", device: 'this device' },
+      });
+      expect(parseOrigin(`${originLine(null, 'Synthetic desk')}\nhi`)?.from).toStrictEqual({
+        session: 'main session',
+        device: 'Synthetic desk',
+      });
+    });
+    await it('a line in the middle, or a streamed fragment, is just text', async () => {
+      const mid = toTranscriptItems([{ kind: 'user', text: `hi\n${originLine(null)}\nx`, at, prompt: true }]);
+      expect('from' in mid[0]!).toBe(false);
+      const chunk = toTranscriptItems([{ kind: 'user', text: `${originLine(null)}\nx`, at }]);
+      expect('from' in chunk[0]!).toBe(false);
+    });
+  });
+
   await describe('toTranscriptItems — what a line becomes', async () => {
     await it('keeps a user line and an agent line as two items, in order', async () => {
       const items = toTranscriptItems([entry('user', 'refactor the types'), entry('agent', 'starting')]);
