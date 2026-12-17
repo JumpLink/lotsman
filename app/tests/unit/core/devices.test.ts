@@ -48,7 +48,7 @@ export default async () => {
 
     await it('parses names, commas and all; reports unknown ones', async () => {
       expect(parseRights(['grant,view']).rights.join(',')).toBe('view,grant');
-      expect(parseRights(['all']).rights.length).toBe(4);
+      expect(parseRights(['all']).rights.length).toBe(5);
       expect(parseRights(['view', 'fly']).unknown.join(',')).toBe('fly');
     });
 
