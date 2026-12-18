@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-18 12:03+0100\n"
+"POT-Creation-Date: 2026-12-18 19:15+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1553,35 +1553,35 @@ msgstr "Code kopiert"
 msgid "Valid for {time}"
 msgstr "Gültig noch {time}"
 
-#: app/src/frontends/gui/dictation-engine.ts:297
-#: app/src/frontends/gui/dictation-engine.ts:565
-#: app/src/frontends/gui/dictation-engine.ts:637
+#: app/src/frontends/gui/dictation-engine.ts:259
+#: app/src/frontends/gui/model-install.ts:50
+msgid "The speech model could not be installed."
+msgstr "Das Sprachmodell konnte nicht installiert werden."
+
+#: app/src/frontends/gui/dictation-engine.ts:334
+#: app/src/frontends/gui/dictation-engine.ts:600
+#: app/src/frontends/gui/dictation-engine.ts:670
 msgid "Speech recognition is not available here: {detail}"
 msgstr "Spracherkennung ist hier nicht verfügbar: {detail}"
 
-#: app/src/frontends/gui/dictation-engine.ts:310
-#: app/src/frontends/gui/dictation-engine.ts:578
+#: app/src/frontends/gui/dictation-engine.ts:347
+#: app/src/frontends/gui/dictation-engine.ts:613
 msgid "The speech model is being downloaded. Try again in a moment."
 msgstr ""
 "Das Sprachmodell wird gerade heruntergeladen. Bitte gleich noch einmal "
 "versuchen."
 
-#: app/src/frontends/gui/dictation-engine.ts:313
-#: app/src/frontends/gui/dictation-engine.ts:581
+#: app/src/frontends/gui/dictation-engine.ts:350
+#: app/src/frontends/gui/dictation-engine.ts:616
 msgid "No speech model fits this machine."
 msgstr "Auf diesem Rechner passt kein Sprachmodell."
 
-#: app/src/frontends/gui/dictation-engine.ts:319
-#: app/src/frontends/gui/dictation-engine.ts:586
-msgid "The speech model could not be installed."
-msgstr "Das Sprachmodell konnte nicht installiert werden."
-
-#: app/src/frontends/gui/dictation-engine.ts:324
+#: app/src/frontends/gui/dictation-engine.ts:359
 msgid "Expected {rate} Hz audio."
 msgstr "Audio mit {rate} Hz erwartet."
 
-#: app/src/frontends/gui/dictation-engine.ts:480
-#: app/src/frontends/gui/dictation-engine.ts:519
+#: app/src/frontends/gui/dictation-engine.ts:515
+#: app/src/frontends/gui/dictation-engine.ts:554
 msgid "No microphone could be opened."
 msgstr "Es ließ sich kein Mikrofon öffnen."
 
@@ -1920,6 +1920,33 @@ msgstr ""
 #: app/src/frontends/gui/mcp-requests.ts:69
 msgid "Added \"{name}\"."
 msgstr "„{name}“ hinzugefügt."
+
+#: app/src/frontends/gui/model-install.ts:40
+msgid ""
+"The speech model could not be downloaded: the server could not be reached."
+msgstr ""
+"Das Sprachmodell konnte nicht heruntergeladen werden: Der Server ist nicht "
+"erreichbar."
+
+#: app/src/frontends/gui/model-install.ts:42
+msgid ""
+"The speech model could not be downloaded: the server answered with error "
+"{status}."
+msgstr ""
+"Das Sprachmodell konnte nicht heruntergeladen werden: Der Server antwortete "
+"mit Fehler {status}."
+
+#: app/src/frontends/gui/model-install.ts:46
+msgid ""
+"The speech model on the server has changed and no longer fits this version. "
+"Update the app."
+msgstr ""
+"Das Sprachmodell auf dem Server wurde geändert und passt nicht mehr zu dieser "
+"Version. Aktualisiere die App."
+
+#: app/src/frontends/gui/model-install.ts:48
+msgid "There is not enough free space for the speech model."
+msgstr "Für das Sprachmodell ist nicht genug Speicherplatz frei."
 
 #: app/src/frontends/gui/preferences.ts:136
 msgid ""
@@ -2712,4 +2739,3 @@ msgstr ""
 
 #~ msgid "Waits for you"
 #~ msgstr "Wartet auf dich"
-

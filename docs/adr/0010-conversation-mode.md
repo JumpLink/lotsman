@@ -573,9 +573,12 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
       minutes. The on-screen button stays pressable for it (`explains`), and a press that started
       or met a download is never a tap (`VoiceButtonTalk.downloading`): it neither cancels the
       download nor switches to the conversation, whose own model would be a second download. A
-      download that fails ends as "Dictation failed: …" and the next press starts it again; the
-      reason is only as good as the engine's, and `@gjsify/speech-recognition` 0.64.72 answers
-      a failed `install` with a bare `false`, so the line is generic until that is fixed there.
+      download that fails ends as "Dictation failed: …" and the next press starts it again; it
+      says why by what the download itself showed (`model-install.ts`: host unreachable, an
+      HTTP status, a file that changed at the source, a full disk), and the technical detail
+      goes to the log. `@gjsify/speech-recognition` answers a failed `install` with a bare
+      `false` and fetched from a branch that can change under its digests, so lotsman fetches
+      the files itself, from pinned commits, until gjsify/gjsify#2853 is released.
     - **It says that it happens once**: the button's tooltip before the download and the sentence
       of a hold made during it ("the one-time model download is still running").
     - **A restart does not start it over.** The download is not resumed by itself, but the next

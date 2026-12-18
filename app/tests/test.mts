@@ -174,6 +174,7 @@ import voiceButtonTest from './unit/core/voice-button.test.ts';
 import spokenReply from './unit/core/spoken-reply.test.ts';
 import dictationHook from './unit/gui/dictation-hook.test.ts';
 import dictationEngine from './unit/gui/dictation-engine.test.ts';
+import modelInstall from './unit/gui/model-install.test.ts';
 import echoCancel from './unit/gui/echo-cancel.test.ts';
 
 import i18n from './unit/i18n.test.ts';
@@ -346,6 +347,7 @@ run({
   spokenReply,
   dictationHook,
   dictationEngine,
+  modelInstall,
   echoCancel,
   i18n,
   smoke,
