@@ -214,6 +214,44 @@ export default async () => {
       await nodeA.stop();
     });
 
+    await it('a question answered while the device was away closes its mirror when it is back (#358)', async () => {
+      const { a, b } = await pair();
+      const phone = a.list.list()[0]!;
+      const desktop = b.list.list()[0]!;
+      allowRights(a.list, phone.id, ['view']);
+      const bookA = memoryBook([question({ id: 'A1', kind: 'reply', action: null })]);
+      const depsA = { questions: bookA, now: NOW, log: undefined } as unknown as RunDeps;
+      const node = (identity: DeviceIdentity, devices: DeviceList, book: QuestionBook, name: string) =>
+        new DeviceNode({
+          identity,
+          devices,
+          name,
+          questions: book,
+          answer: (id, text) => answerQuestion(id, text, depsA),
+          port: 0,
+          host: '127.0.0.1',
+          beacon: false,
+          ...FAST,
+        });
+      const nodeA = node(a.identity, a.list, bookA, 'Test Desktop');
+      const bookB = memoryBook();
+      let nodeB = node(b.identity, b.list, bookB, 'Test Phone');
+      b.list.addAddress(desktop.id, `127.0.0.1:${await nodeA.start()}`);
+      await nodeB.start();
+      await until(() => bookB.read().length === 1, 'the mirror');
+      await nodeB.stop();
+      // Closed on the origin while the phone is away (here: the task's question is cancelled there).
+      await answerQuestion('A1', 'done', depsA);
+      expect(bookA.read()[0]!.status).not.toBe('open');
+      expect(bookB.read()[0]!.status).toBe('open');
+      nodeB = node(b.identity, b.list, bookB, 'Test Phone');
+      await nodeB.start();
+      await until(() => nodeA.connected(phone.id) && nodeB.connected(desktop.id), 'the reconnect', 3000);
+      await until(() => bookB.read()[0]!.status !== 'open', 'the close after reconnect', 1500);
+      await nodeB.stop();
+      await nodeA.stop();
+    });
+
     await it('mirrors when the origin is the side that dialled', async () => {
       // The first real run: the desktop (origin) dialled the phone; the phone never dialled.
       const { a, b } = await pair();

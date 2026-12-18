@@ -927,6 +927,8 @@ export {
 } from './questions/window-publish.ts';
 export {
   askResult,
+  mirrorAsks,
+  type MirrorAsk,
   MAX_ASK_CHOICES,
   parsePersonAsk,
   personAskText,

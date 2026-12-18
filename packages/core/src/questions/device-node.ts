@@ -388,7 +388,10 @@ export class DeviceNode {
             channel.publish(TOPIC_OPEN, toWire(question));
             told.set(key, 'open');
             sent += 1;
-          } else if (state === 'open') {
+          } else if (state === 'open' || state === undefined) {
+            // `undefined`: this device was never told about it on this link. It may still hold a mirror
+            // from before (answered while it was away, #358), so it hears the close once; a device with
+            // no such mirror ignores it.
             const status = question.status === 'open' ? 'expired' : question.status;
             const resolved: WireResolved = {
               id: question.id,
@@ -671,7 +674,9 @@ export class DeviceNode {
       }
       if (offer && device) this.#options.files?.received(device, offer, result.path);
     });
-    this.#told.set(deviceId, new Map());
+    // A path swap replaces the channel every few seconds (parallel race): what the device was told
+    // stays, so a swap resends nothing. Only a device that went away starts again from nothing.
+    if (!this.#told.has(deviceId)) this.#told.set(deviceId, new Map());
     const device = this.#options.devices.get(deviceId);
     // A path swap is no news: log only when the device comes online.
     if (this.#presence.opened(deviceId))

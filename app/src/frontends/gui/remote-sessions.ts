@@ -34,6 +34,8 @@ import {
   TunnelLink,
   asChatBackend,
   isOpen,
+  mirrorAsks,
+  type AskAnswer,
   parseHostInfo,
   type HostInfo,
   transcriptEntryOf,
@@ -96,6 +98,11 @@ interface OpenPage {
   live: boolean;
   /** How many polled lines the chat was opened with; `-1` before the first. */
   shown: number;
+  /** The ask mirrors shown as cards here (#358), by local mirror id. */
+  readonly asks: Map<
+    string,
+    { settle(end: { answer: AskAnswer; where: string | null } | { why: string }): void }
+  >;
 }
 
 /** A link that is already gone: the chat built on it reads only. */
@@ -336,7 +343,7 @@ export class RemoteSessionsPane {
     });
     chat.vexpand = true;
     this.page.append(chat);
-    const page: OpenPage = { device, sessionId, chat, caller, live: false, shown: -1 };
+    const page: OpenPage = { device, sessionId, chat, caller, live: false, shown: -1, asks: new Map() };
     this.#open = page;
     const ready = (remote as RemoteBackend | null)?.ready;
     void ready?.then((sub) => {
@@ -526,6 +533,7 @@ export class RemoteSessionsPane {
       this.#learnInfo(peers);
       this.#drawSidebar();
       await this.#follow();
+      this.#syncAsks();
     } finally {
       this.#busy = false;
     }
@@ -535,6 +543,38 @@ export class RemoteSessionsPane {
   dispose(): void {
     this.#close();
     this.#sessions.clear();
+  }
+
+  /**
+   * The open page's ask cards follow the question store (#358): a new mirror becomes a card, an answer
+   * typed on it goes back through the mirror, and a mirror closed elsewhere closes its card.
+   */
+  #syncAsks(): void {
+    const open = this.#open;
+    if (!open || open.sessionId === '') return;
+    const questions = this.#options.host.questions();
+    const now = new Date();
+    for (const mirror of mirrorAsks(questions, open.device, open.sessionId, now)) {
+      if (open.asks.has(mirror.id)) continue;
+      const card = open.chat.showMirrorAsk(mirror.origin, mirror.ask, (answer) =>
+        this.#options.host.answer(mirror.id, answer.text),
+      );
+      open.asks.set(mirror.id, card);
+    }
+    for (const [id, card] of [...open.asks]) {
+      const question = questions.find((candidate) => candidate.id === id && candidate.origin !== undefined);
+      if (question && isOpen(question, now)) continue;
+      open.asks.delete(id);
+      const answer = question?.status === 'answered' && question.answer !== null ? question.answer : null;
+      card.settle(
+        answer !== null
+          ? {
+              answer: { text: answer, choice: false },
+              where: question?.answeredOn ?? question?.origin?.name ?? null,
+            }
+          : { why: question?.resolution ?? 'closed on the other device' },
+      );
+    }
   }
 
   async #follow(): Promise<void> {
