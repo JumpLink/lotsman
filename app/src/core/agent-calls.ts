@@ -14,15 +14,12 @@ export interface AgentCallLimits {
   readonly open: boolean;
   readonly maxHops: number;
   readonly maxSendsPerMinute: number;
-  /** Agent messages waiting at one target while it is busy. */
-  readonly maxQueued: number;
 }
 
 export const DEFAULT_AGENT_CALLS: AgentCallLimits = {
   open: false,
   maxHops: 3,
   maxSendsPerMinute: 6,
-  maxQueued: 3,
 };
 
 const MINUTE_MS = 60_000;
@@ -54,8 +51,6 @@ export class AgentCallBook {
   readonly #chains = new Map<string, readonly string[]>();
   /** Sender key → when it sent, within the last minute. */
   readonly #sends = new Map<string, number[]>();
-  /** Target key → agent messages queued there since it was last seen not running. */
-  readonly #queued = new Map<string, number>();
 
   constructor(limits: () => AgentCallLimits, now: () => number = Date.now) {
     this.#limits = limits;
@@ -76,16 +71,13 @@ export class AgentCallBook {
       return `Refused: agent messages may only go ${limits.maxHops} hops from a person's message.`;
     if (this.#recent(from).length >= limits.maxSendsPerMinute)
       return `Refused: a session may send at most ${limits.maxSendsPerMinute} agent messages a minute; wait a moment.`;
-    if ((this.#queued.get(to) ?? 0) >= limits.maxQueued)
-      return `Refused: session ${to} already has ${limits.maxQueued} agent message${limits.maxQueued === 1 ? '' : 's'} waiting.`;
     return null;
   }
 
   /** `from`'s message reached `to`: it went out, waits behind a turn, or cancels one. */
-  sent(from: string, to: string, how: 'sent' | 'queued' | 'interrupting'): void {
+  sent(from: string, to: string, _how: 'sent' | 'queued' | 'interrupting'): void {
     this.#sends.set(from, [...this.#recent(from), this.#now()]);
     this.#chains.set(to, [...(this.#chains.get(from) ?? []), from]);
-    if (how !== 'sent') this.#queued.set(to, (this.#queued.get(to) ?? 0) + 1);
   }
 
   /** Whether `from` sent the message behind `to`'s current turn (ADR 0035 decision 5: it may cancel it). */
@@ -93,15 +85,14 @@ export class AgentCallBook {
     return this.#chains.get(to)?.at(-1) === from;
   }
 
-  /** `key` was seen not running: its chain and its queue count are over. */
+  /** `key` was seen not running: its chain is over. */
   idle(key: string): void {
     this.#chains.delete(key);
-    this.#queued.delete(key);
   }
 
   /** A session's key changed (start over, ADR 0029): what it carried moves along. */
   moved(from: string, to: string): void {
-    for (const map of [this.#chains, this.#sends, this.#queued] as Map<string, unknown>[]) {
+    for (const map of [this.#chains, this.#sends] as Map<string, unknown>[]) {
       const value = map.get(from);
       if (value === undefined) continue;
       map.delete(from);

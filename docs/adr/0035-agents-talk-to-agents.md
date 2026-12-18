@@ -124,7 +124,7 @@ Every call reaches `callHost` with a principal and is checked when it arrives:
 ## Implementation status
 
 - **On this device (2026-12-17):** `agentCalls` in `settings.json` (`open`, `maxHops`,
-  `maxSendsPerMinute`, `maxQueued`; `core/agent-calls.ts`), the sender line in front of every agent
+  `maxSendsPerMinute`; `core/agent-calls.ts`; `maxQueued` was dropped 2026-12-18, see ADR 0010 "The queue", and an old settings file with it still loads), the sender line in front of every agent
   message, reach beyond the subtree while `open`, and `lotsman_session_ask` (30 s per call, resumed
   with `ask`). The tools keep their existing argument names (`id`, `message`).
 - **Transcript (2026-12-17):** an agent's message is drawn under a caption "From <session> on

@@ -339,7 +339,7 @@ function parseContextLimits(value: unknown): Readonly<Record<string, number>> | 
   return Object.keys(limits).length > 0 ? limits : null;
 }
 
-/** `agentCalls` (ADR 0035 §5): a switch and three whole-number limits, 1 or more. */
+/** `agentCalls` (ADR 0035 §5): a switch and two whole-number limits, 1 or more. */
 function parseAgentCalls(value: unknown): Partial<AgentCallLimits> | null | string {
   if (value === undefined || value === null) return null;
   if (!isRecord(value)) return '"agentCalls" must be an object';
@@ -348,7 +348,9 @@ function parseAgentCalls(value: unknown): Partial<AgentCallLimits> | null | stri
     if (key === 'open') {
       if (typeof raw !== 'boolean') return '"agentCalls.open" must be true or false';
       out.open = raw;
-    } else if (key === 'maxHops' || key === 'maxSendsPerMinute' || key === 'maxQueued') {
+    } else if (key === 'maxQueued') {
+      // Dropped 2026-12-18: what waits is one message with no limit. An old settings file still loads.
+    } else if (key === 'maxHops' || key === 'maxSendsPerMinute') {
       if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 1)
         return `"agentCalls.${key}" must be a whole number, 1 or more`;
       out[key] = raw;

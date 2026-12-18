@@ -1,10 +1,16 @@
 /**
  * The send queue: messages typed or spoken while a turn runs (ADR 0010, "The queue").
  *
- * **Typing and speaking behave like opencode.** While the agent works, a message is not refused and
- * not merged into the running turn: it waits here and goes out as its own turn when the running one
- * ends. One message, one turn, first in first out — the simplest rule that never rewrites what a
- * person said (merging would have to decide how two sentences join).
+ * **What waits is one message.** While the agent works, a message is not refused and not merged
+ * into the running turn: it waits here. A second one is appended to the waiting message after a
+ * blank line, images too, and the whole goes out as ONE turn when the running one ends — an agent
+ * answering five short follow-ups one turn each spends five turns on what a person meant as one
+ * (decided 2026-12-18; it replaces one-message-one-turn). There is no limit on what waits.
+ *
+ * **The sender stays readable.** An agent's message starts with its origin line (`parseOrigin`).
+ * Once a waiting message mixes senders, each of the person's parts gets `[From the person]`, so no
+ * part of it reads as the agent's words. A message of one sender is not marked. Typed and dictated
+ * text are never joined: the agent is told a message came from speech, and that note covers all of it.
  *
  * **Cancel skips ahead, it does not stop everything.** A turn that ends as `stopped` drains the
  * queue exactly like one that ended as `idle`; only `gone` (the agent exited) does not, because
@@ -27,7 +33,11 @@
  */
 
 import type { TurnState } from './composer-state.ts';
+import { parseOrigin } from './origin-line.ts';
 import type { PromptImage } from './prompt-images.ts';
+
+/** What a part of the person's own gets once a waiting message mixes senders. */
+export const PERSON_LINE = '[From the person]';
 
 export interface QueuedMessage {
   readonly id: number;
@@ -60,6 +70,8 @@ export function turnRunning(state: TurnState): boolean {
 export class SendQueue {
   readonly #opts: SendQueueOptions;
   #items: QueuedMessage[] = [];
+  /** Message id → its parts as submitted, for a message that was appended to. */
+  readonly #parts = new Map<number, readonly string[]>();
   #nextId = 1;
   #previous: TurnState = 'idle';
 
@@ -95,18 +107,39 @@ export class SendQueue {
       ...(images.length > 0 ? { images } : {}),
       ...(dictated ? { dictated: true as const } : {}),
     });
-    if (turnRunning(state)) {
-      this.#items.push(item());
-      this.#changed();
-      return 'queued';
-    }
-    if (this.#items.length === 0) {
+    if (!turnRunning(state) && this.#items.length === 0) {
       this.#opts.send(body, false, images, dictated);
       return 'sent';
     }
-    this.#items.push(item());
+    const last = this.#items.at(-1);
+    if (last && !last.pending && !last.held && (last.dictated === true) === dictated)
+      this.#append(last, body, images, dictated);
+    else this.#items.push(item());
+    if (turnRunning(state)) {
+      this.#changed();
+      return 'queued';
+    }
     this.#drainOne();
     return 'queued';
+  }
+
+  /** `body` joins the waiting message `last`: a blank line between, the person marked once senders mix. */
+  #append(last: QueuedMessage, body: string, images: readonly PromptImage[], dictated: boolean): void {
+    const parts = [...(this.#parts.get(last.id) ?? [last.text]), body].filter((part) => part !== '');
+    const mixed =
+      parts.some((part) => parseOrigin(part) !== null) && parts.some((part) => parseOrigin(part) === null);
+    const text = parts
+      .map((part) => (mixed && parseOrigin(part) === null ? `${PERSON_LINE}\n${part}` : part))
+      .join('\n\n');
+    const joined = [...(last.images ?? []), ...images];
+    const index = this.#items.indexOf(last);
+    this.#items[index] = {
+      id: last.id,
+      text,
+      ...(joined.length > 0 ? { images: joined } : {}),
+      ...(dictated ? { dictated: true as const } : {}),
+    };
+    this.#parts.set(last.id, parts);
   }
 
   /** A place in the line for a dictation whose text is not there yet. Returns its id. */
@@ -176,6 +209,7 @@ export class SendQueue {
     const index = this.#items.findIndex((item) => item.id === id);
     if (index < 0) return false;
     this.#items.splice(index, 1);
+    this.#parts.delete(id);
     this.#changed();
     return true;
   }
@@ -197,6 +231,7 @@ export class SendQueue {
   clear(): void {
     if (this.#items.length === 0) return;
     this.#items = [];
+    this.#parts.clear();
     this.#changed();
   }
 
@@ -205,6 +240,7 @@ export class SendQueue {
     // The head of the line is not ready: nothing overtakes it.
     if (!next || next.pending || next.held) return;
     this.#items.shift();
+    this.#parts.delete(next.id);
     this.#changed();
     this.#opts.send(next.text, true, next.images ?? [], next.dictated === true);
   }

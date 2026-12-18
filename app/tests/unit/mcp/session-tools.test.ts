@@ -453,7 +453,7 @@ export default async () => {
         open: true,
         maxSendsPerMinute: 2,
       });
-      for (const bad of [{ open: 'yes' }, { maxHops: 0 }, { maxQueued: -1 }, { grants: true }])
+      for (const bad of [{ open: 'yes' }, { maxHops: 0 }, { maxSendsPerMinute: -1 }, { grants: true }])
         expect('problem' in parseSettings(JSON.stringify({ version: 1, agent: null, agentCalls: bad }))).toBe(
           true,
         );

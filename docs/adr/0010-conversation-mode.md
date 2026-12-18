@@ -197,6 +197,14 @@ Typing and speaking behave like opencode: a message sent while a turn runs is no
 2. **Cancel skips ahead, it does not stop everything.** A turn that ends as `stopped` drains the queue
    exactly like `idle`; only `gone` keeps it. Emptying the queue is its own action (remove, clear).
    An empty queue: cancel just ends the turn.
+
+   **Amended 2026-12-18 (what waits is one message):** a message submitted while one already waits
+   is appended to it after a blank line, its images too, and the whole goes out as ONE turn; no
+   limit on what waits. The same holds for `lotsman_session_send`. Once a waiting message mixes
+   senders, each of the person's parts gets `[From the person]`; an agent's part keeps its origin
+   line. Typed and dictated text stay separate messages, because the speech note covers a whole
+   message. "Send now" (`interrupt: true` on `lotsman_session_send`) sends it at once. Point 1's
+   "one message, one turn" no longer holds.
 3. **The microphone stays open while the agent works.** A finished utterance (the recogniser's
    endpoint) goes into the same queue and the recogniser is reset for the next one. The microphone
    closes only while Lotsman speaks (`speaking`, half duplex) and reopens when the speech ends or at

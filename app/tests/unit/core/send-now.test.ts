@@ -87,7 +87,7 @@ export default async function run(): Promise<void> {
       expect(gone.queue.size).toBe(1);
     });
 
-    await it('interrupts the turn and sends the queue in its order, one turn each', async () => {
+    await it('interrupts the turn and sends what waited as one turn', async () => {
       const h = harness();
       h.agent.starts();
       h.queue.submit('first', h.turn(), [image]);
@@ -97,13 +97,10 @@ export default async function run(): Promise<void> {
       // Nothing is sent until the agent has agreed that the turn is over.
       expect(h.sent.length).toBe(0);
       h.agent.stops();
-      expect(h.texts()).toBe('first');
+      expect(h.texts()).toBe('first\n\nsecond');
       expect(h.sent[0]?.images).toBe(1);
       expect(h.force.phase).toBe('idle');
-      // The second is its own turn, after the first: what the natural end would have done.
-      expect(h.queue.size).toBe(1);
-      h.agent.ends();
-      expect(h.texts()).toBe('first|second');
+      expect(h.queue.size).toBe(0);
       expect(h.log.interrupts).toBe(1);
       await sleep(WAIT_MS * 3);
       expect(h.misses.length).toBe(0);
@@ -124,11 +121,10 @@ export default async function run(): Promise<void> {
       const h = harness();
       h.agent.starts();
       h.queue.submit('a', h.turn());
-      h.queue.submit('b', h.turn());
-      h.queue.submit('c', h.turn());
       h.force.request();
       h.agent.stops();
       expect(h.texts()).toBe('a');
+      h.queue.submit('b', h.turn());
       // The second tap of a double tap, or a key still held: the turn of "a" runs now.
       expect(h.force.request()).toBe('ignored');
       expect(h.log.interrupts).toBe(1);
@@ -147,14 +143,12 @@ export default async function run(): Promise<void> {
       h.queue.submit('b', h.turn());
       h.force.request();
       h.agent.ends();
-      expect(h.texts()).toBe('a');
+      expect(h.texts()).toBe('a\n\nb');
       expect(h.force.phase).toBe('idle');
       await sleep(WAIT_MS * 3);
       // The timeout of the cancel belongs to the turn that ended, not to the one that runs now.
       expect(h.misses.length).toBe(0);
-      expect(h.queue.size).toBe(1);
-      h.agent.ends();
-      expect(h.texts()).toBe('a|b');
+      expect(h.queue.size).toBe(0);
     });
 
     await it('an agent that does not stop keeps the queue, says so once, and still gets it later', async () => {
@@ -167,9 +161,9 @@ export default async function run(): Promise<void> {
       expect(h.misses.join('|')).toBe('not-stopped');
       expect(h.force.phase).toBe('idle');
       expect(h.sent.length).toBe(0);
-      expect(h.queue.items.map((item) => item.text).join('|')).toBe('a|b');
+      expect(h.queue.items.map((item) => item.text).join('|')).toBe('a\n\nb');
       h.agent.stops();
-      expect(h.texts()).toBe('a');
+      expect(h.texts()).toBe('a\n\nb');
       expect(h.misses.length).toBe(1);
     });
 
