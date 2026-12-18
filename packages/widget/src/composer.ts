@@ -109,6 +109,7 @@ import { TaskStrip } from './task-strip.ts';
 const SEND_ICON = 'go-up-symbolic';
 /** The Stop icon. A filled square, which is what stopping a running turn looks like. */
 const STOP_ICON = 'process-stop-symbolic';
+const ATTACH_ICON = 'mail-attachment-symbolic';
 const DICTATION_ICON = 'audio-input-microphone-symbolic';
 /** A headset: talking and listening, both ways. Verified with `Gtk.IconTheme.has_icon`. */
 const HANDS_FREE_ICON = 'audio-headset-symbolic';
@@ -406,6 +407,10 @@ export class Composer {
 
     // The one button before the entry, and what the composer adds to its sheet.
     this.#bar.addStart(this.#config.options);
+    // The paperclip (#323): attaching is common enough for its own button, as in a messenger.
+    this.#attach.update_property([Gtk.AccessibleProperty.LABEL], [attachImageLabel()]);
+    this.#attach.connect('clicked', () => this.#pickImageFile());
+    this.#bar.addStart(this.#attach);
     this.#config.addSheetRow({
       visible: () => this.#readAloudOffered,
       build: () => {
@@ -736,6 +741,13 @@ export class Composer {
   }
 
   // ─── images (ADR 0028) ──────────────────────────────────────────────────────────────────────
+
+  readonly #attach = new Gtk.Button({
+    iconName: ATTACH_ICON,
+    valign: Gtk.Align.END,
+    tooltipText: attachImageLabel(),
+    cssClasses: ['flat', 'circular'],
+  });
 
   /** The images attached to the message being written. */
   get images(): readonly PromptImage[] {
@@ -1357,6 +1369,7 @@ export class Composer {
     this.#bar.setAction(this.#action);
 
     this.#bar.setEditable(view.entryEditable, view.reason);
+    this.#attach.sensitive = view.entryEditable;
 
     // **On screen, not only on hover.** The reason wins over the status; a reason the page above
     // already states (`reasonOnPage`) stays in the tooltip and the accessible name only.
