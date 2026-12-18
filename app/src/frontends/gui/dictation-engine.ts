@@ -141,8 +141,22 @@ export async function loadGjsify(): Promise<GjsifyApis> {
     models: speech.RECOGNITION_MODELS.map(pinModel),
     defaultModel: speech.DEFAULT_RECOGNITION_MODEL,
   });
-  const fetchModel = (id: string, signal?: AbortSignal, onProgress?: Progress): Promise<void> =>
-    installModel(store, store.require(id), (url, init) => fetch(url, init), signal, onProgress);
+  // The store joins a second install of one model only when it comes with the same `fetch`, and
+  // every install here wraps its own: so a second caller joins the running one here.
+  const fetching = new Map<string, Promise<void>>();
+  const fetchModel = (id: string, signal?: AbortSignal, onProgress?: Progress): Promise<void> => {
+    const running = fetching.get(id);
+    if (running) return running;
+    const started = installModel(
+      store,
+      store.require(id),
+      (url, init) => fetch(url, init),
+      signal,
+      onProgress,
+    ).finally(() => fetching.delete(id));
+    fetching.set(id, started);
+    return started;
+  };
   /** The package's own store does not see this one's download running. */
   const stateOf = (id: string, state: ModelState): ModelState =>
     state === 'downloadable' && store.availability(id) === 'downloading' ? 'downloading' : state;
