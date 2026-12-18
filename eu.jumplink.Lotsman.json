@@ -74,8 +74,8 @@
       "sources": [
         {
           "type": "git",
-          "url": "https://github.com/JumpLink/priel.git",
-          "commit": "2289d4d2598b9083db0a3a7b771707f8314b0d02"
+          "url": "https://github.com/atoll-os/priel.git",
+          "commit": "9d6dd07fffa276b366c053c9b1d1a6da4a5ab622"
         }
       ]
     },
@@ -103,7 +103,7 @@
         {
           "type": "git",
           "url": "https://github.com/JumpLink/lotsman.git",
-          "tag": "v0.7.0",
+          "tag": "v0.8.0",
           "x-checker-data": {
             "type": "git",
             "tag-pattern": "^v(\\d+\\.\\d+\\.\\d+)$",

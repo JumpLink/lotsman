@@ -129,6 +129,44 @@
       },
       "releases": [
         {
+          "version": "0.8.0",
+          "date": "2026-12-18",
+          "description": [
+            {
+              "p": "You can paste pictures into a message, start a session over, and pair with another Lotsman.",
+              "translatorHint": "Release notes for version 0.8.0 - opening line: images in messages, Start Over, device pairing"
+            },
+            {
+              "ul": [
+                {
+                  "item": "Paste or attach up to four images in a message; an agent that does not accept images is not sent any.",
+                  "translatorHint": "Release notes for version 0.8.0 - images in a message."
+                },
+                {
+                  "item": "Start Over begins a fresh conversation with the same agent, folder and settings; the old one stays in the list.",
+                  "translatorHint": "Release notes for version 0.8.0 - Start Over is the name of a menu entry."
+                },
+                {
+                  "item": "Rename a session from its row menu or with F2.",
+                  "translatorHint": "Release notes for version 0.8.0 - rename a session. Keep F2 as it is."
+                },
+                {
+                  "item": "lotsman devices pairs another Lotsman instance and sets what it may do. Pairing grants nothing by itself.",
+                  "translatorHint": "Release notes for version 0.8.0 - device pairing. Keep the command name as it is."
+                },
+                {
+                  "item": "Preferences has a context limit for Claude Code and a Session info page that lists the MCP servers and their tools.",
+                  "translatorHint": "Release notes for version 0.8.0 - context limit and session info settings. Keep Claude Code and MCP as they are."
+                },
+                {
+                  "item": "The deb and rpm packages now include Priel and need GTK 4.22 and libadwaita 1.9, so they no longer install on Debian 13 or Ubuntu 24.04.",
+                  "translatorHint": "Release notes for version 0.8.0 - packaging requirement change. Keep Priel, GTK and libadwaita as they are."
+                }
+              ]
+            }
+          ]
+        },
+        {
           "version": "0.7.0",
           "date": "2026-11-21",
           "description": [
@@ -411,8 +449,8 @@
           "sources": [
             {
               "type": "git",
-              "url": "https://github.com/JumpLink/priel.git",
-              "commit": "2289d4d2598b9083db0a3a7b771707f8314b0d02"
+              "url": "https://github.com/atoll-os/priel.git",
+              "commit": "9d6dd07fffa276b366c053c9b1d1a6da4a5ab622"
             }
           ]
         },
@@ -440,7 +478,7 @@
             {
               "type": "git",
               "url": "https://github.com/JumpLink/lotsman.git",
-              "tag": "v0.7.0",
+              "tag": "v0.8.0",
               "x-checker-data": {
                 "type": "git",
                 "tag-pattern": "^v(\\d+\\.\\d+\\.\\d+)$",

@@ -37,6 +37,26 @@
     <content_attribute id="language-humor">none</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.8.0" date="2026-12-18">
+      <description>
+        <!-- TRANSLATORS: Release notes for version 0.8.0 - opening line: images in messages, Start Over, device pairing -->
+        <p>You can paste pictures into a message, start a session over, and pair with another Lotsman.</p>
+        <ul>
+          <!-- TRANSLATORS: Release notes for version 0.8.0 - images in a message. -->
+          <li>Paste or attach up to four images in a message; an agent that does not accept images is not sent any.</li>
+          <!-- TRANSLATORS: Release notes for version 0.8.0 - Start Over is the name of a menu entry. -->
+          <li>Start Over begins a fresh conversation with the same agent, folder and settings; the old one stays in the list.</li>
+          <!-- TRANSLATORS: Release notes for version 0.8.0 - rename a session. Keep F2 as it is. -->
+          <li>Rename a session from its row menu or with F2.</li>
+          <!-- TRANSLATORS: Release notes for version 0.8.0 - device pairing. Keep the command name as it is. -->
+          <li>lotsman devices pairs another Lotsman instance and sets what it may do. Pairing grants nothing by itself.</li>
+          <!-- TRANSLATORS: Release notes for version 0.8.0 - context limit and session info settings. Keep Claude Code and MCP as they are. -->
+          <li>Preferences has a context limit for Claude Code and a Session info page that lists the MCP servers and their tools.</li>
+          <!-- TRANSLATORS: Release notes for version 0.8.0 - packaging requirement change. Keep Priel, GTK and libadwaita as they are. -->
+          <li>The deb and rpm packages now include Priel and need GTK 4.22 and libadwaita 1.9, so they no longer install on Debian 13 or Ubuntu 24.04.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.7.0" date="2026-11-21">
       <description>
         <!-- TRANSLATORS: Release notes for version 0.7.0 - opening line: push-to-talk dictation -->
