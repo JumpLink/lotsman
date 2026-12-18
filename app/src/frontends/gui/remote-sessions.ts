@@ -561,7 +561,7 @@ export class RemoteSessionsPane {
       );
       open.asks.set(mirror.id, card);
     }
-    for (const [id, card] of [...open.asks]) {
+    for (const [id, card] of open.asks) {
       const question = questions.find((candidate) => candidate.id === id && candidate.origin !== undefined);
       if (question && isOpen(question, now)) continue;
       open.asks.delete(id);
