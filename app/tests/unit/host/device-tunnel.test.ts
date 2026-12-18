@@ -33,6 +33,7 @@ import {
   denyRights,
   listenLink,
   parseHostInfo,
+  parseFolderList,
   pipedTunnel,
   relayTunnel,
   serveHostLink,
@@ -126,6 +127,7 @@ const hostOptions = (service: SessionService) => ({
     home: '/synthetic',
     agents: [{ id: 'opencode:host', label: 'OpenCode' }],
   }),
+  folders: (path: string) => ({ path, dirs: ['project'] }),
   startFor: ({ agent, cwd }: { agent: string; cwd: string }) => {
     if (agent !== 'opencode:host') throw new Error(`unknown agent ${agent}`);
     if (cwd !== '/synthetic/project') throw new Error(`there is no folder ${cwd} here`);
@@ -319,7 +321,13 @@ export default async () => {
         expect(info?.agents.map((a) => a.id)).toStrictEqual(['opencode:host']);
         const start = (agentId: string, cwd: string) => caller.call('start', { agent: agentId, cwd });
         expect(await failure(start('opencode:host', '/synthetic/project'))).toContain('may not drive');
+        expect(await failure(caller.call('folders', { path: '/synthetic' }))).toContain('may not drive');
         nodes.allow('start');
+        expect(parseFolderList(await caller.call('folders', { path: '/synthetic' }))).toStrictEqual({
+          path: '/synthetic',
+          dirs: ['project'],
+        });
+        expect(await failure(caller.call('folders', { path: 'relative' }))).toContain('absolute');
         expect(await failure(start('/usr/bin/sh', '/synthetic/project'))).toContain('unknown agent');
         expect(await failure(start('opencode:host', 'relative'))).toContain('absolute');
         expect(await failure(start('opencode:host', '/elsewhere'))).toContain('no folder');

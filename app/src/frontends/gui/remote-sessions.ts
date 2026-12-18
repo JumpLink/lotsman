@@ -45,6 +45,9 @@ import {
   type SessionFetcher,
   type WireEntry,
   type WireSession,
+  joinFolder,
+  parentFolder,
+  parseFolderList,
 } from '@lotsman/core';
 import { newSession, type SessionRecord } from '@lotsman/session';
 import type { LotsmanChat } from '@lotsman/widget';
@@ -417,7 +420,10 @@ export class RemoteSessionsPane {
         cssClasses: [CSS.dim, 'caption'],
       }),
     );
-    form.append(folder);
+    const folderLine = new Gtk.Box({ spacing: 6 });
+    folderLine.append(folder);
+    folderLine.append(this.#folderPicker(caller, folder));
+    form.append(folderLine);
     const start = new Gtk.Button({
       label: _('Start'),
       cssClasses: ['suggested-action', 'pill'],
@@ -439,6 +445,57 @@ export class RemoteSessionsPane {
     };
     start.connect('clicked', go);
     folder.connect('activate', go);
+  }
+
+  /**
+   * Browse the device's folders (#323): a popover of the subfolders of what the entry holds, one
+   * level per click, the entry following. Names only, under the `start` right; a device without it
+   * gets the reason in the popover and keeps typing.
+   */
+  #folderPicker(caller: LinkCaller, entry: Gtk.Entry): Gtk.MenuButton {
+    const list = new Gtk.ListBox({
+      selectionMode: Gtk.SelectionMode.NONE,
+      cssClasses: ['navigation-sidebar'],
+    });
+    const scroller = new Gtk.ScrolledWindow({
+      child: list,
+      hscrollbarPolicy: Gtk.PolicyType.NEVER,
+      propagateNaturalHeight: true,
+      maxContentHeight: 320,
+      minContentWidth: 240,
+    });
+    const popover = new Gtk.Popover({ child: scroller });
+    const button = new Gtk.MenuButton({
+      iconName: 'folder-open-symbolic',
+      tooltipText: _('Browse folders'),
+      popover,
+      valign: Gtk.Align.CENTER,
+    });
+    button.update_property([Gtk.AccessibleProperty.LABEL], [_('Browse folders')]);
+    const row = (label: string, onPick: (() => void) | null): void => {
+      const item = new Gtk.ListBoxRow({
+        child: new Gtk.Label({ label, xalign: 0, ellipsize: Pango.EllipsizeMode.MIDDLE }),
+        activatable: onPick !== null,
+      });
+      if (onPick) item.connect('activate', onPick);
+      list.append(item);
+    };
+    const show = async (path: string): Promise<void> => {
+      list.remove_all();
+      try {
+        const found = parseFolderList(await caller.call('folders', { path }));
+        if (!found) throw new Error(_('The device sent no folder list.'));
+        entry.text = found.path;
+        const up = parentFolder(found.path);
+        if (up !== null) row('..', () => void show(up));
+        for (const dir of found.dirs) row(dir, () => void show(joinFolder(found.path, dir)));
+        if (found.dirs.length === 0) row(_('No subfolders'), null);
+      } catch (error) {
+        row(error instanceof Error ? error.message : String(error), null);
+      }
+    };
+    popover.connect('show', () => void show(entry.text.trim() || '/'));
+    return button;
   }
 
   /**
