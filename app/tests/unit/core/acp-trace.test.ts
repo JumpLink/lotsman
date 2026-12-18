@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from '@gjsify/unit';
 
 import { tracedTransport, type Transport, type TraceEntry } from '@lotsman/acp';
-import { acpTraceFile, fileTraceSink } from '@lotsman/core';
+import { acpTraceFile, fileTraceSink, traceOfSession } from '@lotsman/core';
 
 /** An in-memory peer: `push` plays a line from the agent, `end` its exit. */
 function fakePeer() {
@@ -85,6 +85,24 @@ export default async () => {
       expect(JSON.parse(lines[1]!).line).toBe('{"y":2}');
       expect(statSync(file).mode & 0o777).toBe(0o600);
       expect(statSync(dir).mode & 0o777).toBe(0o700);
+    });
+
+    await it('picks the connections that ever named a session, newest lines last, at most `last`', async () => {
+      const e = (conn: number, line: string) => JSON.stringify({ at: 't', dir: 'in', line, conn });
+      const text = [
+        e(1, '{"method":"initialize"}'),
+        e(2, '{"method":"initialize"}'),
+        e(1, '{"params":{"sessionId":"S1"}}'),
+        e(2, '{"params":{"sessionId":"S2"}}'),
+        e(1, '{"id":9,"result":{"stopReason":"end_turn"}}'),
+        'not json',
+      ].join('\n');
+      const all = traceOfSession(text, 'S1', 10);
+      expect(all.length).toBe(3);
+      expect(all[0]).toContain('initialize');
+      expect(all[2]).toContain('end_turn');
+      expect(traceOfSession(text, 'S1', 1).length).toBe(1);
+      expect(traceOfSession(text, 'S9', 10)).toStrictEqual([]);
     });
   });
 };

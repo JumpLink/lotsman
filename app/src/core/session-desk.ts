@@ -162,6 +162,8 @@ export interface SessionHost {
   modelOf?(id: string): string | null;
   /** The data tier of a session's profile, or `null` when it has none the window knows. */
   dataTier(id: string): 'private' | 'public' | null;
+  /** The last `last` lines of a session's ACP trace, or `null` when none is kept (LOTSMAN_ACP_TRACE off). */
+  trace?(id: string, last: number): string[] | null;
   /**
    * What an agent last offered (its cached configuration answer: models, efforts, its own modes), or
    * `null` when it has never answered here. A start's model and effort are matched against it.
@@ -236,6 +238,10 @@ interface Caller {
 const MAX_WALK = 64;
 /** A start is refused below this much `MemAvailable`: 1 GiB, in KiB. */
 export const MIN_MEM_AVAILABLE_KIB = 1024 * 1024;
+/** `lotsman_session_read` with `trace`: at most this many lines, and this many bytes of them. */
+export const TRACE_MAX_LINES = 500;
+const TRACE_CAP_BYTES = 64 * 1024;
+
 /** `lotsman_session_read` returns at most this many bytes of the latest answer. */
 const READ_CAP_BYTES = 4096;
 /** The longest message `send` and `start` take, in characters. */
@@ -1383,7 +1389,16 @@ export class SessionDesk {
    * known to be public and the caller's model is free or unknown (point 3, the data tier).
    */
   #read(caller: Caller, args: Record<string, unknown>): ControlResponse {
-    const id = this.#idOf(args, ['id']);
+    const id = this.#idOf(args, ['id', 'trace']);
+    const traceCount = args['trace'];
+    if (
+      traceCount !== undefined &&
+      (typeof traceCount !== 'number' ||
+        !Number.isInteger(traceCount) ||
+        traceCount < 1 ||
+        traceCount > TRACE_MAX_LINES)
+    )
+      return refused(`Refused: "trace" is a line count from 1 to ${TRACE_MAX_LINES}.`);
     const record = this.#host.records().find((candidate) => candidate.id === id);
     if (!record || !this.#visible(caller, id)) return refused(`No session ${id} in your reach.`);
     const status = this.#status(id);
@@ -1401,6 +1416,28 @@ export class SessionDesk {
         text: `${head} Its text is withheld: the session may hold private data and you run on a free or unknown model.`,
         data: { id, title, status, held: this.#held.get(id) === caller.key, withheld: true },
       };
+    if (typeof traceCount === 'number') {
+      const lines = this.#host.trace?.(id, traceCount) ?? null;
+      if (lines === null)
+        return {
+          ok: true,
+          text: `${head} No ACP trace: the process that runs it does not keep one (LOTSMAN_ACP_TRACE is off).`,
+          data: { id, title, status, trace: null },
+        };
+      // Newest last; a cap cuts the oldest, so the end of a turn is what survives.
+      const kept = capTail(lines.join('\n'), TRACE_CAP_BYTES);
+      return {
+        ok: true,
+        text: `${head} ACP trace, ${lines.length} line(s), oldest first:\n${kept.text}`,
+        data: {
+          id,
+          title,
+          status,
+          trace: kept.text === '' ? [] : kept.text.split('\n'),
+          truncated: kept.truncated,
+        },
+      };
+    }
     const answer = capTail(latestAnswer(record), READ_CAP_BYTES);
     return {
       ok: true,

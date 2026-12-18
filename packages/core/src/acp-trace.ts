@@ -43,3 +43,26 @@ export function setAcpTrace(sink: ((entry: TraceEntry) => void) | null): void {
 export function acpTraceSink(): ((entry: TraceEntry) => void) | null {
   return defaultSink;
 }
+
+/**
+ * The trace lines of one session from a trace file's text: every line of each connection that ever
+ * named `sessionId` (its handshake included, which never names it), oldest first, the last `last`.
+ * A line that is not an entry is skipped.
+ */
+export function traceOfSession(text: string, sessionId: string, last: number): string[] {
+  const entries: { conn: number | undefined; raw: string; line: string }[] = [];
+  for (const raw of text.split('\n')) {
+    if (raw.trim() === '') continue;
+    try {
+      const entry = JSON.parse(raw) as Partial<TraceEntry>;
+      if (typeof entry.line !== 'string') continue;
+      entries.push({ conn: entry.conn, raw, line: entry.line });
+    } catch {
+      // not an entry
+    }
+  }
+  const named = `"${sessionId}"`;
+  const conns = new Set(entries.filter((e) => e.line.includes(named)).map((e) => e.conn));
+  const mine = entries.filter((e) => (e.conn === undefined ? e.line.includes(named) : conns.has(e.conn)));
+  return mine.slice(Math.max(0, mine.length - last)).map((e) => e.raw);
+}

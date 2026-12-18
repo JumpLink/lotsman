@@ -17,7 +17,9 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   each line in, the close) to `<state dir>/acp-trace.jsonl`, `0600` in a `0700` directory. Off by
   default, and it holds session text, so it never goes into an issue or a commit: quote the few
   lines that matter, by hand. It exists to tell "the agent never answered" from "lotsman lost the
-  answer" (a turn shown running after the agent ended it). Backup tier: `derived` (a debug log).
+  answer" (a turn shown running after the agent ended it). An agent reads it with
+  `lotsman_session_read {id, trace: n}`, under the same reach and free-model rule as the answer.
+  Backup tier: `derived` (a debug log).
 - There is **no `secret` tier, and adding one needs a reason.** The one exception is a hosted speech
   provider's API key, kept in the desktop keyring and never in a file ([ADR 0022](adr/0022-speaking-through-a-server.md)).
   Otherwise lotsman stores no credential:

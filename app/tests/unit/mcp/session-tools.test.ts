@@ -499,6 +499,48 @@ export default async () => {
       expect(r.notices()).toBe(0);
     });
 
+    await it('reads the ACP trace of a session in reach, with the same withholding (LOTSMAN_ACP_TRACE)', async () => {
+      const records = [ownSession('ses_own_1', 'the answer')];
+      const asked: number[] = [];
+      const trace = (id: string, last: number) => {
+        asked.push(last);
+        return id === 'ses_own_1' ? ['{"dir":"in","line":"x"}'] : null;
+      };
+      const read = await rig({ records, mainModel: 'paid-model', trace }).call('session_read', {
+        id: 'ses_own_1',
+        trace: 5,
+      });
+      expect(read.ok).toBe(true);
+      expect(read.text).toContain('{"dir":"in","line":"x"}');
+      expect(read.data?.['trace']).toStrictEqual(['{"dir":"in","line":"x"}']);
+      expect(asked).toStrictEqual([5]);
+      // Out of reach: refused before the trace is touched.
+      const far = await rig({ records, mainModel: 'paid-model', trace }).call('session_read', {
+        id: 'ses_elsewhere',
+        trace: 5,
+      });
+      expect(far.ok).toBe(false);
+      // A free model never sees it.
+      const free = await rig({ records, mainModel: 'opencode/big-pickle', trace }).call('session_read', {
+        id: 'ses_own_1',
+        trace: 5,
+      });
+      expect(free.text).not.toContain('"line"');
+      expect(free.data?.['trace']).toBe(undefined);
+      // No trace kept: said, not an empty list.
+      const none = await rig({ records, mainModel: 'paid-model' }).call('session_read', {
+        id: 'ses_own_1',
+        trace: 5,
+      });
+      expect(none.text).toContain('LOTSMAN_ACP_TRACE');
+      // `trace` is a count.
+      const bad = await rig({ records, mainModel: 'paid-model', trace }).call('session_read', {
+        id: 'ses_own_1',
+        trace: 'all',
+      });
+      expect(bad.ok).toBe(false);
+    });
+
     await it('withholds the text from a free or unknown model unless the session is public', async () => {
       const records = [ownSession('ses_own_1', 'private words')];
       for (const mainModel of [undefined, 'opencode/big-pickle']) {
