@@ -27,7 +27,8 @@ jobs:
   build-and-test:
     runs-on: ubuntu-latest
     container:
-      image: fedora:44
+      # Fedora's registry: Docker Hub refused GitHub runners' pulls (2026-12-16).
+      image: quay.io/fedora/fedora:44
     steps:
       # gjs only: the test bundle spawns a child process over stdio and nothing else. No GTK, no
       # GI typelib — an ACP client has no widgets in Scheibe 1. libsoup3: the bundle imports Soup at start,

@@ -21,6 +21,8 @@
  * the same lifecycle, and the two surfaces disagreeing about it is a bug with two faces.
  */
 
+// First: a user-prefix Priel must be findable before the optional `gi://Priel` import evaluates.
+import './priel-prefix.ts';
 import '../../i18n-gettext.ts';
 import { _ } from '../../i18n.ts';
 import GLib from '@girs/glib-2.0';

@@ -3,8 +3,11 @@
  *
  * **Optional at runtime, never at build time.** Priel is a native library with a typelib; where it is
  * not installed (a PC, a Flatpak) `gi://Priel` does not resolve and the app must behave exactly as it
- * did before. So the import is dynamic and lives only here: nothing else in the app names `gi://Priel`,
- * and the rest of the code sees a `PrielKit` or `null`.
+ * did before. The import is gjsify's `&optional` form (ADR 0087): the bundler turns it into a shim that
+ * yields the namespace or `undefined` and never throws, on GJS (try/catch) and on the node target
+ * (`requireGi`, where a dynamic `import('gi://…')` can never work: node refuses the scheme). The rest of
+ * the code sees a `PrielKit` or `null`. `gjsify ship` records the namespace as optional: Recommends, not
+ * Depends.
  *
  * **Structural types, on purpose.** The kit lists only the members the app calls. Priel's generated
  * types are not part of this repository, and `gjsify tsc` must pass with or without them.
@@ -12,31 +15,25 @@
  * **Where it looks.** A user-prefix install (`meson setup --prefix=$HOME/.local`) puts the library and
  * the typelib under the libdir: `~/.local/lib/<multiarch>` on Debian-like systems, where Meson picks the
  * multiarch libdir by default, `~/.local/lib` with `--libdir=lib`. GJS and the dynamic loader search
- * neither. The launcher cannot be relied on to add them, so this file
- * does it: it prepends the typelib directory to GIRepository's search path and loads the library by its
- * full path first (a library already loaded under its soname satisfies the typelib's later `dlopen`).
+ * neither. The launcher cannot be relied on to add them, so `priel-prefix.ts` does it.
  * `LOTSMAN_PRIEL=0` (or `false`) turns the whole thing off.
+ *
+ * **Trade-off of the static import.** The shim evaluates with the module graph, before `loadPriel`
+ * can run, so the user-prefix search path is prepended by a side-effect module (`priel-prefix.ts`) that
+ * `main.ts` imports first. Shipped apps never need it: the ship launcher sets `GI_TYPELIB_PATH`. Costs:
+ * the off switch skips the prefix but cannot skip the load, and an absent Priel prints the shim's one
+ * `console.warn` per start.
  */
-
-import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
 
 import type Gio from '@girs/gio-2.0';
 import type GLib from '@girs/glib-2.0';
 import type Gtk from '@girs/gtk-4.0';
 import type { ScrollAreaOptions } from '@lotsman/widget';
 
-/**
- * `gi://` specifiers are assembled at run time so `gjsify ship` does not list them as hard runtime
- * dependencies: Priel is optional and has no distribution package, and GIRepository comes with GJS.
- */
-const gi = (namespace: string, version?: string): string =>
-  ['gi:/', `/${namespace}`, version ? `?version=${version}` : ''].join('');
+import { locatePriel, prefixAttempt, prielIsOff, type PrielLocation } from './priel-prefix.ts';
+import PrielOptional from 'gi://Priel?version=0&optional';
 
-const TYPELIB = 'Priel-0.typelib';
-const LIBRARY = 'libpriel-0.so.0';
-/** Multiarch directories a Debian-style prefix install may use, in the order they are tried. */
-const MULTIARCH = ['', 'aarch64-linux-gnu', 'x86_64-linux-gnu', 'arm-linux-gnueabihf'];
+export { locatePriel, type PrielLocation };
 
 /** A scroll view as the app uses it: one child, a vertical adjustment, the two policies. */
 export interface PrielScrollView extends Gtk.Widget {
@@ -195,37 +192,6 @@ export function kitOf(namespace: PrielNamespace): PrielKit {
   };
 }
 
-export interface PrielLocation {
-  /** The directory holding `Priel-0.typelib`. */
-  readonly typelibDir: string;
-  /** The full path of the shared library. */
-  readonly library: string;
-}
-
-/**
- * Where a user-prefix install of Priel is, or `null`. Pure apart from the `exists` probe it is given.
- * `LOTSMAN_PRIEL_PREFIX` overrides `$HOME/.local` for a prefix somewhere else.
- */
-export function locatePriel(
-  env: Readonly<Record<string, string | undefined>>,
-  exists: (path: string) => boolean = existsSync,
-): PrielLocation | null {
-  const prefix = env.LOTSMAN_PRIEL_PREFIX || (env.HOME ? join(env.HOME, '.local') : '');
-  if (prefix === '') return null;
-  // The typelib next to its own library comes first, so a stale copy elsewhere never pairs with a
-  // newer library; `lib/girepository-1.0` stays the fallback for a library in a multiarch libdir.
-  const shared = join(prefix, 'lib', 'girepository-1.0');
-  for (const arch of MULTIARCH) {
-    const libdir = join(prefix, 'lib', arch);
-    const library = join(libdir, LIBRARY);
-    if (!exists(library)) continue;
-    for (const typelibDir of [join(libdir, 'girepository-1.0'), shared]) {
-      if (exists(join(typelibDir, TYPELIB))) return { typelibDir, library };
-    }
-  }
-  return null;
-}
-
 /** What `loadPriel` needs from the outside; the defaults are the real thing, tests pass fakes. */
 export interface PrielDeps {
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -236,24 +202,11 @@ export interface PrielDeps {
 }
 
 /**
- * The typelib search path and the library, for a prefix GJS does not search. Both specifiers are
- * built at run time so the bundler leaves them alone: `GIRepository` and `GModule` are core GLib
- * namespaces, but their API is only reached here.
+ * The prefix was prepended when `priel-prefix.ts` was evaluated, before the namespace loaded; what is
+ * left is to report a failure there as this load's reason.
  */
-async function prepareReal(location: PrielLocation): Promise<void> {
-  const girepository = gi('GIRepository');
-  // GJS 1.90 loads GIRepository 3.0, where the paths are set on the default repository; 2.0 has
-  // statics. Both are handled and the version is never pinned here. The library path is what lets
-  // the typelib's `dlopen("libpriel-0.so.0")` find a user-prefix library.
-  type Paths = { prepend_search_path(d: string): void; prepend_library_path(d: string): void };
-  const GIRepository = (await import(girepository)).default as {
-    Repository: Paths & { dup_default?: () => Paths };
-  };
-  const repository = GIRepository.Repository;
-  const target =
-    typeof repository.prepend_search_path === 'function' ? repository : repository.dup_default!();
-  target.prepend_search_path(location.typelibDir);
-  target.prepend_library_path(dirname(location.library));
+async function prepareReal(): Promise<void> {
+  if (prefixAttempt.error) throw prefixAttempt.error;
 }
 
 function realDeps(): PrielDeps {
@@ -261,8 +214,8 @@ function realDeps(): PrielDeps {
     env: process.env,
     prepare: prepareReal,
     importNamespace: async () => {
-      const specifier = gi('Priel', '0');
-      return (await import(specifier)).default as PrielNamespace;
+      if (!PrielOptional) throw new Error('Priel 0 is not available');
+      return PrielOptional as unknown as PrielNamespace;
     },
     locate: (env) => locatePriel(env),
   };
@@ -279,8 +232,7 @@ export interface PrielResult {
  * `kit: null` with the reason, because the app is complete without it.
  */
 export async function loadPriel(deps: PrielDeps = realDeps()): Promise<PrielResult> {
-  const switchValue = deps.env.LOTSMAN_PRIEL?.trim().toLowerCase();
-  if (switchValue === '0' || switchValue === 'false') {
+  if (prielIsOff(deps.env)) {
     return { kit: null, note: 'priel: off (LOTSMAN_PRIEL)' };
   }
   const location = deps.locate(deps.env);
