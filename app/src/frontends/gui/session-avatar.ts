@@ -2,6 +2,10 @@
  * A session's avatar in the sidebar (#323): a colour and a symbolic icon derived from its id, so a
  * row is found again by look, like a contact in a messenger. Derived, never stored: the same id
  * gives the same avatar on every device, and a record gains no field.
+ *
+ * **The id is the session's own, never the list key.** Another device's session stands in the list
+ * under `remote:<device>:<id>` (`core/remote-rows.ts`); hashing that key gave one session a different
+ * avatar on each device. `avatarOfRow` is the one way a row gets its avatar.
  */
 
 /** CSS classes in `css.ts`, each an Adwaita palette tone. */
@@ -49,4 +53,12 @@ export function avatarOf(sessionId: string): SessionAvatar {
     color: AVATAR_COLORS[h % AVATAR_COLORS.length],
     icon: AVATAR_GLYPHS[Math.floor(h / AVATAR_COLORS.length) % AVATAR_GLYPHS.length],
   };
+}
+
+/**
+ * The avatar of a list row. `origin` is the row's `RemoteOrigin` for another device's session: its
+ * `sessionId` is the id the session has on the device it runs on, which is what that device hashes.
+ */
+export function avatarOfRow(key: string, origin?: { readonly sessionId: string }): SessionAvatar {
+  return avatarOf(origin?.sessionId ?? key);
 }

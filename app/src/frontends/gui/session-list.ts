@@ -20,7 +20,7 @@
  * that is not a preference but the only way to get what the window means by "open".
  */
 
-import { avatarOf } from './session-avatar.ts';
+import { avatarOfRow } from './session-avatar.ts';
 import { _, _n, fmt } from '../../i18n.ts';
 import Adw from '@girs/adw-1';
 import Gdk from '@girs/gdk-4.0';
@@ -808,7 +808,7 @@ function buildRow(
   } else box.append(where);
 
   // The avatar (#323): a messenger's list is scanned by picture first, title second.
-  const look = avatarOf(record.id);
+  const look = avatarOfRow(record.id, origin);
   const avatar = new Gtk.Image({
     iconName: look.icon,
     pixelSize: 20,

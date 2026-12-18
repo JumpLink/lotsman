@@ -214,3 +214,9 @@ offline devices: maybe later, for questions only.
   device (`parentDevice`, display only). #328: the settings mode test no longer depends on the umask.
   Open: receive-loop suite timeouts under GJS (#315), the `remote-sessions` card probe (#316), the
   `device` parameter for the AI (4.6, #317), the device row for sub-sessions and drafts (#319).
+- 2026-12-18 — One session, one avatar. The sidebar avatar (#323) hashed the list key, which for a
+  remote row is `remote:<device>:<id>`, so a session looked different on the device it runs on and on
+  one that lists it. `avatarOfRow` (`session-avatar.ts`) hashes the session's own id (the row's
+  `RemoteOrigin.sessionId`), the id `s.list` has always carried: no wire change, and a peer on an older
+  build is unaffected (each device decides its own rows). A session started over (ADR 0029) has a new
+  id and so a new avatar, on every device alike.
