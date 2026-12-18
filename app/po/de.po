@@ -2484,18 +2484,16 @@ msgstr "Starten"
 
 #: app/src/frontends/gui/remote-sessions.ts:470
 #: app/src/frontends/gui/remote-sessions.ts:474
-#, fuzzy
-#| msgid "Browser"
 msgid "Browse folders"
-msgstr "Browser"
+msgstr "Ordner durchsuchen"
 
 #: app/src/frontends/gui/remote-sessions.ts:487
 msgid "The device sent no folder list."
-msgstr ""
+msgstr "Das Gerät hat keine Ordnerliste geschickt."
 
 #: app/src/frontends/gui/remote-sessions.ts:492
 msgid "No subfolders"
-msgstr ""
+msgstr "Keine Unterordner"
 
 #: app/src/frontends/gui/remote-sessions.ts:510
 #: app/src/frontends/gui/remote-sessions.ts:513
@@ -2715,11 +2713,3 @@ msgstr ""
 #~ msgid "Waits for you"
 #~ msgstr "Wartet auf dich"
 
-msgid "Browse folders"
-msgstr "Ordner durchsuchen"
-
-msgid "The device sent no folder list."
-msgstr "Das Gerät hat keine Ordnerliste geschickt."
-
-msgid "No subfolders"
-msgstr "Keine Unterordner"
