@@ -26,6 +26,8 @@ import './priel-prefix.ts';
 import '../../i18n-gettext.ts';
 import { _ } from '../../i18n.ts';
 import GLib from '@girs/glib-2.0';
+import Adw from '@girs/adw-1';
+import Gdk from '@girs/gdk-4.0';
 import Gtk from '@girs/gtk-4.0';
 import { runAdwaitaApp } from '@gjsify/adwaita-app';
 import { loadPriel as loadPrielBar, usePriel } from '@lotsman/widget';
@@ -108,6 +110,7 @@ import { MAIN_PIN_FILE, vouchedOf } from '../../core/main-session.ts';
 import type { ControlRequest } from '../../core/control-inbox.ts';
 import { settingsChoicesView } from '../../core/settings-view.ts';
 import { runAnswerWindow } from './answer-window.ts';
+import { ACCENT, accentCss } from './accent.ts';
 import { APP_CSS } from './css.ts';
 import { readHooks } from './hooks.ts';
 import { modelPolicyFromHook } from './model-policy-hook.ts';
@@ -517,6 +520,25 @@ usePriel((await loadPrielBar(process.env)).namespace);
 // the one that asks a person to approve their tool calls (#151, gjsify ADR 0154).
 process.env[DEVTOOLS_DENY_ENV] = devtoolsDenyValue(process.env, APP_ID);
 
+/** The app's own accent (#323), above the theme and below a person's own `gtk.css`; follows dark mode. */
+function installAccent(): void {
+  const display = Gdk.Display.get_default();
+  if (!display) return;
+  const manager = Adw.StyleManager.get_default();
+  const accent = Adw.AccentColor[ACCENT.toUpperCase() as 'TEAL'];
+  const provider = new Gtk.CssProvider();
+  const load = () =>
+    provider.load_from_string(
+      accentCss(
+        Adw.accent_color_to_rgba(accent).to_string(),
+        Adw.accent_color_to_standalone_rgba(accent, manager.get_dark()).to_string(),
+      ),
+    );
+  load();
+  manager.connect('notify::dark', load);
+  Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
+}
+
 const status = await runAdwaitaApp({
   applicationId: APP_ID,
   onStartup: (app) => {
@@ -526,6 +548,7 @@ const status = await runAdwaitaApp({
     // of them: opening a session painted the first message as one selection nobody had made.
     const settings = Gtk.Settings.get_default();
     if (settings) settings.gtkLabelSelectOnFocus = false;
+    installAccent();
   },
   css: APP_CSS,
   about: {
