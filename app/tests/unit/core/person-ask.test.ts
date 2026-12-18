@@ -9,6 +9,7 @@ import { describe, expect, it } from '@gjsify/unit';
 import {
   answerQuestion,
   askResult,
+  mirrorAsks,
   parsePersonAsk,
   parseWireQuestion,
   personAskText,
@@ -71,6 +72,41 @@ export default async () => {
       expect(none.data['status']).toBe('not_answered');
       const given = askResult({ kind: 'answered', answer: { text: 'main', choice: true }, where: 'phone' });
       expect(given.text).toBe('The person chose (on phone):\nmain');
+    });
+
+    await it("a remote session's page shows the open ask mirrors of that session only (#358)", () => {
+      const base = {
+        user: 'window',
+        task: 'window',
+        kind: 'reply' as const,
+        action: null,
+        text: 'q',
+        createdAt: new Date(0).toISOString(),
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        status: 'open' as const,
+        answer: null,
+        answeredAt: null,
+        resolution: null,
+      };
+      const card = { kind: 'ask' as const, question: 'Which?', choices: ['a', 'b'], context: null };
+      const questions = [
+        { ...base, id: 'R1', sessionId: 's1', card, origin: { device: 'pc', name: 'PC', id: 'W3' } },
+        { ...base, id: 'R2', sessionId: 's2', card, origin: { device: 'pc', name: 'PC', id: 'W4' } },
+        { ...base, id: 'R3', sessionId: 's1', card, origin: { device: 'other', name: 'O', id: 'W5' } },
+        {
+          ...base,
+          id: 'R4',
+          sessionId: 's1',
+          card,
+          status: 'answered' as const,
+          origin: { device: 'pc', name: 'PC', id: 'W6' },
+        },
+        { ...base, id: 'W1', sessionId: 's1', card },
+      ] as unknown as Question[];
+      const mirrors = mirrorAsks(questions, 'pc', 's1', new Date());
+      expect(mirrors).toStrictEqual([
+        { id: 'R1', origin: 'W3', ask: { question: 'Which?', choices: ['a', 'b'], context: null } },
+      ]);
     });
 
     await it('a confirmation card (lotsman_mcp_add, lotsman_run) goes to the devices as a permission question', async () => {

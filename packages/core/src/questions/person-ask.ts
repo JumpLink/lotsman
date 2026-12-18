@@ -12,6 +12,8 @@
  * The result texts are for a model, in English and not translated, like the tool descriptions.
  */
 
+import { isOpen, type Question } from './question.ts';
+
 export const MAX_ASK_QUESTION = 2_000;
 export const MAX_ASK_CONTEXT = 4_000;
 export const MAX_ASK_CHOICES = 6;
@@ -113,4 +115,36 @@ export function askResult(outcome: PersonAskOutcome): { text: string; data: Reco
       ...(where ? { device: where } : {}),
     },
   };
+}
+
+/** An ask asked on another device, mirrored here: its local id, the origin's id, and what to show. */
+export interface MirrorAsk {
+  readonly id: string;
+  readonly origin: string;
+  readonly ask: PersonAsk;
+}
+
+/**
+ * The open `lotsman_ask_person` mirrors of one remote session (#358). The origin's card lives in the
+ * origin's window chat, not in the session its host runs, so a viewer's tunnel never carries it: the
+ * page shows these from the question store instead, and an answer goes back through the mirror.
+ */
+export function mirrorAsks(
+  questions: readonly Question[],
+  device: string,
+  sessionId: string,
+  now: Date,
+): MirrorAsk[] {
+  const out: MirrorAsk[] = [];
+  for (const question of questions) {
+    const card = question.card;
+    if (!question.origin || question.origin.device !== device || question.sessionId !== sessionId) continue;
+    if (card?.kind !== 'ask' || !isOpen(question, now)) continue;
+    out.push({
+      id: question.id,
+      origin: question.origin.id,
+      ask: { question: card.question, choices: [...card.choices], context: card.context },
+    });
+  }
+  return out;
 }

@@ -143,6 +143,7 @@ import {
   type SpeechEngine,
   type VoiceSetup,
   type PersonAskOutcome,
+  type AskAnswer,
   type PersonAsk,
   type PublishedAsk,
   type PublishedQuestion,
@@ -1619,6 +1620,26 @@ export class LotsmanChat extends Adw.Bin {
       if (published) this.#targets.delete(published.id);
       this.#hostActivity?.();
     }
+  }
+
+  /**
+   * Show another device's `lotsman_ask_person` as a card here (#358): the origin's card lives in its own
+   * window, so a viewer gets the mirror instead. An answer on the card goes to `onAnswer` (back through the
+   * mirror, to the origin); `settle` closes it when the question was answered or closed elsewhere.
+   * `questionId` is the origin's id, the one a `QuestionTarget` names.
+   */
+  showMirrorAsk(
+    questionId: string,
+    ask: PersonAsk,
+    onAnswer: (answer: AskAnswer) => void,
+  ): { settle(end: { answer: AskAnswer; where: string | null } | { why: string }): void } {
+    const shown = this.#asks.show(ask);
+    this.#targets.set(questionId, () => shown.card);
+    void shown.done.then((end) => {
+      this.#targets.delete(questionId);
+      if ('answer' in end && end.where === null) onAnswer(end.answer);
+    });
+    return { settle: (end) => shown.settle(end) };
   }
 
   /**
