@@ -1393,3 +1393,11 @@ export {
   type TraceFilter,
 } from './acp-trace.ts';
 export { joinFolder, listFolders, parentFolder, parseFolderList, type FolderList } from './host/folders.ts';
+export {
+  COMPACTION_RUNNING,
+  type Compaction,
+  compactionLine,
+  foldCompaction,
+  isCompactCommand,
+  OPENCODE_COMPACTION_KEY,
+} from './compaction.ts';

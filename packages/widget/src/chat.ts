@@ -59,6 +59,8 @@ import {
   failureToShow,
   FREE_MODEL_WARNING,
   freeModelWarningDue,
+  compactionLine,
+  type Compaction,
   loginUnavailableReason,
   windowCanSignIn,
   gatherNodeMajor,
@@ -527,6 +529,10 @@ export class LotsmanChat extends Adw.Bin {
   declare readonly _freeModelNotice: Gtk.Box;
   declare readonly _freeModelLabel: Gtk.Label;
   declare readonly _freeModelDismiss: Gtk.Button;
+  declare readonly _compactionNotice: Gtk.Box;
+  declare readonly _compactionSpinner: Gtk.Spinner;
+  declare readonly _compactionFailed: Gtk.Image;
+  declare readonly _compactionLabel: Gtk.Label;
 
   /** One transcript view for the whole widget, refilled per session. See the constructor. */
   readonly #transcript: TranscriptView;
@@ -1418,6 +1424,8 @@ export class LotsmanChat extends Adw.Bin {
     });
     this.#showFailure(snapshot);
     this.#renderFreeModelNotice();
+    // `?? null`: a host process from before the field sends a snapshot without it.
+    this.#renderCompaction(snapshot.compaction ?? null);
     this.#hostActivity?.();
   }
 
@@ -1452,6 +1460,20 @@ export class LotsmanChat extends Adw.Bin {
    * Show or hide the free-model warning. Called on both clocks — a state move and a config answer —
    * because a model change arrives on the config one only (see `onConfig`).
    */
+  #renderCompaction(compaction: Compaction | null): void {
+    const line = compactionLine(compaction);
+    this._compactionNotice.visible = line !== null && !this.#unavailable;
+    if (line === null) {
+      this._compactionSpinner.spinning = false;
+      return;
+    }
+    const running = compaction?.state === 'running';
+    this._compactionSpinner.visible = running;
+    this._compactionSpinner.spinning = running;
+    this._compactionFailed.visible = !running;
+    this._compactionLabel.label = line;
+  }
+
   #renderFreeModelNotice(): void {
     this._freeModelNotice.visible =
       !this.#unavailable && freeModelWarningDue(this.#agent.snapshot.freeModel, this.#freeModelDismissed);
@@ -2535,7 +2557,7 @@ GObject.registerClass(
   {
     GTypeName: LotsmanChat.GTypeName,
     Template,
-    // **The six ids `chat.blp` declares, written out.** The generated `chat.d.blp.ts` sidecar names
+    // **The ids `chat.blp` declares, written out.** The generated `chat.d.blp.ts` sidecar names
     // them too, but nothing in this repo imports a `.blp` by name: `tsc` would need
     // `allowArbitraryExtensions` to resolve a sidecar at all, and without it the ambient
     // `declare module '*.blp'` answers first with a default-only module (TS2614). So this is the
@@ -2553,6 +2575,10 @@ GObject.registerClass(
       'freeModelNotice',
       'freeModelLabel',
       'freeModelDismiss',
+      'compactionNotice',
+      'compactionSpinner',
+      'compactionFailed',
+      'compactionLabel',
     ],
   },
   LotsmanChat,

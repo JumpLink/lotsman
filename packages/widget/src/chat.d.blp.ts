@@ -30,6 +30,10 @@ export declare const InternalChildren: [
   'freeModelNotice',
   'freeModelLabel',
   'freeModelDismiss',
+  'compactionNotice',
+  'compactionSpinner',
+  'compactionFailed',
+  'compactionLabel',
   'usageHost',
   'composerHost',
 ];
@@ -44,6 +48,10 @@ export interface Children {
   _freeModelNotice: Gtk.Box;
   _freeModelLabel: Gtk.Label;
   _freeModelDismiss: Gtk.Button;
+  _compactionNotice: Gtk.Box;
+  _compactionSpinner: Gtk.Spinner;
+  _compactionFailed: Gtk.Image;
+  _compactionLabel: Gtk.Label;
   _usageHost: Adw.Bin;
   _composerHost: Adw.Bin;
 }

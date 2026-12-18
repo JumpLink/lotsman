@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-18 12:29+0100\n"
+"POT-Creation-Date: 2026-12-18 22:43+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -25,7 +25,7 @@ msgid ""
 "ANTHROPIC_API_KEY. lotsman never sees or stores the login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2839
+#: packages/core/src/agent-session.ts:2875
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
@@ -70,6 +70,20 @@ msgstr ""
 
 #: packages/core/src/agent-tasks.ts:401
 msgid "Stopped"
+msgstr ""
+
+#: packages/core/src/compaction.ts:57
+msgid ""
+"Compacting the conversation history… This can take a few minutes; stopping "
+"now abandons it."
+msgstr ""
+
+#: packages/core/src/compaction.ts:59
+msgid "Compacting the conversation history failed."
+msgstr ""
+
+#: packages/core/src/compaction.ts:60
+msgid "Compacting the conversation history failed: {reason}"
 msgstr ""
 
 #: packages/core/src/composer-menu.ts:84 packages/core/src/composer-menu.ts:244
@@ -1020,20 +1034,20 @@ msgstr ""
 msgid "{id} was answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:819
+#: packages/core/src/questions/device-node.ts:825
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:821
+#: packages/core/src/questions/device-node.ts:827
 msgid "expired on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:822
+#: packages/core/src/questions/device-node.ts:828
 msgid "cancelled on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:842
+#: packages/core/src/questions/device-node.ts:848
 msgid "the device that asked it is revoked"
 msgstr ""
 
@@ -1350,34 +1364,34 @@ msgstr ""
 msgid "Dismiss warning"
 msgstr ""
 
-#: packages/widget/src/chat.ts:957
+#: packages/widget/src/chat.ts:963
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1224
+#: packages/widget/src/chat.ts:1230
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1296
+#: packages/widget/src/chat.ts:1302
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1513 packages/widget/src/composer.ts:136
+#: packages/widget/src/chat.ts:1534 packages/widget/src/composer.ts:136
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1852
+#: packages/widget/src/chat.ts:1873
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2112
+#: packages/widget/src/chat.ts:2133
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2223
+#: packages/widget/src/chat.ts:2244
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 

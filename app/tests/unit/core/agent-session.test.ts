@@ -1809,6 +1809,84 @@ export default async () => {
     });
   });
 
+  await describe('agent-session — a history being compacted', async () => {
+    const compaction = (value: unknown) => ({
+      sessionUpdate: 'session_info_update',
+      _meta: { 'opencode/compaction': value },
+    });
+
+    await it('is shown while it runs and gone when it completes', async () => {
+      const h = harness({ holdTurn: true });
+      const sent = h.session.prompt('hello');
+      await h.flush();
+      h.agent.pushUpdate(SESSION.id, compaction({ status: 'started', reason: 'auto' }));
+      await h.flush();
+      expect(h.session.snapshot.compaction).toStrictEqual({ state: 'running' });
+      h.agent.pushUpdate(SESSION.id, compaction({ status: 'completed', reason: 'auto' }));
+      await h.flush();
+      expect(h.session.snapshot.compaction).toBe(null);
+      h.agent.releaseTurn();
+      await sent;
+    });
+
+    await it('a failure says why and lasts until the next prompt', async () => {
+      const h = harness({ holdTurn: true });
+      const sent = h.session.prompt('hello');
+      await h.flush();
+      h.agent.pushUpdate(SESSION.id, compaction({ status: 'started' }));
+      h.agent.pushUpdate(
+        SESSION.id,
+        compaction({
+          status: 'failed',
+          error: { type: 'compaction.interrupted', message: 'Compaction was interrupted' },
+        }),
+      );
+      h.agent.releaseTurn();
+      await sent;
+      expect(h.session.snapshot.compaction).toStrictEqual({
+        state: 'failed',
+        reason: 'Compaction was interrupted',
+      });
+      const again = h.session.prompt('again');
+      expect(h.session.snapshot.compaction).toBe(null);
+      await h.flush();
+      h.agent.releaseTurn();
+      await again;
+    });
+
+    await it('one the agent never closed does not outlive its turn', async () => {
+      const h = harness({ holdTurn: true });
+      const sent = h.session.prompt('hello');
+      await h.flush();
+      h.agent.pushUpdate(SESSION.id, compaction({ status: 'started' }));
+      await h.flush();
+      h.agent.releaseTurn();
+      await sent;
+      expect(h.session.snapshot.compaction).toBe(null);
+    });
+
+    await it('ignores another session’s compaction', async () => {
+      const h = harness({ holdTurn: true });
+      const sent = h.session.prompt('hello');
+      await h.flush();
+      h.agent.pushUpdate('ses_child', compaction({ status: 'started' }));
+      await h.flush();
+      expect(h.session.snapshot.compaction).toBe(null);
+      h.agent.releaseTurn();
+      await sent;
+    });
+
+    await it('a /compact command is a compaction from its first moment (pi says nothing typed)', async () => {
+      const h = harness({ holdTurn: true });
+      const sent = h.session.prompt('/compact');
+      await h.flush();
+      expect(h.session.snapshot.compaction).toStrictEqual({ state: 'running' });
+      h.agent.releaseTurn();
+      await sent;
+      expect(h.session.snapshot.compaction).toBe(null);
+    });
+  });
+
   await describe('agent-session — a prompt the living agent answers with an error', async () => {
     // Measured on pi-acp 0.0.36: `/compact` on a short session is answered with JSON-RPC `-32603
     // "pi compact failed: Nothing to compact (session too small)"`. The process is alive and answered;
