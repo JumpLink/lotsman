@@ -45,3 +45,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0033](0033-scanning-a-pairing-code.md) | Scanning a pairing code: camera portal, GStreamer, a decoder in core | Accepted |
 | [0035](0035-agents-talk-to-agents.md) | Agents talk to agents, on this device and on others | Proposed |
 | [0036](0036-files-across-devices.md) | Files across devices | Proposed |
+| [0037](0037-steer-a-running-turn.md) | Steer a running turn | Proposed |
