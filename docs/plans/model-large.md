@@ -15,14 +15,18 @@ run cap, #315) do not block a merge; a new failure does.
 | 3 | Device row for sub-sessions and drafts | #319 | 4.13 | done (#338) |
 | 4 | Agents talk to agents (ADR 0035) | #320 | 4.9 | part 1 (PR) |
 | 5 | Files and images across devices (ADR 0036) | #321 | 4.11 | part 1 (PR) |
-| 6 | ADR: steer a running turn | #322 | — | todo |
-| 7 | Design: messenger look, own colour, avatars | #323 | — | todo |
-| 8 | Devices over the internet (Phase 5) | #324 | 5.1 | todo |
+| 6 | ADR: steer a running turn | #322 | — | done (ADR 0037 proposed, #370) |
+| 7 | Design: messenger look, own colour, avatars | #323 | — | done (#372–#376) |
+| 8 | Devices over the internet (Phase 5) | #324 | 5.1 | blocked (signalling path: person decides) |
 
 Upstream notes found on the way (filed by hand by the person): #335 (pi-acp `/compact`).
 
 ## Log
 
+- 2026-12-18 — #369: no limit on waiting messages; a message sent while one waits joins it. #371: the
+  ACP trace records one entry per message. #323: teal accent, session avatars, robot-head pattern,
+  paperclip, and a folder picker for a device's "Run where?" (host op `folders`, `start` right).
+  #377: `check:i18n` reports duplicate msgids (#376 broke `msgfmt` on main for one merge).
 - 2026-12-17 — Plan written. #333 merged: an `RpcError` answer to a sent prompt ends the turn and keeps
   the agent; a message sent while `gone` restarts the agent.
 - 2026-12-17 — #334: the flicker was `RemoteSessions.refresh` forgetting a device on *any* failed
