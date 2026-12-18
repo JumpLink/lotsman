@@ -1,7 +1,7 @@
 {
   "lockfileVersion": 4,
   "requested": [
-    "@atoll-os/priel@0.0.1",
+    "@atoll-os/priel@0.0.2",
     "@gjsify/media-capture@0.64.73-next.414",
     "@gjsify/node-gi@0.64.73-next.414",
     "@gjsify/peer@0.64.73-next.414",
@@ -41,19 +41,20 @@
   ],
   "packages": {
     "node_modules/@atoll-os/priel": {
-      "version": "0.0.1",
-      "resolved": "https://registry.npmjs.org/@atoll-os/priel/-/priel-0.0.1.tgz",
-      "integrity": "sha512-WZ9Jc3IdeqwxUsKH7qD/Dh+ndCUALIW5VZtDex1oUMFh0TSpkOiNHamtK7Exhle7SFm1mrq2UGRQ2dwX/FokjA==",
+      "version": "0.0.2",
+      "resolved": "https://registry.npmjs.org/@atoll-os/priel/-/priel-0.0.2.tgz",
+      "integrity": "sha512-OkQIpSyfDpuDm2S0dsMon+mkkLTIdkPE+ZTKTL4MWOkw0K+ppiChQnTfqc9+L4onzOWCTjt/TMt8orfrwW5hNQ==",
       "optionalDependencies": {
-        "@atoll-os/priel-linux-x64": "0.0.1",
-        "@atoll-os/priel-linux-arm64": "0.0.1",
-        "@atoll-os/priel-darwin-arm64": "0.0.1"
+        "@atoll-os/priel-linux-x64": "0.0.2",
+        "@atoll-os/priel-darwin-x64": "0.0.2",
+        "@atoll-os/priel-linux-arm64": "0.0.2",
+        "@atoll-os/priel-darwin-arm64": "0.0.2"
       }
     },
     "node_modules/@atoll-os/priel-darwin-arm64": {
-      "version": "0.0.1",
-      "resolved": "https://registry.npmjs.org/@atoll-os/priel-darwin-arm64/-/priel-darwin-arm64-0.0.1.tgz",
-      "integrity": "sha512-grMzmWcXbk5V35I9+OSVxxmgF6aopQzkn4woNzvTrAe5Ql+YGbdCtAtTC5sSY/qAv0Lstyh/c9hqVlyqKy8m9A==",
+      "version": "0.0.2",
+      "resolved": "https://registry.npmjs.org/@atoll-os/priel-darwin-arm64/-/priel-darwin-arm64-0.0.2.tgz",
+      "integrity": "sha512-CpxN7X8Fud+NCeKhlBDJifyZcQQfu42I/tW+u7+EVS+zZ9ZG93DpOL6LgIjcpXbnM1v4fzmjrFbi8LaN2GnaoA==",
       "os": [
         "darwin"
       ],
@@ -62,10 +63,22 @@
       ],
       "optional": true
     },
+    "node_modules/@atoll-os/priel-darwin-x64": {
+      "version": "0.0.2",
+      "resolved": "https://registry.npmjs.org/@atoll-os/priel-darwin-x64/-/priel-darwin-x64-0.0.2.tgz",
+      "integrity": "sha512-8MJNFXtCmCZ3uyfPJkYCi2YsQ+KKiIuhYMY7hwmOkY776QPFRsENFAYay9Smx7b+OQcwmQoaVp2siC2kW9q/Tg==",
+      "os": [
+        "darwin"
+      ],
+      "cpu": [
+        "x64"
+      ],
+      "optional": true
+    },
     "node_modules/@atoll-os/priel-linux-arm64": {
-      "version": "0.0.1",
-      "resolved": "https://registry.npmjs.org/@atoll-os/priel-linux-arm64/-/priel-linux-arm64-0.0.1.tgz",
-      "integrity": "sha512-pZCCPprLbbGr+w5WF6uhdfDtIK3ECb9hmDyQ9slOKveX9Uu6uR2j67mAbdZrUXphhMpbKYywAuXvfGDoxHVhUQ==",
+      "version": "0.0.2",
+      "resolved": "https://registry.npmjs.org/@atoll-os/priel-linux-arm64/-/priel-linux-arm64-0.0.2.tgz",
+      "integrity": "sha512-Awz0I53auvcqCDLNShnhJBtQL2iiuMkJ19o+hiOCC7s+O5jwfE434SbKHpPfwP87IOvrToiN5skm6jCPaD13mg==",
       "os": [
         "linux"
       ],
@@ -75,9 +88,9 @@
       "optional": true
     },
     "node_modules/@atoll-os/priel-linux-x64": {
-      "version": "0.0.1",
-      "resolved": "https://registry.npmjs.org/@atoll-os/priel-linux-x64/-/priel-linux-x64-0.0.1.tgz",
-      "integrity": "sha512-SpciUfqzyrU0ehErQU0FwW9PyBF7UBSVrPdqm5OYO6UrK218Gc9hv6UcdZVHoN78Tc6tGOLckGc79+ZLvpBUxw==",
+      "version": "0.0.2",
+      "resolved": "https://registry.npmjs.org/@atoll-os/priel-linux-x64/-/priel-linux-x64-0.0.2.tgz",
+      "integrity": "sha512-hgob1M3u1jAGBs3Hz4OKj4I0y0gNr/6ZwC/MfTjXVj0M6AtmWEu0kq/zi9HHFhEbwjh+sSjhTDWUVB2punnB0w==",
       "os": [
         "linux"
       ],

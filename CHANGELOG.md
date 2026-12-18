@@ -4,6 +4,13 @@ Notable changes to lotsman. The per-release notes that ship in the AppStream met
 from the `gjsify.flatpak.releases` block in `package.json`; this file is the developer-facing view
 and also records changes that are not a release of their own.
 
+## Unreleased
+
+### Added
+
+- **Priel in the Intel macOS package**: the x86_64 zip now carries `libpriel` and its typelib from
+  `@atoll-os/priel-darwin-x64` (Priel 0.0.2). Only the Windows build ships without Priel.
+
 ## 0.8.0 — 2026-12-18
 
 ### Changed
