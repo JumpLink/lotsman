@@ -16,6 +16,7 @@
 
 import { createHash } from 'node:crypto';
 
+import type { ConfirmationAction } from '../confirmation.ts';
 import { changesText, type PermissionView } from '../permission.ts';
 import type { QuestionBook } from '../task/deps.ts';
 import { DEFAULT_QUESTION_LIMITS } from '../task/task.ts';
@@ -141,6 +142,30 @@ export class WindowQuestions {
     };
     this.#options.questions.write([...book, question]);
     return this.#handle(question.id);
+  }
+
+  /**
+   * Publish a confirmation card of the window (`lotsman_mcp_add`, `lotsman_run`, ADR 0011/0027) so it is
+   * answerable on every device, like an agent's permission request: a `permission` question, so a device
+   * needs `grant`. A remote yes is one approval of this one card, nothing stored. `null` past the limit.
+   */
+  publishConfirmation(action: ConfirmationAction, sessionId: string): PublishedQuestion | null {
+    return this.publish(
+      {
+        tool: action.summary,
+        kind: action.kind,
+        locations: [],
+        rawInput:
+          action.details.length === 0
+            ? null
+            : action.details.map((detail) => `${detail.label}: ${detail.value}`).join('\n'),
+        options: [
+          { optionId: 'yes', kind: 'allow_once', name: 'Allow once' },
+          { optionId: 'no', kind: 'reject_once', name: 'Decline' },
+        ],
+      } as PermissionView,
+      sessionId,
+    );
   }
 
   /**

@@ -2850,10 +2850,29 @@ export class MainWindow extends Adw.ApplicationWindow {
           note(error instanceof Error ? error.message : String(error));
           continue;
         }
-        void chat
-          .confirm(action, () => host.run(request))
-          .then((done) => note(done.type === 'ran' ? done.value : notRunText(done.outcome)))
-          .catch((error: unknown) => note(error instanceof Error ? error.message : String(error)));
+        const done = chat.confirm(action, () => host.run(request));
+        // On every device too (#358): the card was only ever on this screen, so a person at the phone never
+        // saw an agent's mcp_add or run proposal. A device's answer settles this one card, nothing more.
+        const id = chat.pendingConfirmationId();
+        const published = id
+          ? (this.#options.windowQuestions?.publishConfirmation(action, chat.openSessionId ?? '') ?? null)
+          : null;
+        const stop = published?.watch((answer) =>
+          chat.settleConfirmation(id!, answer === 'yes' ? 'approved' : 'declined'),
+        );
+        void done
+          .then((ended) => {
+            stop?.();
+            const answer =
+              ended.type === 'ran' ? 'yes' : ended.outcome.type === 'declined' ? 'no' : 'cancelled';
+            published?.settle(answer);
+            note(ended.type === 'ran' ? ended.value : notRunText(ended.outcome));
+          })
+          .catch((error: unknown) => {
+            stop?.();
+            published?.settle('cancelled');
+            note(error instanceof Error ? error.message : String(error));
+          });
       }
       return GLib.SOURCE_CONTINUE;
     });

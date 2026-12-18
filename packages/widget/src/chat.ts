@@ -46,6 +46,7 @@ import type { AgentSource, SessionRecord, TranscriptEntry } from '@lotsman/sessi
 
 import {
   composerView,
+  WINDOW_SCOPE,
   _,
   type AgentSession,
   type ChatBackend,
@@ -2344,6 +2345,11 @@ export class LotsmanChat extends Adw.Bin {
   /** Put a fixture confirmation through the real `confirm`. `AgentSession.stageConfirmation`. */
   stageConfirmation(action: ConfirmationAction): ReturnType<AgentSession['stageConfirmation']> {
     return this.#agent.stageConfirmation(action);
+  }
+
+  /** The id of the confirmation card open in this chat, or `null`: what a device's answer settles. */
+  pendingConfirmationId(): string | null {
+    return this.#agent.confirmations.pendingIn(WINDOW_SCOPE)?.id ?? null;
   }
 
   /** Answer or expire a staged confirmation the way a click or a new message would. */

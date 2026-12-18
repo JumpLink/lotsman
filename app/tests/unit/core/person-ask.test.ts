@@ -73,6 +73,29 @@ export default async () => {
       expect(given.text).toBe('The person chose (on phone):\nmain');
     });
 
+    await it('a confirmation card (lotsman_mcp_add, lotsman_run) goes to the devices as a permission question', async () => {
+      const questions = store();
+      const action = {
+        kind: 'mcp-add',
+        summary: 'Add the MCP server test-decline',
+        details: [{ label: 'command', value: '/synthetic/server --stdio' }],
+      };
+      const published = new WindowQuestions({ questions, pollMs: 5 }).publishConfirmation(action, 's1')!;
+      const q = questions.read()[0]!;
+      // A permission: a device needs `grant` to answer it, as for an agent's own permission request.
+      expect([q.id, q.kind, q.user, q.status]).toStrictEqual(['W1', 'permission', 'window', 'open']);
+      expect(q.text).toContain('Add the MCP server test-decline');
+      expect(q.text).toContain('/synthetic/server --stdio');
+      const heard: string[] = [];
+      published.watch((answer) => heard.push(answer));
+      const deps = { questions, now: () => new Date() } as unknown as RunDeps;
+      expect((await answerQuestion('W1', 'no', deps)).mode).not.toBe('dropped');
+      await wait(40);
+      expect(heard).toStrictEqual(['no']);
+      published.settle('yes');
+      expect(questions.read()[0]!.answer).toBe('no');
+    });
+
     await it('publishes a W reply question; a remote answer reaches the window once and leaves the store', async () => {
       const questions = store();
       const published = new WindowQuestions({ questions, pollMs: 5 }).publishAsk(ASK, 's1')!;
