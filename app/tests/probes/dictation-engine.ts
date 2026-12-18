@@ -14,7 +14,8 @@
  * ./node_modules/.bin/gjsify run /tmp/dictation-engine.gjs.mjs
  * ```
  *
- * Exits 1 when a step that should work here fails. `--no-mic` skips step 5.
+ * Exits 1 when a step that should work here fails. `--no-mic` skips step 5. `--wav <file>` (16-bit PCM)
+ * replaces step 2 on a host without the voice model; any text heard then counts.
  */
 import { copyFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -29,6 +30,10 @@ import {
 
 const SENTENCE = 'Hallo Welt, das ist ein kurzer Test.';
 const MIC_MS = 1000;
+const WAV_ARG = process.argv.indexOf('--wav');
+const GIVEN_WAV = WAV_ARG >= 0 ? process.argv[WAV_ARG + 1] : undefined;
+/** The synthesized sentence is known; a given recording only has to be heard at all. */
+const HEARD = GIVEN_WAV ? /\S/ : /hallo/i;
 let failed = false;
 
 function step(name: string, ok: boolean, detail: string): void {
@@ -123,7 +128,7 @@ async function main(): Promise<void> {
     step('streaming model', false, 'no streaming entry in the manifest');
   }
 
-  const wav = await synthesize();
+  const wav = GIVEN_WAV ?? (await synthesize());
   if (wav) {
     const samples = wavTo16k(wav);
     const t0 = Date.now();
@@ -134,7 +139,7 @@ async function main(): Promise<void> {
       );
       step(
         'transcribe',
-        /hallo/i.test(result.text),
+        HEARD.test(result.text),
         `"${result.text}" (${result.engine}, ${Date.now() - t0} ms)`,
       );
     } catch (error) {
@@ -162,7 +167,7 @@ async function main(): Promise<void> {
         const text = texts.at(-1) ?? '';
         step(
           'streaming',
-          /hallo/i.test(texts.join(' ')),
+          HEARD.test(texts.join(' ')),
           `"${text}" (load ${opened} ms, total ${Date.now() - t1} ms)`,
         );
       } catch (error) {
