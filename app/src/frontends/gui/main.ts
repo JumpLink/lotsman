@@ -135,6 +135,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { answerInbox } from '../../core/answer-inbox.ts';
 import { configCacheFile, listenPaths } from '../../core/paths.ts';
+import { installAcpTrace } from '../../core/acp-trace.ts';
 import { FileInbox } from '../../core/file-inbox.ts';
 import { questionBook } from '../../core/question-state.ts';
 import { windowDevices } from '../../core/window-node.ts';
@@ -375,6 +376,8 @@ const mcpStore = {
     void rebuildMcp();
   },
 };
+
+installAcpTrace(listenPaths().stateDir);
 
 // Where an agent's `lotsman_run` lands: the window asks the person, then runs the task (run-requests.ts).
 const runRequests = runRequestHost(listenPaths(), { argv: process.argv, execPath: process.execPath });

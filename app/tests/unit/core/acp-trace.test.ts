@@ -1,0 +1,90 @@
+import { mkdtempSync, readFileSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { describe, expect, it } from '@gjsify/unit';
+
+import { tracedTransport, type Transport, type TraceEntry } from '@lotsman/acp';
+import { acpTraceFile, fileTraceSink } from '@lotsman/core';
+
+/** An in-memory peer: `push` plays a line from the agent, `end` its exit. */
+function fakePeer() {
+  const sent: string[] = [];
+  let onMessage: (data: string) => void = () => {};
+  let onClose: (reason: Error | undefined) => void = () => {};
+  let closed = false;
+  const transport: Transport = {
+    write: (data) => void sent.push(data),
+    onMessage: (listener) => void (onMessage = listener),
+    onClose: (listener) => void (onClose = listener),
+    close: () => void (closed = true),
+    get closed() {
+      return closed;
+    },
+  };
+  return {
+    transport,
+    sent,
+    push: (line: string) => onMessage(line),
+    end: (reason?: Error) => onClose(reason),
+  };
+}
+
+export default async () => {
+  await describe('ACP trace (LOTSMAN_ACP_TRACE)', async () => {
+    await it('records every line both ways and the close, and changes nothing it passes on', async () => {
+      const peer = fakePeer();
+      const entries: TraceEntry[] = [];
+      const traced = tracedTransport(peer.transport, (entry) => entries.push(entry), 'pi');
+      const heard: string[] = [];
+      let gone: Error | undefined | null = null;
+      traced.onMessage((line) => heard.push(line));
+      traced.onClose((reason) => (gone = reason));
+      traced.write('{"id":1,"method":"session/prompt"}');
+      peer.push('{"id":1,"result":{"stopReason":"end_turn"}}');
+      peer.end(new Error('exit 1'));
+      expect(peer.sent).toStrictEqual(['{"id":1,"method":"session/prompt"}']);
+      expect(heard).toStrictEqual(['{"id":1,"result":{"stopReason":"end_turn"}}']);
+      expect((gone as Error | null)?.message).toBe('exit 1');
+      expect(entries.map((e) => e.dir)).toStrictEqual(['out', 'in', 'close']);
+      expect(entries[0]!.agent).toBe('pi');
+      expect(entries[1]!.line).toBe('{"id":1,"result":{"stopReason":"end_turn"}}');
+      expect(entries[2]!.line).toBe('exit 1');
+      expect(typeof entries[0]!.at).toBe('string');
+    });
+
+    await it('a sink that throws never breaks the connection', async () => {
+      const peer = fakePeer();
+      const traced = tracedTransport(peer.transport, () => {
+        throw new Error('disk full');
+      });
+      const heard: string[] = [];
+      traced.onMessage((line) => heard.push(line));
+      traced.write('a');
+      peer.push('b');
+      expect(peer.sent).toStrictEqual(['a']);
+      expect(heard).toStrictEqual(['b']);
+    });
+
+    await it('is off unless the knob is on; on means a file in the state directory', async () => {
+      expect(acpTraceFile({}, '/s')).toBe(null);
+      expect(acpTraceFile({ LOTSMAN_ACP_TRACE: '0' }, '/s')).toBe(null);
+      expect(acpTraceFile({ LOTSMAN_ACP_TRACE: 'false' }, '/s')).toBe(null);
+      expect(acpTraceFile({ LOTSMAN_ACP_TRACE: '1' }, '/s')).toBe('/s/acp-trace.jsonl');
+      expect(acpTraceFile({ KURIER_ACP_TRACE: 'true' }, '/s')).toBe('/s/acp-trace.jsonl');
+    });
+
+    await it('writes one JSON line per entry, file 0600 in a 0700 directory', async () => {
+      const dir = join(mkdtempSync(join(tmpdir(), 'lotsman-trace-')), 'state');
+      const file = join(dir, 'acp-trace.jsonl');
+      const sink = fileTraceSink(file);
+      sink({ at: '2026-01-01T00:00:00.000Z', dir: 'out', line: '{"x":1}', agent: 'pi', conn: 7 });
+      sink({ at: '2026-01-01T00:00:01.000Z', dir: 'in', line: '{"y":2}' });
+      const lines = readFileSync(file, 'utf8').trim().split('\n');
+      expect(lines.length).toBe(2);
+      expect(JSON.parse(lines[1]!).line).toBe('{"y":2}');
+      expect(statSync(file).mode & 0o777).toBe(0o600);
+      expect(statSync(dir).mode & 0o777).toBe(0o700);
+    });
+  });
+};

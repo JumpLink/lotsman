@@ -43,6 +43,7 @@ import { builtVersion, dirNameFor, profileForRun } from './core/build-profile.ts
 import { gjsMainLoop, runMain } from './core/main.ts';
 import { migratedPaths } from './core/migrate.ts';
 import { listenPaths } from './core/paths.ts';
+import { installAcpTrace } from './core/acp-trace.ts';
 
 // The one place the process environment becomes paths; everything below is handed them. The
 // one-time move from the directories lotsman wrote happens here too (`core/migrate.ts`), and its
@@ -53,6 +54,7 @@ import { listenPaths } from './core/paths.ts';
 const profile = profileForRun(process.argv.slice(2));
 const { paths, notes } = migratedPaths(process.env, profile);
 const listen = listenPaths(process.env, dirNameFor(profile));
+installAcpTrace(listen.stateDir);
 for (const note of notes) console.error(`lotsman: ${note}`);
 
 function reportError(err: unknown): void {
