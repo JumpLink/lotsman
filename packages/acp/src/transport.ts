@@ -80,3 +80,58 @@ export function channelTransport(channel: RawChannel): Transport {
     close: () => channel.terminate(),
   };
 }
+
+/** One line of an ACP trace: what went to the agent (`out`), what came back (`in`), or its end. */
+export interface TraceEntry {
+  readonly at: string;
+  readonly dir: 'out' | 'in' | 'close';
+  /** The JSON-RPC line as it was on the wire; for `close`, the reason (empty for a clean exit). */
+  readonly line: string;
+  readonly agent?: string;
+  /** Tells apart several agents in one trace file: one number per wrapped connection. */
+  readonly conn?: number;
+}
+
+let nextConn = 1;
+
+/**
+ * The same transport, with every line both ways handed to `sink` first. For finding out who lost an
+ * answer (a turn shown running after the agent ended it): the trace is the wire, not lotsman's view.
+ * A sink that throws is ignored — a trace must never cost the connection.
+ */
+export function tracedTransport(
+  inner: Transport,
+  sink: (entry: TraceEntry) => void,
+  agent?: string,
+): Transport {
+  const conn = nextConn++;
+  const note = (dir: TraceEntry['dir'], line: string) => {
+    try {
+      sink({ at: new Date().toISOString(), dir, line, conn, ...(agent ? { agent } : {}) });
+    } catch {
+      // see above
+    }
+  };
+  return {
+    write(data) {
+      note('out', data);
+      inner.write(data);
+    },
+    onMessage(listener) {
+      inner.onMessage((data) => {
+        note('in', data);
+        listener(data);
+      });
+    },
+    onClose(listener) {
+      inner.onClose((reason) => {
+        note('close', reason?.message ?? '');
+        listener(reason);
+      });
+    },
+    close: () => inner.close(),
+    get closed() {
+      return inner.closed;
+    },
+  };
+}

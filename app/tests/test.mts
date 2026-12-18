@@ -51,6 +51,7 @@ import newChat from './unit/core/new-chat.test.ts';
 import newSession from './unit/core/new-session.test.ts';
 import install from './unit/core/install.test.ts';
 import isolation from './unit/core/isolation.test.ts';
+import acpTrace from './unit/core/acp-trace.test.ts';
 import resolve from './unit/core/resolve.test.ts';
 import devAgent from './unit/core/dev-agent.test.ts';
 import paths from './unit/core/paths.test.ts';
@@ -217,6 +218,7 @@ run({
   newSession,
   install,
   isolation,
+  acpTrace,
   resolve,
   devAgent,
   paths,
