@@ -20,6 +20,7 @@
  * that is not a preference but the only way to get what the window means by "open".
  */
 
+import { avatarOf } from './session-avatar.ts';
 import { _, _n, fmt } from '../../i18n.ts';
 import Adw from '@girs/adw-1';
 import Gdk from '@girs/gdk-4.0';
@@ -806,8 +807,23 @@ function buildRow(
     box.append(line);
   } else box.append(where);
 
+  // The avatar (#323): a messenger's list is scanned by picture first, title second.
+  const look = avatarOf(record.id);
+  const avatar = new Gtk.Image({
+    iconName: look.icon,
+    pixelSize: 20,
+    valign: Gtk.Align.CENTER,
+    cssClasses: [CSS.avatar, look.color],
+  });
+  avatar.update_property([Gtk.AccessibleProperty.LABEL], ['']);
+  const outer = new Gtk.Box({ spacing: 10 });
+  outer.append(avatar);
+  box.marginStart = 0;
+  outer.marginStart = 4 + 28 * node.depth;
+  outer.append(box);
+
   // The bins go directly into the row, as Priel asks, so the row is what they mark.
-  const row = new Gtk.ListBoxRow({ child: wrap(box) });
+  const row = new Gtk.ListBoxRow({ child: wrap(outer) });
   // Offline: greyed with its last list (ADR 0034 §8), still opens its last transcript.
   if (origin && !origin.online) row.add_css_class(CSS.dim);
   // The accessible name is the label, not "label, agent, dir, time" read as one run-on sentence.

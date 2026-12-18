@@ -140,6 +140,7 @@ import profile from './unit/profile/profile.test.ts';
 import profileMigrate from './unit/profile/migrate.test.ts';
 
 import hookValue from './unit/gui/hook-value.test.ts';
+import sessionAvatar from './unit/gui/session-avatar.test.ts';
 import accent from './unit/gui/accent.test.ts';
 import modelPolicyHook from './unit/gui/model-policy-hook.test.ts';
 import speechHook from './unit/gui/speech-hook.test.ts';
@@ -310,6 +311,7 @@ run({
   profile,
   profileMigrate,
   hookValue,
+  sessionAvatar,
   accent,
   modelPolicyHook,
   speechHook,

@@ -21,6 +21,21 @@ import { CSS as WIDGET_CSS_CLASSES } from '@lotsman/widget';
 const DIM = 'dim-label';
 
 export const APP_CSS = `
+/* The session avatar (#323): a 36 px disc in one palette tone, its icon white. */
+.lotsman-avatar {
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 999px;
+  color: white;
+}
+.lotsman-avatar-blue { background-color: #3584e4; }
+.lotsman-avatar-teal { background-color: #2190a4; }
+.lotsman-avatar-green { background-color: #3a944a; }
+.lotsman-avatar-yellow { background-color: #c88800; }
+.lotsman-avatar-orange { background-color: #ed5b00; }
+.lotsman-avatar-red { background-color: #e62d42; }
+.lotsman-avatar-pink { background-color: #d56199; }
+.lotsman-avatar-purple { background-color: #9141ac; }
 /* A session title in the sidebar. Ellipsized, not wrapped: a title is an agent's own words and can
    be arbitrarily long, and a sidebar row that wraps makes the whole list unreadable at a glance. */
 .lotsman-session-title {
@@ -69,6 +84,7 @@ export const APP_CSS = `
  */
 export const CSS = {
   sessionTitle: 'lotsman-session-title',
+  avatar: 'lotsman-avatar',
   dateHeader: 'lotsman-date-header',
   openRow: 'lotsman-open-row',
   deviceChip: 'lotsman-device-chip',
