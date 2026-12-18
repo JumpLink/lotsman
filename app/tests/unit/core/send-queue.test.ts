@@ -33,22 +33,51 @@ export default async function run(): Promise<void> {
       expect(h.images).toStrictEqual([[image], [image]]);
     });
 
-    await it('keeps the images of a queued message, sends them in order, and hands them back with the text', async () => {
+    await it('appends to the waiting message with a blank line, images too, and sends it as one turn', async () => {
       const h = harness();
       const image = syntheticImage();
       h.queue.turnEnded('thinking');
       expect(h.queue.submit('first', 'thinking', [image])).toBe('queued');
       expect(h.queue.submit('second', 'thinking')).toBe('queued');
-      expect(h.queue.items[0]?.images).toStrictEqual([image]);
-      expect(h.queue.items[1]?.images).toBe(undefined);
+      expect(h.queue.submit('', 'thinking', [image])).toBe('queued');
+      expect(h.queue.size).toBe(1);
+      expect(h.queue.items[0]?.text).toBe('first\n\nsecond');
+      expect(h.queue.items[0]?.images).toStrictEqual([image, image]);
       h.queue.turnEnded('idle');
-      expect(h.sent).toStrictEqual(['first']);
-      expect(h.images).toStrictEqual([[image]]);
-      const id = h.queue.items[0]!.id;
-      expect(h.queue.takeMessage(id)).toStrictEqual({ id, text: 'second' });
-      h.queue.submit('third', 'thinking', [image]);
-      expect(h.queue.takeMessage(h.queue.items[0]!.id)?.images).toStrictEqual([image]);
+      expect(h.sent).toStrictEqual(['first\n\nsecond']);
+      expect(h.images).toStrictEqual([[image, image]]);
       expect(h.queue.size).toBe(0);
+      h.queue.submit('third', 'thinking', [image]);
+      const id = h.queue.items[0]!.id;
+      expect(h.queue.takeMessage(id)).toStrictEqual({ id, text: 'third', images: [image] });
+      expect(h.queue.size).toBe(0);
+    });
+
+    await it('has no limit on what waits', async () => {
+      const h = harness();
+      h.queue.turnEnded('thinking');
+      for (let i = 0; i < 50; i++) expect(h.queue.submit(`m${i}`, 'thinking')).toBe('queued');
+      h.queue.turnEnded('idle');
+      expect(h.sent.length).toBe(1);
+      expect(h.sent[0]!.split('\n\n').length).toBe(50);
+    });
+
+    await it('marks the person once a waiting message mixes senders', async () => {
+      const h = harness();
+      h.queue.turnEnded('thinking');
+      h.queue.submit('mine', 'thinking');
+      h.queue.submit('[From session "A" on this device]\nhello', 'thinking');
+      h.queue.submit('mine again', 'thinking');
+      expect(h.queue.items[0]?.text).toBe(
+        '[From the person]\nmine\n\n[From session "A" on this device]\nhello\n\n[From the person]\nmine again',
+      );
+      const only = harness();
+      only.queue.turnEnded('thinking');
+      only.queue.submit('[From session "A" on this device]\none', 'thinking');
+      only.queue.submit('[From session "B" on this device]\ntwo', 'thinking');
+      expect(only.queue.items[0]?.text).toBe(
+        '[From session "A" on this device]\none\n\n[From session "B" on this device]\ntwo',
+      );
     });
 
     await it('sends at once when idle', async () => {
@@ -145,19 +174,15 @@ export default async function run(): Promise<void> {
       expect(h.queue.items[0]?.text).toBe('spoken');
     });
 
-    await it('queues while a turn runs and drains first in first out, one turn each', async () => {
+    await it('queues while a turn runs and sends what waited as one turn', async () => {
       const h = harness();
       h.queue.turnEnded('thinking');
       expect(h.queue.submit('a', 'thinking')).toBe('queued');
       expect(h.queue.submit('b', 'thinking')).toBe('queued');
       expect(h.sent.length).toBe(0);
       h.queue.turnEnded('idle');
-      expect(h.sent.join('|')).toBe('a');
-      expect(h.queue.size).toBe(1);
-      h.queue.turnEnded('thinking');
-      h.queue.turnEnded('idle');
-      expect(h.sent.join('|')).toBe('a|b');
-      expect(h.queued.join('|')).toBe('true|true');
+      expect(h.sent).toStrictEqual(['a\n\nb']);
+      expect(h.queued.join('|')).toBe('true');
       expect(h.queue.size).toBe(0);
     });
 
@@ -193,7 +218,7 @@ export default async function run(): Promise<void> {
       h.queue.submit('a', 'thinking');
       h.queue.turnEnded('gone');
       expect(h.queue.submit('b', 'gone')).toBe('queued');
-      expect(h.sent.join('|')).toBe('a');
+      expect(h.sent.join('|')).toBe('a\n\nb');
       const fresh = harness();
       expect(fresh.queue.submit('c', 'gone')).toBe('sent');
       expect(fresh.sent.join('|')).toBe('c');
@@ -208,14 +233,15 @@ export default async function run(): Promise<void> {
       expect(h.sent.join('|')).toBe('a');
     });
 
-    await it('removes one message and clears only on request', async () => {
+    await it('removes the waiting message and clears only on request', async () => {
       const h = harness();
       h.queue.turnEnded('thinking');
       h.queue.submit('a', 'thinking');
-      h.queue.submit('b', 'thinking');
       const first = h.queue.items[0]!;
       expect(h.queue.remove(first.id)).toBe(true);
       expect(h.queue.remove(first.id)).toBe(false);
+      h.queue.submit('b', 'thinking');
+      expect(h.queue.items[0]?.text).toBe('b');
       h.queue.turnEnded('stopped');
       expect(h.sent.join('|')).toBe('b');
       h.queue.turnEnded('thinking');

@@ -49,12 +49,11 @@ export default async function run(): Promise<void> {
   });
 
   await describe('agent calls (ADR 0035 §5)', async () => {
-    await it('defaults: closed, 3 hops, 6 sends a minute, 3 queued', async () => {
+    await it('defaults: closed, 3 hops, 6 sends a minute, no limit on what waits', async () => {
       expect(DEFAULT_AGENT_CALLS).toStrictEqual({
         open: false,
         maxHops: 3,
         maxSendsPerMinute: 6,
-        maxQueued: 3,
       });
     });
 
@@ -92,11 +91,9 @@ export default async function run(): Promise<void> {
       expect(b.check('a', 'z')).toBe(null);
     });
 
-    await it('caps the agent prompts queued at a target until it is idle', async () => {
-      const { b } = book({ maxQueued: 1, maxSendsPerMinute: 99 });
-      b.sent('a', 't', 'queued');
-      expect(b.check('c', 't')).toContain('1 agent message');
-      b.idle('t');
+    await it('never refuses for what already waits at a target', async () => {
+      const { b } = book({ maxSendsPerMinute: 99 });
+      for (let i = 0; i < 10; i++) b.sent(`s${i}`, 't', 'queued');
       expect(b.check('c', 't')).toBe(null);
     });
 
