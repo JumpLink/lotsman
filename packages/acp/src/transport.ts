@@ -90,9 +90,15 @@ export interface TraceEntry {
   readonly agent?: string;
   /** Tells apart several agents in one trace file: one number per wrapped connection. */
   readonly conn?: number;
+  /**
+   * This process's run: `conn` starts at 1 again after a restart and the file is appended to, so a
+   * connection is `run` and `conn` together.
+   */
+  readonly run?: string;
 }
 
 let nextConn = 1;
+const RUN = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 /**
  * The same transport, with every line both ways handed to `sink` first. For finding out who lost an
@@ -108,7 +114,7 @@ export function tracedTransport(
   let pending = '';
   const note = (dir: TraceEntry['dir'], line: string) => {
     try {
-      sink({ at: new Date().toISOString(), dir, line, conn, ...(agent ? { agent } : {}) });
+      sink({ at: new Date().toISOString(), dir, line, conn, run: RUN, ...(agent ? { agent } : {}) });
     } catch {
       // see above
     }

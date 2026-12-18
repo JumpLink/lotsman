@@ -69,6 +69,61 @@ export default async () => {
     });
   });
 
+  await describe('AcpClient — a chunk is not a message (bug #1)', async () => {
+    const INIT = JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      result: { protocolVersion: 1, agentCapabilities: {}, authMethods: [] },
+    });
+    const INFO = JSON.stringify({
+      jsonrpc: '2.0',
+      method: 'session/update',
+      params: { sessionId: 's', update: { sessionUpdate: 'session_info_update', _meta: { running: false } } },
+    });
+    const END = JSON.stringify({ jsonrpc: '2.0', id: 2, result: { stopReason: 'end_turn' } });
+    const started = async () => {
+      const t = manualTransport();
+      const client = new AcpClient({ transport: t.transport });
+      const init = client.initialize();
+      t.deliver(INIT + '\n');
+      await init;
+      return { t, client };
+    };
+
+    await it('settles the turn when its answer shares a read with the notification before it', async () => {
+      const { t, client } = await started();
+      const seen: string[] = [];
+      client.onSessionUpdate((n) => seen.push(n.update.sessionUpdate));
+      const turn = client.prompt({ sessionId: 's', prompt: [{ type: 'text', text: 'x' }] });
+      t.deliver(`${INFO}\n${END}\n`);
+      expect((await turn).stopReason).toBe('end_turn');
+      expect(seen).toStrictEqual(['session_info_update']);
+    });
+
+    await it('settles it when the answer is cut over two reads', async () => {
+      const { t, client } = await started();
+      const turn = client.prompt({ sessionId: 's', prompt: [{ type: 'text', text: 'x' }] });
+      const both = `${INFO}\n${END}\n`;
+      const cut = both.length - 20;
+      t.deliver(both.slice(0, cut));
+      t.deliver(both.slice(cut));
+      expect((await turn).stopReason).toBe('end_turn');
+    });
+
+    await it('settles it even when a listener of the notification throws', async () => {
+      const { t, client } = await started();
+      client.onSessionUpdate(() => {
+        throw new Error('surface failed to draw');
+      });
+      client.onWireMessage(() => {
+        throw new Error('wire listener failed');
+      });
+      const turn = client.prompt({ sessionId: 's', prompt: [{ type: 'text', text: 'x' }] });
+      t.deliver(`${INFO}\n{"jsonrpc":"2.0","method":"_x/unknown"}\n${END}\n`);
+      expect((await turn).stopReason).toBe('end_turn');
+    });
+  });
+
   await describe('AcpClient — session/new and the unprompted notification', async () => {
     await it('returns the session id and delivers available_commands_update to onSessionUpdate, not the wire listener', async () => {
       const fixture = new FixtureAgent();

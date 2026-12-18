@@ -62,14 +62,15 @@ export function traceOfSession(
   last: number,
   filter: TraceFilter = {},
 ): string[] {
-  const entries: { conn: number | undefined; raw: string; line: string; at: string }[] = [];
+  const entries: { conn: string | undefined; raw: string; line: string; at: string }[] = [];
   for (const raw of text.split('\n')) {
     if (raw.trim() === '') continue;
     try {
       const entry = JSON.parse(raw) as Partial<TraceEntry>;
       if (typeof entry.line !== 'string') continue;
       entries.push({
-        conn: entry.conn,
+        // Entries from before `run` existed keep their bare number.
+        conn: entry.conn === undefined ? undefined : `${entry.run ?? ''}:${entry.conn}`,
         raw,
         line: entry.line,
         at: typeof entry.at === 'string' ? entry.at : '',
