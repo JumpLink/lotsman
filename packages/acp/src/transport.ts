@@ -16,7 +16,7 @@ export type CloseListener = (reason: Error | undefined) => void;
 export interface Transport {
   /** Send one JSON-RPC line. The implementation appends the newline; the caller does not. */
   write(data: string): void;
-  /** Called once per complete line the peer sent, in order. */
+  /** Called with what the peer sent, in order: raw reads, a line may be cut or several joined (`jsonrpc.ts` buffers). */
   onMessage(listener: TransportListener): void;
   /** Called once when the peer is gone. `reason` is undefined for a clean exit. */
   onClose(listener: CloseListener): void;
@@ -105,6 +105,7 @@ export function tracedTransport(
   agent?: string,
 ): Transport {
   const conn = nextConn++;
+  let pending = '';
   const note = (dir: TraceEntry['dir'], line: string) => {
     try {
       sink({ at: new Date().toISOString(), dir, line, conn, ...(agent ? { agent } : {}) });
@@ -119,12 +120,17 @@ export function tracedTransport(
     },
     onMessage(listener) {
       inner.onMessage((data) => {
-        note('in', data);
+        // Reads cut and join lines; the trace keeps one entry per message, as on the wire.
+        const lines = (pending + data).split('\n');
+        pending = lines.pop() ?? '';
+        for (const line of lines) if (line.trim() !== '') note('in', line);
         listener(data);
       });
     },
     onClose(listener) {
       inner.onClose((reason) => {
+        if (pending.trim() !== '') note('in', pending);
+        pending = '';
         note('close', reason?.message ?? '');
         listener(reason);
       });

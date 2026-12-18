@@ -53,6 +53,25 @@ export default async () => {
       expect(typeof entries[0]!.at).toBe('string');
     });
 
+    await it('one entry per line, however the reads cut them', async () => {
+      const peer = fakePeer();
+      const entries: TraceEntry[] = [];
+      const traced = tracedTransport(peer.transport, (entry) => entries.push(entry));
+      const heard: string[] = [];
+      traced.onMessage((data) => heard.push(data));
+      traced.onClose(() => {});
+      peer.push('{"id":1,"result":{}}\n{"method":"session/upd');
+      peer.push('ate"}\n{"id":2,"res');
+      peer.end();
+      expect(heard.join('')).toBe('{"id":1,"result":{}}\n{"method":"session/update"}\n{"id":2,"res');
+      expect(entries.map((e) => `${e.dir}:${e.line}`)).toStrictEqual([
+        'in:{"id":1,"result":{}}',
+        'in:{"method":"session/update"}',
+        'in:{"id":2,"res',
+        'close:',
+      ]);
+    });
+
     await it('a sink that throws never breaks the connection', async () => {
       const peer = fakePeer();
       const traced = tracedTransport(peer.transport, () => {
