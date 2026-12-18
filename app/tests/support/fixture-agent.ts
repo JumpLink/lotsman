@@ -234,6 +234,8 @@ export interface FixtureAgentOptions {
   promptAuth?: boolean;
   /** Answer `session/prompt` with this JSON-RPC error (a provider's typed refusal in `data`). */
   promptError?: { code: number; message: string; data?: unknown };
+  /** `promptError` answers only the first `session/prompt`; later ones run normally. */
+  promptErrorOnce?: boolean;
   /** Send `_meta` on every response, plus an unknown capability marker, to prove passthrough. */
   chattyMeta?: boolean;
   /** How many pages `session/list` answers before the cursor runs out. Defaults to 1. */
@@ -343,6 +345,7 @@ export class FixtureAgent {
   readonly modesSet: string[] = [];
 
   #options: FixtureAgentOptions;
+  #promptErrorSpent = false;
   #reader = new MessageReader();
   #messageListener: TransportListener | undefined;
   #closeListener: CloseListener | undefined;
@@ -588,7 +591,8 @@ export class FixtureAgent {
           );
           return;
         }
-        if (this.#options.promptError) {
+        if (this.#options.promptError && !this.#promptErrorSpent) {
+          if (this.#options.promptErrorOnce) this.#promptErrorSpent = true;
           this.#send(encodeFailure(id as RequestId, this.#options.promptError));
           return;
         }
