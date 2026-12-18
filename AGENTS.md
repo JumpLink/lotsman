@@ -91,7 +91,7 @@ Incidents and full wording: [docs/guardrails.md](docs/guardrails.md).
    announcement and refused if asked anyway. File access is a decision, not a default.
 4. **`_meta` is passed through, never parsed.** Unknown `_meta` and unknown capability keys must
    never be errors ([measured handshake](refs/acp/SOURCE.md#what-one-real-agent-answers)). One
-   exception, display only: `_claude/rateLimit` for the usage line ([ADR 0017](docs/adr/0017-usage-indicator.md)).
+   exception, display only: `_claude/rateLimit` for the usage line ([ADR 0017](docs/adr/0017-usage-indicator.md)) and `opencode/compaction` for the compaction line ([guardrails](docs/guardrails.md)).
 
 Plus: **no central capability registry**, and **MCP is passed through, not known** (`newSession`
 forwards `mcpServers` as opaque objects and only reads `type`).

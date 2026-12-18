@@ -84,6 +84,10 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
    **Amendment ([ADR 0017](adr/0017-usage-indicator.md)):** the usage indicator reads exactly one key of
    the agent's `_meta`, `_claude/rateLimit`, for display only. Every field is narrowed on its own; a
    missing, malformed or unknown value is skipped, never an error, and no other key is read.
+   **Amendment (compaction status):** the chat also reads `opencode/compaction` on
+   `session_info_update`, for display only (`core/compaction.ts`): a compaction opencode runs before
+   a turn took minutes in silence, the person read it as a hang and stopped it. Same rules: narrowed
+   field by field, an unknown status changes nothing, nothing waits on it or is decided by it.
 
 Plus two more that are in the code, not just the plan: **no central capability registry** (not
 even in gjsify — it would be exactly the gate beifahrer forbids, one level up and worse because it

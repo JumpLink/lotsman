@@ -13,8 +13,8 @@
  * whole would drop the limit the moment the next token count arrived. So each field is folded on its
  * own and only replaced by a newer value of the same field.
  *
- * **Reading `_claude/rateLimit` is the one place lotsman reads an agent's `_meta`** (guardrail 4's
- * amendment in ADR 0017). It is display only, never a gate, and narrowed field by field: anything
+ * **Reading `_claude/rateLimit` is one of the two places lotsman reads an agent's `_meta`** (guardrail
+ * 4's amendment in ADR 0017; the other is `compaction.ts`). It is display only, never a gate, and narrowed field by field: anything
  * malformed or unknown is skipped, never an error.
  */
 

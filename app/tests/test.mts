@@ -33,6 +33,7 @@ import modelPolicy from './unit/core/model-policy.test.ts';
 import job from './unit/core/job.test.ts';
 import usage from './unit/core/usage.test.ts';
 import usageState from './unit/core/usage-state.test.ts';
+import compaction from './unit/core/compaction.test.ts';
 import contextLimit from './unit/core/context-limit.test.ts';
 import messengerDefaults from './unit/core/messenger-defaults.test.ts';
 import markdown from './unit/core/markdown.test.ts';
@@ -205,6 +206,7 @@ run({
   job,
   usage,
   usageState,
+  compaction,
   contextLimit,
   messengerDefaults,
   markdown,

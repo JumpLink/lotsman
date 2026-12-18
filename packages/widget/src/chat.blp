@@ -186,6 +186,51 @@ template $LotsmanChat: Adw.Bin {
         }
       }
 
+      // A compaction of the history, running or failed (`core/compaction.ts`): without it a long
+      // silent compaction reads as a hang, and Stop abandons it.
+      Adw.Clamp {
+        maximum-size: 720;
+        tightening-threshold: 720;
+
+        Gtk.Box compactionNotice {
+          visible: false;
+          spacing: 12;
+          margin-start: 12;
+          margin-end: 12;
+          margin-top: 6;
+
+          styles [
+            "card",
+          ]
+
+          Gtk.Spinner compactionSpinner {
+            valign: center;
+            margin-start: 12;
+          }
+
+          Gtk.Image compactionFailed {
+            icon-name: "dialog-warning-symbolic";
+            valign: center;
+            margin-start: 12;
+
+            styles [
+              "warning",
+            ]
+          }
+
+          Gtk.Label compactionLabel {
+            use-markup: false;
+            wrap: true;
+            wrap-mode: word_char;
+            xalign: 0;
+            hexpand: true;
+            margin-top: 8;
+            margin-bottom: 8;
+            margin-end: 12;
+          }
+        }
+      }
+
       // The usage line: context still free, the nearest limit, the cost (`usage-indicator.ts`,
       // ADR 0017). Above the composer, where the next message's room is the question; hidden until
       // the agent reports anything.

@@ -157,6 +157,7 @@ import {
   type SessionUsage,
   type UsageView,
 } from './usage-state.ts';
+import { COMPACTION_RUNNING, type Compaction, foldCompaction, isCompactCommand } from './compaction.ts';
 import { contextLimitOf, withContextLimit } from './context-limit.ts';
 import { withMcpEnv } from './agents/pi.ts';
 import {
@@ -313,6 +314,8 @@ export interface AgentSnapshot {
    * (`freeModelWarningDue`); read from the same raw options as `modelBlock`.
    */
   readonly freeModel: string | null;
+  /** The held session's history being compacted, or a compaction that failed in the last turn. */
+  readonly compaction: Compaction | null;
 }
 
 /** The session a window is bound to. */
@@ -525,6 +528,7 @@ export class AgentSession {
   #pending: PendingConversation | null = null;
   #state: TurnState = 'idle';
   #attachment: AgentAttachment = { status: 'none' };
+  #compaction: Compaction | null = null;
   #handle: AgentClientHandle | null = null;
   /** The images of the turn that is running, from `prompt()` until it settles. */
   #turnImages: readonly PromptImage[] = [];
@@ -738,6 +742,7 @@ export class AgentSession {
       startsConversation: this.#pending !== null,
       modelBlock: this.#modelBlock(),
       freeModel: freeModelInUse(this.#configOptions),
+      compaction: this.#compaction,
     };
   }
 
@@ -952,6 +957,7 @@ export class AgentSession {
     }
     this.#mcpOffPending = new Set();
     this.#state = transition(this.#state, { kind: 'chat-reset' });
+    this.#compaction = null;
     this.#emit();
     this.#emitConfig();
     this.#emitMcp();
@@ -1199,6 +1205,8 @@ export class AgentSession {
     if (this.#attachment.status === 'gone') this.#attachment = { status: 'none' };
     // A refusal is the answer to its own turn: this one may reach another model, or the limit has ended.
     this.#forgetRefusal();
+    // A failed compaction was about the last turn; `/compact` is one from its first moment.
+    this.#compaction = isCompactCommand(body) ? COMPACTION_RUNNING : null;
     if (!('pending' in target)) {
       this.#turnSession = target.id;
       this.#record(target.id, [
@@ -1220,6 +1228,11 @@ export class AgentSession {
       this.#turnText = '';
       this.#turnNote = null;
       this.#turnSession = null;
+      // One the agent never closed ends with its turn; a failure stays to be read.
+      if (this.#compaction?.state === 'running') {
+        this.#compaction = null;
+        this.#emit();
+      }
       // A subagent call belongs to the turn that made it; one the agent never closed must not spin on.
       // A child session's subagent is left running: a background one outlives the turn (ADR 0016).
       if (ended !== null) {
@@ -1622,6 +1635,7 @@ export class AgentSession {
       this.#takeConfigUpdate(notification.update);
       this.#foldCall(sessionId, notification.update);
       this.#takeUsage(sessionId, notification.update);
+      this.#takeCompaction(notification.update);
     }
     const entries = toTranscript(notification, this.#now()).filter((entry) => {
       // Not ours: an update for another session is another conversation (opencode announces child
@@ -2760,6 +2774,13 @@ export class AgentSession {
   #reportModelRefusal(kind: 'model' | 'quota' | 'rate-limit' | 'denied' | 'key', message: string): void {
     this.#setAttachment({ status: 'failed', kind, message });
     this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: 'none' });
+  }
+
+  #takeCompaction(update: unknown): void {
+    const next = foldCompaction(this.#compaction, update);
+    if (next === this.#compaction) return;
+    this.#compaction = next;
+    this.#emit();
   }
 
   /** Drop a provider's or the policy's refusal of the last turn; the agent behind it is still attached. */
