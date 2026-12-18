@@ -29,6 +29,7 @@ import { join } from 'node:path';
 import { _, fmt } from '../../i18n.ts';
 import { syntheticAudio, unavailableDictation, type AppDictation } from './dictation-hook.ts';
 import { pipewireEchoCancel } from './echo-cancel.ts';
+import { installFailureText, installModel, ModelInstallError, pinModel } from './model-install.ts';
 
 /** What the engine needs from the offline model: 16 kHz mono, the id the gjsify manifest names. */
 export const DICTATION_SAMPLE_RATE = 16_000;
@@ -53,7 +54,7 @@ export interface RecognitionApi {
   model(): { readonly id: string; readonly bytes: number | null };
   /** Quiet: never downloads. */
   state(): Promise<ModelState>;
-  /** Fetch the model. `true` once cached. */
+  /** Fetch the model. `true` once cached; rejects with a `ModelInstallError` when the download failed. */
   install(signal?: AbortSignal, onProgress?: Progress): Promise<boolean>;
   transcribe(
     samples: Float32Array | string,
@@ -109,6 +110,7 @@ export interface StreamingApi {
   backend(): { readonly ok: boolean; readonly detail: string };
   model(): { readonly id: string; readonly bytes: number | null };
   state(): Promise<ModelState>;
+  /** As {@link RecognitionApi.install}. */
   install(signal?: AbortSignal, onProgress?: Progress): Promise<boolean>;
   /** A fresh recogniser over the cached model, loaded off the main loop; rejects when it cannot load. */
   open(options: { readonly endOfTurnMs: number }): Promise<StreamingRecognizer>;
@@ -132,6 +134,18 @@ export async function loadGjsify(): Promise<GjsifyApis> {
   const bytes = entry ? entry.files.reduce((sum, file) => sum + file.bytes, 0) : null;
   const options = { langs: MODEL_LANGS, kind: 'offline', quality: 'conversation' } as const;
   const streamingEntry = speech.findRecognitionModel(speech.DEFAULT_RECOGNITION_MODEL);
+  // fixed upstream in gjsify: speech-recognition's install() drops the reason of a failed download and fetches from a branch that can change under its digests (gjsify/gjsify#2853)
+  const { ModelStore } = await import('@gjsify/model-store');
+  const store = new ModelStore({
+    capability: 'speech',
+    models: speech.RECOGNITION_MODELS.map(pinModel),
+    defaultModel: speech.DEFAULT_RECOGNITION_MODEL,
+  });
+  const fetchModel = (id: string, signal?: AbortSignal, onProgress?: Progress): Promise<void> =>
+    installModel(store, store.require(id), (url, init) => fetch(url, init), signal, onProgress);
+  /** The package's own store does not see this one's download running. */
+  const stateOf = (id: string, state: ModelState): ModelState =>
+    state === 'downloadable' && store.availability(id) === 'downloading' ? 'downloading' : state;
   const streaming: StreamingApi | undefined = streamingEntry
     ? {
         backend: () => ({ ok: speech.hasRecognitionBackend(), detail: speech.describeRecognitionBackend() }),
@@ -139,14 +153,19 @@ export async function loadGjsify(): Promise<GjsifyApis> {
           id: streamingEntry.id,
           bytes: streamingEntry.files.reduce((sum, file) => sum + file.bytes, 0),
         }),
-        state: () => speech.available(STREAMING_OPTIONS),
-        install: (signal, onProgress) =>
-          speech.installStreamingPipeline({
+        state: async () => stateOf(streamingEntry.id, await speech.available(STREAMING_OPTIONS)),
+        install: async (signal, onProgress) => {
+          // `available` also when a speech service of the desktop has the language: nothing to fetch then.
+          if ((await speech.available(STREAMING_OPTIONS)) !== 'available')
+            await fetchModel(streamingEntry.id, signal, onProgress);
+          // The recogniser is cached by now; what is left to this call is the voice-activity model.
+          return speech.installStreamingPipeline({
             langs: STREAMING_OPTIONS.langs,
             quality: STREAMING_OPTIONS.quality,
             ...(signal ? { signal } : {}),
             ...reportTo(onProgress),
-          }),
+          });
+        },
         open: async ({ endOfTurnMs }) => {
           // One model load per conversation (about 6 s on the OnePlus 6T, off the main loop): the next
           // utterance resets it. The detector ends the turn at `endOfTurnMs`; the pipeline flushes the
@@ -171,9 +190,11 @@ export async function loadGjsify(): Promise<GjsifyApis> {
     recognition: {
       backend: () => ({ ok: speech.hasRecognitionBackend(), detail: speech.describeRecognitionBackend() }),
       model: () => ({ id: speech.DEFAULT_TRANSCRIBE_MODEL, bytes }),
-      state: () => speech.available(options),
-      install: (signal, onProgress) =>
-        speech.install({ ...options, ...(signal ? { signal } : {}), ...reportTo(onProgress) }),
+      state: async () => stateOf(speech.DEFAULT_TRANSCRIBE_MODEL, await speech.available(options)),
+      install: async (signal, onProgress) => {
+        if (entry && speech.hasRecognitionBackend()) await fetchModel(entry.id, signal, onProgress);
+        return speech.install({ ...options, ...(signal ? { signal } : {}), ...reportTo(onProgress) });
+      },
       transcribe: (samples, opts) =>
         speech.transcribe(samples, {
           ...(opts.lang ? { lang: opts.lang } : {}),
@@ -220,6 +241,22 @@ export async function loadGjsify(): Promise<GjsifyApis> {
         }),
     },
   };
+}
+
+/**
+ * Run an install and turn its failure into the sentence for the person. The downloader's own words
+ * (URL, sizes, digests) go to the log: they are for whoever reads the journal, not for a phone line.
+ */
+async function installOrExplain(install: () => Promise<boolean>): Promise<void> {
+  let cached: boolean;
+  try {
+    cached = await install();
+  } catch (error) {
+    if (!(error instanceof ModelInstallError)) throw error;
+    console.error(`lotsman: the speech model could not be installed: ${error.detail}`);
+    throw new Error(installFailureText(error.failure));
+  }
+  if (!cached) throw new Error(_('The speech model could not be installed.'));
 }
 
 /** A turn of the main loop long enough for one frame: what was just set on screen gets painted. */
@@ -314,10 +351,8 @@ export function gjsifyTranscriber(api: RecognitionApi, paint: () => Promise<void
       }
     },
 
-    async install(signal?: AbortSignal, onProgress?: Progress): Promise<void> {
-      if (!(await api.install(signal, onProgress)))
-        throw new Error(_('The speech model could not be installed.'));
-    },
+    install: (signal?: AbortSignal, onProgress?: Progress) =>
+      installOrExplain(() => api.install(signal, onProgress)),
 
     async transcribe(input, options = {}) {
       if (typeof input !== 'string' && input.sampleRate !== DICTATION_SAMPLE_RATE) {
@@ -581,10 +616,8 @@ export function gjsifyConversation(
           return { kind: 'unavailable', reason: _('No speech model fits this machine.') };
       }
     },
-    async install(signal?: AbortSignal, onProgress?: Progress): Promise<void> {
-      if (!(await streaming.install(signal, onProgress)))
-        throw new Error(_('The speech model could not be installed.'));
-    },
+    install: (signal?: AbortSignal, onProgress?: Progress) =>
+      installOrExplain(() => streaming.install(signal, onProgress)),
     openSource: () => gjsifyPcmSource(microphone, echoCancel?.target ?? undefined),
     openRecognizer: (options) => streaming.open(options),
   };

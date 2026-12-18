@@ -22,6 +22,7 @@ import {
   type RecognitionSession,
   type StreamingApi,
 } from '../../../src/frontends/gui/dictation-engine.ts';
+import { ModelInstallError } from '../../../src/frontends/gui/model-install.ts';
 
 function recognition(
   state: ModelState,
@@ -104,6 +105,39 @@ export default async function run(): Promise<void> {
         failed = true;
       }
       expect(failed).toBe(true);
+    });
+
+    await it('says why a download failed, and keeps an abort as it came', async () => {
+      const api = recognition('downloadable');
+      const refused = {
+        ...api,
+        install: async (): Promise<boolean> => {
+          throw new ModelInstallError({ kind: 'http', status: 503 }, 'HTTP 503 from models.example');
+        },
+      };
+      let message = '';
+      try {
+        await gjsifyTranscriber(refused).install?.();
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message.includes('503')).toBe(true);
+      // The URL and the sizes are for the log, not for the line under the composer.
+      expect(message.includes('models.example')).toBe(false);
+
+      const aborted = {
+        ...api,
+        install: async (): Promise<boolean> => {
+          throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+        },
+      };
+      let name = '';
+      try {
+        await gjsifyTranscriber(aborted).install?.();
+      } catch (error) {
+        name = (error as Error).name;
+      }
+      expect(name).toBe('AbortError');
     });
 
     await it('transcribes PCM at 16 kHz and falls back to the lang hint', async () => {

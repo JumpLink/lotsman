@@ -3,6 +3,7 @@
   "requested": [
     "@atoll-os/priel@0.0.2",
     "@gjsify/media-capture@0.64.73-next.414",
+    "@gjsify/model-store@0.64.73-next.414",
     "@gjsify/node-gi@0.64.73-next.414",
     "@gjsify/peer@0.64.73-next.414",
     "@gjsify/speech-recognition@0.64.73-next.414",
