@@ -106,7 +106,10 @@ that group. Goals 2–3 of the plan ask for sessions of every device to be used 
    way. A remote row differs only by a **device chip** (computer icon and the device's name) on its
    second line; a row of an offline device is greyed with its last list, as before. A filter *Only
    this device* in the sidebar's menu hides the remote rows (memory only, off by default). The list
-   keys a remote row `remote:<device>:<id>`, so a local id never meets a remote one.
+   keys a remote row `remote:<device>:<id>`, so a local id never meets a remote one. What a row
+   derives from its session (the avatar, #323) is derived from the session's own `<id>`, never from
+   that key: the key differs per device, the id is the one `s.list` already carries, so one session
+   looks the same on every device and the wire gains no field (2026-12-18).
 10. **Choosing the device is part of every new session.** The new-chat card (the regular *New
     session*) has a *Device* row: *This device* first and default, then every online paired device
     with `view` (its OS and agents from its host's `info`); a device without `start` stays offered, and
