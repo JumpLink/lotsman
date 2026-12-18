@@ -7,7 +7,7 @@
  */
 
 import Gio from '@girs/gio-2.0';
-import GLib from '@girs/glib-2.0';
+import type GLib from '@girs/glib-2.0';
 
 const SERVICES = [
   { name: 'org.gnome.ScreenSaver', path: '/org/gnome/ScreenSaver', iface: 'org.gnome.ScreenSaver' },

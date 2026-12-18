@@ -22,7 +22,7 @@ import { homedir } from 'node:os';
 import {
   LinkCaller,
   NodeLock,
-  SessionService,
+  type SessionService,
   connectLink,
   gatherResolveContext,
   newChatAgents,
