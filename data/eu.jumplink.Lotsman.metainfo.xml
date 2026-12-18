@@ -195,8 +195,8 @@
     <keyword>GNOME</keyword>
   </keywords>
   <branding>
-    <color type="primary" scheme_preference="light">#62a0ea</color>
-    <color type="primary" scheme_preference="dark">#1a5fb4</color>
+    <color type="primary" scheme_preference="light">#93dbe6</color>
+    <color type="primary" scheme_preference="dark">#155a66</color>
   </branding>
   <kudos>
     <kudo>ModernToolkit</kudo>
