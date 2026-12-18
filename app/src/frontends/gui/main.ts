@@ -418,6 +418,7 @@ const windowNode = windowDevices({
       optionsFor: own.optionsFor,
       resume: own.resume,
       info: own.info,
+      folders: own.folders,
       startFor: own.startFor,
       setParent: own.setParent,
       agentReach: own.agentReach,

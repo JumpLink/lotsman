@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-17 18:52+0100\n"
+"POT-Creation-Date: 2026-12-18 12:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -548,8 +548,8 @@ msgid ""
 msgstr ""
 
 #: app/src/frontends/cli/choose.ts:33 app/src/frontends/cli/listen.ts:199
-#: app/src/frontends/cli/listen.ts:467 app/src/frontends/cli/listen.ts:475
-#: app/src/frontends/cli/listen.ts:487 app/src/frontends/cli/listen.ts:549
+#: app/src/frontends/cli/listen.ts:469 app/src/frontends/cli/listen.ts:477
+#: app/src/frontends/cli/listen.ts:489 app/src/frontends/cli/listen.ts:551
 msgid "  {line}"
 msgstr ""
 
@@ -727,43 +727,43 @@ msgstr ""
 msgid "  devices: not started ({reason}); questions stay on this device"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:423
+#: app/src/frontends/cli/listen.ts:425
 msgid "  sessions: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:425
+#: app/src/frontends/cli/listen.ts:427
 msgid "  sessions: a window opened now runs its chats here"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:428
+#: app/src/frontends/cli/listen.ts:430
 msgid ""
 "  sessions: {kind} (pid {pid}) hosts the sessions of this profile; not "
 "hosting"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:435
+#: app/src/frontends/cli/listen.ts:437
 msgid "  sessions: not hosted ({reason})"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:447
+#: app/src/frontends/cli/listen.ts:449
 msgid "  stopping: {why}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:491
+#: app/src/frontends/cli/listen.ts:493
 msgid ""
 "  {left} chat request(s) from an earlier listen were not completed; the chat "
 "was told"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:512
+#: app/src/frontends/cli/listen.ts:514
 msgid "  run request: {reason}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:526
+#: app/src/frontends/cli/listen.ts:528
 msgid "  window answer: {message}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:529
+#: app/src/frontends/cli/listen.ts:531
 msgid "  window answer: {reason}"
 msgstr ""
 
@@ -848,7 +848,7 @@ msgstr ""
 msgid "cancelled."
 msgstr ""
 
-#: app/src/frontends/cli/mcp.ts:28
+#: app/src/frontends/cli/mcp.ts:34
 msgid "serve Lotsman's tools to an agent over MCP (stdio)"
 msgstr ""
 
@@ -1463,7 +1463,7 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:534
+#: app/src/frontends/gui/main.ts:563
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1929,7 +1929,7 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:283
 #: app/src/frontends/gui/preferences.ts:290
-#: app/src/frontends/gui/remote-sessions.ts:402
+#: app/src/frontends/gui/remote-sessions.ts:412
 msgid "Agent"
 msgstr ""
 
@@ -2034,7 +2034,7 @@ msgid ""
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:732
-#: app/src/frontends/gui/session-list.ts:117
+#: app/src/frontends/gui/session-list.ts:118
 #: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1606
 #: app/src/frontends/gui/window.ts:1832
 msgid "Main session"
@@ -2238,50 +2238,63 @@ msgstr ""
 msgid "Question from {device}"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:135
+#: app/src/frontends/gui/remote-sessions.ts:145
 msgid ""
 "Sessions of other devices are not shown while `lotsman listen` runs the "
 "device node."
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:357
-#: app/src/frontends/gui/remote-sessions.ts:427
+#: app/src/frontends/gui/remote-sessions.ts:367
+#: app/src/frontends/gui/remote-sessions.ts:440
 msgid "New session"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:358
-#: app/src/frontends/gui/remote-sessions.ts:467
+#: app/src/frontends/gui/remote-sessions.ts:368
+#: app/src/frontends/gui/remote-sessions.ts:531
 msgid "Session on {device}"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:381
+#: app/src/frontends/gui/remote-sessions.ts:391
 msgid "This window reaches no device node."
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:390
+#: app/src/frontends/gui/remote-sessions.ts:400
 msgid "That device offers no agent to start."
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:395
+#: app/src/frontends/gui/remote-sessions.ts:405
 msgid "Run where? {device} · {os} {arch}"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:405
-#: app/src/frontends/gui/remote-sessions.ts:408
+#: app/src/frontends/gui/remote-sessions.ts:415
+#: app/src/frontends/gui/remote-sessions.ts:418
 msgid "Folder on {device}"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:415
+#: app/src/frontends/gui/remote-sessions.ts:428
 #: app/src/frontends/gui/window.ts:1095
 msgid "Start"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:446
-#: app/src/frontends/gui/remote-sessions.ts:449
+#: app/src/frontends/gui/remote-sessions.ts:470
+#: app/src/frontends/gui/remote-sessions.ts:474
+msgid "Browse folders"
+msgstr ""
+
+#: app/src/frontends/gui/remote-sessions.ts:487
+msgid "The device sent no folder list."
+msgstr ""
+
+#: app/src/frontends/gui/remote-sessions.ts:492
+msgid "No subfolders"
+msgstr ""
+
+#: app/src/frontends/gui/remote-sessions.ts:510
+#: app/src/frontends/gui/remote-sessions.ts:513
 msgid "Device"
 msgstr ""
 
-#: app/src/frontends/gui/remote-sessions.ts:468
+#: app/src/frontends/gui/remote-sessions.ts:532
 msgid "On {device} · read only"
 msgstr ""
 
@@ -2301,94 +2314,94 @@ msgstr ""
 msgid "Rename"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:87
+#: app/src/frontends/gui/session-list.ts:88
 msgid "The session you are looking at."
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:90
+#: app/src/frontends/gui/session-list.ts:91
 msgid "Running"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:90
+#: app/src/frontends/gui/session-list.ts:91
 msgid "Waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:92
+#: app/src/frontends/gui/session-list.ts:93
 #: app/src/frontends/gui/window.blp:287
 msgid "Rename…"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:94
+#: app/src/frontends/gui/session-list.ts:95
 #: app/src/frontends/gui/window.blp:293
 msgid "Start Over…"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:95
+#: app/src/frontends/gui/session-list.ts:96
 msgid "New Sub-Session"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:96
+#: app/src/frontends/gui/session-list.ts:97
 msgid "Hand over to the main session"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:97
+#: app/src/frontends/gui/session-list.ts:98
 msgid "Tell the main session when it is done"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:213
+#: app/src/frontends/gui/session-list.ts:214
 msgid "Could not read the sessions"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:226
+#: app/src/frontends/gui/session-list.ts:227
 msgid "No sessions yet"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:227
+#: app/src/frontends/gui/session-list.ts:228
 msgid "Start a chat with the + button above. Your sessions are listed here."
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:529
-#: app/src/frontends/gui/session-list.ts:761
+#: app/src/frontends/gui/session-list.ts:530
+#: app/src/frontends/gui/session-list.ts:762
 msgid "{count} sub-session"
 msgid_plural "{count} sub-sessions"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/session-list.ts:531
+#: app/src/frontends/gui/session-list.ts:532
 msgid "Hide sub-sessions"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:531
+#: app/src/frontends/gui/session-list.ts:532
 msgid "Show sub-sessions"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:558
+#: app/src/frontends/gui/session-list.ts:559
 msgid "{count} sub-session waits for you"
 msgid_plural "{count} sub-sessions wait for you"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/session-list.ts:704
+#: app/src/frontends/gui/session-list.ts:705
 msgid "waits for you"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:784
+#: app/src/frontends/gui/session-list.ts:785
 msgid "Started by an agent"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:818
+#: app/src/frontends/gui/session-list.ts:834
 msgid "Sub-session of {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:826
+#: app/src/frontends/gui/session-list.ts:842
 msgid "On {device}"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:827
+#: app/src/frontends/gui/session-list.ts:843
 msgid "On {device}, offline"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:836
+#: app/src/frontends/gui/session-list.ts:852
 msgid "{device} (offline)"
 msgstr ""
 
@@ -2435,7 +2448,7 @@ msgstr ""
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/index.ts:68
+#: app/src/index.ts:70
 msgid ""
 "use the directories of this build profile (development: the window of "
 "build:app:dev)"

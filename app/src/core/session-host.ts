@@ -20,6 +20,7 @@ import { realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 
 import {
+  listFolders,
   LinkCaller,
   NodeLock,
   type SessionService,
@@ -92,6 +93,8 @@ export function hostSessionOptions(
   resume: (id: string) => { spec: HostSessionSpec; session: BoundSession } | null;
   /** This machine for a device's "Run where?" (plan 4.5). */
   info: () => HostInfo;
+  /** A folder's subfolders for that form's picker (#323). */
+  folders: NonNullable<HostServerOptions['folders']>;
   /** A device's new session by agent key (`id:source`, from `info`) and folder, resolved here. */
   startFor: NonNullable<HostServerOptions['startFor']>;
   /** A started session's parent, display only (ADR 0034 amendment §11). */
@@ -129,6 +132,7 @@ export function hostSessionOptions(
         label: agent.label,
       })),
     }),
+    folders: (path) => listFolders(path),
     startFor: ({ agent, cwd }) => {
       const [id, source] = agent.split(':');
       if (!id || (source !== 'host' && source !== 'bundled')) throw new Error(`unknown agent ${agent}`);
@@ -218,6 +222,7 @@ export async function startSessionHost(options: {
   readonly deviceRights?: (id: string) => readonly DeviceRight[] | null;
   /** A device's "Run where?" (plan 4.5). */
   readonly info?: HostServerOptions['info'];
+  readonly folders?: HostServerOptions['folders'];
   readonly startFor?: HostServerOptions['startFor'];
   readonly setParent?: HostServerOptions['setParent'];
   readonly agentReach?: HostServerOptions['agentReach'];
@@ -237,6 +242,7 @@ export async function startSessionHost(options: {
         ...(options.resume ? { resume: options.resume } : {}),
         ...(options.deviceRights ? { deviceRights: options.deviceRights } : {}),
         ...(options.info ? { info: options.info } : {}),
+        ...(options.folders ? { folders: options.folders } : {}),
         ...(options.startFor ? { startFor: options.startFor } : {}),
         ...(options.setParent ? { setParent: options.setParent } : {}),
         ...(options.agentReach ? { agentReach: options.agentReach } : {}),

@@ -1392,3 +1392,4 @@ export {
   traceOfSession,
   type TraceFilter,
 } from './acp-trace.ts';
+export { joinFolder, listFolders, parentFolder, parseFolderList, type FolderList } from './host/folders.ts';

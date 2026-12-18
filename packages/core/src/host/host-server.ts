@@ -121,6 +121,8 @@ export interface HostServerOptions {
   readonly deviceRights?: (id: string) => readonly DeviceRight[] | null;
   /** What this machine offers a device that starts a session here (plan 4.5); absent: `info` fails. */
   readonly info?: () => HostInfo;
+  /** The subfolders of a path here, for "Run where?" (#323). Absent: the device types the path. */
+  readonly folders?: (path: string) => unknown;
   /**
    * A new session a device asked for, by agent id and folder (plan 4.5): the host's own resolution of
    * that agent, never a command line from the device. Throws for an unknown agent or a folder that is
@@ -440,6 +442,16 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       check('read');
       if (!options.info) throw new Error('this host offers no new sessions');
       return options.info();
+    }
+    if (op === 'folders') {
+      // Folder names only, and only to whoever may already start an agent in any of them.
+      check('read');
+      check('start');
+      const path = args['path'];
+      if (typeof path !== 'string' || !path.startsWith('/'))
+        throw new Error('the folder is not an absolute path');
+      if (!options.folders) throw new Error('this host lists no folders');
+      return options.folders(path);
     }
     if (op === 'start') {
       // A device's new session (plan 4.5): agent and folder by name, resolved here.
