@@ -71,15 +71,6 @@ async function soon(what: string, holds: () => boolean, withinMs: number): Promi
   return false;
 }
 
-function find<T extends Gtk.Widget>(root: Gtk.Widget, match: (widget: Gtk.Widget) => widget is T): T | null {
-  if (match(root)) return root;
-  for (let child = root.get_first_child(); child; child = child.get_next_sibling()) {
-    const found = find(child, match);
-    if (found) return found;
-  }
-  return null;
-}
-
 const STOP_ICON = 'process-stop-symbolic';
 const SEND_NOW_ICON = 'media-skip-forward-symbolic';
 const face = (chat: LotsmanChat) => chat.composerAction?.iconName ?? '';
