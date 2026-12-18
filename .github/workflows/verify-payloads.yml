@@ -1,0 +1,154 @@
+name: Verify payloads
+
+# The packaging gate has two halves per payload: the files are IN the artifact (release.yml checks
+# that) and the app LOADED them (this workflow). Each job starts the shipped GUI on its own OS with
+# LOTSMAN_PRIEL_LOG=1 and reads the line `lotsman: priel: present|absent (...)` it prints at
+# startup (app/src/frontends/gui/main.ts). Linux is verified by hand (AppImage, rpm).
+#
+# Source of the packages: a published release (`tag`), or the `ship-macos-windows` artifact of a
+# release.yml run (`run_id`), so a dry run on a branch can be verified before a tag exists.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag whose assets are verified (e.g. v0.8.0). Ignored when run_id is set."
+        required: false
+        default: ""
+        type: string
+      run_id:
+        description: "release.yml run id: use its ship-macos-windows artifact instead of a release"
+        required: false
+        default: ""
+        type: string
+      expect_x64:
+        description: "Priel on macOS Intel: present, or absent (v0.8.0 ships Intel without it)"
+        required: false
+        default: present
+        type: choice
+        options: [present, absent]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            zip: "*.macos.arm64.zip"
+            expect: present
+          - runner: macos-15-intel
+            zip: "*.macos.x86_64.zip"
+            expect: ${{ inputs.expect_x64 }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+      RUN_ID: ${{ inputs.run_id }}
+      ZIP: ${{ matrix.zip }}
+      EXPECT: ${{ matrix.expect }}
+    steps:
+      - name: Fetch the package
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/dl"
+          if [ -n "$RUN_ID" ]; then
+            gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n ship-macos-windows -D "$RUNNER_TEMP/dl"
+          else
+            [ -n "$TAG" ] || { echo "::error::give tag or run_id"; exit 1; }
+            gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "$ZIP" -D "$RUNNER_TEMP/dl"
+          fi
+          ls -la "$RUNNER_TEMP/dl"
+
+      - name: Unpack, strip quarantine
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/app"
+          # ditto keeps the bundle's modes and symlinks the way a Finder unzip would.
+          ditto -x -k "$(ls "$RUNNER_TEMP"/dl/$ZIP | head -n1)" "$RUNNER_TEMP/app"
+          xattr -dr com.apple.quarantine "$RUNNER_TEMP/app" || true
+          ls "$RUNNER_TEMP/app/Lotsman.app/Contents/MacOS"
+
+      # No `timeout` on the runner: start in the background, poll the log, kill when the line
+      # shows up or after 120 s.
+      - name: Start the app and read the Priel line
+        run: |
+          set -u
+          log="$RUNNER_TEMP/lotsman.log"
+          : > "$log"
+          LOTSMAN_PRIEL_LOG=1 "$RUNNER_TEMP/app/Lotsman.app/Contents/MacOS/lotsman-app" >"$log" 2>&1 &
+          pid=$!
+          for _ in $(seq 1 60); do
+            grep -q '^lotsman: priel: ' "$log" && break
+            kill -0 "$pid" 2>/dev/null || break
+            sleep 2
+          done
+          pkill -P "$pid" 2>/dev/null || true
+          kill "$pid" 2>/dev/null || true
+          sleep 1
+          kill -9 "$pid" 2>/dev/null || true
+          line=$(grep -m1 '^lotsman: priel: ' "$log" || true)
+          echo "saw: ${line:-<no priel line>}"
+          case "$line" in
+            "lotsman: priel: $EXPECT"*) ;;
+            *) echo "::error::expected 'lotsman: priel: $EXPECT', saw '${line:-nothing}'"; echo "---- log"; cat "$log"; exit 1 ;;
+          esac
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+      RUN_ID: ${{ inputs.run_id }}
+    steps:
+      - name: Fetch the package
+        shell: bash
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/dl"
+          if [ -n "$RUN_ID" ]; then
+            gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n ship-macos-windows -D "$RUNNER_TEMP/dl"
+          else
+            [ -n "$TAG" ] || { echo "::error::give tag or run_id"; exit 1; }
+            gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "*.windows.x64.zip" -D "$RUNNER_TEMP/dl"
+          fi
+          ls -la "$RUNNER_TEMP/dl"
+
+      - name: Unpack
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem "$env:RUNNER_TEMP\dl\*.windows.x64.zip" | Select-Object -First 1
+          Expand-Archive -Path $zip.FullName -DestinationPath "$env:RUNNER_TEMP\app"
+          Get-ChildItem "$env:RUNNER_TEMP\app\Lotsman" -Filter *.cmd | ForEach-Object Name
+
+      # Priel is deliberately not on Windows: the app must START and say `absent`. The launcher
+      # is a .cmd, so the process tree is killed with taskkill /T.
+      - name: Start the app and read the Priel line
+        shell: pwsh
+        run: |
+          $log = "$env:RUNNER_TEMP\lotsman.log"
+          $err = "$env:RUNNER_TEMP\lotsman.err"
+          $env:LOTSMAN_PRIEL_LOG = "1"
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\app\Lotsman\lotsman-app.cmd" `
+            -RedirectStandardOutput $log -RedirectStandardError $err -PassThru -NoNewWindow
+          $line = $null
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Seconds 2
+            $line = Select-String -Path $log -Pattern '^lotsman: priel: ' -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($line -or $p.HasExited) { break }
+          }
+          if (-not $p.HasExited) { taskkill /F /T /PID $p.Id | Out-Null }
+          if (-not $line) { $line = Select-String -Path $log -Pattern '^lotsman: priel: ' -ErrorAction SilentlyContinue | Select-Object -First 1 }
+          $text = if ($line) { $line.Line } else { "<no priel line>" }
+          Write-Host "saw: $text"
+          if ($text -notlike 'lotsman: priel: absent*') {
+            Write-Host "::error::expected 'lotsman: priel: absent', saw '$text'"
+            Write-Host "---- stdout"; Get-Content $log
+            Write-Host "---- stderr"; Get-Content $err
+            exit 1
+          }

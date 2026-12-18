@@ -13,6 +13,8 @@ name: Release
 # each package on npmjs.com names THIS file, so renaming it breaks the publish. The very first
 # publish of a name cannot be done from here — docs/releasing.md has the manual steps.
 #
+# Whether the shipped macOS/Windows payloads LOAD Priel: verify-payloads.yml.
+#
 # Three artifacts: `ship-deb-rpm-appimage` (.deb, .rpm, .AppImage — all from `gjsify.ship`, the GUI
 # binary `lotsman-app`), `ship-macos-windows` (both macos-app-zips, windows-dir-zip, .msi), and
 # `ship-flatpak` (eu.jumplink.Lotsman.flatpak, from the hand-maintained manifest that stages both
