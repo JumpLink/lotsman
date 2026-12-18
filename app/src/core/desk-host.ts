@@ -17,6 +17,7 @@ import type { SessionConfigOption } from '@lotsman/acp/types';
 import {
   ACP_TRACE_FILE,
   traceOfSession,
+  type TraceFilter,
   type LiveStatus,
   type NewChatAgent,
   type NewSessionSpec,
@@ -115,7 +116,7 @@ export function deskHost(window: DeskWindow, host?: DeskHostSide): SessionHost {
     modelOf: (id) => window.modelOf(id),
     // A window session has no profile, so none is public: a free main model never reads its text.
     dataTier: () => 'private',
-    trace: (id, last) => readTrace(join(listenPaths().stateDir, ACP_TRACE_FILE), id, last),
+    trace: (id, last, filter) => readTrace(join(listenPaths().stateDir, ACP_TRACE_FILE), id, last, filter),
     offered: (agentId) => window.offered(agentId),
     rename: (id, title) => window.rename(id, title),
     reset: (id, note) => window.reset(id, note),
@@ -124,12 +125,12 @@ export function deskHost(window: DeskWindow, host?: DeskHostSide): SessionHost {
 }
 
 /** A session's trace from the file the agents' process writes (`LOTSMAN_ACP_TRACE`); `null` without one. */
-function readTrace(file: string, id: string, last: number): string[] | null {
+function readTrace(file: string, id: string, last: number, filter?: TraceFilter): string[] | null {
   let text: string;
   try {
     text = readFileSync(file, 'utf8');
   } catch {
     return null;
   }
-  return traceOfSession(text, id, last);
+  return traceOfSession(text, id, last, filter);
 }

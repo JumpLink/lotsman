@@ -87,6 +87,22 @@ export default async () => {
       expect(statSync(dir).mode & 0o777).toBe(0o700);
     });
 
+    await it('filters by ACP method (with the answers to it) and by time', async () => {
+      const e = (at: string, line: string) => JSON.stringify({ at, dir: 'in', line, conn: 1 });
+      const text = [
+        e('2026-01-01T00:00:00Z', '{"id":1,"method":"session/load","params":{"sessionId":"S1"}}'),
+        e('2026-01-01T00:00:01Z', '{"id":1,"result":{}}'),
+        e('2026-01-01T00:00:02Z', '{"id":2,"method":"session/prompt","params":{"sessionId":"S1"}}'),
+        e('2026-01-01T00:00:03Z', '{"method":"session/update","params":{"sessionId":"S1"}}'),
+        e('2026-01-01T00:00:04Z', '{"id":2,"result":{"stopReason":"end_turn"}}'),
+      ].join('\n');
+      const prompt = traceOfSession(text, 'S1', 10, { method: 'session/prompt' });
+      expect(prompt.length).toBe(2);
+      expect(prompt[1]).toContain('end_turn');
+      const late = traceOfSession(text, 'S1', 10, { since: '2026-01-01T00:00:03Z' });
+      expect(late.length).toBe(2);
+    });
+
     await it('picks the connections that ever named a session, newest lines last, at most `last`', async () => {
       const e = (conn: number, line: string) => JSON.stringify({ at: 't', dir: 'in', line, conn });
       const text = [

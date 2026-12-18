@@ -54,7 +54,11 @@ export interface TestSessionHostOptions {
   readonly mainModel?: string | null;
   readonly dataTier?: (id: string) => 'private' | 'public' | null;
   /** The ACP trace of a session, as `SessionHost.trace` answers it; absent: no trace here. */
-  readonly trace?: (id: string, last: number) => string[] | null;
+  readonly trace?: (
+    id: string,
+    last: number,
+    filter?: { method?: string; since?: string },
+  ) => string[] | null;
   /** What each agent offered when it last answered, by launcher id; absent: it never answered. */
   readonly offered?: Readonly<Record<string, readonly SessionConfigOption[]>>;
   readonly now?: () => string;
@@ -309,8 +313,8 @@ export class TestSessionHost implements SessionHost {
     return this.#options.dataTier?.(id) ?? null;
   }
 
-  trace(id: string, last: number): string[] | null {
-    return this.#options.trace?.(id, last) ?? null;
+  trace(id: string, last: number, filter?: { method?: string; since?: string }): string[] | null {
+    return this.#options.trace?.(id, last, filter) ?? null;
   }
 
   offered(agentId: string): readonly SessionConfigOption[] | null {

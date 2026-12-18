@@ -163,7 +163,7 @@ export interface SessionHost {
   /** The data tier of a session's profile, or `null` when it has none the window knows. */
   dataTier(id: string): 'private' | 'public' | null;
   /** The last `last` lines of a session's ACP trace, or `null` when none is kept (LOTSMAN_ACP_TRACE off). */
-  trace?(id: string, last: number): string[] | null;
+  trace?(id: string, last: number, filter?: { method?: string; since?: string }): string[] | null;
   /**
    * What an agent last offered (its cached configuration answer: models, efforts, its own modes), or
    * `null` when it has never answered here. A start's model and effort are matched against it.
@@ -1389,7 +1389,7 @@ export class SessionDesk {
    * known to be public and the caller's model is free or unknown (point 3, the data tier).
    */
   #read(caller: Caller, args: Record<string, unknown>): ControlResponse {
-    const id = this.#idOf(args, ['id', 'trace']);
+    const id = this.#idOf(args, ['id', 'trace', 'traceMethod', 'traceSince']);
     const traceCount = args['trace'];
     if (
       traceCount !== undefined &&
@@ -1399,6 +1399,16 @@ export class SessionDesk {
         traceCount > TRACE_MAX_LINES)
     )
       return refused(`Refused: "trace" is a line count from 1 to ${TRACE_MAX_LINES}.`);
+    const traceMethod = args['traceMethod'];
+    const traceSince = args['traceSince'];
+    if (traceMethod !== undefined && (typeof traceMethod !== 'string' || traceMethod === ''))
+      return refused('Refused: "traceMethod" is an ACP method name, e.g. session/prompt.');
+    if (traceSince !== undefined && (typeof traceSince !== 'string' || Number.isNaN(Date.parse(traceSince))))
+      return refused('Refused: "traceSince" is an ISO time.');
+    const filter = {
+      ...(typeof traceMethod === 'string' ? { method: traceMethod } : {}),
+      ...(typeof traceSince === 'string' ? { since: traceSince } : {}),
+    };
     const record = this.#host.records().find((candidate) => candidate.id === id);
     if (!record || !this.#visible(caller, id)) return refused(`No session ${id} in your reach.`);
     const status = this.#status(id);
@@ -1417,7 +1427,7 @@ export class SessionDesk {
         data: { id, title, status, held: this.#held.get(id) === caller.key, withheld: true },
       };
     if (typeof traceCount === 'number') {
-      const lines = this.#host.trace?.(id, traceCount) ?? null;
+      const lines = this.#host.trace?.(id, traceCount, filter) ?? null;
       if (lines === null)
         return {
           ok: true,

@@ -502,8 +502,10 @@ export default async () => {
     await it('reads the ACP trace of a session in reach, with the same withholding (LOTSMAN_ACP_TRACE)', async () => {
       const records = [ownSession('ses_own_1', 'the answer')];
       const asked: number[] = [];
-      const trace = (id: string, last: number) => {
+      const seen: unknown[] = [];
+      const trace = (id: string, last: number, filter?: { method?: string; since?: string }) => {
         asked.push(last);
+        seen.push(filter ?? {});
         return id === 'ses_own_1' ? ['{"dir":"in","line":"x"}'] : null;
       };
       const read = await rig({ records, mainModel: 'paid-model', trace }).call('session_read', {
@@ -513,7 +515,21 @@ export default async () => {
       expect(read.ok).toBe(true);
       expect(read.text).toContain('{"dir":"in","line":"x"}');
       expect(read.data?.['trace']).toStrictEqual(['{"dir":"in","line":"x"}']);
-      expect(asked).toStrictEqual([5]);
+      expect(asked.slice(0, 1)).toStrictEqual([5]);
+      const filtered = await rig({ records, mainModel: 'paid-model', trace }).call('session_read', {
+        id: 'ses_own_1',
+        trace: 5,
+        traceMethod: 'session/prompt',
+        traceSince: '2026-01-01T00:00:00Z',
+      });
+      expect(filtered.ok).toBe(true);
+      expect(seen.at(-1)).toStrictEqual({ method: 'session/prompt', since: '2026-01-01T00:00:00Z' });
+      const badSince = await rig({ records, mainModel: 'paid-model', trace }).call('session_read', {
+        id: 'ses_own_1',
+        trace: 5,
+        traceSince: 'yesterday',
+      });
+      expect(badSince.ok).toBe(false);
       // Out of reach: refused before the trace is touched.
       const far = await rig({ records, mainModel: 'paid-model', trace }).call('session_read', {
         id: 'ses_elsewhere',

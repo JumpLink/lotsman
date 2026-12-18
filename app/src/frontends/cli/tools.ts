@@ -477,6 +477,11 @@ export function sessionTools(
             maximum: 500,
             description: 'Read this many of the last ACP trace lines instead of the answer.',
           },
+          traceMethod: {
+            type: 'string',
+            description: 'With trace: only this ACP method (e.g. session/prompt) and the answers to it.',
+          },
+          traceSince: { type: 'string', description: 'With trace: only lines at or after this ISO time.' },
         },
         required: ['id'],
         additionalProperties: false,
