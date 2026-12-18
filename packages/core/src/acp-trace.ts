@@ -49,20 +49,58 @@ export function acpTraceSink(): ((entry: TraceEntry) => void) | null {
  * named `sessionId` (its handshake included, which never names it), oldest first, the last `last`.
  * A line that is not an entry is skipped.
  */
-export function traceOfSession(text: string, sessionId: string, last: number): string[] {
-  const entries: { conn: number | undefined; raw: string; line: string }[] = [];
+export interface TraceFilter {
+  /** Only this ACP method: its requests and notifications, plus the answers to those requests. */
+  readonly method?: string;
+  /** Only entries at or after this ISO time. */
+  readonly since?: string;
+}
+
+export function traceOfSession(
+  text: string,
+  sessionId: string,
+  last: number,
+  filter: TraceFilter = {},
+): string[] {
+  const entries: { conn: number | undefined; raw: string; line: string; at: string }[] = [];
   for (const raw of text.split('\n')) {
     if (raw.trim() === '') continue;
     try {
       const entry = JSON.parse(raw) as Partial<TraceEntry>;
       if (typeof entry.line !== 'string') continue;
-      entries.push({ conn: entry.conn, raw, line: entry.line });
+      entries.push({
+        conn: entry.conn,
+        raw,
+        line: entry.line,
+        at: typeof entry.at === 'string' ? entry.at : '',
+      });
     } catch {
       // not an entry
     }
   }
   const named = `"${sessionId}"`;
   const conns = new Set(entries.filter((e) => e.line.includes(named)).map((e) => e.conn));
-  const mine = entries.filter((e) => (e.conn === undefined ? e.line.includes(named) : conns.has(e.conn)));
+  let mine = entries.filter((e) => (e.conn === undefined ? e.line.includes(named) : conns.has(e.conn)));
+  if (filter.method !== undefined) {
+    const ids = new Set<string>();
+    mine = mine.filter((e) => {
+      let message: { id?: unknown; method?: unknown };
+      try {
+        message = JSON.parse(e.line) as typeof message;
+      } catch {
+        return false;
+      }
+      const key = `${e.conn}:${JSON.stringify(message.id)}`;
+      if (message.method === filter.method) {
+        if (message.id !== undefined) ids.add(key);
+        return true;
+      }
+      return message.method === undefined && message.id !== undefined && ids.has(key);
+    });
+  }
+  if (filter.since !== undefined) {
+    const since = Date.parse(filter.since);
+    mine = mine.filter((e) => Date.parse(e.at) >= since);
+  }
   return mine.slice(Math.max(0, mine.length - last)).map((e) => e.raw);
 }
