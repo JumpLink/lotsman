@@ -3,6 +3,7 @@
   "requested": [
     "@atoll-os/priel@0.0.1",
     "@gjsify/media-capture@0.64.73-next.414",
+    "@gjsify/node-gi@0.64.73-next.414",
     "@gjsify/peer@0.64.73-next.414",
     "@gjsify/speech-recognition@0.64.73-next.414",
     "@gjsify/speech-synthesis@0.64.73-next.414",
@@ -20,6 +21,9 @@
     "oxlint@^1.89.0",
     "typescript@^6.0.3",
     "@gjsify/adwaita-app@0.64.73-next.414",
+    "@gjsify/node-runtime-darwin-arm64@0.64.73-next.414",
+    "@gjsify/node-runtime-darwin-x64@0.64.73-next.414",
+    "@gjsify/node-runtime-win32-x64@0.64.73-next.414",
     "@gjsify/devtools-protocol@0.64.73-next.414",
     "@modelcontextprotocol/sdk@^1.32.2",
     "@gjsify/sqlite@0.64.73-next.414",
@@ -2217,6 +2221,14 @@
         "@girs/gobject-2.0": "^5.4.0"
       }
     },
+    "node_modules/@gjsify/node-gi": {
+      "version": "0.64.73-next.414",
+      "resolved": "https://registry.npmjs.org/@gjsify/node-gi/-/node-gi-0.64.73-next.414.tgz",
+      "integrity": "sha512-RpQm2L/eKVqRchnB1fzfgMyhdqd9k0qwXAJuC18d+YSd3TLX9I0TSXTqiB9bgZMS8n6dEM8pVcLA3POKPyvPCA==",
+      "dependencies": {
+        "node-addon-api": "^8.0.0"
+      }
+    },
     "node_modules/@gjsify/node-globals": {
       "version": "0.64.73-next.414",
       "resolved": "https://registry.npmjs.org/@gjsify/node-globals/-/node-globals-0.64.73-next.414.tgz",
@@ -2284,6 +2296,42 @@
         "@gjsify/worker_threads": "0.64.73-next.414",
         "@gjsify/diagnostics_channel": "0.64.73-next.414"
       }
+    },
+    "node_modules/@gjsify/node-runtime-darwin-arm64": {
+      "version": "0.64.73-next.414",
+      "resolved": "https://registry.npmjs.org/@gjsify/node-runtime-darwin-arm64/-/node-runtime-darwin-arm64-0.64.73-next.414.tgz",
+      "integrity": "sha512-zwM6dkosH4vtOpConbUiWzoq3TkZRKkoAFX4gTMcPf5ZvH+uQzZ5eM1wsjODI1jeGMf7y0Dqo0xO1lpqLQFHpg==",
+      "os": [
+        "darwin"
+      ],
+      "cpu": [
+        "arm64"
+      ],
+      "optional": true
+    },
+    "node_modules/@gjsify/node-runtime-darwin-x64": {
+      "version": "0.64.73-next.414",
+      "resolved": "https://registry.npmjs.org/@gjsify/node-runtime-darwin-x64/-/node-runtime-darwin-x64-0.64.73-next.414.tgz",
+      "integrity": "sha512-26TN3qY9ZLziwTP3+u1VZkw0A8JpJFXo4G4bbT65zgtERLXRdfj7zqIaCAOmnt8/F7rKKOL/SKjfJQpkKHEEgA==",
+      "os": [
+        "darwin"
+      ],
+      "cpu": [
+        "x64"
+      ],
+      "optional": true
+    },
+    "node_modules/@gjsify/node-runtime-win32-x64": {
+      "version": "0.64.73-next.414",
+      "resolved": "https://registry.npmjs.org/@gjsify/node-runtime-win32-x64/-/node-runtime-win32-x64-0.64.73-next.414.tgz",
+      "integrity": "sha512-Uk37g6YR+48DmAKZLR0hRET1b7uXxZlY/VVDopKCn3AM5nowEExyhxTEOhNrKOe5vTDT3AOFvmH8ogFegl/f+w==",
+      "os": [
+        "win32"
+      ],
+      "cpu": [
+        "x64"
+      ],
+      "optional": true
     },
     "node_modules/@gjsify/npm-registry": {
       "version": "0.64.73-next.414",
@@ -4622,6 +4670,12 @@
       ],
       "optional": true
     },
+    "node_modules/@parcel/watcher/node_modules/node-addon-api": {
+      "version": "7.1.1",
+      "resolved": "https://registry.npmjs.org/node-addon-api/-/node-addon-api-7.1.1.tgz",
+      "integrity": "sha512-5m3bsyrjFWE1xf7nz7YXdN4udnVtXK6/Yfgn5qnahL6bCkf2yKt4k3nuTKAtT4r3IG8JNR2ncsIMdZuAzJjHQQ==",
+      "optional": true
+    },
     "node_modules/@rolldown/binding-android-arm-eabi": {
       "version": "1.2.11",
       "resolved": "https://registry.npmjs.org/@rolldown/binding-android-arm-eabi/-/binding-android-arm-eabi-1.2.11.tgz",
@@ -5951,10 +6005,9 @@
       "integrity": "sha512-mj7UPXE0jaqaOsukNZRUEfEi2AcL7C/vwmwcHV0O97eO1E1pxBZuyjlZrx5seTaNBg1U6+o35wpa35Qfcc+7ag=="
     },
     "node_modules/node-addon-api": {
-      "version": "7.1.1",
-      "resolved": "https://registry.npmjs.org/node-addon-api/-/node-addon-api-7.1.1.tgz",
-      "integrity": "sha512-5m3bsyrjFWE1xf7nz7YXdN4udnVtXK6/Yfgn5qnahL6bCkf2yKt4k3nuTKAtT4r3IG8JNR2ncsIMdZuAzJjHQQ==",
-      "optional": true
+      "version": "8.9.2",
+      "resolved": "https://registry.npmjs.org/node-addon-api/-/node-addon-api-8.9.2.tgz",
+      "integrity": "sha512-VijLXbi3UACN69I0JVXJsX4tjACjNoQDgv2gTF6sx2wWEi8tkSg2eX8p5gSIFi8z2+DL3oHmY6OyKce38SDolg=="
     },
     "node_modules/npm-run-path": {
       "version": "6.0.0",
