@@ -266,16 +266,16 @@ jobs:
           done
           [ "$missing" -eq 0 ]
 
-          # Priel: inside the arm64 closure; absent, by design (Q2, Q6), from the two targets that
-          # have no @atoll-os/priel package. Those still start: priel.ts makes the app whole.
-          unzip -l "${binary}-${version}-1.macos.arm64.zip" \
-            | grep -E 'gtk/(lib/libpriel-0\.0\.dylib|girepository-1\.0/Priel-0\.typelib)$' | wc -l | grep -qx 2
-          for z in "${binary}-${version}-1.macos.x86_64.zip" "${binary}-${version}-1.windows.x64.zip"; do
-            if unzip -l "$z" | grep -E 'libpriel|Priel-0\.typelib'; then
-              echo "::error::$z carries Priel, which has no package for that target"
-              exit 1
-            fi
+          # Priel: inside both macOS closures; absent, by design (Q2), from Windows, which has no
+          # @atoll-os/priel package. That one still starts: priel.ts makes the app whole.
+          for z in "${binary}-${version}-1.macos.arm64.zip" "${binary}-${version}-1.macos.x86_64.zip"; do
+            n=$(unzip -l "$z" | grep -cE 'gtk/(lib/libpriel-0\.0\.dylib|girepository-1\.0/Priel-0\.typelib)$' || true)
+            [ "$n" -eq 2 ] || { echo "::error::$z carries $n of 2 Priel files"; exit 1; }
           done
+          if unzip -l "${binary}-${version}-1.windows.x64.zip" | grep -E 'libpriel|Priel-0\.typelib'; then
+            echo "::error::the Windows zip carries Priel, which has no package for that target"
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

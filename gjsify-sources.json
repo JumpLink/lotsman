@@ -1,31 +1,38 @@
 [
   {
     "type": "file",
-    "url": "https://registry.npmjs.org/@atoll-os/priel-darwin-arm64/-/priel-darwin-arm64-0.0.1.tgz",
-    "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/82",
-    "dest-filename": "82b3339967176e4e55df923df8e495c719a017a6a8a50ce49f8c28373bd3ac07b9425f9819b742b40b530b9b1263fa80bf42ecb7287f73d86a565caa2b2f26f4.tgz",
-    "sha512": "82b3339967176e4e55df923df8e495c719a017a6a8a50ce49f8c28373bd3ac07b9425f9819b742b40b530b9b1263fa80bf42ecb7287f73d86a565caa2b2f26f4"
+    "url": "https://registry.npmjs.org/@atoll-os/priel-darwin-arm64/-/priel-darwin-arm64-0.0.2.tgz",
+    "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/0a",
+    "dest-filename": "0a9c4ded7f05b9df8d09e2a19410c989fc9971041fbb8d88fed5bebbbf84552fb367d646f770e938be8b8088dca576e7335bf87f39a3ac56e2f0b68dd869daa0.tgz",
+    "sha512": "0a9c4ded7f05b9df8d09e2a19410c989fc9971041fbb8d88fed5bebbbf84552fb367d646f770e938be8b8088dca576e7335bf87f39a3ac56e2f0b68dd869daa0"
   },
   {
     "type": "file",
-    "url": "https://registry.npmjs.org/@atoll-os/priel-linux-arm64/-/priel-linux-arm64-0.0.1.tgz",
-    "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/a5",
-    "dest-filename": "a590823e9acb6db1abfb0e5617aba175f0ed20adc409bf61983c90f6c94e2af797f54bbab91da3ebb9806dd66b517a6184ca5b298cb002e5ef7c60e8c4756151.tgz",
-    "sha512": "a590823e9acb6db1abfb0e5617aba175f0ed20adc409bf61983c90f6c94e2af797f54bbab91da3ebb9806dd66b517a6184ca5b298cb002e5ef7c60e8c4756151"
+    "url": "https://registry.npmjs.org/@atoll-os/priel-darwin-x64/-/priel-darwin-x64-0.0.2.tgz",
+    "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/f0",
+    "dest-filename": "f0c24d157b42982677bb27cf2646028b662c43e28a888ba160c63b87098e918efbe903c546c10d14061acbd4a6c7b6fe390730990a1a569dac882da45bdabf4e.tgz",
+    "sha512": "f0c24d157b42982677bb27cf2646028b662c43e28a888ba160c63b87098e918efbe903c546c10d14061acbd4a6c7b6fe390730990a1a569dac882da45bdabf4e"
   },
   {
     "type": "file",
-    "url": "https://registry.npmjs.org/@atoll-os/priel-linux-x64/-/priel-linux-x64-0.0.1.tgz",
-    "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/4a",
-    "dest-filename": "4a972251fab3cab5347a112b414d05c16f4fc8117b501495acf76a9b93983ba52b2b6d7c19cf61bfa51c759547a0defc4dcead18e2dc90673bf7e64bbe9054c7.tgz",
-    "sha512": "4a972251fab3cab5347a112b414d05c16f4fc8117b501495acf76a9b93983ba52b2b6d7c19cf61bfa51c759547a0defc4dcead18e2dc90673bf7e64bbe9054c7"
+    "url": "https://registry.npmjs.org/@atoll-os/priel-linux-arm64/-/priel-linux-arm64-0.0.2.tgz",
+    "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/03",
+    "dest-filename": "030cf4239ddabaf72a0832cd4a19e1241b502f68a2b8c909d7da3e8623820bbb3e3b98f07c4e37e126ca1e93dfc0ff3b20ebeb4e888de6c926ea308f683d779a.tgz",
+    "sha512": "030cf4239ddabaf72a0832cd4a19e1241b502f68a2b8c909d7da3e8623820bbb3e3b98f07c4e37e126ca1e93dfc0ff3b20ebeb4e888de6c926ea308f683d779a"
   },
   {
     "type": "file",
-    "url": "https://registry.npmjs.org/@atoll-os/priel/-/priel-0.0.1.tgz",
-    "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/59",
-    "dest-filename": "599f4973721d7aac3152c287eea0ff0e1fa77425002c85b9559b437b1d6850c161d134a990e88d1da9ad2bb1318657bb4859b59abab6506450d9dc17fc5a248c.tgz",
-    "sha512": "599f4973721d7aac3152c287eea0ff0e1fa77425002c85b9559b437b1d6850c161d134a990e88d1da9ad2bb1318657bb4859b59abab6506450d9dc17fc5a248c"
+    "url": "https://registry.npmjs.org/@atoll-os/priel-linux-x64/-/priel-linux-x64-0.0.2.tgz",
+    "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/86",
+    "dest-filename": "860a1bd4cdeed6300606cdc7cf838a8f8234cb480daffe99c02fcc7d38d7563d0ce80b66584bb492aff38bd1c716111bc2387eb128e14c3594541da9ba79c1d3.tgz",
+    "sha512": "860a1bd4cdeed6300606cdc7cf838a8f8234cb480daffe99c02fcc7d38d7563d0ce80b66584bb492aff38bd1c716111bc2387eb128e14c3594541da9ba79c1d3"
+  },
+  {
+    "type": "file",
+    "url": "https://registry.npmjs.org/@atoll-os/priel/-/priel-0.0.2.tgz",
+    "dest": "flatpak-gjsify-cache/gjsify/tarballs/v1/sha512/3a",
+    "dest-filename": "3a4408a52c9f0e9b839b64b476c3289fe9a490b4c87643c4f994ca4cbe0c58e930d0afa9a620a14274dfa9cf7e2f8a27cce5824e3b7f4ccb7ca2b7ebc16e6135.tgz",
+    "sha512": "3a4408a52c9f0e9b839b64b476c3289fe9a490b4c87643c4f994ca4cbe0c58e930d0afa9a620a14274dfa9cf7e2f8a27cce5824e3b7f4ccb7ca2b7ebc16e6135"
   },
   {
     "type": "file",
