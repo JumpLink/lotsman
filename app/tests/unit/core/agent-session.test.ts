@@ -1783,6 +1783,22 @@ export default async () => {
       expect(attachment.status === 'failed' && attachment.kind).toBe('rate-limit');
     });
 
+    await it('belongs to its turn: the next prompt that goes through clears it', async () => {
+      const h = harness({ ...limit({ status: 429 }), promptErrorOnce: true });
+      await h.session.prompt('hello');
+      expect(h.session.snapshot.attachment.status).toBe('failed');
+      await h.session.prompt('again');
+      expect(h.session.snapshot.attachment.status).toBe('attached');
+      expect(failureToShow(h.session.snapshot.attachment, null)).toBe(null);
+    });
+
+    await it('goes away when the person picks another model', async () => {
+      const h = harness({ ...limit({ status: 429 }), promptErrorOnce: true });
+      await h.session.prompt('hello');
+      await h.session.setConfigOption('model', 'github-copilot/gpt-5.5-codex');
+      expect(h.session.snapshot.attachment.status).toBe('attached');
+    });
+
     await it('is not guessed from wording', async () => {
       const h = harness({
         promptError: { code: -32_603, message: 'rate limit exceeded, too many requests' },

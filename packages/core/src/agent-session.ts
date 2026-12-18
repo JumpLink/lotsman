@@ -1197,6 +1197,8 @@ export class AgentSession {
     // An agent that exited mid-turn left its session behind (issue #274): this prompt starts a fresh
     // process, which `#runTurn` reattaches to the session (`session/load`, else `session/resume`).
     if (this.#attachment.status === 'gone') this.#attachment = { status: 'none' };
+    // A refusal is the answer to its own turn: this one may reach another model, or the limit has ended.
+    this.#forgetRefusal();
     if (!('pending' in target)) {
       this.#turnSession = target.id;
       this.#record(target.id, [
@@ -2545,6 +2547,11 @@ export class AgentSession {
     try {
       const answer = await handle.client.setConfigOption({ sessionId, configId: controlId, value: request });
       this.#takeConfigOptions(answer.configOptions, sessionId);
+      // The dialog's own remedy was taken: what it said was about the model the person just left.
+      if (stillMine()) {
+        this.#forgetRefusal();
+        this.#emit();
+      }
     } catch (error) {
       // The refusal is turned into the row by `configAfterSet`, which keeps the controls exactly as
       // the agent last answered them and supplies the sentence. Only the sentence is written back:
@@ -2753,6 +2760,14 @@ export class AgentSession {
   #reportModelRefusal(kind: 'model' | 'quota' | 'rate-limit' | 'denied' | 'key', message: string): void {
     this.#setAttachment({ status: 'failed', kind, message });
     this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: 'none' });
+  }
+
+  /** Drop a provider's or the policy's refusal of the last turn; the agent behind it is still attached. */
+  #forgetRefusal(): void {
+    const failed = this.#attachment;
+    if (failed.status !== 'failed' || !this.#handle) return;
+    if (!['model', 'quota', 'rate-limit', 'denied', 'key'].includes(failed.kind)) return;
+    this.#attachment = { status: 'attached', name: this.#agentName };
   }
 
   #setAttachment(attachment: AgentAttachment): void {
