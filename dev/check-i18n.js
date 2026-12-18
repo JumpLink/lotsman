@@ -152,9 +152,11 @@ try {
       .split(/\s+/)
       .filter(Boolean);
     for (const lang of langs) {
-      const catalogue = new Map(
-        parsePo(readFileSync(join(ROOT, po, `${lang}.po`), 'utf8')).map((e) => [key(e), e]),
-      );
+      const parsed = parsePo(readFileSync(join(ROOT, po, `${lang}.po`), 'utf8'));
+      const catalogue = new Map(parsed.map((e) => [key(e), e]));
+      // A second definition is fatal to msgfmt, and the Map above would silently keep the last one.
+      if (catalogue.size !== parsed.length)
+        problems.push(`${po}/${lang}.po: ${parsed.length - catalogue.size} duplicate msgid(s)`);
       for (const want of fresh) {
         const got = catalogue.get(key(want));
         const where = `${po}/${lang}.po: ${show(want)}`;
