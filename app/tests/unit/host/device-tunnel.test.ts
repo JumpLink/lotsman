@@ -582,6 +582,11 @@ export default async () => {
         // `start` without `files`: the bytes are refused before any prompt goes out.
         expect(await failure(raw.command('prompt', ['Look', [image]]))).toContain('files');
         expect(agent.prompts.length).toBe(0);
+        // The sender sees why, and where the right is given (the person's chat, not only the origin's log).
+        backend.prompt('Look', [image]);
+        expect(await until(() => v.notices.some((n) => n.includes('Send files')))).toBe(true);
+        expect(v.notices.find((n) => n.includes('Send files'))).toContain('Devices');
+        expect(agent.prompts.length).toBe(0);
         nodes.allow('files');
         await backend.prompt('Look', [image]);
         expect(await until(() => agent.prompts.length === 1)).toBe(true);

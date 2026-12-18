@@ -218,6 +218,11 @@ export class RemoteBackend {
     if (sub !== null) await this.#caller.call('detach', { sub }).catch(() => undefined);
   }
 
+  /** A sentence for the chat's notice line, unless this viewer has left. */
+  notice(message: string): void {
+    if (!this.#detached) this.#events.onNotice?.(message);
+  }
+
   /** Send one command; resolves with the host's answer. */
   async command(method: string, args: readonly unknown[]): Promise<unknown> {
     const sub = await this.#ready;
@@ -292,8 +297,11 @@ export function asChatBackend(remote: RemoteBackend): ChatBackend {
         return (...args: unknown[]) => {
           const sent = remote.command(key, args);
           remote.expect(key);
-          // A fire-and-forget command's failure is a notice, not an unhandled rejection.
-          sent.catch(() => undefined);
+          // A fire-and-forget command's failure is a notice, not an unhandled rejection. A refused
+          // prompt (its image refused by the host) is said in the chat: the composer awaits nothing.
+          sent.catch((error: unknown) => {
+            if (key === 'prompt') remote.notice(error instanceof Error ? error.message : String(error));
+          });
           return sent;
         };
       const value = Reflect.get(target, key, target) as unknown;

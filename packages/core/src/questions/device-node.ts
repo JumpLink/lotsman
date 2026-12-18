@@ -710,10 +710,16 @@ export class DeviceNode {
     if (!device || device.revokedAt !== undefined) return { accept: false, why: 'device is revoked' };
     if (!this.#options.files) return { accept: false, why: `${this.#options.name} takes no files` };
     if (!knownRights(device).includes('files'))
-      return { accept: false, why: `${this.#options.name} takes no files from you` };
+      return {
+        accept: false,
+        why: `${this.#options.name} takes no files from you: allow “Send files” for this device under Devices there`,
+      };
     // An image for a prompt drives that session (§2), like `s.prompt`.
     if (promptOf(offer) !== null && !knownRights(device).includes('start'))
-      return { accept: false, why: `${this.#options.name} takes no prompts from you` };
+      return {
+        accept: false,
+        why: `${this.#options.name} takes no prompts from you: allow “Start sessions” for this device under Devices there`,
+      };
     if (offer.size > FILE_MAX_BYTES)
       return { accept: false, why: `the file is larger than ${FILE_MAX_BYTES / (1024 * 1024)} MiB` };
     return this.#options.files.accept(device, offer);
