@@ -1390,4 +1390,5 @@ export {
   fileTraceSink,
   setAcpTrace,
   traceOfSession,
+  type TraceFilter,
 } from './acp-trace.ts';
