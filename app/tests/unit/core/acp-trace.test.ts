@@ -139,5 +139,28 @@ export default async () => {
       expect(traceOfSession(text, 'S1', 1).length).toBe(1);
       expect(traceOfSession(text, 'S9', 10)).toStrictEqual([]);
     });
+
+    await it('keeps a restarted process apart: its connection numbers start at 1 again', async () => {
+      const e = (run: string, conn: number, line: string) =>
+        JSON.stringify({ at: 't', dir: 'in', line, conn, run });
+      const text = [
+        e('a', 1, '{"params":{"sessionId":"S2"}}'),
+        e('a', 1, '{"id":3,"result":{"stopReason":"end_turn"}}'),
+        e('b', 1, '{"params":{"sessionId":"S1"}}'),
+        e('b', 1, '{"id":5,"result":{"stopReason":"end_turn"}}'),
+      ].join('\n');
+      const mine = traceOfSession(text, 'S1', 10);
+      expect(mine.length).toBe(2);
+      expect(mine.some((line) => line.includes('S2') || line.includes('"id\\":3'))).toBe(false);
+    });
+
+    await it('stamps every entry with the process run, one value per process', async () => {
+      const entries: TraceEntry[] = [];
+      tracedTransport(fakePeer().transport, (entry) => entries.push(entry)).write('{}\n');
+      tracedTransport(fakePeer().transport, (entry) => entries.push(entry)).write('{}\n');
+      expect(typeof entries[0]?.run).toBe('string');
+      expect(entries[0]?.run).toBe(entries[1]?.run);
+      expect(entries[0]?.conn === entries[1]?.conn).toBe(false);
+    });
   });
 };
