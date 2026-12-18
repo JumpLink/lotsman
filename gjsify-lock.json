@@ -35,6 +35,7 @@
     "@girs/gdkpixbuf-2.0@5.5.0",
     "@girs/gio-2.0@5.5.0",
     "@girs/gobject-2.0@5.5.0",
+    "@girs/graphene-1.0@5.5.0",
     "@girs/gtk-4.0@5.5.0",
     "@girs/pango-1.0@5.5.0",
     "@girs/priel-0@5.5.0"

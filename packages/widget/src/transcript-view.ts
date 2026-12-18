@@ -45,6 +45,7 @@
  * window's own header forbids.
  */
 
+import { ChatBackground } from './chat-background.ts';
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
@@ -384,7 +385,10 @@ export class TranscriptView {
         hscrollbarPolicy: Gtk.PolicyType.NEVER,
       });
 
-    this.widget = this.#scroller;
+    // The pattern (#323) lies under the scroller, which stays the overlay that takes input.
+    const overlay = new Gtk.Overlay({ child: new ChatBackground(), hexpand: true, vexpand: true });
+    overlay.add_overlay(this.#scroller);
+    this.widget = overlay;
 
     // **Follow the layout instead of guessing when it settles.** This is the whole fix for the
     // "newest bubble cut off at the composer's edge" defect, and `GtkAdjustment::changed` is the
