@@ -59,10 +59,11 @@ export function limitNotice(
 /** Whether `notice` is due on screen: not dismissed in this form, and its limit not over at `nowMs`. */
 export function limitNoticeDue(
   notice: LimitNotice | null,
-  dismissedAt: string | null,
+  dismissed: ReadonlySet<string>,
   nowMs: number,
 ): boolean {
   if (notice === null) return false;
-  if (notice.at === dismissedAt) return false;
+  // Every closed refusal's `at`: switching away and back keeps it closed; a repeat has a new `at`.
+  if (dismissed.has(notice.at)) return false;
   return notice.until === null || Date.parse(notice.until) > nowMs;
 }

@@ -7,6 +7,7 @@ import { describe, expect, it } from '@gjsify/unit';
 import { failureToShow, isLimitNoticeKind, limitNotice, limitNoticeDue } from '@lotsman/core';
 
 const AT = '2026-12-19T10:00:00.000Z';
+const NONE: ReadonlySet<string> = new Set();
 
 export default async () => {
   await describe('limit notice', async () => {
@@ -35,16 +36,16 @@ export default async () => {
     await it('is due until dismissed or until the limit is over', async () => {
       const notice = limitNotice('rate-limit', '', AT, 600);
       const now = Date.parse(AT) + 1000;
-      expect(limitNoticeDue(notice, null, now)).toBe(true);
-      expect(limitNoticeDue(notice, AT, now)).toBe(false);
-      expect(limitNoticeDue(notice, null, Date.parse(AT) + 600_000)).toBe(false);
-      expect(limitNoticeDue(limitNotice('model', '', AT, null), null, now + 1e9)).toBe(true);
-      expect(limitNoticeDue(null, null, now)).toBe(false);
+      expect(limitNoticeDue(notice, NONE, now)).toBe(true);
+      expect(limitNoticeDue(notice, new Set([AT]), now)).toBe(false);
+      expect(limitNoticeDue(notice, NONE, Date.parse(AT) + 600_000)).toBe(false);
+      expect(limitNoticeDue(limitNotice('model', '', AT, null), NONE, now + 1e9)).toBe(true);
+      expect(limitNoticeDue(null, NONE, now)).toBe(false);
     });
 
     await it('comes back after a dismissal when the refusal repeats', async () => {
       const later = limitNotice('rate-limit', '', '2026-12-19T10:01:00.000Z', null);
-      expect(limitNoticeDue(later, AT, Date.parse(AT))).toBe(true);
+      expect(limitNoticeDue(later, new Set([AT]), Date.parse(AT))).toBe(true);
     });
   });
 };

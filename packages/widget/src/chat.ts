@@ -677,10 +677,10 @@ export class LotsmanChat extends Adw.Bin {
    */
   #freeModelDismissed: string | null = null;
   /**
-   * The `at` of the limit banner the person closed. A repeat refusal has a new `at` and shows again;
-   * a session switch shows the other session's own banner, which has its own `at`.
+   * The `at` of every limit banner the person closed, across sessions: switching back keeps it
+   * closed, and a repeat refusal has a new `at` and shows again.
    */
-  #limitDismissed: string | null = null;
+  readonly #limitDismissed = new Set<string>();
   /** Takes the limit banner down when the limit the provider named is over. */
   #limitTimer = 0;
   /** The turn machinery. One per widget, one agent subprocess behind it. */
@@ -1090,7 +1090,8 @@ export class LotsmanChat extends Adw.Bin {
     this.#renderFreeModelNotice();
     this._limitChooseModel.connect('clicked', () => this.openModelDropdown());
     this._limitDismiss.connect('clicked', () => {
-      this.#limitDismissed = this.#agent.snapshot.limitNotice?.at ?? null;
+      const at = this.#agent.snapshot.limitNotice?.at;
+      if (at) this.#limitDismissed.add(at);
       this.#renderLimitNotice();
     });
     if (options.closedPage) this._closedHost.child = options.closedPage;

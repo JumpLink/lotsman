@@ -535,8 +535,8 @@ export class AgentSession {
   #state: TurnState = 'idle';
   #attachment: AgentAttachment = { status: 'none' };
   #compaction: Compaction | null = null;
-  /** At most one banner per session; the key of a new chat before it has an id is `''`. */
-  readonly #limitNotices = new Map<SessionId | '', LimitNotice>();
+  /** At most one banner per session. A refusal always has a session: both kinds come after a prompt. */
+  readonly #limitNotices = new Map<SessionId, LimitNotice>();
   #handle: AgentClientHandle | null = null;
   /** The images of the turn that is running, from `prompt()` until it settles. */
   #turnImages: readonly PromptImage[] = [];
@@ -751,7 +751,7 @@ export class AgentSession {
       modelBlock: this.#modelBlock(),
       freeModel: freeModelInUse(this.#configOptions),
       compaction: this.#compaction,
-      limitNotice: this.#limitNotices.get(this.#session?.id ?? '') ?? null,
+      limitNotice: (this.#session && this.#limitNotices.get(this.#session.id)) ?? null,
     };
   }
 
@@ -1610,8 +1610,9 @@ export class AgentSession {
     } finally {
       this.#turnFeed = null;
     }
-    // An answered turn is the end of the limit, whatever the provider had said about when.
-    if (stopReason !== 'cancelled') this.#limitNotices.delete(session.id);
+    // An answered turn is the end of the limit, whatever the provider had said about when. A Stop or
+    // the model's own refusal is not an answer.
+    if (stopReason !== 'cancelled' && stopReason !== 'refusal') this.#limitNotices.delete(session.id);
     this.#move({ kind: 'turn-ended', stopReason, cancelledBy: this.#cancelledBy(stopReason) });
   }
 
@@ -2715,12 +2716,13 @@ export class AgentSession {
       const retryAfter = rateLimitOf(error)?.retryAfterSeconds ?? null;
       const at = this.#now();
       const sentence = rateLimitSentence(retryAfter, Date.parse(at));
-      this.#limitNotices.set(this.#turnSession ?? '', limitNotice(kind, sentence, at, retryAfter));
+      if (this.#turnSession)
+        this.#limitNotices.set(this.#turnSession, limitNotice(kind, sentence, at, retryAfter));
       this.#reportModelRefusal(kind, sentence);
       return;
     }
-    if (isLimitNoticeKind(kind)) {
-      this.#limitNotices.set(this.#turnSession ?? '', limitNotice(kind, message, this.#now(), null));
+    if (isLimitNoticeKind(kind) && this.#turnSession) {
+      this.#limitNotices.set(this.#turnSession, limitNotice(kind, message, this.#now(), null));
     }
     if (kind === 'model' || kind === 'quota' || kind === 'denied' || kind === 'key') {
       this.#reportModelRefusal(kind, message);
