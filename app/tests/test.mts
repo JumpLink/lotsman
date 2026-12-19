@@ -19,6 +19,7 @@ import turnWriter from './unit/session/turn-writer.test.ts';
 
 import auth from './unit/core/auth.test.ts';
 import naming from './unit/core/naming.test.ts';
+import sessionNaming from './unit/core/session-naming.test.ts';
 import config from './unit/core/config.test.ts';
 import composerMenu from './unit/core/composer-menu.test.ts';
 import slashCommands from './unit/core/slash-commands.test.ts';
@@ -187,6 +188,7 @@ import smoke from './unit/smoke.test.ts';
 
 run({
   naming,
+  sessionNaming,
   jsonrpc,
   client,
   permissionQueue,
