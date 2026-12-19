@@ -46,6 +46,9 @@ import {
   type ChannelName,
   type MessengerSettings,
   type RequestSettings,
+  DEFAULT_NAMING,
+  denyFreeHostedModels,
+  modelAllowed,
   type NamingSetting,
   type ResolveContext,
 } from '@lotsman/core';
@@ -265,6 +268,7 @@ export class PreferencesDialog {
   #messenger: Adw.PreferencesGroup | null = null;
   #requests: Adw.PreferencesGroup | null = null;
   #limits: Adw.PreferencesGroup | null = null;
+  #naming: Adw.PreferencesGroup | null = null;
   readonly #chat: PreferencesChat | null;
   /** A sentence that is not an error: a change that waits for the agent's next start. */
   #info: string | null = null;
@@ -315,6 +319,7 @@ export class PreferencesDialog {
     if (sessions) page.add(sessions);
     const naming = this.#namingGroup();
     if (naming) page.add(naming);
+    this.#naming = naming;
     const main = this.#mainSessionGroup();
     if (main) page.add(main);
     dialog.add(page);
@@ -337,6 +342,7 @@ export class PreferencesDialog {
       this.#messenger = null;
       this.#requests = null;
       this.#limits = null;
+      this.#naming = null;
       this.#info = null;
       this.#modeChecks.clear();
     });
@@ -434,6 +440,7 @@ export class PreferencesDialog {
     this.#messenger?.set_sensitive(!view.readOnly);
     this.#requests?.set_sensitive(!view.readOnly);
     this.#limits?.set_sensitive(!view.readOnly);
+    this.#naming?.set_sensitive(!view.readOnly);
     this.#modeChecks.get(this.#currentMode())?.set_active(true);
     this.#rendering = false;
     const moved =
@@ -747,7 +754,7 @@ export class PreferencesDialog {
     try {
       current = loadNaming();
     } catch {
-      current = { agent: 'session' };
+      current = DEFAULT_NAMING;
     }
     const agents = [...(namingAgents?.() ?? [])];
     // A launcher the file names but this machine does not list keeps a row, so the choice stays visible.
@@ -791,6 +798,7 @@ export class PreferencesDialog {
       sensitive: current.agent !== 'session' && current.agent !== 'off',
     });
     const agentRows = new Map<string, Adw.ActionRow>();
+    const checks = new Map<string, Gtk.CheckButton>();
     const choices: { key: string; title: string; subtitle: () => string }[] = [
       { key: 'off', title: _('Off'), subtitle: () => _('Sessions keep their first line as the title.') },
       {
@@ -813,12 +821,17 @@ export class PreferencesDialog {
         activatableWidget: check,
       });
       row.add_prefix(check);
+      checks.set(choice.key, check);
       const agent = agents.find((a) => a.id === choice.key);
       if (agent) agentRows.set(agent.id, row);
       check.connect('toggled', () => {
         if (!check.active || current.agent === choice.key) return;
         // A model belongs to one agent: switching agents starts from the new one's default.
-        if (!save({ agent: choice.key })) return;
+        if (!save({ agent: choice.key })) {
+          // The file still holds the old choice, so the rows show it again.
+          checks.get(current.agent)?.set_active(true);
+          return;
+        }
         model.set_text('');
         model.sensitive = agent !== undefined;
         for (const [id, other] of agentRows) {
@@ -833,12 +846,24 @@ export class PreferencesDialog {
       if (!agent) return;
       const text = model.get_text().trim();
       if (text === '') {
+        if (chosenModel() === undefined) return;
         if (save({ agent: agent.id })) agentRows.get(agent.id)?.set_subtitle(agentSubtitle(agent));
         return;
       }
       const id = namingModelOf(agent, text);
       if (id === null) {
         this.#showError(fmt(_('{agent} offers no model "{model}".'), { agent: agent.label, model: text }));
+        return;
+      }
+      // The same refusal the job applies (ADR 0039 amendment), said here instead of failing later.
+      if (!modelAllowed(denyFreeHostedModels, id)) {
+        this.#showError(
+          fmt(_('{model} is a free hosted model, and a free model never names a session.'), { model: id }),
+        );
+        return;
+      }
+      if (id === chosenModel()) {
+        model.set_text(id);
         return;
       }
       if (save({ agent: agent.id, model: id })) {
