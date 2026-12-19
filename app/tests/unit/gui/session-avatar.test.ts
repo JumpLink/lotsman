@@ -81,5 +81,13 @@ export default async () => {
       for (let i = 0; i < 200; i++) seen.add(avatarOf(`session-${i}`).color);
       expect(seen.size).toBe(AVATAR_COLORS.length);
     });
+
+    await it('takes the symbol the naming agent picked, keeps the colour, ignores one off the list (ADR 0039)', async () => {
+      const hashed = avatarOf('abc');
+      const picked = avatarOfRow('abc', undefined, 'starred-symbolic');
+      expect(picked.icon).toBe('starred-symbolic');
+      expect(picked.color).toBe(hashed.color);
+      expect(avatarOfRow('abc', undefined, 'not-an-icon')).toStrictEqual(hashed);
+    });
   });
 };

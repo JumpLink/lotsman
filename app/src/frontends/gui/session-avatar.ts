@@ -8,6 +8,8 @@
  * avatar on each device. `avatarOfRow` is the one way a row gets its avatar.
  */
 
+import { AVATAR_GLYPHS, isAvatarGlyph } from '@lotsman/core';
+
 /** CSS classes in `css.ts`, each an Adwaita palette tone. */
 export const AVATAR_COLORS = [
   'lotsman-avatar-blue',
@@ -20,20 +22,8 @@ export const AVATAR_COLORS = [
   'lotsman-avatar-purple',
 ] as const;
 
-/** Adwaita symbolic icons, checked present in the icon theme. */
-export const AVATAR_GLYPHS = [
-  'utilities-terminal-symbolic',
-  'applications-science-symbolic',
-  'emoji-nature-symbolic',
-  'emoji-objects-symbolic',
-  'emoji-travel-symbolic',
-  'emoji-food-symbolic',
-  'emoji-activities-symbolic',
-  'starred-symbolic',
-  'weather-clear-symbolic',
-  'applications-engineering-symbolic',
-  'face-smile-symbolic',
-] as const;
+/** The symbols live in `@lotsman/core`, where the naming agent's answer is checked against them (ADR 0039). */
+export { AVATAR_GLYPHS };
 
 export interface SessionAvatar {
   color: (typeof AVATAR_COLORS)[number];
@@ -59,6 +49,12 @@ export function avatarOf(sessionId: string): SessionAvatar {
  * The avatar of a list row. `origin` is the row's `RemoteOrigin` for another device's session: its
  * `sessionId` is the id the session has on the device it runs on, which is what that device hashes.
  */
-export function avatarOfRow(key: string, origin?: { readonly sessionId: string }): SessionAvatar {
-  return avatarOf(origin?.sessionId ?? key);
+export function avatarOfRow(
+  key: string,
+  origin?: { readonly sessionId: string },
+  icon?: string,
+): SessionAvatar {
+  const avatar = avatarOf(origin?.sessionId ?? key);
+  // The naming agent's pick (ADR 0039) replaces the hashed symbol; the colour stays the id's.
+  return isAvatarGlyph(icon) ? { ...avatar, icon } : avatar;
 }

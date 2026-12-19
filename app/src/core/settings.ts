@@ -47,6 +47,8 @@ import {
   type RequestEnvVariable,
   type RequestMcpServer,
   type RequestSettings,
+  parseNamingSetting,
+  type NamingSetting,
 } from '@lotsman/core';
 
 import { writePrivateFile } from './private-file.ts';
@@ -130,6 +132,8 @@ export interface Settings {
    * only: never a grant (guardrail 1).
    */
   readonly agentCalls?: Partial<AgentCallLimits>;
+  /** Which agent names a session its own agent did not name (ADR 0039). Absent: `DEFAULT_NAMING`. */
+  readonly naming?: NamingSetting;
   /**
    * Which sessions get the session tools (ADR 0023): `all` (every session, each with its own token),
    * `main` (only the main session, as ADR 0021 had it) or `off`. Absent: `all`.
@@ -224,7 +228,8 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'newChat' &&
       key !== 'mainSession' &&
       key !== 'agentCalls' &&
-      key !== 'sessionTools'
+      key !== 'sessionTools' &&
+      key !== 'naming'
     )
       return { problem: unknownField('', key), kind };
   }
@@ -272,6 +277,8 @@ export function parseSettings(raw: string): ParsedSettings {
   if (typeof mainSession === 'string') return { problem: mainSession, kind };
   const agentCalls = parseAgentCalls(value['agentCalls']);
   if (typeof agentCalls === 'string') return { problem: agentCalls, kind };
+  const naming = value['naming'] === undefined ? undefined : parseNamingSetting(value['naming']);
+  if (typeof naming === 'string') return { problem: naming, kind };
   const sessionTools = value['sessionTools'];
   if (
     sessionTools !== undefined &&
@@ -304,6 +311,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(mainSession ? { mainSession } : {}),
       ...(agentCalls ? { agentCalls } : {}),
       ...(sessionTools !== undefined ? { sessionTools } : {}),
+      ...(naming ? { naming } : {}),
     },
   });
   const agent = value['agent'];

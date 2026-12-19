@@ -808,7 +808,7 @@ function buildRow(
   } else box.append(where);
 
   // The avatar (#323): a messenger's list is scanned by picture first, title second.
-  const look = avatarOfRow(record.id, origin);
+  const look = avatarOfRow(record.id, origin, record.avatarIcon);
   const avatar = new Gtk.Image({
     iconName: look.icon,
     pixelSize: 20,

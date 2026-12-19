@@ -700,6 +700,21 @@ export {
   freeModelWarningDue,
   isFreeModel,
 } from './free-models.ts';
+export {
+  AVATAR_GLYPHS,
+  DEFAULT_NAMING,
+  NAMED_TITLE_MAX,
+  NAMING_INPUT_MAX,
+  NAMING_SCHEMA,
+  isAvatarGlyph,
+  namingPrompt,
+  parseNaming,
+  parseNamingSetting,
+  type AvatarGlyph,
+  type Naming,
+  type NamingInput,
+  type NamingSetting,
+} from './naming.ts';
 // What a host will let a prompt reach. Absent `modelPolicy` is lotsman's own behaviour unchanged.
 export {
   allowedModelValues,

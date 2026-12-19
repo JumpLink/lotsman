@@ -178,6 +178,13 @@ export interface SessionRecord {
    * renamed back to the agent's.
    */
   userTitle?: string;
+  /**
+   * The name Lotsman's naming agent gave a session its own agent did not name (ADR 0039). Below a real
+   * `agentTitle` and the person's name in `labelOf`. Display only.
+   */
+  namedTitle?: string;
+  /** The avatar's symbol the naming agent picked (ADR 0039), an icon name; the colour stays the id's. */
+  avatarIcon?: string;
   /** How this session is put back in front of an agent. Recorded, then honoured on resume. */
   reattach: 'load' | 'resume' | null;
   turns: TranscriptEntry[];
@@ -310,7 +317,9 @@ export function forPrincipal(records: SessionRecord[], principal: Principal): Se
  */
 export function labelOf(record: SessionRecord): string {
   if (record.userTitle) return record.userTitle;
-  if (record.agentTitle) return record.agentTitle;
+  if (record.agentTitle && !isPromptTitle(record)) return record.agentTitle;
+  if (record.namedTitle) return record.namedTitle;
+  if (record.agentTitle && !record.title) return record.agentTitle;
   if (record.title) return record.title;
   const parts: string[] = [];
   for (const turn of record.turns) {
@@ -329,4 +338,40 @@ export function labelOf(record: SessionRecord): string {
   const joined = parts.join('').trim();
   if (!joined) return record.id;
   return joined.length > 72 ? `${joined.slice(0, 72)}…` : joined;
+}
+
+/** Whitespace folded, an ellipsis at the end dropped: how two cuts of one prompt are compared. */
+function promptKey(text: string): string {
+  return text.replace(/\s+/g, ' ').replace(/…$/, '').trim().toLowerCase();
+}
+
+/**
+ * Whether the agent's title is only the start of the first prompt (ADR 0039): pi-acp sends the
+ * prompt's first 80 characters as its "title". Compared with the record's own cut of the prompt and
+ * with the first prompt itself; `false` without an agent title.
+ */
+export function isPromptTitle(record: SessionRecord): boolean {
+  if (!record.agentTitle) return false;
+  const title = promptKey(record.agentTitle);
+  if (title === '') return false;
+  const prompts = [record.title ?? '', record.turns.find((turn) => turn.kind === 'user')?.text ?? '']
+    .map(promptKey)
+    .filter((prompt) => prompt !== '');
+  return prompts.some((prompt) => prompt.startsWith(title) || title.startsWith(prompt));
+}
+
+/** Whether the naming agent should name this session: no name of the person's, no real agent title, none given yet. */
+export function needsNaming(record: SessionRecord): boolean {
+  if (record.userTitle || record.namedTitle) return false;
+  return !record.agentTitle || isPromptTitle(record);
+}
+
+/**
+ * The naming agent's answer, kept (ADR 0039). `updatedAt` stays, as for a rename: naming is not
+ * something that happened in the conversation. An empty title keeps the record as it was.
+ */
+export function withNaming(record: SessionRecord, naming: { title: string; icon?: string }): SessionRecord {
+  const title = naming.title.trim();
+  if (title === '') return record;
+  return { ...record, namedTitle: title, ...(naming.icon ? { avatarIcon: naming.icon } : {}) };
 }
