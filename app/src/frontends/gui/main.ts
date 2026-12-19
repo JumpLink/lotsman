@@ -489,7 +489,10 @@ const listen = listenSwitch();
 // (`@lotsman/session` turn-writer.ts says why: a write per chunk saturated the main loop and hung the
 // window once a second chat streamed). Every other read or write flushes it first, so the window never
 // reads a file that is missing lines it has already drawn.
-const sessionStore = createSessionStore(paths.sessionsFile);
+// GJS has no `Atomics`: while another process holds the store's lock, wait with `usleep` rather than a spin.
+const sessionStore = createSessionStore(paths.sessionsFile, {
+  lock: { sleep: (ms) => GLib.usleep(ms * 1000) },
+});
 
 // The session host of this process (plan session-host): every chat's agent is a hosted session here.
 const sessionService = new SessionService();

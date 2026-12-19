@@ -10,6 +10,7 @@
  * SKILL.md is read per run, so an edit to it is picked up by the next run.
  */
 
+import GLib from '@girs/glib-2.0';
 import { _, fmt } from '../../i18n.ts';
 import { homedir } from 'node:os';
 
@@ -262,7 +263,10 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     const opened = await openChannels(paths, listen.stateDir, loaded.profiles, () => ready);
     // The peer node (ADR 0030): questions go to paired devices that may see them, and their answers
     // end in `answerQuestion` like any channel's. Not started until the deps exist.
-    const sessionStore = createSessionStore(paths.sessionsFile);
+    // GJS has no `Atomics`: while another process holds the store's lock, wait with `usleep`, not a spin.
+    const sessionStore = createSessionStore(paths.sessionsFile, {
+      lock: { sleep: (ms) => GLib.usleep(ms * 1000) },
+    });
     let sessionHost: RunningHost | null = null;
     let unwatched: UnwatchedCards | null = null;
     // A device's chat on a session of this one (plan 4.8): served by this process's host, with the
