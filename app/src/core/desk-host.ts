@@ -98,7 +98,7 @@ export function deskHost(window: DeskWindow, host?: DeskHostSide): SessionHost {
       exists: isFolder,
       mcpServers: window.mcpServers(),
     }),
-    start: (spec, prompt, ask, parent) => window.start(spec, prompt, ask, parent),
+    start: (spec, prompt, ask, parent, root) => window.start(spec, prompt, ask, parent, root),
     send: (id, text, interrupt) => window.send(id, text, interrupt),
     ...(window.ask ? { ask: window.ask } : {}),
     ...(window.devices ? { devices: () => window.devices?.() ?? [] } : {}),

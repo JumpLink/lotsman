@@ -781,6 +781,78 @@ export default async () => {
     });
   });
 
+  await describe('session tools: a top-level session only on purpose (root: true)', async () => {
+    await it('a start is a child by default: parent written, held by the starter', async () => {
+      const r = rig({ mainModel: 'paid-model' });
+      const token = r.desk.issue(() => 'ses_parent');
+      const started = await r.call('session_start', START, token);
+      const id = started.data?.['id'] as string;
+      expect(r.host.parents.get(id)).toBe('ses_parent');
+      expect(r.desk.holderOf(id)).toBe('ses_parent');
+    });
+
+    await it('root: true starts a session of its own: no parent, not held, said in the answer', async () => {
+      const r = rig({
+        mainModel: 'paid-model',
+        limits: { agentCalls: { ...DEFAULT_AGENT_CALLS, open: true } },
+      });
+      const token = r.desk.issue(() => 'ses_parent');
+      const started = await r.call('session_start', { ...START, root: true }, token);
+      expect(started.ok).toBe(true);
+      const id = started.data?.['id'] as string;
+      expect(started.data?.['root']).toBe(true);
+      expect(started.text).toContain('top-level');
+      expect(r.host.parents.get(id)).toBe(null);
+      expect(r.desk.holderOf(id)).toBe(null);
+      // Not its child: the starter can talk to it (with agent calls open) but not end it.
+      expect((await r.call('session_read', { id }, token)).ok).toBe(true);
+      expect((await r.call('session_stop', { id, end: true }, token)).ok).toBe(false);
+    });
+
+    await it('a running top-level session still counts against its starter, so roots cannot run away', async () => {
+      const r = rig({ mainModel: 'paid-model', fixture: { holdTurn: true }, limits: { maxChildren: 1 } });
+      const token = r.desk.issue(() => 'ses_parent');
+      expect((await r.call('session_start', { ...START, root: true }, token)).ok).toBe(true);
+      const second = await r.call('session_start', { ...START, root: true }, token);
+      expect(second.ok).toBe(false);
+      expect(second.text).toContain('limit');
+    });
+
+    await it("a top-level session keeps its starter's depth, so roots cannot chain without end", async () => {
+      const r = rig({ mainModel: 'paid-model', limits: { maxDepth: 2, maxChildren: 9 } });
+      // main → child (depth 1) → root started by the child (lineage depth 2) → no further start.
+      const child = (await r.call('session_start', START)).data?.['id'] as string;
+      await r.host.settle(child);
+      const childToken = r.desk.issue(() => child);
+      const root = (await r.call('session_start', { ...START, root: true }, childToken)).data?.[
+        'id'
+      ] as string;
+      expect(typeof root).toBe('string');
+      await r.host.settle(root);
+      const rootToken = r.desk.issue(() => root);
+      const again = await r.call('session_start', { ...START, root: true }, rootToken);
+      expect(again.ok).toBe(false);
+      expect(again.text).toContain('deep');
+      expect((await r.call('session_start', START, rootToken)).ok).toBe(false);
+    });
+
+    await it('a top-level session still counts against its starter after the starter starts over', async () => {
+      const r = rig({ mainModel: 'paid-model', fixture: { holdTurn: true }, limits: { maxChildren: 1 } });
+      const token = r.desk.issue(() => 'ses_parent');
+      expect((await r.call('session_start', { ...START, root: true }, token)).ok).toBe(true);
+      r.desk.moved('ses_parent', 'ses_parent_2');
+      const fresh = r.desk.issue(() => 'ses_parent_2');
+      expect((await r.call('session_start', { ...START, root: true }, fresh)).ok).toBe(false);
+    });
+
+    await it('root must be true or absent', async () => {
+      const r = rig({ mainModel: 'paid-model' });
+      const answer = await r.call('session_start', { ...START, root: 'yes' });
+      expect(answer.ok).toBe(false);
+      expect(answer.text).toContain('root');
+    });
+  });
+
   await describe('session tools: every session, as a tree (ADR 0023)', async () => {
     await it('a child starts its own child, is its parent, and the tree stops at the depth limit', async () => {
       const r = rig({ mainModel: 'paid-model' });
