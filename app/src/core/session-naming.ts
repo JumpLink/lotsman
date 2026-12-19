@@ -43,6 +43,8 @@ export interface NamingDeps {
   readonly tempDir: () => string;
   readonly removeDir: (dir: string) => void;
   readonly run?: <T>(options: JobOptions<T>) => Promise<JobResult<T>>;
+  /** Where a reason for giving up goes, so a naming agent that always fails is not silent. */
+  readonly log?: (line: string) => void;
 }
 
 /** The first prompt and the answer to it: the leading agent lines after the first user line, joined. */
@@ -83,18 +85,24 @@ export async function nameSession(record: SessionRecord, deps: NamingDeps): Prom
   if (!opening) return null;
   const agent = namingAgentOf(record, deps.setting ?? DEFAULT_NAMING, deps.sessionModel);
   if (!agent) return null;
+  const giveUp = (why: string): null => {
+    deps.log?.(`lotsman: session ${record.id} stays unnamed — ${why}`);
+    return null;
+  };
+  const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error));
   let command: AgentCommand | null;
   try {
     command = await deps.resolve(agent.id, agent.source);
-  } catch {
-    return null;
+  } catch (error) {
+    return giveUp(`agent ${agent.id}: ${reason(error)}`);
   }
-  if (!command) return null;
+  if (!command) return giveUp(`agent ${agent.id} is not available here`);
   const host = deps.modelPolicy;
   const policy: ModelPolicy = (model) =>
     modelAllowed(denyFreeHostedModels, model) && modelAllowed(host, model) ? 'allow' : 'deny';
-  const dir = deps.tempDir();
+  let dir: string | null = null;
   try {
+    dir = deps.tempDir();
     const result = await (deps.run ?? runJob)({
       command,
       cwd: dir,
@@ -107,11 +115,11 @@ export async function nameSession(record: SessionRecord, deps: NamingDeps): Prom
       ...(agent.model !== undefined ? { model: agent.model } : {}),
     });
     return result.value;
-  } catch {
-    return null;
+  } catch (error) {
+    return giveUp(reason(error));
   } finally {
     try {
-      deps.removeDir(dir);
+      if (dir !== null) deps.removeDir(dir);
     } catch {
       // a temp folder left behind is not worth a failure
     }

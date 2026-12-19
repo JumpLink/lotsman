@@ -319,6 +319,7 @@ export function labelOf(record: SessionRecord): string {
   if (record.userTitle) return record.userTitle;
   if (record.agentTitle && !isPromptTitle(record)) return record.agentTitle;
   if (record.namedTitle) return record.namedTitle;
+  // A prompt-cut agent title still beats the answer's opening when the record kept no title of its own.
   if (record.agentTitle && !record.title) return record.agentTitle;
   if (record.title) return record.title;
   const parts: string[] = [];
@@ -354,10 +355,13 @@ export function isPromptTitle(record: SessionRecord): boolean {
   if (!record.agentTitle) return false;
   const title = promptKey(record.agentTitle);
   if (title === '') return false;
-  const prompts = [record.title ?? '', record.turns.find((turn) => turn.kind === 'user')?.text ?? '']
-    .map(promptKey)
-    .filter((prompt) => prompt !== '');
-  return prompts.some((prompt) => prompt.startsWith(title) || title.startsWith(prompt));
+  const first = promptKey(record.turns.find((turn) => turn.kind === 'user')?.text ?? '');
+  if (first !== '' && first.startsWith(title)) return true;
+  const own = promptKey(record.title ?? '');
+  if (own === '') return false;
+  // The record's own cut (72 characters and an ellipsis) is shorter than pi's 80: only a cut prompt may
+  // be the start of the title. An uncut short title ("fix") says nothing about "Fix login redirect".
+  return own.startsWith(title) || (record.title!.trimEnd().endsWith('…') && title.startsWith(own));
 }
 
 /** Whether the naming agent should name this session: no name of the person's, no real agent title, none given yet. */

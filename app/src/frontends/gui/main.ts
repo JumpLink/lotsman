@@ -37,6 +37,7 @@ import {
   createSessionStore,
   createTurnWriter,
   forPrincipal,
+  needsNaming,
   withNaming,
   withParent,
   withUserTitle,
@@ -496,7 +497,10 @@ const listen = listenSwitch();
 // (`@lotsman/session` turn-writer.ts says why: a write per chunk saturated the main loop and hung the
 // window once a second chat streamed). Every other read or write flushes it first, so the window never
 // reads a file that is missing lines it has already drawn.
-const sessionStore = createSessionStore(paths.sessionsFile);
+// GJS has no `Atomics`: while another process holds the store's lock, wait with `usleep` rather than a spin.
+const sessionStore = createSessionStore(paths.sessionsFile, {
+  lock: { sleep: (ms) => GLib.usleep(ms * 1000) },
+});
 
 // The session host of this process (plan session-host): every chat's agent is a hosted session here.
 const sessionService = new SessionService();
@@ -901,13 +905,18 @@ const status = await runAdwaitaApp({
             return 'agent' in resolution ? resolution.agent.command : null;
           },
           sessionModel: () => sessionModel,
+          log: (line) => console.log(line),
           ...(modelPolicy ? { modelPolicy } : {}),
           tempDir: () => mkdtempSync(join(tmpdir(), 'lotsman-naming-')),
           removeDir: (dir) => rmSync(dir, { recursive: true, force: true }),
         }),
       nameRecord: (id, naming) => {
         turnWriter.flush();
-        return sessionStore.update(id, (record) => withNaming(record, naming));
+        // A rename or a real agent title that arrived while the job ran wins; the answer is dropped whole,
+        // so the icon never comes without the name it was picked for.
+        return sessionStore.update(id, (record) =>
+          needsNaming(record) ? withNaming(record, naming) : record,
+        );
       },
       setParent: (id, parent) => {
         turnWriter.flush();
