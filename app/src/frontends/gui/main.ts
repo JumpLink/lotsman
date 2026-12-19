@@ -37,6 +37,8 @@ import {
   createSessionStore,
   createTurnWriter,
   forPrincipal,
+  needsNaming,
+  withNaming,
   withParent,
   withUserTitle,
   type AgentSource,
@@ -78,6 +80,7 @@ import {
   serveHostLink,
 } from '@lotsman/core';
 import { connectSessionHost, holdHostLock, hostSessionOptions } from '../../core/session-host.ts';
+import { nameSession } from '../../core/session-naming.ts';
 import { askToStart } from './ask-start.ts';
 import { remoteSource } from '../../core/remote-source.ts';
 import { answerArg } from '../../core/answer-dialog.ts';
@@ -136,7 +139,8 @@ import { mcpSecrets } from './mcp-keyring.ts';
 import { claudeMcp, opencodeMcp, parseJsonc, type AgentMcpEntry } from '../../core/agent-mcp.ts';
 import type { McpServer } from '@lotsman/acp';
 import { fileConfigCache } from '../../core/config-cache.ts';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { answerInbox } from '../../core/answer-inbox.ts';
 import { configCacheFile, listenPaths } from '../../core/paths.ts';
@@ -868,6 +872,34 @@ const status = await runAdwaitaApp({
       renameSession: (id, title) => {
         turnWriter.flush();
         return sessionStore.update(id, (record) => withUserTitle(record, title));
+      },
+      // ADR 0039: a session its agent did not name gets a name and an avatar symbol from the naming agent.
+      nameSession: (record, sessionModel) =>
+        nameSession(record, {
+          setting: readSettings(paths.settingsFile).settings.naming,
+          // A pinned stand-in agent (tests, `LOTSMAN_APP_AGENT`) names nothing.
+          resolve: async (id, source) => {
+            if (hooks.agent) return null;
+            const resolution = resolveRecorded(
+              id,
+              source,
+              sandboxed ? await gatherResolveContextAsync(paths) : gatherResolveContext(paths, false, false),
+            );
+            return 'agent' in resolution ? resolution.agent.command : null;
+          },
+          sessionModel: () => sessionModel,
+          log: (line) => console.log(line),
+          ...(modelPolicy ? { modelPolicy } : {}),
+          tempDir: () => mkdtempSync(join(tmpdir(), 'lotsman-naming-')),
+          removeDir: (dir) => rmSync(dir, { recursive: true, force: true }),
+        }),
+      nameRecord: (id, naming) => {
+        turnWriter.flush();
+        // A rename or a real agent title that arrived while the job ran wins; the answer is dropped whole,
+        // so the icon never comes without the name it was picked for.
+        return sessionStore.update(id, (record) =>
+          needsNaming(record) ? withNaming(record, naming) : record,
+        );
       },
       setParent: (id, parent) => {
         turnWriter.flush();

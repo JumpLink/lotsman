@@ -64,6 +64,20 @@ symbol.
   first turn, so it never delays an answer.
 - The sidebar label gets a fourth source. `labelOf` stays the only place that decides.
 
+## Amendment 2026-12-19: what the first build does
+
+- **Once per run, not once ever.** The window tries a session once while it runs. A failure is not
+  stored, so after a restart the next turn the window sees end tries again. A missing agent or a
+  model that comes back later then still names the session.
+- **Older sessions too.** A session from before this change, still showing its first line, is named
+  after the next turn that ends in a window. Opening it alone sends nothing.
+- **Free hosted models never name a session**, private or not. That is stricter than point 5 and
+  needs no data tier.
+- **A late title wins whole.** If a rename or a real agent title arrives while the job runs, the
+  answer is dropped, icon included.
+- **Not yet:** `avatarIcon` on paired devices (the wire carries the label, which includes
+  `namedTitle`, but not the icon), and the naming turn in the session's usage (point 6).
+
 ## Not decided here
 
 - Naming again after a start-over (ADR 0029). For now the fresh session is named like a new one.

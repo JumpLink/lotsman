@@ -82,7 +82,13 @@ import GObject from '@girs/gobject-2.0';
 import Gtk from '@girs/gtk-4.0';
 import { hostname } from 'node:os';
 
-import { labelOf, type AgentSource, type SessionRecord, type TranscriptEntry } from '@lotsman/session';
+import {
+  labelOf,
+  needsNaming,
+  type AgentSource,
+  type SessionRecord,
+  type TranscriptEntry,
+} from '@lotsman/session';
 
 import {
   PERSON_NEEDED_OFF,
@@ -112,6 +118,7 @@ import {
   type ChatBackendFactory,
   type LiveEntry,
   liveActivity,
+  type Naming,
 } from '@lotsman/core';
 import {
   modelInUse,
@@ -345,6 +352,12 @@ export interface MainWindowOptions {
    */
   readonly renameSession?: (id: string, title: string) => SessionRecord;
   /**
+   * Name a session its agent did not name (ADR 0039): the naming job, or `null`. With `nameRecord`,
+   * which keeps the answer (`withNaming`) and returns the record as written. Absent: no naming.
+   */
+  readonly nameSession?: (record: SessionRecord, sessionModel: string | null) => Promise<Naming | null>;
+  readonly nameRecord?: (id: string, naming: Naming) => SessionRecord;
+  /**
    * The agent a stored session names, on the copy that held it — `resolveRecorded`. Left out when
    * `LOTSMAN_APP_AGENT` pins an agent, so a fixture record naming `opencode` is still answered by the stand-in.
    */
@@ -546,6 +559,10 @@ export class MainWindow extends Adw.ApplicationWindow {
    * keeping it would only hide it.
    */
   readonly #askedCards = new Set<LotsmanChat>();
+  /** Chats seen running a turn here: naming waits for a turn this window watched end (ADR 0039). */
+  readonly #ranTurn = new WeakSet<LotsmanChat>();
+  /** Sessions a naming job was tried for in this run, whatever came of it: never twice. */
+  readonly #namingTried = new Set<string>();
   /** The conversation `#open` waits for while its retired chat still shuts down. */
   #awaitedOpen: string | null = null;
   /**
@@ -1068,6 +1085,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       this.#showActivity();
       for (const chat of this.#pool.all) if (chat.openSessionId) this.#desk.observe(chat.openSessionId);
       this.#deliverNotices();
+      this.#nameFinished();
       // An agent's start that failed is answered now ("did not start", which is then true), so the
       // chat is no longer pending and the usual rules retire it once its failure was seen.
       for (const chat of Array.from(this.#proposed.keys()))
@@ -1443,6 +1461,49 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (!this.#askedCards.has(chat) || chat.turnRunning || chat.openSessionId !== null) return;
     this.#askedCards.delete(chat);
     this.#retire(chat);
+  }
+
+  /**
+   * Name the sessions whose turn this window watched end and that still need a name (ADR 0039). Runs on
+   * the activity tick; the store is read only for a session not tried yet, and a job runs once per
+   * session per run. The job runs after the turn, so it never delays an answer. A turn counts when a tick
+   * saw it running: an agent answers over a pipe, so the idle tick always runs while it waits.
+   */
+  #nameFinished(): void {
+    const nameSession = this.#options.nameSession;
+    const nameRecord = this.#options.nameRecord;
+    if (!nameSession || !nameRecord) return;
+    for (const chat of this.#pool.all) {
+      if (chat.turnRunning) {
+        this.#ranTurn.add(chat);
+        continue;
+      }
+      const id = chat.openSessionId;
+      if (id === null || !this.#ranTurn.has(chat) || this.#namingTried.has(id)) continue;
+      const listed = this.#records.find((record) => record.id === id);
+      if (!listed || !needsNaming(listed)) continue;
+      this.#namingTried.add(id);
+      const record = this.#fresh(listed);
+      const failed = (error: unknown): void =>
+        console.log(`lotsman: naming ${id} — ${error instanceof Error ? error.message : String(error)}`);
+      void nameSession(record, modelInUse(chat.configOptions)).then((naming) => {
+        if (!naming || this.#closing) return;
+        let named: SessionRecord;
+        try {
+          named = nameRecord(id, naming);
+        } catch (error) {
+          failed(error);
+          return;
+        }
+        this.#records = this.#records.map((existing) => (existing.id === id ? named : existing));
+        this.#sessions.setSessions(this.#records);
+        this.#showActivity();
+        if (this.#openRecord?.id === id) {
+          this.#setOpenRecord(named);
+          this.#nameContent(named);
+        }
+      }, failed);
+    }
   }
 
   #settleProposal(chat: LotsmanChat, id: string | null): void {
