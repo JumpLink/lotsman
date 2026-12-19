@@ -37,6 +37,7 @@ import {
   createSessionStore,
   createTurnWriter,
   forPrincipal,
+  needsNaming,
   withNaming,
   withParent,
   withUserTitle,
@@ -884,13 +885,18 @@ const status = await runAdwaitaApp({
             return 'agent' in resolution ? resolution.agent.command : null;
           },
           sessionModel: () => sessionModel,
+          log: (line) => console.log(line),
           ...(modelPolicy ? { modelPolicy } : {}),
           tempDir: () => mkdtempSync(join(tmpdir(), 'lotsman-naming-')),
           removeDir: (dir) => rmSync(dir, { recursive: true, force: true }),
         }),
       nameRecord: (id, naming) => {
         turnWriter.flush();
-        return sessionStore.update(id, (record) => withNaming(record, naming));
+        // A rename or a real agent title that arrived while the job ran wins; the answer is dropped whole,
+        // so the icon never comes without the name it was picked for.
+        return sessionStore.update(id, (record) =>
+          needsNaming(record) ? withNaming(record, naming) : record,
+        );
       },
       setParent: (id, parent) => {
         turnWriter.flush();

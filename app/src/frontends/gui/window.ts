@@ -1466,7 +1466,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   /**
    * Name the sessions whose turn this window watched end and that still need a name (ADR 0039). Runs on
    * the activity tick; the store is read only for a session not tried yet, and a job runs once per
-   * session per run. The job runs after the turn, so it never delays an answer.
+   * session per run. The job runs after the turn, so it never delays an answer. A turn counts when a tick
+   * saw it running: an agent answers over a pipe, so the idle tick always runs while it waits.
    */
   #nameFinished(): void {
     const nameSession = this.#options.nameSession;
@@ -1483,13 +1484,15 @@ export class MainWindow extends Adw.ApplicationWindow {
       if (!listed || !needsNaming(listed)) continue;
       this.#namingTried.add(id);
       const record = this.#fresh(listed);
+      const failed = (error: unknown): void =>
+        console.log(`lotsman: naming ${id} — ${error instanceof Error ? error.message : String(error)}`);
       void nameSession(record, modelInUse(chat.configOptions)).then((naming) => {
         if (!naming || this.#closing) return;
         let named: SessionRecord;
         try {
           named = nameRecord(id, naming);
         } catch (error) {
-          console.log(`lotsman: naming ${id} — ${error instanceof Error ? error.message : String(error)}`);
+          failed(error);
           return;
         }
         this.#records = this.#records.map((existing) => (existing.id === id ? named : existing));
@@ -1499,7 +1502,7 @@ export class MainWindow extends Adw.ApplicationWindow {
           this.#setOpenRecord(named);
           this.#nameContent(named);
         }
-      });
+      }, failed);
     }
   }
 

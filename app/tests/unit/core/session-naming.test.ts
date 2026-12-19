@@ -108,5 +108,26 @@ export default async () => {
       expect(await nameSession(piSession(), failing.d)).toBe(null);
       expect(failing.removed.length).toBe(1);
     });
+
+    await it('says why it gave up, and does not throw when no temp folder can be made', async () => {
+      const lines: string[] = [];
+      const failing = deps({
+        log: (line) => lines.push(line),
+        run: async () => {
+          throw new Error('agent failed');
+        },
+      });
+      expect(await nameSession(piSession(), failing.d)).toBe(null);
+      expect(lines.some((line) => line.includes('agent failed'))).toBe(true);
+      const noDir = deps({
+        log: (line) => lines.push(line),
+        tempDir: () => {
+          throw new Error('disk full');
+        },
+      });
+      expect(await nameSession(piSession(), noDir.d)).toBe(null);
+      expect(lines.some((line) => line.includes('disk full'))).toBe(true);
+      expect(noDir.removed.length).toBe(0);
+    });
   });
 };
