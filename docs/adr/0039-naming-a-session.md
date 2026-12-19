@@ -75,8 +75,9 @@ symbol.
   needs no data tier.
 - **A late title wins whole.** If a rename or a real agent title arrives while the job runs, the
   answer is dropped, icon included.
-- **Not yet:** `avatarIcon` on paired devices (the wire carries the label, which includes
-  `namedTitle`, but not the icon), and the naming turn in the session's usage (point 6).
+- **Paired devices** get the title in the label `s.list` already sends, and the symbol in an
+  optional `icon` field (one of `AVATAR_GLYPHS`; one off the list is dropped).
+- **Not yet:** the naming turn in the session's usage (point 6).
 
 ## Not decided here
 

@@ -23,6 +23,8 @@ export interface RemoteRowSession {
   /** The device the parent runs on, when it is not the session's own. */
   readonly parentDevice?: string;
   readonly activity?: 'running' | 'waiting';
+  /** The avatar's symbol the naming agent picked, as the serving device sent it. */
+  readonly icon?: string;
 }
 
 export interface RemoteRowDevice {
@@ -89,6 +91,7 @@ export class RemoteRows {
             at: session.updatedAt,
           }),
           ...(parent !== undefined ? { parent } : {}),
+          ...(session.icon !== undefined ? { avatarIcon: session.icon } : {}),
         });
         origins.set(key, {
           device: device.id,
