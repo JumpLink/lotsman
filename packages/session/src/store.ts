@@ -27,6 +27,7 @@ import {
   writeFileSync,
   openSync,
   linkSync,
+  readlinkSync,
   fsyncSync,
   closeSync,
   statSync,
@@ -67,15 +68,20 @@ interface StoreFile {
 
 const FILE_VERSION = 1;
 
-/** How long a write waits for another process's lock before it fails, naming the holder. */
-export const LOCK_WAIT_MS = 10_000;
+/**
+ * How long a write waits for another process's lock before it fails, naming the holder. Generous: a
+ * phone writes this file (tens of MB) in seconds, and failing a write costs a transcript line.
+ */
+export const LOCK_WAIT_MS = 30_000;
 /**
  * A lock older than this is taken over even though a process with its pid lives: that pid was reused
- * after the writer died. A dead pid is taken over at once, so this only covers reuse.
+ * after the writer died, or the holder runs in another pid namespace and cannot be probed.
  */
 export const LOCK_STALE_MS = 10 * 60_000;
-/** A lock that does not name a holder (written by hand, say) is left alone this long. */
+/** A lock that does not name a holder (written by hand, or mid-create without `link`) is left alone this long. */
 const LOCK_UNREADABLE_GRACE_MS = 2_000;
+/** Breaking a stale lock takes microseconds; a breaker older than this was left by a crash. */
+const BREAKER_STALE_MS = 5_000;
 const LOCK_POLL_MS = 5;
 
 export interface SessionStoreLockOptions {
@@ -97,6 +103,15 @@ export interface SessionStoreOptions {
 
 /** Names this process in a lock it holds, beside its pid: a pid alone can be reused or repeat across namespaces. */
 const PROCESS_TOKEN = `${process.pid}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
+/** This process's pid namespace (`pid:[…]`), or `-` where it cannot be read: a pid is only probed within one. */
+const PID_NAMESPACE = (() => {
+  try {
+    return readlinkSync('/proc/self/ns/pid');
+  } catch {
+    return '-';
+  }
+})();
 
 function processExists(pid: number): boolean {
   try {
@@ -120,33 +135,82 @@ function sleepSync(ms: number): void {
   }
   const until = Date.now() + ms;
   while (Date.now() < until) {
-    // spin: a lock is held for one write, a few milliseconds to a few hundred
+    // spin: a lock is held for one write, a few milliseconds to a few seconds
   }
 }
 
-function readLock(path: string): { pid: number; token: string; text: string } | null {
+interface LockHolder {
+  readonly pid: number;
+  readonly token: string;
+  readonly namespace: string;
+  readonly text: string;
+}
+
+function readLock(path: string): LockHolder | null {
   let text: string;
   try {
     text = readFileSync(path, 'utf8');
   } catch {
     return null;
   }
-  const [pid, token] = text.trim().split(/\s+/);
-  return { pid: Number.parseInt(pid ?? '', 10), token: token ?? '', text };
+  const [pid, token, namespace] = text.trim().split(/\s+/);
+  return { pid: Number.parseInt(pid ?? '', 10), token: token ?? '', namespace: namespace ?? '', text };
+}
+
+function ageOf(path: string, now: () => number): number | null {
+  try {
+    return now() - statSync(path).mtimeMs;
+  } catch {
+    return null;
+  }
+}
+
+/** Errors that mean "this filesystem has no hard links", not "somebody holds it". */
+const NO_LINKS = new Set(['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'EXDEV', 'ENOSYS', 'EMLINK']);
+
+/**
+ * Create `path` holding `content`, exclusively: `true` if this call made it. A `link` of the finished
+ * temp file, so it never exists half-written; where the filesystem has no hard links, `wx` and a write
+ * (a reader may then see it blank for a moment, which the unreadable grace covers).
+ */
+function createExclusive(temp: string, path: string, content: string): boolean {
+  try {
+    linkSync(temp, path);
+    return true;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? '';
+    if (code === 'EEXIST') return false;
+    if (!NO_LINKS.has(code)) throw error;
+  }
+  let handle: number;
+  try {
+    handle = openSync(path, 'wx', 0o600);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    throw error;
+  }
+  try {
+    writeFileSync(handle, content);
+  } finally {
+    closeSync(handle);
+  }
+  return true;
 }
 
 /**
  * Run `body` holding `<file>.lock`.
  *
- * - **Taking it** is one `link` of a temp file that already holds `<pid> <token>`: exactly one process
- *   succeeds, and the lock never exists half-written, so nobody can mistake a fresh lock for a blank one.
- * - **A dead holder's lock** is renamed to a name of this process's own (atomic, so two waiters cannot
- *   both take it) and checked: only if it is still the lock judged dead is it dropped; a lock that was
- *   replaced in between is put back.
- * - **A live holder** is waited for up to `waitMs` of real time, then the write fails naming it.
+ * - **Taking it** is one exclusive create of a file holding `<pid> <token> <pid namespace>`.
+ * - **A stale lock** (holder gone, this very process, or too old) is broken under a second exclusive
+ *   file, `<lock>.break`: holding it, the lock is read again and removed only if it is still the one
+ *   judged stale. Nobody else removes a lock but its holder, so a fresh lock that replaced the stale
+ *   one in between can never be removed by mistake, and two processes are never inside `body` at once.
+ * - **A live holder** is waited for up to `waitMs` of real time, then the write fails naming it. A
+ *   holder in another pid namespace cannot be probed and is judged by the lock's age alone.
  */
 function withFileLock<T>(file: string, options: SessionStoreLockOptions, body: () => T): T {
   const lock = `${file}.lock`;
+  const breaker = `${lock}.break`;
   const waitMs = options.waitMs ?? LOCK_WAIT_MS;
   const staleMs = options.staleMs ?? LOCK_STALE_MS;
   const alive = options.alive ?? processExists;
@@ -154,32 +218,18 @@ function withFileLock<T>(file: string, options: SessionStoreLockOptions, body: (
   const now = options.now ?? Date.now;
   const dir = dirname(file);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const mine = `${process.pid} ${PROCESS_TOKEN}\n`;
+  const mine = `${process.pid} ${PROCESS_TOKEN} ${PID_NAMESPACE}\n`;
   const temp = join(dir, `.lock-${PROCESS_TOKEN}.tmp`);
   const started = now();
-  writeFileSync(temp, mine, { mode: 0o600 });
   try {
+    writeFileSync(temp, mine, { mode: 0o600 });
     for (;;) {
-      try {
-        linkSync(temp, lock);
-        break;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-      }
+      if (createExclusive(temp, lock, mine)) break;
       const held = readLock(lock);
-      if (!held) continue; // let go between our link and our read
-      let age = 0;
-      try {
-        age = now() - statSync(lock).mtimeMs;
-      } catch {
-        continue;
-      }
-      const unreadable = !Number.isInteger(held.pid) || held.token === '';
-      const stale = unreadable
-        ? age > LOCK_UNREADABLE_GRACE_MS
-        : held.token === PROCESS_TOKEN || !alive(held.pid) || age > staleMs;
-      if (stale) {
-        takeOver(lock, held.text);
+      const age = ageOf(lock, now);
+      if (!held || age === null) continue; // let go between our create and our read
+      if (isStale(held, age, staleMs, alive)) {
+        breakStale(temp, lock, breaker, held.text, mine, now);
         continue;
       }
       if (now() - started >= waitMs)
@@ -192,28 +242,40 @@ function withFileLock<T>(file: string, options: SessionStoreLockOptions, body: (
   try {
     return body();
   } finally {
-    // Only our own: a lock another process took over (ours judged stale) is theirs now.
+    // Only our own: a lock judged stale and broken (it outlived `staleMs`) is somebody else's now.
     if (readLock(lock)?.token === PROCESS_TOKEN) rmSync(lock, { force: true });
   }
 }
 
-/** Drop a lock judged stale, unless it changed hands since it was read; then it goes back. */
-function takeOver(lock: string, judged: string): void {
-  const aside = `${lock}.${PROCESS_TOKEN}.stale`;
+function isStale(held: LockHolder, age: number, staleMs: number, alive: (pid: number) => boolean): boolean {
+  if (!Number.isInteger(held.pid) || held.token === '') return age > LOCK_UNREADABLE_GRACE_MS;
+  if (held.token === PROCESS_TOKEN) return true;
+  if (age > staleMs) return true;
+  // Only a pid of this namespace can be probed; another namespace's lock waits for its age.
+  const probeable = held.namespace === PID_NAMESPACE && PID_NAMESPACE !== '-';
+  return probeable && !alive(held.pid);
+}
+
+/** Remove the lock judged stale (`judged` is its text), holding `<lock>.break`; see `withFileLock`. */
+function breakStale(
+  temp: string,
+  lock: string,
+  breaker: string,
+  judged: string,
+  mine: string,
+  now: () => number,
+): void {
+  if (!createExclusive(temp, breaker, mine)) {
+    // Somebody else is breaking it; a breaker left by a crash is cleared after a while.
+    const age = ageOf(breaker, now);
+    if (age !== null && age > BREAKER_STALE_MS) rmSync(breaker, { force: true });
+    return;
+  }
   try {
-    renameSync(lock, aside);
-  } catch {
-    return; // somebody else moved it first
+    if (readLock(lock)?.text === judged) rmSync(lock, { force: true });
+  } finally {
+    rmSync(breaker, { force: true });
   }
-  if (readLock(aside)?.text !== judged) {
-    try {
-      linkSync(aside, lock); // a fresh lock we moved by mistake: put it back, unless one exists again
-    } catch {
-      // a third writer took the lock meanwhile; the moved one's holder finds its lock gone and its
-      // release skips it (token check), the write already in flight completes
-    }
-  }
-  rmSync(aside, { force: true });
 }
 
 export function createSessionStore(file: string, options: SessionStoreOptions = {}): SessionStore {
