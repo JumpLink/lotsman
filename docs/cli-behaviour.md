@@ -16,11 +16,11 @@ prefix is written), never `/app/bin` — there it would shadow the person's own 
 their login. The prefix is `/app/extra/agents`, not `/app/libexec`: the archive is Flatpak `extra-data`,
 fetched at *install* time, and `apply_extra` can write only `/app/extra` (data/README.md).
 `detectAgents` ignores a host hit under the prefix; `resolveAgent` takes the setting, else the first
-bundled copy, else the first host install (`agents/detect.ts`, pure over facts gathered by
-`probe.ts`). **The bundled copy is the default because other people configure the shipped opencode (own
-isolated config and login); the person's own global opencode is an explicit opt-in, `agent.source: "host"`**,
-and host is the default only where nothing is bundled (a dev checkout). A setting that cannot be honoured
-falls back to that same default. The catalog's `env` is flags only, never a credential.
+host install, else the first bundled copy (`agents/detect.ts`, pure over facts gathered by
+`probe.ts`). **The person's own agent is the default; the shipped opencode (own isolated config and
+login) runs only for a person with none, or by setting, `agent.source: "bundled"`** ([ADR
+0038](adr/0038-the-persons-own-agents-first.md)). A setting that cannot be honoured falls back to that
+same default. The catalog's `env` is flags only, never a credential.
 The person's choice (`{id, source}`, so "bundled opencode" ≠ "my opencode") is `app/src/core/settings.ts`, in
 `$XDG_CONFIG_HOME/lotsman/settings.json` (`LOTSMAN_SETTINGS_FILE`), 0600/0700, an allowlist that accepts no secret;
 precedence is `--agent` (CLI) / `LOTSMAN_APP_AGENT` (GUI dev hook) > setting > bundled > host, and a setting that names something

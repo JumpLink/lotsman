@@ -71,18 +71,19 @@ export interface Resolution {
 }
 
 /**
- * The agent lotsman would use now: the setting if that agent is available, else the first bundled copy,
- * else the first host install (no bundle in a dev checkout), else `null`.
+ * The agent lotsman would use now: the setting if that agent is available, else the first host install,
+ * else the first bundled copy, else `null` (ADR 0038).
  *
  * A setting names an id *and* a source. `host` is available when the id was found on the person's PATH;
  * `bundled` when the shipped copy exists — even if a host install of the same id shadows it in
  * `detections`, which is why `bundledAvailable` is asked separately. **A setting that cannot be honoured is
  * never skipped quietly:** the fallback is chosen and `note` says what was asked and what runs instead.
  *
- * **The bundled copy is the default, the person's own install is an opt-in** (`agent.source: "host"`): the
- * shipped opencode has its own isolated config and login (`isolation.ts`), so other people configure
- * it and the own global opencode is never picked up unasked. A host install is the default only where
- * no bundled copy exists. A setting that cannot be honoured falls back to the same default.
+ * **The person's own install is the default, the bundled copy the fallback** (ADR 0038, which reversed
+ * the earlier order): someone who already uses Claude Code, Pi or opencode gets it without a setting.
+ * The shipped opencode, with its isolated config and login (`isolation.ts`), runs only for a person with
+ * no agent, or by setting (`agent.source: "bundled"`). A setting that cannot be honoured falls back to the
+ * same default.
  * lotsman cannot tell whether either is logged in and does not try (AGENTS.md § Privacy).
  */
 export function resolveAgent(input: {
@@ -123,11 +124,10 @@ export function resolveAgent(input: {
     }
     return null;
   };
-  const hostFirst = () =>
-    detections.find((entry) => entry.source === 'host') ??
-    detections.find((entry) => entry.source === 'bundled') ??
-    null;
-  const fallback = shippedDefault() ?? hostFirst();
+  const firstBundled = () => detections.find((entry) => entry.source === 'bundled') ?? null;
+  // ADR 0038: the person's own install first; the shipped copy only for a person who has none.
+  const ownFirst = detections.find((entry) => entry.source === 'host') ?? null;
+  const fallback = ownFirst ?? shippedDefault() ?? firstBundled();
   if (!setting) return { detection: fallback, note: null };
   const asked = `your setting names ${describeChoice(setting)}, which is not available here`;
   return {

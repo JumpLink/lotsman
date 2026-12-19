@@ -307,8 +307,8 @@ msgid "Your own {name} (global configuration)"
 msgstr "Dein eigenes {name} (globale Konfiguration)"
 
 #: app/src/core/settings-view.ts:100
-msgid "Bundled {name} (recommended)"
-msgstr "Mitgeliefertes {name} (empfohlen)"
+msgid "Bundled {name} (separate login)"
+msgstr "Mitgeliefertes {name} (eigene Anmeldung)"
 
 #: app/src/core/settings-view.ts:122
 msgid "Not included in this install"

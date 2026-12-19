@@ -62,13 +62,14 @@ export default async function run(): Promise<void> {
           .map((row) => row.key)
           .join(','),
       ).toBe('auto');
-      expect(rows[0]?.subtitle.includes('Now: Bundled BETA 9.9.9 (recommended)')).toBe(true);
+      // ADR 0038: Automatic starts the person's own install when there is one.
+      expect(rows[0]?.subtitle.includes('Now: Your own ALPHA 1.2.3 (global configuration)')).toBe(true);
       expect(note).toBe(null);
     });
 
     await it('titles the bundled copy with its pinned version and the host one with its own', async () => {
       const byKey = new Map(view(null).rows.map((row) => [row.key, row]));
-      expect(byKey.get('beta:bundled')?.title).toBe('Bundled BETA 9.9.9 (recommended)');
+      expect(byKey.get('beta:bundled')?.title).toBe('Bundled BETA 9.9.9 (separate login)');
       expect(byKey.get('alpha:host')?.title).toBe('Your own ALPHA 1.2.3 (global configuration)');
       expect(byKey.get('alpha:host')?.subtitle).toBe('/usr/bin/alpha');
     });
@@ -97,7 +98,7 @@ export default async function run(): Promise<void> {
       const { rows, note } = view({ id: 'beta', source: 'host' });
       expect(rows.find((row) => row.selected)?.key).toBe('beta:host');
       expect(note?.includes('not available here')).toBe(true);
-      expect(note?.includes('Bundled BETA 9.9.9 (recommended)')).toBe(true);
+      expect(note?.includes('Your own ALPHA 1.2.3 (global configuration)')).toBe(true);
     });
 
     await it('gives a saved id this build does not know a row of its own', async () => {

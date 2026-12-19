@@ -1,8 +1,8 @@
 /**
  * Which agents a new chat can start on — pure over the same facts `resolveDefault` reads.
  *
- * The first entry is the default (the saved setting, else the bundled copy, else the person's own
- * install), so a person who never touches the picker gets exactly what they got before it existed. The
+ * The first entry is the default (the saved setting, else the person's own install, else the bundled
+ * copy; ADR 0038), so a person who never touches the picker gets exactly what they got before it existed. The
  * others are every other detected launcher, once each: an agent that is not found is not offered, because
  * a choice that can only fail on the first prompt is worse than none. A picker with one entry is not
  * shown at all (`needsPicker`).

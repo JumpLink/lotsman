@@ -70,6 +70,7 @@ packages/core/src/i18n.ts
 packages/core/src/index.ts
 packages/core/src/interrupt.ts
 packages/core/src/job.ts
+packages/core/src/limit-notice.ts
 packages/core/src/login/api.ts
 packages/core/src/login/controller.ts
 packages/core/src/login/flow.ts

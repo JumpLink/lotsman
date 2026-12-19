@@ -102,8 +102,7 @@ gjsify workspace lotsman-cli build:app      # → app/dist/lotsman-app.gjs.mjs
 gjsify run app/dist/lotsman-app.gjs.mjs
 ```
 
-It picks its agent the same way the CLI does — the bundled `opencode` (its own isolated config and login), your own
-global install only as an opt-in (`lotsman agents --use opencode:host`, or **Preferences**, `<Ctrl>comma`: "Your own opencode (global configuration)"; in `settings.json` it is `{"agent": {"id": "opencode", "source": "host"}}`); the setting wins over both. An empty session file opens on a live composer:
+It picks its agent the same way the CLI does — your own Claude Code, opencode or Pi first, the bundled `opencode` (its own isolated config and login) only when you have none (`lotsman agents --use opencode:bundled`, or **Preferences**, `<Ctrl>comma`, picks it anyway; in `settings.json` it is `{"agent": {"id": "opencode", "source": "bundled"}}`); the setting wins over both. An empty session file opens on a live composer:
 your first prompt starts the session. Every dev hook, the stand-in agent that needs no model, and the
 measured GTK behaviour are in [docs/dev-fixtures.md](docs/dev-fixtures.md).
 
