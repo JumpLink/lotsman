@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@gjsify/unit';
 
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -274,6 +274,81 @@ export default async () => {
         expect(reread?.userTitle).toBe(undefined);
         expect(reread?.agentTitle).toBe(undefined);
         expect(reread ? labelOf(reread) : '').toBe('a');
+      });
+    });
+  });
+  await describe('createSessionStore — one writer at a time (the lock)', async () => {
+    // Several processes write this file (the window, `lotsman listen`, `lotsman mcp`). Without a lock,
+    // one that read before another's write and wrote after it dropped that write: a rename was lost.
+    const OTHER = 424242;
+
+    await it('leaves no lock behind after a write, nor after a change that throws', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        const store = createSessionStore(file);
+        store.create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
+        expect(existsSync(`${file}.lock`)).toBe(false);
+        expect(() =>
+          store.update('a', () => {
+            throw new Error('caller failed');
+          }),
+        ).toThrow();
+        expect(existsSync(`${file}.lock`)).toBe(false);
+      });
+    });
+
+    await it('waits for a live holder and gives up with its pid, writing nothing', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        createSessionStore(file).create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
+        writeFileSync(`${file}.lock`, `${OTHER}\n`);
+        let waited = 0;
+        const store = createSessionStore(file, {
+          lock: { waitMs: 50, alive: () => true, sleep: (ms) => (waited += ms) },
+        });
+        expect(() => store.update('a', (r) => withUserTitle(r, 'Lotsman'))).toThrow(String(OTHER));
+        expect(waited > 0).toBe(true);
+        expect(createSessionStore(file).get('a')?.userTitle).toBe(undefined);
+        expect(readFileSync(`${file}.lock`, 'utf8').trim()).toBe(String(OTHER));
+      });
+    });
+
+    await it('writes once the holder lets go', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        createSessionStore(file).create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
+        writeFileSync(`${file}.lock`, `${OTHER}\n`);
+        const store = createSessionStore(file, {
+          lock: { waitMs: 1000, alive: () => true, sleep: () => rmSync(`${file}.lock`, { force: true }) },
+        });
+        store.update('a', (r) => withUserTitle(r, 'Lotsman'));
+        expect(createSessionStore(file).get('a')?.userTitle).toBe('Lotsman');
+        expect(existsSync(`${file}.lock`)).toBe(false);
+      });
+    });
+
+    await it('takes over a lock whose holder is gone', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        createSessionStore(file).create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
+        writeFileSync(`${file}.lock`, `${OTHER}\n`);
+        const store = createSessionStore(file, { lock: { waitMs: 50, alive: (pid) => pid !== OTHER } });
+        store.update('a', (r) => withUserTitle(r, 'Lotsman'));
+        expect(createSessionStore(file).get('a')?.userTitle).toBe('Lotsman');
+      });
+    });
+
+    await it("keeps a rename another store wrote between this store's writes", async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        const writer = createSessionStore(file);
+        writer.create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
+        writer.append('a', [{ kind: 'user', text: 'one', at: AT }]);
+        createSessionStore(file).update('a', (r) => withUserTitle(r, 'Lotsman'));
+        writer.append('a', [{ kind: 'agent', text: 'two', at: AT }]);
+        const reread = createSessionStore(file).get('a');
+        expect(reread?.userTitle).toBe('Lotsman');
+        expect(reread?.turns.length).toBe(2);
       });
     });
   });

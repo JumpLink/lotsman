@@ -10,6 +10,10 @@
  * - **Mode `0600`.** The file holds the text of a person's conversations with an agent. The
  *   directory is `0700`. Set explicitly, not inherited, because the umask of whoever started the
  *   process is not a decision lotsman may leave to chance.
+ * - **One writer at a time.** Several processes write the file (the window, `lotsman listen`,
+ *   `lotsman mcp`). Each write is read, change, write; without a lock, a process that read before
+ *   another's write and wrote after it dropped that write — a rename came back undone. A lock file
+ *   beside the store (`<file>.lock`, created exclusively, holding the writer's pid) serialises them.
  * - **Location is the caller's.** The store takes a path and never decides one. The app resolves
  *   `$XDG_DATA_HOME`; a test passes a temp dir. That is what keeps the store free of any opinion
  *   about the machine it runs on.
@@ -62,7 +66,101 @@ interface StoreFile {
 
 const FILE_VERSION = 1;
 
-export function createSessionStore(file: string): SessionStore {
+/** How long a write waits for another process's lock before it fails, naming the holder. */
+export const LOCK_WAIT_MS = 10_000;
+/** A lock older than this is a writer that died mid-write, whatever its pid says. */
+export const LOCK_STALE_MS = 60_000;
+const LOCK_POLL_MS = 5;
+
+export interface SessionStoreLockOptions {
+  readonly waitMs?: number;
+  readonly staleMs?: number;
+  /** Whether a process exists. Default: `process.kill(pid, 0)`. */
+  readonly alive?: (pid: number) => boolean;
+  /** Block for `ms`. The store is synchronous, so the wait is too. */
+  readonly sleep?: (ms: number) => void;
+  readonly now?: () => number;
+}
+
+export interface SessionStoreOptions {
+  readonly lock?: SessionStoreLockOptions;
+}
+
+function processExists(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // EPERM: it exists, it is somebody else's.
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+/** Block the thread: `Atomics.wait` where the runtime allows it on this thread, a spin where not. */
+function sleepSync(ms: number): void {
+  try {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  } catch {
+    const until = Date.now() + ms;
+    while (Date.now() < until) {
+      // spin: a lock is held for one write, a few milliseconds to a few hundred
+    }
+  }
+}
+
+/**
+ * Run `body` holding `<file>.lock`. The lock is created with `wx` (exclusive), so exactly one process
+ * gets it; it holds that process's pid. A lock whose holder is gone, that this very process left (a
+ * write that threw before its `finally`, which cannot happen, or a nested write), or that is older than
+ * `staleMs`, is taken over. A live holder is waited for up to `waitMs`, then the write fails.
+ */
+function withFileLock<T>(file: string, options: SessionStoreLockOptions, body: () => T): T {
+  const lock = `${file}.lock`;
+  const waitMs = options.waitMs ?? LOCK_WAIT_MS;
+  const staleMs = options.staleMs ?? LOCK_STALE_MS;
+  const alive = options.alive ?? processExists;
+  const sleep = options.sleep ?? sleepSync;
+  const now = options.now ?? Date.now;
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  let waited = 0;
+  for (;;) {
+    try {
+      const handle = openSync(lock, 'wx', 0o600);
+      try {
+        writeFileSync(handle, `${process.pid}\n`);
+      } finally {
+        closeSync(handle);
+      }
+      break;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    }
+    let holder = NaN;
+    let age = 0;
+    try {
+      holder = Number.parseInt(readFileSync(lock, 'utf8').trim(), 10);
+      age = now() - statSync(lock).mtimeMs;
+    } catch {
+      continue; // let go between our open and our read: try again
+    }
+    if (!Number.isInteger(holder) || holder === process.pid || !alive(holder) || age > staleMs) {
+      rmSync(lock, { force: true });
+      continue;
+    }
+    if (waited >= waitMs) throw new Error(`${file} is being written by process ${holder}; try again`);
+    sleep(LOCK_POLL_MS);
+    waited += LOCK_POLL_MS;
+  }
+  try {
+    return body();
+  } finally {
+    rmSync(lock, { force: true });
+  }
+}
+
+export function createSessionStore(file: string, options: SessionStoreOptions = {}): SessionStore {
+  const locked = <T>(body: () => T): T => withFileLock(file, options.lock ?? {}, body);
+
   const read = (): StoreFile => {
     let raw: string;
     try {
@@ -163,61 +261,66 @@ export function createSessionStore(file: string): SessionStore {
 
   const create = (record: SessionRecord): SessionRecord => {
     assertScopeIsNotAuthority(record as unknown as Record<string, unknown>);
-    const state = readForWrite();
-    if (state.sessions.some((existing) => existing.id === record.id)) {
-      throw new Error(`a session with id ${record.id} already exists`);
-    }
-    write({ ...state, sessions: [record, ...state.sessions] });
-    return record;
+    return locked(() => {
+      const state = readForWrite();
+      if (state.sessions.some((existing) => existing.id === record.id)) {
+        throw new Error(`a session with id ${record.id} already exists`);
+      }
+      write({ ...state, sessions: [record, ...state.sessions] });
+      return record;
+    });
   };
 
-  const update = (id: string, change: (record: SessionRecord) => SessionRecord): SessionRecord => {
-    const state = readForWrite();
-    const index = state.sessions.findIndex((record) => record.id === id);
-    const current = state.sessions[index];
-    if (index < 0 || !current) throw new Error(`no session with id ${id}`);
-    const next = change(current);
-    // The change function is caller code and may well have spread something in. Checked on the way
-    // out, not only on the way in.
-    assertScopeIsNotAuthority(next as unknown as Record<string, unknown>);
-    const sessions = state.sessions.slice();
-    sessions[index] = next;
-    write({ ...state, sessions });
-    return next;
-  };
+  const update = (id: string, change: (record: SessionRecord) => SessionRecord): SessionRecord =>
+    locked(() => {
+      const state = readForWrite();
+      const index = state.sessions.findIndex((record) => record.id === id);
+      const current = state.sessions[index];
+      if (index < 0 || !current) throw new Error(`no session with id ${id}`);
+      const next = change(current);
+      // The change function is caller code and may well have spread something in. Checked on the way
+      // out, not only on the way in.
+      assertScopeIsNotAuthority(next as unknown as Record<string, unknown>);
+      const sessions = state.sessions.slice();
+      sessions[index] = next;
+      write({ ...state, sessions });
+      return next;
+    });
 
   const append = (id: string, entries: TranscriptEntry[]): SessionRecord =>
     update(id, (record) => appendTurns(record, entries));
 
-  const appendMany = (batches: ReadonlyMap<string, readonly TranscriptEntry[]>): string[] => {
-    const state = readForWrite();
-    const sessions = state.sessions.slice();
-    const missing: string[] = [];
-    let changed = false;
-    for (const [id, entries] of batches) {
-      if (entries.length === 0) continue;
-      const index = sessions.findIndex((record) => record.id === id);
-      const current = sessions[index];
-      if (index < 0 || !current) {
-        missing.push(id);
-        continue;
+  const appendMany = (batches: ReadonlyMap<string, readonly TranscriptEntry[]>): string[] =>
+    locked(() => {
+      const state = readForWrite();
+      const sessions = state.sessions.slice();
+      const missing: string[] = [];
+      let changed = false;
+      for (const [id, entries] of batches) {
+        if (entries.length === 0) continue;
+        const index = sessions.findIndex((record) => record.id === id);
+        const current = sessions[index];
+        if (index < 0 || !current) {
+          missing.push(id);
+          continue;
+        }
+        const next = appendTurns(current, [...entries]);
+        assertScopeIsNotAuthority(next as unknown as Record<string, unknown>);
+        sessions[index] = next;
+        changed = true;
       }
-      const next = appendTurns(current, [...entries]);
-      assertScopeIsNotAuthority(next as unknown as Record<string, unknown>);
-      sessions[index] = next;
-      changed = true;
-    }
-    if (changed) write({ ...state, sessions });
-    return missing;
-  };
+      if (changed) write({ ...state, sessions });
+      return missing;
+    });
 
-  const remove = (id: string): boolean => {
-    const state = readForWrite();
-    const sessions = state.sessions.filter((record) => record.id !== id);
-    if (sessions.length === state.sessions.length) return false;
-    write({ ...state, sessions });
-    return true;
-  };
+  const remove = (id: string): boolean =>
+    locked(() => {
+      const state = readForWrite();
+      const sessions = state.sessions.filter((record) => record.id !== id);
+      if (sessions.length === state.sessions.length) return false;
+      write({ ...state, sessions });
+      return true;
+    });
 
   return { all, get, create, update, append, appendMany, remove };
 }
