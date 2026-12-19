@@ -6,8 +6,11 @@ import {
   byRecency,
   defaultLabelOf,
   forPrincipal,
+  isPromptTitle,
   labelOf,
+  needsNaming,
   newSession,
+  withNaming,
   type SessionRecord,
   type TranscriptEntry,
   withUserTitle,
@@ -110,6 +113,74 @@ export default async () => {
       const mine = newSession({ id: 'a', agent: 'x', cwd: '/tmp', at: AT, principal: 'pascal' });
       const other = newSession({ id: 'b', agent: 'x', cwd: '/tmp', at: AT, principal: 'someone-else' });
       expect(forPrincipal([mine, other], 'pascal').map((r) => r.id)).toStrictEqual(['a']);
+    });
+  });
+
+  await describe('naming a session its agent did not name (ADR 0039)', async () => {
+    const PROMPT =
+      'Ich habe in der letzten Session diesen Fehler gehabt, kannst du dir das ansehen und beheben?';
+    const piLike = () =>
+      appendTurns(
+        newSession({ id: 'ses_n', agent: 'pi', cwd: '/tmp', at: AT, title: `${PROMPT.slice(0, 72)}…` }),
+        [
+          { kind: 'user', text: PROMPT, at: AT },
+          // pi-acp: the prompt's first 80 characters, as its "title".
+          { kind: 'agent', text: 'Sicher.', at: AT, agentTitle: PROMPT.slice(0, 80) },
+        ],
+      );
+
+    await it("tells a title that is only the prompt's start from a real one", async () => {
+      expect(isPromptTitle(piLike())).toBe(true);
+      const real = appendTurns(piLike(), [{ kind: 'agent', text: '', at: AT, agentTitle: 'Fix the crash' }]);
+      expect(isPromptTitle(real)).toBe(false);
+      expect(isPromptTitle(newSession({ id: 'x', agent: 'pi', cwd: '/tmp', at: AT }))).toBe(false);
+    });
+
+    await it('a short prompt does not make a real title that starts with it a prompt title', async () => {
+      const short = appendTurns(newSession({ id: 'y', agent: 'pi', cwd: '/tmp', at: AT, title: 'fix' }), [
+        { kind: 'user', text: 'fix', at: AT },
+        { kind: 'agent', text: 'Done.', at: AT, agentTitle: 'Fix login redirect' },
+      ]);
+      expect(isPromptTitle(short)).toBe(false);
+      expect(needsNaming(short)).toBe(false);
+      expect(labelOf(short)).toBe('Fix login redirect');
+    });
+
+    await it("pi's 80-character cut is a prompt title also against the record's shorter cut alone", async () => {
+      const prompt =
+        'Bitte prüfe, warum der Build auf dem Telefon fehlschlägt, und behebe es danach gründlich und sauber.';
+      const cut = `${prompt.slice(0, 72)}…`;
+      const noTurns = appendTurns(newSession({ id: 'z', agent: 'pi', cwd: '/tmp', at: AT, title: cut }), [
+        { kind: 'agent', text: 'Ok', at: AT, agentTitle: prompt.slice(0, 80) },
+      ]);
+      expect(isPromptTitle(noTurns)).toBe(true);
+    });
+
+    await it("needs naming without a name of the person's and without a real agent title", async () => {
+      expect(needsNaming(piLike())).toBe(true);
+      expect(needsNaming(withUserTitle(piLike(), 'Lotsman'))).toBe(false);
+      expect(
+        needsNaming(appendTurns(piLike(), [{ kind: 'agent', text: '', at: AT, agentTitle: 'Fix it' }])),
+      ).toBe(false);
+      expect(needsNaming(withNaming(piLike(), { title: 'Fehler beheben' }))).toBe(false);
+    });
+
+    await it("labels: the person's name, a real agent title, the given name, then the prompt", async () => {
+      const named = withNaming(piLike(), { title: 'Fehler aus letzter Session', icon: 'starred-symbolic' });
+      expect(labelOf(named)).toBe('Fehler aus letzter Session');
+      expect(named.avatarIcon).toBe('starred-symbolic');
+      expect(named.updatedAt).toBe(piLike().updatedAt);
+      expect(labelOf(withUserTitle(named, 'Lotsman'))).toBe('Lotsman');
+      const later = appendTurns(named, [
+        { kind: 'agent', text: '', at: AT, agentTitle: 'Crash in the store' },
+      ]);
+      expect(labelOf(later)).toBe('Crash in the store');
+      // Never named: the prompt's own start, as before.
+      expect(labelOf(piLike())).toBe(`${PROMPT.slice(0, 72)}…`);
+    });
+
+    await it('ignores an empty name', async () => {
+      expect(withNaming(piLike(), { title: '   ' }).namedTitle).toBe(undefined);
     });
   });
 

@@ -487,7 +487,7 @@ function sanitizeTitles(record: SessionRecord): void {
     (typeof record.parentDevice !== 'string' || record.parentDevice === '' || record.parent === undefined)
   )
     delete record.parentDevice;
-  for (const key of ['userTitle', 'agentTitle'] as const) {
+  for (const key of ['userTitle', 'agentTitle', 'namedTitle', 'avatarIcon'] as const) {
     if (key in record && (typeof record[key] !== 'string' || record[key]?.trim() === '')) delete record[key];
   }
 }
