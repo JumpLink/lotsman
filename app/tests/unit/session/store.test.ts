@@ -281,6 +281,13 @@ export default async () => {
     // Several processes write this file (the window, `lotsman listen`, `lotsman mcp`). Without a lock,
     // one that read before another's write and wrote after it dropped that write: a rename was lost.
     const OTHER = 424242;
+    const THIRD = 434343;
+    const clock = () => {
+      let t = 1_000_000_000_000;
+      return { now: () => t, sleep: (ms: number) => void (t += ms) };
+    };
+    const seed = (file: string) =>
+      createSessionStore(file).create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
 
     await it('leaves no lock behind after a write, nor after a change that throws', async () => {
       await withTempDir(async (dir) => {
@@ -294,30 +301,28 @@ export default async () => {
           }),
         ).toThrow();
         expect(existsSync(`${file}.lock`)).toBe(false);
+        expect(readdirSync(dir).filter((name) => name !== 'sessions.json')).toStrictEqual([]);
       });
     });
 
     await it('waits for a live holder and gives up with its pid, writing nothing', async () => {
       await withTempDir(async (dir) => {
         const file = join(dir, 'sessions.json');
-        createSessionStore(file).create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
-        writeFileSync(`${file}.lock`, `${OTHER}\n`);
-        let waited = 0;
-        const store = createSessionStore(file, {
-          lock: { waitMs: 50, alive: () => true, sleep: (ms) => (waited += ms) },
-        });
+        seed(file);
+        writeFileSync(`${file}.lock`, `${OTHER} other-token\n`);
+        const time = clock();
+        const store = createSessionStore(file, { lock: { waitMs: 50, alive: () => true, ...time } });
         expect(() => store.update('a', (r) => withUserTitle(r, 'Lotsman'))).toThrow(String(OTHER));
-        expect(waited > 0).toBe(true);
         expect(createSessionStore(file).get('a')?.userTitle).toBe(undefined);
-        expect(readFileSync(`${file}.lock`, 'utf8').trim()).toBe(String(OTHER));
+        expect(readFileSync(`${file}.lock`, 'utf8')).toBe(`${OTHER} other-token\n`);
       });
     });
 
     await it('writes once the holder lets go', async () => {
       await withTempDir(async (dir) => {
         const file = join(dir, 'sessions.json');
-        createSessionStore(file).create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
-        writeFileSync(`${file}.lock`, `${OTHER}\n`);
+        seed(file);
+        writeFileSync(`${file}.lock`, `${OTHER} other-token\n`);
         const store = createSessionStore(file, {
           lock: { waitMs: 1000, alive: () => true, sleep: () => rmSync(`${file}.lock`, { force: true }) },
         });
@@ -330,11 +335,62 @@ export default async () => {
     await it('takes over a lock whose holder is gone', async () => {
       await withTempDir(async (dir) => {
         const file = join(dir, 'sessions.json');
-        createSessionStore(file).create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
-        writeFileSync(`${file}.lock`, `${OTHER}\n`);
+        seed(file);
+        writeFileSync(`${file}.lock`, `${OTHER} other-token\n`);
         const store = createSessionStore(file, { lock: { waitMs: 50, alive: (pid) => pid !== OTHER } });
         store.update('a', (r) => withUserTitle(r, 'Lotsman'));
         expect(createSessionStore(file).get('a')?.userTitle).toBe('Lotsman');
+        expect(existsSync(`${file}.lock`)).toBe(false);
+      });
+    });
+
+    await it('leaves a young lock that names no holder alone, and takes over an old one', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        seed(file);
+        writeFileSync(`${file}.lock`, '');
+        let t = statSync(`${file}.lock`).mtimeMs;
+        const fresh = createSessionStore(file, {
+          lock: { waitMs: 50, alive: () => true, now: () => t, sleep: (ms) => void (t += ms) },
+        });
+        expect(() => fresh.update('a', (r) => withUserTitle(r, 'early'))).toThrow();
+        const old = createSessionStore(file, {
+          lock: {
+            waitMs: 50,
+            alive: () => true,
+            now: () => statSync(file).mtimeMs + 60_000,
+            sleep: () => {},
+          },
+        });
+        old.update('a', (r) => withUserTitle(r, 'Lotsman'));
+        expect(createSessionStore(file).get('a')?.userTitle).toBe('Lotsman');
+      });
+    });
+
+    await it('puts back a lock that changed hands while it was judged stale', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        seed(file);
+        const lock = `${file}.lock`;
+        writeFileSync(lock, `${OTHER} dead-token\n`);
+        const time = clock();
+        const store = createSessionStore(file, {
+          lock: {
+            waitMs: 20,
+            ...time,
+            // Between our read and our takeover a third process took the lock over itself.
+            alive: (pid) => {
+              if (pid === OTHER) {
+                writeFileSync(lock, `${THIRD} third-token\n`);
+                return false;
+              }
+              return true;
+            },
+          },
+        });
+        expect(() => store.update('a', (r) => withUserTitle(r, 'Lotsman'))).toThrow(String(THIRD));
+        expect(readFileSync(lock, 'utf8')).toBe(`${THIRD} third-token\n`);
+        expect(createSessionStore(file).get('a')?.userTitle).toBe(undefined);
       });
     });
 

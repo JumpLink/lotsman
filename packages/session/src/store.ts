@@ -26,6 +26,7 @@ import {
   rmSync,
   writeFileSync,
   openSync,
+  linkSync,
   fsyncSync,
   closeSync,
   statSync,
@@ -68,8 +69,13 @@ const FILE_VERSION = 1;
 
 /** How long a write waits for another process's lock before it fails, naming the holder. */
 export const LOCK_WAIT_MS = 10_000;
-/** A lock older than this is a writer that died mid-write, whatever its pid says. */
-export const LOCK_STALE_MS = 60_000;
+/**
+ * A lock older than this is taken over even though a process with its pid lives: that pid was reused
+ * after the writer died. A dead pid is taken over at once, so this only covers reuse.
+ */
+export const LOCK_STALE_MS = 10 * 60_000;
+/** A lock that does not name a holder (written by hand, say) is left alone this long. */
+const LOCK_UNREADABLE_GRACE_MS = 2_000;
 const LOCK_POLL_MS = 5;
 
 export interface SessionStoreLockOptions {
@@ -77,7 +83,10 @@ export interface SessionStoreLockOptions {
   readonly staleMs?: number;
   /** Whether a process exists. Default: `process.kill(pid, 0)`. */
   readonly alive?: (pid: number) => boolean;
-  /** Block for `ms`. The store is synchronous, so the wait is too. */
+  /**
+   * Block for `ms`. The store is synchronous, so the wait is too. Default: `Atomics.wait` where the
+   * runtime has it (Node), else a spin; GJS has no `Atomics`, so the app passes `GLib.usleep`.
+   */
   readonly sleep?: (ms: number) => void;
   readonly now?: () => number;
 }
@@ -85,6 +94,9 @@ export interface SessionStoreLockOptions {
 export interface SessionStoreOptions {
   readonly lock?: SessionStoreLockOptions;
 }
+
+/** Names this process in a lock it holds, beside its pid: a pid alone can be reused or repeat across namespaces. */
+const PROCESS_TOKEN = `${process.pid}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
 function processExists(pid: number): boolean {
   try {
@@ -96,23 +108,42 @@ function processExists(pid: number): boolean {
   }
 }
 
-/** Block the thread: `Atomics.wait` where the runtime allows it on this thread, a spin where not. */
 function sleepSync(ms: number): void {
-  try {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-  } catch {
-    const until = Date.now() + ms;
-    while (Date.now() < until) {
-      // spin: a lock is held for one write, a few milliseconds to a few hundred
+  const atomics = (globalThis as { Atomics?: typeof Atomics }).Atomics;
+  if (atomics && typeof SharedArrayBuffer === 'function') {
+    try {
+      atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+      return;
+    } catch {
+      // not allowed on this thread: spin below
     }
+  }
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    // spin: a lock is held for one write, a few milliseconds to a few hundred
   }
 }
 
+function readLock(path: string): { pid: number; token: string; text: string } | null {
+  let text: string;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch {
+    return null;
+  }
+  const [pid, token] = text.trim().split(/\s+/);
+  return { pid: Number.parseInt(pid ?? '', 10), token: token ?? '', text };
+}
+
 /**
- * Run `body` holding `<file>.lock`. The lock is created with `wx` (exclusive), so exactly one process
- * gets it; it holds that process's pid. A lock whose holder is gone, that this very process left (a
- * write that threw before its `finally`, which cannot happen, or a nested write), or that is older than
- * `staleMs`, is taken over. A live holder is waited for up to `waitMs`, then the write fails.
+ * Run `body` holding `<file>.lock`.
+ *
+ * - **Taking it** is one `link` of a temp file that already holds `<pid> <token>`: exactly one process
+ *   succeeds, and the lock never exists half-written, so nobody can mistake a fresh lock for a blank one.
+ * - **A dead holder's lock** is renamed to a name of this process's own (atomic, so two waiters cannot
+ *   both take it) and checked: only if it is still the lock judged dead is it dropped; a lock that was
+ *   replaced in between is put back.
+ * - **A live holder** is waited for up to `waitMs` of real time, then the write fails naming it.
  */
 function withFileLock<T>(file: string, options: SessionStoreLockOptions, body: () => T): T {
   const lock = `${file}.lock`;
@@ -121,41 +152,68 @@ function withFileLock<T>(file: string, options: SessionStoreLockOptions, body: (
   const alive = options.alive ?? processExists;
   const sleep = options.sleep ?? sleepSync;
   const now = options.now ?? Date.now;
-  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-  let waited = 0;
-  for (;;) {
-    try {
-      const handle = openSync(lock, 'wx', 0o600);
+  const dir = dirname(file);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const mine = `${process.pid} ${PROCESS_TOKEN}\n`;
+  const temp = join(dir, `.lock-${PROCESS_TOKEN}.tmp`);
+  const started = now();
+  writeFileSync(temp, mine, { mode: 0o600 });
+  try {
+    for (;;) {
       try {
-        writeFileSync(handle, `${process.pid}\n`);
-      } finally {
-        closeSync(handle);
+        linkSync(temp, lock);
+        break;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
       }
-      break;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      const held = readLock(lock);
+      if (!held) continue; // let go between our link and our read
+      let age = 0;
+      try {
+        age = now() - statSync(lock).mtimeMs;
+      } catch {
+        continue;
+      }
+      const unreadable = !Number.isInteger(held.pid) || held.token === '';
+      const stale = unreadable
+        ? age > LOCK_UNREADABLE_GRACE_MS
+        : held.token === PROCESS_TOKEN || !alive(held.pid) || age > staleMs;
+      if (stale) {
+        takeOver(lock, held.text);
+        continue;
+      }
+      if (now() - started >= waitMs)
+        throw new Error(`${file} is being written by process ${held.pid}; try again`);
+      sleep(LOCK_POLL_MS);
     }
-    let holder = NaN;
-    let age = 0;
-    try {
-      holder = Number.parseInt(readFileSync(lock, 'utf8').trim(), 10);
-      age = now() - statSync(lock).mtimeMs;
-    } catch {
-      continue; // let go between our open and our read: try again
-    }
-    if (!Number.isInteger(holder) || holder === process.pid || !alive(holder) || age > staleMs) {
-      rmSync(lock, { force: true });
-      continue;
-    }
-    if (waited >= waitMs) throw new Error(`${file} is being written by process ${holder}; try again`);
-    sleep(LOCK_POLL_MS);
-    waited += LOCK_POLL_MS;
+  } finally {
+    rmSync(temp, { force: true });
   }
   try {
     return body();
   } finally {
-    rmSync(lock, { force: true });
+    // Only our own: a lock another process took over (ours judged stale) is theirs now.
+    if (readLock(lock)?.token === PROCESS_TOKEN) rmSync(lock, { force: true });
   }
+}
+
+/** Drop a lock judged stale, unless it changed hands since it was read; then it goes back. */
+function takeOver(lock: string, judged: string): void {
+  const aside = `${lock}.${PROCESS_TOKEN}.stale`;
+  try {
+    renameSync(lock, aside);
+  } catch {
+    return; // somebody else moved it first
+  }
+  if (readLock(aside)?.text !== judged) {
+    try {
+      linkSync(aside, lock); // a fresh lock we moved by mistake: put it back, unless one exists again
+    } catch {
+      // a third writer took the lock meanwhile; the moved one's holder finds its lock gone and its
+      // release skips it (token check), the write already in flight completes
+    }
+  }
+  rmSync(aside, { force: true });
 }
 
 export function createSessionStore(file: string, options: SessionStoreOptions = {}): SessionStore {
