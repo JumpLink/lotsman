@@ -10,6 +10,10 @@
  * - **Mode `0600`.** The file holds the text of a person's conversations with an agent. The
  *   directory is `0700`. Set explicitly, not inherited, because the umask of whoever started the
  *   process is not a decision lotsman may leave to chance.
+ * - **One writer at a time.** Several processes write the file (the window, `lotsman listen`,
+ *   `lotsman mcp`). Each write is read, change, write; without a lock, a process that read before
+ *   another's write and wrote after it dropped that write — a rename came back undone. A lock file
+ *   beside the store (`<file>.lock`, created exclusively, holding the writer's pid) serialises them.
  * - **Location is the caller's.** The store takes a path and never decides one. The app resolves
  *   `$XDG_DATA_HOME`; a test passes a temp dir. That is what keeps the store free of any opinion
  *   about the machine it runs on.
@@ -22,6 +26,8 @@ import {
   rmSync,
   writeFileSync,
   openSync,
+  linkSync,
+  readlinkSync,
   fsyncSync,
   closeSync,
   statSync,
@@ -62,7 +68,219 @@ interface StoreFile {
 
 const FILE_VERSION = 1;
 
-export function createSessionStore(file: string): SessionStore {
+/**
+ * How long a write waits for another process's lock before it fails, naming the holder. Generous: a
+ * phone writes this file (tens of MB) in seconds, and failing a write costs a transcript line.
+ */
+export const LOCK_WAIT_MS = 30_000;
+/**
+ * A lock older than this is taken over even though a process with its pid lives: that pid was reused
+ * after the writer died, or the holder runs in another pid namespace and cannot be probed.
+ */
+export const LOCK_STALE_MS = 10 * 60_000;
+/** A lock that does not name a holder (written by hand, or mid-create without `link`) is left alone this long. */
+const LOCK_UNREADABLE_GRACE_MS = 2_000;
+/** Breaking a stale lock takes microseconds; a breaker older than this was left by a crash. */
+const BREAKER_STALE_MS = 5_000;
+const LOCK_POLL_MS = 5;
+
+export interface SessionStoreLockOptions {
+  readonly waitMs?: number;
+  readonly staleMs?: number;
+  /** Whether a process exists. Default: `process.kill(pid, 0)`. */
+  readonly alive?: (pid: number) => boolean;
+  /**
+   * Block for `ms`. The store is synchronous, so the wait is too. Default: `Atomics.wait` where the
+   * runtime has it (Node), else a spin; GJS has no `Atomics`, so the app passes `GLib.usleep`.
+   */
+  readonly sleep?: (ms: number) => void;
+  readonly now?: () => number;
+}
+
+export interface SessionStoreOptions {
+  readonly lock?: SessionStoreLockOptions;
+}
+
+/** Names this process in a lock it holds, beside its pid: a pid alone can be reused or repeat across namespaces. */
+const PROCESS_TOKEN = `${process.pid}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
+/** This process's pid namespace (`pid:[…]`), or `-` where it cannot be read: a pid is only probed within one. */
+const PID_NAMESPACE = (() => {
+  try {
+    return readlinkSync('/proc/self/ns/pid');
+  } catch {
+    return '-';
+  }
+})();
+
+function processExists(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // EPERM: it exists, it is somebody else's.
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+function sleepSync(ms: number): void {
+  const atomics = (globalThis as { Atomics?: typeof Atomics }).Atomics;
+  if (atomics && typeof SharedArrayBuffer === 'function') {
+    try {
+      atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+      return;
+    } catch {
+      // not allowed on this thread: spin below
+    }
+  }
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    // spin: a lock is held for one write, a few milliseconds to a few seconds
+  }
+}
+
+interface LockHolder {
+  readonly pid: number;
+  readonly token: string;
+  readonly namespace: string;
+  readonly text: string;
+}
+
+function readLock(path: string): LockHolder | null {
+  let text: string;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch {
+    return null;
+  }
+  const [pid, token, namespace] = text.trim().split(/\s+/);
+  return { pid: Number.parseInt(pid ?? '', 10), token: token ?? '', namespace: namespace ?? '', text };
+}
+
+function ageOf(path: string, now: () => number): number | null {
+  try {
+    return now() - statSync(path).mtimeMs;
+  } catch {
+    return null;
+  }
+}
+
+/** Errors that mean "this filesystem has no hard links", not "somebody holds it". */
+const NO_LINKS = new Set(['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'EXDEV', 'ENOSYS', 'EMLINK']);
+
+/**
+ * Create `path` holding `content`, exclusively: `true` if this call made it. A `link` of the finished
+ * temp file, so it never exists half-written; where the filesystem has no hard links, `wx` and a write
+ * (a reader may then see it blank for a moment, which the unreadable grace covers).
+ */
+function createExclusive(temp: string, path: string, content: string): boolean {
+  try {
+    linkSync(temp, path);
+    return true;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? '';
+    if (code === 'EEXIST') return false;
+    if (!NO_LINKS.has(code)) throw error;
+  }
+  let handle: number;
+  try {
+    handle = openSync(path, 'wx', 0o600);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    throw error;
+  }
+  try {
+    writeFileSync(handle, content);
+  } finally {
+    closeSync(handle);
+  }
+  return true;
+}
+
+/**
+ * Run `body` holding `<file>.lock`.
+ *
+ * - **Taking it** is one exclusive create of a file holding `<pid> <token> <pid namespace>`.
+ * - **A stale lock** (holder gone, this very process, or too old) is broken under a second exclusive
+ *   file, `<lock>.break`: holding it, the lock is read again and removed only if it is still the one
+ *   judged stale. Nobody else removes a lock but its holder, so a fresh lock that replaced the stale
+ *   one in between can never be removed by mistake, and two processes are never inside `body` at once.
+ * - **A live holder** is waited for up to `waitMs` of real time, then the write fails naming it. A
+ *   holder in another pid namespace cannot be probed and is judged by the lock's age alone.
+ */
+function withFileLock<T>(file: string, options: SessionStoreLockOptions, body: () => T): T {
+  const lock = `${file}.lock`;
+  const breaker = `${lock}.break`;
+  const waitMs = options.waitMs ?? LOCK_WAIT_MS;
+  const staleMs = options.staleMs ?? LOCK_STALE_MS;
+  const alive = options.alive ?? processExists;
+  const sleep = options.sleep ?? sleepSync;
+  const now = options.now ?? Date.now;
+  const dir = dirname(file);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const mine = `${process.pid} ${PROCESS_TOKEN} ${PID_NAMESPACE}\n`;
+  const temp = join(dir, `.lock-${PROCESS_TOKEN}.tmp`);
+  const started = now();
+  try {
+    writeFileSync(temp, mine, { mode: 0o600 });
+    for (;;) {
+      if (createExclusive(temp, lock, mine)) break;
+      const held = readLock(lock);
+      const age = ageOf(lock, now);
+      if (!held || age === null) continue; // let go between our create and our read
+      if (isStale(held, age, staleMs, alive)) {
+        breakStale(temp, lock, breaker, held.text, mine, now);
+        continue;
+      }
+      if (now() - started >= waitMs)
+        throw new Error(`${file} is being written by process ${held.pid}; try again`);
+      sleep(LOCK_POLL_MS);
+    }
+  } finally {
+    rmSync(temp, { force: true });
+  }
+  try {
+    return body();
+  } finally {
+    // Only our own: a lock judged stale and broken (it outlived `staleMs`) is somebody else's now.
+    if (readLock(lock)?.token === PROCESS_TOKEN) rmSync(lock, { force: true });
+  }
+}
+
+function isStale(held: LockHolder, age: number, staleMs: number, alive: (pid: number) => boolean): boolean {
+  if (!Number.isInteger(held.pid) || held.token === '') return age > LOCK_UNREADABLE_GRACE_MS;
+  if (held.token === PROCESS_TOKEN) return true;
+  if (age > staleMs) return true;
+  // Only a pid of this namespace can be probed; another namespace's lock waits for its age.
+  const probeable = held.namespace === PID_NAMESPACE && PID_NAMESPACE !== '-';
+  return probeable && !alive(held.pid);
+}
+
+/** Remove the lock judged stale (`judged` is its text), holding `<lock>.break`; see `withFileLock`. */
+function breakStale(
+  temp: string,
+  lock: string,
+  breaker: string,
+  judged: string,
+  mine: string,
+  now: () => number,
+): void {
+  if (!createExclusive(temp, breaker, mine)) {
+    // Somebody else is breaking it; a breaker left by a crash is cleared after a while.
+    const age = ageOf(breaker, now);
+    if (age !== null && age > BREAKER_STALE_MS) rmSync(breaker, { force: true });
+    return;
+  }
+  try {
+    if (readLock(lock)?.text === judged) rmSync(lock, { force: true });
+  } finally {
+    rmSync(breaker, { force: true });
+  }
+}
+
+export function createSessionStore(file: string, options: SessionStoreOptions = {}): SessionStore {
+  const locked = <T>(body: () => T): T => withFileLock(file, options.lock ?? {}, body);
+
   const read = (): StoreFile => {
     let raw: string;
     try {
@@ -163,61 +381,66 @@ export function createSessionStore(file: string): SessionStore {
 
   const create = (record: SessionRecord): SessionRecord => {
     assertScopeIsNotAuthority(record as unknown as Record<string, unknown>);
-    const state = readForWrite();
-    if (state.sessions.some((existing) => existing.id === record.id)) {
-      throw new Error(`a session with id ${record.id} already exists`);
-    }
-    write({ ...state, sessions: [record, ...state.sessions] });
-    return record;
+    return locked(() => {
+      const state = readForWrite();
+      if (state.sessions.some((existing) => existing.id === record.id)) {
+        throw new Error(`a session with id ${record.id} already exists`);
+      }
+      write({ ...state, sessions: [record, ...state.sessions] });
+      return record;
+    });
   };
 
-  const update = (id: string, change: (record: SessionRecord) => SessionRecord): SessionRecord => {
-    const state = readForWrite();
-    const index = state.sessions.findIndex((record) => record.id === id);
-    const current = state.sessions[index];
-    if (index < 0 || !current) throw new Error(`no session with id ${id}`);
-    const next = change(current);
-    // The change function is caller code and may well have spread something in. Checked on the way
-    // out, not only on the way in.
-    assertScopeIsNotAuthority(next as unknown as Record<string, unknown>);
-    const sessions = state.sessions.slice();
-    sessions[index] = next;
-    write({ ...state, sessions });
-    return next;
-  };
+  const update = (id: string, change: (record: SessionRecord) => SessionRecord): SessionRecord =>
+    locked(() => {
+      const state = readForWrite();
+      const index = state.sessions.findIndex((record) => record.id === id);
+      const current = state.sessions[index];
+      if (index < 0 || !current) throw new Error(`no session with id ${id}`);
+      const next = change(current);
+      // The change function is caller code and may well have spread something in. Checked on the way
+      // out, not only on the way in.
+      assertScopeIsNotAuthority(next as unknown as Record<string, unknown>);
+      const sessions = state.sessions.slice();
+      sessions[index] = next;
+      write({ ...state, sessions });
+      return next;
+    });
 
   const append = (id: string, entries: TranscriptEntry[]): SessionRecord =>
     update(id, (record) => appendTurns(record, entries));
 
-  const appendMany = (batches: ReadonlyMap<string, readonly TranscriptEntry[]>): string[] => {
-    const state = readForWrite();
-    const sessions = state.sessions.slice();
-    const missing: string[] = [];
-    let changed = false;
-    for (const [id, entries] of batches) {
-      if (entries.length === 0) continue;
-      const index = sessions.findIndex((record) => record.id === id);
-      const current = sessions[index];
-      if (index < 0 || !current) {
-        missing.push(id);
-        continue;
+  const appendMany = (batches: ReadonlyMap<string, readonly TranscriptEntry[]>): string[] =>
+    locked(() => {
+      const state = readForWrite();
+      const sessions = state.sessions.slice();
+      const missing: string[] = [];
+      let changed = false;
+      for (const [id, entries] of batches) {
+        if (entries.length === 0) continue;
+        const index = sessions.findIndex((record) => record.id === id);
+        const current = sessions[index];
+        if (index < 0 || !current) {
+          missing.push(id);
+          continue;
+        }
+        const next = appendTurns(current, [...entries]);
+        assertScopeIsNotAuthority(next as unknown as Record<string, unknown>);
+        sessions[index] = next;
+        changed = true;
       }
-      const next = appendTurns(current, [...entries]);
-      assertScopeIsNotAuthority(next as unknown as Record<string, unknown>);
-      sessions[index] = next;
-      changed = true;
-    }
-    if (changed) write({ ...state, sessions });
-    return missing;
-  };
+      if (changed) write({ ...state, sessions });
+      return missing;
+    });
 
-  const remove = (id: string): boolean => {
-    const state = readForWrite();
-    const sessions = state.sessions.filter((record) => record.id !== id);
-    if (sessions.length === state.sessions.length) return false;
-    write({ ...state, sessions });
-    return true;
-  };
+  const remove = (id: string): boolean =>
+    locked(() => {
+      const state = readForWrite();
+      const sessions = state.sessions.filter((record) => record.id !== id);
+      if (sessions.length === state.sessions.length) return false;
+      write({ ...state, sessions });
+      return true;
+    });
 
   return { all, get, create, update, append, appendMany, remove };
 }
