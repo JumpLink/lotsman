@@ -46,3 +46,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0035](0035-agents-talk-to-agents.md) | Agents talk to agents, on this device and on others | Proposed |
 | [0036](0036-files-across-devices.md) | Files across devices | Proposed |
 | [0037](0037-steer-a-running-turn.md) | Steer a running turn | Proposed |
+| [0038](0038-the-persons-own-agents-first.md) | The person's own agents first, the bundled OpenCode last | Accepted |
