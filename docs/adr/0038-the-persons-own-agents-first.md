@@ -24,7 +24,8 @@ The next release has to work on two machines: one with no agent at all, one with
 2. **Claude Code without its adapter is shown, not hidden.** When `claude` is on PATH and
    `claude-agent-acp` is not, the picker lists Claude Code as *needs its adapter*. Choosing it asks the
    person, then runs `npm install --global @agentclientprotocol/claude-agent-acp` as a subprocess and
-   offers the agent once the program is found. No npm: the command is shown to copy instead.
+   offers the agent once the program is found. No npm: the command is shown to copy instead. (How this
+   is drawn, and the restart it needs for now: see the amendment below.)
    **Not bundled**, because the adapter pulls in the Claude Agent SDK, which carries Claude Code itself,
    and shipping that in a product needs Anthropic's Commercial Terms
    ([claude-code.md](../claude-code.md) rule 1). Installing it on the person's request into their own npm
