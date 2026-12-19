@@ -11,6 +11,7 @@ import { BUNDLED_AGENTS, bundledProgram, type BundledAgent } from './catalog.ts'
 import { detectAgents, parseVersionOutput, type AgentFacts } from './detect.ts';
 import { parseNodeMajor } from '../failure.ts';
 import { effectiveCatalog } from './install.ts';
+import { adapterSetupFor } from './host-agents.ts';
 import { isolationDirs } from './isolation.ts';
 import { LAUNCHERS } from './launcher.ts';
 import type { CwdFacts } from '../cwd.ts';
@@ -61,9 +62,14 @@ export function gatherAgentFacts(
   return launchers.map((launcher): AgentFacts => {
     const hostPath = which(launcher.program, process.env, probeHost ? currentSandboxFacts() : NO_HOST);
     const entry = catalog.find((candidate) => candidate.id === launcher.id);
+    // Only when the adapter is missing: is the agent itself there, so its adapter can be offered (ADR 0038)?
+    const companion = hostPath === null ? adapterSetupFor(launcher.id)?.companion : undefined;
     return {
       id: launcher.id,
       hostPath,
+      ...(companion
+        ? { companionPath: which(companion, process.env, probeHost ? currentSandboxFacts() : NO_HOST) }
+        : {}),
       hostVersion: hostPath === null || !readVersions ? null : readVersion(launcher, hostPath),
       bundledExists: entry !== undefined && existsSync(bundledProgram(entry)),
     };
@@ -81,9 +87,12 @@ export async function gatherAgentFactsAsync(
   return Promise.all(
     launchers.map(async (launcher): Promise<AgentFacts> => {
       const entry = catalog.find((candidate) => candidate.id === launcher.id);
+      const hostPath = await whichAsync(launcher.program);
+      const companion = hostPath === null ? adapterSetupFor(launcher.id)?.companion : undefined;
       return {
         id: launcher.id,
-        hostPath: await whichAsync(launcher.program),
+        hostPath,
+        ...(companion ? { companionPath: await whichAsync(companion) } : {}),
         hostVersion: null,
         bundledExists: entry !== undefined && existsSync(bundledProgram(entry)),
       };

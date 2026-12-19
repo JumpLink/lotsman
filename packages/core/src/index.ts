@@ -104,7 +104,20 @@ export {
   withMcpEnv,
   type PiMcpServer,
 } from './agents/pi.ts';
-export { installCommandFor, needsNode, signInHintFor } from './agents/host-agents.ts';
+export {
+  adapterSetupFor,
+  installCommandFor,
+  needsNode,
+  signInHintFor,
+  type AdapterSetup,
+} from './agents/host-agents.ts';
+export {
+  adaptersToInstall,
+  installAdapter,
+  type AdapterInstallOptions,
+  type AdapterInstallResult,
+  type AdapterOffer,
+} from './agents/adapter-setup.ts';
 export {
   runSignIn,
   signInCommandFor,
@@ -169,6 +182,7 @@ export {
   hostProbeArgv,
   isSandboxed,
   shellPathArgv,
+  shellRunArgv,
   toHostCommand,
   type SandboxFacts,
 } from './agents/sandbox.ts';
