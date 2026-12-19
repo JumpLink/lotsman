@@ -97,6 +97,7 @@ packages/core/src/messenger/strings.ts
 packages/core/src/mic-view.ts
 packages/core/src/model-download.ts
 packages/core/src/model-policy.ts
+packages/core/src/naming.ts
 packages/core/src/new-session.ts
 packages/core/src/notices.ts
 packages/core/src/onboarding.ts

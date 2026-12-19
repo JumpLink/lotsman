@@ -7,7 +7,17 @@ import { describe, expect, it } from '@gjsify/unit';
 import type { AgentCommand, JobOptions, JobResult } from '@lotsman/core';
 import { appendTurns, newSession, withUserTitle, type SessionRecord } from '@lotsman/session';
 
-import { nameSession, namingAgentOf, openingOf, type NamingDeps } from '../../../src/core/session-naming.ts';
+import type { SessionConfigOption } from '@lotsman/acp/types';
+
+import {
+  nameSession,
+  namingAgentOf,
+  namingModelName,
+  namingModelOf,
+  openingOf,
+  type NamingAgent,
+  type NamingDeps,
+} from '../../../src/core/session-naming.ts';
 
 const AT = '2026-12-19T10:00:00.000Z';
 const PROMPT = 'Bitte prüfe, warum der Build auf dem Telefon fehlschlägt, und behebe es.';
@@ -107,6 +117,39 @@ export default async () => {
       });
       expect(await nameSession(piSession(), failing.d)).toBe(null);
       expect(failing.removed.length).toBe(1);
+    });
+  });
+
+  await describe('the model row in Preferences', async () => {
+    const options = [
+      {
+        id: 'model',
+        name: 'Model',
+        type: 'select',
+        category: 'model',
+        currentValue: 'big',
+        options: [
+          { value: 'big', name: 'Big 5' },
+          { value: 'local/small', name: 'Small local' },
+        ],
+      },
+    ] as unknown as SessionConfigOption[];
+    const known: NamingAgent = { id: 'opencode', label: 'OpenCode', options };
+    const unknown: NamingAgent = { id: 'pi', label: 'Pi', options: null };
+
+    await it('takes an offered model by id or by name, and refuses one the agent does not offer', async () => {
+      expect(namingModelOf(known, 'local/small')).toBe('local/small');
+      expect(namingModelOf(known, 'small local')).toBe('local/small');
+      expect(namingModelOf(known, 'huge')).toBe(null);
+    });
+    await it('keeps a model as typed while the agent has not said what it offers', async () => {
+      expect(namingModelOf(unknown, 'any/model')).toBe('any/model');
+    });
+    await it("names the model a job would use: the chosen one, else the agent's default", async () => {
+      expect(namingModelName(known, 'local/small')).toBe('Small local');
+      expect(namingModelName(known)).toBe('Big 5');
+      expect(namingModelName(unknown, 'any/model')).toBe('any/model');
+      expect(namingModelName(unknown)).toBe(null);
     });
   });
 };

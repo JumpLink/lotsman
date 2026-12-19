@@ -104,6 +104,8 @@ import {
   withMessenger,
   speechSetting,
   withSpeech,
+  namingSetting,
+  withNamingSetting,
   activeChannels,
   messengerSettings,
   withMainSession,
@@ -202,6 +204,8 @@ const settingsNotes: string[] = [];
 let nothingFound = false;
 /** What the startup probe found, kept so the New chat picker reads the same answer instead of probing again. */
 let startupChoices: NewChatAgent[] = [];
+/** What each agent offered when it last answered: New chat's card and the naming row read it. */
+const configCache = fileConfigCache(configCacheFile());
 /** Agents installed without their adapter (ADR 0038), from the same probe: offered on the card and the no-agent page. */
 let startupAdapters: AdapterOffer[] = [];
 const agent = chooseAgent(hooks.agent, () => {
@@ -650,7 +654,7 @@ const status = await runAdwaitaApp({
         }
       },
       ...(modelPolicy ? { modelPolicy } : {}),
-      configCache: fileConfigCache(configCacheFile()),
+      configCache,
       ...(speech.engine ? { speech: speech.engine } : {}),
       ...(speech.setup ? { speechSetup: speech.setup } : {}),
       ...(speech.unavailable ? { speechUnavailable: speech.unavailable } : {}),
@@ -821,6 +825,19 @@ const status = await runAdwaitaApp({
           return result;
         },
         speechKeys,
+        loadNaming: () => namingSetting(readSettings(paths.settingsFile).settings),
+        saveNaming: (next) =>
+          saveSettings(
+            paths.settingsFile,
+            withNamingSetting(readSettings(paths.settingsFile).settings, next),
+          ),
+        // The list New chat shows, with what each agent offered when it last answered.
+        namingAgents: () =>
+          startupChoices.map((agent) => ({
+            id: agent.id,
+            label: agent.label,
+            options: configCache.read(agent.id),
+          })),
         devices: { manager: windowNode.manager, nodeState: () => windowNode.keeper.state },
         mcp: {
           ...mcpStore,
@@ -872,7 +889,7 @@ const status = await runAdwaitaApp({
       // ADR 0039: a session its agent did not name gets a name and an avatar symbol from the naming agent.
       nameSession: (record, sessionModel) =>
         nameSession(record, {
-          setting: readSettings(paths.settingsFile).settings.naming,
+          setting: namingSetting(readSettings(paths.settingsFile).settings),
           // A pinned stand-in agent (tests, `LOTSMAN_APP_AGENT`) names nothing.
           resolve: async (id, source) => {
             if (hooks.agent) return null;

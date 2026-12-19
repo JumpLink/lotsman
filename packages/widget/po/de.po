@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-19 18:02+0100\n"
+"POT-Creation-Date: 2026-12-19 21:17+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -32,10 +32,12 @@ msgstr "Adapter für {agent} installieren?"
 msgid ""
 "Lotsman talks to {agent} through an adapter. Lotsman installs it with npm "
 "into your own npm packages, with this command:"
-msgstr "Lotsman spricht über einen Adapter mit {agent}. Lotsman installiert ihn mit npm in deine eigenen npm-Pakete, mit diesem Befehl:"
+msgstr ""
+"Lotsman spricht über einen Adapter mit {agent}. Lotsman installiert ihn mit "
+"npm in deine eigenen npm-Pakete, mit diesem Befehl:"
 
 #: packages/core/src/agents/adapter-setup.ts:115
-#: packages/widget/src/adapter-dialog.ts:77
+#: packages/widget/src/adapter-dialog.ts:75
 #: packages/widget/src/login-dialog.ts:213
 #: packages/widget/src/provider-settings.ts:127
 #: packages/widget/src/sign-in-dialog.ts:62
@@ -59,26 +61,32 @@ msgstr "Starte Lotsman neu, um {agent} zu verwenden."
 msgid "npm was not found"
 msgstr "npm wurde nicht gefunden"
 
-#: packages/core/src/agents/adapter-setup.ts:139
+#: packages/core/src/agents/adapter-setup.ts:140
 msgid ""
 "Install Node.js with npm, or run this command in a terminal yourself, then "
 "start Lotsman again:"
-msgstr "Installiere Node.js mit npm, oder führe diesen Befehl selbst in einem Terminal aus und starte Lotsman dann neu:"
+msgstr ""
+"Installiere Node.js mit npm, oder führe diesen Befehl selbst in einem "
+"Terminal aus und starte Lotsman dann neu:"
 
-#: packages/core/src/agents/adapter-setup.ts:144
+#: packages/core/src/agents/adapter-setup.ts:146
 msgid "The installation did not finish"
 msgstr "Die Installation wurde nicht abgeschlossen"
 
-#: packages/core/src/agents/adapter-setup.ts:147
+#: packages/core/src/agents/adapter-setup.ts:149
 msgid ""
 "npm could not be started. You can run this command in a terminal yourself:"
-msgstr "npm ließ sich nicht starten. Du kannst diesen Befehl selbst in einem Terminal ausführen:"
+msgstr ""
+"npm ließ sich nicht starten. Du kannst diesen Befehl selbst in einem "
+"Terminal ausführen:"
 
-#: packages/core/src/agents/adapter-setup.ts:148
+#: packages/core/src/agents/adapter-setup.ts:150
 msgid ""
 "npm ended with exit code {code}. You can run this command in a terminal "
 "yourself:"
-msgstr "npm endete mit dem Exit-Code {code}. Du kannst diesen Befehl selbst in einem Terminal ausführen:"
+msgstr ""
+"npm endete mit dem Exit-Code {code}. Du kannst diesen Befehl selbst in einem "
+"Terminal ausführen:"
 
 #: packages/core/src/agents/claude.ts:30
 msgid ""
@@ -468,7 +476,10 @@ msgid ""
 "{agents} is installed, but Lotsman needs its adapter to talk to it. Install "
 "the adapter below, or install opencode with the command under it. Then start "
 "lotsman again."
-msgstr "{agents} ist installiert, aber Lotsman braucht den Adapter, um damit zu sprechen. Installiere unten den Adapter oder darunter opencode mit dem Befehl. Starte Lotsman dann neu."
+msgstr ""
+"{agents} ist installiert, aber Lotsman braucht den Adapter, um damit zu "
+"sprechen. Installiere unten den Adapter oder darunter opencode mit dem "
+"Befehl. Starte Lotsman dann neu."
 
 #: packages/core/src/empty-state.ts:58
 msgid ""
@@ -1494,11 +1505,11 @@ msgstr "Die Stimme konnte nicht geladen werden: {message}"
 msgid "Reading aloud is not available here: {reason}"
 msgstr "Vorlesen ist hier nicht verfügbar: {reason}"
 
-#: packages/widget/src/adapter-dialog.ts:75
+#: packages/widget/src/adapter-dialog.ts:73
 msgid "Installing the adapter…"
 msgstr "Adapter wird installiert…"
 
-#: packages/widget/src/adapter-dialog.ts:96
+#: packages/widget/src/adapter-dialog.ts:94
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
@@ -1508,8 +1519,8 @@ msgstr "Adapter wird installiert…"
 msgid "Close"
 msgstr "Schließen"
 
-#: packages/widget/src/adapter-dialog.ts:125
-#: packages/widget/src/adapter-dialog.ts:130
+#: packages/widget/src/adapter-dialog.ts:123
+#: packages/widget/src/adapter-dialog.ts:128
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -1971,7 +1982,8 @@ msgstr "Noch nicht eingerichtet"
 
 #: packages/widget/src/new-chat-card.ts:91
 msgid "Installed on this device, but Lotsman cannot start them yet."
-msgstr "Auf diesem Gerät installiert, aber Lotsman kann sie noch nicht starten."
+msgstr ""
+"Auf diesem Gerät installiert, aber Lotsman kann sie noch nicht starten."
 
 #: packages/widget/src/new-chat-card.ts:143
 msgid "Device"
@@ -2320,4 +2332,3 @@ msgstr "Verbrauch"
 
 #~ msgid "Send now"
 #~ msgstr "Jetzt senden"
-

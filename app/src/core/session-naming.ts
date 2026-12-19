@@ -14,7 +14,10 @@ import {
   modelAllowed,
   namingPrompt,
   parseNaming,
+  projectConfigOptions,
+  resolveOffered,
   runJob,
+  type ConfigControl,
   type AgentCommand,
   type JobOptions,
   type JobResult,
@@ -22,6 +25,7 @@ import {
   type Naming,
   type NamingSetting,
 } from '@lotsman/core';
+import type { SessionConfigOption } from '@lotsman/acp/types';
 import { needsNaming, type AgentSource, type SessionRecord } from '@lotsman/session';
 
 /** A naming job is short; one that takes longer than this is given up, and the session stays unnamed. */
@@ -112,4 +116,33 @@ export async function nameSession(record: SessionRecord, deps: NamingDeps): Prom
       // a temp folder left behind is not worth a failure
     }
   }
+}
+
+/** An agent Preferences offers for naming, with the options it last answered (`null`: not yet). */
+export interface NamingAgent {
+  readonly id: string;
+  readonly label: string;
+  readonly options: readonly SessionConfigOption[] | null;
+}
+
+function modelControl(agent: NamingAgent): ConfigControl | null {
+  const controls = projectConfigOptions(agent.options ? [...agent.options] : null);
+  return controls.find((control) => control.kind === 'select' && control.category === 'model') ?? null;
+}
+
+/**
+ * The model id `agent` offers for what the person typed, matched like a start's model (`resolveOffered`);
+ * `null` when it offers no such model. Kept as typed while the agent has not said what it offers.
+ */
+export function namingModelOf(agent: NamingAgent, wish: string): string | null {
+  const control = modelControl(agent);
+  return control === null ? wish : resolveOffered(control, wish);
+}
+
+/** The name of the model a naming job on `agent` would use: `model`, else the agent's default; `null` when unknown. */
+export function namingModelName(agent: NamingAgent, model?: string): string | null {
+  const control = modelControl(agent);
+  if (control?.kind !== 'select') return model ?? null;
+  const id = model ?? control.currentValue;
+  return control.values.find((value) => value.value === id)?.name ?? id;
 }

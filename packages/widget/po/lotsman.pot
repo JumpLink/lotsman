@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-19 18:02+0100\n"
+"POT-Creation-Date: 2026-12-19 21:17+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -37,7 +37,7 @@ msgid ""
 msgstr ""
 
 #: packages/core/src/agents/adapter-setup.ts:115
-#: packages/widget/src/adapter-dialog.ts:77
+#: packages/widget/src/adapter-dialog.ts:75
 #: packages/widget/src/login-dialog.ts:213
 #: packages/widget/src/provider-settings.ts:127
 #: packages/widget/src/sign-in-dialog.ts:62
@@ -61,22 +61,22 @@ msgstr ""
 msgid "npm was not found"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:139
+#: packages/core/src/agents/adapter-setup.ts:140
 msgid ""
 "Install Node.js with npm, or run this command in a terminal yourself, then "
 "start Lotsman again:"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:144
+#: packages/core/src/agents/adapter-setup.ts:146
 msgid "The installation did not finish"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:147
+#: packages/core/src/agents/adapter-setup.ts:149
 msgid ""
 "npm could not be started. You can run this command in a terminal yourself:"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:148
+#: packages/core/src/agents/adapter-setup.ts:150
 msgid ""
 "npm ended with exit code {code}. You can run this command in a terminal "
 "yourself:"
@@ -1383,11 +1383,11 @@ msgstr ""
 msgid "Reading aloud is not available here: {reason}"
 msgstr ""
 
-#: packages/widget/src/adapter-dialog.ts:75
+#: packages/widget/src/adapter-dialog.ts:73
 msgid "Installing the adapter…"
 msgstr ""
 
-#: packages/widget/src/adapter-dialog.ts:96
+#: packages/widget/src/adapter-dialog.ts:94
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
@@ -1397,8 +1397,8 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: packages/widget/src/adapter-dialog.ts:125
-#: packages/widget/src/adapter-dialog.ts:130
+#: packages/widget/src/adapter-dialog.ts:123
+#: packages/widget/src/adapter-dialog.ts:128
 msgid "Copy"
 msgstr ""
 

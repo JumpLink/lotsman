@@ -46,6 +46,7 @@ import {
   type ChannelName,
   type MessengerSettings,
   type RequestSettings,
+  type NamingSetting,
   type ResolveContext,
 } from '@lotsman/core';
 import {
@@ -60,6 +61,7 @@ import {
 } from '../../core/settings.ts';
 import { formatRoots, parseRootsText } from '../../core/main-session.ts';
 import { DEFAULT_MAX_CHILDREN } from '../../core/session-desk.ts';
+import { namingModelName, namingModelOf, type NamingAgent } from '../../core/session-naming.ts';
 import { choiceFromKey, type ChoicesView } from '../../core/settings-view.ts';
 
 /** What the host detection found; the part of a `ResolveContext` the rows are built from. */
@@ -105,6 +107,12 @@ export interface PreferencesActions {
     store(provider: SpeechProviderId, key: string): Promise<void>;
     clear(provider: SpeechProviderId): Promise<void>;
   };
+  /** Who names a session its agent did not name (ADR 0039). Absent: no Session names group. */
+  readonly loadNaming?: () => NamingSetting;
+  /** Persist it; throws like `save`. */
+  readonly saveNaming?: (naming: NamingSetting) => { readonly backup: string | null };
+  /** The agents the naming group lists, with what each last offered; the same list New chat shows. */
+  readonly namingAgents?: () => readonly NamingAgent[];
   /** The main session's folder, roots and child limit (ADR 0021). Absent: no Main session group. */
   readonly loadMainSession?: () => MainSessionSettings;
   /** Persist it; throws like `save`. An empty entry removes it. */
@@ -175,6 +183,11 @@ const speechRows = (): ReadonlyArray<{ provider: SpeechProviderId; title: string
     subtitle: _('Voxtral TTS. Mistral receives the text of each answer. Needs an API key.'),
   },
 ];
+
+const namingLine = () =>
+  _(
+    'When an agent gives a session no title of its own, a naming agent reads the first message and the first answer, gives the session a short title and picks the symbol of its avatar. A name you give a session always wins.',
+  );
 
 const scopeLine = () => _('A change applies the next time lotsman starts. This window keeps its agent.');
 
@@ -300,6 +313,8 @@ export class PreferencesDialog {
     if (patience) page.add(patience);
     const sessions = this.#sessionsGroup();
     if (sessions) page.add(sessions);
+    const naming = this.#namingGroup();
+    if (naming) page.add(naming);
     const main = this.#mainSessionGroup();
     if (main) page.add(main);
     dialog.add(page);
@@ -718,6 +733,120 @@ export class PreferencesDialog {
       save(({ askBeforeStart: _old, ...rest }) => (on ? { ...rest, askBeforeStart: true } : rest));
     });
     group.add(ask);
+    return group;
+  }
+
+  /**
+   * "Name sessions with" (ADR 0039): off, the session's own agent, or one of the person's agents with a
+   * model it offers. A row that sends the text somewhere new says where, so the choice is made knowingly.
+   */
+  #namingGroup(): Adw.PreferencesGroup | null {
+    const { loadNaming, saveNaming, namingAgents } = this.#actions;
+    if (!loadNaming || !saveNaming) return null;
+    let current: NamingSetting;
+    try {
+      current = loadNaming();
+    } catch {
+      current = { agent: 'session' };
+    }
+    const agents = [...(namingAgents?.() ?? [])];
+    // A launcher the file names but this machine does not list keeps a row, so the choice stays visible.
+    if (current.agent !== 'session' && current.agent !== 'off' && !agents.some((a) => a.id === current.agent))
+      agents.push({ id: current.agent, label: current.agent, options: null });
+    const group = new Adw.PreferencesGroup({ title: _('Name sessions with'), description: namingLine() });
+    const chosenModel = (): string | undefined => ('model' in current ? current.model : undefined);
+    const save = (next: NamingSetting): boolean => {
+      if (this.#readOnly) return false;
+      try {
+        const { backup } = saveNaming(next);
+        if (backup !== null) this.#backup = backup;
+        current = next;
+        this.#error = null;
+      } catch (error) {
+        this.#error = fmt(_('Could not save your choice: {reason}'), {
+          reason: error instanceof Error ? error.message : String(error),
+        });
+      }
+      this.#showNoteLater();
+      return current === next;
+    };
+    const agentSubtitle = (agent: NamingAgent): string => {
+      const model = namingModelName(agent, current.agent === agent.id ? chosenModel() : undefined);
+      return model === null
+        ? fmt(
+            _('The first message and answer of each unnamed session go to {agent}, with its default model.'),
+            {
+              agent: agent.label,
+            },
+          )
+        : fmt(_('The first message and answer of each unnamed session go to {agent}, with {model}.'), {
+            agent: agent.label,
+            model,
+          });
+    };
+    const model = new Adw.EntryRow({
+      title: _("Model for the naming agent (empty: the agent's default)"),
+      text: chosenModel() ?? '',
+      showApplyButton: true,
+      sensitive: current.agent !== 'session' && current.agent !== 'off',
+    });
+    const agentRows = new Map<string, Adw.ActionRow>();
+    const choices: { key: string; title: string; subtitle: () => string }[] = [
+      { key: 'off', title: _('Off'), subtitle: () => _('Sessions keep their first line as the title.') },
+      {
+        key: 'session',
+        title: _("The session's own agent"),
+        subtitle: () =>
+          _('The same agent and model as the session, so the text goes nowhere it has not already gone.'),
+      },
+      ...agents.map((agent) => ({ key: agent.id, title: agent.label, subtitle: () => agentSubtitle(agent) })),
+    ];
+    let first: Gtk.CheckButton | null = null;
+    for (const choice of choices) {
+      const check = new Gtk.CheckButton({ valign: Gtk.Align.CENTER, active: choice.key === current.agent });
+      if (first) check.set_group(first);
+      else first = check;
+      const row = new Adw.ActionRow({
+        title: choice.title,
+        subtitle: choice.subtitle(),
+        useMarkup: false,
+        activatableWidget: check,
+      });
+      row.add_prefix(check);
+      const agent = agents.find((a) => a.id === choice.key);
+      if (agent) agentRows.set(agent.id, row);
+      check.connect('toggled', () => {
+        if (!check.active || current.agent === choice.key) return;
+        // A model belongs to one agent: switching agents starts from the new one's default.
+        if (!save({ agent: choice.key })) return;
+        model.set_text('');
+        model.sensitive = agent !== undefined;
+        for (const [id, other] of agentRows) {
+          const a = agents.find((entry) => entry.id === id);
+          if (a) other.set_subtitle(agentSubtitle(a));
+        }
+      });
+      group.add(row);
+    }
+    model.connect('apply', () => {
+      const agent = agents.find((a) => a.id === current.agent);
+      if (!agent) return;
+      const text = model.get_text().trim();
+      if (text === '') {
+        if (save({ agent: agent.id })) agentRows.get(agent.id)?.set_subtitle(agentSubtitle(agent));
+        return;
+      }
+      const id = namingModelOf(agent, text);
+      if (id === null) {
+        this.#showError(fmt(_('{agent} offers no model "{model}".'), { agent: agent.label, model: text }));
+        return;
+      }
+      if (save({ agent: agent.id, model: id })) {
+        model.set_text(id);
+        agentRows.get(agent.id)?.set_subtitle(agentSubtitle(agent));
+      }
+    });
+    group.add(model);
     return group;
   }
 
