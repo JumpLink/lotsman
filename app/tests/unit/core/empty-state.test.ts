@@ -38,6 +38,24 @@ export default async () => {
       expect(view.sendReason.length > 0).toBe(true);
     });
 
+    await it('offers the adapter first when an agent is installed without it', async () => {
+      const offer = {
+        id: 'claude',
+        label: 'Claude Code',
+        command: 'npm install --global @agentclientprotocol/claude-agent-acp',
+      };
+      const view = emptyStateView({ agent: null, adapters: [offer] });
+      if (view.kind !== 'no-agent') throw new Error('expected the no-agent view');
+      expect(view.adapters).toStrictEqual([offer]);
+      expect(view.body.includes('Claude Code')).toBe(true);
+      expect(view.body.includes('adapter')).toBe(true);
+      // The other remedies stay: the opencode command is still there to copy.
+      expect(view.commands[0]).toBe(INSTALL_COMMAND);
+      const plain = emptyStateView({ agent: null });
+      if (plain.kind !== 'no-agent') throw new Error('expected the no-agent view');
+      expect(plain.adapters).toStrictEqual([]);
+    });
+
     await it('shares its remedy with what the command line prints', async () => {
       expect(NO_AGENT_MESSAGE.includes(INSTALL_COMMAND)).toBe(true);
       expect(NO_AGENT_MESSAGE.includes(DOCS_URL)).toBe(true);

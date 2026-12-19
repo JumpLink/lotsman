@@ -112,12 +112,19 @@ export {
   type AdapterSetup,
 } from './agents/host-agents.ts';
 export {
+  adapterOutcomeView,
+  adapterQuestionView,
+  adapterRowView,
   adaptersToInstall,
   installAdapter,
   type AdapterInstallOptions,
   type AdapterInstallResult,
   type AdapterOffer,
+  type AdapterOutcomeView,
+  type AdapterQuestionView,
+  type AdapterRowView,
 } from './agents/adapter-setup.ts';
+export { runAdapterInstall, type AdapterInstallDeps, type AdapterInstallRun } from './agents/adapter-run.ts';
 export {
   runSignIn,
   signInCommandFor,

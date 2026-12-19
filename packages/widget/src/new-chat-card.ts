@@ -19,7 +19,14 @@
 import Adw from '@girs/adw-1';
 import Gtk from '@girs/gtk-4.0';
 
-import { _, type ComposerPage, type McpTogglesView, type NewChatCard } from '@lotsman/core';
+import {
+  _,
+  adapterRowView,
+  type AdapterOffer,
+  type ComposerPage,
+  type McpTogglesView,
+  type NewChatCard,
+} from '@lotsman/core';
 
 const CARD_MAX_WIDTH_PX = 480;
 const CHEVRON_ICON = 'go-next-symbolic';
@@ -35,6 +42,8 @@ export interface NewChatCardOptions {
   readonly onMcpToggle?: (name: string, on: boolean) => void;
   /** The person picked the device at `index` of the list last given to `setDevices` (ADR 0034 §10). */
   readonly onDevice?: (index: number) => void;
+  /** Install… on an agent that needs its adapter (ADR 0038): the offer last given to `setAdapters`. */
+  readonly onInstallAdapter?: (offer: AdapterOffer) => void;
 }
 
 /** One entry of the card's *Device* row: a name and a line under it (OS, agents, offline). */
@@ -53,6 +62,10 @@ export class NewChatCardView {
   readonly #tools: Adw.PreferencesGroup;
   /** The *Device* row's group: shown only when another device can be chosen. */
   readonly #where: Adw.PreferencesGroup;
+  /** Agents installed without their adapter: shown under the card, never in the agent drop-down. */
+  readonly #setup: Adw.PreferencesGroup;
+  #setupRows: Gtk.Widget[] = [];
+  #setupKey = '';
   #deviceRow: Adw.ComboRow | null = null;
   #deviceKey = '';
   #toolRows = new Map<string, Adw.SwitchRow>();
@@ -73,9 +86,15 @@ export class NewChatCardView {
       visible: false,
     });
     this.#where = new Adw.PreferencesGroup({ visible: false });
+    this.#setup = new Adw.PreferencesGroup({
+      title: _('Not set up yet'),
+      description: _('Installed on this device, but Lotsman cannot start them yet.'),
+      visible: false,
+    });
     const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 24 });
     column.append(this.#where);
     column.append(this.#group);
+    column.append(this.#setup);
     column.append(this.#tools);
     this.widget = new Adw.Clamp({
       child: column,
@@ -144,6 +163,31 @@ export class NewChatCardView {
       this.#selecting = false;
       this.#deviceRow.subtitle = devices[this.#deviceRow.selected]?.detail || _('Where the agent runs');
     }
+  }
+
+  /**
+   * The agents that need their adapter (ADR 0038 point 2), each with Install…. Kept apart from the agent
+   * drop-down on purpose: a chat can only start on an agent that can start, and this row says why the
+   * person's own agent is not in that list. Rebuilt only when the list changes; hidden when empty, or when
+   * the host gave no way to install.
+   */
+  setAdapters(offers: readonly AdapterOffer[]): void {
+    const shown = this.#options.onInstallAdapter ? offers : [];
+    this.#setup.visible = shown.length > 0;
+    const key = JSON.stringify(shown);
+    if (key === this.#setupKey) return;
+    this.#setupKey = key;
+    for (const row of this.#setupRows) this.#setup.remove(row);
+    this.#setupRows = shown.map((offer) => {
+      const view = adapterRowView(offer);
+      const row = new Adw.ActionRow({ title: view.title, subtitle: view.subtitle, useMarkup: false });
+      const install = new Gtk.Button({ label: view.button, valign: Gtk.Align.CENTER });
+      install.connect('clicked', () => this.#options.onInstallAdapter?.(offer));
+      row.add_suffix(install);
+      row.activatableWidget = install;
+      this.#setup.add(row);
+      return row;
+    });
   }
 
   static #plainCaption(): string {

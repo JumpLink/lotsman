@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-18 19:38+0100\n"
+"POT-Creation-Date: 2026-12-19 18:02+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1463,7 +1463,7 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:563
+#: app/src/frontends/gui/main.ts:568
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1944,7 +1944,7 @@ msgid "MCP server environment (server:NAME=value; …)"
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:280
-#: app/src/frontends/gui/window.blp:249
+#: app/src/frontends/gui/window.blp:258
 msgid "Preferences"
 msgstr ""
 
@@ -2056,8 +2056,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:732
 #: app/src/frontends/gui/session-list.ts:118
-#: app/src/frontends/gui/window.blp:267 app/src/frontends/gui/window.ts:1606
-#: app/src/frontends/gui/window.ts:1832
+#: app/src/frontends/gui/window.blp:276 app/src/frontends/gui/window.ts:1624
+#: app/src/frontends/gui/window.ts:1850
 msgid "Main session"
 msgstr ""
 
@@ -2165,7 +2165,7 @@ msgid "Point the camera at the code on the other device."
 msgstr ""
 
 #: app/src/frontends/gui/received-files.ts:44
-#: app/src/frontends/gui/window.blp:273
+#: app/src/frontends/gui/window.blp:282
 msgid "Received Files"
 msgstr ""
 
@@ -2196,7 +2196,7 @@ msgid "From {device} · {size} · {when}"
 msgstr ""
 
 #: app/src/frontends/gui/received-files.ts:100
-#: app/src/frontends/gui/window.ts:559
+#: app/src/frontends/gui/window.ts:566
 msgid "Open"
 msgstr ""
 
@@ -2293,7 +2293,7 @@ msgid "Folder on {device}"
 msgstr ""
 
 #: app/src/frontends/gui/remote-sessions.ts:428
-#: app/src/frontends/gui/window.ts:1095
+#: app/src/frontends/gui/window.ts:1113
 msgid "Start"
 msgstr ""
 
@@ -2348,12 +2348,12 @@ msgid "Waiting for you"
 msgstr ""
 
 #: app/src/frontends/gui/session-list.ts:93
-#: app/src/frontends/gui/window.blp:287
+#: app/src/frontends/gui/window.blp:296
 msgid "Rename…"
 msgstr ""
 
 #: app/src/frontends/gui/session-list.ts:95
-#: app/src/frontends/gui/window.blp:293
+#: app/src/frontends/gui/window.blp:302
 msgid "Start Over…"
 msgstr ""
 
@@ -2457,16 +2457,20 @@ msgid ""
 "send your first message."
 msgstr ""
 
-#: app/src/frontends/gui/window.blp:230 app/src/frontends/gui/window.blp:239
+#: app/src/frontends/gui/window.blp:239 app/src/frontends/gui/window.blp:248
 msgid "Copy"
 msgstr ""
 
-#: app/src/frontends/gui/window.blp:279
+#: app/src/frontends/gui/window.blp:288
 msgid "Only this device"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:558
+#: app/src/frontends/gui/window.ts:565
 msgid "Another conversation is waiting for you"
+msgstr ""
+
+#: app/src/frontends/gui/window.ts:833
+msgid "Install the {agent} adapter…"
 msgstr ""
 
 #: app/src/index.ts:70
