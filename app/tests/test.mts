@@ -145,6 +145,7 @@ import hookValue from './unit/gui/hook-value.test.ts';
 import chatPattern from './unit/gui/chat-pattern.test.ts';
 import sessionAvatar from './unit/gui/session-avatar.test.ts';
 import accent from './unit/gui/accent.test.ts';
+import alertDialogClasses from './unit/gui/alert-dialog-classes.test.ts';
 import modelPolicyHook from './unit/gui/model-policy-hook.test.ts';
 import speechHook from './unit/gui/speech-hook.test.ts';
 import speechEngine from './unit/gui/speech-engine.test.ts';
@@ -320,6 +321,7 @@ run({
   chatPattern,
   sessionAvatar,
   accent,
+  alertDialogClasses,
   modelPolicyHook,
   speechHook,
   speechEngine,

@@ -79,8 +79,10 @@ export class FailureDialog {
     const dialog = new Adw.AlertDialog({
       heading: notice.heading,
       body: notice.body,
-      cssClasses: ['lotsman-failure-dialog'],
     });
+    // Added, never passed as `cssClasses`: that property replaces the list, and libadwaita's own `alert`
+    // class (all of its alert-dialog padding and spacing) would go with it (app/tests/probes/alert-dialog-style.ts).
+    dialog.add_css_class('lotsman-failure-dialog');
     // The command goes in the body rather than as a button, because it is not an action this window
     // can take: `lotsman auth` runs an interactive login in a terminal, and a button here that only
     // copied a string to the clipboard would be a control that points at nothing (`AGENTS.md`'s rule
