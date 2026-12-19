@@ -124,11 +124,7 @@ export {
   type AdapterQuestionView,
   type AdapterRowView,
 } from './agents/adapter-setup.ts';
-export {
-  runAdapterInstall,
-  type AdapterInstallDeps,
-  type AdapterInstallRun,
-} from './agents/adapter-run.ts';
+export { runAdapterInstall, type AdapterInstallDeps, type AdapterInstallRun } from './agents/adapter-run.ts';
 export {
   runSignIn,
   signInCommandFor,

@@ -136,7 +136,9 @@ export function adapterOutcomeView(result: AdapterInstallResult, offer: AdapterO
   if (result.kind === 'no-npm') {
     return {
       heading: _('npm was not found'),
-      body: _('Install Node.js with npm, or run this command in a terminal yourself, then start Lotsman again:'),
+      body: _(
+        'Install Node.js with npm, or run this command in a terminal yourself, then start Lotsman again:',
+      ),
       command: offer.command,
     };
   }

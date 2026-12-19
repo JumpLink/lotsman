@@ -35,12 +35,10 @@ export class AdapterDialog {
   #dialog: Adw.AlertDialog | null = null;
   #run: AdapterInstallRun | null = null;
 
-  get open(): boolean {
-    return this.#dialog !== null;
-  }
-
   /** Ask whether to install `offer`'s adapter over `parent`; install only on Install. */
   ask(parent: Gtk.Widget, offer: AdapterOffer, hooks: AdapterDialogHooks = {}): void {
+    // A running npm is never ended by a second ask: only its own Cancel stops it.
+    if (this.#run !== null) return;
     this.cancel();
     const view = adapterQuestionView(offer);
     const dialog = new Adw.AlertDialog({ heading: view.heading, body: view.body });
