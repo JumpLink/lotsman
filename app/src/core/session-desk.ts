@@ -94,13 +94,10 @@ export interface SessionHost {
   /**
    * Open a new chat with `spec` on its settings card and `prompt` as its first message. With `ask`, the
    * card waits for the person, who may change any row before starting; without, the window starts it.
-   * `parent` is the session that asked (absent or `null`: the main session before it has an id), for the
-   * record's display-only `parent` field.
+   * `parent` is the session that asked (absent or `null`: the main session, which the window maps to
+   * its pin), for the record's display-only `parent` field. `root`: a top-level session the agent chose
+   * on purpose; the window then writes no parent at all.
    * Resolves with the new session's id once it has one, or `null` when nothing started.
-   */
-  /**
-   * `parent`: the asking session's id (`null` for the main session, which the window maps to its pin).
-   * `root`: a top-level session the agent chose on purpose; the window then writes no parent at all.
    */
   start(
     spec: NewSessionSpec,
@@ -1049,10 +1046,13 @@ export class SessionDesk {
             'when they start it. Nothing has run yet. Once started, it is listed as held by you, and you ' +
             'get a notice when its first turn ends; if they set it aside, you get a notice saying so. ' +
             'Do not call this again.'
-          : 'Pending: the session is starting. It is listed as held by you once it has an id, and you get ' +
-            'a notice when its first turn ends. Do not call this again.') +
+          : root
+            ? 'Pending: the top-level session is starting. It is not your child: it is not held by you ' +
+              'and sends you no notice; find it with lotsman_sessions_list. Do not call this again.'
+            : 'Pending: the session is starting. It is listed as held by you once it has an id, and you ' +
+              'get a notice when its first turn ends. Do not call this again.') +
         ` Settings: ${describeSpec(spec)}.`,
-      data: { status: 'pending', asked: ask, ...specData(spec) },
+      data: { status: 'pending', asked: ask, ...specData(spec), ...(root ? { root: true } : {}) },
     };
     if (ask) return pending;
     const id = await Promise.race([started, this.#sleep(START_ANSWER_MS).then(() => undefined)]);

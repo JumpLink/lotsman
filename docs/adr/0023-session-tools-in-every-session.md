@@ -98,8 +98,9 @@ over it. A new top-level session is allowed, but only when it is chosen delibera
    could grant itself a right through its own child.
 3. **`root: true`** on `lotsman_session_start` starts a top-level session on purpose:
    - its record has no `parent`, and nobody holds it;
-   - its starter can send to it and read it like any session (ADR 0035, open by default), but cannot
-     stop, end or start it over;
+   - its starter can send to it and read it like any session (ADR 0035, open by default). Like any
+     session outside its subtree, it may cancel only a turn its own message started, and it can never
+     end it or start it over;
    - it keeps its starter's depth: a root started at depth n counts as depth n + 1, so roots
      cannot chain without end;
    - while it runs, it counts against its starter's `maxChildren`, so roots cannot be started

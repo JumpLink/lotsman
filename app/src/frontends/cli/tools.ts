@@ -413,7 +413,7 @@ export function sessionTools(
             type: 'boolean',
             description:
               'Only when the work is meant to stand on its own: start a top-level session instead of ' +
-              'your child. You can send to it and read it, not stop it or start it over; it is not ' +
+              'your child. You can send to it and read it, not end it or start it over; it is not ' +
               'under yours in the sidebar. Omitted: your child, which is almost always right.',
           },
         },
