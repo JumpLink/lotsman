@@ -57,8 +57,7 @@ export class SignInDialog {
         title: agent.title,
       }),
     });
-    // Added, never passed as `cssClasses`: that property replaces the list, and libadwaita's own `alert`
-    // class (all of its alert-dialog padding and spacing) would go with it (app/tests/probes/alert-dialog-style.ts).
+    // Not `cssClasses`: that would drop libadwaita's `alert` class (see failure-dialog.ts).
     dialog.add_css_class('lotsman-sign-in-dialog');
     dialog.add_response('cancel', _('Cancel'));
     dialog.set_close_response('cancel');

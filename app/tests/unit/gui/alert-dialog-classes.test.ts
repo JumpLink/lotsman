@@ -25,14 +25,27 @@ function sources(dir: string): string[] {
   });
 }
 
-/** Every `new Adw.AlertDialog({ … })` constructor block under `dir`. */
+/**
+ * Every `new Adw.AlertDialog(…)` argument list under `dir`, up to its balanced closing parenthesis. A
+ * lazy regex to the first `})` stopped inside a nested `fmt(…, { … })` and missed what came after it.
+ */
 function alertDialogConstructors(dir: string): { file: string; block: string }[] {
-  return sources(dir).flatMap((file) =>
-    [...readFileSync(file, 'utf8').matchAll(/new Adw\.AlertDialog\(\{[\s\S]*?\}\)/g)].map((m) => ({
-      file,
-      block: m[0],
-    })),
-  );
+  const found: { file: string; block: string }[] = [];
+  for (const file of sources(dir)) {
+    const src = readFileSync(file, 'utf8');
+    for (const m of src.matchAll(/new Adw\.AlertDialog\(/g)) {
+      const start = (m.index ?? 0) + m[0].length;
+      let depth = 1;
+      let end = start;
+      while (end < src.length && depth > 0) {
+        if (src[end] === '(') depth++;
+        else if (src[end] === ')') depth--;
+        end++;
+      }
+      found.push({ file, block: src.slice(start, end) });
+    }
+  }
+  return found;
 }
 
 export default async () => {
@@ -42,11 +55,14 @@ export default async () => {
     // in `app/tests/probes/alert-dialog-style.ts`; a marker class goes through `add_css_class`.
     await it('never passes cssClasses, which would drop the `alert` class', async () => {
       const root = repoRoot();
-      const blocks = [join(root, 'app', 'src'), join(root, 'packages', 'widget', 'src')].flatMap(
+      const packages = readdirSync(join(root, 'packages')).map((name) => join(root, 'packages', name, 'src'));
+      const blocks = [join(root, 'app', 'src'), ...packages.filter((dir) => existsSync(dir))].flatMap(
         alertDialogConstructors,
       );
       expect(blocks.length > 0).toBe(true);
-      const offenders = blocks.filter((b) => /\bcss[_C]lasses\s*:/.test(b.block)).map((b) => b.file);
+      const offenders = blocks
+        .filter((b) => /\bcss(?:[_C]|['"]?-c)lasses['"]?\s*:/.test(b.block))
+        .map((b) => b.file);
       expect(offenders).toStrictEqual([]);
     });
   });
