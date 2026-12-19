@@ -38,6 +38,14 @@ export interface ChatFacts {
    * token. Never reused for New chat or for opening another conversation. Absent: false.
    */
   readonly reserved?: boolean;
+  /**
+   * An agent started this chat through `lotsman_session_start` and its session is still on the way
+   * (ADR 0023): no session id, no turn, no draft yet, and yet it is not free. A start that failed is
+   * not pending: the window settles it, and the chat falls back to the usual rules. Retiring or reusing it
+   * answered the agent "did not start" while the agent ran on in `listen` as a session without its
+   * parent. Absent: false.
+   */
+  readonly startPending?: boolean;
 }
 
 /** The sidebar's mark for one conversation. `waiting` wins: a question is what needs the person. */
@@ -56,7 +64,15 @@ export function rowActivity(facts: ChatFacts): RowActivity | null {
  * never opened at all stays: it owns no process, and the window would only build it again.
  */
 export function retires(facts: ChatFacts, visible: boolean): boolean {
-  if (visible || facts.running || facts.waiting || facts.tasks || facts.queued > 0 || facts.unseenFailure)
+  if (
+    visible ||
+    facts.startPending ||
+    facts.running ||
+    facts.waiting ||
+    facts.tasks ||
+    facts.queued > 0 ||
+    facts.unseenFailure
+  )
     return false;
   if (facts.sessionId !== null) return true;
   return facts.started && !facts.draft;
@@ -113,7 +129,12 @@ export class ChatPool<T> {
     const free = (chat: T) => {
       const facts = this.#facts(chat);
       return (
-        facts.sessionId === null && !facts.reserved && !facts.running && !facts.waiting && facts.queued === 0
+        facts.sessionId === null &&
+        !facts.reserved &&
+        !facts.startPending &&
+        !facts.running &&
+        !facts.waiting &&
+        facts.queued === 0
       );
     };
     if (this.#visible !== null && free(this.#visible)) return this.#visible;
@@ -127,6 +148,7 @@ export class ChatPool<T> {
       return (
         facts.sessionId === null &&
         !facts.reserved &&
+        !facts.startPending &&
         !facts.started &&
         !facts.draft &&
         !facts.running &&
