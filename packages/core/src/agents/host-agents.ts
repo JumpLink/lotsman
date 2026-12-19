@@ -12,12 +12,39 @@ import { PI_COMMAND, PI_INSTALL_COMMAND, piSignInHint } from './pi.ts';
 interface HostAgentGuide {
   readonly installCommand: string;
   readonly signInHint: () => string;
+  readonly setup: AdapterSetup;
+}
+
+/**
+ * How to add the ACP adapter for an agent whose own program is installed (ADR 0038 point 2). The adapter
+ * is never bundled: Claude's pulls in the Claude Agent SDK and with it Claude Code, which a product may
+ * not ship without Anthropic's Commercial Terms. Installing it into the person's own npm prefix, on their
+ * yes, is them installing it.
+ */
+export interface AdapterSetup {
+  /** The agent's own program; found on PATH while the adapter is not, the adapter is what is missing. */
+  readonly companion: string;
+  /** npm packages for `npm install --global`: the adapter only, the companion is already there. */
+  readonly packages: readonly string[];
 }
 
 const GUIDES: Readonly<Record<string, HostAgentGuide>> = {
-  [CLAUDE_COMMAND.id]: { installCommand: CLAUDE_INSTALL_COMMAND, signInHint: claudeSignInHint },
-  [PI_COMMAND.id]: { installCommand: PI_INSTALL_COMMAND, signInHint: piSignInHint },
+  [CLAUDE_COMMAND.id]: {
+    installCommand: CLAUDE_INSTALL_COMMAND,
+    signInHint: claudeSignInHint,
+    setup: { companion: 'claude', packages: ['@agentclientprotocol/claude-agent-acp'] },
+  },
+  [PI_COMMAND.id]: {
+    installCommand: PI_INSTALL_COMMAND,
+    signInHint: piSignInHint,
+    setup: { companion: 'pi', packages: ['pi-acp'] },
+  },
 };
+
+/** The adapter setup for this agent, or `null` when it has none (opencode speaks ACP itself). */
+export function adapterSetupFor(agentId: string): AdapterSetup | null {
+  return GUIDES[agentId]?.setup ?? null;
+}
 
 /** The sentence that replaces a login for this agent, or `null` when lotsman can arrange its login. */
 export function signInHintFor(agentId: string): string | null {

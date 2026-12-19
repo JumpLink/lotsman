@@ -215,6 +215,17 @@ const SHELL_PATH = `exec 0<&3 1>&4 3<&- 4>&-\n${RC_PATH_AGAIN}\nprintf %s "$PATH
  * `lotsman listen` under systemd inherits the user manager's PATH, which has no `~/.nvm` or
  * `~/.opencode/bin` in it. The same wrapper as a host call, so the rc rules above hold for both.
  */
+/**
+ * The argv that runs `argv` with the person's shell PATH: on the host through `flatpak-spawn` inside a
+ * Flatpak, through `/bin/sh` with the same wrapper outside one (a desktop launch has no `~/.nvm` on its
+ * PATH either). For a one-off setup command such as an adapter install (ADR 0038), never an agent.
+ */
+export function shellRunArgv(argv: readonly string[], facts: SandboxFacts): string[] {
+  return isSandboxed(facts)
+    ? [FLATPAK_SPAWN, ...hostArgv(HOST_EXEC, argv)]
+    : ['/bin/sh', '-c', HOST_OUTER, HOST_EXEC, ...argv];
+}
+
 export function shellPathArgv(): string[] {
   return ['-c', HOST_OUTER, SHELL_PATH];
 }

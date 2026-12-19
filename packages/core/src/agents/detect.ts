@@ -11,6 +11,7 @@
  * to prevent. Its `--version` is dropped with it.
  */
 
+import { adapterSetupFor } from './host-agents.ts';
 import { describeChoice, type AgentChoice } from './choice.ts';
 import { BUNDLED_AGENTS, BUNDLED_PREFIX, bundledProgram, type BundledAgent } from './catalog.ts';
 
@@ -23,6 +24,8 @@ export interface AgentFacts {
   readonly hostVersion: string | null;
   /** Whether the bundled program file exists. */
   readonly bundledExists: boolean;
+  /** Where the agent's own program (`claude`, `pi`) was found while its adapter was not; ADR 0038. */
+  readonly companionPath?: string | null;
 }
 
 export type AgentSource = 'host' | 'bundled' | 'none';
@@ -33,6 +36,8 @@ export interface AgentDetection {
   readonly path: string | null;
   /** The host's `--version`, or the catalog pin for a bundled copy; `null` when unknown. */
   readonly version: string | null;
+  /** Not startable yet: the agent is installed, its ACP adapter is not (`source` is `none`). */
+  readonly needsAdapter?: true;
 }
 
 /**
@@ -60,7 +65,11 @@ export function detectAgents(
     if (fact.bundledExists && entry) {
       return { id: fact.id, source: 'bundled', path: bundledProgram(entry), version: entry.version };
     }
-    return { id: fact.id, source: 'none', path: null, version: null };
+    const needsAdapter =
+      fact.companionPath != null && adapterSetupFor(fact.id) !== null
+        ? ({ needsAdapter: true } as const)
+        : {};
+    return { id: fact.id, source: 'none', path: null, version: null, ...needsAdapter };
   });
 }
 
