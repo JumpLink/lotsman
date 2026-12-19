@@ -47,6 +47,7 @@ import {
   type RequestEnvVariable,
   type RequestMcpServer,
   type RequestSettings,
+  DEFAULT_NAMING,
   parseNamingSetting,
   type NamingSetting,
 } from '@lotsman/core';
@@ -714,6 +715,19 @@ export function withSpeech(settings: Settings, speech: SpeechProviderSettings): 
   const { speech: _old, ...others } = settings;
   const plain = speech.provider === 'local' && !speech.url && !speech.voice && !speech.model;
   return plain ? others : { ...others, speech };
+}
+
+/** Who names a session its agent did not name (ADR 0039); the session's own agent when none is saved. */
+export function namingSetting(settings: Settings): NamingSetting {
+  return settings.naming ?? DEFAULT_NAMING;
+}
+
+/** `settings` with a naming choice; the default removes the entry, an empty model is dropped. */
+export function withNamingSetting(settings: Settings, naming: NamingSetting): Settings {
+  const { naming: _old, ...others } = settings;
+  if (naming.agent === 'session') return others;
+  const model = 'model' in naming ? naming.model?.trim() : undefined;
+  return { ...others, naming: model ? { agent: naming.agent, model } : { agent: naming.agent } };
 }
 
 export function withNewChatMemory(settings: Settings, newChat: NewSessionMemory): Settings {

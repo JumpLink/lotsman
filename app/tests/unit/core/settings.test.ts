@@ -41,6 +41,8 @@ import {
   withSpeech,
   conversationPatienceSetting,
   withConversationPatience,
+  namingSetting,
+  withNamingSetting,
 } from '../../../src/core/settings.ts';
 
 async function withTempDir(run: (dir: string) => Promise<void> | void): Promise<void> {
@@ -222,6 +224,28 @@ export default async () => {
       expect(parsed.settings.readAloud).toBe(true);
       expect(withReadAloud(parsed.settings, false).readAloud).toBe(false);
       expect('problem' in parseSettings('{"version":1,"readAloud":"yes"}')).toBe(true);
+    });
+  });
+
+  await describe('naming (ADR 0039)', async () => {
+    await it("defaults to the session's own agent, and that default leaves no entry", async () => {
+      expect(namingSetting(DEFAULT_SETTINGS)).toStrictEqual({ agent: 'session' });
+      const off = withNamingSetting(DEFAULT_SETTINGS, { agent: 'off' });
+      expect(namingSetting(off)).toStrictEqual({ agent: 'off' });
+      expect('naming' in withNamingSetting(off, { agent: 'session' })).toBe(false);
+    });
+    await it('keeps a chosen agent and model, and drops an empty model', async () => {
+      const chosen = withNamingSetting(DEFAULT_SETTINGS, {
+        agent: 'opencode',
+        model: 'ollama-local/qwen4-local',
+      });
+      expect(chosen.naming).toStrictEqual({ agent: 'opencode', model: 'ollama-local/qwen4-local' });
+      expect(withNamingSetting(DEFAULT_SETTINGS, { agent: 'pi', model: '  ' }).naming).toStrictEqual({
+        agent: 'pi',
+      });
+      const parsed = parseSettings(JSON.stringify(chosen));
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(namingSetting(parsed.settings)).toStrictEqual(chosen.naming);
     });
   });
 
