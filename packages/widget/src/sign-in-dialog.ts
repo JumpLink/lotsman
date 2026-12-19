@@ -56,8 +56,9 @@ export class SignInDialog {
       body: fmt(_('{title} opens its own sign-in page in your browser. Come back here when you are done.'), {
         title: agent.title,
       }),
-      cssClasses: ['lotsman-sign-in-dialog'],
     });
+    // Not `cssClasses`: that would drop libadwaita's `alert` class (see failure-dialog.ts).
+    dialog.add_css_class('lotsman-sign-in-dialog');
     dialog.add_response('cancel', _('Cancel'));
     dialog.set_close_response('cancel');
     dialog.connect('response', () => this.cancel());
