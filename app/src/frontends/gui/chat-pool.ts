@@ -40,11 +40,12 @@ export interface ChatFacts {
   readonly reserved?: boolean;
   /**
    * An agent started this chat through `lotsman_session_start` and its session is still on the way
-   * (ADR 0023): no session id, no turn, no draft yet, and yet it is not free. Retiring or reusing it
+   * (ADR 0023): no session id, no turn, no draft yet, and yet it is not free. A start that failed is
+   * not pending: the window settles it, and the chat falls back to the usual rules. Retiring or reusing it
    * answered the agent "did not start" while the agent ran on in `listen` as a session without its
    * parent. Absent: false.
    */
-  readonly starting?: boolean;
+  readonly startPending?: boolean;
 }
 
 /** The sidebar's mark for one conversation. `waiting` wins: a question is what needs the person. */
@@ -65,7 +66,7 @@ export function rowActivity(facts: ChatFacts): RowActivity | null {
 export function retires(facts: ChatFacts, visible: boolean): boolean {
   if (
     visible ||
-    facts.starting ||
+    facts.startPending ||
     facts.running ||
     facts.waiting ||
     facts.tasks ||
@@ -130,7 +131,7 @@ export class ChatPool<T> {
       return (
         facts.sessionId === null &&
         !facts.reserved &&
-        !facts.starting &&
+        !facts.startPending &&
         !facts.running &&
         !facts.waiting &&
         facts.queued === 0
@@ -147,7 +148,7 @@ export class ChatPool<T> {
       return (
         facts.sessionId === null &&
         !facts.reserved &&
-        !facts.starting &&
+        !facts.startPending &&
         !facts.started &&
         !facts.draft &&
         !facts.running &&

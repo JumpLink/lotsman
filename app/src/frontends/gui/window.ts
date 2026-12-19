@@ -479,12 +479,11 @@ export class MainWindow extends Adw.ApplicationWindow {
    * hold a close, `hasChat` before a hook sends, `failureShown` before a hook dismisses.
    */
   readonly #pool = new ChatPool<LotsmanChat>((chat) =>
-    factsOf(
-      chat,
-      this.#mainChats.has(chat) || this.#resetSlots.has(chat),
+    factsOf(chat, {
+      reserved: this.#mainChats.has(chat) || this.#resetSlots.has(chat),
       // An agent's unasked start still on the way (ADR 0023): neither retired nor reused until it settles.
-      this.#proposed.has(chat) && !this.#askedCards.has(chat),
-    ),
+      startPending: this.#proposed.has(chat) && !this.#askedCards.has(chat) && !startFailed(chat),
+    }),
   );
   /**
    * The chats built as the main session: the role on every turn, the token in their `lotsman mcp`.
@@ -1069,6 +1068,10 @@ export class MainWindow extends Adw.ApplicationWindow {
       this.#showActivity();
       for (const chat of this.#pool.all) if (chat.openSessionId) this.#desk.observe(chat.openSessionId);
       this.#deliverNotices();
+      // An agent's start that failed is answered now ("did not start", which is then true), so the
+      // chat is no longer pending and the usual rules retire it once its failure was seen.
+      for (const chat of Array.from(this.#proposed.keys()))
+        if (!this.#askedCards.has(chat) && startFailed(chat)) this.#settleProposal(chat, null);
       this.#waitingBanner.revealed = this.#pool.waitingHidden() !== undefined;
       this.#scheduleSweep();
       return GLib.SOURCE_REMOVE;
@@ -2948,10 +2951,17 @@ function liveOf(chat: LotsmanChat): LiveSession {
 }
 
 /** What `ChatPool` reads of a chat, fresh on every question. */
-function factsOf(chat: LotsmanChat, reserved: boolean, starting: boolean): ChatFacts {
+/** A start that came to nothing: the agent failed before the chat had a session. */
+function startFailed(chat: LotsmanChat): boolean {
+  return chat.openSessionId === null && chat.snapshot.attachment.status === 'failed';
+}
+
+function factsOf(
+  chat: LotsmanChat,
+  window: { readonly reserved: boolean; readonly startPending: boolean },
+): ChatFacts {
   return {
-    reserved,
-    starting,
+    ...window,
     sessionId: chat.openSessionId,
     running: chat.turnRunning,
     waiting: chat.awaitingPerson,

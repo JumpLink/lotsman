@@ -77,8 +77,8 @@ export default async () => {
     await it('keeps a hidden chat an agent started while its session is still on the way (ADR 0023)', async () => {
       // Connecting: no session, no turn, no draft yet. Retiring it answered the starting agent "did not
       // start" while the agent ran on in `listen` as a session without its parent.
-      expect(retires({ ...idle, started: true, starting: true }, false)).toBe(false);
-      expect(pool(chat('child', { started: true, starting: true })).retirable()).toStrictEqual([]);
+      expect(retires({ ...idle, started: true, startPending: true }, false)).toBe(false);
+      expect(pool(chat('child', { started: true, startPending: true })).retirable()).toStrictEqual([]);
     });
   });
 
@@ -122,12 +122,12 @@ export default async () => {
     });
 
     await it('does not reuse a chat an agent is starting, for New chat or for opening', async () => {
-      const child = chat('child', { started: true, starting: true });
+      const child = chat('child', { started: true, startPending: true });
       const p = pool(child);
       expect(p.forNewChat()).toBe(undefined);
       p.show(child);
       expect(p.forNewChat()).toBe(undefined);
-      expect(pool(chat('fresh', { starting: true })).blank()).toBe(undefined);
+      expect(pool(chat('fresh', { startPending: true })).blank()).toBe(undefined);
     });
 
     await it('does not reuse a conversation or a running new chat for New chat', async () => {
