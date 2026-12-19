@@ -1313,7 +1313,9 @@ export class MainWindow extends Adw.ApplicationWindow {
               ],
         defaultCwd: () => this.#lastCwd ?? this.#options.newChat?.cwd ?? GLib.get_home_dir(),
         mcpServers: () => (this.#options.mcpServers ?? []).map((server) => server.name),
-        start: (spec, prompt, ask, parent) => this.#proposeStart(spec, prompt, ask, parent ?? this.#mainPin),
+        // A top-level session on purpose (`root`) gets no parent; otherwise the asking session, or the pin.
+        start: (spec, prompt, ask, parent, root) =>
+          this.#proposeStart(spec, prompt, ask, root ? null : (parent ?? this.#mainPin)),
         send: (id, text, interrupt) => this.#sendTo(id, text, interrupt === true),
         // ADR 0032: the asking session's own chat shows the card; a session without a live chat is not asked.
         ask: async (id, ask) => {

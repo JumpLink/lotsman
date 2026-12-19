@@ -82,3 +82,25 @@ the request (id and proof) crosses the link, never the token, and only a window 
 may ask. The answer follows a start-over by itself, because the agent is the same process. A
 `lotsman_restart` for `listen` is not added: with vouching a window restart no longer needs one,
 and restarting `listen` ends every agent it hosts, which only the person should decide.
+
+## Amendment (2026-12-19): a child by default, a top-level session only on purpose
+
+The person's rule: a session an agent starts is that agent's child, and the parent has full control
+over it. A new top-level session is allowed, but only when it is chosen deliberately.
+
+1. **Child by default.** `lotsman_session_start` without `root` always starts a child: its record
+   gets `parent`, and the starter holds it. The one path found that broke this was the window
+   retiring a chat whose start was still on the way. The agent got "did not start" while the session
+   ran on in `listen` without its parent (#393).
+2. **Full control means the subtree's tools.** The parent may send to, read, ask, interrupt, stop,
+   end and start over its children. It never answers a child's permission request or question. Those
+   go to the person in the child's chat, as point 4 says and ADR 0014 requires. Otherwise an agent
+   could grant itself a right through its own child.
+3. **`root: true`** on `lotsman_session_start` starts a top-level session on purpose:
+   - its record has no `parent`, and nobody holds it;
+   - its starter can send to it and read it like any session (ADR 0035, open by default), but cannot
+     stop, end or start it over;
+   - the depth limit does not apply, because it is a root;
+   - while it runs, it counts against its starter's `maxChildren`, so roots cannot be started
+     without end;
+   - it is refused together with `device`, since a start on another device stays a child there.

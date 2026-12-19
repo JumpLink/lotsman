@@ -362,7 +362,9 @@ export function sessionTools(
       description:
         `${SUBAGENT_RULE} ` +
         'Start a new session (a chat with a coding agent) for work of more than one step. Give the ' +
-        'settings and the first message. The new session is your child: the person sees it under yours. ' +
+        'settings and the first message. The new session is your child: the person sees it under yours, ' +
+        'and you can send to it, read it, stop it and start it over. A top-level session only with ' +
+        'root=true, on purpose. ' +
         'Started by the main session it runs at once with exactly these settings, unless the person turned ' +
         'on asking; started by any other session, or with asking on, the person sees the filled card first ' +
         "when the folder is outside their roots, the mode is not manual or the agent's own mode skips " +
@@ -406,6 +408,13 @@ export function sessionTools(
               'Run it on a paired device instead (its id or name, as lotsman_sessions_list shows it). ' +
               'Then settings take only agent (one that device offers) and cwd (an absolute path there); ' +
               'that device checks the start and may ask its person first.',
+          },
+          root: {
+            type: 'boolean',
+            description:
+              'Only when the work is meant to stand on its own: start a top-level session instead of ' +
+              'your child. You can send to it and read it, not stop it or start it over; it is not ' +
+              'under yours in the sidebar. Omitted: your child, which is almost always right.',
           },
         },
         required: ['settings', 'prompt'],

@@ -98,7 +98,17 @@ export interface SessionHost {
    * record's display-only `parent` field.
    * Resolves with the new session's id once it has one, or `null` when nothing started.
    */
-  start(spec: NewSessionSpec, prompt: string, ask: boolean, parent?: string | null): Promise<StartOutcome>;
+  /**
+   * `parent`: the asking session's id (`null` for the main session, which the window maps to its pin).
+   * `root`: a top-level session the agent chose on purpose; the window then writes no parent at all.
+   */
+  start(
+    spec: NewSessionSpec,
+    prompt: string,
+    ask: boolean,
+    parent?: string | null,
+    root?: boolean,
+  ): Promise<StartOutcome>;
   /**
    * Send to a session: queued behind a running turn, reopened with `session/load` when retired. With
    * `interrupt` a running turn is cancelled for it, as "Send now" does for the person (ADR 0010, point
@@ -532,6 +542,8 @@ export class SessionDesk {
   readonly #mint: (() => string) | undefined;
   /** Held session → the holder key of the session that holds it (`MAIN` or a session id). */
   readonly #held = new Map<string, string>();
+  /** Top-level session started on purpose (`root: true`) → its starter's key. Counted, never held. */
+  readonly #roots = new Map<string, string>();
   readonly #subscribed = new Set<string>();
   readonly #ended = new Set<string>();
   /** Every token but the main one, and how to learn which session its chat holds now. */
@@ -909,10 +921,12 @@ export class SessionDesk {
    */
   #running(key: string): number {
     let count = this.#pendingStarts.get(key) ?? 0;
-    for (const [id, holder] of this.#held) {
-      if (holder !== key || this.#ended.has(id)) continue;
-      const status = this.#host.live(id)?.status;
-      if (status === 'running' || status === 'waiting') count++;
+    for (const map of [this.#held, this.#roots]) {
+      for (const [id, holder] of map) {
+        if (holder !== key || this.#ended.has(id)) continue;
+        const status = this.#host.live(id)?.status;
+        if (status === 'running' || status === 'waiting') count++;
+      }
     }
     return count;
   }
@@ -935,14 +949,24 @@ export class SessionDesk {
   }
 
   async #start(caller: Caller, args: Record<string, unknown>): Promise<ControlResponse> {
-    const extra = onlyKeys(args, ['settings', 'prompt', 'device']);
+    const extra = onlyKeys(args, ['settings', 'prompt', 'device', 'root']);
     if (extra) return refused(extra);
+    if (args['root'] !== undefined && typeof args['root'] !== 'boolean')
+      return refused('Refused: "root" must be true or false.');
+    // A top-level session only on purpose (the person, 2026-12-19): not a child, not held.
+    const root = args['root'] === true;
     const prompt = messageOf(args['prompt'], 'prompt');
-    if (args['device'] !== undefined) return this.#startOn(caller, args['device'], args['settings'], prompt);
+    if (args['device'] !== undefined) {
+      if (root)
+        return refused(
+          'Refused: "root" is for this device only; on another device the session is your child.',
+        );
+      return this.#startOn(caller, args['device'], args['settings'], prompt);
+    }
     const checked = validateNewSessionSpec(args['settings'] ?? {}, this.#host.specContext());
     if (!checked.ok) return refused(`Refused: ${checked.problems.join('; ')}.`);
     const maxDepth = this.#limits.maxDepth ?? DEFAULT_MAX_DEPTH;
-    if (this.#depth(caller.key) + 1 > maxDepth)
+    if (!root && this.#depth(caller.key) + 1 > maxDepth)
       return refused(
         `Refused: this session is ${this.#depth(caller.key)} level(s) below a root, and sessions may only ` +
           `go ${maxDepth} deep. Do the work yourself, or ask your parent session to start it.`,
@@ -971,7 +995,7 @@ export class SessionDesk {
       settled = true;
       if (!ask) this.#countStart(caller.key, -1);
     };
-    const started = this.#host.start(spec, prompt, ask, caller.id).then(
+    const started = this.#host.start(spec, prompt, ask, caller.id, root).then(
       (id) => {
         done();
         // A card set aside (dismissed, replaced, retired, the window closed) is said, never silent;
@@ -985,7 +1009,11 @@ export class SessionDesk {
             // The session runs under the name its first message gave it; a title is not worth a failure.
           }
         }
-        if (id !== null) {
+        if (id !== null && root) {
+          // Not held: its starter talks to it like any session and cannot end it. It still counts
+          // against the starter's running sessions, so roots cannot be started without end.
+          this.#roots.set(id, caller.key);
+        } else if (id !== null) {
           // A started child's first turn runs from the moment it has an id. Seen as running, then
           // observed: a turn that already ended before the id came back still raises "finished".
           this.#held.set(id, caller.key);
@@ -1022,8 +1050,11 @@ export class SessionDesk {
     if (id === null || id === undefined) return refused('The session did not start.');
     return {
       ok: true,
-      text: `Started session ${id} on ${describeSpec(spec)}.`,
-      data: { status: 'started', id, ...specData(spec) },
+      text: root
+        ? `Started top-level session ${id} on ${describeSpec(spec)}. It is not your child: you can ` +
+          'send to it and read it, not stop or start it over.'
+        : `Started session ${id} on ${describeSpec(spec)}.`,
+      data: { status: 'started', id, ...specData(spec), ...(root ? { root: true } : {}) },
     };
   }
 

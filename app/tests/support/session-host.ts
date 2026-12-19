@@ -161,7 +161,9 @@ export class TestSessionHost implements SessionHost {
     prompt: string,
     ask: boolean,
     parent: string | null = null,
+    root = false,
   ): Promise<string | null> {
+    if (root) parent = null;
     if (!ask)
       return this.#open(spec, prompt).then((id) => {
         if (id !== null) this.parents.set(id, parent);
