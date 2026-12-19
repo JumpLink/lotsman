@@ -1,0 +1,46 @@
+# 38. The person's own agents first, the bundled OpenCode last
+
+- Status: **Accepted**
+- Date: 2026-12-19
+- Deciders: Pascal Garber
+- Related: [ADR 0006](0006-per-user-agent-install.md), [ADR 0031](0031-sign-in-through-the-agents-own-login.md),
+  [docs/claude-code.md](../claude-code.md), [docs/login.md](../login.md), [docs/pi.md](../pi.md)
+
+## Context
+
+Until now the bundled OpenCode was the default and a host install an opt-in (`agent.source: "host"`).
+A person who already uses Claude Code, Pi or their own OpenCode had to find that setting first. A second
+case showed up on the workstation: `claude` was installed, `claude-agent-acp` was not, and Claude Code
+was simply missing from the picker, with no word about why.
+
+The next release has to work on two machines: one with no agent at all, one with only `claude`.
+
+## Decision
+
+1. **Every installed agent is offered: Claude Code, OpenCode and Pi.** The person's own install comes
+   first. With no setting, the default is the first host install in launcher order; the bundled (or
+   per-user, ADR 0006) OpenCode is the default **only when the person has no agent of their own**. A saved
+   setting still wins, and a session keeps the copy that recorded it (`resolveRecorded`, unchanged).
+2. **Claude Code without its adapter is shown, not hidden.** When `claude` is on PATH and
+   `claude-agent-acp` is not, the picker lists Claude Code as *needs its adapter*. Choosing it asks the
+   person, then runs `npm install --global @agentclientprotocol/claude-agent-acp` as a subprocess and
+   offers the agent once the program is found. No npm: the command is shown to copy instead.
+   **Not bundled**, because the adapter pulls in the Claude Agent SDK, which carries Claude Code itself,
+   and shipping that in a product needs Anthropic's Commercial Terms
+   ([claude-code.md](../claude-code.md) rule 1). Installing it on the person's request into their own npm
+   prefix is the person installing it, like typing the command.
+3. **Login is the browser, through each agent's own flow** (ADR 0031). Claude goes through Claude Code
+   (`claude auth login`). OpenAI goes through OpenCode's browser login (opencode's `openai` OAuth method,
+   on offer in the provider dialog since `docs/login.md`); **Codex is allowed as a fallback** for the day
+   that method is gone or refused, and only then gets a launcher. Other providers keep the OpenCode
+   provider dialog (browser or key).
+4. **Pi stays supported at low priority.** Web search and similar features for Pi (lotsman's own tools
+   over MCP, or Pi extensions) are later work, tracked as an issue.
+
+## Consequences
+
+- `resolveAgent`'s default changes; `newChatAgents` lists every host agent before the bundled copy.
+- Existing records are untouched: a session started on the bundled copy still resumes on it.
+- A person with their own OpenCode now uses its config and login instead of the isolated one; the
+  setting `agent.source: "bundled"` brings the old behaviour back.
+- The picker gains an entry that is not startable yet (Claude Code without adapter), with its own action.

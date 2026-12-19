@@ -6,6 +6,9 @@
 - Related: [ADR 0001](0001-lotsman-as-an-embeddable-widget.md), `packages/core/src/agents/install.ts`,
   `packages/core/data/bundled-agents.json`
 
+> **Amended by [ADR 0038](0038-the-persons-own-agents-first.md):** the bundled or per-user copy is
+> now the default only when the person has no agent of their own.
+
 ## Context
 
 lotsman starts coding agents as subprocesses, and the person's own `opencode` is only the fallback: the
