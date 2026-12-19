@@ -818,6 +818,33 @@ export default async () => {
       expect(second.text).toContain('limit');
     });
 
+    await it("a top-level session keeps its starter's depth, so roots cannot chain without end", async () => {
+      const r = rig({ mainModel: 'paid-model', limits: { maxDepth: 2, maxChildren: 9 } });
+      // main → child (depth 1) → root started by the child (lineage depth 2) → no further start.
+      const child = (await r.call('session_start', START)).data?.['id'] as string;
+      await r.host.settle(child);
+      const childToken = r.desk.issue(() => child);
+      const root = (await r.call('session_start', { ...START, root: true }, childToken)).data?.[
+        'id'
+      ] as string;
+      expect(typeof root).toBe('string');
+      await r.host.settle(root);
+      const rootToken = r.desk.issue(() => root);
+      const again = await r.call('session_start', { ...START, root: true }, rootToken);
+      expect(again.ok).toBe(false);
+      expect(again.text).toContain('deep');
+      expect((await r.call('session_start', START, rootToken)).ok).toBe(false);
+    });
+
+    await it('a top-level session still counts against its starter after the starter starts over', async () => {
+      const r = rig({ mainModel: 'paid-model', fixture: { holdTurn: true }, limits: { maxChildren: 1 } });
+      const token = r.desk.issue(() => 'ses_parent');
+      expect((await r.call('session_start', { ...START, root: true }, token)).ok).toBe(true);
+      r.desk.moved('ses_parent', 'ses_parent_2');
+      const fresh = r.desk.issue(() => 'ses_parent_2');
+      expect((await r.call('session_start', { ...START, root: true }, fresh)).ok).toBe(false);
+    });
+
     await it('root must be true or absent', async () => {
       const r = rig({ mainModel: 'paid-model' });
       const answer = await r.call('session_start', { ...START, root: 'yes' });

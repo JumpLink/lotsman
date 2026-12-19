@@ -100,7 +100,10 @@ over it. A new top-level session is allowed, but only when it is chosen delibera
    - its record has no `parent`, and nobody holds it;
    - its starter can send to it and read it like any session (ADR 0035, open by default), but cannot
      stop, end or start it over;
-   - the depth limit does not apply, because it is a root;
+   - it keeps its starter's depth: a root started at depth n counts as depth n + 1, so roots
+     cannot chain without end;
    - while it runs, it counts against its starter's `maxChildren`, so roots cannot be started
-     without end;
+     without end. A start-over of either side moves that accounting along;
+   - the accounting lives in memory, like the rest of the desk's tree. After a restart a root is
+     like one of the person's sessions, at depth 0, and counted against nobody;
    - it is refused together with `device`, since a start on another device stays a child there.

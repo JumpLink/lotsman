@@ -542,8 +542,12 @@ export class SessionDesk {
   readonly #mint: (() => string) | undefined;
   /** Held session → the holder key of the session that holds it (`MAIN` or a session id). */
   readonly #held = new Map<string, string>();
-  /** Top-level session started on purpose (`root: true`) → its starter's key. Counted, never held. */
-  readonly #roots = new Map<string, string>();
+  /**
+   * Top-level session started on purpose (`root: true`) → its starter's key and its depth in the
+   * starter's line. Never held; counted against the starter while it runs, and its depth is kept, so
+   * roots cannot chain without end. Memory only: after a restart a root is the person's, depth 0.
+   */
+  readonly #roots = new Map<string, { readonly starter: string; readonly depth: number }>();
   readonly #subscribed = new Set<string>();
   readonly #ended = new Set<string>();
   /** Every token but the main one, and how to learn which session its chat holds now. */
@@ -660,6 +664,9 @@ export class SessionDesk {
     let depth = 0;
     let at = key;
     for (let step = 0; step < MAX_WALK && at !== MAIN; step++) {
+      // A top-level session on purpose carries its starter's line: no new budget of depth.
+      const root = this.#roots.get(at);
+      if (root) return depth + root.depth;
       const up = this.#held.get(at);
       if (up === undefined) return depth;
       depth++;
@@ -780,6 +787,13 @@ export class SessionDesk {
     // A parked token's agent is the one that started over: it proves the same token for the new id.
     for (const [token, id] of this.#parked) if (id === from) this.#parked.set(token, to);
     for (const [child, holder] of this.#held) if (holder === from) this.#held.set(child, to);
+    for (const [id, root] of this.#roots)
+      if (root.starter === from) this.#roots.set(id, { ...root, starter: to });
+    const asRoot = this.#roots.get(from);
+    if (asRoot) {
+      this.#roots.delete(from);
+      this.#roots.set(to, asRoot);
+    }
     const holder = this.#held.get(from);
     if (holder !== undefined) {
       this.#held.delete(from);
@@ -921,12 +935,11 @@ export class SessionDesk {
    */
   #running(key: string): number {
     let count = this.#pendingStarts.get(key) ?? 0;
-    for (const map of [this.#held, this.#roots]) {
-      for (const [id, holder] of map) {
-        if (holder !== key || this.#ended.has(id)) continue;
-        const status = this.#host.live(id)?.status;
-        if (status === 'running' || status === 'waiting') count++;
-      }
+    const counted = [...this.#held, ...[...this.#roots].map(([id, root]) => [id, root.starter] as const)];
+    for (const [id, holder] of counted) {
+      if (holder !== key || this.#ended.has(id)) continue;
+      const status = this.#host.live(id)?.status;
+      if (status === 'running' || status === 'waiting') count++;
     }
     return count;
   }
@@ -966,7 +979,7 @@ export class SessionDesk {
     const checked = validateNewSessionSpec(args['settings'] ?? {}, this.#host.specContext());
     if (!checked.ok) return refused(`Refused: ${checked.problems.join('; ')}.`);
     const maxDepth = this.#limits.maxDepth ?? DEFAULT_MAX_DEPTH;
-    if (!root && this.#depth(caller.key) + 1 > maxDepth)
+    if (this.#depth(caller.key) + 1 > maxDepth)
       return refused(
         `Refused: this session is ${this.#depth(caller.key)} level(s) below a root, and sessions may only ` +
           `go ${maxDepth} deep. Do the work yourself, or ask your parent session to start it.`,
@@ -1012,7 +1025,7 @@ export class SessionDesk {
         if (id !== null && root) {
           // Not held: its starter talks to it like any session and cannot end it. It still counts
           // against the starter's running sessions, so roots cannot be started without end.
-          this.#roots.set(id, caller.key);
+          this.#roots.set(id, { starter: caller.key, depth: this.#depth(caller.key) + 1 });
         } else if (id !== null) {
           // A started child's first turn runs from the moment it has an id. Seen as running, then
           // observed: a turn that already ended before the id came back still raises "finished".
