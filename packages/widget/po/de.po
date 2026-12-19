@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-18 22:43+0100\n"
+"POT-Creation-Date: 2026-12-19 08:07+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -26,7 +26,7 @@ msgstr ""
 "--agent claude` aus (startet `claude auth login`, der Browser öffnet sich) "
 "oder setze ANTHROPIC_API_KEY. lotsman sieht oder speichert die Anmeldung nie."
 
-#: packages/core/src/agent-session.ts:2875
+#: packages/core/src/agent-session.ts:2893
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr "Der Agent bietet {values} nicht an; seine eigene Wahl gilt."
 
@@ -437,11 +437,11 @@ msgstr "Der Anbieter hat nicht gesagt, wann das Limit endet."
 msgid "The limit ends in about {duration} (around {time})."
 msgstr "Das Limit endet in etwa {duration} (gegen {time} Uhr)."
 
-#: packages/core/src/failure.ts:452
+#: packages/core/src/failure.ts:449
 msgid "The agent wants you to log in first"
 msgstr "Der Agent möchte, dass du dich zuerst anmeldest"
 
-#: packages/core/src/failure.ts:454
+#: packages/core/src/failure.ts:451
 msgid ""
 "It cannot answer a prompt until somebody has logged in. Everything else "
 "keeps working; the prompt on screen was not sent."
@@ -450,11 +450,11 @@ msgstr ""
 "andere funktioniert weiter; der Prompt auf dem Bildschirm wurde nicht "
 "gesendet."
 
-#: packages/core/src/failure.ts:464
+#: packages/core/src/failure.ts:461
 msgid "The model refused the request"
 msgstr "Das Modell hat die Anfrage abgelehnt"
 
-#: packages/core/src/failure.ts:472
+#: packages/core/src/failure.ts:469
 msgid ""
 "The provider turned this request down. It may be limited by region or rate, "
 "or it may need a login. Choose another model, or run lotsman auth in a "
@@ -464,11 +464,11 @@ msgstr ""
 "Region oder Rate begrenzt, oder es braucht einen Login. Wähle ein anderes "
 "Modell oder führe lotsman auth in einem Terminal aus."
 
-#: packages/core/src/failure.ts:481
+#: packages/core/src/failure.ts:478
 msgid "This model is not allowed here"
 msgstr "Dieses Modell ist hier nicht erlaubt"
 
-#: packages/core/src/failure.ts:489
+#: packages/core/src/failure.ts:486
 msgid ""
 "The app this chat is part of does not allow its data to be sent to this "
 "model, so the prompt was not sent. Choose another model from the list and "
@@ -478,11 +478,11 @@ msgstr ""
 "Modell gesendet werden, daher wurde der Prompt nicht gesendet. Wähle ein "
 "anderes Modell aus der Liste und sende ihn erneut."
 
-#: packages/core/src/failure.ts:499
+#: packages/core/src/failure.ts:496
 msgid "The provider account has no credit"
 msgstr "Das Konto beim Anbieter hat kein Guthaben"
 
-#: packages/core/src/failure.ts:503
+#: packages/core/src/failure.ts:500
 msgid ""
 "You are logged in, but the provider refused this request because the account "
 "has no credit. Choose a model that is free, or add credit at the provider."
@@ -491,11 +491,11 @@ msgstr ""
 "Konto kein Guthaben hat. Wähle ein kostenloses Modell oder lade Guthaben "
 "beim Anbieter auf."
 
-#: packages/core/src/failure.ts:511
+#: packages/core/src/failure.ts:508
 msgid "The provider is limiting requests"
 msgstr "Der Anbieter begrenzt die Anfragen"
 
-#: packages/core/src/failure.ts:513
+#: packages/core/src/failure.ts:510
 msgid ""
 "This is temporary. Wait until the limit ends, or choose another model for "
 "the next message."
@@ -503,11 +503,11 @@ msgstr ""
 "Das ist vorübergehend. Warte, bis das Limit endet, oder wähle für die "
 "nächste Nachricht ein anderes Modell."
 
-#: packages/core/src/failure.ts:520
+#: packages/core/src/failure.ts:517
 msgid "This agent cannot reopen this session"
 msgstr "Dieser Agent kann diese Sitzung nicht wieder öffnen"
 
-#: packages/core/src/failure.ts:522
+#: packages/core/src/failure.ts:519
 msgid ""
 "It advertises neither session/load nor session/resume, so there is no way "
 "for lotsman to attach it to a conversation that already exists. Start a new "
@@ -517,11 +517,11 @@ msgstr ""
 "nicht an eine bestehende Unterhaltung anhängen. Starte einen neuen Chat, um "
 "weiterzumachen; die Unterhaltung wird nicht als leeres Protokoll angezeigt."
 
-#: packages/core/src/failure.ts:532
+#: packages/core/src/failure.ts:529
 msgid "The agent is not installed"
 msgstr "Der Agent ist nicht installiert"
 
-#: packages/core/src/failure.ts:533
+#: packages/core/src/failure.ts:530
 msgid ""
 "Lotsman could not find the agent program on this computer, so nothing was "
 "started."
@@ -529,11 +529,11 @@ msgstr ""
 "Lotsman hat das Agent-Programm auf diesem Computer nicht gefunden, deshalb "
 "wurde nichts gestartet."
 
-#: packages/core/src/failure.ts:540
+#: packages/core/src/failure.ts:537
 msgid "Node.js is missing or too old"
 msgstr "Node.js fehlt oder ist zu alt"
 
-#: packages/core/src/failure.ts:543
+#: packages/core/src/failure.ts:540
 msgid ""
 "This agent runs on Node.js {version} or newer. Install or update Node.js, "
 "then start a new chat."
@@ -541,11 +541,11 @@ msgstr ""
 "Dieser Agent läuft ab Node.js {version}. Installiere oder aktualisiere "
 "Node.js und starte dann einen neuen Chat."
 
-#: packages/core/src/failure.ts:552
+#: packages/core/src/failure.ts:549
 msgid "The agent is built for another processor"
 msgstr "Der Agent ist für einen anderen Prozessor gebaut"
 
-#: packages/core/src/failure.ts:554
+#: packages/core/src/failure.ts:551
 msgid ""
 "The program cannot run on this computer, for example an x86-64 build on an "
 "arm64 device. Install the build for this machine (uname -m names it) and try "
@@ -555,11 +555,11 @@ msgstr ""
 "auf einem arm64-Gerät. Installiere den Build für diese Maschine (uname -m "
 "nennt sie) und versuche es erneut."
 
-#: packages/core/src/failure.ts:562
+#: packages/core/src/failure.ts:559
 msgid "The API key was refused"
 msgstr "Der API-Schlüssel wurde abgelehnt"
 
-#: packages/core/src/failure.ts:564
+#: packages/core/src/failure.ts:561
 msgid ""
 "The provider rejected the API key this agent uses. Check the key in the "
 "environment the agent starts in, or sign in again, then send the prompt "
@@ -1469,43 +1469,47 @@ msgid "No prompt has been sent in this session yet. The first one starts it."
 msgstr ""
 "In dieser Sitzung wurde noch keine Eingabe gesendet. Die erste startet sie."
 
-#: packages/widget/src/chat.blp:173
+#: packages/widget/src/chat.blp:173 packages/widget/src/chat.blp:249
 msgid "Dismiss"
 msgstr "Schließen"
 
-#: packages/widget/src/chat.blp:178
+#: packages/widget/src/chat.blp:178 packages/widget/src/chat.blp:254
 msgid "Dismiss warning"
 msgstr "Warnung schließen"
 
-#: packages/widget/src/chat.ts:963
+#: packages/widget/src/chat.blp:243 packages/widget/src/failure-dialog.ts:22
+msgid "Choose another model"
+msgstr "Anderes Modell wählen"
+
+#: packages/widget/src/chat.ts:977
 msgid "Ignored my own voice: “{text}”"
 msgstr "Eigene Stimme überhört: „{text}“"
 
-#: packages/widget/src/chat.ts:1230
+#: packages/widget/src/chat.ts:1250
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 "Von einer Agenten-Sitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1302
+#: packages/widget/src/chat.ts:1322
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1534 packages/widget/src/composer.ts:136
+#: packages/widget/src/chat.ts:1582 packages/widget/src/composer.ts:136
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:1873
+#: packages/widget/src/chat.ts:1921
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:2133
+#: packages/widget/src/chat.ts:2181
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:2244
+#: packages/widget/src/chat.ts:2292
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
@@ -1668,13 +1672,9 @@ msgstr "Ja"
 #: packages/widget/src/login-dialog.ts:228
 #: packages/widget/src/login-dialog.ts:244
 #: packages/widget/src/login-dialog.ts:298
-#: packages/widget/src/sign-in-dialog.ts:86
+#: packages/widget/src/sign-in-dialog.ts:87
 msgid "Close"
 msgstr "Schließen"
-
-#: packages/widget/src/failure-dialog.ts:22
-msgid "Choose another model"
-msgstr "Anderes Modell wählen"
 
 #: packages/widget/src/failure-dialog.ts:24
 msgid "Log in…"
@@ -1684,11 +1684,11 @@ msgstr "Anmelden…"
 msgid "Sign in"
 msgstr "Anmelden"
 
-#: packages/widget/src/failure-dialog.ts:92
+#: packages/widget/src/failure-dialog.ts:94
 msgid "Or run `{command}` in a terminal."
 msgstr "Oder führe `{command}` in einem Terminal aus."
 
-#: packages/widget/src/failure-dialog.ts:92
+#: packages/widget/src/failure-dialog.ts:94
 msgid "Run `{command}` in a terminal."
 msgstr "Führe `{command}` in einem Terminal aus."
 
@@ -1765,7 +1765,7 @@ msgstr "Warten, bis du im Browser fertig bist…"
 
 #: packages/widget/src/login-dialog.ts:213
 #: packages/widget/src/provider-settings.ts:127
-#: packages/widget/src/sign-in-dialog.ts:61
+#: packages/widget/src/sign-in-dialog.ts:62
 #: packages/widget/src/voice-dialogs.ts:70
 msgid "Cancel"
 msgstr "Abbrechen"
@@ -2179,15 +2179,15 @@ msgstr ""
 "{title} öffnet seine eigene Anmeldeseite in deinem Browser. Komm danach "
 "hierher zurück."
 
-#: packages/widget/src/sign-in-dialog.ts:77
+#: packages/widget/src/sign-in-dialog.ts:78
 msgid "Signed in. The agent was restarted."
 msgstr "Angemeldet. Der Agent wurde neu gestartet."
 
-#: packages/widget/src/sign-in-dialog.ts:78
+#: packages/widget/src/sign-in-dialog.ts:79
 msgid "Signed in. Send again once the turn ends."
 msgstr "Angemeldet. Sende erneut, sobald der Zug beendet ist."
 
-#: packages/widget/src/sign-in-dialog.ts:83
+#: packages/widget/src/sign-in-dialog.ts:84
 msgid "Sign-in did not finish"
 msgstr "Die Anmeldung wurde nicht abgeschlossen"
 

@@ -297,7 +297,7 @@ msgid "Your own {name} (global configuration)"
 msgstr ""
 
 #: app/src/core/settings-view.ts:100
-msgid "Bundled {name} (recommended)"
+msgid "Bundled {name} (separate login)"
 msgstr ""
 
 #: app/src/core/settings-view.ts:122

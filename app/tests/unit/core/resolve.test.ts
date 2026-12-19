@@ -123,11 +123,10 @@ export default async () => {
       expect(found.isolation).toStrictEqual(isolationDirs(DATA, 'alpha'));
     });
 
-    await it('takes the bundled copy over a host install of the same agent', async () => {
+    await it('takes the host install over the bundled copy of the same agent (ADR 0038)', async () => {
       const found = resolveDefault(context([detection('alpha', 'host', '1.0.0')], ['alpha']))!;
-      expect(found.source).toBe('bundled');
-      expect(found.command.bundled).toBe(true);
-      expect(found.isolation).toStrictEqual(isolationDirs(DATA, 'alpha'));
+      expect(found.source).toBe('host');
+      expect(found.isolation).toBe(null);
     });
 
     await it('is null when nothing is available', async () => {

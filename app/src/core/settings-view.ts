@@ -10,9 +10,9 @@
  * dialog that is meant to explain it. A saved choice that names an id this build does not know gets a row
  * of its own for the same reason.
  *
- * **The bundled copy is the recommended one and what Automatic starts**: it has its own isolated config and
- * login. The person's own global install is listed as "Your own … (global configuration)" and is an
- * explicit opt-in.
+ * **Automatic starts the person's own install, the bundled copy only when there is none** (ADR 0038).
+ * The bundled copy is titled by what sets it apart, its own isolated config and login; the own install
+ * is "Your own … (global configuration)".
  *
  * Row keys are `auto`, `<id>:host` and `<id>:bundled`; `lotsman agents --use` takes the last two as they
  * are and spells Automatic `none`.
@@ -97,7 +97,7 @@ function hostTitle(name: string, version: string | null): string {
 }
 
 function bundledTitle(name: string, version: string | null): string {
-  return fmt(_('Bundled {name} (recommended)'), { name: `${name}${version ? ` ${version}` : ''}` });
+  return fmt(_('Bundled {name} (separate login)'), { name: `${name}${version ? ` ${version}` : ''}` });
 }
 
 export function settingsChoicesView(

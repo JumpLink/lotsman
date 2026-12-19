@@ -162,19 +162,19 @@ export default async () => {
       expect(found.note).toBe(null);
     });
 
-    await it('reports a host setting that is not on the host, and falls to the bundled default', async () => {
+    await it('reports a host setting that is not on the host, and falls to another own install (ADR 0038)', async () => {
       const detections = [detection('alpha', 'bundled'), detection('beta', 'host')];
       const found = pick({ setting: host('alpha'), detections });
-      expect(found.detection!.id).toBe('alpha');
-      expect(found.detection!.source).toBe('bundled');
+      expect(found.detection!.id).toBe('beta');
+      expect(found.detection!.source).toBe('host');
       expect(found.note).toContain('your own alpha');
-      expect(found.note).toContain('using alpha (bundled) instead');
+      expect(found.note).toContain('using beta (host) instead');
     });
 
     await it('adds the caller-supplied remedy when a choice had to be dropped, and none by default', async () => {
       const detections = [detection('alpha', 'bundled'), detection('beta', 'host')];
       const withRemedy = pick({ setting: host('alpha'), detections, remedy: 'choose again in your app' });
-      expect(withRemedy.note).toContain('using alpha (bundled) instead');
+      expect(withRemedy.note).toContain('using beta (host) instead');
       expect(withRemedy.note).toContain('choose again in your app');
       expect(pick({ setting: host('alpha'), detections }).note).not.toContain('choose again');
     });
@@ -198,20 +198,25 @@ export default async () => {
       expect(found.note).toContain('your own gamma');
     });
 
-    await it('takes the bundled copy over a host install when there is no setting, with no note', async () => {
+    await it('takes the person’s own install over the bundled copy when there is no setting (ADR 0038)', async () => {
       const detections = [detection('alpha', 'bundled'), detection('beta', 'host')];
       const found = pick({ setting: null, detections });
-      expect(found.detection!.id).toBe('alpha');
-      expect(found.detection!.source).toBe('bundled');
+      expect(found.detection!.id).toBe('beta');
+      expect(found.detection!.source).toBe('host');
       expect(found.note).toBe(null);
     });
 
-    await it('takes the bundled copy even when a host install of the same id shadows it', async () => {
+    await it('takes the own install of the same id over the bundled copy it shadows', async () => {
       const detections = [detection('beta', 'host')];
       const found = pick({ setting: null, detections, bundledAvailable: (id) => id === 'beta' });
-      expect(found.detection!.source).toBe('bundled');
-      expect(found.detection!.version).toBe('9.9.9');
+      expect(found.detection!.source).toBe('host');
       expect(found.note).toBe(null);
+    });
+
+    await it('a bundled setting still runs the bundled copy over an own install', async () => {
+      const detections = [detection('beta', 'host')];
+      const found = pick({ setting: bundled('beta'), detections, bundledAvailable: (id) => id === 'beta' });
+      expect(found.detection!.source).toBe('bundled');
     });
 
     await it('falls back to the host install when nothing is bundled', async () => {
