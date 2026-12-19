@@ -1768,12 +1768,53 @@ export default async () => {
       expect(view.buttonEnabled).toBe(true);
     });
 
-    await it('offers to choose another model, with the end time in the dialog', async () => {
+    await it('is a banner with the end time, not a dialog', async () => {
       const h = harness(limit({ status: 429, retry_after: 600 }));
       await h.session.prompt('hello');
-      const notice = failureToShow(h.session.snapshot.attachment, null);
-      expect(notice?.action).toBe('choose-model');
+      expect(failureToShow(h.session.snapshot.attachment, null)).toBe(null);
+      const notice = h.session.snapshot.limitNotice;
+      expect(notice?.kind).toBe('rate-limit');
       expect(notice?.body).toContain('10 min');
+      expect(notice?.until !== null && notice?.until !== undefined).toBe(true);
+    });
+
+    await it('stays one banner per session: a repeat updates it', async () => {
+      const h = harness(limit({ status: 429, retry_after: 600 }));
+      await h.session.prompt('hello');
+      const first = h.session.snapshot.limitNotice;
+      await h.session.prompt('again');
+      const second = h.session.snapshot.limitNotice;
+      expect(second?.kind).toBe('rate-limit');
+      expect(second?.at !== first?.at).toBe(true);
+    });
+
+    await it('outlives the next prompt until a turn ends normally', async () => {
+      const h = harness({ ...limit({ status: 429 }), promptErrorOnce: true, holdTurn: true });
+      await h.session.prompt('hello');
+      expect(h.session.snapshot.limitNotice?.kind).toBe('rate-limit');
+      const sent = h.session.prompt('again');
+      await h.flush();
+      expect(h.session.snapshot.limitNotice?.kind).toBe('rate-limit');
+      h.agent.releaseTurn();
+      await sent;
+      expect(h.session.snapshot.limitNotice).toBe(null);
+    });
+
+    await it('goes when the person picks another model', async () => {
+      const h = harness(limit({ status: 429 }));
+      await h.session.prompt('hello');
+      expect(h.session.snapshot.limitNotice).not.toBe(null);
+      await h.session.setConfigOption('model', 'github-copilot/gpt-5.5-codex');
+      expect(h.session.snapshot.limitNotice).toBe(null);
+    });
+
+    await it('a model refusal is a banner too', async () => {
+      const h = harness({ promptError: { code: -32_000, message: 'refused' } });
+      await h.session.prompt('hello');
+      const attachment = h.session.snapshot.attachment;
+      expect(attachment.status === 'failed' && attachment.kind).toBe('model');
+      expect(failureToShow(attachment, null)).toBe(null);
+      expect(h.session.snapshot.limitNotice?.kind).toBe('model');
     });
 
     await it('without retry_after still classifies, and says no time was named', async () => {

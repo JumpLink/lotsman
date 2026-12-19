@@ -1,0 +1,68 @@
+/**
+ * A provider refusal the person can wait out or route around, shown as a banner over the composer
+ * instead of a modal.
+ *
+ * **Why not the failure dialog.** A rate limit (`'rate-limit'`) or a provider turning the model down
+ * (`'model'`) asks for no decision: the person may wait, pick another model, or just send again. As
+ * a modal it came back on every refused turn of a session and stayed up after the model had already
+ * been changed. Modal stays only what forces a decision first (a login, a reattach refusal).
+ *
+ * **One per session, and a repeat updates it.** `AgentSession` keeps at most one notice per session
+ * id; a second refusal replaces it with a fresh `at`, so a surface that dismissed the first shows the
+ * second. It goes when the person changes the model, when a turn ends normally, or when the limit the
+ * provider named is over (`until`, display only — nothing waits on it or retries because of it).
+ */
+
+import type { FailureKind } from './failure.ts';
+import { failureNotice } from './failure.ts';
+
+/** The failure kinds that become a banner rather than a dialog. */
+export type LimitNoticeKind = 'rate-limit' | 'model';
+
+export interface LimitNotice {
+  readonly kind: LimitNoticeKind;
+  readonly heading: string;
+  /** Lotsman's fixed sentence, plus for a rate limit the end time from the attachment's message. */
+  readonly body: string;
+  /** When this refusal happened (ISO). A repeat has a new one, which is what undoes a dismissal. */
+  readonly at: string;
+  /** When the provider said the limit ends (ISO), or `null` when it named no time. */
+  readonly until: string | null;
+}
+
+/** Whether a failure of `kind` is a banner, not a dialog. */
+export function isLimitNoticeKind(kind: FailureKind): kind is LimitNoticeKind {
+  return kind === 'rate-limit' || kind === 'model';
+}
+
+/** The banner for a refusal at `at`; `retryAfterSeconds` from the provider, `null` when absent. */
+export function limitNotice(
+  kind: LimitNoticeKind,
+  message: string,
+  at: string,
+  retryAfterSeconds: number | null,
+): LimitNotice {
+  const notice = failureNotice(kind);
+  const heading = notice?.heading ?? '';
+  const base = notice?.body ?? '';
+  const until =
+    retryAfterSeconds === null ? null : new Date(Date.parse(at) + retryAfterSeconds * 1000).toISOString();
+  return {
+    kind,
+    heading,
+    body: kind === 'rate-limit' && message ? `${base} ${message}` : base,
+    at,
+    until,
+  };
+}
+
+/** Whether `notice` is due on screen: not dismissed in this form, and its limit not over at `nowMs`. */
+export function limitNoticeDue(
+  notice: LimitNotice | null,
+  dismissedAt: string | null,
+  nowMs: number,
+): boolean {
+  if (notice === null) return false;
+  if (notice.at === dismissedAt) return false;
+  return notice.until === null || Date.parse(notice.until) > nowMs;
+}

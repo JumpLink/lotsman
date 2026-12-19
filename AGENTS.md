@@ -124,8 +124,9 @@ Behaviour rules that change every task:
 
 - **A hook set to `0` or `false` is off**, in lotsman and the stand-in alike.
 - **Every pointer-only hook goes through the surface**, never around it.
-- **Failures are classified by type and turn state, never by wording**; only `auth`, `model` and
-  `unsupported` earn a dialog. `'auth'` vs `'model'` is `FailureContext.promptSent`, required so a
+- **Failures are classified by type and turn state, never by wording**; only `auth` and
+  `unsupported` earn a dialog; `model` and `rate-limit` get one banner per session over the composer
+  (`limit-notice.ts`). `'auth'` vs `'model'` is `FailureContext.promptSent`, required so a
   call site cannot omit it.
 - **Free models are detected by rule (`isFreeModel`), never listed by hand, never auto-selected or
   hidden**; every one in use earns `FREE_MODEL_WARNING`.
