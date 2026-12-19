@@ -123,6 +123,7 @@ import {
   unsentImageCount,
   unsentImagesLine,
   type McpServer,
+  type AdapterOffer,
   type NewChatAgent,
   type NewSessionMemory,
   type NewSessionSpec,
@@ -162,6 +163,7 @@ import { NewChatCardView, type NewChatDeviceLabel } from './new-chat-card.ts';
 import { UsageIndicator } from './usage-indicator.ts';
 import { FailureDialog } from './failure-dialog.ts';
 import { SignInDialog } from './sign-in-dialog.ts';
+import { AdapterDialog } from './adapter-dialog.ts';
 import { LoginDialog } from './login-dialog.ts';
 import type { ScrollAreaFactory } from './scroll-area.ts';
 import { VoiceDialogs } from './voice-dialogs.ts';
@@ -227,6 +229,11 @@ export interface LotsmanChatOptions {
    * drawn. Takes effect only together with `resolveAgent`, which is what turns a choice into a command.
    */
   readonly newChatAgents?: readonly NewChatAgent[];
+  /**
+   * Agents installed on this machine without their ACP adapter (ADR 0038 point 2, `adaptersToInstall`).
+   * The new chat card lists them with Install…; the adapter is installed only after the person said yes.
+   */
+  readonly adapterOffers?: readonly AdapterOffer[];
   /**
    * Where a new chat runs, and the home it is abbreviated against. `null` when no directory could be
    * found at all: then `newChat()` does nothing and `hasNewChat` says so, so a host can disable its
@@ -645,6 +652,8 @@ export class LotsmanChat extends Adw.Bin {
   /** The modal a failure earns. Only ever raised from `#onSnapshot`; `failure.ts` decides what it says. */
   readonly #failures: FailureDialog;
   readonly #signIn = new SignInDialog();
+  readonly #adapterDialog = new AdapterDialog();
+  readonly #adapterOffers: readonly AdapterOffer[];
   readonly #login: LoginDialog;
   /** The Session info page from the most recent `sessionInfoPage()` call — what
    * `openSessionInfoServer` (`LOTSMAN_APP_SESSION_INFO_SERVER`) acts on, since `extraPages` builds a
@@ -748,8 +757,10 @@ export class LotsmanChat extends Adw.Bin {
         this.#devices.onNewChatDevice?.(index);
         this.refreshNewChatDevices();
       },
+      onInstallAdapter: (offer) => this.#adapterDialog.ask(this, offer),
     });
     this._newChatCardHost.child = this.#card.widget;
+    this.#adapterOffers = options.adapterOffers ?? [];
     this.#newChatAgents = options.resolveAgent && options.newChatAgents ? options.newChatAgents : [];
     this.#gate = options.gate;
     this.#publish = options.publishQuestion;
@@ -1198,6 +1209,7 @@ export class LotsmanChat extends Adw.Bin {
       agents.length > 0 ? agents.map((entry) => entry.label) : [agentLabel(this.#loginAgent.id)],
       this.#newChatAgentIndex,
     );
+    this.#card.setAdapters(this.#adapterOffers);
     this.#renderCard();
     this.refreshNewChatDevices();
     this.#permissions.close();

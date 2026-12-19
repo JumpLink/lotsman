@@ -44,3 +44,15 @@ The next release has to work on two machines: one with no agent at all, one with
 - A person with their own OpenCode now uses its config and login instead of the isolated one; the
   setting `agent.source: "bundled"` brings the old behaviour back.
 - The picker gains an entry that is not startable yet (Claude Code without adapter), with its own action.
+
+## Amendment (2026-12-19): how point 2 is drawn
+
+- The agent that needs its adapter is **not an entry of the agent drop-down**. It gets its own row in a
+  *Not set up yet* group on the new chat card, with *Install…*, and an *Install the … adapter…* button on
+  the no-agent page. The drop-down keeps listing only agents a chat can start on (`newChatAgents`), so a
+  pick can never be one that fails on the first prompt.
+- The question shows the exact npm command; Cancel is its default and close response. npm runs with no
+  stdio (`runAdapterInstall`), a wait dialog can cancel it, and the outcome is read from the exit code: no
+  npm (spawn `ENOENT` or the shell's 127) and a failure both show the command to copy.
+- After a successful install the person is asked to **start Lotsman again**: the agent list is probed
+  once at startup. Offering the agent in the running window without a restart is follow-up work.

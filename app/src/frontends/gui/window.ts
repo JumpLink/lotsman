@@ -71,7 +71,7 @@
 
 import { keepTreePlace } from '../../core/session-groups.ts';
 import type { AgentCallLimits } from '../../core/agent-calls.ts';
-import { _ } from '../../i18n.ts';
+import { _, fmt } from '../../i18n.ts';
 import Adw from '@girs/adw-1';
 import Gdk from '@girs/gdk-4.0';
 import Gio from '@girs/gio-2.0';
@@ -92,6 +92,7 @@ import {
   loginUnavailableReason,
   windowCanSignIn,
   parseConfigOptionSpec,
+  type AdapterOffer,
   type AgentCommand,
   type ConfirmationAction,
   type EmptyStateView,
@@ -127,6 +128,7 @@ import {
   unsentImagesLine,
 } from '@lotsman/core';
 import {
+  AdapterDialog,
   keyboardInsetFor,
   LotsmanChat,
   type KeyboardInset,
@@ -324,6 +326,8 @@ export interface MainWindowOptions {
   readonly newChat: { readonly cwd: string; readonly home: string | null } | null;
   /** The agents New chat offers, the default first; see `LotsmanChatOptions.newChatAgents`. */
   readonly newChatAgents?: readonly NewChatAgent[];
+  /** Agents installed without their adapter; see `LotsmanChatOptions.adapterOffers`. */
+  readonly adapterOffers?: readonly AdapterOffer[];
   /** Called with the folder a new conversation was made in, so the host can remember it. */
   readonly onFolderUsed?: (cwd: string) => void;
   /** What New chat remembered at startup: the agent used last and, per agent, model and effort. */
@@ -457,12 +461,15 @@ export class MainWindow extends Adw.ApplicationWindow {
   declare readonly _closedPage: Adw.StatusPage;
   declare readonly _noAgentPage: Adw.StatusPage;
   declare readonly _noAgentBody: Gtk.Label;
+  declare readonly _noAgentAdapters: Gtk.Box;
   declare readonly _noAgentCommands: Gtk.Box;
   declare readonly _noAgentCommand: Gtk.Label;
   declare readonly _noAgentCopy: Gtk.Button;
   declare readonly _noAgentDocs: Gtk.LinkButton;
   declare readonly _noAgentPreferences: Gtk.Button;
 
+  /** The no-agent page's adapter install (ADR 0038); a chat has its own for the new chat card. */
+  readonly #adapterDialog = new AdapterDialog();
   readonly #sessions: SessionList;
   /**
    * The live conversations, one `LotsmanChat` each, and which one is on screen (ADR 0015).
@@ -821,6 +828,16 @@ export class MainWindow extends Adw.ApplicationWindow {
   #showNoAgent(view: Extract<EmptyStateView, { kind: 'no-agent' }>, hasPreferences: boolean): void {
     this._noAgentPage.title = view.title;
     this._noAgentBody.label = view.body;
+    for (const offer of view.adapters) {
+      const install = new Gtk.Button({
+        label: fmt(_('Install the {agent} adapter…'), { agent: offer.label }),
+        halign: Gtk.Align.CENTER,
+        cssClasses: ['suggested-action', 'pill'],
+      });
+      install.connect('clicked', () => this.#adapterDialog.ask(this._noAgentPage, offer));
+      this._noAgentAdapters.append(install);
+    }
+    this._noAgentAdapters.visible = view.adapters.length > 0;
     // The page has room for one command and `emptyStateView` offers one; a second would need a second card.
     const command = view.commands[0] ?? '';
     this._noAgentCommand.label = command;
@@ -891,6 +908,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
       ...(options.contextLimit ? { contextLimit: options.contextLimit, inheritedEnv: process.env } : {}),
       ...(options.newChatAgents ? { newChatAgents: options.newChatAgents } : {}),
+      ...(options.adapterOffers?.length ? { adapterOffers: options.adapterOffers } : {}),
       // The main session's folder is its own: it never becomes the person's next default.
       onFolderUsed: (cwd) => {
         if (main) return;
@@ -2996,6 +3014,7 @@ GObject.registerClass(
       'closedPage',
       'noAgentPage',
       'noAgentBody',
+      'noAgentAdapters',
       'noAgentCommands',
       'noAgentCommand',
       'noAgentCopy',

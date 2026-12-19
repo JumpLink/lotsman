@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-19 08:07+0100\n"
+"POT-Creation-Date: 2026-12-19 18:02+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,6 +17,70 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: packages/core/src/agents/adapter-setup.ts:89
+msgid "Needs its adapter"
+msgstr ""
+
+#: packages/core/src/agents/adapter-setup.ts:89
+msgid "Install…"
+msgstr ""
+
+#: packages/core/src/agents/adapter-setup.ts:106
+msgid "Install the adapter for {agent}?"
+msgstr ""
+
+#: packages/core/src/agents/adapter-setup.ts:109
+msgid ""
+"Lotsman talks to {agent} through an adapter. Lotsman installs it with npm "
+"into your own npm packages, with this command:"
+msgstr ""
+
+#: packages/core/src/agents/adapter-setup.ts:115
+#: packages/widget/src/adapter-dialog.ts:77
+#: packages/widget/src/login-dialog.ts:213
+#: packages/widget/src/provider-settings.ts:127
+#: packages/widget/src/sign-in-dialog.ts:62
+#: packages/widget/src/voice-dialogs.ts:70
+msgid "Cancel"
+msgstr ""
+
+#: packages/core/src/agents/adapter-setup.ts:116
+msgid "Install"
+msgstr ""
+
+#: packages/core/src/agents/adapter-setup.ts:130
+msgid "Adapter installed"
+msgstr ""
+
+#: packages/core/src/agents/adapter-setup.ts:132
+msgid "Start Lotsman again to use {agent}."
+msgstr ""
+
+#: packages/core/src/agents/adapter-setup.ts:138
+msgid "npm was not found"
+msgstr ""
+
+#: packages/core/src/agents/adapter-setup.ts:139
+msgid ""
+"Install Node.js with npm, or run this command in a terminal yourself, then "
+"start Lotsman again:"
+msgstr ""
+
+#: packages/core/src/agents/adapter-setup.ts:144
+msgid "The installation did not finish"
+msgstr ""
+
+#: packages/core/src/agents/adapter-setup.ts:147
+msgid ""
+"npm could not be started. You can run this command in a terminal yourself:"
+msgstr ""
+
+#: packages/core/src/agents/adapter-setup.ts:148
+msgid ""
+"npm ended with exit code {code}. You can run this command in a terminal "
+"yourself:"
+msgstr ""
 
 #: packages/core/src/agents/claude.ts:30
 msgid ""
@@ -376,11 +440,18 @@ msgstr ""
 msgid "Recording interrupted, nothing was sent."
 msgstr ""
 
-#: packages/core/src/empty-state.ts:40
+#: packages/core/src/empty-state.ts:47
 msgid "No agent found"
 msgstr ""
 
-#: packages/core/src/empty-state.ts:42
+#: packages/core/src/empty-state.ts:52
+msgid ""
+"{agents} is installed, but Lotsman needs its adapter to talk to it. Install "
+"the adapter below, or install opencode with the command under it. Then start "
+"lotsman again."
+msgstr ""
+
+#: packages/core/src/empty-state.ts:58
 msgid ""
 "lotsman starts a coding agent but found none on this machine. Install "
 "opencode with the command below, or install the Claude Code adapter (claude-"
@@ -388,17 +459,17 @@ msgid ""
 "Flatpak, which bundles one. Then start lotsman again."
 msgstr ""
 
-#: packages/core/src/empty-state.ts:48
+#: packages/core/src/empty-state.ts:65
 msgid "No agent found, so there is nothing to send to."
 msgstr ""
 
-#: packages/core/src/empty-state.ts:61
+#: packages/core/src/empty-state.ts:78
 msgid ""
 "Bundled OpenCode, free models: time-limited, and use without an account is "
 "undocumented. What you send goes to that provider."
 msgstr ""
 
-#: packages/core/src/empty-state.ts:68
+#: packages/core/src/empty-state.ts:85
 msgid "Got it"
 msgstr ""
 
@@ -1312,6 +1383,25 @@ msgstr ""
 msgid "Reading aloud is not available here: {reason}"
 msgstr ""
 
+#: packages/widget/src/adapter-dialog.ts:75
+msgid "Installing the adapter…"
+msgstr ""
+
+#: packages/widget/src/adapter-dialog.ts:96
+#: packages/widget/src/failure-dialog.ts:19
+#: packages/widget/src/login-dialog.ts:140
+#: packages/widget/src/login-dialog.ts:228
+#: packages/widget/src/login-dialog.ts:244
+#: packages/widget/src/login-dialog.ts:298
+#: packages/widget/src/sign-in-dialog.ts:87
+msgid "Close"
+msgstr ""
+
+#: packages/widget/src/adapter-dialog.ts:125
+#: packages/widget/src/adapter-dialog.ts:130
+msgid "Copy"
+msgstr ""
+
 #: packages/widget/src/ask-card.ts:37
 msgid "The agent asks you"
 msgstr ""
@@ -1368,34 +1458,34 @@ msgstr ""
 msgid "Choose another model"
 msgstr ""
 
-#: packages/widget/src/chat.ts:977
+#: packages/widget/src/chat.ts:988
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1250
+#: packages/widget/src/chat.ts:1262
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1322
+#: packages/widget/src/chat.ts:1334
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1582 packages/widget/src/composer.ts:136
+#: packages/widget/src/chat.ts:1594 packages/widget/src/composer.ts:136
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1921
+#: packages/widget/src/chat.ts:1933
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2181
+#: packages/widget/src/chat.ts:2193
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2292
+#: packages/widget/src/chat.ts:2304
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -1548,15 +1638,6 @@ msgstr ""
 msgid "Yes"
 msgstr ""
 
-#: packages/widget/src/failure-dialog.ts:19
-#: packages/widget/src/login-dialog.ts:140
-#: packages/widget/src/login-dialog.ts:228
-#: packages/widget/src/login-dialog.ts:244
-#: packages/widget/src/login-dialog.ts:298
-#: packages/widget/src/sign-in-dialog.ts:87
-msgid "Close"
-msgstr ""
-
 #: packages/widget/src/failure-dialog.ts:24
 msgid "Log in…"
 msgstr ""
@@ -1642,13 +1723,6 @@ msgstr ""
 
 #: packages/widget/src/login-dialog.ts:210
 msgid "Waiting until you are done in the browser…"
-msgstr ""
-
-#: packages/widget/src/login-dialog.ts:213
-#: packages/widget/src/provider-settings.ts:127
-#: packages/widget/src/sign-in-dialog.ts:62
-#: packages/widget/src/voice-dialogs.ts:70
-msgid "Cancel"
 msgstr ""
 
 #: packages/widget/src/login-dialog.ts:218
@@ -1749,40 +1823,48 @@ msgstr ""
 msgid "Zoom In"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:67
+#: packages/widget/src/new-chat-card.ts:80
 msgid "Settings for this chat"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:71
+#: packages/widget/src/new-chat-card.ts:84
 #: packages/widget/src/session-info-view.ts:60
 msgid "MCP servers"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:72
+#: packages/widget/src/new-chat-card.ts:85
 msgid "Tools this chat may use. Choose them before the first message."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:124
+#: packages/widget/src/new-chat-card.ts:90
+msgid "Not set up yet"
+msgstr ""
+
+#: packages/widget/src/new-chat-card.ts:91
+msgid "Installed on this device, but Lotsman cannot start them yet."
+msgstr ""
+
+#: packages/widget/src/new-chat-card.ts:143
 msgid "Device"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:125
-#: packages/widget/src/new-chat-card.ts:131
-#: packages/widget/src/new-chat-card.ts:145
+#: packages/widget/src/new-chat-card.ts:144
+#: packages/widget/src/new-chat-card.ts:150
+#: packages/widget/src/new-chat-card.ts:164
 msgid "Where the agent runs"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:150
+#: packages/widget/src/new-chat-card.ts:194
 msgid ""
 "Set them before the first message. Model and effort can still change later."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:219
-#: packages/widget/src/new-chat-card.ts:230
+#: packages/widget/src/new-chat-card.ts:263
+#: packages/widget/src/new-chat-card.ts:274
 msgid "Agent"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:255
+#: packages/widget/src/new-chat-card.ts:299
 msgid "Choose the working folder for this chat"
 msgstr ""
 

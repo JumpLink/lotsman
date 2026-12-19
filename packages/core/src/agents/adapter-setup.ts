@@ -5,6 +5,7 @@
  * surface does, then calls {@link installAdapter}.
  */
 
+import { _, fmt } from '../i18n.ts';
 import { adapterSetupFor } from './host-agents.ts';
 import { agentLabel } from './new-chat.ts';
 import type { AgentDetection } from './detect.ts';
@@ -75,4 +76,78 @@ export async function installAdapter(
   }
   if (code === 0) return { ok: true };
   return { ok: false, kind: code === NOT_FOUND ? 'no-npm' : 'failed', code };
+}
+
+/** The row an agent that needs its adapter gets: next to the startable ones, never one of them. */
+export interface AdapterRowView {
+  readonly title: string;
+  readonly subtitle: string;
+  readonly button: string;
+}
+
+export function adapterRowView(offer: AdapterOffer): AdapterRowView {
+  return { title: offer.label, subtitle: _('Needs its adapter'), button: _('Install…') };
+}
+
+/**
+ * The question before anything runs. The exact command is part of it, so the person sees what a yes
+ * starts; the surface makes Cancel the default and close response.
+ */
+export interface AdapterQuestionView {
+  readonly heading: string;
+  readonly body: string;
+  readonly command: string;
+  readonly cancel: string;
+  readonly install: string;
+}
+
+export function adapterQuestionView(offer: AdapterOffer): AdapterQuestionView {
+  return {
+    heading: fmt(_('Install the adapter for {agent}?'), { agent: offer.label }),
+    body: fmt(
+      _(
+        'Lotsman talks to {agent} through an adapter. Lotsman installs it with npm into your own npm ' +
+          'packages, with this command:',
+      ),
+      { agent: offer.label },
+    ),
+    command: offer.command,
+    cancel: _('Cancel'),
+    install: _('Install'),
+  };
+}
+
+/** What the person is told after the run. `command` is there to copy whenever they have to run it themselves. */
+export interface AdapterOutcomeView {
+  readonly heading: string;
+  readonly body: string;
+  readonly command: string | null;
+}
+
+export function adapterOutcomeView(result: AdapterInstallResult, offer: AdapterOffer): AdapterOutcomeView {
+  if (result.ok) {
+    return {
+      heading: _('Adapter installed'),
+      // The agent list is read once at startup; a restart is what makes the new agent startable.
+      body: fmt(_('Start Lotsman again to use {agent}.'), { agent: offer.label }),
+      command: null,
+    };
+  }
+  if (result.kind === 'no-npm') {
+    return {
+      heading: _('npm was not found'),
+      body: _('Install Node.js with npm, or run this command in a terminal yourself, then start Lotsman again:'),
+      command: offer.command,
+    };
+  }
+  return {
+    heading: _('The installation did not finish'),
+    body:
+      result.code === null
+        ? _('npm could not be started. You can run this command in a terminal yourself:')
+        : fmt(_('npm ended with exit code {code}. You can run this command in a terminal yourself:'), {
+            code: result.code,
+          }),
+    command: offer.command,
+  };
 }

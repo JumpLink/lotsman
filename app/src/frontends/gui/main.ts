@@ -50,6 +50,7 @@ import {
   chooseAgent,
   currentSandboxFacts,
   devtoolsDenyValue,
+  adaptersToInstall,
   emptyStateView,
   gatherCwdFacts,
   gatherResolveContext,
@@ -63,6 +64,7 @@ import {
   resolveCwd,
   resolveDefaultWithNote,
   resolveRecorded,
+  type AdapterOffer,
   type NewChatAgent,
   type NewSessionMemory,
   type PermissionMode,
@@ -197,6 +199,8 @@ const settingsNotes: string[] = [];
 let nothingFound = false;
 /** What the startup probe found, kept so the New chat picker reads the same answer instead of probing again. */
 let startupChoices: NewChatAgent[] = [];
+/** Agents installed without their adapter (ADR 0038), from the same probe: offered on the card and the no-agent page. */
+let startupAdapters: AdapterOffer[] = [];
 const agent = chooseAgent(hooks.agent, () => {
   const { settings, problem } = readSettings(paths.settingsFile);
   if (problem) settingsNotes.push(problem);
@@ -204,6 +208,7 @@ const agent = chooseAgent(hooks.agent, () => {
   // launcher), before the window exists — only the preferences dialog is asynchronous (see below).
   const context = gatherResolveContext(paths, false);
   startupChoices = newChatAgents(context, settings.agent);
+  startupAdapters = adaptersToInstall(context.detections);
   const { agent: found, note } = resolveDefaultWithNote(context, settings.agent);
   if (note) settingsNotes.push(note);
   if (!found || hooks.noAgent) {
@@ -215,7 +220,7 @@ const agent = chooseAgent(hooks.agent, () => {
 });
 // `LOTSMAN_APP_NO_AGENT` beats `LOTSMAN_APP_AGENT`: it forces the nothing-found resolution for the empty state.
 const noAgent = hooks.noAgent === true || nothingFound;
-const emptyView = noAgent ? emptyStateView({ agent: null }) : null;
+const emptyView = noAgent ? emptyStateView({ agent: null, adapters: startupAdapters }) : null;
 
 /**
  * The bundled-agent notice, read once: nothing seen yet (or a file that could not be read, which shows it
@@ -729,6 +734,7 @@ const status = await runAdwaitaApp({
           }
         : {}),
       ...(!hooks.agent && needsPicker(startupChoices) ? { newChatAgents: startupChoices } : {}),
+      ...(startupAdapters.length > 0 ? { adapterOffers: startupAdapters } : {}),
       ...(hooks.agent
         ? {}
         : {

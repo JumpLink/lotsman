@@ -198,6 +198,15 @@ Adw.StatusPage noAgentPage {
       max-width-chars: 56;
     }
 
+    // Install… per agent that is installed without its adapter (ADR 0038): filled from
+    // `emptyStateView`'s `adapters`, one button each; hidden when there are none.
+    Gtk.Box noAgentAdapters {
+      orientation: vertical;
+      spacing: 6;
+      halign: center;
+      visible: false;
+    }
+
     // The install command as a card: a command is something to copy, so the copy button
     // sits on it rather than somewhere the eye has to travel to. The label is selectable
     // too, for a partial copy. Filled from `emptyStateView`, never written here.
