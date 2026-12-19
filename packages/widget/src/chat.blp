@@ -186,6 +186,82 @@ template $LotsmanChat: Adw.Bin {
         }
       }
 
+      // A rate limit or a model refusal (`core/limit-notice.ts`): a banner, not a modal, because it
+      // asks for no decision. At most one per session; `chat.ts` fills it and decides when it goes.
+      Adw.Clamp {
+        maximum-size: 720;
+        tightening-threshold: 720;
+
+        Gtk.Box limitNotice {
+          visible: false;
+          spacing: 12;
+          margin-start: 12;
+          margin-end: 12;
+          margin-top: 6;
+
+          styles [
+            "card",
+          ]
+
+          Gtk.Image {
+            icon-name: "dialog-warning-symbolic";
+            valign: center;
+            margin-start: 12;
+
+            styles [
+              "warning",
+            ]
+          }
+
+          Gtk.Box {
+            orientation: vertical;
+            hexpand: true;
+            margin-top: 8;
+            margin-bottom: 8;
+            spacing: 2;
+
+            Gtk.Label limitHeading {
+              use-markup: false;
+              wrap: true;
+              wrap-mode: word_char;
+              xalign: 0;
+
+              styles [
+                "heading",
+              ]
+            }
+
+            Gtk.Label limitBody {
+              use-markup: false;
+              wrap: true;
+              wrap-mode: word_char;
+              xalign: 0;
+            }
+          }
+
+          Gtk.Button limitChooseModel {
+            label: _("Choose another model");
+            valign: center;
+          }
+
+          Gtk.Button limitDismiss {
+            icon-name: "window-close-symbolic";
+            tooltip-text: _("Dismiss");
+            valign: center;
+            margin-end: 6;
+
+            accessibility {
+              label: _("Dismiss warning");
+            }
+
+            styles [
+              "flat",
+              "circular",
+            ]
+          }
+        }
+      }
+
       // A compaction of the history, running or failed (`core/compaction.ts`): without it a long
       // silent compaction reads as a hang, and Stop abandons it.
       Adw.Clamp {

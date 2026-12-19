@@ -498,6 +498,13 @@ export {
   type FailureKind,
   type FailureNotice,
 } from './failure.ts';
+export {
+  isLimitNoticeKind,
+  limitNotice,
+  limitNoticeDue,
+  type LimitNotice,
+  type LimitNoticeKind,
+} from './limit-notice.ts';
 
 // ── Confirming an action Lotsman itself takes (ADR 0011, point 3) ───────────────────────────────
 export {

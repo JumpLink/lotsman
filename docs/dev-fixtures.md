@@ -329,14 +329,16 @@ cannot be flipped between two states inside one run.
 | `LOTSMAN_APP_STOP=1` | the composer's **Stop**, once the turn is running |
 | `LOTSMAN_APP_CLOSE=1` | the window's close button, 1.5 s after the start hooks: with a turn running the window goes to the background and closes once it is done (plan session-host 3.8) |
 | `LOTSMAN_APP_STOP_ESCAPE=1` | the open permission dialog, the way Escape does |
-| `LOTSMAN_APP_DISMISS_FAILURE=1` | the failure dialog's own **Close** |
-| `LOTSMAN_APP_CHOOSE_MODEL=1` | the `'model'` failure dialog's **Choose another model** (issue #2) |
+| `LOTSMAN_APP_DISMISS_FAILURE=1` | the failure dialog's own **Close**, or the limit banner's |
+| `LOTSMAN_APP_CHOOSE_MODEL=1` | **Choose another model** on the limit banner a `'model'` or `'rate-limit'` refusal puts over the composer (issue #2), or on a `'quota'` dialog |
 | `LOTSMAN_APP_SWITCH=id[,id…]` | `#open` — sessions in turn, once a failure is on screen |
 
 `LOTSMAN_APP_STOP_ESCAPE` records a dismissal as `not-answered: dismissed`, sends `cancelled` over the wire,
 and stops nothing else — the two strings are not the same, so the hook passes the reason and not the
-outcome. `LOTSMAN_APP_CHOOSE_MODEL` presses the one button **issue #2** exists for: the `'model'` dialog's
-second response has no shortcut, because `Adw.AlertDialog` has no callable `response()` at all.
+outcome. `LOTSMAN_APP_CHOOSE_MODEL` presses the one button **issue #2** exists for. A `'model'` or
+`'rate-limit'` refusal is a banner over the composer, not a dialog (`core/limit-notice.ts`): it asks for no
+decision, and as a modal it came back on every refused turn. Shot: `LOTSMAN_APP_AGENT=stand-in
+LOTSMAN_APP_THINKING=1 LOTSMAN_STANDIN_CONFIG=1 LOTSMAN_STANDIN_PROMPT_AUTH=1`.
 
 ```sh
 # Stop, mid-turn

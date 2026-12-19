@@ -282,12 +282,6 @@ export default async function failure(): Promise<void> {
       kind: 'start',
       message: 'spawn opencode ENOENT',
     });
-    /** Issue #2's attachment: the provider refused a turn, so the agent is still there. */
-    const modelFailure = (): AgentAttachment => ({
-      status: 'failed',
-      kind: 'model',
-      message: 'Authentication required: provider authentication required',
-    });
 
     await it('owes a dialog the first time it sees a failure', async () => {
       expect(failureToShow(authFailure(), null)?.command).toBe(AUTH_COMMAND);
@@ -295,15 +289,16 @@ export default async function failure(): Promise<void> {
     });
 
     await it('owes a provider refusal a dialog exactly once, under the same identity rule', async () => {
-      // The `'model'` kind is a third kind of `failed`, not a new mechanism: once-per-failure and
-      // stale-close are decided by the attachment's identity and have nothing to do with which kind it
-      // is. A dialog for a refusal that comes back on every emit is the same defect as the auth one.
-      const failure = modelFailure();
+      // `'quota'` is a provider refusal that still earns a dialog (`'model'` and `'rate-limit'` are a
+      // banner, `limit-notice.ts`). Once-per-failure and stale-close are decided by the attachment's
+      // identity, whatever its kind: a dialog that comes back on every emit is the auth defect again.
+      const quota = (): AgentAttachment => ({ status: 'failed', kind: 'quota', message: 'x' });
+      const failure = quota();
       expect(failureToShow(failure, null)?.action).toBe('choose-model');
       expect(failureToShow(failure, failure)).toBe(null);
       expect(failureToShow(failure, failure)).toBe(null);
       // A second refusal is a new object, so it is shown.
-      expect(failureToShow(modelFailure(), failure)).not.toBe(null);
+      expect(failureToShow(quota(), failure)).not.toBe(null);
       // And a refusal is stale the moment anything else is current — including the agent attaching
       // again, which is what picking another model does.
       expect(staleDialog(failure, { status: 'attached', name: 'OpenCode 2.0.19' })).toBe(true);

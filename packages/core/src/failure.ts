@@ -404,12 +404,9 @@ export function failureToShow(
 ): FailureNotice | null {
   if (attachment === shown) return null;
   if (attachment.status !== 'failed') return null;
-  const notice = failureNotice(attachment.kind, agent);
-  // The rate limit's end is in the attachment's own message, built from `retry_after` (display only).
-  if (notice !== null && attachment.kind === 'rate-limit') {
-    return { ...notice, body: `${notice.body}\n\n${attachment.message}` };
-  }
-  return notice;
+  // A rate limit or a model refusal is a banner over the composer (`limit-notice.ts`), not a modal.
+  if (attachment.kind === 'rate-limit' || attachment.kind === 'model') return null;
+  return failureNotice(attachment.kind, agent);
 }
 
 /**

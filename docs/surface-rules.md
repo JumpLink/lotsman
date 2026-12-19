@@ -39,11 +39,13 @@ they all follow: every one goes **through the surface** (the composer's own `cli
 the same call a sidebar row makes) rather than around it, so a screenshot is of the window and not of a
 re-implementation.
 
-**Three dialogs, and only three failures earn one.** Plan §6 asks for the auth trap and the reattach
+**Dialogs only for failures that force a decision.** Plan §6 asks for the auth trap and the reattach
 refusal to be *shown*, and `@lotsman/core`'s `failure.ts` is where that is decided: `failureKind` classifies an error
 by its **type and the turn state** (`RpcError` -32000, `UnsupportedCapabilityError`,
-`FailureContext.promptSent`), never by its wording; `failureNotice` returns a dialog for `auth`, `model`
-and `unsupported` and **`null` for `start`** — a bad command or a handshake timeout is already the
+`FailureContext.promptSent`), never by its wording; `failureNotice` returns a dialog for `auth`
+and `unsupported` and **`null` for `start`**; `model` and `rate-limit` ask for no decision and become
+one banner per session over the composer (`limit-notice.ts`), gone on a model change, an answered turn
+or the end of the named limit — a bad command or a handshake timeout is already the
 composer's caption. No failure is written to the transcript: no turn ran, so nothing to record.
 
 **`'auth'` and `'model'` are told apart structurally, because the wire cannot** ([issue
@@ -81,7 +83,7 @@ second failure has to be shown.
 **Two refusals, two buttons.** `auth` offers **Log in…** (opencode only, `@lotsman/core`'s `login/`, [docs/login.md](login.md)): the
 agent's own browser login or an API key (kept by the agent) through a private `opencode serve`, `LoginController` (no widget) under `login-dialog.ts`; lotsman
 stores no credential, and `restartAgent()` makes the next prompt read the new one. Without that login (another agent,
-a host opencode in a Flatpak) the dialog names `lotsman auth`. `'model'`/`'quota'` offer **Choose another model**: it
+a host opencode in a Flatpak) the dialog names `lotsman auth`. The `'model'` banner and the `'quota'` dialog offer **Choose another model**: it
 opens the row's dropdown and picks nothing, and `failureAction` withholds either button when the window cannot do it.
 
 **The permission dialog, in two halves.** `LOTSMAN_STANDIN_PERMISSION=1` is the *agent's* own mid-turn

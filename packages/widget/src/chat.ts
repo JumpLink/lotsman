@@ -59,6 +59,7 @@ import {
   failureToShow,
   FREE_MODEL_WARNING,
   freeModelWarningDue,
+  limitNoticeDue,
   compactionLine,
   type Compaction,
   loginUnavailableReason,
@@ -529,6 +530,12 @@ export class LotsmanChat extends Adw.Bin {
   declare readonly _freeModelNotice: Gtk.Box;
   declare readonly _freeModelLabel: Gtk.Label;
   declare readonly _freeModelDismiss: Gtk.Button;
+  /** The rate-limit / model-refusal banner. Shown by `#renderLimitNotice` only. */
+  declare readonly _limitNotice: Gtk.Box;
+  declare readonly _limitHeading: Gtk.Label;
+  declare readonly _limitBody: Gtk.Label;
+  declare readonly _limitChooseModel: Gtk.Button;
+  declare readonly _limitDismiss: Gtk.Button;
   declare readonly _compactionNotice: Gtk.Box;
   declare readonly _compactionSpinner: Gtk.Spinner;
   declare readonly _compactionFailed: Gtk.Image;
@@ -669,6 +676,13 @@ export class LotsmanChat extends Adw.Bin {
    * `newChat()`, so the next conversation warns again — `freeModelWarningDue` has the reason.
    */
   #freeModelDismissed: string | null = null;
+  /**
+   * The `at` of every limit banner the person closed, across sessions: switching back keeps it
+   * closed, and a repeat refusal has a new `at` and shows again.
+   */
+  readonly #limitDismissed = new Set<string>();
+  /** Takes the limit banner down when the limit the provider named is over. */
+  #limitTimer = 0;
   /** The turn machinery. One per widget, one agent subprocess behind it. */
   readonly #agent: ChatBackend;
   /** The session on screen, or `null` while none is. */
@@ -1074,6 +1088,12 @@ export class LotsmanChat extends Adw.Bin {
       this.#renderFreeModelNotice();
     });
     this.#renderFreeModelNotice();
+    this._limitChooseModel.connect('clicked', () => this.openModelDropdown());
+    this._limitDismiss.connect('clicked', () => {
+      const at = this.#agent.snapshot.limitNotice?.at;
+      if (at) this.#limitDismissed.add(at);
+      this.#renderLimitNotice();
+    });
     if (options.closedPage) this._closedHost.child = options.closedPage;
     if (options.noAgentPage) this._noAgentHost.child = options.noAgentPage;
     if (this.#providerOnboarding && !this.#unavailable) {
@@ -1424,6 +1444,7 @@ export class LotsmanChat extends Adw.Bin {
     });
     this.#showFailure(snapshot);
     this.#renderFreeModelNotice();
+    this.#renderLimitNotice();
     // `?? null`: a host process from before the field sends a snapshot without it.
     this.#renderCompaction(snapshot.compaction ?? null);
     this.#hostActivity?.();
@@ -1472,6 +1493,32 @@ export class LotsmanChat extends Adw.Bin {
     this._compactionSpinner.spinning = running;
     this._compactionFailed.visible = !running;
     this._compactionLabel.label = line;
+  }
+
+  /**
+   * Show, update or hide the rate-limit / model-refusal banner (`core/limit-notice.ts`). The core
+   * keeps one per session and drops it on a model change or an answered turn; this adds the person's
+   * dismissal and the end of the limit, for which it arms one timer.
+   */
+  #renderLimitNotice(): void {
+    if (this.#limitTimer) GLib.source_remove(this.#limitTimer);
+    this.#limitTimer = 0;
+    const notice = this.#agent.snapshot.limitNotice ?? null;
+    const due = !this.#unavailable && limitNoticeDue(notice, this.#limitDismissed, Date.now());
+    this._limitNotice.visible = due;
+    if (!due || notice === null) return;
+    this._limitHeading.label = notice.heading;
+    this._limitBody.label = notice.body;
+    this._limitChooseModel.visible = this.#config.hasModelControl();
+    if (notice.until !== null) {
+      // At least a second, at most a day: GLib takes a 32-bit interval, and a stale wake-up only re-checks.
+      const ms = Math.min(Math.max(Date.parse(notice.until) - Date.now(), 1000), 86_400_000);
+      this.#limitTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+        this.#limitTimer = 0;
+        this.#renderLimitNotice();
+        return GLib.SOURCE_REMOVE;
+      });
+    }
   }
 
   #renderFreeModelNotice(): void {
@@ -2342,6 +2389,8 @@ export class LotsmanChat extends Adw.Bin {
   /** Take the failure dialog down. */
   closeFailure(): void {
     this.#failures.close();
+    // The limit banner is a failure's notice too: its own Close, the same as a person's click.
+    if (this._limitNotice.visible) this._limitDismiss.emit('clicked');
   }
 
   /** Take the login dialog down. */
@@ -2354,12 +2403,17 @@ export class LotsmanChat extends Adw.Bin {
    * is not up or carries no such response — a state a screenshot has to be recognisable in.
    */
   chooseModelInDialog(): boolean {
+    if (this._limitNotice.visible) {
+      if (!this._limitChooseModel.visible) return false;
+      this._limitChooseModel.emit('clicked');
+      return true;
+    }
     return this.#failures.chooseModel();
   }
 
-  /** Whether a failure has had its dialog put up. The one thing that says "a modal is on screen". */
+  /** Whether a failure is on screen: its dialog, or the limit banner (`core/limit-notice.ts`). */
   get failureShown(): boolean {
-    return this.#shownFailure !== null;
+    return this.#shownFailure !== null || this._limitNotice.visible;
   }
 
   /** Whether the agent reported a model option at all. */
@@ -2522,6 +2576,8 @@ export class LotsmanChat extends Adw.Bin {
     this.#sendNow.dispose();
     if (this.#briefHintTimer) GLib.source_remove(this.#briefHintTimer);
     this.#briefHintTimer = 0;
+    if (this.#limitTimer) GLib.source_remove(this.#limitTimer);
+    this.#limitTimer = 0;
     this.#dictation?.cancel();
     this.#dictation?.unload();
     this.#handsFree?.stop('cancelled');
@@ -2575,6 +2631,11 @@ GObject.registerClass(
       'freeModelNotice',
       'freeModelLabel',
       'freeModelDismiss',
+      'limitNotice',
+      'limitHeading',
+      'limitBody',
+      'limitChooseModel',
+      'limitDismiss',
       'compactionNotice',
       'compactionSpinner',
       'compactionFailed',

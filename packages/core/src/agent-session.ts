@@ -112,6 +112,7 @@ import {
 import { conversationRecord, unsavedMessage } from './conversation.ts';
 import { needsNode } from './agents/host-agents.ts';
 import { failureKind, rateLimitOf, rateLimitSentence } from './failure.ts';
+import { isLimitNoticeKind, limitNotice, type LimitNotice } from './limit-notice.ts';
 import {
   HOST_CONFIRM_NO_ONCE_NOTE,
   SessionGrants,
@@ -316,6 +317,11 @@ export interface AgentSnapshot {
   readonly freeModel: string | null;
   /** The held session's history being compacted, or a compaction that failed in the last turn. */
   readonly compaction: Compaction | null;
+  /**
+   * The rate limit or model refusal of this session, as a banner (`limit-notice.ts`), or `null`.
+   * Optional because a host process from before the field sends a snapshot without it.
+   */
+  readonly limitNotice?: LimitNotice | null;
 }
 
 /** The session a window is bound to. */
@@ -529,6 +535,8 @@ export class AgentSession {
   #state: TurnState = 'idle';
   #attachment: AgentAttachment = { status: 'none' };
   #compaction: Compaction | null = null;
+  /** At most one banner per session. A refusal always has a session: both kinds come after a prompt. */
+  readonly #limitNotices = new Map<SessionId, LimitNotice>();
   #handle: AgentClientHandle | null = null;
   /** The images of the turn that is running, from `prompt()` until it settles. */
   #turnImages: readonly PromptImage[] = [];
@@ -743,6 +751,7 @@ export class AgentSession {
       modelBlock: this.#modelBlock(),
       freeModel: freeModelInUse(this.#configOptions),
       compaction: this.#compaction,
+      limitNotice: (this.#session && this.#limitNotices.get(this.#session.id)) ?? null,
     };
   }
 
@@ -1601,6 +1610,9 @@ export class AgentSession {
     } finally {
       this.#turnFeed = null;
     }
+    // An answered turn is the end of the limit, whatever the provider had said about when. A Stop or
+    // the model's own refusal is not an answer.
+    if (stopReason !== 'cancelled' && stopReason !== 'refusal') this.#limitNotices.delete(session.id);
     this.#move({ kind: 'turn-ended', stopReason, cancelledBy: this.#cancelledBy(stopReason) });
   }
 
@@ -2564,6 +2576,8 @@ export class AgentSession {
       // The dialog's own remedy was taken: what it said was about the model the person just left.
       if (stillMine()) {
         this.#forgetRefusal();
+        // The banner was about the model just left; another option (a mode, an effort) keeps it.
+        if (this.#configControl(controlId).category === 'model') this.#limitNotices.delete(sessionId);
         this.#emit();
       }
     } catch (error) {
@@ -2699,12 +2713,16 @@ export class AgentSession {
     // and this refusal is one the person fixes from the model dropdown — the row and its cache have to
     // survive it. The agent is alive and was never asked anything, which is as attached as it gets.
     if (kind === 'rate-limit') {
-      const limit = rateLimitOf(error);
-      this.#reportModelRefusal(
-        kind,
-        rateLimitSentence(limit?.retryAfterSeconds ?? null, Date.parse(this.#now())),
-      );
+      const retryAfter = rateLimitOf(error)?.retryAfterSeconds ?? null;
+      const at = this.#now();
+      const sentence = rateLimitSentence(retryAfter, Date.parse(at));
+      if (this.#turnSession)
+        this.#limitNotices.set(this.#turnSession, limitNotice(kind, sentence, at, retryAfter));
+      this.#reportModelRefusal(kind, sentence);
       return;
+    }
+    if (isLimitNoticeKind(kind) && this.#turnSession) {
+      this.#limitNotices.set(this.#turnSession, limitNotice(kind, message, this.#now(), null));
     }
     if (kind === 'model' || kind === 'quota' || kind === 'denied' || kind === 'key') {
       this.#reportModelRefusal(kind, message);
