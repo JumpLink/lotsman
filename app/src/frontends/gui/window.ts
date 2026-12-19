@@ -479,7 +479,12 @@ export class MainWindow extends Adw.ApplicationWindow {
    * hold a close, `hasChat` before a hook sends, `failureShown` before a hook dismisses.
    */
   readonly #pool = new ChatPool<LotsmanChat>((chat) =>
-    factsOf(chat, this.#mainChats.has(chat) || this.#resetSlots.has(chat)),
+    factsOf(
+      chat,
+      this.#mainChats.has(chat) || this.#resetSlots.has(chat),
+      // An agent's unasked start still on the way (ADR 0023): neither retired nor reused until it settles.
+      this.#proposed.has(chat) && !this.#askedCards.has(chat),
+    ),
   );
   /**
    * The chats built as the main session: the role on every turn, the token in their `lotsman mcp`.
@@ -1225,6 +1230,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#pool.remove(chat);
     this.#parkToken(chat);
     this.#settleProposal(chat, null);
+    this.#newChatParent.delete(chat);
     this.#resetSlots.delete(chat);
     this.#carry.delete(chat);
     const id = chat.openSessionId;
@@ -1363,19 +1369,12 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (this.#options.newChat === null || this.#options.noAgent || this.#closing)
       return Promise.resolve(null);
     const chat = this.#buildChat();
-    const settled = new Promise<string | null>((resolve) => this.#proposed.set(chat, resolve)).then((id) => {
-      // The tree in the sidebar (ADR 0023): written once the child has an id, display only.
-      if (id !== null && parent !== null && this.#options.setParent) {
-        try {
-          this.#options.setParent(id, parent);
-          this.#refreshSessions();
-        } catch (error) {
-          console.log(`lotsman: parent of ${id} — ${error instanceof Error ? error.message : String(error)}`);
-        }
-      }
-      return id;
-    });
+    const settled = new Promise<string | null>((resolve) => this.#proposed.set(chat, resolve));
+    // The tree (ADR 0023): `#onConversation` writes the parent in the same step that files the record,
+    // so the row never shows up as a session of its own first.
+    if (parent !== null) this.#newChatParent.set(chat, parent);
     if (!chat.proposeNewChat(spec, prompt, !ask)) {
+      this.#newChatParent.delete(chat);
       this.#settleProposal(chat, null);
       this.#revokeToken(chat);
       this.#pool.remove(chat);
@@ -2949,9 +2948,10 @@ function liveOf(chat: LotsmanChat): LiveSession {
 }
 
 /** What `ChatPool` reads of a chat, fresh on every question. */
-function factsOf(chat: LotsmanChat, reserved: boolean): ChatFacts {
+function factsOf(chat: LotsmanChat, reserved: boolean, starting: boolean): ChatFacts {
   return {
     reserved,
+    starting,
     sessionId: chat.openSessionId,
     running: chat.turnRunning,
     waiting: chat.awaitingPerson,
