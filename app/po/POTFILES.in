@@ -43,6 +43,7 @@ app/src/core/settings.ts
 app/src/core/settings-view.ts
 app/src/core/skills.ts
 app/src/core/stderr-channel.ts
+app/src/core/take-over-source.ts
 app/src/core/tree-collapse.ts
 app/src/core/window-node.ts
 app/src/frontends/cli/agents.ts

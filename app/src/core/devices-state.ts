@@ -125,6 +125,10 @@ export function openDeviceNode(options: {
   readonly sessions?: SessionSource;
   /** Serve a device's tunnel to this profile's session host (plan 4.8). */
   readonly tunnels?: DeviceNodeOptions['tunnels'];
+  /** Hand sessions over to a device with `move` (ADR 0040). Absent: this process hands none over. */
+  readonly takeOver?: DeviceNodeOptions['takeOver'];
+  /** A session moved, here or on another device: the process refreshes what it shows. */
+  readonly moved?: DeviceNodeOptions['moved'];
 }): { node: DeviceNode; refresh: () => void; inbox: FileInbox } {
   const paths = devicePaths(options.stateDir);
   const devices = readDevices(paths, options.onProblem);
@@ -149,6 +153,8 @@ export function openDeviceNode(options: {
     answer: options.answer,
     ...(options.sessions ? { sessions: options.sessions } : {}),
     ...(options.tunnels ? { tunnels: options.tunnels } : {}),
+    ...(options.takeOver ? { takeOver: options.takeOver } : {}),
+    ...(options.moved ? { moved: options.moved } : {}),
     files: {
       accept: (device, offer) => inbox.accept(device.id, offer),
       received: (device, offer, path) => {

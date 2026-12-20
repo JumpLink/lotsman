@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-20 08:34+0100\n"
+"POT-Creation-Date: 2026-12-20 08:47+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -369,6 +369,44 @@ msgstr ""
 #: app/src/core/settings-view.ts:195
 msgid "no agent (none is available)"
 msgstr "keinen Agenten (keiner ist verfügbar)"
+
+#: app/src/core/take-over-source.ts:60
+msgid "There is no session {id} here."
+msgstr "Hier gibt es keine Sitzung {id}."
+
+#: app/src/core/take-over-source.ts:71
+msgid "There is no such session here."
+msgstr "Diese Sitzung gibt es hier nicht."
+
+#: app/src/core/take-over-source.ts:73
+msgid "This session already continues on {device}."
+msgstr "Diese Sitzung wird schon auf {device} fortgesetzt."
+
+#: app/src/core/take-over-source.ts:75
+msgid "A turn is running. Let it finish first, or stop it."
+msgstr "Ein Zug läuft. Lass ihn zuerst enden oder halte ihn an."
+
+#: app/src/core/take-over-source.ts:76
+msgid "The session waits for an answer. Answer it first."
+msgstr "Die Sitzung wartet auf eine Antwort. Beantworte sie zuerst."
+
+#: app/src/core/take-over-source.ts:77
+msgid "Messages are queued behind a turn. Let them run first."
+msgstr "Nachrichten warten hinter einem Zug. Lass sie zuerst laufen."
+
+#: app/src/core/take-over-source.ts:84
+msgid "{count} session(s) it started are still working. Let them finish first."
+msgstr "{count} Sitzung(en), die sie gestartet hat, arbeiten noch. Lass sie zuerst enden."
+
+#: app/src/core/take-over-source.ts:116
+msgid "The session moved, but its agent here did not stop: {reason}"
+msgstr "Die Sitzung ist umgezogen, aber ihr Agent hier wurde nicht beendet: {reason}"
+
+#: app/src/core/take-over-source.ts:188
+msgid ""
+"The sessions of this device run in lotsman listen; take them over there."
+msgstr ""
+"Die Sitzungen dieses Geräts laufen in lotsman listen; übernimm sie dort."
 
 #: app/src/frontends/cli/agents.ts:110
 msgid "no agent called {id} in the catalog"
@@ -1485,7 +1523,7 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:576
+#: app/src/frontends/gui/main.ts:589
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "

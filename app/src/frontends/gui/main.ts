@@ -147,6 +147,8 @@ import { installAcpTrace } from '../../core/acp-trace.ts';
 import { FileInbox } from '../../core/file-inbox.ts';
 import { questionBook } from '../../core/question-state.ts';
 import { windowDevices } from '../../core/window-node.ts';
+import { hostedPorts, lazyTakeOverHost, takeOverHost } from '../../core/take-over-source.ts';
+import { readAgentState } from '../../core/agent-state-files.ts';
 import { detectAuth, oauthLogin, oauthLogout, freshBearer, tokenStoreOver } from '../../core/mcp-oauth.ts';
 import { listenForCallback, openInBrowser } from './mcp-login.ts';
 import { mcpRequestHost } from './mcp-requests.ts';
@@ -415,6 +417,8 @@ const windowNode = windowDevices({
   },
   // A device's chat on a session here (plan 4.8): this window's host with the device as the principal,
   // or `listen`'s, which reads the device's rights from its own list (`as-device`).
+  // ADR 0040: another device with `move` takes a session over. The ports read the store and the host below.
+  takeOver: lazyTakeOverHost(() => (remoteHost ? null : windowTakeOver)),
   tunnels: (deviceId, link) => {
     if (remoteHost)
       return relayTunnel(link, deviceId, async () => {
@@ -522,6 +526,15 @@ const remoteDevices = remoteSource(
 // With `listen` hosting, an open `W…` may be its card of a session no window shows: not stale.
 if (!remoteHost) windowQuestions.cancelStale();
 const turnWriter = createTurnWriter(sessionStore);
+const windowTakeOver = takeOverHost(
+  hostedPorts({
+    store: sessionStore,
+    service: sessionService,
+    flush: () => turnWriter.flush(),
+    readState: (agent, cwd, id) => readAgentState(agent, cwd, id),
+    now: () => new Date().toISOString(),
+  }),
+);
 
 // Priel's touch widgets, if installed. Absent is normal: the app is whole without them.
 const priel = await loadPriel();

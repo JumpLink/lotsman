@@ -40,6 +40,7 @@ import {
   knownRights,
   serveHostLink,
   type FrameLink,
+  type TakeOverHost,
 } from '@lotsman/core';
 
 import { hostname } from 'node:os';
@@ -56,6 +57,8 @@ import { questionBook } from '../../core/question-state.ts';
 import { err, pickArgv } from './output.ts';
 import { readConfig, runDeps, trackedAgents } from './listen-deps.ts';
 import { hostSessionOptions, startSessionHost, type RunningHost } from '../../core/session-host.ts';
+import { readAgentState } from '../../core/agent-state-files.ts';
+import { hostedPorts, lazyTakeOverHost, takeOverHost } from '../../core/take-over-source.ts';
 import { answerInbox } from '../../core/answer-inbox.ts';
 
 const FAILED = new Set(['unknown', 'dropped', 'expired', 'busy', 'invalid']);
@@ -210,6 +213,23 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       lock: { sleep: (ms) => GLib.usleep(ms * 1000) },
     });
     let sessionHost: RunningHost | null = null;
+    let takeOverFor: { service: RunningHost['service']; host: TakeOverHost } | null = null;
+    const takeOverSource = (): TakeOverHost | null => {
+      if (!sessionHost) return null;
+      if (takeOverFor?.service !== sessionHost.service)
+        takeOverFor = {
+          service: sessionHost.service,
+          host: takeOverHost(
+            hostedPorts({
+              store: sessionStore,
+              service: sessionHost.service,
+              readState: (agent, cwd, id) => readAgentState(agent, cwd, id),
+              now: () => new Date().toISOString(),
+            }),
+          ),
+        };
+      return takeOverFor.host;
+    };
     let unwatched: UnwatchedCards | null = null;
     // A device's chat on a session of this one (plan 4.8): served by this process's host, with the
     // device as the principal. The window's own host is not reachable from here; its tunnel is closed.
@@ -233,6 +253,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         running: (id) => sessionHost?.service.status(id) === 'running',
       },
       tunnels: (deviceId, link) => serveTunnel(deviceId, link),
+      // ADR 0040: a device with `move` takes a session over; the host below holds the sessions.
+      takeOver: lazyTakeOverHost(() => takeOverSource()),
     });
     const channel = combineChannels([opened.channel, peer.node.channel], (name, error) =>
       err(
