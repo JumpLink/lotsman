@@ -1118,7 +1118,13 @@ export {
   type MessengerChannel,
   type MessengerChannelOptions,
 } from './messenger/channel.ts';
-export { combineChannels, noticeOf, routeChannels, type ChannelFailure, type ChannelRoute } from './questions/channel.ts';
+export {
+  combineChannels,
+  noticeOf,
+  routeChannels,
+  type ChannelFailure,
+  type ChannelRoute,
+} from './questions/channel.ts';
 export { localDeadline, localTime } from './time.ts';
 export { openIds, parseReply, type ReplyIntent } from './messenger/reply.ts';
 export { findRef, memoryRefs, recordRefs, REF_LIMIT, type RefStore, type SentRef } from './messenger/refs.ts';

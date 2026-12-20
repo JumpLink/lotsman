@@ -88,7 +88,9 @@ export function combineChannels(
  */
 export function noticeOf(message: QuestionMessage): QuestionMessage {
   const task = message.task ?? 'lotsman';
-  const body = message.asks ? msg(QUESTION_STRINGS.noticeQuestion, { task }) : msg(QUESTION_STRINGS.noticeMessage, { task });
+  const body = message.asks
+    ? msg(QUESTION_STRINGS.noticeQuestion, { task })
+    : msg(QUESTION_STRINGS.noticeMessage, { task });
   return {
     title: message.title,
     body,
