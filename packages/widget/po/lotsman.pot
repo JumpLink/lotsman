@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-19 21:29+0100\n"
+"POT-Creation-Date: 2026-12-20 07:46+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -344,46 +344,50 @@ msgstr ""
 msgid "Send files"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:200
+#: packages/core/src/device-manager.ts:118
+msgid "Take over sessions"
+msgstr ""
+
+#: packages/core/src/device-manager.ts:202
 msgid "unknown right: {names} — use {rights}"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:208
+#: packages/core/src/device-manager.ts:210
 msgid "{id} is revoked; pair it again first"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:228
-#: packages/core/src/device-manager.ts:260
-#: packages/core/src/device-manager.ts:367
+#: packages/core/src/device-manager.ts:230
+#: packages/core/src/device-manager.ts:262
+#: packages/core/src/device-manager.ts:369
 msgid "{problem} — not changing it; fix or move the device list first"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:237
+#: packages/core/src/device-manager.ts:239
 msgid "\"{query}\" matches more than one device: {ids}"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:241
+#: packages/core/src/device-manager.ts:243
 msgid "no device \"{query}\" — `lotsman devices list` shows the paired ones"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:280
-#: packages/core/src/device-manager.ts:328
-#: packages/core/src/device-manager.ts:400
+#: packages/core/src/device-manager.ts:282
+#: packages/core/src/device-manager.ts:330
+#: packages/core/src/device-manager.ts:402
 msgid "pairing failed: {reason}"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:337
-#: packages/core/src/device-manager.ts:394
+#: packages/core/src/device-manager.ts:339
+#: packages/core/src/device-manager.ts:396
 msgid ""
 "paired with {name} ({id}) with rights {rights}; `lotsman devices deny {id} "
 "<right>` takes one away"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:345
+#: packages/core/src/device-manager.ts:347
 msgid "pairing {state}; nothing was added"
 msgstr ""
 
-#: packages/core/src/device-manager.ts:376
+#: packages/core/src/device-manager.ts:378
 msgid "that is not a pairing code: {reason}"
 msgstr ""
 

@@ -16,6 +16,7 @@ import {
   findDevice,
   mayAnswer,
   parseDeviceList,
+  DEVICE_RIGHTS,
   parseRights,
   renameDevice,
   serializeDeviceList,
@@ -48,7 +49,10 @@ export default async () => {
 
     await it('parses names, commas and all; reports unknown ones', async () => {
       expect(parseRights(['grant,view']).rights.join(',')).toBe('view,grant');
-      expect(parseRights(['all']).rights.length).toBe(5);
+      expect(parseRights(['all']).rights.length).toBe(6);
+      // Taking a session away is its own right, after the others (ADR 0040).
+      expect(parseRights(['move,view']).rights.join(',')).toBe('view,move');
+      expect(DEVICE_RIGHTS[DEVICE_RIGHTS.length - 1]).toBe('move');
       expect(parseRights(['view', 'fly']).unknown.join(',')).toBe('fly');
     });
 
