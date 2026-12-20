@@ -1321,6 +1321,10 @@ export class SessionDesk {
     // An interrupt is a cancel: outside the subtree only of a turn this caller caused.
     this.#holdOrRefuse(caller, id, interrupt ? 'caused' : 'open');
     if (this.#ended.has(id)) return refused(`Refused: session ${id} was ended.`);
+    // A session another device took over is a read-only copy here (ADR 0040): sending would start its
+    // agent again on this device, beside the one that carries on there.
+    const moved = this.#host.records().find((record) => record.id === id)?.movedTo;
+    if (moved) return refused(`Refused: session ${id} continues on ${moved.name}. Send it there.`);
     const limit = this.#calls.check(caller.key, this.#keyOf(id));
     if (limit) return refused(limit);
     // A retired child is reopened, which starts its agent again: the same limit and check as a start.

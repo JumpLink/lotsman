@@ -6,10 +6,12 @@ import {
   byRecency,
   defaultLabelOf,
   forPrincipal,
+  isMoved,
   isPromptTitle,
   labelOf,
   needsNaming,
   newSession,
+  withMovedTo,
   withNaming,
   type SessionRecord,
   type TranscriptEntry,
@@ -163,6 +165,18 @@ export default async () => {
         needsNaming(appendTurns(piLike(), [{ kind: 'agent', text: '', at: AT, agentTitle: 'Fix it' }])),
       ).toBe(false);
       expect(needsNaming(withNaming(piLike(), { title: 'Fehler beheben' }))).toBe(false);
+    });
+
+    await it('marks a session as continued elsewhere, and keeps its time', async () => {
+      const at = '2026-12-20T10:00:00.000Z';
+      const moved = withMovedTo(piLike(), { device: 'dev_phone', name: 'Phone', at });
+      expect(isMoved(moved)).toBe(true);
+      expect(moved.movedTo).toStrictEqual({ device: 'dev_phone', name: 'Phone', at });
+      expect(moved.updatedAt).toBe(piLike().updatedAt);
+      expect(isMoved(piLike())).toBe(false);
+      // An empty device or name changes nothing: a half-filled mark would say nothing.
+      expect(withMovedTo(piLike(), { device: '', name: 'Phone', at })).toStrictEqual(piLike());
+      expect(withMovedTo(piLike(), { device: 'd', name: '  ', at })).toStrictEqual(piLike());
     });
 
     await it("labels: the person's name, a real agent title, the given name, then the prompt", async () => {

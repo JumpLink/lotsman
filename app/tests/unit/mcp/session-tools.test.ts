@@ -502,6 +502,23 @@ export default async () => {
       expect(r.notices()).toBe(0);
     });
 
+    await it('does not send to a session another device took over, and says where it continues (ADR 0040)', async () => {
+      const main = ownSession('ses_main', 'main words');
+      const child = {
+        ...ownSession('ses_child', 'child words'),
+        parent: 'ses_main',
+        movedTo: { device: 'dev_phone', name: 'Phone', at: AT },
+      };
+      const r = rig({ records: [main, child], mainId: () => 'ses_main' });
+      const sent = await r.call('session_send', { id: 'ses_child', message: 'hi' });
+      expect(sent.ok).toBe(false);
+      expect(sent.text).toContain('Phone');
+      expect(sent.text).toContain('continues');
+      expect((await r.call('session_ask', { id: 'ses_child', question: 'hi' })).ok).toBe(false);
+      // Reading what was said stays possible: the record is a copy, not a secret.
+      expect((await r.call('session_read', { id: 'ses_child' })).ok).toBe(true);
+    });
+
     await it('reads the ACP trace of a session in reach, with the same withholding (LOTSMAN_ACP_TRACE)', async () => {
       const records = [ownSession('ses_own_1', 'the answer')];
       const asked: number[] = [];

@@ -487,6 +487,15 @@ function sanitizeTitles(record: SessionRecord): void {
     (typeof record.parentDevice !== 'string' || record.parentDevice === '' || record.parent === undefined)
   )
     delete record.parentDevice;
+  if ('movedTo' in record) {
+    const to = record.movedTo as unknown;
+    const whole =
+      isObject(to) &&
+      ['device', 'name', 'at'].every(
+        (key) => typeof to[key] === 'string' && (to[key] as string).trim() !== '',
+      );
+    if (!whole) delete record.movedTo;
+  }
   for (const key of ['userTitle', 'agentTitle', 'namedTitle', 'avatarIcon'] as const) {
     if (key in record && (typeof record[key] !== 'string' || record[key]?.trim() === '')) delete record[key];
   }

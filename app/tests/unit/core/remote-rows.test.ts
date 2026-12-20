@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@gjsify/unit';
 
-import { newSession, type SessionRecord } from '@lotsman/session';
+import { parseWireSessions, toWireSession } from '@lotsman/core';
+import { newSession, withMovedTo, type SessionRecord } from '@lotsman/session';
 
 import { isRemoteKey, mergeRows, RemoteRows, remoteKey } from '../../../src/core/remote-rows.ts';
 import { groupByDate, nestTree } from '../../../src/core/session-groups.ts';
@@ -105,6 +106,69 @@ export default async () => {
       expect(mergeRows([local('l1', '2026-09-30T10:00:00.000Z')], rows, true).map((r) => r.id)).toStrictEqual(
         ['l1'],
       );
+    });
+  });
+
+  await describe('a session that moved to another device (ADR 0040)', async () => {
+    const at = '2026-12-20T10:00:00.000Z';
+    const movedWire = (id: string, device: string) =>
+      ({
+        id,
+        agent: 'pi',
+        folder: 'proj',
+        label: `label ${id}`,
+        updatedAt: at,
+        movedTo: { device, name: 'Phone', at },
+      }) as const;
+
+    await it('shows only the live copy when two devices list the same session', async () => {
+      const rows = RemoteRows.from(
+        [
+          { id: 'dev-pc', name: 'PC', online: true, sessions: [movedWire('s1', 'dev-phone')] },
+          { id: 'dev-phone', name: 'Phone', online: true, sessions: [wire('s1', at), wire('s2', at)] },
+        ],
+        'dev-viewer',
+      );
+      const keys = mergeRows([], rows, false).map((row) => row.id);
+      expect(keys).toStrictEqual([remoteKey('dev-phone', 's1'), remoteKey('dev-phone', 's2')]);
+    });
+
+    await it('hides this device’s moved record behind the live copy elsewhere, and shows it without one', async () => {
+      const mine = { ...local('s1', at), movedTo: { device: 'dev-phone', name: 'Phone', at } };
+      const live = RemoteRows.from(
+        [{ id: 'dev-phone', name: 'Phone', online: true, sessions: [wire('s1', at)] }],
+        'dev-pc',
+      );
+      expect(mergeRows([mine], live, false).map((row) => row.id)).toStrictEqual([
+        remoteKey('dev-phone', 's1'),
+      ]);
+      // The phone is not listed (offline, or no `view`): the read-only record stays, so nothing vanishes.
+      expect(mergeRows([mine], RemoteRows.empty, false).map((row) => row.id)).toStrictEqual(['s1']);
+      // Only this device: the remote rows are not shown, so the record stays too.
+      expect(mergeRows([mine], live, true).map((row) => row.id)).toStrictEqual(['s1']);
+    });
+
+    await it('goes over the wire whole, with the reader named "here", and an incomplete mark is dropped', async () => {
+      const moved = withMovedTo(local('s1', at), { device: 'dev-viewer', name: 'Phone', at });
+      const sent = toWireSession(moved, undefined, 'dev-viewer');
+      expect(sent.movedTo).toStrictEqual({ device: 'here', name: 'Phone', at });
+      expect(toWireSession(moved, undefined, 'dev-other').movedTo?.device).toBe('dev-viewer');
+      const parsed = parseWireSessions({
+        sessions: [
+          { ...wire('a', at), movedTo: { device: 'd', name: 'Phone', at } },
+          { ...wire('b', at), movedTo: { device: 'd' } },
+          { ...wire('c', at), movedTo: 'phone' },
+        ],
+      });
+      expect(parsed?.map((session) => session.movedTo?.name ?? null)).toStrictEqual(['Phone', null, null]);
+    });
+
+    await it('carries the mark onto a remote row, with the reader as "here"', async () => {
+      const rows = RemoteRows.from(
+        [{ id: 'dev-pc', name: 'PC', online: true, sessions: [movedWire('s1', 'here')] }],
+        'dev-viewer',
+      );
+      expect(rows.records[0]?.movedTo).toStrictEqual({ device: 'dev-viewer', name: 'Phone', at });
     });
   });
 };
