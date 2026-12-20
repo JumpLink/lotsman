@@ -4,8 +4,9 @@
  * Pure: no `gi://`, no file access. A host reads and writes the two files (`devices/identity.json`,
  * `devices/devices.json`) and hands the text in.
  *
- * Rights are opaque strings to the peer package; here they are `view`, `reply`, `grant`, `start` and
- * `files` (receive files from that device, ADR 0036).
+ * Rights are opaque strings to the peer package; here they are `view`, `reply`, `grant`, `start`,
+ * `files` (receive files from that device, ADR 0036) and `move` (take a session away from this device,
+ * ADR 0040).
  * **Pairing grants none**, and nothing in here widens a right as a side effect: only `allowRights`
  * adds one, called by a person on this device for that device. A right says which *kind* of answer a
  * device may carry — it is never a stored permission (guardrail 1).
@@ -17,7 +18,7 @@ import { DeviceList, type Device } from '@gjsify/peer';
 export const DEVICES_APP_ID = 'eu.jumplink.Lotsman';
 
 /** Every right, in display order. */
-export const DEVICE_RIGHTS = ['view', 'reply', 'grant', 'start', 'files'] as const;
+export const DEVICE_RIGHTS = ['view', 'reply', 'grant', 'start', 'files', 'move'] as const;
 export type DeviceRight = (typeof DEVICE_RIGHTS)[number];
 
 export function isDeviceRight(value: string): value is DeviceRight {

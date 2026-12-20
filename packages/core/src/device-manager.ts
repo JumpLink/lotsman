@@ -114,6 +114,8 @@ export function rightLabel(right: DeviceRight): string {
       return _('Start sessions');
     case 'files':
       return _('Send files');
+    case 'move':
+      return _('Take over sessions');
   }
 }
 
