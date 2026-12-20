@@ -1,6 +1,6 @@
 # 40. Continuing a session on another device
 
-- Status: **Proposed** (the person's idea, 2026-12-19; points marked *open* wait for their answer)
+- Status: **Proposed** (the person's idea, 2026-12-19). Point 3 is decided (2026-12-20): the same agent on both sides. Points 6 and 8 are still *open*.
 - Date: 2026-12-19
 - Deciders: Pascal Garber
 - Related: [ADR 0030](0030-devices.md) (a session belongs to the device it runs on, rights),
@@ -39,11 +39,15 @@ Facts the design rests on:
    stop the turn. Nothing is cut off mid-answer.
 3. **What travels**, in one transfer over the device channel:
    - the record: transcript, settings, titles, and a parent link (`parentDevice` when it crosses);
-   - the agent's own state when both devices run the same agent: Pi's or Claude Code's session file,
-     loaded there with `session/load` (exact context);
-   - otherwise, a note built from the transcript, as with a start-over (ADR 0029), in front of the
-     first prompt of a fresh agent session on the target (good context, not exact). *Open:* whether
-     the note path is wanted at all, or a move should need the same agent on both sides.
+   - the agent's own state: Pi's or Claude Code's session file, loaded there with `session/load`
+     (exact context).
+
+   **A move needs the same agent on both devices** (decided 2026-12-20). If the target does not run
+   the session's agent, "Continue on this device" and "Move to <device>…" are not offered for it, and
+   a request that arrives anyway is refused with a sentence naming the missing agent. There is no
+   note path. A summary in a fresh session would lose state without saying so, and a move that
+   quietly changes what the agent remembers is worse than no move. The person who wants a fresh
+   start on another agent starts a session there.
 4. **The working folder.** If the same absolute path exists on the target, it is used. If not, the
    person picks a folder there (the remote folder picker, #376) before the move completes. Files are
    not copied. Moving a checkout is git's job, and single files travel by ADR 0036.
@@ -82,7 +86,7 @@ Facts the design rests on:
 
 - Work follows the person between devices. After a move the phone runs the agent, with its own
   agents and keys.
-- A move needs the target to run the session's agent, or accept a fresh one with a note (point 3).
+- A move needs the target to run the same agent as the session (point 3).
 - The device channel gets four frames: `s.take`, `s.transfer`, `s.confirm` and `s.moved`. A device
   without them refuses a move, and nothing else changes for it.
 - This builds on #324 for devices that are not on the same network.
