@@ -162,6 +162,9 @@ export function importAgentState(
     if (header['type'] !== 'session' || typeof id !== 'string' || typeof at !== 'string')
       return fail('the Pi session file does not start with its header');
     if (!safeId(id)) return fail('the Pi session id is not a plain id');
+    // The file is filed under the id it names: that must be the session it was asked for.
+    if (sessionId !== undefined && id !== sessionId)
+      return fail('the Pi session file belongs to another session');
     // The name is built from the timestamp, so it must be one: a hostile header must not make a path.
     if (!PI_TIMESTAMP.test(at)) return fail('the Pi session file has no valid start time');
     rows[0] = { ...header, cwd };

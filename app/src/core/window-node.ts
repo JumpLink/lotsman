@@ -22,6 +22,9 @@ import {
   type RunDeps,
   type SessionFetcher,
   type SessionSource,
+  type TakeOverRequest,
+  type TakeOverResult,
+  type TakeOverTarget,
   type WireSession,
   type WireTranscript,
 } from '@lotsman/core';
@@ -76,6 +79,15 @@ export interface WindowDevices {
     bytes: Uint8Array,
     offer: { readonly name?: string; readonly mime?: string; readonly meta?: unknown },
   ): Promise<string>;
+  /**
+   * Take a session over from device `device` (ADR 0040) through this window's node; rejects while it runs
+   * none (`listen` holds it: the window does not take sessions over then).
+   */
+  takeOver(
+    device: string,
+    request: Omit<TakeOverRequest, 'toDevice'>,
+    target: TakeOverTarget,
+  ): Promise<TakeOverResult>;
   /** A device as this window's host sees it, its rights read now (plan 4.8). */
   principalOf(device: string): Principal;
   dispose(): Promise<void>;
@@ -168,6 +180,10 @@ export function windowDevices(options: {
       if (!running) throw new Error('no node in this window');
       return running.openTunnel(device);
     },
+    takeOver: (device, request, target) =>
+      running
+        ? running.takeOver(device, request, target)
+        : Promise.reject(new Error('no node in this window')),
     principalOf: (device) =>
       running ? running.principalOf(device) : { kind: 'device', id: device, rights: [] },
     dispose: () => keeper.dispose(),

@@ -7,7 +7,14 @@
  */
 
 /** The `row.*` actions `SessionList` installs, by their action names. */
-export type RowAction = 'rename' | 'reset' | 'sub-session' | 'hand-over' | 'subscribe';
+export type RowAction =
+  | 'rename'
+  | 'reset'
+  | 'sub-session'
+  | 'hand-over'
+  | 'subscribe'
+  | 'take-over'
+  | 'take-over-quick';
 
 /** The main session's interest in a row (ADR 0021); `null` when it has none. */
 export type RowInterest = 'main' | 'held' | 'subscribed' | null;
@@ -67,4 +74,14 @@ export function swipeSidesOf(actions: readonly RowAction[]): SwipeSides {
     start: has('hand-over') ? 'hand-over' : has('subscribe') ? 'subscribe' : null,
     end: has('rename') ? 'rename' : null,
   };
+}
+
+/**
+ * What a row of another device offers (ADR 0040): to continue the session here, with the old agent's
+ * hand-over round first, or at once. Only while the device is reachable and the session was not already
+ * taken over by someone; the round and the move run on the other device, which is asked.
+ */
+export function remoteRowActionsOf(takeOver: boolean, row: { online: boolean; moved: boolean }): RowAction[] {
+  if (!takeOver || !row.online || row.moved) return [];
+  return ['take-over', 'take-over-quick'];
 }

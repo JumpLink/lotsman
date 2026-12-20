@@ -405,10 +405,13 @@ const runRequests = runRequestHost(listenPaths(), { argv: process.argv, execPath
 const deviceLog = (line: string) => console.log(`lotsman: ${line}`);
 // Built once the store and the session host exist, below; until then (and while `listen` hosts) it is `null`.
 let windowTakeOver: TakeOverHost | null = null;
+// The window, once there is one: a session moved (here or elsewhere), so it reads its list again.
+let movedHook: (() => void) | null = null;
 const windowNode = windowDevices({
   stateDir: listenPaths().stateDir,
   questions: questionBook(listenPaths().stateDir, () => new Date()),
   log: deviceLog,
+  moved: () => movedHook?.(),
   // Sessions shown to a device with `view` (ADR 0034): the store and the host are declared below and
   // read per call; "running" comes from the session host, so it holds after the window closed.
   sessions: {
@@ -602,8 +605,8 @@ const status = await runAdwaitaApp({
   },
   // The same read `lotsman sessions` does, principal filter included: two surfaces listing different
   // sessions from one file would make one of them wrong, and nobody could say which.
-  createWindow: (app) =>
-    new MainWindow(app, {
+  createWindow: (app) => {
+    const win = new MainWindow(app, {
       hooks,
       sessionService,
       // The sessions the host runs: `listen`'s over the link, else this process's own service.
@@ -937,7 +940,35 @@ const status = await runAdwaitaApp({
         return forPrincipal(sessionStore.all(), LOCAL_PRINCIPAL);
       },
       appendTurns: (sessionId, entries) => turnWriter.append(sessionId, entries),
-    }),
+      // ADR 0040: "Continue on this device" in the rows of another device's sessions.
+      takeOver: {
+        run: (device, request, target) => windowNode.takeOver(device, request, target),
+        record: (id) => {
+          turnWriter.flush();
+          return sessionStore.get(id);
+        },
+        put: (record) => {
+          turnWriter.flush();
+          // A session that was moved away once comes back over its old record.
+          if (sessionStore.get(record.id)) sessionStore.update(record.id, () => record);
+          else sessionStore.create(record);
+        },
+        unput: (id, previous) => {
+          turnWriter.flush();
+          if (previous) sessionStore.update(id, () => previous);
+          else sessionStore.remove(id);
+        },
+      },
+    });
+    const mine = () => win.sessionsMoved();
+    movedHook = mine;
+    // The node outlives the window: a later `s.moved` must not reach a window that is gone.
+    win.connect('close-request', () => {
+      if (movedHook === mine) movedHook = null;
+      return false;
+    });
+    return win;
+  },
 });
 
 // Lines still waiting for their batch; the window is gone, so a failure can only be logged.

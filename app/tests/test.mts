@@ -22,6 +22,7 @@ import naming from './unit/core/naming.test.ts';
 import sessionNaming from './unit/core/session-naming.test.ts';
 import takeOverLink from './unit/core/take-over-link.test.ts';
 import takeOverSource from './unit/core/take-over-source.test.ts';
+import takeOverTarget from './unit/core/take-over-target.test.ts';
 import agentStateFiles from './unit/core/agent-state-files.test.ts';
 import agentState from './unit/core/agent-state.test.ts';
 import takeOverFlow from './unit/core/take-over.test.ts';
@@ -195,6 +196,7 @@ run({
   agentStateFiles,
   takeOverLink,
   takeOverSource,
+  takeOverTarget,
   jsonrpc,
   client,
   permissionQueue,
