@@ -22,7 +22,7 @@
 import type { McpServer } from '@lotsman/acp';
 
 import { isFreeModel } from '../free-models.ts';
-import { STRINGS, msg } from '../messenger/strings.ts';
+import { QUESTION_STRINGS, msg } from './strings.ts';
 import type { Profile } from '../profile/profile.ts';
 import type { Task } from '../task/task.ts';
 import { parseAnswer } from './question.ts';
@@ -124,10 +124,10 @@ export function personRefusal(task: Task, profile: Profile, input: PersonNeededI
 /** What the person is shown. `withLink` is false for the copy that is stored. */
 export function personText(input: PersonNeededInput, withLink = true): string {
   const lines = [
-    msg(STRINGS.personAsk, { origin: input.origin, kind: input.kind }),
+    msg(QUESTION_STRINGS.personAsk, { origin: input.origin, kind: input.kind }),
     input.prompt.trim(),
-    withLink && input.link ? msg(STRINGS.personLink, { link: input.link }) : '',
-    msg(input.acceptsCode ? STRINGS.personReplyCode : STRINGS.personReplyDone),
+    withLink && input.link ? msg(QUESTION_STRINGS.personLink, { link: input.link }) : '',
+    msg(input.acceptsCode ? QUESTION_STRINGS.personReplyCode : QUESTION_STRINGS.personReplyDone),
   ];
   return lines.filter((line) => line !== '').join('\n');
 }

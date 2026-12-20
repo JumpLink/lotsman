@@ -1080,7 +1080,7 @@ export {
   type PendingStore,
   type ChatRequestsOptions,
 } from './messenger/requests.ts';
-export { McpToolError, connectMcp, type McpToolInfo, type McpTools } from './messenger/mcp-client.ts';
+export { McpToolError, connectMcp, type McpToolInfo, type McpTools } from './mcp/client.ts';
 export { McpLink } from './messenger/link.ts';
 export { connectMcpServer } from './mcp/connect-server.ts';
 export {
@@ -1111,20 +1111,15 @@ export {
 } from './messenger/source.ts';
 export {
   RETRY_DELAYS_MS,
-  combineChannels,
   messengerChannel,
   messengerText,
-  noticeOf,
-  localDeadline,
-  localTime,
-  routeChannels,
   sendToPeer,
   sendToPeerWithIds,
-  type ChannelFailure,
-  type ChannelRoute,
   type MessengerChannel,
   type MessengerChannelOptions,
 } from './messenger/channel.ts';
+export { combineChannels, noticeOf, routeChannels, type ChannelFailure, type ChannelRoute } from './questions/channel.ts';
+export { localDeadline, localTime } from './time.ts';
 export { openIds, parseReply, type ReplyIntent } from './messenger/reply.ts';
 export { findRef, memoryRefs, recordRefs, REF_LIMIT, type RefStore, type SentRef } from './messenger/refs.ts';
 export {

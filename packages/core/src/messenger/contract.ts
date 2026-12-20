@@ -7,7 +7,7 @@
  * text as `plain`, keeps a fixed wait timeout and strips nothing, and says so once.
  */
 
-import type { McpTools, McpToolInfo } from './mcp-client.ts';
+import type { McpTools, McpToolInfo } from '../mcp/client.ts';
 import type { MessengerSettings } from './settings.ts';
 
 /** The tool that describes the server, `capabilitiesTool` of the settings when they name none. */

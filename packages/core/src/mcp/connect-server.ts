@@ -1,7 +1,7 @@
 /**
  * Connect to a SESSION's own MCP server — stdio, http or sse — to learn its tools.
  *
- * `connectMcp` in `messenger/mcp-client.ts` only ever spawns the messenger's one hardcoded stdio
+ * `connectMcp` in `mcp/client.ts` only ever spawns the messenger's one hardcoded stdio
  * server; this is the generalisation `mcp/session-info.ts` needs for an arbitrary `McpServer` from
  * a conversation's `mcpServers`. Stdio still goes through `StdioChannel` (the sandbox rewrite, the
  * process-group kill); http and sse have no sandbox to rewrite — a URL is a URL on either side of
@@ -21,7 +21,7 @@ import {
   DEFAULT_CONNECT_TIMEOUT_MS,
   type ConnectOptions,
   type McpTools,
-} from '../messenger/mcp-client.ts';
+} from './client.ts';
 
 const CLIENT_NAME = 'lotsman';
 const CLIENT_VERSION = '0.3.0';

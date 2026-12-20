@@ -2,7 +2,7 @@
 
 import { _, fmt } from '../i18n.ts';
 import { withPreamble } from '../profile/resolve.ts';
-import { msg, STRINGS } from '../messenger/strings.ts';
+import { QUESTION_STRINGS, msg } from './strings.ts';
 import { withAuthHint } from '../run.ts';
 import type { RunDeps, RunResult } from '../task/deps.ts';
 import { runSession } from '../task/run.ts';
@@ -145,7 +145,7 @@ export async function answerQuestion(idText: string, text: string, deps: RunDeps
     if (reply.kind === 'invalid')
       return none(
         'invalid',
-        msg(STRINGS.personNeedsAnswer, {
+        msg(QUESTION_STRINGS.personNeedsAnswer, {
           id: label,
           orCode: question.acceptsCode && !question.deferred ? _(' or the code') : '',
         }),
@@ -156,7 +156,7 @@ export async function answerQuestion(idText: string, text: string, deps: RunDeps
     if (held || !question.deferred) {
       if (reply.kind === 'code') {
         if (!held || !offerCode(question.user, question.id, reply.code))
-          return none('invalid', msg(STRINGS.personCodeRefused, { id: label }), question);
+          return none('invalid', msg(QUESTION_STRINGS.personCodeRefused, { id: label }), question);
       }
       const answer = reply.kind === 'declined' ? 'no' : reply.kind === 'code' ? 'text' : 'yes';
       const answered = update(deps, question, {
@@ -174,7 +174,7 @@ export async function answerQuestion(idText: string, text: string, deps: RunDeps
       };
     }
     if (reply.kind === 'code')
-      return none('invalid', msg(STRINGS.personCodeRefused, { id: label }), question);
+      return none('invalid', msg(QUESTION_STRINGS.personCodeRefused, { id: label }), question);
     if (reply.kind === 'declined') {
       const closed = update(deps, question, {
         status: 'answered',

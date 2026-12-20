@@ -10,7 +10,7 @@
  */
 
 import { negotiateContract, type MessengerContract } from './contract.ts';
-import { McpToolError, type McpTools } from './mcp-client.ts';
+import { McpToolError, type McpTools } from '../mcp/client.ts';
 import type { MessengerSettings } from './settings.ts';
 
 export class McpLink {

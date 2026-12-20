@@ -21,7 +21,7 @@
 import type { McpServer } from '@lotsman/acp';
 
 import { connectMcpServer } from './connect-server.ts';
-import type { ConnectOptions, McpToolInfo, McpTools } from '../messenger/mcp-client.ts';
+import type { ConnectOptions, McpToolInfo, McpTools } from './client.ts';
 
 /** How long one server gets for handshake plus `tools/list`. */
 export const DEFAULT_DESCRIBE_TIMEOUT_MS = 15_000;
