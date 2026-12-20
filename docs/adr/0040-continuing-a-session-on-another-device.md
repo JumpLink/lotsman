@@ -131,6 +131,10 @@ Facts the design rests on:
   shown for that agent; until then a failed load makes the move fail and leaves the session on the
   source (point 5, step 8).
 
+## Implementation status (2026-12-20)
+
+Built: the `move` right, the order of steps, the agent files, the mark, the five requests and the event, the source (blockers, round, transfer, commit) in the window's node and `listen`'s, the target in the window (rows, card, filing, start with the note, discard), read-only moved chats. Not built: "Move to <device>" from the source, a target while `listen` holds the node. **Not verified on two real devices**: that Pi and Claude Code load the moved file through `session/load`.
+
 ## Consequences
 
 - Work follows the person between devices. After a move the phone runs the agent, with its own
@@ -164,6 +168,7 @@ Facts the design rests on:
   its old record, and its old agent file is kept as `*.before-move` until the new one is filed.
 - **Device names are data** in what the agents are told: letters, digits, spaces and a few marks, cut at
   40 characters.
+- **A device cannot resume a moved session** through its tunnel either (`resume` refuses with where it continues).
 - **A moved session is read-only** in the source's window: its chat shows "This session continues on
   <device>" and cannot send.
 - This builds on #324 for devices that are not on the same network.
