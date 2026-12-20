@@ -68,6 +68,16 @@ template $LotsmanMainWindow: Adw.ApplicationWindow {
               label: _("New chat");
             }
           }
+
+          // The app's menu sits in the sidebar's bar, as libadwaita's split-view pattern has it; the open
+          // session's own entries are the three dots on the content bar. `primary` binds F10 here.
+          [end]
+          Gtk.MenuButton {
+            icon-name: "open-menu-symbolic";
+            menu-model: primary_menu;
+            primary: true;
+            tooltip-text: _("Main menu");
+          }
         }
         content: Adw.Bin sidebarHost {};
       };
@@ -99,14 +109,13 @@ template $LotsmanMainWindow: Adw.ApplicationWindow {
           // Title and a compact subtitle: the folder the open chat's agent works in.
           title-widget: Adw.WindowTitle contentTitle {};
 
-          // The primary menu holds the app-level actions; `app.preferences` is installed by
-          // `MainWindow.#installPreferences`, which also binds `<Ctrl>comma`.
+          // The open session's menu: what the sidebar's row menu offers for a row, for the chat on
+          // screen. Three dots, not a second hamburger: the hamburger is the app's menu (sidebar bar).
           [end]
           Gtk.MenuButton {
-            icon-name: "open-menu-symbolic";
-            menu-model: primary_menu;
-            primary: true;
-            tooltip-text: "Main menu";
+            icon-name: "view-more-symbolic";
+            menu-model: session_menu;
+            tooltip-text: _("Session menu");
           }
         }
         // The privacy notice for the bundled agent: a second top bar, so it sits right under the header.
@@ -290,6 +299,23 @@ menu primary_menu {
     }
   }
 
+  section {
+    item {
+      label: "Log in to a provider…";
+      action: "win.login";
+    }
+  }
+
+  // `app.preferences` is installed by `MainWindow.#installPreferences`, which also binds `<Ctrl>comma`.
+  section {
+    item {
+      label: "Preferences";
+      action: "app.preferences";
+    }
+  }
+}
+
+menu session_menu {
   // `win.rename` exists only when the host can store a name, and is disabled while no session is open.
   section {
     item {
@@ -301,20 +327,6 @@ menu primary_menu {
     item {
       label: _("Start Over…");
       action: "win.reset";
-    }
-  }
-
-  section {
-    item {
-      label: "Log in to a provider…";
-      action: "win.login";
-    }
-  }
-
-  section {
-    item {
-      label: "Preferences";
-      action: "app.preferences";
     }
   }
 }
