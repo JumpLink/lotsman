@@ -105,6 +105,32 @@ Facts the design rests on:
     holds the agent's state. Once moved, the source may be switched off. Taking over from a device
     that is already off would need the agent's state mirrored in advance, and is not part of this.
 
+## Amendment 2026-12-20: what of the agent's file crosses
+
+- **Pi:** its file holds the conversation and nothing of the login. It is moved whole, with the
+  header's `cwd` set to the working folder on the target. It is filed under
+  `~/.pi/agent/sessions/--<folder>--/<start>_<id>.jsonl`.
+- **Claude Code:** its file also holds the signed-in account and organisation, the credential used,
+  every API request with its system prompt, and `attachment` lines with the organisation, the system
+  prompt, the environment, settings and hook output. Only the conversation is moved: `user`,
+  `assistant`, `ai-title`, `last-prompt`, and a `system` line only as the marker of a compaction. Of
+  each kept line only the conversation's own keys stay (`uuid`, `parentUuid`, `timestamp`,
+  `sessionId`, `cwd`, `message`, and a few flags), so `toolUseResult`, `permissionMode`, `entrypoint`
+  and a classifier's context do not cross. Both lists are allowlists: a type or key a newer version
+  adds is not copied. Each line's `cwd` is set to the target folder (paths inside a tool's output stay
+  as they were), and the lines must belong to the session id they are filed under. It is filed under
+  `~/.claude/projects/<folder with every other character as "-">/<id>.jsonl`.
+- **From a peer, nothing is trusted:** the target folder must be a plain absolute path (no `.`, `..`,
+  doubled or trailing slash), the Pi start time must be a timestamp and the ids plain ids, and the
+  final path must still be inside the agent's folder.
+- **Never over a file:** a session id that already exists on the target is not replaced.
+- **At most 64 MiB**, counted in bytes, checked on the disk before a file is read and again before a
+  received one is parsed; a larger file is refused with a sentence.
+- **Not verified against a live agent.** The tests cover the filtering and the filing. Whether an agent
+  loads the filtered file with `session/load` is checked on a real device before the menu entry is
+  shown for that agent; until then a failed load makes the move fail and leaves the session on the
+  source (point 5, step 8).
+
 ## Consequences
 
 - Work follows the person between devices. After a move the phone runs the agent, with its own

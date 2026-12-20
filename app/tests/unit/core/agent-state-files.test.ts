@@ -1,0 +1,103 @@
+/**
+ * `core/agent-state-files.ts` (ADR 0040): finding an agent's session file on this device and filing one
+ * that arrived. Temp folders and synthetic lines only.
+ */
+import { describe, expect, it } from '@gjsify/unit';
+
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { fileAgentState, readAgentState } from '../../../src/core/agent-state-files.ts';
+
+const PI = `${JSON.stringify({ type: 'session', version: 3, id: 'syn-1', timestamp: '2026-01-01T10:00:00.000Z', cwd: '/syn/pc' })}\n${JSON.stringify({ type: 'message', id: 'a', parentId: null })}\n`;
+const CLAUDE = `${JSON.stringify({ type: 'user', uuid: 'u', sessionId: 'syn-1', cwd: '/syn/pc', message: {} })}\n${JSON.stringify({ type: 'session-owner', accountUuid: 'acct-syn' })}\n`;
+
+async function inTemp(run: (roots: { pi: string; claude: string }) => void | Promise<void>): Promise<void> {
+  const base = mkdtempSync(join(tmpdir(), 'lotsman-state-'));
+  try {
+    await run({ pi: join(base, 'pi'), claude: join(base, 'claude') });
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+}
+
+export default async () => {
+  await describe('the agent state on disk (ADR 0040)', async () => {
+    await it('finds a Pi file by its id under the folder of its working directory', async () => {
+      await inTemp((roots) => {
+        const dir = join(roots.pi, '--syn-pc--');
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, '2026-01-01T10-00-00-000Z_syn-1.jsonl'), PI);
+        writeFileSync(join(dir, '2026-01-01T09-00-00-000Z_other.jsonl'), 'x');
+        const read = readAgentState('pi', '/syn/pc', 'syn-1', roots);
+        expect(read.ok && read.text).toBe(PI);
+        expect(readAgentState('pi', '/syn/pc', 'missing', roots).ok).toBe(false);
+        expect(readAgentState('pi', '/syn/elsewhere', 'syn-1', roots).ok).toBe(false);
+      });
+    });
+
+    await it('reads a Claude Code file and hands it out filtered', async () => {
+      await inTemp((roots) => {
+        const dir = join(roots.claude, '-syn-pc');
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, 'syn-1.jsonl'), CLAUDE);
+        const read = readAgentState('claude', '/syn/pc', 'syn-1', roots);
+        expect(read.ok && read.text.includes('acct-syn')).toBe(false);
+        expect(read.ok && read.text.includes('"user"')).toBe(true);
+      });
+    });
+
+    await it('finds a Pi file only by its whole id, not by the end of another id', async () => {
+      await inTemp((roots) => {
+        const dir = join(roots.pi, '--syn-pc--');
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, '2026-01-01T10-00-00-000Z_a_b_c.jsonl'), PI);
+        expect(readAgentState('pi', '/syn/pc', 'b_c', roots).ok).toBe(false);
+        expect(readAgentState('pi', '/syn/pc', 'a_b_c', roots).ok).toBe(true);
+      });
+    });
+
+    await it('refuses a file over the cap by its size on disk, without reading it', async () => {
+      await inTemp((roots) => {
+        const dir = join(roots.claude, '-syn-pc');
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, 'syn-1.jsonl'), CLAUDE);
+        const small = readAgentState('claude', '/syn/pc', 'syn-1', roots, 10);
+        expect(small.ok).toBe(false);
+      });
+    });
+
+    await it('refuses an id that could climb out of the folder', async () => {
+      await inTemp((roots) => {
+        expect(readAgentState('claude', '/syn/pc', '../../x', roots).ok).toBe(false);
+        expect(readAgentState('pi', '/syn/pc', '../x', roots).ok).toBe(false);
+      });
+    });
+
+    await it('files an arrived Pi file privately under the target folder, and never over an existing one', async () => {
+      await inTemp((roots) => {
+        const filed = fileAgentState('pi', PI, '/syn/phone', undefined, roots);
+        if (!filed.ok) throw new Error(filed.reason);
+        const path = join(roots.pi, '--syn-phone--', '2026-01-01T10-00-00-000Z_syn-1.jsonl');
+        expect(filed.path).toBe(path);
+        expect(JSON.parse(readFileSync(path, 'utf8').split('\n')[0]!).cwd).toBe('/syn/phone');
+        expect(statSync(path).mode & 0o777).toBe(0o600);
+        expect(statSync(join(roots.pi, '--syn-phone--')).mode & 0o777).toBe(0o700);
+        const again = fileAgentState('pi', PI, '/syn/phone', undefined, roots);
+        expect(again.ok).toBe(false);
+        expect(readFileSync(path, 'utf8').includes('/syn/phone')).toBe(true);
+      });
+    });
+
+    await it('files a Claude Code file, and leaves nothing when the file is refused', async () => {
+      await inTemp((roots) => {
+        const filed = fileAgentState('claude', CLAUDE, '/syn/phone', 'syn-1', roots);
+        expect(filed.ok && existsSync(join(roots.claude, '-syn-phone', 'syn-1.jsonl'))).toBe(true);
+        const bad = fileAgentState('claude', 'not json\n', '/syn/tablet', 'syn-1', roots);
+        expect(bad.ok).toBe(false);
+        expect(existsSync(join(roots.claude, '-syn-tablet'))).toBe(false);
+      });
+    });
+  });
+};

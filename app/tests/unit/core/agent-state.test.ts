@@ -1,0 +1,217 @@
+/**
+ * `core/agent-state.ts` (ADR 0040 point 3): what of an agent's own session file may cross to another
+ * device, and how it is filed there. Synthetic lines only: no real session, id or account.
+ */
+import { describe, expect, it } from '@gjsify/unit';
+
+import {
+  AGENT_STATE_MAX,
+  agentStateDir,
+  agentStateName,
+  exportAgentState,
+  importAgentState,
+  stateAgentOf,
+} from '@lotsman/core';
+
+const lines = (...rows: object[]): string => `${rows.map((row) => JSON.stringify(row)).join('\n')}\n`;
+const parse = (text: string): Record<string, unknown>[] =>
+  text
+    .split('\n')
+    .filter((line) => line !== '')
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+
+const PI = lines(
+  {
+    type: 'session',
+    version: 3,
+    id: 'synthetic-1',
+    timestamp: '2026-01-01T10:00:00.000Z',
+    cwd: '/synthetic/pc/proj',
+  },
+  { type: 'model_change', id: 'a', parentId: null, timestamp: 't', provider: 'p', modelId: 'm' },
+  { type: 'message', id: 'b', parentId: 'a', timestamp: 't', message: { role: 'user', content: 'hi' } },
+);
+
+const CLAUDE = lines(
+  {
+    type: 'session-owner',
+    sessionId: 'synthetic-1',
+    accountUuid: 'acct-synthetic',
+    organizationUuid: 'org-synthetic',
+    via: 'x',
+  },
+  { type: 'api-request-route', sessionId: 'synthetic-1', provider: 'p', credential: 'cred-synthetic' },
+  { type: 'api-request', sessionId: 'synthetic-1', params: { system: 'synthetic' } },
+  {
+    type: 'user',
+    uuid: 'u1',
+    parentUuid: null,
+    sessionId: 'synthetic-1',
+    cwd: '/synthetic/pc/proj',
+    message: { role: 'user', content: 'hi' },
+  },
+  {
+    type: 'assistant',
+    uuid: 'u2',
+    parentUuid: 'u1',
+    sessionId: 'synthetic-1',
+    cwd: '/synthetic/pc/proj',
+    message: { role: 'assistant', content: 'yo' },
+  },
+  { type: 'ai-title', sessionId: 'synthetic-1', aiTitle: 'Synthetic' },
+  { type: 'cost-state', sessionId: 'synthetic-1', totalCostUSD: 1 },
+  {
+    type: 'attachment',
+    sessionId: 'synthetic-1',
+    attachment: { type: 'credential_org', organizationUuid: 'org-in-attachment' },
+  },
+  {
+    type: 'attachment',
+    sessionId: 'synthetic-1',
+    attachment: { type: 'prompt_snapshot', systemPrompt: 'prompt-in-attachment' },
+  },
+  {
+    type: 'system',
+    sessionId: 'synthetic-1',
+    subtype: 'hook',
+    hookInfos: [{ command: 'hook-command-synthetic' }],
+  },
+  { type: 'system', sessionId: 'synthetic-1', subtype: 'compact_boundary', uuid: 'u3', content: 'Compacted' },
+);
+
+export default async () => {
+  await describe('which agents can move their state (ADR 0040)', async () => {
+    await it('knows Pi and Claude Code, by launcher id', async () => {
+      expect(stateAgentOf('pi')).toBe('pi');
+      expect(stateAgentOf('claude')).toBe('claude');
+      expect(stateAgentOf('opencode')).toBe(null);
+    });
+  });
+
+  await describe('exporting the state', async () => {
+    await it('keeps a Pi file as it is, once its first line is the session header', async () => {
+      expect(exportAgentState('pi', PI)).toStrictEqual({ ok: true, text: PI });
+      const noHeader = lines({ type: 'message', id: 'b' });
+      expect(exportAgentState('pi', noHeader).ok).toBe(false);
+    });
+
+    await it('drops everything of a Claude Code file that is not the conversation: no account, no credential', async () => {
+      const result = exportAgentState('claude', CLAUDE);
+      if (!result.ok) throw new Error(result.reason);
+      expect(parse(result.text).map((row) => row['type'])).toStrictEqual([
+        'user',
+        'assistant',
+        'ai-title',
+        'system',
+      ]);
+      for (const word of [
+        'acct-synthetic',
+        'org-synthetic',
+        'cred-synthetic',
+        'accountUuid',
+        'credential',
+        'org-in-attachment',
+        'prompt-in-attachment',
+        'hook-command-synthetic',
+      ])
+        expect(result.text.includes(word)).toBe(false);
+    });
+
+    await it('keeps of a Claude Code line only the keys of the conversation', async () => {
+      const result = exportAgentState('claude', CLAUDE);
+      if (!result.ok) throw new Error(result.reason);
+      const user = parse(result.text)[0]!;
+      expect(Object.keys(user).sort()).toStrictEqual([
+        'cwd',
+        'message',
+        'parentUuid',
+        'sessionId',
+        'type',
+        'uuid',
+      ]);
+      for (const word of ['tool-result-synthetic', 'classifier-synthetic', 'permissionMode', 'entrypoint'])
+        expect(result.text.includes(word)).toBe(false);
+    });
+
+    await it('refuses a line that is not JSON, and a file that is too large', async () => {
+      expect(exportAgentState('pi', `${PI}not json\n`).ok).toBe(false);
+      expect(exportAgentState('claude', 'x'.repeat(AGENT_STATE_MAX + 1)).ok).toBe(false);
+    });
+  });
+
+  await describe('filing the state on the target', async () => {
+    await it('puts a Pi file under the target folder, with its header pointing there', async () => {
+      const filed = importAgentState('pi', PI, '/synthetic/phone/work');
+      if (!filed.ok) throw new Error(filed.reason);
+      expect(filed.dir).toBe('--synthetic-phone-work--');
+      expect(filed.name).toBe('2026-01-01T10-00-00-000Z_synthetic-1.jsonl');
+      const rows = parse(filed.text);
+      expect(rows[0]!['cwd']).toBe('/synthetic/phone/work');
+      expect(rows[0]!['id']).toBe('synthetic-1');
+      expect(rows.length).toBe(3);
+    });
+
+    await it('puts a Claude Code file under the encoded folder, every line pointing at the target', async () => {
+      const exported = exportAgentState('claude', CLAUDE);
+      if (!exported.ok) throw new Error(exported.reason);
+      const filed = importAgentState('claude', exported.text, '/synthetic/phone/my.work_dir', 'synthetic-1');
+      if (!filed.ok) throw new Error(filed.reason);
+      expect(filed.dir).toBe('-synthetic-phone-my-work-dir');
+      expect(filed.name).toBe('synthetic-1.jsonl');
+      for (const row of parse(filed.text))
+        if ('cwd' in row) expect(row['cwd']).toBe('/synthetic/phone/my.work_dir');
+    });
+
+    await it('refuses a Pi header whose timestamp could build a path', async () => {
+      const evil = lines({ type: 'session', id: 'ok-id', timestamp: '/../../../../.ssh/x', cwd: '/a' });
+      expect(importAgentState('pi', evil, '/ok').ok).toBe(false);
+      const dots = lines({
+        type: 'session',
+        id: 'ok-id',
+        timestamp: '2026-01-01T10:00:00.000Z/../x',
+        cwd: '/a',
+      });
+      expect(importAgentState('pi', dots, '/ok').ok).toBe(false);
+    });
+
+    await it('refuses a folder that is not plain: dots, doubled or trailing slashes', async () => {
+      for (const cwd of ['/a/../b', '/a//b', '/a/./b', '/a/b/', '/a\\b\n'])
+        expect(importAgentState('pi', PI, cwd).ok).toBe(false);
+      expect(importAgentState('pi', PI, '/').ok).toBe(true);
+    });
+
+    await it('refuses a Claude Code file whose lines belong to another session id', async () => {
+      const exported = exportAgentState('claude', CLAUDE);
+      if (!exported.ok) throw new Error(exported.reason);
+      expect(importAgentState('claude', exported.text, '/ok', 'another-id').ok).toBe(false);
+    });
+
+    await it('refuses a file over the cap by its bytes, before it is parsed', async () => {
+      const wide = `${'é'.repeat(AGENT_STATE_MAX / 2 + 1)}`;
+      expect(wide.length < AGENT_STATE_MAX).toBe(true);
+      expect(exportAgentState('pi', wide).ok).toBe(false);
+      expect(importAgentState('pi', wide, '/ok').ok).toBe(false);
+    });
+
+    await it('refuses a target folder that is not absolute, or a session id that could climb out', async () => {
+      expect(importAgentState('pi', PI, 'relative/dir').ok).toBe(false);
+      expect(importAgentState('claude', CLAUDE, '/ok', '../../etc/x').ok).toBe(false);
+      const evil = lines({
+        type: 'session',
+        id: '../../x',
+        timestamp: '2026-01-01T10:00:00.000Z',
+        cwd: '/a',
+      });
+      expect(importAgentState('pi', evil, '/ok').ok).toBe(false);
+    });
+
+    await it('names the dir and file the way the agent looks for them', async () => {
+      expect(agentStateDir('pi', '/a/b.c')).toBe('--a-b.c--');
+      expect(agentStateDir('claude', '/a/b.c')).toBe('-a-b-c');
+      expect(agentStateName('pi', 'id1', '2026-01-01T10:00:00.000Z')).toBe(
+        '2026-01-01T10-00-00-000Z_id1.jsonl',
+      );
+      expect(agentStateName('claude', 'id1')).toBe('id1.jsonl');
+    });
+  });
+};
