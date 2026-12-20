@@ -329,4 +329,17 @@ menu session_menu {
       action: "win.reset";
     }
   }
+
+  // `win.take-over` (ADR 0040): continue the remote session on screen on this device.
+  section {
+    item {
+      label: _("Continue on this device");
+      action: "win.take-over";
+    }
+
+    item {
+      label: _("Continue on this device without hand-over");
+      action: "win.take-over-quick";
+    }
+  }
 }
