@@ -618,6 +618,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   #openRecord: SessionRecord | null = null;
   /** `win.rename`, kept so `#setOpenRecord` can switch it with the open session. `null`: no rename. */
   #renameAction: Gio.SimpleAction | null = null;
+  /** `win.take-over` and `win.take-over-quick`, switched with the remote session on screen. */
+  readonly #takeOverActions: Gio.SimpleAction[] = [];
   /** The records the sidebar lists, newest first — the list a new conversation is added to. */
   #records: SessionRecord[] = [];
   /** Chats made read-only because their session continues on another device (ADR 0040). */
@@ -794,6 +796,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         show: () => {
           this.#showPage('remote');
           this._split.showContent = true;
+          this.#syncTakeOver();
         },
         log: (line) => console.log(`lotsman: ${line}`),
         // One list for every device (ADR 0034 amendment §8): the rows stand among this device's own.
@@ -853,6 +856,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#installLogin();
     this.#installRename(app);
     this.#installReset();
+    this.#installTakeOver();
     this.#installMainSession();
     this.#installOnlyHere();
     this.#installReceivedFiles();
@@ -1079,6 +1083,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** Put `chat` on screen; the one it replaces goes quiet and keeps running. */
   #show(chat: LotsmanChat): void {
     this.#remoteSessions?.hide();
+    this.#syncTakeOver();
     const previous = this.#pool.visible;
     if (previous && previous !== chat) previous.setForeground(false);
     if (previous && previous !== chat) this.#setAside(previous);
@@ -1094,7 +1099,10 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** One of the window's own pages instead of a chat. */
   #showPage(name: 'closed' | 'no-agent' | 'remote'): void {
-    if (name !== 'remote') this.#remoteSessions?.hide();
+    if (name !== 'remote') {
+      this.#remoteSessions?.hide();
+      this.#syncTakeOver();
+    }
     const previous = this.#pool.visible;
     previous?.setForeground(false);
     this.#pool.hide();
@@ -1827,6 +1835,48 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.add_action(action);
     this.#renameAction = action;
     app.set_accels_for_action('win.rename', ['F2']);
+  }
+
+  /**
+   * `win.take-over` and `win.take-over-quick`: the session menu's way to continue the remote session on
+   * screen here, the same move the sidebar row's menu offers (ADR 0040). Insensitive while no remote
+   * session is on screen.
+   */
+  #installTakeOver(): void {
+    if (!this.#options.takeOver) return;
+    for (const [name, round] of [
+      ['take-over', true],
+      ['take-over-quick', false],
+    ] as const) {
+      const action = new Gio.SimpleAction({ name, enabled: false });
+      action.connect('activate', () => this.#takeOverOpenRemote(round));
+      this.add_action(action);
+      this.#takeOverActions.push(action);
+    }
+  }
+
+  /** The remote session on screen, as its sidebar row knows it; `null` when none, or it moved already. */
+  #openRemote(): { origin: RemoteOrigin; record: SessionRecord } | null {
+    const open = this.#remoteSessions?.current();
+    if (!open || !this.#remoteSessions) return null;
+    const rows = RemoteRows.from(this.#remoteSessions.devices(), null);
+    for (const record of rows.records) {
+      const origin = rows.of(record.id);
+      if (origin?.device === open.device && origin.sessionId === open.sessionId)
+        return record.movedTo === undefined && origin.online ? { origin, record } : null;
+    }
+    return null;
+  }
+
+  #takeOverOpenRemote(round: boolean): void {
+    const open = this.#openRemote();
+    if (open) void this.#takeOverFrom(open.origin, open.record, round);
+  }
+
+  /** Switch the take-over entries with what is on screen. */
+  #syncTakeOver(): void {
+    const on = this.#openRemote() !== null;
+    for (const action of this.#takeOverActions) action.enabled = on;
   }
 
   #setOpenRecord(record: SessionRecord | null): void {

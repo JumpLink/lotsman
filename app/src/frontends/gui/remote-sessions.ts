@@ -565,6 +565,11 @@ export class RemoteSessionsPane {
     return button !== null;
   }
 
+  /** The session on screen, or `null` when no page is open. */
+  current(): { readonly device: string; readonly sessionId: string } | null {
+    return this.#open ? { device: this.#open.device, sessionId: this.#open.sessionId } : null;
+  }
+
   /** The page left the screen: stop following, forget the transcript. */
   hide(): void {
     this.#close();
