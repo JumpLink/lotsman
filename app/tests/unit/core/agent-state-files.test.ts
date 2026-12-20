@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { fileAgentState, readAgentState } from '../../../src/core/agent-state-files.ts';
+import { fileAgentState, readAgentState, unfileAgentState } from '../../../src/core/agent-state-files.ts';
 
 const PI = `${JSON.stringify({ type: 'session', version: 3, id: 'syn-1', timestamp: '2026-01-01T10:00:00.000Z', cwd: '/syn/pc' })}\n${JSON.stringify({ type: 'message', id: 'a', parentId: null })}\n`;
 const CLAUDE = `${JSON.stringify({ type: 'user', uuid: 'u', sessionId: 'syn-1', cwd: '/syn/pc', message: {} })}\n${JSON.stringify({ type: 'session-owner', accountUuid: 'acct-syn' })}\n`;
@@ -97,6 +97,24 @@ export default async () => {
         const bad = fileAgentState('claude', 'not json\n', '/syn/tablet', 'syn-1', roots);
         expect(bad.ok).toBe(false);
         expect(existsSync(join(roots.claude, '-syn-tablet'))).toBe(false);
+      });
+    });
+
+    await it('replaces a file of the same session only when asked, keeps the old one, and can take it all back', async () => {
+      await inTemp((roots) => {
+        const first = fileAgentState('claude', CLAUDE, '/syn/pc', 'syn-1', roots);
+        expect(first.ok).toBe(true);
+        const refused = fileAgentState('claude', CLAUDE, '/syn/pc', 'syn-1', roots);
+        expect(refused.ok).toBe(false);
+        const again = fileAgentState('claude', CLAUDE.replace('"u"', '"v"'), '/syn/pc', 'syn-1', roots, {
+          replace: true,
+        });
+        expect(again.ok && again.backup !== undefined && existsSync(again.backup)).toBe(true);
+        if (!again.ok || again.backup === undefined) return;
+        expect(readFileSync(again.path, 'utf8').includes('"v"')).toBe(true);
+        unfileAgentState(again.path, again.backup);
+        expect(readFileSync(again.path, 'utf8').includes('"u"')).toBe(true);
+        expect(existsSync(again.backup)).toBe(false);
       });
     });
   });

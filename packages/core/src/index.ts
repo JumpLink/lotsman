@@ -746,6 +746,7 @@ export {
 
 export {
   HANDOFF_REPORT_MAX,
+  deviceLabel,
   handoffPrompt,
   takeOver,
   takeOverNote,

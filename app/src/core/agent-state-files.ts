@@ -7,7 +7,16 @@
  * to replace.
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 
@@ -67,14 +76,23 @@ export function readAgentState(
   }
 }
 
-/** File an arrived session file under `cwd` on this device; the path it went to. */
+/** Where an older file of the same session is kept while a moved-back one takes its place. */
+const BACKUP_SUFFIX = '.before-move';
+
+/**
+ * File an arrived session file under `cwd` on this device; the path it went to.
+ *
+ * Never over a file that is there, unless `replace`: a session that was taken over and now comes back
+ * finds its own old file, which is kept beside the new one (`backup`) until the move is certain.
+ */
 export function fileAgentState(
   agent: StateAgent,
   text: string,
   cwd: string,
   sessionId: string | undefined,
   roots: AgentStateRoots = defaultStateRoots(),
-): StateResult<{ path: string }> {
+  options: { readonly replace?: boolean } = {},
+): StateResult<{ path: string; backup?: string }> {
   const placed = importAgentState(agent, text, cwd, sessionId);
   if (!placed.ok) return placed;
   const dir = join(roots[agent], placed.dir);
@@ -83,11 +101,29 @@ export function fileAgentState(
   if (!resolve(path).startsWith(`${resolve(roots[agent])}${sep}`))
     return { ok: false, reason: 'the session file would land outside the agent’s folder' };
   try {
-    if (existsSync(path)) return { ok: false, reason: 'this device already has a session file with that id' };
+    let backup: string | undefined;
+    if (existsSync(path)) {
+      if (options.replace !== true)
+        return { ok: false, reason: 'this device already has a session file with that id' };
+      backup = `${path}${BACKUP_SUFFIX}`;
+      if (existsSync(backup)) rmSync(backup);
+      renameSync(path, backup);
+    }
     mkdirSync(dir, { recursive: true, mode: 0o700 });
-    writeFileSync(path, placed.text, { mode: 0o600, flag: 'wx' });
-    return { ok: true, path };
+    try {
+      writeFileSync(path, placed.text, { mode: 0o600, flag: 'wx' });
+    } catch (error) {
+      if (backup !== undefined) renameSync(backup, path);
+      throw error;
+    }
+    return backup === undefined ? { ok: true, path } : { ok: true, path, backup };
   } catch (error) {
     return { ok: false, reason: `the session file could not be written: ${reasonOf(error)}` };
   }
+}
+
+/** Take back a filed session file: remove it, and put the older one back when one was kept. */
+export function unfileAgentState(path: string, backup?: string): void {
+  rmSync(path, { force: true });
+  if (backup !== undefined && existsSync(backup)) renameSync(backup, path);
 }

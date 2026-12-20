@@ -156,10 +156,23 @@ export async function takeOver(
   }
 }
 
+/**
+ * A device name as the agents are told it: a paired device chose it, so it is data and not words. Letters,
+ * digits, spaces and a few marks, cut short, so it cannot carry a sentence of its own.
+ */
+export function deviceLabel(name: string): string {
+  const plain = name
+    .replace(/\s+/g, ' ')
+    .replace(/[^\p{L}\p{N} ._-]/gu, '')
+    .trim()
+    .slice(0, 40);
+  return plain === '' ? 'another device' : plain;
+}
+
 /** What the old agent is asked in the hand-over round. */
 export function handoffPrompt(toName: string): string {
   return [
-    `The person wants to continue this session on ${toName}.`,
+    `The person wants to continue this session on the device named "${deviceLabel(toName)}".`,
     'Bring your work to a state another machine can pick up: commit and push what is done, name the branch,',
     'list everything that is not saved (and so will not be there), and say what is still open.',
     'Answer in a few short lines. Do not start new work.',
@@ -169,7 +182,7 @@ export function handoffPrompt(toName: string): string {
 /** The new agent's first message: where it came from, what to check, and the old agent's report as a hint. */
 export function takeOverNote(fromName: string, report: string | null): string {
   const lines = [
-    `This session was taken over from ${fromName}. Your working folder may be at another state than the one the earlier agent worked in.`,
+    `This session was taken over from the device named "${deviceLabel(fromName)}". Your working folder may be at another state than the one the earlier agent worked in.`,
     'Before you continue, check `git status` and fetch the branch named below, if there is one.',
   ];
   const text = report?.trim();
