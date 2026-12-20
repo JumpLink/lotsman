@@ -175,14 +175,14 @@ export default async () => {
         expect(finished.device?.name).toBe('Scanner');
         expect(offer.state()).toBe('used');
         expect(shower.list().devices[0]!.name).toBe('Scanner');
-        expect(shower.list().devices[0]!.rights.join(',')).toBe('view,reply,grant,start,files');
+        expect(shower.list().devices[0]!.rights.join(',')).toBe('view,reply,grant,start,files,move');
         expect(scanner.list().devices[0]!.name).toBe('Shower');
-        expect(scanner.list().devices[0]!.rights.join(',')).toBe('view,reply,grant,start,files');
+        expect(scanner.list().devices[0]!.rights.join(',')).toBe('view,reply,grant,start,files,move');
         expect(paired.ok && paired.message.includes('with rights view, reply, grant, start, files, move')).toBe(
           true,
         );
         const denied = scanner.deny(scanner.list().devices[0]!.id, ['start']);
-        expect(denied.ok && denied.device.rights.join(',')).toBe('view,reply,grant,files');
+        expect(denied.ok && denied.device.rights.join(',')).toBe('view,reply,grant,files,move');
         // The code is single-use.
         const again = await scanner.pairWith(offer.uri);
         expect(again.ok).toBe(false);
