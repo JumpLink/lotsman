@@ -5,12 +5,9 @@
  * never writes a sentence inline; the English text is the msgid. `{name}` marks a value to be filled in; the placeholder names are part of the msgid.
  */
 
-import { _, N_ } from '../i18n.ts';
+import { N_ } from '../i18n.ts';
 
-/** The msgid is the English text, translated when a translator is registered; `values` fill its `{placeholders}`. */
-export function msg(msgid: string, values: Readonly<Record<string, string>> = {}): string {
-  return _(msgid).replace(/\{(\w+)\}/g, (whole, name: string) => values[name] ?? whole);
-}
+export { msg } from '../questions/strings.ts';
 
 export const STRINGS = {
   confirmHint: N_('Reply "yes" to do this or "no" to cancel. Any other message cancels it.'),
@@ -38,10 +35,6 @@ export const STRINGS = {
   retryDelivered: N_('{id} was not delivered at first; it is now.'),
   retryFailed: N_('{id} still not delivered ({reason}); will try again.'),
   retryGaveUp: N_('{id} not delivered ({reason}); giving up. `lotsman questions` still lists it.'),
-  noticeQuestion: N_(
-    'A question is waiting in {task}. Its text is not sent to this chat: read it with `lotsman questions` or on the desktop.',
-  ),
-  noticeMessage: N_('{task} has a message for you. Its text is not sent to this chat.'),
   notHere: N_('{id} is not answered in this chat. Use `lotsman answer` or the desktop.'),
   linkDown: N_('The messenger connection is down; retrying in {seconds} s.'),
   askWhat: N_(
@@ -56,12 +49,4 @@ export const STRINGS = {
   requestsInterrupted: N_('{count} requests were not completed (listen restarted). Please send them again.'),
   answerShortened: N_('[shortened, {count} more characters]'),
   answerPart: N_('({part}/{parts})'),
-  personAsk: N_('I need you: {origin} wants {kind}.'),
-  personLink: N_('Open or scan this: {link}'),
-  personReplyCode: N_(
-    'Reply "done" when you have done it yourself, or reply with the code and I will enter it.',
-  ),
-  personReplyDone: N_('Reply "done" when you are through.'),
-  personCodeRefused: N_('{id} is no longer waiting for a code; reply "done" once you have done it yourself.'),
-  personNeedsAnswer: N_('{id} needs "done"{orCode}.'),
 } as const;

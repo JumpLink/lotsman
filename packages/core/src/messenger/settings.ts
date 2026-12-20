@@ -10,9 +10,7 @@
 
 import type { AgentCommand } from '../agents/stdio.ts';
 
-export type ChannelName = 'desktop' | 'messenger';
-
-export const CHANNEL_NAMES: readonly ChannelName[] = ['desktop', 'messenger'];
+export { CHANNEL_NAMES, type ChannelName } from '../questions/channel.ts';
 
 export interface MessengerSettings {
   /** The MCP server's program, resolved on PATH. */

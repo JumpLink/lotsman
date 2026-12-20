@@ -7,41 +7,13 @@
  */
 
 import type { QuestionChannel, QuestionMessage } from '../questions/channel.ts';
-import type { Delivery } from '../profile/delivery.ts';
 import type { User } from '../users/users.ts';
 import { formatQuestionId } from '../questions/question.ts';
 import type { McpLink } from './link.ts';
 import { memoryRefs, recordRefs, type RefStore } from './refs.ts';
 import type { ChannelName, MessengerSettings } from './settings.ts';
 import { STRINGS, msg } from './strings.ts';
-
-/** A deadline as the person's clock shows it ("Tue, 10/13, 18:14"); an unreadable one stays as it came. */
-/** `locale` is for tests; people get the host's. */
-export function localDeadline(iso: string, locale?: string): string {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return iso;
-  return at.toLocaleString(locale, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  });
-}
-
-/** A moment as the person's clock shows it ("15.10., 18:10"); an unreadable one stays as it came. */
-export function localTime(iso: string, locale?: string): string {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return iso;
-  return at.toLocaleString(locale, {
-    day: 'numeric',
-    month: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  });
-}
+import { localDeadline } from '../time.ts';
 
 /** The text of `message` as one chat message. */
 export function messengerText(message: QuestionMessage): string {
@@ -182,89 +154,6 @@ export function messengerChannel(
         }
       }
       return delivered;
-    },
-  };
-}
-
-/** A failed channel, as `combineChannels` reports it. */
-export type ChannelFailure = (channel: string, error: unknown) => void;
-
-/**
- * Several channels as one: a message goes to all of them. It fails only when every channel failed —
- * one that is down must not hide the question from the other. But a channel that failed is never
- * silent: `onFailure` hears each one, even when another channel got the message through.
- */
-export function combineChannels(
-  channels: readonly QuestionChannel[],
-  onFailure?: ChannelFailure,
-): QuestionChannel {
-  if (channels.length === 1) return channels[0]!;
-  return {
-    name: channels.map((channel) => channel.name).join(' + '),
-    async send(user, message) {
-      const results = await Promise.allSettled(channels.map(async (channel) => channel.send(user, message)));
-      let failures = 0;
-      let first: unknown;
-      results.forEach((result, index) => {
-        if (result.status !== 'rejected') return;
-        if (failures++ === 0) first = result.reason;
-        try {
-          onFailure?.(channels[index]!.name, result.reason);
-        } catch {
-          // Reporting must not turn a delivered message into a failure.
-        }
-      });
-      if (failures === results.length && failures > 0) throw first;
-    },
-  };
-}
-
-/**
- * `message` with no question text and no run output: the title (task and id) stays, the body says a
- * message waits and where to read it. What the messenger gets for a profile with `messengerDetail: "notice"`.
- */
-export function noticeOf(message: QuestionMessage): QuestionMessage {
-  const task = message.task ?? 'lotsman';
-  const body = message.asks ? msg(STRINGS.noticeQuestion, { task }) : msg(STRINGS.noticeMessage, { task });
-  return {
-    title: message.title,
-    body,
-    questionId: message.questionId,
-    ...(message.task !== undefined ? { task: message.task } : {}),
-    ...(message.asks !== undefined ? { asks: message.asks, text: body } : {}),
-    ...(message.expiresAt !== undefined ? { expiresAt: message.expiresAt } : {}),
-  };
-}
-
-/** An opened channel and the name a task's `channels` list uses for it (the stderr fallback is `desktop`). */
-export interface ChannelRoute {
-  readonly name: ChannelName;
-  readonly channel: QuestionChannel;
-}
-
-/**
- * The opened channels, each message sent only to those its task's profile allows (`delivery`), and
- * to the messenger as a notice when the profile asks for one. A message without a task — listen's own
- * news — goes to all of them. A task none of whose channels is open sends nothing: its question waits
- * in the store.
- */
-export function routeChannels(
-  routes: readonly ChannelRoute[],
-  delivery: (task: string) => Delivery,
-  onFailure?: ChannelFailure,
-): QuestionChannel {
-  return {
-    name: routes.map((route) => route.channel.name).join(' + '),
-    async send(user, message) {
-      const where = message.task ? delivery(message.task) : null;
-      const allowed = routes.filter((route) => !where?.channels || where.channels.includes(route.name));
-      if (allowed.length === 0) return;
-      const notice = where?.messengerDetail === 'notice' ? noticeOf(message) : null;
-      const channels = allowed.map((route): QuestionChannel => {
-        if (route.name !== 'messenger' || !notice) return route.channel;
-        return { name: route.channel.name, send: (to) => route.channel.send(to, notice) };
-      });
-      await combineChannels(channels, onFailure).send(user, message);
     },
   };
 }
