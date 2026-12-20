@@ -1082,7 +1082,7 @@ export {
   type ChannelFailure,
   type ChannelRoute,
 } from './questions/channel.ts';
-export { localDeadline, localTime } from './time.ts';
+export { localTime } from './time.ts';
 export { isId } from './parse.ts';
 export { schemaKeys, type SchemaNode } from './schema.ts';
 export { ProfileOptionError, applyConfigOptions } from './profile/apply.ts';

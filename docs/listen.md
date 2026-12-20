@@ -71,7 +71,7 @@ machine, copy `data/lotsman-listen.service` to `lotsman-listen-devel.service` an
 ### Precheck
 
 A task's precheck (a cheap turn that answers `WORK` or `NOTHING`) runs when the task starts, by
-`lotsman run` or `/run`; see [tasks](tasks.md). It always has `read` rights and never asks you a
+`lotsman run`; see [tasks](tasks.md). It always has `read` rights and never asks you a
 question. `NOTHING` records outcome `nothing` in `runs.json`; a missing verdict or a failed precheck
 records `failed` and the task does not run. lotsman puts the time and outcome of the task's last run in
 front of the precheck prompt, so it can ask "is anything newer than that?".

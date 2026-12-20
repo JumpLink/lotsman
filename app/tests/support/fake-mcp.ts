@@ -1,5 +1,5 @@
 /**
- * A real MCP server over stdio for the messenger tests: real framing, a real `initialize`, real
+ * A real MCP server over stdio for the MCP client tests: real framing, a real `initialize`, real
  * `tools/list` and `tools/call` — in plain Node with no SDK, so the client under test is the only SDK
  * in the room. It is written to a temp directory and started as `node <file>`, the way the stand-in
  * agent is, so the same test runs on GJS and on Node.
@@ -85,7 +85,7 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
   if (message.method === 'initialize') {
     return out({ jsonrpc: '2.0', id: message.id, result: {
       protocolVersion: message.params.protocolVersion, capabilities: { tools: {} },
-      serverInfo: { name: 'fake-messenger', version: '0' } } });
+      serverInfo: { name: 'fake-mcp', version: '0' } } });
   }
   if (message.method === 'tools/list') return out({ jsonrpc: '2.0', id: message.id, result: { tools } });
   if (message.method === 'tools/call') {
@@ -141,8 +141,8 @@ export async function withFakeMcp(
     await run({
       dir,
       command: {
-        id: 'messenger',
-        title: 'fake messenger',
+        id: 'fake-mcp',
+        title: 'fake MCP server',
         program: 'node',
         args: [script],
         env: { FAKE_MCP_DIR: dir, FAKE_MCP_OPTIONS: JSON.stringify(options) },

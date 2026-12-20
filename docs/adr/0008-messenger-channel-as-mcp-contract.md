@@ -34,7 +34,7 @@ Without `lotsman serve`, messages pile up in the index and nobody answers.
 ## Decision
 
 1. **The messenger stays part of Lotsman, but Lotsman speaks no messaging protocol.** It speaks MCP
-   against a documented contract. The contract is in [docs/messenger-contract.md](../messenger-contract.md).
+   against a documented contract. The contract was in `docs/messenger-contract.md` (removed with the messenger, ADR 0041).
 2. **Curlew is an example, not a default** (amended 2026-12-13, see the note below). Lotsman has no
    package dependency on it. Any MCP server that meets the contract can be configured.
 3. **Curlew never calls Lotsman.** There is no AI in Curlew. The daemon receives, `curlew mcp`

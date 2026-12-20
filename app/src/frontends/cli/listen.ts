@@ -48,7 +48,7 @@ import { LOCAL_PRINCIPAL, createSessionStore, forPrincipal } from '@lotsman/sess
 
 import { currentDialogCommand, openAnswerDialog } from '../../core/answer-dialog.ts';
 import type { ListenPaths } from '../../core/paths.ts';
-import { activeChannels, desktopMode, readSettings } from '../../core/settings.ts';
+import { desktopMode, readSettings } from '../../core/settings.ts';
 import { stderrChannel } from '../../core/stderr-channel.ts';
 import { devicePaths, deviceStore, nodeLock, openDeviceNode, readDevices } from '../../core/devices-state.ts';
 import { remotePeers } from '../../core/remote-peers.ts';
@@ -147,15 +147,9 @@ async function openChannels(
   profiles: readonly Profile[],
   deps: () => RunDeps | null,
 ): Promise<OpenedChannels> {
-  const settings = readSettings(paths.settingsFile).settings;
-  const active = activeChannels(settings);
   let desktop: QuestionChannel | null = null;
-  const useDesktop = active.includes('desktop');
-  const opened: ChannelRoute[] = [];
-  if (useDesktop || opened.length === 0) {
-    desktop = await openDesktop(paths, deps, () => desktop);
-    opened.unshift({ name: 'desktop', channel: desktop });
-  }
+  desktop = await openDesktop(paths, deps, () => desktop);
+  const opened: ChannelRoute[] = [{ name: 'desktop', channel: desktop }];
   for (const note of unreachableProfileNotes(
     profiles,
     opened.map((route) => route.name),

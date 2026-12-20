@@ -2,7 +2,7 @@
 
 A profile says who a session runs as: which agent, which model, which tools, how much it may do.
 It is a concept of Lotsman's own ([ADR 0007](adr/0007-profiles-tasks-triggers.md)), so every host
-that starts a session reads the same file: `lotsman listen`, requests from the chat and, as they pick
+that starts a session reads the same file: `lotsman listen` and, as they pick
 it up, the widget and headless jobs.
 
 ## The file
