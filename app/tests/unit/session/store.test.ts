@@ -285,6 +285,29 @@ export default async () => {
         expect(reread ? labelOf(reread) : '').toBe('a');
       });
     });
+
+    await it('a hand-edited movedTo that is not whole is dropped, a whole one is kept', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        const base = newSession({ id: 'a', agent: 'pi', cwd: '/tmp', at: AT });
+        const whole = { device: 'dev_phone', name: 'Phone', at: AT };
+        writeFileSync(
+          file,
+          JSON.stringify({
+            version: 1,
+            sessions: [
+              { ...base, id: 'a', movedTo: whole },
+              { ...base, id: 'b', movedTo: { device: 'dev_phone' } },
+              { ...base, id: 'c', movedTo: 'phone' },
+              { ...base, id: 'd', movedTo: { device: 5, name: 'x', at: AT } },
+            ],
+          }),
+        );
+        const store = createSessionStore(file);
+        expect(store.get('a')?.movedTo).toStrictEqual(whole);
+        for (const id of ['b', 'c', 'd']) expect(store.get(id)?.movedTo).toBe(undefined);
+      });
+    });
   });
   await describe('createSessionStore — one writer at a time (the lock)', async () => {
     // Several processes write this file (the window, `lotsman listen`, `lotsman mcp`). Without a lock,

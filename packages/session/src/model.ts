@@ -200,6 +200,21 @@ export interface SessionRecord {
    * started here as the child of another device's session. **Display only**, like `parent`.
    */
   parentDevice?: string;
+  /**
+   * Set on the device a session was taken over *from* (ADR 0040): it now runs on `device`, and this
+   * record stays as a read-only copy of what was said until then. **Display only**, like `parent`: it
+   * grants nothing, and a record with it is not sent to again.
+   */
+  movedTo?: MovedTo;
+}
+
+/** Where a session went when another device took it over, and when. */
+export interface MovedTo {
+  /** The device's id. */
+  device: string;
+  /** The name the person gave that device, for "Continued on Phone". */
+  name: string;
+  at: string;
 }
 
 /** What `lotsman start` needs to open a session. The clock is injected, so the model stays pure. */
@@ -272,6 +287,20 @@ export function withParent(record: SessionRecord, parent: SessionId, device?: st
   return device === undefined || device === ''
     ? { ...rest, parent }
     : { ...rest, parent, parentDevice: device };
+}
+
+/**
+ * Mark `record` as taken over by another device (ADR 0040). `updatedAt` stays: nothing was said. A mark
+ * with an empty device or name changes nothing, because "continued on …" with a blank says nothing.
+ */
+export function withMovedTo(record: SessionRecord, to: MovedTo): SessionRecord {
+  if (to.device.trim() === '' || to.name.trim() === '' || to.at === '') return record;
+  return { ...record, movedTo: { device: to.device, name: to.name.trim(), at: to.at } };
+}
+
+/** Whether another device took this session over: the record is a read-only copy. */
+export function isMoved(record: SessionRecord): boolean {
+  return record.movedTo !== undefined;
 }
 
 /** The sessions `parent` started, in the order given. */

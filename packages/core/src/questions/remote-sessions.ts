@@ -42,6 +42,11 @@ export interface WireSession {
    */
   readonly parentDevice?: string;
   readonly activity?: RemoteActivity;
+  /**
+   * Set when another device took this session over (ADR 0040): where it went. `device` is `here` for
+   * the device that asked for the list, otherwise a paired device's id. Display only.
+   */
+  readonly movedTo?: { readonly device: string; readonly name: string; readonly at: string };
   /** The avatar's symbol the naming agent picked (ADR 0039), one of `AVATAR_GLYPHS`. Absent: hashed. */
   readonly icon?: string;
 }
@@ -93,6 +98,15 @@ export function toWireSession(
     ...(record.parent !== undefined ? { parent: record.parent } : {}),
     ...(parentDevice !== undefined ? { parentDevice } : {}),
     ...(activity !== undefined ? { activity } : {}),
+    ...(record.movedTo !== undefined
+      ? {
+          movedTo: {
+            device: record.movedTo.device === reader ? PARENT_ON_READER : record.movedTo.device,
+            name: cap(record.movedTo.name, 100),
+            at: record.movedTo.at,
+          },
+        }
+      : {}),
     ...(record.avatarIcon !== undefined && isAvatarGlyph(record.avatarIcon)
       ? { icon: record.avatarIcon }
       : {}),
@@ -147,6 +161,14 @@ const isText = (value: unknown, max: number): value is string =>
 const isDate = (value: unknown): value is string =>
   typeof value === 'string' && Number.isFinite(Date.parse(value));
 
+/** `movedTo` from a peer: whole or not at all, like the store's own check. */
+function wireMovedTo(value: unknown): { movedTo?: WireSession['movedTo'] } {
+  if (typeof value !== 'object' || value === null) return {};
+  const v = value as Record<string, unknown>;
+  if (!isText(v['device'], 200) || !isText(v['name'], 101) || !isDate(v['at'])) return {};
+  return { movedTo: { device: v['device'], name: v['name'], at: v['at'] } };
+}
+
 export function parseWireSessions(value: unknown): WireSession[] | null {
   const list = (value as { sessions?: unknown } | null)?.sessions;
   if (!Array.isArray(list) || list.length > LIST_MAX) return null;
@@ -168,6 +190,7 @@ export function parseWireSessions(value: unknown): WireSession[] | null {
         ? { parentDevice: v['parentDevice'] }
         : {}),
       ...(activity ? { activity } : {}),
+      ...wireMovedTo(v['movedTo']),
       // An icon off the list is dropped, not refused: the row keeps its hashed symbol.
       ...(isAvatarGlyph(v['icon']) ? { icon: v['icon'] } : {}),
     });

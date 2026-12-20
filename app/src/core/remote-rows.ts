@@ -10,7 +10,7 @@
  */
 
 import { PARENT_ON_READER } from '@lotsman/core';
-import { newSession, type SessionRecord } from '@lotsman/session';
+import { isMoved, newSession, type SessionRecord } from '@lotsman/session';
 
 /** One remote session as the list needs it (a `WireSession` with its device). */
 export interface RemoteRowSession {
@@ -25,6 +25,8 @@ export interface RemoteRowSession {
   readonly activity?: 'running' | 'waiting';
   /** The avatar's symbol the naming agent picked, as the serving device sent it. */
   readonly icon?: string;
+  /** Where the session went, when another device took it over (`here`: the device that reads). */
+  readonly movedTo?: { readonly device: string; readonly name: string; readonly at: string };
 }
 
 export interface RemoteRowDevice {
@@ -92,6 +94,17 @@ export class RemoteRows {
           }),
           ...(parent !== undefined ? { parent } : {}),
           ...(session.icon !== undefined ? { avatarIcon: session.icon } : {}),
+          ...(session.movedTo !== undefined
+            ? {
+                movedTo: {
+                  ...session.movedTo,
+                  device:
+                    session.movedTo.device === PARENT_ON_READER
+                      ? (here ?? PARENT_ON_READER)
+                      : session.movedTo.device,
+                },
+              }
+            : {}),
         });
         origins.set(key, {
           device: device.id,
@@ -130,5 +143,11 @@ export function mergeRows(
       ? { ...record, parent: remoteKey(record.parentDevice, record.parent) }
       : record,
   );
-  return onlyHere ? own : [...own, ...remote.records];
+  if (onlyHere) return own;
+  const rows = [...own, ...remote.records];
+  // A session that moved (ADR 0040) is listed by both devices. The copy without the mark is the live one;
+  // the moved copy is hidden behind it, and stays when the live one is not listed, so nothing vanishes.
+  const idOf = (row: SessionRecord): string => remote.of(row.id)?.sessionId ?? row.id;
+  const live = new Set(rows.filter((row) => !isMoved(row)).map(idOf));
+  return rows.filter((row) => !isMoved(row) || !live.has(idOf(row)));
 }
