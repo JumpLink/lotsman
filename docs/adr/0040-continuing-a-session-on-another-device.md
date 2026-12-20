@@ -142,5 +142,14 @@ Facts the design rests on:
   `s.release`; and the event `s.moved {id, from, to}`. Each is checked against the asking device's
   `view` and `move` rights when it arrives. A reservation lasts 30 minutes. `s.confirm` refuses when the
   session changed since the transfer was built, and then the taking device discards what it filed, so
-  one agent carries on. A device without them refuses a move, and nothing else changes for it.
+  one agent carries on. `s.confirm` is idempotent per ticket: the source keeps a committed ticket until it
+  expires and answers a repeated `confirm` the same way, so a lost answer is asked again (three tries).
+  When none arrives the result is *unconfirmed*: the taking device keeps its copy and does not discard,
+  because the source may have committed, and the person is told to look at the source. Only an answer
+  from the source (stale, expired, refused) makes the taker discard. A device holds at most four open
+  reservations, and a device that is revoked or loses `move` loses its reservations. The transfer is
+  checked as nothing a peer sends is trusted: the record must be the requested session, carry no
+  authority keys (the store's own guard), and stay below 128 Mi characters. `s.moved` is display only
+  and never marks a record on the receiving device. A device without them refuses a move, and nothing
+  else changes for it.
 - This builds on #324 for devices that are not on the same network.

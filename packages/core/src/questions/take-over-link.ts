@@ -20,7 +20,8 @@ import type { SessionRecord } from '@lotsman/session';
 import { _ } from '../i18n.ts';
 import { knownRights } from '../devices.ts';
 import type { StateAgent } from '../agent-state.ts';
-import type { TakeOverSource, TakeOverTransfer } from '../take-over.ts';
+import { TakeOverUnconfirmed, type TakeOverSource, type TakeOverTransfer } from '../take-over.ts';
+import { assertScopeIsNotAuthority } from '@lotsman/acp/gate';
 
 export const METHOD_TAKE = 's.take';
 export const METHOD_ROUND = 's.round';
@@ -36,6 +37,12 @@ export const CHUNK_CHARS = 100_000;
 export const TICKET_MS = 30 * 60_000;
 /** The hand-over round is a turn of an agent: it may take a while. */
 export const ROUND_WAIT_MS = 15 * 60_000;
+/** Open reservations one device may hold at once. */
+export const TICKETS_PER_DEVICE = 4;
+/** Longest transfer text the taking side accepts, in characters. */
+export const TRANSFER_MAX = 128 * 1024 * 1024;
+/** A lost `s.confirm` answer is asked again this many times before the result is "unconfirmed". */
+const CONFIRM_TRIES = 3;
 
 /** What moves: the record and the agent's own file (`null` for an agent whose state is not moved). */
 export interface TakeOverPayload {
@@ -74,6 +81,13 @@ interface Ticket {
   readonly at: number;
   text?: string;
   version?: string;
+  /** The transfer is being built; a second `s.fetch` waits for it instead of building another. */
+  building?: Promise<string>;
+  /** The hand-over round's report, kept so a repeated `s.round` runs no second turn. */
+  round?: Promise<string>;
+  /** The commit, running or done: `s.confirm` is idempotent per ticket. */
+  commit?: Promise<{ readonly cleanup?: string }>;
+  committed?: boolean;
 }
 
 const isId = (value: unknown, max = 200): value is string =>
@@ -109,16 +123,20 @@ export class TakeOverServer {
     if (!isId(ticketId, 100)) throw new RpcError('malformed', 'ticket is required');
     const ticket = this.#tickets.get(ticketId);
     if (!ticket) throw new RpcError('expired', _('The hand-over has expired. Start it again.'));
-    if (ticket.device !== device.id) throw new RpcError('forbidden', 'that ticket is not yours');
+    if (ticket.device !== device.id)
+      throw new RpcError('forbidden', _('That hand-over belongs to another device.'));
     switch (method) {
       case METHOD_ROUND:
-        return { report: await host.runHandoffRound(ticket.session, device.name) };
+        if (ticket.commit) throw new RpcError('refused', _('The hand-over has expired. Start it again.'));
+        ticket.round ??= host.runHandoffRound(ticket.session, device.name);
+        return { report: await ticket.round };
       case METHOD_FETCH:
         return this.#fetch(host, ticket, p['offset']);
       case METHOD_CONFIRM:
         return this.#confirm(host, ticketId, ticket, device);
       default:
-        this.#tickets.delete(ticketId);
+        // A committed ticket stays until it expires: its `confirm` may still be asked again.
+        if (!ticket.commit) this.#tickets.delete(ticketId);
         return {};
     }
   }
@@ -126,11 +144,15 @@ export class TakeOverServer {
   /** The asking device as the list says it is now: not revoked, with `view` and `move`. */
   #device(who: Device): Device {
     const device = this.#options.devices.get(who.id);
-    if (!device || device.revokedAt !== undefined) throw new RpcError('forbidden', 'device is revoked');
-    const rights = knownRights(device);
-    if (!rights.includes('view') || !rights.includes('move'))
+    if (!device || device.revokedAt !== undefined || !this.#mayMove(device))
       throw new RpcError('forbidden', _('This device may not take sessions from here.'));
     return device;
+  }
+
+  #mayMove(device: Device): boolean {
+    if (device.revokedAt !== undefined) return false;
+    const rights = knownRights(device);
+    return rights.includes('view') && rights.includes('move');
   }
 
   #take(host: TakeOverHost, device: Device, p: Record<string, unknown>): unknown {
@@ -138,8 +160,11 @@ export class TakeOverServer {
     if (!isId(id)) throw new RpcError('malformed', 'id is required');
     const about = host.describe(id);
     if (!about) throw new RpcError('unknown-session', _('There is no such session here.'));
-    if ([...this.#tickets.values()].some((ticket) => ticket.session === id))
+    const open = [...this.#tickets.values()].filter((ticket) => !ticket.committed);
+    if (open.some((ticket) => ticket.session === id))
       throw new RpcError('refused', _('That session is already being taken over.'));
+    if (open.filter((ticket) => ticket.device === device.id).length >= TICKETS_PER_DEVICE)
+      throw new RpcError('refused', _('This device has too many hand-overs open.'));
     const blocker = host.blocker(id);
     if (blocker !== null) throw new RpcError('refused', blocker);
     const ticket = `tk_${randomBytes(12).toString('hex')}`;
@@ -152,46 +177,93 @@ export class TakeOverServer {
     if (!Number.isInteger(offset) || (offset as number) < 0)
       throw new RpcError('malformed', 'offset is an index');
     const at = offset as number;
+    if (ticket.commit) throw new RpcError('refused', _('The hand-over has expired. Start it again.'));
     if (ticket.text === undefined) {
-      if (at !== 0) throw new RpcError('malformed', 'the transfer starts at 0');
-      const blocker = host.blocker(ticket.session);
-      // The reservation is ours: a blocker now is a turn that started since `take`.
-      if (blocker !== null) throw new RpcError('refused', blocker);
-      ticket.version = host.version(ticket.session);
-      ticket.text = JSON.stringify(await host.exportTransfer(ticket.session));
+      if (at !== 0 && !ticket.building) throw new RpcError('malformed', 'the transfer starts at 0');
+      ticket.building ??= this.#build(host, ticket);
+      try {
+        await ticket.building;
+      } catch (error) {
+        ticket.building = undefined;
+        throw error;
+      }
     }
+    if (ticket.text === undefined) throw new RpcError('refused', 'the transfer is not ready');
     if (at > ticket.text.length) throw new RpcError('malformed', 'offset is past the end');
     return { data: ticket.text.slice(at, at + CHUNK_CHARS), total: ticket.text.length };
   }
 
+  async #build(host: TakeOverHost, ticket: Ticket): Promise<string> {
+    const blocker = host.blocker(ticket.session);
+    // The reservation is ours: a blocker now is a turn that started since `take`.
+    if (blocker !== null) throw new RpcError('refused', blocker);
+    ticket.version = host.version(ticket.session);
+    ticket.text = JSON.stringify(await host.exportTransfer(ticket.session));
+    return ticket.text;
+  }
+
+  /**
+   * Commit once per ticket. The ticket stays (marked) until it expires, and a repeated `confirm` gets the
+   * same answer: the taker asks again when an answer was lost, and must learn what really happened.
+   */
   async #confirm(host: TakeOverHost, id: string, ticket: Ticket, device: Device): Promise<unknown> {
-    if (ticket.text === undefined) throw new RpcError('refused', 'nothing was transferred yet');
-    if (host.version(ticket.session) !== ticket.version) {
-      this.#tickets.delete(id);
-      throw new RpcError('stale', _('The session changed while it was handed over. Try again.'));
+    if (!ticket.commit) {
+      if (ticket.text === undefined) throw new RpcError('refused', 'nothing was transferred yet');
+      if (host.version(ticket.session) !== ticket.version) {
+        this.#tickets.delete(id);
+        throw new RpcError('stale', _('The session changed while it was handed over. Try again.'));
+      }
+      ticket.commit = host.finish(ticket.session, { device: device.id, name: device.name });
+      ticket.commit.then(
+        () => {
+          ticket.committed = true;
+          this.#afterCommit(ticket, device);
+        },
+        () => {
+          // Not committed: free the session for another try.
+          if (this.#tickets.get(id) === ticket) this.#tickets.delete(id);
+        },
+      );
     }
-    this.#tickets.delete(id);
-    const done = await host.finish(ticket.session, { device: device.id, name: device.name });
-    this.#options.announce(TOPIC_MOVED, { id: ticket.session, to: device.id });
-    this.#options.log(`${device.name}: took over ${ticket.session}`);
+    const done = await ticket.commit;
     return done.cleanup === undefined ? {} : { cleanup: done.cleanup };
   }
 
+  /** News and log are nice to have: the move stands whether or not they get out. */
+  #afterCommit(ticket: Ticket, device: Device): void {
+    try {
+      this.#options.announce(TOPIC_MOVED, { id: ticket.session, to: device.id });
+      this.#options.log(`${device.name}: took over ${ticket.session}`);
+    } catch {
+      // a closed channel must not undo or hide a commit
+    }
+  }
+
+  /** Drops tickets that ran out, and those of a device that was revoked or lost the right since. */
   #expire(): void {
     const now = this.#options.now();
-    for (const [id, ticket] of this.#tickets) if (now - ticket.at > TICKET_MS) this.#tickets.delete(id);
+    for (const [id, ticket] of this.#tickets) {
+      if (now - ticket.at > TICKET_MS) this.#tickets.delete(id);
+      else if (!ticket.committed) {
+        const device = this.#options.devices.get(ticket.device);
+        if (!device || !this.#mayMove(device)) this.#tickets.delete(id);
+      }
+    }
   }
 }
 
 /** `TakeOverTransfer` from the text a source handed out, or `null` when it is not what a source sends. */
-export function parseTakeOverPayload(text: string): TakeOverPayload | null {
+export function parseTakeOverPayload(text: string, expectedId: string): TakeOverPayload | null {
   try {
     const value: unknown = JSON.parse(text);
     if (typeof value !== 'object' || value === null) return null;
     const { record, state } = value as { record?: unknown; state?: unknown };
     if (typeof record !== 'object' || record === null) return null;
     const r = record as Record<string, unknown>;
-    if (!isId(r['id']) || !Array.isArray(r['turns']) || typeof r['agent'] !== 'string') return null;
+    if (r['id'] !== expectedId || !Array.isArray(r['turns']) || typeof r['agent'] !== 'string') return null;
+    if (!(r['turns'] as unknown[]).every((turn) => typeof turn === 'object' && turn !== null)) return null;
+    // A record from a peer carries no authority (grants, trust, mcp servers): same guard as the store.
+    assertScopeIsNotAuthority(r);
     if (state === null) return { record: record as SessionRecord, state: null };
     if (typeof state !== 'object' || state === undefined) return null;
     const s = state as Record<string, unknown>;
@@ -246,16 +318,35 @@ export function remoteTakeOverSource(call: Call): TakeOverSource {
         };
         if (typeof answer?.data !== 'string' || !Number.isInteger(answer.total))
           throw new Error('a malformed piece of the transfer');
+        const total = answer.total as number;
+        if (total < 0 || total > TRANSFER_MAX)
+          throw new Error('the transfer is larger than this device takes');
         text += answer.data;
-        if (text.length >= (answer.total as number)) break;
+        if (text.length > total) throw new Error('the transfer is longer than it said');
+        if (text.length === total) break;
         if (answer.data === '') throw new Error('the transfer stopped short');
       }
-      const payload = parseTakeOverPayload(text);
+      const payload = parseTakeOverPayload(text, id);
       if (!payload) throw new Error('the transfer is not a session');
       return payload;
     },
     finish: async (id) => {
-      const answer = (await call(METHOD_CONFIRM, { ticket: ticketOf(id) })) as { cleanup?: unknown };
+      const ticket = ticketOf(id);
+      let answer: { cleanup?: unknown } | undefined;
+      for (let attempt = 1; ; attempt++) {
+        try {
+          answer = (await call(METHOD_CONFIRM, { ticket })) as { cleanup?: unknown };
+          break;
+        } catch (error) {
+          // An answer from the source is final: it said no (stale, expired, forbidden).
+          if (error instanceof RpcError) throw error;
+          // Anything else (timeout, closed channel): the commit may stand. `confirm` is idempotent, so ask again.
+          if (attempt >= CONFIRM_TRIES)
+            throw new TakeOverUnconfirmed(
+              `no answer to the take-over: ${error instanceof Error ? error.message : String(error)}`,
+            );
+        }
+      }
       tickets.delete(id);
       return typeof answer?.cleanup === 'string' ? { cleanup: answer.cleanup } : {};
     },

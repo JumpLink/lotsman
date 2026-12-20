@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-20 08:28+0100\n"
+"POT-Creation-Date: 2026-12-20 08:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1051,40 +1051,40 @@ msgstr ""
 msgid " or the code"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:452
+#: packages/core/src/questions/device-node.ts:455
 msgid "{device} may not answer this {kind} question"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:475
+#: packages/core/src/questions/device-node.ts:478
 msgid "the answer was taken; the session is continuing"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:501
+#: packages/core/src/questions/device-node.ts:504
 msgid "{device} does not show its sessions to you"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:678
+#: packages/core/src/questions/device-node.ts:686
 msgid "{device} is not connected; the question stays open"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:699
+#: packages/core/src/questions/device-node.ts:707
 msgid "{id} was answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:883
+#: packages/core/src/questions/device-node.ts:891
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:885
+#: packages/core/src/questions/device-node.ts:893
 msgid "expired on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:886
+#: packages/core/src/questions/device-node.ts:894
 msgid "cancelled on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:906
+#: packages/core/src/questions/device-node.ts:914
 msgid "the device that asked it is revoked"
 msgstr ""
 
@@ -1166,27 +1166,37 @@ msgstr ""
 msgid "{task} has a message for you. Its text is not sent to this chat."
 msgstr ""
 
-#: packages/core/src/questions/take-over-link.ts:104
+#: packages/core/src/questions/take-over-link.ts:118
 msgid "This device does not hand sessions over."
 msgstr ""
 
-#: packages/core/src/questions/take-over-link.ts:111
+#: packages/core/src/questions/take-over-link.ts:125
+#: packages/core/src/questions/take-over-link.ts:129
+#: packages/core/src/questions/take-over-link.ts:179
 msgid "The hand-over has expired. Start it again."
 msgstr ""
 
-#: packages/core/src/questions/take-over-link.ts:132
+#: packages/core/src/questions/take-over-link.ts:126
+msgid "That hand-over belongs to another device."
+msgstr ""
+
+#: packages/core/src/questions/take-over-link.ts:147
 msgid "This device may not take sessions from here."
 msgstr ""
 
-#: packages/core/src/questions/take-over-link.ts:140
+#: packages/core/src/questions/take-over-link.ts:161
 msgid "There is no such session here."
 msgstr ""
 
-#: packages/core/src/questions/take-over-link.ts:142
+#: packages/core/src/questions/take-over-link.ts:164
 msgid "That session is already being taken over."
 msgstr ""
 
-#: packages/core/src/questions/take-over-link.ts:171
+#: packages/core/src/questions/take-over-link.ts:166
+msgid "This device has too many hand-overs open."
+msgstr ""
+
+#: packages/core/src/questions/take-over-link.ts:213
 msgid "The session changed while it was handed over. Try again."
 msgstr ""
 

@@ -210,7 +210,10 @@ export interface DeviceNodeOptions {
    * take-over. Absent: it hands none over, and answers `s.take` with a refusal.
    */
   readonly takeOver?: TakeOverHost;
-  /** A session moved, on this device or on another one: the window refreshes its lists. */
+  /**
+   * A session moved, on this device or on another one: the window refreshes its lists. Display only: a
+   * peer announced it, so it never marks a record. The mark is written by the source's own `finish`.
+   */
   readonly moved?: (event: { readonly id: string; readonly from: string; readonly to: string }) => void;
   /**
    * Serve a tunnel a paired device opened (plan 4.8): the session host's calls with this device as the
@@ -567,8 +570,13 @@ export class DeviceNode {
       this.#request(deviceId, method, params, timeoutMs),
     );
     const result = await takeOver({ ...request, toDevice: this.deviceId }, source, target);
-    if (result.state === 'moved')
-      this.#options.moved?.({ id: request.sessionId, from: deviceId, to: this.deviceId });
+    if (result.state === 'moved' || result.state === 'unconfirmed') {
+      try {
+        this.#options.moved?.({ id: request.sessionId, from: deviceId, to: this.deviceId });
+      } catch {
+        // a window callback must not turn a committed move into a failure
+      }
+    }
     return result;
   }
 

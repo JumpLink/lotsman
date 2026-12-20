@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-20 08:28+0100\n"
+"POT-Creation-Date: 2026-12-20 08:34+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1160,40 +1160,40 @@ msgstr ""
 msgid " or the code"
 msgstr " oder den Code"
 
-#: packages/core/src/questions/device-node.ts:452
+#: packages/core/src/questions/device-node.ts:455
 msgid "{device} may not answer this {kind} question"
 msgstr "{device} darf diese Frage (Art: {kind}) nicht beantworten"
 
-#: packages/core/src/questions/device-node.ts:475
+#: packages/core/src/questions/device-node.ts:478
 msgid "the answer was taken; the session is continuing"
 msgstr "Die Antwort wurde angenommen; die Sitzung läuft weiter"
 
-#: packages/core/src/questions/device-node.ts:501
+#: packages/core/src/questions/device-node.ts:504
 msgid "{device} does not show its sessions to you"
 msgstr "{device} zeigt dir seine Sitzungen nicht"
 
-#: packages/core/src/questions/device-node.ts:678
+#: packages/core/src/questions/device-node.ts:686
 msgid "{device} is not connected; the question stays open"
 msgstr "{device} ist nicht verbunden; die Frage bleibt offen"
 
-#: packages/core/src/questions/device-node.ts:699
+#: packages/core/src/questions/device-node.ts:707
 msgid "{id} was answered on {device}"
 msgstr "{id} wurde auf {device} beantwortet"
 
-#: packages/core/src/questions/device-node.ts:883
+#: packages/core/src/questions/device-node.ts:891
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr "beantwortet auf {device}"
 
-#: packages/core/src/questions/device-node.ts:885
+#: packages/core/src/questions/device-node.ts:893
 msgid "expired on the device that asked it"
 msgstr "auf dem Gerät, das sie gestellt hat, abgelaufen"
 
-#: packages/core/src/questions/device-node.ts:886
+#: packages/core/src/questions/device-node.ts:894
 msgid "cancelled on the device that asked it"
 msgstr "auf dem Gerät, das sie gestellt hat, abgebrochen"
 
-#: packages/core/src/questions/device-node.ts:906
+#: packages/core/src/questions/device-node.ts:914
 msgid "the device that asked it is revoked"
 msgstr "das Gerät, das sie gestellt hat, wurde widerrufen"
 
@@ -1282,29 +1282,40 @@ msgid "{task} has a message for you. Its text is not sent to this chat."
 msgstr ""
 "{task} hat eine Nachricht für dich. Ihr Text geht nicht an diesen Chat."
 
-#: packages/core/src/questions/take-over-link.ts:104
+#: packages/core/src/questions/take-over-link.ts:118
 msgid "This device does not hand sessions over."
 msgstr "Dieses Gerät gibt keine Sitzungen ab."
 
-#: packages/core/src/questions/take-over-link.ts:111
+#: packages/core/src/questions/take-over-link.ts:125
+#: packages/core/src/questions/take-over-link.ts:129
+#: packages/core/src/questions/take-over-link.ts:179
 msgid "The hand-over has expired. Start it again."
 msgstr "Die Übergabe ist abgelaufen. Starte sie neu."
 
-#: packages/core/src/questions/take-over-link.ts:132
+#: packages/core/src/questions/take-over-link.ts:126
+msgid "That hand-over belongs to another device."
+msgstr "Diese Übergabe gehört zu einem anderen Gerät."
+
+#: packages/core/src/questions/take-over-link.ts:147
 msgid "This device may not take sessions from here."
 msgstr "Dieses Gerät darf keine Sitzungen von hier übernehmen."
 
-#: packages/core/src/questions/take-over-link.ts:140
+#: packages/core/src/questions/take-over-link.ts:161
 msgid "There is no such session here."
 msgstr "Hier gibt es keine solche Sitzung."
 
-#: packages/core/src/questions/take-over-link.ts:142
+#: packages/core/src/questions/take-over-link.ts:164
 msgid "That session is already being taken over."
 msgstr "Diese Sitzung wird gerade übernommen."
 
-#: packages/core/src/questions/take-over-link.ts:171
+#: packages/core/src/questions/take-over-link.ts:166
+msgid "This device has too many hand-overs open."
+msgstr "Dieses Gerät hat zu viele Übergaben offen."
+
+#: packages/core/src/questions/take-over-link.ts:213
 msgid "The session changed while it was handed over. Try again."
-msgstr "Die Sitzung hat sich während der Übergabe geändert. Versuche es erneut."
+msgstr ""
+"Die Sitzung hat sich während der Übergabe geändert. Versuche es erneut."
 
 #: packages/core/src/send-now.ts:46
 msgid "Still transcribing, nothing was interrupted."

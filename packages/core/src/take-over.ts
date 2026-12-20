@@ -59,8 +59,21 @@ export interface TakeOverTarget {
   discard?(): Promise<void>;
 }
 
+/**
+ * Thrown by `finish` when the commit may have happened but its answer never came (a lost frame, a
+ * timeout). Not a failure: the source may already carry the mark, so the target keeps what it adopted.
+ */
+export class TakeOverUnconfirmed extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'TakeOverUnconfirmed';
+  }
+}
+
 export type TakeOverResult =
   | { readonly state: 'moved'; readonly cleanup?: string }
+  /** The commit's answer is missing: check the source, do not discard and do not start over. */
+  | { readonly state: 'unconfirmed'; readonly reason: string }
   | { readonly state: 'refused'; readonly reason: string }
   | { readonly state: 'declined' }
   | { readonly state: 'failed'; readonly reason: string };
@@ -114,10 +127,19 @@ export async function takeOver(
     return { state: 'declined' };
   }
 
+  const discard = async (): Promise<void> => {
+    try {
+      await target.discard?.();
+    } catch {
+      // nothing more to do; the result says the move did not happen
+    }
+  };
   try {
     const transfer = await source.exportTransfer(request.sessionId);
     await target.adopt(transfer, takeOverNote(request.fromName, report));
   } catch (error) {
+    // `adopt` may have filed part of it before it threw.
+    await discard();
     await release();
     return { state: 'failed', reason: reasonOf(error) };
   }
@@ -125,12 +147,10 @@ export async function takeOver(
     const done = await source.finish(request.sessionId, { device: request.toDevice, name: request.toName });
     return done.cleanup === undefined ? { state: 'moved' } : { state: 'moved', cleanup: done.cleanup };
   } catch (error) {
+    // The answer is missing, the commit may stand: keep the copy, leave the reservation to expire.
+    if (error instanceof TakeOverUnconfirmed) return { state: 'unconfirmed', reason: error.message };
     // Not committed: the source still carries the session, so the target must not.
-    try {
-      await target.discard?.();
-    } catch {
-      // nothing more to do; the failure below says the move did not happen
-    }
+    await discard();
     await release();
     return { state: 'failed', reason: reasonOf(error) };
   }

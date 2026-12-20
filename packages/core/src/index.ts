@@ -749,6 +749,7 @@ export {
   handoffPrompt,
   takeOver,
   takeOverNote,
+  TakeOverUnconfirmed,
   type TakeOverRequest,
   type TakeOverResult,
   type TakeOverSource,

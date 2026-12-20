@@ -7,6 +7,7 @@ import { describe, expect, it } from '@gjsify/unit';
 import { RpcError, type Device } from '@gjsify/peer';
 import {
   TakeOverServer,
+  parseTakeOverPayload,
   remoteTakeOverSource,
   takeOver,
   type TakeOverHost,
@@ -231,6 +232,92 @@ export default async () => {
       expect(await refusal(() => r.server.handle('s.fetch', { ticket, offset: 1.5 }, phone()))).toContain(
         'malformed',
       );
+    });
+
+    await it('asks again when the answer to a commit was lost, and commits once', async () => {
+      const r = rig();
+      let lost = 1;
+      const call = async (method: string, params: unknown) => {
+        const answer = await r.server.handle(method, params, phone());
+        if (method === 's.confirm' && lost-- > 0) throw new Error('timed out');
+        return answer;
+      };
+      const events: string[] = [];
+      const result = await takeOver(REQ, remoteTakeOverSource(call), target(events));
+      expect(result.state).toBe('moved');
+      expect(r.log.filter((line) => line.startsWith('finish')).length).toBe(1);
+      expect(events).not.toContain('discard');
+    });
+
+    await it('says "unconfirmed" and keeps the copy when no answer to the commit ever comes', async () => {
+      const r = rig();
+      const call = async (method: string, params: unknown) => {
+        const answer = await r.server.handle(method, params, phone());
+        if (method === 's.confirm') throw new Error('timed out');
+        return answer;
+      };
+      const events: string[] = [];
+      const result = await takeOver(REQ, remoteTakeOverSource(call), target(events));
+      expect(result.state).toBe('unconfirmed');
+      expect(events).not.toContain('discard');
+    });
+
+    await it('discards what adopt filed when adopt throws', async () => {
+      const r = rig();
+      const events: string[] = [];
+      const result = await takeOver(REQ, remoteTakeOverSource(r.call(phone())), target(events, true));
+      expect(result.state).toBe('failed');
+      expect(events).toContain('discard');
+    });
+
+    await it('builds the transfer once for parallel fetches, and runs the round once', async () => {
+      const r = rig();
+      const { ticket } = (await r.server.handle('s.take', { id: 'ses_1' }, phone())) as { ticket: string };
+      await Promise.all([
+        r.server.handle('s.fetch', { ticket, offset: 0 }, phone()),
+        r.server.handle('s.fetch', { ticket, offset: 0 }, phone()),
+      ]);
+      await r.server.handle('s.round', { ticket }, phone());
+      await r.server.handle('s.round', { ticket }, phone());
+      expect(r.log.filter((line) => line === 'export').length).toBe(1);
+      expect(r.log.filter((line) => line.startsWith('round')).length).toBe(1);
+    });
+
+    await it('holds only a few open hand-overs per device', async () => {
+      const r = rig({
+        host: { describe: (id) => ({ agent: 'pi', cwd: `/syn/${id}` }) },
+      });
+      for (let i = 0; i < 4; i++) await r.server.handle('s.take', { id: `ses_${i}` }, phone());
+      expect(await refusal(() => r.server.handle('s.take', { id: 'ses_9' }, phone()))).toContain('refused');
+    });
+
+    await it('drops the tickets of a device that lost the right', async () => {
+      const device = phone();
+      const other = phone(['view', 'move'], { id: 'dev_tablet', name: 'Tablet' });
+      const r = rig({
+        devices: [device, other],
+        host: { describe: (id) => ({ agent: 'pi', cwd: `/syn/${id}` }) },
+      });
+      const { ticket } = (await r.server.handle('s.take', { id: 'ses_1' }, device)) as { ticket: string };
+      (device as { rights: string[] }).rights = ['view'];
+      // Any later call sweeps: the right was taken, so the reservation is gone, even once it is back.
+      await r.server.handle('s.take', { id: 'ses_2' }, other);
+      (device as { rights: string[] }).rights = ['view', 'move'];
+      expect(await refusal(() => r.server.handle('s.fetch', { ticket, offset: 0 }, device))).toContain(
+        'expired',
+      );
+    });
+
+    await it('accepts only a payload for the session that was asked for', async () => {
+      const good = JSON.stringify(payload());
+      expect(parseTakeOverPayload(good, 'ses_1')?.record.id).toBe('ses_1');
+      expect(parseTakeOverPayload(good, 'ses_2')).toBe(null);
+      const withAuthority = JSON.parse(good) as { record: Record<string, unknown> };
+      withAuthority.record['grants'] = ['all'];
+      expect(parseTakeOverPayload(JSON.stringify(withAuthority), 'ses_1')).toBe(null);
+      const badTurn = JSON.parse(good) as { record: { turns: unknown[] } };
+      badTurn.record.turns = ['nope'];
+      expect(parseTakeOverPayload(JSON.stringify(badTurn), 'ses_1')).toBe(null);
     });
   });
 };
