@@ -1,0 +1,156 @@
+/**
+ * `core/take-over.ts` (ADR 0040): the order of a take-over, and that anything that goes wrong before the
+ * target confirmed leaves the session on the source, unchanged. Both devices are fakes; nothing moves.
+ */
+import { describe, expect, it } from '@gjsify/unit';
+
+import {
+  HANDOFF_REPORT_MAX,
+  handoffPrompt,
+  takeOver,
+  takeOverNote,
+  type TakeOverSource,
+  type TakeOverTarget,
+} from '@lotsman/core';
+
+const REQUEST = {
+  sessionId: 'ses_1',
+  agent: 'pi',
+  fromName: 'Desktop',
+  toName: 'Phone',
+  toDevice: 'dev_phone',
+};
+
+function fakes(
+  over: {
+    blocker?: string | null;
+    report?: string;
+    verdict?: 'accept' | 'decline';
+    hasAgent?: boolean;
+    failRound?: boolean;
+    failAdopt?: boolean;
+    failFinish?: boolean;
+  } = {},
+) {
+  const log: string[] = [];
+  const source: TakeOverSource = {
+    blocker: () => over.blocker ?? null,
+    runHandoffRound: async (id, to) => {
+      log.push(`round ${id} ${to}`);
+      if (over.failRound) throw new Error('agent gone');
+      return over.report ?? 'Pushed to branch feature-x. Two files are not saved.';
+    },
+    exportTransfer: async (id) => {
+      log.push(`export ${id}`);
+      return { sessionId: id };
+    },
+    finish: async (id, to) => {
+      log.push(`finish ${id} ${to.device} ${to.name}`);
+      if (over.failFinish) throw new Error('could not end the agent');
+    },
+  };
+  const target: TakeOverTarget = {
+    hasAgent: (agent) => (over.hasAgent ?? true) && agent === 'pi',
+    review: async (report) => {
+      log.push(`review ${report === null ? 'none' : 'report'}`);
+      return over.verdict ?? 'accept';
+    },
+    adopt: async (transfer, note) => {
+      log.push(`adopt ${String((transfer as { sessionId: string }).sessionId)}`);
+      log.push(`note ${note.startsWith('This session was taken over') ? 'ok' : note}`);
+      if (over.failAdopt) throw new Error('disk full');
+    },
+  };
+  return { source, target, log };
+}
+
+export default async () => {
+  await describe('a take-over (ADR 0040)', async () => {
+    await it('runs the round, asks the person, transfers, adopts, and only then lets the source finish', async () => {
+      const { source, target, log } = fakes();
+      const result = await takeOver({ ...REQUEST, round: true }, source, target);
+      expect(result).toStrictEqual({ state: 'moved' });
+      expect(log).toStrictEqual([
+        'round ses_1 Phone',
+        'review report',
+        'export ses_1',
+        'adopt ses_1',
+        'note ok',
+        'finish ses_1 dev_phone Phone',
+      ]);
+    });
+
+    await it('skips the round when the person chose to, and the card then has no report', async () => {
+      const { source, target, log } = fakes();
+      await takeOver({ ...REQUEST, round: false }, source, target);
+      expect(log[0]).toBe('review none');
+      expect(log.some((line) => line.startsWith('round'))).toBe(false);
+    });
+
+    await it('refuses, before anything runs, a target without the session’s agent', async () => {
+      const { source, target, log } = fakes({ hasAgent: false });
+      const result = await takeOver({ ...REQUEST, round: true }, source, target);
+      expect(result.state).toBe('refused');
+      expect('reason' in result && result.reason.includes('Phone') && result.reason.includes('pi')).toBe(
+        true,
+      );
+      expect(log).toStrictEqual([]);
+    });
+
+    await it('refuses a session that is busy, with the source’s sentence', async () => {
+      const { source, target, log } = fakes({ blocker: 'a turn is running' });
+      const result = await takeOver({ ...REQUEST, round: true }, source, target);
+      expect(result).toStrictEqual({ state: 'refused', reason: 'a turn is running' });
+      expect(log).toStrictEqual([]);
+    });
+
+    await it('stops at a decline: nothing is exported, adopted or finished', async () => {
+      const { source, target, log } = fakes({ verdict: 'decline' });
+      const result = await takeOver({ ...REQUEST, round: true }, source, target);
+      expect(result).toStrictEqual({ state: 'declined' });
+      expect(log).toStrictEqual(['round ses_1 Phone', 'review report']);
+    });
+
+    await it('fails without a move when the round fails, and when the target cannot adopt', async () => {
+      const round = fakes({ failRound: true });
+      const a = await takeOver({ ...REQUEST, round: true }, round.source, round.target);
+      expect(a.state).toBe('failed');
+      expect(round.log.some((line) => line.startsWith('finish'))).toBe(false);
+
+      const adopt = fakes({ failAdopt: true });
+      const b = await takeOver({ ...REQUEST, round: true }, adopt.source, adopt.target);
+      expect(b.state).toBe('failed');
+      expect('reason' in b && b.reason.includes('disk full')).toBe(true);
+      expect(adopt.log.some((line) => line.startsWith('finish'))).toBe(false);
+    });
+
+    await it('says so when the move happened but the source could not end its agent', async () => {
+      const { source, target } = fakes({ failFinish: true });
+      const result = await takeOver({ ...REQUEST, round: true }, source, target);
+      expect(result.state).toBe('moved');
+      expect('cleanup' in result && result.cleanup?.includes('could not end the agent')).toBe(true);
+    });
+  });
+
+  await describe('what the agents are told', async () => {
+    await it('asks the old agent to leave a state another machine can pick up', async () => {
+      const text = handoffPrompt('Phone');
+      for (const word of ['Phone', 'commit', 'push', 'branch', 'not saved'])
+        expect(text.toLowerCase().includes(word.toLowerCase())).toBe(true);
+    });
+
+    await it('tells the new agent its folder may differ, and marks the report as the earlier agent’s', async () => {
+      const note = takeOverNote('Desktop', 'On branch feature-x.');
+      expect(note.startsWith('This session was taken over from Desktop')).toBe(true);
+      expect(note.includes('git status')).toBe(true);
+      expect(note.includes('On branch feature-x.')).toBe(true);
+      expect(note.toLowerCase().includes('hint')).toBe(true);
+    });
+
+    await it('cuts a long report, and has a note without one', async () => {
+      const long = takeOverNote('Desktop', 'x'.repeat(HANDOFF_REPORT_MAX * 2));
+      expect(long.length < HANDOFF_REPORT_MAX + 1200).toBe(true);
+      expect(takeOverNote('Desktop', null).includes('earlier agent wrote')).toBe(false);
+    });
+  });
+};

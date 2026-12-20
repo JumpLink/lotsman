@@ -715,6 +715,17 @@ export {
   type NamingInput,
   type NamingSetting,
 } from './naming.ts';
+export {
+  HANDOFF_REPORT_MAX,
+  handoffPrompt,
+  takeOver,
+  takeOverNote,
+  type TakeOverRequest,
+  type TakeOverResult,
+  type TakeOverSource,
+  type TakeOverTarget,
+  type TakeOverTransfer,
+} from './take-over.ts';
 // What a host will let a prompt reach. Absent `modelPolicy` is lotsman's own behaviour unchanged.
 export {
   allowedModelValues,

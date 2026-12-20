@@ -54,7 +54,7 @@ Facts the design rests on:
 5. **The hand-over, in order:**
    1. the target asks for the session;
    2. the source checks the right (point 6) and that the session is idle (point 2);
-   3. **the hand-over round** (point 5a), unless the person skips it;
+   3. **the hand-over round** (point 5a), unless the person chose to skip it when starting;
    4. the person accepts or declines on a card that shows the report. Declined: nothing happens;
    5. the source sends the transfer;
    6. the target files the record, sets it running and starts the agent, whose first message is the
@@ -72,8 +72,10 @@ Facts the design rests on:
      branch, list what is not saved, and say what is open." It is a normal turn, so the rules apply
      as for any turn: a question such as "may I push?" is a card the person can answer on any
      device (ADR 0034).
-   - *Card.* The person sees the agent's report on a card on the target device: accept, decline
-     (the session stays on the source, unchanged) or "Move without the round". The report is shown
+   - *Skipping.* The person chooses before the round whether to run it. "Continue on this device"
+     runs it; "Without hand-over" moves at once, and the card then has no report.
+   - *Card.* The person sees the agent's report on a card on the target device: accept, or decline
+     (the session stays on the source, unchanged). The report is shown
      as text, and a report that says what is not saved says so first.
    - *Note.* The target agent's first message says that the session was taken over from <device>,
      that its folder may be at another state, and that it should check `git status` and fetch the
