@@ -98,7 +98,7 @@ function usersFrom(users: Record<string, unknown>[]): string | null {
 /** Only what a profile of tasks.json has always had moves, so the migrated profile behaves as before. */
 function profilesFrom(profiles: Record<string, unknown>[]): string | null {
   const usable = profiles.flatMap((entry) => {
-    const { id, agent, model, data, user, channels, messengerDetail } = entry;
+    const { id, agent, model, data, user, channels } = entry;
     if (typeof id !== 'string' || (data !== 'private' && data !== 'public')) return [];
     return [
       {
@@ -108,7 +108,6 @@ function profilesFrom(profiles: Record<string, unknown>[]): string | null {
         data,
         ...(nonEmpty(user) ? { user } : {}),
         ...(Array.isArray(channels) ? { channels } : {}),
-        ...(messengerDetail === 'full' || messengerDetail === 'notice' ? { messengerDetail } : {}),
       },
     ];
   });

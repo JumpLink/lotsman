@@ -94,3 +94,7 @@ Two measurements on 2026-10-26 settle open points:
 1. Remove scheduling.
 2. Profile type, parser and resolver in `@lotsman/core`; the per-conversation MCP toggle.
 3. `runTask`, the `SKILL.md` format and its migration, then CLI and chat commands.
+
+## Amendment 2026-12-20
+
+`messengerDetail` and the messenger as a channel were removed in 2026-12 (ADR 0041); older files stay valid.

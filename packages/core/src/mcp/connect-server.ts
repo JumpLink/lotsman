@@ -1,8 +1,8 @@
 /**
  * Connect to a SESSION's own MCP server — stdio, http or sse — to learn its tools.
  *
- * `connectMcp` in `mcp/client.ts` only ever spawns the messenger's one hardcoded stdio
- * server; this is the generalisation `mcp/session-info.ts` needs for an arbitrary `McpServer` from
+ * `connectMcp` in `mcp/client.ts` only ever spawns one stdio server whose command is
+ * known up front; this is the generalisation `mcp/session-info.ts` needs for an arbitrary `McpServer` from
  * a conversation's `mcpServers`. Stdio still goes through `StdioChannel` (the sandbox rewrite, the
  * process-group kill); http and sse have no sandbox to rewrite — a URL is a URL on either side of
  * `flatpak-spawn` — so they use the MCP SDK's own transports directly.

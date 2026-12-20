@@ -3,24 +3,23 @@
  *
  * A task names a profile, the profile a user, and `listen` hands every message for that user to the
  * `QuestionChannel` it was started with — one, or several combined (`combineChannels`). A profile
- * may narrow that to some channels and keep the question text off the messenger (`channels`,
- * `messengerDetail`); `routeChannels` applies it, by the `task` a message carries. The first channel is a
- * desktop notification (the app's `desktop-notifier.ts`); the messenger channel (`messenger/`) is a second implementation and changes no task.
+ * may narrow that to some channels (`channels`); `routeChannels` applies it, by the `task` a message
+ * carries. The channel is a desktop notification (the app's `desktop-notifier.ts`) and the paired
+ * devices (`device-node.ts`).
  *
  * The interface is `send` only. An answer comes back by whatever the channel offers — a button on the
- * desktop notification, a reply the messenger's receive loop reads, or `lotsman answer` — and every one
+ * desktop notification, a button on a paired device, or `lotsman answer` — and every one
  * of them ends in the same `answerQuestion`, so the first answer wins and the others hear "answered".
  */
 
 import type { Delivery } from '../profile/delivery.ts';
 import type { User } from '../users/users.ts';
 import type { QuestionKind } from './question.ts';
-import { QUESTION_STRINGS, msg } from './strings.ts';
 
 /** The ways `listen` can reach a person. */
-export type ChannelName = 'desktop' | 'messenger';
+export type ChannelName = 'desktop';
 
-export const CHANNEL_NAMES: readonly ChannelName[] = ['desktop', 'messenger'];
+export const CHANNEL_NAMES: readonly ChannelName[] = ['desktop'];
 
 export interface QuestionMessage {
   readonly title: string;
@@ -44,7 +43,7 @@ export interface QuestionMessage {
 }
 
 export interface QuestionChannel {
-  /** For the log: `desktop`, `stderr`, `messenger`. */
+  /** For the log: `desktop`, `stderr`, `device`. */
   readonly name: string;
   send(user: User, message: QuestionMessage): Promise<void> | void;
 }
@@ -82,25 +81,6 @@ export function combineChannels(
   };
 }
 
-/**
- * `message` with no question text and no run output: the title (task and id) stays, the body says a
- * message waits and where to read it. What the messenger gets for a profile with `messengerDetail: "notice"`.
- */
-export function noticeOf(message: QuestionMessage): QuestionMessage {
-  const task = message.task ?? 'lotsman';
-  const body = message.asks
-    ? msg(QUESTION_STRINGS.noticeQuestion, { task })
-    : msg(QUESTION_STRINGS.noticeMessage, { task });
-  return {
-    title: message.title,
-    body,
-    questionId: message.questionId,
-    ...(message.task !== undefined ? { task: message.task } : {}),
-    ...(message.asks !== undefined ? { asks: message.asks, text: body } : {}),
-    ...(message.expiresAt !== undefined ? { expiresAt: message.expiresAt } : {}),
-  };
-}
-
 /** An opened channel and the name a task's `channels` list uses for it (the stderr fallback is `desktop`). */
 export interface ChannelRoute {
   readonly name: ChannelName;
@@ -108,8 +88,8 @@ export interface ChannelRoute {
 }
 
 /**
- * The opened channels, each message sent only to those its task's profile allows (`delivery`), and
- * to the messenger as a notice when the profile asks for one. A message without a task — listen's own
+ * The opened channels, each message sent only to those its task's profile allows (`delivery`). A
+ * message without a task — listen's own
  * news — goes to all of them. A task none of whose channels is open sends nothing: its question waits
  * in the store.
  */
@@ -124,12 +104,10 @@ export function routeChannels(
       const where = message.task ? delivery(message.task) : null;
       const allowed = routes.filter((route) => !where?.channels || where.channels.includes(route.name));
       if (allowed.length === 0) return;
-      const notice = where?.messengerDetail === 'notice' ? noticeOf(message) : null;
-      const channels = allowed.map((route): QuestionChannel => {
-        if (route.name !== 'messenger' || !notice) return route.channel;
-        return { name: route.channel.name, send: (to) => route.channel.send(to, notice) };
-      });
-      await combineChannels(channels, onFailure).send(user, message);
+      await combineChannels(
+        allowed.map((route) => route.channel),
+        onFailure,
+      ).send(user, message);
     },
   };
 }

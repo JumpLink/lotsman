@@ -84,17 +84,6 @@ packages/core/src/mcp/client.ts
 packages/core/src/mcp/connect-server.ts
 packages/core/src/mcp/session-info.ts
 packages/core/src/mcp-toggles.ts
-packages/core/src/messenger/channel.ts
-packages/core/src/messenger/confirm.ts
-packages/core/src/messenger/contract.ts
-packages/core/src/messenger/link.ts
-packages/core/src/messenger/receive.ts
-packages/core/src/messenger/refs.ts
-packages/core/src/messenger/reply.ts
-packages/core/src/messenger/requests.ts
-packages/core/src/messenger/settings.ts
-packages/core/src/messenger/source.ts
-packages/core/src/messenger/strings.ts
 packages/core/src/mic-view.ts
 packages/core/src/model-download.ts
 packages/core/src/model-policy.ts

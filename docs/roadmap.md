@@ -6,7 +6,8 @@ the decision lives.
 - **A web surface** — not adwaita-web, which is the browser path per beifahrer [ADR
   0008](adr/0008-messenger-channel-as-mcp-contract.md).
 - **Telegram bot** — becomes a Curlew backend.
-- **The XMPP channel for `lotsman listen`** — the `Channel` seam is there, curlew is not wired.
+- **A chat channel for `lotsman listen`** — the messenger was removed ([ADR 0041](adr/0041-messenger-removed.md));
+  a new one would be designed on the devices of [ADR 0030](adr/0030-devices.md).
 - **MCP wiring against the real apps and the principal policy beyond one task's rights** — decided
   in [ADR 0002](adr/0002-assistant-in-continuous-operation.md), not built.
 - **Troedler integration**.

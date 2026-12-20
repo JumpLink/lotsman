@@ -1,10 +1,10 @@
 /**
- * `lotsman listen` — the long-running receiver: it answers the person's chat requests (`/ask`, `/run`,
- * `/tasks`, `/status`) and carries their answers to the agents' questions (ADR 0003). It starts no
- * task on its own; a task starts with `lotsman run` or `/run`.
+ * `lotsman listen` — the long-running receiver: it carries the person's answers to the agents'
+ * questions (ADR 0003), through the desktop notification and the paired devices. It starts no
+ * task on its own; a task starts with `lotsman run`.
  *
- * One process, one pass per minute: look at the request settings, sleep. The messenger receive loop
- * and the notification buttons do the actual work between passes.
+ * One process, one pass per minute. The notification buttons and the device node do the actual work
+ * between passes.
  *
  * users.json and profiles.json are read once at start — restart after editing them. A task's
  * SKILL.md is read per run, so an edit to it is picked up by the next run.
@@ -12,7 +12,6 @@
 
 import GLib from '@girs/glib-2.0';
 import { _, fmt } from '../../i18n.ts';
-import { homedir } from 'node:os';
 
 import type { CommandModule } from 'yargs';
 
@@ -22,23 +21,10 @@ import {
   answerQuestion,
   cancelOrphanedPermissions,
   combineChannels,
-  chatRequests,
-  recoverPending,
-  connectMcp,
-  requestSettings,
-  sendToPeer,
   deliveryOf,
   acquireForListen,
   deliveryOfTask,
   freeModelNotes,
-  McpLink,
-  messengerChannel,
-  type MessengerChannel,
-  messengerCommand,
-  messengerProblem,
-  runReceiveLoop,
-  ConfirmationBook,
-  confirmInChat,
   routeChannels,
   unreachableProfileNotes,
   type ChannelFailure,
@@ -47,7 +33,6 @@ import {
   type QuestionChannel,
   type Profile,
   type RunDeps,
-  type MessengerSettings,
   DeviceManager,
   UnwatchedCards,
   type DeviceDesk,
@@ -63,28 +48,15 @@ import { LOCAL_PRINCIPAL, createSessionStore, forPrincipal } from '@lotsman/sess
 
 import { currentDialogCommand, openAnswerDialog } from '../../core/answer-dialog.ts';
 import type { ListenPaths } from '../../core/paths.ts';
-import {
-  fileCursorStore,
-  fileRefStore,
-  filePendingStore,
-  messengerCursorFile,
-  messengerRefsFile,
-  pendingRequestsFile,
-} from '../../core/messenger-state.ts';
-import { activeChannels, desktopMode, messengerSettings, readSettings } from '../../core/settings.ts';
+import { desktopMode, readSettings } from '../../core/settings.ts';
 import { stderrChannel } from '../../core/stderr-channel.ts';
 import { devicePaths, deviceStore, nodeLock, openDeviceNode, readDevices } from '../../core/devices-state.ts';
 import { remotePeers } from '../../core/remote-peers.ts';
 import { questionBook } from '../../core/question-state.ts';
 import { err, pickArgv } from './output.ts';
-import { createRequestsHolder } from './chat-requests.ts';
 import { readConfig, runDeps, trackedAgents } from './listen-deps.ts';
-import { mcpServersFor } from '../../core/own-mcp.ts';
-import { chatCommands } from './tools.ts';
 import { hostSessionOptions, startSessionHost, type RunningHost } from '../../core/session-host.ts';
 import { answerInbox } from '../../core/answer-inbox.ts';
-import { runInbox } from '../../core/run-inbox.ts';
-import { confirmedRun, type Confirm } from './task-commands.ts';
 
 const FAILED = new Set(['unknown', 'dropped', 'expired', 'busy', 'invalid']);
 
@@ -104,8 +76,8 @@ function answerHandlers(
     const result = await answerQuestion(questionId, text, current);
     err(fmt(_('  #{questionId}: {message}'), { questionId, message: result.message }));
     if (!FAILED.has(result.mode)) return;
-    // Feedback goes to the desktop, not the combined channel: the messenger's own receive loop
-    // answers its person in the chat, and a click here must not post "not taken" there.
+    // Feedback goes to the desktop, not the combined channel: a click here must not post "not taken"
+    // to a paired device that did not click.
     const channel = feedback();
     if (!channel) return;
     const owner = result.question?.user;
@@ -163,17 +135,11 @@ async function openDesktop(
 
 interface OpenedChannels {
   readonly channel: QuestionChannel;
-  /** Present when the messenger is active and complete: the receive loop runs on this link. */
-  readonly messenger: {
-    readonly link: McpLink;
-    readonly settings: MessengerSettings;
-    readonly channel: MessengerChannel;
-  } | null;
 }
 
 /**
  * The channels settings.json asks for, read once at start (a change needs a restart), each message
- * routed by its task's profile (`channels`, `messengerDetail`).
+ * routed by its task's profile (`channels`).
  */
 async function openChannels(
   paths: LotsmanPaths,
@@ -181,33 +147,9 @@ async function openChannels(
   profiles: readonly Profile[],
   deps: () => RunDeps | null,
 ): Promise<OpenedChannels> {
-  const settings = readSettings(paths.settingsFile).settings;
-  const active = activeChannels(settings);
   let desktop: QuestionChannel | null = null;
-  const useDesktop = active.includes('desktop');
-  const opened: ChannelRoute[] = [];
-  let messenger: OpenedChannels['messenger'] = null;
-  if (active.includes('messenger')) {
-    const config = messengerSettings(settings);
-    const problem = messengerProblem(config);
-    if (problem) err(fmt(_('  messenger channel not started: {problem}'), { problem }));
-    else {
-      const link = new McpLink(
-        () =>
-          connectMcp(messengerCommand(config), {
-            onStderr: (line) => err(fmt(_('  messenger: {line}'), { line })),
-          }),
-        (line) => err(fmt(_('  {line}'), { line })),
-      );
-      const channel = messengerChannel(link, config, { refs: fileRefStore(messengerRefsFile(stateDir)) });
-      messenger = { link, settings: config, channel };
-      opened.push({ name: 'messenger', channel });
-    }
-  }
-  if (useDesktop || opened.length === 0) {
-    desktop = await openDesktop(paths, deps, () => desktop);
-    opened.unshift({ name: 'desktop', channel: desktop });
-  }
+  desktop = await openDesktop(paths, deps, () => desktop);
+  const opened: ChannelRoute[] = [{ name: 'desktop', channel: desktop }];
   for (const note of unreachableProfileNotes(
     profiles,
     opened.map((route) => route.name),
@@ -232,15 +174,15 @@ async function openChannels(
     const current = deps();
     return current ? deliveryOfTask(current, task) : deliveryOf(profiles);
   };
-  return { channel: routeChannels(opened, delivery, failed), messenger };
+  return { channel: routeChannels(opened, delivery, failed) };
 }
 
-/** How long a pass sleeps before it looks at the request settings again. */
+/** How long a pass sleeps; the work happens in the timers and handlers, the loop keeps the process up. */
 const PASS_MS = 60_000;
 
 const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
   command: 'listen',
-  describe: _('answer chat requests and ask the person when an agent has a question'),
+  describe: _('ask the person when an agent has a question and carry the answer back'),
   builder: (yargs) =>
     yargs
       .option('quiet', { type: 'boolean', describe: _("do not echo the agents' log lines") })
@@ -317,15 +259,10 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     if (dropped > 0)
       err(fmt(_('  {dropped} permission question(s) from an earlier listen cancelled'), { dropped }));
     err(
-      fmt(
-        _(
-          'lotsman listen — listening for chat requests and answers, questions via {channel}, state in {dir}',
-        ),
-        {
-          channel: channel.name,
-          dir: listen.stateDir,
-        },
-      ),
+      fmt(_('lotsman listen — listening for answers, questions via {channel}, state in {dir}'), {
+        channel: channel.name,
+        dir: listen.stateDir,
+      }),
     );
 
     let devicesTimer: ReturnType<typeof setInterval> | undefined;
@@ -446,83 +383,12 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
 
     let stopping = false;
     let wake: (() => void) | null = null;
-    const abort = new AbortController();
     const stop = (why: string) => {
       if (stopping) return;
       stopping = true;
       err(fmt(_('  stopping: {why}'), { why }));
-      abort.abort();
       wake?.();
     };
-    const messenger = opened.messenger;
-    const pending = filePendingStore(pendingRequestsFile(listen.stateDir));
-    const holder = messenger
-      ? createRequestsHolder({
-          read: () => {
-            const read = readSettings(paths.settingsFile);
-            return read.problem ? null : requestSettings(messengerSettings(read.settings));
-          },
-          profiles: () => live.profiles.map((profile) => profile.id),
-          build: (settings) =>
-            chatRequests({
-              settings,
-              deps: live,
-              defaultCwd: homedir(),
-              pending,
-              send: (text) => sendToPeer(messenger.link, messenger.settings, text),
-              log: (line) => err(fmt(_('  {line}'), { line })),
-              extraMcpServers: mcpServersFor(paths.settingsFile),
-            }),
-        })
-      : null;
-    const checkRequests = () => {
-      const change = holder?.check();
-      if (!change || change.kind === 'unchanged') return;
-      err(fmt(_('  {line}'), { line: change.line }));
-      live.log?.({
-        event: 'request',
-        task: '-',
-        detail: { requests: change.kind === 'changed' && change.on ? 'on' : 'off' },
-      });
-    };
-    checkRequests();
-    if (messenger && holder?.current()) {
-      const left = await recoverPending(
-        pending,
-        (text) => sendToPeer(messenger.link, messenger.settings, text),
-        (line) => err(fmt(_('  {line}'), { line })),
-      );
-      if (left > 0)
-        err(
-          fmt(_('  {left} chat request(s) from an earlier listen were not completed; the chat was told'), {
-            left,
-          }),
-        );
-    }
-    // One book for the chat: `/run` and the agent's `lotsman_run` ask in it, and a yes or no in the
-    // receive loop answers it. Memory only, so a restart resumes nothing.
-    const book = new ConfirmationBook();
-    const confirm: Confirm | null = messenger
-      ? (action, run) => confirmInChat(book, messenger.link, messenger.settings, action, run)
-      : null;
-    // Requests an agent filed with `lotsman_run`. Without a chat there is nobody to ask here, so they
-    // stay queued for the window instead of being run unasked.
-    const inbox = runInbox(listen.stateDir);
-    const serveRequests = () => {
-      if (!confirm || !messenger) return;
-      for (const request of inbox.take()) {
-        void confirmedRun(request.task, request.params, live, confirm)
-          .then((text) => sendToPeer(messenger.link, messenger.settings, text))
-          .catch((error: unknown) =>
-            err(
-              fmt(_('  run request: {reason}'), {
-                reason: error instanceof Error ? error.message : String(error),
-              }),
-            ),
-          );
-      }
-    };
-    const requestTimer = setInterval(serveRequests, 1000);
     // Answers the window filed for questions mirrored from other devices: `answerQuestion` forwards each to
     // the device that asked it, the same call every channel ends in (ADR 0030). The window runs no node.
     const answers = answerInbox(listen.stateDir);
@@ -541,30 +407,12 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     };
     const answerTimer = setInterval(serveAnswers, 1000);
     const cardTimer = setInterval(() => unwatched?.reconcile(), 1000);
-    const receive = (signal: AbortSignal) =>
-      runReceiveLoop({
-        link: messenger!.link,
-        settings: messenger!.settings,
-        channel: messenger!.channel,
-        deps: live,
-        cursor: fileCursorStore(messengerCursorFile(listen.stateDir)),
-        refs: fileRefStore(messengerRefsFile(listen.stateDir)),
-        requests: () => holder?.current(),
-        commands: chatCommands(listen, live, confirm!),
-        confirmations: book,
-        log: (line) => err(fmt(_('  {line}'), { line })),
-        signal,
-      }).catch((error: unknown) =>
-        err(`  messenger: ${error instanceof Error ? error.message : String(error)}`),
-      );
-    const receiving = messenger ? receive(abort.signal) : null;
     const onSignal = () => stop('signal');
     process.on('SIGINT', onSignal);
     process.on('SIGTERM', onSignal);
 
     try {
       while (!stopping) {
-        checkRequests();
         await new Promise<void>((resolve) => {
           const timer = setTimeout(() => {
             wake = null;
@@ -580,7 +428,6 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       // A stop ends the agents, which ends their runs as failed.
       await agents.closeAll();
     } finally {
-      clearInterval(requestTimer);
       clearInterval(answerTimer);
       clearInterval(cardTimer);
       unwatched?.close();
@@ -590,12 +437,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       lock.release();
       await sessionHost?.close();
       hostOptions.flush();
-      book.expireAll('session-ended');
       process.off('SIGINT', onSignal);
       process.off('SIGTERM', onSignal);
-      abort.abort();
-      await receiving;
-      await opened.messenger?.link.close();
       await agents.closeAll();
     }
   },

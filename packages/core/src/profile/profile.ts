@@ -1,7 +1,7 @@
 /**
  * The profile — lotsman's own idea of "who a session runs as" (ADR 0007) — and the file it lives in.
  *
- * A profile is a concept of its own: listen's runner, a messenger request, the widget and a headless
+ * A profile is a concept of its own: listen's runner, the widget and a headless
  * job all start a session, and each needs the same answer to "which agent, which model, which tools,
  * how much may it do, whose messages and where". That answer is `profiles.json`, read here once and
  * handed to every host as text — core does not read files.
@@ -9,12 +9,11 @@
 
 import type { McpServer } from '@lotsman/acp';
 
-import { CHANNEL_NAMES, type ChannelName } from '../messenger/settings.ts';
+import { CHANNEL_NAMES, type ChannelName } from '../questions/channel.ts';
 import { duplicates, id, isRecord, list, object, optionalString } from '../parse.ts';
 import { schemaKeys } from '../schema.ts';
 import type { RightsLevel } from '../task/task.ts';
 import { isVoicePolicy, type VoicePolicy } from '../voice-policy.ts';
-import type { MessengerDetail } from './delivery.ts';
 import { PROFILES_SCHEMA } from './schema.ts';
 
 /** A configuration option's value: a select's value id, or a switch's on/off. */
@@ -42,8 +41,6 @@ export interface Profile {
   readonly user: string | null;
   /** The channels its messages may use. `null`: every active one. */
   readonly channels: readonly ChannelName[] | null;
-  /** How much of a question the messenger gets. `null`: `full`. */
-  readonly messengerDetail: MessengerDetail | null;
 }
 
 /** Every problem in the file at once, so one edit fixes all of them. */
@@ -57,9 +54,17 @@ export class ProfilesError extends Error {
   }
 }
 
+/**
+ * Written while the messenger existed (through 2026-12-20): still accepted in a file, and read by nothing,
+ * so an older profiles.json stays valid. `messenger` as a channel name is the same: it is dropped, and a
+ * profile left with no channel at all reaches nobody — it never widens to "every channel".
+ */
+const LEGACY_PROFILE_KEYS = ['messengerDetail'];
+const LEGACY_CHANNEL_NAMES = ['messenger'];
+
 const KEYS = {
   top: schemaKeys(PROFILES_SCHEMA),
-  profile: schemaKeys(PROFILES_SCHEMA.$defs.profile),
+  profile: [...schemaKeys(PROFILES_SCHEMA.$defs.profile), ...LEGACY_PROFILE_KEYS],
 };
 
 /** Parse and validate `profiles.json`. Throws `ProfilesError` listing every problem. */
@@ -129,25 +134,27 @@ function parseDelivery(
   record: Record<string, unknown>,
   where: string,
   problems: string[],
-): { channels: ChannelName[] | null; messengerDetail: MessengerDetail | null } {
+): { channels: ChannelName[] | null } {
   let channels: ChannelName[] | null = null;
   const rawChannels = record['channels'];
   if (rawChannels !== undefined) {
     const valid =
       Array.isArray(rawChannels) &&
       rawChannels.length > 0 &&
-      rawChannels.every((name) => CHANNEL_NAMES.includes(name as ChannelName));
-    if (valid) channels = [...new Set(rawChannels as ChannelName[])];
-    else
+      rawChannels.every(
+        (name) =>
+          CHANNEL_NAMES.includes(name as ChannelName) || LEGACY_CHANNEL_NAMES.includes(name as string),
+      );
+    if (valid) {
+      channels = [...new Set(rawChannels as string[])].filter((name): name is ChannelName =>
+        CHANNEL_NAMES.includes(name as ChannelName),
+      );
+    } else
       problems.push(
         `${where}.channels must be a non-empty list of ${CHANNEL_NAMES.map((name) => `"${name}"`).join(', ')} — leave it out for every channel`,
       );
   }
-  const detail = record['messengerDetail'];
-  if (detail !== undefined && detail !== 'full' && detail !== 'notice') {
-    problems.push(`${where}.messengerDetail must be "full" or "notice"`);
-  }
-  return { channels, messengerDetail: detail === 'full' || detail === 'notice' ? detail : null };
+  return { channels };
 }
 
 function parseConfigOptions(

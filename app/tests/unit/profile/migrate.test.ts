@@ -47,7 +47,6 @@ export default async () => {
       expect(profile.model).toBe('provider/model');
       expect(profile.user).toBe('me');
       expect(profile.channels).toStrictEqual(['desktop']);
-      expect(profile.messengerDetail).toBe('notice');
       expect(migration.skills.map((skill) => skill.id)).toStrictEqual(['legacy']);
       expect(migration.skills[0]!.text).toContain('Do the thing.');
     });

@@ -1,19 +1,16 @@
-# `lotsman listen` — the receiver: chat requests and questions that ask before they act
+# `lotsman listen` — the receiver: questions that ask before they act
 
 `lotsman listen` is a long-running process that **only receives**. It listens for
 
-- **requests from the chat**: `/ask <text>` (and a plain message when requests are on), `/run <id>`,
-  `/tasks` and `/status` — see [Requests from the chat](#requests-from-the-chat);
-- **answers to open questions**: a reply in the chat, `lotsman answer`, or a button on the desktop
-  notification;
+- **answers to open questions**: `lotsman answer`, a button on the desktop notification, or a paired
+  device;
 
-and it sends a desktop notification (or a chat message) when an agent needs a decision from you.
-It starts no task on its own and has no clock: scheduling was removed (ADR 0007).
+and it sends a desktop notification when an agent needs a decision from you. It starts no task on its
+own and has no clock: scheduling was removed (ADR 0007).
 
-A [task](tasks.md) starts instead from one of three places:
+A [task](tasks.md) starts instead from one of two places:
 
 - `lotsman run <id>` in a terminal;
-- `/run <id>` in the chat that `listen` listens to;
 - an outside trigger you set up yourself (a systemd timer, cron, a calendar hook) that calls
   `lotsman run <id>`. Lotsman does not ship one; a timer is a few lines of systemd and stays under your
   control. Exit code `3` of `lotsman run` means a question waits for you.
@@ -22,15 +19,13 @@ The contract behind it is [ADR 0003](adr/0003-serve-tasks-questions-channel.md);
 is [ADR 0002](adr/0002-assistant-in-continuous-operation.md).
 
 ```bash
-lotsman listen [--quiet]              # listen for chat requests and answers
+lotsman listen [--quiet]              # listen for answers and carry questions to you
 lotsman questions [--all] [--json]   # open questions (--all: also answered, expired, cancelled)
 lotsman answer <id> [text…] [--dialog]  # yes/no for a permission, free text for a reply;
                                       # without text (or with --dialog) the answer window opens
 ```
 
-The startup line says what it does: `lotsman listen — listening for chat requests and answers, questions via
-desktop + messenger, state in …`. With no messenger configured it listens for `lotsman answer` and the
-desktop buttons only.
+The startup line says what it does: `lotsman listen — listening for answers, questions via desktop, state in …`.
 
 ## The user file (`users.json`)
 
@@ -76,7 +71,7 @@ machine, copy `data/lotsman-listen.service` to `lotsman-listen-devel.service` an
 ### Precheck
 
 A task's precheck (a cheap turn that answers `WORK` or `NOTHING`) runs when the task starts, by
-`lotsman run` or `/run`; see [tasks](tasks.md). It always has `read` rights and never asks you a
+`lotsman run`; see [tasks](tasks.md). It always has `read` rights and never asks you a
 question. `NOTHING` records outcome `nothing` in `runs.json`; a missing verdict or a failed precheck
 records `failed` and the task does not run. lotsman puts the time and outcome of the task's last run in
 front of the precheck prompt, so it can ask "is anything newer than that?".
@@ -103,20 +98,14 @@ run's final message.
 By default every message goes to every active channel. Two optional keys narrow that, on a profile
 for all its tasks or on a task. A task can only narrow its profile, never widen it:
 
-- `channels`: a non-empty list of `desktop` and `messenger`. The task's messages go only there.
-  With a list on both, the task gets the channels in both. A channel the profile excludes stays
-  excluded when a task names it, and `listen` says so at start. A reply in the chat cannot answer a
-  question that was not sent to the chat. When none of the remaining channels is active, `listen`
-  says so at start; the questions are then in `lotsman questions` only.
-- `messengerDetail`: `full` (default) sends the question to the chat. `notice` sends only its id
-  and that a question waits in the task, without the question text or the run's message. Read it
-  with `lotsman questions` or on the desktop; you can still answer in the chat with its id. `notice`
-  on the profile or the task wins; a task cannot set `full` over a profile's `notice`.
+- `channels`: a non-empty list of channel names (today only `desktop`). The task's messages go only
+  there. With a list on both, the task gets the channels in both. A channel the profile excludes stays
+  excluded when a task names it, and `listen` says so at start. When none of the remaining channels is
+  active, `listen` says so at start; the questions are then in `lotsman questions` only. `messenger`
+  and `messengerDetail` from older files are still read and ignored.
 
-Use them for tasks that handle private data when the messenger path is not end-to-end encrypted.
-Two things they do not cover: the desktop answer window can answer any question whatever its
-`channels` (a local, trusted path), and a notice still names the task id, so pick neutral task ids
-when an id would name something private.
+Use them for tasks that handle private data.
+The desktop answer window can answer any question whatever its `channels` (a local, trusted path).
 
 ## Question → answer → resume
 
@@ -150,7 +139,7 @@ person_needed({kind: "login"|"code"|"approval"|"device", origin, prompt, accepts
 
 You get "I need you: <origin> wants <kind>." through every channel and a `person` question (`#A3`).
 The run waits (default 30 min; the call's `timeoutMin`, else the task's `personNeeded.timeoutMin`, else
-Preferences → "Wait for you", `lotsman messenger --person-needed-minutes`).
+30).
 
 - Reply `done` (`fertig`): you did it yourself → `done`. `no` → `declined`.
 - With `acceptsCode: true` you may reply with the code (4–10 letters or digits) → `code`, and the agent
@@ -179,7 +168,7 @@ error. The deferred item reaches the daily reminder task only if its prompt read
 `$XDG_STATE_HOME/lotsman/` (`LOTSMAN_STATE_DIR` overrides it), mode `0600` in a `0700` directory:
 `questions.json`, `runs.json` (last run, outcome, precheck verdict and session per task; outcome is
 `done`, `asked`, `declined`, `nothing`, `skipped` or `failed`), `listen.log` (JSON lines, ids and
-kinds only, never a prompt or a reply — the one exception is `run-summary`: the final message of a task run, flattened and cut to 300 characters), `pending-requests.json` (ids and times of chat requests not yet answered, never their text) and `locks/`. Closed questions are kept for 7 days.
+kinds only, never a prompt or a reply — the one exception is `run-summary`: the final message of a task run, flattened and cut to 300 characters) and `locks/`. Closed questions are kept for 7 days.
 
 ## Running it as a service
 
@@ -259,10 +248,9 @@ On a locked screen the notification for a question from another device says only
 
 Messages go through one `QuestionChannel` (`packages/core/src/questions/channel.ts`): a desktop
 notification over `org.freedesktop.Notifications` (stderr when there is no session bus), and the
-messenger channel below. `channel.active` in the settings file picks which ones ask, and with both
-active a question goes to both, unless the task narrows it
+paired devices ([Questions on other devices](#questions-on-other-devices)). A task may narrow them
 ([Which channels a task uses](#which-channels-a-task-uses)). The first answer wins: every answer
-ends in `answerQuestion`, so the other channel is told the question is already answered.
+ends in `answerQuestion`, so the other side is told the question is already answered.
 
 ### Answering from the desktop
 
@@ -302,180 +290,10 @@ build:app`) and is looked up next to the CLI bundle, else as `lotsman-app` besid
 `LOTSMAN_ANSWER_DIALOG` names another program (split on spaces); it is started with
 `--answer <id>` and writes one line `lotsman-answer:{"text":…}` on stdout, or nothing for Later.
 
-### Answering in a chat (the messenger channel)
+### The chat channel is gone
 
-Lotsman sends Markdown and the messenger server renders it for its protocol, splits long text and strips
-quoted replies; see [the messenger contract](messenger-contract.md). A server older than the contract
-(Curlew before 0.2.0) gets plain text, and Lotsman logs one notice.
-
-lotsman speaks no XMPP. The channel is an MCP client: it starts the configured MCP server (for example
-curlew's `curlew mcp`) over stdio, sends a question with the server's send tool, and long-polls its
-wait-for-reply tool for the answer. Any MCP server with those two tools fits; their names are settings. Nothing is assumed: with no
-`command` the messenger does not start, and `listen` says so at start.
-
-```json
-{
-  "version": 1,
-  "agent": null,
-  "channel": {
-    "active": ["desktop", "messenger"],
-    "messenger": {
-      "command": "curlew",
-      "args": ["mcp"],
-      "account": "xmpp-abc123",
-      "peer": "person@example.org",
-      "sendTool": "send_message",
-      "waitTool": "xmpp_wait_reply"
-    }
-  }
-}
-```
-
-`command`, `args`, `sendTool`, `waitTool`, `account` and `peer` have no defaults; the values above
-are curlew's, as an example (`capabilitiesTool`, default `messaging_capabilities`, names the optional
-capability tool).
-`account` is the messenger account to send from (for curlew its account id, not the address), `peer`
-the address to talk to. No secret belongs in
-`args` (the settings file refuses secret-looking keys). The same fields are under *Preferences →
-Messenger* in the app. `listen` reads `active` and `messenger` once at start, so **restart `listen`
-to apply a change**. Incomplete settings (no command, tool, account or peer) are reported at start and `listen` runs
-with the desktop channel alone.
-
-For curlew, three things must hold ([XMPP via Curlew](listen-xmpp-curlew.md) is the step-by-step
-guide, with the tool contract and a round-trip test):
-
-- `curlew daemon` is running; replies only arrive while it is.
-- The account may send. Add a grant to curlew's configuration:
-  `{"capability":"xmpp.send","target":"<account>/<address>"}` (same account and peer as above).
-- `curlew mcp` is on `PATH` (inside the Flatpak, on the host: lotsman starts it through
-  `flatpak-spawn --host`).
-
-A question arrives as one message whose first line carries the id, with a reply hint:
-
-```
-lotsman · backup · #A3
-
-Allow rm -rf build/?
-
-Reply: #A3 yes or #A3 no
-```
-
-Replies are read like `lotsman answer`:
-
-- `A3 yes` or `#A3 only the first one`: answers that question.
-- Plain text while exactly one question is open **in this chat**: answers it, no id needed. Questions
-  kept off the chat (`channels`, `notice`) do not count as open here.
-- Plain text while several are open: nothing is answered; lotsman replies with the open ids only.
-- An unknown or already answered id: lotsman replies with that.
-- A permission question takes `yes`, `no`, `ja`, `nein`, `allow`, `decline` (and `deny`); anything
-  longer is refused with a reply.
-
-#### Reply to the question's message
-
-Use your messenger's *Reply* on the question's message: the answer then belongs to **that** question,
-whatever else is open. This beats the rules above (one open question, several open) but not an id you
-type yourself (`#A1 yes` still answers `#A1`). The quote the messenger puts before your text is dropped.
-
-- lotsman keeps the id the send tool returned (`originId`) for each question message in
-  `messenger-refs.json` in the state directory (message id, user and question id, never a text; the
-  last 200), and matches it against the `replyToId` the wait tool returns.
-- A reply to the message of a question that is already settled, expired or kept off the chat is told so
-  ("#A1 is already answered."); it is never applied to another question.
-- A reply to any other message, or one the server gives no `replyToId` for, is read by its text as before.
-
-The deadline ("Valid until Tue, 10/13, 18:14") is shown in the machine's local time and locale. The
-chat hears a short "Got it, #A1." after an answer; how the session was continued goes to the log, not
-the chat. A reply the server delivers without a timestamp is still read, and the cursor moves to the
-result's cursor.
-
-The position in the conversation is kept in `messenger-cursor.json` in the state directory, so a
-restart neither replays old replies nor loses one. The first start begins at "now". If the MCP
-server dies, `listen` restarts it with a growing pause (5 s up to 5 min). A channel that fails while another one
-delivers is never silent: `listen` prints `<channel>: <error>` on stderr and writes an `error` entry
-(channel, kind, message) to `listen.log`. A question the messenger could not send is sent again by the
-receive loop after 30 s, 1, 2, 5 and 10 min, while it is still open; after the last try `listen` says
-it gave up (`lotsman questions` still lists it). The retry list lives in memory, so a restart of
-`listen` drops it. lotsman adds no encryption of its own: a
-question is as private as the messenger path it travels, and it names the task and the action. To
-keep a task's questions out of the chat, set its `channels` or `messengerDetail: "notice"`.
-
-The position is a time plus the ids of the messages already read at that millisecond, so two
-messages sent in the same millisecond are both read even when the server lists them in different
-polls (`{"cursor": "…", "seen": ["…"]}`; a file with `cursor` alone still reads). Handling a reply
-never waits for an agent: an answer that continues a session runs beside the receive loop, and the
-next message is read at once.
-
-### Requests from the chat
-
-With `channel.messenger.requests.enabled`, a message that answers no question starts an agent
-session, and its final answer comes back over the same chat. It is off by default.
-
-Which message is a request is decided without a model, in this order:
-
-1. A message that starts with the `prefix` (default `/ask`, any case; a prefix ending in a letter or
-   digit must be followed by a space or the end) is **always** a new request, never an answer. The
-   bare prefix gets a short "what should I do?".
-2. Otherwise the message is read as a reply, exactly as above.
-3. When that finds **no open question in this chat**, the message is a request — unless it is a bare
-   yes or no (`yes`, `ja`, `nein`, `decline`, …), which still hears "No question is waiting".
-
-So with one question open, plain text answers it (rule 2); a request then needs the prefix. A
-message that starts like an id (`A4 …`) is read as one. With `enabled: false` nothing of this applies
-and replies work as before.
-
-**Follow-ups.** For `followUpMinutes` after an answer reached the chat, a request without the prefix
-continues that session (`session/load`, else `session/resume`). A request with the prefix always
-starts a new one. After the window, or when the session can no longer be continued, a new session
-starts and the answer says so first.
-
-**Runs never block the chat.** At most `maxConcurrent` requests run at a time; another one is queued
-and hears "Busy with another request; yours is queued (position n)". Two follow-ups of one session
-never run at once. A long answer is sent as up to three numbered messages of at most 1,500
-characters; beyond that the last is cut short with a note.
-
-```json
-"messenger": {
-  "…": "…",
-  "requests": {
-    "enabled": true,
-    "prefix": "/ask",
-    "profile": "assistant",
-    "preamble": "Answer briefly; the reply is read on a phone.",
-    "cwd": "",
-    "mcpServers": [{ "name": "calendar", "command": "reminder", "args": ["mcp"] }],
-    "rights": "read",
-    "followUpMinutes": 30,
-    "maxConcurrent": 1
-  }
-}
-```
-
-| Key | Default | Meaning |
-|---|---|---|
-| `enabled` | `false` | Requests on or off. |
-| `prefix` | `/ask` | Marks a message as a new request. |
-| `profile` | — | A profile id of profiles.json: agent, model, user. Required when enabled. |
-| `preamble` | `""` | Put before the first message of a new session. |
-| `cwd` | `""` | The session's working directory; empty: the home directory. |
-| `mcpServers` | `[]` | Stdio MCP servers the session gets (`name`, `command`, `args`, optional `env` as `[{name, value}]` like ACP; a credential-looking name is refused). |
-| `rights` | `read` | `read`: every permission request is declined, nothing is asked. `confirm`: each one becomes a question in the chat (and on the desktop), and a write needs your yes. |
-| `followUpMinutes` | `30` | How long after an answer a plain message continues that session; `0`: never. |
-| `maxConcurrent` | `1` | Requests running at the same time. |
-
-Set them from the CLI with `lotsman messenger` (without flags it shows them):
-
-```sh
-lotsman messenger --requests on --request-profile assistant --request-rights confirm \
-  --request-mcp-server 'calendar=reminder mcp; mail=curlew mcp' --follow-up-minutes 30
-```
-
-The other flags are `--request-prefix`, `--request-preamble`, `--request-cwd` and
-`--max-concurrent`; `--request-mcp-server none` clears the list. `--request-mcp-env 'calendar:NAME=value; …'` sets the servers' environment (`none` clears it); setting servers again keeps the env of servers with the same name. The same fields are under
-*Preferences → Requests from the chat*. A running `listen` applies a change within a minute: a request in progress finishes as it was started, new messages use the new settings, and a `reload` entry is logged. A profile profiles.json does not define is reported, and the chat then answers questions only.
-
-Requests accepted and not yet answered are noted in `pending-requests.json`. If `listen` dies meanwhile, its next start tells the chat once "not completed, please send it again"; it never re-runs a request, since it may already have written something.
-
-`listen.log` gets a `request` entry when a request is queued, starts and ends (request number,
-profile, `new`/`loaded`/`resumed`/`fresh`, outcome, session id, number of messages sent) and an
-`error` entry (`phase: request`) when a run throws — never what was asked or answered. A request
-runs as the synthetic task `@chat` (no `run-summary`).
+Through 0.8.0 a question could also go to a chat, through an MCP server you set up, and a message there
+could start a run (`/ask`, `/run`). That channel is removed ([ADR 0041](adr/0041-messenger-removed.md)).
+Questions reach you on the desktop and on your paired devices ([ADR 0030](adr/0030-devices.md)).
+An older `settings.json` or `profiles.json` that still names `messenger` stays valid; the entries are
+ignored, and a profile left with no channel reaches nobody (its questions are in `lotsman questions`).

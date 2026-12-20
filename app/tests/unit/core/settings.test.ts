@@ -204,6 +204,42 @@ export default async () => {
     });
   });
 
+  await describe('a file written while the messenger existed (through 2026-12-20)', async () => {
+    const OLD = JSON.stringify({
+      version: 1,
+      ownMcp: false,
+      lastCwd: '/synthetic/project',
+      channel: {
+        desktop: { mode: 'notification' },
+        active: ['desktop', 'messenger'],
+        messenger: {
+          command: 'messenger-server',
+          args: ['mcp'],
+          account: 'synthetic-account',
+          peer: 'person@example.test',
+          sendTool: 'send',
+          waitTool: 'wait',
+          requests: { enabled: true, prefix: '/ask', profile: 'p' },
+        },
+      },
+    });
+
+    await it('stays valid, keeps every other setting and drops the messenger', async () => {
+      const parsed = parseSettings(OLD);
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(parsed.settings.ownMcp).toBe(false);
+      expect(parsed.settings.lastCwd).toBe('/synthetic/project');
+      expect(desktopMode(parsed.settings)).toBe('notification');
+      expect(parsed.settings.channel?.active).toStrictEqual(['desktop']);
+      expect(JSON.stringify(parsed.settings).includes('messenger')).toBe(false);
+    });
+
+    await it('is not read as a broken file, so the next save does not replace it with defaults', async () => {
+      expect('problem' in parseSettings(OLD)).toBe(false);
+      expect('problem' in parseSettings('{"version":1,"channel":{"active":["messenger"]}}')).toBe(false);
+    });
+  });
+
   await describe('dictationAutoSend', async () => {
     await it('is absent by default, and remembered as a boolean and nothing else', async () => {
       const bare = parseSettings('{"version":1}');

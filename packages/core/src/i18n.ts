@@ -109,8 +109,7 @@ export function _p(context: string, msgid: string): string {
  * elsewhere than English. `dev/check-i18n.js` verifies that every msgstr keeps the msgid's names,
  * because a dropped placeholder is a sentence with a hole in it and gettext will not notice.
  *
- * The same substitution `messenger/strings.ts`'s `msg` does, and now the only one: that file's
- * header said switching on gettext would be "this one function and a catalogue", and this is it.
+ * The same substitution `questions/strings.ts`'s `msg` does: a function and a catalogue.
  */
 export function fmt(template: string, values: Readonly<Record<string, string | number>>): string {
   return template.replace(/\{(\w+)\}/g, (whole, name: string) =>

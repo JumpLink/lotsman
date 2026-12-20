@@ -14,10 +14,8 @@ import {
   type AgentHandle,
   type LotsmanPaths,
   type QuestionChannel,
-  requestSettings,
   type RunDeps,
 } from '@lotsman/core';
-import { messengerSettings, readSettings } from '../../core/settings.ts';
 
 import type { ListenPaths } from '../../core/paths.ts';
 import { actionLog } from '../../core/action-log.ts';
@@ -116,11 +114,6 @@ export interface DepsOptions {
   readonly forward?: RunDeps['forward'];
 }
 
-function personDefaultMin(paths: LotsmanPaths): number {
-  const read = readSettings(paths.settingsFile);
-  return read.problem ? 30 : requestSettings(messengerSettings(read.settings)).personNeededMinutes;
-}
-
 export function runDeps(options: DepsOptions): RunDeps | null {
   const commands = agentsFor(options.paths, options.loaded);
   if (!commands) return null;
@@ -144,7 +137,6 @@ export function runDeps(options: DepsOptions): RunDeps | null {
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     lock: taskLock(stateDir),
     personHost: createPersonHost(),
-    personDefaultMin: personDefaultMin(options.paths),
     log: actionLog(stateDir, now),
     ...(options.forward ? { forward: options.forward } : {}),
     ...(options.quiet ? {} : { onAgentLog: (line: string) => err(fmt(_('  [agent] {line}'), { line })) }),

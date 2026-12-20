@@ -10,7 +10,7 @@ export const PROFILES_SCHEMA = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   title: 'lotsman profiles',
   description:
-    'The profiles every lotsman host shares — listen, the messenger, the widget and headless jobs. `listen` reads it at start.',
+    'The profiles every lotsman host shares — listen, the widget and headless jobs. `listen` reads it at start.',
   type: 'object',
   additionalProperties: false,
   required: ['version', 'profiles'],
@@ -91,18 +91,10 @@ export const PROFILES_SCHEMA = {
           description: 'The channels its messages may use. Leave it out for every active channel.',
           items: {
             type: 'string',
-            enum: ['desktop', 'messenger'],
+            enum: ['desktop'],
             title: 'Channel',
             description: 'A channel name as in channel.active in the settings file.',
           },
-        },
-        messengerDetail: {
-          type: 'string',
-          enum: ['full', 'notice'],
-          default: 'full',
-          title: 'Messenger detail',
-          description:
-            'full: the question itself goes to the chat. notice: only that a question waits, and where to read it.',
         },
         voice: {
           type: 'string',

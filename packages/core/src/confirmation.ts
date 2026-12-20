@@ -3,7 +3,7 @@
  *
  * [ADR 0011](../../../docs/adr/0011-language-first-commands-as-shortcuts.md) point 3: before anything
  * that leaves the machine or cannot be undone, Lotsman reads the action back and waits for an
- * explicit "yes". This file is that rule, once. The window, the messenger and (later) voice only
+ * explicit "yes". This file is that rule, once. The window and (later) voice only
  * render a `Confirmation` and report what the person said; none decides anything.
  *
  * - **A confirmation says exactly what will happen** (`ConfirmationAction`): the kind, one sentence,

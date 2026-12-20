@@ -78,17 +78,25 @@ export default async () => {
   });
 
   await describe('profile delivery', async () => {
-    await it('defaults to every channel, in full', async () => {
+    await it('defaults to every channel', async () => {
       const found = profiles([{ id: 'p', data: 'public' }]);
-      expect(deliveryOf(found, 'p')).toStrictEqual({ channels: null, messengerDetail: 'full' });
-      expect(deliveryOf(found, 'unknown')).toStrictEqual({ channels: null, messengerDetail: 'full' });
+      expect(deliveryOf(found, 'p')).toStrictEqual({ channels: null });
+      expect(deliveryOf(found, 'unknown')).toStrictEqual({ channels: null });
     });
 
-    await it('a profile narrows its channels and the detail', async () => {
-      const found = profiles([{ id: 'p', data: 'public', channels: ['desktop'], messengerDetail: 'notice' }]);
-      expect(deliveryOf(found, 'p')).toStrictEqual({ channels: ['desktop'], messengerDetail: 'notice' });
-      expect(unreachableProfileNotes(found, ['messenger']).length).toBe(1);
+    await it('a profile narrows its channels', async () => {
+      const found = profiles([{ id: 'p', data: 'public', channels: ['desktop'] }]);
+      expect(deliveryOf(found, 'p')).toStrictEqual({ channels: ['desktop'] });
+      expect(unreachableProfileNotes(found, []).length).toBe(1);
       expect(unreachableProfileNotes(found, ['desktop'])).toStrictEqual([]);
+    });
+
+    await it('a profile left with only the dropped messenger reaches nobody and says so', async () => {
+      const found = profiles([{ id: 'p', data: 'public', channels: ['messenger'] }]);
+      expect(deliveryOf(found, 'p')).toStrictEqual({ channels: [] });
+      const notes = unreachableProfileNotes(found, ['desktop']);
+      expect(notes.length).toBe(1);
+      expect(notes[0]).toContain('no longer exist');
     });
 
     await it('any profile may leave the model out or name a free one', async () => {

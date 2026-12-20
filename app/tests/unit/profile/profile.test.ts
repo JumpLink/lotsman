@@ -57,6 +57,19 @@ export default async () => {
       expect(Object.keys(plain!.configOptions).length).toBe(0);
     });
 
+    await it('still reads a profile written while the messenger existed, and sends nothing to it', async () => {
+      const file = (channels: readonly string[]) => ({
+        version: 1,
+        profiles: [{ id: 'old', data: 'public', channels, messengerDetail: 'notice' }],
+      });
+      expect(problems(file(['desktop', 'messenger']))).toStrictEqual([]);
+      expect(parseProfiles(JSON.stringify(file(['desktop', 'messenger'])))[0]!.channels).toStrictEqual([
+        'desktop',
+      ]);
+      // A profile that may use only the messenger reaches nobody: it stays closed, never "every channel".
+      expect(parseProfiles(JSON.stringify(file(['messenger'])))[0]!.channels).toStrictEqual([]);
+    });
+
     await it('lists every problem at once', async () => {
       const found = problems({
         version: 2,

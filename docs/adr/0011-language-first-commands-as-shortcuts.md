@@ -155,3 +155,7 @@ Step 3 as built. The rule is `packages/core/src/confirmation.ts`; it is pure and
   supersede an unrelated tool call. Both follow the same rules (fail closed, no timeout, first
   answer wins); the window shows both as transcript or dialog, and a later change may route the
   desk's display through the card.
+
+## Amendment 2026-12-20
+
+The chat commands `/run`, `/tasks` and `/status` and the confirmation in a chat were removed in 2026-12 (ADR 0041); the window takes `lotsman_run` requests, a headless `listen` does not.
