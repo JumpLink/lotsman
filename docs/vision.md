@@ -15,7 +15,7 @@ capabilities, Agent Skills bring the knowledge. Lotsman owns the glue between th
 | **Task** | A `SKILL.md`-compatible file that tells a profile what to do. | Lotsman |
 | **Trigger** | Whatever starts a task. It knows a task id and parameters, nothing else. | The caller |
 
-The profile is the only abstraction Lotsman adds. The chat, the widget, the messenger, tasks and a
+The profile is the only abstraction Lotsman adds. The chat, the widget, tasks and a
 later voice mode all use the same one. A task narrows its profile and never widens it. A trigger
 is never a permission.
 
@@ -37,9 +37,8 @@ skills-path setting.
 ## Own apps are optional
 
 Curlew (mail, contacts, calendar, messaging), reminder and the other apps of the suite are MCP
-servers like any other. Lotsman has no package dependency on them. Curlew is the default for the
-messenger channel because it fits, and [ADR 0008](adr/0008-messenger-channel-as-mcp-contract.md)
-documents the contract any other MCP server can meet instead.
+servers like any other. Lotsman has no package dependency on them. The messenger channel that
+used Curlew for chat is removed ([ADR 0041](adr/0041-messenger-removed.md)).
 
 ## Non-goals
 

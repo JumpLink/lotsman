@@ -1,12 +1,11 @@
 # 8. The messenger channel as an MCP contract
 
-- Status: **Accepted**
+- Status: **Removed** by [ADR 0041](0041-messenger-removed.md) (2026-12-20); kept as history
 - Date: 2026-10-26
 - Deciders: Pascal Garber
 - Related: [vision](../vision.md),
   [ADR 0003](0003-serve-tasks-questions-channel.md) (the channel seam),
   [ADR 0007](0007-profiles-tasks-triggers.md),
-  [docs/listen-xmpp-curlew.md](../listen-xmpp-curlew.md),
   [gjsify#2389](https://github.com/gjsify/gjsify/issues/2389) (MCP SDK v2 on GJS)
 
 ## Context

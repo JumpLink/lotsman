@@ -1,27 +1,27 @@
 /**
- * What Lotsman offers an agent as tools (`lotsman mcp`), and the chat commands that say the same things
- * (ADR 0011). Each is ONE function in `task-commands.ts`; the slash command and the tool both call it, so
- * they cannot answer differently.
+ * What Lotsman offers an agent as tools (`lotsman mcp`) (ADR 0011). Each is ONE function in
+ * `task-commands.ts`, the one `lotsman status` and `lotsman tasks` call too, so they cannot answer
+ * differently.
  *
  * **Two tools read, one asks.** `lotsman_status` and `lotsman_tasks` change nothing. `lotsman_run` runs a
  * task, which can leave the machine, so it never runs one itself: it checks the request and files it in
- * the run inbox (`core/run-inbox.ts`); the window or `lotsman listen` takes it, asks the person through
- * the shared confirmation (ADR 0011 step 3) and runs it only after a yes. `/run` in the chat goes through
- * the same `confirmedRun`. Add a tool that changes or sends anything only the same way.
+ * the run inbox (`core/run-inbox.ts`); the window takes it, asks the person through the shared
+ * confirmation (ADR 0011 step 3) and runs it only after a yes. A headless `lotsman listen` does not:
+ * the request waits for a window. Add a tool that changes or sends anything only the same way.
  *
  * The descriptions are for the model, in English and not translated: a model picks a tool by what its
  * description says, and they name the plain requests a person makes ("what's on today?").
  */
 
-import type { ChatCommands, ToolDefinition } from '@lotsman/core';
+import type { ToolDefinition } from '@lotsman/core';
 
 import type { ListenPaths } from '../../core/paths.ts';
 import type { ControlInbox, WaitOptions } from '../../core/control-inbox.ts';
 import { mcpInbox, type McpInbox } from '../../core/mcp-inbox.ts';
 import { runInbox, type RunInbox } from '../../core/run-inbox.ts';
 import { readSkill } from '../../core/skills.ts';
-import { confirmedRunFromText, runAction, statusView, tasksView, type Confirm } from './task-commands.ts';
-import { parseParamPairs, type RunDeps } from '@lotsman/core';
+import { runAction, statusView, tasksView } from './task-commands.ts';
+import { parseParamPairs } from '@lotsman/core';
 
 const NO_ARGUMENTS = { type: 'object', properties: {}, additionalProperties: false } as const;
 
@@ -543,13 +543,4 @@ export function sessionTools(
       run: (args) => ask('session_reset', args),
     },
   ];
-}
-
-/** `/run`, `/tasks`, `/status` in the chat. `/run` asks first, through `confirm`, like the tool does. */
-export function chatCommands(listen: ListenPaths, deps: RunDeps, confirm: Confirm): ChatCommands {
-  return {
-    run: (args) => confirmedRunFromText(args, deps, confirm),
-    tasks: () => tasksView(listen).text,
-    status: () => statusView(listen).text,
-  };
 }

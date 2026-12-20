@@ -176,3 +176,7 @@ Curlew backend later.
 5. Questions: ids, expiry, answer parsing, resuming the session, the `serve` gate.
 6. First task: "what is on tomorrow?" over the channel, answered from Curlew's calendar.
 7. The school dates task, then the customer request task.
+
+## Amendment 2026-12-20
+
+The messenger parts of this ADR (the chat channel, requests from the chat) were removed in 2026-12; see ADR 0041.

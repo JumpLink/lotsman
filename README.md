@@ -81,7 +81,6 @@ lotsman login [provider]                     # log in through the agent's OAuth 
 lotsman provider list|add|remove [id]        # local models / OpenAI-compatible endpoints for the bundled opencode
 lotsman agents                               # the launchers that are registered, and whether the binary is on PATH
 lotsman listen                              # receive chat requests and answers; notify on a question
-lotsman messenger [--requests on|off …]      # show or set the requests `lotsman listen` takes from the chat
 lotsman questions [--all] [--json]           # the questions agents are waiting on
 lotsman answer <id> [text…] [--dialog]       # yes/no, a reply, or the answer window
 ```
@@ -90,7 +89,7 @@ Custom providers and their rules (keys, LAN, local-model hints): [docs/custom-pr
 
 `lotsman listen` answers requests from the chat and asks you, by
 desktop notification or, if you configure it, in a chat through an MCP server such as curlew, when an
-agent needs a decision. How to set it up: [docs/listen.md](docs/listen.md); profiles: [docs/profiles.md](docs/profiles.md); tasks: [docs/tasks.md](docs/tasks.md); messenger server contract: [docs/messenger-contract.md](docs/messenger-contract.md).
+agent needs a decision. How to set it up: [docs/listen.md](docs/listen.md); profiles: [docs/profiles.md](docs/profiles.md); tasks: [docs/tasks.md](docs/tasks.md).
 
 ## Run the surface
 

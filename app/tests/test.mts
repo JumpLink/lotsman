@@ -39,7 +39,6 @@ import usage from './unit/core/usage.test.ts';
 import usageState from './unit/core/usage-state.test.ts';
 import compaction from './unit/core/compaction.test.ts';
 import contextLimit from './unit/core/context-limit.test.ts';
-import messengerDefaults from './unit/core/messenger-defaults.test.ts';
 import markdown from './unit/core/markdown.test.ts';
 import policy from './unit/core/policy.test.ts';
 import interrupt from './unit/core/interrupt.test.ts';
@@ -131,9 +130,6 @@ import taskGate from './unit/listen/gate.test.ts';
 import runState from './unit/listen/run-state.test.ts';
 import listenRunner from './unit/listen/runner.test.ts';
 import listenPerson from './unit/listen/person.test.ts';
-import listenMessenger from './unit/listen/messenger.test.ts';
-import listenContract from './unit/listen/contract.test.ts';
-import listenRequests from './unit/listen/requests.test.ts';
 import listenChatText from './unit/listen/chat-text.test.ts';
 import mcpTools from './unit/mcp/tools.test.ts';
 import selfControl from './unit/mcp/self-control.test.ts';
@@ -218,7 +214,6 @@ run({
   usageState,
   compaction,
   contextLimit,
-  messengerDefaults,
   markdown,
   policy,
   interrupt,
@@ -313,9 +308,6 @@ run({
   runState,
   listenRunner,
   listenPerson,
-  listenMessenger,
-  listenContract,
-  listenRequests,
   listenChatText,
   mcpTools,
   selfControl,

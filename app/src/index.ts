@@ -30,7 +30,6 @@ import {
   devicesCommand,
   loginCommand,
   mcpCommand,
-  messengerCommand,
   providerCommand,
   questionsCommand,
   resumeCommand,
@@ -78,7 +77,6 @@ const parseArgs = () => {
     .command(loginCommand(paths))
     .command(providerCommand(paths))
     .command(agentsCommand(paths))
-    .command(messengerCommand(paths))
     .command(listenCommand(paths, listen))
     .command(questionsCommand(paths, listen))
     .command(answerCommand(paths, listen))

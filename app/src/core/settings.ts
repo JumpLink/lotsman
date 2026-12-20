@@ -27,8 +27,6 @@ import { chmodSync, readFileSync, renameSync } from 'node:fs';
 
 import {
   CHANNEL_NAMES,
-  MESSENGER_DEFAULTS,
-  REQUEST_DEFAULTS,
   MIN_CONTEXT_LIMIT,
   parseContextLimit,
   parseNewSessionMemory,
@@ -41,12 +39,8 @@ import {
   type AgentChoice,
   type SpeechProviderSettings,
   type ChannelName,
-  type MessengerSettings,
   type NewSessionMemory,
   type PermissionMode,
-  type RequestEnvVariable,
-  type RequestMcpServer,
-  type RequestSettings,
   DEFAULT_NAMING,
   parseNamingSetting,
   type NamingSetting,
@@ -70,8 +64,6 @@ export interface ChannelSettings {
   readonly desktop: { readonly mode: DesktopMode };
   /** Which channels `listen` asks on. Absent: the desktop only. Read at start, so a change needs a restart. */
   readonly active?: readonly ChannelName[];
-  /** The messenger's MCP server, account and peer. Absent: nothing configured, so the messenger does not start. */
-  readonly messenger?: MessengerSettings;
 }
 
 export const DEFAULT_ACTIVE_CHANNELS: readonly ChannelName[] = ['desktop'];
@@ -173,7 +165,6 @@ export type ParsedSettings =
   | { readonly problem: string; readonly kind: SettingsProblemKind };
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9._-]*$/i;
-const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const SECRET_LOOKING = /token|secret|password|passwd|credential|auth|api[-_]?key|key/i;
 
 function unknownField(path: string, key: string): string {
@@ -442,165 +433,17 @@ function parseSpeech(value: unknown): SpeechProviderSettings | null | string {
   };
 }
 
-const MESSENGER_KEYS = [
-  'command',
-  'args',
-  'account',
-  'peer',
-  'sendTool',
-  'waitTool',
-  'capabilitiesTool',
-  'requests',
-] as const;
-
-const REQUEST_KEYS = [
-  'enabled',
-  'prefix',
-  'profile',
-  'preamble',
-  'cwd',
-  'mcpServers',
-  'rights',
-  'followUpMinutes',
-  'maxConcurrent',
-  'personNeededMinutes',
-] as const;
-
-const REQUEST_SERVER_KEYS = ['name', 'command', 'args', 'env'] as const;
-
-function parseRequestServer(value: unknown, index: number): RequestMcpServer | string {
-  const path = `channel.messenger.requests.mcpServers[${index}]`;
-  if (!isRecord(value)) return `"${path}" must be an object with a name, a command and args`;
-  for (const key of Object.keys(value)) {
-    if (!(REQUEST_SERVER_KEYS as readonly string[]).includes(key)) return unknownField(`${path}.`, key);
-  }
-  const { name, command } = value;
-  const args = value['args'] ?? [];
-  if (typeof name !== 'string' || name.trim() === '') return `"${path}.name" must be a non-empty string`;
-  if (typeof command !== 'string' || command.trim() === '')
-    return `"${path}.command" must be a non-empty string`;
-  if (!Array.isArray(args) || !args.every((arg) => typeof arg === 'string'))
-    return `"${path}.args" must be a list of strings`;
-  const env = parseEnv(value['env'], `${path}.env`);
-  if (typeof env === 'string') return env;
-  return { name, command, args: args as string[], ...(env.length > 0 ? { env } : {}) };
-}
-
-/** `env` as ACP declares it, a list of `{name, value}`; a secret-looking name is refused. */
-function parseEnv(value: unknown, path: string): RequestEnvVariable[] | string {
-  if (value === undefined) return [];
-  if (!Array.isArray(value)) return `"${path}" must be a list of {name, value}`;
-  const env: RequestEnvVariable[] = [];
-  for (const [index, item] of value.entries()) {
-    const where = `${path}[${index}]`;
-    if (!isRecord(item)) return `"${where}" must be an object with a name and a value`;
-    for (const key of Object.keys(item)) {
-      if (key !== 'name' && key !== 'value') return unknownField(`${where}.`, key);
-    }
-    const { name, value: text } = item;
-    if (typeof name !== 'string' || !ENV_NAME.test(name)) return `"${where}.name" must be a variable name`;
-    if (typeof text !== 'string') return `"${where}.value" must be a string`;
-    if (SECRET_LOOKING.test(name))
-      return `"${where}.name" looks like a credential — settings hold none, so it is never accepted`;
-    env.push({ name, value: text });
-  }
-  return env;
-}
-
-/** `channel.messenger.requests`: every key optional, the rest from `REQUEST_DEFAULTS`. */
-function parseRequests(value: unknown): RequestSettings | string {
-  const path = 'channel.messenger.requests';
-  if (!isRecord(value)) return `"${path}" must be an object`;
-  for (const key of Object.keys(value)) {
-    if (!(REQUEST_KEYS as readonly string[]).includes(key)) return unknownField(`${path}.`, key);
-  }
-  const pick = <K extends keyof RequestSettings>(key: K): unknown => value[key] ?? REQUEST_DEFAULTS[key];
-  const enabled = pick('enabled');
-  if (typeof enabled !== 'boolean') return `"${path}.enabled" must be true or false`;
-  const text: Record<string, string> = {};
-  for (const key of ['prefix', 'profile', 'preamble', 'cwd'] as const) {
-    const field = pick(key);
-    if (typeof field !== 'string') return `"${path}.${key}" must be a string`;
-    text[key] = field;
-  }
-  const rights = pick('rights');
-  if (rights !== 'read' && rights !== 'confirm') return `"${path}.rights" must be "read" or "confirm"`;
-  const followUpMinutes = pick('followUpMinutes');
-  if (typeof followUpMinutes !== 'number' || !Number.isInteger(followUpMinutes) || followUpMinutes < 0)
-    return `"${path}.followUpMinutes" must be a whole number of minutes, 0 or more`;
-  const maxConcurrent = pick('maxConcurrent');
-  if (typeof maxConcurrent !== 'number' || !Number.isInteger(maxConcurrent) || maxConcurrent < 1)
-    return `"${path}.maxConcurrent" must be a whole number, 1 or more`;
-  const personNeededMinutes = pick('personNeededMinutes');
-  if (
-    typeof personNeededMinutes !== 'number' ||
-    !Number.isInteger(personNeededMinutes) ||
-    personNeededMinutes < 1
-  )
-    return `"${path}.personNeededMinutes" must be a whole number of minutes, 1 or more`;
-  const rawServers = pick('mcpServers');
-  if (!Array.isArray(rawServers)) return `"${path}.mcpServers" must be a list`;
-  const mcpServers: RequestMcpServer[] = [];
-  for (const [index, raw] of rawServers.entries()) {
-    const server = parseRequestServer(raw, index);
-    if (typeof server === 'string') return server;
-    mcpServers.push(server);
-  }
-  return {
-    enabled,
-    prefix: text['prefix']!,
-    profile: text['profile']!,
-    preamble: text['preamble']!,
-    cwd: text['cwd']!,
-    mcpServers,
-    rights,
-    followUpMinutes,
-    maxConcurrent,
-    personNeededMinutes,
-  };
-}
-
-function parseMessenger(value: unknown): MessengerSettings | string {
-  if (!isRecord(value)) return '"channel.messenger" must be an object';
-  for (const key of Object.keys(value)) {
-    if (!(MESSENGER_KEYS as readonly string[]).includes(key)) return unknownField('channel.messenger.', key);
-  }
-  let requests: RequestSettings | undefined;
-  if (value['requests'] !== undefined && value['requests'] !== null) {
-    const parsed = parseRequests(value['requests']);
-    if (typeof parsed === 'string') return parsed;
-    requests = parsed;
-  }
-  const text = (key: 'command' | 'account' | 'peer' | 'sendTool' | 'waitTool'): string | null => {
-    const field = value[key];
-    if (field === undefined) return MESSENGER_DEFAULTS[key];
-    return typeof field === 'string' ? field : null;
-  };
-  const out: Record<string, string> = {};
-  for (const key of ['command', 'account', 'peer', 'sendTool', 'waitTool'] as const) {
-    const field = text(key);
-    if (field === null) return `"channel.messenger.${key}" must be a string`;
-    out[key] = field;
-  }
-  const capabilitiesTool = value['capabilitiesTool'];
-  if (capabilitiesTool !== undefined && typeof capabilitiesTool !== 'string') {
-    return '"channel.messenger.capabilitiesTool" must be a string';
-  }
-  const args = value['args'] === undefined ? MESSENGER_DEFAULTS.args : value['args'];
-  if (!Array.isArray(args) || !args.every((arg) => typeof arg === 'string')) {
-    return '"channel.messenger.args" must be a list of strings';
-  }
-  return {
-    ...(out as unknown as MessengerSettings),
-    args: args as string[],
-    ...(typeof capabilitiesTool === 'string' && capabilitiesTool.trim() !== '' ? { capabilitiesTool } : {}),
-    ...(requests ? { requests } : {}),
-  };
-}
+/**
+ * Written while the messenger existed (through 2026-12-20): `channel.messenger` and `messenger` in
+ * `channel.active` are still accepted and dropped, so an older file stays valid — a file that fails to
+ * parse is read as the defaults, and the next save would replace everything in it. Like `voiceMode`, they
+ * are read by nothing.
+ */
+const LEGACY_CHANNEL_NAMES = ['messenger'];
 
 /**
- * `channel` as it may appear in the file: absent, or an object with any of `desktop: {mode}`, `active`
- * and `messenger`. A string is the problem.
+ * `channel` as it may appear in the file: absent, or an object with any of `desktop: {mode}` and `active`
+ * (and the dropped `messenger`). A string is the problem.
  */
 function parseChannel(channel: unknown): ChannelSettings | null | string {
   if (channel === undefined || channel === null) return null;
@@ -627,24 +470,24 @@ function parseChannel(channel: unknown): ChannelSettings | null | string {
   const rawActive = channel['active'];
   if (rawActive !== undefined && rawActive !== null) {
     const valid =
-      Array.isArray(rawActive) && rawActive.every((name) => CHANNEL_NAMES.includes(name as ChannelName));
+      Array.isArray(rawActive) &&
+      rawActive.every(
+        (name) =>
+          CHANNEL_NAMES.includes(name as ChannelName) || LEGACY_CHANNEL_NAMES.includes(name as string),
+      );
     if (!valid) {
       return `"channel.active" must be a list of ${CHANNEL_NAMES.map((n) => `"${n}"`).join(', ')}`;
     }
-    active = [...new Set(rawActive as ChannelName[])];
+    // A list that named only the dropped channel is as if it named none: the desktop, as by default.
+    const kept = [...new Set(rawActive as string[])].filter((name): name is ChannelName =>
+      CHANNEL_NAMES.includes(name as ChannelName),
+    );
+    active = kept.length > 0 ? kept : undefined;
   }
-  let messenger: MessengerSettings | undefined;
-  const rawMessenger = channel['messenger'];
-  if (rawMessenger !== undefined && rawMessenger !== null) {
-    const parsed = parseMessenger(rawMessenger);
-    if (typeof parsed === 'string') return parsed;
-    messenger = parsed;
-  }
-  if (mode === undefined && active === undefined && messenger === undefined) return null;
+  if (mode === undefined && active === undefined) return null;
   return {
     desktop: { mode: mode ?? DEFAULT_DESKTOP_MODE },
     ...(active ? { active } : {}),
-    ...(messenger ? { messenger } : {}),
   };
 }
 
@@ -754,112 +597,6 @@ export function withDesktopMode(settings: Settings, mode: DesktopMode): Settings
 /** The channels `listen` asks on: the settings' own list, else the desktop alone. */
 export function activeChannels(settings: Settings): readonly ChannelName[] {
   return settings.channel?.active ?? DEFAULT_ACTIVE_CHANNELS;
-}
-
-/** The messenger settings a value means: its own, else the defaults. */
-export function messengerSettings(settings: Settings): MessengerSettings {
-  return settings.channel?.messenger ?? MESSENGER_DEFAULTS;
-}
-
-/** Which channels are active and how the messenger is set up — what the settings page saves together. */
-export function withMessenger(
-  settings: Settings,
-  active: readonly ChannelName[],
-  messenger: MessengerSettings,
-): Settings {
-  const desktop = settings.channel?.desktop ?? { mode: DEFAULT_DESKTOP_MODE };
-  return { ...settings, channel: { desktop, active: [...new Set(active)], messenger } };
-}
-
-/**
- * `name=command arg …`, several separated by `;` — how the CLI and the settings page write a request's
- * MCP servers. Empty text or `none`: no servers. Arguments split on whitespace; one with a space in it
- * belongs in settings.json directly.
- */
-export function parseServerSpecs(text: string): RequestMcpServer[] | { readonly problem: string } {
-  const trimmed = text.trim();
-  if (trimmed === '' || trimmed === 'none') return [];
-  const servers: RequestMcpServer[] = [];
-  for (const spec of trimmed.split(';')) {
-    if (spec.trim() === '') continue;
-    const match = /^\s*([^=\s]+)\s*=\s*(\S+)(.*)$/.exec(spec);
-    if (!match) return { problem: `"${spec.trim()}" is not name=command [args]` };
-    servers.push({
-      name: match[1]!,
-      command: match[2]!,
-      args: match[3]!.trim().split(/\s+/).filter(Boolean),
-    });
-  }
-  return servers;
-}
-
-/**
- * `server:NAME=value`, several separated by `;` — the environment of the request's MCP servers, written
- * beside `parseServerSpecs` because a value may hold spaces. Empty text or `none`: no variables.
- */
-export function parseEnvSpecs(
-  text: string,
-): ReadonlyMap<string, RequestEnvVariable[]> | { readonly problem: string } {
-  const trimmed = text.trim();
-  const byServer = new Map<string, RequestEnvVariable[]>();
-  if (trimmed === '' || trimmed === 'none') return byServer;
-  for (const spec of trimmed.split(';')) {
-    if (spec.trim() === '') continue;
-    const match = /^\s*([^:=\s]+)\s*:\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$/.exec(spec);
-    if (!match) return { problem: `"${spec.trim()}" is not server:NAME=value` };
-    if (SECRET_LOOKING.test(match[2]!))
-      return { problem: `${match[2]} looks like a credential — settings hold none` };
-    byServer.set(match[1]!, [
-      ...(byServer.get(match[1]!) ?? []),
-      { name: match[2]!, value: match[3]!.trim() },
-    ]);
-  }
-  return byServer;
-}
-
-/** `servers` with the environment replaced from `byServer`; a name no server has is a problem. */
-export function withServerEnv(
-  servers: readonly RequestMcpServer[],
-  byServer: ReadonlyMap<string, RequestEnvVariable[]>,
-): RequestMcpServer[] | { readonly problem: string } {
-  for (const name of byServer.keys()) {
-    if (!servers.some((server) => server.name === name)) return { problem: `no MCP server named "${name}"` };
-  }
-  return servers.map(({ env: _old, ...server }) => {
-    const env = byServer.get(server.name) ?? [];
-    return env.length > 0 ? { ...server, env } : server;
-  });
-}
-
-/** Freshly parsed servers with the environment `previous` already had for the same names. */
-export function keepServerEnv(
-  servers: readonly RequestMcpServer[],
-  previous: readonly RequestMcpServer[],
-): RequestMcpServer[] {
-  return servers.map((server) => {
-    const env = previous.find((old) => old.name === server.name)?.env;
-    return env && env.length > 0 ? { ...server, env } : server;
-  });
-}
-
-/** The environment as `parseEnvSpecs` reads it. */
-export function formatEnvSpecs(servers: readonly RequestMcpServer[]): string {
-  return servers
-    .flatMap((server) => (server.env ?? []).map((item) => `${server.name}:${item.name}=${item.value}`))
-    .join('; ');
-}
-
-export function formatServerSpecs(servers: readonly RequestMcpServer[]): string {
-  return servers.map((server) => [`${server.name}=${server.command}`, ...server.args].join(' ')).join('; ');
-}
-
-/** The messenger's request settings replaced, everything else of the messenger and the channels kept. */
-export function withRequests(settings: Settings, requests: RequestSettings): Settings {
-  const desktop = settings.channel?.desktop ?? { mode: DEFAULT_DESKTOP_MODE };
-  return {
-    ...settings,
-    channel: { ...settings.channel, desktop, messenger: { ...messengerSettings(settings), requests } },
-  };
 }
 
 /**

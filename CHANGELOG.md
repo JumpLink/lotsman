@@ -6,6 +6,16 @@ and also records changes that are not a release of their own.
 
 ## Unreleased
 
+### Removed
+
+- **The messenger.** The chat channel of `lotsman listen`, requests from the chat (`/ask`, `/run`,
+  `/tasks`, `/status`), `lotsman messenger` and the two settings groups are gone; it is to be designed
+  again on devices ([ADR 0041](docs/adr/0041-messenger-removed.md)). An older `settings.json` or
+  `profiles.json` that names `messenger` stays valid and the entries are ignored. The files
+  `messenger-cursor.json`, `messenger-refs.json` and `pending-requests.json` in the state directory are
+  left in place; delete them if you like. A headless `lotsman listen` no longer takes `lotsman_run`
+  requests; the window does.
+
 ### Added
 
 - **Priel in the Intel macOS package**: the x86_64 zip now carries `libpriel` and its typelib from

@@ -5,7 +5,6 @@ export { cancelCommand } from './cancel.ts';
 export { devicesCommand } from './devices.ts';
 export { loginCommand } from './login.ts';
 export { mcpCommand } from './mcp.ts';
-export { messengerCommand } from './messenger.ts';
 export { providerCommand } from './provider.ts';
 export { questionsCommand } from './questions.ts';
 export { resumeCommand } from './resume.ts';

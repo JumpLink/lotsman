@@ -21,8 +21,4 @@ export const QUESTION_STRINGS = {
   personReplyDone: N_('Reply "done" when you are through.'),
   personCodeRefused: N_('{id} is no longer waiting for a code; reply "done" once you have done it yourself.'),
   personNeedsAnswer: N_('{id} needs "done"{orCode}.'),
-  noticeQuestion: N_(
-    'A question is waiting in {task}. Its text is not sent to this chat: read it with `lotsman questions` or on the desktop.',
-  ),
-  noticeMessage: N_('{task} has a message for you. Its text is not sent to this chat.'),
 } as const;

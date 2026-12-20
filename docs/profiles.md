@@ -25,9 +25,8 @@ in `@lotsman/core`; every property has a title and a description.
 
 ## Serve keeps the binding
 
-A profile carries its own `user` (an id from [users.json](listen.md)), `channels` and
-`messengerDetail`; with one user in users.json, `user` may be left out. Requests from the chat name a
-profile, because they need a user.
+A profile carries its own `user` (an id from [users.json](listen.md)), `channels`; with one user
+in users.json, `user` may be left out. (`messengerDetail` from older files is read and ignored.)
 
 ## How a session gets its tools and rights
 
