@@ -38,13 +38,13 @@ lotsman cancel <id>                           # session/cancel
 lotsman auth [--agent opencode]               # interactive-login escape hatch
 lotsman login [provider] [--method id]        # login, no terminal
 lotsman agents                                # launchers and source
-lotsman listen [--quiet]                      # receive requests, answers, notices
+lotsman listen [--quiet]                      # receive answers, carry questions to you
 lotsman questions [--all] [--json]            # what agents are waiting on
 lotsman answer <id> [text..] [--dialog]       # yes/no or reply
 lotsman run <id> [--param k=v] [--json]       # run a task now
 lotsman tasks | status [--json]               # tasks / running, last runs, questions
 lotsman devices pair [code] | list | rename | revoke | allow | deny   # paired devices, rights view/reply/grant/start (ADR 0030)
-lotsman mcp                                # stdio MCP server: lotsman_status / lotsman_tasks (read-only) and lotsman_run (files a request; the window or `listen` asks, runs only after a yes; ADR 0011; lotsman_ask_person in every window chat, answered only by the person, ADR 0032; off: settings `ownMcp:false` or LOTSMAN_MCP=0)
+lotsman mcp                                # stdio MCP server: lotsman_status / lotsman_tasks (read-only) and lotsman_run (files a request; the window asks, runs only after a yes — a headless `listen` does not; ADR 0011; lotsman_ask_person in every window chat, answered only by the person, ADR 0032; off: settings `ownMcp:false` or LOTSMAN_MCP=0)
 ```
 
 Full behaviour, bundled-agent precedence and one-turn semantics:
@@ -153,5 +153,5 @@ is THE gate (`--show-manifest` only prints). Details: [docs/packaging.md](docs/p
 
 ## What is deliberately not here yet
 
-A web surface · Telegram bot · XMPP channel for `lotsman listen` · MCP wiring beyond one task's rights
+A web surface · Telegram bot · a chat channel for `lotsman listen` (the messenger was removed, [ADR 0041](docs/adr/0041-messenger-removed.md)) · MCP wiring beyond one task's rights
 · troedler integration · Claude Code adapter. Status and rationale: [docs/roadmap.md](docs/roadmap.md).

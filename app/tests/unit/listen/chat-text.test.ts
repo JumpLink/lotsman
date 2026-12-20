@@ -1,17 +1,9 @@
 import { describe, expect, it } from '@gjsify/unit';
 
-import {
-  REQUEST_DEFAULTS,
-  localTime,
-  parseRunArgs,
-  setLibraryTranslator,
-  type LibraryTranslator,
-  type RequestSettings,
-} from '@lotsman/core';
+import { localTime, parseRunArgs, setLibraryTranslator, type LibraryTranslator } from '@lotsman/core';
 
-import { STRINGS, msg } from '../../../../packages/core/src/messenger/strings.ts';
+import { QUESTION_STRINGS, msg } from '../../../../packages/core/src/questions/strings.ts';
 import { setAppTranslator } from '../../../src/i18n.ts';
-import { createRequestsHolder } from '../../../src/frontends/cli/chat-requests.ts';
 import { statusText, type StatusReport } from '../../../src/frontends/cli/task-commands.ts';
 import type { RunRecord } from '../../../src/core/run-state.ts';
 
@@ -58,21 +50,9 @@ export default async () => {
       expect(message).toBe('«say which task to run, like: /run <task> name=value»');
     });
 
-    await it('the messenger sentences are translated and keep their placeholders', async () => {
-      const text = await marked(() => msg(STRINGS.gotIt, { id: '#A3' }));
-      expect(text).toBe('«Got it, #A3.»');
-    });
-
-    await it('the request reload lines are translated', async () => {
-      const settings: RequestSettings = { ...REQUEST_DEFAULTS, enabled: true, profile: 'p' };
-      const holder = createRequestsHolder({
-        read: () => settings,
-        profiles: () => ['p'],
-        build: (built) => ({ prefix: built.prefix, submit: () => {}, idle: async () => {} }),
-      });
-      const change = await marked(() => holder.check());
-      expect(change.kind).toBe('changed');
-      expect('line' in change ? change.line : '').toContain('«chat requests on: ');
+    await it('the sentences a question says are translated and keep their placeholders', async () => {
+      const text = await marked(() => msg(QUESTION_STRINGS.personAsk, { origin: 'a task', kind: 'a code' }));
+      expect(text).toBe('«I need you: a task wants a code.»');
     });
 
     await it('/status words the run states', async () => {

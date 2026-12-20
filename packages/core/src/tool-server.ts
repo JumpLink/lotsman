@@ -2,7 +2,7 @@
  * The server half of MCP, as far as Lotsman's own tools need it: `initialize`, `tools/list`, `tools/call`
  * and `ping` over JSON-RPC, one message per line (ADR 0011).
  *
- * **Hand-written, not the SDK's `McpServer`.** The SDK is already here for the messenger's *client*
+ * **Hand-written, not the SDK's `McpServer`.** The SDK is already here for the *client*
  * (`mcp/client.ts`), but its server half pulls in a schema library and an HTTP stack that the
  * GJS bundle would carry for three methods, and it needs a stdio transport that runs on GJS
  * ([gjsify#2389](https://github.com/gjsify/gjsify/issues/2389)). Three methods over a line are less code

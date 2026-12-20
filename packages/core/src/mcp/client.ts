@@ -1,8 +1,8 @@
 /**
  * A small MCP client: spawn one stdio server, call its tools, learn when it dies.
  *
- * Generic on purpose — it knows no messenger. `MessengerChannel` and the receive loop talk to the
- * `McpTools` interface, and a test hands them a fake; only `connectMcp` touches the SDK and a process.
+ * Generic on purpose — callers talk to the `McpTools` interface, and a test hands them a fake; only
+ * `connectMcp` touches the SDK and a process.
  *
  * **The process side is `StdioChannel`, not the SDK's `StdioClientTransport`.** The SDK's transport
  * spawns through `cross-spawn`, which knows nothing of the Flatpak sandbox: a curlew on the host is
@@ -34,7 +34,7 @@ export interface McpToolInfo {
   readonly inputs: readonly string[];
 }
 
-/** The part of an MCP server the messenger needs: call a tool, and know when the server is gone. */
+/** The part of an MCP server a caller needs: call a tool, and know when the server is gone. */
 export interface McpTools {
   /**
    * The tool's result as a value: `structuredContent` if the server sent one, else the first text
@@ -149,7 +149,7 @@ export function resultValue(tool: string, result: ToolResult): unknown {
  *
  * **Call this BEFORE `client.connect`.** It assigns `client.onclose`, and a server that answers
  * `initialize` and dies in the same breath would otherwise close a client nobody is listening to:
- * `closed` would never settle, and the messenger loop waiting on it would never reconnect.
+ * `closed` would never settle, and whatever waits on it would never reconnect.
  */
 export function wrapClient(
   client: Client,

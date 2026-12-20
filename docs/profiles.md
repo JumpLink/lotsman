@@ -2,7 +2,7 @@
 
 A profile says who a session runs as: which agent, which model, which tools, how much it may do.
 It is a concept of Lotsman's own ([ADR 0007](adr/0007-profiles-tasks-triggers.md)), so every host
-that starts a session reads the same file: `lotsman listen`, requests from the chat and, as they pick
+that starts a session reads the same file: `lotsman listen` and, as they pick
 it up, the widget and headless jobs.
 
 ## The file
@@ -25,9 +25,8 @@ in `@lotsman/core`; every property has a title and a description.
 
 ## Serve keeps the binding
 
-A profile carries its own `user` (an id from [users.json](listen.md)), `channels` and
-`messengerDetail`; with one user in users.json, `user` may be left out. Requests from the chat name a
-profile, because they need a user.
+A profile carries its own `user` (an id from [users.json](listen.md)), `channels`; with one user
+in users.json, `user` may be left out. (`messengerDetail` from older files is read and ignored.)
 
 ## How a session gets its tools and rights
 

@@ -19,7 +19,7 @@ parts stays **Accepted** and names the record and the parts.
 | [0005](0005-two-gettext-domains.md) | Two gettext domains: the app's and the library's | Accepted |
 | [0006](0006-per-user-agent-install.md) | A per-user install of the pinned agent, on request | Accepted |
 | [0007](0007-profiles-tasks-triggers.md) | Profiles, tasks and triggers | Accepted |
-| [0008](0008-messenger-channel-as-mcp-contract.md) | The messenger channel as an MCP contract | Accepted |
+| [0008](0008-messenger-channel-as-mcp-contract.md) | The messenger channel as an MCP contract | Removed ([0041](0041-messenger-removed.md)) |
 | [0009](0009-voice-as-a-surface.md) | Voice as a surface | Proposed |
 | [0010](0010-conversation-mode.md) | Conversation mode | Proposed |
 | [0011](0011-language-first-commands-as-shortcuts.md) | Language first, commands as shortcuts | Accepted |
@@ -49,3 +49,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0038](0038-the-persons-own-agents-first.md) | The person's own agents first, the bundled OpenCode last | Accepted |
 | [0039](0039-naming-a-session.md) | Naming a session when its agent does not | Accepted |
 | [0040](0040-continuing-a-session-on-another-device.md) | Continuing a session on another device | Accepted |
+| [0041](0041-messenger-removed.md) | The messenger is removed, to be designed again | Accepted |

@@ -3,7 +3,7 @@
 Moved from `AGENTS.md` (issue #15, context budget). The command list stays in [AGENTS.md](../AGENTS.md#the-cli); the reasons behind it are here.
 
 **`listen` is [ADR 0003](adr/0003-serve-tasks-questions-channel.md), read it before touching
-`packages/core/src/task/` and `questions/`**; the person's guide is [docs/listen.md](listen.md). It only receives (chat requests, answers, question notices) and starts no task; tasks run on demand
+`packages/core/src/task/` and `questions/`**; the person's guide is [docs/listen.md](listen.md). It only receives (answers, question notices) and starts no task; tasks run on demand
 ([docs/tasks.md](tasks.md)). Users live in
 `$XDG_CONFIG_HOME/lotsman/users.json` (never in the repo, `examples/users.example.json` is the shape), read at start like profiles.json (restart after editing); tasks are `tasks/<id>/SKILL.md`, read per run. Pure logic in core, GI
 only in `app/src/core/desktop-channel.ts`, which `listen.ts` imports lazily so `answer` stays GI-free.

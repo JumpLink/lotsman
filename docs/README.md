@@ -27,7 +27,7 @@ Agent-facing guidance is in [../AGENTS.md](../AGENTS.md). The files here expand 
 - [Vision](vision.md) and [roadmap](roadmap.md) — what lotsman is and what it is not.
 - [Plan: devices](plans/devices.md) — lotsman across devices: questions everywhere, remote sessions.
 - [Plan: the model:large topics](plans/model-large.md) — order, issues and status of the large open topics.
-- [Tasks](tasks.md), [profiles](profiles.md), [listen](listen.md), [messenger contract](messenger-contract.md).
+- [Tasks](tasks.md), [profiles](profiles.md), [listen](listen.md).
 - [Custom providers](custom-providers.md), [i18n](i18n.md), [releasing](releasing.md).
 - [Debian arm64 phone](debian-arm64.md) — install the `.deb` and an agent on a phone running plain Debian.
 - [Develop on the phone](develop-on-phone.md) — build and run the Dev build on a Debian arm64 phone, unpack the `.deb` without dpkg.

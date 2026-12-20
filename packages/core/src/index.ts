@@ -1029,7 +1029,6 @@ export {
   freeModelNotes,
   unreachableProfileNotes,
   type Delivery,
-  type MessengerDetail,
 } from './profile/delivery.ts';
 export {
   createdSince,
@@ -1064,6 +1063,7 @@ export {
   type GateToken,
 } from './task/gate.ts';
 export type { QuestionChannel, QuestionMessage } from './questions/channel.ts';
+export { CHANNEL_NAMES, type ChannelName } from './questions/channel.ts';
 export {
   DEVICE_LISTEN_HOST,
   DeviceNode,
@@ -1076,34 +1076,7 @@ export {
   type WireResolved,
 } from './questions/device-node.ts';
 export { PresenceGrace } from './questions/presence-grace.ts';
-export {
-  CHANNEL_NAMES,
-  MESSENGER_DEFAULTS,
-  REQUEST_DEFAULTS,
-  messengerCommand,
-  messengerProblem,
-  requestProblem,
-  requestSettings,
-  type ChannelName,
-  type MessengerSettings,
-  type RequestEnvVariable,
-  type RequestMcpServer,
-  type RequestSettings,
-} from './messenger/settings.ts';
-export {
-  MAX_PARTS,
-  PART_CHARS,
-  chatRequests,
-  matchPrefix,
-  recoverPending,
-  splitForChat,
-  type ChatRequests,
-  type PendingRequest,
-  type PendingStore,
-  type ChatRequestsOptions,
-} from './messenger/requests.ts';
 export { McpToolError, connectMcp, type McpToolInfo, type McpTools } from './mcp/client.ts';
-export { McpLink } from './messenger/link.ts';
 export { connectMcpServer } from './mcp/connect-server.ts';
 export {
   DEFAULT_DESCRIBE_CONCURRENCY,
@@ -1115,52 +1088,12 @@ export {
   type McpServerTools,
 } from './mcp/session-info.ts';
 export {
-  DEFAULT_CAPABILITIES_TOOL,
-  FALLBACK_WAIT_S,
-  negotiateContract,
-  parseCapabilities,
-  waitSeconds,
-  type MessengerContract,
-  type ProtocolCapabilities,
-} from './messenger/contract.ts';
-export {
-  longPollSource,
-  parseWaitResult,
-  type IncomingMessage,
-  type MessagePage,
-  type MessageSource,
-  type NextOptions,
-} from './messenger/source.ts';
-export {
-  RETRY_DELAYS_MS,
-  messengerChannel,
-  messengerText,
-  sendToPeer,
-  sendToPeerWithIds,
-  type MessengerChannel,
-  type MessengerChannelOptions,
-} from './messenger/channel.ts';
-export {
   combineChannels,
-  noticeOf,
   routeChannels,
   type ChannelFailure,
   type ChannelRoute,
 } from './questions/channel.ts';
-export { localDeadline, localTime } from './time.ts';
-export { openIds, parseReply, type ReplyIntent } from './messenger/reply.ts';
-export { findRef, memoryRefs, recordRefs, REF_LIMIT, type RefStore, type SentRef } from './messenger/refs.ts';
-export {
-  abortableSleep,
-  chatSays,
-  messageKey,
-  runReceiveLoop,
-  type Cursor,
-  type CursorStore,
-  type ChatCommands,
-  type ReceiveOptions,
-} from './messenger/receive.ts';
-export { chatScope, confirmInChat, confirmationText } from './messenger/confirm.ts';
+export { localTime } from './time.ts';
 export { isId } from './parse.ts';
 export { schemaKeys, type SchemaNode } from './schema.ts';
 export { ProfileOptionError, applyConfigOptions } from './profile/apply.ts';

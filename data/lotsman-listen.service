@@ -16,7 +16,7 @@
 # start: `systemctl --user restart lotsman-listen` after editing them. A task's SKILL.md is read per run.
 
 [Unit]
-Description=lotsman listen: messenger requests and questions
+Description=lotsman listen: questions for the person
 Documentation=https://github.com/JumpLink/lotsman/blob/main/docs/listen.md
 After=graphical-session.target
 

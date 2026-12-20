@@ -79,21 +79,10 @@ packages/core/src/login/flow.ts
 packages/core/src/login/providers.ts
 packages/core/src/login/session.ts
 packages/core/src/markdown.ts
+packages/core/src/mcp/client.ts
 packages/core/src/mcp/connect-server.ts
 packages/core/src/mcp/session-info.ts
 packages/core/src/mcp-toggles.ts
-packages/core/src/messenger/channel.ts
-packages/core/src/messenger/confirm.ts
-packages/core/src/messenger/contract.ts
-packages/core/src/messenger/link.ts
-packages/core/src/messenger/mcp-client.ts
-packages/core/src/messenger/receive.ts
-packages/core/src/messenger/refs.ts
-packages/core/src/messenger/reply.ts
-packages/core/src/messenger/requests.ts
-packages/core/src/messenger/settings.ts
-packages/core/src/messenger/source.ts
-packages/core/src/messenger/strings.ts
 packages/core/src/mic-view.ts
 packages/core/src/model-download.ts
 packages/core/src/model-policy.ts
@@ -136,6 +125,7 @@ packages/core/src/questions/question-target.ts
 packages/core/src/questions/question.ts
 packages/core/src/questions/remote-sessions.ts
 packages/core/src/questions/remote-view.ts
+packages/core/src/questions/strings.ts
 packages/core/src/questions/window-publish.ts
 packages/core/src/read-aloud.ts
 packages/core/src/run.ts
@@ -148,6 +138,7 @@ packages/core/src/slash-commands.ts
 packages/core/src/speakable.ts
 packages/core/src/spoken-messages.ts
 packages/core/src/spoken-reply.ts
+packages/core/src/take-over.ts
 packages/core/src/task/deps.ts
 packages/core/src/task/gate.ts
 packages/core/src/task/precheck.ts
@@ -157,6 +148,7 @@ packages/core/src/task/session.ts
 packages/core/src/task/skill.ts
 packages/core/src/task/task.ts
 packages/core/src/throttle.ts
+packages/core/src/time.ts
 packages/core/src/tool-server.ts
 packages/core/src/transcribe.ts
 packages/core/src/transcript-items.ts

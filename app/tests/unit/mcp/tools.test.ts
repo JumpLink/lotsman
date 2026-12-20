@@ -1,6 +1,6 @@
 /**
  * Lotsman's own MCP server (ADR 0011): the protocol (initialize, tools/list, tools/call), that a tool
- * and its slash command answer the same, and the entry a session gets. Synthetic temp directories only.
+ * and `lotsman status` answer the same, and the entry a session gets. Synthetic temp directories only.
  */
 
 import { describe, expect, it } from '@gjsify/unit';
@@ -9,16 +9,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { createToolServer, type ChatCommands, type RunDeps } from '@lotsman/core';
+import { createToolServer } from '@lotsman/core';
 
 import { ownMcpEnabled, ownMcpServer, withOwnMcp } from '../../../src/core/own-mcp.ts';
 import { parseSettings } from '../../../src/core/settings.ts';
 import type { ListenPaths } from '../../../src/core/paths.ts';
-import { readSkill } from '../../../src/core/skills.ts';
 import { runState } from '../../../src/core/run-state.ts';
-import { statusView, tasksView, type Confirm } from '../../../src/frontends/cli/task-commands.ts';
+import { statusView, tasksView } from '../../../src/frontends/cli/task-commands.ts';
 import {
-  chatCommands,
   lotsmanTools,
   TOOL_MCP_ADD,
   TOOL_RUN,
@@ -191,40 +189,15 @@ export default async () => {
         expect(filed.length).toBe(1);
       });
     });
-
-    await it('the /run command runs only after an approval', async () => {
-      await withListen(async (listen) => {
-        let asked = 0;
-        const decline: Confirm = (_action, _run) => {
-          asked++;
-          return Promise.resolve({ type: 'not-run', outcome: { type: 'declined' } } as never);
-        };
-        const commands = chatCommands(
-          listen,
-          { skill: (id: string) => readSkill(listen.tasksDir, id) } as unknown as RunDeps,
-          decline,
-        );
-        const text = await commands.run('demo topic=x');
-        expect(asked).toBe(1);
-        expect(text).toContain('Not run');
-      });
-    });
   });
 
-  await describe('lotsman mcp: one implementation behind command and tool', async () => {
-    await it('/tasks and /status say what the tools say', async () => {
+  await describe('lotsman mcp: one implementation behind `lotsman status` and the tool', async () => {
+    await it('the tools say what the status and tasks views say', async () => {
       await withListen(async (listen) => {
-        const commands: ChatCommands = chatCommands(
-          listen,
-          {} as RunDeps,
-          (() => Promise.reject(new Error('not asked'))) as Confirm,
-        );
         const [status, tasks] = lotsmanTools(listen);
-        expect(commands.tasks()).toBe((await tasks!.run({})).text);
-        expect(commands.status()).toBe((await status!.run({})).text);
-        expect(commands.tasks()).toBe(tasksView(listen).text);
-        expect(commands.status()).toBe(statusView(listen).text);
-        expect(commands.tasks()).toContain('demo (topic, day=today) — A demo task');
+        expect((await tasks!.run({})).text).toBe(tasksView(listen).text);
+        expect((await status!.run({})).text).toBe(statusView(listen).text);
+        expect(tasksView(listen).text).toContain('demo (topic, day=today) — A demo task');
       });
     });
   });

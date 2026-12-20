@@ -6,32 +6,23 @@ import { join } from 'node:path';
 
 import { AcpClient } from '@lotsman/acp/client';
 import {
-  McpLink,
   OPENCODE_COMMAND,
   TaskFileError,
   TaskUsageError,
-  abortableSleep,
-  connectMcp,
   parseParamPairs,
   parseRunArgs,
   parseSkillTask as parseSkill,
   renderTask,
-  runReceiveLoop,
   runTask,
   taskOf,
-  type Cursor,
-  type CursorStore,
-  type MessengerSettings,
   type Question,
   type RunDeps,
 } from '@lotsman/core';
 
 import { listTasks } from '../../../src/core/skills.ts';
-import { chatCommands } from '../../../src/frontends/cli/tools.ts';
 import { EXIT, reportText, runReport, tasksText } from '../../../src/frontends/cli/task-commands.ts';
 import { fixture, type Fixture } from '../../support/config.ts';
 import { FixtureAgent, type FixtureAgentOptions } from '../../support/fixture-agent.ts';
-import { withFakeMcp } from '../../support/fake-mcp.ts';
 
 const START = Date.parse('2026-10-10T12:00:00.000Z');
 const server = (name: string) => ({ name, command: 'x', args: [], env: [] });
@@ -101,23 +92,6 @@ function withDir(body: (dir: string) => void): void {
     body(dir);
   } finally {
     rmSync(dir, { recursive: true, force: true });
-  }
-}
-
-const SETTINGS: MessengerSettings = {
-  command: 'curlew',
-  args: ['mcp'],
-  account: 'main',
-  peer: 'person@example.org',
-  sendTool: 'send_message',
-  waitTool: 'xmpp_wait_reply',
-};
-
-async function until(check: () => boolean, what: string, ms = 8000): Promise<void> {
-  const end = Date.now() + ms;
-  while (!check()) {
-    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
-    await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
 
@@ -242,57 +216,6 @@ export default async () => {
 
     await it('lists nothing for a missing directory', async () => {
       expect(listTasks('/nonexistent-lotsman-tasks')).toStrictEqual([]);
-    });
-  });
-
-  await describe('chat commands', async () => {
-    await it('/tasks, /status and a bad /run reply without a model call', async () => {
-      await withFakeMcp({}, async (fake) => {
-        const { deps: d, state } = deps(config(), { demo: SKILL });
-        const tasksDir = mkdtempSync(join(tmpdir(), 'lotsman-chat-tasks-'));
-        mkdirSync(join(tasksDir, 'demo'));
-        writeFileSync(join(tasksDir, 'demo', 'SKILL.md'), SKILL);
-        const link = new McpLink(() => connectMcp(fake.command));
-        const abort = new AbortController();
-        const cursor: CursorStore & { value: Cursor | null } = {
-          value: { at: '2026-10-10T11:00:00.000Z', seen: [] },
-          read: () => cursor.value,
-          write: (next) => void (cursor.value = next),
-        };
-        const paths = { stateDir: '/nonexistent-lotsman-state', tasksDir } as never;
-        const loop = runReceiveLoop({
-          link,
-          settings: SETTINGS,
-          deps: d,
-          cursor,
-          signal: abort.signal,
-          timeoutS: 1,
-          minCycleMs: 0,
-          backoff: { initialMs: 10, maxMs: 40 },
-          sleep: (_ms, signal) => abortableSleep(10, signal),
-          commands: chatCommands(paths, d, (() => Promise.reject(new Error('not asked'))) as never),
-        });
-        try {
-          fake.deliver('2026-10-10T11:30:00.000Z', '/tasks');
-          fake.deliver('2026-10-10T11:31:00.000Z', '/status');
-          fake.deliver('2026-10-10T11:32:00.000Z', '/run nosuchtask');
-          const sent = () =>
-            fake
-              .calls()
-              .filter((call) => call.tool === 'send_message')
-              .map((call) => String(call.args['text']));
-          await until(() => sent().length === 3, 'three replies');
-          expect(sent()[0]).toContain('demo');
-          expect(sent()[1]).toContain('Nothing is running.');
-          expect(sent()[2]).toContain('Not started');
-          expect(state.agents.length).toBe(0);
-        } finally {
-          abort.abort();
-          await loop;
-          await link.close();
-          rmSync(tasksDir, { recursive: true, force: true });
-        }
-      });
     });
   });
 };

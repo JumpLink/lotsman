@@ -1,7 +1,7 @@
 /**
- * What `lotsman run`, `lotsman tasks` and `lotsman status` do, and what the chat commands `/run`, `/tasks`
- * and `/status` say: one implementation, two surfaces (ADR 0007 §9–11). Nothing here calls a model
- * except `runTask` itself.
+ * What `lotsman run`, `lotsman tasks` and `lotsman status` do, and what the `lotsman_run`,
+ * `lotsman_tasks` and `lotsman_status` tools say: one implementation, two surfaces (ADR 0007 §9–11).
+ * Nothing here calls a model except `runTask` itself.
  */
 
 import { _, fmt } from '../../i18n.ts';
@@ -11,14 +11,11 @@ import {
   isOpen,
   LOCKED,
   localTime,
-  parseRunArgs,
   renderTask,
   runTask,
-  TaskFileError,
   TaskUsageError,
   type ConfirmationAction,
   type ConfirmationOutcome,
-  type ConfirmedRun,
   type RunDeps,
   type SkillTask,
   type TaskRun,
@@ -52,9 +49,6 @@ export async function runReport(
   }
 }
 
-/** How a surface asks the person: `AgentSession.confirm` in the window, `confirmInChat` in the chat. */
-export type Confirm = <T>(action: ConfirmationAction, run: () => Promise<T>) => Promise<ConfirmedRun<T>>;
-
 /**
  * What a confirmed run says it will do — built once from the same task and parameters the run uses.
  *
@@ -87,41 +81,6 @@ export function notRunText(outcome: ConfirmationOutcome): string {
   return outcome.type === 'declined'
     ? _('Not run: you said no.')
     : _('Not run: the question expired before it was answered.');
-}
-
-/**
- * The one way a run is started on someone's behalf — `/run` in the chat and the `lotsman_run` tool
- * both end here. Nothing runs unless `confirm` comes back approved; the text says what happened.
- */
-export async function confirmedRun(
-  id: string,
-  params: Readonly<Record<string, string>>,
-  deps: RunDeps,
-  confirm: Confirm,
-): Promise<string> {
-  let action: ConfirmationAction;
-  try {
-    action = runAction(deps.skill, id, params);
-  } catch (error) {
-    if (error instanceof TaskUsageError)
-      return reportText({ code: 2, result: { status: 'usage', reason: error.message } });
-    if (error instanceof TaskFileError) return fmt(_('Failed: {reason}'), { reason: error.message });
-    throw error;
-  }
-  const done = await confirm(action, () => runReport(id, params, deps));
-  return done.type === 'ran' ? reportText(done.value) : notRunText(done.outcome);
-}
-
-/** The words after `/run`, confirmed and run. */
-export async function confirmedRunFromText(args: string, deps: RunDeps, confirm: Confirm): Promise<string> {
-  try {
-    const { id, params } = parseRunArgs(args);
-    return await confirmedRun(id, params, deps, confirm);
-  } catch (error) {
-    if (error instanceof TaskUsageError)
-      return reportText({ code: 2, result: { status: 'usage', reason: error.message } });
-    throw error;
-  }
 }
 
 export function reportText(report: RunReport): string {

@@ -2,7 +2,7 @@
  * A profile turned into what a host needs to start a session (ADR 0007 §2).
  *
  * `resolveProfile` is the one place that answers "which agent, model, options, tools and preamble does
- * this profile mean". The listen runner and the messenger requests use it today; the widget and
+ * this profile mean". The listen runner uses it today; the widget and
  * `runJob` hosts take the same result (`jobOptionsOf` for the latter). Finding the launcher stays the
  * host's — core knows no launcher table — so it is passed in.
  */

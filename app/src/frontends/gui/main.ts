@@ -102,13 +102,10 @@ import {
   withReadAloud,
   conversationPatienceSetting,
   withConversationPatience,
-  withMessenger,
   speechSetting,
   withSpeech,
   namingSetting,
   withNamingSetting,
-  activeChannels,
-  messengerSettings,
   withMainSession,
   withGlobalMcp,
   DEFAULT_MAIN_SESSION_KEY,
@@ -797,15 +794,6 @@ const status = await runAdwaitaApp({
         loadMode: () => desktopMode(readSettings(paths.settingsFile).settings),
         saveMode: (mode) =>
           saveSettings(paths.settingsFile, withDesktopMode(readSettings(paths.settingsFile).settings, mode)),
-        loadMessenger: () => {
-          const { settings } = readSettings(paths.settingsFile);
-          return { active: activeChannels(settings), messenger: messengerSettings(settings) };
-        },
-        saveMessenger: ({ active, messenger }) =>
-          saveSettings(
-            paths.settingsFile,
-            withMessenger(readSettings(paths.settingsFile).settings, active, messenger),
-          ),
         loadContextLimit: (agentId) =>
           contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
         saveContextLimit: (agentId, tokens) =>

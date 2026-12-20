@@ -1,6 +1,6 @@
 # Tasks — run on demand
 
-A task is a prompt a person can start by name: `lotsman run <id>`, or `/run <id>` in the chat. It runs
+A task is a prompt a person can start by name: `lotsman run <id>`. It runs
 with a [profile](profiles.md), the same gate, questions, `person_needed` and precheck as every other
 run (ADR 0007, items 4–11). Nothing starts it by itself.
 
@@ -45,7 +45,7 @@ profile lacks makes the task fail to load. A task can never add a server or rais
 
 ## Parameters
 
-Declared in `lotsman-params`, passed as `--param name=value` (chat: `/run id name=value`, quote values with
+Declared in `lotsman-params`, passed as `--param name=value`, quote values with
 spaces), and substituted for `{{name}}` in the body and the precheck. An unknown or missing parameter is a
 usage error.
 
@@ -63,9 +63,6 @@ lotsman run <id> [--param k=v]... [--json]   # run now
 lotsman tasks [--json]                       # what can be run
 lotsman status [--json]                      # running, last run per task, open questions
 ```
-
-Chat (configured users only, no model call): `/run <id> [k=v…]`, `/tasks`, `/status`. They use the same
-functions as the CLI and reply with its text.
 
 `lotsman run` exit codes: `0` done, `1` failed (a second run of a task already running fails with
 `locked`), `2` usage error, `3` a question waits for a person (`lotsman answer`).

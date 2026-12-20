@@ -1,6 +1,5 @@
 /**
- * The preferences dialog: which agent lotsman connects to, how `lotsman listen` asks, and which chat requests
- * it takes.
+ * The preferences dialog: which agent lotsman connects to and how `lotsman listen` asks.
  *
  * **Action rows with radio check buttons, not an `Adw.ComboRow`.** A combo row shows one line per item
  * and no subtitle, so the path and version that tell "my opencode" from "the bundled one" would be lost —
@@ -37,31 +36,18 @@ import {
   contextLimitChoices,
   contextLimitProblem,
   parseTokenCount,
-  requestSettings,
   speechNeedsKey,
   speechSettingsProblem,
   type SpeechProviderId,
   type SpeechProviderSettings,
   type AgentChoice,
-  type ChannelName,
-  type MessengerSettings,
-  type RequestSettings,
   DEFAULT_NAMING,
   denyFreeHostedModels,
   modelAllowed,
   type NamingSetting,
   type ResolveContext,
 } from '@lotsman/core';
-import {
-  formatEnvSpecs,
-  formatServerSpecs,
-  keepServerEnv,
-  parseEnvSpecs,
-  parseServerSpecs,
-  withServerEnv,
-  type DesktopMode,
-  type MainSessionSettings,
-} from '../../core/settings.ts';
+import { type DesktopMode, type MainSessionSettings } from '../../core/settings.ts';
 import { formatRoots, parseRootsText } from '../../core/main-session.ts';
 import { DEFAULT_MAX_CHILDREN } from '../../core/session-desk.ts';
 import { namingModelName, namingModelOf, type NamingAgent } from '../../core/session-naming.ts';
@@ -88,10 +74,6 @@ export interface PreferencesActions {
   readonly loadMode: () => DesktopMode;
   /** Persist the mode; throws like `save`. */
   readonly saveMode: (mode: DesktopMode) => { readonly backup: string | null };
-  /** `channel.active` and `channel.messenger` as the settings file says now. */
-  readonly loadMessenger: () => MessengerForm;
-  /** Persist both; throws like `save`. */
-  readonly saveMessenger: (form: MessengerForm) => { readonly backup: string | null };
   /** The context limit saved for an agent (ADR 0020), `null` for its default. */
   readonly loadContextLimit: (agentId: string) => number | null;
   /** Persist it, `null` to return to the default; throws like `save`. */
@@ -132,11 +114,6 @@ export interface PreferencesChat {
   readonly contextWindow: () => number | null;
   /** Restart the chat's agent between turns so it picks up a change; `false` while a turn runs. */
   readonly restartAgent: () => Promise<boolean>;
-}
-
-export interface MessengerForm {
-  readonly active: readonly ChannelName[];
-  readonly messenger: MessengerSettings;
 }
 
 /** What `select` did, so a caller never claims a write that did not happen. */
@@ -214,22 +191,6 @@ const modeRows = (): readonly {
   },
 ];
 
-const messengerLine = () =>
-  _(
-    'Also ask in a chat, through an MCP server you set up below (none is built in), and read the reply as the answer. The first answer wins. A change applies within a minute to a running lotsman listen; runs under way finish as they were.',
-  );
-
-type MessengerField = 'command' | 'args' | 'account' | 'peer' | 'sendTool' | 'waitTool';
-
-const messengerFields = (): readonly { readonly field: MessengerField; readonly title: string }[] => [
-  { field: 'command', title: _('MCP server command') },
-  { field: 'args', title: _('Arguments (separated by spaces)') },
-  { field: 'account', title: _('Account') },
-  { field: 'peer', title: _('Send to') },
-  { field: 'sendTool', title: _('Send tool') },
-  { field: 'waitTool', title: _('Wait-for-reply tool') },
-];
-
 const contextLimitLine = () =>
   _(
     'Where Claude Code compacts the conversation on its own. The chat on screen restarts its agent between turns to use it; other chats use it when their agent starts next.',
@@ -240,22 +201,6 @@ const mainSessionLine = () =>
     'The session you talk to and that hands work to others. It starts sessions on its own, at most this many at once. A change applies to its next request.',
   );
 
-const requestsLine = () =>
-  _(
-    'A message that answers no question starts an agent run, and the answer comes back in the chat. A change applies the next time lotsman listen starts.',
-  );
-
-type RequestField = 'prefix' | 'profile' | 'preamble' | 'cwd' | 'mcpServers' | 'mcpEnv';
-
-const requestFields = (): readonly { readonly field: RequestField; readonly title: string }[] => [
-  { field: 'prefix', title: _('Prefix that always starts a request') },
-  { field: 'profile', title: _('Profile (from profiles.json)') },
-  { field: 'preamble', title: _('Preamble for a new session') },
-  { field: 'cwd', title: _('Working directory (empty: home)') },
-  { field: 'mcpServers', title: _('MCP servers (name=command args; …)') },
-  { field: 'mcpEnv', title: _('MCP server environment (server:NAME=value; …)') },
-];
-
 export class PreferencesDialog {
   readonly #actions: PreferencesActions;
   readonly #extraPages: () => Adw.PreferencesPage[];
@@ -265,8 +210,6 @@ export class PreferencesDialog {
   #rows: Adw.ActionRow[] = [];
   readonly #checks = new Map<string, Gtk.CheckButton>();
   #modes: Adw.PreferencesGroup | null = null;
-  #messenger: Adw.PreferencesGroup | null = null;
-  #requests: Adw.PreferencesGroup | null = null;
   #limits: Adw.PreferencesGroup | null = null;
   #naming: Adw.PreferencesGroup | null = null;
   readonly #chat: PreferencesChat | null;
@@ -309,8 +252,6 @@ export class PreferencesDialog {
     page.add(group);
     page.add(this.#contextLimitGroup());
     page.add(this.#modeGroup());
-    page.add(this.#messengerGroup());
-    page.add(this.#requestsGroup());
     const speech = this.#speechGroup();
     if (speech) page.add(speech);
     const patience = this.#patienceGroup();
@@ -339,8 +280,6 @@ export class PreferencesDialog {
       this.#rows = [];
       this.#checks.clear();
       this.#modes = null;
-      this.#messenger = null;
-      this.#requests = null;
       this.#limits = null;
       this.#naming = null;
       this.#info = null;
@@ -437,8 +376,6 @@ export class PreferencesDialog {
     }
     // One file holds both choices, so a file lotsman must not overwrite locks both groups.
     this.#modes?.set_sensitive(!view.readOnly);
-    this.#messenger?.set_sensitive(!view.readOnly);
-    this.#requests?.set_sensitive(!view.readOnly);
     this.#limits?.set_sensitive(!view.readOnly);
     this.#naming?.set_sensitive(!view.readOnly);
     this.#modeChecks.get(this.#currentMode())?.set_active(true);
@@ -476,40 +413,6 @@ export class PreferencesDialog {
       this.#modeChecks.set(entry.mode, check);
     }
     this.#modes = group;
-    return group;
-  }
-
-  #messengerGroup(): Adw.PreferencesGroup {
-    const group = new Adw.PreferencesGroup({ title: _('Messenger'), description: messengerLine() });
-    const form = this.#currentMessenger();
-    for (const name of ['desktop', 'messenger'] as const) {
-      const row = new Adw.SwitchRow({
-        title: name === 'desktop' ? _('Ask on the desktop') : _('Ask in the messenger'),
-        active: form.active.includes(name),
-      });
-      row.connect('notify::active', () => {
-        if (this.#rendering) return;
-        const now = this.#currentMessenger();
-        const rest = now.active.filter((other) => other !== name);
-        this.#saveMessenger({ ...now, active: row.active ? [...rest, name] : rest });
-      });
-      group.add(row);
-    }
-    for (const { field, title } of messengerFields()) {
-      const text = field === 'args' ? form.messenger.args.join(' ') : form.messenger[field];
-      const row = new Adw.EntryRow({ title, text, showApplyButton: true });
-      row.connect('apply', () => {
-        const now = this.#currentMessenger();
-        const value = row.get_text().trim();
-        const messenger = {
-          ...now.messenger,
-          [field]: field === 'args' ? value.split(/\s+/).filter((word) => word !== '') : value,
-        };
-        this.#saveMessenger({ ...now, messenger });
-      });
-      group.add(row);
-    }
-    this.#messenger = group;
     return group;
   }
 
@@ -600,97 +503,6 @@ export class PreferencesDialog {
       if (this.#dialog) this.#render();
       return GLib.SOURCE_REMOVE;
     });
-  }
-
-  #requestsGroup(): Adw.PreferencesGroup {
-    const group = new Adw.PreferencesGroup({
-      title: _('Requests from the chat'),
-      description: requestsLine(),
-    });
-    const current = requestSettings(this.#currentMessenger().messenger);
-    const save = (change: Partial<RequestSettings>): void => {
-      const now = this.#currentMessenger();
-      const requests = { ...requestSettings(now.messenger), ...change };
-      this.#saveMessenger({ ...now, messenger: { ...now.messenger, requests } });
-    };
-    const enabled = new Adw.SwitchRow({
-      title: _('Start a run for a chat message'),
-      active: current.enabled,
-    });
-    enabled.connect('notify::active', () => {
-      if (!this.#rendering) save({ enabled: enabled.active });
-    });
-    group.add(enabled);
-    for (const { field, title } of requestFields()) {
-      const text =
-        field === 'mcpServers'
-          ? formatServerSpecs(current.mcpServers)
-          : field === 'mcpEnv'
-            ? formatEnvSpecs(current.mcpServers)
-            : current[field];
-      const row = new Adw.EntryRow({ title, text, showApplyButton: true });
-      row.connect('apply', () => {
-        const value = row.get_text().trim();
-        if (field === 'mcpServers') {
-          const servers = parseServerSpecs(value);
-          if ('problem' in servers) return this.#showError(`MCP servers: ${servers.problem}`);
-          return save({
-            mcpServers: keepServerEnv(
-              servers,
-              requestSettings(this.#currentMessenger().messenger).mcpServers,
-            ),
-          });
-        }
-        if (field === 'mcpEnv') {
-          const byServer = parseEnvSpecs(value);
-          if ('problem' in byServer) return this.#showError(`MCP server environment: ${byServer.problem}`);
-          const servers = withServerEnv(
-            requestSettings(this.#currentMessenger().messenger).mcpServers,
-            byServer,
-          );
-          if ('problem' in servers)
-            return this.#showError(fmt(_('MCP server environment: {problem}'), { problem: servers.problem }));
-          return save({ mcpServers: servers });
-        }
-        if (field === 'prefix' && value === '') return this.#showError(_('The prefix must not be empty.'));
-        save({ [field]: value });
-      });
-      group.add(row);
-    }
-    const confirm = new Adw.SwitchRow({
-      title: _('Ask before a write'),
-      subtitle: _('Off: a request may only read, and every permission request is declined.'),
-      active: current.rights === 'confirm',
-    });
-    confirm.connect('notify::active', () => {
-      if (!this.#rendering) save({ rights: confirm.active ? 'confirm' : 'read' });
-    });
-    group.add(confirm);
-    const minutes = Adw.SpinRow.new_with_range(0, 1440, 5);
-    minutes.set_title(_('Follow-up window (minutes)'));
-    minutes.set_subtitle(_('A message this soon after an answer continues that session. 0: never.'));
-    minutes.set_value(current.followUpMinutes);
-    minutes.connect('notify::value', () => {
-      if (!this.#rendering) save({ followUpMinutes: Math.round(minutes.get_value()) });
-    });
-    group.add(minutes);
-    const concurrent = Adw.SpinRow.new_with_range(1, 16, 1);
-    concurrent.set_title(_('Runs at the same time'));
-    concurrent.set_value(current.maxConcurrent);
-    concurrent.connect('notify::value', () => {
-      if (!this.#rendering) save({ maxConcurrent: Math.round(concurrent.get_value()) });
-    });
-    group.add(concurrent);
-    const person = Adw.SpinRow.new_with_range(1, 1440, 5);
-    person.set_title(_('Wait for you (minutes)'));
-    person.set_subtitle(_('How long a task waits when only you can go on. Then it is deferred.'));
-    person.set_value(current.personNeededMinutes);
-    person.connect('notify::value', () => {
-      if (!this.#rendering) save({ personNeededMinutes: Math.round(person.get_value()) });
-    });
-    group.add(person);
-    this.#requests = group;
-    return group;
   }
 
   /**
@@ -1098,27 +910,6 @@ export class PreferencesDialog {
 
   #showError(message: string): void {
     this.#error = message;
-    GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
-      if (this.#dialog) this.#render();
-      return GLib.SOURCE_REMOVE;
-    });
-  }
-
-  #currentMessenger(): MessengerForm {
-    return this.#actions.loadMessenger();
-  }
-
-  #saveMessenger(form: MessengerForm): void {
-    if (this.#readOnly) return;
-    try {
-      const { backup } = this.#actions.saveMessenger(form);
-      if (backup !== null) this.#backup = backup;
-      this.#error = null;
-    } catch (error) {
-      this.#error = fmt(_('Could not save your choice: {reason}'), {
-        reason: error instanceof Error ? error.message : String(error),
-      });
-    }
     GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
       if (this.#dialog) this.#render();
       return GLib.SOURCE_REMOVE;
