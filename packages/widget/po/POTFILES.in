@@ -22,6 +22,7 @@ packages/core/src/agents/server.ts
 packages/core/src/agents/shell-path.ts
 packages/core/src/agents/sign-in.ts
 packages/core/src/agents/stdio.ts
+packages/core/src/agent-state.ts
 packages/core/src/agent-tasks.ts
 packages/core/src/auth.ts
 packages/core/src/barge-in.ts
@@ -126,6 +127,7 @@ packages/core/src/questions/question.ts
 packages/core/src/questions/remote-sessions.ts
 packages/core/src/questions/remote-view.ts
 packages/core/src/questions/strings.ts
+packages/core/src/questions/take-over-link.ts
 packages/core/src/questions/window-publish.ts
 packages/core/src/read-aloud.ts
 packages/core/src/run.ts

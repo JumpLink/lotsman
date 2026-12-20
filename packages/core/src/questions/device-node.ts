@@ -72,6 +72,8 @@ import {
   type WireTranscript,
 } from './remote-sessions.ts';
 import { WINDOW_ID_PREFIX, WINDOW_USER } from './window-publish.ts';
+import { TOPIC_MOVED, TakeOverServer, remoteTakeOverSource, type TakeOverHost } from './take-over-link.ts';
+import { takeOver, type TakeOverRequest, type TakeOverResult, type TakeOverTarget } from '../take-over.ts';
 
 /** What crosses the wire for an open question: what the person is shown, never a session or a digest. */
 export interface WireQuestion {
@@ -204,6 +206,16 @@ export interface DeviceNodeOptions {
    */
   readonly sessions?: SessionSource;
   /**
+   * Hand sessions over to a device with `move` (ADR 0040): what this device does as the source of a
+   * take-over. Absent: it hands none over, and answers `s.take` with a refusal.
+   */
+  readonly takeOver?: TakeOverHost;
+  /**
+   * A session moved, on this device or on another one: the window refreshes its lists. Display only: a
+   * peer announced it, so it never marks a record. The mark is written by the source's own `finish`.
+   */
+  readonly moved?: (event: { readonly id: string; readonly from: string; readonly to: string }) => void;
+  /**
    * Serve a tunnel a paired device opened (plan 4.8): the session host's calls with this device as the
    * principal (`principalOf`). Absent: a tunnel is closed at once and the device's chat says so.
    */
@@ -252,6 +264,7 @@ export class DeviceNode {
   /** Open tunnels by `origin|viewer:device:t`: the end this node holds. */
   readonly #tunnels = new Map<string, TunnelLink>();
   #nextTunnel = 1;
+  readonly #takes: TakeOverServer;
   readonly #presence: PresenceGrace;
   #beacon: BeaconService | undefined;
   #timer: ReturnType<typeof setInterval> | undefined;
@@ -273,6 +286,13 @@ export class DeviceNode {
       handler: (method, params, context) => this.#handle(method, params, context.device),
       ...(options.heartbeatMs !== undefined ? { heartbeatMs: options.heartbeatMs } : {}),
       ...(options.deadAfterMs !== undefined ? { deadAfterMs: options.deadAfterMs } : {}),
+    });
+    this.#takes = new TakeOverServer({
+      devices: options.devices,
+      host: options.takeOver,
+      now: () => this.#now().getTime(),
+      announce: (topic, data) => this.#announceMoved(topic, data),
+      log: (line) => this.#log(line),
     });
     this.#endpoint.on('channel', (channel: Channel) => this.#attach(channel));
     this.channel = {
@@ -415,6 +435,7 @@ export class DeviceNode {
 
   async #handle(method: string, params: unknown, who: Device): Promise<unknown> {
     if (method === METHOD_SESSIONS || method === METHOD_READ) return this.#serveSessions(method, params, who);
+    if (TakeOverServer.serves(method)) return this.#takes.handle(method, params, who);
     if (method !== METHOD_ANSWER) throw new RpcError('unknown-method', `no method ${method}`);
     const p = typeof params === 'object' && params !== null ? (params as Record<string, unknown>) : {};
     if (!isString(p['id'], 16) || !isString(p['user']) || !isString(p['text'], MAX_TEXT))
@@ -529,10 +550,50 @@ export class DeviceNode {
     return transcript;
   }
 
-  async #request(deviceId: string, method: string, params: unknown): Promise<unknown> {
+  async #request(deviceId: string, method: string, params: unknown, timeoutMs?: number): Promise<unknown> {
     const channel = this.#endpoint.channelFor(deviceId);
     if (!channel?.isOpen) throw new Error('not connected');
-    return channel.request(method, params, this.#options.forwardTimeoutMs ?? 30_000);
+    return channel.request(method, params, timeoutMs ?? this.#options.forwardTimeoutMs ?? 30_000);
+  }
+
+  /**
+   * Take the session `request.sessionId` over from a connected device (ADR 0040). `target` is this
+   * device's side: the card, filing the session, starting the agent. The source is untouched until the
+   * target adopted, and a failure on the way leaves it where it was.
+   */
+  async takeOver(
+    deviceId: string,
+    request: Omit<TakeOverRequest, 'toDevice'>,
+    target: TakeOverTarget,
+  ): Promise<TakeOverResult> {
+    const source = remoteTakeOverSource((method, params, timeoutMs) =>
+      this.#request(deviceId, method, params, timeoutMs),
+    );
+    const result = await takeOver({ ...request, toDevice: this.deviceId }, source, target);
+    if (result.state === 'moved' || result.state === 'unconfirmed') {
+      try {
+        this.#options.moved?.({ id: request.sessionId, from: deviceId, to: this.deviceId });
+      } catch {
+        // a window callback must not turn a committed move into a failure
+      }
+    }
+    return result;
+  }
+
+  /** Tell every connected device a session moved: `s.moved {id, from, to}`. */
+  #announceMoved(topic: string, data: unknown): void {
+    const moved = data as { id: string; to: string };
+    const event = { id: moved.id, from: this.deviceId, to: moved.to };
+    for (const device of this.#options.devices.list()) {
+      const channel = this.#endpoint.channelFor(device.id);
+      if (!channel?.isOpen || device.revokedAt !== undefined || !device.rights.includes('view')) continue;
+      try {
+        channel.publish(topic, event);
+      } catch (error) {
+        this.#log(`${device.name}: ${describe(error)}`);
+      }
+    }
+    this.#options.moved?.(event);
   }
 
   /**
@@ -755,6 +816,11 @@ export class DeviceNode {
     } else if (topic === TOPIC_RESOLVED) {
       const wire = parseWireResolved(data);
       if (wire) this.#resolveMirror(from, wire);
+    } else if (topic === TOPIC_MOVED) {
+      // Display only: the lists are asked again; nothing is believed from this frame.
+      const v = typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {};
+      if (isString(v['id'], 200) && isString(v['to'], 200))
+        this.#options.moved?.({ id: v['id'], from: from.id, to: v['to'] });
     }
   }
 

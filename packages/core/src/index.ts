@@ -716,6 +716,24 @@ export {
   type NamingSetting,
 } from './naming.ts';
 export {
+  CHUNK_CHARS,
+  METHOD_CONFIRM,
+  METHOD_FETCH,
+  METHOD_RELEASE,
+  METHOD_ROUND,
+  METHOD_TAKE,
+  ROUND_WAIT_MS,
+  TICKET_MS,
+  TOPIC_MOVED,
+  TakeOverServer,
+  parseTakeOverPayload,
+  remoteTakeOverSource,
+  type TakeOverHost,
+  type TakeOverPayload,
+  type TakeOverServerOptions,
+} from './questions/take-over-link.ts';
+
+export {
   AGENT_STATE_MAX,
   agentStateDir,
   agentStateName,
@@ -731,6 +749,7 @@ export {
   handoffPrompt,
   takeOver,
   takeOverNote,
+  TakeOverUnconfirmed,
   type TakeOverRequest,
   type TakeOverResult,
   type TakeOverSource,

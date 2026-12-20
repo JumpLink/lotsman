@@ -2,10 +2,11 @@
  * Taking a session over on another device (ADR 0040): the order of the steps, and the two texts the
  * agents are told. Pure: both devices are ports, so the order is tested without a network or an agent.
  *
- * **The rule the order keeps:** until the target has adopted the session, the source is untouched. A
- * refusal, a decline or a failure before that leaves the session where it was. Only after the target
- * confirmed does the source end its agent and mark its record, and if *that* fails the session is
- * moved and the result says what is left to clean up.
+ * **The rule the order keeps:** one agent carries on, always. Until the target has adopted the session,
+ * the source is untouched, and a refusal, a decline or a failure before that leaves the session where it
+ * was. The source's `finish` is the point of no return: it commits (the record is marked moved) or throws
+ * and the target discards what it adopted. Once it committed, a failure to end the agent is only a
+ * cleanup, said in the result.
  */
 
 /** Longest hand-over report that is kept; the old agent's own words, cut. */
@@ -27,13 +28,25 @@ export interface TakeOverRequest {
 export type TakeOverTransfer = unknown;
 
 export interface TakeOverSource {
-  /** A sentence saying why the session cannot move now (a turn, a question, a queue, children), or `null`. */
-  blocker(sessionId: string): string | null;
+  /**
+   * A sentence saying why the session cannot move now (a turn, a question, a queue, children), or `null`.
+   * Reserves the session on success, until `finish` or `release`. May answer later (a remote source).
+   */
+  blocker(sessionId: string): string | null | Promise<string | null>;
   /** One ordinary turn in the old agent; its answer is the report. Throws when the round fails. */
   runHandoffRound(sessionId: string, toName: string): Promise<string>;
   exportTransfer(sessionId: string): Promise<TakeOverTransfer>;
-  /** After the target confirmed: end the agent and mark the record moved. */
-  finish(sessionId: string, to: { readonly device: string; readonly name: string }): Promise<void>;
+  /**
+   * After the target adopted: commit, then end the agent. Throws when it cannot commit (the session
+   * changed since the transfer), and then nothing was marked. Returns a sentence when it committed but
+   * could not end its agent.
+   */
+  finish(
+    sessionId: string,
+    to: { readonly device: string; readonly name: string },
+  ): Promise<{ readonly cleanup?: string }>;
+  /** Give the reservation back: a decline, a failure. Never throws into the result. */
+  release?(sessionId: string): Promise<void>;
 }
 
 export interface TakeOverTarget {
@@ -42,10 +55,25 @@ export interface TakeOverTarget {
   review(report: string | null): Promise<'accept' | 'decline'>;
   /** File the record, start the agent on the transferred state, send it `note` first. */
   adopt(transfer: TakeOverTransfer, note: string): Promise<void>;
+  /** Take back what `adopt` filed and stop the agent it started, when the source did not commit. */
+  discard?(): Promise<void>;
+}
+
+/**
+ * Thrown by `finish` when the commit may have happened but its answer never came (a lost frame, a
+ * timeout). Not a failure: the source may already carry the mark, so the target keeps what it adopted.
+ */
+export class TakeOverUnconfirmed extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'TakeOverUnconfirmed';
+  }
 }
 
 export type TakeOverResult =
   | { readonly state: 'moved'; readonly cleanup?: string }
+  /** The commit's answer is missing: check the source, do not discard and do not start over. */
+  | { readonly state: 'unconfirmed'; readonly reason: string }
   | { readonly state: 'refused'; readonly reason: string }
   | { readonly state: 'declined' }
   | { readonly state: 'failed'; readonly reason: string };
@@ -62,14 +90,28 @@ export async function takeOver(
       state: 'refused',
       reason: `${request.toName} does not run ${request.agent}. A session moves only to a device with the same agent.`,
     };
-  const blocker = source.blocker(request.sessionId);
+  let blocker: string | null;
+  try {
+    blocker = await source.blocker(request.sessionId);
+  } catch (error) {
+    return { state: 'failed', reason: reasonOf(error) };
+  }
   if (blocker !== null) return { state: 'refused', reason: blocker };
 
+  // From here the session is reserved: whatever ends before `finish`, it is given back.
+  const release = async (): Promise<void> => {
+    try {
+      await source.release?.(request.sessionId);
+    } catch {
+      // the reservation expires on its own
+    }
+  };
   let report: string | null = null;
   if (request.round) {
     try {
       report = await source.runHandoffRound(request.sessionId, request.toName);
     } catch (error) {
+      await release();
       return { state: 'failed', reason: `the hand-over round failed: ${reasonOf(error)}` };
     }
   }
@@ -77,22 +119,41 @@ export async function takeOver(
   try {
     verdict = await target.review(report);
   } catch (error) {
+    await release();
     return { state: 'failed', reason: reasonOf(error) };
   }
-  if (verdict === 'decline') return { state: 'declined' };
+  if (verdict === 'decline') {
+    await release();
+    return { state: 'declined' };
+  }
 
+  const discard = async (): Promise<void> => {
+    try {
+      await target.discard?.();
+    } catch {
+      // nothing more to do; the result says the move did not happen
+    }
+  };
   try {
     const transfer = await source.exportTransfer(request.sessionId);
     await target.adopt(transfer, takeOverNote(request.fromName, report));
   } catch (error) {
+    // `adopt` may have filed part of it before it threw.
+    await discard();
+    await release();
     return { state: 'failed', reason: reasonOf(error) };
   }
   try {
-    await source.finish(request.sessionId, { device: request.toDevice, name: request.toName });
+    const done = await source.finish(request.sessionId, { device: request.toDevice, name: request.toName });
+    return done.cleanup === undefined ? { state: 'moved' } : { state: 'moved', cleanup: done.cleanup };
   } catch (error) {
-    return { state: 'moved', cleanup: `${request.fromName} could not end its agent: ${reasonOf(error)}` };
+    // The answer is missing, the commit may stand: keep the copy, leave the reservation to expire.
+    if (error instanceof TakeOverUnconfirmed) return { state: 'unconfirmed', reason: error.message };
+    // Not committed: the source still carries the session, so the target must not.
+    await discard();
+    await release();
+    return { state: 'failed', reason: reasonOf(error) };
   }
-  return { state: 'moved' };
 }
 
 /** What the old agent is asked in the hand-over round. */

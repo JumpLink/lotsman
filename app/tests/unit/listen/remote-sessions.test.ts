@@ -362,5 +362,102 @@ export default async () => {
         await nodeA.stop();
       }
     });
+
+    await it('takes a session over between two nodes: rights, the transfer in pieces, commit, and the news', async () => {
+      const { a, b } = await pair();
+      const phone = a.list.list()[0]!;
+      const desktop = b.list.list()[0]!;
+      const log: string[] = [];
+      const moved: string[] = [];
+      const big = 'x'.repeat(250_000);
+      const nodeA = new DeviceNode({
+        identity: a.identity,
+        devices: a.list,
+        name: 'Test Desktop',
+        questions: memoryBook(),
+        answer: async () => {
+          throw new Error('no question');
+        },
+        sessions: { records: () => [record('ses_t', [entry(0)])] },
+        takeOver: {
+          describe: (id) => (id === 'ses_t' ? { agent: 'pi', cwd: '/synthetic/home/project-x' } : null),
+          blocker: () => null,
+          runHandoffRound: async (_id, to) => `Handed over to ${to}.`,
+          exportTransfer: async () => ({
+            record: record('ses_t', [entry(0)]),
+            state: { agent: 'pi', text: big },
+          }),
+          version: () => 'v1',
+          finish: async (id, to) => {
+            log.push(`finish ${id} ${to.name}`);
+            return {};
+          },
+        },
+        moved: (event) => moved.push(`A ${event.id} ${event.to === phone.id ? 'phone' : '?'}`),
+        port: 0,
+        host: '127.0.0.1',
+        beacon: false,
+        ...FAST,
+      });
+      const nodeB = new DeviceNode({
+        identity: b.identity,
+        devices: b.list,
+        name: 'Test Phone',
+        questions: memoryBook(),
+        answer: async () => {
+          throw new Error('B owns no question');
+        },
+        moved: (event) => moved.push(`B ${event.id} ${event.from === desktop.id ? 'desktop' : '?'}`),
+        port: 0,
+        host: '127.0.0.1',
+        beacon: false,
+        ...FAST,
+      });
+      const portA = await nodeA.start();
+      b.list.addAddress(desktop.id, `127.0.0.1:${portA}`);
+      await nodeB.start();
+      try {
+        await until(() => nodeA.connected(phone.id) && nodeB.connected(desktop.id), 'the channel');
+        const seen: string[] = [];
+        const target = {
+          hasAgent: () => true,
+          review: async (report: string | null) => {
+            seen.push(`review ${report}`);
+            return 'accept' as const;
+          },
+          adopt: async (transfer: unknown) => {
+            const payload = transfer as { record: SessionRecord; state: { text: string } | null };
+            seen.push(`adopt ${payload.record.id} ${payload.state?.text.length}`);
+          },
+        };
+        const ask = () =>
+          nodeB.takeOver(
+            desktop.id,
+            { sessionId: 'ses_t', agent: 'pi', fromName: 'Test Desktop', toName: 'Test Phone', round: true },
+            target,
+          );
+
+        // Nothing without the right: the source says so, and nothing was reserved or run.
+        const refused = await ask();
+        expect(refused.state).toBe('refused');
+        expect('reason' in refused && refused.reason.includes('may not take')).toBe(true);
+        expect(log).toStrictEqual([]);
+
+        // `move` alone is not enough: the session must also be shown to that device.
+        allowRights(a.list, phone.id, ['move']);
+        expect((await ask()).state).toBe('refused');
+
+        allowRights(a.list, phone.id, ['view', 'move']);
+        expect(await ask()).toStrictEqual({ state: 'moved' });
+        expect(seen).toStrictEqual(['review Handed over to Test Phone.', 'adopt ses_t 250000']);
+        expect(log).toStrictEqual(['finish ses_t Test Phone']);
+        await until(() => moved.some((line) => line.startsWith('B')), 'the news on the phone');
+        expect(moved.includes('A ses_t phone')).toBe(true);
+        expect(moved.includes('B ses_t desktop')).toBe(true);
+      } finally {
+        await nodeB.stop();
+        await nodeA.stop();
+      }
+    });
   });
 };
