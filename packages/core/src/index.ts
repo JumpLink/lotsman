@@ -716,6 +716,17 @@ export {
   type NamingSetting,
 } from './naming.ts';
 export {
+  AGENT_STATE_MAX,
+  agentStateDir,
+  agentStateName,
+  exportAgentState,
+  importAgentState,
+  stateAgentOf,
+  type StateAgent,
+  type StateResult,
+} from './agent-state.ts';
+
+export {
   HANDOFF_REPORT_MAX,
   handoffPrompt,
   takeOver,

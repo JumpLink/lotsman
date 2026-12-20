@@ -105,6 +105,23 @@ Facts the design rests on:
     holds the agent's state. Once moved, the source may be switched off. Taking over from a device
     that is already off would need the agent's state mirrored in advance, and is not part of this.
 
+## Amendment 2026-12-20: what of the agent's file crosses
+
+- **Pi:** its file holds the conversation and nothing of the login. It is moved whole, with the
+  header's `cwd` set to the working folder on the target. It is filed under
+  `~/.pi/agent/sessions/--<folder>--/<start>_<id>.jsonl`.
+- **Claude Code:** its file also holds the signed-in account and organisation, the credential used
+  and every API request with its system prompt. Only the lines of the conversation (`user`,
+  `assistant`, `system`, `attachment`, `ai-title`, `last-prompt`) are moved, an allowlist by `type`, so
+  a line type a newer version adds is not copied. Each line's `cwd` is set to the target folder. It is
+  filed under `~/.claude/projects/<folder with every other character as "-">/<id>.jsonl`.
+- **Never over a file:** a session id that already exists on the target is not replaced.
+- **At most 64 MiB**; a larger file is refused with a sentence.
+- **Not verified against a live agent.** The tests cover the filtering and the filing. Whether an agent
+  loads the filtered file with `session/load` is checked on a real device before the menu entry is
+  shown for that agent; until then a failed load makes the move fail and leaves the session on the
+  source (point 5, step 8).
+
 ## Consequences
 
 - Work follows the person between devices. After a move the phone runs the agent, with its own
