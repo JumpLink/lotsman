@@ -41,6 +41,8 @@ export interface TakeOverSourcePorts {
   records(): readonly SessionRecord[];
   /** What a live session is doing; `null` when nothing here holds it. */
   live(id: string): SourceLive | null;
+  /** Background work (a subagent, a task) the session started and that still runs. */
+  working?(id: string): boolean;
   /** Messages waiting behind a running turn. Absent: the host holds no queue (the widget does, and only behind a turn). */
   queued?(id: string): number;
   /** One ordinary turn in the session's agent; resolves with the agent's answer once the turn ended. */
@@ -55,6 +57,41 @@ export interface TakeOverSourcePorts {
 }
 
 export function takeOverHost(ports: TakeOverSourcePorts): TakeOverHost {
+  /** Why the session cannot move now, or `null`. Asked at the start and again at the commit. */
+  const blockerOf = (id: string): string | null => {
+    const record = ports.record(id);
+    if (!record) return _('There is no such session here.');
+    if (isMoved(record) && record.movedTo)
+      return fmt(_('This session already continues on {device}.'), { device: record.movedTo.name });
+    // Without the agent's own file the other device's agent would start without memory of it.
+    if (stateAgentOf(record.agent) === null)
+      return _('The agent of this session cannot hand its conversation over to another device yet.');
+    const live = ports.live(id);
+    if (live === 'running') return _('A turn is running. Let it finish first, or stop it.');
+    if (live === 'waiting') return _('The session waits for an answer. Answer it first.');
+    if (ports.working?.(id))
+      return _('Background work of the session is still running. Let it finish first.');
+    if ((ports.queued?.(id) ?? 0) > 0) return _('Messages are queued behind a turn. Let them run first.');
+    // Children and their children: any of them still working keeps the session where it is.
+    const all = ports.records();
+    const below = new Set<string>();
+    for (let frontier = [id]; frontier.length > 0;) {
+      const next: string[] = [];
+      for (const child of all) {
+        if (child.parent === undefined || !frontier.includes(child.parent)) continue;
+        if (child.parentDevice !== undefined || below.has(child.id)) continue;
+        below.add(child.id);
+        next.push(child.id);
+      }
+      frontier = next;
+    }
+    for (const child of below) {
+      const state = ports.live(child);
+      if (state === 'running' || state === 'waiting' || ports.working?.(child))
+        return _('Sessions it started are still working. Let them finish first.');
+    }
+    return null;
+  };
   const need = (id: string): SessionRecord => {
     const record = ports.record(id);
     if (!record) throw new Error(fmt(_('There is no session {id} here.'), { id }));
@@ -66,26 +103,7 @@ export function takeOverHost(ports: TakeOverSourcePorts): TakeOverHost {
       return record ? { agent: record.agent, cwd: record.cwd } : null;
     },
 
-    blocker: (id) => {
-      const record = ports.record(id);
-      if (!record) return _('There is no such session here.');
-      if (isMoved(record) && record.movedTo)
-        return fmt(_('This session already continues on {device}.'), { device: record.movedTo.name });
-      const live = ports.live(id);
-      if (live === 'running') return _('A turn is running. Let it finish first, or stop it.');
-      if (live === 'waiting') return _('The session waits for an answer. Answer it first.');
-      if ((ports.queued?.(id) ?? 0) > 0) return _('Messages are queued behind a turn. Let them run first.');
-      const busy = ports.records().filter((child) => {
-        if (child.parent !== id || child.parentDevice !== undefined) return false;
-        const state = ports.live(child.id);
-        return state === 'running' || state === 'waiting';
-      }).length;
-      if (busy > 0)
-        return fmt(_('{count} session(s) it started are still working. Let them finish first.'), {
-          count: busy,
-        });
-      return null;
-    },
+    blocker: (id) => blockerOf(id),
 
     runHandoffRound: (id, toName) => ports.ask(id, handoffPrompt(toName)),
 
@@ -105,10 +123,13 @@ export function takeOverHost(ports: TakeOverSourcePorts): TakeOverHost {
     },
 
     finish: async (id, to) => {
+      // Between the transfer and now a card may have opened or a task started: the same rules, once more.
+      const blocked = blockerOf(id);
+      if (blocked !== null) throw new Error(blocked);
       const mark: MovedTo = { device: to.device, name: to.name, at: ports.now() };
       ports.mark(id, (record) => withMovedTo(record, mark));
       // The commit stands from here. A mark that was refused (a blank name) is no commit.
-      if (!ports.record(id)?.movedTo) throw new Error('the session could not be marked as moved');
+      if (!ports.record(id)?.movedTo) throw new Error(_('The session could not be marked as moved.'));
       try {
         await ports.end(id);
       } catch (error) {
@@ -157,6 +178,7 @@ export function hostedPorts(deps: {
       return deps.store.all();
     },
     live: (id) => deps.service.status(id),
+    working: (id) => deps.service.find(id)?.controller.tasksRunning ?? false,
     ask: async (id, text) => {
       const hosted = deps.service.find(id);
       if (!hosted) return '';
@@ -182,11 +204,10 @@ export function hostedPorts(deps: {
  * A host that is looked up when asked: the window builds its node before the store and the session host
  * exist, and the host may be `lotsman listen`'s, in which case this process hands nothing over.
  */
-export function lazyTakeOverHost(get: () => TakeOverHost | null): TakeOverHost {
+export function lazyTakeOverHost(get: () => TakeOverHost | null, why: () => string): TakeOverHost {
   const host = (): TakeOverHost => {
     const found = get();
-    if (!found)
-      throw new Error(_('The sessions of this device run in lotsman listen; take them over there.'));
+    if (!found) throw new Error(why());
     return found;
   };
   return {

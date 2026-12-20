@@ -223,6 +223,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
             hostedPorts({
               store: sessionStore,
               service: sessionHost.service,
+              flush: hostOptions.flush,
               readState: (agent, cwd, id) => readAgentState(agent, cwd, id),
               now: () => new Date().toISOString(),
             }),
@@ -254,7 +255,10 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       },
       tunnels: (deviceId, link) => serveTunnel(deviceId, link),
       // ADR 0040: a device with `move` takes a session over; the host below holds the sessions.
-      takeOver: lazyTakeOverHost(() => takeOverSource()),
+      takeOver: lazyTakeOverHost(
+        () => takeOverSource(),
+        () => _('This device is still starting. Try again in a moment.'),
+      ),
     });
     const channel = combineChannels([opened.channel, peer.node.channel], (name, error) =>
       err(

@@ -21,6 +21,7 @@ function rig(
   over: {
     live?: Record<string, SourceLive>;
     queued?: number;
+    working?: string[];
     agent?: string;
     endFails?: boolean;
     state?: { ok: true; text: string } | { ok: false; reason: string };
@@ -41,6 +42,7 @@ function rig(
     records: () => [...store.values()],
     live: (id) => over.live?.[id] ?? null,
     queued: () => over.queued ?? 0,
+    working: (id) => over.working?.includes(id) ?? false,
     ask: async (id, text) => {
       log.push(`ask ${id}: ${text.slice(0, 20)}`);
       return 'Pushed to x.';
@@ -76,6 +78,8 @@ export default async () => {
       expect(rig({ live: { ses_1: 'waiting' } }).host.blocker('ses_1')).toContain('waits for an answer');
       expect(rig({ queued: 2 }).host.blocker('ses_1')).toContain('queued');
       expect(rig().host.blocker('nope')).toContain('no such session');
+      expect(rig({ working: ['ses_1'] }).host.blocker('ses_1')).toContain('Background work');
+      expect(rig({ agent: 'opencode' }).host.blocker('ses_1')).toContain('cannot hand its conversation');
     });
 
     await it('is held by a child that still works, but not by one that is done or on another device', async () => {
@@ -90,6 +94,32 @@ export default async () => {
       expect(done.host.blocker('ses_1')).toBe(null);
       const elsewhere = rig({ extra: [child('c1', { parentDevice: 'dev_x' })], live: { c1: 'running' } });
       expect(elsewhere.host.blocker('ses_1')).toBe(null);
+    });
+
+    await it('looks at grandchildren too', async () => {
+      const kid = (id: string, parent: string): SessionRecord => ({
+        ...newSession({ id, agent: 'pi', cwd: '/syn/pc', title: null, at: AT }),
+        parent,
+      });
+      const r = rig({ extra: [kid('c1', 'ses_1'), kid('g1', 'c1')], live: { g1: 'running' } });
+      expect(r.host.blocker('ses_1')).toContain('still working');
+      const task = rig({ extra: [kid('c1', 'ses_1')], working: ['c1'] });
+      expect(task.host.blocker('ses_1')).toContain('still working');
+    });
+
+    await it('looks again at the commit, and marks nothing when the session got busy meanwhile', async () => {
+      const live: Record<string, SourceLive> = {};
+      const r = rig({ live });
+      expect(r.host.blocker('ses_1')).toBe(null);
+      live['ses_1'] = 'waiting';
+      let said = '';
+      try {
+        await r.host.finish('ses_1', { device: 'dev_phone', name: 'Phone' });
+      } catch (error) {
+        said = (error as Error).message;
+      }
+      expect(said).toContain('waits for an answer');
+      expect(r.log.some((line) => line.startsWith('mark'))).toBe(false);
     });
 
     await it('does not move a session twice', async () => {
