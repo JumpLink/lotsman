@@ -243,8 +243,8 @@ export default async () => {
       // A child of a session on the reading phone, and one of a session on a third device (§11).
       const records = [
         record('ses_a', [entry(0), entry(1)]),
-        record('ses_b', [entry(0)]),
-        { ...record('ses_c', []), parent: 'ses_on_phone', parentDevice: phone.id },
+        { ...record('ses_b', [entry(0)]), avatarIcon: 'starred-symbolic' },
+        { ...record('ses_c', []), parent: 'ses_on_phone', parentDevice: phone.id, avatarIcon: 'not-an-icon' },
         { ...record('ses_d', []), parent: 'ses_third', parentDevice: 'dev_synthetic_third' },
       ];
       const now = Date.now();
@@ -327,6 +327,8 @@ export default async () => {
           ['ses_c', 'project-x', null],
           ['ses_d', 'project-x', null],
         ]);
+        // The naming agent's symbol travels (ADR 0039); one off the list does not.
+        expect(sessions.map((s) => s.icon ?? null)).toStrictEqual([null, 'starred-symbolic', null, null]);
         expect(sessions.slice(2).map((s) => [s.parent, s.parentDevice])).toStrictEqual([
           ['ses_on_phone', PARENT_ON_READER],
           ['ses_third', 'dev_synthetic_third'],

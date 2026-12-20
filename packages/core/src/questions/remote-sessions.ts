@@ -17,6 +17,8 @@
 
 import { labelOf, type EntryKind, type SessionRecord, type TranscriptEntry } from '@lotsman/session';
 
+import { isAvatarGlyph } from '../naming.ts';
+
 export const METHOD_SESSIONS = 's.list';
 export const METHOD_READ = 's.read';
 /** How many entries a snapshot carries: the transcript window's own size. */
@@ -40,6 +42,8 @@ export interface WireSession {
    */
   readonly parentDevice?: string;
   readonly activity?: RemoteActivity;
+  /** The avatar's symbol the naming agent picked (ADR 0039), one of `AVATAR_GLYPHS`. Absent: hashed. */
+  readonly icon?: string;
 }
 
 /** `WireSession.parentDevice` for a parent on the device that reads the list. */
@@ -89,6 +93,9 @@ export function toWireSession(
     ...(record.parent !== undefined ? { parent: record.parent } : {}),
     ...(parentDevice !== undefined ? { parentDevice } : {}),
     ...(activity !== undefined ? { activity } : {}),
+    ...(record.avatarIcon !== undefined && isAvatarGlyph(record.avatarIcon)
+      ? { icon: record.avatarIcon }
+      : {}),
   };
 }
 
@@ -161,6 +168,8 @@ export function parseWireSessions(value: unknown): WireSession[] | null {
         ? { parentDevice: v['parentDevice'] }
         : {}),
       ...(activity ? { activity } : {}),
+      // An icon off the list is dropped, not refused: the row keeps its hashed symbol.
+      ...(isAvatarGlyph(v['icon']) ? { icon: v['icon'] } : {}),
     });
   }
   return out;

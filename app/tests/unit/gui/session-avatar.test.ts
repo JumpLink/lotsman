@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@gjsify/unit';
 
-import { toWireSession } from '@lotsman/core';
+import { parseWireSessions, toWireSession } from '@lotsman/core';
 import { newSession } from '@lotsman/session';
 
 import { mergeRows, RemoteRows } from '../../../src/core/remote-rows.ts';
@@ -33,7 +33,7 @@ function shown(
   const out = new Map<string, ReturnType<typeof avatarOf>>();
   for (const row of mergeRows(own, remote, false)) {
     const origin = remote.of(row.id);
-    out.set(origin?.sessionId ?? row.id, avatarOfRow(row.id, origin));
+    out.set(origin?.sessionId ?? row.id, avatarOfRow(row.id, origin, row.avatarIcon));
   }
   return out;
 }
@@ -88,6 +88,37 @@ export default async () => {
       expect(picked.icon).toBe('starred-symbolic');
       expect(picked.color).toBe(hashed.color);
       expect(avatarOfRow('abc', undefined, 'not-an-icon')).toStrictEqual(hashed);
+    });
+
+    await it('shows the picked symbol on a device that sees the session remotely', async () => {
+      const at = '2026-01-01T00:00:00.000Z';
+      const named = {
+        ...newSession({ id: 'synthetic-named', agent: 'alpha', cwd: '/synthetic', title: 't', at }),
+        avatarIcon: 'starred-symbolic',
+      };
+      const away = shown([], { device: 'dev-home', records: [named] }, 'dev-viewer');
+      expect(away.get('synthetic-named')).toStrictEqual(
+        shown([named], null, 'dev-home').get('synthetic-named'),
+      );
+      expect(away.get('synthetic-named')?.icon).toBe('starred-symbolic');
+    });
+
+    await it("drops an icon off the list from another device's list, and keeps the session", async () => {
+      const row = { id: 's', agent: 'alpha', folder: 'p', label: 't', updatedAt: '2026-01-01T00:00:00.000Z' };
+      const parsed = parseWireSessions({
+        sessions: [
+          { ...row, id: 'ok', icon: 'starred-symbolic' },
+          { ...row, id: 'bad', icon: '../../etc/passwd' },
+          { ...row, id: 'num', icon: 7 },
+          { ...row, id: 'obj', icon: { name: 'starred-symbolic' } },
+        ],
+      });
+      expect(parsed?.map((session) => [session.id, session.icon ?? null])).toStrictEqual([
+        ['ok', 'starred-symbolic'],
+        ['bad', null],
+        ['num', null],
+        ['obj', null],
+      ]);
     });
   });
 };
