@@ -393,8 +393,6 @@ msgid "The session waits for an answer. Answer it first."
 msgstr "Die Sitzung wartet auf eine Antwort. Beantworte sie zuerst."
 
 #: app/src/core/take-over-source.ts:73
-msgid ""
-#| "{count} session(s) it started are still working. Let them finish first."
 msgid "Background work of the session is still running. Let it finish first."
 msgstr "Hintergrundarbeit der Sitzung läuft noch. Lass sie zuerst enden."
 
@@ -403,8 +401,6 @@ msgid "Messages are queued behind a turn. Let them run first."
 msgstr "Nachrichten warten hinter einem Zug. Lass sie zuerst laufen."
 
 #: app/src/core/take-over-source.ts:91
-msgid ""
-#| "{count} session(s) it started are still working. Let them finish first."
 msgid "Sessions it started are still working. Let them finish first."
 msgstr "Sitzungen, die sie gestartet hat, arbeiten noch. Lass sie zuerst enden."
 
@@ -2823,3 +2819,69 @@ msgstr ""
 
 #~ msgid "Waits for you"
 #~ msgstr "Wartet auf dich"
+
+msgid "The transfer is not for the agent that was asked for."
+msgstr "Die Übertragung gehört nicht zum angefragten Agenten."
+
+msgid "The agent file does not belong to the agent of the session."
+msgstr "Die Agent-Datei gehört nicht zum Agenten der Sitzung."
+
+msgid "This device already has a session with that id."
+msgstr "Dieses Gerät hat schon eine Sitzung mit dieser Kennung."
+
+msgid "The folder {cwd} is not on this device."
+msgstr "Der Ordner {cwd} ist nicht auf diesem Gerät."
+
+msgid "The folder {cwd} was not allowed."
+msgstr "Der Ordner {cwd} wurde nicht erlaubt."
+
+msgid "Continue on this device"
+msgstr "Auf diesem Gerät fortsetzen"
+
+msgid "Continue on this device without hand-over"
+msgstr "Auf diesem Gerät ohne Übergabe fortsetzen"
+
+msgid "Continue the session from {device} here?"
+msgstr "Die Sitzung von {device} hier fortsetzen?"
+
+msgid "No hand-over was asked for. What the other device did not save will not be here."
+msgstr "Es wurde keine Übergabe verlangt. Was das andere Gerät nicht gesichert hat, ist hier nicht da."
+
+msgid "Not now"
+msgstr "Jetzt nicht"
+
+msgid "Continue here"
+msgstr "Hier fortsetzen"
+
+msgid "Let the agent work in this folder?"
+msgstr "Soll der Agent in diesem Ordner arbeiten?"
+
+msgid "The other device wants the agent to work in {folder}. Nothing on this device has worked there yet."
+msgstr "Das andere Gerät möchte, dass der Agent in {folder} arbeitet. Auf diesem Gerät wurde dort noch nie gearbeitet."
+
+msgid "Allow"
+msgstr "Erlauben"
+
+msgid "Choose the folder for {folder}"
+msgstr "Ordner für {folder} wählen"
+
+msgid "The session moved"
+msgstr "Die Sitzung ist umgezogen"
+
+msgid "This session cannot move now"
+msgstr "Diese Sitzung kann jetzt nicht umziehen"
+
+msgid "Did the session move?"
+msgstr "Ist die Sitzung umgezogen?"
+
+msgid "{device} did not answer the last step. Look there: if it says the session continues here, it did. {reason}"
+msgstr "{device} hat den letzten Schritt nicht beantwortet. Sieh dort nach: Steht dort, dass die Sitzung hier weitergeht, ist sie umgezogen. {reason}"
+
+msgid "The session did not move"
+msgstr "Die Sitzung ist nicht umgezogen"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "This session continues on {device}."
+msgstr "Diese Sitzung wird auf {device} fortgesetzt."

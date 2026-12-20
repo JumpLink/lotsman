@@ -7,7 +7,11 @@ import { describe, expect, it } from '@gjsify/unit';
 import type { TakeOverPayload } from '@lotsman/core';
 import { newSession, withMovedTo, type SessionRecord } from '@lotsman/session';
 
-import { adoptedRecord, takeOverTarget, type TakeOverTargetPorts } from '../../../src/core/take-over-target.ts';
+import {
+  adoptedRecord,
+  takeOverTarget,
+  type TakeOverTargetPorts,
+} from '../../../src/core/take-over-target.ts';
 
 const AT = '2026-12-20T10:00:00.000Z';
 
@@ -29,14 +33,22 @@ function rig(
     existing?: SessionRecord;
     fileFails?: boolean;
     startFails?: boolean;
+    known?: string[];
+    allow?: boolean;
+    agents?: string[];
   } = {},
 ) {
   const log: string[] = [];
   const store = new Map<string, SessionRecord>();
   if (over.existing) store.set(over.existing.id, over.existing);
   const ports: TakeOverTargetPorts = {
-    agents: () => ['pi'],
+    agents: () => over.agents ?? ['pi'],
     review: async () => 'accept',
+    knownFolder: (path) => (over.known ?? ['/syn/pc', '/syn/phone']).includes(path),
+    confirmFolder: async (path) => {
+      log.push(`confirm ${path}`);
+      return over.allow ?? true;
+    },
     isFolder: (path) => (over.folders ?? ['/syn/pc']).includes(path),
     chooseFolder: async (cwd) => {
       log.push(`choose ${cwd}`);
@@ -69,7 +81,7 @@ function rig(
       log.push(`stop ${id}`);
     },
   };
-  return { target: takeOverTarget(ports), log, store };
+  return { target: takeOverTarget(ports, { agent: 'pi', from: 'dev_phone' }), log, store };
 }
 
 const said = async (run: () => Promise<unknown>): Promise<string> => {
@@ -94,6 +106,18 @@ export default async () => {
         withMovedTo(payload().record, { device: 'd', name: 'N', at: AT }),
         '/syn/phone',
       );
+      const alien = adoptedRecord(
+        {
+          ...payload().record,
+          agentSource: 'bundled',
+          extra: 'x',
+          grants: ['all'],
+        } as unknown as SessionRecord,
+        '/syn/phone',
+      ) as unknown as Record<string, unknown>;
+      expect(alien['agentSource']).toBe(undefined);
+      expect(alien['extra']).toBe(undefined);
+      expect(alien['grants']).toBe(undefined);
       expect(record.principal).toBe('local');
       expect(record.cwd).toBe('/syn/phone');
       expect(record.parent).toBe(undefined);
@@ -126,6 +150,31 @@ export default async () => {
       expect(await said(() => bad.target.adopt(payload(), 'N'))).toContain('is not on this device');
     });
 
+    await it('refuses a transfer for another agent, or with another agent’s file', async () => {
+      const a = rig();
+      expect(await said(() => a.target.adopt(payload({ agent: 'claude' }), 'N'))).toContain(
+        'not for the agent',
+      );
+      const b = rig({ agents: ['pi', 'claude'] });
+      const wrong = payload();
+      expect(
+        await said(() => b.target.adopt({ ...wrong, state: { agent: 'claude', text: 'x' } }, 'N')),
+      ).toContain('does not belong');
+      expect(b.log.length).toBe(0);
+    });
+
+    await it('asks the person before a folder it has never worked in, and stops when they say no', async () => {
+      const unknown = rig({ known: [], allow: false });
+      expect(await said(() => unknown.target.adopt(payload(), 'N'))).toContain('was not allowed');
+      expect(unknown.log).toStrictEqual(['confirm /syn/pc']);
+      const allowed = rig({ known: [] });
+      await allowed.target.adopt(payload(), 'N');
+      expect(allowed.log[0]).toBe('confirm /syn/pc');
+      const known = rig();
+      await known.target.adopt(payload(), 'N');
+      expect(known.log.some((line) => line.startsWith('confirm'))).toBe(false);
+    });
+
     await it('refuses a session id this device already holds as its own', async () => {
       const own = newSession({ id: 'ses_1', agent: 'pi', cwd: '/syn/pc', title: 'T', at: AT });
       const { target } = rig({ existing: own });
@@ -145,6 +194,17 @@ export default async () => {
       await target.discard?.();
       expect(store.get('ses_1')?.movedTo?.name).toBe('Phone');
       expect(log).toContain('unfile /state/x /state/x.before-move');
+    });
+
+    await it('does not replace a moved record that went to another device', async () => {
+      const away = withMovedTo(newSession({ id: 'ses_1', agent: 'pi', cwd: '/syn/pc', title: 'T', at: AT }), {
+        device: 'dev_other',
+        name: 'Other',
+        at: AT,
+      });
+      const { target, log } = rig({ existing: away });
+      expect(await said(() => target.adopt(payload(), 'N'))).toContain('already has a session');
+      expect(log.length).toBe(0);
     });
 
     await it('leaves nothing behind when filing the state fails', async () => {

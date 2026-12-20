@@ -45,7 +45,7 @@ import { ancestorsOf, CollapseState, descendantsOf, visibleRows } from '../../co
 import type { RowActivity } from './chat-pool.ts';
 import { CSS } from './css.ts';
 import type { PrielKit, PrielRefreshView, PrielSwipeSpec } from './priel.ts';
-import { rowActionsOf, swipeSidesOf, type RowAction } from './row-actions.ts';
+import { remoteRowActionsOf, rowActionsOf, swipeSidesOf, type RowAction } from './row-actions.ts';
 
 /** Priel's list class for rows that hand their padding to the bin inside (`docs/design/swipe-bin.md`). */
 const FLUSH_ROWS = 'flush-rows';
@@ -80,6 +80,11 @@ export interface SessionListOptions {
   readonly onHandOver?: (record: SessionRecord) => void;
   /** "Tell the main session when it is done": one notice when the session goes idle or fails. */
   readonly onSubscribe?: (record: SessionRecord) => void;
+  /**
+   * "Continue on this device" in the row of another device's session (ADR 0040): with the old agent's
+   * hand-over round (`round`), or without it.
+   */
+  readonly onTakeOver?: (origin: RemoteOrigin, record: SessionRecord, round: boolean) => void;
 }
 
 type ListState = 'list' | 'empty' | 'error';
@@ -96,6 +101,8 @@ const resetLabel = () => _('Start Over…');
 const subSessionLabel = () => _('New Sub-Session');
 const handOverLabel = () => _('Hand over to the main session');
 const subscribeLabel = () => _('Tell the main session when it is done');
+const takeOverLabel = () => _('Continue on this device');
+const takeOverQuickLabel = () => _('Continue on this device without hand-over');
 /** Each row action's words, shared by the menu item and the swipe's announcement. */
 const actionLabels: Record<RowAction, () => string> = {
   rename: renameLabel,
@@ -103,6 +110,8 @@ const actionLabels: Record<RowAction, () => string> = {
   'sub-session': subSessionLabel,
   'hand-over': handOverLabel,
   subscribe: subscribeLabel,
+  'take-over': takeOverLabel,
+  'take-over-quick': takeOverQuickLabel,
 };
 /** The icon in a swipe strip; the strip has no text, the menu carries the words. */
 const swipeLook: Record<RowAction, Pick<PrielSwipeSpec, 'iconName' | 'role'>> = {
@@ -113,6 +122,9 @@ const swipeLook: Record<RowAction, Pick<PrielSwipeSpec, 'iconName' | 'role'>> = 
   'sub-session': { iconName: 'list-add-symbolic', role: 'accent' },
   'hand-over': { iconName: 'send-to-symbolic', role: 'success' },
   subscribe: { iconName: 'alarm-symbolic', role: 'success' },
+  // Never shown: a remote row has no swipe sides.
+  'take-over': { iconName: 'send-to-symbolic', role: 'accent' },
+  'take-over-quick': { iconName: 'send-to-symbolic', role: 'accent' },
 };
 /** The header above the pinned row, which stands outside the date groups. */
 const mainHeader = () => _('Main session');
@@ -198,7 +210,8 @@ export class SessionList {
       options.onReset ||
       options.onSubSession ||
       options.onHandOver ||
-      options.onSubscribe,
+      options.onSubscribe ||
+      options.onTakeOver,
     );
     this.#menuOptions = options;
     this.#rowMenuWrap = hasMenu ? (options.priel?.newContextBin ?? null) : null;
@@ -277,8 +290,13 @@ export class SessionList {
    */
   /** What this row offers, in menu order. */
   #actionsOf(record: SessionRecord): RowAction[] {
-    // A remote row is renamed, started over and handed over on its own device.
-    if (this.#remote.of(record.id)) return [];
+    // A remote row is renamed, started over and handed over on its own device; here it can be taken over.
+    const origin = this.#remote.of(record.id);
+    if (origin)
+      return remoteRowActionsOf(Boolean(this.#menuOptions.onTakeOver), {
+        online: origin.online,
+        moved: record.movedTo !== undefined,
+      });
     const options = this.#menuOptions;
     const handlers = {
       rename: Boolean(options.onRename),
@@ -332,12 +350,18 @@ export class SessionList {
 
   #installRowMenu(options: SessionListOptions, listWide: boolean): void {
     const group = new Gio.SimpleActionGroup();
+    const takeOver = (record: SessionRecord, round: boolean): void => {
+      const origin = this.#remote.of(record.id);
+      if (origin) options.onTakeOver?.(origin, record, round);
+    };
     const handlers = {
       rename: options.onRename,
       reset: options.onReset,
       'sub-session': options.onSubSession,
       'hand-over': options.onHandOver,
       subscribe: options.onSubscribe,
+      'take-over': options.onTakeOver && ((record: SessionRecord) => takeOver(record, true)),
+      'take-over-quick': options.onTakeOver && ((record: SessionRecord) => takeOver(record, false)),
     };
     for (const [name, handler] of Object.entries(handlers)) {
       if (!handler) continue;

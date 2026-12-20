@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from '@gjsify/unit';
 
-import { rowActionsOf, swipeSidesOf } from '../../../src/frontends/gui/row-actions.ts';
+import { remoteRowActionsOf, rowActionsOf, swipeSidesOf } from '../../../src/frontends/gui/row-actions.ts';
 
 const all = { rename: true, reset: false, subSession: false, handOver: true, subscribe: true };
 
@@ -77,6 +77,15 @@ export default async function run(): Promise<void> {
       const sides = swipeSidesOf([]);
       expect(sides.start).toBe(null);
       expect(sides.end).toBe(null);
+    });
+
+    await it('offers a row of another device to be continued here, only while it is reachable and not taken over', async () => {
+      expect(remoteRowActionsOf(true, { online: true, moved: false }).join()).toBe(
+        'take-over,take-over-quick',
+      );
+      expect(remoteRowActionsOf(true, { online: false, moved: false }).length).toBe(0);
+      expect(remoteRowActionsOf(true, { online: true, moved: true }).length).toBe(0);
+      expect(remoteRowActionsOf(false, { online: true, moved: false }).length).toBe(0);
     });
   });
 }

@@ -152,4 +152,18 @@ Facts the design rests on:
   authority keys (the store's own guard), and stay below 128 Mi characters. `s.moved` is display only
   and never marks a record on the receiving device. A device without them refuses a move, and nothing
   else changes for it.
+- **The target is the window.** The person asks from the row of the other device's session ("Continue on
+  this device", with the round, or "without hand-over"); the card shows the old agent's report. A move
+  is started by the taking device only: a "Move to <device>" on the source would need a frame the source
+  sends to the target, and is not built. The window's node must be the one that runs (not `listen`'s).
+- **What the target checks** (nothing from the source is trusted): the transfer is for the agent that was
+  asked for and the file is that agent's; the record is rebuilt from a list of fields (own principal, no
+  parent on another device, no `agentSource`); a folder that does not exist here is chosen again with a
+  folder dialog; a folder this device never worked in is allowed by the person first. A session id that
+  is here already is refused, except a session this very device moved to the sender: it comes back over
+  its old record, and its old agent file is kept as `*.before-move` until the new one is filed.
+- **Device names are data** in what the agents are told: letters, digits, spaces and a few marks, cut at
+  40 characters.
+- **A moved session is read-only** in the source's window: its chat shows "This session continues on
+  <device>" and cannot send.
 - This builds on #324 for devices that are not on the same network.

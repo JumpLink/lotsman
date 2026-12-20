@@ -44,6 +44,7 @@ app/src/core/settings-view.ts
 app/src/core/skills.ts
 app/src/core/stderr-channel.ts
 app/src/core/take-over-source.ts
+app/src/core/take-over-target.ts
 app/src/core/tree-collapse.ts
 app/src/core/window-node.ts
 app/src/frontends/cli/agents.ts
@@ -108,6 +109,7 @@ app/src/frontends/gui/session-list.ts
 app/src/frontends/gui/speech-engine.ts
 app/src/frontends/gui/speech-hook.ts
 app/src/frontends/gui/speech-keyring.ts
+app/src/frontends/gui/take-over-dialogs.ts
 app/src/frontends/gui/window.blp
 app/src/frontends/gui/window.ts
 app/src/i18n-gettext.ts

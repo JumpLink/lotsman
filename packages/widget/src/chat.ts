@@ -721,7 +721,7 @@ export class LotsmanChat extends Adw.Bin {
   /** Lines from the agent that are not transcript entries. See `#onNotice`. */
   readonly #notices: string[] = [];
   /** Why no prompt can be sent at all (no agent found), or `undefined`. Feeds the composer. */
-  readonly #unavailable: string | undefined;
+  #unavailable: string | undefined;
   readonly #gate: LotsmanChatOptions['gate'];
   readonly #publish: LotsmanChatOptions['publishQuestion'];
   readonly #hostConversation: LotsmanChatOptions['onConversation'];
@@ -2566,6 +2566,16 @@ export class LotsmanChat extends Adw.Bin {
   /** Why no prompt can be sent at all, or `undefined`. `LotsmanChatOptions.noAgent`'s own sentence. */
   get sendReason(): string | undefined {
     return this.#unavailable;
+  }
+
+  /**
+   * Make this chat read-only with `reason` (a session another device took over), or give it back its
+   * composer with `undefined`. The transcript stays; the composer says why it cannot send.
+   */
+  setSendReason(reason: string | undefined): void {
+    if (this.#unavailable === reason) return;
+    this.#unavailable = reason;
+    this.#onSnapshot(this.#agent.snapshot);
   }
 
   /**

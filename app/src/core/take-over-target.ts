@@ -12,7 +12,13 @@
  * back as it was.
  */
 
-import type { StateAgent, StateResult, TakeOverPayload, TakeOverTarget } from '@lotsman/core';
+import {
+  stateAgentOf,
+  type StateAgent,
+  type StateResult,
+  type TakeOverPayload,
+  type TakeOverTarget,
+} from '@lotsman/core';
 import { LOCAL_PRINCIPAL, isMoved, type SessionRecord } from '@lotsman/session';
 
 import { _, fmt } from '../i18n.ts';
@@ -23,6 +29,10 @@ export interface TakeOverTargetPorts {
   /** The card: the old agent's report (`null` without a round), accepted or declined by the person. */
   review(report: string | null): Promise<'accept' | 'decline'>;
   isFolder(path: string): boolean;
+  /** Whether a session of this device already runs in `path`: a folder the person uses. */
+  knownFolder(path: string): boolean;
+  /** The folder is one this device has not worked in; the person says whether the session may run there. */
+  confirmFolder(path: string): Promise<boolean>;
   /** Another folder for the session when the old one is not here; `null`: the person gave none. */
   chooseFolder?(cwd: string): Promise<string | null>;
   /** The stored session with this id, read fresh. */
@@ -45,13 +55,40 @@ export interface TakeOverTargetPorts {
   stop(id: string): Promise<void>;
 }
 
-/** The record as this device holds it: its own principal, no tree on another device, no mark. */
+/**
+ * The record as this device holds it. Built from a list of fields, not from a copy: what the other device
+ * wrote in a field this list does not know does not come along. Its own principal, no tree on another
+ * device, no mark, and the agent is the one of this device's list (`agentSource` is not carried).
+ */
 export function adoptedRecord(record: SessionRecord, cwd: string): SessionRecord {
-  const { parent: _parent, parentDevice: _parentDevice, movedTo: _movedTo, ...rest } = record;
-  return { ...rest, cwd, principal: LOCAL_PRINCIPAL, reattach: 'load' };
+  const base: SessionRecord = {
+    id: record.id,
+    agent: record.agent,
+    cwd,
+    principal: LOCAL_PRINCIPAL,
+    boundTo: null,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+    title: record.title,
+    reattach: 'load',
+    turns: record.turns,
+  };
+  for (const key of ['agentTitle', 'userTitle', 'namedTitle', 'avatarIcon'] as const) {
+    const value = record[key];
+    if (typeof value === 'string') base[key] = value;
+  }
+  return base;
 }
 
-export function takeOverTarget(ports: TakeOverTargetPorts): TakeOverTarget {
+/** What this take-over was asked for; the transfer must be it. */
+export interface TakeOverAsk {
+  /** The agent the person's request named (launcher id). */
+  readonly agent: string;
+  /** The device the session comes from, as this device's list names it. */
+  readonly from: string;
+}
+
+export function takeOverTarget(ports: TakeOverTargetPorts, ask: TakeOverAsk): TakeOverTarget {
   let filed: {
     readonly id: string;
     readonly previous: SessionRecord | undefined;
@@ -65,6 +102,16 @@ export function takeOverTarget(ports: TakeOverTargetPorts): TakeOverTarget {
 
     adopt: async (transfer, note) => {
       const { record, state } = transfer as TakeOverPayload;
+      // The agent named in the request is the one that runs, and the file is that agent's.
+      if (record.agent !== ask.agent || !ports.agents().includes(record.agent))
+        throw new Error(_('The transfer is not for the agent that was asked for.'));
+      if (state && state.agent !== stateAgentOf(record.agent))
+        throw new Error(_('The agent file does not belong to the agent of the session.'));
+      const previous = ports.record(record.id);
+      // Only a session that this very device took away comes back over its old record and file.
+      // Any other record with the id is another conversation, and is not ours to replace.
+      if (previous && !(isMoved(previous) && previous.movedTo?.device === ask.from))
+        throw new Error(_('This device already has a session with that id.'));
       let cwd = record.cwd;
       if (!ports.isFolder(cwd)) {
         const chosen = await ports.chooseFolder?.(cwd);
@@ -72,10 +119,10 @@ export function takeOverTarget(ports: TakeOverTargetPorts): TakeOverTarget {
           throw new Error(fmt(_('The folder {cwd} is not on this device.'), { cwd }));
         cwd = chosen;
       }
-      const previous = ports.record(record.id);
-      // A session that is here and was not moved away is another conversation with the same id.
-      if (previous && !isMoved(previous))
-        throw new Error(_('This device already has a session with that id.'));
+      // The other device names the folder the agent will work in: a place this device never worked in
+      // is for the person to allow.
+      if (!ports.knownFolder(cwd) && !(await ports.confirmFolder(cwd)))
+        throw new Error(fmt(_('The folder {cwd} was not allowed.'), { cwd }));
       filed = { id: record.id, previous, started: false };
       if (state) {
         const placed = ports.fileState(state.agent, state.text, cwd, record.id, previous !== undefined);

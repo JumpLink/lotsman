@@ -83,6 +83,7 @@ import Gtk from '@girs/gtk-4.0';
 import { hostname } from 'node:os';
 
 import {
+  isMoved,
   labelOf,
   needsNaming,
   type AgentSource,
@@ -119,6 +120,9 @@ import {
   type LiveEntry,
   liveActivity,
   type Naming,
+  type TakeOverRequest,
+  type TakeOverResult,
+  type TakeOverTarget,
 } from '@lotsman/core';
 import {
   modelInUse,
@@ -200,7 +204,10 @@ import { PreferencesDialog, type PreferencesActions } from './preferences.ts';
 import type { PrielKit } from './priel.ts';
 import { RemoteQuestionStrip, type RemoteQuestionHost } from './remote-questions.ts';
 import { RemoteSessionsPane, type RemoteSessionsHost } from './remote-sessions.ts';
-import { RemoteRows, remoteKey } from '../../core/remote-rows.ts';
+import { RemoteRows, remoteKey, type RemoteOrigin } from '../../core/remote-rows.ts';
+import { fileAgentState, unfileAgentState } from '../../core/agent-state-files.ts';
+import { takeOverTarget } from '../../core/take-over-target.ts';
+import { askFolderAllowed, askTakeOver, chooseLocalFolder } from './take-over-dialogs.ts';
 import { deviceChoices, type DeviceChoice } from '../../core/device-choice.ts';
 import { watchScreenLock, type ScreenLock } from './screen-lock.ts';
 import { isPictureName, type FileInbox } from '../../core/file-inbox.ts';
@@ -346,6 +353,22 @@ export interface MainWindowOptions {
   readonly onPermissionMode?: (mode: PermissionMode) => void;
   /** Write a new conversation's record. `SessionStore.create`. */
   readonly createSession?: (record: SessionRecord) => void;
+  /**
+   * Continue a session of another device here (ADR 0040). `run` goes through the window's device node,
+   * the rest reads and writes the store. Absent: no "Continue on this device" in the rows.
+   */
+  readonly takeOver?: {
+    run(
+      device: string,
+      request: Omit<TakeOverRequest, 'toDevice'>,
+      target: TakeOverTarget,
+    ): Promise<TakeOverResult>;
+    record(id: string): SessionRecord | undefined;
+    /** File `record`, replacing the one of a session that was moved away. */
+    put(record: SessionRecord): void;
+    /** Remove what `put` filed, or put `previous` back. */
+    unput(id: string, previous: SessionRecord | undefined): void;
+  };
   /**
    * Store the person's name for a session (empty: back to the agent's) and return the record as
    * written — `SessionStore.update` with `withUserTitle`. Absent: no "Rename…" anywhere.
@@ -597,6 +620,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   #renameAction: Gio.SimpleAction | null = null;
   /** The records the sidebar lists, newest first — the list a new conversation is added to. */
   #records: SessionRecord[] = [];
+  /** Chats made read-only because their session continues on another device (ADR 0040). */
+  readonly #movedChats = new WeakSet<LotsmanChat>();
   readonly #loadSessions: () => readonly SessionRecord[];
   /** The `LOTSMAN_APP_NEW_CHAT` poll, so a close cannot fire it into a window that is gone. */
   #newChatSource: number | null = null;
@@ -705,6 +730,12 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#sessions = new SessionList({
       onOpen: (record) => this.#open(record),
       onOpenRemote: (origin) => void this.#remoteSessions?.open(origin.device, origin.sessionId),
+      ...(options.takeOver
+        ? {
+            onTakeOver: (origin: RemoteOrigin, record: SessionRecord, round: boolean) =>
+              void this.#takeOverFrom(origin, record, round),
+          }
+        : {}),
       ...(options.priel ? { priel: options.priel, onRefresh: () => this.#refreshSessions() } : {}),
       ...(options.renameSession ? { onRename: (record: SessionRecord) => this.#rename(record.id) } : {}),
       ...(options.newChat !== null
@@ -2103,6 +2134,120 @@ export class MainWindow extends Adw.ApplicationWindow {
   }
 
   /**
+   * Continue a session of another device here (ADR 0040): the other device runs its hand-over round, the
+   * person accepts or declines on a card, and the session moves. Whatever fails leaves it where it was.
+   */
+  async #takeOverFrom(origin: RemoteOrigin, listed: SessionRecord, round: boolean): Promise<void> {
+    const take = this.#options.takeOver;
+    if (!take) return;
+    const agents = (): readonly string[] =>
+      this.#options.newChatAgents?.length
+        ? this.#options.newChatAgents.map((agent) => agent.id)
+        : [this.#options.agent.id];
+    const target = takeOverTarget(
+      {
+        agents,
+        review: (report) => askTakeOver(this, origin.name, report),
+        isFolder: (path) => GLib.file_test(path, GLib.FileTest.IS_DIR),
+        knownFolder: (path) => this.#loadSessions().some((record) => record.cwd === path),
+        confirmFolder: (path) => askFolderAllowed(this, path),
+        chooseFolder: (cwd) => chooseLocalFolder(this, cwd),
+        record: (id) => take.record(id),
+        put: (record) => take.put(record),
+        unput: (id, previous) => take.unput(id, previous),
+        fileState: (agent, text, cwd, id, replace) =>
+          fileAgentState(agent, text, cwd, id, undefined, { replace }),
+        unfileState: (path, backup) => unfileAgentState(path, backup),
+        start: (id, note) => {
+          this.#refreshSessions();
+          this.#sendTo(id, note);
+        },
+        stop: (id) => this.#endSession(id),
+      },
+      { agent: listed.agent, from: origin.device },
+    );
+    let result: TakeOverResult;
+    try {
+      result = await take.run(
+        origin.device,
+        {
+          sessionId: origin.sessionId,
+          agent: listed.agent,
+          fromName: origin.name,
+          toName: hostname(),
+          round,
+        },
+        target,
+      );
+    } catch (error) {
+      result = { state: 'failed', reason: error instanceof Error ? error.message : String(error) };
+    }
+    this.#refreshSessions();
+    this.#lockMoved();
+    switch (result.state) {
+      case 'moved': {
+        const record = this.#loadSessions().find((candidate) => candidate.id === origin.sessionId);
+        if (record) this.#open(record);
+        if (result.cleanup !== undefined) this.#say(_('The session moved'), result.cleanup);
+        return;
+      }
+      case 'declined':
+        return;
+      case 'refused':
+        return this.#say(_('This session cannot move now'), result.reason);
+      case 'unconfirmed':
+        return this.#say(
+          _('Did the session move?'),
+          fmt(
+            _(
+              '{device} did not answer the last step. Look there: if it says the session continues here, it did. {reason}',
+            ),
+            {
+              device: origin.name,
+              reason: result.reason,
+            },
+          ),
+        );
+      default:
+        return this.#say(_('The session did not move'), result.reason);
+    }
+  }
+
+  /** One sentence in a dialog, for what a take-over ended in. */
+  #say(heading: string, body: string): void {
+    const dialog = new Adw.AlertDialog({ heading, body });
+    dialog.set_body_use_markup(false);
+    dialog.add_response('ok', _('OK'));
+    dialog.set_default_response('ok');
+    dialog.set_close_response('ok');
+    dialog.present(this);
+  }
+
+  /**
+   * A session another device took over is read-only here: its chat cannot send and says where the
+   * conversation continues. Called when the list was read again and when a chat opens.
+   */
+  #lockMoved(): void {
+    for (const record of this.#records) {
+      const chat = this.#pool.find(record.id);
+      if (chat) this.#lockIfMoved(chat, record);
+    }
+  }
+
+  #lockIfMoved(chat: LotsmanChat, record: SessionRecord): void {
+    if (isMoved(record) && record.movedTo) {
+      chat.setSendReason(fmt(_('This session continues on {device}.'), { device: record.movedTo.name }));
+      this.#movedChats.add(chat);
+    } else if (this.#movedChats.delete(chat)) chat.setSendReason(undefined);
+  }
+
+  /** The device node said a session moved: read the list again and lock what moved. */
+  sessionsMoved(): void {
+    this.#refreshSessions();
+    this.#lockMoved();
+  }
+
+  /**
    * Pull to refresh on the list: read the store again, the way startup did. Another process (`lotsman
    * listen`, the CLI) may have filed sessions since. Always settles the pull, whether or not it read.
    */
@@ -2186,6 +2331,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         chat.restoreDraft(draft);
       }
     }
+    this.#lockIfMoved(chat, record);
     this.#show(chat);
     this.#selfControl?.noteOpen(record.id);
     // The title can be shown now: it names the session, not the app, so it is no longer the

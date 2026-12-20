@@ -117,5 +117,12 @@ export default async () => {
         expect(existsSync(again.backup)).toBe(false);
       });
     });
+
+    await it('files a Pi file only for the session it was asked for', async () => {
+      await inTemp((roots) => {
+        expect(fileAgentState('pi', PI, '/syn/phone', 'someone-else', roots).ok).toBe(false);
+        expect(fileAgentState('pi', PI, '/syn/phone', 'syn-1', roots).ok).toBe(true);
+      });
+    });
   });
 };
