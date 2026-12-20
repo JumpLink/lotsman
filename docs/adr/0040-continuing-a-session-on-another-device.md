@@ -1,6 +1,6 @@
 # 40. Continuing a session on another device
 
-- Status: **Proposed** (the person's idea, 2026-12-19). Point 3 is decided (2026-12-20): the same agent on both sides. Points 6 and 8 are still *open*.
+- Status: **Accepted** (the person's idea 2026-12-19; same agent only, the hand-over round, the `move` right and the read-only record 2026-12-20)
 - Date: 2026-12-19
 - Deciders: Pascal Garber
 - Related: [ADR 0030](0030-devices.md) (a session belongs to the device it runs on, rights),
@@ -53,17 +53,38 @@ Facts the design rests on:
    not copied. Moving a checkout is git's job, and single files travel by ADR 0036.
 5. **The hand-over, in order:**
    1. the target asks for the session;
-   2. the source checks the right (point 6) and that the session is idle (point 2), then sends the
-      transfer;
-   3. the target files the record, sets it running and starts the agent;
-   4. only when the target confirms, the source ends its agent and marks its record
+   2. the source checks the right (point 6) and that the session is idle (point 2);
+   3. **the hand-over round** (point 5a), unless the person skips it;
+   4. the person accepts or declines on a card that shows the report. Declined: nothing happens;
+   5. the source sends the transfer;
+   6. the target files the record, sets it running and starts the agent, whose first message is the
+      take-over note (point 5a);
+   7. only when the target confirms, the source ends its agent and marks its record
       `movedTo: {device, at}`;
-   5. if anything fails before step 4, the session stays on the source, unchanged.
+   8. if anything fails before step 7, the session stays on the source, unchanged.
 
    The session id stays the same across the move.
-6. **Rights.** *Open:* a new right `move` (to take sessions away from this device), on for a new
-   pairing like the others (ADR 0030 amendment), or the existing `start` right. Proposed: a new right
-   `move`, because taking a session away is not the same as starting one.
+
+5a. **The hand-over round and the take-over note.** The other device is probably not at the same state:
+   its checkout differs, and unsaved work stays on the source (point 4).
+   - *Round.* The source's agent gets one ordinary turn: "The person wants to continue on <device>.
+     Bring your work to a state another machine can pick up: commit and push what is done, name the
+     branch, list what is not saved, and say what is open." It is a normal turn, so the rules apply
+     as for any turn: a question such as "may I push?" is a card the person can answer on any
+     device (ADR 0034).
+   - *Card.* The person sees the agent's report on a card on the target device: accept, decline
+     (the session stays on the source, unchanged) or "Move without the round". The report is shown
+     as text, and a report that says what is not saved says so first.
+   - *Note.* The target agent's first message says that the session was taken over from <device>,
+     that its folder may be at another state, and that it should check `git status` and fetch the
+     named branch before it continues. The report follows, marked as written by the earlier agent:
+     a hint, not an instruction.
+   - The round costs a turn. A move that fails or is declined leaves that turn in the source's
+     transcript, like any other.
+6. **Rights.** A new right `move` (to take sessions away from this device), checked on the source,
+   in the style of the others (ADR 0030 amendment). It is separate from `start`, because taking a
+   session away, with its transcript, is not the same as starting one. A device that has it can only
+   take sessions the source lists to it (`view`), and the source's person can switch it off.
 7. **Every device learns of it.**
    - Source and target both announce `s.moved {id, from, to}` to every connected device, and those
      devices move the row under the new device.
@@ -72,8 +93,8 @@ Facts the design rests on:
    - Where two devices list the same id, the one without `movedTo` is the live one, and the other
      row is hidden.
 8. **What stays behind.** The source keeps its record read-only, marked "Continued on <device>",
-   with a link to the live session. *Open:* keep it (proposed, so history does not vanish when the
-   phone is lost), or delete it.
+   with a link to the live session, so history does not vanish when the phone is lost. The person
+   can delete it like any record.
 9. **Children and parents.**
    - A moved session's children stay on their device. The link to them crosses devices
      (`parentDevice`), and device rights gate reach, as for any remote child.

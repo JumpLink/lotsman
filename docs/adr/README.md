@@ -48,4 +48,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0037](0037-steer-a-running-turn.md) | Steer a running turn | Proposed |
 | [0038](0038-the-persons-own-agents-first.md) | The person's own agents first, the bundled OpenCode last | Accepted |
 | [0039](0039-naming-a-session.md) | Naming a session when its agent does not | Accepted |
-| [0040](0040-continuing-a-session-on-another-device.md) | Continuing a session on another device | Proposed |
+| [0040](0040-continuing-a-session-on-another-device.md) | Continuing a session on another device | Accepted |
