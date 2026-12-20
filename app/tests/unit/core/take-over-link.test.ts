@@ -55,7 +55,7 @@ function rig(
       log.push(`finish ${id} ${to.device} ${to.name}`);
       return {};
     },
-    ...(over.host ?? {}),
+    ...over.host,
   };
   const devices = new Map((over.devices ?? [phone()]).map((device) => [device.id, device]));
   const server = new TakeOverServer({
