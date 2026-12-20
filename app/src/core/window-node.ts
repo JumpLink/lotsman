@@ -15,6 +15,7 @@ import {
   NodeKeeper,
   answerQuestion,
   type AnswerResult,
+  type DeviceNodeOptions,
   type FrameLink,
   type Principal,
   type QuestionBook,
@@ -88,6 +89,9 @@ export function windowDevices(options: {
   readonly sessions?: SessionSource;
   /** Serve a device's tunnel to this profile's session host (plan 4.8). */
   readonly tunnels?: (deviceId: string, link: FrameLink) => void;
+  /** Hand sessions over to a device with `move` (ADR 0040). */
+  readonly takeOver?: DeviceNodeOptions['takeOver'];
+  readonly moved?: DeviceNodeOptions['moved'];
 }): WindowDevices {
   const paths = devicePaths(options.stateDir);
   const lock = nodeLock(paths);
@@ -110,6 +114,8 @@ export function windowDevices(options: {
         log: (line) => log(`devices: ${line}`),
         ...(options.sessions ? { sessions: options.sessions } : {}),
         ...(options.tunnels ? { tunnels: options.tunnels } : {}),
+        ...(options.takeOver ? { takeOver: options.takeOver } : {}),
+        ...(options.moved ? { moved: options.moved } : {}),
       });
       const fwd: NonNullable<RunDeps['forward']> = (question, text) => peer.node.forward(question, text);
       deps = windowAnswerDeps(options.questions, fwd);

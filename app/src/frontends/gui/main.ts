@@ -78,6 +78,7 @@ import {
   parseLiveEntries,
   relayTunnel,
   serveHostLink,
+  type TakeOverHost,
 } from '@lotsman/core';
 import { connectSessionHost, holdHostLock, hostSessionOptions } from '../../core/session-host.ts';
 import { nameSession } from '../../core/session-naming.ts';
@@ -147,6 +148,8 @@ import { installAcpTrace } from '../../core/acp-trace.ts';
 import { FileInbox } from '../../core/file-inbox.ts';
 import { questionBook } from '../../core/question-state.ts';
 import { windowDevices } from '../../core/window-node.ts';
+import { hostedPorts, lazyTakeOverHost, takeOverHost } from '../../core/take-over-source.ts';
+import { readAgentState } from '../../core/agent-state-files.ts';
 import { detectAuth, oauthLogin, oauthLogout, freshBearer, tokenStoreOver } from '../../core/mcp-oauth.ts';
 import { listenForCallback, openInBrowser } from './mcp-login.ts';
 import { mcpRequestHost } from './mcp-requests.ts';
@@ -400,6 +403,8 @@ const runRequests = runRequestHost(listenPaths(), { argv: process.argv, execPath
 // When no `listen` of this profile runs, the window is the node itself (plan 2.8); `LOTSMAN_DEVICES=0` turns
 // that off. The answer then goes straight to the device that asked; otherwise it is filed for `listen`.
 const deviceLog = (line: string) => console.log(`lotsman: ${line}`);
+// Built once the store and the session host exist, below; until then (and while `listen` hosts) it is `null`.
+let windowTakeOver: TakeOverHost | null = null;
 const windowNode = windowDevices({
   stateDir: listenPaths().stateDir,
   questions: questionBook(listenPaths().stateDir, () => new Date()),
@@ -415,6 +420,14 @@ const windowNode = windowDevices({
   },
   // A device's chat on a session here (plan 4.8): this window's host with the device as the principal,
   // or `listen`'s, which reads the device's rights from its own list (`as-device`).
+  // ADR 0040: another device with `move` takes a session over. The ports read the store and the host below.
+  takeOver: lazyTakeOverHost(
+    () => (remoteHost ? null : windowTakeOver),
+    () =>
+      remoteHost
+        ? _('The sessions of this device run in lotsman listen; take them over there.')
+        : _('This device is still starting. Try again in a moment.'),
+  ),
   tunnels: (deviceId, link) => {
     if (remoteHost)
       return relayTunnel(link, deviceId, async () => {
@@ -522,6 +535,15 @@ const remoteDevices = remoteSource(
 // With `listen` hosting, an open `W…` may be its card of a session no window shows: not stale.
 if (!remoteHost) windowQuestions.cancelStale();
 const turnWriter = createTurnWriter(sessionStore);
+windowTakeOver = takeOverHost(
+  hostedPorts({
+    store: sessionStore,
+    service: sessionService,
+    flush: () => turnWriter.flush(),
+    readState: (agent, cwd, id) => readAgentState(agent, cwd, id),
+    now: () => new Date().toISOString(),
+  }),
+);
 
 // Priel's touch widgets, if installed. Absent is normal: the app is whole without them.
 const priel = await loadPriel();
