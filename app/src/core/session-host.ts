@@ -56,7 +56,7 @@ import {
 
 import { fileConfigCache } from './config-cache.ts';
 import { configCacheFile, listenPaths } from './paths.ts';
-import { remoteAgentReach } from './agent-calls.ts';
+import { agentCallsOpen, remoteAgentReach } from './agent-calls.ts';
 import { devicePaths, readDevices } from './devices-state.ts';
 import { contextLimitSetting, readSettings } from './settings.ts';
 import { vouchFor } from './main-session.ts';
@@ -112,7 +112,7 @@ export function hostSessionOptions(
   const context = () => gatherResolveContext(paths, false, false);
   return {
     agentReach: remoteAgentReach(
-      () => readSettings(paths.settingsFile).settings.agentCalls?.open === true,
+      () => agentCallsOpen(readSettings(paths.settingsFile).settings.agentCalls),
       () => forPrincipal(store.all(), LOCAL_PRINCIPAL),
     ),
     takeImage: (device, tid, session) =>

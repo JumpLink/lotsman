@@ -6,6 +6,7 @@ import { describe, expect, it } from '@gjsify/unit';
 
 import {
   AgentCallBook,
+  agentCallsOpen,
   DEFAULT_AGENT_CALLS,
   originLine,
   remoteAgentReach,
@@ -21,6 +22,20 @@ function book(limits: Partial<typeof DEFAULT_AGENT_CALLS> = {}) {
 }
 
 export default async function run(): Promise<void> {
+  await describe('agent calls are open by default (the person, 2026-12-19)', async () => {
+    await it('lets every agent reach every session unless the person closed it', async () => {
+      expect(DEFAULT_AGENT_CALLS.open).toBe(true);
+      expect(agentCallsOpen(undefined)).toBe(true);
+      expect(agentCallsOpen({})).toBe(true);
+      expect(agentCallsOpen({ maxHops: 2 })).toBe(true);
+      expect(agentCallsOpen({ open: false })).toBe(false);
+    });
+    await it('keeps the loop limits', async () => {
+      expect(DEFAULT_AGENT_CALLS.maxHops).toBe(3);
+      expect(DEFAULT_AGENT_CALLS.maxSendsPerMinute).toBe(6);
+    });
+  });
+
   await describe('remoteAgentReach (ADR 0035 §3)', async () => {
     const from = { device: 'dev_phone', session: 'ses_sender' };
     const records = [
@@ -49,9 +64,9 @@ export default async function run(): Promise<void> {
   });
 
   await describe('agent calls (ADR 0035 §5)', async () => {
-    await it('defaults: closed, 3 hops, 6 sends a minute, no limit on what waits', async () => {
+    await it('defaults: open, 3 hops, 6 sends a minute, no limit on what waits', async () => {
       expect(DEFAULT_AGENT_CALLS).toStrictEqual({
-        open: false,
+        open: true,
         maxHops: 3,
         maxSendsPerMinute: 6,
       });

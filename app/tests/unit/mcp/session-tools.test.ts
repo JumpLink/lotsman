@@ -116,6 +116,9 @@ interface Rig {
   notices(): number;
 }
 
+/** Agent calls kept to each session's own subtree (`agentCalls.open: false`). */
+const CLOSED = { ...DEFAULT_AGENT_CALLS, open: false };
+
 function rig(
   options: Partial<TestSessionHostOptions> & {
     readonly limits?: Partial<MainSessionLimits>;
@@ -1085,7 +1088,12 @@ export default async () => {
     });
 
     await it('a session reaches only its own subtree; the main session reaches all of its tree', async () => {
-      const r = rig({ records: [ownSession('ses_own_1', 'the answer')], mainModel: 'paid-model' });
+      // Closed on purpose: the person can still keep agents to their own subtree.
+      const r = rig({
+        records: [ownSession('ses_own_1', 'the answer')],
+        mainModel: 'paid-model',
+        limits: { agentCalls: CLOSED },
+      });
       await r.call('session_start', START);
       const childToken = r.desk.issue(() => 'ses_beta_1');
       await r.call('session_start', START, childToken);
@@ -1209,7 +1217,7 @@ export default async () => {
     });
 
     await it('the fresh session keeps its children, its holder and its place, and both sides learn its id', async () => {
-      const r = rig({ mainModel: 'paid-model' });
+      const r = rig({ mainModel: 'paid-model', limits: { agentCalls: CLOSED } });
       await r.call('session_start', START);
       const token = r.desk.issue(() => 'ses_beta_1');
       await r.call('session_start', START, token);
@@ -1427,7 +1435,11 @@ export default async () => {
       });
 
       await it("the person's sessions are reachable only while agent calls are open", async () => {
-        const closed = rig({ records: [ownSession('ses_own_1', 'the answer')], mainModel: 'paid-model' });
+        const closed = rig({
+          records: [ownSession('ses_own_1', 'the answer')],
+          mainModel: 'paid-model',
+          limits: { agentCalls: CLOSED },
+        });
         expect((await closed.call('session_send', { id: 'ses_own_1', message: 'hi' })).ok).toBe(false);
         const r = rig({
           records: [ownSession('ses_own_1', 'the answer')],
@@ -1438,6 +1450,16 @@ export default async () => {
         await r.host.settle(child);
         const token = r.desk.issue(() => child);
         // A child reads and sends outside its own subtree once the switch is on.
+        expect((await r.call('session_read', { id: 'ses_own_1' }, token)).ok).toBe(true);
+        expect((await r.call('sessions_list', undefined, token)).text).toContain('ses_own_1');
+      });
+
+      await it('agent calls are open by default: a child reaches sessions outside its subtree', async () => {
+        // The person, 2026-12-19: every agent may talk to every agent, within the loop limits.
+        const r = rig({ records: [ownSession('ses_own_1', 'the answer')], mainModel: 'paid-model' });
+        const child = (await r.call('session_start', START)).data?.['id'] as string;
+        await r.host.settle(child);
+        const token = r.desk.issue(() => child);
         expect((await r.call('session_read', { id: 'ses_own_1' }, token)).ok).toBe(true);
         expect((await r.call('sessions_list', undefined, token)).text).toContain('ses_own_1');
       });

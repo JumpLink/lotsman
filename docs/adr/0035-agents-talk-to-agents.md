@@ -144,3 +144,19 @@ Every call reaches `callHost` with a principal and is checked when it arrives:
 - **Cancel (2026-12-17):** outside its subtree an agent may cancel (`session_stop`, or `send` with
   `interrupt`) only the turn its own message started; ending stays the subtree's. Before this, `open`
   had widened stop and interrupt to every session.
+
+## Amendment (2026-12-19): open by default
+
+The person: "every agent shall be able to talk to every other agent." `agentCalls.open` now defaults
+to `true` (`DEFAULT_AGENT_CALLS`, `agentCallsOpen()` in `core/agent-calls.ts`). That applies on this
+device, and to a paired device's agent on this one (`remoteAgentReach`). Amends "Consequences": a
+session outside an agent's own subtree is reachable unless the person sets `"agentCalls": { "open":
+false }` in `settings.json`. A file that sets it keeps its choice.
+
+What does not change:
+- The loop limits hold: `maxHops` 3, no cycles, 6 sends a minute.
+- Every message carries the sender line.
+- No agent answers a card meant for the person (§4).
+- A device's rights still gate a remote agent (§3).
+- Outside its own subtree an agent may only cancel a turn its own message started. Ending and
+  starting over stay with the subtree (ADR 0023).

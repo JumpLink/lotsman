@@ -8,7 +8,10 @@
  * recorded counts as part of it: stricter, never looser.
  */
 
-/** `settings.json` `agentCalls`, with the person's defaults (ADR 0035, decided 2026-12-15). */
+/**
+ * `settings.json` `agentCalls`, with the person's defaults (ADR 0035, decided 2026-12-15; open by
+ * default since 2026-12-19: every agent may talk to every agent, within the loop limits).
+ */
 export interface AgentCallLimits {
   /** Sessions outside an agent's own subtree are reachable (one switch for all sessions). */
   readonly open: boolean;
@@ -17,12 +20,17 @@ export interface AgentCallLimits {
 }
 
 export const DEFAULT_AGENT_CALLS: AgentCallLimits = {
-  open: false,
+  open: true,
   maxHops: 3,
   maxSendsPerMinute: 6,
 };
 
 const MINUTE_MS = 60_000;
+
+/** Whether agents reach sessions outside their own subtree: the person's setting, else the default. */
+export function agentCallsOpen(setting: Partial<AgentCallLimits> | undefined): boolean {
+  return setting?.open ?? DEFAULT_AGENT_CALLS.open;
+}
 
 /** The sender line lives in `@lotsman/core`, where a transcript reads it back. */
 export { originLine } from '@lotsman/core';
