@@ -136,6 +136,11 @@ Facts the design rests on:
 - Work follows the person between devices. After a move the phone runs the agent, with its own
   agents and keys.
 - A move needs the target to run the same agent as the session (point 3).
-- The device channel gets four frames: `s.take`, `s.transfer`, `s.confirm` and `s.moved`. A device
-  without them refuses a move, and nothing else changes for it.
+- The device channel gets five requests, all driven by the taking device, and one event:
+  `s.take` (reserves the session, answers a ticket), `s.round` (the hand-over round), `s.fetch` (the
+  transfer in pieces of 100,000 characters, because a frame is at most 1 MiB), `s.confirm` (commits) and
+  `s.release`; and the event `s.moved {id, from, to}`. Each is checked against the asking device's
+  `view` and `move` rights when it arrives. A reservation lasts 30 minutes. `s.confirm` refuses when the
+  session changed since the transfer was built, and then the taking device discards what it filed, so
+  one agent carries on. A device without them refuses a move, and nothing else changes for it.
 - This builds on #324 for devices that are not on the same network.

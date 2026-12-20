@@ -30,6 +30,7 @@ function fakes(
     failRound?: boolean;
     failAdopt?: boolean;
     failFinish?: boolean;
+    cleanup?: string;
   } = {},
 ) {
   const log: string[] = [];
@@ -46,7 +47,11 @@ function fakes(
     },
     finish: async (id, to) => {
       log.push(`finish ${id} ${to.device} ${to.name}`);
-      if (over.failFinish) throw new Error('could not end the agent');
+      if (over.failFinish) throw new Error('the session changed meanwhile');
+      return over.cleanup === undefined ? {} : { cleanup: over.cleanup };
+    },
+    release: async (id) => {
+      log.push(`release ${id}`);
     },
   };
   const target: TakeOverTarget = {
@@ -59,6 +64,9 @@ function fakes(
       log.push(`adopt ${String((transfer as { sessionId: string }).sessionId)}`);
       log.push(`note ${note.startsWith('This session was taken over') ? 'ok' : note}`);
       if (over.failAdopt) throw new Error('disk full');
+    },
+    discard: async () => {
+      log.push('discard');
     },
   };
   return { source, target, log };
@@ -108,7 +116,8 @@ export default async () => {
       const { source, target, log } = fakes({ verdict: 'decline' });
       const result = await takeOver({ ...REQUEST, round: true }, source, target);
       expect(result).toStrictEqual({ state: 'declined' });
-      expect(log).toStrictEqual(['round ses_1 Phone', 'review report']);
+      // The reservation is given back, so the session can be taken again or used.
+      expect(log).toStrictEqual(['round ses_1 Phone', 'review report', 'release ses_1']);
     });
 
     await it('fails without a move when the round fails, and when the target cannot adopt', async () => {
@@ -116,19 +125,39 @@ export default async () => {
       const a = await takeOver({ ...REQUEST, round: true }, round.source, round.target);
       expect(a.state).toBe('failed');
       expect(round.log.some((line) => line.startsWith('finish'))).toBe(false);
+      expect(round.log).toContain('release ses_1');
 
       const adopt = fakes({ failAdopt: true });
       const b = await takeOver({ ...REQUEST, round: true }, adopt.source, adopt.target);
       expect(b.state).toBe('failed');
       expect('reason' in b && b.reason.includes('disk full')).toBe(true);
       expect(adopt.log.some((line) => line.startsWith('finish'))).toBe(false);
+      expect(adopt.log).toContain('release ses_1');
+    });
+
+    await it('rolls the target back when the source will not commit, so one agent carries on', async () => {
+      const { source, target, log } = fakes({ failFinish: true });
+      const result = await takeOver({ ...REQUEST, round: true }, source, target);
+      expect(result.state).toBe('failed');
+      expect('reason' in result && result.reason.includes('changed meanwhile')).toBe(true);
+      expect(log.slice(-3)).toStrictEqual(['finish ses_1 dev_phone Phone', 'discard', 'release ses_1']);
     });
 
     await it('says so when the move happened but the source could not end its agent', async () => {
-      const { source, target } = fakes({ failFinish: true });
+      const { source, target } = fakes({ cleanup: 'Desktop could not end its agent' });
       const result = await takeOver({ ...REQUEST, round: true }, source, target);
-      expect(result.state).toBe('moved');
-      expect('cleanup' in result && result.cleanup?.includes('could not end the agent')).toBe(true);
+      expect(result).toStrictEqual({ state: 'moved', cleanup: 'Desktop could not end its agent' });
+    });
+
+    await it('waits for a source that answers later (a remote one)', async () => {
+      const { source, target } = fakes();
+      const slow: TakeOverSource = { ...source, blocker: async () => null };
+      expect((await takeOver({ ...REQUEST, round: false }, slow, target)).state).toBe('moved');
+      const busy: TakeOverSource = { ...source, blocker: async () => 'a turn is running' };
+      expect(await takeOver({ ...REQUEST, round: false }, busy, target)).toStrictEqual({
+        state: 'refused',
+        reason: 'a turn is running',
+      });
     });
   });
 

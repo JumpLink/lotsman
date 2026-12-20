@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-20 07:46+0100\n"
+"POT-Creation-Date: 2026-12-20 08:28+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -718,186 +718,148 @@ msgstr ""
 msgid "MCP server {name}. A change applies from the next message."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:16
+#: packages/core/src/messenger/strings.ts:13
 msgid ""
 "Reply \"yes\" to do this or \"no\" to cancel. Any other message cancels it."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:17
+#: packages/core/src/messenger/strings.ts:14
 msgid "Done: approved."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:18
+#: packages/core/src/messenger/strings.ts:15
 msgid "Cancelled."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:19
+#: packages/core/src/messenger/strings.ts:16
 msgid "That was already decided or has expired; nothing was done."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:20
+#: packages/core/src/messenger/strings.ts:17
 msgid "No question is waiting for an answer."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:22
+#: packages/core/src/messenger/strings.ts:19
 msgid ""
 "Several questions are open: {ids}. Start your reply with the id, for example "
 "\"{example}\"."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:24
+#: packages/core/src/messenger/strings.ts:21
 msgid "Say what to answer after {id}, for example \"{example}\"."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:25
+#: packages/core/src/messenger/strings.ts:22
 msgid "The command failed: {reason}"
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:26
+#: packages/core/src/messenger/strings.ts:23
 msgid "Could not apply the answer: {reason}"
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:27
+#: packages/core/src/messenger/strings.ts:24
 msgid "Reply: {id} yes or {id} no"
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:28
+#: packages/core/src/messenger/strings.ts:25
 msgid "Reply: {id} done"
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:29
+#: packages/core/src/messenger/strings.ts:26
 msgid "Reply: {id} <your answer>"
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:30
+#: packages/core/src/messenger/strings.ts:27
 msgid "Valid until {time}"
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:31
+#: packages/core/src/messenger/strings.ts:28
 msgid "Got it, {id}."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:33
+#: packages/core/src/messenger/strings.ts:30
 msgid ""
 "Got it, {id}, but the run failed. `lotsman questions` and the listen log "
 "have the details."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:35
+#: packages/core/src/messenger/strings.ts:32
 msgid "{id} is already {status}."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:36
+#: packages/core/src/messenger/strings.ts:33
 msgid "{id} is no longer waiting for an answer."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:37
+#: packages/core/src/messenger/strings.ts:34
 msgid "{id} expired at {time}."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:38
+#: packages/core/src/messenger/strings.ts:35
 msgid "{id} was not delivered at first; it is now."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:39
+#: packages/core/src/messenger/strings.ts:36
 msgid "{id} still not delivered ({reason}); will try again."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:40
+#: packages/core/src/messenger/strings.ts:37
 msgid ""
 "{id} not delivered ({reason}); giving up. `lotsman questions` still lists it."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:42
-msgid ""
-"A question is waiting in {task}. Its text is not sent to this chat: read it "
-"with `lotsman questions` or on the desktop."
-msgstr ""
-
-#: packages/core/src/messenger/strings.ts:44
-msgid "{task} has a message for you. Its text is not sent to this chat."
-msgstr ""
-
-#: packages/core/src/messenger/strings.ts:45
+#: packages/core/src/messenger/strings.ts:38
 msgid "{id} is not answered in this chat. Use `lotsman answer` or the desktop."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:46
+#: packages/core/src/messenger/strings.ts:39
 msgid "The messenger connection is down; retrying in {seconds} s."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:48
+#: packages/core/src/messenger/strings.ts:41
 msgid ""
 "What should I do? Write it after {prefix}, for example \"{prefix} what is on "
 "my calendar today\"."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:50
+#: packages/core/src/messenger/strings.ts:43
 msgid "Busy with another request; yours is queued (position {position})."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:51
+#: packages/core/src/messenger/strings.ts:44
 msgid "The request failed. The listen log has the details."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:52
+#: packages/core/src/messenger/strings.ts:45
 msgid "Done, but the agent gave no answer."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:53
+#: packages/core/src/messenger/strings.ts:46
 msgid "That conversation could not be continued; this is a new one."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:54
+#: packages/core/src/messenger/strings.ts:47
 msgid ""
 "More than {minutes} min since the last answer, so this is a new conversation."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:55
+#: packages/core/src/messenger/strings.ts:48
 msgid ""
 "Your last request was not completed (listen restarted). Please send it again."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:56
+#: packages/core/src/messenger/strings.ts:49
 msgid ""
 "{count} requests were not completed (listen restarted). Please send them "
 "again."
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:57
+#: packages/core/src/messenger/strings.ts:50
 msgid "[shortened, {count} more characters]"
 msgstr ""
 
-#: packages/core/src/messenger/strings.ts:58
+#: packages/core/src/messenger/strings.ts:51
 msgid "({part}/{parts})"
-msgstr ""
-
-#: packages/core/src/messenger/strings.ts:59
-msgid "I need you: {origin} wants {kind}."
-msgstr ""
-
-#: packages/core/src/messenger/strings.ts:60
-msgid "Open or scan this: {link}"
-msgstr ""
-
-#: packages/core/src/messenger/strings.ts:62
-msgid ""
-"Reply \"done\" when you have done it yourself, or reply with the code and I "
-"will enter it."
-msgstr ""
-
-#: packages/core/src/messenger/strings.ts:64
-msgid "Reply \"done\" when you are through."
-msgstr ""
-
-#: packages/core/src/messenger/strings.ts:65
-msgid ""
-"{id} is no longer waiting for a code; reply \"done\" once you have done it "
-"yourself."
-msgstr ""
-
-#: packages/core/src/messenger/strings.ts:66
-msgid "{id} needs \"done\"{orCode}."
 msgstr ""
 
 #: packages/core/src/mic-view.ts:42
@@ -1089,40 +1051,40 @@ msgstr ""
 msgid " or the code"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:434
+#: packages/core/src/questions/device-node.ts:452
 msgid "{device} may not answer this {kind} question"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:457
+#: packages/core/src/questions/device-node.ts:475
 msgid "the answer was taken; the session is continuing"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:483
+#: packages/core/src/questions/device-node.ts:501
 msgid "{device} does not show its sessions to you"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:625
+#: packages/core/src/questions/device-node.ts:678
 msgid "{device} is not connected; the question stays open"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:646
+#: packages/core/src/questions/device-node.ts:699
 msgid "{id} was answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:825
+#: packages/core/src/questions/device-node.ts:883
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:827
+#: packages/core/src/questions/device-node.ts:885
 msgid "expired on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:828
+#: packages/core/src/questions/device-node.ts:886
 msgid "cancelled on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:848
+#: packages/core/src/questions/device-node.ts:906
 msgid "the device that asked it is revoked"
 msgstr ""
 
@@ -1164,6 +1126,68 @@ msgstr ""
 
 #: packages/core/src/questions/remote-view.ts:165
 msgid "closed"
+msgstr ""
+
+#: packages/core/src/questions/strings.ts:16
+msgid "I need you: {origin} wants {kind}."
+msgstr ""
+
+#: packages/core/src/questions/strings.ts:17
+msgid "Open or scan this: {link}"
+msgstr ""
+
+#: packages/core/src/questions/strings.ts:19
+msgid ""
+"Reply \"done\" when you have done it yourself, or reply with the code and I "
+"will enter it."
+msgstr ""
+
+#: packages/core/src/questions/strings.ts:21
+msgid "Reply \"done\" when you are through."
+msgstr ""
+
+#: packages/core/src/questions/strings.ts:22
+msgid ""
+"{id} is no longer waiting for a code; reply \"done\" once you have done it "
+"yourself."
+msgstr ""
+
+#: packages/core/src/questions/strings.ts:23
+msgid "{id} needs \"done\"{orCode}."
+msgstr ""
+
+#: packages/core/src/questions/strings.ts:25
+msgid ""
+"A question is waiting in {task}. Its text is not sent to this chat: read it "
+"with `lotsman questions` or on the desktop."
+msgstr ""
+
+#: packages/core/src/questions/strings.ts:27
+msgid "{task} has a message for you. Its text is not sent to this chat."
+msgstr ""
+
+#: packages/core/src/questions/take-over-link.ts:104
+msgid "This device does not hand sessions over."
+msgstr ""
+
+#: packages/core/src/questions/take-over-link.ts:111
+msgid "The hand-over has expired. Start it again."
+msgstr ""
+
+#: packages/core/src/questions/take-over-link.ts:132
+msgid "This device may not take sessions from here."
+msgstr ""
+
+#: packages/core/src/questions/take-over-link.ts:140
+msgid "There is no such session here."
+msgstr ""
+
+#: packages/core/src/questions/take-over-link.ts:142
+msgid "That session is already being taken over."
+msgstr ""
+
+#: packages/core/src/questions/take-over-link.ts:171
+msgid "The session changed while it was handed over. Try again."
 msgstr ""
 
 #: packages/core/src/send-now.ts:46

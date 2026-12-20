@@ -20,6 +20,7 @@ import turnWriter from './unit/session/turn-writer.test.ts';
 import auth from './unit/core/auth.test.ts';
 import naming from './unit/core/naming.test.ts';
 import sessionNaming from './unit/core/session-naming.test.ts';
+import takeOverLink from './unit/core/take-over-link.test.ts';
 import agentStateFiles from './unit/core/agent-state-files.test.ts';
 import agentState from './unit/core/agent-state.test.ts';
 import takeOverFlow from './unit/core/take-over.test.ts';
@@ -195,6 +196,7 @@ run({
   takeOverFlow,
   agentState,
   agentStateFiles,
+  takeOverLink,
   jsonrpc,
   client,
   permissionQueue,

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-20 07:46+0100\n"
+"POT-Creation-Date: 2026-12-20 08:28+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -792,30 +792,30 @@ msgstr "MCP-Server {name}"
 msgid "MCP server {name}. A change applies from the next message."
 msgstr "MCP-Server {name}. Eine Änderung gilt ab der nächsten Nachricht."
 
-#: packages/core/src/messenger/strings.ts:16
+#: packages/core/src/messenger/strings.ts:13
 msgid ""
 "Reply \"yes\" to do this or \"no\" to cancel. Any other message cancels it."
 msgstr ""
 "Antworte „ja“, um das auszuführen, oder „nein“, um abzubrechen. Jede andere "
 "Nachricht bricht es ab."
 
-#: packages/core/src/messenger/strings.ts:17
+#: packages/core/src/messenger/strings.ts:14
 msgid "Done: approved."
 msgstr "Bestätigt."
 
-#: packages/core/src/messenger/strings.ts:18
+#: packages/core/src/messenger/strings.ts:15
 msgid "Cancelled."
 msgstr "Abgebrochen."
 
-#: packages/core/src/messenger/strings.ts:19
+#: packages/core/src/messenger/strings.ts:16
 msgid "That was already decided or has expired; nothing was done."
 msgstr "Das war schon entschieden oder ist abgelaufen; es wurde nichts getan."
 
-#: packages/core/src/messenger/strings.ts:20
+#: packages/core/src/messenger/strings.ts:17
 msgid "No question is waiting for an answer."
 msgstr "Keine Frage wartet auf eine Antwort."
 
-#: packages/core/src/messenger/strings.ts:22
+#: packages/core/src/messenger/strings.ts:19
 msgid ""
 "Several questions are open: {ids}. Start your reply with the id, for example "
 "\"{example}\"."
@@ -823,39 +823,39 @@ msgstr ""
 "Mehrere Fragen sind offen: {ids}. Beginne deine Antwort mit der Nummer, zum "
 "Beispiel „{example}“."
 
-#: packages/core/src/messenger/strings.ts:24
+#: packages/core/src/messenger/strings.ts:21
 msgid "Say what to answer after {id}, for example \"{example}\"."
 msgstr "Schreib nach {id}, was du antworten willst, zum Beispiel „{example}“."
 
-#: packages/core/src/messenger/strings.ts:25
+#: packages/core/src/messenger/strings.ts:22
 msgid "The command failed: {reason}"
 msgstr "Der Befehl ist fehlgeschlagen: {reason}"
 
-#: packages/core/src/messenger/strings.ts:26
+#: packages/core/src/messenger/strings.ts:23
 msgid "Could not apply the answer: {reason}"
 msgstr "Die Antwort ließ sich nicht anwenden: {reason}"
 
-#: packages/core/src/messenger/strings.ts:27
+#: packages/core/src/messenger/strings.ts:24
 msgid "Reply: {id} yes or {id} no"
 msgstr "Antwort: {id} ja oder {id} nein"
 
-#: packages/core/src/messenger/strings.ts:28
+#: packages/core/src/messenger/strings.ts:25
 msgid "Reply: {id} done"
 msgstr "Antwort: {id} erledigt"
 
-#: packages/core/src/messenger/strings.ts:29
+#: packages/core/src/messenger/strings.ts:26
 msgid "Reply: {id} <your answer>"
 msgstr "Antwort: {id} <deine Antwort>"
 
-#: packages/core/src/messenger/strings.ts:30
+#: packages/core/src/messenger/strings.ts:27
 msgid "Valid until {time}"
 msgstr "Gültig bis {time}"
 
-#: packages/core/src/messenger/strings.ts:31
+#: packages/core/src/messenger/strings.ts:28
 msgid "Got it, {id}."
 msgstr "Verstanden, {id}."
 
-#: packages/core/src/messenger/strings.ts:33
+#: packages/core/src/messenger/strings.ts:30
 msgid ""
 "Got it, {id}, but the run failed. `lotsman questions` and the listen log "
 "have the details."
@@ -863,58 +863,45 @@ msgstr ""
 "Verstanden, {id}, aber der Lauf ist fehlgeschlagen. `lotsman questions` und "
 "das listen-Log haben die Einzelheiten."
 
-#: packages/core/src/messenger/strings.ts:35
+#: packages/core/src/messenger/strings.ts:32
 msgid "{id} is already {status}."
 msgstr "{id} ist schon {status}."
 
-#: packages/core/src/messenger/strings.ts:36
+#: packages/core/src/messenger/strings.ts:33
 msgid "{id} is no longer waiting for an answer."
 msgstr "{id} wartet nicht mehr auf eine Antwort."
 
-#: packages/core/src/messenger/strings.ts:37
+#: packages/core/src/messenger/strings.ts:34
 msgid "{id} expired at {time}."
 msgstr "{id} ist am {time} abgelaufen."
 
-#: packages/core/src/messenger/strings.ts:38
+#: packages/core/src/messenger/strings.ts:35
 msgid "{id} was not delivered at first; it is now."
 msgstr "{id} kam zuerst nicht an, jetzt ist es zugestellt."
 
-#: packages/core/src/messenger/strings.ts:39
+#: packages/core/src/messenger/strings.ts:36
 msgid "{id} still not delivered ({reason}); will try again."
 msgstr "{id} ist noch nicht zugestellt ({reason}); ich versuche es erneut."
 
-#: packages/core/src/messenger/strings.ts:40
+#: packages/core/src/messenger/strings.ts:37
 msgid ""
 "{id} not delivered ({reason}); giving up. `lotsman questions` still lists it."
 msgstr ""
 "{id} nicht zugestellt ({reason}); ich gebe auf. `lotsman questions` listet "
 "es weiterhin."
 
-#: packages/core/src/messenger/strings.ts:42
-msgid ""
-"A question is waiting in {task}. Its text is not sent to this chat: read it "
-"with `lotsman questions` or on the desktop."
-msgstr ""
-"In {task} wartet eine Frage. Ihr Text geht nicht an diesen Chat: lies ihn "
-"mit `lotsman questions` oder auf dem Desktop."
-
-#: packages/core/src/messenger/strings.ts:44
-msgid "{task} has a message for you. Its text is not sent to this chat."
-msgstr ""
-"{task} hat eine Nachricht für dich. Ihr Text geht nicht an diesen Chat."
-
-#: packages/core/src/messenger/strings.ts:45
+#: packages/core/src/messenger/strings.ts:38
 msgid "{id} is not answered in this chat. Use `lotsman answer` or the desktop."
 msgstr ""
 "{id} wird nicht in diesem Chat beantwortet. Nimm `lotsman answer` oder den "
 "Desktop."
 
-#: packages/core/src/messenger/strings.ts:46
+#: packages/core/src/messenger/strings.ts:39
 msgid "The messenger connection is down; retrying in {seconds} s."
 msgstr ""
 "Die Messenger-Verbindung ist unterbrochen; neuer Versuch in {seconds} s."
 
-#: packages/core/src/messenger/strings.ts:48
+#: packages/core/src/messenger/strings.ts:41
 msgid ""
 "What should I do? Write it after {prefix}, for example \"{prefix} what is on "
 "my calendar today\"."
@@ -922,39 +909,39 @@ msgstr ""
 "Was soll ich tun? Schreib es nach {prefix}, zum Beispiel „{prefix} was steht "
 "heute in meinem Kalender“."
 
-#: packages/core/src/messenger/strings.ts:50
+#: packages/core/src/messenger/strings.ts:43
 msgid "Busy with another request; yours is queued (position {position})."
 msgstr ""
 "Ich bearbeite gerade eine andere Anfrage; deine steht in der Warteschlange "
 "(Platz {position})."
 
-#: packages/core/src/messenger/strings.ts:51
+#: packages/core/src/messenger/strings.ts:44
 msgid "The request failed. The listen log has the details."
 msgstr "Die Anfrage ist fehlgeschlagen. Das listen-Log hat die Einzelheiten."
 
-#: packages/core/src/messenger/strings.ts:52
+#: packages/core/src/messenger/strings.ts:45
 msgid "Done, but the agent gave no answer."
 msgstr "Fertig, aber der Agent hat nicht geantwortet."
 
-#: packages/core/src/messenger/strings.ts:53
+#: packages/core/src/messenger/strings.ts:46
 msgid "That conversation could not be continued; this is a new one."
 msgstr "Dieses Gespräch ließ sich nicht fortsetzen; dies ist ein neues."
 
-#: packages/core/src/messenger/strings.ts:54
+#: packages/core/src/messenger/strings.ts:47
 msgid ""
 "More than {minutes} min since the last answer, so this is a new conversation."
 msgstr ""
 "Seit der letzten Antwort sind mehr als {minutes} min vergangen, daher ist "
 "dies ein neues Gespräch."
 
-#: packages/core/src/messenger/strings.ts:55
+#: packages/core/src/messenger/strings.ts:48
 msgid ""
 "Your last request was not completed (listen restarted). Please send it again."
 msgstr ""
 "Deine letzte Anfrage wurde nicht abgeschlossen (listen wurde neu gestartet). "
 "Bitte sende sie noch einmal."
 
-#: packages/core/src/messenger/strings.ts:56
+#: packages/core/src/messenger/strings.ts:49
 msgid ""
 "{count} requests were not completed (listen restarted). Please send them "
 "again."
@@ -962,45 +949,13 @@ msgstr ""
 "{count} Anfragen wurden nicht abgeschlossen (listen wurde neu gestartet). "
 "Bitte sende sie noch einmal."
 
-#: packages/core/src/messenger/strings.ts:57
+#: packages/core/src/messenger/strings.ts:50
 msgid "[shortened, {count} more characters]"
 msgstr "[gekürzt, {count} weitere Zeichen]"
 
-#: packages/core/src/messenger/strings.ts:58
+#: packages/core/src/messenger/strings.ts:51
 msgid "({part}/{parts})"
 msgstr "({part}/{parts})"
-
-#: packages/core/src/messenger/strings.ts:59
-msgid "I need you: {origin} wants {kind}."
-msgstr "Ich brauche dich: {origin} will {kind}."
-
-#: packages/core/src/messenger/strings.ts:60
-msgid "Open or scan this: {link}"
-msgstr "Öffne oder scanne das: {link}"
-
-#: packages/core/src/messenger/strings.ts:62
-msgid ""
-"Reply \"done\" when you have done it yourself, or reply with the code and I "
-"will enter it."
-msgstr ""
-"Antworte „erledigt“, wenn du es selbst gemacht hast, oder mit dem Code, dann "
-"gebe ich ihn ein."
-
-#: packages/core/src/messenger/strings.ts:64
-msgid "Reply \"done\" when you are through."
-msgstr "Antworte „erledigt“, wenn du fertig bist."
-
-#: packages/core/src/messenger/strings.ts:65
-msgid ""
-"{id} is no longer waiting for a code; reply \"done\" once you have done it "
-"yourself."
-msgstr ""
-"{id} wartet nicht mehr auf einen Code; antworte „erledigt“, sobald du es "
-"selbst gemacht hast."
-
-#: packages/core/src/messenger/strings.ts:66
-msgid "{id} needs \"done\"{orCode}."
-msgstr "{id} braucht „erledigt“{orCode}."
 
 #: packages/core/src/mic-view.ts:42
 msgid "Dictating. Release to transcribe."
@@ -1205,40 +1160,40 @@ msgstr ""
 msgid " or the code"
 msgstr " oder den Code"
 
-#: packages/core/src/questions/device-node.ts:434
+#: packages/core/src/questions/device-node.ts:452
 msgid "{device} may not answer this {kind} question"
 msgstr "{device} darf diese Frage (Art: {kind}) nicht beantworten"
 
-#: packages/core/src/questions/device-node.ts:457
+#: packages/core/src/questions/device-node.ts:475
 msgid "the answer was taken; the session is continuing"
 msgstr "Die Antwort wurde angenommen; die Sitzung läuft weiter"
 
-#: packages/core/src/questions/device-node.ts:483
+#: packages/core/src/questions/device-node.ts:501
 msgid "{device} does not show its sessions to you"
 msgstr "{device} zeigt dir seine Sitzungen nicht"
 
-#: packages/core/src/questions/device-node.ts:625
+#: packages/core/src/questions/device-node.ts:678
 msgid "{device} is not connected; the question stays open"
 msgstr "{device} ist nicht verbunden; die Frage bleibt offen"
 
-#: packages/core/src/questions/device-node.ts:646
+#: packages/core/src/questions/device-node.ts:699
 msgid "{id} was answered on {device}"
 msgstr "{id} wurde auf {device} beantwortet"
 
-#: packages/core/src/questions/device-node.ts:825
+#: packages/core/src/questions/device-node.ts:883
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr "beantwortet auf {device}"
 
-#: packages/core/src/questions/device-node.ts:827
+#: packages/core/src/questions/device-node.ts:885
 msgid "expired on the device that asked it"
 msgstr "auf dem Gerät, das sie gestellt hat, abgelaufen"
 
-#: packages/core/src/questions/device-node.ts:828
+#: packages/core/src/questions/device-node.ts:886
 msgid "cancelled on the device that asked it"
 msgstr "auf dem Gerät, das sie gestellt hat, abgebrochen"
 
-#: packages/core/src/questions/device-node.ts:848
+#: packages/core/src/questions/device-node.ts:906
 msgid "the device that asked it is revoked"
 msgstr "das Gerät, das sie gestellt hat, wurde widerrufen"
 
@@ -1281,6 +1236,75 @@ msgstr "Noch nicht zugestellt. Läuft `lotsman listen`?"
 #: packages/core/src/questions/remote-view.ts:165
 msgid "closed"
 msgstr "geschlossen"
+
+#: packages/core/src/questions/strings.ts:16
+msgid "I need you: {origin} wants {kind}."
+msgstr "Ich brauche dich: {origin} will {kind}."
+
+#: packages/core/src/questions/strings.ts:17
+msgid "Open or scan this: {link}"
+msgstr "Öffne oder scanne das: {link}"
+
+#: packages/core/src/questions/strings.ts:19
+msgid ""
+"Reply \"done\" when you have done it yourself, or reply with the code and I "
+"will enter it."
+msgstr ""
+"Antworte „erledigt“, wenn du es selbst gemacht hast, oder mit dem Code, dann "
+"gebe ich ihn ein."
+
+#: packages/core/src/questions/strings.ts:21
+msgid "Reply \"done\" when you are through."
+msgstr "Antworte „erledigt“, wenn du fertig bist."
+
+#: packages/core/src/questions/strings.ts:22
+msgid ""
+"{id} is no longer waiting for a code; reply \"done\" once you have done it "
+"yourself."
+msgstr ""
+"{id} wartet nicht mehr auf einen Code; antworte „erledigt“, sobald du es "
+"selbst gemacht hast."
+
+#: packages/core/src/questions/strings.ts:23
+msgid "{id} needs \"done\"{orCode}."
+msgstr "{id} braucht „erledigt“{orCode}."
+
+#: packages/core/src/questions/strings.ts:25
+msgid ""
+"A question is waiting in {task}. Its text is not sent to this chat: read it "
+"with `lotsman questions` or on the desktop."
+msgstr ""
+"In {task} wartet eine Frage. Ihr Text geht nicht an diesen Chat: lies ihn "
+"mit `lotsman questions` oder auf dem Desktop."
+
+#: packages/core/src/questions/strings.ts:27
+msgid "{task} has a message for you. Its text is not sent to this chat."
+msgstr ""
+"{task} hat eine Nachricht für dich. Ihr Text geht nicht an diesen Chat."
+
+#: packages/core/src/questions/take-over-link.ts:104
+msgid "This device does not hand sessions over."
+msgstr "Dieses Gerät gibt keine Sitzungen ab."
+
+#: packages/core/src/questions/take-over-link.ts:111
+msgid "The hand-over has expired. Start it again."
+msgstr "Die Übergabe ist abgelaufen. Starte sie neu."
+
+#: packages/core/src/questions/take-over-link.ts:132
+msgid "This device may not take sessions from here."
+msgstr "Dieses Gerät darf keine Sitzungen von hier übernehmen."
+
+#: packages/core/src/questions/take-over-link.ts:140
+msgid "There is no such session here."
+msgstr "Hier gibt es keine solche Sitzung."
+
+#: packages/core/src/questions/take-over-link.ts:142
+msgid "That session is already being taken over."
+msgstr "Diese Sitzung wird gerade übernommen."
+
+#: packages/core/src/questions/take-over-link.ts:171
+msgid "The session changed while it was handed over. Try again."
+msgstr "Die Sitzung hat sich während der Übergabe geändert. Versuche es erneut."
 
 #: packages/core/src/send-now.ts:46
 msgid "Still transcribing, nothing was interrupted."
