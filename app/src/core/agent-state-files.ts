@@ -7,11 +7,12 @@
  * to replace.
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 
 import {
+  AGENT_STATE_MAX,
   agentStateDir,
   exportAgentState,
   importAgentState,
@@ -44,6 +45,7 @@ export function readAgentState(
   cwd: string,
   sessionId: string,
   roots: AgentStateRoots = defaultStateRoots(),
+  maxBytes: number = AGENT_STATE_MAX,
 ): StateResult<{ text: string }> {
   if (!PLAIN_ID.test(sessionId) || sessionId.includes('..'))
     return { ok: false, reason: 'the session id is not a plain id' };
@@ -52,10 +54,14 @@ export function readAgentState(
     const name =
       agent === 'claude'
         ? `${sessionId}.jsonl`
-        : readdirSync(dir).find((entry) => entry.endsWith(`_${sessionId}.jsonl`));
+        : readdirSync(dir).find((entry) => entry.slice(entry.indexOf('_') + 1) === `${sessionId}.jsonl`);
     if (name === undefined)
       return { ok: false, reason: 'the agent has no session file for this session here' };
-    return exportAgentState(agent, readFileSync(join(dir, name), 'utf8'));
+    const file = join(dir, name);
+    // The size first: a file over the cap is never read into memory.
+    if (statSync(file).size > maxBytes)
+      return { ok: false, reason: 'the agent’s session file is too large to move' };
+    return exportAgentState(agent, readFileSync(file, 'utf8'));
   } catch (error) {
     return { ok: false, reason: `the agent’s session file could not be read: ${reasonOf(error)}` };
   }
@@ -73,6 +79,9 @@ export function fileAgentState(
   if (!placed.ok) return placed;
   const dir = join(roots[agent], placed.dir);
   const path = join(dir, placed.name);
+  // The name was checked, but the last word is the path: it must still be under the agent's folder.
+  if (!resolve(path).startsWith(`${resolve(roots[agent])}${sep}`))
+    return { ok: false, reason: 'the session file would land outside the agent’s folder' };
   try {
     if (existsSync(path)) return { ok: false, reason: 'this device already has a session file with that id' };
     mkdirSync(dir, { recursive: true, mode: 0o700 });

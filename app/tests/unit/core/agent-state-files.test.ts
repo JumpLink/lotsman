@@ -48,6 +48,26 @@ export default async () => {
       });
     });
 
+    await it('finds a Pi file only by its whole id, not by the end of another id', async () => {
+      await inTemp((roots) => {
+        const dir = join(roots.pi, '--syn-pc--');
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, '2026-01-01T10-00-00-000Z_a_b_c.jsonl'), PI);
+        expect(readAgentState('pi', '/syn/pc', 'b_c', roots).ok).toBe(false);
+        expect(readAgentState('pi', '/syn/pc', 'a_b_c', roots).ok).toBe(true);
+      });
+    });
+
+    await it('refuses a file over the cap by its size on disk, without reading it', async () => {
+      await inTemp((roots) => {
+        const dir = join(roots.claude, '-syn-pc');
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, 'syn-1.jsonl'), CLAUDE);
+        const small = readAgentState('claude', '/syn/pc', 'syn-1', roots, 10);
+        expect(small.ok).toBe(false);
+      });
+    });
+
     await it('refuses an id that could climb out of the folder', async () => {
       await inTemp((roots) => {
         expect(readAgentState('claude', '/syn/pc', '../../x', roots).ok).toBe(false);

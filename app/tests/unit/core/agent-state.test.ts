@@ -60,6 +60,23 @@ const CLAUDE = lines(
   },
   { type: 'ai-title', sessionId: 'synthetic-1', aiTitle: 'Synthetic' },
   { type: 'cost-state', sessionId: 'synthetic-1', totalCostUSD: 1 },
+  {
+    type: 'attachment',
+    sessionId: 'synthetic-1',
+    attachment: { type: 'credential_org', organizationUuid: 'org-in-attachment' },
+  },
+  {
+    type: 'attachment',
+    sessionId: 'synthetic-1',
+    attachment: { type: 'prompt_snapshot', systemPrompt: 'prompt-in-attachment' },
+  },
+  {
+    type: 'system',
+    sessionId: 'synthetic-1',
+    subtype: 'hook',
+    hookInfos: [{ command: 'hook-command-synthetic' }],
+  },
+  { type: 'system', sessionId: 'synthetic-1', subtype: 'compact_boundary', uuid: 'u3', content: 'Compacted' },
 );
 
 export default async () => {
@@ -81,8 +98,38 @@ export default async () => {
     await it('drops everything of a Claude Code file that is not the conversation: no account, no credential', async () => {
       const result = exportAgentState('claude', CLAUDE);
       if (!result.ok) throw new Error(result.reason);
-      expect(parse(result.text).map((row) => row['type'])).toStrictEqual(['user', 'assistant', 'ai-title']);
-      for (const word of ['acct-synthetic', 'org-synthetic', 'cred-synthetic', 'accountUuid', 'credential'])
+      expect(parse(result.text).map((row) => row['type'])).toStrictEqual([
+        'user',
+        'assistant',
+        'ai-title',
+        'system',
+      ]);
+      for (const word of [
+        'acct-synthetic',
+        'org-synthetic',
+        'cred-synthetic',
+        'accountUuid',
+        'credential',
+        'org-in-attachment',
+        'prompt-in-attachment',
+        'hook-command-synthetic',
+      ])
+        expect(result.text.includes(word)).toBe(false);
+    });
+
+    await it('keeps of a Claude Code line only the keys of the conversation', async () => {
+      const result = exportAgentState('claude', CLAUDE);
+      if (!result.ok) throw new Error(result.reason);
+      const user = parse(result.text)[0]!;
+      expect(Object.keys(user).sort()).toStrictEqual([
+        'cwd',
+        'message',
+        'parentUuid',
+        'sessionId',
+        'type',
+        'uuid',
+      ]);
+      for (const word of ['tool-result-synthetic', 'classifier-synthetic', 'permissionMode', 'entrypoint'])
         expect(result.text.includes(word)).toBe(false);
     });
 
@@ -113,6 +160,37 @@ export default async () => {
       expect(filed.name).toBe('synthetic-1.jsonl');
       for (const row of parse(filed.text))
         if ('cwd' in row) expect(row['cwd']).toBe('/synthetic/phone/my.work_dir');
+    });
+
+    await it('refuses a Pi header whose timestamp could build a path', async () => {
+      const evil = lines({ type: 'session', id: 'ok-id', timestamp: '/../../../../.ssh/x', cwd: '/a' });
+      expect(importAgentState('pi', evil, '/ok').ok).toBe(false);
+      const dots = lines({
+        type: 'session',
+        id: 'ok-id',
+        timestamp: '2026-01-01T10:00:00.000Z/../x',
+        cwd: '/a',
+      });
+      expect(importAgentState('pi', dots, '/ok').ok).toBe(false);
+    });
+
+    await it('refuses a folder that is not plain: dots, doubled or trailing slashes', async () => {
+      for (const cwd of ['/a/../b', '/a//b', '/a/./b', '/a/b/', '/a\\b\n'])
+        expect(importAgentState('pi', PI, cwd).ok).toBe(false);
+      expect(importAgentState('pi', PI, '/').ok).toBe(true);
+    });
+
+    await it('refuses a Claude Code file whose lines belong to another session id', async () => {
+      const exported = exportAgentState('claude', CLAUDE);
+      if (!exported.ok) throw new Error(exported.reason);
+      expect(importAgentState('claude', exported.text, '/ok', 'another-id').ok).toBe(false);
+    });
+
+    await it('refuses a file over the cap by its bytes, before it is parsed', async () => {
+      const wide = `${'é'.repeat(AGENT_STATE_MAX / 2 + 1)}`;
+      expect(wide.length < AGENT_STATE_MAX).toBe(true);
+      expect(exportAgentState('pi', wide).ok).toBe(false);
+      expect(importAgentState('pi', wide, '/ok').ok).toBe(false);
     });
 
     await it('refuses a target folder that is not absolute, or a session id that could climb out', async () => {
