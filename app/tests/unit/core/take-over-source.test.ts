@@ -191,6 +191,17 @@ export default async () => {
   await describe('the ports of a process that hosts sessions', async () => {
     const fake = () => {
       const records = new Map<string, SessionRecord>([
+        [
+          'ses_alien',
+          newSession({
+            id: 'ses_alien',
+            agent: 'pi',
+            cwd: '/syn/x',
+            title: 'A',
+            at: AT,
+            principal: 'dev_x' as never,
+          }),
+        ],
         ['ses_1', newSession({ id: 'ses_1', agent: 'pi', cwd: '/syn/pc', title: 'T', at: AT })],
       ]);
       const flushes: string[] = [];
@@ -243,6 +254,12 @@ export default async () => {
       const { ports } = fake();
       expect(await ports.ask('ses_1', 'hand over')).toBe('Pushed to x.');
       expect(agentAnswerSince([], 0)).toBe('');
+    });
+
+    await it('does not see a record another principal filed', async () => {
+      const { ports } = fake();
+      expect(ports.record('ses_alien')).toBe(undefined);
+      expect(ports.records().some((record) => record.id === 'ses_alien')).toBe(false);
     });
 
     await it('has nothing to say for a session no host holds, and flushes the writer before it reads', async () => {

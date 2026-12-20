@@ -21,7 +21,9 @@ import {
   type SessionService,
 } from '@lotsman/core';
 import {
+  forPrincipal,
   isMoved,
+  LOCAL_PRINCIPAL,
   withMovedTo,
   type MovedTo,
   type SessionRecord,
@@ -169,13 +171,16 @@ export function hostedPorts(deps: {
 }): TakeOverSourcePorts {
   const flush = () => deps.flush?.();
   return {
+    // Only this device's own sessions, as `s.list` shows them: a record another principal filed is not
+    // ours to describe, export or mark (the same rule as the tunnel's `resume`).
     record: (id) => {
       flush();
-      return deps.store.get(id);
+      const record = deps.store.get(id);
+      return record && record.principal === LOCAL_PRINCIPAL ? record : undefined;
     },
     records: () => {
       flush();
-      return deps.store.all();
+      return forPrincipal(deps.store.all(), LOCAL_PRINCIPAL);
     },
     live: (id) => deps.service.status(id),
     working: (id) => deps.service.find(id)?.controller.tasksRunning ?? false,
