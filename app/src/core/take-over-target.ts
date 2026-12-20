@@ -19,6 +19,8 @@ import {
   type TakeOverPayload,
   type TakeOverTarget,
 } from '@lotsman/core';
+import { isAbsolute } from 'node:path';
+
 import { LOCAL_PRINCIPAL, isMoved, type SessionRecord } from '@lotsman/session';
 
 import { _, fmt } from '../i18n.ts';
@@ -50,7 +52,7 @@ export interface TakeOverTargetPorts {
   ): StateResult<{ path: string; backup?: string }>;
   unfileState(path: string, backup?: string): void;
   /** Open the session on its agent (`session/load`) and send `note` as the first message. */
-  start(id: string, note: string): void;
+  start(id: string, note: string): void | Promise<void>;
   /** Stop what `start` started. */
   stop(id: string): Promise<void>;
 }
@@ -112,10 +114,12 @@ export function takeOverTarget(ports: TakeOverTargetPorts, ask: TakeOverAsk): Ta
       // Any other record with the id is another conversation, and is not ours to replace.
       if (previous && !(isMoved(previous) && previous.movedTo?.device === ask.from))
         throw new Error(_('This device already has a session with that id.'));
+      // A relative path would mean a folder of wherever the app was started.
+      const usable = (path: string): boolean => isAbsolute(path) && ports.isFolder(path);
       let cwd = record.cwd;
-      if (!ports.isFolder(cwd)) {
+      if (!usable(cwd)) {
         const chosen = await ports.chooseFolder?.(cwd);
-        if (!chosen || !ports.isFolder(chosen))
+        if (!chosen || !usable(chosen))
           throw new Error(fmt(_('The folder {cwd} is not on this device.'), { cwd }));
         cwd = chosen;
       }
@@ -131,7 +135,7 @@ export function takeOverTarget(ports: TakeOverTargetPorts, ask: TakeOverAsk): Ta
       }
       ports.put(adoptedRecord(record, cwd));
       filed.started = true;
-      ports.start(record.id, note);
+      await ports.start(record.id, note);
     },
 
     discard: async () => {

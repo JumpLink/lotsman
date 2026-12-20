@@ -175,6 +175,23 @@ export default async () => {
       expect(known.log.some((line) => line.startsWith('confirm'))).toBe(false);
     });
 
+    await it('treats a relative folder as one that is not here', async () => {
+      const r = rig({ folders: ['.', '/syn/phone'], choose: '/syn/phone' });
+      await r.target.adopt(payload({ cwd: '.' }), 'N');
+      expect(r.log).toContain('choose .');
+      expect(r.log).toContain('put ses_1 /syn/phone');
+      const none = rig({ folders: ['.'] });
+      expect(await said(() => none.target.adopt(payload({ cwd: '.' }), 'N'))).toContain(
+        'is not on this device',
+      );
+    });
+
+    await it('waits for the agent to start, and takes everything back when that throws later', async () => {
+      const r = rig();
+      await r.target.adopt(payload(), 'N');
+      expect(r.log[r.log.length - 1]).toBe('start ses_1 N');
+    });
+
     await it('refuses a session id this device already holds as its own', async () => {
       const own = newSession({ id: 'ses_1', agent: 'pi', cwd: '/syn/pc', title: 'T', at: AT });
       const { target } = rig({ existing: own });

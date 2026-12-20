@@ -2158,7 +2158,9 @@ export class MainWindow extends Adw.ApplicationWindow {
         fileState: (agent, text, cwd, id, replace) =>
           fileAgentState(agent, text, cwd, id, undefined, { replace }),
         unfileState: (path, backup) => unfileAgentState(path, backup),
-        start: (id, note) => {
+        start: async (id, note) => {
+          // A chat of this session that was read-only (it was moved away once) must not take the note.
+          await this.#endSession(id);
           this.#refreshSessions();
           this.#sendTo(id, note);
         },
@@ -2243,6 +2245,7 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** The device node said a session moved: read the list again and lock what moved. */
   sessionsMoved(): void {
+    if (this.#closing) return;
     this.#refreshSessions();
     this.#lockMoved();
   }

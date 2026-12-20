@@ -1005,7 +1005,10 @@ export class LotsmanChat extends Adw.Bin {
           // A spoken utterance never touches what is typed in the entry.
           // Marked as dictated: one that leaves the queue after the conversation ended has lost the
           // conversation's own marker, and `#startTurn` drops this one while the conversation is on.
-          onSend: (text) => void this.#queue.submit(text, this.#agent.snapshot.state, [], true),
+          onSend: (text) => {
+            if (this.#unavailable === undefined)
+              void this.#queue.submit(text, this.#agent.snapshot.state, [], true);
+          },
           onState: (state) => {
             // Answers are spoken for exactly as long as the conversation is on; leaving it (tap, Esc,
             // silence) silences what is still being spoken. The toggle is not involved.
@@ -1419,6 +1422,9 @@ export class LotsmanChat extends Adw.Bin {
    * last answer: a person who has started the next thing has stopped listening to the previous one.
    */
   #startTurn(text: string, queued: boolean, images: readonly PromptImage[] = [], dictated = false): void {
+    // Whatever reached the queue by another road (a spoken line, a message queued before the lock): a
+    // read-only chat starts no turn.
+    if (this.#unavailable !== undefined) return;
     if (!queued) this.#readAloud?.stop();
     // A conversation says "spoken aloud" for every turn already (`turnContext`); one marker is enough.
     const note = dictated && this.#handsFree?.active !== true ? DICTATED_TURN_CONTEXT : null;
@@ -2575,6 +2581,8 @@ export class LotsmanChat extends Adw.Bin {
   setSendReason(reason: string | undefined): void {
     if (this.#unavailable === reason) return;
     this.#unavailable = reason;
+    // What waited to be sent was meant for a session that is no longer this chat's to speak to.
+    if (reason !== undefined) this.#queue.clear();
     this.#onSnapshot(this.#agent.snapshot);
   }
 

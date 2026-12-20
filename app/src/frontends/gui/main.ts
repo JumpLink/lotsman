@@ -960,7 +960,13 @@ const status = await runAdwaitaApp({
         },
       },
     });
-    movedHook = () => win.sessionsMoved();
+    const mine = () => win.sessionsMoved();
+    movedHook = mine;
+    // The node outlives the window: a later `s.moved` must not reach a window that is gone.
+    win.connect('close-request', () => {
+      if (movedHook === mine) movedHook = null;
+      return false;
+    });
     return win;
   },
 });
