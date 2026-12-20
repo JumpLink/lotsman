@@ -53,6 +53,7 @@ import {
   type TurnWriter,
   withParent,
 } from '@lotsman/session';
+import { _, fmt } from '../i18n.ts';
 
 import { fileConfigCache } from './config-cache.ts';
 import { configCacheFile, listenPaths } from './paths.ts';
@@ -156,6 +157,9 @@ export function hostSessionOptions(
       // Only what `s.list` shows a device: this machine's own sessions.
       const record = forPrincipal(store.all(), LOCAL_PRINCIPAL).find((candidate) => candidate.id === id);
       if (!record) return null;
+      // A session another device took over is a read-only copy (ADR 0040): no device opens an agent on it.
+      if (record.movedTo)
+        throw new Error(fmt(_('This session continues on {device}.'), { device: record.movedTo.name }));
       let resolved;
       try {
         resolved = resolveRecorded(
