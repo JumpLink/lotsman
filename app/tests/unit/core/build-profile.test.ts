@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import {
   BASE_APP_ID,
   appIdFor,
+  buildProfile,
   dirNameFor,
   profileForRun,
   useRunProfile,
@@ -38,7 +39,7 @@ export default async () => {
         expect(listenPaths(ENV).stateDir).toBe('/x/state/lotsman-devel');
         expect(configCacheFile(ENV).startsWith('/x/cache/lotsman-devel/')).toBe(true);
       } finally {
-        useRunProfile('default');
+        useRunProfile(buildProfile);
       }
       expect(listenPaths(ENV).stateDir).toBe('/x/state/lotsman');
     });

@@ -106,7 +106,7 @@ export function liveOwnMcp(settingsFile: string): McpServer | null {
   // The CLI bundle the agent starts is a default-profile build, so a development window hands it its own
   // state directory: the control and run inboxes must be the ones this window reads (ADR 0014).
   const env: [string, string][] =
-    runProfile === 'development' ? [['LOTSMAN_STATE_DIR', listenPaths().stateDir]] : [];
+    runProfile() === 'development' ? [['LOTSMAN_STATE_DIR', listenPaths().stateDir]] : [];
   return ownMcpServer({ argv: process.argv, execPath: process.execPath, env });
 }
 

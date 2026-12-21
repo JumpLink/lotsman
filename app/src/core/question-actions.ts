@@ -13,7 +13,7 @@
 import { _ } from '../i18n.ts';
 import { quickReplies, type QuestionKind } from '@lotsman/core';
 
-import { APP_ID_NOW } from './build-profile.ts';
+import { appIdFor, runProfile } from './build-profile.ts';
 import type { DesktopMode } from './settings.ts';
 
 /** The key a click on the notification itself sends (the spec's `default`). Opens the dialog. */
@@ -26,9 +26,12 @@ const REPLY_PREFIX = 'reply:';
  * The desktop entry every notification names (`desktop-entry` hint), so the shell files them under one
  * app — its name, its icon, one group — instead of one source per process. The GUI's `APP_ID`; written
  * out rather than imported because `core/` does not reach into `frontends/` (a test keeps them equal).
- * It only groups where the entry is installed (`npm run packaging:install`).
+ * It only groups where the entry is installed (`npm run packaging:install`). The run's profile, not the
+ * build's: a default bundle run as `lotsman listen --profile development` asks for the Devel window.
  */
-export const DESKTOP_ENTRY = APP_ID_NOW;
+export function desktopEntry(): string {
+  return appIdFor(runProfile());
+}
 
 export interface NotificationHints {
   readonly desktopEntry: string;
@@ -40,7 +43,7 @@ export interface NotificationHints {
 }
 
 export function notificationHints(asks: QuestionKind | undefined): NotificationHints {
-  return { desktopEntry: DESKTOP_ENTRY, transient: !asks };
+  return { desktopEntry: desktopEntry(), transient: !asks };
 }
 
 export type QuickReply = 'yes' | 'no';
