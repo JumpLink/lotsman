@@ -274,7 +274,8 @@ export function parseTakeOverPayload(text: string, expectedId: string): TakeOver
   }
 }
 
-type Call = (method: string, params: unknown, timeoutMs?: number) => Promise<unknown>;
+/** One request to the source; whoever carries it gives `s.round` the time of a turn (`ROUND_WAIT_MS`). */
+export type TakeOverCall = (method: string, params: unknown) => Promise<unknown>;
 
 const ASKED_REASONS = new Set(['refused', 'forbidden', 'unknown-session']);
 /** The channel's own `RpcError`s: no answer came. They are thrown here, never sent by the source. */
@@ -284,7 +285,7 @@ const NO_ANSWER = new Set(['timeout', 'closed']);
  * The source device as the taking device drives it. `call` is the channel's `request`; a refusal from the
  * source comes back as the sentence `blocker` is meant to give, anything else throws.
  */
-export function remoteTakeOverSource(call: Call): TakeOverSource {
+export function remoteTakeOverSource(call: TakeOverCall): TakeOverSource {
   const tickets = new Map<string, string>();
   const ticketOf = (id: string): string => {
     const ticket = tickets.get(id);
@@ -304,9 +305,7 @@ export function remoteTakeOverSource(call: Call): TakeOverSource {
       }
     },
     runHandoffRound: async (id) => {
-      const answer = (await call(METHOD_ROUND, { ticket: ticketOf(id) }, ROUND_WAIT_MS)) as {
-        report?: unknown;
-      };
+      const answer = (await call(METHOD_ROUND, { ticket: ticketOf(id) })) as { report?: unknown };
       if (typeof answer?.report !== 'string') throw new Error('a malformed hand-over report');
       return answer.report;
     },

@@ -26,6 +26,7 @@ import {
   type DeviceDesk,
   type Question,
   type QuestionBook,
+  type TakeOverPayload,
 } from '@lotsman/core';
 import { newSession, type SessionRecord, type TranscriptEntry } from '@lotsman/session';
 
@@ -144,6 +145,7 @@ export default async () => {
           listSessions: () => Promise.resolve([]),
           readSession: () => Promise.reject(new Error('own')),
         },
+        takeOver: () => Promise.resolve({ state: 'declined' as const }),
       };
       const source = remoteSource(own, () => link);
       expect((await source.peers())[0]?.id).toBe('own');
@@ -154,9 +156,22 @@ export default async () => {
         peers: () => Promise.resolve([{ id: 'far', name: 'Far', online: false }]),
         fetcher: own.fetcher,
         answer: () => Promise.resolve(''),
+        takeOver: () => Promise.resolve({ state: 'moved', cleanup: 'through listen' }),
       };
       expect(source.listenHoldsNode()).toBe(false);
       expect((await source.peers())[0]?.id).toBe('far');
+      const request = { sessionId: 's', agent: 'pi', fromName: 'A', toName: 'B', round: false };
+      const target = {
+        hasAgent: () => true,
+        review: () => Promise.resolve('accept' as const),
+        adopt: () => Promise.resolve(),
+      };
+      expect(await source.takeOver('far', request, target)).toStrictEqual({
+        state: 'moved',
+        cleanup: 'through listen',
+      });
+      state = 'running';
+      expect(await source.takeOver('own', request, target)).toStrictEqual({ state: 'declined' });
     });
   });
 
@@ -187,6 +202,9 @@ export default async () => {
         },
       ]);
       const answered: string[] = [];
+      const finished: string[] = [];
+      let stale = false;
+      let versions = 0;
       const origin = new DeviceNode({
         identity: a.identity,
         devices: a.list,
@@ -197,6 +215,20 @@ export default async () => {
           return { mode: 'allowed', message: 'ok', question: null, run: null };
         },
         sessions: { records: () => records, running: () => false },
+        takeOver: {
+          describe: (id) => (id === 'ses_a' ? { agent: 'pi', cwd: '/synthetic/home/project-x' } : null),
+          blocker: () => null,
+          runHandoffRound: async (_id, to) => `Handed over to ${to}.`,
+          exportTransfer: async () => ({
+            record: record('ses_a', [entry(0)]),
+            state: { agent: 'pi', text: 'x'.repeat(250_000) },
+          }),
+          version: () => (stale ? `v${versions++}` : 'v1'),
+          finish: async (id, to) => {
+            finished.push(`${id} ${to.device}`);
+            return {};
+          },
+        },
         port: 0,
         host: '127.0.0.1',
         beacon: false,
@@ -229,6 +261,7 @@ export default async () => {
           if (!mirror) return 'no such question';
           return (await listenNode.forward(mirror, text)).message;
         },
+        takeOverCall: (device, method, params) => listenNode.takeOverCall(device, method, params),
       };
       const server = await listenLink((link) =>
         serveHostLink(link, {
@@ -285,6 +318,52 @@ export default async () => {
         const mirror = bookB.read()[0]!;
         expect(typeof (await window.answer(mirror.id, 'yes'))).toBe('string');
         expect(answered).toStrictEqual(['W1:yes']);
+
+        // A session comes over through listen's node (ADR 0040): the steps cross the link, the card and
+        // the filing stay with the window. The device's no arrives as its own sentence.
+        const steps: string[] = [];
+        const target = {
+          hasAgent: () => true,
+          review: async (report: string | null) => {
+            steps.push(`review ${report}`);
+            return 'accept' as const;
+          },
+          adopt: async (transfer: unknown) => {
+            const { record: moving, state } = transfer as TakeOverPayload;
+            steps.push(`adopt ${moving.id} ${state?.text.length}`);
+          },
+          discard: async () => void steps.push('discard'),
+        };
+        const take = () =>
+          source.takeOver(
+            desktop.id,
+            {
+              sessionId: 'ses_a',
+              agent: 'pi',
+              fromName: 'Test Desktop',
+              toName: 'Test Phone',
+              round: true,
+            },
+            target,
+          );
+        const refusedTake = await take();
+        expect(refusedTake.state).toBe('refused');
+        expect('reason' in refusedTake && refusedTake.reason.includes('may not take')).toBe(true);
+        allowRights(a.list, phone.id, ['view', 'grant', 'move']);
+        expect(await take()).toStrictEqual({ state: 'moved' });
+        expect(steps).toStrictEqual(['review Handed over to Test Phone.', 'adopt ses_a 250000']);
+        expect(finished).toStrictEqual([`ses_a ${phone.id}`]);
+        // The source refuses the commit: that no reaches the window as one, so it discards.
+        stale = true;
+        const late = await take();
+        expect(late.state).toBe('failed');
+        expect(steps[steps.length - 1]).toBe('discard');
+        // Only the steps of a take-over pass; nothing else of the device channel does.
+        let other = '';
+        await caller
+          .call('devices.take-over', { device: desktop.id, method: 's.list', params: {} })
+          .catch((error: Error) => void (other = error.message));
+        expect(other).toBe('s.list is no step of a take-over');
 
         // A refusal keeps its code across listen's link, so the window can tell it from a timeout
         // and drop the rows of a device that took `view` away (#334).

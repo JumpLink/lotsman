@@ -530,6 +530,7 @@ const remoteDevices = remoteSource(
     fetcher: windowNode.fetcher,
     openTunnel: (device) => windowNode.openTunnel(device),
     sendFile: (device, bytes, offer) => windowNode.sendFile(device, bytes, offer),
+    takeOver: (device, request, target) => windowNode.takeOver(device, request, target),
   },
   () => (listenDevices && !remoteHost!.link.closed ? listenDevices : null),
   () => connectSessionHost(listenPaths().stateDir),
@@ -942,7 +943,7 @@ const status = await runAdwaitaApp({
       appendTurns: (sessionId, entries) => turnWriter.append(sessionId, entries),
       // ADR 0040: "Continue on this device" in the rows of another device's sessions.
       takeOver: {
-        run: (device, request, target) => windowNode.takeOver(device, request, target),
+        run: (device, request, target) => remoteDevices.takeOver(device, request, target),
         record: (id) => {
           turnWriter.flush();
           return sessionStore.get(id);

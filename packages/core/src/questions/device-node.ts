@@ -72,7 +72,14 @@ import {
   type WireTranscript,
 } from './remote-sessions.ts';
 import { WINDOW_ID_PREFIX, WINDOW_USER } from './window-publish.ts';
-import { TOPIC_MOVED, TakeOverServer, remoteTakeOverSource, type TakeOverHost } from './take-over-link.ts';
+import {
+  METHOD_ROUND,
+  ROUND_WAIT_MS,
+  TOPIC_MOVED,
+  TakeOverServer,
+  remoteTakeOverSource,
+  type TakeOverHost,
+} from './take-over-link.ts';
 import { takeOver, type TakeOverRequest, type TakeOverResult, type TakeOverTarget } from '../take-over.ts';
 
 /** What crosses the wire for an open question: what the person is shown, never a session or a digest. */
@@ -557,6 +564,15 @@ export class DeviceNode {
   }
 
   /**
+   * One request of a take-over (`s.take` … `s.release`) to a connected device. A window drives a take-over
+   * with it through `listen`'s node (`devices.take-over`); any other method is refused here.
+   */
+  async takeOverCall(deviceId: string, method: string, params: unknown): Promise<unknown> {
+    if (!TakeOverServer.serves(method)) throw new Error(`${method} is no step of a take-over`);
+    return this.#request(deviceId, method, params, method === METHOD_ROUND ? ROUND_WAIT_MS : undefined);
+  }
+
+  /**
    * Take the session `request.sessionId` over from a connected device (ADR 0040). `target` is this
    * device's side: the card, filing the session, starting the agent. The source is untouched until the
    * target adopted, and a failure on the way leaves it where it was.
@@ -566,9 +582,7 @@ export class DeviceNode {
     request: Omit<TakeOverRequest, 'toDevice'>,
     target: TakeOverTarget,
   ): Promise<TakeOverResult> {
-    const source = remoteTakeOverSource((method, params, timeoutMs) =>
-      this.#request(deviceId, method, params, timeoutMs),
-    );
+    const source = remoteTakeOverSource((method, params) => this.takeOverCall(deviceId, method, params));
     const result = await takeOver({ ...request, toDevice: this.deviceId }, source, target);
     if (result.state === 'moved' || result.state === 'unconfirmed') {
       try {

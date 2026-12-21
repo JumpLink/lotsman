@@ -80,7 +80,7 @@ device must lead to its card the same way. One path, one card widget, for every 
    about to answer; greyed, the person sees it is stale. Dropped only on revoke, lost `view` or window
    close (memory only either way).
 9. **When `listen` holds the node** the window runs none and reads through `listen`'s: `devices.peers`,
-   `devices.list`, `devices.read` and `devices.answer` on the session host's local link (`host.json`
+   `devices.list`, `devices.read`, `devices.answer` and `devices.take-over` (ADR 0040) on the session host's local link (`host.json`
    token, `device-desk.ts`). No second node, no second protocol: `listen` relays `s.list`/`s.read` and a
    mirror's answer; the origin still checks `view`/`grant`/`reply` per call.
 
