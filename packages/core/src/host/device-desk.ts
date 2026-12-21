@@ -22,7 +22,8 @@
 
 import { RpcError } from '@gjsify/peer';
 
-import type { FrameLink, LinkCaller } from './local-link.ts';
+import { MAX_FRAME_BYTES, type FrameLink, type LinkCaller } from './local-link.ts';
+import { base64ToBytes, bytesToBase64 } from '../bytes-base64.ts';
 import { takeOver, type TakeOverRequest, type TakeOverResult, type TakeOverTarget } from '../take-over.ts';
 import { remoteTakeOverSource, type TakeOverCall } from '../questions/take-over-link.ts';
 import {
@@ -48,6 +49,43 @@ export interface DeviceDesk extends SessionFetcher {
   openTunnel?(device: string): FrameLink;
   /** One step of a take-over from the device (`DeviceNode.takeOverCall`); absent: it is refused. */
   takeOverCall?(device: string, method: string, params: unknown): Promise<unknown>;
+  /** Bytes to the device as a file (`DeviceNode.sendFile`, ADR 0036); absent: `devices.send-file` is refused. */
+  sendFile?(device: string, bytes: Uint8Array, offer: FileOffer): Promise<string>;
+}
+
+/** What a file sent to a device says about itself; all of it is the sender's to give. */
+export interface FileOffer {
+  readonly name?: string;
+  readonly mime?: string;
+  readonly meta?: unknown;
+}
+
+/**
+ * The largest file that passes through `listen`'s link: base64 makes it a third larger, and the whole
+ * call has to fit one frame of the local link with room for its envelope.
+ */
+export const LINK_FILE_MAX_BYTES = Math.floor(((MAX_FRAME_BYTES - 64 * 1024) * 3) / 4);
+
+/** The longest base64 text of a file that passes: what `LINK_FILE_MAX_BYTES` encodes to. */
+const LINK_FILE_MAX_BASE64 = Math.ceil(LINK_FILE_MAX_BYTES / 3) * 4;
+/** The longest name or mime of a file sent through the link, in UTF-16 units. */
+const OFFER_TEXT_MAX = 255;
+/** The longest `meta` of a file sent through the link, as JSON in UTF-16 units. */
+const OFFER_META_MAX = 8 * 1024;
+
+/**
+ * What is wrong with `offer` for the link, or `null`. **Bounded so the envelope fits its headroom**:
+ * name, mime and meta stay under about 26 KiB as UTF-8 even at three bytes a unit, inside the 64 KiB
+ * the file leaves. A frame past the limit closes the whole link, every call on it with it.
+ */
+function offerProblem(offer: FileOffer): string | null {
+  if (offer.name !== undefined && (typeof offer.name !== 'string' || offer.name.length > OFFER_TEXT_MAX))
+    return `the file name is longer than ${OFFER_TEXT_MAX} characters`;
+  if (offer.mime !== undefined && (typeof offer.mime !== 'string' || offer.mime.length > OFFER_TEXT_MAX))
+    return `the file type is longer than ${OFFER_TEXT_MAX} characters`;
+  if (offer.meta !== undefined && (JSON.stringify(offer.meta)?.length ?? 0) > OFFER_META_MAX)
+    return `what is said about the file is longer than ${OFFER_META_MAX} characters`;
+  return null;
 }
 
 export const DEVICE_OPS = [
@@ -56,6 +94,7 @@ export const DEVICE_OPS = [
   'devices.read',
   'devices.answer',
   'devices.take-over',
+  'devices.send-file',
 ] as const;
 export type DeviceOp = (typeof DEVICE_OPS)[number];
 
@@ -105,6 +144,21 @@ export async function callDevices(
         throw error;
       }
     }
+    case 'devices.send-file': {
+      if (!desk.sendFile) throw new Error('no file is sent through this host');
+      const data = args['data'];
+      if (typeof data !== 'string') throw new Error('no file');
+      // Checked here too: the window is trusted to bound it, listen does not depend on that.
+      if (data.length > LINK_FILE_MAX_BASE64)
+        throw new Error('the file is too large to send through lotsman listen');
+      const offer: { name?: string; mime?: string; meta?: unknown } = {};
+      if (typeof args['name'] === 'string') offer.name = args['name'];
+      if (typeof args['mime'] === 'string') offer.mime = args['mime'];
+      if (args['meta'] !== undefined) offer.meta = args['meta'];
+      const problem = offerProblem(offer);
+      if (problem) throw new Error(problem);
+      return { tid: await desk.sendFile(text(args['device'], 'device'), base64ToBytes(data), offer) };
+    }
   }
 }
 
@@ -132,6 +186,8 @@ export interface LinkedDevices {
     request: Omit<TakeOverRequest, 'toDevice'>,
     target: TakeOverTarget,
   ): Promise<TakeOverResult>;
+  /** Bytes to `device` as a file through `listen`'s node; resolves with the transfer id. */
+  sendFile(device: string, bytes: Uint8Array, offer: FileOffer): Promise<string>;
 }
 
 /** A step's answer off the link: the device's value, or its refusal as the `RpcError` it was. */
@@ -170,6 +226,24 @@ export function linkedDevices(caller: LinkCaller): LinkedDevices {
         takeOverStep(await caller.call('devices.take-over', { device, method, params }));
       // `toDevice` stays empty: the source marks the session with the device its ticket belongs to.
       return takeOver({ ...request, toDevice: '' }, remoteTakeOverSource(call), target);
+    },
+    sendFile: async (device, bytes, offer) => {
+      if (bytes.length > LINK_FILE_MAX_BYTES)
+        throw new Error(
+          `the file is too large to send through lotsman listen (at most ${Math.floor(LINK_FILE_MAX_BYTES / (1024 * 1024))} MiB)`,
+        );
+      const problem = offerProblem(offer);
+      if (problem) throw new Error(problem);
+      const reply = await caller.call('devices.send-file', {
+        device,
+        data: bytesToBase64(bytes),
+        ...(offer.name !== undefined ? { name: offer.name } : {}),
+        ...(offer.mime !== undefined ? { mime: offer.mime } : {}),
+        ...(offer.meta !== undefined ? { meta: offer.meta } : {}),
+      });
+      const tid = typeof reply === 'object' && reply !== null ? (reply as { tid?: unknown }).tid : undefined;
+      if (typeof tid !== 'string') throw new Error('a malformed answer to a file');
+      return tid;
     },
   };
 }

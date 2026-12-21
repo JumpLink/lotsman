@@ -20,6 +20,9 @@ and also records changes that are not a release of their own.
 
 - **Priel in the Intel macOS package**: the x86_64 zip now carries `libpriel` and its typelib from
   `@atoll-os/priel-darwin-x64` (Priel 0.0.2). Only the Windows build ships without Priel.
+- **Pictures to another device's session while `lotsman listen` runs**: the window hands the file to
+  `listen`, which holds the device link, instead of refusing it. Up to about 6 MiB per file; a larger
+  one is refused before anything is sent.
 
 ### Fixed
 

@@ -39,6 +39,7 @@ export {
 // The shape, and the layout a host gets. The app's own XDG/`LOTSMAN_*` resolver stays in the app,
 // and `envKnob` is how both sides read a knob under its new name and its old one.
 export { envKnob } from './env.ts';
+export { base64ToBytes, bytesToBase64 } from './bytes-base64.ts';
 // A window lists its own devtools bus name so the agents it starts cannot drive it (#151).
 export { DEVTOOLS_DENY_ENV, devtoolsDenyValue, ownDevtoolsBusName } from './devtools-deny.ts';
 export { lotsmanPathsUnder, type LotsmanPaths } from './paths.ts';
@@ -302,6 +303,8 @@ export {
   parseDevicePeers,
   type DeviceDesk,
   type DeviceOp,
+  type FileOffer,
+  LINK_FILE_MAX_BYTES,
   type DevicePeer,
   type LinkedDevices,
 } from './host/device-desk.ts';
