@@ -5,7 +5,8 @@
  * identical from the outside until you know whether the binary exists, and the fix for each is
  * nothing alike. The SOURCE column says where a usable one came from — the person's own install
  * (`host`) or the copy shipped inside this build (`bundled`) — and the last line names the one lotsman
- * would start now.
+ * would start now. An agent whose own program is there but whose ACP adapter is not says so, with the
+ * command that installs the adapter.
  */
 
 import { createInterface } from 'node:readline/promises';
@@ -18,6 +19,7 @@ import {
   BUNDLED_AGENTS,
   DEFAULT_AGENT,
   LAUNCHERS,
+  adaptersToInstall,
   NO_AGENT_REMEDY,
   describeChoice,
   detectAgents,
@@ -51,13 +53,17 @@ export function agentsReport(
   chosen: AgentDetection | null,
 ): string[] {
   const rows = [['AGENT', 'PROGRAM', 'SOURCE', 'STATE', 'COMMAND']];
+  // Installed without its ACP adapter (ADR 0038 point 2): a third case next to "there" and "not found",
+  // with the command that sets it up, so the fix is on the screen.
+  const adapters = adaptersToInstall(detections);
   for (const launcher of launchers) {
     const found = detections.find((entry) => entry.id === launcher.id);
+    const adapter = adapters.find((offer) => offer.id === launcher.id);
     rows.push([
       `${launcher.id === DEFAULT_AGENT ? '*' : ' '}${launcher.id}`,
       launcher.program,
-      SOURCE_LABEL[found?.source ?? 'none'],
-      found?.path ?? 'NOT FOUND',
+      adapter ? 'needs adapter' : SOURCE_LABEL[found?.source ?? 'none'],
+      adapter ? `NEEDS ADAPTER: ${adapter.command}` : (found?.path ?? 'NOT FOUND'),
       launcher.args.join(' '),
     ]);
   }

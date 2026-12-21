@@ -237,6 +237,21 @@ export default async () => {
       expect(bundled[bundled.length - 1]!.includes('(bundled,')).toBe(true);
     });
 
+    await it('says an agent installed without its adapter needs one, with the command', async () => {
+      const claude = LAUNCHERS.find((entry) => entry.id === 'claude')!;
+      const bare: AgentDetection = {
+        id: 'claude',
+        source: 'none',
+        path: null,
+        version: null,
+        needsAdapter: true,
+      };
+      const lines = agentsReport([claude], [bare], null);
+      expect(lines[1]!).toContain('needs adapter');
+      expect(lines[1]!).toContain('npm install --global @agentclientprotocol/claude-agent-acp');
+      expect(lines[1]!.includes('NOT FOUND')).toBe(false);
+    });
+
     await it('lines up every column, whatever the length of the path', async () => {
       const long = { ...found('host'), path: '/synthetic/a/very/long/path/to/the/opencode' };
       const lines = agentsReport(LAUNCHERS, [long], long);
