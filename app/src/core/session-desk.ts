@@ -261,6 +261,22 @@ const START_ANSWER_MS = 20_000;
 const ASK_WAIT_MS = 30_000;
 
 /**
+ * One `ask` waiting on its target. **It waits for the turn that carries its own message**, found by
+ * that message's text in the record, not by a count of turns: a session that reopens replays its
+ * history into the record, and a message queued behind a running turn goes out only after the
+ * target was idle for a moment. Either looked like "a new turn came and went" to a count.
+ */
+interface TurnWait {
+  /** The text as the target records it: origin line and message, trimmed like a prompt. */
+  readonly text: string;
+  /** How many turns the record held when the message went out; the turn is looked for after them. */
+  readonly from: number;
+  /** The turn was seen running with the message recorded. */
+  started: boolean;
+  readonly done: (status: SessionStatus) => void;
+}
+
+/**
  * Agent mode values that switch the agent's own permission questions off. A rule, not a list of
  * agents: anything that reads as a bypass is one, so a launcher's new spelling of "yolo" still asks.
  */
@@ -594,8 +610,8 @@ export class SessionDesk {
   #declined = 0;
   /** Hops, cycles, rate and queue of agent messages (ADR 0035 §5). */
   readonly #calls = new AgentCallBook(() => this.#limits.agentCalls ?? DEFAULT_AGENT_CALLS);
-  /** Turns an `ask` waits for, by target id: done once the target ran past `users` person/agent prompts. */
-  readonly #turnWaits = new Map<string, { users: number; done: (status: SessionStatus) => void }[]>();
+  /** Turns an `ask` waits for, by target id: done once the turn that carried its own message has ended. */
+  readonly #turnWaits = new Map<string, TurnWait[]>();
   /** Asks still open after one call's wait, by the id handed back; resumed with `ask`. */
   readonly #openAsks = new Map<string, { key: string; target: string; until: Promise<SessionStatus> }>();
   #asked = 0;
@@ -760,7 +776,7 @@ export class SessionDesk {
     if (now?.status !== 'running') {
       this.#calls.idle(this.#keyOf(id));
       this.#settleWaits(id, now?.status ?? 'idle');
-    }
+    } else this.#markStarted(id);
     if (!this.#interested(id) || this.#ended.has(id)) return;
     const live = now;
     const event = noticeFor(this.#seen.get(id), live);
@@ -1366,9 +1382,14 @@ export class SessionDesk {
       const room = this.#roomFor(this.#held.get(id) ?? caller.key);
       if (room) return refused(room);
     }
-    const how = this.#host.send(id, `${this.#originOf(caller)}\n${message}`, interrupt);
+    const how = this.#host.send(id, this.#sentText(caller, message), interrupt);
     this.#calls.sent(caller.key, this.#keyOf(id), how);
     return how;
+  }
+
+  /** What an agent's message to another session says there: the sender line in front. */
+  #sentText(caller: Caller, message: string): string {
+    return `${this.#originOf(caller)}\n${message}`;
   }
 
   #send(caller: Caller, args: Record<string, unknown>): ControlResponse {
@@ -1407,18 +1428,16 @@ export class SessionDesk {
     } else {
       const id = this.#idOf(args, ['id', 'question']);
       const question = messageOf(args['question'], 'question');
-      const record = this.#host.records().find((candidate) => candidate.id === id);
-      const users = record ? record.turns.filter((turn) => turn.kind === 'user').length : 0;
+      // Counted before the message goes out: a send that starts the turn at once records it.
+      const from = this.#host.records().find((candidate) => candidate.id === id)?.turns.length ?? 0;
+      const how = this.#deliver(caller, id, question, false);
+      if (typeof how !== 'string') return how;
+      // Looked at no sooner than the next `observe`, so the wait is in place before any turn can end.
       const until = new Promise<SessionStatus>((done) => {
         const waits = this.#turnWaits.get(id) ?? [];
-        waits.push({ users, done });
+        waits.push({ text: this.#sentText(caller, question).trim(), from, started: false, done });
         this.#turnWaits.set(id, waits);
       });
-      const how = this.#deliver(caller, id, question, false);
-      if (typeof how !== 'string') {
-        this.#turnWaits.delete(id);
-        return how;
-      }
       askId = `ask_${++this.#asked}`;
       open = { key: caller.key, target: id, until };
       this.#openAsks.set(askId, open);
@@ -1441,14 +1460,36 @@ export class SessionDesk {
     return { ...read, data: { ...read.data, status: 'answered' } };
   }
 
-  /** `id` was seen not running: every ask whose turn has gone out and ended is answered. */
+  /**
+   * Where the turn that carried `wait`'s message stands in the record: `null` while it has not gone
+   * out, `'sent'` once it is there, `'answered'` once anything followed it.
+   */
+  #turnOf(id: string, wait: TurnWait): 'sent' | 'answered' | null {
+    const turns = this.#host.records().find((candidate) => candidate.id === id)?.turns ?? [];
+    for (let index = turns.length - 1; index >= wait.from; index--) {
+      const turn = turns[index];
+      if (turn?.kind === 'user' && turn.text.trim() === wait.text)
+        return index < turns.length - 1 ? 'answered' : 'sent';
+    }
+    return null;
+  }
+
+  /** `id` was seen running: an ask whose message is in the record now watches that turn. */
+  #markStarted(id: string): void {
+    for (const wait of this.#turnWaits.get(id) ?? [])
+      if (this.#turnOf(id, wait) !== null) wait.started = true;
+  }
+
+  /**
+   * `id` was seen not running: every ask whose own turn has ended is answered. A session that waits on
+   * its person answers every ask at once, as before: what it waits for is the person's to give. A
+   * failed one does not: the message may be what starts it again.
+   */
   #settleWaits(id: string, status: SessionStatus): void {
     const waits = this.#turnWaits.get(id);
     if (!waits) return;
-    const record = this.#host.records().find((candidate) => candidate.id === id);
-    const users = record ? record.turns.filter((turn) => turn.kind === 'user').length : 0;
     const left = waits.filter((wait) => {
-      if (users <= wait.users && status !== 'waiting') return true;
+      if (status !== 'waiting' && !wait.started && this.#turnOf(id, wait) !== 'answered') return true;
       wait.done(status);
       return false;
     });
