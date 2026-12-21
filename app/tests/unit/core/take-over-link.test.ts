@@ -262,6 +262,32 @@ export default async () => {
       expect(events).not.toContain('discard');
     });
 
+    await it('takes a timeout and a closed channel for a lost answer, not for a no of the source', async () => {
+      // `@gjsify/peer` reports both as an `RpcError`, like an answer.
+      for (const code of ['timeout', 'closed']) {
+        const r = rig();
+        let lost = 1;
+        const once = async (method: string, params: unknown) => {
+          const answer = await r.server.handle(method, params, phone());
+          if (method === 's.confirm' && lost-- > 0) throw new RpcError(code, 'synthetic');
+          return answer;
+        };
+        const events: string[] = [];
+        expect((await takeOver(REQ, remoteTakeOverSource(once), target(events))).state).toBe('moved');
+        expect(events).not.toContain('discard');
+
+        const never = rig();
+        const lose = async (method: string, params: unknown) => {
+          const answer = await never.server.handle(method, params, phone());
+          if (method === 's.confirm') throw new RpcError(code, 'synthetic');
+          return answer;
+        };
+        const kept: string[] = [];
+        expect((await takeOver(REQ, remoteTakeOverSource(lose), target(kept))).state).toBe('unconfirmed');
+        expect(kept).not.toContain('discard');
+      }
+    });
+
     await it('discards what adopt filed when adopt throws', async () => {
       const r = rig();
       const events: string[] = [];
