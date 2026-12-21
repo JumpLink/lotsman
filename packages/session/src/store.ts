@@ -1,16 +1,18 @@
 /**
- * The session store: one JSON file, written atomically, holding the records `packages/session`
- * models. No database, no daemon, no migration framework.
+ * The session store: one record file and one transcript file per session in `sessions.d/` beside the
+ * path it is given, which holds a marker (ADR 0042). No database, no daemon, no migration framework; the
+ * one move from the single file of version 1 is made here, once.
  *
- * Three things it takes seriously:
+ * What it takes seriously:
  *
- * - **Atomicity.** Write to a sibling temp file, `fsync` it, then `rename` over the target. A
- *   half-written session file is a lost conversation, and a rename on the same filesystem is the
- *   only way to get "either the old file or the new one" out of a filesystem.
- * - **Mode `0600`.** The file holds the text of a person's conversations with an agent. The
- *   directory is `0700`. Set explicitly, not inherited, because the umask of whoever started the
+ * - **Atomicity.** A record file, and a transcript that is rewritten, go through a sibling temp file,
+ *   `fsync`, then `rename` over the target: a rename on the same filesystem is the only way to get
+ *   "either the old file or the new one" out of a filesystem. An append adds lines to the transcript and
+ *   `fsync`s; a torn last line is dropped on read.
+ * - **Mode `0600`.** The files hold the text of a person's conversations with an agent. The
+ *   directories are `0700`. Set explicitly, not inherited, because the umask of whoever started the
  *   process is not a decision lotsman may leave to chance.
- * - **One writer at a time.** Several processes write the file (the window, `lotsman listen`,
+ * - **One writer at a time.** Several processes write the store (the window, `lotsman listen`,
  *   `lotsman mcp`). Each write is read, change, write; without a lock, a process that read before
  *   another's write and wrote after it dropped that write — a rename came back undone. A lock file
  *   beside the store (`<file>.lock`, created exclusively, holding the writer's pid) serialises them.
@@ -20,19 +22,25 @@
  */
 
 import {
+  chmodSync,
+  closeSync,
+  copyFileSync,
+  existsSync,
+  fsyncSync,
+  linkSync,
   mkdirSync,
+  openSync,
+  readdirSync,
   readFileSync,
+  readlinkSync,
+  readSync,
   renameSync,
   rmSync,
-  writeFileSync,
-  openSync,
-  linkSync,
-  readlinkSync,
-  fsyncSync,
-  closeSync,
   statSync,
+  writeFileSync,
+  writeSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 import { assertScopeIsNotAuthority } from '@lotsman/acp/gate';
 
@@ -278,171 +286,318 @@ function breakStale(
   }
 }
 
+/** What `sessions.json` holds once the sessions live in their own files (ADR 0042). */
+interface StoreMarker {
+  version: 2;
+  layout: string;
+}
+
+const MARKER_VERSION = 2;
+
+/** The directory beside `file` that holds one record and one transcript per session: `sessions.d`. */
+export function sessionsDirOf(file: string): string {
+  return join(dirname(file), `${basename(file).replace(/\.json$/, '')}.d`);
+}
+
+/**
+ * The file name of a session, from its id. The id is the agent's and opaque, so it is encoded: `/`
+ * cannot reach another directory, and `.` is encoded as well, so `..` and a leading dot cannot either.
+ */
+const fileKey = (id: string): string => encodeURIComponent(id).replace(/\./g, '%2E');
+
+let tempCounter = 0;
+
+/** Write `content` to `target` through a temp file in the same directory, `fsync`ed, then `rename`d. */
+function writeAtomic(target: string, content: string): void {
+  const temp = join(dirname(target), `.${process.pid}-${Date.now()}-${tempCounter++}.tmp`);
+  try {
+    writeFileSync(temp, content, { mode: 0o600 });
+    // fsync before the rename: the rename is atomic with respect to *other readers*, but without
+    // the flush a crash can still leave the renamed file empty on disk.
+    const handle = openSync(temp, 'r+');
+    try {
+      fsyncSync(handle);
+    } finally {
+      closeSync(handle);
+    }
+    renameSync(temp, target);
+  } catch (error) {
+    rmSync(temp, { force: true });
+    throw error;
+  }
+}
+
+const transcriptText = (turns: readonly TranscriptEntry[]): string =>
+  turns.map((turn) => `${JSON.stringify(turn)}\n`).join('');
+
+/** Whether `next` is `current` with lines added at the end: the same entries, by identity, then more. */
+const isAppend = (current: readonly TranscriptEntry[], next: readonly TranscriptEntry[]): boolean =>
+  next.length >= current.length && current.every((entry, index) => next[index] === entry);
+
 export function createSessionStore(file: string, options: SessionStoreOptions = {}): SessionStore {
   const locked = <T>(body: () => T): T => withFileLock(file, options.lock ?? {}, body);
+  const dir = sessionsDirOf(file);
+  const recordPath = (id: string): string => join(dir, `${fileKey(id)}.json`);
+  const turnsPath = (id: string): string => join(dir, `${fileKey(id)}.jsonl`);
 
-  const read = (): StoreFile => {
+  /** `sessions.json` as it is: missing, the old store holding every session, or the marker. */
+  const readTop = (): { kind: 'none' } | { kind: 'v1'; state: StoreFile } | { kind: 'split' } => {
     let raw: string;
     try {
       raw = readFileSync(file, 'utf8');
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-        return { version: FILE_VERSION, sessions: [] };
-      }
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { kind: 'none' };
       throw error;
     }
-    let parsed: StoreFile;
+    let parsed: StoreFile | StoreMarker;
     try {
-      parsed = JSON.parse(raw) as StoreFile;
+      parsed = JSON.parse(raw) as StoreFile | StoreMarker;
     } catch (error) {
       // Named, because the bare parser message ("unexpected end of data at line 1 column 31") is
       // what the GUI's error page showed, and it says what broke but not where. The file is the
       // one thing a person needs to go and look at.
       throw new Error(`${file} is not valid JSON: ${(error as Error).message}`);
     }
-    if (parsed?.version !== FILE_VERSION || !Array.isArray(parsed.sessions)) {
+    if (parsed?.version === MARKER_VERSION) return { kind: 'split' };
+    if (parsed?.version !== FILE_VERSION || !Array.isArray((parsed as StoreFile).sessions)) {
       throw new Error(
-        `${file} is not a lotsman session file (version ${String(parsed?.version)}, expected ${FILE_VERSION})`,
+        `${file} is not a lotsman session file (version ${String(parsed?.version)}, expected ${FILE_VERSION} or ${MARKER_VERSION})`,
       );
     }
-    for (const record of parsed.sessions) {
-      // A file that grew an authority field by hand is exactly the case the canary exists for, and
-      // it is caught on read rather than on the next write.
-      assertScopeIsNotAuthority(record as unknown as Record<string, unknown>);
-      sanitizeTitles(record);
-      if (Array.isArray(record?.turns)) record.turns.forEach(sanitizeEntry);
-    }
-    return parsed;
+    const state = parsed as StoreFile;
+    for (const record of state.sessions) checkRecord(record);
+    return { kind: 'v1', state };
+  };
+
+  const writeMarker = (): void => {
+    const marker: StoreMarker = { version: MARKER_VERSION, layout: basename(dir) };
+    writeAtomic(file, `${JSON.stringify(marker)}\n`);
+  };
+
+  const writeSession = (into: string, record: SessionRecord): void => {
+    const { turns, ...rest } = record;
+    writeAtomic(join(into, `${fileKey(record.id)}.jsonl`), transcriptText(turns));
+    writeAtomic(join(into, `${fileKey(record.id)}.json`), `${JSON.stringify(rest, null, 2)}\n`);
   };
 
   /**
-   * The state this store last wrote, and the file's identity right after that write.
-   *
-   * **Only the write paths use it**, and only while the file on disk is still the one this store wrote
-   * (same inode, size and mtime): another process — the CLI, `lotsman mcp` — that writes the file
-   * changes that identity and the next write reads the file again. Why it exists: every streamed chunk
-   * was a read + parse + sanitize of the whole file before its write, measured 70 of 125 ms per append
-   * on a 4.5 MB store on the phone this runs on. `all()` and `get()` still parse fresh, so a caller
-   * holding a record can never alias the cached one.
+   * The one-time move from the single file (ADR 0042), holding the lock. Everything is written into a
+   * temp directory first; the old file stays the truth until the marker replaces it, so a crash at any
+   * point before that makes the move again on the next start, from the old file.
    */
-  let cached: { state: StoreFile; ino: number; size: number; mtimeMs: number } | null = null;
-
-  const identity = (): { ino: number; size: number; mtimeMs: number } | null => {
-    try {
-      const stat = statSync(file);
-      return { ino: stat.ino, size: stat.size, mtimeMs: stat.mtimeMs };
-    } catch {
-      return null;
-    }
+  const migrate = (state: StoreFile): void => {
+    const staging = `${dir}.tmp`;
+    rmSync(staging, { recursive: true, force: true });
+    mkdirSync(staging, { recursive: true, mode: 0o700 });
+    for (const record of state.sessions) writeSession(staging, record);
+    rmSync(dir, { recursive: true, force: true });
+    renameSync(staging, dir);
+    const stem = basename(file).replace(/\.json$/, '');
+    let backup = join(dirname(file), `${stem}.v1-backup.json`);
+    if (existsSync(backup)) backup = join(dirname(file), `${stem}.v1-backup-${Date.now()}.json`);
+    copyFileSync(file, backup);
+    chmodSync(backup, 0o600);
+    writeMarker();
   };
 
-  const readForWrite = (): StoreFile => {
-    if (cached) {
-      const now = identity();
-      if (now && now.ino === cached.ino && now.size === cached.size && now.mtimeMs === cached.mtimeMs)
-        return cached.state;
-    }
-    return read();
+  /** Make sure the sessions are in their own files; moves a version 1 store over first. */
+  const settle = (): void => {
+    if (readTop().kind !== 'v1') return;
+    locked(() => {
+      const top = readTop();
+      if (top.kind === 'v1') migrate(top.state);
+    });
   };
 
-  const write = (state: StoreFile): void => {
-    const dir = dirname(file);
+  /** Inside the lock: settled, the directory there, and the marker written so older code stops. */
+  const prepareWrite = (): void => {
+    const top = readTop();
+    if (top.kind === 'v1') migrate(top.state);
     mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const temp = join(dir, `.${FILE_VERSION}-${process.pid}-${Date.now()}.tmp`);
+    if (top.kind === 'none') writeMarker();
+  };
+
+  const readJsonFile = <T>(path: string): T | undefined => {
+    let raw: string;
     try {
-      writeFileSync(temp, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
-      // fsync before the rename: the rename is atomic with respect to *other readers*, but without
-      // the flush a crash can still leave the renamed file empty on disk.
-      const handle = openSync(temp, 'r+');
-      try {
-        fsyncSync(handle);
-      } finally {
-        closeSync(handle);
-      }
-      renameSync(temp, file);
+      raw = readFileSync(path, 'utf8');
     } catch (error) {
-      cached = null;
-      rmSync(temp, { force: true });
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
       throw error;
     }
-    const written = identity();
-    cached = written ? { state, ...written } : null;
+    try {
+      return JSON.parse(raw) as T;
+    } catch (error) {
+      throw new Error(`${path} is not valid JSON: ${(error as Error).message}`);
+    }
+  };
+
+  /** The transcript, one entry per line. A line that does not parse (a torn last append) is dropped. */
+  const readTurns = (id: string): TranscriptEntry[] => {
+    let raw: string;
+    try {
+      raw = readFileSync(turnsPath(id), 'utf8');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw error;
+    }
+    const turns: TranscriptEntry[] = [];
+    for (const line of raw.split('\n')) {
+      if (line === '') continue;
+      try {
+        turns.push(JSON.parse(line) as TranscriptEntry);
+      } catch {
+        // Degrade, never reject: one torn line costs that line.
+      }
+    }
+    return turns;
+  };
+
+  /** The record without its transcript, as its file holds it, or `undefined`. */
+  const readHead = (id: string): Omit<SessionRecord, 'turns'> | undefined => {
+    const head = readJsonFile<Omit<SessionRecord, 'turns'>>(recordPath(id));
+    if (head === undefined) return undefined;
+    checkRecord({ ...head, turns: [] } as SessionRecord);
+    return head;
+  };
+
+  const readRecord = (id: string): SessionRecord | undefined => {
+    const head = readHead(id);
+    if (head === undefined) return undefined;
+    const record = { ...head, turns: readTurns(id) } as SessionRecord;
+    record.turns.forEach(sanitizeEntry);
+    return record;
+  };
+
+  /** Add lines to the transcript. Starts a new line first when a torn append left the last one open. */
+  const appendLines = (id: string, entries: readonly TranscriptEntry[]): void => {
+    if (entries.length === 0) return;
+    const path = turnsPath(id);
+    let prefix = '';
+    try {
+      const size = statSync(path).size;
+      if (size > 0) {
+        const handle = openSync(path, 'r');
+        try {
+          const last = new Uint8Array(1);
+          readSync(handle, last, 0, 1, size - 1);
+          if (last[0] !== 0x0a) prefix = '\n';
+        } finally {
+          closeSync(handle);
+        }
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+    const handle = openSync(path, 'a', 0o600);
+    try {
+      writeSync(handle, `${prefix}${transcriptText(entries)}`);
+      fsyncSync(handle);
+    } finally {
+      closeSync(handle);
+    }
+  };
+
+  const writeHead = (record: SessionRecord): void => {
+    const { turns: _turns, ...rest } = record;
+    writeAtomic(recordPath(record.id), `${JSON.stringify(rest, null, 2)}\n`);
   };
 
   /**
    * Declared as named functions rather than an object literal with `append: (id, e) => this.update(…)`:
    * a `this` inside the literal silently becomes `undefined` the moment somebody writes
    * `const { append } = store`, and the failure is a `TypeError` in a code path that only runs when
-   * a transcript is written. A closure over `read`/`write` has no such failure mode.
+   * a transcript is written. A closure over the helpers has no such failure mode.
    */
-  const all = (): SessionRecord[] => read().sessions.slice().sort(byRecency);
+  const all = (): SessionRecord[] => {
+    settle();
+    // Checked first: GJS's `readdirSync` throws for a missing directory without an `ENOENT` code.
+    if (!existsSync(dir)) return [];
+    const records: SessionRecord[] = [];
+    for (const name of readdirSync(dir)) {
+      if (name.startsWith('.') || !name.endsWith('.json')) continue;
+      const record = readRecord(decodeURIComponent(name.slice(0, -'.json'.length)));
+      // Gone between the listing and the read: another process removed it.
+      if (record) records.push(record);
+    }
+    return records.sort(byRecency);
+  };
 
-  const get = (id: string): SessionRecord | undefined => read().sessions.find((record) => record.id === id);
+  const get = (id: string): SessionRecord | undefined => {
+    settle();
+    return readRecord(id);
+  };
 
   const create = (record: SessionRecord): SessionRecord => {
     assertScopeIsNotAuthority(record as unknown as Record<string, unknown>);
     return locked(() => {
-      const state = readForWrite();
-      if (state.sessions.some((existing) => existing.id === record.id)) {
-        throw new Error(`a session with id ${record.id} already exists`);
-      }
-      write({ ...state, sessions: [record, ...state.sessions] });
+      prepareWrite();
+      if (existsSync(recordPath(record.id))) throw new Error(`a session with id ${record.id} already exists`);
+      writeSession(dir, record);
       return record;
     });
   };
 
   const update = (id: string, change: (record: SessionRecord) => SessionRecord): SessionRecord =>
     locked(() => {
-      const state = readForWrite();
-      const index = state.sessions.findIndex((record) => record.id === id);
-      const current = state.sessions[index];
-      if (index < 0 || !current) throw new Error(`no session with id ${id}`);
+      prepareWrite();
+      const current = readRecord(id);
+      if (!current) throw new Error(`no session with id ${id}`);
       const next = change(current);
       // The change function is caller code and may well have spread something in. Checked on the way
       // out, not only on the way in.
       assertScopeIsNotAuthority(next as unknown as Record<string, unknown>);
-      const sessions = state.sessions.slice();
-      sessions[index] = next;
-      write({ ...state, sessions });
+      if (next.turns !== current.turns) {
+        if (isAppend(current.turns, next.turns)) appendLines(id, next.turns.slice(current.turns.length));
+        else writeAtomic(turnsPath(id), transcriptText(next.turns));
+      }
+      writeHead(next);
       return next;
     });
 
   const append = (id: string, entries: TranscriptEntry[]): SessionRecord =>
     update(id, (record) => appendTurns(record, entries));
 
+  /** The path a streaming turn takes: it adds lines and rewrites the small record, never reading a transcript. */
   const appendMany = (batches: ReadonlyMap<string, readonly TranscriptEntry[]>): string[] =>
     locked(() => {
-      const state = readForWrite();
-      const sessions = state.sessions.slice();
+      prepareWrite();
       const missing: string[] = [];
-      let changed = false;
       for (const [id, entries] of batches) {
         if (entries.length === 0) continue;
-        const index = sessions.findIndex((record) => record.id === id);
-        const current = sessions[index];
-        if (index < 0 || !current) {
+        const head = readHead(id);
+        if (!head) {
           missing.push(id);
           continue;
         }
-        const next = appendTurns(current, [...entries]);
+        const next = appendTurns({ ...head, turns: [] } as SessionRecord, [...entries]);
         assertScopeIsNotAuthority(next as unknown as Record<string, unknown>);
-        sessions[index] = next;
-        changed = true;
+        appendLines(id, entries);
+        writeHead(next);
       }
-      if (changed) write({ ...state, sessions });
       return missing;
     });
 
   const remove = (id: string): boolean =>
     locked(() => {
-      const state = readForWrite();
-      const sessions = state.sessions.filter((record) => record.id !== id);
-      if (sessions.length === state.sessions.length) return false;
-      write({ ...state, sessions });
+      prepareWrite();
+      if (!existsSync(recordPath(id))) return false;
+      rmSync(recordPath(id), { force: true });
+      rmSync(turnsPath(id), { force: true });
       return true;
     });
 
   return { all, get, create, update, append, appendMany, remove };
+}
+
+/**
+ * The checks every record gets on read. A file that grew an authority field by hand is exactly the case
+ * the canary exists for, and it is caught on read rather than on the next write.
+ */
+function checkRecord(record: SessionRecord): void {
+  assertScopeIsNotAuthority(record as unknown as Record<string, unknown>);
+  sanitizeTitles(record);
+  if (Array.isArray(record?.turns)) record.turns.forEach(sanitizeEntry);
 }
 
 /**

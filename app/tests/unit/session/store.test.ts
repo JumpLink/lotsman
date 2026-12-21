@@ -6,6 +6,7 @@ import {
   readFileSync,
   readdirSync,
   readlinkSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -120,8 +121,8 @@ export default async () => {
       await withTempDir(async (dir) => {
         const store = createSessionStore(join(dir, 'sessions.json'));
         store.create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
-        const entries = readdirSync(dir);
-        expect(entries).toStrictEqual(['sessions.json']);
+        expect(readdirSync(dir).sort()).toStrictEqual(['sessions.d', 'sessions.json']);
+        expect(readdirSync(join(dir, 'sessions.d')).sort()).toStrictEqual(['a.json', 'a.jsonl']);
       });
     });
   });
@@ -139,9 +140,9 @@ export default async () => {
     await it('a file whose version is wrong throws a message naming the version', async () => {
       await withTempDir(async (dir) => {
         const file = join(dir, 'sessions.json');
-        writeFileSync(file, JSON.stringify({ version: 2, sessions: [] }));
+        writeFileSync(file, JSON.stringify({ version: 3, sessions: [] }));
         const store = createSessionStore(file);
-        expect(() => store.all()).toThrow(/version 2/);
+        expect(() => store.all()).toThrow(/version 3/);
       });
     });
 
@@ -247,7 +248,7 @@ export default async () => {
         store.create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
         store.update('a', (record) => withUserTitle(record, 'Mine'));
         store.update('a', (record) => withUserTitle(record, ''));
-        expect(readFileSync(file, 'utf8').includes('userTitle')).toBe(false);
+        expect(readFileSync(join(dir, 'sessions.d', 'a.json'), 'utf8').includes('userTitle')).toBe(false);
       });
     });
 
@@ -309,6 +310,141 @@ export default async () => {
       });
     });
   });
+
+  await describe('createSessionStore — one file per session (ADR 0042)', async () => {
+    const v1 = (file: string, sessions: unknown[]) =>
+      writeFileSync(file, `${JSON.stringify({ version: 1, sessions }, null, 2)}\n`);
+
+    await it('writes a record file and a transcript file per session, and a marker in place of the store', async () => {
+      if (process.platform === 'win32') return;
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        const store = createSessionStore(file);
+        store.create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
+        store.appendMany(new Map([['a', [{ kind: 'user' as const, text: 'one', at: AT }]]]));
+        expect(JSON.parse(readFileSync(file, 'utf8'))).toStrictEqual({ version: 2, layout: 'sessions.d' });
+        const sessions = join(dir, 'sessions.d');
+        expect(readdirSync(sessions).sort()).toStrictEqual(['a.json', 'a.jsonl']);
+        expect(statSync(sessions).mode & 0o777).toBe(0o700);
+        expect(statSync(join(sessions, 'a.json')).mode & 0o777).toBe(0o600);
+        expect(statSync(join(sessions, 'a.jsonl')).mode & 0o777).toBe(0o600);
+        expect(readFileSync(join(sessions, 'a.json'), 'utf8').includes('"turns"')).toBe(false);
+      });
+    });
+
+    await it('an append adds lines and leaves the earlier ones byte for byte', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        const store = createSessionStore(file);
+        store.create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
+        store.appendMany(new Map([['a', [{ kind: 'user' as const, text: 'one', at: AT }]]]));
+        const transcript = join(dir, 'sessions.d', 'a.jsonl');
+        const before = readFileSync(transcript, 'utf8');
+        const later = '2026-09-30T11:00:00.000Z';
+        store.appendMany(
+          new Map([['a', [{ kind: 'agent' as const, text: 'two', at: later, agentTitle: 'Named' }]]]),
+        );
+        const after = readFileSync(transcript, 'utf8');
+        expect(after.startsWith(before)).toBe(true);
+        expect(after.trimEnd().split('\n').length).toBe(2);
+        const reread = createSessionStore(file).get('a');
+        expect(reread?.turns.map((turn) => turn.text)).toStrictEqual(['one', 'two']);
+        expect(reread?.updatedAt).toBe(later);
+        expect(reread?.agentTitle).toBe('Named');
+      });
+    });
+
+    await it('moves a version 1 store over once, keeping it as a backup', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        const record = {
+          ...newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }),
+          userTitle: 'Mine',
+          turns: [{ kind: 'user', text: 'one', at: AT }],
+        };
+        v1(file, [record, newSession({ id: 'b', agent: 'pi', cwd: '/tmp', at: AT })]);
+        const original = readFileSync(file, 'utf8');
+        const store = createSessionStore(file);
+        expect(store.get('a')).toStrictEqual(record);
+        expect(
+          store
+            .all()
+            .map((r) => r.id)
+            .sort(),
+        ).toStrictEqual(['a', 'b']);
+        expect(readFileSync(join(dir, 'sessions.v1-backup.json'), 'utf8')).toBe(original);
+        expect(JSON.parse(readFileSync(file, 'utf8')).version).toBe(2);
+        expect(readdirSync(dir).sort()).toStrictEqual([
+          'sessions.d',
+          'sessions.json',
+          'sessions.v1-backup.json',
+        ]);
+      });
+    });
+
+    await it('a move cut short before the marker is made again from the version 1 store', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        v1(file, [{ ...newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }), userTitle: 'Kept' }]);
+        // What a crash left: a transcript directory from an earlier attempt that is not the truth.
+        createSessionStore(join(dir, 'other.json')).create(
+          newSession({ id: 'stale', agent: 'pi', cwd: '/tmp', at: AT }),
+        );
+        renameSync(join(dir, 'other.d'), join(dir, 'sessions.d'));
+        const store = createSessionStore(file);
+        expect(store.all().map((r) => r.id)).toStrictEqual(['a']);
+        expect(store.get('a')?.userTitle).toBe('Kept');
+      });
+    });
+
+    await it('drops a torn last line, and the next append starts on a line of its own', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        const store = createSessionStore(file);
+        store.create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
+        store.appendMany(new Map([['a', [{ kind: 'user' as const, text: 'one', at: AT }]]]));
+        const transcript = join(dir, 'sessions.d', 'a.jsonl');
+        writeFileSync(transcript, `${readFileSync(transcript, 'utf8')}{"kind":"agent","te`);
+        expect(store.get('a')?.turns.map((turn) => turn.text)).toStrictEqual(['one']);
+        store.appendMany(new Map([['a', [{ kind: 'agent' as const, text: 'two', at: AT }]]]));
+        expect(store.get('a')?.turns.map((turn) => turn.text)).toStrictEqual(['one', 'two']);
+      });
+    });
+
+    await it('a change that is not an append rewrites the transcript', async () => {
+      await withTempDir(async (dir) => {
+        const store = createSessionStore(join(dir, 'sessions.json'));
+        store.create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
+        store.append('a', [
+          { kind: 'user', text: 'one', at: AT },
+          { kind: 'agent', text: 'two', at: AT },
+        ]);
+        store.update('a', (record) => ({ ...record, turns: [{ kind: 'user', text: 'only', at: AT }] }));
+        expect(store.get('a')?.turns.map((turn) => turn.text)).toStrictEqual(['only']);
+      });
+    });
+
+    await it('names files safely for an id with a slash or dots, and remove takes both files', async () => {
+      await withTempDir(async (dir) => {
+        const store = createSessionStore(join(dir, 'sessions.json'));
+        for (const id of ['../escape', 'a/b', '.hidden']) {
+          store.create(newSession({ id, agent: 'opencode', cwd: '/tmp', at: AT }));
+          expect(store.get(id)?.id).toBe(id);
+        }
+        expect(readdirSync(dir).sort()).toStrictEqual(['sessions.d', 'sessions.json']);
+        expect(readdirSync(join(dir, 'sessions.d')).every((name) => !name.startsWith('.'))).toBe(true);
+        expect(store.remove('a/b')).toBe(true);
+        expect(
+          store
+            .all()
+            .map((r) => r.id)
+            .sort(),
+        ).toStrictEqual(['../escape', '.hidden']);
+        expect(readdirSync(join(dir, 'sessions.d')).length).toBe(4);
+      });
+    });
+  });
+
   await describe('createSessionStore — one writer at a time (the lock)', async () => {
     // Several processes write this file (the window, `lotsman listen`, `lotsman mcp`). Without a lock,
     // one that read before another's write and wrote after it dropped that write: a rename was lost.
@@ -341,7 +477,7 @@ export default async () => {
           }),
         ).toThrow();
         expect(existsSync(`${file}.lock`)).toBe(false);
-        expect(readdirSync(dir).filter((name) => name !== 'sessions.json')).toStrictEqual([]);
+        expect(readdirSync(dir).sort()).toStrictEqual(['sessions.d', 'sessions.json']);
       });
     });
 
