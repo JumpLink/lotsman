@@ -14,7 +14,7 @@ export function unsentFile(stateDir: string): string {
 }
 
 /** Session id to text; empty when the file is missing or damaged. */
-export function readUnsent(stateDir: string): Map<string, string> {
+function readUnsent(stateDir: string): Map<string, string> {
   try {
     const value: unknown = JSON.parse(readFileSync(unsentFile(stateDir), 'utf8'));
     if (typeof value !== 'object' || value === null) return new Map();
@@ -26,22 +26,55 @@ export function readUnsent(stateDir: string): Map<string, string> {
   }
 }
 
-export function writeUnsent(stateDir: string, unsent: ReadonlyMap<string, string>): void {
-  if (unsent.size === 0) rmSync(unsentFile(stateDir), { force: true });
-  else writePrivateFile(unsentFile(stateDir), `${JSON.stringify(Object.fromEntries(unsent))}\n`, 'unsent');
+/** What the drafts read of a live chat: `LotsmanChat` satisfies it. */
+export interface UnsentChat {
+  readonly openSessionId: string | null;
+  /** What waits in its queue and its entry, `''` for nothing. */
+  readonly unsent: string;
 }
 
 /**
- * `kept` (words not yet put back into a chat) with what each built chat holds now laid over it. An empty
- * chat changes nothing: words put back have left `kept`, and words still in `kept` were never in its entry.
+ * The window's drafts: the words of each conversation without a chat right now, because the chat was retired
+ * or because this copy has not opened it since the last one ended. **Read in the constructor**, so they are
+ * there before the first conversation opens. Without a directory nothing is read or written.
  */
-export function collectUnsent(
-  kept: ReadonlyMap<string, string>,
-  chats: readonly { readonly sessionId: string | null; readonly text: string }[],
-): Map<string, string> {
-  const all = new Map(kept);
-  for (const { sessionId, text } of chats) {
-    if (sessionId !== null && text.trim() !== '') all.set(sessionId, text);
+export class UnsentDrafts {
+  readonly #stateDir: string | undefined;
+  readonly #kept: Map<string, string>;
+  #written: string;
+
+  constructor(stateDir?: string) {
+    this.#stateDir = stateDir;
+    this.#kept = stateDir === undefined ? new Map() : readUnsent(stateDir);
+    this.#written = JSON.stringify([...this.#kept]);
   }
-  return all;
+
+  get size(): number {
+    return this.#kept.size;
+  }
+
+  keep(sessionId: string, text: string): void {
+    if (text.trim() !== '') this.#kept.set(sessionId, text);
+  }
+
+  /** The words of `sessionId`, `''` for none; the chat that takes them holds them from now on. */
+  take(sessionId: string): string {
+    const text = this.#kept.get(sessionId) ?? '';
+    this.#kept.delete(sessionId);
+    return text;
+  }
+
+  /** Write the kept words and what each chat holds now; nothing when that is what the file says already. */
+  save(chats: readonly UnsentChat[]): void {
+    if (this.#stateDir === undefined) return;
+    const all = new Map(this.#kept);
+    for (const { openSessionId, unsent } of chats)
+      if (openSessionId !== null && unsent.trim() !== '') all.set(openSessionId, unsent);
+    const next = JSON.stringify([...all]);
+    if (next === this.#written) return;
+    const file = unsentFile(this.#stateDir);
+    if (all.size === 0) rmSync(file, { force: true });
+    else writePrivateFile(file, `${JSON.stringify(Object.fromEntries(all))}\n`, 'unsent');
+    this.#written = next;
+  }
 }
