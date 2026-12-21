@@ -95,6 +95,7 @@ import localLink from './unit/host/local-link.test.ts';
 import deviceDesk from './unit/host/device-desk.test.ts';
 import deviceTunnel from './unit/host/device-tunnel.test.ts';
 import hostFolders from './unit/host/folders.test.ts';
+import hostTurns from './unit/core/host-turns.test.ts';
 import sessionHost from './unit/core/session-host.test.ts';
 import agentTasks from './unit/core/agent-tasks.test.ts';
 import cwd from './unit/core/cwd.test.ts';
@@ -276,6 +277,7 @@ run({
   deviceDesk,
   deviceTunnel,
   hostFolders,
+  hostTurns,
   sessionHost,
   agentTasks,
   mcpToggles,

@@ -525,6 +525,19 @@ export default async () => {
       });
     });
 
+    await it('a turn that listen ran is left to listen, and continued here when listen is gone', async () => {
+      await temp((dir) => {
+        new TurnMarker(dir, 'v1', true).sync('s1', 100);
+        expect(takeAnyResume(dir, 200, true)).toBe(null);
+        expect(existsSync(turnMarkerFile(dir))).toBe(false);
+        new TurnMarker(dir, 'v1', true).sync('s1', 100);
+        expect(takeAnyResume(dir, 200, false)?.sessionId).toBe('s1');
+        // This window ran it itself: listen has no record of it.
+        new TurnMarker(dir, 'v1').sync('s1', 100);
+        expect(takeAnyResume(dir, 200, true)?.sessionId).toBe('s1');
+      });
+    });
+
     await it('a restart record wins over a marker, and both are taken', async () => {
       await temp((dir) => {
         new TurnMarker(dir, 'v1').sync('s-turn', 100);
