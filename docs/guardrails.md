@@ -13,6 +13,8 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   name is free, never merges two of them, and keeps using the old one — out loud — when the move
   fails. Every `LOTSMAN_*` knob also answers to its `KURIER_*` spelling (`envKnob`), new name wins,
   and a pinned path turns the move off.
+- **Words typed or queued and not sent** are in `<state dir>/unsent.json`, `0600`, per session id, until
+  they are sent or deleted from the entry; the file is removed when nothing is unsent. Backup tier: `state`.
 - **`LOTSMAN_ACP_TRACE=1`** writes the ACP wire of every agent this process starts (each line out,
   each line in, the close) to `<state dir>/acp-trace.jsonl`, `0600` in a `0700` directory. Off by
   default, and it holds session text, so it never goes into an issue or a commit: quote the few

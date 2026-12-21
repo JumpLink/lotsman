@@ -748,6 +748,7 @@ const status = await runAdwaitaApp({
       windowQuestions,
       mcpRequests,
       selfControl,
+      unsentDir: listenPaths().stateDir,
       // **Only when no agent is pinned.** `LOTSMAN_APP_AGENT` means "this agent, for everything in this window"
       // — a fixture record naming `opencode` must be answered by the stand-in, not start a real one.
       // **`LOTSMAN_APP_AGENT_CHOICES` is the one case a pinned stand-in resolves recorded agents**, and it
