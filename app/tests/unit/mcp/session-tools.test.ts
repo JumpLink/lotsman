@@ -1592,6 +1592,232 @@ export default async () => {
       });
     });
 
+    await describe('ask waits for the turn its own question started', async () => {
+      const QUESTION = 'How many?';
+      const SENT = `${originLine(null)}\n${QUESTION}`;
+      /** One of the person's sessions whose status and record the test moves by hand, the way a window does. */
+      function askRig(initial: 'idle' | 'running', child = false) {
+        const record = ownSession('ses_own_1', 'the old answer');
+        // A child of the main session, which may end it; otherwise one of the person's own.
+        if (child) record.parent = 'ses_main';
+        let status: 'idle' | 'running' | 'waiting' = initial;
+        let wake: (() => void) | null = null;
+        // The send happens at AT; the turns the test records carry AT too.
+        let clock = Date.parse(AT);
+        const host: SessionHost = {
+          records: () => [record],
+          live: () => ({ status }),
+          specContext: () => ({ agents: [], defaultMode: 'manual', defaultCwd: ROOT, exists: () => true }),
+          start: () => Promise.reject(new Error('no start here')),
+          send: () => (status === 'idle' ? 'sent' : 'queued'),
+          cancel: () => false,
+          end: () => Promise.resolve(),
+          memAvailableKiB: () => null,
+          agentMode: () => null,
+          mainModel: () => 'paid-model',
+          dataTier: () => 'public',
+          offered: () => null,
+          rename: () => {},
+          reset: () => {},
+        };
+        const desk = new SessionDesk({
+          host,
+          token: TOKEN,
+          mint: () => 'synthetic-session-token-1',
+          limits: {
+            roots: [ROOT],
+            maxChildren: DEFAULT_MAX_CHILDREN,
+            askBeforeStart: false,
+            agentCalls: { ...DEFAULT_AGENT_CALLS, open: true },
+          },
+          realpath: (path) => path,
+          mainId: () => 'ses_main',
+          now: () => clock,
+          // The 30 s wait runs out when the test says so.
+          sleep: () => new Promise<void>((done) => (wake = done)),
+        });
+        const answers: (Awaited<ReturnType<SessionDesk['handle']>> | null)[] = [];
+        const tick = () => new Promise<void>((done) => setTimeout(done, 0));
+        return {
+          record,
+          desk,
+          /** Ask `QUESTION`; the returned getter gives this ask's answer once it came. */
+          ask: async () => {
+            const slot = answers.push(null) - 1;
+            const id = `00000000-0000-4000-8000-${String(slot + 1).padStart(12, '0')}`;
+            void desk
+              .handle({
+                id,
+                kind: 'session_ask',
+                at: 0,
+                args: { id: record.id, question: QUESTION },
+                proof: proofOf(TOKEN, id),
+              })
+              .then((answer) => (answers[slot] = answer));
+            await tick();
+            return () => answers[slot] ?? null;
+          },
+          move: async (to: typeof status) => {
+            status = to;
+            desk.observe(record.id);
+            await tick();
+          },
+          settled: () => answers[0] ?? null,
+          advance: (ms: number) => void (clock += ms),
+          timeOut: async () => {
+            wake?.();
+            await tick();
+          },
+        };
+      }
+
+      await it('a history replayed while the session reopens is not the answer', async () => {
+        const r = askRig('idle');
+        await r.ask();
+        // The reopened agent replays its history; the record gains turns before the question goes out.
+        r.record.turns.push({ kind: 'user', text: 'an older question', at: AT, prompt: true });
+        await r.move('idle');
+        expect(r.settled()).toBe(null);
+        r.record.turns.push({ kind: 'user', text: SENT, at: AT, prompt: true });
+        await r.move('running');
+        r.record.turns.push({ kind: 'agent', text: 'the new answer', at: AT });
+        await r.move('idle');
+        expect(r.settled()?.data?.['status']).toBe('answered');
+        expect(r.settled()?.text).toContain('the new answer');
+      });
+
+      await it('the end of the turn it queued behind is not the answer', async () => {
+        const r = askRig('running');
+        await r.ask();
+        r.record.turns.push({ kind: 'agent', text: 'the earlier answer', at: AT });
+        await r.move('idle');
+        expect(r.settled()).toBe(null);
+        r.record.turns.push({ kind: 'user', text: SENT, at: AT, prompt: true });
+        await r.move('running');
+        r.record.turns.push({ kind: 'agent', text: 'the new answer', at: AT });
+        await r.move('idle');
+        expect(r.settled()?.text).toContain('the new answer');
+      });
+
+      await it('a turn that ran between two looks is answered all the same', async () => {
+        const r = askRig('idle');
+        await r.ask();
+        r.record.turns.push(
+          { kind: 'user', text: SENT, at: AT, prompt: true },
+          { kind: 'agent', text: 'the quick answer', at: AT },
+        );
+        await r.move('idle');
+        expect(r.settled()?.text).toContain('the quick answer');
+      });
+
+      await it('a turn seen running that ends without a word is answered, not left open', async () => {
+        const r = askRig('idle');
+        await r.ask();
+        r.record.turns.push({ kind: 'user', text: SENT, at: AT, prompt: true });
+        await r.move('running');
+        await r.move('idle');
+        expect(r.settled()?.data?.['status']).toBe('answered');
+      });
+
+      await it('a question joined with others in the queue is found inside the joined turn', async () => {
+        const r = askRig('running');
+        await r.ask();
+        r.record.turns.push({ kind: 'agent', text: 'the earlier answer', at: AT });
+        await r.move('idle');
+        // The queue sent the person's message and the question as one turn.
+        r.record.turns.push({
+          kind: 'user',
+          text: `[From the person]\nAnd this.\n\n${SENT}`,
+          at: AT,
+          prompt: true,
+        });
+        await r.move('running');
+        r.record.turns.push({ kind: 'agent', text: 'the joined answer', at: AT });
+        await r.move('idle');
+        expect(r.settled()?.text).toContain('the joined answer');
+      });
+
+      await it('the same question asked twice waits for two turns, oldest first', async () => {
+        const r = askRig('running');
+        const first = await r.ask();
+        const second = await r.ask();
+        r.record.turns.push({ kind: 'agent', text: 'the earlier answer', at: AT });
+        await r.move('idle');
+        r.record.turns.push({ kind: 'user', text: SENT, at: AT, prompt: true });
+        r.record.turns.push({ kind: 'agent', text: 'the first answer', at: AT });
+        await r.move('idle');
+        expect(first()?.text).toContain('the first answer');
+        expect(second()).toBe(null);
+        r.record.turns.push({ kind: 'user', text: SENT, at: AT, prompt: true });
+        r.record.turns.push({ kind: 'agent', text: 'the second answer', at: AT });
+        await r.move('idle');
+        expect(second()?.text).toContain('the second answer');
+      });
+
+      await it('a record rewritten shorter is searched whole, not past its end', async () => {
+        const r = askRig('idle');
+        await r.ask();
+        r.record.turns.splice(0, r.record.turns.length, { kind: 'user', text: SENT, at: AT, prompt: true });
+        await r.move('running');
+        r.record.turns.push({ kind: 'agent', text: 'the answer after a rewrite', at: AT });
+        await r.move('idle');
+        expect(r.settled()?.text).toContain('the answer after a rewrite');
+      });
+
+      await it('a session ended under an ask answers it at once', async () => {
+        const r = askRig('running', true);
+        await r.ask();
+        await r.desk.handle({
+          id: '00000000-0000-4000-8000-000000000099',
+          kind: 'session_stop',
+          at: 0,
+          args: { id: r.record.id, end: true },
+          proof: proofOf(TOKEN, '00000000-0000-4000-8000-000000000099'),
+        });
+        await r.move('idle');
+        expect(r.settled()?.data?.['status']).toBe('ended');
+      });
+
+      await it('the same question asked before and replayed on reopening is not the answer', async () => {
+        const r = askRig('idle');
+        await r.ask();
+        // The replay brings back the earlier ask with the very same words, stamped a day before.
+        r.record.turns.push(
+          { kind: 'user', text: SENT, at: '2026-11-30T10:00:00.000Z', prompt: true },
+          { kind: 'agent', text: 'yesterday’s answer', at: '2026-11-30T10:00:05.000Z' },
+        );
+        await r.move('idle');
+        expect(r.settled()).toBe(null);
+        r.record.turns.push({ kind: 'user', text: SENT, at: AT, prompt: true });
+        await r.move('running');
+        r.record.turns.push({ kind: 'agent', text: 'today’s answer', at: AT });
+        await r.move('idle');
+        expect(r.settled()?.text).toContain('today’s answer');
+      });
+
+      await it('a running target is read at most once a second, and its turn is still found', async () => {
+        const r = askRig('running');
+        await r.ask();
+        await r.move('running');
+        // The question went out joined with nothing between: the target never looked idle.
+        r.record.turns.push({ kind: 'user', text: SENT, at: AT, prompt: true });
+        // Within the second: the record is not read again, so the turn is not seen yet.
+        await r.move('running');
+        r.advance(1001);
+        await r.move('running');
+        // Seen running now; it ends without a word and is answered all the same.
+        await r.move('idle');
+        expect(r.settled()?.data?.['status']).toBe('answered');
+      });
+
+      await it('a session that has not run the question yet is still open after the wait', async () => {
+        const r = askRig('running');
+        await r.ask();
+        await r.timeOut();
+        expect(r.settled()?.data?.['status']).toBe('open');
+      });
+    });
+
     await it("interrupt reaches no further than send: never the person's own session", async () => {
       const r = rig({ records: [ownSession('ses_own_1', 'the answer')], mainModel: 'paid-model' });
       const refusedSend = await r.call('session_send', { id: 'ses_own_1', message: 'hi', interrupt: true });

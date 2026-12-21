@@ -21,6 +21,13 @@ and also records changes that are not a release of their own.
 - **Priel in the Intel macOS package**: the x86_64 zip now carries `libpriel` and its typelib from
   `@atoll-os/priel-darwin-x64` (Priel 0.0.2). Only the Windows build ships without Priel.
 
+### Fixed
+
+- **`lotsman_session_ask` waits for the turn its own question started.** Asking a session whose chat
+  had to be reopened answered at once, with an empty reply, while the question was still running:
+  the history the reopened agent replays counted as the new turn. The wait now looks for the turn
+  that carries the question itself.
+
 ## 0.8.0 — 2026-12-18
 
 ### Changed
