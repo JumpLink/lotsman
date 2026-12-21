@@ -32,23 +32,38 @@ export class TurnSilence {
     this.#last = now();
   }
 
-  /** A turn began, or a chat attached to one that runs: the count starts now. */
-  turnStarted(): void {
+  /** A new chat, with nothing in it: no tools, and the count starts now. */
+  reset(): void {
     this.#last = this.#now();
     this.#running.clear();
   }
 
-  /** Lines arrived from the turn. */
+  /**
+   * Lines arrived from the turn. The person's prompt (`kind: 'user'`) starts a new turn and forgets the
+   * tools of the last one: a call the agent never closed must not hide this turn's silence.
+   */
   heard(entries: readonly TranscriptEntry[]): void {
     if (entries.length === 0) return;
     this.#last = this.#now();
-    for (const entry of entries) {
-      const id = entry.toolCallId;
-      const status = entry.tool?.status;
-      if (entry.kind !== 'tool' || id === undefined || status === undefined) continue;
-      if (RUNNING.has(status)) this.#running.add(id);
-      else this.#running.delete(id);
-    }
+    this.#track(entries);
+  }
+
+  /** The person answered a question and the turn goes on: the count starts again, the tools stay. */
+  resumed(): void {
+    this.#last = this.#now();
+  }
+
+  /**
+   * A chat opened a session, perhaps one whose turn is running. The tools are those of its last turn,
+   * and the count starts at its last line, so a turn that went quiet before the chat attached says so
+   * without waiting two more minutes. A last line without a readable time counts from now.
+   */
+  seed(entries: readonly TranscriptEntry[]): void {
+    this.#running.clear();
+    this.#track(entries);
+    const now = this.#now();
+    const at = Date.parse(entries.at(-1)?.at ?? '');
+    this.#last = Number.isFinite(at) && at <= now ? at : now;
   }
 
   /** Whole minutes without a sign, once that counts as silence; otherwise `null`. */
@@ -56,6 +71,20 @@ export class TurnSilence {
     if (state !== 'thinking' || this.#running.size > 0) return null;
     const quiet = this.#now() - this.#last;
     return quiet < SILENCE_MS ? null : Math.floor(quiet / 60_000);
+  }
+
+  #track(entries: readonly TranscriptEntry[]): void {
+    for (const entry of entries) {
+      if (entry.kind === 'user') {
+        this.#running.clear();
+        continue;
+      }
+      const id = entry.toolCallId;
+      const status = entry.tool?.status;
+      if (entry.kind !== 'tool' || id === undefined || status === undefined) continue;
+      if (RUNNING.has(status)) this.#running.add(id);
+      else this.#running.delete(id);
+    }
   }
 }
 

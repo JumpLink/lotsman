@@ -704,6 +704,8 @@ export class LotsmanChat extends Adw.Bin {
   #noteBase = '';
   /** Whether the silence note is on screen, so a line from the agent puts the usual note back at once. */
   #silenceShown = false;
+  /** Set on shutdown: a late snapshot must not arm the timer again. */
+  #silenceEnded = false;
   /** The turn machinery. One per widget, one agent subprocess behind it. */
   readonly #agent: ChatBackend;
   /** The session on screen, or `null` while none is. */
@@ -1180,6 +1182,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#asks.close('the chat moved to another session');
     this.#transcript.setAgentName(record.agent);
     this.#transcript.setEntries(record.turns);
+    this.#silence.seed(record.turns);
     // Named, not indexed: `'empty'`/`'open'` read at the assignment and a `Gtk.Stack` is a map, so
     // an index would be a second naming scheme for the same states. `'empty'` is its own state and
     // not the host's idle page reused — see `chat.blp`.
@@ -1230,6 +1233,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#permissions.close();
     this.#asks.close('the chat started a new session');
     this.#transcript.setEntries([]);
+    this.#silence.reset();
     this._stack.visibleChildName = this.#unavailable ? 'no-agent' : this.#newPage();
   }
 
@@ -1457,7 +1461,9 @@ export class LotsmanChat extends Adw.Bin {
     const input = composerInput(snapshot, this.#unavailable);
     this.#composer.setInput(input);
     // The turn's sentence sits under the newest bubble now, not under the entry.
-    if (snapshot.state === 'thinking' && this.#noteState !== 'thinking') this.#silence.turnStarted();
+    // A new turn starts with the person's prompt (`#onEntries`), an opened session from its history
+    // (`open`); back from a question, only the count starts again.
+    if (snapshot.state === 'thinking' && this.#noteState === 'waiting-for-you') this.#silence.resumed();
     this.#noteState = snapshot.state;
     this.#noteBase = composerView(input).turnNote;
     this.#renderTurnNote();
@@ -1537,7 +1543,7 @@ export class LotsmanChat extends Adw.Bin {
     const minutes = this.#silence.silentMinutes(this.#noteState);
     this.#silenceShown = minutes !== null;
     this.#transcript.setTurnNote(minutes === null ? this.#noteBase : silenceNote(minutes));
-    if (this.#noteState !== 'thinking' || this.#silenceTimer) return;
+    if (this.#noteState !== 'thinking' || this.#silenceTimer || this.#silenceEnded) return;
     this.#silenceTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 15, () => {
       if (this.#noteState !== 'thinking') {
         this.#silenceTimer = 0;
@@ -2645,6 +2651,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#briefHintTimer = 0;
     if (this.#limitTimer) GLib.source_remove(this.#limitTimer);
     this.#limitTimer = 0;
+    this.#silenceEnded = true;
     if (this.#silenceTimer) GLib.source_remove(this.#silenceTimer);
     this.#silenceTimer = 0;
     this.#dictation?.cancel();
