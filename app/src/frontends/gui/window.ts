@@ -205,6 +205,7 @@ import type { PrielKit } from './priel.ts';
 import { RemoteQuestionStrip, type RemoteQuestionHost } from './remote-questions.ts';
 import { RemoteSessionsPane, type RemoteSessionsHost } from './remote-sessions.ts';
 import { RemoteRows, remoteKey, type RemoteOrigin } from '../../core/remote-rows.ts';
+import { collectUnsent, readUnsent, writeUnsent } from '../../core/unsent-store.ts';
 import { remoteRowActionsOf } from './row-actions.ts';
 import { fileAgentState, unfileAgentState } from '../../core/agent-state-files.ts';
 import { takeOverTarget } from '../../core/take-over-target.ts';
@@ -322,6 +323,8 @@ export interface MainWindowOptions {
   readonly mcpRequests?: RequestHost<McpRequest>;
   /** `lotsman_screenshot` / `lotsman_restart`, and the restart this copy resumes from (ADR 0014). */
   readonly selfControl?: SelfControlHost;
+  /** Where unsent and queued text is kept over a restart. Absent: nothing is written. */
+  readonly unsentDir?: string;
   /** Read once at startup. See `hooks.ts` — a state only a click can reach is a state untested. */
   readonly hooks: LotsmanHooks;
   /**
@@ -631,6 +634,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   #midTurnSource: number | null = null;
   /** True between "a close was requested" and "the agent has ended", so a second close is not blocked. */
   #closing = false;
+  /** The last `unsent.json` written, so an idle window writes nothing. */
+  #savedUnsent = '';
   /** The `LOTSMAN_APP_PERMISSION` staging timer, so a close cannot fire it into a window that is gone. */
   #permissionSource: number | null = null;
   /** The `LOTSMAN_APP_CONFIRM` timers (poll, then settle); both die with the window. */
@@ -873,6 +878,41 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (options.selfControl) this.#startSelfControl(options.selfControl);
     this.#applyDevHooks(options.hooks);
     this.#watchCloseRequest();
+    this.#keepUnsent();
+  }
+
+  /**
+   * Keep what is typed or queued and not sent across a restart: read once, then rewritten as it changes.
+   * On a timer and not only at close, because a killed process closes nothing.
+   */
+  #keepUnsent(): void {
+    const dir = this.#options.unsentDir;
+    if (dir === undefined) return;
+    for (const [id, text] of readUnsent(dir)) this.#drafts.set(id, text);
+    const timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, () => {
+      if (!this.#closing) this.#saveUnsent();
+      return GLib.SOURCE_CONTINUE;
+    });
+    this.connect('destroy', () => GLib.source_remove(timer));
+  }
+
+  #saveUnsent(): void {
+    const dir = this.#options.unsentDir;
+    if (dir === undefined) return;
+    const all = collectUnsent(
+      this.#drafts,
+      this.#pool.all.map((chat) => ({ sessionId: chat.openSessionId, text: chat.unsent })),
+    );
+    const next = JSON.stringify([...all]);
+    if (next === this.#savedUnsent) return;
+    try {
+      writeUnsent(dir, all);
+      this.#savedUnsent = next;
+    } catch (error) {
+      console.warn(
+        `lotsman: unsent text not kept — ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   /**
@@ -2507,10 +2547,11 @@ export class MainWindow extends Adw.ApplicationWindow {
       }
       this.#sweepSource = null;
       this.#activitySource = null;
-      // Unsent text lives in the chats and is not written anywhere on a close; a restart has already
-      // taken the one it carries. Said, so a lost draft is at least on the log.
+      // Before any chat shuts down and empties its entry. Without a place to keep it, say so in the log.
+      this.#saveUnsent();
       const drafts = chats.filter((chat) => chat.unsent.trim() !== '').length + this.#drafts.size;
-      if (drafts > 0) console.log(`lotsman: closing — unsent text in ${drafts} conversation(s) is not kept`);
+      if (drafts > 0 && this.#options.unsentDir === undefined)
+        console.log(`lotsman: closing — unsent text in ${drafts} conversation(s) is not kept`);
       // A window that closes with nothing running shuts no chat down, so the chats do not say it.
       const pictures = unsentImagesLine(chats.reduce((sum, chat) => sum + chat.unsentImageCount, 0));
       if (pictures !== null) console.warn(pictures);

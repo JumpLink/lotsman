@@ -65,6 +65,7 @@ import acpTrace from './unit/core/acp-trace.test.ts';
 import resolve from './unit/core/resolve.test.ts';
 import devAgent from './unit/core/dev-agent.test.ts';
 import paths from './unit/core/paths.test.ts';
+import unsentStore from './unit/core/unsent-store.test.ts';
 import migrate from './unit/core/migrate.test.ts';
 import buildProfileTest from './unit/core/build-profile.test.ts';
 import main from './unit/core/main.test.ts';
@@ -245,6 +246,7 @@ run({
   resolve,
   devAgent,
   paths,
+  unsentStore,
   migrate,
   buildProfileTest,
   main,
