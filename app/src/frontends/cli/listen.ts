@@ -57,6 +57,9 @@ import { questionBook } from '../../core/question-state.ts';
 import { err, pickArgv } from './output.ts';
 import { readConfig, runDeps, trackedAgents } from './listen-deps.ts';
 import { hostSessionOptions, startSessionHost, type RunningHost } from '../../core/session-host.ts';
+import { TurnJournal, continueTurns, takeInterrupted } from '../../core/host-turns.ts';
+import { interruptedText, restartNeedsConfirmation } from '../../core/self-control.ts';
+import { builtVersion, runProfile } from '../../core/build-profile.ts';
 import { readAgentState } from '../../core/agent-state-files.ts';
 import { hostedPorts, lazyTakeOverHost, takeOverHost } from '../../core/take-over-source.ts';
 import { answerInbox } from '../../core/answer-inbox.ts';
@@ -343,6 +346,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
 
     // The session host of this profile (plan session-host 3.7): a window connects and its chats run
     // here, so they outlive it. Never taken from a window that hosts its own.
+    let journal: TurnJournal | null = null;
     const hostOptions = hostSessionOptions(paths);
     try {
       const started = await startSessionHost({
@@ -392,6 +396,18 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
           log: (line) => err(fmt(_('  sessions: {line}'), { line })),
         });
         err(_('  sessions: a window opened now runs its chats here'));
+        const interrupted = takeInterrupted(listen.stateDir);
+        journal = new TurnJournal(listen.stateDir);
+        // The default profile asks before a cut-off turn goes on (ADR 0014); nothing here can ask.
+        if (!restartNeedsConfirmation(runProfile()))
+          continueTurns(interrupted, {
+            service,
+            journal,
+            optionsFor: hostOptions.optionsFor,
+            resume: hostOptions.resume,
+            text: interruptedText(builtVersion ?? 'unknown'),
+            log: (line) => err(fmt(_('  sessions: {line}'), { line })),
+          });
       } else
         err(
           fmt(_('  sessions: {kind} (pid {pid}) hosts the sessions of this profile; not hosting'), {
@@ -412,6 +428,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     const stop = (why: string) => {
       if (stopping) return;
       stopping = true;
+      // Before anything ends: ending the agents ends their turns, and those are the ones to continue.
+      journal?.freeze();
       err(fmt(_('  stopping: {why}'), { why }));
       wake?.();
     };
@@ -433,6 +451,14 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     };
     const answerTimer = setInterval(serveAnswers, 1000);
     const cardTimer = setInterval(() => unwatched?.reconcile(), 1000);
+    const turnTimer = setInterval(() => {
+      const running = sessionHost?.service.all.filter((hosted) => hosted.controller.turnRunning) ?? [];
+      try {
+        journal?.sync(running.flatMap((hosted) => hosted.controller.snapshot.sessionId ?? []));
+      } catch (error) {
+        err(fmt(_('  sessions: {line}'), { line: error instanceof Error ? error.message : String(error) }));
+      }
+    }, 1000);
     const onSignal = () => stop('signal');
     process.on('SIGINT', onSignal);
     process.on('SIGTERM', onSignal);
@@ -456,6 +482,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     } finally {
       clearInterval(answerTimer);
       clearInterval(cardTimer);
+      clearInterval(turnTimer);
       unwatched?.close();
       if (devicesTimer) clearInterval(devicesTimer);
       nodeRunning = false;
