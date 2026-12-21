@@ -226,19 +226,32 @@ export function nestTree(ordered: readonly SessionRecord[]): TreeRow[] {
   return rows;
 }
 
+/** The names and the avatar's symbol the store adds to a record after the agent session built it. */
+const LISTED_NAMES = [
+  'userTitle',
+  'agentTitle',
+  'namedTitle',
+  'avatarIcon',
+] as const satisfies readonly (keyof SessionRecord)[];
+
 /**
  * A record the chat hands over (`onConversation`) was built by the agent session, which knows nothing
- * of the tree: it carries no `parent`. Put over the list's copy, it would lift a child out from under
- * its parent until the next reload. The place in the tree is kept from the copy the list had; a
- * record that names a parent itself wins.
+ * of the tree or of a rename: a chat re-attached to a running session replays the record from the
+ * session's start. Put over the list's copy, it would lift a child out from under its parent and bring
+ * back a title the person renamed, until the next reload. Each name the chat's record lacks is kept from
+ * the copy the list had, and so is the place in the tree (parent and its device together); what the
+ * record carries itself wins.
  */
-export function keepTreePlace(record: SessionRecord, known: readonly SessionRecord[]): SessionRecord {
-  if (record.parent !== undefined) return record;
+export function keepListedFacts(record: SessionRecord, known: readonly SessionRecord[]): SessionRecord {
   const before = known.find((candidate) => candidate.id === record.id);
-  if (!before || before.parent === undefined) return record;
-  return {
-    ...record,
-    parent: before.parent,
-    ...(before.parentDevice !== undefined ? { parentDevice: before.parentDevice } : {}),
-  };
+  if (!before) return record;
+  const kept: Partial<SessionRecord> = {};
+  for (const key of LISTED_NAMES) {
+    if (record[key] === undefined && before[key] !== undefined) kept[key] = before[key];
+  }
+  if (record.parent === undefined && before.parent !== undefined) {
+    kept.parent = before.parent;
+    if (before.parentDevice !== undefined) kept.parentDevice = before.parentDevice;
+  }
+  return Object.keys(kept).length === 0 ? record : { ...record, ...kept };
 }
