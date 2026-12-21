@@ -226,32 +226,23 @@ export function nestTree(ordered: readonly SessionRecord[]): TreeRow[] {
   return rows;
 }
 
-/** The names and the avatar's symbol the store adds to a record after the agent session built it. */
-const LISTED_NAMES = [
-  'userTitle',
-  'agentTitle',
-  'namedTitle',
-  'avatarIcon',
-] as const satisfies readonly (keyof SessionRecord)[];
-
 /**
  * A record the chat hands over (`onConversation`) was built by the agent session, which knows nothing
- * of the tree or of a rename: a chat re-attached to a running session replays the record from the
- * session's start. Put over the list's copy, it would lift a child out from under its parent and bring
- * back a title the person renamed, until the next reload. Each name the chat's record lacks is kept from
- * the copy the list had, and so is the place in the tree (parent and its device together); what the
- * record carries itself wins.
+ * of the tree or of what the store learnt since: a chat re-attached to a running session replays the
+ * record from the session's start, without a rename, the naming agent's title, the later turns or
+ * `updatedAt`. Put over the list's copy, it would lift a child out from under its parent, bring back a
+ * title the person renamed and sort the row back to its start, until the next reload. So a session the
+ * list already has keeps the list's copy; only a parent the chat's record names itself wins (the window
+ * sets one on a new child), together with its device.
  */
-export function keepListedFacts(record: SessionRecord, known: readonly SessionRecord[]): SessionRecord {
+export function keepListedRecord(record: SessionRecord, known: readonly SessionRecord[]): SessionRecord {
   const before = known.find((candidate) => candidate.id === record.id);
   if (!before) return record;
-  const kept: Partial<SessionRecord> = {};
-  for (const key of LISTED_NAMES) {
-    if (record[key] === undefined && before[key] !== undefined) kept[key] = before[key];
+  const merged: SessionRecord = { ...record, ...before };
+  if (record.parent !== undefined && record.parent !== before.parent) {
+    merged.parent = record.parent;
+    if (record.parentDevice !== undefined) merged.parentDevice = record.parentDevice;
+    else delete merged.parentDevice;
   }
-  if (record.parent === undefined && before.parent !== undefined) {
-    kept.parent = before.parent;
-    if (before.parentDevice !== undefined) kept.parentDevice = before.parentDevice;
-  }
-  return Object.keys(kept).length === 0 ? record : { ...record, ...kept };
+  return merged;
 }

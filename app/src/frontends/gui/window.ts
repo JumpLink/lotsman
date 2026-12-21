@@ -69,7 +69,7 @@
  * visible one; only the close path speaks to all of them.
  */
 
-import { keepListedFacts } from '../../core/session-groups.ts';
+import { keepListedRecord } from '../../core/session-groups.ts';
 import type { AgentCallLimits } from '../../core/agent-calls.ts';
 import { _, fmt } from '../../i18n.ts';
 import Adw from '@girs/adw-1';
@@ -2202,7 +2202,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         );
       }
     }
-    record = keepListedFacts(record, this.#records);
+    record = keepListedRecord(record, this.#records);
     this.#records = [record, ...this.#records.filter((existing) => existing.id !== record.id)];
     this.#sessions.setSessions(this.#records);
     this.#showActivity();
