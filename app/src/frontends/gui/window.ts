@@ -205,6 +205,7 @@ import type { PrielKit } from './priel.ts';
 import { RemoteQuestionStrip, type RemoteQuestionHost } from './remote-questions.ts';
 import { RemoteSessionsPane, type RemoteSessionsHost } from './remote-sessions.ts';
 import { RemoteRows, remoteKey, type RemoteOrigin } from '../../core/remote-rows.ts';
+import { remoteRowActionsOf } from './row-actions.ts';
 import { fileAgentState, unfileAgentState } from '../../core/agent-state-files.ts';
 import { takeOverTarget } from '../../core/take-over-target.ts';
 import { askFolderAllowed, askTakeOver, chooseLocalFolder } from './take-over-dialogs.ts';
@@ -796,13 +797,14 @@ export class MainWindow extends Adw.ApplicationWindow {
         show: () => {
           this.#showPage('remote');
           this._split.showContent = true;
-          this.#syncTakeOver();
         },
         log: (line) => console.log(`lotsman: ${line}`),
         // One list for every device (ADR 0034 amendment §8): the rows stand among this device's own.
         onDevices: (devices) => {
           this.#sessions.setRemote(RemoteRows.from(devices, null));
           for (const chat of this.#pool.all) chat.refreshNewChatDevices();
+          // The device on screen went offline or came back, or its session moved meanwhile.
+          this.#syncTakeOver();
         },
         onLocal: (carry) => this.#startNewChat(carry.parent ?? null, carry.draft),
         choices: () => this.#deviceChoices(),
@@ -1099,10 +1101,10 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** One of the window's own pages instead of a chat. */
   #showPage(name: 'closed' | 'no-agent' | 'remote'): void {
-    if (name !== 'remote') {
-      this.#remoteSessions?.hide();
-      this.#syncTakeOver();
-    }
+    if (name !== 'remote') this.#remoteSessions?.hide();
+    // The session menu names the remote session now: Rename and Start Over have no local one to act on.
+    else this.#setOpenRecord(null);
+    this.#syncTakeOver();
     const previous = this.#pool.visible;
     previous?.setForeground(false);
     this.#pool.hide();
@@ -1855,17 +1857,18 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
   }
 
-  /** The remote session on screen, as its sidebar row knows it; `null` when none, or it moved already. */
+  /** The remote session on screen, as its sidebar row knows it, when that row offers a take-over. */
   #openRemote(): { origin: RemoteOrigin; record: SessionRecord } | null {
-    const open = this.#remoteSessions?.current();
-    if (!open || !this.#remoteSessions) return null;
-    const rows = RemoteRows.from(this.#remoteSessions.devices(), null);
-    for (const record of rows.records) {
-      const origin = rows.of(record.id);
-      if (origin?.device === open.device && origin.sessionId === open.sessionId)
-        return record.movedTo === undefined && origin.online ? { origin, record } : null;
-    }
-    return null;
+    const pane = this.#remoteSessions;
+    const open = pane?.current();
+    if (!pane || !open) return null;
+    const key = remoteKey(open.device, open.sessionId);
+    const rows = RemoteRows.from(pane.devices(), null);
+    const origin = rows.of(key);
+    const record = rows.records.find((row) => row.id === key);
+    if (!origin || !record) return null;
+    const offered = remoteRowActionsOf(true, { online: origin.online, moved: record.movedTo !== undefined });
+    return offered.length > 0 ? { origin, record } : null;
   }
 
   #takeOverOpenRemote(round: boolean): void {

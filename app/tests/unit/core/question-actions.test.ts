@@ -6,10 +6,11 @@
 import { describe, expect, it } from '@gjsify/unit';
 
 import { APP_ID } from '../../../src/frontends/gui/constants.ts';
+import { appIdFor, buildProfile, useRunProfile } from '../../../src/core/build-profile.ts';
 import {
   actionIntent,
-  DESKTOP_ENTRY,
   deliveryFor,
+  desktopEntry,
   notificationActions,
   notificationHints,
   NotificationRegistry,
@@ -115,16 +116,26 @@ export default async () => {
 
   await describe('notificationHints', async () => {
     await it('keeps a question in the list', async () => {
-      expect(notificationHints('reply')).toStrictEqual({ desktopEntry: DESKTOP_ENTRY, transient: false });
+      expect(notificationHints('reply')).toStrictEqual({ desktopEntry: APP_ID, transient: false });
       expect(notificationHints('permission').transient).toBe(false);
     });
 
     await it('keeps a report out of the list', async () => {
-      expect(notificationHints(undefined)).toStrictEqual({ desktopEntry: DESKTOP_ENTRY, transient: true });
+      expect(notificationHints(undefined)).toStrictEqual({ desktopEntry: APP_ID, transient: true });
     });
 
     await it('names the entry the GUI registers', async () => {
-      expect(DESKTOP_ENTRY).toBe(APP_ID);
+      expect(desktopEntry()).toBe(APP_ID);
+    });
+
+    await it('names the window the run serves: a default bundle run for development, the Devel app', async () => {
+      // `lotsman listen --profile development` answers for the window of `build:app:dev`.
+      useRunProfile('development');
+      try {
+        expect(notificationHints('reply').desktopEntry).toBe(appIdFor('development'));
+      } finally {
+        useRunProfile(buildProfile);
+      }
     });
   });
 

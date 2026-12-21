@@ -63,17 +63,22 @@ export function profileForRun(
 /** This build's app id. */
 export const APP_ID_NOW = appIdFor(buildProfile);
 
-/** The profile this process works on: the build's, unless the CLI picked another (`useRunProfile`). */
-export let runProfile: BuildProfile = buildProfile;
+let current: BuildProfile = buildProfile;
 
-/** The directory name of `runProfile`: every path function's default. */
-export let DIR_NAME_NOW = dirNameFor(runProfile);
+/** The profile this process works on: the build's, unless the CLI picked another (`useRunProfile`). */
+export function runProfile(): BuildProfile {
+  return current;
+}
+
+/** The directory name of `runProfile()`: every path function's default. */
+export function runDirName(): string {
+  return dirNameFor(current);
+}
 
 /**
  * The CLI entry calls this once with `profileForRun`'s answer. Without it a default bundle run for the
  * development profile reads some files from the default directories and writes others to the devel ones.
  */
 export function useRunProfile(profile: BuildProfile): void {
-  runProfile = profile;
-  DIR_NAME_NOW = dirNameFor(profile);
+  current = profile;
 }
