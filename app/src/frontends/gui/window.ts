@@ -1466,7 +1466,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (this.#options.newChat === null || this.#options.noAgent || this.#closing)
       return Promise.resolve(null);
     const chat = this.#buildChat();
-    // An `Error` is a start that failed: the desk tells the asking agent its message.
+    // An `Error` is a start that failed; its message is the failure kind the desk tells the asking agent.
     const settled = new Promise<string | null>((resolve, reject) =>
       this.#proposed.set(chat, (outcome) => (outcome instanceof Error ? reject(outcome) : resolve(outcome))),
     );
@@ -3256,10 +3256,13 @@ function startFailed(chat: LotsmanChat): boolean {
   return chat.openSessionId === null && chat.snapshot.attachment.status === 'failed';
 }
 
-/** The failed start's own message, for the agent that asked for the session. */
+/**
+ * Why the start failed, for the agent that asked for the session: the failure's kind only. The agent's
+ * own message is another session's text, and stays out of a notice.
+ */
 function startFailure(chat: LotsmanChat): string {
   const attachment = chat.snapshot.attachment;
-  return attachment.status === 'failed' ? attachment.message : 'the agent failed to start';
+  return attachment.status === 'failed' ? attachment.kind : 'start';
 }
 
 function factsOf(
