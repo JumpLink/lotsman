@@ -16,6 +16,7 @@ app/src/core/device-choice.ts
 app/src/core/devices-state.ts
 app/src/core/file-inbox.ts
 app/src/core/global-mcp.ts
+app/src/core/host-turns.ts
 app/src/core/legacy-migration.ts
 app/src/core/main-session.ts
 app/src/core/main.ts
@@ -46,6 +47,7 @@ app/src/core/stderr-channel.ts
 app/src/core/take-over-source.ts
 app/src/core/take-over-target.ts
 app/src/core/tree-collapse.ts
+app/src/core/unsent-store.ts
 app/src/core/window-node.ts
 app/src/frontends/cli/agents.ts
 app/src/frontends/cli/answer.ts
