@@ -390,9 +390,9 @@ export function declinedLine(spec: NewSessionSpec): string {
 }
 
 /** The notice for an unasked start that failed after its caller was told it was starting. */
-export function failedLine(spec: NewSessionSpec): string {
+export function failedLine(spec: NewSessionSpec, reason: string | null = null): string {
   const what = spec.title ?? `on ${spec.agent.id}`;
-  return `Proposed session ${what}: not started; the start failed.`;
+  return `Proposed session ${what}: not started; the start failed${reason === null ? '.' : `: ${reason}`}`;
 }
 
 /** What one agent offers a start, as `lotsman_sessions_list` tells the main session. */
@@ -1001,6 +1001,8 @@ export class SessionDesk {
     // Whether the caller already has "Pending … you get a notice" as its answer: from then on, a
     // start that comes to nothing has to be said in a notice, or the caller waits for ever.
     let promised = ask;
+    // Why a start failed, when the window said: the agent's own words, for the answer and the notice.
+    let failure: string | null = null;
     const done = () => {
       settled = true;
       if (!ask) this.#countStart(caller.key, -1);
@@ -1032,9 +1034,10 @@ export class SessionDesk {
         }
         return id;
       },
-      () => {
+      (error: unknown) => {
         done();
-        if (promised) this.#notStarted(caller.key, failedLine(spec));
+        failure = error instanceof Error && error.message !== '' ? error.message : null;
+        if (promised) this.#notStarted(caller.key, failedLine(spec, failure));
         return null;
       },
     );
@@ -1060,7 +1063,10 @@ export class SessionDesk {
       promised = true;
       return pending;
     }
-    if (id === null || id === undefined) return refused('The session did not start.');
+    if (id === null || id === undefined)
+      return refused(
+        failure === null ? 'The session did not start.' : `The session did not start: ${failure}`,
+      );
     return {
       ok: true,
       text: root

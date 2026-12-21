@@ -1101,7 +1101,29 @@ export default async () => {
       expect(desk.noticesPending).toBe(false);
       fail();
       await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(desk.takeNotices()).toBe('Proposed session on beta: not started; the start failed.');
+      expect(desk.takeNotices()).toBe(
+        'Proposed session on beta: not started; the start failed: synthetic failure',
+      );
+    });
+
+    await it('says why a start failed when it fails before the answer goes out', async () => {
+      const r = rig();
+      r.host.start = () => Promise.reject(new Error('claude is not signed in'));
+      const desk = new SessionDesk({
+        host: r.host,
+        token: TOKEN,
+        limits: { roots: [ROOT], maxChildren: DEFAULT_MAX_CHILDREN, askBeforeStart: false },
+        realpath: (path) => path,
+      });
+      const answer = await desk.handle({
+        id: 'f2',
+        kind: 'session_start',
+        at: 0,
+        args: START,
+        proof: proofOf(TOKEN, 'f2'),
+      });
+      expect(answer.ok).toBe(false);
+      expect(answer.text).toContain('The session did not start: claude is not signed in');
     });
 
     await it('a session reaches only its own subtree; the main session reaches all of its tree', async () => {
