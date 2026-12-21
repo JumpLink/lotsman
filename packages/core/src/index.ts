@@ -728,6 +728,7 @@ export {
   TakeOverServer,
   parseTakeOverPayload,
   remoteTakeOverSource,
+  type TakeOverCall,
   type TakeOverHost,
   type TakeOverPayload,
   type TakeOverServerOptions,

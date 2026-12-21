@@ -133,7 +133,7 @@ Facts the design rests on:
 
 ## Implementation status (2026-12-20)
 
-Built: the `move` right, the order of steps, the agent files, the mark, the five requests and the event, the source (blockers, round, transfer, commit) in the window's node and `listen`'s, the target in the window (rows, card, filing, start with the note, discard), read-only moved chats. Not built: "Move to <device>" from the source, a target while `listen` holds the node. **Not verified on two real devices**: that Pi and Claude Code load the moved file through `session/load`.
+Built: the `move` right, the order of steps, the agent files, the mark, the five requests and the event, the source (blockers, round, transfer, commit) in the window's node and `listen`'s, the target in the window (rows, card, filing, start with the note, discard), read-only moved chats. Not built: "Move to <device>" from the source. **Not verified on two real devices**: that Pi and Claude Code load the moved file through `session/load`.
 
 ## Consequences
 
@@ -159,7 +159,9 @@ Built: the `move` right, the order of steps, the agent files, the mark, the five
 - **The target is the window.** The person asks from the row of the other device's session ("Continue on
   this device", with the round, or "without hand-over"); the card shows the old agent's report. A move
   is started by the taking device only: a "Move to <device>" on the source would need a frame the source
-  sends to the target, and is not built. The window's node must be the one that runs (not `listen`'s).
+  sends to the target, and is not built. While `listen` holds the
+  node, the window drives the same steps through it (`devices.take-over` on the session host's local link,
+  only `s.take` … `s.release`); the card, the filing and the agent's start stay in the window.
 - **What the target checks** (nothing from the source is trusted): the transfer is for the agent that was
   asked for and the file is that agent's; the record is rebuilt from a list of fields (own principal, no
   parent on another device, no `agentSource`); a folder that does not exist here is chosen again with a

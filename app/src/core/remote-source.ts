@@ -11,11 +11,20 @@ import {
   type FrameLink,
   type LinkedDevices,
   type SessionFetcher,
+  type TakeOverRequest,
+  type TakeOverResult,
+  type TakeOverTarget,
   type WireSession,
   type WireTranscript,
 } from '@lotsman/core';
 
 import type { RemotePeer } from './remote-peers.ts';
+
+type TakeOver = (
+  device: string,
+  request: Omit<TakeOverRequest, 'toDevice'>,
+  target: TakeOverTarget,
+) => Promise<TakeOverResult>;
 
 export interface OwnNode {
   /** The window's node state: `'listen'` while `lotsman listen` holds the node. */
@@ -24,6 +33,7 @@ export interface OwnNode {
   readonly fetcher: SessionFetcher;
   /** A tunnel to a device's session host through the window's node; throws while it runs none. */
   openTunnel?(device: string): FrameLink;
+  readonly takeOver?: TakeOver;
   sendFile?(
     device: string,
     bytes: Uint8Array,
@@ -41,6 +51,8 @@ export interface RemoteSource {
    * (a fresh local link piped into the tunnel, `devices.pipe`). Rejects when neither reaches it.
    */
   tunnel(device: string): Promise<LinkCaller>;
+  /** Take a session over from a device (ADR 0040), through whichever node reaches it. */
+  readonly takeOver: TakeOver;
   /**
    * Bytes to a device as a file, through the window's own node (ADR 0036 §4). While `listen` holds the
    * node it rejects: an image then cannot reach that device, and the host there says so.
@@ -76,6 +88,11 @@ export function remoteSource(
       return own.sendFile(device, bytes, offer);
     },
     listenHoldsNode: () => own.state() === 'listen' && linked() === null,
+    takeOver: async (device, request, target) => {
+      const take = via()?.takeOver ?? own.takeOver;
+      if (!take) throw new Error('no node in this window');
+      return take(device, request, target);
+    },
     tunnel: async (device) => {
       if (via() && connectListen)
         return pipedTunnel(async () => {

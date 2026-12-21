@@ -11,13 +11,20 @@
  * - `devices.peers`: the paired devices the node knows, `{id, name, online}`.
  * - `devices.list {device}` / `devices.read {device, id, after?}`: what `s.list`/`s.read` answered.
  * - `devices.answer {id, text}`: answer a mirror (`R…`) as `lotsman answer` would; the result's message.
+ * - `devices.take-over {device, method, params}`: one step of a take-over the window drives (ADR 0040), only
+ *   `s.take` … `s.release`. The answer is `{value}`, or `{refused: {code, message}}` for the device's no:
+ *   the window must tell that from a link or channel that broke, where the commit may stand.
  * - `devices.pipe {device}`: this link becomes a tunnel to that device's session host (plan 4.8); every
  *   later frame is the device's, checked there against this device's rights (`host-server.ts`).
  *
  * No `gi://`.
  */
 
+import { RpcError } from '@gjsify/peer';
+
 import type { FrameLink, LinkCaller } from './local-link.ts';
+import { takeOver, type TakeOverRequest, type TakeOverResult, type TakeOverTarget } from '../take-over.ts';
+import { remoteTakeOverSource, type TakeOverCall } from '../questions/take-over-link.ts';
 import {
   parseWireSessions,
   parseWireTranscript,
@@ -39,9 +46,17 @@ export interface DeviceDesk extends SessionFetcher {
   answer(id: string, text: string): Promise<string>;
   /** A tunnel to the device's session host (plan 4.8); absent: `devices.pipe` is refused. */
   openTunnel?(device: string): FrameLink;
+  /** One step of a take-over from the device (`DeviceNode.takeOverCall`); absent: it is refused. */
+  takeOverCall?(device: string, method: string, params: unknown): Promise<unknown>;
 }
 
-export const DEVICE_OPS = ['devices.peers', 'devices.list', 'devices.read', 'devices.answer'] as const;
+export const DEVICE_OPS = [
+  'devices.peers',
+  'devices.list',
+  'devices.read',
+  'devices.answer',
+  'devices.take-over',
+] as const;
 export type DeviceOp = (typeof DEVICE_OPS)[number];
 
 export function isDeviceOp(value: unknown): value is DeviceOp {
@@ -79,6 +94,17 @@ export async function callDevices(
       if (typeof answer !== 'string') throw new Error('no answer');
       return desk.answer(text(args['id'], 'question id'), answer);
     }
+    case 'devices.take-over': {
+      if (!desk.takeOverCall) throw new Error('no session is taken over through this host');
+      const device = text(args['device'], 'device');
+      const method = text(args['method'], 'method');
+      try {
+        return { value: (await desk.takeOverCall(device, method, args['params'])) ?? null };
+      } catch (error) {
+        if (error instanceof RpcError) return { refused: { code: error.code, message: error.message } };
+        throw error;
+      }
+    }
   }
 }
 
@@ -100,6 +126,20 @@ export interface LinkedDevices {
   peers(): Promise<DevicePeer[]>;
   readonly fetcher: SessionFetcher;
   answer(id: string, text: string): Promise<string>;
+  /** Take a session over from `device`: the steps go through `listen`'s node, `target` stays here. */
+  takeOver(
+    device: string,
+    request: Omit<TakeOverRequest, 'toDevice'>,
+    target: TakeOverTarget,
+  ): Promise<TakeOverResult>;
+}
+
+/** A step's answer off the link: the device's value, or its refusal as the `RpcError` it was. */
+function takeOverStep(reply: unknown): unknown {
+  if (typeof reply !== 'object' || reply === null) throw new Error('a malformed answer to a take-over');
+  const { refused } = reply as { refused?: { code?: unknown; message?: unknown } };
+  if (refused === undefined) return (reply as { value?: unknown }).value;
+  throw new RpcError(String(refused?.code ?? 'error'), String(refused?.message ?? ''));
 }
 
 export function linkedDevices(caller: LinkCaller): LinkedDevices {
@@ -124,6 +164,12 @@ export function linkedDevices(caller: LinkCaller): LinkedDevices {
     answer: async (id, text) => {
       const reply = await caller.call('devices.answer', { id, text });
       return typeof reply === 'string' ? reply : '';
+    },
+    takeOver: (device, request, target) => {
+      const call: TakeOverCall = async (method, params) =>
+        takeOverStep(await caller.call('devices.take-over', { device, method, params }));
+      // `toDevice` stays empty: the source marks the session with the device its ticket belongs to.
+      return takeOver({ ...request, toDevice: '' }, remoteTakeOverSource(call), target);
     },
   };
 }

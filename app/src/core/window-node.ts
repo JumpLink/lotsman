@@ -81,7 +81,7 @@ export interface WindowDevices {
   ): Promise<string>;
   /**
    * Take a session over from device `device` (ADR 0040) through this window's node; rejects while it runs
-   * none (`listen` holds it: the window does not take sessions over then).
+   * none (`listen` holds it: `remoteSource` then goes through `listen`'s).
    */
   takeOver(
     device: string,
