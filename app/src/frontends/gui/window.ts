@@ -2281,6 +2281,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         return;
       }
       case 'declined':
+      case 'busy':
         return;
       case 'refused':
         return this.#say(_('This session cannot move now'), result.reason);
