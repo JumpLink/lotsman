@@ -71,6 +71,8 @@ export function remoteSource(
   connectListen?: () => Promise<LinkCaller | null>,
 ): RemoteSource {
   const via = (): LinkedDevices | null => (own.state() === 'listen' ? linked() : null);
+  /** Take-overs running now, by device and session: a second click must not start a second round. */
+  const taking = new Set<string>();
   return {
     peers: async () => {
       const link = via();
@@ -91,7 +93,14 @@ export function remoteSource(
     takeOver: async (device, request, target) => {
       const take = via()?.takeOver ?? own.takeOver;
       if (!take) throw new Error('no node in this window');
-      return take(device, request, target);
+      const key = JSON.stringify([device, request.sessionId]);
+      if (taking.has(key)) return { state: 'busy' };
+      taking.add(key);
+      try {
+        return await take(device, request, target);
+      } finally {
+        taking.delete(key);
+      }
     },
     tunnel: async (device) => {
       if (via() && connectListen)
