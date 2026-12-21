@@ -271,6 +271,11 @@ interface TurnWait {
   readonly text: string;
   /** How many turns the record held when the message went out; the turn is looked for after them. */
   readonly from: number;
+  /**
+   * When the message went out (ms). A turn stamped well before is history the reopened agent replayed,
+   * even when it holds the same words: the same question asked again must not take the old turn.
+   */
+  readonly sentAt: number;
   /** Where the turn that carries the message stands in the record, once it was found there. */
   index?: number;
   /** The turn was seen running with the message recorded. */
@@ -283,6 +288,9 @@ interface TurnWait {
  * reads the whole store for it, and a running chat reports a move on every streamed chunk.
  */
 const START_CHECK_MS = 1000;
+
+/** How far a turn's stamp may lie before the send and still be the send's turn: clocks and rounding. */
+const SENT_SKEW_MS = 2000;
 
 function occurrences(text: string, part: string): number {
   let count = 0;
@@ -307,6 +315,8 @@ function placeWaits(waits: readonly TurnWait[], turns: readonly SessionRecord['t
     for (let index = wait.from <= turns.length ? wait.from : 0; index < turns.length; index++) {
       const turn = turns[index];
       if (turn?.kind !== 'user' || (taken.get(index) ?? 0) >= occurrences(turn.text, wait.text)) continue;
+      const at = Date.parse(turn.at);
+      if (!Number.isNaN(at) && at < wait.sentAt - SENT_SKEW_MS) continue;
       wait.index = index;
       taken.set(index, (taken.get(index) ?? 0) + 1);
       break;
@@ -600,6 +610,8 @@ export interface SessionDeskOptions {
   readonly mainId?: () => string | null;
   /** Waits `ms`; a test makes it instant or never. */
   readonly sleep?: (ms: number) => Promise<void>;
+  /** The clock (ms since the epoch); a test sets it. */
+  readonly now?: () => number;
   readonly realpath?: (path: string) => string;
   /** Called when a notice is ready to be taken (`takeNotices`), so the window can deliver it on idle. */
   readonly onNotice?: () => void;
@@ -615,6 +627,7 @@ export class SessionDesk {
   readonly #limitsOf: () => MainSessionLimits;
   readonly #mainId: () => string | null;
   readonly #sleep: (ms: number) => Promise<void>;
+  readonly #now: () => number;
   readonly #realpath: ((path: string) => string) | undefined;
   readonly #onNotice: (() => void) | undefined;
   readonly #mint: (() => string) | undefined;
@@ -652,6 +665,8 @@ export class SessionDesk {
   readonly #turnWaits = new Map<string, TurnWait[]>();
   /** When a running target's record was last read for its waits, by target id (`START_CHECK_MS`). */
   readonly #startChecks = new Map<string, number>();
+  /** Targets seen running at their last `observe`: a turn's start is read at once, unthrottled. */
+  readonly #seenRunning = new Set<string>();
   /** Asks still open after one call's wait, by the id handed back; resumed with `ask`. */
   readonly #openAsks = new Map<string, { key: string; target: string; until: Promise<SessionStatus> }>();
   #asked = 0;
@@ -663,6 +678,7 @@ export class SessionDesk {
     this.#limitsOf = typeof limits === 'function' ? limits : () => limits;
     this.#mainId = options.mainId ?? (() => null);
     this.#sleep = options.sleep ?? ((ms) => new Promise<void>((done) => setTimeout(done, ms)));
+    this.#now = options.now ?? Date.now;
     this.#realpath = options.realpath;
     this.#onNotice = options.onNotice;
     this.#mint = options.mint;
@@ -816,7 +832,11 @@ export class SessionDesk {
     if (now?.status !== 'running') {
       this.#calls.idle(this.#keyOf(id));
       this.#settleWaits(id, now?.status ?? 'idle');
-    } else this.#markStarted(id);
+      this.#seenRunning.delete(id);
+    } else {
+      this.#markStarted(id, !this.#seenRunning.has(id));
+      this.#seenRunning.add(id);
+    }
     if (!this.#interested(id) || this.#ended.has(id)) return;
     const live = now;
     const event = noticeFor(this.#seen.get(id), live);
@@ -1475,7 +1495,8 @@ export class SessionDesk {
       // Looked at no sooner than the next `observe`, so the wait is in place before any turn can end.
       const until = new Promise<SessionStatus>((done) => {
         const waits = this.#turnWaits.get(id) ?? [];
-        waits.push({ text: this.#sentText(caller, question).trim(), from, started: false, done });
+        const text = this.#sentText(caller, question).trim();
+        waits.push({ text, from, sentAt: this.#now(), started: false, done });
         this.#turnWaits.set(id, waits);
       });
       askId = `ask_${++this.#asked}`;
@@ -1513,12 +1534,15 @@ export class SessionDesk {
     return turns;
   }
 
-  /** `id` was seen running: an ask whose message is in the record now watches that turn. */
-  #markStarted(id: string): void {
+  /**
+   * `id` was seen running: an ask whose message is in the record now watches that turn. Read at once
+   * when the target has just started running, at most once per `START_CHECK_MS` while it runs on.
+   */
+  #markStarted(id: string, justStarted: boolean): void {
     const waits = this.#turnWaits.get(id);
     if (!waits?.some((wait) => !wait.started)) return;
-    const now = Date.now();
-    if (now - (this.#startChecks.get(id) ?? -Infinity) < START_CHECK_MS) return;
+    const now = this.#now();
+    if (!justStarted && now - (this.#startChecks.get(id) ?? -Infinity) < START_CHECK_MS) return;
     this.#startChecks.set(id, now);
     this.#placed(id, waits);
     for (const wait of waits) if (wait.index !== undefined) wait.started = true;

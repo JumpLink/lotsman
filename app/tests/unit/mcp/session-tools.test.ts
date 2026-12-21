@@ -1602,6 +1602,8 @@ export default async () => {
         if (child) record.parent = 'ses_main';
         let status: 'idle' | 'running' | 'waiting' = initial;
         let wake: (() => void) | null = null;
+        // The send happens at AT; the turns the test records carry AT too.
+        let clock = Date.parse(AT);
         const host: SessionHost = {
           records: () => [record],
           live: () => ({ status }),
@@ -1630,6 +1632,7 @@ export default async () => {
           },
           realpath: (path) => path,
           mainId: () => 'ses_main',
+          now: () => clock,
           // The 30 s wait runs out when the test says so.
           sleep: () => new Promise<void>((done) => (wake = done)),
         });
@@ -1660,6 +1663,7 @@ export default async () => {
             await tick();
           },
           settled: () => answers[0] ?? null,
+          advance: (ms: number) => void (clock += ms),
           timeOut: async () => {
             wake?.();
             await tick();
@@ -1772,6 +1776,38 @@ export default async () => {
         });
         await r.move('idle');
         expect(r.settled()?.data?.['status']).toBe('ended');
+      });
+
+      await it('the same question asked before and replayed on reopening is not the answer', async () => {
+        const r = askRig('idle');
+        await r.ask();
+        // The replay brings back the earlier ask with the very same words, stamped a day before.
+        r.record.turns.push(
+          { kind: 'user', text: SENT, at: '2026-11-30T10:00:00.000Z', prompt: true },
+          { kind: 'agent', text: 'yesterday’s answer', at: '2026-11-30T10:00:05.000Z' },
+        );
+        await r.move('idle');
+        expect(r.settled()).toBe(null);
+        r.record.turns.push({ kind: 'user', text: SENT, at: AT, prompt: true });
+        await r.move('running');
+        r.record.turns.push({ kind: 'agent', text: 'today’s answer', at: AT });
+        await r.move('idle');
+        expect(r.settled()?.text).toContain('today’s answer');
+      });
+
+      await it('a running target is read at most once a second, and its turn is still found', async () => {
+        const r = askRig('running');
+        await r.ask();
+        await r.move('running');
+        // The question went out joined with nothing between: the target never looked idle.
+        r.record.turns.push({ kind: 'user', text: SENT, at: AT, prompt: true });
+        // Within the second: the record is not read again, so the turn is not seen yet.
+        await r.move('running');
+        r.advance(1001);
+        await r.move('running');
+        // Seen running now; it ends without a word and is answered all the same.
+        await r.move('idle');
+        expect(r.settled()?.data?.['status']).toBe('answered');
       });
 
       await it('a session that has not run the question yet is still open after the wait', async () => {
