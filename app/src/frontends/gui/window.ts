@@ -205,6 +205,7 @@ import type { PrielKit } from './priel.ts';
 import { RemoteQuestionStrip, type RemoteQuestionHost } from './remote-questions.ts';
 import { RemoteSessionsPane, type RemoteSessionsHost } from './remote-sessions.ts';
 import { RemoteRows, remoteKey, type RemoteOrigin } from '../../core/remote-rows.ts';
+import { UnsentDrafts } from '../../core/unsent-store.ts';
 import { remoteRowActionsOf } from './row-actions.ts';
 import { fileAgentState, unfileAgentState } from '../../core/agent-state-files.ts';
 import { takeOverTarget } from '../../core/take-over-target.ts';
@@ -322,6 +323,8 @@ export interface MainWindowOptions {
   readonly mcpRequests?: RequestHost<McpRequest>;
   /** `lotsman_screenshot` / `lotsman_restart`, and the restart this copy resumes from (ADR 0014). */
   readonly selfControl?: SelfControlHost;
+  /** Where unsent and queued text is kept over a restart. Absent: nothing is written. */
+  readonly unsentDir?: string;
   /** Read once at startup. See `hooks.ts` — a state only a click can reach is a state untested. */
   readonly hooks: LotsmanHooks;
   /**
@@ -550,8 +553,8 @@ export class MainWindow extends Adw.ApplicationWindow {
    * process (ADR 0015), but a limit is the account's, so all chats on that agent show it (ADR 0017).
    */
   readonly #limitMemory = new LimitMemory();
-  /** The unsent text of a retired conversation, put back when it is opened again. */
-  readonly #drafts = new Map<string, string>();
+  /** The unsent text of conversations without a chat, put back when they are opened. */
+  readonly #drafts: UnsentDrafts;
   /** A new chat started as a sub-session (#319): its parent, written once it has an id. */
   readonly #newChatParent = new WeakMap<LotsmanChat, string>();
   /** Retired chats whose agent is still being shut down; a close waits for them. */
@@ -712,6 +715,7 @@ export class MainWindow extends Adw.ApplicationWindow {
 
     this.#loadSessions = options.loadSessions;
     this.#options = options;
+    this.#drafts = new UnsentDrafts(options.unsentDir);
     this.#permissionMode = options.permissionMode;
     this.#newSessionMemory = options.newSessionMemory ?? EMPTY_NEW_SESSION_MEMORY;
     this.#readAloud = options.readAloud;
@@ -873,6 +877,35 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (options.selfControl) this.#startSelfControl(options.selfControl);
     this.#applyDevHooks(options.hooks);
     this.#watchCloseRequest();
+    this.#keepUnsent(app);
+  }
+
+  /**
+   * Keep what is typed or queued and not sent across a restart, rewritten as it changes. On a timer and not
+   * only at the end, because a killed process closes nothing; at the app's shutdown too, because Quit
+   * skips the window's close-request.
+   */
+  #keepUnsent(app: Adw.Application): void {
+    if (this.#options.unsentDir === undefined) return;
+    const timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, () => {
+      if (!this.#closing) this.#saveUnsent();
+      return GLib.SOURCE_CONTINUE;
+    });
+    const quit = app.connect('shutdown', () => this.#saveUnsent());
+    this.connect('destroy', () => {
+      GLib.source_remove(timer);
+      app.disconnect(quit);
+    });
+  }
+
+  #saveUnsent(): void {
+    try {
+      this.#drafts.save(this.#pool.all);
+    } catch (error) {
+      console.warn(
+        `lotsman: unsent text not kept — ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   /**
@@ -1296,8 +1329,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#resetSlots.delete(chat);
     this.#carry.delete(chat);
     const id = chat.openSessionId;
-    const draft = chat.unsent;
-    if (keepDraft && id !== null && draft.trim() !== '') this.#drafts.set(id, draft);
+    if (keepDraft && id !== null) this.#drafts.keep(id, chat.unsent);
     const done = chat
       .shutdown()
       .catch((error: unknown) =>
@@ -1565,13 +1597,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         .records()
         .find((candidate) => candidate.id === id);
       if (!record) throw new Error(`Refused: no session ${id}.`);
-      chat = this.#chatFor(record.id);
-      chat.open(record);
-      const draft = this.#drafts.get(id);
-      if (draft !== undefined) {
-        this.#drafts.delete(id);
-        chat.restoreDraft(draft);
-      }
+      chat = this.#openStored(record);
     }
     const sent = chat.send(text);
     if (sent === 'ignored') throw new Error('Refused: that session cannot take a message now.');
@@ -1593,6 +1619,15 @@ export class MainWindow extends Adw.ApplicationWindow {
   }
 
   // ─── the main session (ADR 0021 stage 3) ────────────────────────────────────────────────────
+
+  /** A chat on the stored conversation, with the words left unsent in it. Starts no agent. */
+  #openStored(record: SessionRecord): LotsmanChat {
+    const chat = this.#chatFor(record.id);
+    chat.open(record);
+    const draft = this.#drafts.take(record.id);
+    if (draft !== '') chat.restoreDraft(draft);
+    return chat;
+  }
 
   /** A chat to open `id` in: the main session gets one built as the main one, any other a plain one. */
   #chatFor(id: string): LotsmanChat {
@@ -1982,8 +2017,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
     const shown = old !== undefined && old === this.#pool.visible;
     const listening = shown && old?.listening === true;
-    const unsent = old ? old.unsent : (this.#drafts.get(id) ?? '');
-    this.#drafts.delete(id);
+    const unsent = old ? old.unsent : this.#drafts.take(id);
     old?.dropUnsent();
     this.#resetSlots.set(fresh, resetSlot(record));
     if (note !== null) this.#carry.set(fresh, note);
@@ -2378,15 +2412,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     // A conversation that is still alive is shown as it is — its turn keeps streaming. Otherwise a
     // chat is opened on the stored copy, with any text left unsent when it was retired.
     let chat = this.#pool.find(record.id);
-    if (!chat) {
-      chat = this.#chatFor(record.id);
-      chat.open(record);
-      const draft = this.#drafts.get(record.id);
-      if (draft !== undefined) {
-        this.#drafts.delete(record.id);
-        chat.restoreDraft(draft);
-      }
-    }
+    if (!chat) chat = this.#openStored(record);
     this.#lockIfMoved(chat, record);
     this.#show(chat);
     this.#selfControl?.noteOpen(record.id);
@@ -2507,10 +2533,11 @@ export class MainWindow extends Adw.ApplicationWindow {
       }
       this.#sweepSource = null;
       this.#activitySource = null;
-      // Unsent text lives in the chats and is not written anywhere on a close; a restart has already
-      // taken the one it carries. Said, so a lost draft is at least on the log.
+      // Before any chat shuts down and empties its entry. Without a place to keep it, say so in the log.
+      this.#saveUnsent();
       const drafts = chats.filter((chat) => chat.unsent.trim() !== '').length + this.#drafts.size;
-      if (drafts > 0) console.log(`lotsman: closing — unsent text in ${drafts} conversation(s) is not kept`);
+      if (drafts > 0 && this.#options.unsentDir === undefined)
+        console.log(`lotsman: closing — unsent text in ${drafts} conversation(s) is not kept`);
       // A window that closes with nothing running shuts no chat down, so the chats do not say it.
       const pictures = unsentImagesLine(chats.reduce((sum, chat) => sum + chat.unsentImageCount, 0));
       if (pictures !== null) console.warn(pictures);
@@ -3098,9 +3125,11 @@ export class MainWindow extends Adw.ApplicationWindow {
       if (unavailable) console.log(`lotsman: ${resume.reason} resume — not sent: ${unavailable}`);
       else {
         if (resume.reason === 'interrupted') host.marker.continuing(record.id);
-        chat.prompt(resume.reason === 'restart' ? resumeText(APP_VERSION) : interruptedText(APP_VERSION));
+        // `send`, not `prompt`: the entry holds words the last copy kept, or typed while a card asked.
+        if (!chat.turnRunning)
+          chat.send(resume.reason === 'restart' ? resumeText(APP_VERSION) : interruptedText(APP_VERSION));
       }
-      // After the prompt, which empties the entry: the person's unsent words wait there, unsent.
+      // The person's unsent words wait in the entry, unsent.
       if (resume.unsent) chat.restoreDraft(resume.unsent);
     };
     GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
