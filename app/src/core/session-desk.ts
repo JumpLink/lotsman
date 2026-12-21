@@ -271,9 +271,47 @@ interface TurnWait {
   readonly text: string;
   /** How many turns the record held when the message went out; the turn is looked for after them. */
   readonly from: number;
+  /** Where the turn that carries the message stands in the record, once it was found there. */
+  index?: number;
   /** The turn was seen running with the message recorded. */
   started: boolean;
   readonly done: (status: SessionStatus) => void;
+}
+
+/**
+ * How often a running target's record is read for a wait whose turn has not been seen: a window
+ * reads the whole store for it, and a running chat reports a move on every streamed chunk.
+ */
+const START_CHECK_MS = 1000;
+
+function occurrences(text: string, part: string): number {
+  let count = 0;
+  for (let at = text.indexOf(part); at !== -1; at = text.indexOf(part, at + part.length)) count++;
+  return count;
+}
+
+/**
+ * Find each wait's turn in `turns` and keep its place: the user turn that holds the message. Holds,
+ * not equals: messages queued behind a running turn go out joined into one. Two waits with the same
+ * text take two turns, oldest first, unless one turn holds the text twice.
+ */
+function placeWaits(waits: readonly TurnWait[], turns: readonly SessionRecord['turns'][number][]): void {
+  const taken = new Map<number, number>();
+  for (const wait of waits) {
+    if (wait.index !== undefined && turns[wait.index]?.text.includes(wait.text) !== true) delete wait.index;
+    if (wait.index !== undefined) taken.set(wait.index, (taken.get(wait.index) ?? 0) + 1);
+  }
+  for (const wait of waits) {
+    if (wait.index !== undefined) continue;
+    // A record rewritten shorter since the message went out is searched whole.
+    for (let index = wait.from <= turns.length ? wait.from : 0; index < turns.length; index++) {
+      const turn = turns[index];
+      if (turn?.kind !== 'user' || (taken.get(index) ?? 0) >= occurrences(turn.text, wait.text)) continue;
+      wait.index = index;
+      taken.set(index, (taken.get(index) ?? 0) + 1);
+      break;
+    }
+  }
 }
 
 /**
@@ -612,6 +650,8 @@ export class SessionDesk {
   readonly #calls = new AgentCallBook(() => this.#limits.agentCalls ?? DEFAULT_AGENT_CALLS);
   /** Turns an `ask` waits for, by target id: done once the turn that carried its own message has ended. */
   readonly #turnWaits = new Map<string, TurnWait[]>();
+  /** When a running target's record was last read for its waits, by target id (`START_CHECK_MS`). */
+  readonly #startChecks = new Map<string, number>();
   /** Asks still open after one call's wait, by the id handed back; resumed with `ask`. */
   readonly #openAsks = new Map<string, { key: string; target: string; until: Promise<SessionStatus> }>();
   #asked = 0;
@@ -1456,45 +1496,57 @@ export class SessionDesk {
         text: `Session ${open.target} is waiting for its person; their answer is theirs to give.`,
         data: { status: 'waiting', id: open.target },
       };
+    if (status === 'ended')
+      return {
+        ok: true,
+        text: `Session ${open.target} was ended before it answered.`,
+        data: { status: 'ended', id: open.target },
+      };
     const read = this.#read(caller, { id: open.target });
     return { ...read, data: { ...read.data, status: 'answered' } };
   }
 
-  /**
-   * Where the turn that carried `wait`'s message stands in the record: `null` while it has not gone
-   * out, `'sent'` once it is there, `'answered'` once anything followed it.
-   */
-  #turnOf(id: string, wait: TurnWait): 'sent' | 'answered' | null {
+  /** `id`'s turns, with every wait on it placed; one read of the record. */
+  #placed(id: string, waits: readonly TurnWait[]): readonly SessionRecord['turns'][number][] {
     const turns = this.#host.records().find((candidate) => candidate.id === id)?.turns ?? [];
-    for (let index = turns.length - 1; index >= wait.from; index--) {
-      const turn = turns[index];
-      if (turn?.kind === 'user' && turn.text.trim() === wait.text)
-        return index < turns.length - 1 ? 'answered' : 'sent';
-    }
-    return null;
+    placeWaits(waits, turns);
+    return turns;
   }
 
   /** `id` was seen running: an ask whose message is in the record now watches that turn. */
   #markStarted(id: string): void {
-    for (const wait of this.#turnWaits.get(id) ?? [])
-      if (this.#turnOf(id, wait) !== null) wait.started = true;
+    const waits = this.#turnWaits.get(id);
+    if (!waits?.some((wait) => !wait.started)) return;
+    const now = Date.now();
+    if (now - (this.#startChecks.get(id) ?? -Infinity) < START_CHECK_MS) return;
+    this.#startChecks.set(id, now);
+    this.#placed(id, waits);
+    for (const wait of waits) if (wait.index !== undefined) wait.started = true;
   }
 
   /**
-   * `id` was seen not running: every ask whose own turn has ended is answered. A session that waits on
-   * its person answers every ask at once, as before: what it waits for is the person's to give. A
-   * failed one does not: the message may be what starts it again.
+   * `id` was seen not running: every ask whose own turn has ended is answered — seen running, or
+   * followed by anything, or failed. A session that waits on its person or was ended answers every
+   * ask at once, as before: what it waits for is not the agent's to give. A failed one whose turn never
+   * went out does not: the message may be what starts it again.
    */
   #settleWaits(id: string, status: SessionStatus): void {
     const waits = this.#turnWaits.get(id);
     if (!waits) return;
+    const turns = this.#placed(id, waits);
     const left = waits.filter((wait) => {
-      if (status !== 'waiting' && !wait.started && this.#turnOf(id, wait) !== 'answered') return true;
+      const placed = wait.index !== undefined;
+      const answered = placed && (wait.index ?? 0) < turns.length - 1;
+      const over = status === 'waiting' || status === 'ended' || (status === 'failed' && placed);
+      if (!over && !wait.started && !answered) return true;
       wait.done(status);
       return false;
     });
     if (left.length > 0) this.#turnWaits.set(id, left);
-    else this.#turnWaits.delete(id);
+    else {
+      this.#turnWaits.delete(id);
+      this.#startChecks.delete(id);
+    }
   }
 
   #status(id: string): SessionStatus {
@@ -1694,6 +1746,8 @@ export class SessionDesk {
         if (lines.size === 0) this.#notices.delete(key);
       }
       await this.#host.end(id);
+      // An ended session runs no turn: an ask on it is answered now, not left to time out each call.
+      this.#settleWaits(id, 'ended');
       return { ok: true, text: `Ended session ${id}.`, data: { id, status: 'ended' } };
     }
     const cancelled = this.#host.cancel(id);
