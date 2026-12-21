@@ -605,6 +605,7 @@ export {
   type TurnState,
   workingElapsed,
 } from './composer-state.ts';
+export { SILENCE_MS, TurnSilence, silenceNote } from './turn-silence.ts';
 export {
   configValue,
   currentLabel,

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-20 08:47+0100\n"
+"POT-Creation-Date: 2026-12-21 22:08+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -907,40 +907,40 @@ msgstr ""
 msgid " or the code"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:455
+#: packages/core/src/questions/device-node.ts:462
 msgid "{device} may not answer this {kind} question"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:478
+#: packages/core/src/questions/device-node.ts:485
 msgid "the answer was taken; the session is continuing"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:504
+#: packages/core/src/questions/device-node.ts:511
 msgid "{device} does not show its sessions to you"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:686
+#: packages/core/src/questions/device-node.ts:700
 msgid "{device} is not connected; the question stays open"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:707
+#: packages/core/src/questions/device-node.ts:721
 msgid "{id} was answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:891
+#: packages/core/src/questions/device-node.ts:905
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:893
+#: packages/core/src/questions/device-node.ts:907
 msgid "expired on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:894
+#: packages/core/src/questions/device-node.ts:908
 msgid "cancelled on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:914
+#: packages/core/src/questions/device-node.ts:928
 msgid "the device that asked it is revoked"
 msgstr ""
 
@@ -1093,6 +1093,13 @@ msgstr ""
 #: packages/core/src/transcript-items.ts:515
 msgid "Thought"
 msgid_plural "{n} thoughts"
+msgstr[0] ""
+msgstr[1] ""
+
+#: packages/core/src/turn-silence.ts:66
+msgid "No sign from the agent for {minutes} minute. If it hangs, press Stop."
+msgid_plural ""
+"No sign from the agent for {minutes} minutes. If it hangs, press Stop."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -1342,34 +1349,34 @@ msgstr ""
 msgid "Choose another model"
 msgstr ""
 
-#: packages/widget/src/chat.ts:988
+#: packages/widget/src/chat.ts:1000
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1262
+#: packages/widget/src/chat.ts:1277
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1334
+#: packages/widget/src/chat.ts:1349
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1594 packages/widget/src/composer.ts:136
+#: packages/widget/src/chat.ts:1637 packages/widget/src/composer.ts:136
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1933
+#: packages/widget/src/chat.ts:1976
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2193
+#: packages/widget/src/chat.ts:2236
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2304
+#: packages/widget/src/chat.ts:2347
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
