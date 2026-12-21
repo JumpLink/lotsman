@@ -54,8 +54,8 @@ export interface RemoteSource {
   /** Take a session over from a device (ADR 0040), through whichever node reaches it. */
   readonly takeOver: TakeOver;
   /**
-   * Bytes to a device as a file, through the window's own node (ADR 0036 §4). While `listen` holds the
-   * node it rejects: an image then cannot reach that device, and the host there says so.
+   * Bytes to a device as a file (ADR 0036 §4): through the window's own node, or through `listen`'s
+   * while it holds the node (`devices.send-file`, at most `LINK_FILE_MAX_BYTES`).
    */
   upload(
     device: string,
@@ -85,8 +85,9 @@ export function remoteSource(
         (via()?.fetcher ?? own.fetcher).readSession(device, id, after),
     },
     upload: (device, bytes, offer) => {
-      if (via() || !own.sendFile)
-        return Promise.reject(new Error('images reach a device only from the window holding the node'));
+      const link = via();
+      if (link) return link.sendFile(device, bytes, offer);
+      if (!own.sendFile) return Promise.reject(new Error('no node in this window'));
       return own.sendFile(device, bytes, offer);
     },
     listenHoldsNode: () => own.state() === 'listen' && linked() === null,

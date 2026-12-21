@@ -22,7 +22,8 @@
 
 import { RpcError } from '@gjsify/peer';
 
-import type { FrameLink, LinkCaller } from './local-link.ts';
+import { MAX_FRAME_BYTES, type FrameLink, type LinkCaller } from './local-link.ts';
+import { base64ToBytes, bytesToBase64 } from '../bytes-base64.ts';
 import { takeOver, type TakeOverRequest, type TakeOverResult, type TakeOverTarget } from '../take-over.ts';
 import { remoteTakeOverSource, type TakeOverCall } from '../questions/take-over-link.ts';
 import {
@@ -48,7 +49,22 @@ export interface DeviceDesk extends SessionFetcher {
   openTunnel?(device: string): FrameLink;
   /** One step of a take-over from the device (`DeviceNode.takeOverCall`); absent: it is refused. */
   takeOverCall?(device: string, method: string, params: unknown): Promise<unknown>;
+  /** Bytes to the device as a file (`DeviceNode.sendFile`, ADR 0036); absent: `devices.send-file` is refused. */
+  sendFile?(device: string, bytes: Uint8Array, offer: FileOffer): Promise<string>;
 }
+
+/** What a file sent to a device says about itself; all of it is the sender's to give. */
+export interface FileOffer {
+  readonly name?: string;
+  readonly mime?: string;
+  readonly meta?: unknown;
+}
+
+/**
+ * The largest file that passes through `listen`'s link: base64 makes it a third larger, and the whole
+ * call has to fit one frame of the local link with room for its envelope.
+ */
+export const LINK_FILE_MAX_BYTES = Math.floor(((MAX_FRAME_BYTES - 64 * 1024) * 3) / 4);
 
 export const DEVICE_OPS = [
   'devices.peers',
@@ -56,6 +72,7 @@ export const DEVICE_OPS = [
   'devices.read',
   'devices.answer',
   'devices.take-over',
+  'devices.send-file',
 ] as const;
 export type DeviceOp = (typeof DEVICE_OPS)[number];
 
@@ -105,6 +122,16 @@ export async function callDevices(
         throw error;
       }
     }
+    case 'devices.send-file': {
+      if (!desk.sendFile) throw new Error('no file is sent through this host');
+      const data = args['data'];
+      if (typeof data !== 'string') throw new Error('no file');
+      const offer: { name?: string; mime?: string; meta?: unknown } = {};
+      if (typeof args['name'] === 'string') offer.name = args['name'];
+      if (typeof args['mime'] === 'string') offer.mime = args['mime'];
+      if (args['meta'] !== undefined) offer.meta = args['meta'];
+      return { tid: await desk.sendFile(text(args['device'], 'device'), base64ToBytes(data), offer) };
+    }
   }
 }
 
@@ -132,6 +159,8 @@ export interface LinkedDevices {
     request: Omit<TakeOverRequest, 'toDevice'>,
     target: TakeOverTarget,
   ): Promise<TakeOverResult>;
+  /** Bytes to `device` as a file through `listen`'s node; resolves with the transfer id. */
+  sendFile(device: string, bytes: Uint8Array, offer: FileOffer): Promise<string>;
 }
 
 /** A step's answer off the link: the device's value, or its refusal as the `RpcError` it was. */
@@ -170,6 +199,22 @@ export function linkedDevices(caller: LinkCaller): LinkedDevices {
         takeOverStep(await caller.call('devices.take-over', { device, method, params }));
       // `toDevice` stays empty: the source marks the session with the device its ticket belongs to.
       return takeOver({ ...request, toDevice: '' }, remoteTakeOverSource(call), target);
+    },
+    sendFile: async (device, bytes, offer) => {
+      if (bytes.length > LINK_FILE_MAX_BYTES)
+        throw new Error(
+          `the file is too large to send through lotsman listen (at most ${Math.floor(LINK_FILE_MAX_BYTES / (1024 * 1024))} MiB)`,
+        );
+      const reply = await caller.call('devices.send-file', {
+        device,
+        data: bytesToBase64(bytes),
+        ...(offer.name !== undefined ? { name: offer.name } : {}),
+        ...(offer.mime !== undefined ? { mime: offer.mime } : {}),
+        ...(offer.meta !== undefined ? { meta: offer.meta } : {}),
+      });
+      const tid = typeof reply === 'object' && reply !== null ? (reply as { tid?: unknown }).tid : undefined;
+      if (typeof tid !== 'string') throw new Error('a malformed answer to a file');
+      return tid;
     },
   };
 }

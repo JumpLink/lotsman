@@ -302,6 +302,8 @@ export {
   parseDevicePeers,
   type DeviceDesk,
   type DeviceOp,
+  type FileOffer,
+  LINK_FILE_MAX_BYTES,
   type DevicePeer,
   type LinkedDevices,
 } from './host/device-desk.ts';

@@ -129,8 +129,10 @@ interface, so the swap changes no caller.
   `meta: {prompt: <session>}` (`promptOf`); the offer then also needs `start`. The prompt frame names
   the images by `tid`; the host takes each once from the inbox (`FileInbox.take`, the file goes as it
   is read, never listed) and checks ADR 0028's limits again. A device may not send image bytes inline.
-  While `listen` holds the node the window cannot upload, and the host refuses the image with a
-  sentence.
+  While `listen` holds the node the window uploads through it (2026-12-21): `devices.send-file` on the
+  session host's link carries the bytes as base64 to `listen`'s `DeviceNode.sendFile`, up to
+  `LINK_FILE_MAX_BYTES` (one frame of the local link, about 6 MiB); a larger file is refused before
+  anything is sent. Images are at most `IMAGE_MAX_EDGE` on their long side, so a prompt's pictures fit.
 - **The inbox in the window (2026-12-17):** *Received Files* in the main menu
   (`app/src/frontends/gui/received-files.ts`) lists the inbox, newest first. *Open* goes through
   `Gtk.FileLauncher`, *Save as…* copies the file out and deletes it here (`FileInbox.saveAs`), *Delete*
