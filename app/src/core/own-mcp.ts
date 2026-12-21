@@ -15,7 +15,7 @@ import { existsSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 import type { McpServer } from '@lotsman/acp';
-import { buildProfile } from './build-profile.ts';
+import { runProfile } from './build-profile.ts';
 import { listenPaths } from './paths.ts';
 import { envKnob } from '@lotsman/core';
 
@@ -106,7 +106,7 @@ export function liveOwnMcp(settingsFile: string): McpServer | null {
   // The CLI bundle the agent starts is a default-profile build, so a development window hands it its own
   // state directory: the control and run inboxes must be the ones this window reads (ADR 0014).
   const env: [string, string][] =
-    buildProfile === 'development' ? [['LOTSMAN_STATE_DIR', listenPaths().stateDir]] : [];
+    runProfile === 'development' ? [['LOTSMAN_STATE_DIR', listenPaths().stateDir]] : [];
   return ownMcpServer({ argv: process.argv, execPath: process.execPath, env });
 }
 

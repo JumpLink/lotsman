@@ -4,7 +4,13 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { BASE_APP_ID, appIdFor, dirNameFor, profileForRun } from '../../../src/core/build-profile.ts';
+import {
+  BASE_APP_ID,
+  appIdFor,
+  dirNameFor,
+  profileForRun,
+  useRunProfile,
+} from '../../../src/core/build-profile.ts';
 import { migratedPaths } from '../../../src/core/migrate.ts';
 import { configCacheFile, listenPaths, lotsmanPaths } from '../../../src/core/paths.ts';
 
@@ -22,6 +28,19 @@ export default async () => {
       expect(profile).toBe('development');
       expect(listenPaths(ENV, dirNameFor(profile)).stateDir).toBe('/x/state/lotsman-devel');
       expect(profileForRun(['listen', '--profile=development'], {}, 'default')).toBe('development');
+    });
+
+    await it('after the CLI picks its profile, every path without an explicit name follows it', async () => {
+      // A default bundle run with LOTSMAN_PROFILE=development: the session host looked for a device's
+      // image in the default inbox while the node had filed it in the development one.
+      useRunProfile('development');
+      try {
+        expect(listenPaths(ENV).stateDir).toBe('/x/state/lotsman-devel');
+        expect(configCacheFile(ENV).startsWith('/x/cache/lotsman-devel/')).toBe(true);
+      } finally {
+        useRunProfile('default');
+      }
+      expect(listenPaths(ENV).stateDir).toBe('/x/state/lotsman');
     });
 
     await it('without a flag or variable the bundle keeps its own profile; the flag beats the variable', async () => {

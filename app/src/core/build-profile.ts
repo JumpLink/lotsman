@@ -60,6 +60,20 @@ export function profileForRun(
   throw new Error(`unknown profile "${asked}": use "default" or "development"`);
 }
 
-/** This build's app id and directory name. */
+/** This build's app id. */
 export const APP_ID_NOW = appIdFor(buildProfile);
-export const DIR_NAME_NOW = dirNameFor(buildProfile);
+
+/** The profile this process works on: the build's, unless the CLI picked another (`useRunProfile`). */
+export let runProfile: BuildProfile = buildProfile;
+
+/** The directory name of `runProfile`: every path function's default. */
+export let DIR_NAME_NOW = dirNameFor(runProfile);
+
+/**
+ * The CLI entry calls this once with `profileForRun`'s answer. Without it a default bundle run for the
+ * development profile reads some files from the default directories and writes others to the devel ones.
+ */
+export function useRunProfile(profile: BuildProfile): void {
+  runProfile = profile;
+  DIR_NAME_NOW = dirNameFor(profile);
+}

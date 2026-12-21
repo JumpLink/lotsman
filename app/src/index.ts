@@ -38,7 +38,7 @@ import {
   startCommand,
 } from './frontends/cli/index.ts';
 import { _ } from './i18n.ts';
-import { builtVersion, dirNameFor, profileForRun } from './core/build-profile.ts';
+import { builtVersion, dirNameFor, profileForRun, useRunProfile } from './core/build-profile.ts';
 import { gjsMainLoop, runMain } from './core/main.ts';
 import { migratedPaths } from './core/migrate.ts';
 import { listenPaths } from './core/paths.ts';
@@ -51,6 +51,7 @@ import { installAcpTrace } from './core/acp-trace.ts';
 // `--profile development` (or LOTSMAN_PROFILE) points a default-profile bundle at the development window's
 // directories, so `lotsman listen --profile development` serves the window of `build:app:dev` (ADR 0030).
 const profile = profileForRun(process.argv.slice(2));
+useRunProfile(profile);
 const { paths, notes } = migratedPaths(process.env, profile);
 const listen = listenPaths(process.env, dirNameFor(profile));
 installAcpTrace(listen.stateDir);
