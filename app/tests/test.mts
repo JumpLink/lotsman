@@ -65,7 +65,6 @@ import acpTrace from './unit/core/acp-trace.test.ts';
 import resolve from './unit/core/resolve.test.ts';
 import devAgent from './unit/core/dev-agent.test.ts';
 import paths from './unit/core/paths.test.ts';
-import hostTurns from './unit/core/host-turns.test.ts';
 import migrate from './unit/core/migrate.test.ts';
 import buildProfileTest from './unit/core/build-profile.test.ts';
 import main from './unit/core/main.test.ts';
@@ -95,6 +94,7 @@ import localLink from './unit/host/local-link.test.ts';
 import deviceDesk from './unit/host/device-desk.test.ts';
 import deviceTunnel from './unit/host/device-tunnel.test.ts';
 import hostFolders from './unit/host/folders.test.ts';
+import hostTurns from './unit/core/host-turns.test.ts';
 import sessionHost from './unit/core/session-host.test.ts';
 import agentTasks from './unit/core/agent-tasks.test.ts';
 import cwd from './unit/core/cwd.test.ts';
@@ -246,7 +246,6 @@ run({
   resolve,
   devAgent,
   paths,
-  hostTurns,
   migrate,
   buildProfileTest,
   main,
@@ -276,6 +275,7 @@ run({
   deviceDesk,
   deviceTunnel,
   hostFolders,
+  hostTurns,
   sessionHost,
   agentTasks,
   mcpToggles,

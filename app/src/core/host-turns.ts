@@ -12,9 +12,28 @@ import type { AgentSessionOptions, BoundSession, HostSessionSpec, SessionService
 import { writePrivateFile } from './private-file.ts';
 import { INTERRUPTED_MAX_AGE_MS } from './self-control.ts';
 
+/**
+ * How long a turn whose agent died stays on record. systemd stops the whole control group, so the agents
+ * get SIGTERM with the host and may be gone first; an agent that dies while the host lives on is not
+ * continued by a restart hours later.
+ */
+export const AGENT_GONE_GRACE_MS = 5000;
+
 interface Entry {
   readonly at: number;
-  readonly continued?: boolean;
+  readonly continued?: true;
+}
+
+/** What the journal reads of a hosted session: `HostedSession` satisfies it. */
+export interface TurnSource {
+  readonly controller: {
+    /** The running turn's session, or `null`. */
+    readonly turnSessionId: string | null;
+    readonly snapshot: {
+      readonly sessionId: string | null;
+      readonly attachment: { readonly status: string };
+    };
+  };
 }
 
 export function journalFile(stateDir: string): string {
@@ -23,8 +42,9 @@ export function journalFile(stateDir: string): string {
 
 export class TurnJournal {
   readonly #stateDir: string;
-  readonly #running = new Map<string, Entry>();
-  readonly #continuations = new Set<string>();
+  readonly #entries = new Map<string, Entry>();
+  /** When the agent of a recorded turn was first seen gone. */
+  readonly #goneAt = new Map<string, number>();
   #written = '';
   #frozen = false;
 
@@ -32,32 +52,48 @@ export class TurnJournal {
     this.#stateDir = stateDir;
   }
 
-  /** The sessions mid-turn now. Writes only when that set changes. */
-  sync(ids: readonly string[], now: number = Date.now()): void {
+  /** Record the turns running now. Writes only when that set changes. */
+  sync(sessions: readonly TurnSource[], now: number = Date.now()): void {
     if (this.#frozen) return;
-    for (const id of this.#running.keys())
-      if (!ids.includes(id)) {
-        this.#running.delete(id);
-        this.#continuations.delete(id);
+    const running = new Set(sessions.flatMap(({ controller }) => controller.turnSessionId ?? []));
+    const gone = new Set(
+      sessions.flatMap(({ controller: { snapshot } }) =>
+        snapshot.attachment.status === 'gone' ? (snapshot.sessionId ?? []) : [],
+      ),
+    );
+    for (const id of this.#entries.keys()) {
+      if (running.has(id)) this.#goneAt.delete(id);
+      else if (gone.has(id) && now - (this.#goneAt.get(id) ?? now) < AGENT_GONE_GRACE_MS)
+        this.#goneAt.set(id, this.#goneAt.get(id) ?? now);
+      else {
+        this.#entries.delete(id);
+        this.#goneAt.delete(id);
       }
-    for (const id of ids)
-      if (!this.#running.has(id))
-        this.#running.set(id, { at: now, ...(this.#continuations.has(id) ? { continued: true } : {}) });
-    const next = JSON.stringify(Object.fromEntries(this.#running));
-    if (next === this.#written) return;
-    if (this.#running.size === 0) rmSync(journalFile(this.#stateDir), { force: true });
-    else writePrivateFile(journalFile(this.#stateDir), `${next}\n`, 'turns');
-    this.#written = next;
+    }
+    for (const id of running) if (!this.#entries.has(id)) this.#entries.set(id, { at: now });
+    this.#write();
   }
 
-  /** The next turn of `id` is a continuation: cut off again, it is not continued a second time. */
-  continuing(id: string): void {
-    this.#continuations.add(id);
+  /**
+   * The turn about to start in `id` is a continuation: cut off again, it is not continued a second time.
+   * On disk before the turn starts, so one that takes the host down with it is not repeated either.
+   */
+  continuing(id: string, now: number = Date.now()): void {
+    this.#entries.set(id, { at: now, continued: true });
+    this.#write();
   }
 
   /** The host is stopping: what is on disk now is what the next start continues. */
   freeze(): void {
     this.#frozen = true;
+  }
+
+  #write(): void {
+    const next = JSON.stringify(Object.fromEntries(this.#entries));
+    if (next === this.#written) return;
+    if (this.#entries.size === 0) rmSync(journalFile(this.#stateDir), { force: true });
+    else writePrivateFile(journalFile(this.#stateDir), `${next}\n`, 'turns');
+    this.#written = next;
   }
 }
 

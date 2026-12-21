@@ -367,6 +367,14 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
           return device && device.revokedAt === undefined ? knownRights(device) : null;
         },
       });
+      // Taken whoever hosts: left on disk while a window hosts, they would be continued by some later start,
+      // long after the person went on with them. The default profile asks before a cut-off turn goes on
+      // (ADR 0014), and nothing here can ask.
+      const interrupted = takeInterrupted(listen.stateDir);
+      const continues = 'host' in started && !restartNeedsConfirmation(runProfile());
+      if (!continues)
+        for (const id of interrupted)
+          err(fmt(_('  sessions: {line}'), { line: `${id}: cut off, not continued` }));
       if ('host' in started) {
         sessionHost = started.host;
         const hosted = started.host.service;
@@ -396,10 +404,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
           log: (line) => err(fmt(_('  sessions: {line}'), { line })),
         });
         err(_('  sessions: a window opened now runs its chats here'));
-        const interrupted = takeInterrupted(listen.stateDir);
         journal = new TurnJournal(listen.stateDir);
-        // The default profile asks before a cut-off turn goes on (ADR 0014); nothing here can ask.
-        if (!restartNeedsConfirmation(runProfile()))
+        if (continues)
           continueTurns(interrupted, {
             service,
             journal,
@@ -423,12 +429,20 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       );
     }
 
+    const recordTurns = () => {
+      try {
+        journal?.sync(sessionHost?.service.all ?? []);
+      } catch (error) {
+        err(fmt(_('  sessions: {line}'), { line: error instanceof Error ? error.message : String(error) }));
+      }
+    };
     let stopping = false;
     let wake: (() => void) | null = null;
     const stop = (why: string) => {
       if (stopping) return;
       stopping = true;
-      // Before anything ends: ending the agents ends their turns, and those are the ones to continue.
+      // One last look, then no more: ending the agents ends their turns, and those are the ones to continue.
+      recordTurns();
       journal?.freeze();
       err(fmt(_('  stopping: {why}'), { why }));
       wake?.();
@@ -451,14 +465,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     };
     const answerTimer = setInterval(serveAnswers, 1000);
     const cardTimer = setInterval(() => unwatched?.reconcile(), 1000);
-    const turnTimer = setInterval(() => {
-      const running = sessionHost?.service.all.filter((hosted) => hosted.controller.turnRunning) ?? [];
-      try {
-        journal?.sync(running.flatMap((hosted) => hosted.controller.snapshot.sessionId ?? []));
-      } catch (error) {
-        err(fmt(_('  sessions: {line}'), { line: error instanceof Error ? error.message : String(error) }));
-      }
-    }, 1000);
+    const turnTimer = setInterval(recordTurns, 1000);
     const onSignal = () => stop('signal');
     process.on('SIGINT', onSignal);
     process.on('SIGTERM', onSignal);

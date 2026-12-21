@@ -500,9 +500,6 @@ const windowQuestions = new WindowQuestions({
 // Where an agent's `lotsman_mcp_add` lands: asked about like a task, written only after a yes (ADR 0027).
 const mcpRequests = mcpRequestHost(listenPaths(), mcpStore);
 
-// Where an agent's `lotsman_screenshot` / `lotsman_restart` land, and the restart this copy resumes from.
-const selfControl = selfControlHost(listenPaths());
-
 const hold = holdGesture();
 const listen = listenSwitch();
 
@@ -522,6 +519,8 @@ const sessionService = new SessionService();
 const remoteHost = await connectSessionHost(listenPaths().stateDir);
 const hostLock = remoteHost ? null : holdHostLock(listenPaths().stateDir);
 if (remoteHost) console.log('lotsman: sessions run in lotsman listen');
+// Where an agent's `lotsman_screenshot` / `lotsman_restart` land, and the restart this copy resumes from.
+const selfControl = selfControlHost(listenPaths(), remoteHost !== null);
 // Other devices' sessions through `listen`'s node over the same link, while it holds the node (ADR 0034 §8).
 const listenDevices = remoteHost ? linkedDevices(remoteHost) : null;
 const remoteDevices = remoteSource(

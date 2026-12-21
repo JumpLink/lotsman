@@ -73,6 +73,13 @@ closes the window or quits the app mid-turn ended it: nothing is continued. The 
 is continued **at most once**: its marker carries `continued`, so a turn that crashes the app every
 time does not prompt the agent again on every start.
 
+Turns that run in `lotsman listen` are `listen`'s to continue. It keeps `hosted-turns.json` (session ids and
+times) in the state directory, and its next start continues each of them under the same rules: a day,
+once, and only in the development profile, because `listen` cannot show the card; the default profile logs
+them. systemd stops the whole control group, so a turn whose agent died in the last 5 seconds still counts as
+cut off. The window marks such a turn `inListen` and leaves it alone while it is connected to `listen`.
+A continued session starts in the default permission mode and without the window's MCP servers.
+
 ### The last open conversation (development profile)
 
 The development copy is restarted many times while testing. It remembers the open conversation's id in

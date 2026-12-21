@@ -31,6 +31,7 @@ import {
   rememberOpen,
   reopensLastConversation,
   resumeOnce,
+  takeAnyResume,
   TurnMarker,
   type Resume,
 } from '../../core/self-control.ts';
@@ -66,12 +67,13 @@ export interface SelfControlSurface {
   readonly sessions?: (request: ControlRequest) => Promise<ControlResponse>;
 }
 
-export function selfControlHost(listen: ListenPaths): SelfControlHost {
+/** `inListen`: the window's chats run in `lotsman listen`, which continues its own turns after a restart. */
+export function selfControlHost(listen: ListenPaths, inListen: boolean): SelfControlHost {
   return {
     inbox: controlInbox(listen.stateDir),
     stateDir: listen.stateDir,
-    takeResume: resumeOnce(listen.stateDir),
-    marker: new TurnMarker(listen.stateDir, APP_VERSION),
+    takeResume: resumeOnce(listen.stateDir, (dir) => takeAnyResume(dir, Date.now(), inListen)),
+    marker: new TurnMarker(listen.stateDir, APP_VERSION, inListen),
     noteOpen: (sessionId) => {
       if (!reopensLastConversation(buildProfile)) return;
       try {

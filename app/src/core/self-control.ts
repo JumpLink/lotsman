@@ -132,6 +132,8 @@ interface ResumeRecord {
   readonly unsent?: string;
   /** The interrupted turn was itself the automatic continuation: it is not continued again. */
   readonly continued?: boolean;
+  /** `lotsman listen` ran the interrupted turn, not the window: `listen` continues it (`host-turns.ts`). */
+  readonly inListen?: boolean;
 }
 
 /**
@@ -175,13 +177,20 @@ function takeRecord(file: string, now: number, maxAge: number): ResumeRecord | n
   try {
     const value: unknown = JSON.parse(text);
     if (typeof value !== 'object' || value === null) return null;
-    const { sessionId, from, at, unsent, continued } = value as Record<string, unknown>;
+    const { sessionId, from, at, unsent, continued, inListen } = value as Record<string, unknown>;
     if ((typeof sessionId !== 'string' && sessionId !== null) || typeof from !== 'string') return null;
     if (typeof at !== 'number') return null;
     const words = typeof unsent === 'string' && unsent !== '' ? { unsent } : {};
     // Too old to act on, but the person's unsent words are still theirs: they come back, nothing reopens.
     if (now - at > maxAge) return 'unsent' in words ? { sessionId: null, from, at, ...words } : null;
-    return { sessionId, from, at, ...words, ...(continued === true ? { continued: true } : {}) };
+    return {
+      sessionId,
+      from,
+      at,
+      ...words,
+      ...(continued === true ? { continued: true } : {}),
+      ...(inListen === true ? { inListen: true } : {}),
+    };
   } catch {
     return null;
   }
@@ -202,12 +211,15 @@ export function turnMarkerFile(stateDir: string): string {
 export class TurnMarker {
   readonly #stateDir: string;
   readonly #version: string;
+  readonly #inListen: boolean;
   #current: string | null = null;
   #continuation: string | null = null;
 
-  constructor(stateDir: string, version: string) {
+  /** `inListen`: the window's chats run in `lotsman listen`. */
+  constructor(stateDir: string, version: string, inListen = false) {
     this.#stateDir = stateDir;
     this.#version = version;
+    this.#inListen = inListen;
   }
 
   /** The session whose turn is running now, or `null` when none is. */
@@ -228,6 +240,7 @@ export class TurnMarker {
       from: this.#version,
       at: now,
       ...(sessionId === this.#continuation ? { continued: true } : {}),
+      ...(this.#inListen ? { inListen: true } : {}),
     };
     writePrivateFile(turnMarkerFile(this.#stateDir), `${JSON.stringify(record)}\n`, 'turn');
   }
@@ -263,14 +276,17 @@ export function resumeOnce(
 /**
  * What this copy resumes, taken once at start. **Both files are always taken**, so a leftover marker never
  * fires later; a restart record wins, because a restart is the newer, deliberate ending.
+ *
+ * `inListen`: this window's chats run in `lotsman listen`. A turn that ran there is not the window's to
+ * continue: it is still running, has ended, or was continued by `listen` itself.
  */
-export function takeAnyResume(stateDir: string, now: number = Date.now()): Resume | null {
+export function takeAnyResume(stateDir: string, now: number = Date.now(), inListen = false): Resume | null {
   const restart = takeResume(stateDir, now);
   const interrupted = takeRecord(turnMarkerFile(stateDir), now, INTERRUPTED_MAX_AGE_MS);
   if (restart?.sessionId) return { ...restart, reason: 'restart' };
   // A stale restart record still carries the unsent words; they ride along with whatever else is found.
   const unsent = restart?.unsent ? { unsent: restart.unsent } : {};
-  if (interrupted?.sessionId && !interrupted.continued)
+  if (interrupted?.sessionId && !interrupted.continued && !(inListen && interrupted.inListen))
     return { ...interrupted, ...unsent, reason: 'interrupted' };
   // Nothing to continue: a restart without a conversation, or only its unsent words.
   return restart ? { ...restart, reason: 'restart' } : null;
