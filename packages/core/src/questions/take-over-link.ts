@@ -277,6 +277,8 @@ export function parseTakeOverPayload(text: string, expectedId: string): TakeOver
 type Call = (method: string, params: unknown, timeoutMs?: number) => Promise<unknown>;
 
 const ASKED_REASONS = new Set(['refused', 'forbidden', 'unknown-session']);
+/** The channel's own `RpcError`s: no answer came. They are thrown here, never sent by the source. */
+const NO_ANSWER = new Set(['timeout', 'closed']);
 
 /**
  * The source device as the taking device drives it. `call` is the channel's `request`; a refusal from the
@@ -339,7 +341,7 @@ export function remoteTakeOverSource(call: Call): TakeOverSource {
           break;
         } catch (error) {
           // An answer from the source is final: it said no (stale, expired, forbidden).
-          if (error instanceof RpcError) throw error;
+          if (error instanceof RpcError && !NO_ANSWER.has(error.code)) throw error;
           // Anything else (timeout, closed channel): the commit may stand. `confirm` is idempotent, so ask again.
           if (attempt >= CONFIRM_TRIES)
             throw new TakeOverUnconfirmed(
