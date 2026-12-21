@@ -29,10 +29,14 @@ export function bytesToBase64(bytes: Uint8Array): string {
   return parts.join('');
 }
 
-/** The bytes of base64 `text`; padding is optional. Throws on any other character. */
+/**
+ * The bytes of base64 `text`; padding is optional. Throws on any other character, on more than two
+ * `=` and on a length no encoding gives (one digit left over): a cut-off payload is an error, not less.
+ */
 export function base64ToBytes(text: string): Uint8Array {
   let length = text.length;
   while (length > 0 && text.charCodeAt(length - 1) === 61 /* = */) length--;
+  if (text.length - length > 2 || length % 4 === 1) throw new Error('invalid base64');
   const out = new Uint8Array(Math.floor((length * 3) / 4));
   let at = 0;
   let value = 0;
