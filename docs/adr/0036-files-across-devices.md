@@ -138,4 +138,4 @@ interface, so the swap changes no caller.
   `Gtk.FileLauncher`, *Save as…* copies the file out and deletes it here (`FileInbox.saveAs`), *Delete*
   asks first. *Attach to Open Session* puts a picture into the visible chat's entry as a pasted one,
   and any other file as its path. It never sends.
-- **Open:** `lotsman_file_send`, "Send to device…", uploads through `listen`'s node.
+- **Open:** `lotsman_file_send`, "Send to device…".
