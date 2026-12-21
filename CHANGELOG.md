@@ -26,6 +26,9 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **`lotsman agents` names an agent that only lacks its adapter**: Claude Code or Pi installed without
+  `claude-agent-acp` / `pi-acp` shows `needs adapter` and the npm command that installs it, instead of
+  "not found".
 - **`lotsman_session_ask` waits for the turn its own question started.** Asking a session whose chat
   had to be reopened answered at once, with an empty reply, while the question was still running:
   the history the reopened agent replays counted as the new turn. The wait now looks for the turn
