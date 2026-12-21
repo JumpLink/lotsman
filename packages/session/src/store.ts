@@ -302,8 +302,47 @@ export function sessionsDirOf(file: string): string {
 /**
  * The file name of a session, from its id. The id is the agent's and opaque, so it is encoded: `/`
  * cannot reach another directory, and `.` is encoded as well, so `..` and a leading dot cannot either.
+ * An id too long for a file name keeps its start and gets a hash of the whole; the record file holds
+ * the real id, and a read checks it.
  */
-const fileKey = (id: string): string => encodeURIComponent(id).replace(/\./g, '%2E');
+const fileKey = (id: string): string => {
+  const key = encodeURIComponent(id).replace(/\./g, '%2E');
+  return key.length <= 160 ? key : `${key.slice(0, 100)}~${hashHex(id)}`;
+};
+
+/** Two FNV-1a passes with different seeds: 16 hex digits, for a file name, not for security. */
+function hashHex(text: string): string {
+  const pass = (seed: number): string => {
+    let hash = seed >>> 0;
+    for (let i = 0; i < text.length; i++) {
+      hash ^= text.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return hash.toString(16).padStart(8, '0');
+  };
+  return pass(0x811c9dc5) + pass(0x050c5d1f);
+}
+
+/** `fsync` a directory, so a rename in it survives a power cut. Best effort: not every platform opens one. */
+function fsyncDir(path: string): void {
+  try {
+    const handle = openSync(path, 'r');
+    try {
+      fsyncSync(handle);
+    } finally {
+      closeSync(handle);
+    }
+  } catch {
+    // A rename that is not yet on disk is the old state, which every reader handles.
+  }
+}
+
+/** Write all of `text` at the end of an open file: a write may take fewer bytes than it was given. */
+function writeAll(handle: number, text: string): void {
+  const bytes = new TextEncoder().encode(text);
+  let offset = 0;
+  while (offset < bytes.length) offset += writeSync(handle, bytes, offset, bytes.length - offset);
+}
 
 let tempCounter = 0;
 
@@ -376,7 +415,8 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
 
   const writeSession = (into: string, record: SessionRecord): void => {
     const { turns, ...rest } = record;
-    writeAtomic(join(into, `${fileKey(record.id)}.jsonl`), transcriptText(turns));
+    // A record of version 1 that lost its turns by hand moves over with an empty transcript.
+    writeAtomic(join(into, `${fileKey(record.id)}.jsonl`), transcriptText(Array.isArray(turns) ? turns : []));
     writeAtomic(join(into, `${fileKey(record.id)}.json`), `${JSON.stringify(rest, null, 2)}\n`);
   };
 
@@ -384,20 +424,35 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
    * The one-time move from the single file (ADR 0042), holding the lock. Everything is written into a
    * temp directory first; the old file stays the truth until the marker replaces it, so a crash at any
    * point before that makes the move again on the next start, from the old file.
+   *
+   * **A directory already there is put aside, never deleted.** It is what a move cut short left, or the
+   * sessions written since a backup was put back by hand; either way it may hold lines the old file
+   * does not, and only the person can say which to keep.
    */
   const migrate = (state: StoreFile): void => {
+    const parent = dirname(file);
     const staging = `${dir}.tmp`;
     rmSync(staging, { recursive: true, force: true });
     mkdirSync(staging, { recursive: true, mode: 0o700 });
     for (const record of state.sessions) writeSession(staging, record);
-    rmSync(dir, { recursive: true, force: true });
+    fsyncDir(staging);
+    if (existsSync(dir)) renameSync(dir, `${dir}.before-${Date.now()}`);
     renameSync(staging, dir);
     const stem = basename(file).replace(/\.json$/, '');
-    let backup = join(dirname(file), `${stem}.v1-backup.json`);
-    if (existsSync(backup)) backup = join(dirname(file), `${stem}.v1-backup-${Date.now()}.json`);
+    let backup = join(parent, `${stem}.v1-backup.json`);
+    if (existsSync(backup)) backup = join(parent, `${stem}.v1-backup-${Date.now()}.json`);
     copyFileSync(file, backup);
     chmodSync(backup, 0o600);
+    // The backup is on disk before the marker replaces the only other copy.
+    const handle = openSync(backup, 'r');
+    try {
+      fsyncSync(handle);
+    } finally {
+      closeSync(handle);
+    }
+    fsyncDir(parent);
     writeMarker();
+    fsyncDir(parent);
   };
 
   /** Make sure the sessions are in their own files; moves a version 1 store over first. */
@@ -432,15 +487,27 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
     }
   };
 
-  /** The transcript, one entry per line. A line that does not parse (a torn last append) is dropped. */
-  const readTurns = (id: string): TranscriptEntry[] => {
-    let raw: string;
+  /** The transcript file's text, `''` when there is none. */
+  const readTurnsText = (stem: string): string => {
     try {
-      raw = readFileSync(turnsPath(id), 'utf8');
+      return readFileSync(join(dir, `${stem}.jsonl`), 'utf8');
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '';
       throw error;
     }
+  };
+
+  /**
+   * The transcript, one entry per line. A line that does not parse (a torn last append) is dropped.
+   *
+   * **An open last line is read again under the lock** when the caller does not hold it: it is most
+   * likely another process's append in progress, and the lock waits for it. Without that, a record read
+   * mid-append and written back later (`update(id, () => earlier)`) would lose the line. A line still
+   * open under the lock is what a crash left.
+   */
+  const readTurns = (stem: string, held: boolean): TranscriptEntry[] => {
+    let raw = readTurnsText(stem);
+    if (!held && raw !== '' && !raw.endsWith('\n')) raw = locked(() => readTurnsText(stem));
     const turns: TranscriptEntry[] = [];
     for (const line of raw.split('\n')) {
       if (line === '') continue;
@@ -453,20 +520,36 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
     return turns;
   };
 
-  /** The record without its transcript, as its file holds it, or `undefined`. */
-  const readHead = (id: string): Omit<SessionRecord, 'turns'> | undefined => {
-    const head = readJsonFile<Omit<SessionRecord, 'turns'>>(recordPath(id));
+  /** The record without its transcript, as the file `<stem>.json` holds it, or `undefined`. */
+  const readHeadAt = (stem: string): Omit<SessionRecord, 'turns'> | undefined => {
+    const head = readJsonFile<Omit<SessionRecord, 'turns'>>(join(dir, `${stem}.json`));
     if (head === undefined) return undefined;
     checkRecord({ ...head, turns: [] } as SessionRecord);
     return head;
   };
 
-  const readRecord = (id: string): SessionRecord | undefined => {
+  /** The record of `id` without its transcript; `undefined` also when a long id's file is another's. */
+  const readHead = (id: string): Omit<SessionRecord, 'turns'> | undefined => {
+    const head = readHeadAt(fileKey(id));
+    return head?.id === id ? head : undefined;
+  };
+
+  /** A whole record from its files. `held`: the caller holds the lock (see `readTurns`). */
+  const readRecordAt = (
+    stem: string,
+    head: Omit<SessionRecord, 'turns'>,
+    held: boolean,
+  ): SessionRecord | undefined => {
+    const turns = readTurns(stem, held);
+    // Removed by another process between the two reads: gone, not a session without lines.
+    if (!held && !existsSync(join(dir, `${stem}.json`))) return undefined;
+    turns.forEach(sanitizeEntry);
+    return { ...head, turns } as SessionRecord;
+  };
+
+  const readRecord = (id: string, held = false): SessionRecord | undefined => {
     const head = readHead(id);
-    if (head === undefined) return undefined;
-    const record = { ...head, turns: readTurns(id) } as SessionRecord;
-    record.turns.forEach(sanitizeEntry);
-    return record;
+    return head === undefined ? undefined : readRecordAt(fileKey(id), head, held);
   };
 
   /** Add lines to the transcript. Starts a new line first when a torn append left the last one open. */
@@ -491,7 +574,7 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
     }
     const handle = openSync(path, 'a', 0o600);
     try {
-      writeSync(handle, `${prefix}${transcriptText(entries)}`);
+      writeAll(handle, `${prefix}${transcriptText(entries)}`);
       fsyncSync(handle);
     } finally {
       closeSync(handle);
@@ -516,7 +599,9 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
     const records: SessionRecord[] = [];
     for (const name of readdirSync(dir)) {
       if (name.startsWith('.') || !name.endsWith('.json')) continue;
-      const record = readRecord(decodeURIComponent(name.slice(0, -'.json'.length)));
+      const stem = name.slice(0, -'.json'.length);
+      const head = readHeadAt(stem);
+      const record = head && readRecordAt(stem, head, false);
       // Gone between the listing and the read: another process removed it.
       if (record) records.push(record);
     }
@@ -541,7 +626,7 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
   const update = (id: string, change: (record: SessionRecord) => SessionRecord): SessionRecord =>
     locked(() => {
       prepareWrite();
-      const current = readRecord(id);
+      const current = readRecord(id, true);
       if (!current) throw new Error(`no session with id ${id}`);
       const next = change(current);
       // The change function is caller code and may well have spread something in. Checked on the way
@@ -581,7 +666,7 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
   const remove = (id: string): boolean =>
     locked(() => {
       prepareWrite();
-      if (!existsSync(recordPath(id))) return false;
+      if (!readHead(id)) return false;
       rmSync(recordPath(id), { force: true });
       rmSync(turnsPath(id), { force: true });
       return true;

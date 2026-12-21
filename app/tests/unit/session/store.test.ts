@@ -382,18 +382,66 @@ export default async () => {
       });
     });
 
-    await it('a move cut short before the marker is made again from the version 1 store', async () => {
+    await it('a version 1 store beside a directory moves over again, and the directory is kept aside', async () => {
       await withTempDir(async (dir) => {
         const file = join(dir, 'sessions.json');
         v1(file, [{ ...newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }), userTitle: 'Kept' }]);
-        // What a crash left: a transcript directory from an earlier attempt that is not the truth.
+        // A move cut short before the marker, or a backup put back by hand: a directory that holds
+        // sessions the version 1 file does not. It is never deleted.
         createSessionStore(join(dir, 'other.json')).create(
-          newSession({ id: 'stale', agent: 'pi', cwd: '/tmp', at: AT }),
+          newSession({ id: 'newer', agent: 'pi', cwd: '/tmp', at: AT }),
         );
         renameSync(join(dir, 'other.d'), join(dir, 'sessions.d'));
         const store = createSessionStore(file);
         expect(store.all().map((r) => r.id)).toStrictEqual(['a']);
         expect(store.get('a')?.userTitle).toBe('Kept');
+        const aside = readdirSync(dir).filter((name) => name.startsWith('sessions.d.before-'));
+        expect(aside.length).toBe(1);
+        expect(readdirSync(join(dir, aside[0] ?? '')).sort()).toStrictEqual(['newer.json', 'newer.jsonl']);
+      });
+    });
+
+    await it('a version 1 record without turns moves over with an empty transcript', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        const { turns: _turns, ...bare } = newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT });
+        v1(file, [bare]);
+        expect(createSessionStore(file).get('a')?.turns).toStrictEqual([]);
+      });
+    });
+
+    await it('a read that meets an append in progress waits for the writer and sees the whole line', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        createSessionStore(file).create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
+        const transcript = join(dir, 'sessions.d', 'a.jsonl');
+        const whole = `${JSON.stringify({ kind: 'agent', text: 'streamed', at: AT })}\n`;
+        // Another process holds the lock and has written half of its line.
+        writeFileSync(transcript, whole.slice(0, 10));
+        writeFileSync(`${file}.lock`, `424242 other-token -\n`);
+        const store = createSessionStore(file, {
+          lock: {
+            waitMs: 1000,
+            alive: () => true,
+            sleep: () => {
+              writeFileSync(transcript, whole);
+              rmSync(`${file}.lock`, { force: true });
+            },
+          },
+        });
+        expect(store.get('a')?.turns.map((turn) => turn.text)).toStrictEqual(['streamed']);
+      });
+    });
+
+    await it('a very long id gets a short file name and still reads back', async () => {
+      await withTempDir(async (dir) => {
+        const store = createSessionStore(join(dir, 'sessions.json'));
+        const long = `ses_${'x'.repeat(400)}`;
+        store.create(newSession({ id: long, agent: 'opencode', cwd: '/tmp', at: AT }));
+        store.appendMany(new Map([[long, [{ kind: 'user' as const, text: 'one', at: AT }]]]));
+        expect(store.get(long)?.turns.length).toBe(1);
+        expect(store.all().map((r) => r.id)).toStrictEqual([long]);
+        expect(readdirSync(join(dir, 'sessions.d')).every((name) => name.length < 200)).toBe(true);
       });
     });
 
