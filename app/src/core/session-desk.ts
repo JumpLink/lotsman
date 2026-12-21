@@ -390,9 +390,36 @@ export function declinedLine(spec: NewSessionSpec): string {
 }
 
 /** The notice for an unasked start that failed after its caller was told it was starting. */
-export function failedLine(spec: NewSessionSpec): string {
+export function failedLine(spec: NewSessionSpec, kind: FailureKind | null = null): string {
   const what = spec.title ?? `on ${spec.agent.id}`;
-  return `Proposed session ${what}: not started; the start failed.`;
+  return `Proposed session ${what}: not started; the start failed${kind === null ? '.' : `: ${kind}.`}`;
+}
+
+/**
+ * Every `FailureKind`: what a failed start may tell its caller, a closed set like `noticeLine`'s. A
+ * record, so a kind added to the type and not here fails to compile.
+ */
+const FAILURE_KINDS: Readonly<Record<FailureKind, true>> = {
+  auth: true,
+  model: true,
+  quota: true,
+  'rate-limit': true,
+  denied: true,
+  unsupported: true,
+  'not-installed': true,
+  runtime: true,
+  arch: true,
+  key: true,
+  start: true,
+};
+
+/**
+ * The kind a failed start was rejected with (the window rejects with the kind as the message), or
+ * `null`. Anything else, such as an agent's own words, is dropped rather than passed to another agent.
+ */
+export function startFailureKind(error: unknown): FailureKind | null {
+  const message = error instanceof Error ? error.message : null;
+  return message !== null && Object.hasOwn(FAILURE_KINDS, message) ? (message as FailureKind) : null;
 }
 
 /** What one agent offers a start, as `lotsman_sessions_list` tells the main session. */
@@ -1001,6 +1028,9 @@ export class SessionDesk {
     // Whether the caller already has "Pending … you get a notice" as its answer: from then on, a
     // start that comes to nothing has to be said in a notice, or the caller waits for ever.
     let promised = ask;
+    // Why a start failed, when the window said: a failure kind only, never the agent's own words,
+    // which are another session's text and reach a caller only through session_read's rules.
+    let failure: FailureKind | null = null;
     const done = () => {
       settled = true;
       if (!ask) this.#countStart(caller.key, -1);
@@ -1032,9 +1062,10 @@ export class SessionDesk {
         }
         return id;
       },
-      () => {
+      (error: unknown) => {
         done();
-        if (promised) this.#notStarted(caller.key, failedLine(spec));
+        failure = startFailureKind(error);
+        if (promised) this.#notStarted(caller.key, failedLine(spec, failure));
         return null;
       },
     );
@@ -1060,7 +1091,10 @@ export class SessionDesk {
       promised = true;
       return pending;
     }
-    if (id === null || id === undefined) return refused('The session did not start.');
+    if (id === null || id === undefined)
+      return refused(
+        failure === null ? 'The session did not start.' : `The session did not start: ${failure}.`,
+      );
     return {
       ok: true,
       text: root
