@@ -41,6 +41,7 @@
  * | `LOTSMAN_STANDIN_CONFIG_FREE`    | unset   | Put a free model (`opencode/big-pickle`) first and in use — the warning.   |
  * | `LOTSMAN_STANDIN_USAGE`          | unset   | Push a `usage_update` after the answer, cost and all.                     |
  * | `LOTSMAN_STANDIN_RICH`           | unset   | Config row of three selects and two switches, Claude-shaped `usage_update`s (context, a 5-hour limit, a cost), and an answer with markdown. |
+ * | `LOTSMAN_STANDIN_MARKDOWN`       | unset   | A long answer with every Markdown block (tables, code, lists, quote), in pieces of 12 characters. |
  * | `LOTSMAN_STANDIN_AUTH`           | unset   | Refuse `session/load` with `-32000` — trap 1, the auth dialog.        |
  * | `LOTSMAN_STANDIN_PROMPT_AUTH`    | unset   | Refuse `session/prompt` with the same `-32000` — issue #2, the model dialog. |
  * | `LOTSMAN_STANDIN_PROMPT_ERROR`   | unset   | Refuse `session/prompt` as opencode does: `limit` (usage limit used up, 429), `model` (the account's settings do not allow the model, 400), `empty` (`end_turn` with nothing said). |
@@ -88,6 +89,7 @@ const USAGE = flag('LOTSMAN_STANDIN_USAGE');
 // A phone-sized agent: claude-agent-acp's shape — three selects and two switches — and an answer with
 // markdown, so the surface's compact config row and its markdown rendering can be looked at.
 const RICH = flag('LOTSMAN_STANDIN_RICH');
+const MARKDOWN = flag('LOTSMAN_STANDIN_MARKDOWN');
 const AUTH = flag('LOTSMAN_STANDIN_AUTH');
 const PROMPT_AUTH = flag('LOTSMAN_STANDIN_PROMPT_AUTH');
 const PROMPT_ERROR = process.env.LOTSMAN_STANDIN_PROMPT_ERROR?.trim() ?? '';
@@ -177,6 +179,54 @@ const RICH_ANSWER = [
   '- first item\n- second item with **bold**\n\n',
   '```\nlet a = b < c && d;\n```',
 ];
+
+/** Every block the chat draws, for `LOTSMAN_STANDIN_MARKDOWN`: synthetic, like everything here. */
+const MARKDOWN_ANSWER = `## Harbour survey
+
+I checked the *three* moorings and wrote the result to \`docs/survey.md\`. The old list was ~~seven~~ **four** entries long.
+
+| Mooring | Depth | State | What to do next |
+|:--------|------:|:-----:|-----------------|
+| North quay | 4.2 m | ok | Nothing. The fenders were replaced in spring and still look new. |
+| **Ferry berth** | 11.8 m | check | Run \`survey --deep | tee berth.log\` again, because the first echo at the *eastern* corner was not clear. |
+| Buoy 7 | 23 m | open | Ask the harbour office for the chain length \\| anchor weight before anyone moves it. |
+
+A small one, for comparison:
+
+| Tool | Runs |
+|------|-----:|
+| lint | 12 |
+| test | 340 |
+
+### Steps
+
+1. Measure the depth at low tide
+   - use the short line
+   - write down the time, since the level moves by almost two metres between the first and the last mooring
+2. Compare it with the chart
+3. Report
+
+- [x] North quay
+- [ ] Ferry berth
+
+> **Note:** the chart is from last year.
+> Depths may be off by a few centimetres.
+
+\`\`\`ts
+export function clearance(depth: number, draught: number, reserve = 0.5): number {
+  return Math.max(0, depth - draught - reserve); // never negative: a grounded boat has no clearance at all
+}
+\`\`\`
+
+---
+
+Run it with:
+
+\`\`\`
+npm run survey
+\`\`\`
+
+That is all. See [the manual](https://example.org/manual) for more.`;
 
 /** The notifications a client sends without an id, so an unknown one is not answered as a request. */
 const CLIENT_NOTIFICATIONS = new Set(['session/cancel']);
@@ -412,7 +462,11 @@ async function runTurn(id, sessionId, prompt) {
       });
     }
 
-    const answer = RICH ? RICH_ANSWER : ANSWER.slice(0, Math.max(1, CHUNKS));
+    const answer = MARKDOWN
+      ? MARKDOWN_ANSWER.match(/[^]{1,12}/g)
+      : RICH
+        ? RICH_ANSWER
+        : ANSWER.slice(0, Math.max(1, CHUNKS));
     const script = [...OPENING, ...answer.map((text) => ({ text }))];
     for (const [index, step] of script.entries()) {
       await pause(DELAY_MS);

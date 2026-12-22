@@ -687,6 +687,26 @@ export default async () => {
       expect(stopped.text).not.toContain('Refused');
     });
 
+    await it('a desk given the records at startup does not read the store again', async () => {
+      const child = { ...ownSession('ses_child', 'child words'), parent: 'ses_main' };
+      let reads = 0;
+      const host = new (class extends TestSessionHost {
+        override records() {
+          reads++;
+          return super.records();
+        }
+      })({ launchers: { alpha: ALPHA }, open: fixtureOpen([]), defaultCwd: ROOT });
+      const desk = new SessionDesk({
+        host,
+        token: TOKEN,
+        startRecords: [ownSession('ses_main', 'main words'), child],
+        limits: { roots: [ROOT], maxChildren: DEFAULT_MAX_CHILDREN, askBeforeStart: false },
+        mainId: () => 'ses_main',
+      });
+      expect(reads).toBe(0);
+      expect(desk.holds('ses_child')).toBe(true);
+    });
+
     await it('a token an earlier window minted is served when the session host vouches for it (#353)', async () => {
       const main = ownSession('ses_main', 'main words');
       const child = { ...ownSession('ses_child', 'child words'), parent: 'ses_main' };

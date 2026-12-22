@@ -600,6 +600,8 @@ function messageOf(value: unknown, name: string): string {
 
 export interface SessionDeskOptions {
   readonly host: SessionHost;
+  /** The records at startup, when the caller has just read them. Absent: read through `host`. */
+  readonly startRecords?: readonly SessionRecord[];
   /** The token of the main session's `lotsman mcp`; `null`: no main session. Others come from `issue`. */
   readonly token: string | null;
   /** Mints a token for `issue`. Absent: `issue` is not available. */
@@ -682,7 +684,7 @@ export class SessionDesk {
     this.#realpath = options.realpath;
     this.#onNotice = options.onNotice;
     this.#mint = options.mint;
-    this.#restoreTree();
+    this.#restoreTree(options.startRecords ?? this.#host.records());
   }
 
   /**
@@ -691,8 +693,8 @@ export class SessionDesk {
    * token never does, and every call is checked again (guardrail 1). A parent on another device is
    * that device's to hold.
    */
-  #restoreTree(): void {
-    for (const record of this.#host.records()) {
+  #restoreTree(records: readonly SessionRecord[]): void {
+    for (const record of records) {
       if (record.parent === undefined || record.parentDevice !== undefined) continue;
       if (record.parent === record.id || this.#held.has(record.id)) continue;
       this.#held.set(record.id, this.#keyOf(record.parent));

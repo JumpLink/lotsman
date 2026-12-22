@@ -9,8 +9,8 @@
  * goes in the **constructor**: the parse happens on assignment, so a later `set_use_markup(false)` is
  * too late (measured, and `css.ts` carries the same warning about a different property). Every label
  * in this file is built by the one function that does it, which is why there is no second place to
- * forget. **The one exception is the agent's answer**, whose label is Pango markup from
- * `markdownToPango`: it escapes every agent byte before it adds a tag of its own, so the rule's
+ * forget. **The one exception is the agent's answer** (`agent-message.ts`), whose labels are Pango markup
+ * from `core/markdown.ts`: it escapes every agent byte before it adds a tag of its own, so the rule's
  * point (agent text is never parsed as markup) still holds.
  *
  * **The disclosure is a `Gtk.Expander`, and it is that because of a measurement, not a preference.**
@@ -35,13 +35,13 @@
  * advice for a text-heavy surface. 720 px is the plan's number; it happens to equal the sidebar
  * breakpoint, which is a coincidence — one caps the pane, the other is a measure.
  *
- * **The person's messages are bubbles and the agent's answers are not**, which is `buildAgentMessage`'s
+ * **The person's messages are bubbles and the agent's answers are not**, which is `agent-message.ts`'s
  * own argument: a bubble suits a line somebody typed, and the answer is the body text of the page. An
  * answer carries a caption above it — the agent's name and the time the message was recorded — and a
  * tool call is a card (icon, title, status capsule). Both are read from what the record holds; a line
  * older lotsman wrote has no kind, so see `tool-line.ts` for what the icon is then a guess from, and for
- * how a host's `toolPresenter` may retitle its own calls. A host line is a plain row. No copy button, no per-item controls. Everything on screen is
- * something the transcript actually holds; a control that points at nothing is the one thing this
+ * how a host's `toolPresenter` may retitle its own calls. A host line is a plain row. An answer's caption and a code block carry a copy button; there are
+ * no other per-item controls. Everything on screen is something the transcript actually holds; a control that points at nothing is the one thing this
  * window's own header forbids.
  */
 
@@ -55,7 +55,6 @@ import System from 'system';
 import { endsInFailure, type TranscriptEntry, type TurnFailure } from '@lotsman/session';
 
 import {
-  markdownToPango,
   CONFIRMATION_HOST_TYPE,
   confirmationForCard,
   type Confirmation,
@@ -81,13 +80,14 @@ import {
   type TranscriptItem,
   failureText,
 } from '@lotsman/core';
+import { AgentMessage } from './agent-message.ts';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
 import { buildConfirmationCard } from './confirmation-card.ts';
 import { CSS } from './css.ts';
 import { previewTexture } from './image-attachment.ts';
 import { fixedPicture, thumbSize } from './image-strip.ts';
 import { buildMediaStrip } from './media-preview.ts';
-import { mediaRefsInText, mediaRefsOfInput, type MediaRef } from './media-refs.ts';
+import { mediaRefsOfInput, type MediaRef } from './media-refs.ts';
 import {
   shortenHome,
   toolInputDetail,
@@ -219,11 +219,15 @@ export class TranscriptView {
   /**
    * Rows whose item changed and whose widget is not rebuilt yet, by index.
    *
-   * **Rebuilt on a throttle, not per chunk.** A streamed answer extends its bubble with every chunk, and
-   * a rebuild is a new label whose whole text Pango lays out again. `#redraw` coalesces them to one per
-   * `REDRAW_INTERVAL_MS`; the items (and so `hasToolLine`) are always current, only the widgets lag.
+   * **Redrawn on a throttle, not per chunk.** A streamed answer extends its last block with every chunk,
+   * and Pango lays that block out again. `#redraw` coalesces them to one per `REDRAW_INTERVAL_MS`; the
+   * items (and so `hasToolLine`) are always current, only the widgets lag.
    */
   readonly #stale = new Set<number>();
+  /** The answers among `#rows`, by their row: a grown one is updated in place, not built again. */
+  readonly #answers = new WeakMap<Gtk.Widget, AgentMessage>();
+  /** A turn is running, so the newest item, if it is an answer, may still grow (`setStreaming`). */
+  #streaming = false;
   /** Whether the next redraw owes a follow to the end — sampled when the chunks arrived. */
   #followOwed = false;
   readonly #redraw: Throttle = createThrottle(
@@ -675,6 +679,9 @@ export class TranscriptView {
     for (const index of changed) if (index < previous && index >= this.#first) this.#stale.add(index);
     const added = this.#items.length > previous;
     if (added) {
+      // Whatever an answer still held back for its next chunk is final once something follows it.
+      if (previous > this.#first && this.#items[previous - 1]?.kind === 'agent')
+        this.#stale.add(previous - 1);
       // The row before a new one is finished: draw it before the new row lands under it.
       this.#redraw.flush();
       this.#drawStale();
@@ -770,11 +777,35 @@ export class TranscriptView {
     }
   }
 
+  /**
+   * Whether a turn is running. While one is, the newest answer holds back an end whose shape its next
+   * chunk decides (`markdownBlocks`' `streaming`); when it ends, that rest is drawn.
+   */
+  setStreaming(streaming: boolean): void {
+    if (streaming === this.#streaming) return;
+    this.#streaming = streaming;
+    const last = this.#items.length - 1;
+    if (last < this.#first || this.#items[last]?.kind !== 'agent') return;
+    this.#stale.add(last);
+    if (followOnAppend({ following: this.#following, atBottom: this.#atBottom() })) this.#followOwed = true;
+    this.#redraw.request();
+  }
+
   /** Build the row for `items[index]`, with the gap its neighbour above earns it. */
   #buildRow(index: number, item: TranscriptItem): Gtk.Widget {
-    const row = buildItem(item, this.#agentName, this.#toolPresenter, this.#book, this.#waiting);
+    let row: Gtk.Widget;
+    if (item.kind === 'agent') {
+      const answer = new AgentMessage(item.at, this.#agentName, (label) => this.#textGuard?.(label));
+      answer.update(item.text, this.#growing(index));
+      row = answer.widget;
+      this.#answers.set(row, answer);
+    } else row = buildItem(item, this.#toolPresenter, this.#book, this.#waiting);
     if (!(isMachinery(item) && isMachinery(this.#items[index - 1]))) row.add_css_class(CSS.gap);
     return row;
+  }
+
+  #growing(index: number): boolean {
+    return this.#streaming && index === this.#items.length - 1;
   }
 
   /** Add one item as a new row at the end of the column. */
@@ -826,7 +857,7 @@ export class TranscriptView {
   }
 
   /**
-   * Rebuild one row from the current items.
+   * Bring one row up to the current items: an answer in place, any other row by building it again.
    *
    * **`insert_child_after` rather than remove-and-append**, because the row has to land back at the
    * *same index*: appending would move that line to the bottom of the conversation every time a chunk
@@ -844,6 +875,11 @@ export class TranscriptView {
     const item = this.#items[index];
     this.#stale.delete(index);
     if (!previous || !item) return;
+    const answer = this.#answers.get(previous);
+    if (answer && item.kind === 'agent') {
+      answer.update(item.text, this.#growing(index));
+      return;
+    }
     const row = this.#buildRow(index, item);
     // The button is always the column's first child, so the first row goes right after it.
     const sibling = this.#rows[local - 1] ?? this.#earlier;
@@ -855,7 +891,9 @@ export class TranscriptView {
 
   /** On a touch host a drag over a word scrolls; a long press selects. See `TextGuard`. */
   #guardText(row: Gtk.Widget): void {
-    if (this.#textGuard) for (const label of selectableLabels(row)) this.#textGuard(label);
+    // An answer guards its own labels, because it adds more while it grows.
+    if (this.#textGuard && !this.#answers.has(row))
+      for (const label of selectableLabels(row)) this.#textGuard(label);
   }
 
   /**
@@ -1016,8 +1054,7 @@ export class TranscriptView {
 const ROW_ICON_PX = 16;
 
 function buildItem(
-  item: TranscriptItem,
-  agentName: string,
+  item: Exclude<TranscriptItem, { kind: 'agent' }>,
   presenter: ToolPresenter | undefined,
   book: ConfirmationBook | null,
   waiting: ReadonlySet<string>,
@@ -1025,11 +1062,6 @@ function buildItem(
   switch (item.kind) {
     case 'user':
       return buildUserMessage(item);
-    case 'agent':
-      return withMedia(
-        buildAgentMessage(item.text, item.at, agentName),
-        mediaRefsInText(item.text, GLib.get_home_dir()),
-      );
     // `dialog-information-symbolic`, and not because a thought is information. Adwaita has no icon
     // for reasoning: `chat-symbolic` and `lightbulb-symbolic` are not in the theme at all, and
     // `dialog-question-symbolic` — the name the first version used — is a "?" in a diamond that
@@ -1108,7 +1140,7 @@ function warnPresenter(message: string): void {
  * wraps there — which is what makes the column read as a conversation rather than as full-width
  * paragraphs.
  *
- * **Only the person's messages get one**, and `buildAgentMessage` says why the answer does not.
+ * **Only the person's messages get one**, and `agent-message.ts` says why the answer does not.
  */
 function buildBubble(text: string, align: Gtk.Align, speaker: string): Gtk.Widget {
   return buildLabel({
@@ -1168,40 +1200,6 @@ function buildOwnMessage(item: Extract<TranscriptItem, { kind: 'user' }>): Gtk.W
   }
   column.append(strip);
   if (item.text !== '') column.append(buildBubble(item.text, Gtk.Align.END, CSS.bubbleUser));
-  return column;
-}
-
-/**
- * The agent's answer under a dim caption: who said it, and when.
- *
- * **Unboxed, at the column's full width, and that is the asymmetry the surface is built on.** A
- * bubble is right for a line somebody typed and wrong for the thing the person came here to read: an
- * answer is this window's body text, and a box around it costs the measure its two side paddings
- * while adding an edge the eye crosses on every paragraph. `.lotsman-agent-text` is therefore line
- * spacing and nothing else (`css.ts`), and `halign` stays at `buildLabel`'s `FILL` — the label takes
- * the column, so one answer wraps at one width however long it gets.
- *
- * The caption stays. It is the only thing on screen that says *which* agent answered, and on a
- * transcript resumed from another copy (`agentSource`) that is not a detail.
- *
- * The time is the entry's own `at`, formatted in the reader's timezone; an `at` the store carries as
- * garbage drops the time rather than printing it. A merged run of chunks shows the time of its first.
- */
-function buildAgentMessage(text: string, at: string, agentName: string): Gtk.Widget {
-  const time = GLib.DateTime.new_from_iso8601(at, null)?.to_local()?.format('%R') ?? null;
-  const caption = [agentName, time].filter((part): part is string => !!part).join(' · ');
-  const body = buildLabel({
-    text: markdownToPango(text),
-    markup: true,
-    xalign: 0,
-    cssClasses: [CSS.agentText, CSS.transcriptText],
-  });
-  if (caption === '') return body;
-  const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4 });
-  column.append(
-    buildLabel({ text: caption, xalign: 0, align: Gtk.Align.START, cssClasses: [CSS.dim, 'caption'] }),
-  );
-  column.append(body);
   return column;
 }
 
@@ -1440,8 +1438,6 @@ interface LabelSpec {
   readonly text: string;
   /** Text alignment inside the label's own width. 0 hugs the start, 0.5 centres. */
   readonly xalign: number;
-  /** The text is Pango markup built by `markdownToPango`, which escaped every agent byte first. */
-  readonly markup?: boolean;
   readonly cssClasses: readonly string[];
   /** Where the label sits in the column. Defaults to filling it — a bubble overrides it. */
   readonly align?: Gtk.Align;
@@ -1460,7 +1456,7 @@ interface LabelSpec {
 function buildLabel(spec: LabelSpec): Gtk.Label {
   return new Gtk.Label({
     label: spec.text,
-    useMarkup: spec.markup === true,
+    useMarkup: false,
     wrap: true,
     selectable: true,
     xalign: spec.xalign,

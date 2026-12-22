@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 23:12+0100\n"
+"POT-Creation-Date: 2026-12-22 23:21+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -188,6 +188,7 @@ msgid "Paused"
 msgstr ""
 
 #: packages/core/src/agent-tasks.ts:397 packages/widget/src/login-dialog.ts:223
+#: packages/widget/src/markdown-view.ts:249
 #: packages/widget/src/provider-settings.ts:405
 #: packages/widget/src/tool-line.ts:31
 msgid "Done"
@@ -1515,6 +1516,10 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
+#: packages/widget/src/agent-message.ts:46
+msgid "Copy answer"
+msgstr ""
+
 #: packages/widget/src/ask-card.ts:37
 msgid "The agent asks you"
 msgstr ""
@@ -1571,40 +1576,40 @@ msgstr ""
 msgid "Choose another model"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1049
+#: packages/widget/src/chat.ts:1051
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1350
+#: packages/widget/src/chat.ts:1352
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1435
+#: packages/widget/src/chat.ts:1437
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1544
+#: packages/widget/src/chat.ts:1546
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/chat.ts:1811 packages/widget/src/composer.ts:136
+#: packages/widget/src/chat.ts:1816 packages/widget/src/composer.ts:136
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2150
+#: packages/widget/src/chat.ts:2155
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2410
+#: packages/widget/src/chat.ts:2415
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2521
+#: packages/widget/src/chat.ts:2526
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -1828,6 +1833,7 @@ msgid "Copy the link"
 msgstr ""
 
 #: packages/widget/src/login-dialog.ts:196
+#: packages/widget/src/markdown-view.ts:332
 msgid "Copied"
 msgstr ""
 
@@ -1907,6 +1913,39 @@ msgstr ""
 
 #: packages/widget/src/login-dialog.ts:307
 msgid "Popular"
+msgstr ""
+
+#: packages/widget/src/markdown-table.ts:228
+msgid "Table: {columns}, {rows}"
+msgstr ""
+
+#: packages/widget/src/markdown-table.ts:229
+msgid "{count} column"
+msgid_plural "{count} columns"
+msgstr[0] ""
+msgstr[1] ""
+
+#: packages/widget/src/markdown-table.ts:230
+msgid "{count} row"
+msgid_plural "{count} rows"
+msgstr[0] ""
+msgstr[1] ""
+
+#: packages/widget/src/markdown-view.ts:249
+msgid "Not done"
+msgstr ""
+
+#: packages/widget/src/markdown-view.ts:278
+#: packages/widget/src/markdown-view.ts:284
+msgid "Code"
+msgstr ""
+
+#: packages/widget/src/markdown-view.ts:278
+msgid "Code: {language}"
+msgstr ""
+
+#: packages/widget/src/markdown-view.ts:292
+msgid "Copy code"
 msgstr ""
 
 #: packages/widget/src/media-preview.ts:56
@@ -2275,27 +2314,27 @@ msgstr ""
 msgid "Running"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:252
+#: packages/widget/src/transcript-view.ts:256
 msgid "Send again"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:371
+#: packages/widget/src/transcript-view.ts:375
 msgid "Show earlier messages"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1054
+#: packages/widget/src/transcript-view.ts:1086
 msgid "Waiting for approval"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1138
+#: packages/widget/src/transcript-view.ts:1170
 msgid "From {session} on {device}"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1163
+#: packages/widget/src/transcript-view.ts:1195
 msgid "Image in your message"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1299
+#: packages/widget/src/transcript-view.ts:1297
 msgid "Tool call"
 msgstr ""
 
