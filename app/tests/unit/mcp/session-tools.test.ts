@@ -20,6 +20,8 @@ import {
   type AgentHandle,
   type NewSessionSpec,
   type OpenAgentOptions,
+  quotaFromRefusal,
+  quotaView,
 } from '@lotsman/core';
 import { labelOf, newSession, type SessionRecord } from '@lotsman/session';
 
@@ -757,6 +759,27 @@ export default async () => {
       expect(trusted.data?.['withheld']).not.toBe(true);
       const free = await r.call('session_read', { id: 'ses_grand' }, 'old-free');
       expect(free.data?.['withheld']).toBe(true);
+    });
+
+    await it('names a used-up allowance in the list and at a start, and starts anyway (ADR 0046)', async () => {
+      const r = rig();
+      const now = Date.now();
+      r.host.quota = () => quotaView([quotaFromRefusal('beta', 'vendor-plan/large', 7200, now)], now);
+      const listed = await r.call('sessions_list');
+      expect(listed.text).toContain('LIMIT: vendor-plan is used up');
+      const agents = listed.data?.['agents'] as { id: string; usedUp?: string[] }[];
+      expect(agents.map((agent) => agent.usedUp?.length ?? 0)).toStrictEqual([0, 1]);
+      const start = (model: string) =>
+        r.call('session_start', { ...START, settings: { ...START.settings, model } });
+      const stopped = await start('vendor-plan/large');
+      expect(stopped.ok).toBe(true);
+      expect(stopped.data?.['status']).toBe('started');
+      expect(stopped.text).toContain('Warning: vendor-plan is used up');
+      expect(String(stopped.data?.['quota'])).toContain('resets');
+      const free = await start('vendor-plan/small-free');
+      expect(free.ok).toBe(true);
+      expect(free.text).not.toContain('Warning');
+      expect(free.data?.['quota']).toBe(undefined);
     });
 
     await it('lists the agents with their models, efforts and modes, and not the main session itself', async () => {

@@ -22,6 +22,7 @@ import { homedir } from 'node:os';
 import {
   listFolders,
   LinkCaller,
+  LimitMemory,
   NodeLock,
   type SessionService,
   connectLink,
@@ -57,6 +58,7 @@ import { _, fmt } from '../i18n.ts';
 
 import { fileConfigCache } from './config-cache.ts';
 import { configCacheFile, listenPaths } from './paths.ts';
+import { quotaStore } from './quota.ts';
 import { agentCallsOpen, remoteAgentReach } from './agent-calls.ts';
 import { devicePaths, readDevices } from './devices-state.ts';
 import { contextLimitSetting, readSettings } from './settings.ts';
@@ -111,6 +113,7 @@ export function hostSessionOptions(
   const writer = shared?.writer ?? createTurnWriter(store);
   const configCache = fileConfigCache(configCacheFile());
   const context = () => gatherResolveContext(paths, false, false);
+  const limitMemory = new LimitMemory((news) => quotaStore(listenPaths().stateDir).take(news));
   return {
     agentReach: remoteAgentReach(
       () => agentCallsOpen(readSettings(paths.settingsFile).settings.agentCalls),
@@ -184,6 +187,7 @@ export function hostSessionOptions(
       ...spec,
       inlinePermissions: true,
       configCache,
+      limitMemory,
       inheritedEnv: process.env,
       append: (id, entries) => writer.append(id, entries),
       create: (record) => {

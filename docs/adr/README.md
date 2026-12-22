@@ -52,3 +52,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0041](0041-messenger-removed.md) | The messenger is removed, to be designed again | Accepted |
 | [0042](0042-one-file-per-session.md) | One file per session, the transcript appended | Proposed |
 | [0043](0043-session-notices.md) | Session notices and a model the agent moves to | Proposed |
+| [0046](0046-asking-for-the-allowance.md) | An agent asks how much of an allowance is left | Proposed |

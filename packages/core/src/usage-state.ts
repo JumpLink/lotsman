@@ -19,6 +19,13 @@
  */
 
 import { _, _n, fmt } from './i18n.ts';
+import {
+  quotaFromLimits,
+  quotaFromRefusal,
+  quotaFromStatus,
+  quotaProviderOf,
+  type QuotaNews,
+} from './quota.ts';
 
 /** A limit's state: under it, past a warning threshold, or at it. */
 export type LimitStatus = 'allowed' | 'warning' | 'rejected';
@@ -213,6 +220,14 @@ export class LimitMemory {
    * Kept for the window, because a retired chat rebuilds its banner from the record (`noticeOnRecord`).
    */
   readonly settled = new Set<string>();
+  /** Agents that send `quota/status_update`, which says more than `_claude/rateLimit` and replaces it. */
+  readonly #reporting = new Set<string>();
+  readonly #onQuota: (news: QuotaNews) => void;
+
+  /** `onQuota` hears what an app may remember past this process (ADR 0046); the indicator does not need it. */
+  constructor(onQuota: (news: QuotaNews) => void = () => {}) {
+    this.#onQuota = onQuota;
+  }
 
   recall(agentId: string): UsageLimits {
     return this.#byAgent.get(agentId) ?? NO_LIMITS;
@@ -222,6 +237,8 @@ export class LimitMemory {
   take(agentId: string, update: Loose): void {
     const before = this.recall(agentId);
     const after = foldLimits(before, update);
+    if (after !== before && !this.#reporting.has(agentId))
+      this.#onQuota({ kind: 'report', report: quotaFromLimits(agentId, after, Date.now()) });
     // `foldRateLimit` builds a new object for every report; a report that repeats what is known is no change.
     if (after === before || JSON.stringify(after) === JSON.stringify(before)) return;
     this.#byAgent.set(agentId, after);
@@ -230,8 +247,30 @@ export class LimitMemory {
 
   /** Forget an agent's limits: its login changed, so they may be another account's. */
   forget(agentId: string): void {
+    this.#reporting.delete(agentId);
+    this.#onQuota({ kind: 'forget', agent: agentId });
     if (!this.#byAgent.delete(agentId)) return;
     this.#notify(agentId);
+  }
+
+  /** A `quota/status_update` of the agent (ACP, unstable). Anything else in `params` is ignored. */
+  takeStatus(agentId: string, params: unknown): void {
+    const report = quotaFromStatus(agentId, params, Date.now());
+    if (report === null) return;
+    this.#reporting.add(agentId);
+    // An empty snapshot means "no data", not "nothing used": it must not replace figures.
+    if (report.windows.length > 0) this.#onQuota({ kind: 'report', report });
+  }
+
+  /** The provider of `model` refused a turn because its allowance is used up. */
+  refused(agentId: string, model: string | null, retryAfterSeconds: number | null): void {
+    const report = quotaFromRefusal(agentId, model, retryAfterSeconds, Date.now());
+    this.#onQuota({ kind: 'report', report });
+  }
+
+  /** The provider of `model` answered a turn, so an earlier refusal is over. */
+  answered(agentId: string, model: string | null): void {
+    this.#onQuota({ kind: 'answered', agent: agentId, provider: quotaProviderOf(agentId, model) });
   }
 
   /** Hear of every change; the returned function stops it. */

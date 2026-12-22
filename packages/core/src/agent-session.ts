@@ -1692,7 +1692,10 @@ export class AgentSession {
       this.#recordFailure({ kind: 'refusal', ...(reason ? { reason } : {}) }, at);
       this.#limitNotices.set(session.id, limitNotice('refusal', '', at, null));
     } else if (silent) this.#recordFailure({ kind: 'empty' });
-    else if (stopReason !== 'cancelled') this.#limitNotices.delete(session.id);
+    else if (stopReason !== 'cancelled') {
+      this.#limitNotices.delete(session.id);
+      this.#limitMemory.answered(this.#handleAgent(), this.#modelId());
+    }
     this.#move({ kind: 'turn-ended', stopReason, cancelledBy: this.#cancelledBy(stopReason) });
   }
 
@@ -1758,6 +1761,8 @@ export class AgentSession {
    */
   #watchTasks(client: AcpClient): void {
     client.onWireMessage((message) => {
+      if (message.method === 'quota/status_update')
+        this.#limitMemory.takeStatus(this.#handleAgent(), message.params);
       if (message.method !== 'session/update') return;
       const task = narrowAsyncTaskNotification(message.params);
       if (task) {
@@ -1919,12 +1924,16 @@ export class AgentSession {
     this.#events.onTasks?.(this.tasks);
   }
 
+  /** The command the process was started from: that is the login a limit is about. */
+  #handleAgent(): string {
+    return this.#handleCommand?.id ?? this.#command.id;
+  }
+
   /** Fold a `usage_update` of a held session; redraw only when something the view reads moved. */
   #takeUsage(sessionId: SessionId, update: SessionUpdate): void {
     if (update.sessionUpdate !== 'usage_update') return;
-    // Under the command the process was started from: that is the login the limit is about. The
-    // memory tells every subscriber, this chat included, when it changed.
-    this.#limitMemory.take(this.#handleCommand?.id ?? this.#command.id, update);
+    // The memory tells every subscriber, this chat included, when it changed.
+    this.#limitMemory.take(this.#handleAgent(), update);
     const before = this.#usage?.sessionId === sessionId ? this.#usage.usage : NO_SESSION_USAGE;
     const after = foldUsage(before, update);
     if (after === before) return;
@@ -2495,6 +2504,11 @@ export class AgentSession {
     return projectConfigOptions(this.#configOptions).find((control) => control.category === MODEL_CATEGORY);
   }
 
+  #modelId(): string | null {
+    const value = this.#currentModel()?.currentValue;
+    return typeof value === 'string' ? value : null;
+  }
+
   /**
    * Say in the conversation that the agent moved the session to another model during a turn (a safeguard
    * fallback, `/model`): the row above the composer changes silently. A person's own pick never lands here:
@@ -2834,6 +2848,7 @@ export class AgentSession {
       const limit = rateLimitOf(error);
       const retryAfter = limit?.retryAfterSeconds ?? null;
       const usage = limit?.usage === true;
+      if (usage) this.#limitMemory.refused(this.#handleAgent(), this.#modelId(), retryAfter);
       const at = this.#now();
       const sentence = rateLimitSentence(retryAfter, Date.parse(at));
       const notice = limitNotice(kind, sentence, at, retryAfter, usage);

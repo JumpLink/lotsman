@@ -15,6 +15,10 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   and a pinned path turns the move off.
 - **Words typed or queued and not sent** are in `<state dir>/unsent.json`, `0600`, per session id, until
   they are sent or deleted from the entry; the file is removed when nothing is unsent. Backup tier: `state`.
+- **What providers reported of their allowances** is in `<state dir>/quota/`, `0600`: percentages, times,
+  window and provider names, never a session, an account or an amount of money
+  ([ADR 0046](adr/0046-asking-for-the-allowance.md)). Lotsman asks the agent, never the provider, and
+  never reads the agent's credential for it. Backup tier: `derived`.
 - **`LOTSMAN_ACP_TRACE=1`** writes the ACP wire of every agent this process starts (each line out,
   each line in, the close) to `<state dir>/acp-trace.jsonl`, `0600` in a `0700` directory. Off by
   default, and it holds session text, so it never goes into an issue or a commit: quote the few

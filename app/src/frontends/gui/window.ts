@@ -171,6 +171,8 @@ import type { McpRequest } from '../../core/mcp-inbox.ts';
 import type { RequestHost, RunRequestHost } from './run-requests.ts';
 import { buildProfile } from '../../core/build-profile.ts';
 import { deskHost } from '../../core/desk-host.ts';
+import { listenPaths } from '../../core/paths.ts';
+import { quotaStore } from '../../core/quota.ts';
 import { ChatPool, type ChatFacts, type RowActivity } from './chat-pool.ts';
 import {
   interruptedText,
@@ -608,7 +610,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    * The rate limits each agent last reported, one for all chats in the pool: each chat runs its own
    * process (ADR 0015), but a limit is the account's, so all chats on that agent show it (ADR 0017).
    */
-  readonly #limitMemory = new LimitMemory();
+  readonly #limitMemory = new LimitMemory((news) => quotaStore(listenPaths().stateDir).take(news));
   /** The unsent text of conversations without a chat, put back when they are opened. */
   readonly #drafts: UnsentDrafts;
   /** A new chat started as a sub-session (#319): its parent, written once it has an id. */

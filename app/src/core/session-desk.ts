@@ -38,6 +38,10 @@ import type { SessionConfigOption } from '@lotsman/acp/types';
 import {
   askResult,
   isFreeModel,
+  quotaBlockFor,
+  quotaBlocks,
+  quotaBlockText,
+  type QuotaProviderView,
   parsePersonAsk,
   type PersonAskOutcome,
   type PersonAsk,
@@ -176,6 +180,8 @@ export interface SessionHost {
    * `null` when it has never answered here. A start's model and effort are matched against it.
    */
   offered(agentId: string): readonly SessionConfigOption[] | null;
+  /** What is remembered of the providers' allowances (ADR 0046). Absent: no hint is given. */
+  quota?(): readonly QuotaProviderView[];
   /** Store a session's title, as the person's own rename does. Used for a start's `title`. */
   rename(id: string, title: string): void;
   /**
@@ -497,6 +503,16 @@ export interface AgentOffer {
   readonly defaultModel: string | null;
   /** Lotsman's permission modes, the same for every agent. */
   readonly modes: readonly string[];
+  /** The providers whose allowance is used up, each in a sentence; absent: none known (ADR 0046). */
+  readonly usedUp?: readonly string[];
+}
+
+/** The model an agent starts on when none is named, from its cached answer. */
+function defaultModelOf(options: readonly SessionConfigOption[] | null): string | null {
+  const model = projectConfigOptions(options ? [...options] : null).find(
+    (control) => control.kind === 'select' && control.category === 'model',
+  );
+  return model?.kind === 'select' ? model.currentValue : null;
 }
 
 /** What an agent offers, from its cached answer. */
@@ -504,15 +520,12 @@ export function agentOffer(
   agent: { readonly id: string; readonly label: string },
   options: readonly SessionConfigOption[] | null,
 ): AgentOffer {
-  const model = projectConfigOptions(options ? [...options] : null).find(
-    (control) => control.kind === 'select' && control.category === 'model',
-  );
   return {
     id: agent.id,
     label: agent.label,
     models: offeredValues(options, 'model'),
     efforts: offeredValues(options, 'effort'),
-    defaultModel: model?.kind === 'select' ? model.currentValue : null,
+    defaultModel: defaultModelOf(options),
     modes: ['manual', 'auto'],
   };
 }
@@ -525,15 +538,19 @@ const valueList = (values: readonly OfferedValue[]): string =>
 /** One agent's lines in the list's text. */
 function offerText(offer: AgentOffer): string {
   const head = `${offer.id} (${offer.label})`;
+  const usedUp = (offer.usedUp ?? []).map((line) => `  LIMIT: ${line}`);
   if (offer.models === null && offer.efforts === null)
-    return `${head}: models and efforts not known yet (it has not answered here); modes: manual, auto`;
+    return [
+      `${head}: models and efforts not known yet (it has not answered here); modes: manual, auto`,
+      ...usedUp,
+    ].join('\n');
   const parts = [`${head}:`];
   if (offer.models)
     parts.push(
       `  models: ${valueList(offer.models)}${offer.defaultModel ? `; default: ${offer.defaultModel}` : ''}`,
     );
   if (offer.efforts) parts.push(`  efforts: ${valueList(offer.efforts)}`);
-  parts.push('  modes: manual, auto');
+  parts.push('  modes: manual, auto', ...usedUp);
   return parts.join('\n');
 }
 
@@ -1133,6 +1150,13 @@ export class SessionDesk {
         agentMode: this.#host.agentMode(spec),
         ...(this.#realpath ? { realpath: this.#realpath } : {}),
       });
+    // A hint, never a refusal: the figures may be old, and a provider may let a turn through anyway.
+    const model = spec.model ?? defaultModelOf(this.#host.offered(spec.agent.id));
+    const block = quotaBlockFor(this.#host.quota?.() ?? [], spec.agent.id, model);
+    const hint = block
+      ? ` Warning: ${quotaBlockText(block)}. Its turns will likely fail until then; lotsman_quota shows the rest.`
+      : '';
+    const quotaData = block ? { quota: quotaBlockText(block) } : {};
     if (!ask) this.#countStart(caller.key, 1);
     let settled = false;
     // Whether the caller already has "Pending … you get a notice" as its answer: from then on, a
@@ -1192,8 +1216,14 @@ export class SessionDesk {
               'and sends you no notice; find it with lotsman_sessions_list. Do not call this again.'
             : 'Pending: the session is starting. It is listed as held by you once it has an id, and you ' +
               'get a notice when its first turn ends. Do not call this again.') +
-        ` Settings: ${describeSpec(spec)}.`,
-      data: { status: 'pending', asked: ask, ...specData(spec), ...(root ? { root: true } : {}) },
+        ` Settings: ${describeSpec(spec)}.${hint}`,
+      data: {
+        status: 'pending',
+        asked: ask,
+        ...specData(spec),
+        ...(root ? { root: true } : {}),
+        ...quotaData,
+      },
     };
     if (ask) return pending;
     const id = await Promise.race([started, this.#sleep(START_ANSWER_MS).then(() => undefined)]);
@@ -1207,11 +1237,12 @@ export class SessionDesk {
       );
     return {
       ok: true,
-      text: root
-        ? `Started top-level session ${id} on ${describeSpec(spec)}. It is not your child: you can ` +
-          'send to it and read it, not stop or start it over.'
-        : `Started session ${id} on ${describeSpec(spec)}.`,
-      data: { status: 'started', id, ...specData(spec), ...(root ? { root: true } : {}) },
+      text:
+        (root
+          ? `Started top-level session ${id} on ${describeSpec(spec)}. It is not your child: you can ` +
+            'send to it and read it, not stop or start it over.'
+          : `Started session ${id} on ${describeSpec(spec)}.`) + hint,
+      data: { status: 'started', id, ...specData(spec), ...(root ? { root: true } : {}), ...quotaData },
     };
   }
 
@@ -1726,9 +1757,14 @@ export class SessionDesk {
           ...(holder !== null ? { parent: holder } : {}),
         };
       });
-    const agents = this.#host
-      .specContext()
-      .agents.map((agent) => agentOffer(agent, this.#host.offered(agent.id)));
+    const quota = this.#host.quota?.() ?? [];
+    const agents = this.#host.specContext().agents.map((agent) => {
+      const usedUp = quotaBlocks(quota, agent.id).map(quotaBlockText);
+      return {
+        ...agentOffer(agent, this.#host.offered(agent.id)),
+        ...(usedUp.length > 0 ? { usedUp } : {}),
+      };
+    });
     const devices = this.#host.devices?.() ?? [];
     const limits = this.#limits;
     const running = this.#running(caller.key);
