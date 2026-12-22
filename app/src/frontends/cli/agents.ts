@@ -25,11 +25,14 @@ import {
   detectAgents,
   distFor,
   effectiveCatalog,
+  gatherAdapterUpdates,
   gatherAgentFacts,
   installAgent,
   isInstalled,
   launcherIds,
   resolveAgent,
+  runAdapterUpdate,
+  type AdapterUpdate,
   type AgentCommand,
   type AgentDetection,
   type LotsmanPaths,
@@ -43,6 +46,7 @@ import {
 } from '../../core/settings.ts';
 
 import { err, out, pickArgv } from './output.ts';
+import { adapterVersionsFile } from '../../core/paths.ts';
 
 const SOURCE_LABEL = { host: 'host', bundled: 'bundled', none: 'not found' } as const;
 
@@ -51,6 +55,7 @@ export function agentsReport(
   launchers: readonly AgentCommand[],
   detections: readonly AgentDetection[],
   chosen: AgentDetection | null,
+  updates: readonly AdapterUpdate[] = [],
 ): string[] {
   const rows = [['AGENT', 'PROGRAM', 'SOURCE', 'STATE', 'COMMAND']];
   // Installed without its ACP adapter (ADR 0038 point 2): a third case next to "there" and "not found",
@@ -77,6 +82,13 @@ export function agentsReport(
       .join(' ')
       .trimEnd(),
   );
+  // An adapter behind the registry hides the agent's newer models (issue #433): said, with both ways out.
+  for (const update of updates) {
+    lines.push(
+      `update available: ${update.id} adapter ${update.installed} → ${update.latest} ` +
+        `(lotsman agents --update ${update.id}, or: ${update.command})`,
+    );
+  }
   lines.push('');
   lines.push(
     chosen
@@ -152,6 +164,44 @@ async function installFromCatalog(paths: LotsmanPaths, id: string, yes: boolean)
   }
 }
 
+/**
+ * `--update <id>`: bring that agent's adapter to the registry's latest version (issue #433). npm changes
+ * the person's own packages, so they are asked first with the exact command; `--yes` skips the question.
+ * Returns the exit code.
+ */
+async function updateFromRegistry(
+  updates: readonly AdapterUpdate[],
+  id: string,
+  yes: boolean,
+): Promise<number> {
+  const update = updates.find((candidate) => candidate.id === id);
+  if (!update) {
+    out(fmt(_('no newer adapter for {id} is known'), { id }));
+    return 0;
+  }
+  const question = fmt(_('Update the {id} adapter from {installed} to {latest} with "{command}"?'), {
+    id,
+    installed: update.installed,
+    latest: update.latest,
+    command: update.command,
+  });
+  if (!yes && !(await confirm(question))) {
+    err(_('nothing was updated; pass --yes to confirm without asking'));
+    return 1;
+  }
+  const result = await runAdapterUpdate(update).done;
+  if (result?.ok) {
+    out(fmt(_('updated the {id} adapter to {latest}'), { id, latest: update.latest }));
+    return 0;
+  }
+  err(
+    result?.ok === false && result.kind === 'no-npm'
+      ? fmt(_('npm was not found; run this yourself: {command}'), { command: update.command })
+      : fmt(_('the update did not finish; run this yourself: {command}'), { command: update.command }),
+  );
+  return 1;
+}
+
 const command = (paths: LotsmanPaths): CommandModule => ({
   command: 'agents',
   describe: _('list the agent launchers lotsman knows how to start'),
@@ -165,9 +215,13 @@ const command = (paths: LotsmanPaths): CommandModule => ({
         type: 'string',
         describe: _('download the pinned copy of a catalog agent for this user (default: opencode)'),
       })
+      .option('update', {
+        type: 'string',
+        describe: _('update the npm adapter of an agent to its latest version (claude, pi)'),
+      })
       .option('yes', {
         type: 'boolean',
-        describe: _('do not ask before downloading'),
+        describe: _('do not ask before downloading or updating'),
       })
       .strict(),
   handler: async (argv) => {
@@ -214,7 +268,21 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       catalog,
       bundledAvailable: (id) => facts.find((fact) => fact.id === id)?.bundledExists === true,
     });
-    for (const line of agentsReport(LAUNCHERS, detections, chosen)) out(line);
+    let updates = await gatherAdapterUpdates(detections, adapterVersionsFile());
+    const update = pickArgv<string>(argv as Record<string, unknown>, 'update');
+    if (update !== undefined) {
+      const code = await updateFromRegistry(
+        updates,
+        update,
+        pickArgv<boolean>(argv as Record<string, unknown>, 'yes') === true,
+      );
+      if (code !== 0) {
+        process.exitCode = code;
+        return;
+      }
+      updates = updates.filter((entry) => entry.id !== update);
+    }
+    for (const line of agentsReport(LAUNCHERS, detections, chosen, updates)) out(line);
     for (const line of settingsReport(file, settings, problem)) out(line);
     if (note) err(note);
     err(_('* the default for --agent'));

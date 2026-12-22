@@ -100,6 +100,7 @@ import {
   windowCanSignIn,
   parseConfigOptionSpec,
   type AdapterOffer,
+  type AdapterUpdate,
   type AgentCommand,
   type ConfirmationAction,
   type EmptyStateView,
@@ -655,6 +656,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   #selfControlSource: number | null = null;
   /** "Restart now" after an adapter install; set once self-control is served, else the dialog has no button. */
   #restartApp: (() => void) | null = null;
+  /** The adapters the registry is ahead of (issue #433); see `setAdapterUpdates`. */
+  #adapterUpdates: readonly AdapterUpdate[] = [];
   #selfControl: SelfControlHost | null = null;
   /** How many times the staging poll has fired. See `PERMISSION_STAGE_POLL_MS`. */
   #permissionTicks = 0;
@@ -1119,9 +1122,19 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (token !== null) this.#tokens.set(built, token);
     if (main) this.#mainChats.add(built);
     built.setForeground(false);
+    built.setAdapterUpdates(this.#adapterUpdates);
     this.#stack.add_child(built);
     this.#pool.add(built);
     return built;
+  }
+
+  /**
+   * The adapters the registry is ahead of (issue #433), from the host's check after startup. Given to every
+   * chat's new-chat card now, and to each chat built later.
+   */
+  setAdapterUpdates(updates: readonly AdapterUpdate[]): void {
+    this.#adapterUpdates = updates;
+    for (const chat of this.#pool.all) chat.setAdapterUpdates(updates);
   }
 
   /** Put `chat` on screen; the one it replaces goes quiet and keeps running. */

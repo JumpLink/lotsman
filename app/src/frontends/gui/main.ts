@@ -53,6 +53,7 @@ import {
   currentSandboxFacts,
   devtoolsDenyValue,
   adaptersToInstall,
+  gatherAdapterUpdates,
   emptyStateView,
   gatherCwdFacts,
   gatherResolveContext,
@@ -67,6 +68,7 @@ import {
   resolveDefaultWithNote,
   resolveRecorded,
   type AdapterOffer,
+  type AgentDetection,
   type NewChatAgent,
   type NewSessionMemory,
   type PermissionMode,
@@ -143,7 +145,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { answerInbox } from '../../core/answer-inbox.ts';
-import { configCacheFile, listenPaths } from '../../core/paths.ts';
+import { adapterVersionsFile, configCacheFile, listenPaths } from '../../core/paths.ts';
 import { installAcpTrace } from '../../core/acp-trace.ts';
 import { FileInbox } from '../../core/file-inbox.ts';
 import { questionBook } from '../../core/question-state.ts';
@@ -209,6 +211,8 @@ let startupChoices: NewChatAgent[] = [];
 const configCache = fileConfigCache(configCacheFile());
 /** Agents installed without their adapter (ADR 0038), from the same probe: offered on the card and the no-agent page. */
 let startupAdapters: AdapterOffer[] = [];
+/** The same probe's detections, kept for the adapter update check that runs once the window is up (issue #433). */
+let startupDetections: readonly AgentDetection[] = [];
 const agent = chooseAgent(hooks.agent, () => {
   const { settings, problem } = readSettings(paths.settingsFile);
   if (problem) settingsNotes.push(problem);
@@ -217,6 +221,7 @@ const agent = chooseAgent(hooks.agent, () => {
   const context = gatherResolveContext(paths, false);
   startupChoices = newChatAgents(context, settings.agent);
   startupAdapters = adaptersToInstall(context.detections);
+  startupDetections = context.detections;
   const { agent: found, note } = resolveDefaultWithNote(context, settings.agent);
   if (note) settingsNotes.push(note);
   if (!found || hooks.noAgent) {
@@ -961,6 +966,13 @@ const status = await runAdwaitaApp({
         },
       },
     });
+    // After the window exists and off its first frame: the check may ask the npm registry (at most once a
+    // day). A pinned stand-in agent has no adapter of the person's to compare.
+    if (!hooks.agent) {
+      void gatherAdapterUpdates(startupDetections, adapterVersionsFile()).then((updates) => {
+        if (updates.length > 0) win.setAdapterUpdates(updates);
+      });
+    }
     const mine = () => win.sessionsMoved();
     movedHook = mine;
     // The node outlives the window: a later `s.moved` must not reach a window that is gone.

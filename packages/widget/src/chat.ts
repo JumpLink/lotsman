@@ -124,6 +124,7 @@ import {
   unsentImagesLine,
   type McpServer,
   type AdapterOffer,
+  type AdapterUpdate,
   type NewChatAgent,
   type NewSessionMemory,
   type NewSessionSpec,
@@ -780,6 +781,7 @@ export class LotsmanChat extends Adw.Bin {
         const restart = options.restartApp?.() ?? null;
         this.#adapterDialog.ask(this, offer, restart ? { restart } : {});
       },
+      onUpdateAdapter: (update) => this.#adapterDialog.askUpdate(this, update),
     });
     this._newChatCardHost.child = this.#card.widget;
     this.#adapterOffers = options.adapterOffers ?? [];
@@ -1335,12 +1337,20 @@ export class LotsmanChat extends Adw.Bin {
     this.#renderCard();
   }
 
-  /** Redraw the card from the composer's sheet as it stands. Only while a new chat is waiting. */
   /** Redraw the card's *Device* row from `newChatDevices`, *this device* selected. */
   refreshNewChatDevices(): void {
     this.#card.setDevices(this.#devices.newChatDevices?.() ?? [], 0);
   }
 
+  /**
+   * The adapters the registry is ahead of (issue #433), offered on the new-chat card with Update…. Set by
+   * the host whenever its check answers, which is after the window is drawn: the check may go to the network.
+   */
+  setAdapterUpdates(updates: readonly AdapterUpdate[]): void {
+    this.#card.setAdapterUpdates(updates);
+  }
+
+  /** Redraw the card from the composer's sheet as it stands. Only while a new chat is waiting. */
   #renderCard(): void {
     // Called from the config row's own constructor, before the card exists.
     if (this.#card === undefined || this.#waitingCwd === null || !this.#newChat) return;

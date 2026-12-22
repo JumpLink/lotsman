@@ -58,3 +58,26 @@ The next release has to work on two machines: one with no agent at all, one with
 - After a successful install the person is asked to **start Lotsman again**: the agent list is probed
   once at startup, so the outcome dialog offers **Restart now** (the self-restart `lotsman_restart` uses, on the
   person's own click) and *Later*. Offering the agent in the running window without a restart is follow-up work.
+
+## Amendment (2026-12-22): an adapter behind the registry is offered an update
+
+`claude-agent-acp` ships its own Claude Agent SDK, and that SDK holds the model list. Updating Claude
+Code leaves it alone, so new models stayed invisible in Lotsman until the adapter itself was updated, and
+nothing said so ([#433](https://github.com/JumpLink/lotsman/issues/433)). Now:
+
+- The installed version is read from the adapter's own `package.json` behind the resolved bin (`pi-acp
+  --version` prints nothing). The registry's `latest` comes from `@gjsify/npm-registry`, through the
+  registry the person's npm uses (`~/.npmrc`), at most once a day (`adapter-versions.json` in the cache
+  directory). Only package names leave the machine; a failed check is not written, so the next start asks
+  again.
+- Only a **host** adapter is offered an update; a bundled copy is Lotsman's to pin.
+- `lotsman agents` prints an `update available:` line with both ways out; `lotsman agents --update <id>`
+  asks on the terminal with the exact command (`--yes` skips the question).
+- The window shows an *Adapter updates* group on the new chat card with *Update…*, filled once the check
+  answers after the window is drawn. The update has the same three dialogs and the same rules as the
+  install: the exact command, pinned to the version shown; Cancel as default and close response; the
+  outcome by exit code. **No restart is offered**: every chat spawns its own adapter, so the next new
+  chat already runs the new version, and running chats keep theirs.
+- The run itself is still `npm install --global`. Installing into a Lotsman-managed prefix without npm
+  (the installer of `@gjsify/cli` made a library) is stage 2 of #433.
+

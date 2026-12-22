@@ -32,7 +32,7 @@ export function adaptersToInstall(detections: readonly AgentDetection[]): Adapte
   return out;
 }
 
-function npmArgv(packages: readonly string[]): string[] {
+export function npmArgv(packages: readonly string[]): string[] {
   return ['npm', 'install', '--global', ...packages];
 }
 
@@ -61,7 +61,18 @@ export async function installAdapter(
 ): Promise<AdapterInstallResult> {
   const setup = adapterSetupFor(agentId);
   if (setup === null) return { ok: false, kind: 'unknown', code: null };
-  const npm = npmArgv(setup.packages);
+  return runNpmInstall(setup.packages, options);
+}
+
+/**
+ * `npm install --global <specs>`, classified by exit code and spawn error code. Shared by the install and
+ * the update (issue #433), so both succeed and fail the same way.
+ */
+export async function runNpmInstall(
+  specs: readonly string[],
+  options: AdapterInstallOptions,
+): Promise<AdapterInstallResult> {
+  const npm = npmArgv(specs);
   const argv = options.wrap
     ? options.wrap(npm)
     : options.sandboxed
@@ -126,7 +137,10 @@ export interface AdapterOutcomeView {
   readonly restart: { readonly now: string; readonly later: string } | null;
 }
 
-export function adapterOutcomeView(result: AdapterInstallResult, offer: AdapterOffer): AdapterOutcomeView {
+export function adapterOutcomeView(
+  result: AdapterInstallResult,
+  offer: Pick<AdapterOffer, 'label' | 'command'>,
+): AdapterOutcomeView {
   if (result.ok) {
     return {
       heading: _('Adapter installed'),
