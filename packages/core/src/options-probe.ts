@@ -38,6 +38,8 @@ export interface OptionsProbe {
   /** The `session/new` folder. Lotsman's own, so an agent that records sessions files nothing elsewhere. */
   readonly cwd: string;
   readonly store: ProbeStore;
+  /** Ask whatever the entry says: the adapter was just installed or updated. */
+  readonly force?: boolean;
   /** Ends the probe and its process, for an app that is quitting. */
   readonly signal?: AbortSignal;
   readonly timeoutMs?: number;
@@ -51,7 +53,7 @@ export type ProbeOutcome = 'current' | 'stored' | 'failed';
 /** Never throws. A failure leaves the entry as it was, so the next start asks again. */
 export async function refreshAgentOptions(probe: OptionsProbe): Promise<ProbeOutcome> {
   try {
-    if (!needsProbe(probe.store.probed(probe.agentId), probe.version)) return 'current';
+    if (!probe.force && !needsProbe(probe.store.probed(probe.agentId), probe.version)) return 'current';
     const options = await askOptions(probe);
     probe.store.writeProbed(probe.agentId, options, probe.version);
     return 'stored';
@@ -147,6 +149,8 @@ export interface OptionsSweep extends VersionLookup {
   readonly store: ProbeStore;
   /** The `session/new` folder, made when missing. */
   readonly cwd: string;
+  /** See `OptionsProbe.force`. */
+  readonly force?: boolean;
   /** Stops the sweep, its lookups included. */
   readonly signal?: AbortSignal;
   /** An entry was written. */
@@ -182,6 +186,7 @@ export async function probeAgentOptions(sweep: OptionsSweep): Promise<void> {
         command: resolution.agent.command,
         cwd: sweep.cwd,
         store: sweep.store,
+        ...(sweep.force ? { force: true } : {}),
         ...(signal ? { signal } : {}),
         ...(open ? { open } : {}),
         ...(log ? { log } : {}),
@@ -192,4 +197,36 @@ export async function probeAgentOptions(sweep: OptionsSweep): Promise<void> {
     if (signal?.aborted) return;
     log?.(`lotsman: the options probe stopped — ${error instanceof Error ? error.message : String(error)}`);
   }
+}
+
+export interface OptionsProber {
+  /** Queue a sweep over `agents`, behind whatever runs. Never rejects. */
+  probe(agents: readonly NewChatAgent[], how?: { readonly force?: boolean }): Promise<void>;
+  /** For a quit: end the running probe and its process, drop what waits, take nothing more. */
+  stop(): Promise<void>;
+}
+
+/** The one queue every probe of an app goes through: one agent process at a time, one way to stop. */
+export function optionsProber(base: Omit<OptionsSweep, 'agents' | 'force' | 'signal'>): OptionsProber {
+  const stopped = new AbortController();
+  let last: Promise<void> = Promise.resolve();
+  return {
+    probe: (agents, how) => {
+      last = last.then(() =>
+        stopped.signal.aborted
+          ? undefined
+          : probeAgentOptions({
+              ...base,
+              agents,
+              signal: stopped.signal,
+              ...(how?.force ? { force: true } : {}),
+            }),
+      );
+      return last;
+    },
+    stop: () => {
+      stopped.abort();
+      return last;
+    },
+  };
 }

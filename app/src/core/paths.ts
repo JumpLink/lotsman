@@ -85,6 +85,17 @@ export function optionsProbeDir(env: NodeJS.ProcessEnv = process.env, name: stri
 }
 
 /**
+ * The registry's latest adapter versions, checked at most once a day (issue #433): a cache, under
+ * `$XDG_CACHE_HOME`. `LOTSMAN_ADAPTER_VERSIONS_FILE` overrides it.
+ */
+export function adapterVersionsFile(
+  env: NodeJS.ProcessEnv = process.env,
+  name: string = runDirName(),
+): string {
+  return envKnob(env, 'ADAPTER_VERSIONS_FILE') || join(xdgCacheHome(env), name, 'adapter-versions.json');
+}
+
+/**
  * The dismissed-notices file: ids only, in the data directory. `LOTSMAN_NOTICES_FILE` overrides it.
  */
 export function noticesFile(env: NodeJS.ProcessEnv = process.env, name: string = runDirName()): string {

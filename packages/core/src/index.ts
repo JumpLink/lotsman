@@ -125,7 +125,29 @@ export {
   type AdapterQuestionView,
   type AdapterRowView,
 } from './agents/adapter-setup.ts';
-export { runAdapterInstall, type AdapterInstallDeps, type AdapterInstallRun } from './agents/adapter-run.ts';
+export {
+  adapterPackageFor,
+  adapterUpdateOutcomeView,
+  adapterUpdateQuestionView,
+  adapterUpdateRowView,
+  adapterUpdates,
+  installedPackageVersion,
+  isNewerVersion,
+  LATEST_CHECK_INTERVAL_MS,
+  latestAdapterVersions,
+  updateAdapter,
+  type AdapterUpdate,
+  type AdapterUpdateOptions,
+  type LatestVersionsCache,
+  type LatestVersionsDeps,
+} from './agents/adapter-update.ts';
+export { gatherAdapterUpdates, registryOf } from './agents/adapter-versions.ts';
+export {
+  runAdapterInstall,
+  runAdapterUpdate,
+  type AdapterInstallDeps,
+  type AdapterInstallRun,
+} from './agents/adapter-run.ts';
 export {
   runSignIn,
   signInCommandFor,
@@ -660,10 +682,12 @@ export {
 export {
   agentVersionKey,
   needsProbe,
+  optionsProber,
   probeAgentOptions,
   PROBE_TIMEOUT_MS,
   refreshAgentOptions,
   type OptionsProbe,
+  type OptionsProber,
   type OptionsSweep,
   type VersionLookup,
   type ProbeOutcome,

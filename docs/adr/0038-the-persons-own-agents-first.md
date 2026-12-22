@@ -59,6 +59,34 @@ The next release has to work on two machines: one with no agent at all, one with
   once at startup, so the outcome dialog offers **Restart now** (the self-restart `lotsman_restart` uses, on the
   person's own click) and *Later*. Offering the agent in the running window without a restart is follow-up work.
 
+## Amendment (2026-12-22): an adapter behind the registry is offered an update
+
+`claude-agent-acp` ships its own Claude Agent SDK, and that SDK holds the model list. Updating Claude
+Code leaves it alone, so new models stayed invisible in Lotsman until the adapter itself was updated, and
+nothing said so ([#433](https://github.com/JumpLink/lotsman/issues/433)). Now:
+
+- The installed version is read from the adapter's own `package.json` behind the resolved bin (`pi-acp
+  --version` prints nothing). The registry's `latest` comes from `@gjsify/npm-registry`, through the
+  registry the person's npm uses (a scope's registry from the user config, then `npm_config_registry`,
+  then the config's default), at most once a day (`adapter-versions.json` in the cache directory), one
+  try with a 5 s timeout. Only package names leave the machine. A failed check is not written, and a
+  cache that lacks a package asked for is not fresh, so the next start asks again.
+- Only a **host** adapter is offered an update; a bundled copy is Lotsman's to pin.
+- `lotsman agents` prints an `update available:` line with both ways out; `lotsman agents --update <id>`
+  asks on the terminal with the exact command (`--yes` skips the question).
+- The window shows an *Adapter updates* group on the new chat card with *Update…*, filled once the check
+  answers after the window is drawn. The update has the same three dialogs and the same rules as the
+  install: the exact command, pinned to the version shown; Cancel as default and close response; the
+  outcome by exit code. **No restart is offered**: every chat spawns its own adapter, so the next new
+  chat already runs the new version, and running chats keep theirs. A success removes the offer from
+  every card.
+- **npm may not own the adapter Lotsman starts** (pnpm, Volta, a distribution package, another Node). The
+  adapter's version is read again after the run; if it did not change, the outcome says so with the path
+  instead of "updated".
+- The Preferences agent page does not show the offer yet; the card and the CLI do.
+- The run itself is still `npm install --global`. Installing into a Lotsman-managed prefix without npm
+  (the installer of `@gjsify/cli` made a library) is stage 2 of #433.
+
 ## Amendment (2026-12-22): the options before the first chat
 
 New chat's card shows what each agent offered when it last answered, so it was empty before the first
@@ -75,7 +103,8 @@ the process ends (one minute at most, one agent at a time).
   `claude-agent-acp` and `claude`) both count, so a Claude Code update asks again too. That is deliberate:
   a probe is cheap. An agent whose version cannot be told is asked once. A bundled copy uses its pin.
 - A failure (not logged in, timeout) keeps the old entry and is asked again at the next start.
-- After *Install…* the probe runs with the restart the outcome dialog offers, since the agent list is
-  read at start. With *Later* there is no probe until the next start; a probe in the running app is
-  follow-up work, noted on #433.
+- After a successful *Update…* or *Install…* that agent is asked again at once, whatever its entry says,
+  in the same queue as the start's probe (one process at a time, stopped on quit). So new models show
+  without a restart. After *Install…* the agent can still be picked only after a restart, since the agent
+  list is read at start; with *Later* its options are already cached for then.
 

@@ -15,6 +15,7 @@ import {
   OPENCODE_COMMAND,
   agentVersionKey,
   needsProbe,
+  optionsProber,
   openAgent,
   packageVersionOf,
   probeAgentOptions,
@@ -294,6 +295,74 @@ export default async () => {
         setTimeout(() => abort.abort(), 20);
         expect(await done).toStrictEqual({ changed: 0, opened: 0 });
       }
+    });
+  });
+
+  await describe('options probe: after an install or update', async () => {
+    const pi = [{ id: 'opencode', source: 'host' as const, label: 'OpenCode' }];
+    const context = {
+      detections: [{ id: 'opencode', source: 'host', path: '/bin/opencode', version: null }],
+      bundledAvailable: () => false,
+      isolationFor: () => null,
+    } as unknown as ResolveContext;
+    const setup = (open: ReturnType<typeof harness>['open'], store = memoryStore().store) => {
+      const dir = mkdtempSync(join(tmpdir(), 'lotsman-prober-'));
+      const state = { changed: 0 };
+      const prober = optionsProber({
+        context: async () => context,
+        store,
+        cwd: join(dir, 'probe'),
+        changed: () => (state.changed += 1),
+        version: async () => '1.0',
+        open,
+      });
+      return { prober, state, done: () => rmSync(dir, { recursive: true, force: true }) };
+    };
+
+    await it('asks again even when the entry looks current', async () => {
+      const h = harness();
+      const { store } = memoryStore({ opencode: { version: '1.0', options: [] } });
+      const t = setup(h.open, store);
+      await t.prober.probe(pi);
+      expect(h.seen.opened).toBe(0);
+      await t.prober.probe(pi, { force: true });
+      expect(h.seen.opened).toBe(1);
+      expect(t.state.changed).toBe(1);
+      t.done();
+    });
+
+    await it('runs one agent process at a time', async () => {
+      let running = 0;
+      let most = 0;
+      const t = setup(async (options) => {
+        most = Math.max(most, (running += 1));
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        const handle = await harness().open(options);
+        return {
+          ...handle,
+          close: () => {
+            running -= 1;
+            handle.close();
+          },
+        };
+      });
+      await Promise.all([t.prober.probe(pi, { force: true }), t.prober.probe(pi, { force: true })]);
+      expect(most).toBe(1);
+      expect(t.state.changed).toBe(2);
+      t.done();
+    });
+
+    await it('stops what runs and what waits, and starts nothing afterwards', async () => {
+      const h = harness({}, true);
+      const t = setup(h.open);
+      void t.prober.probe(pi);
+      void t.prober.probe(pi, { force: true });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await t.prober.stop();
+      await t.prober.probe(pi, { force: true });
+      expect(h.seen.opened).toBe(1);
+      expect(h.seen.killed).toBe(1);
+      t.done();
     });
   });
 

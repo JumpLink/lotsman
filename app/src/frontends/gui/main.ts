@@ -53,6 +53,7 @@ import {
   currentSandboxFacts,
   devtoolsDenyValue,
   adaptersToInstall,
+  gatherAdapterUpdates,
   emptyStateView,
   gatherCwdFacts,
   gatherResolveContext,
@@ -65,9 +66,11 @@ import {
   noticeView,
   resolveCwd,
   resolveDefaultWithNote,
-  probeAgentOptions,
+  optionsProber,
+  agentLabel,
   resolveRecorded,
   type AdapterOffer,
+  type AgentDetection,
   type NewChatAgent,
   type NewSessionMemory,
   type PermissionMode,
@@ -144,7 +147,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { answerInbox } from '../../core/answer-inbox.ts';
-import { configCacheFile, listenPaths, optionsProbeDir } from '../../core/paths.ts';
+import { adapterVersionsFile, configCacheFile, listenPaths, optionsProbeDir } from '../../core/paths.ts';
 import { installAcpTrace } from '../../core/acp-trace.ts';
 import { FileInbox } from '../../core/file-inbox.ts';
 import { questionBook } from '../../core/question-state.ts';
@@ -210,6 +213,8 @@ let startupChoices: NewChatAgent[] = [];
 const configCache = fileConfigCache(configCacheFile());
 /** Agents installed without their adapter (ADR 0038), from the same probe: offered on the card and the no-agent page. */
 let startupAdapters: AdapterOffer[] = [];
+/** The same probe's detections, kept for the adapter update check that runs once the window is up (issue #433). */
+let startupDetections: readonly AgentDetection[] = [];
 const agent = chooseAgent(hooks.agent, () => {
   const { settings, problem } = readSettings(paths.settingsFile);
   if (problem) settingsNotes.push(problem);
@@ -218,6 +223,7 @@ const agent = chooseAgent(hooks.agent, () => {
   const context = gatherResolveContext(paths, false);
   startupChoices = newChatAgents(context, settings.agent);
   startupAdapters = adaptersToInstall(context.detections);
+  startupDetections = context.detections;
   const { agent: found, note } = resolveDefaultWithNote(context, settings.agent);
   if (note) settingsNotes.push(note);
   if (!found || hooks.noAgent) {
@@ -579,26 +585,33 @@ function installAccent(): void {
   Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
 }
 
-/** Stops the options probe and its agent process when the app ends. */
-const probing = new AbortController();
-let probed: Promise<void> | null = null;
+/** The window on screen, for a probe that wrote an entry to redraw. */
+let optionsChanged: () => void = () => {};
+
+/** Every options probe goes through this one queue; `stop` ends it and its agent process with the app. */
+const prober = optionsProber({
+  context: () =>
+    sandboxed ? gatherResolveContextAsync(paths) : Promise.resolve(gatherResolveContext(paths, false, false)),
+  store: configCache,
+  cwd: optionsProbeDir(),
+  changed: () => optionsChanged(),
+  log: (line) => console.log(line),
+});
+// A pinned stand-in is nothing to ask. `LOTSMAN_APP_NO_OPTIONS_PROBE` turns it off.
+const probeOff = Boolean(hooks.agent) || hooks.noOptionsProbe === true;
+let startupProbed = false;
 
 /** Once, after the window is drawn: ask the agents whose options are missing or from an older version. */
-function startOptionsProbe(changed: () => void): void {
-  // A pinned stand-in, or no agent at all, is nothing to ask. `LOTSMAN_APP_NO_OPTIONS_PROBE` turns it off.
-  if (probed || hooks.agent || noAgent || hooks.noOptionsProbe) return;
-  probed = probeAgentOptions({
-    agents: startupChoices,
-    context: () =>
-      sandboxed
-        ? gatherResolveContextAsync(paths)
-        : Promise.resolve(gatherResolveContext(paths, false, false)),
-    store: configCache,
-    cwd: optionsProbeDir(),
-    signal: probing.signal,
-    changed,
-    log: (line) => console.log(line),
-  });
+function startOptionsProbe(): void {
+  if (startupProbed || probeOff) return;
+  startupProbed = true;
+  void prober.probe(startupChoices);
+}
+
+/** An adapter was installed or updated from the window: ask that agent again, whatever its entry says. */
+function reprobeAgent(id: string): void {
+  if (probeOff) return;
+  void prober.probe([{ id, source: 'host', label: agentLabel(id) }], { force: true });
 }
 
 const status = await runAdwaitaApp({
@@ -704,6 +717,7 @@ const status = await runAdwaitaApp({
       },
       ...(modelPolicy ? { modelPolicy } : {}),
       configCache,
+      onAdapterChanged: reprobeAgent,
       ...(speech.engine ? { speech: speech.engine } : {}),
       ...(speech.setup ? { speechSetup: speech.setup } : {}),
       ...(speech.unavailable ? { speechUnavailable: speech.unavailable } : {}),
@@ -984,13 +998,21 @@ const status = await runAdwaitaApp({
         },
       },
     });
+    optionsChanged = () => win.agentOptionsChanged();
     // Low priority: the first frames are drawn before anything is spawned.
     win.connect('map', () => {
       GLib.idle_add(GLib.PRIORITY_LOW, () => {
-        startOptionsProbe(() => win.agentOptionsChanged());
+        startOptionsProbe();
         return GLib.SOURCE_REMOVE;
       });
     });
+    // After the window exists and off its first frame: the check may ask the npm registry (at most once a
+    // day). A pinned stand-in agent has no adapter of the person's to compare.
+    if (!hooks.agent) {
+      void gatherAdapterUpdates(startupDetections, adapterVersionsFile()).then((updates) => {
+        if (updates.length > 0) win.setAdapterUpdates(updates);
+      });
+    }
     const mine = () => win.sessionsMoved();
     movedHook = mine;
     // The node outlives the window: a later `s.moved` must not reach a window that is gone.
@@ -1016,8 +1038,7 @@ try {
 } catch (error) {
   console.log(`lotsman: turn marker — ${error instanceof Error ? error.message : String(error)}`);
 }
-probing.abort();
-await probed;
+await prober.stop();
 // What a window did not end (it closed with nothing running, so it shut no chat down) ends here.
 await sessionService.close();
 hostLock?.release();

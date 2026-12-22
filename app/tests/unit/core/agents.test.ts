@@ -252,6 +252,32 @@ export default async () => {
       expect(lines[1]!.includes('NOT FOUND')).toBe(false);
     });
 
+    await it('names an adapter the registry is ahead of, with both versions and the update command', async () => {
+      const claude = LAUNCHERS.find((entry) => entry.id === 'claude')!;
+      const host: AgentDetection = {
+        id: 'claude',
+        source: 'host',
+        path: '/synthetic/bin/claude-agent-acp',
+        version: null,
+      };
+      const update = {
+        id: 'claude',
+        label: 'Claude Code',
+        packageName: '@agentclientprotocol/claude-agent-acp',
+        installed: '0.118.1',
+        latest: '0.119.2',
+        command: 'npm install --global @agentclientprotocol/claude-agent-acp@0.119.2',
+        path: '/synthetic/bin/claude-agent-acp',
+      };
+      const lines = agentsReport([claude], [host], host, [update]);
+      const line = lines.find((entry) => entry.startsWith('update available'));
+      expect(line).toBe(
+        'update available: claude adapter 0.118.1 → 0.119.2 (lotsman agents --update claude, or: ' +
+          'npm install --global @agentclientprotocol/claude-agent-acp@0.119.2)',
+      );
+      expect(agentsReport([claude], [host], host).some((entry) => entry.startsWith('update'))).toBe(false);
+    });
+
     await it('lines up every column, whatever the length of the path', async () => {
       const long = { ...found('host'), path: '/synthetic/a/very/long/path/to/the/opencode' };
       const lines = agentsReport(LAUNCHERS, [long], long);

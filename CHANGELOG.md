@@ -27,9 +27,15 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Adapter updates.** An ACP adapter behind the npm registry is now noticed and offered an update: an
+  *Adapter updates* group on the new chat card with *Update…*, an `update available:` line in
+  `lotsman agents`, and `lotsman agents --update <id>`. `claude-agent-acp` carries its own copy of the
+  Claude Agent SDK, so new Claude models only show up once the adapter is updated; updating Claude Code
+  alone is not enough. The registry is asked at most once a day, with package names only
+  ([#433](https://github.com/JumpLink/lotsman/issues/433), ADR 0038 amendment).
 - **Models and options before the first chat.** After the window is drawn, Lotsman asks each agent
   without a cached entry, or updated since, what it offers (`session/new`, no prompt), so the new chat
-  card is filled and current ([ADR 0038](docs/adr/0038-the-persons-own-agents-first.md), amendment 2).
+  card is filled and current ([ADR 0038](docs/adr/0038-the-persons-own-agents-first.md), amendment).
 - **"Restart now" after an adapter install.** The dialog that says the adapter is installed now has
   *Restart now* and *Later*. Restart now does what `lotsman_restart` does (the open conversation and
   unsent text come back), so a new agent can be used without closing Lotsman by hand. A host that cannot
