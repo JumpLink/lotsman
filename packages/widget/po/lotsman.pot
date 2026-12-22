@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 23:12+0100\n"
+"POT-Creation-Date: 2026-12-22 23:21+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -154,7 +154,7 @@ msgid ""
 "ANTHROPIC_API_KEY. lotsman never sees or stores the login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2966
+#: packages/core/src/agent-session.ts:3024
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
@@ -838,11 +838,19 @@ msgid ""
 "nothing was approved."
 msgstr ""
 
-#: packages/core/src/limit-notice.ts:51 packages/core/src/turn-failure.ts:59
-msgid "Usage limit reached"
+#: packages/core/src/limit-notice.ts:53 packages/core/src/turn-failure.ts:76
+msgid "The model declined this message"
 msgstr ""
 
 #: packages/core/src/limit-notice.ts:54
+msgid "Choose another model and send it again."
+msgstr ""
+
+#: packages/core/src/limit-notice.ts:60 packages/core/src/turn-failure.ts:69
+msgid "Usage limit reached"
+msgstr ""
+
+#: packages/core/src/limit-notice.ts:63
 msgid "Choose another model to go on now."
 msgstr ""
 
@@ -1296,21 +1304,25 @@ msgstr ""
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr ""
 
-#: packages/core/src/transcript-items.ts:522
+#: packages/core/src/transcript-items.ts:576
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/turn-failure.ts:46
+#: packages/core/src/turn-failure.ts:49
+msgid "Another model may answer it, or the same one in other words."
+msgstr ""
+
+#: packages/core/src/turn-failure.ts:56
 msgid "The limit ends on {date} at {time}."
 msgstr ""
 
-#: packages/core/src/turn-failure.ts:66
+#: packages/core/src/turn-failure.ts:78
 msgid "The agent ended without an answer"
 msgstr ""
 
-#: packages/core/src/turn-failure.ts:68
+#: packages/core/src/turn-failure.ts:80
 msgid "The agent answered with an error"
 msgstr ""
 
@@ -1571,40 +1583,40 @@ msgstr ""
 msgid "Choose another model"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1049
+#: packages/widget/src/chat.ts:1051
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1350
+#: packages/widget/src/chat.ts:1352
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1435
+#: packages/widget/src/chat.ts:1437
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1544
+#: packages/widget/src/chat.ts:1546
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/chat.ts:1811 packages/widget/src/composer.ts:136
+#: packages/widget/src/chat.ts:1815 packages/widget/src/composer.ts:136
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2150
+#: packages/widget/src/chat.ts:2154
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2410
+#: packages/widget/src/chat.ts:2414
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2521
+#: packages/widget/src/chat.ts:2525
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -2287,16 +2299,28 @@ msgstr ""
 msgid "Waiting for approval"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1138
+#: packages/widget/src/transcript-view.ts:1139
 msgid "From {session} on {device}"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1163
+#: packages/widget/src/transcript-view.ts:1164
 msgid "Image in your message"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1299
+#: packages/widget/src/transcript-view.ts:1300
 msgid "Tool call"
+msgstr ""
+
+#: packages/widget/src/transcript-view.ts:1341
+msgid "Read more on {site}"
+msgstr ""
+
+#: packages/widget/src/transcript-view.ts:1346
+msgid "Explanation from the agent"
+msgstr ""
+
+#: packages/widget/src/transcript-view.ts:1361
+msgid "Now running on {model}"
 msgstr ""
 
 #: packages/widget/src/usage-indicator.ts:152

@@ -17,8 +17,8 @@ import type { FailureKind } from './failure.ts';
 import { failureNotice } from './failure.ts';
 import { _ } from './i18n.ts';
 
-/** The failure kinds that become a banner rather than a dialog. */
-export type LimitNoticeKind = 'rate-limit' | 'model';
+/** What becomes a banner rather than a dialog. `'refusal'` is the model's own, by `stopReason`, no failure. */
+export type LimitNoticeKind = 'rate-limit' | 'model' | 'refusal';
 
 export interface LimitNotice {
   readonly kind: LimitNoticeKind;
@@ -32,7 +32,7 @@ export interface LimitNotice {
 }
 
 /** Whether a failure of `kind` is a banner, not a dialog. */
-export function isLimitNoticeKind(kind: FailureKind): kind is LimitNoticeKind {
+export function isLimitNoticeKind(kind: FailureKind): kind is Exclude<LimitNoticeKind, 'refusal'> {
   return kind === 'rate-limit' || kind === 'model';
 }
 
@@ -47,6 +47,15 @@ export function limitNotice(
   retryAfterSeconds: number | null,
   usage = false,
 ): LimitNotice {
+  if (kind === 'refusal') {
+    return {
+      kind,
+      heading: _('The model declined this message'),
+      body: _('Choose another model and send it again.'),
+      at,
+      until: null,
+    };
+  }
   const notice = failureNotice(kind);
   const heading = usage ? _('Usage limit reached') : (notice?.heading ?? '');
   // "This is temporary" is no answer to a monthly allowance. The agent's own reason is in the conversation,

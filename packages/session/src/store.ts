@@ -703,6 +703,17 @@ function sanitizeEntry(entry: TranscriptEntry): void {
     delete entry.images;
   if ('failure' in entry && !isTurnFailure(entry.failure)) delete entry.failure;
   if ('picturesLeft' in entry && typeof entry.picturesLeft !== 'number') delete entry.picturesLeft;
+  if ('notice' in entry && !isEntryNotice(entry.notice)) delete entry.notice;
+}
+
+function isEntryNotice(value: unknown): boolean {
+  return (
+    isObject(value) &&
+    typeof value.title === 'string' &&
+    isOptionalString(value.detail) &&
+    isOptionalString(value.severity) &&
+    isOptionalString(value.model)
+  );
 }
 
 function isTurnFailure(value: unknown): boolean {

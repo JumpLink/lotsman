@@ -7,7 +7,7 @@
  * banner, a retired chat and a restart.
  */
 import { RpcError } from '@lotsman/acp';
-import type { SessionId } from '@lotsman/acp/types';
+import type { SessionId, SessionUpdate } from '@lotsman/acp/types';
 import { endsInFailure, type TranscriptEntry, type TurnFailure } from '@lotsman/session';
 
 import { dayAndMonth } from './day.ts';
@@ -18,6 +18,8 @@ import { AGENT_REFUSED_PREFIX } from './turn.ts';
 
 /** The record line of a turn that ended with nothing in it. */
 export const EMPTY_TURN_TEXT = 'the agent ended this turn without an answer';
+/** The record line of a turn the model declined. The explanation is the agent's own line before it. */
+export const DECLINED_TURN_TEXT = 'the model declined this message';
 const REASON_MAX = 1000;
 
 /**
@@ -33,12 +35,20 @@ export function agentReason(error: unknown): string {
 /** The `system` line of a failed turn. Without `sessionId` for a chat that has no record yet. */
 export function turnFailureEntry(at: string, failure: TurnFailure, sessionId?: SessionId): TranscriptEntry {
   const why = failure.reason ? ` (${failure.reason})` : '';
-  const text = failure.kind === 'empty' ? EMPTY_TURN_TEXT : `${AGENT_REFUSED_PREFIX}${why}`;
+  const own: Record<string, string> = { empty: EMPTY_TURN_TEXT, refusal: DECLINED_TURN_TEXT };
+  const text = own[failure.kind] ?? `${AGENT_REFUSED_PREFIX}${why}`;
   return { kind: 'system', at, text, failure, ...(sessionId ? { sessionId } : {}) };
 }
 
 /** What the chat says about it: a heading, and the reason with the end of the limit under it. */
 export function failureText(failure: TurnFailure): { readonly title: string; readonly detail: string } {
+  if (failure.kind === 'refusal') {
+    // The explanation is long and full of ids: it goes behind a disclosure (`TurnFailure.reason`), not here.
+    return {
+      title: failureTitle(failure.kind),
+      detail: _('Another model may answer it, or the same one in other words.'),
+    };
+  }
   const until = failure.until === undefined ? null : new Date(failure.until);
   const ends =
     until === null || Number.isNaN(until.getTime())
@@ -62,6 +72,8 @@ function failureTitle(kind: string): string {
     case 'quota':
     case 'key':
       return failureNotice(kind)?.heading ?? '';
+    case 'refusal':
+      return _('The model declined this message');
     case 'empty':
       return _('The agent ended without an answer');
     default:
@@ -122,6 +134,41 @@ export function isSilentTurn(turn: {
   return !/^\/[\w:.-]+(\s|$)/.test(turn.body.trim());
 }
 
+/** The agent's newest message in a turn, as far as `messageId` tells one from the next. */
+export interface LastMessage {
+  readonly id: string;
+  readonly text: string;
+  /** It came as one chunk, so it is one line of the record. */
+  readonly whole: boolean;
+}
+
+/**
+ * Follow the agent's newest message. **What a refusal is explained with**: claude-agent-acp sends the
+ * explanation as a message of its own, one chunk with its own `messageId`, and answers `refusal` right
+ * after. Told by that shape, never by its words. An agent that sends no `messageId` gives `null`, and its
+ * text stays in the conversation as it was written.
+ */
+export function foldLastMessage(last: LastMessage | null, update: SessionUpdate): LastMessage | null {
+  if (!saysSomething(update)) return last;
+  if (update.sessionUpdate !== 'agent_message_chunk' || !update.messageId) return null;
+  const text = update.content.type === 'text' ? update.content.text : '';
+  if (last?.id === update.messageId) return { ...last, whole: false };
+  return { id: update.messageId, text, whole: text !== '' };
+}
+
+const LINKS_MAX = 3;
+
+/** The https pages an explanation names, each once: where to read on, or to ask for access. */
+export function linksIn(reason: string): readonly { readonly url: string; readonly site: string }[] {
+  const found = reason.match(/https:\/\/[^\s<>"'`)\]\\]+/g) ?? [];
+  const urls = [...new Set(found.map((url) => url.replace(/[.,;:!?]+$/, '')))];
+  // The site is what the button names, so it is where the link really goes: past a `user@` in front.
+  return urls
+    .map((url) => ({ url, site: /^https:\/\/(?:[^/?#]*@)?([^/?#@]+)/.exec(url)?.[1] ?? '' }))
+    .filter(({ site }) => site !== '')
+    .slice(0, LINKS_MAX);
+}
+
 /** Updates that are bookkeeping around a turn: none of them is an answer. */
 const NOT_SAID: ReadonlySet<string> = new Set([
   'user_message_chunk',
@@ -146,6 +193,7 @@ export function noticeOnRecord(turns: readonly TranscriptEntry[], nowMs: number)
   const entry = [...turns].reverse().find((line) => line.failure !== undefined);
   const failure = entry?.failure;
   if (!entry || !failure) return null;
+  if (failure.kind === 'refusal') return limitNotice('refusal', '', entry.at, null);
   const usage = failure.kind === 'usage-limit';
   const kind = usage || failure.kind === 'rate-limit' ? 'rate-limit' : 'model';
   if (kind === 'model' && failure.kind !== 'model') return null;

@@ -30,7 +30,13 @@
  */
 
 import { parseOrigin } from './origin-line.ts';
-import { RpcError, type AcpClient, type McpServer, type RequestPermissionRequest } from '@lotsman/acp';
+import {
+  narrowNoticeNotification,
+  RpcError,
+  type AcpClient,
+  type McpServer,
+  type RequestPermissionRequest,
+} from '@lotsman/acp';
 import {
   narrowAsyncTaskNotification,
   narrowSubagentNotification,
@@ -99,7 +105,13 @@ import {
   type WantedOptions,
 } from './new-session.ts';
 import { CommandMemory, NO_COMMANDS, slashCommandsOf, type SlashCommand } from './slash-commands.ts';
-import { findControl, projectConfigOptions, type ConfigControl } from './config.ts';
+import {
+  currentLabel,
+  findControl,
+  MODEL_CATEGORY,
+  projectConfigOptions,
+  type ConfigControl,
+} from './config.ts';
 import {
   NO_MCP_TOGGLES,
   activeMcpServers,
@@ -112,7 +124,14 @@ import {
 import { conversationRecord, unsavedMessage } from './conversation.ts';
 import { needsNode } from './agents/host-agents.ts';
 import { failureKind, rateLimitOf, rateLimitSentence } from './failure.ts';
-import { agentReason, isSilentTurn, saysSomething, turnFailureEntry } from './turn-failure.ts';
+import {
+  agentReason,
+  foldLastMessage,
+  isSilentTurn,
+  saysSomething,
+  turnFailureEntry,
+  type LastMessage,
+} from './turn-failure.ts';
 import { isLimitNoticeKind, limitNotice, type LimitNotice } from './limit-notice.ts';
 import {
   HOST_CONFIRM_NO_ONCE_NOTE,
@@ -150,7 +169,7 @@ import {
   type ConfirmedRun,
 } from './confirmation.ts';
 import { openAgent, runTurn, withAuthHint, type AgentHandle, type OpenAgentOptions } from './run.ts';
-import { fitsInputCap, isJsonValue, toTranscript } from './transcript.ts';
+import { fitsInputCap, isJsonValue, modelSwapEntry, noticeEntry, toTranscript } from './transcript.ts';
 import {
   foldUsage,
   LimitMemory,
@@ -580,6 +599,8 @@ export class AgentSession {
   #promptSent = false;
   /** Whether the running turn has brought anything yet (`isSilentTurn`). */
   #turnSaid = false;
+  /** The agent's newest message of the running turn: what a refusal is explained with. */
+  #lastMessage: LastMessage | null = null;
   /** The session the *agent* holds, which is not necessarily the one on screen. */
   #agentSession: SessionId | null = null;
   /** The turn promise, so Stop and a closing window can await the same settlement. */
@@ -1638,8 +1659,10 @@ export class AgentSession {
     // What goes over the wire: the person's words behind the turn's context and the message's note.
     const sent = this.#withTurnContext(body);
     this.#turnSaid = false;
+    this.#lastMessage = null;
     this.#turnFeed = (notification) => {
       if (saysSomething(notification.update)) this.#turnSaid = true;
+      this.#lastMessage = foldLastMessage(this.#lastMessage, notification.update);
       this.#onUpdate(notification, body, sent, session.id);
     };
     let stopReason: StopReason;
@@ -1661,8 +1684,15 @@ export class AgentSession {
       said: this.#turnSaid,
       tasksRunning: this.tasksRunning,
     });
-    if (silent) this.#recordFailure({ kind: 'empty' });
-    else if (stopReason !== 'cancelled' && stopReason !== 'refusal') this.#limitNotices.delete(session.id);
+    if (stopReason === 'refusal') {
+      // Read through a cast: the compiler does not see the feed above write the field.
+      const last = this.#lastMessage as LastMessage | null;
+      const reason = last?.whole ? last.text : undefined;
+      const at = this.#now();
+      this.#recordFailure({ kind: 'refusal', ...(reason ? { reason } : {}) }, at);
+      this.#limitNotices.set(session.id, limitNotice('refusal', '', at, null));
+    } else if (silent) this.#recordFailure({ kind: 'empty' });
+    else if (stopReason !== 'cancelled') this.#limitNotices.delete(session.id);
     this.#move({ kind: 'turn-ended', stopReason, cancelledBy: this.#cancelledBy(stopReason) });
   }
 
@@ -1694,7 +1724,11 @@ export class AgentSession {
     // another conversation's configuration (opencode announces child sessions), and applying it would
     // put a model picker showing somebody else's model over this one.
     if (notification.sessionId === sessionId) {
-      this.#takeConfigUpdate(notification.update);
+      if (notification.update.sessionUpdate === 'config_option_update' && this.#turnFeed !== null) {
+        const before = this.#currentModel();
+        this.#takeConfigUpdate(notification.update);
+        this.#noteModelSwap(sessionId, before);
+      } else this.#takeConfigUpdate(notification.update);
       this.#foldCall(sessionId, notification.update);
       this.#takeUsage(sessionId, notification.update);
       this.#takeCompaction(notification.update);
@@ -1728,6 +1762,14 @@ export class AgentSession {
       const task = narrowAsyncTaskNotification(message.params);
       if (task) {
         this.#updateTasks(task.sessionId, (tasks) => foldAsyncTask(tasks, task.update, this.#now));
+        return;
+      }
+      const told = narrowNoticeNotification(message.params);
+      if (told) {
+        // On record like the answer it stands beside: an agent that got no `session.notices` writes it there.
+        if (!this.#holds(told.sessionId)) return;
+        if (this.#turnFeed !== null) this.#turnSaid = true;
+        this.#record(told.sessionId, [noticeEntry(this.#now(), told.sessionId, told.notice)]);
         return;
       }
       const subagent = narrowSubagentNotification(message.params);
@@ -2446,6 +2488,22 @@ export class AgentSession {
     const next = applyConfigUpdate(this.#configOptions, update);
     if (next === undefined) return;
     this.#takeConfigOptions(next, this.#agentSession);
+  }
+
+  /** The model control as the agent last reported it, or `undefined`. */
+  #currentModel(): ConfigControl | undefined {
+    return projectConfigOptions(this.#configOptions).find((control) => control.category === MODEL_CATEGORY);
+  }
+
+  /**
+   * Say in the conversation that the agent moved the session to another model during a turn (a safeguard
+   * fallback, `/model`): the row above the composer changes silently. A person's own pick never lands here:
+   * its set answers with the new list, so an update that follows it changes nothing.
+   */
+  #noteModelSwap(sessionId: SessionId, before: ConfigControl | undefined): void {
+    const now = this.#currentModel();
+    if (!before || !now || before.currentValue === now.currentValue) return;
+    this.#record(sessionId, [modelSwapEntry(this.#now(), sessionId, currentLabel(now))]);
   }
 
   /**

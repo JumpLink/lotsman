@@ -19,6 +19,7 @@
 import {
   labelOf,
   type EntryKind,
+  type EntryNotice,
   type SessionRecord,
   type TranscriptEntry,
   type TurnFailure,
@@ -71,6 +72,7 @@ export interface WireEntry {
   /** How many pictures the message had; they stay on the origin. */
   readonly pictures?: number;
   readonly failure?: TurnFailure;
+  readonly notice?: EntryNotice;
 }
 
 export interface WireTranscript {
@@ -127,7 +129,7 @@ export function toWireSession(
 
 /** One line of a record as it may cross: the line's own text and a tool line's head, nothing else. */
 export function toWireEntry(entry: TranscriptEntry): WireEntry {
-  const { tool, failure } = entry;
+  const { tool, failure, notice } = entry;
   const pictures = entry.images?.length ?? entry.picturesLeft ?? 0;
   return {
     kind: entry.kind,
@@ -150,6 +152,16 @@ export function toWireEntry(entry: TranscriptEntry): WireEntry {
             kind: cap(failure.kind, 40),
             ...(failure.reason !== undefined ? { reason: cap(failure.reason, REASON_MAX) } : {}),
             ...(failure.until !== undefined ? { until: failure.until } : {}),
+          },
+        }
+      : {}),
+    ...(notice
+      ? {
+          notice: {
+            title: cap(notice.title, 500),
+            ...(notice.detail !== undefined ? { detail: cap(notice.detail, TEXT_MAX) } : {}),
+            ...(notice.severity !== undefined ? { severity: cap(notice.severity, 40) } : {}),
+            ...(notice.model !== undefined ? { model: cap(notice.model, 200) } : {}),
           },
         }
       : {}),
@@ -179,6 +191,7 @@ export function transcriptEntryOf(entry: WireEntry): TranscriptEntry {
     ...(entry.prompt ? { prompt: true as const } : {}),
     ...(entry.pictures ? { picturesLeft: entry.pictures } : {}),
     ...(entry.failure ? { failure: { ...entry.failure } } : {}),
+    ...(entry.notice ? { notice: { ...entry.notice } } : {}),
   };
 }
 
@@ -197,9 +210,12 @@ function wireMovedTo(value: unknown): { movedTo?: WireSession['movedTo'] } {
 }
 
 /** A line's extras from a peer, each one whole or dropped: the line itself is still worth showing. */
-function wireExtras(e: Record<string, unknown>): Pick<WireEntry, 'prompt' | 'pictures' | 'failure'> {
+function wireExtras(
+  e: Record<string, unknown>,
+): Pick<WireEntry, 'prompt' | 'pictures' | 'failure' | 'notice'> {
   const { prompt, pictures } = e;
   const failure = e['failure'] as Record<string, unknown> | null | undefined;
+  const notice = e['notice'] as Record<string, unknown> | null | undefined;
   const count = Number.isInteger(pictures) && (pictures as number) > 0 ? (pictures as number) : 0;
   return {
     ...(e['kind'] === 'user' && prompt === true ? { prompt: true as const } : {}),
@@ -210,6 +226,16 @@ function wireExtras(e: Record<string, unknown>): Pick<WireEntry, 'prompt' | 'pic
             kind: failure['kind'],
             ...(isText(failure['reason'], REASON_MAX) ? { reason: failure['reason'] } : {}),
             ...(isDate(failure['until']) ? { until: failure['until'] } : {}),
+          },
+        }
+      : {}),
+    ...(e['kind'] === 'system' && typeof notice === 'object' && notice && isText(notice['title'], 501)
+      ? {
+          notice: {
+            title: notice['title'],
+            ...(isText(notice['detail'], TEXT_MAX) ? { detail: notice['detail'] } : {}),
+            ...(isText(notice['severity'], 41) ? { severity: notice['severity'] } : {}),
+            ...(isText(notice['model'], 201) ? { model: notice['model'] } : {}),
           },
         }
       : {}),

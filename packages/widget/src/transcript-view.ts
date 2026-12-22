@@ -52,7 +52,7 @@ import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
 import System from 'system';
 
-import { endsInFailure, type TranscriptEntry, type TurnFailure } from '@lotsman/session';
+import { endsInFailure, type EntryNotice, type TranscriptEntry, type TurnFailure } from '@lotsman/session';
 
 import {
   markdownToPango,
@@ -80,6 +80,7 @@ import {
   type ToolItem,
   type TranscriptItem,
   failureText,
+  linksIn,
 } from '@lotsman/core';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
 import { buildConfirmationCard } from './confirmation-card.ts';
@@ -1060,7 +1061,8 @@ function buildItem(
       return withMedia(line, mediaRefsOfInput(item.call.rawInput, GLib.get_home_dir()));
     }
     case 'system':
-      return item.failure ? buildFailure(item.failure) : buildNote(item.text, item.tone);
+      if (item.failure) return buildFailure(item.failure);
+      return item.notice ? buildNotice(item.notice) : buildNote(item.text, item.tone);
     case 'host': {
       if (item.type === CONFIRMATION_HOST_TYPE) {
         const confirmation = confirmationForCard(item.data, item.at, book);
@@ -1335,7 +1337,36 @@ function buildFailure(failure: TurnFailure): Gtk.Widget {
     why.justify = Gtk.Justification.CENTER;
     box.append(why);
   }
+  if (failure.kind === 'refusal' && failure.reason) {
+    for (const { url, site } of linksIn(failure.reason)) {
+      const label = fmt(_('Read more on {site}'), { site });
+      box.append(new Gtk.LinkButton({ uri: url, label, tooltipText: url, halign: Gtk.Align.CENTER }));
+    }
+    box.append(
+      buildDisclosure(
+        { icon: 'dialog-information-symbolic', title: _('Explanation from the agent') },
+        failure.reason,
+        CSS.dim,
+        false,
+      ),
+    );
+  }
   return box;
+}
+
+/** Above this a title is cut on a phone, so the body repeats it in full. */
+const NOTICE_TITLE_MAX = 36;
+
+/** Something the agent said beside its answer, or a model it moved to: one line, the rest behind it. */
+function buildNotice(notice: EntryNotice): Gtk.Widget {
+  const title = notice.model ? fmt(_('Now running on {model}'), { model: notice.model }) : notice.title;
+  if (!notice.detail) return buildNote(title, notice.severity === 'error' ? 'error' : null);
+  const alarming = notice.severity === 'error' || notice.severity === 'warning';
+  const other = alarming ? 'dialog-warning-symbolic' : 'dialog-information-symbolic';
+  const icon = notice.model ? 'object-flip-horizontal-symbolic' : other;
+  const cut = !notice.model && title.length > NOTICE_TITLE_MAX;
+  const body = cut ? `${title}\n\n${notice.detail}` : notice.detail;
+  return buildDisclosure({ icon, title, tooltip: title }, body, CSS.dim, false);
 }
 
 /**

@@ -131,6 +131,18 @@ export interface TranscriptEntry {
   failure?: TurnFailure;
   /** How many pictures the message had that did not come along (a paired device's lines carry none). */
   picturesLeft?: number;
+  /** Something the agent said beside its answer, or a model change it made; on a `system` line. */
+  notice?: EntryNotice;
+}
+
+/** `text` stays the whole story in English, as for `TurnFailure`. */
+export interface EntryNotice {
+  title: string;
+  detail?: string;
+  /** The agent's word: `info`, `warning`, `error` or its own. */
+  severity?: string;
+  /** Set when this is lotsman's own line: the agent moved the session to this model by itself. */
+  model?: string;
 }
 
 /**
@@ -287,6 +299,16 @@ export function endsInFailure(
     if (entry && speaks(entry)) return false;
   }
   return before;
+}
+
+/** The failure a conversation ends in (`endsInFailure`), or `null`. */
+export function failureAtEnd(turns: readonly TranscriptEntry[]): TurnFailure | null {
+  if (!endsInFailure(turns)) return null;
+  for (let index = turns.length - 1; index >= 0; index--) {
+    const failure = turns[index]?.failure;
+    if (failure) return failure;
+  }
+  return null;
 }
 
 /**
