@@ -324,6 +324,11 @@ export interface FixtureAgentOptions {
   compacted?: number;
   /** Refuse AIR's rewind because of background work. */
   backgroundWork?: boolean;
+  /**
+   * Answer `session/rewind` with an internal error and close the session, as the adapter does when it can
+   * neither go back nor resume: a prompt to it then fails until `session/load`.
+   */
+  rewindClosesSession?: boolean;
   /** Ask for a file the client refused to answer, mid-turn. */
   requestFileSystem?: 'read' | 'write';
   /** The path `requestFileSystem` asks for. Default `/etc/shadow`. */
@@ -381,6 +386,7 @@ export class FixtureAgent {
   /** The person's messages as this agent holds them, with `rewind`. */
   readonly #messages: { id: string; text: string }[] = [];
   #messageCount = 0;
+  #sessionClosed = false;
   #cursorsWanted = false;
   /** Every config-option refusal, so a test can assert *which* mistake the client made. */
   readonly #configErrors: ConfigRefusal[] = [];
@@ -434,7 +440,11 @@ export class FixtureAgent {
     params: Record<string, unknown>,
     standard: boolean,
   ): Promise<void> {
-    const sessionId = String(params['sessionId']);
+    if (typeof params['sessionId'] !== 'string') {
+      this.#send(encodeFailure(id as RequestId, { code: -32_602, message: 'no session id' }));
+      return;
+    }
+    const sessionId = params['sessionId'];
     if (standard) {
       this.#cancelRequested = true;
       this.#releaseTurn?.();
@@ -446,6 +456,12 @@ export class FixtureAgent {
     const at = this.#messages.findIndex((message) => `before:${message.id}` === params['cursorId']);
     if (at < 1) {
       this.#send(encodeFailure(id as RequestId, { code: -32_602, message: 'not a rewind position' }));
+      return;
+    }
+    if (this.#options.rewindClosesSession) {
+      this.#sessionClosed = true;
+      const message = 'The rewind failed and the session could not be resumed. Load the session again.';
+      this.#send(encodeFailure(id as RequestId, { code: ERROR_CODES.INTERNAL_ERROR, message }));
       return;
     }
     this.#messages.splice(at);
@@ -598,6 +614,7 @@ export class FixtureAgent {
 
       case CLIENT_METHODS.loadSession: {
         if (!this.#authenticated) return this.#authRequired(id);
+        this.#sessionClosed = false;
         if (this.#options.omitLoadSession) return this.#methodNotFound(id, message.method);
         const sessionId = String(params?.['sessionId'] ?? SESSION_ID);
         if (this.#options.rewind) {
@@ -687,6 +704,11 @@ export class FixtureAgent {
           return;
         }
         const sessionId = String(params?.['sessionId'] ?? SESSION_ID);
+        if (this.#sessionClosed) {
+          const message = 'Session not found';
+          this.#send(encodeFailure(id as RequestId, { code: ERROR_CODES.INTERNAL_ERROR, message }));
+          return;
+        }
         void this.#runTurn(id, sessionId, (params?.['prompt'] as ContentBlock[]) ?? []);
         return;
       }

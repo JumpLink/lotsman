@@ -8,6 +8,7 @@ import { AcpClient } from '@lotsman/acp/client';
 import { REWIND_METHODS, type UserMessage } from '@lotsman/acp/cursors';
 import {
   AgentSession,
+  RewindInProgressError,
   RewindRefusedError,
   rewindPoints,
   transcriptHistory,
@@ -67,7 +68,13 @@ async function withChat(options: FixtureAgentOptions, run: (h: Harness) => Promi
   const session = new AgentSession({
     command: { id: 'fixture', title: 'Fixture', program: 'fixture', args: [] },
     now: () => AT,
-    events: { onSnapshot: () => {}, onEntries: () => {}, onRewound: (_id, result) => rewound.push(result) },
+    events: {
+      onSnapshot: () => {},
+      onEntries: () => {},
+      onRewound: (_id, result) => rewound.push(result),
+      // A person who has not answered yet.
+      onPermission: () => new Promise(() => {}),
+    },
     append: (id, entries) => writer.append(id, entries),
     history: transcriptHistory(store, writer),
     open: async (open) => {
@@ -254,35 +261,77 @@ export default async () => {
       });
     });
 
-    await it('returns to the model the message was sent to after the agent changed it', async () => {
-      // The adapter keeps the current model across a rewind, so a fallback would outlive its cause.
-      await withChat({}, async ({ session, agent }) => {
-        await session.prompt('three');
-        agent.pushConfigOptionUpdate(ID, 'model', WEAK);
-        const point = session.rewindPoints().find((candidate) => candidate.text === 'three')!;
-        const result = await session.rewind(point.cursorId);
-        expect(result.model).toBe(STRONG);
-        expect(result.modelNotRestored).toBe(false);
-        expect(agent.configSets.map((set) => set.value)).toStrictEqual([STRONG]);
+    /** A turn in which the agent moves to `to` on its own, as a safeguard fallback does. */
+    const fallBack = async ({ session, agent }: Harness, text: string, to: string): Promise<void> => {
+      const turn = session.prompt(text);
+      await settle();
+      agent.pushConfigOptionUpdate(ID, 'model', to);
+      agent.releaseTurn();
+      await turn;
+    };
+    const plainTurn = async ({ session, agent }: Harness, text: string): Promise<void> => {
+      const turn = session.prompt(text);
+      await settle();
+      agent.releaseTurn();
+      await turn;
+    };
+    const goBackTo = async ({ session }: Harness, text: string): Promise<RewindResult> =>
+      session.rewind(session.rewindPoints().find((candidate) => candidate.text === text)!.cursorId);
+
+    await it('takes back a fallback: the adapter keeps the substitute across a rewind', async () => {
+      await withChat({ holdTurn: true }, async (h) => {
+        await h.session.prepareRewind();
+        await fallBack(h, 'three', WEAK);
+        const result = await goBackTo(h, 'three');
+        expect([result.model, result.modelNotRestored]).toStrictEqual([STRONG, false]);
+        expect(h.agent.configSets.map((set) => set.value)).toStrictEqual([STRONG]);
       });
     });
 
     await it('says so when the agent refuses that model', async () => {
-      await withChat({ refuseConfigOptions: ['model'] }, async ({ session, agent }) => {
-        await session.prompt('three');
-        agent.pushConfigOptionUpdate(ID, 'model', WEAK);
-        const point = session.rewindPoints().find((candidate) => candidate.text === 'three')!;
-        const result = await session.rewind(point.cursorId);
+      await withChat({ holdTurn: true, refuseConfigOptions: ['model'] }, async (h) => {
+        await h.session.prepareRewind();
+        await fallBack(h, 'three', WEAK);
+        const result = await goBackTo(h, 'three');
         expect([result.model, result.modelNotRestored]).toStrictEqual([WEAK, true]);
       });
     });
 
-    await it('keeps a model the person picked: a better one is how a bad turn is tried again', async () => {
-      await withChat({}, async ({ session }) => {
-        await session.prompt('three');
-        await session.setConfigOption('model', WEAK);
-        const point = session.rewindPoints().find((candidate) => candidate.text === 'three')!;
-        expect((await session.rewind(point.cursorId)).model).toBe(WEAK);
+    await it('keeps a message sent after the fallback on the model it was sent to', async () => {
+      await withChat({ holdTurn: true }, async (h) => {
+        await h.session.prepareRewind();
+        await fallBack(h, 'three', WEAK);
+        await plainTurn(h, 'four');
+        expect((await goBackTo(h, 'four')).model).toBe(WEAK);
+        expect(h.agent.configSets.length).toBe(0);
+      });
+    });
+
+    await it('leaves a model nobody saw the agent fall back to: the person may have picked it', async () => {
+      // As after a restart, or a pick in another window: the message says one model, the agent is on
+      // another, and nothing says why.
+      await withChat({}, async (h) => {
+        await h.session.prompt('three');
+        h.agent.pushConfigOptionUpdate(ID, 'model', WEAK);
+        const result = await goBackTo(h, 'three');
+        expect([result.model, result.modelNotRestored]).toStrictEqual([WEAK, false]);
+        expect(h.agent.configSets.length).toBe(0);
+      });
+    });
+
+    await it('leaves a model the person picked, here or with /model, also after a fallback', async () => {
+      await withChat({ holdTurn: true }, async (h) => {
+        await h.session.prepareRewind();
+        await fallBack(h, 'three', WEAK);
+        await h.session.setConfigOption('model', STRONG);
+        await h.session.setConfigOption('model', WEAK);
+        expect((await goBackTo(h, 'three')).model).toBe(WEAK);
+      });
+      await withChat({ holdTurn: true }, async (h) => {
+        await h.session.prepareRewind();
+        await plainTurn(h, 'three');
+        await fallBack(h, '/model codex', WEAK);
+        expect((await goBackTo(h, 'three')).model).toBe(WEAK);
       });
     });
 
@@ -309,15 +358,86 @@ export default async () => {
       });
     });
 
-    await it('holds a message sent meanwhile until the conversation is cut', async () => {
-      await withChat({}, async ({ session, agent, texts }) => {
+    await it('refuses every message sent meanwhile, for this session and for one opened meanwhile', async () => {
+      await withChat({}, async ({ session, agent, store, texts }) => {
         const [point] = await session.prepareRewind();
         const rewind = session.rewind(point!.cursorId);
-        const sent = session.prompt('next');
+        expect(session.snapshot.rewinding).toBe(true);
+        const sent = [session.prompt('next'), session.prompt('and this')];
+        while (agent.calls(REWIND_METHODS.standard).length === 0) await Promise.resolve();
+        const restarted = session.restartAgent();
+        session.bind({ id: OTHER, cwd: '/fixture' });
+        sent.push(session.prompt('for the other one'));
+        for (const each of await Promise.allSettled(sent))
+          expect(each.status === 'rejected' && each.reason instanceof RewindInProgressError).toBe(true);
+        expect(await restarted).toBe(false);
         await rewind;
-        await sent;
+        expect('rewinding' in session.snapshot).toBe(false);
+        expect(texts()).toStrictEqual(['one', '1']);
+        expect(store.get(OTHER)?.turns.length).toBe(4);
+        expect(agent.prompts.length).toBe(0);
+        session.bind({ id: ID, cwd: '/fixture' });
+        await session.prompt('next');
         expect(texts()).toStrictEqual(['one', '1', 'next', 'answer']);
-        expect(agent.remembered).toStrictEqual(['one', 'next']);
+      });
+    });
+
+    await it('takes messages again after a refused rewind', async () => {
+      await withChat({ rewind: 'air', backgroundWork: true }, async ({ session, texts }) => {
+        const [point] = await session.prepareRewind();
+        await refusal(session.rewind(point!.cursorId));
+        expect('rewinding' in session.snapshot).toBe(false);
+        await session.prompt('next');
+        expect(texts().slice(4)).toStrictEqual(['next', 'answer']);
+      });
+    });
+
+    const PERMISSION = [
+      { optionId: 'allow', name: 'Allow once', kind: 'allow_once' as const },
+      { optionId: 'reject', name: 'Reject', kind: 'reject_once' as const },
+    ];
+
+    await it('leaves an open permission question alone when the agent refuses instead of stopping', async () => {
+      await withChat({ rewind: 'air', permissionOptions: PERMISSION }, async ({ session, agent }) => {
+        const [point] = await session.prepareRewind();
+        const turn = session.prompt('three');
+        await settle();
+        expect(session.permissionWaiting).toBe(true);
+        expect((await refusal(session.rewind(point!.cursorId))).reason).toBe('busy');
+        expect(session.permissionWaiting).toBe(true);
+        expect(agent.permissionOutcomes.length).toBe(0);
+        session.stop();
+        await turn;
+      });
+    });
+
+    await it('closes that question when the agent stops the work, asking for the method without a session', async () => {
+      await withChat({ permissionOptions: PERMISSION }, async ({ session, agent, texts }) => {
+        const [point] = await session.prepareRewind();
+        const turn = session.prompt('three');
+        await settle();
+        expect(session.permissionWaiting).toBe(true);
+        await session.rewind(point!.cursorId);
+        await turn;
+        expect(agent.permissionOutcomes.map((o) => o?.outcome.outcome)).toStrictEqual(['cancelled']);
+        expect(agent.calls(REWIND_METHODS.standard).map((call) => call.params)).toStrictEqual([
+          {},
+          { sessionId: ID, cursorId: point!.cursorId },
+        ]);
+        expect(texts()).toStrictEqual(['one', '1']);
+      });
+    });
+
+    await it('loads the session again when the agent closed it over a failed rewind', async () => {
+      await withChat({ rewindClosesSession: true }, async ({ session, agent, texts }) => {
+        const [point] = await session.prepareRewind();
+        const loads = agent.calls('session/load').length;
+        expect((await refusal(session.rewind(point!.cursorId))).reason).toBe('refused');
+        expect(agent.calls('session/load').length).toBe(loads + 1);
+        expect(texts().length).toBe(4);
+        await session.prompt('next');
+        expect(texts().slice(4)).toStrictEqual(['next', 'answer']);
+        expect(agent.remembered).toStrictEqual(['one', 'two', 'next']);
       });
     });
   });

@@ -132,6 +132,8 @@ export class AcpClient {
   readonly #received = new ReceivedCalls();
   /** Each session's user messages with the cursor before them (ADR 0044). */
   readonly #cursors = new SessionCursors();
+  /** Whether the agent has `session/rewind`; `null` until it was asked. */
+  #rewindStops: boolean | null = null;
   readonly #clientInfo: Implementation;
   readonly #initializeTimeoutMs: number;
   #nextId = 1;
@@ -432,15 +434,39 @@ export class AcpClient {
     }
     const params = { sessionId, cursorId };
     let outcome: RewindOutcome = { rewound: true };
-    try {
-      await this.#request(REWIND_METHODS.standard, params);
-    } catch (error) {
-      if (!isMethodNotFound(error)) throw error;
-      outcome = await this.#airRewind(params);
+    if (this.#rewindStops === false) outcome = await this.#airRewind(params);
+    else {
+      try {
+        await this.#request(REWIND_METHODS.standard, params);
+      } catch (error) {
+        if (!isMethodNotFound(error)) throw error;
+        this.#rewindStops = false;
+        outcome = await this.#airRewind(params);
+      }
     }
     // `session/rewind` also says so with `session_rewound`; AIR's method does not.
     if (outcome.rewound) this.#cursors.rewound(sessionId, cursorId);
     return outcome;
+  }
+
+  /**
+   * Whether a rewind stops the session's running work (`session/rewind`) instead of refusing because of it.
+   *
+   * Asked with a request that names no session and no cursor. An agent with the method refuses it, one
+   * without answers "method not found", and neither touches a turn. A made-up cursor would not do: the
+   * adapter stops the turn before it looks at the cursor.
+   */
+  async rewindStopsWork(): Promise<boolean> {
+    if (this.#rewindStops === null) {
+      try {
+        await this.#request(REWIND_METHODS.standard, {});
+        this.#rewindStops = true;
+      } catch (error) {
+        if (!(error instanceof RpcError)) throw error;
+        this.#rewindStops = !isMethodNotFound(error);
+      }
+    }
+    return this.#rewindStops;
   }
 
   async #airRewind(params: { sessionId: SessionId; cursorId: string }): Promise<RewindOutcome> {

@@ -26,6 +26,7 @@ import {
   LinkCaller,
   OPENCODE_COMMAND,
   RemoteBackend,
+  RewindInProgressError,
   SessionService,
   allowRights,
   asChatBackend,
@@ -299,6 +300,31 @@ export default async () => {
         expect(await failure(raw.command('setPermissionMode', ['auto']))).toContain('may not drive');
         await backend.shutdown();
 
+        caller.link.close();
+      } finally {
+        await nodes.stop();
+        await service.close(0);
+      }
+    });
+
+    await it('a device sends nothing while the conversation is being reset', async () => {
+      const agent = new FixtureAgent();
+      const service = hostService(agent);
+      const nodes = await twoNodes((origin, deviceId, link) =>
+        serveHostLink(link, { ...hostOptions(service), principal: () => origin.principalOf(deviceId) }),
+      );
+      try {
+        nodes.allow('view', 'start');
+        const caller = new LinkCaller(nodes.viewerNode.openTunnel(nodes.desktopId));
+        const { raw } = remote(caller, viewer());
+        await raw.ready;
+        const controller = service.find(STORED)!.controller;
+        const snapshot = { ...controller.snapshot, rewinding: true as const };
+        Object.defineProperty(controller, 'snapshot', { get: () => snapshot, configurable: true });
+        expect(await failure(raw.command('prompt', ['next']))).toBe(new RewindInProgressError().message);
+        Reflect.deleteProperty(controller, 'snapshot');
+        expect(await failure(raw.command('prompt', ['next']))).toBe('');
+        expect(await until(() => agent.prompts.length === 1)).toBe(true);
         caller.link.close();
       } finally {
         await nodes.stop();

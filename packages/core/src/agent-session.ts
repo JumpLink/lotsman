@@ -30,7 +30,13 @@
  */
 
 import { parseOrigin } from './origin-line.ts';
-import { RpcError, type AcpClient, type McpServer, type RequestPermissionRequest } from '@lotsman/acp';
+import {
+  ERROR_CODES,
+  RpcError,
+  type AcpClient,
+  type McpServer,
+  type RequestPermissionRequest,
+} from '@lotsman/acp';
 import {
   narrowAsyncTaskNotification,
   narrowSubagentNotification,
@@ -102,6 +108,7 @@ import {
 import { CommandMemory, NO_COMMANDS, slashCommandsOf, type SlashCommand } from './slash-commands.ts';
 import { findControl, MODEL_CATEGORY, projectConfigOptions, type ConfigControl } from './config.ts';
 import {
+  RewindInProgressError,
   RewindRefusedError,
   rewindPoints,
   type RewindPoint,
@@ -341,6 +348,17 @@ export interface AgentSnapshot {
    * Optional for an older host's snapshot.
    */
   readonly agentProcess?: AgentProcess | null;
+  /**
+   * The conversation is being reset to an earlier message (ADR 0044). `prompt` refuses while it is, so a
+   * surface holds what the person sends. Absent when not.
+   */
+  readonly rewinding?: true;
+}
+
+/** The models an agent left on its own, oldest first, and the one it is on. */
+interface ModelFallback {
+  readonly from: readonly string[];
+  readonly to: string;
 }
 
 /** See `AgentSnapshot.agentProcess`. */
@@ -503,16 +521,16 @@ export class AgentSession {
   readonly #persists: boolean;
   readonly #create: (record: SessionRecord) => void;
   readonly #history: TranscriptHistory | undefined;
-  /** A rewind in progress, settled with it; a prompt waits for it. Never rejects. */
-  #rewinding: Promise<void> | null = null;
+  /** A rewind is in progress: no prompt is taken until it has ended. */
+  #rewinding = false;
   /** The prompt just sent: what the first line of its turn records about it (`PromptRef`). */
   #sentPrompt: {
     readonly sessionId: SessionId;
     cursor: string | null;
     readonly model: string | null;
   } | null = null;
-  /** The model the person picked in each session, which a rewind does not take back. */
-  readonly #modelChosen = new Map<SessionId, string>();
+  /** Sessions the agent moved to another model during a turn, until the person picks one. */
+  readonly #fallbacks = new Map<SessionId, ModelFallback>();
   readonly #source: AgentSource;
   readonly #resolveAgent: AgentSessionOptions['resolveAgent'];
   readonly #contextLimit: AgentSessionOptions['contextLimit'];
@@ -794,6 +812,7 @@ export class AgentSession {
       compaction: this.#compaction,
       limitNotice: (this.#session && this.#limitNotices.get(this.#session.id)) ?? null,
       agentProcess: this.#agentProcess,
+      ...(this.#rewinding ? { rewinding: true as const } : {}),
     };
   }
 
@@ -1089,7 +1108,7 @@ export class AgentSession {
    * fixed; the conversation the window points at stays, and the next prompt binds it again.
    */
   async restartAgent(options: { readonly reattach?: boolean } = {}): Promise<boolean> {
-    if (this.#turn) return false;
+    if (this.#turn || this.#rewinding) return false;
     this.#setAttachment({ status: 'none' });
     this.#forgetLimits();
     await this.#retireAfterPrevious();
@@ -1152,15 +1171,13 @@ export class AgentSession {
    */
   async rewind(cursorId: string): Promise<RewindResult> {
     if (this.#rewinding) throw new RewindRefusedError('busy', _('The chat is already being reset.'));
-    const run = this.#rewindNow(cursorId);
-    this.#rewinding = run.then(
-      () => {},
-      () => {},
-    );
+    this.#rewinding = true;
+    this.#emit();
     try {
-      return await run;
+      return await this.#rewindNow(cursorId);
     } finally {
-      this.#rewinding = null;
+      this.#rewinding = false;
+      this.#emit();
     }
   }
 
@@ -1176,9 +1193,10 @@ export class AgentSession {
     const client = this.#handle?.client;
     if (!point || !client || this.#session?.id !== session.id)
       throw new RewindRefusedError('unavailable', _('The agent cannot go back to this message.'));
-    // An open question belongs to work that is about to go. Unanswered, it would hold up the stop.
-    if (this.permissionWaiting) this.#failClosed('turn-cancelled');
-    await this.#askToRewind(client, session.id, cursorId);
+    // An open question belongs to work that is about to go. Unanswered, it would hold up the stop. An
+    // agent that refuses instead of stopping leaves the work, so the question stays open too.
+    if (this.permissionWaiting && (await client.rewindStopsWork())) this.#failClosed('turn-cancelled');
+    await this.#askToRewind(client, session, cursorId);
     // What the dropped turns proposed must not run on a later yes. Again after the wait, as the turn
     // that is stopping can still propose something.
     this.confirmations.expireScope(WINDOW_SCOPE, 'turn-cancelled');
@@ -1197,8 +1215,10 @@ export class AgentSession {
     }
     // Said about turns that are gone.
     this.#limitNotices.delete(session.id);
-    this.#compaction = null;
-    this.#forgetRefusal();
+    if (this.#session?.id === session.id) {
+      this.#compaction = null;
+      this.#forgetRefusal();
+    }
     this.#forgetTasks(session.id);
     if (this.#usage?.sessionId === session.id) {
       this.#usage = { sessionId: session.id, usage: NO_SESSION_USAGE };
@@ -1211,15 +1231,22 @@ export class AgentSession {
     return result;
   }
 
-  async #askToRewind(client: AcpClient, sessionId: SessionId, cursorId: string): Promise<void> {
+  async #askToRewind(client: AcpClient, session: BoundSession, cursorId: string): Promise<void> {
+    const sessionId = session.id;
     let reason: string;
     try {
       const outcome = await client.rewind(sessionId, cursorId);
       if (outcome.rewound) return;
       reason = outcome.reason;
     } catch (error) {
-      if (error instanceof RpcError) throw new RewindRefusedError('refused', describe(error));
-      throw error;
+      if (!(error instanceof RpcError)) throw error;
+      // The agent may have closed the session over it ("Load the session again") and does not say so in
+      // a way to rely on. So it is loaded again: at once, or by the next prompt while a turn still ends.
+      if (error.code === ERROR_CODES.INTERNAL_ERROR && this.#agentSession === sessionId) {
+        this.#agentSession = null;
+        if (this.#session?.id === sessionId) await this.#reattachNow(session);
+      }
+      throw new RewindRefusedError('refused', describe(error));
     }
     const running = (this.#tasks.get(sessionId) ?? [])
       .filter((task) => !isTaskOver(task.state))
@@ -1246,17 +1273,39 @@ export class AgentSession {
   }
 
   /**
-   * Put back the model the message was sent to. The agent keeps the model of the dropped turns, so a chat
-   * that fell back to a weaker model would stay on it. A model the person picked is left alone: picking a
-   * better one and then going back is how a bad turn is tried again. `false`: it is not in use afterwards.
+   * Take back a fallback: the agent keeps the model of the dropped turns, so a chat that fell back to a
+   * weaker model would stay on it. **Only when the agent was seen to move the model itself.** Any other
+   * difference may be the person's own pick, made here before a restart or in another window, and that is
+   * left alone. `sentTo` is the model of the message: one sent after the fallback stays on that model.
+   * `false`: the model to return to is not in use afterwards.
    */
-  async #restoreModel(sessionId: SessionId, wanted: string | null): Promise<boolean> {
+  async #restoreModel(sessionId: SessionId, sentTo: string | null): Promise<boolean> {
     const control = this.#modelInUse();
-    if (wanted === null || control === null || control.currentValue === wanted) return true;
-    if (this.#modelChosen.get(sessionId) === control.currentValue) return true;
+    const fallback = this.#fallbacks.get(sessionId);
+    if (!fallback || control === null || control.currentValue !== fallback.to) return true;
+    if (sentTo === null || sentTo === fallback.to) return true;
+    // Fallen twice: a message sent in between was sent to the first substitute.
+    const wanted = fallback.from.includes(sentTo) ? sentTo : fallback.from[0]!;
     if (this.#agentSession !== sessionId) return false;
     await this.#sendConfig(control.id, configRequest(control, wanted));
-    return this.#modelInUse()?.currentValue === wanted;
+    if (this.#modelInUse()?.currentValue !== wanted) return false;
+    this.#fallbacks.delete(sessionId);
+    return true;
+  }
+
+  /** The agent changed the model from `before` while it worked, and not on a `/model` of the person's. */
+  #noteFallback(before: string | null): void {
+    const sessionId = this.#agentSession;
+    const now = this.#modelInUse()?.currentValue ?? null;
+    if (sessionId === null || before === null || now === null || now === before) return;
+    if (this.#turnFeed === null || this.#turnSession !== sessionId || this.#rewinding) return;
+    if (/^\/model(\s|$)/.test(this.#turnText)) {
+      this.#fallbacks.delete(sessionId);
+      return;
+    }
+    const earlier = this.#fallbacks.get(sessionId);
+    const from = earlier?.to === before ? earlier.from : [];
+    this.#fallbacks.set(sessionId, { from: [...from, before], to: now });
   }
 
   /**
@@ -1388,14 +1437,16 @@ export class AgentSession {
    * seconds a cold agent takes to answer `initialize`.
    *
    * Resolves when the turn has settled. The window's `onSend` is a callback and ignores the promise;
-   * `stop()` and `shutdown()` are what wait on it.
+   * `stop()` and `shutdown()` are what wait on it. Rejects with `RewindInProgressError` while the
+   * conversation is being reset (`AgentSnapshot.rewinding`): nothing was recorded or sent.
    *
    * `note` is context for this one message, sent in front of it and never recorded or shown: how
    * the message came about (dictated), where `turnContext` is what holds for every turn.
    */
   async prompt(text: string, images: readonly PromptImage[] = [], note: string | null = null): Promise<void> {
-    // Sent while the session goes back: it belongs after what is kept, in the agent and in the record.
-    if (this.#rewinding) await this.#rewinding;
+    // Refused, not kept for later: it was written for the conversation that is going, and by the time the
+    // rewind has ended another session may be open. The caller still has the text.
+    if (this.#rewinding) throw new RewindInProgressError();
     // Whatever was waiting for a yes was asked about a situation the person has just left.
     this.confirmations.expireScope(WINDOW_SCOPE, 'new-message');
     // Exclusive by construction (`bind` clears the one, `startConversation` the other).
@@ -1838,7 +1889,7 @@ export class AgentSession {
    */
   #cancelledBy(stopReason: string): CancelledBy {
     if (stopReason !== 'cancelled') return 'none';
-    return this.#cancelRequested || this.#rewinding !== null ? this.#cancelKind() : 'agent';
+    return this.#cancelRequested || this.#rewinding ? this.#cancelKind() : 'agent';
   }
 
   #onUpdate(
@@ -2627,7 +2678,9 @@ export class AgentSession {
     if (this.#configBusy) return;
     const next = applyConfigUpdate(this.#configOptions, update);
     if (next === undefined) return;
+    const before = this.#modelInUse()?.currentValue ?? null;
     this.#takeConfigOptions(next, this.#agentSession);
+    this.#noteFallback(before);
   }
 
   /**
@@ -2725,7 +2778,7 @@ export class AgentSession {
     await this.#sendConfig(controlId, configRequest(this.#configControl(controlId), value));
     const now = this.#modelInUse();
     if (sessionId !== null && now?.id === controlId && now.currentValue === value)
-      this.#modelChosen.set(sessionId, value);
+      this.#fallbacks.delete(sessionId);
   }
 
   /** Flip a boolean option (a switch). Same refusals and same single door as `setConfigOption`. */

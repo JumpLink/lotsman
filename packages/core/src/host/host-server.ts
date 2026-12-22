@@ -44,6 +44,7 @@ import type { AgentSource } from '@lotsman/session';
 import type { DeviceRight } from '../devices.ts';
 import type { PermissionQuestion } from '../permission.ts';
 import { callHost, isHostOp, mayCall, type CheckOp, type Principal } from './host-calls.ts';
+import { RewindInProgressError } from '../rewind.ts';
 import type { HostedSession, HostedView, ViewerEvents } from './hosted-session.ts';
 import { CHAT_BACKEND_GETTERS, CHAT_BACKEND_METHODS, type HostSessionSpec } from './remote-backend.ts';
 import type { Frame, FrameLink } from './local-link.ts';
@@ -357,6 +358,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       onUsage: (v) => emit('onUsage', [v]),
       onCommands: (v) => emit('onCommands', [v]),
       onConversation: (record, current) => emit('onConversation', [record, current]),
+      onRewound: (sessionId, result) => emit('onRewound', [sessionId, result]),
       onPermissionSettled: (question, option) => emit('onPermissionSettled', [question, option]),
       // A link that drops is a viewer that never answered: the card waits for another (guardrail 2).
       onPermission: (question) =>
@@ -646,6 +648,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
         from !== null,
       );
       if (viewer.hosted.controller.turnRunning) throw new Error('a turn is running; cancel it or wait');
+      if (viewer.hosted.controller.snapshot.rewinding) throw new RewindInProgressError();
       // An agent's message carries the line this machine writes (ADR 0035 §2): the device name is this
       // host's own, so a remote agent cannot claim to be someone else.
       if (principal.kind === 'agent') {

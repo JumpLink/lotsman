@@ -13,6 +13,7 @@ import type { UserMessage } from '@lotsman/acp/cursors';
 import type { SessionId } from '@lotsman/acp/types';
 import type { SessionStore, TranscriptEntry, TurnWriter } from '@lotsman/session';
 
+import { _ } from './i18n.ts';
 import { isEchoOf } from './turn.ts';
 
 /** A message of the person's the session can go back to: it and everything after it would go. */
@@ -166,11 +167,19 @@ export class RewindRefusedError extends Error {
   }
 }
 
+/** A prompt came while the conversation was being reset. It was neither recorded nor sent. */
+export class RewindInProgressError extends Error {
+  constructor() {
+    super(_('The chat is being reset, so this message was not sent. Send it again in a moment.'));
+    this.name = 'RewindInProgressError';
+  }
+}
+
 /** What a rewind did. */
 export interface RewindResult {
   readonly point: RewindPoint;
   /** The model in use now, `null` when the agent offers no model option. */
   readonly model: string | null;
-  /** The model the message was sent with could not be selected again. */
+  /** The agent had fallen back to another model, and the one before could not be selected again. */
   readonly modelNotRestored: boolean;
 }

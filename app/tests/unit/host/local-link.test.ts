@@ -127,6 +127,32 @@ export default async () => {
       await server.close();
     });
 
+    await it('a remote viewer hears that the conversation was reset', async () => {
+      let events: AgentSessionOptions['events'] | null = null;
+      const service = new SessionService({
+        build: (options: AgentSessionOptions) => {
+          events = options.events;
+          return new AgentSession(options);
+        },
+      });
+      const server = await listenLink((link) => serveHostLink(link, { service, optionsFor: (spec) => spec }));
+      const caller = new LinkCaller(await connectLink(server.address));
+      const heard: unknown[] = [];
+      remoteBackends(caller)({
+        command: OPENCODE_COMMAND,
+        events: { ...viewer().events, onRewound: (id, result) => void heard.push([id, result]) },
+      });
+      expect(await until(() => events !== null)).toBe(true);
+      const point = { cursorId: 'c', index: 4, text: 't', at: '', model: null, prompts: 1 };
+      const result = { point, model: null, modelNotRestored: false };
+      events!.onRewound?.('ses_x', result);
+      expect(await until(() => heard.length === 1)).toBe(true);
+      expect(heard).toStrictEqual([['ses_x', result]]);
+      caller.link.close();
+      await service.close(0);
+      await server.close();
+    });
+
     await it('a viewer that leaves keeps the session; a second one attaches and sees the card', async () => {
       const agent = new FixtureAgent({ permissionOptions: OPTIONS });
       const { service, server, caller } = await hostAndWindow(agent);

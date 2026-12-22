@@ -1473,6 +1473,7 @@ export {
   type ToolServerOptions,
 } from './tool-server.ts';
 export {
+  RewindInProgressError,
   RewindRefusedError,
   rewindPoints,
   transcriptHistory,
