@@ -961,6 +961,8 @@ export class LotsmanChat extends Adw.Bin {
           this.#config.setView(view);
           this.#composer.setInput(composerInput(this.#agent.snapshot, this.#unavailable));
           this.#renderFreeModelNotice();
+          // Its button needs the model list, which arrives on this clock.
+          this.#renderLimitNotice();
         },
       },
     });
