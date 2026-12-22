@@ -57,7 +57,8 @@ there. `lotsman start` with no prompt opens a session and stops, which is how yo
   without one the only honest answer is no. `--deny-all` forces that even on a terminal.
 - **`lotsman rewind <id> [--to <n>]` is hidden**: a way to drive a rewind without the window
   ([ADR 0044](adr/0044-rewind-the-transcript.md)). Without `--to` it lists the messages the agent can go
-  back to. Never for a session a window has open: that window's agent still holds the dropped turns.
+  back to. With it, it refuses a session `lotsman listen` runs, and any while a window is open: that agent
+  still holds the dropped turns.
 - Every option is read with `pickArgv`, which asks for both spellings. yargs exposes `--deny-all`
   as `denyAll` or `deny-all` depending on version, and a gate that silently stopped firing is the
   worst failure a flag whose whole job is stopping things can have.

@@ -5,8 +5,8 @@
  * it lists the messages the agent can go back to and changes nothing. It runs the same `AgentSession` as
  * the window, so what it shows is what the window does.
  *
- * Not for a session the window has open: its agent process holds the conversation in memory and would go
- * on from the messages dropped here.
+ * Refused for a session the window or `lotsman listen` may have open: that agent process holds the
+ * conversation in memory and would go on from the messages dropped here.
  */
 
 import type { CommandModule } from 'yargs';
@@ -14,6 +14,8 @@ import type { CommandModule } from 'yargs';
 import { AgentSession, transcriptHistory, type LotsmanPaths } from '@lotsman/core';
 import { createSessionStore } from '@lotsman/session';
 
+import { listenPaths } from '../../core/paths.ts';
+import { sessionHeldElsewhere } from '../../core/session-host.ts';
 import { agentForRecorded } from './choose.ts';
 import { err, out, pickArgv } from './output.ts';
 
@@ -36,6 +38,11 @@ export const rewindCommand = (paths: LotsmanPaths): CommandModule => ({
     const record = store.get(id);
     if (!record) {
       err(`no session with id ${id}`);
+      process.exitCode = 1;
+      return;
+    }
+    if (to !== undefined && (await sessionHeldElsewhere(listenPaths().stateDir, id))) {
+      err('a running Lotsman may have this session open; close the window (or stop `lotsman listen`) first');
       process.exitCode = 1;
       return;
     }
