@@ -26,6 +26,14 @@ export interface ConfigCache {
   write(agentId: string, options: readonly SessionConfigOption[]): void;
 }
 
+/** The cache as the options probe sees it: what it knows of an entry beyond its options. */
+export interface ProbeStore extends ConfigCache {
+  /** `null` with no entry; `version: null` when the entry does not say which agent version wrote it. */
+  probed(agentId: string): { readonly version: string | null } | null;
+  /** Store a probe's answer, an empty one too, so an agent that offers nothing is not asked again. */
+  writeProbed(agentId: string, options: readonly SessionConfigOption[], version: string | null): void;
+}
+
 /** What the person picked on the cached row: control id → select value id, or a switch's boolean. */
 export type ConfigChoices = ReadonlyMap<string, string | boolean>;
 

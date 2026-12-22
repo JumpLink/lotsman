@@ -431,6 +431,7 @@ The bundled copy exists only inside a Flatpak, so two hooks stand in for it. Bot
 
 - `LOTSMAN_APP_NOTICE=1` — force the bundled-agent condition: the `Adw.Banner` under the content header shows (fixed English text from `packages/core/src/empty-state.ts`, one **Got it**). Not shown for a host install, with no agent, or once dismissed. The text is kept to three lines at 360 px: `Adw.Banner` ellipsizes beyond that, which cut the statement itself.
 - `LOTSMAN_APP_NOTICE_DISMISS=1` — press **Got it** by emitting the banner's own `button-clicked`; logs one line. The id lands in `$LOTSMAN_NOTICES_FILE` (default `$XDG_DATA_HOME/lotsman/notices.json`, 0600 in 0700, atomic write); a corrupt or unreadable file shows the notice again and never stops startup.
+- `LOTSMAN_APP_NO_OPTIONS_PROBE=1` — skip the options probe (ADR 0038, amendment on the options before the first chat): no agent is started after the window is drawn. A pinned `LOTSMAN_APP_AGENT` skips it too.
 - `LOTSMAN_APP_NO_AGENT=1` — force the nothing-found resolution (beats `LOTSMAN_APP_AGENT`): the content pane says "No agent found" with the install command (selectable text, no markup), the docs link and a **Preferences** button (`app.preferences`); Send and the entry are off with the reason under the composer. `lotsman start`, `lotsman auth` and `lotsman agents` print the same remedy (`NO_AGENT_REMEDY`).
 
 ```sh

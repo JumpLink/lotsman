@@ -21,6 +21,7 @@ export type ChatBackend = Pick<
   | 'chooseNewChatOptions'
   | 'commands'
   | 'configOptions'
+  | 'configRow'
   | 'confirm'
   | 'confirmationReady'
   | 'confirmations'

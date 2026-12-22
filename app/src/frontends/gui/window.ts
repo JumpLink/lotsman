@@ -350,6 +350,8 @@ export interface MainWindowOptions {
   readonly newChat: { readonly cwd: string; readonly home: string | null } | null;
   /** The agents New chat offers, the default first; see `LotsmanChatOptions.newChatAgents`. */
   readonly newChatAgents?: readonly NewChatAgent[];
+  /** An agent's adapter was just installed or updated from this window. */
+  readonly onAdapterChanged?: (agentId: string) => void;
   /** Agents installed without their adapter; see `LotsmanChatOptions.adapterOffers`. */
   readonly adapterOffers?: readonly AdapterOffer[];
   /** Called with the folder a new conversation was made in, so the host can remember it. */
@@ -935,7 +937,11 @@ export class MainWindow extends Adw.ApplicationWindow {
         halign: Gtk.Align.CENTER,
         cssClasses: ['suggested-action', 'pill'],
       });
-      install.connect('clicked', () => this.#adapterDialog.ask(this._noAgentPage, offer));
+      install.connect('clicked', () =>
+        this.#adapterDialog.ask(this._noAgentPage, offer, {
+          installed: () => this.#options.onAdapterChanged?.(offer.id),
+        }),
+      );
       this._noAgentAdapters.append(install);
     }
     this._noAgentAdapters.visible = view.adapters.length > 0;
@@ -1115,8 +1121,11 @@ export class MainWindow extends Adw.ApplicationWindow {
         if (chat) this.#settleReset(chat, record.id);
       },
       onActivity: () => this.#onActivity(),
-      onAdapterUpdated: (agentId) =>
-        this.setAdapterUpdates(this.#adapterUpdates.filter((update) => update.id !== agentId)),
+      onAdapterUpdated: (agentId) => {
+        this.setAdapterUpdates(this.#adapterUpdates.filter((update) => update.id !== agentId));
+        options.onAdapterChanged?.(agentId);
+      },
+      onAdapterInstalled: (agentId) => options.onAdapterChanged?.(agentId),
     });
     chat = built;
     const made = hosted as HostedSession | null;
@@ -2358,6 +2367,11 @@ export class MainWindow extends Adw.ApplicationWindow {
       chat.setSendReason(fmt(_('This session continues on {device}.'), { device: record.movedTo.name }));
       this.#movedChats.add(chat);
     } else if (this.#movedChats.delete(chat)) chat.setSendReason(undefined);
+  }
+
+  /** The options probe wrote an entry: a waiting new chat shows it. */
+  agentOptionsChanged(): void {
+    for (const chat of this.#pool.all) chat.refreshOffered();
   }
 
   /** The device node said a session moved: read the list again and lock what moved. */
