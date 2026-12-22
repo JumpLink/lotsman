@@ -228,17 +228,21 @@ export function nestTree(ordered: readonly SessionRecord[]): TreeRow[] {
 
 /**
  * A record the chat hands over (`onConversation`) was built by the agent session, which knows nothing
- * of the tree: it carries no `parent`. Put over the list's copy, it would lift a child out from under
- * its parent until the next reload. The place in the tree is kept from the copy the list had; a
- * record that names a parent itself wins.
+ * of the tree or of what the store learnt since: a chat re-attached to a running session replays the
+ * record from the session's start, without a rename, the naming agent's title, the later turns or
+ * `updatedAt`. Put over the list's copy, it would lift a child out from under its parent, bring back a
+ * title the person renamed and sort the row back to its start, until the next reload. So a session the
+ * list already has keeps the list's copy; only a parent the chat's record names itself wins (the window
+ * sets one on a new child), together with its device.
  */
-export function keepTreePlace(record: SessionRecord, known: readonly SessionRecord[]): SessionRecord {
-  if (record.parent !== undefined) return record;
+export function keepListedRecord(record: SessionRecord, known: readonly SessionRecord[]): SessionRecord {
   const before = known.find((candidate) => candidate.id === record.id);
-  if (!before || before.parent === undefined) return record;
-  return {
-    ...record,
-    parent: before.parent,
-    ...(before.parentDevice !== undefined ? { parentDevice: before.parentDevice } : {}),
-  };
+  if (!before) return record;
+  const merged: SessionRecord = { ...record, ...before };
+  if (record.parent !== undefined && record.parent !== before.parent) {
+    merged.parent = record.parent;
+    if (record.parentDevice !== undefined) merged.parentDevice = record.parentDevice;
+    else delete merged.parentDevice;
+  }
+  return merged;
 }

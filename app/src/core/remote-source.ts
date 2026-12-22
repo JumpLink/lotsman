@@ -54,8 +54,8 @@ export interface RemoteSource {
   /** Take a session over from a device (ADR 0040), through whichever node reaches it. */
   readonly takeOver: TakeOver;
   /**
-   * Bytes to a device as a file, through the window's own node (ADR 0036 §4). While `listen` holds the
-   * node it rejects: an image then cannot reach that device, and the host there says so.
+   * Bytes to a device as a file (ADR 0036 §4): through the window's own node, or through `listen`'s
+   * while it holds the node (`devices.send-file`, at most `LINK_FILE_MAX_BYTES`).
    */
   upload(
     device: string,
@@ -71,6 +71,8 @@ export function remoteSource(
   connectListen?: () => Promise<LinkCaller | null>,
 ): RemoteSource {
   const via = (): LinkedDevices | null => (own.state() === 'listen' ? linked() : null);
+  /** Take-overs running now, by device and session: a second click must not start a second round. */
+  const taking = new Set<string>();
   return {
     peers: async () => {
       const link = via();
@@ -83,15 +85,23 @@ export function remoteSource(
         (via()?.fetcher ?? own.fetcher).readSession(device, id, after),
     },
     upload: (device, bytes, offer) => {
-      if (via() || !own.sendFile)
-        return Promise.reject(new Error('images reach a device only from the window holding the node'));
+      const link = via();
+      if (link) return link.sendFile(device, bytes, offer);
+      if (!own.sendFile) return Promise.reject(new Error('no node in this window'));
       return own.sendFile(device, bytes, offer);
     },
     listenHoldsNode: () => own.state() === 'listen' && linked() === null,
     takeOver: async (device, request, target) => {
       const take = via()?.takeOver ?? own.takeOver;
       if (!take) throw new Error('no node in this window');
-      return take(device, request, target);
+      const key = JSON.stringify([device, request.sessionId]);
+      if (taking.has(key)) return { state: 'busy' };
+      taking.add(key);
+      try {
+        return await take(device, request, target);
+      } finally {
+        taking.delete(key);
+      }
     },
     tunnel: async (device) => {
       if (via() && connectListen)

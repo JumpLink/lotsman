@@ -8,7 +8,7 @@ import {
   groupByDate,
   groupOf,
   nestTree,
-  keepTreePlace,
+  keepListedRecord,
   timeLabelOf,
 } from '../../../src/core/session-groups.ts';
 
@@ -44,7 +44,7 @@ const shape = (groups: readonly { label: string; records: readonly SessionRecord
 const MALFORMED = 'not-a-timestamp';
 
 export default async () => {
-  await describe('keepTreePlace', async () => {
+  await describe('keepListedRecord', async () => {
     const at = '2026-12-17T11:00:00.000Z';
     const parent = newSession({ id: 'ses_parent', agent: 'pi', cwd: '/synthetic/elsewhere', at });
     const stored = {
@@ -53,16 +53,53 @@ export default async () => {
     };
     await it('a record from the chat, which knows no parent, keeps the one the list had', async () => {
       const fromChat = newSession({ id: 'ses_child', agent: 'pi', cwd: '/synthetic/project', at });
-      const kept = keepTreePlace(fromChat, [parent, stored]);
+      const kept = keepListedRecord(fromChat, [parent, stored]);
       expect(kept.parent).toBe('ses_parent');
       // So it nests under a parent in another folder.
       expect(nestTree([parent, kept]).map((row) => row.depth)).toStrictEqual([0, 1]);
     });
     await it('a parent the record carries wins, and an unknown record stays as it is', async () => {
       const moved = { ...stored, parent: 'ses_other' };
-      expect(keepTreePlace(moved, [stored]).parent).toBe('ses_other');
+      expect(keepListedRecord(moved, [stored]).parent).toBe('ses_other');
       const lone = newSession({ id: 'ses_lone', agent: 'pi', cwd: '/synthetic/project', at });
-      expect(keepTreePlace(lone, [stored])).toBe(lone);
+      expect(keepListedRecord(lone, [stored])).toBe(lone);
+    });
+    await it('a chat re-attached later hands over its first record: the names the list has stay', async () => {
+      // The hosted session replays the record it had when the session began; since then the person
+      // renamed it and the naming agent gave it a name and a symbol.
+      const renamed = {
+        ...stored,
+        userTitle: 'My name',
+        agentTitle: 'Agent name',
+        namedTitle: 'Named',
+        avatarIcon: 'star-symbolic',
+      };
+      const fromChat = newSession({ id: 'ses_child', agent: 'pi', cwd: '/synthetic/project', at });
+      const kept = keepListedRecord(fromChat, [renamed]);
+      expect(kept.userTitle).toBe('My name');
+      expect(kept.agentTitle).toBe('Agent name');
+      expect(kept.namedTitle).toBe('Named');
+      expect(kept.avatarIcon).toBe('star-symbolic');
+      expect(kept.parent).toBe('ses_parent');
+    });
+    await it('the turns and the time the list has stay too, so the row keeps its place by recency', async () => {
+      const later = '2026-12-17T15:00:00.000Z';
+      const listed = {
+        ...stored,
+        updatedAt: later,
+        turns: [{ kind: 'user' as const, text: 'synthetic prompt', at: later }],
+      };
+      const fromChat = newSession({ id: 'ses_child', agent: 'pi', cwd: '/synthetic/project', at });
+      const kept = keepListedRecord(fromChat, [listed]);
+      expect(kept.updatedAt).toBe(later);
+      expect(kept.turns).toBe(listed.turns);
+    });
+    await it('a new parent the chat names drops the device of the old one', async () => {
+      const remote = { ...stored, parentDevice: 'device-a' };
+      const moved = { ...stored, parent: 'ses_other' };
+      const kept = keepListedRecord(moved, [remote]);
+      expect(kept.parent).toBe('ses_other');
+      expect(kept.parentDevice).toBeUndefined();
     });
   });
 

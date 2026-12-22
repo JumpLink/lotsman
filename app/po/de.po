@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-20 09:29+0100\n"
+"POT-Creation-Date: 2026-12-21 22:08+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -77,33 +77,33 @@ msgstr "{os} {arch} · kein Agent"
 msgid "{os} {arch} · {agents}"
 msgstr "{os} {arch} · {agents}"
 
-#: app/src/core/question-actions.ts:53 app/src/frontends/gui/ask-start.ts:33
+#: app/src/core/question-actions.ts:56 app/src/frontends/gui/ask-start.ts:33
 msgid "Allow once"
 msgstr "Einmal erlauben"
 
-#: app/src/core/question-actions.ts:53
+#: app/src/core/question-actions.ts:56
 msgid "Decline"
 msgstr "Ablehnen"
 
-#: app/src/core/question-actions.ts:54
+#: app/src/core/question-actions.ts:57
 msgid "Done"
 msgstr "Erledigt"
 
-#: app/src/core/question-actions.ts:55
+#: app/src/core/question-actions.ts:58
 msgid "Yes"
 msgstr "Ja"
 
-#: app/src/core/question-actions.ts:55
+#: app/src/core/question-actions.ts:58
 msgid "No"
 msgstr "Nein"
 
-#: app/src/core/question-actions.ts:69
+#: app/src/core/question-actions.ts:72
 #: app/src/frontends/gui/remote-questions.ts:220
 #: app/src/frontends/gui/remote-questions.ts:326
 msgid "Answer…"
 msgstr "Antworten…"
 
-#: app/src/core/self-control.ts:320
+#: app/src/core/self-control.ts:336
 msgid ""
 "Lotsman was started again after it ended while you were working (version "
 "{version}). Your last turn did not finish; continue where you left off."
@@ -112,21 +112,21 @@ msgstr ""
 "(Version {version}). Dein letzter Zug wurde nicht fertig; mach dort weiter, "
 "wo du aufgehört hast."
 
-#: app/src/core/self-control.ts:330
+#: app/src/core/self-control.ts:346
 msgid "Continue the conversation that was interrupted when Lotsman last ended."
 msgstr ""
 "Die Unterhaltung fortsetzen, die beim letzten Beenden von Lotsman "
 "unterbrochen wurde."
 
-#: app/src/core/self-control.ts:331 app/src/core/self-control.ts:381
+#: app/src/core/self-control.ts:347 app/src/core/self-control.ts:397
 msgid "Version now"
 msgstr "Aktuelle Version"
 
-#: app/src/core/self-control.ts:380
+#: app/src/core/self-control.ts:396
 msgid "Restart Lotsman. The conversation continues afterwards."
 msgstr "Lotsman neu starten. Das Gespräch geht danach weiter."
 
-#: app/src/core/self-control.ts:412
+#: app/src/core/self-control.ts:428
 msgid "A screenshot of the Lotsman window."
 msgstr "Ein Bildschirmfoto des Lotsman-Fensters."
 
@@ -246,7 +246,7 @@ msgctxt "date"
 msgid "{day} {month}"
 msgstr "{day}. {month}"
 
-#: app/src/core/session-host.ts:162 app/src/frontends/gui/window.ts:2241
+#: app/src/core/session-host.ts:162 app/src/frontends/gui/window.ts:2329
 msgid "This session continues on {device}."
 msgstr "Diese Sitzung wird auf {device} fortgesetzt."
 
@@ -646,13 +646,13 @@ msgid "  {line}"
 msgstr "  {line}"
 
 #: app/src/frontends/cli/choose.ts:46 app/src/frontends/cli/listen-deps.ts:135
-#: app/src/frontends/cli/listen.ts:127 app/src/frontends/cli/listen.ts:248
+#: app/src/frontends/cli/listen.ts:130 app/src/frontends/cli/listen.ts:251
 #: app/src/frontends/cli/questions.ts:33
 msgid "  {problem}"
 msgstr "  {problem}"
 
-#: app/src/frontends/cli/choose.ts:51 app/src/frontends/cli/listen.ts:160
-#: app/src/frontends/cli/listen.ts:206 app/src/frontends/cli/provider.ts:210
+#: app/src/frontends/cli/choose.ts:51 app/src/frontends/cli/listen.ts:163
+#: app/src/frontends/cli/listen.ts:209 app/src/frontends/cli/provider.ts:210
 msgid "  {note}"
 msgstr "  {note}"
 
@@ -764,59 +764,59 @@ msgstr ""
 msgid "  {warning}"
 msgstr "  {warning}"
 
-#: app/src/frontends/cli/listen.ts:80
+#: app/src/frontends/cli/listen.ts:83
 msgid "  #{questionId}: {message}"
 msgstr "  #{questionId}: {message}"
 
-#: app/src/frontends/cli/listen.ts:110
+#: app/src/frontends/cli/listen.ts:113
 msgid "  #{questionId}: {reason}"
 msgstr "  #{questionId}: {reason}"
 
-#: app/src/frontends/cli/listen.ts:164 app/src/frontends/cli/listen.ts:265
+#: app/src/frontends/cli/listen.ts:167 app/src/frontends/cli/listen.ts:268
 msgid "  {name}: {message}"
 msgstr "  {name}: {message}"
 
-#: app/src/frontends/cli/listen.ts:188
+#: app/src/frontends/cli/listen.ts:191
 msgid "ask the person when an agent has a question and carry the answer back"
 msgstr ""
 "die Person fragen, wenn ein Agent eine Frage hat, und die Antwort weitergeben"
 
-#: app/src/frontends/cli/listen.ts:191
+#: app/src/frontends/cli/listen.ts:194
 msgid "do not echo the agents' log lines"
 msgstr "die Logzeilen der Agenten nicht ausgeben"
 
-#: app/src/frontends/cli/listen.ts:194
+#: app/src/frontends/cli/listen.ts:197
 msgid ""
 "port for other paired devices to reach this one (default: any free port)"
 msgstr ""
 "Port, über den andere gekoppelte Geräte dieses erreichen (Standard: ein "
 "freier Port)"
 
-#: app/src/frontends/cli/listen.ts:245 app/src/frontends/cli/listen.ts:308
+#: app/src/frontends/cli/listen.ts:248 app/src/frontends/cli/listen.ts:312
 msgid "listen is still starting"
 msgstr "listen startet noch"
 
-#: app/src/frontends/cli/listen.ts:249
+#: app/src/frontends/cli/listen.ts:252
 msgid "  devices: {line}"
 msgstr "  Geräte: {line}"
 
-#: app/src/frontends/cli/listen.ts:260 app/src/frontends/gui/main.ts:432
+#: app/src/frontends/cli/listen.ts:263 app/src/frontends/gui/main.ts:432
 msgid "This device is still starting. Try again in a moment."
 msgstr "Dieses Gerät startet noch. Versuche es gleich noch einmal."
 
-#: app/src/frontends/cli/listen.ts:286
+#: app/src/frontends/cli/listen.ts:289
 msgid "  {dropped} permission question(s) from an earlier listen cancelled"
 msgstr ""
 "  {dropped} Berechtigungsfrage(n) aus einem früheren listen abgebrochen"
 
-#: app/src/frontends/cli/listen.ts:288
+#: app/src/frontends/cli/listen.ts:291
 msgid ""
 "lotsman listen — listening for answers, questions via {channel}, state in "
 "{dir}"
 msgstr ""
 "lotsman listen — hört auf Antworten, Fragen über {channel}, Zustand in {dir}"
 
-#: app/src/frontends/cli/listen.ts:321
+#: app/src/frontends/cli/listen.ts:325
 msgid ""
 "  devices: {kind} (pid {pid}) already runs the device node of this profile; "
 "not starting a second"
@@ -824,23 +824,24 @@ msgstr ""
 "  Geräte: {kind} (pid {pid}) betreibt bereits den Geräteknoten dieses "
 "Profils; ein zweiter wird nicht gestartet"
 
-#: app/src/frontends/cli/listen.ts:329
+#: app/src/frontends/cli/listen.ts:333
 msgid "  devices: listening on port {port} for paired devices"
 msgstr "  Geräte: lauscht auf Port {port} für gekoppelte Geräte"
 
-#: app/src/frontends/cli/listen.ts:338
+#: app/src/frontends/cli/listen.ts:342
 msgid "  devices: not started ({reason}); questions stay on this device"
 msgstr "  Geräte: nicht gestartet ({reason}); Fragen bleiben auf diesem Gerät"
 
-#: app/src/frontends/cli/listen.ts:392
+#: app/src/frontends/cli/listen.ts:378 app/src/frontends/cli/listen.ts:405
+#: app/src/frontends/cli/listen.ts:416 app/src/frontends/cli/listen.ts:437
 msgid "  sessions: {line}"
 msgstr "  Sitzungen: {line}"
 
-#: app/src/frontends/cli/listen.ts:394
+#: app/src/frontends/cli/listen.ts:407
 msgid "  sessions: a window opened now runs its chats here"
 msgstr "  Sitzungen: ein jetzt geöffnetes Fenster führt seine Chats hier aus"
 
-#: app/src/frontends/cli/listen.ts:397
+#: app/src/frontends/cli/listen.ts:420
 msgid ""
 "  sessions: {kind} (pid {pid}) hosts the sessions of this profile; not "
 "hosting"
@@ -848,19 +849,19 @@ msgstr ""
 "  Sitzungen: {kind} (PID {pid}) führt die Sitzungen dieses Profils aus; hier "
 "nicht"
 
-#: app/src/frontends/cli/listen.ts:404
+#: app/src/frontends/cli/listen.ts:427
 msgid "  sessions: not hosted ({reason})"
 msgstr "  Sitzungen: nicht hier ausgeführt ({reason})"
 
-#: app/src/frontends/cli/listen.ts:415
+#: app/src/frontends/cli/listen.ts:448
 msgid "  stopping: {why}"
 msgstr "  wird beendet: {why}"
 
-#: app/src/frontends/cli/listen.ts:424
+#: app/src/frontends/cli/listen.ts:457
 msgid "  window answer: {message}"
 msgstr "  Antwort aus dem Fenster: {message}"
 
-#: app/src/frontends/cli/listen.ts:427
+#: app/src/frontends/cli/listen.ts:460
 msgid "  window answer: {reason}"
 msgstr "  Antwort aus dem Fenster: {reason}"
 
@@ -2172,8 +2173,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:698
 #: app/src/frontends/gui/session-list.ts:130
-#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1720
-#: app/src/frontends/gui/window.ts:1946
+#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1765
+#: app/src/frontends/gui/window.ts:2033
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -2322,7 +2323,7 @@ msgid "From {device} · {size} · {when}"
 msgstr "Von {device} · {size} · {when}"
 
 #: app/src/frontends/gui/received-files.ts:100
-#: app/src/frontends/gui/window.ts:610
+#: app/src/frontends/gui/window.ts:614
 msgid "Open"
 msgstr "Öffnen"
 
@@ -2421,7 +2422,7 @@ msgid "Folder on {device}"
 msgstr "Ordner auf {device}"
 
 #: app/src/frontends/gui/remote-sessions.ts:428
-#: app/src/frontends/gui/window.ts:1170
+#: app/src/frontends/gui/window.ts:1213
 msgid "Start"
 msgstr "Starten"
 
@@ -2498,10 +2499,12 @@ msgid "Tell the main session when it is done"
 msgstr "Der Hauptsitzung Bescheid geben, wenn sie fertig ist"
 
 #: app/src/frontends/gui/session-list.ts:104
+#: app/src/frontends/gui/window.blp:336
 msgid "Continue on this device"
 msgstr "Auf diesem Gerät fortsetzen"
 
 #: app/src/frontends/gui/session-list.ts:105
+#: app/src/frontends/gui/window.blp:341
 msgid "Continue on this device without hand-over"
 msgstr "Auf diesem Gerät ohne Übergabe fortsetzen"
 
@@ -2653,27 +2656,27 @@ msgstr "Kopieren"
 msgid "Only this device"
 msgstr "Nur dieses Gerät"
 
-#: app/src/frontends/gui/window.ts:609
+#: app/src/frontends/gui/window.ts:613
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:885
+#: app/src/frontends/gui/window.ts:924
 msgid "Install the {agent} adapter…"
 msgstr "Adapter für {agent} installieren…"
 
-#: app/src/frontends/gui/window.ts:2193
+#: app/src/frontends/gui/window.ts:2280
 msgid "The session moved"
 msgstr "Die Sitzung ist umgezogen"
 
-#: app/src/frontends/gui/window.ts:2199
+#: app/src/frontends/gui/window.ts:2287
 msgid "This session cannot move now"
 msgstr "Diese Sitzung kann jetzt nicht umziehen"
 
-#: app/src/frontends/gui/window.ts:2202
+#: app/src/frontends/gui/window.ts:2290
 msgid "Did the session move?"
 msgstr "Ist die Sitzung umgezogen?"
 
-#: app/src/frontends/gui/window.ts:2205
+#: app/src/frontends/gui/window.ts:2293
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
@@ -2681,15 +2684,15 @@ msgstr ""
 "{device} hat den letzten Schritt nicht beantwortet. Sieh dort nach: Steht "
 "dort, dass die Sitzung hier weitergeht, ist sie umgezogen. {reason}"
 
-#: app/src/frontends/gui/window.ts:2214
+#: app/src/frontends/gui/window.ts:2302
 msgid "The session did not move"
 msgstr "Die Sitzung ist nicht umgezogen"
 
-#: app/src/frontends/gui/window.ts:2222
+#: app/src/frontends/gui/window.ts:2310
 msgid "OK"
 msgstr "OK"
 
-#: app/src/index.ts:69
+#: app/src/index.ts:70
 msgid ""
 "use the directories of this build profile (development: the window of "
 "build:app:dev)"

@@ -308,6 +308,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       readSession: (device, id, after) => peer.node.readSession(device, id, after),
       openTunnel: (device) => peer.node.openTunnel(device),
       takeOverCall: (device, method, params) => peer.node.takeOverCall(device, method, params),
+      sendFile: (device, bytes, offer) => peer.node.sendFile(device, bytes, offer),
       answer: async (id, text) => {
         if (!ready) return _('listen is still starting');
         const result = await answerQuestion(id, text, ready);

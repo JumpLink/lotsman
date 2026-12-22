@@ -76,6 +76,8 @@ export type TakeOverResult =
   | { readonly state: 'unconfirmed'; readonly reason: string }
   | { readonly state: 'refused'; readonly reason: string }
   | { readonly state: 'declined' }
+  /** A take-over of this session from that device is already running here; this one started nothing. */
+  | { readonly state: 'busy' }
   | { readonly state: 'failed'; readonly reason: string };
 
 const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));

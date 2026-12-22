@@ -11,6 +11,10 @@ import { DeviceList, PairingSession, PeerEndpoint, generateIdentity, parsePairin
 import type { DeviceIdentity } from '@gjsify/peer';
 import {
   DEVICES_APP_ID,
+  LINK_FILE_MAX_BYTES,
+  base64ToBytes,
+  bytesToBase64,
+  callDevices,
   DeviceNode,
   LinkCaller,
   RemoteSessions,
@@ -157,6 +161,7 @@ export default async () => {
         fetcher: own.fetcher,
         answer: () => Promise.resolve(''),
         takeOver: () => Promise.resolve({ state: 'moved', cleanup: 'through listen' }),
+        sendFile: () => Promise.resolve('tid'),
       };
       expect(source.listenHoldsNode()).toBe(false);
       expect((await source.peers())[0]?.id).toBe('far');
@@ -381,6 +386,140 @@ export default async () => {
         await listenNode.stop();
         await origin.stop();
       }
+    });
+  });
+
+  await describe('devices through listen: a file to a device', async () => {
+    await it('sends the bytes of an image through listen’s node while listen holds it', async () => {
+      const sent: { device: string; bytes: Uint8Array; name?: string; mime?: string; meta?: unknown }[] = [];
+      const desk: DeviceDesk = {
+        peers: () => [],
+        listSessions: () => Promise.resolve([]),
+        readSession: () => Promise.reject(new Error('none')),
+        answer: () => Promise.resolve(''),
+        sendFile: async (device, bytes, offer) => {
+          sent.push({ device, bytes, ...offer });
+          return 'tid-1';
+        },
+      };
+      const server = await listenLink((link) =>
+        serveHostLink(link, {
+          service: new SessionService(),
+          optionsFor: () => {
+            throw new Error('no sessions in this test');
+          },
+          devices: () => desk,
+        }),
+      );
+      const caller = new LinkCaller(await connectLink(server.address));
+      try {
+        const source = remoteSource(
+          {
+            state: () => 'listen',
+            peers: () => [],
+            fetcher: {
+              listSessions: () => Promise.reject(new Error('no node in this window')),
+              readSession: () => Promise.reject(new Error('no node in this window')),
+            },
+          },
+          () => linkedDevices(caller),
+        );
+        // Every byte value, so the encoding round trip is checked, not just ASCII.
+        const bytes = Uint8Array.from({ length: 1000 }, (_, i) => i % 256);
+        const tid = await source.upload('dev_phone', bytes, {
+          name: 'shot.png',
+          mime: 'image/png',
+          meta: { session: 'ses_a' },
+        });
+        expect(tid).toBe('tid-1');
+        expect(sent.length).toBe(1);
+        expect(sent[0]?.device).toBe('dev_phone');
+        expect(Array.from(sent[0]?.bytes ?? [])).toStrictEqual(Array.from(bytes));
+        expect(sent[0]?.name).toBe('shot.png');
+        expect(sent[0]?.mime).toBe('image/png');
+        expect(sent[0]?.meta).toStrictEqual({ session: 'ses_a' });
+      } finally {
+        caller.link.close();
+        await server.close();
+      }
+    });
+
+    await it('refuses a file too large for listen’s link before sending anything', async () => {
+      let calls = 0;
+      const window = linkedDevices({
+        call: async () => {
+          calls++;
+          return { tid: 'x' };
+        },
+      } as unknown as LinkCaller);
+      let refused = '';
+      await window
+        .sendFile('dev_phone', new Uint8Array(7 * 1024 * 1024), {})
+        .catch((error: Error) => void (refused = error.message));
+      expect(refused).toContain('too large');
+      expect(calls).toBe(0);
+    });
+
+    await it('refuses a file at the limit with a meta that would burst the frame, before sending', async () => {
+      let calls = 0;
+      const window = linkedDevices({
+        call: async () => {
+          calls++;
+          return { tid: 'x' };
+        },
+      } as unknown as LinkCaller);
+      const refusals: string[] = [];
+      const at = new Uint8Array(LINK_FILE_MAX_BYTES);
+      await window
+        .sendFile('dev_phone', at, { meta: { note: 'x'.repeat(64 * 1024) } })
+        .catch((error: Error) => void refusals.push(error.message));
+      await window
+        .sendFile('dev_phone', at, { name: 'n'.repeat(300) })
+        .catch((error: Error) => void refusals.push(error.message));
+      expect(refusals.length).toBe(2);
+      expect(calls).toBe(0);
+    });
+
+    await it('listen checks size and offer itself, whatever the window sent', async () => {
+      let sent = 0;
+      const desk: DeviceDesk = {
+        peers: () => [],
+        listSessions: () => Promise.resolve([]),
+        readSession: () => Promise.reject(new Error('none')),
+        answer: () => Promise.resolve(''),
+        sendFile: async () => {
+          sent++;
+          return 'tid';
+        },
+      };
+      const refused = async (args: Record<string, unknown>) =>
+        callDevices(desk, 'devices.send-file', { device: 'dev_phone', ...args }).then(
+          () => '',
+          (error: Error) => error.message,
+        );
+      const tooLong = 'A'.repeat((Math.ceil(LINK_FILE_MAX_BYTES / 3) + 1) * 4);
+      expect(await refused({ data: tooLong })).toContain('too large');
+      expect(await refused({ data: 'AAAA', name: 'n'.repeat(300) })).toContain('name');
+      expect(await refused({ data: 'AAAA', meta: { note: 'x'.repeat(9000) } })).toContain('longer');
+      expect(await refused({ data: 42 })).toContain('no file');
+      expect(await refused({ data: 'AAAAA' })).toContain('invalid base64');
+      expect(sent).toBe(0);
+      expect(await refused({ data: 'AAAA', name: 'a.png' })).toBe('');
+      expect(sent).toBe(1);
+    });
+
+    await it('base64 round-trips every length and refuses a cut-off text', async () => {
+      for (let length = 0; length <= 7; length++) {
+        const bytes = Uint8Array.from({ length }, (_, i) => (i * 97 + 13) % 256);
+        const text = bytesToBase64(bytes);
+        expect(text.length % 4).toBe(0);
+        expect(Array.from(base64ToBytes(text))).toStrictEqual(Array.from(bytes));
+        expect(Array.from(base64ToBytes(text.replace(/=+$/, '')))).toStrictEqual(Array.from(bytes));
+      }
+      expect(() => base64ToBytes('A')).toThrow();
+      expect(() => base64ToBytes('AAAAA')).toThrow();
+      expect(() => base64ToBytes('AA===')).toThrow();
+      expect(() => base64ToBytes('AA A')).toThrow();
     });
   });
 };

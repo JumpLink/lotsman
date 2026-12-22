@@ -29,6 +29,19 @@ and also records changes that are not a release of their own.
 
 - **Priel in the Intel macOS package**: the x86_64 zip now carries `libpriel` and its typelib from
   `@atoll-os/priel-darwin-x64` (Priel 0.0.2). Only the Windows build ships without Priel.
+- **Pictures to another device's session while `lotsman listen` runs**: the window hands the file to
+  `listen`, which holds the device link, instead of refusing it. Up to about 6 MiB per file; a larger
+  one is refused before anything is sent.
+
+### Fixed
+
+- **`lotsman agents` names an agent that only lacks its adapter**: Claude Code or Pi installed without
+  `claude-agent-acp` / `pi-acp` shows `needs adapter` and the npm command that installs it, instead of
+  "not found".
+- **`lotsman_session_ask` waits for the turn its own question started.** Asking a session whose chat
+  had to be reopened answered at once, with an empty reply, while the question was still running:
+  the history the reopened agent replays counted as the new turn. The wait now looks for the turn
+  that carries the question itself.
 
 ## 0.8.0 — 2026-12-18
 

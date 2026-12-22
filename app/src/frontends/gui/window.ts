@@ -69,7 +69,7 @@
  * visible one; only the close path speaks to all of them.
  */
 
-import { keepTreePlace } from '../../core/session-groups.ts';
+import { keepListedRecord } from '../../core/session-groups.ts';
 import type { AgentCallLimits } from '../../core/agent-calls.ts';
 import { _, fmt } from '../../i18n.ts';
 import Adw from '@girs/adw-1';
@@ -576,7 +576,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** The check that closes a backgrounded window once its sessions are done (plan session-host 3.8). */
   #backgroundSource: number | null = null;
   /** Starts the desk filed that have no session yet, by chat: settled with its id, or `null`. */
-  readonly #proposed = new Map<LotsmanChat, (id: string | null) => void>();
+  readonly #proposed = new Map<LotsmanChat, (outcome: string | null | Error) => void>();
   /** Each non-main chat's session token (ADR 0023), revoked when the chat goes. */
   readonly #tokens = new Map<LotsmanChat, string>();
   /**
@@ -1163,7 +1163,8 @@ export class MainWindow extends Adw.ApplicationWindow {
       // An agent's start that failed is answered now ("did not start", which is then true), so the
       // chat is no longer pending and the usual rules retire it once its failure was seen.
       for (const chat of Array.from(this.#proposed.keys()))
-        if (!this.#askedCards.has(chat) && startFailed(chat)) this.#settleProposal(chat, null);
+        if (!this.#askedCards.has(chat) && startFailed(chat))
+          this.#settleProposal(chat, null, startFailure(chat));
       this.#waitingBanner.revealed = this.#pool.waitingHidden() !== undefined;
       this.#scheduleSweep();
       return GLib.SOURCE_REMOVE;
@@ -1465,7 +1466,10 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (this.#options.newChat === null || this.#options.noAgent || this.#closing)
       return Promise.resolve(null);
     const chat = this.#buildChat();
-    const settled = new Promise<string | null>((resolve) => this.#proposed.set(chat, resolve));
+    // An `Error` is a start that failed; its message is the failure kind the desk tells the asking agent.
+    const settled = new Promise<string | null>((resolve, reject) =>
+      this.#proposed.set(chat, (outcome) => (outcome instanceof Error ? reject(outcome) : resolve(outcome))),
+    );
     // The tree (ADR 0023): `#onConversation` writes the parent in the same step that files the record,
     // so the row never shows up as a session of its own first.
     if (parent !== null) this.#newChatParent.set(chat, parent);
@@ -1579,12 +1583,13 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
   }
 
-  #settleProposal(chat: LotsmanChat, id: string | null): void {
+  /** Answer the desk for a proposed start: its id, `null` for nothing started, or why the start failed. */
+  #settleProposal(chat: LotsmanChat, id: string | null, failure?: string): void {
     this.#askedCards.delete(chat);
     const resolve = this.#proposed.get(chat);
     if (!resolve) return;
     this.#proposed.delete(chat);
-    resolve(id);
+    resolve(failure === undefined ? id : new Error(failure));
   }
 
   /** Send for the desk: to the live chat, or to a retired one reopened hidden (`session/load`). */
@@ -2202,7 +2207,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         );
       }
     }
-    record = keepTreePlace(record, this.#records);
+    record = keepListedRecord(record, this.#records);
     this.#records = [record, ...this.#records.filter((existing) => existing.id !== record.id)];
     this.#sessions.setSessions(this.#records);
     this.#showActivity();
@@ -2281,6 +2286,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         return;
       }
       case 'declined':
+      case 'busy':
         return;
       case 'refused':
         return this.#say(_('This session cannot move now'), result.reason);
@@ -3248,6 +3254,15 @@ function liveOf(chat: LotsmanChat): LiveSession {
 /** A start that came to nothing: the agent failed before the chat had a session. */
 function startFailed(chat: LotsmanChat): boolean {
   return chat.openSessionId === null && chat.snapshot.attachment.status === 'failed';
+}
+
+/**
+ * Why the start failed, for the agent that asked for the session: the failure's kind only. The agent's
+ * own message is another session's text, and stays out of a notice.
+ */
+function startFailure(chat: LotsmanChat): string {
+  const attachment = chat.snapshot.attachment;
+  return attachment.status === 'failed' ? attachment.kind : 'start';
 }
 
 function factsOf(

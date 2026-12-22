@@ -153,6 +153,9 @@ import {
   type PublishedQuestion,
   localAnswer,
   remoteChoice,
+  TurnSilence,
+  silenceNote,
+  type TurnState,
 } from '@lotsman/core';
 
 import { Composer } from './composer.ts';
@@ -692,6 +695,17 @@ export class LotsmanChat extends Adw.Bin {
   readonly #limitDismissed = new Set<string>();
   /** Takes the limit banner down when the limit the provider named is over. */
   #limitTimer = 0;
+  /** How long the running turn has said nothing (`core/turn-silence.ts`); its note replaces "Working". */
+  readonly #silence = new TurnSilence();
+  /** Re-checks the silence while a turn thinks; `0` otherwise. */
+  #silenceTimer = 0;
+  /** The turn state and the turn note the last snapshot gave, for a re-check between snapshots. */
+  #noteState: TurnState = 'idle';
+  #noteBase = '';
+  /** Whether the silence note is on screen, so a line from the agent puts the usual note back at once. */
+  #silenceShown = false;
+  /** Set on shutdown: a late snapshot must not arm the timer again. */
+  #silenceEnded = false;
   /** The turn machinery. One per widget, one agent subprocess behind it. */
   readonly #agent: ChatBackend;
   /** The session on screen, or `null` while none is. */
@@ -1168,6 +1182,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#asks.close('the chat moved to another session');
     this.#transcript.setAgentName(record.agent);
     this.#transcript.setEntries(record.turns);
+    this.#silence.seed(record.turns);
     // Named, not indexed: `'empty'`/`'open'` read at the assignment and a `Gtk.Stack` is a map, so
     // an index would be a second naming scheme for the same states. `'empty'` is its own state and
     // not the host's idle page reused — see `chat.blp`.
@@ -1218,6 +1233,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#permissions.close();
     this.#asks.close('the chat started a new session');
     this.#transcript.setEntries([]);
+    this.#silence.reset();
     this._stack.visibleChildName = this.#unavailable ? 'no-agent' : this.#newPage();
   }
 
@@ -1445,7 +1461,12 @@ export class LotsmanChat extends Adw.Bin {
     const input = composerInput(snapshot, this.#unavailable);
     this.#composer.setInput(input);
     // The turn's sentence sits under the newest bubble now, not under the entry.
-    this.#transcript.setTurnNote(composerView(input).turnNote);
+    // A new turn starts with the person's prompt (`#onEntries`), an opened session from its history
+    // (`open`); back from a question, only the count starts again.
+    if (snapshot.state === 'thinking' && this.#noteState === 'waiting-for-you') this.#silence.resumed();
+    this.#noteState = snapshot.state;
+    this.#noteBase = composerView(input).turnNote;
+    this.#renderTurnNote();
     if (snapshot.attachment.status === 'gone') {
       this.#permissions.close();
       this.#asks.close('the agent is gone');
@@ -1511,6 +1532,26 @@ export class LotsmanChat extends Adw.Bin {
     this._compactionSpinner.spinning = running;
     this._compactionFailed.visible = !running;
     this._compactionLabel.label = line;
+  }
+
+  /**
+   * The note under the newest bubble: the snapshot's, or, once a thinking turn has said nothing for
+   * minutes, how long and that Stop is there (`core/turn-silence.ts`). A timer re-checks while the turn
+   * thinks, because silence is exactly the case in which no event comes to re-check it.
+   */
+  #renderTurnNote(): void {
+    const minutes = this.#silence.silentMinutes(this.#noteState);
+    this.#silenceShown = minutes !== null;
+    this.#transcript.setTurnNote(minutes === null ? this.#noteBase : silenceNote(minutes));
+    if (this.#noteState !== 'thinking' || this.#silenceTimer || this.#silenceEnded) return;
+    this.#silenceTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 15, () => {
+      if (this.#noteState !== 'thinking') {
+        this.#silenceTimer = 0;
+        return GLib.SOURCE_REMOVE;
+      }
+      this.#renderTurnNote();
+      return GLib.SOURCE_CONTINUE;
+    });
   }
 
   /**
@@ -1595,6 +1636,8 @@ export class LotsmanChat extends Adw.Bin {
    */
   #onEntries(entries: TranscriptEntry[]): void {
     this.#transcript.appendEntries(entries);
+    this.#silence.heard(entries);
+    if (this.#silenceShown) this.#renderTurnNote();
     // The record keeps the English line; the person gets the sentence in their language as well.
     if (entries.some((entry) => entry.kind === 'system' && entry.text === IMAGES_REFUSED_PREFIX)) {
       this.#briefHint(_('This agent does not accept images.'));
@@ -2608,6 +2651,9 @@ export class LotsmanChat extends Adw.Bin {
     this.#briefHintTimer = 0;
     if (this.#limitTimer) GLib.source_remove(this.#limitTimer);
     this.#limitTimer = 0;
+    this.#silenceEnded = true;
+    if (this.#silenceTimer) GLib.source_remove(this.#silenceTimer);
+    this.#silenceTimer = 0;
     this.#dictation?.cancel();
     this.#dictation?.unload();
     this.#handsFree?.stop('cancelled');
