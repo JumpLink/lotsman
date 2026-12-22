@@ -3217,7 +3217,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    *
    * **Through the composer's handler, not the controller.** See `hooks.ts`: the ordering the screenshot
    * has to show — the permission dialog dismissed with `turn-cancelled` first, then the cancel sent — is
-   * the *surface's* contribution, and bypassing it would photograph the controller. `LotsmanChat.stop()`
+   * the *surface's* contribution, and bypassing it would photograph the controller. `pressAction()`
    * is the composer's own Stop, which is why this is still a press rather than a cancel.
    */
   #applyStopHook(hooks: LotsmanHooks): void {
@@ -3247,7 +3247,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
     if (hooks.stop === true) {
       console.log('lotsman: LOTSMAN_APP_STOP — pressing Stop');
-      this.#chat.stop();
+      this.#chat.pressAction();
     }
   }
 

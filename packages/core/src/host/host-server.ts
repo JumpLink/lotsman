@@ -659,8 +659,9 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
         const device = options.deviceName?.(principal.device) ?? 'another device';
         list = [`${originLine(agentLabel, device)}\n${list[0]}`, list[1], null, list[3]];
       }
-      // `again` is a claim (its message is in the record already); the session checks it against its own.
-      const rest = method === 'prompt' ? [null, list[3] === true] : [null];
+      // `again` is a claim (its messages are in the record already); the session checks it against its own.
+      const again = Array.isArray(list[3]) ? list[3].filter((one) => typeof one === 'string') : [];
+      const rest = method === 'prompt' ? [null, again] : [null, typeof list[3] === 'string' ? list[3] : null];
       if (method === 'steer') {
         value = await fn(list[0], images, ...rest);
         link.send({ sub: viewer.sub, event: 'state', data: backendState(viewer.view) });

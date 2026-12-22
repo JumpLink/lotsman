@@ -155,7 +155,13 @@ import {
   type ConfirmationAction,
   type ConfirmedRun,
 } from './confirmation.ts';
-import { SENT_AGAIN_LINE, STEER_UNREAD_LINE, SteerWaits, type SteerWait } from './steering.ts';
+import {
+  SENT_AGAIN_LINE,
+  STEER_MAYBE_UNREAD_LINE,
+  STEER_UNREAD_LINE,
+  SteerWaits,
+  type SteerWait,
+} from './steering.ts';
 import { openAgent, runTurn, withAuthHint, type AgentHandle, type OpenAgentOptions } from './run.ts';
 import { fitsInputCap, isJsonValue, toTranscript } from './transcript.ts';
 import {
@@ -495,9 +501,17 @@ interface AgentClientHandle {
   close(): void | Promise<void>;
 }
 
-/** One message of one session, to tell whether it is the one a stopped turn left unread. */
-const steerKey = (sessionId: SessionId, body: string, images: readonly PromptImage[]): string =>
-  JSON.stringify([sessionId, body, images]);
+/** A message a turn left unread, kept to check a claim that it is being sent again. */
+interface UnreadMessage {
+  readonly sessionId: SessionId;
+  readonly body: string;
+  readonly images: readonly PromptImage[];
+}
+
+/** How many of them are kept: each may hold pictures of megabytes. */
+const UNREAD_MAX = 8;
+/** An id for a steered message comes from the surface, which may be a device. */
+const STEER_ID_MAX = 64;
 
 export class AgentSession {
   readonly #command: AgentCommand;
@@ -579,10 +593,20 @@ export class AgentSession {
   #turnNote: string | null = null;
   /** Messages added to the running turn that wait for a tool to end (ADR 0037). */
   readonly #steerWaits = new SteerWaits();
-  /** `steerKey` of the messages a cancelled turn left unread; only these may be sent `again`. */
-  #unread = new Set<string>();
+  /** The messages a turn left unread, by id; only these may be sent `again`. */
+  readonly #unread = new Map<string, UnreadMessage>();
+  /** Those of them a surface still offers to send again: until the next prompt. */
+  #lost: string[] = [];
+  /** Numbers the messages whose surface gave no id. */
+  #steerCount = 0;
+  /** The prompt that was out got no answer: the agent died, or refused it with an error. */
+  #turnFailed = false;
+  /** Turns that were stopped or failed: what they had not read, they never will. */
+  readonly #cutTurns = new WeakSet<Promise<void>>();
   /** What was added to the running turn, as it went out: an echo of it is not a second message. */
   #steeredTexts: string[] = [];
+  /** The messages the running turn has taken, by id. */
+  #steered = new Map<string, UnreadMessage>();
   /** What `#handle` was started from, so a session recorded on the other copy can replace it. */
   #handleCommand: AgentCommand | null = null;
   #agentName = '';
@@ -806,17 +830,52 @@ export class AgentSession {
 
   /** Also while the bound session is another one: the message waits in the turn's session. */
   #steerWait(): SteerWait | null {
-    const call = this.#steerWaits.call;
-    if (
-      call === null ||
-      this.#cancelRequested ||
-      this.#turnSession === null ||
-      this.#session?.id !== this.#turnSession
-    )
-      return null;
-    const unread = this.#steerWaits.size;
-    if (this.#state === 'waiting-for-you') return { for: 'answer', unread };
-    return { for: 'tool', tool: this.#callFacts.get(this.#turnSession)?.get(call)?.title ?? '', unread };
+    const session = this.#session?.id;
+    if (session === undefined) return null;
+    if (this.#turn === null) {
+      const lost = this.#lost.filter((id) => this.#unread.get(id)?.sessionId === session);
+      return lost.length > 0 ? { for: 'lost', unread: lost } : null;
+    }
+    const { wait, unread } = this.#steerWaits;
+    if (wait === null || this.#cancelRequested || session !== this.#turnSession) return null;
+    if (wait === 'turn') return { for: 'turn', unread };
+    const tool = this.#callFacts.get(session)?.get(wait.call)?.title ?? '';
+    return { for: 'tool', tool, unread, ...(wait.sure ? {} : { maybe: true as const }) };
+  }
+
+  /** `ids` name messages this session left unread, and `body` and `images` are exactly those. Spends them. */
+  #sentAgain(
+    sessionId: SessionId,
+    ids: readonly string[],
+    body: string,
+    images: readonly PromptImage[],
+  ): boolean {
+    const messages = ids.map((id) => this.#unread.get(id));
+    if (messages.length === 0 || messages.some((one) => one?.sessionId !== sessionId)) return false;
+    const text = messages
+      .map((one) => one!.body)
+      .filter((part) => part !== '')
+      .join('\n\n');
+    const pictures = messages.flatMap((one) => one!.images);
+    if (text !== body || JSON.stringify(pictures) !== JSON.stringify(images)) return false;
+    for (const id of ids) this.#unread.delete(id);
+    return true;
+  }
+
+  /** Their turn is over without them: the record says so, and a surface may send them again. */
+  #leaveUnread(messages: readonly (UnreadMessage & { readonly id: string; readonly sure: boolean })[]): void {
+    const [first] = messages;
+    if (!first) return;
+    for (const { id, sure: _sure, ...message } of messages) {
+      this.#unread.set(id, message);
+      this.#lost.push(id);
+    }
+    for (const id of this.#unread.keys()) {
+      if (this.#unread.size <= UNREAD_MAX) break;
+      this.#unread.delete(id);
+    }
+    const text = messages.every((one) => one.sure) ? STEER_UNREAD_LINE : STEER_MAYBE_UNREAD_LINE;
+    this.#record(first.sessionId, [{ kind: 'system', text, at: this.#now(), sessionId: first.sessionId }]);
   }
 
   /**
@@ -1273,16 +1332,16 @@ export class AgentSession {
    * `note` is context for this one message, sent in front of it and never recorded or shown: how
    * the message came about (dictated), where `turnContext` is what holds for every turn.
    *
-   * `again`: the message is in the transcript already. It was added to a turn that was stopped before the
-   * agent read it (ADR 0037), so the record gets a line that says it was sent again, not a second copy.
-   * The caller only claims that, and may be a device: unless this session left that very message unread,
-   * the message is recorded in full. A prompt the record does not show must not exist.
+   * `again`: the ids (`steer`) of the messages this one repeats. They are in the transcript already, added
+   * to a turn that ended before the agent read them (ADR 0037), so the record gets a line that says it was
+   * sent again, not a second copy. The caller only claims that, and may be a device: unless this session
+   * left those very messages unread, the message is recorded in full. A prompt the record does not show must not exist.
    */
   async prompt(
     text: string,
     images: readonly PromptImage[] = [],
     note: string | null = null,
-    again = false,
+    again: readonly string[] = [],
   ): Promise<void> {
     // Whatever was waiting for a yes was asked about a situation the person has just left.
     this.confirmations.expireScope(WINDOW_SCOPE, 'new-message');
@@ -1303,6 +1362,8 @@ export class AgentSession {
 
     this.#cancelRequested = false;
     this.#leaving = false;
+    this.#turnFailed = false;
+    this.#lost = [];
     // An agent that exited mid-turn left its session behind (issue #274): this prompt starts a fresh
     // process, which `#runTurn` reattaches to the session (`session/load`, else `session/resume`).
     if (this.#attachment.status === 'gone') this.#attachment = { status: 'none' };
@@ -1313,7 +1374,7 @@ export class AgentSession {
     if (!('pending' in target)) {
       this.#turnSession = target.id;
       this.#record(target.id, [
-        this.#unread.delete(steerKey(target.id, body, images)) && again
+        this.#sentAgain(target.id, again, body, images)
           ? { kind: 'system', text: SENT_AGAIN_LINE, at: this.#now(), sessionId: target.id }
           : { kind: 'user', text: body, at: this.#now(), sessionId: target.id, prompt: true, ...previews },
       ]);
@@ -1328,6 +1389,8 @@ export class AgentSession {
     const run = 'pending' in target ? this.#runNewConversation(body, target) : this.#runTurn(body, target);
     const turn = run.finally(() => {
       const ended = this.#turnSession;
+      const cut = this.#cancelRequested || this.#turnFailed;
+      if (cut) this.#cutTurns.add(turn);
       this.#turn = null;
       this.#turnImages = [];
       this.#turnText = '';
@@ -1335,14 +1398,17 @@ export class AgentSession {
       this.#turnSession = null;
       this.#steeredTexts = [];
       const unread = this.#steerWaits.clear();
+      const steered = this.#steered;
+      this.#steered = new Map();
       if (unread.length > 0) {
         // Measured: Claude forgets such a message on a cancel, so "sent" would be wrong in the record.
-        if (ended !== null && this.#cancelRequested) {
-          for (const key of unread) this.#unread.add(key);
-          this.#record(ended, [
-            { kind: 'system', text: STEER_UNREAD_LINE, at: this.#now(), sessionId: ended },
-          ]);
-        }
+        if (cut)
+          this.#leaveUnread(
+            unread.flatMap(({ message, sure }) => {
+              const known = steered.get(message);
+              return known ? [{ ...known, id: message, sure }] : [];
+            }),
+          );
         this.#emit();
       }
       // One the agent never closed ends with its turn; a failure stays to be read.
@@ -1372,11 +1438,14 @@ export class AgentSession {
    * command (the agent runs one only at the start of a turn), images or a model that `prompt` would refuse
    * with its own words. The caller keeps the message then, and it goes out as a prompt. The line is
    * recorded when the agent has taken it, not before.
+   *
+   * `id` is the surface's own name for the message: `steerWait` and a later `prompt(…, again)` use it.
    */
   async steer(
     text: string,
     images: readonly PromptImage[] = [],
     note: string | null = null,
+    id: string | null = null,
   ): Promise<SteerOutcome> {
     const body = text.trim();
     const handle = this.#handle;
@@ -1389,15 +1458,23 @@ export class AgentSession {
     this.confirmations.expireScope(WINDOW_SCOPE, 'new-message');
     const sent = note ? `${note}\n\n${body}` : body;
     this.#steeredTexts.push(body, sent);
-    const open = new Set(this.#callFacts.get(sessionId)?.keys());
+    const taken = id === null || id === '' || id.length > STEER_ID_MAX || this.#steerIdUsed(id);
+    const message = taken ? `steer ${++this.#steerCount}` : id;
+    const turn = this.#turn;
+    this.#steerWaits.ask(message, this.#callFacts.get(sessionId)?.keys() ?? []);
+    const question = this.#askDepth > 0;
     let outcome: SteerOutcome;
     try {
       outcome = await handle.client.steer({ sessionId, prompt: promptBlocks(sent, images) });
     } catch (error) {
+      this.#steerWaits.refused(message);
       this.#events.onNotice?.(`the message was not added to the running turn: ${describe(error)}`);
       return 'failed';
     }
-    if (outcome !== 'injected') return outcome;
+    if (outcome !== 'injected') {
+      this.#steerWaits.refused(message);
+      return outcome;
+    }
     this.#record(sessionId, [
       {
         kind: 'user',
@@ -1409,15 +1486,20 @@ export class AgentSession {
         ...(images.length > 0 ? { images: previewsOf(images) } : {}),
       },
     ]);
-    if (this.#turnSession === sessionId) {
-      const still = this.#callFacts.get(sessionId);
-      this.#steerWaits.add(
-        steerKey(sessionId, body, images),
-        [...open].filter((call) => still?.has(call)),
-      );
+    if (turn !== null && this.#turn === turn) {
+      this.#steered.set(message, { sessionId, body, images });
+      this.#steerWaits.taken(message, question || this.#askDepth > 0);
+      this.#emit();
+    } else if (turn !== null && this.#cutTurns.has(turn)) {
+      // The answer came after the end of a turn that was cut off: nobody is left to read it.
+      this.#leaveUnread([{ id: message, sessionId, body, images, sure: true }]);
       this.#emit();
     }
     return outcome;
+  }
+
+  #steerIdUsed(id: string): boolean {
+    return this.#steered.has(id) || this.#unread.has(id) || this.#steerWaits.has(id);
   }
 
   /**
@@ -2892,6 +2974,7 @@ export class AgentSession {
     // refusal settles it for the same reason (the turn is over, so its question can never be answered);
     // on that path the desk is empty anyway, because the provider answers before it asks for anything.
     this.#failClosed('agent-gone');
+    this.#turnFailed = this.#promptSent;
     const kind = failureKind(error, {
       promptSent: this.#promptSent,
       ...(this.#nodeMajor && needsNode(this.#limitAgent()) ? { nodeMajor: this.#nodeMajor() } : {}),

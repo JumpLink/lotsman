@@ -298,7 +298,6 @@ export default async function run(): Promise<void> {
         ...optionsOf(h),
         turn: h.turn,
         guardMs: WAIT_MS,
-        steerMs: WAIT_MS,
         steer: {
           can: (message) => can(message.text),
           send: (message) => {
@@ -313,7 +312,15 @@ export default async function run(): Promise<void> {
         else settle?.ok(value);
         await sleep(1);
       };
-      return { ...h, force, given, taken, answer };
+      // The harness moves its own force; this one is told the same.
+      const agent = {
+        ...h.agent,
+        stops: () => {
+          h.agent.stops();
+          force.turnMoved('stopped');
+        },
+      };
+      return { ...h, agent, force, given, taken, answer };
     }
 
     await it('hands the message over, cancels nothing, and it leaves the queue when it was taken', async () => {
@@ -351,15 +358,18 @@ export default async function run(): Promise<void> {
       expect(h.misses.length).toBe(0);
     });
 
-    await it('no turn there while ours still looks like one: it waits for the end of the turn', async () => {
+    await it('no turn there while ours still runs: it is interrupted, and the message goes out once', async () => {
       const h = steering();
       h.agent.starts();
       h.queue.submit('a', h.turn());
       h.force.request();
       await h.answer('promptRequired');
+      expect(h.log.interrupts).toBe(1);
+      expect(h.force.phase).toBe('interrupting');
       expect(h.sent.length).toBe(0);
-      h.agent.ends();
+      h.agent.stops();
       expect(h.texts()).toBe('a');
+      expect(h.misses.length).toBe(0);
     });
 
     await it('a refusal and an error keep the message and say so', async () => {
@@ -377,18 +387,32 @@ export default async function run(): Promise<void> {
       }
     });
 
-    await it('no answer in time: the message is free again, and a late "taken" does not send it twice', async () => {
+    await it('an answer that takes long: the message stays blocked, so it cannot reach the agent twice', async () => {
       const h = steering();
       h.agent.starts();
       h.queue.submit('a', h.turn());
       h.force.request();
       await sleep(WAIT_MS * 3);
-      expect(h.misses.join()).toBe('not-taken');
-      expect(h.queue.size).toBe(1);
-      await h.answer('injected');
-      expect(h.queue.size).toBe(0);
+      expect(h.force.request()).toBe('steering');
+      expect(h.given.join('|')).toBe('a');
+      expect(h.misses.length).toBe(0);
+      // Nor does the end of the turn free it: a slow upload may still arrive.
       h.agent.ends();
       expect(h.sent.length).toBe(0);
+      await h.answer('injected');
+      expect(h.queue.size).toBe(0);
+      expect(h.sent.length).toBe(0);
+    });
+
+    await it('a refusal after the end of the turn: it goes out as a prompt, and nothing is said to wait', async () => {
+      const h = steering();
+      h.agent.starts();
+      h.queue.submit('a', h.turn());
+      h.force.request();
+      h.agent.ends();
+      await h.answer('failed');
+      expect(h.texts()).toBe('a');
+      expect(h.misses.length).toBe(0);
     });
 
     await it('what cannot be steered interrupts as before, but never right behind a steered message', async () => {
@@ -421,23 +445,33 @@ export default async function run(): Promise<void> {
       expect(h.queue.items.map((item) => item.text).join('|')).toBe('a');
     });
 
-    await it('stop and send: what was not read goes first, once, and is marked as sent before', () => {
-      const again: boolean[] = [];
+    await it('stop and send: what was not read goes first, as one message, and names what it repeats', () => {
+      const again: string[] = [];
       const texts: string[] = [];
       const queue = sendQueue({
-        send: (text, _queued, _images, _dictated, marked) => {
+        send: (text, _queued, _images, _dictated, ids) => {
           texts.push(text);
-          again.push(marked);
+          again.push(ids.join('+'));
         },
       });
       queue.turnEnded('thinking');
       queue.submit('later', 'thinking');
-      queue.putBack([{ id: 1, text: 'unread' }]);
+      queue.putBack([
+        { id: 'x', message: { id: 1, text: 'unread' } },
+        { id: 'y', message: { id: 2, text: 'too' } },
+        { id: 'z', message: { id: 3, text: 'spoken', dictated: true } },
+      ]);
       queue.submit('more', 'thinking');
-      expect(queue.items.map((item) => item.text).join('|')).toBe('unread|later\n\nmore');
+      expect(queue.items.map((item) => item.text).join('|')).toBe('unread\n\ntoo|spoken|later\n\nmore');
       queue.turnEnded('stopped');
-      expect(texts.join()).toBe('unread');
-      expect(again.join()).toBe('true');
+      queue.sendNext('thinking');
+      expect(texts.join()).toBe('unread\n\ntoo');
+      expect(again.join()).toBe('x+y');
+      // An agent that is gone is started again by the person's own press only.
+      queue.turnEnded('gone');
+      expect(texts.length).toBe(1);
+      queue.sendNext('gone');
+      expect(again.join()).toBe('x+y,z');
     });
   });
 }

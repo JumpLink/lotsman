@@ -318,6 +318,8 @@ export interface FixtureAgentOptions {
    */
   steering?: true | string;
   steerEcho?: boolean;
+  /** Take the message, and answer only when the test calls `answerSteer`. */
+  holdSteer?: boolean;
   /** Ask for a file the client refused to answer, mid-turn. */
   requestFileSystem?: 'read' | 'write';
   /** The path `requestFileSystem` asks for. Default `/etc/shadow`. */
@@ -383,6 +385,7 @@ export class FixtureAgent {
 
   /** The content blocks of every `_session/steering` received, in order. */
   readonly steers: ContentBlock[][] = [];
+  #heldSteer: RequestId | undefined;
 
   /** The content blocks of every `session/prompt` received, in order. */
   readonly prompts: ContentBlock[][] = [];
@@ -627,7 +630,8 @@ export class FixtureAgent {
             update: { sessionUpdate: 'user_message_chunk', content: blocks[0] },
           });
         }
-        if (steering !== true) this.#reply(id, { outcome: steering });
+        if (this.#options.holdSteer) this.#heldSteer = id;
+        else if (steering !== true) this.#reply(id, { outcome: steering });
         else if (this.#turnRunning) this.#reply(id, { outcome: 'injected' });
         else this.#reply(id, { outcome: 'promptRequired', reason: 'noRunningTurn' });
         return;
@@ -1031,6 +1035,11 @@ export class FixtureAgent {
    */
   say(sessionId: string, text: string): void {
     this.#update({ sessionId, update: this.#agentChunk(text) });
+  }
+
+  /** Answer the steering request that `holdSteer` kept. */
+  answerSteer(outcome: string): void {
+    this.#reply(this.#heldSteer, { outcome });
   }
 
   /** True while a prompt turn is in flight. Lets a test cancel precisely. */

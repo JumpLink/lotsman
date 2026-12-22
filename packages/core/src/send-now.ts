@@ -16,11 +16,12 @@
  * that turn: exactly what the natural end of the turn would have done, only now.
  *
  * **An agent that takes a message into its running turn is not interrupted** (ADR 0037). The head of
- * the line is handed over with `steer` and keeps its place until the agent has answered: taken, it
- * leaves the line; no turn was running after all, the queue sends it as ever; refused, it waits and the
- * person is told. What cannot be steered (a slash command) is still sent by interrupting.
+ * the line is handed over with `steer` and keeps its place until the agent has answered, however long
+ * that takes: a message freed earlier could reach the agent twice. Taken, it leaves the line; not
+ * possible, it is sent by interrupting, as what cannot be steered (a slash command) is from the start;
+ * refused, it waits and the person is told.
  *
- * Pure: no `gi://`. The two waits are bounded by timers the tests shorten.
+ * Pure: no `gi://`. The two other waits are bounded by timers the tests shorten.
  */
 
 import type { TurnState } from './composer-state.ts';
@@ -32,8 +33,6 @@ import type { SpokenMessages } from './spoken-messages.ts';
 export const SEND_NOW_TRANSCRIBE_MS = 10_000;
 /** How long the agent has to end the cancelled turn before the person is told it has not. */
 export const SEND_NOW_CANCEL_MS = 10_000;
-/** How long the agent has to say whether it took a message into the running turn. */
-export const SEND_NOW_STEER_MS = 10_000;
 /**
  * After a forced turn has ended or a message was taken into it, a press is not taken for this long: the next message is already on
  * its way then, and the second tap of a double tap would cancel **its** turn.
@@ -91,7 +90,6 @@ export interface SendNowOptions {
   readonly onPhase?: (phase: SendNowPhase) => void;
   readonly transcribeMs?: number;
   readonly cancelMs?: number;
-  readonly steerMs?: number;
   readonly guardMs?: number;
 }
 
@@ -170,6 +168,10 @@ export class SendNow {
       this.#steerHead(this.#opts.steer);
       return;
     }
+    this.#interrupt();
+  }
+
+  #interrupt(): void {
     this.#enter('interrupting', this.#opts.cancelMs ?? SEND_NOW_CANCEL_MS, 'not-stopped');
     this.#opts.interrupt();
   }
@@ -178,53 +180,44 @@ export class SendNow {
   #steerHead(steer: SendNowSteer): void {
     const message = this.#opts.queue.beginSteer();
     if (message === null) return;
-    const { queue } = this.#opts;
-    let late = false;
-    this.#enter('steering', this.#opts.steerMs ?? SEND_NOW_STEER_MS, 'not-taken', () => {
-      late = true;
-      queue.steered(message.id, false, this.#opts.turn());
-    });
+    this.#clearTimer();
+    this.#setPhase('steering');
     void steer.send(message).then(
-      (answer) => {
-        const taken = answer === 'injected';
-        if (late) {
-          // Given up on, and then taken after all: it must not go out again. Unless more was added to it
-          // since, or it has already gone.
-          const waiting = queue.items.find((item) => item.id === message.id);
-          if (taken && waiting?.text === message.text) queue.remove(message.id);
-          return;
-        }
-        if (taken) this.#guard();
-        // Before the queue moves: with no turn running it sends at once, and that is a new turn.
-        this.#settle();
-        queue.steered(message.id, taken, this.#opts.turn());
-        if (answer === 'failed') this.#opts.onMiss('not-taken');
-        if (!taken) return;
-        steer.taken?.(message);
-        // The press was for everything that waits, but only what can follow into the same turn.
-        const next = queue.items[0];
-        if (next && !next.pending && !next.held && turnRunning(this.#opts.turn()) && steer.can(next))
-          this.#steerHead(steer);
-      },
-      () => {
-        if (late) return;
-        this.#settle();
-        queue.steered(message.id, false, this.#opts.turn());
-        this.#opts.onMiss('not-taken');
-      },
+      (answer) => this.#answered(steer, message, answer),
+      () => this.#answered(steer, message, 'failed'),
     );
+  }
+
+  #answered(steer: SendNowSteer, message: QueuedMessage, answer: SteerAnswer): void {
+    const { queue, turn } = this.#opts;
+    const taken = answer === 'injected';
+    if (taken) this.#guard();
+    // Before the queue moves: with no turn running it sends at once, and that is a new turn.
+    this.#settle();
+    const ended = !turnRunning(turn());
+    queue.steered(message.id, taken, turn());
+    if (taken) {
+      steer.taken?.(message);
+      // The press was for everything that waits, but only what can follow into the same turn.
+      const next = queue.items[0];
+      if (!ended && next && !next.pending && !next.held && steer.can(next)) this.#steerHead(steer);
+      return;
+    }
+    // With the turn over the queue has sent it.
+    if (ended) return;
+    if (answer === 'failed') this.#opts.onMiss('not-taken');
+    else this.#interrupt();
   }
 
   #guard(): void {
     this.#guardUntil = Date.now() + (this.#opts.guardMs ?? SEND_NOW_GUARD_MS);
   }
 
-  #enter(phase: Exclude<SendNowPhase, 'idle'>, ms: number, miss: SendNowMiss, onLate?: () => void): void {
+  #enter(phase: Exclude<SendNowPhase, 'idle'>, ms: number, miss: SendNowMiss): void {
     this.#clearTimer();
     this.#timer = setTimeout(() => {
       this.#timer = null;
       this.#settle();
-      onLate?.();
       this.#opts.onMiss(miss);
     }, ms);
     this.#setPhase(phase);

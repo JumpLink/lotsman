@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 20:53+0100\n"
+"POT-Creation-Date: 2026-12-22 22:44+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -154,7 +154,7 @@ msgid ""
 "ANTHROPIC_API_KEY. lotsman never sees or stores the login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3051
+#: packages/core/src/agent-session.ts:3164
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
@@ -1173,48 +1173,75 @@ msgstr ""
 msgid "The session changed while it was handed over. Try again."
 msgstr ""
 
-#: packages/core/src/send-now.ts:54
+#: packages/core/src/send-now.ts:53
 msgid "Still transcribing, nothing was interrupted."
 msgstr ""
 
-#: packages/core/src/send-now.ts:56
+#: packages/core/src/send-now.ts:55
 msgid "Not stopped yet, your messages stay queued."
 msgstr ""
 
-#: packages/core/src/send-now.ts:58
+#: packages/core/src/send-now.ts:57
 msgid "The agent did not take it now, your messages stay queued."
 msgstr ""
 
-#: packages/core/src/steering.ts:33
-msgid "The agent reads your message after you have answered its question."
+#: packages/core/src/steering.ts:52
+msgid "The agent has not read your message."
 msgstr ""
 
-#: packages/core/src/steering.ts:36
+#: packages/core/src/steering.ts:54
+msgid ""
+"The agent reads your message when it has finished everything it is doing now."
+msgstr ""
+
+#: packages/core/src/steering.ts:58
+msgid ""
+"The agent may read your message only when the running tool has finished."
+msgstr ""
+
+#: packages/core/src/steering.ts:59
+msgid "The agent may read your message only when this has finished: {tool}"
+msgstr ""
+
+#: packages/core/src/steering.ts:61
 msgid "The agent reads your message when the running tool has finished."
 msgstr ""
 
-#: packages/core/src/steering.ts:37
+#: packages/core/src/steering.ts:62
 msgid "The agent reads your message when this has finished: {tool}"
 msgstr ""
 
-#: packages/core/src/steering.ts:41
+#: packages/core/src/steering.ts:66
 msgid "Stop and send"
 msgstr ""
 
-#: packages/core/src/steering.ts:43
+#: packages/core/src/steering.ts:68
 msgid ""
 "Ends the running turn and the tool in it, and sends your message at once"
 msgstr ""
 
-#: packages/core/src/steering.ts:46
+#: packages/core/src/steering.ts:71
+msgid "Send again"
+msgstr ""
+
+#: packages/core/src/steering.ts:72
+msgid "Sends your message as a new turn"
+msgstr ""
+
+#: packages/core/src/steering.ts:75
 msgid "Added to the running turn"
 msgstr ""
 
-#: packages/core/src/steering.ts:55
-msgid "The turn was stopped before the agent read the message added to it."
+#: packages/core/src/steering.ts:85
+msgid "The turn ended before the agent read the message added to it."
 msgstr ""
 
-#: packages/core/src/steering.ts:56
+#: packages/core/src/steering.ts:87
+msgid ""
+"The turn ended, and the agent may not have read the message added to it."
+msgstr ""
+
+#: packages/core/src/steering.ts:88
 msgid "The message was sent again, as a new turn."
 msgstr ""
 
@@ -1517,34 +1544,34 @@ msgstr ""
 msgid "Choose another model"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1051
+#: packages/widget/src/chat.ts:1061
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1347
+#: packages/widget/src/chat.ts:1355
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1432
+#: packages/widget/src/chat.ts:1440
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1778 packages/widget/src/composer.ts:135
+#: packages/widget/src/chat.ts:1802 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2117
+#: packages/widget/src/chat.ts:2141
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2378
+#: packages/widget/src/chat.ts:2402
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2489
+#: packages/widget/src/chat.ts:2513
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 

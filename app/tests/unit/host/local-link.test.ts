@@ -263,9 +263,9 @@ export default async () => {
           kind: 'execute',
           status: 'in_progress',
         });
-        expect(await h.backend.steer('and this')).toBe('injected');
+        expect(await h.backend.steer('and this', [], null, 'x')).toBe('injected');
         expect(h.agent.steers.length).toBe(1);
-        expect(h.backend.snapshot.steerWait).toStrictEqual({ for: 'tool', tool: 'sleep 25', unread: 1 });
+        expect(h.backend.snapshot.steerWait).toStrictEqual({ for: 'tool', tool: 'sleep 25', unread: ['x'] });
         expect(h.stored.filter((e) => e.kind === 'user').length).toBe(2);
         await h.end();
       }
