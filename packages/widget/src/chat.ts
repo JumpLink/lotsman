@@ -85,6 +85,8 @@ import {
   micView,
   sendNow,
   sendNowMissSentence,
+  sendAgainHint,
+  sendAgainLabel,
   steerWaitLine,
   stopAndSendHint,
   stopAndSendLabel,
@@ -647,7 +649,12 @@ export class LotsmanChat extends Adw.Bin {
     steer: {
       can: (message) => this.#agent.snapshot.canSteer === true && !message.text.startsWith('/'),
       send: (message) =>
-        this.#agent.steer(message.text, message.images ?? [], this.#dictatedNote(message.dictated === true)),
+        this.#agent.steer(
+          message.text,
+          message.images ?? [],
+          this.#dictatedNote(message.dictated === true),
+          this.#steerId(message),
+        ),
       taken: (message) => {
         this.#steered.push(message);
         this.#renderSteerWait();
@@ -656,8 +663,11 @@ export class LotsmanChat extends Adw.Bin {
     onMiss: (miss) => this.#briefHint(sendNowMissSentence(miss)),
     onPhase: (phase) => this.#composer?.setSendNowBusy(phase !== 'idle'),
   });
-  /** What this chat added to the running turn; "Stop and send" sends the unread end of it again. */
+  /** What this chat added to the last turn; what the agent has not read of it can go out again. */
   #steered: QueuedMessage[] = [];
+  /** Several chats can add to one turn, so an id names the chat as well as its message. */
+  readonly #steerPrefix = GLib.uuid_string_random();
+  readonly #steerId = (message: QueuedMessage): string => `${this.#steerPrefix}:${message.id}`;
   /**
    * The dictations in the entry that were not sent yet. An entry emptied by hand forgets them
    * (`onDraftEmptied`), so a sentence typed afterwards is the person's own.
@@ -1114,8 +1124,8 @@ export class LotsmanChat extends Adw.Bin {
             },
           }
         : {}),
+      // Only the button is guarded: the second tap of a double tap on Send now finds Stop there.
       onStop: () => {
-        // The second tap of a double tap on Send now, whose button is Stop by now.
         if (!this.#sendNow.guarding) this.#cancelTurn();
       },
       // **Only when there is something to toggle.** `Composer` reads an absent callback as "do not
@@ -1170,8 +1180,6 @@ export class LotsmanChat extends Adw.Bin {
     });
     this.#renderFreeModelNotice();
     this._limitChooseModel.connect('clicked', () => this.openModelDropdown());
-    this._steerStop.label = stopAndSendLabel();
-    this._steerStop.tooltipText = stopAndSendHint();
     this._steerStop.connect('clicked', () => this.#stopAndSend());
     this._adapterRestart.connect('clicked', () => {
       // Between turns only: `restartAgent` leaves a running turn alone and answers false.
@@ -1522,12 +1530,13 @@ export class LotsmanChat extends Adw.Bin {
     queued: boolean,
     images: readonly PromptImage[] = [],
     dictated = false,
-    again = false,
+    again: readonly string[] = [],
   ): void {
     // Whatever reached the queue by another road (a spoken line, a message queued before the lock): a
     // read-only chat starts no turn.
     if (this.#unavailable !== undefined) return;
     if (!queued) this.#readAloud?.stop();
+    this.#steered = [];
     void this.#agent.prompt(text, images, this.#dictatedNote(dictated), again);
   }
 
@@ -1536,16 +1545,12 @@ export class LotsmanChat extends Adw.Bin {
     return dictated && this.#handsFree?.active !== true ? DICTATED_TURN_CONTEXT : null;
   }
 
-  /** A message that went into the running turn and is not read yet: say so, and offer the other way. */
-  #renderSteerWait(): void {
-    const wait = this.#unavailable ? null : (this.#agent.snapshot.steerWait ?? null);
-    if (!turnRunning(this.#agent.snapshot.state)) this.#steered = [];
-    const line = steerWaitLine(wait);
-    this._steerNotice.visible = line !== null;
-    if (line === null) return;
-    this._steerLabel.label = line;
-    // Another surface on this session may have sent it; only the one that did can send it again.
-    this._steerStop.visible = this.#steered.length > 0 && wait?.for !== 'background';
+  /** The unread messages this chat sent. Another surface's are not its own to send again. */
+  #ownUnread(): { id: string; message: QueuedMessage }[] {
+    const unread = this.#agent.snapshot.steerWait?.unread ?? [];
+    return this.#steered
+      .map((message) => ({ id: this.#steerId(message), message }))
+      .filter(({ id }) => unread.includes(id));
   }
 
   async #stopTask(id: string): Promise<void> {
@@ -1553,13 +1558,31 @@ export class LotsmanChat extends Adw.Bin {
     if (!stopped) this.#briefHint(_('The agent did not stop it.'));
   }
 
-  /** "Stop and send": the turn ends, and what the agent had not read goes out again when it has. */
+  /** A message that went into the turn and is not read yet: say so, and offer the other way. */
+  #renderSteerWait(): void {
+    const wait = this.#unavailable ? null : (this.#agent.snapshot.steerWait ?? null);
+    const line = steerWaitLine(wait);
+    const own = this.#ownUnread().length > 0;
+    const lost = wait?.for === 'lost';
+    // Once the turn is over the transcript says it; the line is there for its button.
+    this._steerNotice.visible = line !== null && (own || !lost);
+    if (line === null) return;
+    this._steerLabel.label = line;
+    this._steerStop.visible = own && wait?.for !== 'background';
+    this._steerStop.label = lost ? sendAgainLabel() : stopAndSendLabel();
+    this._steerStop.tooltipText = lost ? sendAgainHint() : stopAndSendHint();
+  }
+
+  /** "Stop and send", or "Send again" once the turn is over: what the agent had not read goes out again. */
   #stopAndSend(): void {
-    const { steerWait } = this.#agent.snapshot;
-    const messages = steerWait ? this.#steered.slice(-steerWait.unread) : [];
-    if (messages.length === 0) return;
+    const unread = this.#ownUnread();
+    if (unread.length === 0) return;
     this.#steered = [];
-    this.#queue.putBack(messages);
+    this.#queue.putBack(unread);
+    if (!turnRunning(this.#agent.snapshot.state)) {
+      this.#queue.sendNext(this.#agent.snapshot.state);
+      return;
+    }
     this.#cancelTurn();
     this.#handsFree?.interruptSpeech();
   }
@@ -1584,6 +1607,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#noteState = snapshot.state;
     this.#noteBase = composerView(input).turnNote;
     this.#renderTurnNote();
+    this.#transcript.setStreaming(turnRunning(snapshot.state));
     if (snapshot.attachment.status === 'gone') {
       this.#permissions.close();
       this.#asks.close('the agent is gone');
@@ -2563,10 +2587,15 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /**
-   * Press the composer's button while a turn runs — Stop, or Send now with a message queued — through
-   * the composer's own handler, so the ordering the widget contributes holds.
+   * End the running turn, as Stop does and whatever the button shows; what is queued goes out after it.
+   * For Escape and for a host that cancels on someone's behalf.
    */
   stop(): void {
+    if (turnRunning(this.#agent.snapshot.state)) this.#cancelTurn();
+  }
+
+  /** Press the composer's button while a turn runs, Stop or Send now, as a pointer does. For hooks and probes. */
+  pressAction(): void {
     this.#composer.stop();
   }
 

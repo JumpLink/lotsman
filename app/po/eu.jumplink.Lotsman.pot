@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 22:34+0100\n"
+"POT-Creation-Date: 2026-12-22 23:17+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -242,7 +242,7 @@ msgctxt "date"
 msgid "{day} {month}"
 msgstr ""
 
-#: app/src/core/session-host.ts:162 app/src/frontends/gui/window.ts:2537
+#: app/src/core/session-host.ts:162 app/src/frontends/gui/window.ts:2538
 msgid "This session continues on {device}."
 msgstr ""
 
@@ -2056,8 +2056,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:698
 #: app/src/frontends/gui/session-list.ts:137
-#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1864
-#: app/src/frontends/gui/window.ts:2132
+#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1865
+#: app/src/frontends/gui/window.ts:2133
 msgid "Main session"
 msgstr ""
 
@@ -2293,7 +2293,7 @@ msgid "Folder on {device}"
 msgstr ""
 
 #: app/src/frontends/gui/remote-sessions.ts:461
-#: app/src/frontends/gui/window.ts:1305
+#: app/src/frontends/gui/window.ts:1306
 msgid "Start"
 msgstr ""
 
@@ -2591,33 +2591,33 @@ msgstr ""
 msgid "Install the {agent} adapter…"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2397
+#: app/src/frontends/gui/window.ts:2398
 msgid "The session moved"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2404 app/src/frontends/gui/window.ts:2476
+#: app/src/frontends/gui/window.ts:2405 app/src/frontends/gui/window.ts:2477
 msgid "This session cannot move now"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2407 app/src/frontends/gui/window.ts:2490
+#: app/src/frontends/gui/window.ts:2408 app/src/frontends/gui/window.ts:2491
 msgid "Did the session move?"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2410
+#: app/src/frontends/gui/window.ts:2411
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2419 app/src/frontends/gui/window.ts:2460
+#: app/src/frontends/gui/window.ts:2420 app/src/frontends/gui/window.ts:2461
 msgid "The session did not move"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2491
+#: app/src/frontends/gui/window.ts:2492
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2514
+#: app/src/frontends/gui/window.ts:2515
 msgid "OK"
 msgstr ""
 

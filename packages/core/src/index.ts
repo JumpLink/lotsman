@@ -923,7 +923,19 @@ export {
   withContextLimit,
   type ContextLimitChoice,
 } from './context-limit.ts';
-export { escapeMarkup, markdownToPango } from './markdown.ts';
+export {
+  escapeMarkup,
+  fitColumns,
+  inlineMarkup,
+  markdownBlocks,
+  MarkdownDocument,
+  splitTableRow,
+  type CellAlign,
+  type ColumnNeed,
+  type MarkdownBlock,
+  type MarkdownListItem,
+  type MarkdownOptions,
+} from './markdown.ts';
 export {
   followLanded,
   followOnAppend,
@@ -1403,7 +1415,10 @@ export {
   type SendQueueOptions,
 } from './send-queue.ts';
 export {
+  sendAgainHint,
+  sendAgainLabel,
   SENT_AGAIN_LINE,
+  STEER_MAYBE_UNREAD_LINE,
   STEER_UNREAD_LINE,
   steeredCaption,
   MOVE_TO_BACKGROUND_MS,
@@ -1417,7 +1432,6 @@ export {
 export {
   SEND_NOW_CANCEL_MS,
   SEND_NOW_GUARD_MS,
-  SEND_NOW_STEER_MS,
   SEND_NOW_TRANSCRIBE_MS,
   SendNow,
   sendNow,

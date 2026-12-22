@@ -6,6 +6,7 @@ import {
   AgentSession,
   OPENCODE_COMMAND,
   SENT_AGAIN_LINE,
+  STEER_MAYBE_UNREAD_LINE,
   STEER_UNREAD_LINE,
   steerWaitLine,
   toTranscriptItems,
@@ -19,13 +20,17 @@ import { syntheticImage } from './prompt-images.test.ts';
 const ID = 'ses_fixture_steer';
 
 /** A session whose turn is running: the prompt is out and the fixture holds the turn open. */
-async function running(options: FixtureAgentOptions = {}) {
+async function running(options: FixtureAgentOptions = {}, onPermission?: () => Promise<string | null>) {
   const agent = new FixtureAgent({ steering: true, holdTurn: true, chunks: ['working'], ...options });
   const entries: TranscriptEntry[] = [];
   const snapshots: AgentSnapshot[] = [];
   const session = new AgentSession({
     command: OPENCODE_COMMAND,
-    events: { onSnapshot: (s) => void snapshots.push(s), onEntries: (batch) => void entries.push(...batch) },
+    events: {
+      onSnapshot: (s) => void snapshots.push(s),
+      onEntries: (batch) => void entries.push(...batch),
+      ...(onPermission ? { onPermission } : {}),
+    },
     open: async (o) => {
       const client = new AcpClient({ transport: agent.transport, gate: o.gate });
       await client.initialize();
@@ -128,10 +133,10 @@ export default async function run(): Promise<void> {
       const h = await running();
       h.call('a', 'pending', 'sleep 25');
       h.call('b', 'pending', 'sleep 30');
-      await h.session.steer('and this');
-      expect(h.session.snapshot.steerWait).toStrictEqual({ for: 'tool', tool: 'sleep 25', unread: 1 });
+      await h.session.steer('and this', [], null, 'x');
+      expect(h.session.snapshot.steerWait).toStrictEqual({ for: 'tool', tool: 'sleep 25', unread: ['x'] });
       h.call('a', 'completed');
-      expect(h.session.snapshot.steerWait).toStrictEqual({ for: 'tool', tool: 'sleep 30', unread: 1 });
+      expect(h.session.snapshot.steerWait).toStrictEqual({ for: 'tool', tool: 'sleep 30', unread: ['x'] });
       // A tool that starts later is after the agent read the message.
       h.call('c', 'pending', 'ls');
       h.call('b', 'failed');
@@ -146,7 +151,7 @@ export default async function run(): Promise<void> {
       const h = await running();
       h.call('a', 'pending', 'ls');
       h.call('a', 'completed');
-      await h.session.steer('and this');
+      await h.session.steer('and this', [], null, 'x');
       expect(h.session.snapshot.steerWait).toBe(null);
       h.agent.releaseTurn();
       await h.turn;
@@ -155,11 +160,11 @@ export default async function run(): Promise<void> {
     await it('waits for a tool that the answer begun before it goes on to start', async () => {
       const h = await running();
       h.say('m1');
-      await h.session.steer('and this');
+      await h.session.steer('and this', [], null, 'x');
       h.say('m1');
       expect(h.session.snapshot.steerWait).toBe(null);
       h.call('a', 'pending', 'sleep 25');
-      expect(h.snapshots.at(-1)?.steerWait).toStrictEqual({ for: 'tool', tool: 'sleep 25', unread: 1 });
+      expect(h.snapshots.at(-1)?.steerWait).toStrictEqual({ for: 'tool', tool: 'sleep 25', unread: ['x'] });
       h.call('a', 'completed');
       expect(h.session.snapshot.steerWait).toBe(null);
       h.agent.releaseTurn();
@@ -169,7 +174,7 @@ export default async function run(): Promise<void> {
     await it('a new answer has read it, and an agent without message ids is not guessed about', async () => {
       const h = await running();
       h.say('m1');
-      await h.session.steer('and this');
+      await h.session.steer('and this', [], null, 'x');
       h.say('m2');
       h.call('a', 'pending', 'ls');
       expect(h.session.snapshot.steerWait).toBe(null);
@@ -186,14 +191,14 @@ export default async function run(): Promise<void> {
     await it('a Stop before it was read says so, and the message goes out again without a second bubble', async () => {
       const h = await running();
       h.call('a', 'pending', 'sleep 25');
-      await h.session.steer('and this');
+      await h.session.steer('and this', [], null, 'x');
       h.session.stop();
       // Measured on Claude: the killed script is reported before the turn's end.
       h.call('a', 'failed');
       await h.turn;
-      expect(h.session.snapshot.steerWait).toBe(null);
+      expect(h.session.snapshot.steerWait).toStrictEqual({ for: 'lost', unread: ['x'] });
       expect(h.texts('system').at(-1)).toBe(STEER_UNREAD_LINE);
-      const again = h.session.prompt('and this', [], null, true);
+      const again = h.session.prompt('and this', [], null, ['x']);
       await new Promise((r) => setTimeout(r, 5));
       h.agent.releaseTurn();
       await again;
@@ -205,7 +210,7 @@ export default async function run(): Promise<void> {
     await it('“again” is only believed for a message this session left unread, and once', async () => {
       const h = await running();
       h.call('a', 'pending', 'sleep 25');
-      await h.session.steer('and this');
+      await h.session.steer('and this', [], null, 'x');
       h.session.stop();
       await h.turn;
       const users = () => h.texts('user').join('|');
@@ -214,7 +219,7 @@ export default async function run(): Promise<void> {
         ['and this', 'first|and this|never said'],
         ['and this', 'first|and this|never said|and this'],
       ] as const) {
-        const turn = h.session.prompt(text, [], null, true);
+        const turn = h.session.prompt(text, [], null, ['x']);
         await new Promise((r) => setTimeout(r, 5));
         h.agent.releaseTurn();
         await turn;
@@ -222,14 +227,119 @@ export default async function run(): Promise<void> {
       }
     });
 
+    await it('names the message, so a surface never takes another one’s for its own', async () => {
+      const h = await running();
+      h.say('m1');
+      await h.session.steer('from the window', [], null, 'window');
+      h.say('m2');
+      h.call('a', 'pending', 'sleep 25');
+      await h.session.steer('from the phone', [], null, 'phone');
+      expect(h.session.snapshot.steerWait?.unread.join()).toBe('phone');
+      // An id that is in use already is somebody else's.
+      await h.session.steer('a double', [], null, 'phone');
+      expect(h.session.snapshot.steerWait?.unread.length).toBe(2);
+      expect(h.session.snapshot.steerWait?.unread[1] === 'phone').toBe(false);
+      h.agent.releaseTurn();
+      await h.turn;
+    });
+
+    await it('with a question open it waits for everything, also after the answer and that tool’s end', async () => {
+      let answer: (id: string) => void = () => {};
+      const h = await running(
+        { permissionOptions: [{ optionId: 'yes', name: 'Yes', kind: 'allow_once' }], permissionBurst: 1 },
+        () => new Promise((resolve) => (answer = resolve)),
+      );
+      h.call('a', 'pending', 'rm x');
+      h.agent.releaseTurn();
+      for (let i = 0; i < 1000 && h.session.snapshot.state !== 'waiting-for-you'; i++)
+        await new Promise((r) => setTimeout(r, 1));
+      await h.session.steer('and this', [], null, 'x');
+      const held = { for: 'turn', unread: ['x'] };
+      expect(h.session.snapshot.steerWait).toStrictEqual(held);
+      h.call('a', 'completed');
+      h.say('m9');
+      expect(h.session.snapshot.steerWait).toStrictEqual(held);
+      h.session.stop();
+      answer('yes');
+      await h.turn;
+      expect(h.texts('system').includes(STEER_MAYBE_UNREAD_LINE)).toBe(true);
+      expect(h.session.snapshot.steerWait).toStrictEqual({ for: 'lost', unread: ['x'] });
+    });
+
+    await it('a tool that starts before the agent has answered counts; without message ids as “may”', async () => {
+      for (const id of ['m1', null]) {
+        const h = await running({ holdSteer: true });
+        h.say(id);
+        const steered = h.session.steer('and this', [], null, 'x');
+        h.call('a', 'pending', 'sleep 25');
+        expect(h.session.snapshot.steerWait).toBe(null);
+        h.agent.answerSteer('injected');
+        await steered;
+        expect(h.session.snapshot.steerWait).toStrictEqual({
+          for: 'tool',
+          tool: 'sleep 25',
+          unread: ['x'],
+          ...(id === null ? { maybe: true } : {}),
+        });
+        h.call('a', 'completed');
+        expect(h.session.snapshot.steerWait).toBe(null);
+        h.agent.releaseTurn();
+        await h.turn;
+      }
+    });
+
+    await it('a Stop before the agent has answered: the record says it was not read, and it can go again', async () => {
+      const h = await running({ holdSteer: true });
+      const steered = h.session.steer('and this', [], null, 'x');
+      h.session.stop();
+      await h.turn;
+      h.agent.answerSteer('injected');
+      expect(await steered).toBe('injected');
+      expect(h.texts('system').at(-1)).toBe(STEER_UNREAD_LINE);
+      expect(h.snapshots.at(-1)?.steerWait).toStrictEqual({ for: 'lost', unread: ['x'] });
+      const again = h.session.prompt('and this', [], null, ['x']);
+      expect(h.session.snapshot.steerWait).toBe(null);
+      await new Promise((r) => setTimeout(r, 5));
+      h.agent.releaseTurn();
+      await again;
+      expect(h.texts('user').join('|')).toBe('first|and this');
+    });
+
+    await it('an agent that dies before it read the message: said too, and it can go again', async () => {
+      const h = await running();
+      h.call('a', 'pending', 'sleep 25');
+      await h.session.steer('and this', [], null, 'x');
+      h.agent.vanish();
+      await h.turn;
+      expect(h.session.snapshot.state).toBe('gone');
+      expect(h.texts('system').at(-1)).toBe(STEER_UNREAD_LINE);
+      expect(h.session.snapshot.steerWait).toStrictEqual({ for: 'lost', unread: ['x'] });
+    });
+
+    await it('two unread messages go again as one, and nothing else passes for them', async () => {
+      const h = await running();
+      h.call('a', 'pending', 'sleep 25');
+      await h.session.steer('one', [], null, 'x');
+      await h.session.steer('two', [], null, 'y');
+      h.session.stop();
+      await h.turn;
+      const again = h.session.prompt('one\n\ntwo', [], null, ['x', 'y']);
+      await new Promise((r) => setTimeout(r, 5));
+      h.agent.releaseTurn();
+      await again;
+      expect(h.texts('user').join('|')).toBe('first|one|two');
+      expect(h.texts('system').at(-1)).toBe(SENT_AGAIN_LINE);
+    });
+
     await it('the line fits a phone: one line of the command, cut', () => {
       expect(steerWaitLine(null)).toBe(null);
       expect(steerWaitLine(undefined)).toBe(null);
-      expect(steerWaitLine({ for: 'tool', tool: '', unread: 1 })).toContain('running tool');
-      const long = steerWaitLine({ for: 'tool', tool: `${'x'.repeat(200)}\nsecond`, unread: 1 }) ?? '';
+      expect(steerWaitLine({ for: 'tool', tool: '', unread: [] })).toContain('running tool');
+      const long = steerWaitLine({ for: 'tool', tool: `${'x'.repeat(200)}\nsecond`, unread: [] }) ?? '';
       expect(long.length < 110).toBe(true);
       expect(long.includes('second')).toBe(false);
-      expect(steerWaitLine({ for: 'answer', unread: 1 })).toContain('answered');
+      expect(steerWaitLine({ for: 'turn', unread: [] })).toContain('everything');
+      expect(steerWaitLine({ for: 'tool', tool: 'ls', maybe: true, unread: [] })).toContain('may read');
     });
   });
 }

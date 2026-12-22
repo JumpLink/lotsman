@@ -40,10 +40,19 @@ and also records changes that are not a release of their own.
 
 - **"Send now" joins the running turn.** Claude, opencode and pi take a message without being stopped, so
   the work of the turn is kept. The chat marks it *Added to the running turn*. While a script still runs,
-  a line says that the agent reads the message afterwards and offers *Stop and send*. Agents without
+  a line says that the agent reads the message afterwards and offers *Stop and send*. If the turn
+  ends before the agent has read it, the chat says so and offers *Send again*. Agents without
   steering are interrupted as before; Enter still queues and Stop still stops
   ([ADR 0037](docs/adr/0037-steer-a-running-turn.md), [#322](https://github.com/JumpLink/lotsman/issues/322)).
 
+- **Markdown answers drawn as what they are.** Tables were raw `| a | b |` text; they are a grid with a
+  header and column alignment now, and one entry per row (`header: value`) where the columns do not fit,
+  as on a phone. Code stands in a card with its language and a copy button and scrolls sideways instead
+  of wrapping. Lists have a hanging indent, nesting and task boxes; headings have sizes; strikethrough,
+  rules and nested quotes are drawn. *Copy answer* in an answer's caption gives its original Markdown.
+  Only the last block of a streaming answer is redrawn: at the end of a 6,200-character answer a chunk
+  costs 1.8 ms instead of 17 ms. A selection ends at its block. In `@lotsman/core`, `markdownBlocks`,
+  `MarkdownDocument` and `inlineMarkup` replace `markdownToPango`.
 - **"Another version of the adapter is installed" in running chats.** A chat keeps the adapter process it
   started with, and with it the old model list. After an adapter install or update in the window, or when
   the window comes to the front and finds an adapter changed on disk (at most once a minute), every chat
@@ -79,6 +88,8 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **Read-aloud named the pipes of some tables**: one column, no outer pipes, single dashes, a pipe inside a
+  cell, a table in a quote. A line of thousands of `>` no longer stops it.
 - **A chat opens again.** The stale-adapter notice added four `adapter*` ids to `chat.blp` but not to the
   hand-written `InternalChildren` in `chat.ts`, so `LotsmanChat` threw on construction and no conversation
   could be shown. The unit suite never builds the real template, so CI stayed green. A new check

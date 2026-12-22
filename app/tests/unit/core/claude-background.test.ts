@@ -159,9 +159,13 @@ export default async function run(): Promise<void> {
     await it('asks for it, says that it moves, and then that it goes on', async () => {
       const h = await running();
       await h.call('a');
-      expect(await h.session.steer('and this')).toBe('injected');
+      expect(await h.session.steer('and this', [], null, 'x')).toBe('injected');
       expect(h.asked()).toStrictEqual([true]);
-      expect(h.session.snapshot.steerWait).toStrictEqual({ for: 'background', tool: 'sleep 25', unread: 1 });
+      expect(h.session.snapshot.steerWait).toStrictEqual({
+        for: 'background',
+        tool: 'sleep 25',
+        unread: ['x'],
+      });
       expect(steerWaitLine(h.session.snapshot.steerWait)).toBe('Moving to the background: sleep 25');
       await h.spawned('a');
       await h.ended('a', 'completed');

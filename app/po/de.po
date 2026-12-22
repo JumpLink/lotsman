@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 20:53+0100\n"
+"POT-Creation-Date: 2026-12-22 23:17+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -246,7 +246,7 @@ msgctxt "date"
 msgid "{day} {month}"
 msgstr "{day}. {month}"
 
-#: app/src/core/session-host.ts:162 app/src/frontends/gui/window.ts:2537
+#: app/src/core/session-host.ts:162 app/src/frontends/gui/window.ts:2538
 msgid "This session continues on {device}."
 msgstr "Diese Sitzung wird auf {device} fortgesetzt."
 
@@ -2262,8 +2262,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:698
 #: app/src/frontends/gui/session-list.ts:137
-#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1864
-#: app/src/frontends/gui/window.ts:2132
+#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1865
+#: app/src/frontends/gui/window.ts:2133
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -2511,7 +2511,7 @@ msgid "Folder on {device}"
 msgstr "Ordner auf {device}"
 
 #: app/src/frontends/gui/remote-sessions.ts:461
-#: app/src/frontends/gui/window.ts:1305
+#: app/src/frontends/gui/window.ts:1306
 msgid "Start"
 msgstr "Starten"
 
@@ -2827,19 +2827,19 @@ msgstr "Ein anderes Gespräch wartet auf dich"
 msgid "Install the {agent} adapter…"
 msgstr "Adapter für {agent} installieren…"
 
-#: app/src/frontends/gui/window.ts:2397
+#: app/src/frontends/gui/window.ts:2398
 msgid "The session moved"
 msgstr "Die Sitzung ist umgezogen"
 
-#: app/src/frontends/gui/window.ts:2404 app/src/frontends/gui/window.ts:2476
+#: app/src/frontends/gui/window.ts:2405 app/src/frontends/gui/window.ts:2477
 msgid "This session cannot move now"
 msgstr "Diese Sitzung kann jetzt nicht umziehen"
 
-#: app/src/frontends/gui/window.ts:2407 app/src/frontends/gui/window.ts:2490
+#: app/src/frontends/gui/window.ts:2408 app/src/frontends/gui/window.ts:2491
 msgid "Did the session move?"
 msgstr "Ist die Sitzung umgezogen?"
 
-#: app/src/frontends/gui/window.ts:2410
+#: app/src/frontends/gui/window.ts:2411
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
@@ -2847,17 +2847,17 @@ msgstr ""
 "{device} hat den letzten Schritt nicht beantwortet. Sieh dort nach: Steht "
 "dort, dass die Sitzung hier weitergeht, ist sie umgezogen. {reason}"
 
-#: app/src/frontends/gui/window.ts:2419 app/src/frontends/gui/window.ts:2460
+#: app/src/frontends/gui/window.ts:2420 app/src/frontends/gui/window.ts:2461
 msgid "The session did not move"
 msgstr "Die Sitzung ist nicht umgezogen"
 
-#: app/src/frontends/gui/window.ts:2491
+#: app/src/frontends/gui/window.ts:2492
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 "Dieses Fenster hat den Umzug aus den Augen verloren. Sieh auf {device} nach. "
 "{reason}"
 
-#: app/src/frontends/gui/window.ts:2514
+#: app/src/frontends/gui/window.ts:2515
 msgid "OK"
 msgstr "OK"
 

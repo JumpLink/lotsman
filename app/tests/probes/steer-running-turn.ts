@@ -4,7 +4,7 @@
  * It proves: the turn is not cancelled; the message stands in the transcript under its caption; the line
  * over the composer names the running script and offers "Stop and send"; it goes when the script ends and
  * the agent reads the message in the same turn; and "Stop and send" ends the turn and sends the message
- * again, without a second bubble.
+ * again, without a second bubble. A plain Stop right after a steered message works, and offers "Send again".
  *
  * ```sh
  * ./node_modules/.bin/gjsify build app/tests/probes/steer-running-turn.ts --app gjs --outfile /tmp/steer.gjs.mjs
@@ -12,7 +12,7 @@
  *   ./node_modules/.bin/gjsify run /tmp/steer.gjs.mjs
  * ```
  *
- * `PROBE_PNG` is a path prefix: `<prefix>-<width>-{waiting,read,again}.png`. Exits 1 on any failure.
+ * `PROBE_PNG` is a path prefix: `<prefix>-<width>-{waiting,read,again,lost}.png`. Exits 1 on any failure.
  */
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
@@ -93,7 +93,7 @@ async function main(): Promise<void> {
   await soon('no line about the waiting message', () => notice.visible && chat._steerStop.visible, 500);
   if (!chat._steerLabel.label.includes('run-the-long-tests')) fail('the line does not name the script');
   // The second tap of a double tap: the button is Stop by now.
-  chat.stop();
+  chat.pressAction();
   await sleep(300);
   if (!chat.turnRunning) fail('the second tap stopped the turn');
   shoot(window, 'waiting');
@@ -117,6 +117,24 @@ async function main(): Promise<void> {
   if (notice.visible) fail('the line is still there');
   await sleep(300);
   shoot(window, 'again');
+
+  // Right after a steered message only the button is guarded: Escape and a host really stop the turn.
+  const repeated = stored.findIndex((e) => e.kind === 'system' && e.text.includes('sent again'));
+  await soon('no third script', () => stored.slice(repeated).some((e) => e.kind === 'tool'), 5000);
+  // Past the guard of the press before.
+  await sleep(900);
+  chat.send('One more thing');
+  if (chat.sendNow() !== 'steering') fail('the third message did not steer');
+  await soon('no line the third time', () => notice.visible && chat._steerStop.visible, 600);
+  chat.stop();
+  await soon('a stop right after a steered message did nothing', () => !chat.turnRunning, 1500);
+  await soon('unread after a plain Stop, and no way to send it again', () => notice.visible, 500);
+  await sleep(200);
+  shoot(window, 'lost');
+  chat._steerStop.emit('clicked');
+  await soon('"Send again" started no turn', () => chat.turnRunning, 1000);
+  if (users().filter((text) => text === 'One more thing').length !== 1) fail('sent again with two bubbles');
+  if (notice.visible) fail('the line stayed after "Send again"');
   window.destroy();
 }
 
