@@ -1179,8 +1179,12 @@ export class AgentSession {
     // An open question belongs to work that is about to go. Unanswered, it would hold up the stop.
     if (this.permissionWaiting) this.#failClosed('turn-cancelled');
     await this.#askToRewind(client, session.id, cursorId);
+    // What the dropped turns proposed must not run on a later yes. Again after the wait, as the turn
+    // that is stopping can still propose something.
+    this.confirmations.expireScope(WINDOW_SCOPE, 'turn-cancelled');
     // The stopped turn has answered by now; its last lines are recorded before they are cut.
     if (this.#turn) await Promise.race([this.#turn, this.#after(this.#closeGraceMs)]);
+    this.confirmations.expireScope(WINDOW_SCOPE, 'turn-cancelled');
     try {
       history.cut(session.id, point, this.#now());
     } catch (error) {

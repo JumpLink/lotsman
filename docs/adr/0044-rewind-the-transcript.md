@@ -78,6 +78,8 @@ where noted, on 0.117.1:
     message, or the notice that a child session has finished. A waiting message that mixes the two is taken
     apart. The words do not say who wrote a notice, so the caller of `SendQueue.submit` does. After a
     refused rewind the queue goes on as before.
+11. **An open confirmation goes with the turns that asked for it** (ADR 0011). It expires as at a Stop, so a
+    later yes runs nothing. A refused rewind leaves it open.
 
 ## Consequences
 

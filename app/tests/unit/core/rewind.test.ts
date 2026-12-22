@@ -286,6 +286,29 @@ export default async () => {
       });
     });
 
+    await it('closes a confirmation the dropped turns asked for, and a refused rewind leaves it open', async () => {
+      const action = { kind: 'run-command', summary: 'Run a command', details: [] };
+      await withChat({}, async ({ session }) => {
+        const [point] = await session.prepareRewind();
+        let ran = 0;
+        const done = session.confirm(action, () => ++ran);
+        const { id } = session.confirmations.pendingIn('window')!;
+        await session.rewind(point!.cursorId);
+        expect(session.confirmations.get(id)?.status).toBe('expired');
+        session.confirmations.answer(id, true);
+        expect((await done).type).toBe('not-run');
+        expect(ran).toBe(0);
+      });
+      await withChat({ rewind: 'air', backgroundWork: true }, async ({ session }) => {
+        const [point] = await session.prepareRewind();
+        void session.confirm(action, () => {});
+        const { id } = session.confirmations.pendingIn('window')!;
+        await refusal(session.rewind(point!.cursorId));
+        expect(session.confirmations.get(id)?.status).toBe('pending');
+        session.confirmations.answer(id, false);
+      });
+    });
+
     await it('holds a message sent meanwhile until the conversation is cut', async () => {
       await withChat({}, async ({ session, agent, texts }) => {
         const [point] = await session.prepareRewind();
