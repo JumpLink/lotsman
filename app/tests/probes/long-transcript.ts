@@ -12,7 +12,7 @@
  * - `chunk`: `appendEntries` of one chunk extending the last answer, plus the frame that draws it;
  * - `tool`: `appendEntries` of a new tool row, plus its frame;
  * - `key`: one character typed into the text view, plus its frame;
- * - `older`: `showEarlier()` (when the view has one), plus its frame.
+ * - `older`: from `showEarlier()` until its page is built, and the longest frame on the way.
  *
  * A frame is `JS+frame(layout part)`; each is the median of `REPEAT` runs. Synthetic text only.
  *
@@ -135,6 +135,66 @@ async function repeat(name: string, action: (n: number) => void, force = false):
   return `${name}=${median(js).toFixed(1)}+${median(frame).toFixed(1)}ms(layout ${median(layout).toFixed(1)})`;
 }
 
+/** The first built row: older ones sit in boxes of their own, and those are not rows. */
+function firstRow(root: Gtk.Widget): Gtk.Widget | null {
+  if (root.has_css_class('lotsman-gap')) return root;
+  for (let child = root.get_first_child(); child; child = child.get_next_sibling()) {
+    const row = firstRow(child);
+    if (row) return row;
+  }
+  return null;
+}
+
+/** `showEarlier` builds over several frames: how long until the rows stop coming, and the longest frame. */
+async function older(show: () => void): Promise<string> {
+  const clock = window.get_frame_clock();
+  if (!clock) throw new Error('no frame clock');
+  let began = 0;
+  let longest = 0;
+  let last = 0;
+  let count = countWidgets(view.widget);
+  const start = GLib.get_monotonic_time();
+  const before = clock.connect('before-paint', () => (began = GLib.get_monotonic_time()));
+  const after = clock.connect_after('after-paint', () => {
+    const now = GLib.get_monotonic_time();
+    longest = Math.max(longest, now - began);
+    const widgets = countWidgets(view.widget);
+    if (widgets !== count) last = now - start;
+    count = widgets;
+  });
+  show();
+  await pause(1500);
+  clock.disconnect(before);
+  clock.disconnect(after);
+  return `older=${(last / 1000).toFixed(0)}ms(longest frame ${(longest / 1000).toFixed(0)})`;
+}
+
+function shows(root: Gtk.Widget, text: string): boolean {
+  if (root instanceof Gtk.Label && root.label.includes(text)) return true;
+  for (let child = root.get_first_child(); child; child = child.get_next_sibling())
+    if (shows(child, text)) return true;
+  return false;
+}
+
+/** A hidden chat draws no chunk, and shows all of them, at the end, once it is back. */
+async function hidden(): Promise<string> {
+  view.followEnd();
+  view.appendEntries([{ kind: 'agent', text: 'before ', at: AT }]);
+  view.setShown(false);
+  for (let n = 0; n < 20; n++) {
+    view.appendEntries([{ kind: 'agent', text: `unseen${n} `, at: AT }]);
+    await pause(20);
+  }
+  await pause(200);
+  const drawn = shows(view.widget, 'unseen');
+  view.setShown(true);
+  const back = shows(view.widget, 'unseen19');
+  await pause(300);
+  const adjustment = view.scroller.get_vadjustment();
+  const gap = adjustment ? adjustment.get_upper() - adjustment.get_page_size() - adjustment.get_value() : 0;
+  return `hidden: drawn=${drawn} after=${back} end-gap=${gap.toFixed(0)}px`;
+}
+
 /**
  * How far the text on screen moves when the reader scrolls near the top and the older page is built
  * above it, in pixels: the first built row's place in the pane one frame after the scroll, and again
@@ -142,16 +202,14 @@ async function repeat(name: string, action: (n: number) => void, force = false):
  */
 async function anchorDrift(): Promise<[number, number]> {
   const scroller = view.scroller as Gtk.ScrolledWindow;
-  const column = scroller.get_child()?.get_first_child()?.get_first_child() ?? null;
-  // The first child is the "Show earlier messages" button; the row after it is the anchor.
-  const anchor = column?.get_first_child()?.get_next_sibling() ?? null;
+  const anchor = firstRow(scroller);
   if (!anchor) return [Number.NaN, 0];
   const y = (): number => anchor.compute_bounds(scroller)[1].get_y();
   const widgets = countWidgets(view.widget);
   // A scroll that is not the view's own, as a reader's is.
   await timed(() => scroller.get_vadjustment()?.set_value(40));
   const before = y();
-  await pause(800);
+  await pause(1500);
   return [y() - before, countWidgets(view.widget) - widgets];
 }
 
@@ -188,10 +246,11 @@ async function main(): Promise<void> {
   parts.push(`after-120-rows: widgets=${countWidgets(view.widget)} end-gap=${short.toFixed(0)}px`);
   const earlier = (view as unknown as { showEarlier?: () => void }).showEarlier;
   if (earlier) {
-    parts.push(await repeat('older', () => earlier.call(view)));
+    parts.push(await older(() => earlier.call(view)));
     const [drift, added] = await anchorDrift();
     parts.push(`scroll-to-top: +${added} widgets, drift=${drift.toFixed(1)}px`);
   }
+  parts.push(await hidden());
   print(parts.join(' '));
   loop.quit();
 }

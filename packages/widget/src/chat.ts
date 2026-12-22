@@ -2608,6 +2608,7 @@ export class LotsmanChat extends Adw.Bin {
   setForeground(on: boolean): void {
     if (this.#background === !on) return;
     this.#background = !on;
+    this.#transcript.setShown(on);
     if (on) {
       this.#showFailure(this.#agent.snapshot);
       return;
