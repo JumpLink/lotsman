@@ -115,7 +115,11 @@ try {
   );
   const state = readAgentState('claude', dir, id);
   const text = state.ok ? state.text : '';
-  check('the dropped turns stay here', /ALPHA/.test(text) && !/GAMMA|synthetic-pipe/.test(text), text.length);
+  check(
+    'the dropped turns stay here',
+    /ALPHA/.test(text) && !/BETA|sleep 45|GAMMA|synthetic-pipe/.test(text),
+    text.length,
+  );
   await session.shutdown();
   // The other device: only the exported file, in another folder, and no rewind.json beside it.
   const root = join(defaultStateRoots().claude, dir.replace(/[^A-Za-z0-9]/g, '-'));

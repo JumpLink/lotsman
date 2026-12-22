@@ -97,11 +97,14 @@ where noted, on 0.117.1:
 13. **Everyone who watches learns of it.** `onRewound` goes to each viewer of a hosted session, also over a
     link. `SessionRecord.revision` counts the cuts and is in the answer to `s.read`: a paired device follows a
     transcript by position, and one that was cut and has grown again looks like one that only grew.
-14. **A take-over keeps the cut** (ADR 0040). Claude Code keeps them in its session file, and only the
-    adapter's `rewind.json` beside it says not to follow them. A take-over leaves them out of the file it sends
-    and names the newest message as the place to go on from. A mark that cannot be read stops the move.
-    Turns dropped by an earlier rewind, whose mark the adapter has replaced or removed, are still in the file as
-    a branch nothing leads to.
+14. **A take-over keeps the cut** (ADR 0040). Claude Code keeps dropped turns in its session file, and only
+    the adapter's `rewind.json` beside it says not to follow them. While that mark is there, a take-over sends
+    only the conversation that goes on: the newest message written after the dropped one and not below it, its
+    line of parents, and what hangs on that line. The mark names the last dropped branch only, so taking just
+    that one out would leave an earlier one, dropped at the same place, as the newest messages. A mark that
+    cannot be read, or does not fit the file, stops the move. The adapter removes the mark once the
+    conversation has gone on and is loaded again; Claude Code then finds the way itself, and the dropped turns
+    travel as branches it does not follow.
 
 ## Consequences
 
