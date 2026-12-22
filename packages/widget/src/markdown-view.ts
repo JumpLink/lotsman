@@ -10,7 +10,8 @@
  * strings that come here raw, are labels with `useMarkup: false` (see `transcript-view.ts`).
  *
  * A label with a long word (a path) may break inside it: the word would otherwise be the label's minimum
- * width, and so the window's. Only such a label, because GTK measures `WORD_CHAR` by trying every break:
+ * width, and so the window's. Only such a label (and headings, of which there are few, in large type),
+ * because GTK measures `WORD_CHAR` by trying every break:
  * for all labels it took the first frame of a long conversation from 140 to 240 ms
  * (`app/tests/probes/long-transcript.ts`).
  */
@@ -37,9 +38,16 @@ interface BlockWidget {
 
 /** How long a copy button says that it copied. */
 const COPIED_MS = 1500;
-/** A word longer than this may break. At 360 px, and with enlarged text, a shorter one always fits. */
+/**
+ * A word longer than this may break. At 360 px and with text enlarged 1.5 times, a shorter one fits;
+ * a capital counts one and a half (`WINDOW_MIN_WIDTH_PX`).
+ */
 const WORD_MAX_CHARS = 20;
 const LIST_INDENT_PX = 22;
+/** Deeper levels of a list are drawn at this one: a phone has no room to indent them further. */
+const LIST_DEPTH_MAX = 5;
+/** What one level of a list takes from `WORD_MAX_CHARS`: about its indent in characters. */
+const LIST_INDENT_CHARS = 2;
 /** Adwaita's own type scale. An answer's `#` is a section of a chat, not the title of a window. */
 const HEADING_CLASSES = ['title-2', 'title-3', 'title-4', 'heading', 'heading', 'heading'];
 
@@ -130,29 +138,33 @@ function markupLabel(
   markup: string,
   onLabel: OnLabel,
   extra: Partial<Gtk.Label.ConstructorProps> = {},
+  wordMax = WORD_MAX_CHARS,
 ): Gtk.Label {
   const label = new Gtk.Label({ useMarkup: true, wrap: true, selectable: true, xalign: 0, ...extra });
-  setMarkup(label, markup);
+  setMarkup(label, markup, wordMax);
   onLabel(label);
   return label;
 }
 
-function setMarkup(label: Gtk.Label, markup: string): void {
+const CAPITALS = /\p{Lu}/gu;
+
+function setMarkup(label: Gtk.Label, markup: string, wordMax = WORD_MAX_CHARS): void {
   const words = markup.replace(/<[^>]*>/g, '').split(/\s+/);
-  const breaks = words.some((word) => word.length > WORD_MAX_CHARS);
+  const breaks = words.some((word) => word.length + (word.match(CAPITALS)?.length ?? 0) / 2 > wordMax);
   label.wrapMode = breaks ? Pango.WrapMode.WORD_CHAR : Pango.WrapMode.WORD;
   label.label = markup;
 }
 
 function buildHeading(block: Of<'heading'>, onLabel: OnLabel): BlockWidget {
-  const label = markupLabel(block.markup, onLabel, {
+  const heading = {
     accessibleRole: Gtk.AccessibleRole.HEADING,
     cssClasses: [CSS.mdHeading, HEADING_CLASSES[block.level - 1] ?? 'heading'],
-  });
+  };
+  const label = markupLabel(block.markup, onLabel, heading, 0);
   label.update_property([Gtk.AccessibleProperty.LEVEL], [block.level]);
   return inPlace('heading', label, (next) => {
     if (next.level !== block.level) return false;
-    setMarkup(label, next.markup);
+    setMarkup(label, next.markup, 0);
     return true;
   });
 }
@@ -172,6 +184,9 @@ function buildQuote(block: Of<'quote'>, onLabel: OnLabel): BlockWidget {
     return true;
   });
 }
+
+const drawnDepth = (item: MarkdownListItem): number => Math.min(item.depth, LIST_DEPTH_MAX);
+const itemWordMax = (item: MarkdownListItem): number => WORD_MAX_CHARS - drawnDepth(item) * LIST_INDENT_CHARS;
 
 /**
  * Items with a hanging indent: the marker in a column of its own, the text beside it. Pango can only
@@ -201,7 +216,7 @@ class ListWidget implements BlockWidget {
       const before = this.#items[keep];
       const after = items[keep];
       if (!after || before?.depth !== after.depth || before.marker !== after.marker) break;
-      if (before.markup !== after.markup) setMarkup(this.#rows[keep]!.text, after.markup);
+      if (before.markup !== after.markup) setMarkup(this.#rows[keep]!.text, after.markup, itemWordMax(after));
     }
     for (const { row } of this.#rows.splice(keep)) this.widget.remove(row);
     for (const item of items.slice(keep)) this.#add(item);
@@ -219,10 +234,10 @@ class ListWidget implements BlockWidget {
   #add(item: MarkdownListItem): void {
     const row = new Gtk.Box({
       spacing: 8,
-      marginStart: 2 + item.depth * LIST_INDENT_PX,
+      marginStart: 2 + drawnDepth(item) * LIST_INDENT_PX,
       accessibleRole: Gtk.AccessibleRole.LIST_ITEM,
     });
-    const text = markupLabel(item.markup, this.#onLabel, { hexpand: true, yalign: 0 });
+    const text = markupLabel(item.markup, this.#onLabel, { hexpand: true, yalign: 0 }, itemWordMax(item));
     let number: Gtk.Label | null = null;
     if (item.marker === 'todo' || item.marker === 'done') {
       const done = item.marker === 'done';

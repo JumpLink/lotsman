@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 20:53+0100\n"
+"POT-Creation-Date: 2026-12-22 22:36+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -209,7 +209,7 @@ msgid "Paused"
 msgstr "Pausiert"
 
 #: packages/core/src/agent-tasks.ts:397 packages/widget/src/login-dialog.ts:223
-#: packages/widget/src/markdown-view.ts:230
+#: packages/widget/src/markdown-view.ts:249
 #: packages/widget/src/provider-settings.ts:405
 #: packages/widget/src/tool-line.ts:31
 msgid "Done"
@@ -1868,7 +1868,7 @@ msgid "Copy the link"
 msgstr "Link kopieren"
 
 #: packages/widget/src/login-dialog.ts:196
-#: packages/widget/src/markdown-view.ts:313
+#: packages/widget/src/markdown-view.ts:332
 msgid "Copied"
 msgstr "Kopiert"
 
@@ -1959,24 +1959,36 @@ msgstr "Anbieter suchen"
 msgid "Popular"
 msgstr "Beliebt"
 
-#: packages/widget/src/markdown-table.ts:227
-msgid "Table: {columns} columns, {rows} rows"
-msgstr "Tabelle: {columns} Spalten, {rows} Zeilen"
+#: packages/widget/src/markdown-table.ts:228
+msgid "Table: {columns}, {rows}"
+msgstr "Tabelle: {columns}, {rows}"
 
-#: packages/widget/src/markdown-view.ts:230
+#: packages/widget/src/markdown-table.ts:229
+msgid "{count} column"
+msgid_plural "{count} columns"
+msgstr[0] "{count} Spalte"
+msgstr[1] "{count} Spalten"
+
+#: packages/widget/src/markdown-table.ts:230
+msgid "{count} row"
+msgid_plural "{count} rows"
+msgstr[0] "{count} Zeile"
+msgstr[1] "{count} Zeilen"
+
+#: packages/widget/src/markdown-view.ts:249
 msgid "Not done"
 msgstr "Nicht erledigt"
 
-#: packages/widget/src/markdown-view.ts:259
-#: packages/widget/src/markdown-view.ts:265
+#: packages/widget/src/markdown-view.ts:278
+#: packages/widget/src/markdown-view.ts:284
 msgid "Code"
 msgstr "Code"
 
-#: packages/widget/src/markdown-view.ts:259
+#: packages/widget/src/markdown-view.ts:278
 msgid "Code: {language}"
 msgstr "Code: {language}"
 
-#: packages/widget/src/markdown-view.ts:273
+#: packages/widget/src/markdown-view.ts:292
 msgid "Copy code"
 msgstr "Code kopieren"
 
@@ -2365,19 +2377,19 @@ msgstr "Läuft"
 msgid "Show earlier messages"
 msgstr "Frühere Nachrichten anzeigen"
 
-#: packages/widget/src/transcript-view.ts:1059
+#: packages/widget/src/transcript-view.ts:1061
 msgid "Waiting for approval"
 msgstr "Wartet auf Freigabe"
 
-#: packages/widget/src/transcript-view.ts:1143
+#: packages/widget/src/transcript-view.ts:1145
 msgid "From {session} on {device}"
 msgstr "Von {session} auf {device}"
 
-#: packages/widget/src/transcript-view.ts:1168
+#: packages/widget/src/transcript-view.ts:1170
 msgid "Image in your message"
 msgstr "Bild in deiner Nachricht"
 
-#: packages/widget/src/transcript-view.ts:1270
+#: packages/widget/src/transcript-view.ts:1272
 msgid "Tool call"
 msgstr "Werkzeugaufruf"
 

@@ -21,7 +21,7 @@ import GObject from '@girs/gobject-2.0';
 import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
 
-import { _, fitColumns, fmt, type CellAlign, type ColumnNeed, type MarkdownBlock } from '@lotsman/core';
+import { _, _n, fitColumns, fmt, type CellAlign, type ColumnNeed, type MarkdownBlock } from '@lotsman/core';
 
 import { CSS } from './css.ts';
 
@@ -224,9 +224,10 @@ export class MarkdownTable {
     }
     // The columns may have moved, and a drawn row would keep the height it cached for the old ones.
     for (const row of childrenOf(this.#grid)) row.queue_resize();
-    const label = fmt(_('Table: {columns} columns, {rows} rows'), {
-      columns: String(block.align.length),
-      rows: String(block.rows.length),
+    const [columns, rows] = [block.align.length, block.rows.length];
+    const label = fmt(_('Table: {columns}, {rows}'), {
+      columns: fmt(_n('{count} column', '{count} columns', columns), { count: columns }),
+      rows: fmt(_n('{count} row', '{count} rows', rows), { count: rows }),
     });
     for (const shape of [this.#grid, this.#entries])
       shape.update_property([Gtk.AccessibleProperty.LABEL], [label]);

@@ -121,9 +121,15 @@ button.lotsman-tool-row-opens {
 }
 
 /* The answer's caption line. The copy button beside it is a 44 px target on a 20 px line: the margin
-   takes the difference back above and below, so the target overhangs empty space and nothing moves. */
+   takes the difference back, so the target overhangs and nothing moves. Mostly above, where the row
+   is empty: the text starts 4 px below the caption, is drawn later and would take the press. The
+   padding puts the icon back beside the caption, and the hover shape is drawn around the icon. */
 .lotsman-answer-head button {
-  margin: -12px 0;
+  margin: -20px 0 -4px 0;
+  padding: 16px 8px 0 8px;
+  min-width: 28px;
+  min-height: 28px;
+  background-clip: content-box;
 }
 .lotsman-md-copy {
   min-width: 44px;
