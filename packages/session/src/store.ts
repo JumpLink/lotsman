@@ -27,7 +27,6 @@ import {
   copyFileSync,
   existsSync,
   fsyncSync,
-  linkSync,
   mkdirSync,
   openSync,
   readdirSync,
@@ -101,7 +100,7 @@ export const LOCK_WAIT_MS = 30_000;
  * after the writer died, or the holder runs in another pid namespace and cannot be probed.
  */
 export const LOCK_STALE_MS = 10 * 60_000;
-/** A lock that does not name a holder (written by hand, or mid-create without `link`) is left alone this long. */
+/** A lock that does not name a holder (written by hand, or read between its create and its write) is left alone this long. */
 const LOCK_UNREADABLE_GRACE_MS = 2_000;
 /** Breaking a stale lock takes microseconds; a breaker older than this was left by a crash. */
 const BREAKER_STALE_MS = 5_000;
@@ -188,23 +187,14 @@ function ageOf(path: string, now: () => number): number | null {
   }
 }
 
-/** Errors that mean "this filesystem has no hard links", not "somebody holds it". */
-const NO_LINKS = new Set(['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'EXDEV', 'ENOSYS', 'EMLINK']);
-
 /**
- * Create `path` holding `content`, exclusively: `true` if this call made it. A `link` of the finished
- * temp file, so it never exists half-written; where the filesystem has no hard links, `wx` and a write
- * (a reader may then see it blank for a moment, which the unreadable grace covers).
+ * Create `path` holding `content`, exclusively (`O_EXCL`): `true` if this call made it. A reader may see
+ * it blank for a moment, which the unreadable grace covers.
+ *
+ * **Not a `link` of a finished file**, which would never be blank: GJS has no hard-link call, so there
+ * `linkSync` starts an `ln` process, on the main loop, for every write of a streaming turn.
  */
-function createExclusive(temp: string, path: string, content: string): boolean {
-  try {
-    linkSync(temp, path);
-    return true;
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code ?? '';
-    if (code === 'EEXIST') return false;
-    if (!NO_LINKS.has(code)) throw error;
-  }
+function createExclusive(path: string, content: string): boolean {
   let handle: number;
   try {
     handle = openSync(path, 'wx', 0o600);
@@ -214,6 +204,10 @@ function createExclusive(temp: string, path: string, content: string): boolean {
   }
   try {
     writeFileSync(handle, content);
+  } catch (error) {
+    // Nobody could tell whose it is; do not leave it for the others to wait out.
+    rmSync(path, { force: true });
+    throw error;
   } finally {
     closeSync(handle);
   }
@@ -239,28 +233,23 @@ function withFileLock<T>(file: string, options: SessionStoreLockOptions, body: (
   const alive = options.alive ?? processExists;
   const sleep = options.sleep ?? sleepSync;
   const now = options.now ?? Date.now;
-  const dir = dirname(file);
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   const mine = `${process.pid} ${PROCESS_TOKEN} ${PID_NAMESPACE}\n`;
-  const temp = join(dir, `.lock-${PROCESS_TOKEN}.tmp`);
   const started = now();
-  try {
-    writeFileSync(temp, mine, { mode: 0o600 });
-    for (;;) {
-      if (createExclusive(temp, lock, mine)) break;
-      const held = readLock(lock);
-      const age = ageOf(lock, now);
-      if (!held || age === null) continue; // let go between our create and our read
-      if (isStale(held, age, staleMs, alive)) {
-        breakStale(temp, lock, breaker, held.text, mine, now);
-        continue;
-      }
-      if (now() - started >= waitMs)
-        throw new Error(`${file} is being written by process ${held.pid}; try again`);
-      sleep(LOCK_POLL_MS);
+  for (;;) {
+    // Read back: stopped for longer than the grace between the create and the write, this process may
+    // have had its still blank lock broken, and the file is somebody else's.
+    if (createExclusive(lock, mine) && readLock(lock)?.token === PROCESS_TOKEN) break;
+    const held = readLock(lock);
+    const age = ageOf(lock, now);
+    if (!held || age === null) continue; // let go between our create and our read
+    if (isStale(held, age, staleMs, alive)) {
+      breakStale(lock, breaker, held.text, mine, now);
+      continue;
     }
-  } finally {
-    rmSync(temp, { force: true });
+    if (now() - started >= waitMs)
+      throw new Error(`${file} is being written by process ${held.pid}; try again`);
+    sleep(LOCK_POLL_MS);
   }
   try {
     return body();
@@ -280,15 +269,8 @@ function isStale(held: LockHolder, age: number, staleMs: number, alive: (pid: nu
 }
 
 /** Remove the lock judged stale (`judged` is its text), holding `<lock>.break`; see `withFileLock`. */
-function breakStale(
-  temp: string,
-  lock: string,
-  breaker: string,
-  judged: string,
-  mine: string,
-  now: () => number,
-): void {
-  if (!createExclusive(temp, breaker, mine)) {
+function breakStale(lock: string, breaker: string, judged: string, mine: string, now: () => number): void {
+  if (!createExclusive(breaker, mine)) {
     // Somebody else is breaking it; a breaker left by a crash is cleared after a while.
     const age = ageOf(breaker, now);
     if (age !== null && age > BREAKER_STALE_MS) rmSync(breaker, { force: true });

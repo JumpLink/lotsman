@@ -141,7 +141,7 @@ async function repeat(name: string, action: (n: number) => void, force = false):
  * once the page has come. 0 is a stable anchor. Also how many widgets the page added.
  */
 async function anchorDrift(): Promise<[number, number]> {
-  const scroller = view.widget as Gtk.ScrolledWindow;
+  const scroller = view.scroller as Gtk.ScrolledWindow;
   const column = scroller.get_child()?.get_first_child()?.get_first_child() ?? null;
   // The first child is the "Show earlier messages" button; the row after it is the anchor.
   const anchor = column?.get_first_child()?.get_next_sibling() ?? null;
@@ -183,7 +183,7 @@ async function main(): Promise<void> {
     if (n % 10 === 0) await pause(50);
   }
   await pause(1000);
-  const adjustment = (view.widget as Gtk.ScrolledWindow).get_vadjustment();
+  const adjustment = view.scroller.get_vadjustment();
   const short = adjustment ? adjustment.get_upper() - adjustment.get_page_size() - adjustment.get_value() : 0;
   parts.push(`after-120-rows: widgets=${countWidgets(view.widget)} end-gap=${short.toFixed(0)}px`);
   const earlier = (view as unknown as { showEarlier?: () => void }).showEarlier;
