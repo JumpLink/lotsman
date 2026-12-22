@@ -16,6 +16,15 @@ and also records changes that are not a release of their own.
   left in place; delete them if you like. A headless `lotsman listen` no longer takes `lotsman_run`
   requests; the window does.
 
+### Changed
+
+- **One file per session.** Sessions move out of `sessions.json` into `sessions.d/`, a record file and an
+  appended transcript per session ([ADR 0042](docs/adr/0042-one-file-per-session.md)). Writing a
+  streamed line no longer rewrites every conversation: 0.2 ms instead of 416 ms on a copy of a 66 MB
+  store. The move happens once, on the first start; the old file stays as `sessions.v1-backup.json`.
+  Restart the window, `lotsman listen` and running agents together after the update: older Lotsman
+  stops writing once the move is made.
+
 ### Added
 
 - **Priel in the Intel macOS package**: the x86_64 zip now carries `libpriel` and its typelib from

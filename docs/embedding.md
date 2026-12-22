@@ -41,7 +41,7 @@ const paths = lotsmanPathsUnder(dataRoot); // <dataRoot>/data/…, <dataRoot>/co
 | Field | Layout under `lotsmanPathsUnder(root)` |
 |---|---|
 | `dataDir` | `<root>/data` |
-| `sessionsFile` | `<root>/data/sessions.json` — conversations, with their full text |
+| `sessionsFile` | `<root>/data/sessions.json` — a marker; the conversations, with their full text, are in `sessions.d/` beside it |
 | `noticesFile` | `<root>/data/notices.json` |
 | `configDir`, `settingsFile` | `<root>/config`, `<root>/config/settings.json` — only if you use them |
 
@@ -320,7 +320,7 @@ contents of people's work:
 - **Mode `0700`** on `<dataRoot>`. Lotsman creates its own files `0600` and its subdirectories `0700`;
   you create the root, so you set its mode.
 - **Never inside a repository** or a synced public folder.
-- **Declare it** in your backup or state manifest: `sessions.json` is irreplaceable user data;
+- **Declare it** in your backup or state manifest: `sessions.json` and `sessions.d/` are irreplaceable user data;
   `agents/<id>/data` holds the agent's login, which belongs in your secret tier (encrypted, never in
   the clear); `agents/<id>/cache` is regenerable.
 - Tell your users that the files exist, and how to delete them.

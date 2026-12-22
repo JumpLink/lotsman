@@ -50,3 +50,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0039](0039-naming-a-session.md) | Naming a session when its agent does not | Accepted |
 | [0040](0040-continuing-a-session-on-another-device.md) | Continuing a session on another device | Accepted |
 | [0041](0041-messenger-removed.md) | The messenger is removed, to be designed again | Accepted |
+| [0042](0042-one-file-per-session.md) | One file per session, the transcript appended | Proposed |

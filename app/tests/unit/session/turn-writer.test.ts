@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@gjsify/unit';
 
-import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -185,14 +185,12 @@ export default async () => {
     });
   });
 
-  await describe('createSessionStore — write cache', async () => {
-    await it('a write after another process rewrote the file keeps that process’s change', async () => {
+  await describe('createSessionStore — several writers', async () => {
+    await it('a write after another process wrote keeps that process’s change', async () => {
       await withStore((store, file) => {
         store.append('a', [agent('mine')]);
         // Another process (the CLI) adds a session behind this store's back.
-        const state = JSON.parse(readFileSync(file, 'utf8'));
-        state.sessions.push(newSession({ id: 'c', agent: 'opencode', cwd: '/tmp', at: AT }));
-        writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`);
+        createSessionStore(file).create(newSession({ id: 'c', agent: 'opencode', cwd: '/tmp', at: AT }));
         store.append('a', [agent('again')]);
         expect(createSessionStore(file).get('c')?.id).toBe('c');
         expect(

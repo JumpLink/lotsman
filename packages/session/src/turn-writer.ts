@@ -7,11 +7,12 @@
  * on the main thread (Node; GJS is not faster). An answer streams several chunks a second, so one chat
  * alone kept the main loop busy most of the time, and a second chat streaming beside it pushed it past
  * 100 %: input, redraws and the other chat's updates queued behind file writes until the window stopped
- * answering and was restarted.
+ * answering and was restarted. Since ADR 0042 an append adds lines to the session's own transcript file
+ * (0.2 ms measured on a copy of a 66 MB store, against 416 ms for one write of the whole file); batching
+ * still keeps the number of `fsync`s down.
  *
  * **The rule.** Agent output — answer, thought, tool and system lines — waits up to `delayMs` and is
- * written together with whatever else arrived for any conversation, in one read-modify-write
- * (`appendMany`). A line the person or the host wrote (`user`, `host`) is written at once, with
+ * written together with whatever else arrived for any conversation, in one locked write (`appendMany`). A line the person or the host wrote (`user`, `host`) is written at once, with
  * everything pending before it: a prompt is durable the moment it is sent, and a host entry's write
  * still throws to the caller that asked for it (`AgentSession` turns that into a rejected promise).
  *

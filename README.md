@@ -125,8 +125,8 @@ state are in [docs/design/](docs/design/README.md).
 ## Where your data lives
 
 Lotsman keeps one record per session — which agent, which directory, the transcript, whether it is
-bound to anything else — at `$XDG_DATA_HOME/lotsman/sessions.json` (mode `0600`), written
-atomically. Never inside this repository: **this repository is public**, and `.gitignore` is only
+bound to anything else — in `$XDG_DATA_HOME/lotsman/sessions.d/`, a record file and an appended
+transcript per session (mode `0600`). Never inside this repository: **this repository is public**, and `.gitignore` is only
 the second line of defence, not the first.
 
 Through 0.1.1 that directory was `$XDG_DATA_HOME/kurier` (and `$XDG_CONFIG_HOME/kurier`). Lotsman

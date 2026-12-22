@@ -59,7 +59,8 @@ LGPL-3.0-or-later. A LGPL package never depends on an AGPL one. No SPDX headers.
 
 Full text: [docs/guardrails.md](docs/guardrails.md).
 
-- Session text lives at `$XDG_DATA_HOME/lotsman/sessions.json`, mode `0600` in a `0700` directory,
+- Session text lives in `$XDG_DATA_HOME/lotsman/sessions.d/` (one record and one transcript file per
+  session, ADR 0042; `sessions.json` beside it is a marker), mode `0600` in a `0700` directory,
   **never** in the repository. Through 0.1.1 the directory was `kurier`; `migratedPaths()` renames
   each old directory once if free, loudly on failure. Every
   `LOTSMAN_*` knob also answers to `KURIER_*` (`envKnob`).

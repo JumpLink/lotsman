@@ -4,8 +4,8 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
 
 ## Privacy — this repo is PUBLIC
 
-- The session file holds **the text of a person's conversations with an agent**. It lives at
-  `$XDG_DATA_HOME/lotsman/sessions.json`, mode `0600` in a `0700` directory, **never** inside the
+- The session file holds **the text of a person's conversations with an agent**. It lives in
+  `$XDG_DATA_HOME/lotsman/sessions.d/` (`sessions.json` beside it is a marker), mode `0600` in a `0700` directory, **never** inside the
   repository. `.gitignore` is the second line of defence; not writing there is the first, and it
   lives in `app/src/core/paths.ts`. Backup tier: `state` — declared in `.werkstatt-state.json`.
   **Through 0.1.1 that directory was `kurier`**, so both entry points resolve their paths through
