@@ -30,7 +30,13 @@
  */
 
 import { parseOrigin } from './origin-line.ts';
-import { RpcError, type AcpClient, type McpServer, type RequestPermissionRequest } from '@lotsman/acp';
+import {
+  RpcError,
+  type AcpClient,
+  type McpServer,
+  type RequestPermissionRequest,
+  type SteerOutcome,
+} from '@lotsman/acp';
 import {
   narrowAsyncTaskNotification,
   narrowSubagentNotification,
@@ -54,6 +60,7 @@ import {
   IMAGES_REFUSED_PREFIX,
   ImagesNotAcceptedError,
   previewsOf,
+  promptBlocks,
   type PromptImage,
 } from './prompt-images.ts';
 
@@ -148,6 +155,7 @@ import {
   type ConfirmationAction,
   type ConfirmedRun,
 } from './confirmation.ts';
+import { SENT_AGAIN_LINE, STEER_UNREAD_LINE, SteerWaits, type SteerWait } from './steering.ts';
 import { openAgent, runTurn, withAuthHint, type AgentHandle, type OpenAgentOptions } from './run.ts';
 import { fitsInputCap, isJsonValue, toTranscript } from './transcript.ts';
 import {
@@ -328,6 +336,13 @@ export interface AgentSnapshot {
    * Optional for an older host's snapshot.
    */
   readonly agentProcess?: AgentProcess | null;
+  /**
+   * A message can go into the turn that runs now (ADR 0037). Optional for an older host's snapshot,
+   * where "Send now" stays a cancel.
+   */
+  readonly canSteer?: boolean;
+  /** A message added to the running turn that the agent has not read yet (`steering.ts`), or `null`. */
+  readonly steerWait?: SteerWait | null;
 }
 
 /** See `AgentSnapshot.agentProcess`. */
@@ -558,6 +573,10 @@ export class AgentSession {
   #turnText = '';
   /** What the surface says about this one message (a dictation), in front of it like `turnContext`. */
   #turnNote: string | null = null;
+  /** Messages added to the running turn that wait for a tool to end (ADR 0037). */
+  readonly #steerWaits = new SteerWaits();
+  /** What was added to the running turn, as it went out: an echo of it is not a second message. */
+  #steeredTexts: string[] = [];
   /** What `#handle` was started from, so a session recorded on the other copy can replace it. */
   #handleCommand: AgentCommand | null = null;
   #agentName = '';
@@ -767,7 +786,24 @@ export class AgentSession {
       compaction: this.#compaction,
       limitNotice: (this.#session && this.#limitNotices.get(this.#session.id)) ?? null,
       agentProcess: this.#agentProcess,
+      canSteer: this.#canSteer(),
+      steerWait: this.#steerWait(),
     };
+  }
+
+  /** Only once the prompt is out: during the handshake there is no turn the agent could add to. */
+  #canSteer(): boolean {
+    return (
+      this.#turnFeed !== null && !this.#cancelRequested && this.#handle?.client.supportsSteering === true
+    );
+  }
+
+  /** Also while the bound session is another one: the message waits in the turn's session. */
+  #steerWait(): SteerWait | null {
+    const call = this.#steerWaits.call;
+    if (call === null || this.#turnSession === null || this.#session?.id !== this.#turnSession) return null;
+    if (this.#state === 'waiting-for-you') return { for: 'answer' };
+    return { for: 'tool', tool: this.#callFacts.get(this.#turnSession)?.get(call)?.title ?? '' };
   }
 
   /**
@@ -1223,8 +1259,16 @@ export class AgentSession {
    *
    * `note` is context for this one message, sent in front of it and never recorded or shown: how
    * the message came about (dictated), where `turnContext` is what holds for every turn.
+   *
+   * `again`: the message is in the transcript already. It was added to a turn that was stopped before the
+   * agent read it (ADR 0037), so the record gets a line that says it was sent again, not a second copy.
    */
-  async prompt(text: string, images: readonly PromptImage[] = [], note: string | null = null): Promise<void> {
+  async prompt(
+    text: string,
+    images: readonly PromptImage[] = [],
+    note: string | null = null,
+    again = false,
+  ): Promise<void> {
     // Whatever was waiting for a yes was asked about a situation the person has just left.
     this.confirmations.expireScope(WINDOW_SCOPE, 'new-message');
     // Exclusive by construction (`bind` clears the one, `startConversation` the other).
@@ -1254,7 +1298,9 @@ export class AgentSession {
     if (!('pending' in target)) {
       this.#turnSession = target.id;
       this.#record(target.id, [
-        { kind: 'user', text: body, at: this.#now(), sessionId: target.id, prompt: true, ...previews },
+        again
+          ? { kind: 'system', text: SENT_AGAIN_LINE, at: this.#now(), sessionId: target.id }
+          : { kind: 'user', text: body, at: this.#now(), sessionId: target.id, prompt: true, ...previews },
       ]);
     } else {
       // **Drawn now, written when the session exists.** There is no id to file the line under until
@@ -1272,6 +1318,15 @@ export class AgentSession {
       this.#turnText = '';
       this.#turnNote = null;
       this.#turnSession = null;
+      this.#steeredTexts = [];
+      if (this.#steerWaits.clear()) {
+        // Measured: Claude forgets such a message on a cancel, so "sent" would be wrong in the record.
+        if (ended !== null && this.#cancelRequested)
+          this.#record(ended, [
+            { kind: 'system', text: STEER_UNREAD_LINE, at: this.#now(), sessionId: ended },
+          ]);
+        this.#emit();
+      }
       // One the agent never closed ends with its turn; a failure stays to be read.
       if (this.#compaction?.state === 'running') {
         this.#compaction = null;
@@ -1289,6 +1344,59 @@ export class AgentSession {
     // Cleared after the turn, not before the next one: `#reportFailure` reads it while the turn is still
     // settling, and a failure in *this* turn must not be attributed to a later one.
     this.#promptSent = false;
+  }
+
+  /**
+   * Add a message to the running turn (ADR 0037). Only on the person's explicit "Send now"; the ordinary
+   * way is `prompt` once the turn has ended.
+   *
+   * `promptRequired` also covers what this method will not send: no turn the agent could add to, a slash
+   * command (the agent runs one only at the start of a turn), images or a model that `prompt` would refuse
+   * with its own words. The caller keeps the message then, and it goes out as a prompt. The line is
+   * recorded when the agent has taken it, not before.
+   */
+  async steer(
+    text: string,
+    images: readonly PromptImage[] = [],
+    note: string | null = null,
+  ): Promise<SteerOutcome> {
+    const body = text.trim();
+    const handle = this.#handle;
+    const sessionId = this.#turnSession;
+    if (!this.#canSteer() || !handle || sessionId === null) return 'promptRequired';
+    if (body.startsWith('/') || (body === '' && images.length === 0)) return 'promptRequired';
+    if (images.length > 0 && !acceptsImages(handle.client.agentCapabilities)) return 'promptRequired';
+    if (this.#modelBlock() !== null) return 'promptRequired';
+    // As for a prompt: a yes that was asked for belongs to the situation before this message.
+    this.confirmations.expireScope(WINDOW_SCOPE, 'new-message');
+    const sent = note ? `${note}\n\n${body}` : body;
+    this.#steeredTexts.push(body, sent);
+    const open = new Set(this.#callFacts.get(sessionId)?.keys());
+    let outcome: SteerOutcome;
+    try {
+      outcome = await handle.client.steer({ sessionId, prompt: promptBlocks(sent, images) });
+    } catch (error) {
+      this.#events.onNotice?.(`the message was not added to the running turn: ${describe(error)}`);
+      return 'failed';
+    }
+    if (outcome !== 'injected') return outcome;
+    this.#record(sessionId, [
+      {
+        kind: 'user',
+        text: body,
+        at: this.#now(),
+        sessionId,
+        prompt: true,
+        steered: true,
+        ...(images.length > 0 ? { images: previewsOf(images) } : {}),
+      },
+    ]);
+    if (this.#turnSession === sessionId) {
+      const still = this.#callFacts.get(sessionId);
+      this.#steerWaits.add([...open].filter((call) => still?.has(call)));
+      this.#emit();
+    }
+    return outcome;
   }
 
   /**
@@ -1635,6 +1743,8 @@ export class AgentSession {
     // What goes over the wire: the person's words behind the turn's context and the message's note.
     const sent = this.#withTurnContext(body);
     this.#turnFeed = (notification) => this.#onUpdate(notification, body, sent, session.id);
+    // A viewer elsewhere reads the last snapshot it was sent: from here on a message can join the turn.
+    if (handle.client.supportsSteering) this.#emit();
     let stopReason: StopReason;
     try {
       ({ stopReason } = await runTurn(handle.client, {
@@ -1696,6 +1806,7 @@ export class AgentSession {
       if (this.#turnImages.length > 0 && entry.text === IMAGE_ECHO) return false;
       // The agent echoes what it was sent, which is the context and the note in front of the words:
       // an echo of that is ours as well, and it must not put the note into a second bubble.
+      if (this.#steeredTexts.some((steered) => isEchoOf(entry.text, steered))) return false;
       return !isEchoOf(entry.text, body) && !isEchoOf(entry.text, sent);
     });
     this.#record(sessionId, entries);
@@ -1812,8 +1923,10 @@ export class AgentSession {
     if (!calls) this.#callFacts.set(sessionId, (calls = new Map()));
     const facts = mergeCallFacts(calls.get(update.toolCallId), update);
     // A finished call is let go of: its task, if it was one, is over, and nothing else needs its fields.
-    if (update.status === 'completed' || update.status === 'failed') calls.delete(update.toolCallId);
-    else if (facts) calls.set(update.toolCallId, facts);
+    if (update.status === 'completed' || update.status === 'failed') {
+      calls.delete(update.toolCallId);
+      if (this.#steerWaits.ended(update.toolCallId)) this.#emit();
+    } else if (facts) calls.set(update.toolCallId, facts);
     this.#updateTasks(sessionId, (tasks) => foldToolCall(tasks, update, this.#now, facts));
   }
 

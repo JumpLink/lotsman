@@ -49,6 +49,10 @@ export interface QueuedMessage {
   readonly pending?: true;
   /** Transcribed, and waiting out the grace period before it may be sent. */
   readonly held?: true;
+  /** On its way into the running turn (ADR 0037): it stays in line until the agent has answered. */
+  readonly steering?: true;
+  /** It was added to a turn that was stopped before the agent read it: the record has it already. */
+  readonly again?: true;
   /** Its words came from speech recognition, at most corrected in places: the agent is told so. */
   readonly dictated?: true;
 }
@@ -56,9 +60,16 @@ export interface QueuedMessage {
 export interface SendQueueOptions {
   /**
    * Start a turn with this text; `queued` is true for one that waited (the voice may still be
-   * reading), `dictated` for words that came from speech recognition as they are.
+   * reading), `dictated` for words that came from speech recognition as they are, `again` for one put
+   * back with `putBack`.
    */
-  readonly send: (text: string, queued: boolean, images: readonly PromptImage[], dictated: boolean) => void;
+  readonly send: (
+    text: string,
+    queued: boolean,
+    images: readonly PromptImage[],
+    dictated: boolean,
+    again: boolean,
+  ) => void;
   readonly onChange?: (items: readonly QueuedMessage[]) => void;
 }
 
@@ -108,11 +119,18 @@ export class SendQueue {
       ...(dictated ? { dictated: true as const } : {}),
     });
     if (!turnRunning(state) && this.#items.length === 0) {
-      this.#opts.send(body, false, images, dictated);
+      this.#opts.send(body, false, images, dictated, false);
       return 'sent';
     }
     const last = this.#items.at(-1);
-    if (last && !last.pending && !last.held && (last.dictated === true) === dictated)
+    if (
+      last &&
+      !last.pending &&
+      !last.held &&
+      !last.steering &&
+      !last.again &&
+      (last.dictated === true) === dictated
+    )
       this.#append(last, body, images, dictated);
     else this.#items.push(item());
     if (turnRunning(state)) {
@@ -188,7 +206,7 @@ export class SendQueue {
   /** `take`, with the images the message carried. */
   takeMessage(id: number): QueuedMessage | null {
     const item = this.#items.find((candidate) => candidate.id === id);
-    if (!item || item.pending) return null;
+    if (!item || item.pending || item.steering) return null;
     this.remove(id);
     return item;
   }
@@ -204,9 +222,47 @@ export class SendQueue {
     this.#drainOne();
   }
 
-  /** Take one message back out of the queue. */
+  /**
+   * The head of the line goes into the running turn (ADR 0037). It keeps its place and blocks the line
+   * until `steered` says what became of it: a turn that ends meanwhile must not send it a second time.
+   * `null` when there is no head that could go.
+   */
+  beginSteer(): QueuedMessage | null {
+    const head = this.#items[0];
+    if (!head || head.pending || head.held || head.steering) return null;
+    this.#items[0] = { ...head, steering: true };
+    this.#changed();
+    return head;
+  }
+
+  /** The agent answered: a message it took leaves the line, any other is an ordinary queued one again. */
+  steered(id: number, taken: boolean, state: TurnState): void {
+    const index = this.#items.findIndex((item) => item.id === id && item.steering);
+    if (index < 0) return;
+    const { steering: _steering, ...item } = this.#items[index]!;
+    if (taken) {
+      this.#items.splice(index, 1);
+      this.#parts.delete(id);
+    } else this.#items[index] = item;
+    this.#changed();
+    // The turn may have ended while the agent was asked, and its edge found the line blocked.
+    this.#drainIfFree(state);
+  }
+
+  /**
+   * Messages the agent took and never read, because their turn is being stopped: first in line again, in
+   * their order. The end of that turn sends them, like everything that waits.
+   */
+  putBack(messages: readonly QueuedMessage[]): void {
+    if (messages.length === 0) return;
+    const again = messages.map((message) => ({ ...message, id: this.#nextId++, again: true as const }));
+    this.#items.unshift(...again);
+    this.#changed();
+  }
+
+  /** Take one message back out of the queue. One the agent is being given cannot be taken back. */
   remove(id: number): boolean {
-    const index = this.#items.findIndex((item) => item.id === id);
+    const index = this.#items.findIndex((item) => item.id === id && !item.steering);
     if (index < 0) return false;
     this.#items.splice(index, 1);
     this.#parts.delete(id);
@@ -229,8 +285,9 @@ export class SendQueue {
 
   /** The explicit way to empty the queue; cancelling a turn never does this. */
   clear(): void {
-    if (this.#items.length === 0) return;
-    this.#items = [];
+    const kept = this.#items.filter((item) => item.steering);
+    if (this.#items.length === kept.length) return;
+    this.#items = kept;
     this.#parts.clear();
     this.#changed();
   }
@@ -238,11 +295,11 @@ export class SendQueue {
   #drainOne(): void {
     const next = this.#items[0];
     // The head of the line is not ready: nothing overtakes it.
-    if (!next || next.pending || next.held) return;
+    if (!next || next.pending || next.held || next.steering) return;
     this.#items.shift();
     this.#parts.delete(next.id);
     this.#changed();
-    this.#opts.send(next.text, true, next.images ?? [], next.dictated === true);
+    this.#opts.send(next.text, true, next.images ?? [], next.dictated === true, next.again === true);
   }
 
   #changed(): void {

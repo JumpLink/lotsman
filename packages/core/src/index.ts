@@ -1400,8 +1400,20 @@ export {
   type SendQueueOptions,
 } from './send-queue.ts';
 export {
+  SENT_AGAIN_LINE,
+  STEER_UNREAD_LINE,
+  steeredCaption,
+  steerWaitLine,
+  stopAndSendHint,
+  stopAndSendLabel,
+  SteerWaits,
+  type SteerWait,
+} from './steering.ts';
+
+export {
   SEND_NOW_CANCEL_MS,
   SEND_NOW_GUARD_MS,
+  SEND_NOW_STEER_MS,
   SEND_NOW_TRANSCRIBE_MS,
   SendNow,
   sendNow,
@@ -1409,6 +1421,8 @@ export {
   type SendNowMiss,
   type SendNowOptions,
   type SendNowPhase,
+  type SendNowSteer,
+  type SteerAnswer,
 } from './send-now.ts';
 export {
   ESCAPE_ARM_MS,

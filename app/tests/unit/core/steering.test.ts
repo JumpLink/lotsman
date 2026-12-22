@@ -1,0 +1,176 @@
+/** A message added to the running turn: the controller, against a real ACP peer (ADR 0037). */
+
+import { describe, expect, it } from '@gjsify/unit';
+import { AcpClient, STEER_METHOD } from '@lotsman/acp';
+import {
+  AgentSession,
+  OPENCODE_COMMAND,
+  SENT_AGAIN_LINE,
+  STEER_UNREAD_LINE,
+  steerWaitLine,
+  toTranscriptItems,
+  type AgentSnapshot,
+} from '@lotsman/core';
+import type { TranscriptEntry } from '@lotsman/session';
+
+import { FixtureAgent, type FixtureAgentOptions } from '../../support/fixture-agent.ts';
+import { syntheticImage } from './prompt-images.test.ts';
+
+const ID = 'ses_fixture_steer';
+
+/** A session whose turn is running: the prompt is out and the fixture holds the turn open. */
+async function running(options: FixtureAgentOptions = {}) {
+  const agent = new FixtureAgent({ steering: true, holdTurn: true, chunks: ['working'], ...options });
+  const entries: TranscriptEntry[] = [];
+  const snapshots: AgentSnapshot[] = [];
+  const session = new AgentSession({
+    command: OPENCODE_COMMAND,
+    events: { onSnapshot: (s) => void snapshots.push(s), onEntries: (batch) => void entries.push(...batch) },
+    open: async (o) => {
+      const client = new AcpClient({ transport: agent.transport, gate: o.gate });
+      await client.initialize();
+      return { client, logLines: [], agentInfo: 'FixtureAgent 0.1.0', close: () => client.close() };
+    },
+  });
+  session.bind({ id: ID, cwd: '/fixture' });
+  const turn = session.prompt('first');
+  for (let i = 0; i < 1000 && agent.prompts.length === 0; i++) await new Promise((r) => setTimeout(r, 1));
+  await new Promise((r) => setTimeout(r, 2));
+  const call = (id: string, status: string, title?: string) =>
+    agent.pushUpdate(ID, {
+      sessionUpdate: status === 'pending' ? 'tool_call' : 'tool_call_update',
+      toolCallId: id,
+      status,
+      ...(title ? { title, kind: 'execute' } : {}),
+    });
+  const texts = (kind: string) => entries.filter((e) => e.kind === kind).map((e) => e.text);
+  return { agent, session, turn, entries, snapshots, call, texts };
+}
+
+export default async function run(): Promise<void> {
+  await describe('steering — the controller', async () => {
+    await it('a message joins the running turn: no cancel, no second prompt, marked in the record', async () => {
+      const h = await running();
+      expect(h.session.snapshot.canSteer).toBe(true);
+      // The emitted one too: a paired device reads only what it was sent.
+      expect(h.snapshots.at(-1)?.canSteer).toBe(true);
+      expect(await h.session.steer('and this', [syntheticImage()], '[a note]')).toBe('injected');
+      const blocks = h.agent.steers[0] ?? [];
+      expect(blocks.find((b) => b.type === 'text')).toStrictEqual({
+        type: 'text',
+        text: '[a note]\n\nand this',
+      });
+      expect(blocks.some((b) => b.type === 'image')).toBe(true);
+      expect(h.agent.calls('session/cancel').length).toBe(0);
+      const entry = h.entries.filter((e) => e.kind === 'user').at(-1);
+      expect(entry?.text).toBe('and this');
+      expect(entry?.steered).toBe(true);
+      expect(entry?.images?.length).toBe(1);
+      expect(h.session.turnRunning).toBe(true);
+      h.agent.releaseTurn();
+      await h.turn;
+      expect(h.agent.prompts.length).toBe(1);
+      expect(h.session.snapshot.canSteer).toBe(false);
+      const item = toTranscriptItems(h.entries).find((i) => i.kind === 'user' && i.text === 'and this');
+      expect(item?.kind === 'user' && item.steered).toBe(true);
+    });
+
+    await it('the agent’s echo of it is not a second message', async () => {
+      const h = await running({ steerEcho: true });
+      await h.session.steer('and this', [], '[a note]');
+      expect(h.texts('user').join('|')).toBe('first|and this');
+      h.agent.releaseTurn();
+      await h.turn;
+    });
+
+    await it('an agent without steering, and no running turn, need a prompt; nothing is sent', async () => {
+      const h = await running({ steering: undefined as unknown as true });
+      expect(h.session.snapshot.canSteer).toBe(false);
+      expect(await h.session.steer('x')).toBe('promptRequired');
+      h.agent.releaseTurn();
+      await h.turn;
+      const idle = await running();
+      idle.agent.releaseTurn();
+      await idle.turn;
+      expect(await idle.session.steer('x')).toBe('promptRequired');
+      expect(idle.agent.calls(STEER_METHOD).length).toBe(0);
+      expect(idle.texts('user').join('|')).toBe('first');
+    });
+
+    await it('a slash command is never steered: the agent runs one only at the start of a turn', async () => {
+      const h = await running();
+      expect(await h.session.steer('/compact')).toBe('promptRequired');
+      expect(h.agent.steers.length).toBe(0);
+      h.agent.releaseTurn();
+      await h.turn;
+    });
+
+    await it('a refusal and an error record nothing', async () => {
+      for (const steering of ['failed', 'error', 'promptRequired']) {
+        const h = await running({ steering });
+        expect(await h.session.steer('x')).toBe(steering === 'promptRequired' ? 'promptRequired' : 'failed');
+        expect(h.texts('user').join('|')).toBe('first');
+        expect(h.session.snapshot.steerWait).toBe(null);
+        h.agent.releaseTurn();
+        await h.turn;
+      }
+    });
+  });
+
+  await describe('steering — while a tool runs', async () => {
+    await it('says what the message waits for, until every tool that ran then has ended', async () => {
+      const h = await running();
+      h.call('a', 'pending', 'sleep 25');
+      h.call('b', 'pending', 'sleep 30');
+      await h.session.steer('and this');
+      expect(h.session.snapshot.steerWait).toStrictEqual({ for: 'tool', tool: 'sleep 25' });
+      h.call('a', 'completed');
+      expect(h.session.snapshot.steerWait).toStrictEqual({ for: 'tool', tool: 'sleep 30' });
+      // A tool that starts later is after the agent read the message.
+      h.call('c', 'pending', 'ls');
+      h.call('b', 'failed');
+      expect(h.session.snapshot.steerWait).toBe(null);
+      expect(h.snapshots.at(-1)?.steerWait).toBe(null);
+      h.agent.releaseTurn();
+      await h.turn;
+      expect(h.texts('system').includes(STEER_UNREAD_LINE)).toBe(false);
+    });
+
+    await it('with no tool running nothing is said', async () => {
+      const h = await running();
+      h.call('a', 'pending', 'ls');
+      h.call('a', 'completed');
+      await h.session.steer('and this');
+      expect(h.session.snapshot.steerWait).toBe(null);
+      h.agent.releaseTurn();
+      await h.turn;
+    });
+
+    await it('a Stop before it was read says so, and the message goes out again without a second bubble', async () => {
+      const h = await running();
+      h.call('a', 'pending', 'sleep 25');
+      await h.session.steer('and this');
+      h.session.stop();
+      await h.turn;
+      expect(h.session.snapshot.steerWait).toBe(null);
+      expect(h.texts('system').at(-1)).toBe(STEER_UNREAD_LINE);
+      const again = h.session.prompt('and this', [], null, true);
+      await new Promise((r) => setTimeout(r, 5));
+      h.agent.releaseTurn();
+      await again;
+      expect(h.agent.prompts.length).toBe(2);
+      expect(h.texts('user').join('|')).toBe('first|and this');
+      expect(h.texts('system').at(-1)).toBe(SENT_AGAIN_LINE);
+    });
+
+    await it('the line fits a phone: one line of the command, cut', () => {
+      expect(steerWaitLine(null)).toBe(null);
+      expect(steerWaitLine(undefined)).toBe(null);
+      expect(steerWaitLine({ for: 'tool', tool: '' })).toContain('running tool');
+      const long = steerWaitLine({ for: 'tool', tool: `${'x'.repeat(200)}\nsecond` }) ?? '';
+      expect(long.length < 110).toBe(true);
+      expect(long.includes('second')).toBe(false);
+      expect(steerWaitLine({ for: 'answer' })).toContain('answered');
+    });
+  });
+}

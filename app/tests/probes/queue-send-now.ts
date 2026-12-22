@@ -191,11 +191,12 @@ async function main(): Promise<void> {
 main()
   .catch((error) => {
     where = 'probe';
-    fail(error instanceof Error ? (error.stack ?? error.message) : String(error));
+    fail(`${error}\n${error?.stack ?? ""}`);
   })
   .finally(() => {
     console.log(failed ? 'FAILED' : 'OK: queued, send now, interrupted, one turn each — in the real chat');
     loop.quit();
   });
-loop.run();
+// Not `run()`: the bundle's top level is a promise job, and a loop nested in one runs no other job.
+await loop.runAsync();
 imports.system.exit(failed ? 1 : 0);

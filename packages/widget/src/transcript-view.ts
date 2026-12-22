@@ -79,6 +79,7 @@ import {
   type Throttle,
   type ToolItem,
   type TranscriptItem,
+  steeredCaption,
 } from '@lotsman/core';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
 import { buildConfirmationCard } from './confirmation-card.ts';
@@ -1104,13 +1105,18 @@ const MESSAGE_IMAGE_WIDTH_PX = 200;
  */
 function buildUserMessage(item: Extract<TranscriptItem, { kind: 'user' }>): Gtk.Widget {
   const own = buildOwnMessage(item);
-  if (!item.from) return own;
   // Another session wrote it (ADR 0035 §2): drawn like a message, under a caption naming the sender,
-  // so it never reads as the person's own word.
+  // so it never reads as the person's own word. One added to a running turn (ADR 0037) says that too:
+  // the answer around it is the same turn's.
+  const from = item.from
+    ? fmt(_('From {session} on {device}'), { session: item.from.session, device: item.from.device })
+    : '';
+  const caption = [from, item.steered ? steeredCaption() : ''].filter((part) => part !== '').join(' · ');
+  if (caption === '') return own;
   const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2, halign: Gtk.Align.END });
   column.append(
     new Gtk.Label({
-      label: fmt(_('From {session} on {device}'), { session: item.from.session, device: item.from.device }),
+      label: caption,
       xalign: 1,
       wrap: true,
       cssClasses: ['dim-label', 'caption'],

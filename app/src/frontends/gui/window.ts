@@ -1684,7 +1684,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   }
 
   /** Send for the desk: to the live chat, or to a retired one reopened hidden (`session/load`). */
-  #sendTo(id: string, text: string, interrupt = false): 'sent' | 'queued' | 'interrupting' {
+  #sendTo(id: string, text: string, interrupt = false): 'sent' | 'queued' | 'steering' | 'interrupting' {
     let chat = this.#liveChat(id);
     if (!chat) {
       if ([...this.#retiring.keys()].some((retiring) => retiring.openSessionId === id))
@@ -1700,7 +1700,10 @@ export class MainWindow extends Adw.ApplicationWindow {
     // The chat's own "Send now": the same cancel as Stop, and the queue keeps its order.
     // `interrupting` only when a cancel went out: a dictation of the person still being transcribed
     // at the head of the line is waited for, and the message is then what it is, queued.
-    if (interrupt && sent === 'queued' && chat.sendNow() === 'interrupting') return 'interrupting';
+    if (interrupt && sent === 'queued') {
+      const how = chat.sendNow();
+      if (how === 'interrupting' || how === 'steering') return how;
+    }
     return sent;
   }
 
