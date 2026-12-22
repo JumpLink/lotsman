@@ -25,9 +25,11 @@ async function idle(options: FixtureAgentOptions = {}) {
   const agent = new FixtureAgent({ ...options });
   const entries: TranscriptEntry[] = [];
   const views: AgentTasksView[] = [];
+  const appended: string[] = [];
   let at = START;
   const session = new AgentSession({
     command: OPENCODE_COMMAND,
+    append: (sessionId) => void appended.push(sessionId),
     now: () => new Date(at).toISOString(),
     events: {
       onSnapshot: () => undefined,
@@ -53,6 +55,7 @@ async function idle(options: FixtureAgentOptions = {}) {
   const notes = () => entries.filter((e) => e.task).map((e) => e.text);
   return {
     agent,
+    appended,
     session,
     entries,
     views,
@@ -159,6 +162,16 @@ export default async function run(): Promise<void> {
       expect(h.notes().length).toBe(2);
       await h.end('t2');
       expect(h.notes().length).toBe(2);
+    });
+
+    await it('an update that names another session writes nothing into that session’s record', async () => {
+      const h = await idle();
+      const other = (update: Record<string, unknown>) => h.agent.pushUpdate('ses_fixture_foreign', update);
+      other({ sessionUpdate: 'async_task_spawned', asyncTaskId: 's', taskType: 'shell', name: 'not ours' });
+      other({ sessionUpdate: 'async_task_state_update', asyncTaskId: 's', state: 'completed' });
+      await new Promise((r) => setTimeout(r, 2));
+      expect(h.appended.includes(ID)).toBe(true);
+      expect(h.appended.includes('ses_fixture_foreign')).toBe(false);
     });
 
     await it('a script that dies with its agent is not dropped without a word', async () => {

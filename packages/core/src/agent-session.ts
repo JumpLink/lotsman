@@ -625,6 +625,8 @@ export class AgentSession {
    * session reopened tomorrow has no process behind it, so nothing in it can still be running.
    */
   readonly #tasks = new Map<SessionId, readonly AgentTask[]>();
+  /** Every session this chat had its agent open; a task may end after the chat has moved on. */
+  readonly #opened = new Set<SessionId>();
   /** Sessions whose newest line says that a background task ended. */
   readonly #endNoted = new Set<SessionId>();
   /** Each running tool call's fields so far, by session and call id; see `mergeCallFacts`. */
@@ -1552,6 +1554,7 @@ export class AgentSession {
       }
       if (current) this.#modeBySession.set(session.id, this.#permissionMode);
       this.#agentSession = session.id;
+      this.#opened.add(session.id);
       // The announcement may have come in before the window knew this session was its own.
       this.#sessionCwd.set(session.id, pending.cwd);
       this.#rememberCommands(session.id);
@@ -2003,6 +2006,8 @@ export class AgentSession {
 
   /** What the transcript says about it: a script or watcher ended, the agent went on by itself. */
   #noteTasks(sessionId: SessionId, before: readonly AgentTask[], after: readonly AgentTask[]): void {
+    // An update names its session itself: only one this chat opened has a record it may write to.
+    if (!this.#opened.has(sessionId)) return;
     const notes = endedNotes(before, after);
     const woke = wokeNote(before, after);
     // Right under "the script finished", why the agent goes on is already said.
@@ -2593,6 +2598,7 @@ export class AgentSession {
       }),
     );
     this.#agentSession = session.id;
+    this.#opened.add(session.id);
     this.#mcpHeld.set(session.id, mcpServerNames(this.#activeMcp(session.id)));
     this.#emitMcp();
     this.#takeConfigOptions(answer.configOptions, session.id);
