@@ -213,5 +213,46 @@ export default async () => {
       );
       expect(agentStateName('claude', 'id1')).toBe('id1.jsonl');
     });
+
+    await it('leaves the turns of a rewind behind, and says where the conversation goes on', async () => {
+      const row = (type: string, uuid: string, parentUuid: string | null, more: object = {}) => ({
+        type,
+        uuid,
+        parentUuid,
+        sessionId: 'synthetic-1',
+        message: { content: uuid },
+        ...more,
+      });
+      const file = [
+        row('user', 'u1', null),
+        row('assistant', 'a1', 'u1'),
+        row('user', 'dropped', 'a1'),
+        // Not exported, but the chain of the dropped turns runs through it.
+        row('attachment', 'x', 'dropped'),
+        row('assistant', 'dropped-answer', 'x'),
+        row('system', 'boundary', null, { subtype: 'compact_boundary', logicalParentUuid: 'dropped-answer' }),
+        row('user', 'dropped-too', 'boundary'),
+        { type: 'last-prompt', leafUuid: 'dropped-too', sessionId: 'synthetic-1' },
+      ];
+      const mark = { resumeSessionAt: 'a1', droppedPromptUuid: 'dropped' };
+      const read = (rows: object[], given: typeof mark | null) => {
+        const out = exportAgentState('claude', lines(...rows), given);
+        if (!out.ok) throw new Error(out.reason);
+        return parse(out.text).map((r) => (r['type'] === 'last-prompt' ? `at ${r['leafUuid']}` : r['uuid']));
+      };
+      // Right after the rewind, and after a message went onto what was kept: the adapter still writes the
+      // old place then.
+      expect(read(file, mark)).toStrictEqual(['u1', 'a1', 'at a1']);
+      const later = [
+        ...file,
+        row('user', 'u2', 'a1'),
+        row('assistant', 'a2', 'u2'),
+        row('assistant', 'sub', 'a2', { isSidechain: true }),
+        { type: 'last-prompt', leafUuid: 'a1', sessionId: 'synthetic-1' },
+      ];
+      expect(read(later, mark)).toStrictEqual(['u1', 'a1', 'u2', 'a2', 'sub', 'at a2']);
+      // Without a rewind the file goes as before.
+      expect(read(file, null).length).toBe(7);
+    });
   });
 };

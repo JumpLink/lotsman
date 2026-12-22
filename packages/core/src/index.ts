@@ -809,6 +809,7 @@ export {
   agentStateName,
   exportAgentState,
   importAgentState,
+  parseRewindMark,
   stateAgentOf,
   type StateAgent,
   type StateResult,

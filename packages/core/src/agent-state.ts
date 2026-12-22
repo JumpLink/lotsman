@@ -114,8 +114,66 @@ function plainFolder(cwd: string): boolean {
     .every((segment) => segment !== '' && segment !== '.' && segment !== '..');
 }
 
-/** What leaves this device: the file's text, filtered, or why it cannot go. */
-export function exportAgentState(agent: StateAgent, text: string): StateResult<{ text: string }> {
+/** The last rewind of a Claude Code session, as its adapter keeps it beside the session file (ADR 0044). */
+export interface RewindMark {
+  readonly resumeSessionAt: string;
+  readonly droppedPromptUuid: string;
+}
+
+/** The adapter's `rewind.json`, or `null` when it is not one. */
+export function parseRewindMark(text: string): RewindMark | null {
+  try {
+    const { resumeSessionAt, droppedPromptUuid } = JSON.parse(text) as Partial<RewindMark>;
+    if (typeof resumeSessionAt === 'string' && typeof droppedPromptUuid === 'string')
+      return { resumeSessionAt, droppedPromptUuid };
+  } catch {
+    // Not JSON: no mark, and the caller refuses.
+  }
+  return null;
+}
+
+/**
+ * The rows without the turns a rewind dropped. Claude Code keeps those in the file as a branch, and only
+ * the adapter's mark on this device says not to follow it, so they must not travel. Every row that
+ * descends from the dropped message goes, and with them the `last-prompt` rows: they name the place to go
+ * on from, and an adapter process writes an outdated one until it exits. `rows` is the whole file, since
+ * the chain runs through rows that are not exported.
+ */
+function withoutRewound(
+  rows: readonly Record<string, unknown>[],
+  mark: RewindMark,
+): Record<string, unknown>[] {
+  const dropped = new Set<unknown>([mark.droppedPromptUuid]);
+  return rows.filter((row) => {
+    if (row['type'] === 'last-prompt') return false;
+    if (typeof row['uuid'] !== 'string') return true;
+    const parent = row['parentUuid'] ?? row['logicalParentUuid'];
+    if (!dropped.has(row['uuid']) && !dropped.has(parent)) return true;
+    dropped.add(row['uuid']);
+    return false;
+  });
+}
+
+/** The row that says where the conversation goes on: its newest message. */
+function lastPromptRow(rows: readonly Record<string, unknown>[]): Record<string, unknown>[] {
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const row = rows[index]!;
+    if ((row['type'] !== 'user' && row['type'] !== 'assistant') || row['isSidechain'] === true) continue;
+    if (typeof row['uuid'] !== 'string') continue;
+    return [{ type: 'last-prompt', leafUuid: row['uuid'], sessionId: row['sessionId'] }];
+  }
+  return [];
+}
+
+/**
+ * What leaves this device: the file's text, filtered, or why it cannot go. `rewound` is the session's last
+ * rewind, whose dropped turns stay behind.
+ */
+export function exportAgentState(
+  agent: StateAgent,
+  text: string,
+  rewound: RewindMark | null = null,
+): StateResult<{ text: string }> {
   if (overCap(text)) return fail('the agent’s session file is too large to move');
   const rows = rowsOf(text);
   if (rows === null) return fail('the agent’s session file has a line that is not JSON');
@@ -123,7 +181,8 @@ export function exportAgentState(agent: StateAgent, text: string): StateResult<{
     if (rows[0]?.['type'] !== 'session') return fail('the Pi session file does not start with its header');
     return { ok: true, text };
   }
-  const kept = rows.filter(claudeKeeps).map(keysOf);
+  const kept = (rewound ? withoutRewound(rows, rewound) : rows).filter(claudeKeeps).map(keysOf);
+  if (rewound) kept.push(...lastPromptRow(kept));
   if (kept.length === 0) return fail('the Claude Code session file holds no conversation');
   return { ok: true, text: textOf(kept) };
 }
