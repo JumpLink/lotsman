@@ -692,7 +692,12 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
       // transcript in whole. A crash leaves the old transcript or the new one, never a part.
       appendLines(rewoundPath(id), current.turns.slice(cut.keep));
       fsyncDir(dir);
-      const next = { ...current, turns: current.turns.slice(0, cut.keep), updatedAt: cut.at };
+      const next: SessionRecord = {
+        ...current,
+        turns: current.turns.slice(0, cut.keep),
+        updatedAt: cut.at,
+        revision: (current.revision ?? 0) + 1,
+      };
       writeAtomic(turnsPath(id), transcriptText(next.turns));
       writeHead(next);
       fsyncDir(dir);

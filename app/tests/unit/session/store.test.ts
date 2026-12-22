@@ -677,6 +677,8 @@ export default async () => {
             ?.turns.map((t) => t.text),
         ).toStrictEqual(['1']);
         expect(store.get('a')?.updatedAt).toBe(later);
+        // One per cut, on the record: a reader by position learns that its lines are gone.
+        expect(store.get('a')?.revision).toBe(2);
         const aside = join(dir, 'sessions.d', 'a.rewound.jsonl');
         expect(linesOf(aside)).toStrictEqual(['3', '4', '2', '5']);
         expect(statSync(aside).mode & 0o777).toBe(0o600);

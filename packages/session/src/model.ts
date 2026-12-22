@@ -214,6 +214,11 @@ export interface SessionRecord {
    */
   parentDevice?: string;
   /**
+   * How many times the transcript was cut (ADR 0044). A reader that follows it by position (`s.read`)
+   * learns from it that the lines it has are not the ones there now. Absent: never.
+   */
+  revision?: number;
+  /**
    * Set on the device a session was taken over *from* (ADR 0040): it now runs on `device`, and this
    * record stays as a read-only copy of what was said until then. **Display only**, like `parent`: it
    * grants nothing, and a record with it is not sent to again.
