@@ -62,6 +62,7 @@ import { parseOrigin, type MessageOrigin } from './origin-line.ts';
 import { _n, fmt } from './i18n.ts';
 import { IMAGES_REFUSED_PREFIX } from './prompt-images.ts';
 import { steerNote } from './steering.ts';
+import { taskNoteLine } from './task-note.ts';
 import { AGENT_TITLE_PREFIX } from './transcript.ts';
 import { AGENT_EXITED_PREFIX } from './turn.ts';
 import { USAGE_PREFIX } from './usage.ts';
@@ -275,7 +276,7 @@ export class TranscriptProjection {
       // (measured: `RESUME-` then `OK`), so the spaces in it are part of the message — trimming here
       // is exactly the bug decision 2 is about. The blank test below is on the trimmed value only to
       // decide whether there is anything to show at all.
-      const chunk = entry.text ?? '';
+      const chunk = (entry.kind === 'system' && entry.task ? taskNoteLine(entry.task) : entry.text) ?? '';
       const pictures = entry.kind === 'user' && (entry.images?.length ?? 0) > 0;
       if (chunk.trim() === '' && !pictures) continue;
       if (shownElsewhere(entry, chunk)) {

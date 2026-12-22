@@ -237,6 +237,8 @@ const DEVICE_COMMANDS: Readonly<Record<string, CheckOp>> = {
   // A message into the running turn (ADR 0037) is a message: the same right, the same checks.
   steer: 'prompt',
   stop: 'cancel',
+  // Not `cancel`: an agent on another device may end a turn it asked for, never someone's script.
+  stopTask: 'stop',
   setConfigOption: 'config',
   setConfigSwitch: 'config',
   stageConfigOption: 'config',

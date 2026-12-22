@@ -858,7 +858,10 @@ export {
   mergeCallFacts,
   isTaskOver,
   stopRunning,
+  taskCaption,
+  taskElapsed,
   taskIcon,
+  markStopping,
   taskStateLabel,
   type AgentTask,
   type AgentTaskKind,
@@ -1504,3 +1507,5 @@ export {
   isCompactCommand,
   OPENCODE_COMPACTION_KEY,
 } from './compaction.ts';
+
+export { endedNotes, taskNoteLine, taskNoteRecord, wokeNote } from './task-note.ts';

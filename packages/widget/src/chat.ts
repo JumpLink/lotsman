@@ -1104,6 +1104,7 @@ export class LotsmanChat extends Adw.Bin {
       onQueueEdit: (id) => this.#spoken.edit(id),
       onQueueClear: () => this.#spoken.clear(),
       onQueueSendNow: () => void this.sendNow(),
+      onStopTask: (id) => void this.#stopTask(id),
       ...(this.#dictation && options.onDictationAutoSend
         ? {
             dictationAutoSend: this.#spoken.autoSend,
@@ -1545,6 +1546,11 @@ export class LotsmanChat extends Adw.Bin {
     this._steerLabel.label = line;
     // Another surface on this session may have sent it; only the one that did can send it again.
     this._steerStop.visible = this.#steered.length > 0;
+  }
+
+  async #stopTask(id: string): Promise<void> {
+    const stopped = await this.#agent.stopTask(id).catch(() => false);
+    if (!stopped) this.#briefHint(_('The agent did not stop it.'));
   }
 
   /** "Stop and send": the turn ends, and what the agent had not read goes out again when it has. */

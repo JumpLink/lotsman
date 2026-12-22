@@ -47,6 +47,7 @@
  * | `LOTSMAN_STANDIN_SESSION_ID`     | `ses_standin_0001` | The id `session/new` answers first; two processes standing for two launchers need two. |
  * | `LOTSMAN_STANDIN_STEER`          | unset   | Offer `_session/steering` (ADR 0037): a message joins the turn and is answered at its next step. |
  * | `LOTSMAN_STANDIN_SCRIPT_MS`      | unset   | Run a foreground script this long in every turn, so a steered message has something to wait for. |
+ * | `LOTSMAN_STANDIN_TASKS`          | unset   | The first turn leaves a stoppable background script and a watcher behind; so many ms later the watcher wakes the agent. |
  * | `LOTSMAN_STANDIN_UNIQUE_ID`      | unset   | Name the first session after the process (`ses_standin_p<pid>`): a window starts one process per chat, and a session started over needs a second id. |
  *
  * ```sh
@@ -93,6 +94,7 @@ const AUTH = flag('LOTSMAN_STANDIN_AUTH');
 const PROMPT_AUTH = flag('LOTSMAN_STANDIN_PROMPT_AUTH');
 const NO_RESUME = flag('LOTSMAN_STANDIN_NO_RESUME');
 const STEER = flag('LOTSMAN_STANDIN_STEER');
+const TASKS_MS = number('LOTSMAN_STANDIN_TASKS', 0);
 const SCRIPT_MS = number('LOTSMAN_STANDIN_SCRIPT_MS', 0);
 
 /**
@@ -128,6 +130,7 @@ const TOOL_CALL_ID = 'standin_read_1';
 const SCRIPT_COMMAND = './run-the-long-tests.sh --all --verbose';
 let scripts = 0;
 let turns = 0;
+let backgroundScript = false;
 
 /**
  * The measured `initialize` answer (`AGENTS.md`, "The measured handshake"), with this script's own
@@ -358,6 +361,18 @@ input.on('line', (line) => {
       turn.steered.push((params.prompt ?? []).map((block) => block.text ?? '').join(' '));
       return reply(id, { outcome: 'injected' });
     }
+    case '_session/async_task/stop': {
+      const known = params.asyncTaskId === 'standin_script' && backgroundScript;
+      if (known) {
+        backgroundScript = false;
+        notify(params.sessionId, {
+          sessionUpdate: 'async_task_state_update',
+          asyncTaskId: 'standin_script',
+          state: 'stopped',
+        });
+      }
+      return reply(id, { stopped: known });
+    }
     default:
       return replyError(id, -32_601, `the stand-in agent implements no method "${method}"`);
   }
@@ -419,6 +434,7 @@ async function runTurn(id, sessionId, prompt) {
       notify(sessionId, update);
     }
 
+    if (TASKS_MS > 0 && turns === 1) leaveTasksBehind(sessionId);
     if (SCRIPT_MS > 0 && !token.cancelled) await runScript(sessionId, token);
     readSteered(sessionId, token);
 
@@ -482,6 +498,35 @@ async function runTurn(id, sessionId, prompt) {
   } finally {
     turn = null;
   }
+}
+
+/** What `claude-agent-acp` sends for work that outlives its turn (measured, 0.119.2). */
+function leaveTasksBehind(sessionId) {
+  backgroundScript = true;
+  const spawned = (asyncTaskId, taskType, name, canStop, description = name) =>
+    notify(sessionId, {
+      sessionUpdate: 'async_task_spawned',
+      asyncTaskId,
+      taskType,
+      name,
+      description,
+      canStop,
+    });
+  const ended = (asyncTaskId) =>
+    notify(sessionId, { sessionUpdate: 'async_task_state_update', asyncTaskId, state: 'completed' });
+  spawned('standin_script', 'shell', 'Build the release for every platform', true);
+  spawned('standin_watcher', 'monitor', 'Errors in the server log', false);
+  setTimeout(async () => {
+    const filler = 'Claude Code started a turn without a prompt.';
+    spawned('standin_turn', 'turn', 'Claude is working', true, filler);
+    await pause(DELAY_MS);
+    notify(sessionId, {
+      sessionUpdate: 'agent_message_chunk',
+      content: { type: 'text', text: 'The log shows an error in the import. I am looking at it.' },
+    });
+    await pause(1000);
+    ended('standin_turn');
+  }, TASKS_MS).unref();
 }
 
 /** A foreground script: its call stays open until it ends or the turn is cancelled, which kills it. */

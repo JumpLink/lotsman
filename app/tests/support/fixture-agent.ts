@@ -30,6 +30,7 @@ import {
   CLIENT_METHODS,
   CLIENT_NOTIFICATIONS,
 } from '@lotsman/acp/methods';
+import { ASYNC_TASK_STOP_METHOD } from '@lotsman/acp/air';
 import { STEER_METHOD } from '@lotsman/acp/steering';
 import type { CloseListener, Transport, TransportListener } from '@lotsman/acp/transport';
 import {
@@ -318,6 +319,8 @@ export interface FixtureAgentOptions {
    */
   steering?: true | string;
   steerEcho?: boolean;
+  /** Answer `_session/async_task/stop` with this `stopped`; unset, the method is unknown. */
+  stopTasks?: boolean;
   /** Ask for a file the client refused to answer, mid-turn. */
   requestFileSystem?: 'read' | 'write';
   /** The path `requestFileSystem` asks for. Default `/etc/shadow`. */
@@ -383,6 +386,8 @@ export class FixtureAgent {
 
   /** The content blocks of every `_session/steering` received, in order. */
   readonly steers: ContentBlock[][] = [];
+  /** The params of every `_session/async_task/stop`, in order. */
+  readonly taskStops: unknown[] = [];
 
   /** The content blocks of every `session/prompt` received, in order. */
   readonly prompts: ContentBlock[][] = [];
@@ -612,6 +617,13 @@ export class FixtureAgent {
         return;
       }
 
+      case ASYNC_TASK_STOP_METHOD: {
+        const { stopTasks } = this.#options;
+        if (stopTasks === undefined) break;
+        this.taskStops.push(message.params);
+        this.#reply(id, { stopped: stopTasks });
+        return;
+      }
       case STEER_METHOD: {
         const { steering } = this.#options;
         if (steering === undefined) break;

@@ -27,6 +27,12 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Background scripts and watchers say what they are.** The strip over the entry tells a script, a watcher
+  and a turn the agent started by itself apart, shows for how long each runs, and has a Stop for a script.
+  The transcript says how a script ended and after how long, and why an agent goes on without a message
+  from you, for example because a watcher reported something
+  ([ADR 0016](docs/adr/0016-agent-tasks-and-air-extensions.md)).
+
 - **"Send now" joins the running turn.** Claude, opencode and pi take a message without being stopped, so
   the work of the turn is kept. The chat marks it *Added to the running turn*. While a script still runs,
   a line says that the agent reads the message afterwards and offers *Stop and send*. Agents without

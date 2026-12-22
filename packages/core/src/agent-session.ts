@@ -76,6 +76,7 @@ import {
   foldToolCall,
   hasRunningTask,
   isTaskOver,
+  markStopping,
   mergeCallFacts,
   type CallFacts,
   stopRunning,
@@ -155,6 +156,7 @@ import {
   type ConfirmationAction,
   type ConfirmedRun,
 } from './confirmation.ts';
+import { endedNotes, taskNoteRecord, wokeNote } from './task-note.ts';
 import { SENT_AGAIN_LINE, STEER_UNREAD_LINE, SteerWaits, type SteerWait } from './steering.ts';
 import { openAgent, runTurn, withAuthHint, type AgentHandle, type OpenAgentOptions } from './run.ts';
 import { fitsInputCap, isJsonValue, toTranscript } from './transcript.ts';
@@ -623,6 +625,8 @@ export class AgentSession {
    * session reopened tomorrow has no process behind it, so nothing in it can still be running.
    */
   readonly #tasks = new Map<SessionId, readonly AgentTask[]>();
+  /** Sessions whose newest line says that a background task ended. */
+  readonly #endNoted = new Set<SessionId>();
   /** Each running tool call's fields so far, by session and call id; see `mergeCallFacts`. */
   readonly #callFacts = new Map<SessionId, Map<string, CallFacts>>();
   /**
@@ -1993,7 +1997,47 @@ export class AgentSession {
     const after = fold(before);
     if (after === before) return;
     this.#tasks.set(sessionId, after);
+    this.#noteTasks(sessionId, before, after);
     if (this.#session?.id === sessionId) this.#emitTasks();
+  }
+
+  /** What the transcript says about it: a script or watcher ended, the agent went on by itself. */
+  #noteTasks(sessionId: SessionId, before: readonly AgentTask[], after: readonly AgentTask[]): void {
+    const notes = endedNotes(before, after);
+    const woke = wokeNote(before, after);
+    // Right under "the script finished", why the agent goes on is already said.
+    if (woke && !this.#endNoted.has(sessionId)) notes.push(woke);
+    this.#record(
+      sessionId,
+      notes.map((task) => ({
+        kind: 'system',
+        text: taskNoteRecord(task),
+        at: this.#now(),
+        sessionId,
+        task,
+      })),
+    );
+    if (notes.at(-1)?.event === 'ended') this.#endNoted.add(sessionId);
+  }
+
+  /**
+   * End one background task. Only one its agent announced as stoppable, so an agent without async tasks
+   * is never asked. The row says "Stopping" until the agent reports the end; `false` when it refused.
+   */
+  async stopTask(taskId: string): Promise<boolean> {
+    const sessionId = this.#session?.id;
+    const task = sessionId && this.#tasks.get(sessionId)?.find((one) => one.id === taskId);
+    if (!sessionId || !task || !this.#handle || !task.canStop || task.stopping || isTaskOver(task.state))
+      return false;
+    this.#updateTasks(sessionId, (tasks) => markStopping(tasks, taskId, true));
+    let stopped = false;
+    try {
+      stopped = await this.#handle.client.stopAsyncTask({ sessionId, asyncTaskId: taskId });
+    } catch (error) {
+      this.#events.onNotice?.(`the task was not stopped: ${describe(error)}`);
+    }
+    if (!stopped) this.#updateTasks(sessionId, (tasks) => markStopping(tasks, taskId, false));
+    return stopped;
   }
 
   #stopAllTasks(): void {
@@ -2034,6 +2078,7 @@ export class AgentSession {
   /** Persist, then hand the same lines to the surface. Persistence first: a crash keeps the work. */
   #record(sessionId: SessionId, entries: TranscriptEntry[]): void {
     if (entries.length === 0) return;
+    this.#endNoted.delete(sessionId);
     this.#append(sessionId, entries);
     // Recorded always, drawn only for the chat on screen: a turn that is being stopped after the person
     // left it keeps filling its own record, and none of that belongs in the pane they went to.

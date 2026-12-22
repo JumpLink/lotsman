@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 20:53+0100\n"
+"POT-Creation-Date: 2026-12-22 22:44+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -171,7 +171,7 @@ msgstr ""
 "--agent claude` aus (startet `claude auth login`, der Browser öffnet sich) "
 "oder setze ANTHROPIC_API_KEY. lotsman sieht oder speichert die Anmeldung nie."
 
-#: packages/core/src/agent-session.ts:3051
+#: packages/core/src/agent-session.ts:3126
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr "Der Agent bietet {values} nicht an; seine eigene Wahl gilt."
 
@@ -186,39 +186,71 @@ msgstr ""
 "Schlüssel deines Anbieters in dessen Umgebung. lotsman sieht oder speichert "
 "ihn nie."
 
-#: packages/core/src/agent-tasks.ts:234
+#: packages/core/src/agent-tasks.ts:252
 msgid "Subagent"
 msgstr "Subagent"
 
-#: packages/core/src/agent-tasks.ts:376
+#: packages/core/src/agent-tasks.ts:407
+msgid "{state}: {title}"
+msgstr "{state}: {title}"
+
+#: packages/core/src/agent-tasks.ts:408
 msgid "{count} task running"
 msgid_plural "{count} tasks running"
 msgstr[0] "{count} Aufgabe läuft"
 msgstr[1] "{count} Aufgaben laufen"
 
-#: packages/core/src/agent-tasks.ts:397
+#: packages/core/src/agent-tasks.ts:436
+msgid "< 1 min"
+msgstr "< 1 Min."
+
+#: packages/core/src/agent-tasks.ts:437
+msgid "{m} min"
+msgstr "{m} Min."
+
+#: packages/core/src/agent-tasks.ts:439
+msgid "{h} h {m} min"
+msgstr "{h} Std. {m} Min."
+
+#: packages/core/src/agent-tasks.ts:452
+msgid "Stopping"
+msgstr "Wird beendet"
+
+#: packages/core/src/agent-tasks.ts:455
 msgid "Subagent running"
 msgstr "Subagent läuft"
 
-#: packages/core/src/agent-tasks.ts:397
+#: packages/core/src/agent-tasks.ts:457
+msgid "Watching"
+msgstr "Beobachtet"
+
+#: packages/core/src/agent-tasks.ts:459
+msgid "Script running"
+msgstr "Skript läuft"
+
+#: packages/core/src/agent-tasks.ts:461
+msgid "The agent continues by itself"
+msgstr "Der Agent macht von selbst weiter"
+
+#: packages/core/src/agent-tasks.ts:463
 msgid "Running in the background"
 msgstr "Läuft im Hintergrund"
 
-#: packages/core/src/agent-tasks.ts:399
+#: packages/core/src/agent-tasks.ts:466
 msgid "Paused"
 msgstr "Pausiert"
 
-#: packages/core/src/agent-tasks.ts:401 packages/widget/src/login-dialog.ts:223
+#: packages/core/src/agent-tasks.ts:468 packages/widget/src/login-dialog.ts:223
 #: packages/widget/src/provider-settings.ts:405
 #: packages/widget/src/tool-line.ts:31
 msgid "Done"
 msgstr "Fertig"
 
-#: packages/core/src/agent-tasks.ts:403 packages/widget/src/tool-line.ts:32
+#: packages/core/src/agent-tasks.ts:470 packages/widget/src/tool-line.ts:32
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
-#: packages/core/src/agent-tasks.ts:405
+#: packages/core/src/agent-tasks.ts:472
 msgid "Stopped"
 msgstr "Gestoppt"
 
@@ -503,7 +535,7 @@ msgid "Recording {time} · release"
 msgstr "Aufnahme {time} · loslassen"
 
 #: packages/core/src/dictation-view.ts:69 packages/core/src/mic-view.ts:45
-#: packages/widget/src/composer.ts:584
+#: packages/widget/src/composer.ts:586
 msgid "Transcribing…"
 msgstr "Wird umgeschrieben …"
 
@@ -1301,42 +1333,94 @@ msgstr ""
 "Der Agent hat sie jetzt nicht angenommen, deine Nachrichten bleiben in der "
 "Warteschlange."
 
-#: packages/core/src/steering.ts:33
+#: packages/core/src/steering.ts:39
 msgid "The agent reads your message after you have answered its question."
 msgstr "Der Agent liest deine Nachricht, wenn du seine Frage beantwortet hast."
 
-#: packages/core/src/steering.ts:36
+#: packages/core/src/steering.ts:42
 msgid "The agent reads your message when the running tool has finished."
 msgstr ""
 "Der Agent liest deine Nachricht, wenn das laufende Werkzeug fertig ist."
 
-#: packages/core/src/steering.ts:37
+#: packages/core/src/steering.ts:43
 msgid "The agent reads your message when this has finished: {tool}"
 msgstr "Der Agent liest deine Nachricht, wenn das hier fertig ist: {tool}"
 
-#: packages/core/src/steering.ts:41
+#: packages/core/src/steering.ts:47
 msgid "Stop and send"
 msgstr "Stoppen und senden"
 
-#: packages/core/src/steering.ts:43
+#: packages/core/src/steering.ts:49
 msgid ""
 "Ends the running turn and the tool in it, and sends your message at once"
 msgstr ""
 "Beendet den laufenden Zug samt Werkzeug und schickt deine Nachricht sofort"
 
-#: packages/core/src/steering.ts:46
+#: packages/core/src/steering.ts:52
 msgid "Added to the running turn"
 msgstr "In den laufenden Zug gegeben"
 
-#: packages/core/src/steering.ts:55
+#: packages/core/src/steering.ts:61
 msgid "The turn was stopped before the agent read the message added to it."
 msgstr ""
 "Der Zug wurde gestoppt, bevor der Agent die hinzugefügte Nachricht gelesen "
 "hat."
 
-#: packages/core/src/steering.ts:56
+#: packages/core/src/steering.ts:62
 msgid "The message was sent again, as a new turn."
 msgstr "Die Nachricht wurde als neuer Zug noch einmal geschickt."
+
+#: packages/core/src/task-note.ts:60
+msgid "The agent continues by itself: {reason}"
+msgstr "Der Agent macht von selbst weiter: {reason}"
+
+#: packages/core/src/task-note.ts:61
+msgid "The agent continues by itself."
+msgstr "Der Agent macht von selbst weiter."
+
+#: packages/core/src/task-note.ts:63
+msgid "A watcher reported something, and the agent continues."
+msgstr "Ein Beobachter hat etwas gemeldet, der Agent macht weiter."
+
+#: packages/core/src/task-note.ts:64
+msgid "The watcher “{title}” reported something, and the agent continues."
+msgstr "Der Beobachter „{title}“ hat etwas gemeldet, der Agent macht weiter."
+
+#: packages/core/src/task-note.ts:69
+msgid "Background script finished after {time}: {title}"
+msgstr "Hintergrundskript fertig nach {time}: {title}"
+
+#: packages/core/src/task-note.ts:71
+msgid "Background script failed after {time}: {title}"
+msgstr "Hintergrundskript fehlgeschlagen nach {time}: {title}"
+
+#: packages/core/src/task-note.ts:73
+msgid "Background script stopped after {time}: {title}"
+msgstr "Hintergrundskript beendet nach {time}: {title}"
+
+#: packages/core/src/task-note.ts:75
+msgid "Watcher ended after {time}: {title}"
+msgstr "Beobachter zu Ende nach {time}: {title}"
+
+#: packages/core/src/task-note.ts:77
+msgid "Watcher failed after {time}: {title}"
+msgstr "Beobachter fehlgeschlagen nach {time}: {title}"
+
+#: packages/core/src/task-note.ts:79
+msgid "Watcher stopped after {time}: {title}"
+msgstr "Beobachter beendet nach {time}: {title}"
+
+#: packages/core/src/task-note.ts:81
+msgid "Background task finished after {time}: {title}"
+msgstr "Hintergrundaufgabe fertig nach {time}: {title}"
+
+#: packages/core/src/task-note.ts:83
+msgid "Background task failed after {time}: {title}"
+msgstr "Hintergrundaufgabe fehlgeschlagen nach {time}: {title}"
+
+#: packages/core/src/task-note.ts:85
+msgid "Background task stopped after {time}: {title}"
+msgstr "Hintergrundaufgabe beendet nach {time}: {title}"
 
 #: packages/core/src/task/run.ts:62
 msgid "the agent asked a question that was not recorded"
@@ -1374,7 +1458,7 @@ msgstr "Aufgabe „{id}“ hat keinen Parameter „{name}“"
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr "Aufgabe „{id}“ braucht den Parameter „{name}“"
 
-#: packages/core/src/transcript-items.ts:523
+#: packages/core/src/transcript-items.ts:524
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] "Gedanke"
@@ -1653,31 +1737,35 @@ msgstr "Anderes Modell wählen"
 msgid "Ignored my own voice: “{text}”"
 msgstr "Eigene Stimme überhört: „{text}“"
 
-#: packages/widget/src/chat.ts:1347
+#: packages/widget/src/chat.ts:1348
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 "Von einer Agenten-Sitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1432
+#: packages/widget/src/chat.ts:1433
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1778 packages/widget/src/composer.ts:135
+#: packages/widget/src/chat.ts:1553
+msgid "The agent did not stop it."
+msgstr "Der Agent hat es nicht beendet."
+
+#: packages/widget/src/chat.ts:1785 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:2117
+#: packages/widget/src/chat.ts:2124
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:2378
+#: packages/widget/src/chat.ts:2385
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:2489
+#: packages/widget/src/chat.ts:2496
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
@@ -1787,27 +1875,27 @@ msgid_plural "{count} images"
 msgstr[0] "{count} Bild"
 msgstr[1] "{count} Bilder"
 
-#: packages/widget/src/composer.ts:570
+#: packages/widget/src/composer.ts:572
 msgid "Discard this dictation"
 msgstr "Dieses Diktat verwerfen"
 
-#: packages/widget/src/composer.ts:571
+#: packages/widget/src/composer.ts:573
 msgid "Remove this message from the queue"
 msgstr "Diese Nachricht aus der Warteschlange entfernen"
 
-#: packages/widget/src/composer.ts:637
+#: packages/widget/src/composer.ts:639
 msgid "Clear the queue"
 msgstr "Warteschlange leeren"
 
-#: packages/widget/src/composer.ts:924
+#: packages/widget/src/composer.ts:926
 msgid "Images"
 msgstr "Bilder"
 
-#: packages/widget/src/composer.ts:928
+#: packages/widget/src/composer.ts:930
 msgid "Attach image"
 msgstr "Bild anhängen"
 
-#: packages/widget/src/composer.ts:1037
+#: packages/widget/src/composer.ts:1039
 msgid "Sends in {seconds} s"
 msgstr "Wird in {seconds} s gesendet"
 
@@ -2357,13 +2445,13 @@ msgstr "Angemeldet. Sende erneut, sobald der Zug beendet ist."
 msgid "Sign-in did not finish"
 msgstr "Die Anmeldung wurde nicht abgeschlossen"
 
-#: packages/widget/src/task-strip.ts:67
+#: packages/widget/src/task-strip.ts:81
+msgid "Stop {title}"
+msgstr "{title} beenden"
+
+#: packages/widget/src/task-strip.ts:97
 msgid "{title}: {state}"
 msgstr "{title}: {state}"
-
-#: packages/widget/src/task-strip.ts:68
-msgid "{title}: {state}, {step}"
-msgstr "{title}: {state}, {step}"
 
 #: packages/widget/src/tool-line.ts:29
 msgid "Pending"
@@ -2401,6 +2489,9 @@ msgstr "Verbrauch: {description}"
 #: packages/widget/src/usage-indicator.ts:202
 msgid "Usage"
 msgstr "Verbrauch"
+
+#~ msgid "{title}: {state}, {step}"
+#~ msgstr "{title}: {state}, {step}"
 
 #~ msgid ""
 #~ "Reply \"yes\" to do this or \"no\" to cancel. Any other message cancels "

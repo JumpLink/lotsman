@@ -142,6 +142,7 @@ export default async () => {
           name: 'run the suite',
           taskType: 'bash',
           description: null,
+          canStop: false,
           toolCallId: null,
         },
       });
