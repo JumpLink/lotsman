@@ -31,6 +31,7 @@ import {
   type JsonRpcResponse,
 } from './jsonrpc.ts';
 import { AGENT_METHODS, AGENT_NOTIFICATIONS, CLIENT_METHODS, CLIENT_NOTIFICATIONS } from './methods.ts';
+import { REWIND_METHODS, SessionCursors, type RewindOutcome, type UserMessage } from './cursors.ts';
 import { narrowSessionUpdate } from './narrow.ts';
 import { ReceivedCalls } from './received-calls.ts';
 import type { Transport } from './transport.ts';
@@ -129,6 +130,8 @@ export class AcpClient {
   readonly #closeListeners = new Set<() => void>();
   /** Each open tool call as received, so a permission request that leaves its description out is shown whole. */
   readonly #received = new ReceivedCalls();
+  /** Each session's user messages with the cursor before them (ADR 0044). */
+  readonly #cursors = new SessionCursors();
   readonly #clientInfo: Implementation;
   readonly #initializeTimeoutMs: number;
   #nextId = 1;
@@ -288,6 +291,8 @@ export class AcpClient {
   }
 
   async loadSession(params: LoadSessionRequest): Promise<LoadSessionResponse> {
+    // The replay names every message again, each with its cursor.
+    this.#cursors.forget(params.sessionId);
     return (await this.#request(CLIENT_METHODS.loadSession, params)) as LoadSessionResponse;
   }
 
@@ -380,6 +385,10 @@ export class AcpClient {
    * without a timeout here.
    */
   async prompt(params: PromptRequest): Promise<PromptResponse> {
+    this.#cursors.sent(
+      params.sessionId,
+      params.prompt.map((block) => (block.type === 'text' ? block.text : '')).join(''),
+    );
     return (await this.#request(CLIENT_METHODS.prompt, params)) as PromptResponse;
   }
 
@@ -394,6 +403,56 @@ export class AcpClient {
    */
   cancel(params: CancelNotification): void {
     this.#send(encodeNotification(CLIENT_NOTIFICATIONS.cancel, params));
+  }
+
+  // ─── rewind (ADR 0044) ─────────────────────────────────────────────────────────────────────
+
+  /** The session's user messages on this connection, in order, each with the cursor before it if it has one. */
+  userMessages(sessionId: SessionId): readonly UserMessage[] {
+    return this.#cursors.messages(sessionId);
+  }
+
+  /**
+   * Drop the user message of `cursorId` and everything after it from the agent's conversation.
+   *
+   * **The capability is the cursor's own** (`capabilities.rewind`): without it nothing is sent. Which of the
+   * two methods the agent has is not announced anywhere, so `session/rewind` is asked first, because it
+   * stops the session's running work instead of refusing, and "method not found", which changes nothing,
+   * is the agent's word that it has only AIR's `_session/rewind`. That one refuses while the session works;
+   * the refusal is returned, never swallowed.
+   */
+  async rewind(sessionId: SessionId, cursorId: string): Promise<RewindOutcome> {
+    if (!this.#cursors.canRewind(sessionId, cursorId)) {
+      throw new UnsupportedCapabilityError(
+        'the agent does not offer to rewind this session to that message',
+        {
+          rewind: false,
+        },
+      );
+    }
+    const params = { sessionId, cursorId };
+    let outcome: RewindOutcome = { rewound: true };
+    try {
+      await this.#request(REWIND_METHODS.standard, params);
+    } catch (error) {
+      if (!isMethodNotFound(error)) throw error;
+      outcome = await this.#airRewind(params);
+    }
+    // `session/rewind` also says so with `session_rewound`; AIR's method does not.
+    if (outcome.rewound) this.#cursors.rewound(sessionId, cursorId);
+    return outcome;
+  }
+
+  async #airRewind(params: { sessionId: SessionId; cursorId: string }): Promise<RewindOutcome> {
+    let answer: { rewound?: unknown; reason?: unknown } | null;
+    try {
+      answer = (await this.#request(REWIND_METHODS.air, params)) as typeof answer;
+    } catch (error) {
+      if (!isMethodNotFound(error)) throw error;
+      throw new UnsupportedCapabilityError('this agent has no method to rewind a session', { rewind: false });
+    }
+    if (answer?.rewound === true) return { rewound: true };
+    return { rewound: false, reason: typeof answer?.reason === 'string' ? answer.reason : 'unknown' };
   }
 
   // ─── listeners ─────────────────────────────────────────────────────────────────────────────
@@ -531,6 +590,7 @@ export class AcpClient {
 
   #onNotification(method: string, params: unknown): void {
     if (method === AGENT_NOTIFICATIONS.sessionUpdate) {
+      this.#cursors.take(params);
       // A variant from a newer ACP is not an error and not a drop: it goes to the wire listeners,
       // where a caller can log or forward it. The typed channel only carries what this client
       // implements, which is what lets `KnownSessionUpdate` stay a precise union.
@@ -743,6 +803,10 @@ export class UnsupportedCapabilityError extends Error {
     this.name = 'UnsupportedCapabilityError';
     this.capabilities = capabilities;
   }
+}
+
+function isMethodNotFound(error: unknown): boolean {
+  return error instanceof RpcError && error.code === ERROR_CODES.METHOD_NOT_FOUND;
 }
 
 /** True when the error is ACP's "log in first" — the one that `lotsman auth` exists for. */

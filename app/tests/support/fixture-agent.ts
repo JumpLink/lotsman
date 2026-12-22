@@ -17,6 +17,7 @@
  * agent — when the agent changes, that test is the reminder, not this file's comment.
  */
 
+import { REWIND_METHODS } from '@lotsman/acp/cursors';
 import {
   MessageReader,
   encodeFailure,
@@ -310,6 +311,19 @@ export interface FixtureAgentOptions {
    * "the answer wins" and "the notification wins" are different answers.
    */
   holdConfigAnswer?: boolean;
+  /**
+   * Announce session cursors to a client that declared `session.cursors`, and take a rewind, the way
+   * claude-agent-acp was measured to (ADR 0044): the first message gets no cursor, a prompt's own cursor
+   * lies after the entity before it, a replayed one names its message, and a load replays before it answers.
+   * `both` has `session/rewind` and AIR's method (0.119.2), `air` only the latter (0.117.1).
+   */
+  rewind?: 'both' | 'air';
+  /** What the person said in the session before this process: replayed by `session/load`. With `rewind`. */
+  history?: string[];
+  /** Messages of `history` before a compaction: their cursors come without `rewind`. */
+  compacted?: number;
+  /** Refuse AIR's rewind because of background work. */
+  backgroundWork?: boolean;
   /** Ask for a file the client refused to answer, mid-turn. */
   requestFileSystem?: 'read' | 'write';
   /** The path `requestFileSystem` asks for. Default `/etc/shadow`. */
@@ -364,6 +378,10 @@ export class FixtureAgent {
   #sessions = new Map<string, { cwd: string; mcpServers: McpServer[] }>();
   #configOptions: SessionConfigOption[];
   #currentModeId = 'build';
+  /** The person's messages as this agent holds them, with `rewind`. */
+  readonly #messages: { id: string; text: string }[] = [];
+  #messageCount = 0;
+  #cursorsWanted = false;
   /** Every config-option refusal, so a test can assert *which* mistake the client made. */
   readonly #configErrors: ConfigRefusal[] = [];
 
@@ -371,6 +389,70 @@ export class FixtureAgent {
     this.#options = options;
     this.#authenticated = options.requireAuth !== true;
     this.#configOptions = options.configOptions ?? opencodeConfigOptions();
+    for (const text of options.history ?? []) this.#remember(text);
+  }
+
+  /** The person's messages the agent still answers from. */
+  get remembered(): string[] {
+    return this.#messages.map((message) => message.text);
+  }
+
+  #remember(text: string): string {
+    this.#messageCount += 1;
+    const id = `m${this.#messageCount}`;
+    this.#messages.push({ id, text });
+    return id;
+  }
+
+  #cursor(sessionId: string, id: string, anchor: Record<string, unknown>, rewindable = true): void {
+    if (!this.#cursorsWanted) return;
+    this.pushUpdate(sessionId, {
+      sessionUpdate: 'cursor_update',
+      cursorId: `before:${id}`,
+      capabilities: { fork: {}, ...(rewindable ? { rewind: {} } : {}) },
+      anchor,
+    });
+  }
+
+  #replay(sessionId: string): void {
+    this.#messages.forEach(({ id, text }, index) => {
+      this.pushUpdate(sessionId, {
+        sessionUpdate: 'user_message_chunk',
+        messageId: id,
+        content: { type: 'text', text },
+      });
+      if (index > 0) {
+        const anchor = { type: 'user_message', messageId: id, position: 'before' };
+        this.#cursor(sessionId, id, anchor, index >= (this.#options.compacted ?? 0));
+      }
+      this.say(sessionId, 'replayed answer');
+    });
+  }
+
+  async #rewind(
+    id: RequestId | undefined,
+    params: Record<string, unknown>,
+    standard: boolean,
+  ): Promise<void> {
+    const sessionId = String(params['sessionId']);
+    if (standard) {
+      this.#cancelRequested = true;
+      this.#releaseTurn?.();
+      while (this.#turnRunning) await Promise.resolve();
+    } else if (this.#turnRunning || this.#options.backgroundWork) {
+      this.#reply(id, { rewound: false, reason: this.#turnRunning ? 'busy' : 'backgroundWork' });
+      return;
+    }
+    const at = this.#messages.findIndex((message) => `before:${message.id}` === params['cursorId']);
+    if (at < 1) {
+      this.#send(encodeFailure(id as RequestId, { code: -32_602, message: 'not a rewind position' }));
+      return;
+    }
+    this.#messages.splice(at);
+    if (standard) {
+      this.pushUpdate(sessionId, { sessionUpdate: 'session_rewound', cursorId: params['cursorId'] });
+    }
+    this.#reply(id, standard ? {} : { rewound: true });
   }
 
   /** The content blocks of every `session/prompt` received, in order. */
@@ -469,6 +551,9 @@ export class FixtureAgent {
     switch (message.method) {
       case CLIENT_METHODS.initialize:
         if (this.#options.hangOnInitialize) return;
+        this.#cursorsWanted =
+          (params?.['clientCapabilities'] as { session?: { cursors?: unknown } } | undefined)?.session
+            ?.cursors !== undefined;
         this.#reply(id, this.#initializeResult());
         this.#afterHandshake();
         return;
@@ -515,6 +600,11 @@ export class FixtureAgent {
         if (!this.#authenticated) return this.#authRequired(id);
         if (this.#options.omitLoadSession) return this.#methodNotFound(id, message.method);
         const sessionId = String(params?.['sessionId'] ?? SESSION_ID);
+        if (this.#options.rewind) {
+          this.#replay(sessionId);
+          this.#reply(id, { ...this.#sessionState(), ...this.#meta() });
+          return;
+        }
         if (this.#options.holdLoad) {
           // Park the reply, so the caller can act in the window a real load spends replaying history.
           this.#releaseLoad = () => {
@@ -601,6 +691,15 @@ export class FixtureAgent {
         return;
       }
 
+      case REWIND_METHODS.standard:
+      case REWIND_METHODS.air: {
+        const standard = message.method === REWIND_METHODS.standard;
+        if (!this.#options.rewind || (standard && this.#options.rewind === 'air'))
+          return this.#methodNotFound(id, message.method);
+        void this.#rewind(id, params ?? {}, standard);
+        return;
+      }
+
       case CLIENT_NOTIFICATIONS.cancel:
         this.#cancelRequested = true;
         // A held turn is released by the cancel, which is the whole point of holding it: the client sees
@@ -627,6 +726,12 @@ export class FixtureAgent {
       // Every block is echoed, an image one too: that is what the client's echo filter has to drop.
       for (const content of prompt.length > 0 ? prompt : [{ type: 'text' as const, text: '' }]) {
         this.#update({ sessionId, update: { sessionUpdate: 'user_message_chunk', content } });
+      }
+      if (this.#options.rewind) {
+        const text = prompt.map((block) => (block.type === 'text' ? block.text : '')).join('');
+        const live = this.#remember(text);
+        if (this.#messages.length > 1)
+          this.#cursor(sessionId, live, { type: 'agent_message', messageId: 'a', position: 'after' });
       }
       let sent = 0;
       for (const chunk of this.#options.chunks ?? ['answer']) {

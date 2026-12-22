@@ -69,7 +69,12 @@ export const LOTSMAN_CLIENT_CAPABILITIES: ClientCapabilities = {
  */
 export function clientCapabilities(air: boolean): ClientCapabilities {
   return air && LOTSMAN_AIR_META
-    ? { ...LOTSMAN_CLIENT_CAPABILITIES, _meta: LOTSMAN_AIR_META }
+    ? {
+        ...LOTSMAN_CLIENT_CAPABILITIES,
+        // Cursors and the rewind they name (ADR 0044): only for the chat, which has a transcript to cut.
+        session: { ...LOTSMAN_CLIENT_CAPABILITIES.session, cursors: {}, rewind: {} },
+        _meta: LOTSMAN_AIR_META,
+      }
     : LOTSMAN_CLIENT_CAPABILITIES;
 }
 

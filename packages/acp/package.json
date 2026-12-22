@@ -27,6 +27,7 @@
     ".": "./src/index.ts",
     "./air": "./src/air.ts",
     "./client": "./src/client.ts",
+    "./cursors": "./src/cursors.ts",
     "./gate": "./src/gate.ts",
     "./jsonrpc": "./src/jsonrpc.ts",
     "./methods": "./src/methods.ts",
