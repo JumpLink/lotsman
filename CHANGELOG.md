@@ -27,6 +27,13 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Move a session to another device.** *Move to Device…* in a session's row menu picks a paired device
+  that runs the same agent, lets the agent hand over first if you like, shows its report here, and the
+  session goes on there. A device that lacks a right is listed greyed out with what to allow. The other
+  device needs an open window and must allow this one to start sessions. **By default it does not ask**: with
+  *Ask before a session is started* off, a session offered for a folder that device already works in moves
+  there and its agent starts without a card. Turn the setting on to be asked there first; a folder it never
+  worked in is asked about either way ([ADR 0040](docs/adr/0040-continuing-a-session-on-another-device.md)).
 - **Adapter updates.** An ACP adapter behind the npm registry is now noticed and offered an update: an
   *Adapter updates* group on the new chat card with *Update…*, an `update available:` line in
   `lotsman agents`, and `lotsman agents --update <id>`. `claude-agent-acp` carries its own copy of the

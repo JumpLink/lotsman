@@ -101,24 +101,6 @@ export function deviceStatus(device: DeviceView): string {
   });
 }
 
-/** The text of a right, for a label or a sentence. */
-export function rightLabel(right: DeviceRight): string {
-  switch (right) {
-    case 'view':
-      return _('View questions');
-    case 'reply':
-      return _('Answer replies');
-    case 'grant':
-      return _('Grant permissions');
-    case 'start':
-      return _('Start sessions');
-    case 'files':
-      return _('Send files');
-    case 'move':
-      return _('Take over sessions');
-  }
-}
-
 export interface DeviceManagerOptions {
   readonly store: DeviceStore;
   /** The name this device shows others. */

@@ -17,6 +17,7 @@ import {
   callDevices,
   DeviceNode,
   LinkCaller,
+  OfferRelay,
   RemoteSessions,
   SessionService,
   allowRights,
@@ -162,7 +163,14 @@ export default async () => {
         answer: () => Promise.resolve(''),
         takeOver: () => Promise.resolve({ state: 'moved', cleanup: 'through listen' }),
         sendFile: () => Promise.resolve('tid'),
+        offers: {
+          prepare: () => Promise.resolve('listen ran the round'),
+          offer: () => Promise.resolve({ accepted: true, message: '' }),
+          outcome: () => Promise.resolve({ state: 'moved' as const }),
+        },
+        takeOffers: () => Promise.resolve(),
       };
+      expect(await source.offers.prepare('far', 's', true)).toBe('listen ran the round');
       expect(source.listenHoldsNode()).toBe(false);
       expect((await source.peers())[0]?.id).toBe('far');
       const request = { sessionId: 's', agent: 'pi', fromName: 'A', toName: 'B', round: false };
@@ -385,6 +393,183 @@ export default async () => {
         await server.close();
         await listenNode.stop();
         await origin.stop();
+      }
+    });
+  });
+
+  await describe('a session offered to another device (ADR 0040)', async () => {
+    await it('a node that stops ends its open offers, and a refused offer is logged', async () => {
+      const { a, b } = await pair();
+      const phone = a.list.list()[0]!;
+      const desktop = b.list.list()[0]!;
+      allowRights(a.list, phone.id, ['view', 'move']);
+      const log: string[] = [];
+      const base = {
+        questions: memoryBook(),
+        answer: async () => {
+          throw new Error('no question here');
+        },
+        port: 0,
+        host: '127.0.0.1',
+        beacon: false as const,
+        ...FAST,
+      };
+      const from = new DeviceNode({ ...base, identity: a.identity, devices: a.list, name: 'Test Desktop' });
+      const to = new DeviceNode({
+        ...base,
+        identity: b.identity,
+        devices: b.list,
+        name: 'Test Phone',
+        log: (line) => log.push(line),
+        takeOffer: async () => ({ accepted: true, message: '' }),
+      });
+      const port = await from.start();
+      b.list.addAddress(desktop.id, `127.0.0.1:${port}`);
+      try {
+        await to.start();
+        await until(() => from.connected(phone.id), 'the channel');
+        expect((await from.offers.offer(phone.id, 'ses_a', null)).accepted).toBe(false);
+        expect(log.some((line) => line.includes('refused') && line.includes('Start sessions'))).toBe(true);
+        allowRights(b.list, desktop.id, ['start']);
+        expect((await from.offers.offer(phone.id, 'ses_a', null)).accepted).toBe(true);
+        const outcome = from.offers.outcome('ses_a');
+        await from.stop();
+        expect((await outcome).state).toBe('kept');
+      } finally {
+        await from.stop();
+        await to.stop();
+      }
+    });
+
+    await it('goes from one listen to the window behind another, and both sides hear how it ended', async () => {
+      const { a, b } = await pair();
+      const phone = a.list.list()[0]!;
+      const desktop = b.list.list()[0]!;
+      allowRights(a.list, phone.id, ['view', 'move']);
+      const log: string[] = [];
+      const node = (
+        side: { identity: DeviceIdentity; list: DeviceList },
+        name: string,
+        more: Partial<ConstructorParameters<typeof DeviceNode>[0]>,
+      ) =>
+        new DeviceNode({
+          identity: side.identity,
+          devices: side.list,
+          name,
+          questions: memoryBook(),
+          answer: async () => {
+            throw new Error('no question here');
+          },
+          port: 0,
+          host: '127.0.0.1',
+          beacon: false,
+          log: () => undefined,
+          ...FAST,
+          ...more,
+        });
+      const from = node(a, 'Test Desktop', {
+        sessions: { records: () => [record('ses_a', [entry(0)])] },
+        takeOver: {
+          describe: () => ({ agent: 'pi', cwd: '/synthetic/home/project-x' }),
+          blocker: () => null,
+          runHandoffRound: async (_id, to) => {
+            log.push(`round ${to}`);
+            return 'Pushed to branch x.';
+          },
+          exportTransfer: async () => ({ record: record('ses_a', [entry(0)]), state: null }),
+          version: () => 'v1',
+          finish: async () => {
+            log.push('finish');
+            return {};
+          },
+        },
+      });
+      const relay = new OfferRelay('Test Phone');
+      const to = node(b, 'Test Phone', { takeOffer: (offer) => relay.receive(offer) });
+      const serve = (which: DeviceNode, offerRelay?: OfferRelay) =>
+        listenLink((link) =>
+          serveHostLink(link, {
+            service: new SessionService(),
+            optionsFor: () => {
+              throw new Error('no sessions in this test');
+            },
+            devices: () => ({
+              peers: () => [],
+              listSessions: (device) => which.listSessions(device),
+              readSession: (device, id) => which.readSession(device, id),
+              answer: async () => '',
+              takeOverCall: (device, method, params) => which.takeOverCall(device, method, params),
+              offers: which.offers,
+              ...(offerRelay ? { offerRelay } : {}),
+            }),
+          }),
+        );
+      const fromServer = await serve(from);
+      const toServer = await serve(to, relay);
+      const fromCaller = new LinkCaller(await connectLink(fromServer.address));
+      const toCaller = new LinkCaller(await connectLink(toServer.address));
+      const source = linkedDevices(fromCaller).offers;
+      const window = linkedDevices(toCaller);
+      const port = await from.start();
+      b.list.addAddress(desktop.id, `127.0.0.1:${port}`);
+      try {
+        await to.start();
+        await until(() => from.connected(phone.id) && to.connected(desktop.id), 'the channel');
+
+        const report = await source.prepare(phone.id, 'ses_a', true);
+        expect(report).toBe('Pushed to branch x.');
+        // `start` is the target's to give, and it says so before anything moves.
+        const refused = await source.offer(phone.id, 'ses_a', report);
+        expect(refused.accepted).toBe(false);
+        expect(refused.message).toContain('Start sessions');
+        allowRights(b.list, desktop.id, ['start']);
+        // No window at the target yet: `listen` alone takes no session.
+        const nobody = await source.offer(phone.id, 'ses_a', report);
+        expect(nobody.accepted).toBe(false);
+        expect(nobody.message).toContain('No Lotsman window');
+
+        let verdict: 'accept' | 'decline' = 'decline';
+        await window.takeOffers(async (offer) => {
+          expect(offer.name).toBe('Test Desktop');
+          void window.takeOver(
+            offer.device,
+            {
+              sessionId: offer.id,
+              agent: 'pi',
+              fromName: offer.name,
+              toName: 'Test Phone',
+              round: false,
+              report: offer.report,
+            },
+            {
+              hasAgent: () => true,
+              review: async () => verdict,
+              adopt: async (_transfer, note) =>
+                void log.push(note.includes('Pushed to branch x.') ? 'adopt with report' : 'adopt'),
+            },
+          );
+          return { accepted: true, message: '' };
+        });
+        expect((await source.offer(phone.id, 'ses_a', report)).accepted).toBe(true);
+        expect((await source.outcome('ses_a')).state).toBe('kept');
+        expect(log).toStrictEqual(['round Test Phone']);
+        verdict = 'accept';
+        expect((await source.offer(phone.id, 'ses_a', report)).accepted).toBe(true);
+        expect(await source.outcome('ses_a')).toStrictEqual({ state: 'moved' });
+        expect(log).toStrictEqual(['round Test Phone', 'adopt with report', 'finish']);
+
+        // The window goes away: `listen` refuses again.
+        toCaller.link.close();
+        await until(() => toCaller.link.closed, 'the link to close');
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        expect((await source.offer(phone.id, 'ses_a', null)).accepted).toBe(false);
+      } finally {
+        fromCaller.link.close();
+        toCaller.link.close();
+        await fromServer.close();
+        await toServer.close();
+        await to.stop();
+        await from.stop();
       }
     });
   });

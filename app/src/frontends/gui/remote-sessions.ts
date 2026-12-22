@@ -91,6 +91,9 @@ export interface RemoteSessionsOptions {
   readonly choices?: () => readonly DeviceChoice[];
 }
 
+/** How long a dialog waits for the devices to say what they run before it goes by what they said last. */
+const INFO_WAIT_MS = 2500;
+
 /** A remote session on screen, and the chat drawing it. */
 interface OpenPage {
   readonly device: string;
@@ -164,6 +167,8 @@ export class RemoteSessionsPane {
   #busy = false;
   /** What each online device's host said about itself (`info`); dropped when it goes offline. */
   readonly #infos = new Map<string, HostInfo | null>();
+  /** The paired devices of the last tick, also those that show no sessions. */
+  #peers: readonly RemotePeer[] = [];
 
   constructor(options: RemoteSessionsOptions) {
     this.#options = options;
@@ -191,6 +196,40 @@ export class RemoteSessionsPane {
     return this.#infos.get(device);
   }
 
+  /** Whether any device is paired, so a session could go somewhere. */
+  get hasPeers(): boolean {
+    return this.#peers.length > 0;
+  }
+
+  /**
+   * The paired devices and what each online one says about itself now: a right granted a minute ago
+   * counts. One that does not answer in time keeps what it said before.
+   */
+  async peersWithInfo(): Promise<readonly (RemotePeer & { readonly info: HostInfo | null })[]> {
+    const peers = await this.#options.host.peers();
+    return Promise.all(
+      peers.map(async (peer) => {
+        const known = this.#infos.get(peer.id) ?? null;
+        if (!peer.online) return { ...peer, info: known };
+        const fresh = this.#askInfo(peer.id).catch(() => known);
+        const late = new Promise<HostInfo | null>((resolve) =>
+          setTimeout(() => resolve(known), INFO_WAIT_MS),
+        );
+        return { ...peer, info: await Promise.race([fresh, late]) };
+      }),
+    );
+  }
+
+  async #askInfo(device: string): Promise<HostInfo | null> {
+    const caller = await this.#options.host.tunnel?.(device);
+    if (!caller) return null;
+    try {
+      return parseHostInfo(await caller.call('info'));
+    } finally {
+      caller.link.close();
+    }
+  }
+
   /** Ask each online device's host once for its OS and agents; never waits, never twice at once. */
   #learnInfo(peers: readonly RemotePeer[]): void {
     const tunnel = this.#options.host.tunnel;
@@ -201,18 +240,12 @@ export class RemoteSessionsPane {
       }
       if (!tunnel || this.#infos.has(peer.id)) continue;
       this.#infos.set(peer.id, null);
-      void tunnel(peer.id)
-        .then(async (caller) => {
-          try {
-            const info = parseHostInfo(await caller.call('info'));
-            this.#infos.set(peer.id, info);
-            if (info) {
-              this.#signature = '';
-              this.#drawSidebar();
-            }
-          } finally {
-            caller.link.close();
-          }
+      void this.#askInfo(peer.id)
+        .then((info) => {
+          this.#infos.set(peer.id, info);
+          if (!info) return;
+          this.#signature = '';
+          this.#drawSidebar();
         })
         .catch((error: unknown) =>
           this.#options.log?.(`device info: ${error instanceof Error ? error.message : String(error)}`),
@@ -588,6 +621,7 @@ export class RemoteSessionsPane {
         this.#options.log?.(`remote sessions: ${error instanceof Error ? error.message : String(error)}`);
         peers = this.#sessions.devices().map((device) => ({ ...device, online: false }));
       }
+      this.#peers = peers;
       const known = new Set(peers.map((peer) => peer.id));
       for (const device of this.#sessions.devices())
         if (!known.has(device.id)) this.#sessions.forget(device.id);
@@ -678,7 +712,8 @@ export class RemoteSessionsPane {
   #drawSidebar(): void {
     const devices = this.#sessions.devices();
     const held = devices.length === 0 && this.#options.host.listenHoldsNode?.() === true;
-    const signature = JSON.stringify([held, devices]);
+    // The rows offer a move only while there is a device, so they are drawn again when that changes.
+    const signature = JSON.stringify([held, this.hasPeers, devices]);
     if (signature === this.#signature) return;
     this.#signature = signature;
     this.sidebar.visible = held;

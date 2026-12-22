@@ -40,6 +40,7 @@ import {
   knownRights,
   serveHostLink,
   type FrameLink,
+  OfferRelay,
   type TakeOverHost,
 } from '@lotsman/core';
 
@@ -234,6 +235,9 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         };
       return takeOverFor.host;
     };
+    // ADR 0040: a session another device offers needs a window (a folder may have to be chosen, a card
+    // answered). One that is connected to the host below takes it; without one the offer is refused.
+    const offerRelay = new OfferRelay(hostname());
     let unwatched: UnwatchedCards | null = null;
     // A device's chat on a session of this one (plan 4.8): served by this process's host, with the
     // device as the principal. The window's own host is not reachable from here; its tunnel is closed.
@@ -262,6 +266,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         () => takeOverSource(),
         () => _('This device is still starting. Try again in a moment.'),
       ),
+      takeOffer: (offer) => offerRelay.receive(offer),
     });
     const channel = combineChannels([opened.channel, peer.node.channel], (name, error) =>
       err(
@@ -308,6 +313,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       readSession: (device, id, after) => peer.node.readSession(device, id, after),
       openTunnel: (device) => peer.node.openTunnel(device),
       takeOverCall: (device, method, params) => peer.node.takeOverCall(device, method, params),
+      offers: peer.node.offers,
+      offerRelay,
       sendFile: (device, bytes, offer) => peer.node.sendFile(device, bytes, offer),
       answer: async (id, text) => {
         if (!ready) return _('listen is still starting');

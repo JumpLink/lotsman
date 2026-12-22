@@ -773,7 +773,25 @@ export {
   type TakeOverHost,
   type TakeOverPayload,
   type TakeOverServerOptions,
+  type TicketEvent,
 } from './questions/take-over-link.ts';
+export {
+  METHOD_OFFER,
+  OFFER_ANSWER_MS,
+  OFFER_TAKE_MS,
+  OfferRelay,
+  OfferSender,
+  moveRightsProblem,
+  noWindow,
+  offerTooOld,
+  serveOffer,
+  startRightProblem,
+  type OfferAnswer,
+  type OfferOutcome,
+  type OfferSenderOptions,
+  type OfferSource,
+  type SessionOffer,
+} from './questions/offer-link.ts';
 
 export {
   AGENT_STATE_MAX,
@@ -943,6 +961,7 @@ export {
   parseDeviceList,
   parseRights,
   renameDevice,
+  rightLabel,
   serializeDeviceList,
   type DeviceLookup,
   type DeviceRight,
@@ -952,7 +971,6 @@ export {
   PAIRING_WINDOW_MS,
   candidateAddresses,
   deviceStatus,
-  rightLabel,
   type DeviceManagerOptions,
   type DeviceStore,
   type DeviceView,

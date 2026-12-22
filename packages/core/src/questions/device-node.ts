@@ -80,6 +80,14 @@ import {
   remoteTakeOverSource,
   type TakeOverHost,
 } from './take-over-link.ts';
+import {
+  METHOD_OFFER,
+  OfferSender,
+  serveOffer,
+  type OfferAnswer,
+  type OfferSource,
+  type SessionOffer,
+} from './offer-link.ts';
 import { takeOver, type TakeOverRequest, type TakeOverResult, type TakeOverTarget } from '../take-over.ts';
 
 /** What crosses the wire for an open question: what the person is shown, never a session or a digest. */
@@ -218,6 +226,12 @@ export interface DeviceNodeOptions {
    */
   readonly takeOver?: TakeOverHost;
   /**
+   * Another device offers a session (`s.offer`, ADR 0040): the window takes it with the pull it already
+   * has, and answers at once whether it will. The node checked the sender's `start` right. Absent: every
+   * offer is refused, because no window can take one here.
+   */
+  readonly takeOffer?: (offer: SessionOffer) => Promise<OfferAnswer>;
+  /**
    * A session moved, on this device or on another one: the window refreshes its lists. Display only: a
    * peer announced it, so it never marks a record. The mark is written by the source's own `finish`.
    */
@@ -272,6 +286,7 @@ export class DeviceNode {
   readonly #tunnels = new Map<string, TunnelLink>();
   #nextTunnel = 1;
   readonly #takes: TakeOverServer;
+  readonly #sender: OfferSender;
   readonly #presence: PresenceGrace;
   #beacon: BeaconService | undefined;
   #timer: ReturnType<typeof setInterval> | undefined;
@@ -300,6 +315,13 @@ export class DeviceNode {
       now: () => this.#now().getTime(),
       announce: (topic, data) => this.#announceMoved(topic, data),
       log: (line) => this.#log(line),
+      onTicket: (event) => this.#sender.note(event),
+    });
+    this.#sender = new OfferSender({
+      devices: options.devices,
+      host: options.takeOver,
+      now: () => this.#now().getTime(),
+      request: (device, method, params) => this.#request(device, method, params),
     });
     this.#endpoint.on('channel', (channel: Channel) => this.#attach(channel));
     this.channel = {
@@ -361,7 +383,12 @@ export class DeviceNode {
       }
     }
     this.#linkDevices();
-    this.#timer = setInterval(() => this.sync(), this.#options.syncMs ?? 2000);
+    this.#timer = setInterval(() => {
+      this.sync();
+      // Reservations and offers end on their own time, not on the next request.
+      this.#takes.sweep();
+      this.#sender.sweep();
+    }, this.#options.syncMs ?? 2000);
     this.#timer.unref?.();
     return this.#port;
   }
@@ -372,6 +399,8 @@ export class DeviceNode {
     this.#tunnels.clear();
     if (this.#timer) clearInterval(this.#timer);
     this.#timer = undefined;
+    // Nothing sweeps from here on: whoever waits for an outcome hears it now.
+    this.#sender.close();
     this.#beacon?.stop();
     this.#beacon = undefined;
     for (const link of this.#links.values()) link.stop();
@@ -443,6 +472,21 @@ export class DeviceNode {
   async #handle(method: string, params: unknown, who: Device): Promise<unknown> {
     if (method === METHOD_SESSIONS || method === METHOD_READ) return this.#serveSessions(method, params, who);
     if (TakeOverServer.serves(method)) return this.#takes.handle(method, params, who);
+    if (method === METHOD_OFFER) {
+      try {
+        const answer = await serveOffer(
+          params,
+          this.#options.devices.get(who.id),
+          this.#options.name,
+          this.#options.takeOffer,
+        );
+        this.#log(`${who.name}: offered a session, accepted`);
+        return answer;
+      } catch (error) {
+        this.#log(`${who.name}: offered a session, refused (${describe(error)})`);
+        throw error;
+      }
+    }
     if (method !== METHOD_ANSWER) throw new RpcError('unknown-method', `no method ${method}`);
     const p = typeof params === 'object' && params !== null ? (params as Record<string, unknown>) : {};
     if (!isString(p['id'], 16) || !isString(p['user']) || !isString(p['text'], MAX_TEXT))
@@ -592,6 +636,11 @@ export class DeviceNode {
       }
     }
     return result;
+  }
+
+  /** Move a session of this device to a connected one: the round here, the offer, its outcome (ADR 0040). */
+  get offers(): OfferSource {
+    return this.#sender;
   }
 
   /** Tell every connected device a session moved: `s.moved {id, from, to}`. */
