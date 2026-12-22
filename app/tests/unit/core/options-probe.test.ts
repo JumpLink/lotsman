@@ -2,19 +2,25 @@
  * The options probe (#433 stage 1b): whether to run it, what it stores, and that it never prompts and
  * never leaves the process running. The agent is `FixtureAgent` behind the `open` seam; data is synthetic.
  */
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { describe, expect, it } from '@gjsify/unit';
 
 import { AcpClient } from '@lotsman/acp/client';
+import { DENY_EVERYTHING } from '@lotsman/acp/gate';
 import type { SessionConfigOption } from '@lotsman/acp/types';
 import {
   OPENCODE_COMMAND,
+  agentVersionKey,
   needsProbe,
+  openAgent,
   packageVersionOf,
+  probeAgentOptions,
   refreshAgentOptions,
+  type ResolveContext,
+  type ResolvedAgent,
   type OpenAgentOptions,
   type ProbeStore,
 } from '@lotsman/core';
@@ -159,6 +165,135 @@ export default async () => {
       abort.abort();
       expect(await done).toBe('failed');
       expect(h.seen.killed).toBe(1);
+    });
+  });
+
+  await describe('options probe: reaping', async () => {
+    await it('waits for the process to end when stopped before the handshake answers', async () => {
+      let ended = false;
+      const abort = new AbortController();
+      const done = refreshAgentOptions({
+        agentId: 'opencode',
+        version: null,
+        command: OPENCODE_COMMAND,
+        cwd: '/fixture/probe',
+        store: memoryStore().store,
+        signal: abort.signal,
+        // The real one hands out the closer at spawn and then waits for `initialize`.
+        open: (options) => {
+          options.onSpawn?.(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 30));
+            ended = true;
+          });
+          return new Promise(() => {});
+        },
+      });
+      abort.abort();
+      expect(await done).toBe('failed');
+      expect(ended).toBe(true);
+    });
+
+    await it('has a spawn closer that resolves once the process has ended', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'lotsman-reap-'));
+      try {
+        const ready = join(dir, 'ready');
+        const gone = join(dir, 'gone');
+        let close: (() => void | Promise<void>) | null = null;
+        const opening = openAgent({
+          command: {
+            id: 'fixture',
+            title: 'fixture',
+            program: 'sh',
+            args: [
+              '-c',
+              `trap 'sleep 0.3; : > "${gone}"; exit 0' TERM; : > "${ready}"; while :; do sleep 0.05; done`,
+            ],
+          },
+          gate: DENY_EVERYTHING,
+          onSpawn: (closer) => (close = closer),
+        }).catch(() => undefined);
+        for (let i = 0; i < 200 && !existsSync(ready); i += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        await (close as (() => void | Promise<void>) | null)?.();
+        expect(existsSync(gone)).toBe(true);
+        await opening;
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  });
+
+  await describe('options probe: the version key', async () => {
+    const agent = (id: string, source: 'host' | 'bundled' = 'host'): ResolvedAgent => ({
+      command: { ...OPENCODE_COMMAND, id, program: id },
+      source,
+      version: source === 'bundled' ? '9.0.0' : null,
+      isolation: null,
+    });
+    const context = { detections: [{ id: 'pi', path: '/bin/pi-acp' }] } as unknown as ResolveContext;
+    const key = (versions: Record<string, string | null>, companion: string | null) =>
+      agentVersionKey(agent('pi'), context, {
+        version: async (_, path) => versions[path] ?? null,
+        which: async () => companion,
+      });
+
+    await it('joins the adapter and its companion', async () => {
+      expect(await key({ '/bin/pi-acp': '1.0', '/bin/pi': '2.0' }, '/bin/pi')).toBe('1.0, pi 2.0');
+      expect(await key({ '/bin/pi-acp': '1.0' }, null)).toBe('1.0');
+    });
+
+    await it('is unknown when one part is unknown', async () => {
+      expect(await key({ '/bin/pi-acp': '1.0' }, '/bin/pi')).toBe(null);
+      expect(await key({ '/bin/pi': '2.0' }, '/bin/pi')).toBe(null);
+    });
+
+    await it('is the pin of a bundled copy', async () => {
+      expect(await agentVersionKey(agent('opencode', 'bundled'), context)).toBe('9.0.0');
+    });
+  });
+
+  await describe('options probe: every agent', async () => {
+    const never = <T>() => new Promise<T>(() => {});
+    const host = {
+      detections: [{ id: 'opencode', source: 'host', path: '/bin/opencode', version: null }],
+      bundledAvailable: () => false,
+      isolationFor: () => null,
+    } as unknown as ResolveContext;
+    const sweep = async (
+      over: Partial<Parameters<typeof probeAgentOptions>[0]>,
+      h = harness(),
+    ): Promise<{ changed: number; opened: number }> => {
+      const dir = mkdtempSync(join(tmpdir(), 'lotsman-sweep-'));
+      let changed = 0;
+      try {
+        await probeAgentOptions({
+          agents: [{ id: 'opencode', source: 'host', label: 'OpenCode' }],
+          context: async () => host,
+          store: memoryStore().store,
+          cwd: join(dir, 'probe'),
+          changed: () => (changed += 1),
+          version: async () => '1.0',
+          open: h.open,
+          ...over,
+        });
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+      return { changed, opened: h.seen.opened };
+    };
+
+    await it('asks each agent and says when an entry changed', async () => {
+      expect(await sweep({})).toStrictEqual({ changed: 1, opened: 1 });
+    });
+
+    await it('is not held by a context lookup or a version that never answers', async () => {
+      for (const stuck of [{ context: () => never<ResolveContext>() }, { version: () => never<string>() }]) {
+        const abort = new AbortController();
+        const done = sweep({ ...stuck, signal: abort.signal });
+        setTimeout(() => abort.abort(), 20);
+        expect(await done).toStrictEqual({ changed: 0, opened: 0 });
+      }
     });
   });
 

@@ -3,10 +3,16 @@
  * options, `session/close` where advertised, end the process. No prompt is sent, so no turn runs and
  * nothing is billed. Every permission request is refused and no MCP server is passed.
  */
+import { mkdirSync } from 'node:fs';
+
 import { DENY_EVERYTHING } from '@lotsman/acp/gate';
 import type { SessionConfigOption } from '@lotsman/acp/types';
 
-import type { AgentCommand } from './agents/stdio.ts';
+import { agentVersion } from './agents/agent-version.ts';
+import { adapterSetupFor } from './agents/host-agents.ts';
+import type { NewChatAgent } from './agents/new-chat.ts';
+import { resolveRecorded, type ResolveContext, type ResolvedAgent } from './agents/resolve.ts';
+import { whichAsync, type AgentCommand } from './agents/stdio.ts';
 import { sanitizeCachedOptions, type ProbeStore } from './config-cache.ts';
 import { openAgent, type AgentHandle } from './run.ts';
 
@@ -59,14 +65,17 @@ export async function refreshAgentOptions(probe: OptionsProbe): Promise<ProbeOut
 
 async function askOptions(probe: OptionsProbe): Promise<SessionConfigOption[]> {
   if (probe.signal?.aborted) throw new Error('stopped');
-  let kill: (() => void) | null = null;
+  let kill: (() => void | Promise<void>) | null = null;
+  // Called once, by whoever gets there first; everybody waits for the same end.
+  let killing: Promise<void> | null = null;
+  const reap = (): Promise<void> => (killing ??= Promise.resolve(kill?.()));
   let handle: AgentHandle | null = null;
   let stopped = false;
   let stop: (reason: Error) => void = () => {};
   const interrupted = new Promise<never>((_, reject) => {
     stop = (reason) => {
       stopped = true;
-      kill?.();
+      if (kill) void reap();
       reject(reason);
     };
   });
@@ -80,7 +89,7 @@ async function askOptions(probe: OptionsProbe): Promise<SessionConfigOption[]> {
       gate: DENY_EVERYTHING,
       onSpawn: (close) => {
         kill = close;
-        if (stopped) close();
+        if (stopped) void reap();
       },
     });
     const { client } = handle;
@@ -97,6 +106,90 @@ async function askOptions(probe: OptionsProbe): Promise<SessionConfigOption[]> {
   } finally {
     clearTimeout(timer);
     probe.signal?.removeEventListener('abort', abort);
-    await (handle as AgentHandle | null)?.close();
+    // With no handle yet (stopped or refused during `initialize`) the spawn closer waits for the process.
+    const opened = handle as AgentHandle | null;
+    await (opened ? opened.close() : reap());
+  }
+}
+
+export interface VersionLookup {
+  readonly version?: typeof agentVersion;
+  readonly which?: typeof whichAsync;
+}
+
+/**
+ * The key a probe's entry is compared by: the adapter's version, with the agent's own beside it where the
+ * adapter has a separate program (`pi` for `pi-acp`, `claude` for `claude-agent-acp`), whose update is
+ * what brings new models. `null` when a part that is installed does not tell, so that one failed
+ * `--version` does not read as a change now and another one at the next start.
+ */
+export async function agentVersionKey(
+  agent: ResolvedAgent,
+  context: ResolveContext,
+  { version = agentVersion, which = whichAsync }: VersionLookup = {},
+): Promise<string | null> {
+  if (agent.source === 'bundled') return agent.version;
+  const path = context.detections.find((entry) => entry.id === agent.command.id)?.path;
+  if (!path) return null;
+  const adapter = await version(agent.command, path);
+  if (adapter === null) return null;
+  const companion = adapterSetupFor(agent.command.id)?.companion;
+  const companionPath = companion ? await which(companion) : null;
+  if (!companion || !companionPath) return adapter;
+  const own = await version({ ...agent.command, program: companion }, companionPath);
+  return own === null ? null : `${adapter}, ${companion} ${own}`;
+}
+
+export interface OptionsSweep extends VersionLookup {
+  /** The agents a new chat can start on. */
+  readonly agents: readonly NewChatAgent[];
+  readonly context: () => Promise<ResolveContext>;
+  readonly store: ProbeStore;
+  /** The `session/new` folder, made when missing. */
+  readonly cwd: string;
+  /** Stops the sweep, its lookups included. */
+  readonly signal?: AbortSignal;
+  /** An entry was written. */
+  readonly changed: () => void;
+  readonly open?: typeof openAgent;
+  readonly log?: (line: string) => void;
+}
+
+/** `work`, or a rejection as soon as `signal` aborts; what `work` does later is ignored. */
+function unlessAborted<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (!signal) return work;
+  return new Promise<T>((resolve, reject) => {
+    const stop = (): void => reject(new Error('stopped'));
+    if (signal.aborted) stop();
+    else signal.addEventListener('abort', stop, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+  });
+}
+
+/** Probe the agents one at a time, each resolved as a chat resolves it. Never throws. */
+export async function probeAgentOptions(sweep: OptionsSweep): Promise<void> {
+  const { signal, log, open } = sweep;
+  try {
+    mkdirSync(sweep.cwd, { recursive: true, mode: 0o700 });
+    const context = await unlessAborted(sweep.context(), signal);
+    for (const { id, source } of sweep.agents) {
+      const resolution = resolveRecorded(id, source, context);
+      if (!('agent' in resolution)) continue;
+      const version = await unlessAborted(agentVersionKey(resolution.agent, context, sweep), signal);
+      const outcome = await refreshAgentOptions({
+        agentId: id,
+        version,
+        command: resolution.agent.command,
+        cwd: sweep.cwd,
+        store: sweep.store,
+        ...(signal ? { signal } : {}),
+        ...(open ? { open } : {}),
+        ...(log ? { log } : {}),
+      });
+      if (outcome === 'stored') sweep.changed();
+    }
+  } catch (error) {
+    if (signal?.aborted) return;
+    log?.(`lotsman: the options probe stopped — ${error instanceof Error ? error.message : String(error)}`);
   }
 }

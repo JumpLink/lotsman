@@ -1336,12 +1336,12 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /** Redraw the card from the composer's sheet as it stands. Only while a new chat is waiting. */
-  /** Redraw the card's *Device* row from `newChatDevices`, *this device* selected. */
   /** The cache of what agents offer changed outside this chat: redraw the row and the card. */
   refreshOffered(): void {
     this.#config.setView(this.#agent.configRow);
   }
 
+  /** Redraw the card's *Device* row from `newChatDevices`, *this device* selected. */
   refreshNewChatDevices(): void {
     this.#card.setDevices(this.#devices.newChatDevices?.() ?? [], 0);
   }

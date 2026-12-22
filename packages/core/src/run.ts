@@ -59,8 +59,9 @@ export interface OpenAgentOptions {
    * seconds to answer `initialize`, and a Ctrl-C inside that window used to kill lotsman with no
    * handler installed and the agent still running. Handing the caller a closer at spawn time means
    * there is no interval in which a process exists that nobody can end. See `interrupt.ts`.
+   * The closer resolves once the process has ended (as `AgentHandle.close`), for a caller that waits.
    */
-  onSpawn?: (close: () => void) => void;
+  onSpawn?: (close: () => void | Promise<void>) => void;
   /** See `AcpClientOptions.concurrentPermissions`: for a gate that shows every question at once. */
   concurrentPermissions?: boolean;
   /** See `AcpClientOptions.airExtensions`: for a caller that maps subagent child sessions (ADR 0016). */
@@ -110,7 +111,7 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
     });
   };
   // Before the handshake on purpose — see the note on `onSpawn`.
-  options.onSpawn?.(() => client.close());
+  options.onSpawn?.(closeAndWait);
 
   try {
     const result = await client.initialize();

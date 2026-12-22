@@ -65,6 +65,7 @@ import {
   noticeView,
   resolveCwd,
   resolveDefaultWithNote,
+  probeAgentOptions,
   resolveRecorded,
   type AdapterOffer,
   type NewChatAgent,
@@ -139,7 +140,6 @@ import { mcpSecrets } from './mcp-keyring.ts';
 import { claudeMcp, opencodeMcp, parseJsonc, type AgentMcpEntry } from '../../core/agent-mcp.ts';
 import type { McpServer } from '@lotsman/acp';
 import { fileConfigCache } from '../../core/config-cache.ts';
-import { probeAgentOptions } from './options-probe.ts';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -597,6 +597,7 @@ function startOptionsProbe(changed: () => void): void {
     cwd: optionsProbeDir(),
     signal: probing.signal,
     changed,
+    log: (line) => console.log(line),
   });
 }
 

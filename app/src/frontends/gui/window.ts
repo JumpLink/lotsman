@@ -2345,11 +2345,12 @@ export class MainWindow extends Adw.ApplicationWindow {
     } else if (this.#movedChats.delete(chat)) chat.setSendReason(undefined);
   }
 
-  /** The device node said a session moved: read the list again and lock what moved. */
+  /** The options probe wrote an entry: a waiting new chat shows it. */
   agentOptionsChanged(): void {
     for (const chat of this.#pool.all) chat.refreshOffered();
   }
 
+  /** The device node said a session moved: read the list again and lock what moved. */
   sessionsMoved(): void {
     if (this.#closing) return;
     this.#refreshSessions();

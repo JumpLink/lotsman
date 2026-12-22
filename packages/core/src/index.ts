@@ -658,10 +658,14 @@ export {
   type ProbeStore,
 } from './config-cache.ts';
 export {
+  agentVersionKey,
   needsProbe,
+  probeAgentOptions,
   PROBE_TIMEOUT_MS,
   refreshAgentOptions,
   type OptionsProbe,
+  type OptionsSweep,
+  type VersionLookup,
   type ProbeOutcome,
 } from './options-probe.ts';
 export { agentVersion, packageVersionOf } from './agents/agent-version.ts';

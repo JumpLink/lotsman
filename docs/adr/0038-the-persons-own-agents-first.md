@@ -71,9 +71,11 @@ the process ends (one minute at most, one agent at a time).
 - The `session/new` folder is `options-probe` under Lotsman's cache directory, so an agent that records
   an empty session (opencode) files it there and not under one of the person's projects.
 - An agent is asked only when its cache entry is missing or another version wrote it. The version is the
-  adapter's `package.json`, else `--version`; for an adapter that runs a separate program (`pi-acp` and
-  `pi`) both count. An agent whose version cannot be told is asked once. A bundled copy uses its pin.
+  adapter's `package.json`, else `--version`; for an adapter with a separate program (`pi-acp` and `pi`,
+  `claude-agent-acp` and `claude`) both count, so a Claude Code update asks again too. That is deliberate:
+  a probe is cheap. An agent whose version cannot be told is asked once. A bundled copy uses its pin.
 - A failure (not logged in, timeout) keeps the old entry and is asked again at the next start.
 - After *Install…* the probe runs with the restart the outcome dialog offers, since the agent list is
-  read at start.
+  read at start. With *Later* there is no probe until the next start; a probe in the running app is
+  follow-up work, noted on #433.
 
