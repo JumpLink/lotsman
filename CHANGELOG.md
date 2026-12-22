@@ -28,8 +28,8 @@ and also records changes that are not a release of their own.
 ### Added
 
 - **Going back to an earlier message, the mechanism.** `AgentSession.rewind` drops a message and everything
-  after it from the agent's conversation and from the stored transcript, and selects the model that message
-  was sent to again. A running turn and background work of that session are stopped; other sessions keep
+  after it from the agent's conversation and from the stored transcript, and takes back a model fallback the
+  agent made by itself. A running turn and background work of that session are stopped; other sessions keep
   running. The send queue can hold the person's waiting messages back over a rewind, to be sent or dropped
   one by one, and still deliver what other sessions sent. Measured with `claude-agent-acp` 0.117.1 and 0.119.2. The dropped lines are kept in
   `<id>.rewound.jsonl` until the session is deleted. No menu in the chat yet; the hidden

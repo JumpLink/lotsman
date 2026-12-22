@@ -39,6 +39,8 @@ where noted, on 0.117.1:
 - **The model does not come back.** The adapter restarts its query and puts back the choices the session
   had last (`restoreSessionChoices`), so the weaker model stays.
 - Claude Code deletes nothing. The dropped turns stay in its own transcript as a branch no one follows.
+- `pi-acp` 0.0.36 reads only `terminal-auth` of the client capabilities, so the new ones change nothing for it.
+  It sends no cursors.
 - opencode 2.6.1 accepts the new client capabilities in `initialize` and offers no rewind. No prompt was sent
   to it for this.
 
@@ -53,6 +55,10 @@ where noted, on 0.117.1:
 3. **No `_meta` is read.** Cursors have a channel of their own, so guardrail 4 needs no third exception.
    Lotsman *writes* one more AIR capability, `sessionRewind`: without it the adapters before 0.118 mark no
    cursor as rewindable.
+   An open permission question has to be answered `cancelled` before the work can stop, but not when the agent
+   then refuses. So with a question open Lotsman first asks for the method with a request that names no session
+   and no cursor: an agent that has it refuses the request, and no turn is touched. A made-up cursor would not
+   do, as the adapter stops the turn before it looks at the cursor.
 4. **A refusal is shown with what runs.** When only AIR's method is there and the session works,
    `RewindRefusedError` carries the reason and the names of the running tasks. Neither side is changed.
 5. **The agent decides what can be reached, the transcript only remembers which line it was.** The cursor of
@@ -61,14 +67,18 @@ where noted, on 0.117.1:
    and text. A match counts only if it is the only possible one. "Go on", sent twice and known to the agent
    once, offers no point, because a wrong guess would delete the wrong messages.
 6. **The agent goes first, then the transcript.** If the agent refuses, the transcript is untouched. If the
-   cut fails after the agent went back, the error says exactly that.
+   cut fails after the agent went back, the error says exactly that. After an internal error (-32603) the
+   session is loaded again: the adapter closes it when it can neither go back nor resume, and only the text of
+   the error says so.
 7. **The cut is atomic, and nothing is lost by it.** `SessionStore.truncate` appends the dropped lines to
    `<id>.rewound.jsonl`, `fsync`s, and then swaps the shorter transcript in with `rename`. A crash leaves the
    old transcript or the new one. The file goes when the session is deleted. A cut whose first line is not
    the one the caller saw changes nothing.
-8. **The model of the message comes back too.** Lotsman selects it again after the rewind, unless the model
-   in use is one the person picked: picking a better model and then going back is how a bad turn is tried
-   again. If the agent refuses, the result says so.
+8. **A fallback is taken back too.** When the agent was seen to change the model by itself during a turn (a
+   `config_option_update` nobody asked for), Lotsman selects the earlier model again after the rewind. Any
+   other difference is left alone, because it may be the person's own pick, made before a restart or in
+   another window: picking a better model and then going back is how a bad turn is tried again. A message
+   sent after the fallback stays on the model it was sent to. If the agent refuses, the result says so.
 9. **Only this session.** A session it started through the session tools is a process of its own with a
    record of its own, and keeps running, even if the message that started it is dropped. A background task or
    a subagent *inside* this session is stopped.
@@ -80,6 +90,18 @@ where noted, on 0.117.1:
     refused rewind the queue goes on as before.
 11. **An open confirmation goes with the turns that asked for it** (ADR 0011). It expires as at a Stop, so a
     later yes runs nothing. A refused rewind leaves it open.
+12. **Nothing is sent while the rewind runs.** `AgentSnapshot.rewinding` says so, and `prompt` rejects with
+    `RewindInProgressError` and records nothing. Waiting instead lost the second of two messages, and sent one
+    to another session when the chat was switched meanwhile. The session counts as working for as long, so it
+    is not retired and not taken over.
+13. **Everyone who watches learns of it.** `onRewound` goes to each viewer of a hosted session, also over a
+    link. `SessionRecord.revision` counts the cuts and is in the answer to `s.read`: a paired device follows a
+    transcript by position, and one that was cut and has grown again looks like one that only grew.
+14. **A take-over keeps the cut** (ADR 0040). Claude Code keeps them in its session file, and only the
+    adapter's `rewind.json` beside it says not to follow them. A take-over leaves them out of the file it sends
+    and names the newest message as the place to go on from. A mark that cannot be read stops the move.
+    Turns dropped by an earlier rewind, whose mark the adapter has replaced or removed, are still in the file as
+    a branch nothing leads to.
 
 ## Consequences
 
@@ -90,10 +112,11 @@ where noted, on 0.117.1:
 - Between the agent's answer and the cut a crash leaves the transcript longer than what the agent knows. Its
   own `session/load` is the authority on history, as before. The surplus lines are only shown.
 - Files the agent changed in the dropped turns stay changed.
-- A chat from before this change has no model on record, so its model has to be picked by hand after a
-  rewind.
-- `lotsman rewind <id> [--to <n>]`, hidden from `--help`, drives the same code without a window. It must not
-  be used on a session a window has open: that window's agent still holds the dropped turns.
+- A fallback is only known while the chat runs. After a restart the model in use stays, and has to be picked
+  by hand after a rewind.
+- `lotsman rewind <id> [--to <n>]`, hidden from `--help`, drives the same code without a window. It refuses
+  a session `lotsman listen` runs, and any session while a window is open, since a window cannot be asked
+  which ones it has: that agent still holds the dropped turns.
 
 ## Order of work
 

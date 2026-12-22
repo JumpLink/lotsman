@@ -644,8 +644,10 @@ entire point of the `packages/acp` ↔ `app` split.
 ## Rewind against the real adapter
 
 `app/tests/probes/rewind-real-agent.ts` runs `AgentSession.rewind` against the installed
-`claude-agent-acp` ([ADR 0044](adr/0044-rewind-the-transcript.md)): it stops a running turn, checks that the
-model comes back after a simulated fallback, and asks the agent what it still knows. It costs a few short
+`claude-agent-acp` ([ADR 0044](adr/0044-rewind-the-transcript.md)): it stops a running turn and one
+that waits for a permission, asks the agent what it still knows, and loads the exported session file from
+another folder, as the target of a take-over does. A real fallback cannot be provoked; the fixture agent
+stands in for that. It costs a few short
 turns on the person's own login and uses a temp directory for the store. It deletes its session at the end,
 but the adapter keeps Claude Code's transcript file: remove `~/.claude/projects/-tmp-lotsman-rewind-real-*`
 by hand.
