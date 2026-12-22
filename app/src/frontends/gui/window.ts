@@ -642,6 +642,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   #midTurnSource: number | null = null;
   /** True between "a close was requested" and "the agent has ended", so a second close is not blocked. */
   #closing = false;
+  /** Set by a restart: the next close ends the process even while sessions run. */
+  #quitting = false;
   /** The `LOTSMAN_APP_PERMISSION` staging timer, so a close cannot fire it into a window that is gone. */
   #permissionSource: number | null = null;
   /** The `LOTSMAN_APP_CONFIRM` timers (poll, then settle); both die with the window. */
@@ -2509,7 +2511,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   #watchCloseRequest(): void {
     this.connect('close-request', () => {
       if (this.#closing) return false;
-      if (this.#keepInBackground()) return true;
+      // A restart must end the process; hiding it would keep the old copy alive (see `SelfControlSurface.quit`).
+      if (!this.#quitting && this.#keepInBackground()) return true;
       // **A dialog is a reason to run the close path, even with nothing running.** It is modal, so it
       // blocks the window — and a close-request it swallows would leave a window that cannot be
       // closed.
@@ -3139,7 +3142,10 @@ export class MainWindow extends Adw.ApplicationWindow {
           outcome: { type: 'expired', reason: 'session-ended' },
         } as const);
       },
-      close: () => this.close(),
+      quit: () => {
+        this.#quitting = true;
+        this.close();
+      },
       sessions: (request) => this.#desk.handle(request),
     };
     this.#selfControlSource = serveSelfControl(host, surface);
