@@ -71,7 +71,7 @@ and also records changes that are not a release of their own.
 ### Fixed
 
 - **Read-aloud named the pipes of some tables**: one column, no outer pipes, single dashes, a pipe inside a
-  cell, a table in a quote.
+  cell, a table in a quote. A line of thousands of `>` no longer stops it.
 - **A chat opens again.** The stale-adapter notice added four `adapter*` ids to `chat.blp` but not to the
   hand-written `InternalChildren` in `chat.ts`, so `LotsmanChat` threw on construction and no conversation
   could be shown. The unit suite never builds the real template, so CI stayed green. A new check

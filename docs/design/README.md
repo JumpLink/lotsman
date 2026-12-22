@@ -13,7 +13,9 @@ the baseline `@lotsman/widget` inherits ([ADR 0001](../adr/0001-lotsman-as-an-em
 - **A table is a grid where its columns fit and entries where they do not** (`markdown-table.ts`). A column
   needs about twelve characters; below that each row becomes `header: value` lines. Not a grid that
   scrolls sideways: at 360 px it shows a column and a half, and the first cell, which says what the row is
-  about, scrolls away. A small table stays a grid on a phone too.
+  about, scrolls away. A small table stays a grid on a phone too. Past 20 columns, or 1,000 cells, the rest
+  is literal text: every cell is a widget, and nobody reads such a table in a chat.
+- **A list is indented five levels at most**; deeper items are drawn at the fifth. 14 levels were 402 px.
 - **Code scrolls sideways, prose never does.** The code card takes only horizontal scrolling, so a wheel
   over it still moves the transcript.
 - **One composer card.** The entry, the model / effort / mode dropdowns and a round Send button

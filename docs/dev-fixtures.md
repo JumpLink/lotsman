@@ -80,7 +80,10 @@ LOTSMAN_APP_AGENT=stand-in LOTSMAN_APP_THINKING=1 LOTSMAN_STANDIN_PERMISSION=1 L
 characters (tables, lists, code, a quote); with `LOTSMAN_STANDIN_DELAY_MS=120` a screenshot catches a
 half-received table. `app/tests/probes/markdown-answer.ts` streams a long one into the real
 `TranscriptView` and prints CPU per chunk, whether the window grew, whether a finished block moved, the
-gap to the end, and what the two kinds of copy button put on the clipboard. Measured at 360 px, 6,192
+gap to the end. Its cases then exit 1 on a failure: a streamed table (with and without outer pipes) is built
+once, `setStreaming`, grid or stacked, accessible roles, both copy buttons and all 44 rows of them, 360 px at
+1.5 times the text size, and a sideways drag on a code card. That drag is emitted on GTK's gesture, because the
+headless seat has no touch device: how it shares a finger with the transcript still needs a phone. Measured at 360 px, 6,192
 characters in 258 chunks, one label for the whole answer against one widget per block: 17.2 → 1.8 ms per
 chunk at the end of the answer, 2,769 → 554 ms in all.
 
