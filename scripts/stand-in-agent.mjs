@@ -45,6 +45,8 @@
  * | `LOTSMAN_STANDIN_AUTH`           | unset   | Refuse `session/load` with `-32000` — trap 1, the auth dialog.        |
  * | `LOTSMAN_STANDIN_PROMPT_AUTH`    | unset   | Refuse `session/prompt` with the same `-32000` — issue #2, the model dialog. |
  * | `LOTSMAN_STANDIN_PROMPT_ERROR`   | unset   | Refuse `session/prompt` as opencode does: `limit` (usage limit used up, 429), `model` (the account's settings do not allow the model, 400), `empty` (`end_turn` with nothing said). |
+ * | `LOTSMAN_STANDIN_REFUSAL`        | unset   | The first model declines every message as claude-agent-acp reports it: the explanation (synthetic ids, a link) as a message of its own, then `stopReason: 'refusal'`. Any other model answers. Needs `LOTSMAN_STANDIN_CONFIG` to change it. |
+ * | `LOTSMAN_STANDIN_FALLBACK`       | unset   | Another model answers instead of the first: `persistent` moves the session to it (`config_option_update`), `once` only says so. The notice is a `notice` for a client that announced `session.notices`, else a quote in the answer. |
  * | `LOTSMAN_STANDIN_NO_RESUME`      | unset   | Offer neither `loadSession` nor `resume` — trap 2, the refusal dialog. |
  * | `LOTSMAN_STANDIN_SESSION_ID`     | `ses_standin_0001` | The id `session/new` answers first; two processes standing for two launchers need two. |
  * | `LOTSMAN_STANDIN_UNIQUE_ID`      | unset   | Name the first session after the process (`ses_standin_p<pid>`): a window starts one process per chat, and a session started over needs a second id. |
@@ -93,6 +95,8 @@ const MARKDOWN = flag('LOTSMAN_STANDIN_MARKDOWN');
 const AUTH = flag('LOTSMAN_STANDIN_AUTH');
 const PROMPT_AUTH = flag('LOTSMAN_STANDIN_PROMPT_AUTH');
 const PROMPT_ERROR = process.env.LOTSMAN_STANDIN_PROMPT_ERROR?.trim() ?? '';
+const REFUSAL = flag('LOTSMAN_STANDIN_REFUSAL');
+const FALLBACK = process.env.LOTSMAN_STANDIN_FALLBACK?.trim() ?? '';
 const NO_RESUME = flag('LOTSMAN_STANDIN_NO_RESUME');
 
 /**
@@ -103,6 +107,7 @@ const NO_RESUME = flag('LOTSMAN_STANDIN_NO_RESUME');
  * has to draw nothing for both. Assigned at the top rather than in a handler: `let` has a temporal dead
  * zone, and building it further down meant the first `session/new` could land before it existed.
  */
+let clientNotices = false;
 let configOptions = CONFIG ? buildConfigOptions() : null;
 
 /**
@@ -362,6 +367,7 @@ input.on('line', (line) => {
   const { id, method, params = {} } = message;
   switch (method) {
     case 'initialize':
+      clientNotices = params.clientCapabilities?.session?.notices != null;
       return reply(id, AGENT_INFO);
     case 'authenticate':
     case 'logout':
@@ -451,6 +457,16 @@ async function runTurn(id, sessionId, prompt) {
         { service: 'session', errorName: 'provider.invalid-request', status: 400 },
       );
     }
+    if (REFUSAL && onFirstModel()) {
+      await pause(DELAY_MS);
+      notify(sessionId, {
+        sessionUpdate: 'agent_message_chunk',
+        messageId: 'msg_standin_0001',
+        content: { type: 'text', text: REFUSAL_TEXT },
+      });
+      return reply(id, { stopReason: 'refusal' });
+    }
+    if (FALLBACK && onFirstModel()) fallBack(sessionId);
     if (PROMPT_ERROR === 'empty') return reply(id, { stopReason: 'end_turn' });
     if (ECHO) {
       // Real agents echo the prompt back as `user_message_chunk`, and lotsman drops its own echo: the
@@ -762,6 +778,38 @@ function setMode(sessionId, mode, id) {
   // `current_mode_update`, not `config_option_update`: the schema has a door for exactly this, and a
   // fixture that used the other one would never exercise the narrow arm of `applyConfigUpdate`.
   notify(sessionId, { sessionUpdate: 'current_mode_update', currentModeId: mode });
+}
+
+const REFUSAL_TEXT = [
+  'API Error: this model has safety measures that flagged this message for a synthetic topic. ',
+  'They may flag ordinary work as well. Send feedback, or read on at ',
+  'https://support.example.org/articles/safeguards. ',
+  'To continue, change the model or start over.\n\n',
+  'Request ID: req_standin_0001\nMessage ID: msg_standin_0001',
+].join('');
+
+/** The first model of the list is the one that declines or is replaced. */
+function onFirstModel() {
+  configOptions ??= buildConfigOptions();
+  const model = configOptions.find((option) => option.id === 'model');
+  return model?.currentValue === model?.options[0]?.value;
+}
+
+/** claude-agent-acp's order: the notice first, then the new option list, then the answer. */
+function fallBack(sessionId) {
+  const title = 'Switched models because the first one declined this message';
+  const description = 'Its safety measures flagged a synthetic topic. Request ID: req_standin_0002';
+  if (clientNotices) {
+    notify(sessionId, { sessionUpdate: 'notice', severity: 'warning', title, description });
+  } else {
+    const text = `> **Model fallback:** ${title}\n>\n> ${description}\n\n`;
+    notify(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } });
+  }
+  if (FALLBACK !== 'persistent') return;
+  configOptions = configOptions.map((option) =>
+    option.id === 'model' ? { ...option, currentValue: option.options[1]?.value } : option,
+  );
+  notify(sessionId, { sessionUpdate: 'config_option_update', configOptions });
 }
 
 function cancelTurn() {

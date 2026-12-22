@@ -61,6 +61,11 @@ another model (`LimitMemory.settled`, the window's). Its button then loads the s
 A turn is **silent** (`isSilentTurn`) only if it brought no text, thought, tool call, plan or compaction, was
 not stopped, has no background work running, and was not a slash command, which may have nothing to say.
 
+**A model that declines, and a model the agent moves to** ([ADR 0043](adr/0043-session-notices.md)).
+`stopReason: 'refusal'` is a failed turn with a banner that offers another model. Its explanation is told by
+`messageId`, not by its words, and sits behind a disclosure with its ids. "Now running on X" is written when a
+`config_option_update` during a turn changes the model; the notice right before it is folded into that row.
+
 **`'auth'` and `'model'` are told apart structurally, because the wire cannot** ([issue
 #2](https://github.com/JumpLink/lotsman/issues/2), measured in
 [docs/dev-fixtures.md](dev-fixtures.md#ku_standin_prompt_auth1--the-same-error-code-a-different-kind)):

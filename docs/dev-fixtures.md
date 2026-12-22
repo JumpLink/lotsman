@@ -190,6 +190,12 @@ LOTSMAN_STANDIN_NO_RESUME=1
 # `model` (one the account's settings do not allow), `empty` (`end_turn` with nothing said)
 LOTSMAN_STANDIN_PROMPT_ERROR=limit
 
+# with LOTSMAN_STANDIN_CONFIG=1: the first model declines (`stopReason: 'refusal'`), the others answer
+LOTSMAN_STANDIN_REFUSAL=1
+
+# with LOTSMAN_STANDIN_CONFIG=1: another model answers, for good (`persistent`) or this once (`once`)
+LOTSMAN_STANDIN_FALLBACK=persistent
+
 # issue #2: session/prompt answers the *same* -32000 → the model dialog, not the auth one
 LOTSMAN_STANDIN_PROMPT_AUTH=1
 

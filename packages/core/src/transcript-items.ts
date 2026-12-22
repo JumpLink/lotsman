@@ -64,7 +64,14 @@ import { IMAGES_REFUSED_PREFIX } from './prompt-images.ts';
 import { AGENT_TITLE_PREFIX } from './transcript.ts';
 import { AGENT_EXITED_PREFIX } from './turn.ts';
 import { USAGE_PREFIX } from './usage.ts';
-import type { EntryImage, EntryKind, McpCall, TranscriptEntry, TurnFailure } from '@lotsman/session';
+import type {
+  EntryImage,
+  EntryKind,
+  EntryNotice,
+  McpCall,
+  TranscriptEntry,
+  TurnFailure,
+} from '@lotsman/session';
 
 /**
  * Kinds whose adjacent entries are one message rather than several — see decision 1.
@@ -180,6 +187,8 @@ export interface SystemItem {
   readonly tone: 'error' | null;
   /** Set for a turn that failed: a row of its own, said in the person's language (`failureText`). */
   readonly failure?: TurnFailure;
+  /** Set for a notice of the agent's or a model change it made: a compact row of its own. */
+  readonly notice?: EntryNotice;
 }
 
 /**
@@ -299,13 +308,14 @@ export class TranscriptProjection {
         last.kind === entry.kind &&
         MERGED_KINDS.has(entry.kind) &&
         entry.prompt !== true &&
-        entry.failure === undefined &&
-        last.entry.failure === undefined
+        !standsAlone(entry) &&
+        !standsAlone(last.entry)
       ) {
         last.chunks.push(chunk);
         dirty.add(runs.length - 1);
         continue;
       }
+      if (this.#absorb(entry, dirty)) continue;
       // **One call is one row.** `tool_call` and each `tool_call_update` are recorded as lines of
       // their own; drawn one by one, the "pending" line of a finished call stays on screen beside its
       // "completed" one, and a call whose update never came looks like a finished one. The row keeps
@@ -338,6 +348,49 @@ export class TranscriptProjection {
     }
     return changed;
   }
+
+  /**
+   * Let `entry` take the last row's place when it says the same thing better. `false` when `entry` still
+   * needs a row of its own.
+   *
+   * - A model change takes in the notice right before it, which is the agent's explanation of it.
+   * - A refusal takes in the message it was explained with (`TurnFailure.reason`), so that its ids and
+   *   boilerplate are read on demand. Text the agent had written before it stays a bubble.
+   *
+   * The record keeps every line; only the rows are joined.
+   */
+  #absorb(entry: TranscriptEntry, dirty: Set<number>): boolean {
+    const index = this.#runs.length - 1;
+    const last = this.#runs[index];
+    if (!last) return false;
+    if (entry.notice?.model !== undefined && last.entry.notice && last.entry.notice.model === undefined) {
+      const { title, detail } = last.entry.notice;
+      const why = [title, detail].filter(Boolean).join('\n\n');
+      const notice = { ...entry.notice, detail: why };
+      this.#runs[index] = { ...last, chunks: [entry.text], entry: { ...entry, notice } };
+      dirty.add(index);
+      return true;
+    }
+    const reason = entry.failure?.kind === 'refusal' ? entry.failure.reason : undefined;
+    if (reason === undefined) return false;
+    // A notice may have come between the explanation and the end of the turn.
+    let at = index;
+    while (this.#runs[at]?.kind === 'system' && this.#runs[at]?.entry.failure === undefined) at--;
+    const said = this.#runs[at];
+    if (said?.kind !== 'agent' || said.chunks.at(-1) !== reason) return false;
+    dirty.add(at);
+    if (said.chunks.slice(0, -1).join('').trim() === '') {
+      this.#runs[at] = { kind: 'system', at: entry.at, chunks: [entry.text], entry, call: null };
+      return true;
+    }
+    said.chunks.pop();
+    return false;
+  }
+}
+
+/** A line that says one thing of its own and is never joined with the notes around it. */
+function standsAlone(entry: TranscriptEntry): boolean {
+  return entry.failure !== undefined || entry.notice !== undefined;
 }
 
 /** How far a call has got. A status not listed here is an agent's own and is taken as it comes. */
@@ -469,6 +522,7 @@ function toItem(run: Run): TranscriptItem {
             ? 'error'
             : null,
         ...(run.entry.failure ? { failure: run.entry.failure } : {}),
+        ...(run.entry.notice ? { notice: run.entry.notice } : {}),
       };
     case 'thought':
       return {

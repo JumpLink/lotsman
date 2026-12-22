@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 23:21+0100\n"
+"POT-Creation-Date: 2026-12-22 23:26+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -154,7 +154,7 @@ msgid ""
 "ANTHROPIC_API_KEY. lotsman never sees or stores the login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2966
+#: packages/core/src/agent-session.ts:3024
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
@@ -839,11 +839,19 @@ msgid ""
 "nothing was approved."
 msgstr ""
 
-#: packages/core/src/limit-notice.ts:51 packages/core/src/turn-failure.ts:59
-msgid "Usage limit reached"
+#: packages/core/src/limit-notice.ts:53 packages/core/src/turn-failure.ts:76
+msgid "The model declined this message"
 msgstr ""
 
 #: packages/core/src/limit-notice.ts:54
+msgid "Choose another model and send it again."
+msgstr ""
+
+#: packages/core/src/limit-notice.ts:60 packages/core/src/turn-failure.ts:69
+msgid "Usage limit reached"
+msgstr ""
+
+#: packages/core/src/limit-notice.ts:63
 msgid "Choose another model to go on now."
 msgstr ""
 
@@ -1297,21 +1305,25 @@ msgstr ""
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr ""
 
-#: packages/core/src/transcript-items.ts:522
+#: packages/core/src/transcript-items.ts:576
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/turn-failure.ts:46
+#: packages/core/src/turn-failure.ts:49
+msgid "Another model may answer it, or the same one in other words."
+msgstr ""
+
+#: packages/core/src/turn-failure.ts:56
 msgid "The limit ends on {date} at {time}."
 msgstr ""
 
-#: packages/core/src/turn-failure.ts:66
+#: packages/core/src/turn-failure.ts:78
 msgid "The agent ended without an answer"
 msgstr ""
 
-#: packages/core/src/turn-failure.ts:68
+#: packages/core/src/turn-failure.ts:80
 msgid "The agent answered with an error"
 msgstr ""
 
@@ -2314,28 +2326,40 @@ msgstr ""
 msgid "Running"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:256
+#: packages/widget/src/transcript-view.ts:257
 msgid "Send again"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:375
+#: packages/widget/src/transcript-view.ts:376
 msgid "Show earlier messages"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1086
+#: packages/widget/src/transcript-view.ts:1087
 msgid "Waiting for approval"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1170
+#: packages/widget/src/transcript-view.ts:1172
 msgid "From {session} on {device}"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1195
+#: packages/widget/src/transcript-view.ts:1197
 msgid "Image in your message"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1297
+#: packages/widget/src/transcript-view.ts:1299
 msgid "Tool call"
+msgstr ""
+
+#: packages/widget/src/transcript-view.ts:1340
+msgid "Read more on {site}"
+msgstr ""
+
+#: packages/widget/src/transcript-view.ts:1345
+msgid "Explanation from the agent"
+msgstr ""
+
+#: packages/widget/src/transcript-view.ts:1360
+msgid "Now running on {model}"
 msgstr ""
 
 #: packages/widget/src/usage-indicator.ts:152

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 23:21+0100\n"
+"POT-Creation-Date: 2026-12-22 23:26+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -171,7 +171,7 @@ msgstr ""
 "--agent claude` aus (startet `claude auth login`, der Browser öffnet sich) "
 "oder setze ANTHROPIC_API_KEY. lotsman sieht oder speichert die Anmeldung nie."
 
-#: packages/core/src/agent-session.ts:2966
+#: packages/core/src/agent-session.ts:3024
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr "Der Agent bietet {values} nicht an; seine eigene Wahl gilt."
 
@@ -920,11 +920,19 @@ msgstr ""
 "Der Agent hat für ein Werkzeug, das der Host bestätigt, keine einmalige "
 "Freigabe angeboten – darum wurde nichts freigegeben."
 
-#: packages/core/src/limit-notice.ts:51 packages/core/src/turn-failure.ts:59
+#: packages/core/src/limit-notice.ts:53 packages/core/src/turn-failure.ts:76
+msgid "The model declined this message"
+msgstr "Das Modell hat diese Nachricht abgelehnt"
+
+#: packages/core/src/limit-notice.ts:54
+msgid "Choose another model and send it again."
+msgstr "Wähle ein anderes Modell und sende sie erneut."
+
+#: packages/core/src/limit-notice.ts:60 packages/core/src/turn-failure.ts:69
 msgid "Usage limit reached"
 msgstr "Nutzungslimit erreicht"
 
-#: packages/core/src/limit-notice.ts:54
+#: packages/core/src/limit-notice.ts:63
 msgid "Choose another model to go on now."
 msgstr "Wähle ein anderes Modell, um gleich weiterzumachen."
 
@@ -1411,21 +1419,27 @@ msgstr "Aufgabe „{id}“ hat keinen Parameter „{name}“"
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr "Aufgabe „{id}“ braucht den Parameter „{name}“"
 
-#: packages/core/src/transcript-items.ts:522
+#: packages/core/src/transcript-items.ts:576
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] "Gedanke"
 msgstr[1] "{n} Gedanken"
 
-#: packages/core/src/turn-failure.ts:46
+#: packages/core/src/turn-failure.ts:49
+msgid "Another model may answer it, or the same one in other words."
+msgstr ""
+"Ein anderes Modell beantwortet sie vielleicht, oder dasselbe bei anderer "
+"Wortwahl."
+
+#: packages/core/src/turn-failure.ts:56
 msgid "The limit ends on {date} at {time}."
 msgstr "Das Limit endet am {date} um {time} Uhr."
 
-#: packages/core/src/turn-failure.ts:66
+#: packages/core/src/turn-failure.ts:78
 msgid "The agent ended without an answer"
 msgstr "Der Agent hat ohne Antwort aufgehört"
 
-#: packages/core/src/turn-failure.ts:68
+#: packages/core/src/turn-failure.ts:80
 msgid "The agent answered with an error"
 msgstr "Der Agent hat mit einem Fehler geantwortet"
 
@@ -2470,29 +2484,41 @@ msgstr "Ausstehend"
 msgid "Running"
 msgstr "Läuft"
 
-#: packages/widget/src/transcript-view.ts:256
+#: packages/widget/src/transcript-view.ts:257
 msgid "Send again"
 msgstr "Erneut senden"
 
-#: packages/widget/src/transcript-view.ts:375
+#: packages/widget/src/transcript-view.ts:376
 msgid "Show earlier messages"
 msgstr "Frühere Nachrichten anzeigen"
 
-#: packages/widget/src/transcript-view.ts:1086
+#: packages/widget/src/transcript-view.ts:1087
 msgid "Waiting for approval"
 msgstr "Wartet auf Freigabe"
 
-#: packages/widget/src/transcript-view.ts:1170
+#: packages/widget/src/transcript-view.ts:1172
 msgid "From {session} on {device}"
 msgstr "Von {session} auf {device}"
 
-#: packages/widget/src/transcript-view.ts:1195
+#: packages/widget/src/transcript-view.ts:1197
 msgid "Image in your message"
 msgstr "Bild in deiner Nachricht"
 
-#: packages/widget/src/transcript-view.ts:1297
+#: packages/widget/src/transcript-view.ts:1299
 msgid "Tool call"
 msgstr "Werkzeugaufruf"
+
+#: packages/widget/src/transcript-view.ts:1340
+msgid "Read more on {site}"
+msgstr "Mehr dazu auf {site}"
+
+#: packages/widget/src/transcript-view.ts:1345
+msgid "Explanation from the agent"
+msgstr "Erklärung des Agenten"
+
+#: packages/widget/src/transcript-view.ts:1360
+msgid "Now running on {model}"
+msgstr "Läuft jetzt mit {model}"
 
 #: packages/widget/src/usage-indicator.ts:152
 msgid "Usage: {description}"

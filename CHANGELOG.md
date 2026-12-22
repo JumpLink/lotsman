@@ -87,6 +87,13 @@ and also records changes that are not a release of their own.
   could be shown. The unit suite never builds the real template, so CI stayed green. A new check
   (`check:blueprint`, in CI) asserts every template child a `.blp` declares is listed in its consumer, so
   this class of drift fails the build instead of the window.
+- **A message the model declined, and a model that was switched, are said in one line.** When a model's
+  safeguards stop a message, the chat says "The model declined this message", offers another model and
+  *Send again*, and links the page the agent names. The agent's explanation with its request ids opens on
+  demand. When the agent moves the chat to another model by itself, a small "Now running on …" row says so
+  instead of a block of quoted text. Other notes of Claude Code, such as an MCP server that did not start,
+  are such rows too ([ADR 0043](docs/adr/0043-session-notices.md)). An agent that started a session through
+  the session tools now hears `failed` with the kind (`refusal`, `usage-limit`, …) instead of `finished`.
 - **A used-up usage limit is said, not swallowed.** When the provider refused a message in a chat that was
   not on screen, Lotsman shut the chat down and the warning went with it: only the person's own message was
   left. The failed turn now stays in the conversation with the agent's own reason and *Send again*, the

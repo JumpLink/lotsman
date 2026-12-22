@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { EXPLANATION } from './refusal-and-fallback.test.ts';
 import { goLimit } from './turn-failure.test.ts';
 import { describe, expect, it } from '@gjsify/unit';
 
@@ -1800,6 +1801,66 @@ export default async () => {
       stopped.session.stop();
       await sent;
       expect(stopped.entries.some((entry) => entry.failure)).toBe(false);
+    });
+  });
+
+  await describe('agent-session — a declined turn and a model fallback', async () => {
+    const chunk = {
+      sessionUpdate: 'agent_message_chunk',
+      messageId: 'm1',
+      content: { type: 'text', text: EXPLANATION },
+    };
+    const told = { sessionUpdate: 'notice', severity: 'warning', title: 'Switched', description: 'Why.' };
+    const moved = (value: string) => ({
+      sessionUpdate: 'config_option_update',
+      configOptions: opencodeConfigOptions().map((option) =>
+        option.id === 'model' ? { ...option, currentValue: value } : option,
+      ),
+    });
+
+    await it('puts a declined turn on record with its explanation, and shows a banner', async () => {
+      const h = harness({ chunks: [], rawUpdates: [chunk], stopReason: 'refusal' });
+      await h.session.prompt('hello');
+      expect(h.entries.at(-1)?.failure).toStrictEqual({ kind: 'refusal', reason: EXPLANATION });
+      expect(h.session.snapshot.limitNotice?.kind).toBe('refusal');
+      expect(h.session.snapshot.state).toBe('idle');
+      expect(h.session.agent.attached).toBe(true);
+    });
+
+    await it('leaves an answer without a messageId in the conversation', async () => {
+      const h = harness({ chunks: ['No.'], stopReason: 'refusal' });
+      await h.session.prompt('hello');
+      expect(h.entries.at(-1)?.failure).toStrictEqual({ kind: 'refusal' });
+      const silent = harness({ chunks: [], stopReason: 'refusal' });
+      await silent.session.prompt('hello');
+      expect(silent.entries.at(-1)?.failure?.kind).toBe('refusal');
+    });
+
+    await it('takes the banner away when the person picks another model', async () => {
+      const h = harness({ chunks: [], rawUpdates: [chunk], stopReason: 'refusal' });
+      await h.session.prompt('hello');
+      const other = 'github-copilot/gpt-5.5-codex';
+      await h.session.setConfigOption('model', other);
+      expect(h.session.snapshot.limitNotice).toBe(null);
+      // The person's own pick is no news to them.
+      expect(h.entries.some((entry) => entry.notice)).toBe(false);
+    });
+
+    await it('says what the agent moved to, and the row above the composer follows', async () => {
+      const other = 'github-copilot/gpt-5.5-codex';
+      const h = harness({ chunks: [], rawUpdates: [told, moved(other), chunk] });
+      await h.session.prompt('hello');
+      const notices = h.entries.filter((entry) => entry.notice);
+      expect(notices.map((entry) => entry.notice?.model !== undefined)).toStrictEqual([false, true]);
+      const model = h.session.configRow.controls.find((c) => c.category === 'model');
+      expect(model?.values[model.selected]?.value).toBe(other);
+      expect(h.entries.some((entry) => entry.failure)).toBe(false);
+    });
+
+    await it('says nothing when the update names the model already in use', async () => {
+      const h = harness({ rawUpdates: [moved(String(opencodeConfigOptions()[0]?.currentValue))] });
+      await h.session.prompt('hello');
+      expect(h.entries.some((entry) => entry.notice)).toBe(false);
     });
   });
 
