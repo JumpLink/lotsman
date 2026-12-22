@@ -542,7 +542,7 @@ export class PreferencesDialog {
     const ask = new Adw.SwitchRow({
       title: _('Ask before a session is started'),
       subtitle: _(
-        'When an agent wants to start a session, show it filled in and run it only once you send it. A Manual start in one of the folders under Main session still runs at once.',
+        'When an agent wants to start a session, show it filled in and run it only once you send it. A Manual start in one of the folders under Main session still runs at once. Another device that moves a session here waits for your yes too.',
       ),
       active: entry.askBeforeStart === true,
     });

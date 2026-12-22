@@ -80,6 +80,9 @@ import {
   parseLiveEntries,
   relayTunnel,
   serveHostLink,
+  noWindow,
+  type OfferAnswer,
+  type SessionOffer,
   type TakeOverHost,
 } from '@lotsman/core';
 import { connectSessionHost, holdHostLock, hostSessionOptions } from '../../core/session-host.ts';
@@ -142,7 +145,7 @@ import { claudeMcp, opencodeMcp, parseJsonc, type AgentMcpEntry } from '../../co
 import type { McpServer } from '@lotsman/acp';
 import { fileConfigCache } from '../../core/config-cache.ts';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { answerInbox } from '../../core/answer-inbox.ts';
 import { adapterVersionsFile, configCacheFile, listenPaths } from '../../core/paths.ts';
@@ -412,11 +415,16 @@ const deviceLog = (line: string) => console.log(`lotsman: ${line}`);
 let windowTakeOver: TakeOverHost | null = null;
 // The window, once there is one: a session moved (here or elsewhere), so it reads its list again.
 let movedHook: (() => void) | null = null;
+// The window that takes sessions other devices offer (ADR 0040); none while no window is open.
+let offerHook: ((offer: SessionOffer) => Promise<OfferAnswer>) | null = null;
+const takeOffer = async (offer: SessionOffer): Promise<OfferAnswer> =>
+  offerHook ? offerHook(offer) : noWindow(hostname());
 const windowNode = windowDevices({
   stateDir: listenPaths().stateDir,
   questions: questionBook(listenPaths().stateDir, () => new Date()),
   log: deviceLog,
   moved: () => movedHook?.(),
+  takeOffer,
   // Sessions shown to a device with `view` (ADR 0034): the store and the host are declared below and
   // read per call; "running" comes from the session host, so it holds after the window closed.
   sessions: {
@@ -528,6 +536,10 @@ if (remoteHost) console.log('lotsman: sessions run in lotsman listen');
 const selfControl = selfControlHost(listenPaths(), remoteHost !== null);
 // Other devices' sessions through `listen`'s node over the same link, while it holds the node (ADR 0034 §8).
 const listenDevices = remoteHost ? linkedDevices(remoteHost) : null;
+// `listen` gets the offers while it holds the node, and hands them to this window. An older one cannot.
+listenDevices
+  ?.takeOffers(takeOffer)
+  .catch((error: unknown) => deviceLog(`offers: ${error instanceof Error ? error.message : String(error)}`));
 const remoteDevices = remoteSource(
   {
     state: () => windowNode.keeper.state,
@@ -536,6 +548,7 @@ const remoteDevices = remoteSource(
     openTunnel: (device) => windowNode.openTunnel(device),
     sendFile: (device, bytes, offer) => windowNode.sendFile(device, bytes, offer),
     takeOver: (device, request, target) => windowNode.takeOver(device, request, target),
+    offers: windowNode.offers,
   },
   () => (listenDevices && !remoteHost!.link.closed ? listenDevices : null),
   () => connectSessionHost(listenPaths().stateDir),
@@ -949,6 +962,9 @@ const status = await runAdwaitaApp({
       // ADR 0040: "Continue on this device" in the rows of another device's sessions.
       takeOver: {
         run: (device, request, target) => remoteDevices.takeOver(device, request, target),
+        offers: remoteDevices.offers,
+        rightsOf: (device) =>
+          windowNode.manager.list().devices.find((entry) => entry.id === device)?.rights ?? [],
         record: (id) => {
           turnWriter.flush();
           return sessionStore.get(id);
@@ -975,9 +991,12 @@ const status = await runAdwaitaApp({
     }
     const mine = () => win.sessionsMoved();
     movedHook = mine;
+    const takes = (offer: SessionOffer) => win.takeOffered(offer);
+    offerHook = takes;
     // The node outlives the window: a later `s.moved` must not reach a window that is gone.
     win.connect('close-request', () => {
       if (movedHook === mine) movedHook = null;
+      if (offerHook === takes) offerHook = null;
       return false;
     });
     return win;

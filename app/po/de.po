@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 19:28+0100\n"
+"POT-Creation-Date: 2026-12-22 19:35+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -246,9 +246,41 @@ msgctxt "date"
 msgid "{day} {month}"
 msgstr "{day}. {month}"
 
-#: app/src/core/session-host.ts:162 app/src/frontends/gui/window.ts:2358
+#: app/src/core/session-host.ts:162 app/src/frontends/gui/window.ts:2485
 msgid "This session continues on {device}."
 msgstr "Diese Sitzung wird auf {device} fortgesetzt."
+
+#: app/src/core/session-offer.ts:59
+msgid ""
+"{device} has not said which agents it runs. There, allow this device to view "
+"it, under Devices."
+msgstr ""
+"{device} hat nicht gemeldet, welche Agenten dort laufen. Erlaube diesem "
+"Gerät dort unter „Geräte“ das Ansehen."
+
+#: app/src/core/session-offer.ts:88
+msgid "{device} is still taking another session from here."
+msgstr "{device} übernimmt gerade noch eine andere Sitzung von hier."
+
+#: app/src/core/session-offer.ts:95
+msgid "{device} could not read the session: {reason}"
+msgstr "{device} konnte die Sitzung nicht lesen: {reason}"
+
+#: app/src/core/session-offer.ts:102
+msgid "{device} does not list that session."
+msgstr "{device} führt diese Sitzung nicht auf."
+
+#: app/src/core/session-offer.ts:105
+msgid ""
+"{device} does not run {agent}. A session moves only to a device with the "
+"same agent."
+msgstr ""
+"Auf {device} läuft {agent} nicht. Eine Sitzung zieht nur auf ein Gerät mit "
+"demselben Agenten um."
+
+#: app/src/core/session-offer.ts:119
+msgid "{device} did not answer."
+msgstr "{device} hat nicht geantwortet."
 
 #: app/src/core/session-reset.ts:118
 msgid ""
@@ -303,7 +335,8 @@ msgstr "Neu beginnen"
 #: app/src/frontends/gui/mcp-page.ts:262 app/src/frontends/gui/mcp-page.ts:289
 #: app/src/frontends/gui/received-files.ts:153
 #: app/src/frontends/gui/rename-dialog.ts:39
-#: app/src/frontends/gui/take-over-dialogs.ts:78
+#: app/src/frontends/gui/take-over-dialogs.ts:116
+#: app/src/frontends/gui/take-over-dialogs.ts:212
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -496,7 +529,9 @@ msgstr "Adapter für {id} auf {latest} aktualisiert"
 msgid ""
 "npm finished, but lotsman starts the {id} adapter from {path}, which npm did "
 "not change"
-msgstr "npm ist fertig, aber lotsman startet den Adapter für {id} aus {path}, und den hat npm nicht geändert"
+msgstr ""
+"npm ist fertig, aber lotsman startet den Adapter für {id} aus {path}, und "
+"den hat npm nicht geändert"
 
 #: app/src/frontends/cli/agents.ts:213
 msgid "npm was not found; run this yourself: {command}"
@@ -689,13 +724,13 @@ msgid "  {line}"
 msgstr "  {line}"
 
 #: app/src/frontends/cli/choose.ts:46 app/src/frontends/cli/listen-deps.ts:135
-#: app/src/frontends/cli/listen.ts:130 app/src/frontends/cli/listen.ts:251
+#: app/src/frontends/cli/listen.ts:131 app/src/frontends/cli/listen.ts:255
 #: app/src/frontends/cli/questions.ts:33
 msgid "  {problem}"
 msgstr "  {problem}"
 
-#: app/src/frontends/cli/choose.ts:51 app/src/frontends/cli/listen.ts:163
-#: app/src/frontends/cli/listen.ts:209 app/src/frontends/cli/provider.ts:210
+#: app/src/frontends/cli/choose.ts:51 app/src/frontends/cli/listen.ts:164
+#: app/src/frontends/cli/listen.ts:210 app/src/frontends/cli/provider.ts:210
 msgid "  {note}"
 msgstr "  {note}"
 
@@ -807,59 +842,59 @@ msgstr ""
 msgid "  {warning}"
 msgstr "  {warning}"
 
-#: app/src/frontends/cli/listen.ts:83
+#: app/src/frontends/cli/listen.ts:84
 msgid "  #{questionId}: {message}"
 msgstr "  #{questionId}: {message}"
 
-#: app/src/frontends/cli/listen.ts:113
+#: app/src/frontends/cli/listen.ts:114
 msgid "  #{questionId}: {reason}"
 msgstr "  #{questionId}: {reason}"
 
-#: app/src/frontends/cli/listen.ts:167 app/src/frontends/cli/listen.ts:268
+#: app/src/frontends/cli/listen.ts:168 app/src/frontends/cli/listen.ts:273
 msgid "  {name}: {message}"
 msgstr "  {name}: {message}"
 
-#: app/src/frontends/cli/listen.ts:191
+#: app/src/frontends/cli/listen.ts:192
 msgid "ask the person when an agent has a question and carry the answer back"
 msgstr ""
 "die Person fragen, wenn ein Agent eine Frage hat, und die Antwort weitergeben"
 
-#: app/src/frontends/cli/listen.ts:194
+#: app/src/frontends/cli/listen.ts:195
 msgid "do not echo the agents' log lines"
 msgstr "die Logzeilen der Agenten nicht ausgeben"
 
-#: app/src/frontends/cli/listen.ts:197
+#: app/src/frontends/cli/listen.ts:198
 msgid ""
 "port for other paired devices to reach this one (default: any free port)"
 msgstr ""
 "Port, über den andere gekoppelte Geräte dieses erreichen (Standard: ein "
 "freier Port)"
 
-#: app/src/frontends/cli/listen.ts:248 app/src/frontends/cli/listen.ts:313
+#: app/src/frontends/cli/listen.ts:252 app/src/frontends/cli/listen.ts:320
 msgid "listen is still starting"
 msgstr "listen startet noch"
 
-#: app/src/frontends/cli/listen.ts:252
+#: app/src/frontends/cli/listen.ts:256
 msgid "  devices: {line}"
 msgstr "  Geräte: {line}"
 
-#: app/src/frontends/cli/listen.ts:263 app/src/frontends/gui/main.ts:437
+#: app/src/frontends/cli/listen.ts:267 app/src/frontends/gui/main.ts:445
 msgid "This device is still starting. Try again in a moment."
 msgstr "Dieses Gerät startet noch. Versuche es gleich noch einmal."
 
-#: app/src/frontends/cli/listen.ts:289
+#: app/src/frontends/cli/listen.ts:294
 msgid "  {dropped} permission question(s) from an earlier listen cancelled"
 msgstr ""
 "  {dropped} Berechtigungsfrage(n) aus einem früheren listen abgebrochen"
 
-#: app/src/frontends/cli/listen.ts:291
+#: app/src/frontends/cli/listen.ts:296
 msgid ""
 "lotsman listen — listening for answers, questions via {channel}, state in "
 "{dir}"
 msgstr ""
 "lotsman listen — hört auf Antworten, Fragen über {channel}, Zustand in {dir}"
 
-#: app/src/frontends/cli/listen.ts:326
+#: app/src/frontends/cli/listen.ts:333
 msgid ""
 "  devices: {kind} (pid {pid}) already runs the device node of this profile; "
 "not starting a second"
@@ -867,24 +902,24 @@ msgstr ""
 "  Geräte: {kind} (pid {pid}) betreibt bereits den Geräteknoten dieses "
 "Profils; ein zweiter wird nicht gestartet"
 
-#: app/src/frontends/cli/listen.ts:334
+#: app/src/frontends/cli/listen.ts:341
 msgid "  devices: listening on port {port} for paired devices"
 msgstr "  Geräte: lauscht auf Port {port} für gekoppelte Geräte"
 
-#: app/src/frontends/cli/listen.ts:343
+#: app/src/frontends/cli/listen.ts:350
 msgid "  devices: not started ({reason}); questions stay on this device"
 msgstr "  Geräte: nicht gestartet ({reason}); Fragen bleiben auf diesem Gerät"
 
-#: app/src/frontends/cli/listen.ts:379 app/src/frontends/cli/listen.ts:406
-#: app/src/frontends/cli/listen.ts:417 app/src/frontends/cli/listen.ts:438
+#: app/src/frontends/cli/listen.ts:386 app/src/frontends/cli/listen.ts:413
+#: app/src/frontends/cli/listen.ts:424 app/src/frontends/cli/listen.ts:445
 msgid "  sessions: {line}"
 msgstr "  Sitzungen: {line}"
 
-#: app/src/frontends/cli/listen.ts:408
+#: app/src/frontends/cli/listen.ts:415
 msgid "  sessions: a window opened now runs its chats here"
 msgstr "  Sitzungen: ein jetzt geöffnetes Fenster führt seine Chats hier aus"
 
-#: app/src/frontends/cli/listen.ts:421
+#: app/src/frontends/cli/listen.ts:428
 msgid ""
 "  sessions: {kind} (pid {pid}) hosts the sessions of this profile; not "
 "hosting"
@@ -892,19 +927,19 @@ msgstr ""
 "  Sitzungen: {kind} (PID {pid}) führt die Sitzungen dieses Profils aus; hier "
 "nicht"
 
-#: app/src/frontends/cli/listen.ts:428
+#: app/src/frontends/cli/listen.ts:435
 msgid "  sessions: not hosted ({reason})"
 msgstr "  Sitzungen: nicht hier ausgeführt ({reason})"
 
-#: app/src/frontends/cli/listen.ts:449
+#: app/src/frontends/cli/listen.ts:456
 msgid "  stopping: {why}"
 msgstr "  wird beendet: {why}"
 
-#: app/src/frontends/cli/listen.ts:458
+#: app/src/frontends/cli/listen.ts:465
 msgid "  window answer: {message}"
 msgstr "  Antwort aus dem Fenster: {message}"
 
-#: app/src/frontends/cli/listen.ts:461
+#: app/src/frontends/cli/listen.ts:468
 msgid "  window answer: {reason}"
 msgstr "  Antwort aus dem Fenster: {reason}"
 
@@ -1366,6 +1401,7 @@ msgstr "die Aufgaben als JSON ausgeben"
 
 #: app/src/frontends/gui/answer-window.ts:47
 #: app/src/frontends/gui/devices-page.ts:185
+#: app/src/frontends/gui/take-over-dialogs.ts:166
 msgid "Close"
 msgstr "Schließen"
 
@@ -1410,6 +1446,7 @@ msgid "Deny"
 msgstr "Ablehnen"
 
 #: app/src/frontends/gui/devices-page.ts:81
+#: app/src/frontends/gui/take-over-dialogs.ts:175
 msgid "Devices"
 msgstr "Geräte"
 
@@ -1608,13 +1645,13 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:436
+#: app/src/frontends/gui/main.ts:444
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 "Die Sitzungen dieses Geräts laufen in lotsman listen; übernimm sie dort."
 
-#: app/src/frontends/gui/main.ts:606
+#: app/src/frontends/gui/main.ts:619
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -2107,7 +2144,7 @@ msgstr "Einstellungen"
 
 #: app/src/frontends/gui/preferences.ts:243
 #: app/src/frontends/gui/preferences.ts:250
-#: app/src/frontends/gui/remote-sessions.ts:412
+#: app/src/frontends/gui/remote-sessions.ts:445
 msgid "Agent"
 msgstr "Agent"
 
@@ -2154,11 +2191,13 @@ msgstr "Fragen, bevor eine Sitzung gestartet wird"
 msgid ""
 "When an agent wants to start a session, show it filled in and run it only "
 "once you send it. A Manual start in one of the folders under Main session "
-"still runs at once."
+"still runs at once. Another device that moves a session here waits for your "
+"yes too."
 msgstr ""
 "Will ein Agent eine Sitzung starten, wird sie ausgefüllt gezeigt und läuft "
 "erst, wenn du sie absendest. Ein Start mit „Manuell“ in einem der Ordner "
-"unter „Hauptsitzung“ läuft weiterhin sofort."
+"unter „Hauptsitzung“ läuft weiterhin sofort. Auch ein anderes Gerät, das "
+"eine Sitzung hierher verschiebt, wartet auf dein Ja."
 
 #: app/src/frontends/gui/preferences.ts:575
 msgid "Name sessions with"
@@ -2215,9 +2254,9 @@ msgstr ""
 "benennt nie eine Sitzung."
 
 #: app/src/frontends/gui/preferences.ts:698
-#: app/src/frontends/gui/session-list.ts:130
-#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1794
-#: app/src/frontends/gui/window.ts:2062
+#: app/src/frontends/gui/session-list.ts:137
+#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1824
+#: app/src/frontends/gui/window.ts:2092
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -2366,7 +2405,7 @@ msgid "From {device} · {size} · {when}"
 msgstr "Von {device} · {size} · {when}"
 
 #: app/src/frontends/gui/received-files.ts:100
-#: app/src/frontends/gui/window.ts:620
+#: app/src/frontends/gui/window.ts:641
 msgid "Open"
 msgstr "Öffnen"
 
@@ -2429,7 +2468,7 @@ msgstr "Frage von {device} zeigen"
 msgid "Question from {device}"
 msgstr "Frage von {device}"
 
-#: app/src/frontends/gui/remote-sessions.ts:145
+#: app/src/frontends/gui/remote-sessions.ts:148
 msgid ""
 "Sessions of other devices are not shown while `lotsman listen` runs the "
 "device node."
@@ -2437,57 +2476,57 @@ msgstr ""
 "Sitzungen anderer Geräte werden nicht angezeigt, solange `lotsman listen` "
 "den Geräteknoten betreibt."
 
-#: app/src/frontends/gui/remote-sessions.ts:367
-#: app/src/frontends/gui/remote-sessions.ts:440
+#: app/src/frontends/gui/remote-sessions.ts:400
+#: app/src/frontends/gui/remote-sessions.ts:473
 msgid "New session"
 msgstr "Neue Sitzung"
 
-#: app/src/frontends/gui/remote-sessions.ts:368
-#: app/src/frontends/gui/remote-sessions.ts:531
+#: app/src/frontends/gui/remote-sessions.ts:401
+#: app/src/frontends/gui/remote-sessions.ts:564
 msgid "Session on {device}"
 msgstr "Sitzung auf {device}"
 
-#: app/src/frontends/gui/remote-sessions.ts:391
+#: app/src/frontends/gui/remote-sessions.ts:424
 msgid "This window reaches no device node."
 msgstr "Dieses Fenster erreicht keinen Geräteknoten."
 
-#: app/src/frontends/gui/remote-sessions.ts:400
+#: app/src/frontends/gui/remote-sessions.ts:433
 msgid "That device offers no agent to start."
 msgstr "Dieses Gerät bietet keinen Agenten zum Starten an."
 
-#: app/src/frontends/gui/remote-sessions.ts:405
+#: app/src/frontends/gui/remote-sessions.ts:438
 msgid "Run where? {device} · {os} {arch}"
 msgstr "Wo ausführen? {device} · {os} {arch}"
 
-#: app/src/frontends/gui/remote-sessions.ts:415
-#: app/src/frontends/gui/remote-sessions.ts:418
+#: app/src/frontends/gui/remote-sessions.ts:448
+#: app/src/frontends/gui/remote-sessions.ts:451
 msgid "Folder on {device}"
 msgstr "Ordner auf {device}"
 
-#: app/src/frontends/gui/remote-sessions.ts:428
-#: app/src/frontends/gui/window.ts:1238
+#: app/src/frontends/gui/remote-sessions.ts:461
+#: app/src/frontends/gui/window.ts:1268
 msgid "Start"
 msgstr "Starten"
 
-#: app/src/frontends/gui/remote-sessions.ts:470
-#: app/src/frontends/gui/remote-sessions.ts:474
+#: app/src/frontends/gui/remote-sessions.ts:503
+#: app/src/frontends/gui/remote-sessions.ts:507
 msgid "Browse folders"
 msgstr "Ordner durchsuchen"
 
-#: app/src/frontends/gui/remote-sessions.ts:487
+#: app/src/frontends/gui/remote-sessions.ts:520
 msgid "The device sent no folder list."
 msgstr "Das Gerät hat keine Ordnerliste geschickt."
 
-#: app/src/frontends/gui/remote-sessions.ts:492
+#: app/src/frontends/gui/remote-sessions.ts:525
 msgid "No subfolders"
 msgstr "Keine Unterordner"
 
-#: app/src/frontends/gui/remote-sessions.ts:510
-#: app/src/frontends/gui/remote-sessions.ts:513
+#: app/src/frontends/gui/remote-sessions.ts:543
+#: app/src/frontends/gui/remote-sessions.ts:546
 msgid "Device"
 msgstr "Gerät"
 
-#: app/src/frontends/gui/remote-sessions.ts:532
+#: app/src/frontends/gui/remote-sessions.ts:565
 msgid "On {device} · read only"
 msgstr "Auf {device} · nur lesen"
 
@@ -2507,105 +2546,109 @@ msgstr "Leer lassen, um wieder „{title}“ zu verwenden."
 msgid "Rename"
 msgstr "Umbenennen"
 
-#: app/src/frontends/gui/session-list.ts:93
+#: app/src/frontends/gui/session-list.ts:96
 msgid "The session you are looking at."
 msgstr "Die Sitzung, die du gerade ansiehst."
 
-#: app/src/frontends/gui/session-list.ts:96
+#: app/src/frontends/gui/session-list.ts:99
 msgid "Running"
 msgstr "Läuft"
 
-#: app/src/frontends/gui/session-list.ts:96
+#: app/src/frontends/gui/session-list.ts:99
 msgid "Waiting for you"
 msgstr "Wartet auf dich"
 
-#: app/src/frontends/gui/session-list.ts:98
+#: app/src/frontends/gui/session-list.ts:101
 #: app/src/frontends/gui/window.blp:322
 msgid "Rename…"
 msgstr "Umbenennen…"
 
-#: app/src/frontends/gui/session-list.ts:100
+#: app/src/frontends/gui/session-list.ts:103
 #: app/src/frontends/gui/window.blp:328
 msgid "Start Over…"
 msgstr "Neu beginnen…"
 
-#: app/src/frontends/gui/session-list.ts:101
+#: app/src/frontends/gui/session-list.ts:104
 msgid "New Sub-Session"
 msgstr "Neue Untersitzung"
 
-#: app/src/frontends/gui/session-list.ts:102
+#: app/src/frontends/gui/session-list.ts:105
 msgid "Hand over to the main session"
 msgstr "An die Hauptsitzung übergeben"
 
-#: app/src/frontends/gui/session-list.ts:103
+#: app/src/frontends/gui/session-list.ts:106
 msgid "Tell the main session when it is done"
 msgstr "Der Hauptsitzung Bescheid geben, wenn sie fertig ist"
 
-#: app/src/frontends/gui/session-list.ts:104
+#: app/src/frontends/gui/session-list.ts:107
+msgid "Move to Device…"
+msgstr "Auf ein Gerät verschieben …"
+
+#: app/src/frontends/gui/session-list.ts:108
 #: app/src/frontends/gui/window.blp:336
 msgid "Continue on this device"
 msgstr "Auf diesem Gerät fortsetzen"
 
-#: app/src/frontends/gui/session-list.ts:105
+#: app/src/frontends/gui/session-list.ts:109
 #: app/src/frontends/gui/window.blp:341
 msgid "Continue on this device without hand-over"
 msgstr "Auf diesem Gerät ohne Übergabe fortsetzen"
 
-#: app/src/frontends/gui/session-list.ts:227
+#: app/src/frontends/gui/session-list.ts:235
 msgid "Could not read the sessions"
 msgstr "Die Sitzungen konnten nicht gelesen werden"
 
-#: app/src/frontends/gui/session-list.ts:240
+#: app/src/frontends/gui/session-list.ts:248
 msgid "No sessions yet"
 msgstr "Noch keine Sitzungen"
 
-#: app/src/frontends/gui/session-list.ts:241
+#: app/src/frontends/gui/session-list.ts:249
 msgid "Start a chat with the + button above. Your sessions are listed here."
 msgstr ""
 "Beginne mit dem +-Knopf oben einen Chat. Deine Sitzungen stehen dann hier."
 
-#: app/src/frontends/gui/session-list.ts:554
-#: app/src/frontends/gui/session-list.ts:786
+#: app/src/frontends/gui/session-list.ts:564
+#: app/src/frontends/gui/session-list.ts:796
 msgid "{count} sub-session"
 msgid_plural "{count} sub-sessions"
 msgstr[0] "{count} Untersitzung"
 msgstr[1] "{count} Untersitzungen"
 
-#: app/src/frontends/gui/session-list.ts:556
+#: app/src/frontends/gui/session-list.ts:566
 msgid "Hide sub-sessions"
 msgstr "Untersitzungen ausblenden"
 
-#: app/src/frontends/gui/session-list.ts:556
+#: app/src/frontends/gui/session-list.ts:566
 msgid "Show sub-sessions"
 msgstr "Untersitzungen einblenden"
 
-#: app/src/frontends/gui/session-list.ts:583
+#: app/src/frontends/gui/session-list.ts:593
 msgid "{count} sub-session waits for you"
 msgid_plural "{count} sub-sessions wait for you"
 msgstr[0] "{count} Untersitzung wartet auf dich"
 msgstr[1] "{count} Untersitzungen warten auf dich"
 
-#: app/src/frontends/gui/session-list.ts:729
+#: app/src/frontends/gui/session-list.ts:739
 msgid "waits for you"
 msgstr "wartet auf dich"
 
-#: app/src/frontends/gui/session-list.ts:809
+#: app/src/frontends/gui/session-list.ts:819
 msgid "Started by an agent"
 msgstr "Von einem Agenten gestartet"
 
-#: app/src/frontends/gui/session-list.ts:858
+#: app/src/frontends/gui/session-list.ts:868
 msgid "Sub-session of {parent}"
 msgstr "Untersitzung von {parent}"
 
-#: app/src/frontends/gui/session-list.ts:866
+#: app/src/frontends/gui/session-list.ts:876
 msgid "On {device}"
 msgstr "Auf {device}"
 
-#: app/src/frontends/gui/session-list.ts:867
+#: app/src/frontends/gui/session-list.ts:877
 msgid "On {device}, offline"
 msgstr "Auf {device}, offline"
 
-#: app/src/frontends/gui/session-list.ts:876
+#: app/src/frontends/gui/session-list.ts:886
 msgid "{device} (offline)"
 msgstr "{device} (offline)"
 
@@ -2626,7 +2669,7 @@ msgstr "Auf diesem Computer ist keine Stimme installiert."
 msgid "the speech server did not answer in time"
 msgstr "der Sprachserver hat nicht rechtzeitig geantwortet"
 
-#: app/src/frontends/gui/take-over-dialogs.ts:44
+#: app/src/frontends/gui/take-over-dialogs.ts:46
 msgid "Continue the session from {device} here?"
 msgstr "Die Sitzung von {device} hier fortsetzen?"
 
@@ -2638,19 +2681,47 @@ msgstr ""
 "Es wurde keine Übergabe verlangt. Was das andere Gerät nicht gesichert hat, "
 "ist hier nicht da."
 
-#: app/src/frontends/gui/take-over-dialogs.ts:55
-msgid "Not now"
-msgstr "Jetzt nicht"
-
-#: app/src/frontends/gui/take-over-dialogs.ts:56
+#: app/src/frontends/gui/take-over-dialogs.ts:48
+#: app/src/frontends/gui/take-over-dialogs.ts:63
 msgid "Continue here"
 msgstr "Hier fortsetzen"
 
-#: app/src/frontends/gui/take-over-dialogs.ts:67
+#: app/src/frontends/gui/take-over-dialogs.ts:61
+msgid "{device} wants to move “{title}” here"
+msgstr "{device} möchte „{title}“ hierher verschieben"
+
+#: app/src/frontends/gui/take-over-dialogs.ts:62
+msgid ""
+"It comes without a report. What the other device did not save will not be "
+"here."
+msgstr ""
+"Sie kommt ohne Bericht. Was das andere Gerät nicht gesichert hat, ist hier "
+"nicht da."
+
+#: app/src/frontends/gui/take-over-dialogs.ts:75
+msgid "Move the session to {device}?"
+msgstr "Sitzung auf {device} verschieben?"
+
+#: app/src/frontends/gui/take-over-dialogs.ts:76
+msgid "The agent wrote no report. What is not saved here will not be there."
+msgstr ""
+"Der Agent hat keinen Bericht geschrieben. Was hier nicht gesichert ist, ist "
+"dort nicht da."
+
+#: app/src/frontends/gui/take-over-dialogs.ts:77
+#: app/src/frontends/gui/take-over-dialogs.ts:213
+msgid "Move"
+msgstr "Verschieben"
+
+#: app/src/frontends/gui/take-over-dialogs.ts:93
+msgid "Not now"
+msgstr "Jetzt nicht"
+
+#: app/src/frontends/gui/take-over-dialogs.ts:105
 msgid "Let the agent work in this folder?"
 msgstr "Soll der Agent in diesem Ordner arbeiten?"
 
-#: app/src/frontends/gui/take-over-dialogs.ts:69
+#: app/src/frontends/gui/take-over-dialogs.ts:107
 msgid ""
 "The other device wants the agent to work in {folder}. Nothing on this device "
 "has worked there yet."
@@ -2658,13 +2729,55 @@ msgstr ""
 "Das andere Gerät möchte, dass der Agent in {folder} arbeitet. Auf diesem "
 "Gerät wurde dort noch nie gearbeitet."
 
-#: app/src/frontends/gui/take-over-dialogs.ts:79
+#: app/src/frontends/gui/take-over-dialogs.ts:117
 msgid "Allow"
 msgstr "Erlauben"
 
-#: app/src/frontends/gui/take-over-dialogs.ts:90
+#: app/src/frontends/gui/take-over-dialogs.ts:128
 msgid "Choose the folder for {folder}"
 msgstr "Ordner für {folder} wählen"
+
+#: app/src/frontends/gui/take-over-dialogs.ts:158
+msgid "Move “{title}” to another device?"
+msgstr "„{title}“ auf ein anderes Gerät verschieben?"
+
+#: app/src/frontends/gui/take-over-dialogs.ts:161
+msgid "No paired device that is connected now runs {agent}."
+msgstr "Auf keinem gekoppelten Gerät, das gerade verbunden ist, läuft {agent}."
+
+#: app/src/frontends/gui/take-over-dialogs.ts:162
+msgid ""
+"The session continues there. Here it stays as a read-only copy. Files are "
+"not copied."
+msgstr ""
+"Die Sitzung geht dort weiter. Hier bleibt sie als schreibgeschützte Kopie. "
+"Dateien werden nicht kopiert."
+
+#: app/src/frontends/gui/take-over-dialogs.ts:197
+msgid "Hand over first"
+msgstr "Erst übergeben"
+
+#: app/src/frontends/gui/take-over-dialogs.ts:198
+msgid "The agent saves its work and reports what is open. This takes one turn."
+msgstr ""
+"Der Agent sichert seine Arbeit und berichtet, was offen ist. Das kostet "
+"einen Durchgang."
+
+#: app/src/frontends/gui/take-over-dialogs.ts:230
+msgid "Moving to {device}…"
+msgstr "Umzug auf {device} …"
+
+#: app/src/frontends/gui/take-over-dialogs.ts:231
+msgid ""
+"{device} may ask for a yes or for a folder. The session stays here until it "
+"is there."
+msgstr ""
+"{device} fragt vielleicht nach einem Ja oder nach einem Ordner. Die Sitzung "
+"bleibt hier, bis sie dort ist."
+
+#: app/src/frontends/gui/take-over-dialogs.ts:237
+msgid "Hide"
+msgstr "Ausblenden"
 
 #: app/src/frontends/gui/window.blp:65 app/src/frontends/gui/window.blp:68
 #: app/src/frontends/gui/window.blp:176
@@ -2699,27 +2812,27 @@ msgstr "Kopieren"
 msgid "Only this device"
 msgstr "Nur dieses Gerät"
 
-#: app/src/frontends/gui/window.ts:619
+#: app/src/frontends/gui/window.ts:640
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:934
+#: app/src/frontends/gui/window.ts:964
 msgid "Install the {agent} adapter…"
 msgstr "Adapter für {agent} installieren…"
 
-#: app/src/frontends/gui/window.ts:2309
+#: app/src/frontends/gui/window.ts:2347
 msgid "The session moved"
 msgstr "Die Sitzung ist umgezogen"
 
-#: app/src/frontends/gui/window.ts:2316
+#: app/src/frontends/gui/window.ts:2354 app/src/frontends/gui/window.ts:2428
 msgid "This session cannot move now"
 msgstr "Diese Sitzung kann jetzt nicht umziehen"
 
-#: app/src/frontends/gui/window.ts:2319
+#: app/src/frontends/gui/window.ts:2357 app/src/frontends/gui/window.ts:2442
 msgid "Did the session move?"
 msgstr "Ist die Sitzung umgezogen?"
 
-#: app/src/frontends/gui/window.ts:2322
+#: app/src/frontends/gui/window.ts:2360
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
@@ -2727,11 +2840,17 @@ msgstr ""
 "{device} hat den letzten Schritt nicht beantwortet. Sieh dort nach: Steht "
 "dort, dass die Sitzung hier weitergeht, ist sie umgezogen. {reason}"
 
-#: app/src/frontends/gui/window.ts:2331
+#: app/src/frontends/gui/window.ts:2369 app/src/frontends/gui/window.ts:2412
 msgid "The session did not move"
 msgstr "Die Sitzung ist nicht umgezogen"
 
-#: app/src/frontends/gui/window.ts:2339
+#: app/src/frontends/gui/window.ts:2443
+msgid "This window lost track of the move. Look on {device}. {reason}"
+msgstr ""
+"Dieses Fenster hat den Umzug aus den Augen verloren. Sieh auf {device} nach. "
+"{reason}"
+
+#: app/src/frontends/gui/window.ts:2466
 msgid "OK"
 msgstr "OK"
 
@@ -2933,9 +3052,6 @@ msgstr ""
 
 #~ msgid "Sessions on {device}"
 #~ msgstr "Sitzungen auf {device}"
-
-#~ msgid "New session on {device}"
-#~ msgstr "Neue Sitzung auf {device}"
 
 #~ msgid "No sessions"
 #~ msgstr "Keine Sitzungen"

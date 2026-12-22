@@ -121,6 +121,14 @@ import {
   type LiveEntry,
   liveActivity,
   type Naming,
+  agentLabel,
+  noWindow,
+  stateAgentOf,
+  type DeviceRight,
+  type OfferAnswer,
+  type OfferOutcome,
+  type OfferSource,
+  type SessionOffer,
   type TakeOverRequest,
   type TakeOverResult,
   type TakeOverTarget,
@@ -215,7 +223,16 @@ import { UnsentDrafts } from '../../core/unsent-store.ts';
 import { remoteRowActionsOf } from './row-actions.ts';
 import { fileAgentState, unfileAgentState } from '../../core/agent-state-files.ts';
 import { takeOverTarget } from '../../core/take-over-target.ts';
-import { askFolderAllowed, askTakeOver, chooseLocalFolder } from './take-over-dialogs.ts';
+import { answerOffer, moveTargets, offerNeedsYes } from '../../core/session-offer.ts';
+import {
+  askFolderAllowed,
+  askMoveAway,
+  askMoveTarget,
+  askOffered,
+  askTakeOver,
+  chooseLocalFolder,
+  showMoving,
+} from './take-over-dialogs.ts';
 import { deviceChoices, type DeviceChoice } from '../../core/device-choice.ts';
 import { watchScreenLock, type ScreenLock } from './screen-lock.ts';
 import { isPictureName, type FileInbox } from '../../core/file-inbox.ts';
@@ -378,6 +395,10 @@ export interface MainWindowOptions {
     put(record: SessionRecord): void;
     /** Remove what `put` filed, or put `previous` back. */
     unput(id: string, previous: SessionRecord | undefined): void;
+    /** "Move to Device…": this device offers one of its sessions to another. */
+    readonly offers: OfferSource;
+    /** What a paired device may do here, read now. */
+    rightsOf(device: string): readonly DeviceRight[];
   };
   /**
    * Store the person's name for a session (empty: back to the agent's) and return the record as
@@ -630,6 +651,10 @@ export class MainWindow extends Adw.ApplicationWindow {
   #renameAction: Gio.SimpleAction | null = null;
   /** `win.take-over` and `win.take-over-quick`, switched with the remote session on screen. */
   readonly #takeOverActions: Gio.SimpleAction[] = [];
+  /** Sessions of this device the person is moving away now: one dialog and one offer each. */
+  readonly #movingAway = new Set<string>();
+  /** Devices whose offered session is on its way here, until that pull ended. */
+  readonly #offersFrom = new Set<string>();
   /** The records the sidebar lists, newest first — the list a new conversation is added to. */
   #records: SessionRecord[] = [];
   /** Chats made read-only because their session continues on another device (ADR 0040). */
@@ -751,6 +776,11 @@ export class MainWindow extends Adw.ApplicationWindow {
         ? {
             onTakeOver: (origin: RemoteOrigin, record: SessionRecord, round: boolean) =>
               void this.#takeOverFrom(origin, record, round),
+            onMoveTo: (record: SessionRecord) => void this.#moveTo(record),
+            canMoveTo: (record: SessionRecord) =>
+              !isMoved(record) &&
+              stateAgentOf(record.agent) !== null &&
+              this.#remoteSessions?.hasPeers === true,
           }
         : {}),
       ...(options.priel ? { priel: options.priel, onRefresh: () => this.#refreshSessions() } : {}),
@@ -2253,17 +2283,24 @@ export class MainWindow extends Adw.ApplicationWindow {
    * Continue a session of another device here (ADR 0040): the other device runs its hand-over round, the
    * person accepts or declines on a card, and the session moves. Whatever fails leaves it where it was.
    */
-  async #takeOverFrom(origin: RemoteOrigin, listed: SessionRecord, round: boolean): Promise<void> {
+  async #takeOverFrom(
+    origin: RemoteOrigin,
+    listed: Pick<SessionRecord, 'agent'>,
+    round: boolean,
+    /** The other device offered it: its round is over, and the person there accepted the report. */
+    offered?: { readonly report: string | null; readonly title: string },
+  ): Promise<void> {
     const take = this.#options.takeOver;
     if (!take) return;
-    const agents = (): readonly string[] =>
-      this.#options.newChatAgents?.length
-        ? this.#options.newChatAgents.map((agent) => agent.id)
-        : [this.#options.agent.id];
     const target = takeOverTarget(
       {
-        agents,
-        review: (report) => askTakeOver(this, origin.name, report),
+        agents: () => this.#ownAgents(),
+        review: async (report) => {
+          if (!offered) return askTakeOver(this, origin.name, report);
+          return offerNeedsYes(() => this.#options.mainSession?.settings())
+            ? askOffered(this, origin.name, offered.title, report)
+            : 'accept';
+        },
         isFolder: (path) => GLib.file_test(path, GLib.FileTest.IS_DIR),
         knownFolder: (path) => this.#loadSessions().some((record) => record.cwd === path),
         confirmFolder: (path) => askFolderAllowed(this, path),
@@ -2294,6 +2331,7 @@ export class MainWindow extends Adw.ApplicationWindow {
           fromName: origin.name,
           toName: hostname(),
           round,
+          ...(offered ? { report: offered.report } : {}),
         },
         target,
       );
@@ -2332,8 +2370,97 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
   }
 
+  /** The launcher ids this window can start. */
+  #ownAgents(): readonly string[] {
+    return this.#options.newChatAgents?.length
+      ? this.#options.newChatAgents.map((agent) => agent.id)
+      : [this.#options.agent.id];
+  }
+
+  /**
+   * Another device offers a session (ADR 0040): answered at once, then taken with the same pull as when
+   * the person here asks. The device node checked that the sender may start sessions here.
+   */
+  takeOffered(offer: SessionOffer): Promise<OfferAnswer> {
+    const pane = this.#remoteSessions;
+    if (this.#closing || !pane || !this.#options.takeOver) return Promise.resolve(noWindow(hostname()));
+    return answerOffer(offer, {
+      here: hostname(),
+      list: (device) => pane.listFor(device),
+      agents: () => this.#ownAgents(),
+      busy: (device) => this.#offersFrom.has(device),
+      start: ({ device, name, id, report }, session) => {
+        this.#offersFrom.add(device);
+        const origin: RemoteOrigin = { device, name, online: true, sessionId: id };
+        void this.#takeOverFrom(origin, session, false, { report, title: session.label }).finally(() =>
+          this.#offersFrom.delete(device),
+        );
+      },
+    });
+  }
+
+  /**
+   * "Move to Device…" (ADR 0040): the person picks the device, the agent hands over here, the person
+   * accepts its report here, and the other device is offered the session. It then pulls it like any
+   * other, and until it has it the session stays as it is.
+   */
+  async #moveTo(record: SessionRecord): Promise<void> {
+    const take = this.#options.takeOver;
+    const pane = this.#remoteSessions;
+    if (!take || !pane || this.#movingAway.has(record.id)) return;
+    this.#movingAway.add(record.id);
+    const stays = _('The session did not move');
+    try {
+      const peers = (await pane.peersWithInfo()).map((peer) => ({ ...peer, rights: take.rightsOf(peer.id) }));
+      const choice = await askMoveTarget(
+        this,
+        labelOf(record),
+        agentLabel(record.agent),
+        moveTargets(record.agent, peers),
+      );
+      if (!choice) return;
+      const { target, round } = choice;
+      let report: string | null;
+      try {
+        report = await take.offers.prepare(target.id, record.id, round);
+      } catch (error) {
+        return this.#say(
+          _('This session cannot move now'),
+          error instanceof Error ? error.message : String(error),
+        );
+      }
+      // Without a round the choice was the yes; with one the person decides on what it reported.
+      if (round && (await askMoveAway(this, target.name, report)) === 'decline') return;
+      const answer = await take.offers.offer(target.id, record.id, report);
+      if (!answer.accepted) return this.#say(stays, answer.message);
+      const settled = showMoving(this, target.name);
+      let outcome: OfferOutcome;
+      try {
+        outcome = await take.offers.outcome(record.id);
+      } catch (error) {
+        return this.#say(
+          _('Did the session move?'),
+          fmt(_('This window lost track of the move. Look on {device}. {reason}'), {
+            device: target.name,
+            reason: error instanceof Error ? error.message : String(error),
+          }),
+        );
+      } finally {
+        settled();
+        if (!this.#closing) this.sessionsMoved();
+      }
+      if (outcome.state === 'kept') this.#say(stays, outcome.message);
+    } catch (error) {
+      this.#say(stays, error instanceof Error ? error.message : String(error));
+    } finally {
+      this.#movingAway.delete(record.id);
+    }
+  }
+
   /** One sentence in a dialog, for what a take-over ended in. */
   #say(heading: string, body: string): void {
+    // A move can end after the window did.
+    if (this.#closing) return;
     const dialog = new Adw.AlertDialog({ heading, body });
     dialog.set_body_use_markup(false);
     dialog.add_response('ok', _('OK'));

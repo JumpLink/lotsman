@@ -11,6 +11,7 @@ export type RowAction =
   | 'rename'
   | 'reset'
   | 'sub-session'
+  | 'move-to'
   | 'hand-over'
   | 'subscribe'
   | 'take-over'
@@ -26,6 +27,8 @@ export interface RowHandlers {
   readonly reset: boolean;
   /** New sub-session (ADR 0034 §10, #319): a new chat under this row, on any device. */
   readonly subSession: boolean;
+  /** Move to another device (ADR 0040): there is one, and the session can go. */
+  readonly moveTo: boolean;
   readonly handOver: boolean;
   readonly subscribe: boolean;
 }
@@ -42,6 +45,7 @@ export function rowActionsOf(handlers: RowHandlers, mainPinned: boolean, interes
   if (handlers.rename) actions.push('rename');
   if (handlers.reset) actions.push('reset');
   if (handlers.subSession) actions.push('sub-session');
+  if (handlers.moveTo) actions.push('move-to');
   const effective = mainPinned ? interest : 'main';
   if (effective !== 'main' && effective !== 'held') {
     if (handlers.handOver) actions.push('hand-over');

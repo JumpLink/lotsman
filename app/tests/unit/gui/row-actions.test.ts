@@ -6,7 +6,7 @@ import { describe, expect, it } from '@gjsify/unit';
 
 import { remoteRowActionsOf, rowActionsOf, swipeSidesOf } from '../../../src/frontends/gui/row-actions.ts';
 
-const all = { rename: true, reset: false, subSession: false, handOver: true, subscribe: true };
+const all = { rename: true, reset: false, subSession: false, moveTo: false, handOver: true, subscribe: true };
 
 export default async function run(): Promise<void> {
   await describe('row actions', async () => {
@@ -42,8 +42,26 @@ export default async function run(): Promise<void> {
       expect(swipeSidesOf(rowActionsOf(withSub, true, 'main')).start).toBe(null);
     });
 
+    await it('offers to move a session after the sub-session, on the main row too, and never by a swipe', async () => {
+      const withMove = { ...all, subSession: true, moveTo: true };
+      expect(rowActionsOf(withMove, true, null).join()).toBe(
+        'rename,sub-session,move-to,hand-over,subscribe',
+      );
+      expect(rowActionsOf(withMove, true, 'main').join()).toBe('rename,sub-session,move-to');
+      const sides = swipeSidesOf(['move-to']);
+      expect(sides.start).toBe(null);
+      expect(sides.end).toBe(null);
+    });
+
     await it('never offers an action without a handler', async () => {
-      const none = { rename: false, reset: false, subSession: false, handOver: false, subscribe: false };
+      const none = {
+        rename: false,
+        reset: false,
+        subSession: false,
+        moveTo: false,
+        handOver: false,
+        subscribe: false,
+      };
       expect(rowActionsOf(none, true, null).length).toBe(0);
       expect(rowActionsOf({ ...none, subscribe: true }, true, null).join()).toBe('subscribe');
     });

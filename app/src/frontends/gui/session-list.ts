@@ -85,6 +85,9 @@ export interface SessionListOptions {
    * hand-over round (`round`), or without it.
    */
   readonly onTakeOver?: (origin: RemoteOrigin, record: SessionRecord, round: boolean) => void;
+  /** "Move to Device…" in the row of a session of this device (ADR 0040), where `canMoveTo` says so. */
+  readonly onMoveTo?: (record: SessionRecord) => void;
+  readonly canMoveTo?: (record: SessionRecord) => boolean;
 }
 
 type ListState = 'list' | 'empty' | 'error';
@@ -101,6 +104,7 @@ const resetLabel = () => _('Start Over…');
 const subSessionLabel = () => _('New Sub-Session');
 const handOverLabel = () => _('Hand over to the main session');
 const subscribeLabel = () => _('Tell the main session when it is done');
+const moveToLabel = () => _('Move to Device…');
 const takeOverLabel = () => _('Continue on this device');
 const takeOverQuickLabel = () => _('Continue on this device without hand-over');
 /** Each row action's words, shared by the menu item and the swipe's announcement. */
@@ -108,6 +112,7 @@ const actionLabels: Record<RowAction, () => string> = {
   rename: renameLabel,
   reset: resetLabel,
   'sub-session': subSessionLabel,
+  'move-to': moveToLabel,
   'hand-over': handOverLabel,
   subscribe: subscribeLabel,
   'take-over': takeOverLabel,
@@ -120,6 +125,8 @@ const swipeLook: Record<RowAction, Pick<PrielSwipeSpec, 'iconName' | 'role'>> = 
   reset: { iconName: 'view-refresh-symbolic', role: 'accent' },
   // Never shown either: a swipe side holds the row's own actions.
   'sub-session': { iconName: 'list-add-symbolic', role: 'accent' },
+  // Never shown: a move asks where to, in a dialog.
+  'move-to': { iconName: 'send-to-symbolic', role: 'accent' },
   'hand-over': { iconName: 'send-to-symbolic', role: 'success' },
   subscribe: { iconName: 'alarm-symbolic', role: 'success' },
   // Never shown: a remote row has no swipe sides.
@@ -211,7 +218,8 @@ export class SessionList {
       options.onSubSession ||
       options.onHandOver ||
       options.onSubscribe ||
-      options.onTakeOver,
+      options.onTakeOver ||
+      options.onMoveTo,
     );
     this.#menuOptions = options;
     this.#rowMenuWrap = hasMenu ? (options.priel?.newContextBin ?? null) : null;
@@ -302,6 +310,7 @@ export class SessionList {
       rename: Boolean(options.onRename),
       reset: Boolean(options.onReset),
       subSession: Boolean(options.onSubSession),
+      moveTo: Boolean(options.onMoveTo) && options.canMoveTo?.(record) === true,
       handOver: Boolean(options.onHandOver),
       subscribe: Boolean(options.onSubscribe),
     };
@@ -358,6 +367,7 @@ export class SessionList {
       rename: options.onRename,
       reset: options.onReset,
       'sub-session': options.onSubSession,
+      'move-to': options.onMoveTo,
       'hand-over': options.onHandOver,
       subscribe: options.onSubscribe,
       'take-over': options.onTakeOver && ((record: SessionRecord) => takeOver(record, true)),
