@@ -254,13 +254,7 @@ function isStale(held: LockHolder, age: number, staleMs: number, alive: (pid: nu
 }
 
 /** Remove the lock judged stale (`judged` is its text), holding `<lock>.break`; see `withFileLock`. */
-function breakStale(
-  lock: string,
-  breaker: string,
-  judged: string,
-  mine: string,
-  now: () => number,
-): void {
+function breakStale(lock: string, breaker: string, judged: string, mine: string, now: () => number): void {
   if (!createExclusive(breaker, mine)) {
     // Somebody else is breaking it; a breaker left by a crash is cleared after a while.
     const age = ageOf(breaker, now);
