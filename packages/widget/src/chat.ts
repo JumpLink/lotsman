@@ -62,6 +62,7 @@ import {
   freeModelWarningDue,
   endsInFailure,
   failureOwed,
+  picturesToResend,
   limitNoticeDue,
   compactionLine,
   type Compaction,
@@ -716,9 +717,9 @@ export class LotsmanChat extends Adw.Bin {
   readonly #limitDismissed = new Set<string>();
   /** The refusals whose banner was on screen, by `at`: until then a hidden chat is not dropped. */
   readonly #limitSeen = new Set<string>();
-  /** The person's last message as recorded, and the pictures it was sent with, for "Send again". */
+  /** The person's last message as recorded, and what this chat last sent itself, for "Send again". */
   #lastPrompt: TranscriptEntry | null = null;
-  #lastImages: readonly PromptImage[] = [];
+  #lastSent: { readonly text: string; readonly images: readonly PromptImage[] } | null = null;
   #turnFailed = false;
   /** Takes the limit banner down when the limit the provider named is over. */
   #limitTimer = 0;
@@ -1233,6 +1234,8 @@ export class LotsmanChat extends Adw.Bin {
     this.#transcript.setAgentName(record.agent);
     this.#lastPrompt = [...record.turns].reverse().find((entry) => entry.prompt === true) ?? null;
     this.#turnFailed = endsInFailure(record.turns);
+    // A picture belongs to the session it was sent in.
+    this.#lastSent = null;
     this.#transcript.setEntries(record.turns);
     this.#silence.seed(record.turns);
     // Named, not indexed: `'empty'`/`'open'` read at the assignment and a `Gtk.Stack` is a map, so
@@ -1285,6 +1288,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#permissions.close();
     this.#asks.close('the chat started a new session');
     this.#lastPrompt = null;
+    this.#lastSent = null;
     this.#turnFailed = false;
     this.#transcript.setEntries([]);
     this.#silence.reset();
@@ -1509,7 +1513,7 @@ export class LotsmanChat extends Adw.Bin {
     // read-only chat starts no turn.
     if (this.#unavailable !== undefined) return;
     if (!queued) this.#readAloud?.stop();
-    this.#lastImages = images;
+    this.#lastSent = { text, images };
     // A conversation says "spoken aloud" for every turn already (`turnContext`); one marker is enough.
     const note = dictated && this.#handsFree?.active !== true ? DICTATED_TURN_CONTEXT : null;
     void this.#agent.prompt(text, images, note);
@@ -1522,13 +1526,13 @@ export class LotsmanChat extends Adw.Bin {
   #sendAgain(): void {
     const prompt = this.#lastPrompt;
     if (prompt === null || this.#unavailable !== undefined || this.turnRunning) return;
-    const pictures = prompt.images?.length ?? 0;
-    if (pictures > 0 && this.#lastImages.length !== pictures) {
+    const pictures = picturesToResend(prompt, this.#lastSent);
+    if (pictures === null) {
       this.#composer.insertAtCursor(prompt.text);
       return;
     }
     this.#transcript.followEnd();
-    this.#queue.submit(prompt.text, this.#agent.snapshot.state, pictures > 0 ? this.#lastImages : []);
+    this.#queue.submit(prompt.text, this.#agent.snapshot.state, pictures);
   }
 
   /** Whether the last turn brought no answer and nobody has spoken since. */

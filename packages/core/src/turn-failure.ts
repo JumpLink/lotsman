@@ -70,6 +70,20 @@ function failureTitle(kind: string): string {
 }
 
 /**
+ * The pictures to send again with `prompt`, or `null` when they are not at hand and the words go back to
+ * the entry instead. `sent` is what this chat last sent itself: another viewer of the session may have
+ * written the recorded prompt, so pictures go out only with the very message they were sent with.
+ */
+export function picturesToResend<T>(
+  prompt: TranscriptEntry,
+  sent: { readonly text: string; readonly images: readonly T[] } | null,
+): readonly T[] | null {
+  const count = prompt.images?.length ?? 0;
+  if (count === 0) return [];
+  return sent !== null && sent.text === prompt.text && sent.images.length === count ? sent.images : null;
+}
+
+/**
  * Whether a finished turn has to be called out as empty.
  *
  * Not after a Stop, not while its background work still runs (that reports later, ADR 0016), and not for

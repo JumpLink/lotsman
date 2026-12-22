@@ -11,6 +11,7 @@ import {
   failureText,
   isSilentTurn,
   limitNotice,
+  picturesToResend,
   rateLimitOf,
   rateLimitSentence,
   toTranscriptItems,
@@ -95,6 +96,16 @@ export default async () => {
       expect(isSilentTurn({ ...quiet, body: '/model fast' })).toBe(false);
       // A path is not a command.
       expect(isSilentTurn({ ...quiet, body: '/home/me/x is broken' })).toBe(true);
+    });
+
+    await it('sends pictures again only with the message this chat sent them with', async () => {
+      const image = { mimeType: 'image/png', data: '', width: 1, height: 1 };
+      const prompt = line('user', 'look', { prompt: true, images: [image] });
+      expect(picturesToResend(prompt, { text: 'look', images: ['a'] })).toStrictEqual(['a']);
+      expect(picturesToResend(prompt, { text: 'another', images: ['a'] })).toBe(null);
+      expect(picturesToResend(prompt, { text: 'look', images: [] })).toBe(null);
+      expect(picturesToResend(prompt, null)).toBe(null);
+      expect(picturesToResend(line('user', 'look', { prompt: true }), null)).toStrictEqual([]);
     });
 
     await it('owes a hidden chat its limit banner until it was on screen once', async () => {

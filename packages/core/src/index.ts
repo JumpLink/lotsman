@@ -562,6 +562,7 @@ export {
   failureOwed,
   failureText,
   isSilentTurn,
+  picturesToResend,
   turnFailureEntry,
 } from './turn-failure.ts';
 export { endsInFailure } from '@lotsman/session';
