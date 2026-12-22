@@ -30,6 +30,8 @@ and also records changes that are not a release of their own.
   moves, and the text you read stays where it is. All rows in one frame held the window up for up to half a
   second.
 - **A chat that is not on screen draws nothing while its turn runs**; it catches up when you open it.
+- **The first chat of a run no longer loads the speech engine** when reading aloud is off. The voice is
+  looked for when the options sheet shows the *Read answers aloud* row.
 
 ### Added
 
