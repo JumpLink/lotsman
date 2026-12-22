@@ -5,6 +5,7 @@ import {
   inlineMarkup,
   markdownBlocks,
   MarkdownDocument,
+  speakableText,
   splitTableRow,
   type MarkdownBlock,
 } from '@lotsman/core';
@@ -185,7 +186,81 @@ export default async function markdown(): Promise<void> {
     });
   });
 
+  await describe('markdownBlocks: a hostile answer', async () => {
+    await it('leaves a table with too many columns as text', async () => {
+      const table = (columns: number): string => `${'a|'.repeat(columns)}\n${'-|'.repeat(columns)}\n1|2`;
+      expect(only('table', table(20)).align.length).toBe(20);
+      expect(only('text', table(21)).markup).toBe(table(21));
+      // Also when the header has them and the delimiter does not.
+      expect(kinds(`|${'a|'.repeat(1000)}\n|-|-|\n${'|\n'.repeat(1000)}`)).toBe('text');
+    });
+
+    await it('ends a table at its cell limit and keeps the other rows as text', async () => {
+      const text = `|a|b|c|d|e|\n|-|-|-|-|-|\n${'|1|\n'.repeat(250)}`;
+      const [table, rest, ...more] = markdownBlocks(text) as [Of<'table'>, Of<'text'>];
+      expect(more.length).toBe(0);
+      expect((table.rows.length + 1) * table.align.length).toBe(1000);
+      expect(rest.markup.split('\n').length + table.rows.length).toBe(250);
+    });
+
+    await it('reads a long line of anything in linear time', async () => {
+      const inputs: Record<string, string> = {
+        backticks: Array.from({ length: 300 }, (_, i) => '`'.repeat(i + 1)).join(' '),
+        'paired backticks': '`a` ``b`` '.repeat(5000),
+        brackets: '['.repeat(50_000),
+        'open links': '[a](https://e.org/('.repeat(3000),
+        'open titles': '[a](https://e.org/ "'.repeat(3000),
+        links: '[a](https://e.org/) '.repeat(3000),
+        'heading spaces': `# x${' '.repeat(50_000)}y`,
+        'heading hashes': `# ${'x #'.repeat(15_000)}y`,
+        spaces: `${' '.repeat(50_000)}x`,
+        separators: `# ${' '.repeat(50_000)}\u2028`,
+        code: `\` ${'a'.repeat(50_000)}\``,
+        row: `|${'`a '.repeat(15_000)}|\n|-|`,
+      };
+      for (const [name, text] of Object.entries(inputs)) {
+        const started = Date.now();
+        markdownBlocks(text);
+        speakableText(text);
+        const ms = Date.now() - started;
+        // Milliseconds when linear, seconds when not: wide enough for a busy machine.
+        expect(ms < 400 ? name : `${name}: ${ms} ms`).toBe(name);
+      }
+    });
+  });
+
   await describe('markdownBlocks while an answer streams', async () => {
+    await it('shows no raw pipe of a table without outer pipes, and never takes one back', async () => {
+      for (const prefix of ['', '> ', '- item\n']) {
+        const quote = prefix === '> ' ? prefix : '';
+        const lines = ['Name | Note', '--- | ---', 'one | some words', 'two | more'];
+        const text = `${quote ? '' : prefix}${lines.map((line) => quote + line).join('\n')}\n\nEnd.`;
+        let rows = -1;
+        for (let end = 1; end <= text.length; end++) {
+          const blocks = markdownBlocks(text.slice(0, end), { streaming: true });
+          const inner = blocks.flatMap((block) => (block.kind === 'quote' ? block.blocks : [block]));
+          const table = inner.find((block) => block.kind === 'table') as Of<'table'> | undefined;
+          for (const block of inner) {
+            if (block.kind === 'text') expect(block.markup.includes('|')).toBe(false);
+            if (block.kind === 'text' && table) expect('End.'.startsWith(block.markup)).toBe(true);
+          }
+          expect((table?.rows.length ?? -1) >= rows).toBe(true);
+          rows = table?.rows.length ?? -1;
+          for (const row of table?.rows ?? []) expect(row.includes('')).toBe(false);
+        }
+        expect(rows).toBe(2);
+      }
+    });
+
+    await it('stops a sentence at its pipe only until the line shows that it is one', async () => {
+      const shown = (text: string): string =>
+        (markdownBlocks(text, { streaming: true })[0] as Of<'text'>).markup;
+      expect(shown('Run a | b')).toBe('Run a');
+      expect(shown('Run a | b\nand')).toBe('Run a | b\nand');
+      expect(shown(`Run a | ${'b'.repeat(200)}`)).toBe(`Run a | ${'b'.repeat(200)}`);
+      expect(shown('Run `a | b` now')).toBe(`Run ${CODE('a | b')} now`);
+    });
+
     await it('never shows a half-received table as text or as a half row', async () => {
       const text = 'Look:\n\n| A | B |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n';
       let rows = 0;

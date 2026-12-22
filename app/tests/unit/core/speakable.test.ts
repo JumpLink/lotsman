@@ -103,6 +103,11 @@ export default async () => {
       }
     });
 
+    await it('reads a quote of any depth', async () => {
+      expect(speakableText(`${'>   '.repeat(20_000)}deep`)).toBe('deep.');
+      expect(speakableText('> > ## Title\n> >    > text')).toBe('Title.\ntext.');
+    });
+
     await it('reads a table row as its cells', async () => {
       expect(speakableText('| Name | Preis |\n|---|---|\n| Brot | 3 € |')).toBe('Name, Preis.\nBrot, 3 €.');
     });

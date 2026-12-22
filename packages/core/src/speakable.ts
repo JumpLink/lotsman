@@ -17,7 +17,7 @@
  * a time.
  */
 
-import { splitTableRow, tableAlignment } from './markdown.ts';
+import { headingText, splitTableRow, tableAlignment } from './markdown.ts';
 
 export interface SpeakableOptions {
   /**
@@ -44,8 +44,9 @@ const TOOL_LINE = /(?:^|\s)—\s(?:pending|in_progress|completed|failed)\s*$/;
 const RULE = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
 /** A table row, also one without its outer pipes, and the start of one that is still arriving. */
 const TABLE_ROW = /^\s*\||\s\|(?:\s|$)/;
-const QUOTE = /^\s{0,3}(?:>\s?)+/;
-const HEADING = /^\s{0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$/;
+/** Every level of a quote at once: a call per level ran out of stack on a line of `>`. */
+const QUOTE = /^\s{0,3}>(?:\s{0,4}>)*\s?/;
+const HEADING = /^\s{0,3}#{1,6}\s+([^]*)$/;
 const ITEM = /^\s*(?:[-*+]|\d{1,3}[.)])\s+(.*)$/;
 /** A line that opens a block of its own, whatever came before it. Also true of a partial line. */
 const BLOCK_START = /^\s{0,3}#{1,6}\s|^\s*(?:[-*+]|\d{1,3}[.)])\s|^\s*\||^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
@@ -137,9 +138,9 @@ function inline(raw: string, opts: SpeakableOptions = {}): string {
       .replace(/<https?:[^>\s]*>/g, ' ')
       .replace(/<br\s*\/?>/gi, ' ')
       .replace(/<\/?[A-Za-z][^>]*>/g, '')
-      .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-      .replace(/\[([^\]]+)\]\[[^\]]*\]/g, '$1')
+      .replace(/!\[([^[\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/\[([^[\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/\[([^[\]]+)\]\[[^\]]*\]/g, '$1')
       .replace(/\bhttps?:\/\/[^\s)>\]]+/g, '')
       .replace(/\bwww\.[^\s)>\]]+/g, '')
       .replace(/(`+)([^`]*?)\1/g, '$2')
@@ -150,9 +151,9 @@ function inline(raw: string, opts: SpeakableOptions = {}): string {
       .replace(/\*{1,3}|~~/g, '')
       .replace(EMOJI, '')
       .replace(/\(\s*\)/g, '')
-      // A pipe between words is a shell's or a table's, and a TTS would name it.
-      .replace(/\s+\|+(?=\s)/g, ',')
       .replace(/\s+/g, ' ')
+      // A pipe between words is a shell's or a table's, and a TTS would name it.
+      .replace(/ \|+(?= |$)/g, ',')
       .replace(/\s+([,.;:!?])/g, '$1')
       .trim()
   );
@@ -175,13 +176,12 @@ export type LineKind =
   | { readonly kind: 'block'; readonly text: string }
   | { readonly kind: 'text'; readonly text: string };
 
-export function classifyLine(line: string, keepToolLines = false): LineKind {
+export function classifyLine(source: string, keepToolLines = false): LineKind {
+  const line = source.replace(QUOTE, '');
   if (!keepToolLines && TOOL_LINE.test(line)) return { kind: 'break' };
-  const quoted = line.replace(QUOTE, '');
-  if (quoted !== line) return classifyLine(quoted, keepToolLines);
   if (line.trim() === '' || RULE.test(line) || tableAlignment(line) !== null) return { kind: 'break' };
   const heading = HEADING.exec(line);
-  if (heading) return { kind: 'block', text: heading[1]! };
+  if (heading) return { kind: 'block', text: headingText(heading[1]!) };
   if (isTableRow(line)) {
     const cells = splitTableRow(line).filter((cell) => cell !== '');
     return { kind: 'block', text: cells.join(', ') };

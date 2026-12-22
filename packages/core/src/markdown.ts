@@ -30,13 +30,85 @@ const escapeAttr = (text: string): string => escapeMarkup(text).replace(/"/g, '&
 /** Placeholder around the number of a span whose content must not be touched by the emphasis rules. */
 const HOLD = '\u0000';
 const HELD = /\u0000(\d+)\u0000/g;
-/** A backslash escape, or a code span closed by as many backticks as opened it. */
-const LITERAL = /\\([!-/:-@[-`{-~])|(`+)(?!`)([^\n]*?[^`\n])\2(?!`)/g;
-const LINK = /!?\[([^\]\n]+)\]\((https?:\/\/(?:[^\s()\u0000]|\([^\s()\u0000]*\))+)(?:\s+"[^"\n]*")?\)/g;
+/** What a link has after its label. The label is looked up from here, so `[[[[` costs nothing. */
+const LINK_TARGET = /\]\((https?:\/\/(?:[^\s()\u0000]|\([^\s()\u0000]*\))+)(?:\s+"[^"\n]*")?\)/g;
+const ESCAPABLE = /[!-/:-@[-`{-~]/;
 
 /** Inline code's background: a neutral grey at low alpha, which sits on light and dark alike. */
 const codeSpan = (code: string): string =>
   `<span background="#808080" background_alpha="14%"><tt>${escapeMarkup(code)}</tt></span>`;
+
+/**
+ * Finds the end of code spans: the next run of exactly `length` backticks after `at`, on the same line,
+ * or -1. Ask from left to right: it only ever looks forward, so a line full of backticks stays linear.
+ */
+function codeSpanEnds(text: string): (at: number, length: number) => number {
+  const runs = new Map<number, { starts: number[]; next: number }>();
+  for (const { 0: ticks, index } of text.matchAll(/`+/g)) {
+    const same = runs.get(ticks.length);
+    if (same) same.starts.push(index);
+    else runs.set(ticks.length, { starts: [index], next: 0 });
+  }
+  let lineEnd = -1;
+  return (at, length) => {
+    if (lineEnd < at) {
+      const end = text.indexOf('\n', at);
+      lineEnd = end < 0 ? text.length : end;
+    }
+    const same = runs.get(length);
+    if (!same) return -1;
+    while (same.next < same.starts.length && same.starts[same.next]! < at + length) same.next++;
+    const end = same.starts[same.next] ?? -1;
+    return end < lineEnd ? end : -1;
+  };
+}
+
+/** `text` with its backslash escapes and code spans, as markup, held by `hold`. */
+function holdLiterals(text: string, hold: (markup: string) => string): string {
+  const spanEnd = codeSpanEnds(text);
+  const special = /\\|`+/g;
+  let out = '';
+  let from = 0;
+  for (let match = special.exec(text); match; match = special.exec(text)) {
+    const at = match.index;
+    const length = match[0].length;
+    let held: string;
+    let end: number;
+    if (match[0] === '\\') {
+      const escaped = text[at + 1] ?? '';
+      if (!ESCAPABLE.test(escaped)) continue;
+      held = escapeMarkup(escaped);
+      end = at + 2;
+    } else {
+      const close = spanEnd(at, length);
+      if (close < 0) continue;
+      const code = text.slice(at + length, close);
+      const padded = code.startsWith(' ') && code.endsWith(' ') && code.trim() !== '';
+      held = codeSpan(padded ? code.slice(1, -1) : code);
+      end = close + length;
+    }
+    out += text.slice(from, at) + hold(held);
+    from = special.lastIndex = end;
+  }
+  return out + text.slice(from);
+}
+
+/** `text` with its http(s) links, as markup, held by `hold`. An image becomes a link to it. */
+function holdLinks(text: string, hold: (markup: string) => string): string {
+  let out = '';
+  let from = 0;
+  for (const match of text.matchAll(LINK_TARGET)) {
+    // The label starts at the first `[` after whatever ended the text before it.
+    const before = text.slice(from, match.index);
+    const open = before.indexOf('[', Math.max(before.lastIndexOf(']'), before.lastIndexOf('\n')) + 1);
+    if (open < 0 || open === before.length - 1) continue;
+    const label = emphasis(escapeMarkup(before.slice(open + 1)));
+    out += before.slice(0, before[open - 1] === '!' ? open - 1 : open);
+    out += hold(`<a href="${escapeAttr(match[1]!)}">${label}</a>`);
+    from = match.index + match[0].length;
+  }
+  return out + text.slice(from);
+}
 
 function emphasis(escaped: string): string {
   return escaped
@@ -62,17 +134,7 @@ export function inlineMarkup(source: string): string {
   const held: string[] = [];
   const hold = (markup: string): string => `${HOLD}${held.push(markup) - 1}${HOLD}`;
   const clean = source.replace(/\u0000/g, '');
-  const text = clean
-    .replace(LITERAL, (_whole, escaped: string | undefined, _ticks, code: string) =>
-      hold(
-        escaped === undefined
-          ? codeSpan(/^ .*\S.* $/.test(code) ? code.slice(1, -1) : code)
-          : escapeMarkup(escaped),
-      ),
-    )
-    .replace(LINK, (_whole, label: string, url: string) =>
-      hold(`<a href="${escapeAttr(url)}">${emphasis(escapeMarkup(label))}</a>`),
-    );
+  const text = holdLinks(holdLiterals(clean, hold), hold);
   // A held link's label may hold code of its own, which was held before it: so restore inside out.
   const restore = (markup: string): string =>
     markup.replace(HELD, (_whole, index: string) => restore(held[Number(index)] ?? ''));
@@ -122,15 +184,44 @@ export interface MarkdownOptions {
 /** A run of paragraphs starts a new block past this many characters, so a chunk stays cheap to lay out. */
 const RUN_MAX = 1200;
 const QUOTE_DEPTH_MAX = 4;
+/** A table past these is not one to read, and every cell is a widget: what is beyond stays literal text. */
+const TABLE_COLUMNS_MAX = 20;
+const TABLE_CELLS_MAX = 1000;
+/** A streamed line without an outer pipe is held as a possible table line up to this many characters. */
+const TABLE_LINE_MAX = 200;
 
-const FENCE = /^(\s*)(`{3,}(?=[^`]*$)|~{3,})\s*(.*)$/;
+// `[^]*` where a line's rest is taken: `.` stops at U+2028, and the retries would be quadratic.
+const FENCE = /^(\s*)(`{3,}(?=[^`]*$)|~{3,})\s*([^]*)$/;
 const FENCE_END = /^\s*(`{3,}|~{3,})\s*$/;
 const QUOTE = /^\s{0,3}>/;
-const HEADING = /^\s{0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/;
+const HEADING = /^\s{0,3}(#{1,6})\s+([^]*)$/;
 const RULE = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
-const ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
-const TASK = /^\[([ xX])\]\s+(.*)$/;
+const ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+([^]*)$/;
+const TASK = /^\[([ xX])\]\s+([^]*)$/;
 const DELIMITER_CELL = /^:?-+:?$/;
+
+/** A heading's text without the `#`s that may close it. */
+export function headingText(rest: string): string {
+  const text = rest.trimEnd();
+  let end = text.length;
+  while (text[end - 1] === '#') end--;
+  return end < text.length && /\s/.test(text[end - 1] ?? '') ? text.slice(0, end).trimEnd() : text;
+}
+
+/** Where the pipes are that divide `row` into cells: not `\|`, and none inside inline code. */
+function dividers(row: string): number[] {
+  const spanEnd = codeSpanEnds(row);
+  const special = /\\[|`]?|`+|\|/g;
+  const found: number[] = [];
+  for (let match = special.exec(row); match; match = special.exec(row)) {
+    if (match[0] === '|') found.push(match.index);
+    else if (match[0].startsWith('`')) {
+      const end = spanEnd(match.index, match[0].length);
+      if (end >= 0) special.lastIndex = end + match[0].length;
+    }
+  }
+  return found;
+}
 
 /**
  * The cells of one table row, trimmed. `\|` is a pipe in a cell, and so is one inside inline code.
@@ -138,25 +229,14 @@ const DELIMITER_CELL = /^:?-+:?$/;
 export function splitTableRow(line: string): string[] {
   const row = line.trim().replace(/^\|/, '');
   const cells: string[] = [];
-  let cell = '';
-  for (let i = 0; i < row.length; i++) {
-    const char = row[i]!;
-    if (char === '\\' && row[i + 1] === '|') {
-      cell += '|';
-      i++;
-    } else if (char === '`') {
-      const ticks = /^`+/.exec(row.slice(i))![0];
-      const end = row.indexOf(ticks, i + ticks.length);
-      const span = end < 0 ? ticks : row.slice(i, end + ticks.length);
-      cell += span.replace(/\\\|/g, '|');
-      i += span.length - 1;
-    } else if (char === '|') {
-      cells.push(cell.trim());
-      cell = '';
-    } else cell += char;
-  }
+  let from = 0;
+  const add = (end: number): void => {
+    cells.push(row.slice(from, end).replace(/\\\|/g, '|').trim());
+    from = end + 1;
+  };
+  for (const at of dividers(row)) add(at);
   // The closing pipe ends the last cell; without one the rest of the line is the last cell.
-  if (cell.trim() !== '' || cells.length === 0) cells.push(cell.trim());
+  if (cells.length === 0 || row.slice(from).trim() !== '') add(row.length);
   return cells;
 }
 
@@ -190,6 +270,7 @@ function tableAt(lines: readonly string[], index: number): CellAlign[] | null {
   const missing = splitTableRow(header).length - align.length;
   // One pipe in a sentence over a one-column delimiter is no table; a miscounted wide one still is.
   if (missing !== 0 && align.length < 2) return null;
+  if (align.length + Math.max(0, missing) > TABLE_COLUMNS_MAX) return null;
   for (let n = 0; n < missing; n++) align.push('start');
   return align;
 }
@@ -207,25 +288,46 @@ function startsBlock(lines: readonly string[], index: number): boolean {
   );
 }
 
-/** A last line that is only a marker so far: what it starts is not known before the next characters. */
-const UNDECIDED = /^\s*(?:[-*+_]{1,3}|\d{1,9}[.)]?|#{1,6}|`+|~+|[-*+]\s+\[[ xX]?\]?)?\s*$/;
+/** A last line (trimmed) that is only a marker so far: the next characters tell what it starts. */
+const UNDECIDED = /^(?:[-*+_]{1,3}|\d{1,9}[.)]?|#{1,6}|`+|~+|[-*+]\s+\[[ xX]?\]?|[\s|:-]*)$/;
 
-/** `lines` without the end that a streamed answer has not decided yet. */
-function decidedLines(lines: readonly string[]): readonly string[] {
+/**
+ * Take off a last line whose kind a streamed answer has not decided yet. `true` when it did: the line
+ * before it is then complete.
+ */
+function dropUndecided(lines: string[]): boolean {
   let fence: string | null = null;
   for (const line of lines) {
     if (fence === null) fence = FENCE.exec(line)?.[2] ?? null;
     else if (closesFence(line, fence)) fence = null;
   }
-  const last = lines[lines.length - 1] ?? '';
+  const last = (lines[lines.length - 1] ?? '').trim();
   // In code only a closing fence still being written matters.
-  if (fence !== null) return /^\s*(?:`+|~+)$/.test(last) ? lines.slice(0, -1) : lines;
-  const bare = (index: number): string => (lines[index] ?? '').replace(/^\s{0,3}(?:>\s?)+/, '').trim();
-  let end = lines.length;
-  if (UNDECIDED.test(last) || UNDECIDED.test(bare(end - 1)) || bare(end - 1).startsWith('|')) end--;
-  // A first row of pipes is a table's header or a line of text; the line after it tells.
-  if (end > 0 && bare(end - 1).startsWith('|') && !bare(end - 2).startsWith('|')) end--;
-  return lines.slice(0, end);
+  if (!(fence === null ? UNDECIDED : /^(?:`+|~+)$/).test(last)) return false;
+  lines.pop();
+  return true;
+}
+
+/**
+ * Whether a streamed answer's last line, right after a table, may still become its next row. The first
+ * cell of a row without an outer pipe arrives as plain text.
+ */
+const mayBeRow = (line: string): boolean => line.trim() !== '' && line.length <= TABLE_LINE_MAX;
+
+/**
+ * Cut a streamed answer's last line at its first divider: it may be the header of a table, which only
+ * the line after it tells. The text before the pipe stays, so nothing on screen goes away again, and a
+ * long line is a sentence and stays whole.
+ */
+function cutHeader(lines: string[]): boolean {
+  const line = lines[lines.length - 1] ?? '';
+  if (QUOTE.test(line) || ITEM.test(line)) return false;
+  if (!line.trimStart().startsWith('|') && line.length > TABLE_LINE_MAX) return false;
+  const at = line.includes('|') ? dividers(line)[0] : undefined;
+  if (at === undefined) return false;
+  lines.pop();
+  if (line.slice(0, at).trim() !== '') lines.push(line.slice(0, at));
+  return true;
 }
 
 function closesFence(line: string, fence: string): boolean {
@@ -233,8 +335,18 @@ function closesFence(line: string, fence: string): boolean {
   return end !== undefined && end[0] === fence[0] && end.length >= fence.length;
 }
 
-function parse(all: readonly string[], offset: number, streaming: boolean, depth: number): MarkdownBlock[] {
-  const lines = streaming ? decidedLines(all) : all;
+/**
+ * `lines` as blocks. While `streaming`, the end that is not decided yet is taken off `lines` itself, so
+ * a block's source is always what the block shows. `complete`: their last line has ended.
+ */
+function parse(
+  lines: string[],
+  offset: number,
+  streaming: boolean,
+  depth: number,
+  complete = false,
+): MarkdownBlock[] {
+  const lastComplete = streaming && (dropUndecided(lines) || complete);
   const blocks: MarkdownBlock[] = [];
   let i = 0;
   let at = offset;
@@ -272,13 +384,23 @@ function parse(all: readonly string[], offset: number, streaming: boolean, depth
       let end = i + 1;
       while (end < lines.length && QUOTE.test(lines[end]!)) end++;
       const inner = lines.slice(i, end).map((each) => each.replace(/^\s{0,3}>\s?/, ''));
-      blocks.push({ kind: 'quote', ...take(end), blocks: parse(inner, 0, false, depth + 1) });
+      const growing = streaming && end === lines.length;
+      const whole = inner.slice();
+      const quoted = parse(inner, 0, growing, depth + 1, lastComplete);
+      if (growing) {
+        // What the quote held back is not shown here either.
+        end = lines.length = i + inner.length;
+        if (inner.length === 0) break;
+        const cut = inner[inner.length - 1]!;
+        if (cut !== whole[inner.length - 1]) lines[end - 1] = `> ${cut}`;
+      }
+      blocks.push({ kind: 'quote', ...take(end), blocks: quoted });
       continue;
     }
 
     const heading = HEADING.exec(line);
     if (heading) {
-      const markup = inlineMarkup(heading[2] ?? '');
+      const markup = inlineMarkup(headingText(heading[2] ?? ''));
       blocks.push({ kind: 'heading', ...take(i + 1), level: heading[1]!.length, markup });
       continue;
     }
@@ -292,9 +414,21 @@ function parse(all: readonly string[], offset: number, streaming: boolean, depth
     if (align) {
       const header = tableCells(line, align.length);
       let end = i + 2;
-      while (end < lines.length && lines[end]!.includes('|')) {
+      const last = i + Math.floor(TABLE_CELLS_MAX / align.length);
+      while (end <= last && end < lines.length && lines[end]!.includes('|')) {
         if (!lines[end]!.trim().startsWith('|') && startsBlock(lines, end)) break;
         end++;
+      }
+      if (streaming && !lastComplete) {
+        const next = lines[end] ?? '';
+        if (end === lines.length && end > i + 2) end = lines.length = end - 1;
+        else if (
+          end === lines.length - 1 &&
+          !next.includes('|') &&
+          mayBeRow(next) &&
+          !startsBlock(lines, end)
+        )
+          lines.length = end;
       }
       const rows = lines.slice(i + 2, end).map((row) => tableCells(row, align.length));
       blocks.push({ kind: 'table', ...take(end), align, header, rows });
@@ -302,7 +436,8 @@ function parse(all: readonly string[], offset: number, streaming: boolean, depth
     }
 
     if (ITEM.test(line)) {
-      const { end, items } = readList(lines, i);
+      let { end, items } = readList(lines, i);
+      if (streaming && end === lines.length && cutHeader(lines)) ({ end, items } = readList(lines, i));
       blocks.push({ kind: 'list', ...take(end), items });
       continue;
     }
@@ -310,11 +445,17 @@ function parse(all: readonly string[], offset: number, streaming: boolean, depth
     const paragraphs: string[] = [];
     let end = i;
     let length = 0;
+    let shown = i;
     while (end < lines.length && length < RUN_MAX) {
       const first = end;
       while (end < lines.length && lines[end]!.trim() !== '' && (end === i || !startsBlock(lines, end)))
         end++;
-      if (end === first) break;
+      if (streaming && end === lines.length && cutHeader(lines)) end = lines.length;
+      if (end === first) {
+        end = shown;
+        break;
+      }
+      shown = end;
       const paragraph = lines.slice(first, end).join('\n').trimEnd();
       paragraphs.push(inlineMarkup(paragraph));
       length += paragraph.length;
@@ -323,6 +464,7 @@ function parse(all: readonly string[], offset: number, streaming: boolean, depth
       if (next === end || next >= lines.length || startsBlock(lines, next) || length >= RUN_MAX) break;
       end = next;
     }
+    if (paragraphs.length === 0) break;
     blocks.push({ kind: 'text', ...take(end), markup: paragraphs.join('\n\n') });
   }
   return blocks;
