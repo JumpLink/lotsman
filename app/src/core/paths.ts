@@ -79,6 +79,11 @@ export function configCacheFile(env: NodeJS.ProcessEnv = process.env, name: stri
   return envKnob(env, 'CONFIG_CACHE_FILE') || join(xdgCacheHome(env), name, 'agent-options.json');
 }
 
+/** The `session/new` folder of the options probe: inside the cache, so no project gets its empty session. */
+export function optionsProbeDir(env: NodeJS.ProcessEnv = process.env, name: string = runDirName()): string {
+  return join(xdgCacheHome(env), name, 'options-probe');
+}
+
 /**
  * The dismissed-notices file: ids only, in the data directory. `LOTSMAN_NOTICES_FILE` overrides it.
  */

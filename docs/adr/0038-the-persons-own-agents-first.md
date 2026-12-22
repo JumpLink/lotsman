@@ -58,3 +58,22 @@ The next release has to work on two machines: one with no agent at all, one with
 - After a successful install the person is asked to **start Lotsman again**: the agent list is probed
   once at startup, so the outcome dialog offers **Restart now** (the self-restart `lotsman_restart` uses, on the
   person's own click) and *Later*. Offering the agent in the running window without a restart is follow-up work.
+
+## Amendment (2026-12-22): the options before the first chat
+
+New chat's card shows what each agent offered when it last answered, so it was empty before the first
+chat and stale after an adapter update (#433). After the window is drawn, Lotsman now asks each
+startable agent in the background: `initialize`, `session/new`, `session/close` where advertised, then
+the process ends (one minute at most, one agent at a time).
+
+- **No prompt is sent.** No turn runs and nothing is billed. Permission requests are refused and no MCP
+  server is passed.
+- The `session/new` folder is `options-probe` under Lotsman's cache directory, so an agent that records
+  an empty session (opencode) files it there and not under one of the person's projects.
+- An agent is asked only when its cache entry is missing or another version wrote it. The version is the
+  adapter's `package.json`, else `--version`; for an adapter that runs a separate program (`pi-acp` and
+  `pi`) both count. An agent whose version cannot be told is asked once. A bundled copy uses its pin.
+- A failure (not logged in, timeout) keeps the old entry and is asked again at the next start.
+- After *Install…* the probe runs with the restart the outcome dialog offers, since the agent list is
+  read at start.
+

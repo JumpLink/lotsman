@@ -13,9 +13,17 @@ import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'n
 import { dirname } from 'node:path';
 
 import type { SessionConfigOption } from '@lotsman/acp/types';
-import { sanitizeCachedOptions, type ConfigCache } from '@lotsman/core';
+import { sanitizeCachedOptions, type ProbeStore } from '@lotsman/core';
 
 type Stored = Record<string, unknown>;
+
+/** An entry is `{ version, options }`; a plain list is one written before versions were kept. */
+function entryOf(raw: unknown): { version: string | null; options: unknown } | null {
+  if (Array.isArray(raw)) return { version: null, options: raw };
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { version, options } = raw as { version?: unknown; options?: unknown };
+  return { version: typeof version === 'string' ? version : null, options };
+}
 
 function readAll(file: string): Stored {
   try {
@@ -26,17 +34,25 @@ function readAll(file: string): Stored {
   }
 }
 
-export function fileConfigCache(file: string): ConfigCache {
+export function fileConfigCache(file: string): ProbeStore {
+  const store = (agentId: string, options: readonly SessionConfigOption[], version: string | null): void => {
+    const all = readAll(file);
+    all[agentId] = { version, options };
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+    const temp = `${file}.${process.pid}.tmp`;
+    writeFileSync(temp, JSON.stringify(all), { mode: 0o600 });
+    chmodSync(temp, 0o600);
+    renameSync(temp, file);
+  };
+  const entry = (agentId: string) => entryOf(readAll(file)[agentId]);
   return {
-    read: (agentId) => sanitizeCachedOptions(readAll(file)[agentId]),
-    write: (agentId, options: readonly SessionConfigOption[]) => {
-      const all = readAll(file);
-      all[agentId] = options;
-      mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-      const temp = `${file}.${process.pid}.tmp`;
-      writeFileSync(temp, JSON.stringify(all), { mode: 0o600 });
-      chmodSync(temp, 0o600);
-      renameSync(temp, file);
+    read: (agentId) => sanitizeCachedOptions(entry(agentId)?.options),
+    // A chat's answer does not say which version gave it: the probe's mark stays.
+    write: (agentId, options) => store(agentId, options, entry(agentId)?.version ?? null),
+    probed: (agentId) => {
+      const found = entry(agentId);
+      return found ? { version: found.version } : null;
     },
+    writeProbed: store,
   };
 }

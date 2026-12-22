@@ -139,11 +139,12 @@ import { mcpSecrets } from './mcp-keyring.ts';
 import { claudeMcp, opencodeMcp, parseJsonc, type AgentMcpEntry } from '../../core/agent-mcp.ts';
 import type { McpServer } from '@lotsman/acp';
 import { fileConfigCache } from '../../core/config-cache.ts';
+import { probeAgentOptions } from './options-probe.ts';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { answerInbox } from '../../core/answer-inbox.ts';
-import { configCacheFile, listenPaths } from '../../core/paths.ts';
+import { configCacheFile, listenPaths, optionsProbeDir } from '../../core/paths.ts';
 import { installAcpTrace } from '../../core/acp-trace.ts';
 import { FileInbox } from '../../core/file-inbox.ts';
 import { questionBook } from '../../core/question-state.ts';
@@ -578,6 +579,27 @@ function installAccent(): void {
   Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
 }
 
+/** Stops the options probe and its agent process when the app ends. */
+const probing = new AbortController();
+let probed: Promise<void> | null = null;
+
+/** Once, after the window is drawn: ask the agents whose options are missing or from an older version. */
+function startOptionsProbe(changed: () => void): void {
+  // A pinned stand-in, or no agent at all, is nothing to ask. `LOTSMAN_APP_NO_OPTIONS_PROBE` turns it off.
+  if (probed || hooks.agent || noAgent || hooks.noOptionsProbe) return;
+  probed = probeAgentOptions({
+    agents: startupChoices,
+    context: () =>
+      sandboxed
+        ? gatherResolveContextAsync(paths)
+        : Promise.resolve(gatherResolveContext(paths, false, false)),
+    store: configCache,
+    cwd: optionsProbeDir(),
+    signal: probing.signal,
+    changed,
+  });
+}
+
 const status = await runAdwaitaApp({
   applicationId: APP_ID,
   onStartup: (app) => {
@@ -961,6 +983,13 @@ const status = await runAdwaitaApp({
         },
       },
     });
+    // Low priority: the first frames are drawn before anything is spawned.
+    win.connect('map', () => {
+      GLib.idle_add(GLib.PRIORITY_LOW, () => {
+        startOptionsProbe(() => win.agentOptionsChanged());
+        return GLib.SOURCE_REMOVE;
+      });
+    });
     const mine = () => win.sessionsMoved();
     movedHook = mine;
     // The node outlives the window: a later `s.moved` must not reach a window that is gone.
@@ -986,6 +1015,8 @@ try {
 } catch (error) {
   console.log(`lotsman: turn marker — ${error instanceof Error ? error.message : String(error)}`);
 }
+probing.abort();
+await probed;
 // What a window did not end (it closed with nothing running, so it shut no chat down) ends here.
 await sessionService.close();
 hostLock?.release();

@@ -27,6 +27,9 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Models and options before the first chat.** After the window is drawn, Lotsman asks each agent
+  without a cached entry, or updated since, what it offers (`session/new`, no prompt), so the new chat
+  card is filled and current ([ADR 0038](docs/adr/0038-the-persons-own-agents-first.md), amendment 2).
 - **"Restart now" after an adapter install.** The dialog that says the adapter is installed now has
   *Restart now* and *Later*. Restart now does what `lotsman_restart` does (the open conversation and
   unsent text come back), so a new agent can be used without closing Lotsman by hand. A host that cannot

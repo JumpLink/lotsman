@@ -2346,6 +2346,10 @@ export class MainWindow extends Adw.ApplicationWindow {
   }
 
   /** The device node said a session moved: read the list again and lock what moved. */
+  agentOptionsChanged(): void {
+    for (const chat of this.#pool.all) chat.refreshOffered();
+  }
+
   sessionsMoved(): void {
     if (this.#closing) return;
     this.#refreshSessions();

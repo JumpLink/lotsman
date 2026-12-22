@@ -32,6 +32,7 @@ import config from './unit/core/config.test.ts';
 import composerMenu from './unit/core/composer-menu.test.ts';
 import slashCommands from './unit/core/slash-commands.test.ts';
 import configCache from './unit/core/config-cache.test.ts';
+import optionsProbe from './unit/core/options-probe.test.ts';
 import configRow from './unit/core/config-row.test.ts';
 import mcpToggles from './unit/core/mcp-toggles.test.ts';
 import sessionInfo from './unit/core/session-info.test.ts';
@@ -220,6 +221,7 @@ run({
   composerMenu,
   slashCommands,
   configCache,
+  optionsProbe,
   configRow,
   failure,
   limitNotice,
