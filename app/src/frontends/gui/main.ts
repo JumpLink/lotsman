@@ -54,7 +54,8 @@ import {
   devtoolsDenyValue,
   adaptersToInstall,
   gatherAdapterUpdates,
-  installedAdapterVersions,
+  adapterStamps,
+  compareAdapterStamps,
   emptyStateView,
   gatherCwdFacts,
   gatherResolveContext,
@@ -71,6 +72,7 @@ import {
   agentLabel,
   resolveRecorded,
   type AdapterOffer,
+  type AdapterStamp,
   type AgentDetection,
   type NewChatAgent,
   type NewSessionMemory,
@@ -218,6 +220,8 @@ let startupChoices: NewChatAgent[] = [];
 const configCache = fileConfigCache(configCacheFile());
 /** How often a window coming to the front looks whether an adapter changed on disk (issue #433). */
 const ADAPTER_LOOK_MS = 60_000;
+/** The host adapters' versions as last seen, for the look above; refreshed by a change made in the window. */
+let seenAdapters: Map<string, AdapterStamp> = new Map();
 /** Agents installed without their adapter (ADR 0038), from the same probe: offered on the card and the no-agent page. */
 let startupAdapters: AdapterOffer[] = [];
 /** The same probe's detections, kept for the adapter update check that runs once the window is up (issue #433). */
@@ -734,7 +738,10 @@ const status = await runAdwaitaApp({
       },
       ...(modelPolicy ? { modelPolicy } : {}),
       configCache,
-      onAdapterChanged: reprobeAgent,
+      onAdapterChanged: (agentId: string) => {
+        seenAdapters = compareAdapterStamps(seenAdapters, adapterStamps(startupDetections)).seen;
+        reprobeAgent(agentId);
+      },
       ...(speech.engine ? { speech: speech.engine } : {}),
       ...(speech.setup ? { speechSetup: speech.setup } : {}),
       ...(speech.unavailable ? { speechUnavailable: speech.unavailable } : {}),
@@ -1035,17 +1042,16 @@ const status = await runAdwaitaApp({
       });
       // An adapter changed outside this window (npm in a terminal, `lotsman agents --update`): looked for
       // when the window comes to the front, at most once a minute, by reading the adapters' package.json.
-      let seenAdapters = installedAdapterVersions(startupDetections);
+      // A change made in this window refreshes what was seen first (`onAdapterChanged`), so it is not
+      // reported a second time.
+      seenAdapters = adapterStamps(startupDetections);
       let lastLook = Date.now();
       win.connect('notify::is-active', () => {
         if (!win.isActive || Date.now() - lastLook < ADAPTER_LOOK_MS) return;
         lastLook = Date.now();
-        const now = installedAdapterVersions(startupDetections);
-        for (const [agentId, version] of now) {
-          const before = seenAdapters.get(agentId);
-          if (before !== undefined && before !== version) win.adapterChanged(agentId);
-        }
-        seenAdapters = now;
+        const { changed, seen } = compareAdapterStamps(seenAdapters, adapterStamps(startupDetections));
+        seenAdapters = seen;
+        for (const { agentId, at } of changed) win.adapterChanged(agentId, at);
       });
     }
     const mine = () => win.sessionsMoved();

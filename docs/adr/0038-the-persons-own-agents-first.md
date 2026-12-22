@@ -107,9 +107,11 @@ the process ends (one minute at most, one agent at a time).
   in the same queue as the start's probe (one process at a time, stopped on quit). So new models show
   without a restart. After *Install…* the agent can still be picked only after a restart, since the agent
   list is read at start; with *Later* its options are already cached for then.
-- **Running chats are told.** Each chat keeps the adapter process it started with (`AgentSnapshot.agentSince`
-  says since when). When an adapter changes, installed or updated in the window or found changed on disk
-  when the window comes to the front (at most once a minute), a chat whose agent is older shows a notice
-  with *Restart agent* (`staleAdapterNotice`). The button calls `restartAgent`, so the conversation is
-  reattached through `session/load`, and it waits while a turn runs.
-
+- **Running chats are told.** Each chat keeps the adapter process it started with
+  (`AgentSnapshot.agentProcess`: which launcher, since when). When an adapter changes, installed or
+  updated in the window or found changed on disk when the window comes to the front (at most once a
+  minute, timed by the manifest's mtime, so a chat started between the change and the look is not told),
+  a chat whose own process is older shows a notice with *Restart agent* (`staleAdapterNotice`). The button
+  waits while a turn or background work runs, restarts the agent and loads the session again at once
+  (`restartAgent({reattach: true})`), so the new model list is there before the next prompt. *Restart
+  agent* in the session row menu is still open.

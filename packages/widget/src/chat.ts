@@ -753,8 +753,6 @@ export class LotsmanChat extends Adw.Bin {
   #agentClose: (() => void) | null = null;
   /** Lines from the agent that are not transcript entries. See `#onNotice`. */
   readonly #notices: string[] = [];
-  /** The agent this chat answers with: the open record's, else the new chat's pick. */
-  #agentId = '';
   /** When each agent's adapter last changed while this window ran, ISO by agent id (`markAdapterChanged`). */
   readonly #adapterChanges = new Map<string, string>();
   /** Why no prompt can be sent at all (no agent found), or `undefined`. Feeds the composer. */
@@ -835,7 +833,7 @@ export class LotsmanChat extends Adw.Bin {
     // controller, so that path never calls `open()` — and a caption only `open()` filled would leave
     // the *first* answer of a new chat with a bare timestamp and no speaker. `open()` still overrides
     // this with the record's own agent: a stored session may have run on the other copy.
-    this.#setAgentId(options.agent.id);
+    this.#transcript.setAgentName(options.agent.id);
     this.#permissions = new PermissionCards(this.#transcript, (ids) => this.#transcript.setWaiting(ids));
     this.#asks = new AskCards(this.#transcript);
     // **Before the controller, and that order is deliberate.** `onConfig` is a closure over this
@@ -1150,7 +1148,14 @@ export class LotsmanChat extends Adw.Bin {
     this._limitChooseModel.connect('clicked', () => this.openModelDropdown());
     this._adapterRestart.connect('clicked', () => {
       // Between turns only: `restartAgent` leaves a running turn alone and answers false.
-      void this.#agent.restartAgent().then(() => this.#renderAdapterNotice());
+      this.#agent
+        .restartAgent({ reattach: true })
+        .then(() => this.#renderAdapterNotice())
+        .catch((error: unknown) =>
+          this.#onNotice(
+            `could not restart the agent: ${error instanceof Error ? error.message : String(error)}`,
+          ),
+        );
     });
     this._limitDismiss.connect('clicked', () => {
       const at = this.#agent.snapshot.limitNotice?.at;
@@ -1215,7 +1220,7 @@ export class LotsmanChat extends Adw.Bin {
     // `bind` stopped a turn that belongs to another chat; its question, if any, is already settled.
     this.#permissions.close();
     this.#asks.close('the chat moved to another session');
-    this.#setAgentId(record.agent);
+    this.#transcript.setAgentName(record.agent);
     this.#transcript.setEntries(record.turns);
     this.#silence.seed(record.turns);
     // Named, not indexed: `'empty'`/`'open'` read at the assignment and a `Gtk.Stack` is a map, so
@@ -1255,7 +1260,7 @@ export class LotsmanChat extends Adw.Bin {
     if (chosen) {
       this.#agent.chooseNewChatAgent({ id: chosen.id, source: chosen.source });
       // The caption names who answers this chat, not the window's own agent.
-      this.#setAgentId(chosen.id);
+      this.#transcript.setAgentName(chosen.id);
     }
     this.#agent.chooseNewChatOptions(rememberedFor(memory, chosen?.id ?? this.#loginAgent.id));
     this.#card.setAgents(
@@ -1293,7 +1298,7 @@ export class LotsmanChat extends Adw.Bin {
       this.#newChatAgentIndex = index;
       this.#agent.chooseNewChatAgent({ id: chosen.id, source: chosen.source });
       // The caption names who answers this chat, not the window's own agent.
-      this.#setAgentId(chosen.id);
+      this.#transcript.setAgentName(chosen.id);
       this.#card.setAgents(
         this.#newChatAgents.map((entry) => entry.label),
         index,
@@ -1357,7 +1362,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#newChatAgentIndex = index;
     this.#agent.chooseNewChatAgent({ id: chosen.id, source: chosen.source });
     // The caption names who answers this chat, not the window's own agent.
-    this.#setAgentId(chosen.id);
+    this.#transcript.setAgentName(chosen.id);
     this.#agent.chooseNewChatOptions(rememberedFor(this.#newSessionMemory(), chosen.id));
     this.#renderCard();
   }
@@ -1629,12 +1634,6 @@ export class LotsmanChat extends Adw.Bin {
     }
   }
 
-  /** Name the chat's agent in the transcript and remember it for `#renderAdapterNotice`. */
-  #setAgentId(id: string): void {
-    this.#agentId = id;
-    this.#transcript.setAgentName(id);
-  }
-
   /**
    * The adapter of `agentId` changed at `at` (ISO): installed, updated here, or found changed on disk. A
    * chat whose agent process is older says so (`staleAdapterNotice`) until its agent restarts.
@@ -1646,16 +1645,16 @@ export class LotsmanChat extends Adw.Bin {
 
   #renderAdapterNotice(): void {
     const snapshot = this.#agent.snapshot;
-    const view = this.#unavailable
-      ? null
-      : staleAdapterNotice(this.#agentId, snapshot.agentSince, this.#adapterChanges.get(this.#agentId));
+    const view = this.#unavailable ? null : staleAdapterNotice(snapshot.agentProcess, this.#adapterChanges);
     this._adapterNotice.visible = view !== null;
     if (view === null) return;
     this._adapterHeading.label = view.heading;
     this._adapterBody.label = view.body;
     this._adapterRestart.label = view.button;
-    // A running turn would be left alone by `restartAgent`; the button waits for the turn to end.
-    this._adapterRestart.sensitive = snapshot.state !== 'thinking' && snapshot.state !== 'waiting-for-you';
+    // A running turn would be left alone by `restartAgent`, and background jobs or subagents would end with
+    // the process: the button waits for both.
+    this._adapterRestart.sensitive =
+      snapshot.state !== 'thinking' && snapshot.state !== 'waiting-for-you' && !this.#agent.tasksRunning;
   }
 
   #renderFreeModelNotice(): void {

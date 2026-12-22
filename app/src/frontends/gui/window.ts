@@ -1186,21 +1186,21 @@ export class MainWindow extends Adw.ApplicationWindow {
   }
 
   /**
-   * The adapters the registry is ahead of (issue #433), from the host's check after startup. Given to every
-   * chat's new-chat card now, and to each chat built later.
+   * The adapter of `agentId` changed at `at` (now, unless the host knows when the manifest was written):
+   * installed or updated from this window, or found changed on disk. Every chat whose agent process is
+   * older offers to restart it (issue #433), a chat built later included, and the host re-reads that
+   * agent's options.
    */
-  /**
-   * The adapter of `agentId` changed now: installed or updated from this window, or found changed on disk
-   * by the host. Every chat whose agent process is older offers to restart it (issue #433), a chat built
-   * later included, and the host re-reads that agent's options.
-   */
-  adapterChanged(agentId: string): void {
-    const at = new Date().toISOString();
+  adapterChanged(agentId: string, at: string = new Date().toISOString()): void {
     this.#adapterChanges.set(agentId, at);
     for (const chat of this.#pool.all) chat.markAdapterChanged(agentId, at);
     this.#options.onAdapterChanged?.(agentId);
   }
 
+  /**
+   * The adapters the registry is ahead of (issue #433), from the host's check after startup. Given to every
+   * chat's new-chat card now, and to each chat built later.
+   */
   setAdapterUpdates(updates: readonly AdapterUpdate[]): void {
     this.#adapterUpdates = updates;
     for (const chat of this.#pool.all) chat.setAdapterUpdates(updates);

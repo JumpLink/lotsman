@@ -27,11 +27,12 @@ and also records changes that are not a release of their own.
 
 ### Added
 
-- **"A newer adapter is installed" in running chats.** A chat keeps the adapter process it started with,
-  and with it the old model list. After an adapter install or update in the window, or when the window
-  comes to the front and finds an adapter changed on disk (at most once a minute), every chat whose agent
-  started earlier says so, with *Restart agent*. That restarts only this chat's agent and keeps the
-  conversation ([#433](https://github.com/JumpLink/lotsman/issues/433)).
+- **"Another version of the adapter is installed" in running chats.** A chat keeps the adapter process it
+  started with, and with it the old model list. After an adapter install or update in the window, or when
+  the window comes to the front and finds an adapter changed on disk (at most once a minute), every chat
+  whose agent started earlier says so, with *Restart agent*. That restarts only this chat's agent, loads
+  the conversation again at once, and so offers the new models before the next message
+  ([#433](https://github.com/JumpLink/lotsman/issues/433)).
 
 - **Move a session to another device.** *Move to Device…* in a session's row menu picks a paired device
   that runs the same agent, lets the agent hand over first if you like, shows its report here, and the

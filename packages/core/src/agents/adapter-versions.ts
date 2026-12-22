@@ -9,7 +9,7 @@
  * update is offered, never a wrong one.
  */
 
-import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -18,6 +18,7 @@ import { fetchPackument, parseNpmrc, registryFor, type NpmrcConfig } from '@gjsi
 import {
   adapterPackageFor,
   adapterUpdates,
+  installedPackage,
   installedPackageVersion,
   latestAdapterVersions,
   type AdapterUpdate,
@@ -50,6 +51,35 @@ export function installedAdapterVersions(detections: readonly AgentDetection[]):
     if (detection.source !== 'host' || detection.path === null || packageName === null) continue;
     const version = readAdapterVersion(detection.path, packageName);
     if (version !== null) out.set(detection.id, version);
+  }
+  return out;
+}
+
+/** An installed adapter's version and when its `package.json` was last written (ISO), the install's time. */
+export interface AdapterStamp {
+  readonly version: string;
+  readonly changedAt: string;
+}
+
+/**
+ * The host adapters' stamps by agent id: what a window compares to notice an adapter changed on disk, and
+ * when (`npm` writes the manifest on install, so its mtime is the change, not the time of the look).
+ */
+export function adapterStamps(detections: readonly AgentDetection[]): Map<string, AdapterStamp> {
+  const out = new Map<string, AdapterStamp>();
+  for (const detection of detections) {
+    const packageName = adapterPackageFor(detection.id);
+    if (detection.source !== 'host' || detection.path === null || packageName === null) continue;
+    try {
+      const found = installedPackage(realpathSync(detection.path), packageName, readText);
+      if (found === null) continue;
+      out.set(detection.id, {
+        version: found.version,
+        changedAt: statSync(found.manifest).mtime.toISOString(),
+      });
+    } catch {
+      // Unreadable now (an npm run in progress, a Flatpak without the host path): no stamp, not a change.
+    }
   }
   return out;
 }

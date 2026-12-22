@@ -24,6 +24,7 @@ import {
 import { adapterSetupFor } from './host-agents.ts';
 import { agentLabel } from './new-chat.ts';
 import type { AgentDetection } from './detect.ts';
+import type { AgentProcess } from '../agent-session.ts';
 
 export interface AdapterUpdate {
   readonly id: string;
@@ -75,12 +76,24 @@ export function installedPackageVersion(
   packageName: string,
   read: (path: string) => string | null,
 ): string | null {
+  return installedPackage(resolvedBin, packageName, read)?.version ?? null;
+}
+
+/** Like `installedPackageVersion`, with the path of the `package.json` it was read from. */
+export function installedPackage(
+  resolvedBin: string,
+  packageName: string,
+  read: (path: string) => string | null,
+): { readonly version: string; readonly manifest: string } | null {
   for (let dir = parentOf(resolvedBin); dir !== null; dir = parentOf(dir)) {
-    const text = read(dir === '/' ? '/package.json' : `${dir}/package.json`);
+    const manifest = dir === '/' ? '/package.json' : `${dir}/package.json`;
+    const text = read(manifest);
     if (text === null) continue;
     try {
       const parsed = JSON.parse(text) as { name?: unknown; version?: unknown };
-      if (parsed.name === packageName && typeof parsed.version === 'string') return parsed.version;
+      if (parsed.name === packageName && typeof parsed.version === 'string') {
+        return { version: parsed.version, manifest };
+      }
     } catch {
       // Not the adapter's manifest; keep walking.
     }
@@ -260,25 +273,59 @@ export interface StaleAdapterView {
 }
 
 /**
- * The notice for a chat whose agent process (`agentSince`) started before its adapter last changed
- * (`changedAt`), both ISO times, else `null`. Every chat spawns its own adapter, so a running chat keeps
- * the old one, and with it the old model list, until its agent restarts (issue #433).
+ * The notice for a chat whose running agent process started before that agent's adapter last changed
+ * (`changes`: ISO time by agent id), else `null`. Every chat spawns its own adapter, so a running chat
+ * keeps the old one, and with it the old model list, until its agent restarts (issue #433). The process's
+ * own agent id is compared, not the one picked for the next chat.
  */
 export function staleAdapterNotice(
-  agentId: string,
-  agentSince: string | null | undefined,
-  changedAt: string | undefined,
+  process: AgentProcess | null | undefined,
+  changes: ReadonlyMap<string, string>,
 ): StaleAdapterView | null {
-  if (!agentSince || !changedAt) return null;
-  const since = Date.parse(agentSince);
+  if (!process) return null;
+  const changedAt = changes.get(process.agentId);
+  if (changedAt === undefined) return null;
+  const since = Date.parse(process.since);
   const changed = Date.parse(changedAt);
   if (Number.isNaN(since) || Number.isNaN(changed) || since >= changed) return null;
   return {
-    heading: fmt(_('A newer adapter for {agent} is installed'), { agent: agentLabel(agentId) }),
+    // "Another", not "newer": a change on disk may as well be a downgrade.
+    heading: fmt(_('Another version of the adapter for {agent} is installed'), {
+      agent: agentLabel(process.agentId),
+    }),
     body: _(
-      'This chat still runs the old one, so new models may be missing. Restarting the agent keeps the ' +
-        'conversation.',
+      'This chat still runs the one it started with, so new models may be missing. Restarting the agent ' +
+        'keeps the conversation.',
     ),
     button: _('Restart agent'),
   };
+}
+
+/** An adapter's version and when it was written; `adapterStamps` reads them. */
+export interface AdapterVersionStamp {
+  readonly version: string;
+  readonly changedAt: string;
+}
+
+/**
+ * Compare what was seen with what is on disk now. A version that differs is a change at the time its
+ * manifest was written. A stamp missing now (unreadable during an npm run) keeps the one seen before, so
+ * the change is still reported once it is readable again.
+ */
+export function compareAdapterStamps(
+  seen: ReadonlyMap<string, AdapterVersionStamp>,
+  now: ReadonlyMap<string, AdapterVersionStamp>,
+): {
+  readonly changed: readonly { agentId: string; at: string }[];
+  readonly seen: Map<string, AdapterVersionStamp>;
+} {
+  const merged = new Map(seen);
+  const changed: { agentId: string; at: string }[] = [];
+  for (const [agentId, stamp] of now) {
+    const before = seen.get(agentId);
+    if (before !== undefined && before.version !== stamp.version)
+      changed.push({ agentId, at: stamp.changedAt });
+    merged.set(agentId, stamp);
+  }
+  return { changed, seen: merged };
 }

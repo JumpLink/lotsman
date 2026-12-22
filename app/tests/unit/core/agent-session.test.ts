@@ -640,15 +640,29 @@ export default async () => {
       expect(h.closed()).toBe(closedBefore + 1);
     });
 
-    await it('says since when its agent process runs, and forgets it when the process is retired', async () => {
+    await it('says which agent process runs since when, and forgets it when the process is retired', async () => {
       const h = harness();
-      expect(h.session.snapshot.agentSince ?? null).toBe(null);
+      expect(h.session.snapshot.agentProcess ?? null).toBe(null);
       await h.session.prompt('hello');
-      const since = h.session.snapshot.agentSince;
-      expect(typeof since).toBe('string');
-      expect(Number.isNaN(Date.parse(since!))).toBe(false);
+      const running = h.session.snapshot.agentProcess;
+      expect(typeof running?.agentId).toBe('string');
+      expect(Number.isNaN(Date.parse(running!.since))).toBe(false);
       expect(await h.session.restartAgent()).toBe(true);
-      expect(h.session.snapshot.agentSince ?? null).toBe(null);
+      expect(h.session.snapshot.agentProcess ?? null).toBe(null);
+    });
+
+    await it('restartAgent with reattach starts the agent and loads the bound session without a prompt', async () => {
+      // A second process is a second fixture agent: the first one's transport closed with its client.
+      const h = harness({ respawn: {} });
+      await h.session.prompt('hello');
+      const opened = h.opened.length;
+      expect(await h.session.restartAgent({ reattach: true })).toBe(true);
+      expect(h.opened.length).toBe(opened + 1);
+      expect(h.session.snapshot.agentProcess ?? null).not.toBe(null);
+      expect(h.agent.sent.filter((entry) => entry.method === 'session/prompt').length).toBe(1);
+      const second = h.agents.at(-1)!;
+      expect(second.sent.map((entry) => entry.method)).toContain('session/load');
+      expect(second.sent.map((entry) => entry.method)).not.toContain('session/prompt');
     });
 
     await it('serializes overlapping restarts: none returns, and no prompt spawns, before the old process ends', async () => {
