@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 19:54+0100\n"
+"POT-Creation-Date: 2026-12-22 20:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -242,7 +242,7 @@ msgctxt "date"
 msgid "{day} {month}"
 msgstr ""
 
-#: app/src/core/session-host.ts:162 app/src/frontends/gui/window.ts:2508
+#: app/src/core/session-host.ts:162 app/src/frontends/gui/window.ts:2534
 msgid "This session continues on {device}."
 msgstr ""
 
@@ -816,7 +816,7 @@ msgstr ""
 msgid "  devices: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:267 app/src/frontends/gui/main.ts:446
+#: app/src/frontends/cli/listen.ts:267 app/src/frontends/gui/main.ts:455
 msgid "This device is still starting. Try again in a moment."
 msgstr ""
 
@@ -1522,12 +1522,12 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:445
+#: app/src/frontends/gui/main.ts:454
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:620
+#: app/src/frontends/gui/main.ts:658
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -2056,8 +2056,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:698
 #: app/src/frontends/gui/session-list.ts:137
-#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1835
-#: app/src/frontends/gui/window.ts:2103
+#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1861
+#: app/src/frontends/gui/window.ts:2129
 msgid "Main session"
 msgstr ""
 
@@ -2196,7 +2196,7 @@ msgid "From {device} · {size} · {when}"
 msgstr ""
 
 #: app/src/frontends/gui/received-files.ts:100
-#: app/src/frontends/gui/window.ts:650
+#: app/src/frontends/gui/window.ts:652
 msgid "Open"
 msgstr ""
 
@@ -2293,7 +2293,7 @@ msgid "Folder on {device}"
 msgstr ""
 
 #: app/src/frontends/gui/remote-sessions.ts:461
-#: app/src/frontends/gui/window.ts:1279
+#: app/src/frontends/gui/window.ts:1305
 msgid "Start"
 msgstr ""
 
@@ -2583,45 +2583,45 @@ msgstr ""
 msgid "Only this device"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:649
+#: app/src/frontends/gui/window.ts:651
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:975
+#: app/src/frontends/gui/window.ts:981
 msgid "Install the {agent} adapter…"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2368
+#: app/src/frontends/gui/window.ts:2394
 msgid "The session moved"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2375 app/src/frontends/gui/window.ts:2447
+#: app/src/frontends/gui/window.ts:2401 app/src/frontends/gui/window.ts:2473
 msgid "This session cannot move now"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2378 app/src/frontends/gui/window.ts:2461
+#: app/src/frontends/gui/window.ts:2404 app/src/frontends/gui/window.ts:2487
 msgid "Did the session move?"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2381
+#: app/src/frontends/gui/window.ts:2407
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2390 app/src/frontends/gui/window.ts:2431
+#: app/src/frontends/gui/window.ts:2416 app/src/frontends/gui/window.ts:2457
 msgid "The session did not move"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2462
+#: app/src/frontends/gui/window.ts:2488
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2485
+#: app/src/frontends/gui/window.ts:2511
 msgid "OK"
 msgstr ""
 
-#: app/src/index.ts:70
+#: app/src/index.ts:71
 msgid ""
 "use the directories of this build profile (development: the window of "
 "build:app:dev)"

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 20:44+0100\n"
+"POT-Creation-Date: 2026-12-22 22:30+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -153,7 +153,9 @@ msgstr "Eine andere Version des Adapters für {agent} ist installiert"
 msgid ""
 "This chat still runs the one it started with, so new models may be missing. "
 "Restarting the agent keeps the conversation."
-msgstr "Dieser Chat nutzt noch den, mit dem er gestartet ist, deshalb können neue Modelle fehlen. Ein Neustart des Agenten behält das Gespräch."
+msgstr ""
+"Dieser Chat nutzt noch den, mit dem er gestartet ist, deshalb können neue "
+"Modelle fehlen. Ein Neustart des Agenten behält das Gespräch."
 
 #: packages/core/src/agents/adapter-update.ts:300
 msgid "Restart agent"
@@ -169,7 +171,39 @@ msgstr ""
 "--agent claude` aus (startet `claude auth login`, der Browser öffnet sich) "
 "oder setze ANTHROPIC_API_KEY. lotsman sieht oder speichert die Anmeldung nie."
 
-#: packages/core/src/agent-session.ts:2938
+#: packages/core/src/agent-session.ts:1154
+msgid "The chat is already being reset."
+msgstr "Der Chat wird gerade schon zurückgesetzt."
+
+#: packages/core/src/agent-session.ts:1173
+msgid "The message is still being sent. Try again in a moment."
+msgstr "Die Nachricht wird noch gesendet. Versuch es gleich noch einmal."
+
+#: packages/core/src/agent-session.ts:1178
+msgid "The agent cannot go back to this message."
+msgstr "Der Agent kann nicht zu dieser Nachricht zurück."
+
+#: packages/core/src/agent-session.ts:1188
+msgid ""
+"The agent went back, but the stored transcript could not be shortened: "
+"{reason}"
+msgstr "Der Agent ist zurückgegangen, aber der gespeicherte Verlauf ließ sich nicht kürzen: {reason}"
+
+#: packages/core/src/agent-session.ts:1225
+msgid ""
+"The agent cannot go back while it is working. Stop the work or wait for it, "
+"then try again."
+msgstr "Der Agent kann nicht zurück, solange er arbeitet. Stoppe die Arbeit oder warte sie ab und versuch es dann noch einmal."
+
+#: packages/core/src/agent-session.ts:1226
+msgid "The agent did not go back: {reason}"
+msgstr "Der Agent ist nicht zurückgegangen: {reason}"
+
+#: packages/core/src/agent-session.ts:1231
+msgid "Still running: {names}"
+msgstr "Es läuft noch: {names}"
+
+#: packages/core/src/agent-session.ts:3134
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr "Der Agent bietet {values} nicht an; seine eigene Wahl gilt."
 

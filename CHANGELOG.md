@@ -27,6 +27,13 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Going back to an earlier message, the mechanism.** `AgentSession.rewind` drops a message and everything
+  after it from the agent's conversation and from the stored transcript, and selects the model that message
+  was sent to again. A running turn and background work of that session are stopped; other sessions keep
+  running. Measured with `claude-agent-acp` 0.117.1 and 0.119.2. The dropped lines are kept in
+  `<id>.rewound.jsonl` until the session is deleted. No menu in the chat yet; the hidden
+  `lotsman rewind <id>` drives it ([ADR 0044](docs/adr/0044-rewind-the-transcript.md)).
+
 - **"Another version of the adapter is installed" in running chats.** A chat keeps the adapter process it
   started with, and with it the old model list. After an adapter install or update in the window, or when
   the window comes to the front and finds an adapter changed on disk (at most once a minute), every chat

@@ -36,6 +36,7 @@ import {
   narrowSubagentNotification,
   type SubagentUpdate,
 } from '@lotsman/acp/air';
+import { narrowCursorUpdate } from '@lotsman/acp/cursors';
 import type { ClientGate } from '@lotsman/acp/gate';
 import type {
   PermissionOption,
@@ -99,7 +100,14 @@ import {
   type WantedOptions,
 } from './new-session.ts';
 import { CommandMemory, NO_COMMANDS, slashCommandsOf, type SlashCommand } from './slash-commands.ts';
-import { findControl, projectConfigOptions, type ConfigControl } from './config.ts';
+import { findControl, MODEL_CATEGORY, projectConfigOptions, type ConfigControl } from './config.ts';
+import {
+  RewindRefusedError,
+  rewindPoints,
+  type RewindPoint,
+  type RewindResult,
+  type TranscriptHistory,
+} from './rewind.ts';
 import {
   NO_MCP_TOGGLES,
   activeMcpServers,
@@ -291,6 +299,11 @@ export interface AgentSessionEvents {
    * opened — pulling the person back into a chat they left would be the surprise.
    */
   onConversation?(record: SessionRecord, current: boolean): void;
+  /**
+   * The session went back to a message (ADR 0044): that message and everything after it are gone from the
+   * agent's conversation and from the stored transcript. The surface drops the same lines.
+   */
+  onRewound?(sessionId: SessionId, result: RewindResult): void;
 }
 
 export interface AgentSnapshot {
@@ -408,6 +421,8 @@ export interface AgentSessionOptions {
   readonly append?: (sessionId: SessionId, entries: TranscriptEntry[]) => void;
   /** Persist a new conversation's record. `SessionStore.create`; a throw is a failed start. */
   readonly create?: (record: SessionRecord) => void;
+  /** The stored transcript, for a rewind (`transcriptHistory`, ADR 0044). Absent: `rewind` refuses. */
+  readonly history?: TranscriptHistory;
   /** Which copy `command` is, for the record a new conversation writes. Default `host`. */
   readonly source?: AgentSource;
   /**
@@ -487,6 +502,17 @@ export class AgentSession {
   /** Whether the host passed an `append`; without one a host entry would be drawn and never stored. */
   readonly #persists: boolean;
   readonly #create: (record: SessionRecord) => void;
+  readonly #history: TranscriptHistory | undefined;
+  /** A rewind in progress, settled with it; a prompt waits for it. Never rejects. */
+  #rewinding: Promise<void> | null = null;
+  /** The prompt just sent: what the first line of its turn records about it (`PromptRef`). */
+  #sentPrompt: {
+    readonly sessionId: SessionId;
+    cursor: string | null;
+    readonly model: string | null;
+  } | null = null;
+  /** The model the person picked in each session, which a rewind does not take back. */
+  readonly #modelChosen = new Map<SessionId, string>();
   readonly #source: AgentSource;
   readonly #resolveAgent: AgentSessionOptions['resolveAgent'];
   readonly #contextLimit: AgentSessionOptions['contextLimit'];
@@ -716,6 +742,7 @@ export class AgentSession {
     this.#append = options.append ?? (() => {});
     this.#persists = options.append !== undefined;
     this.#create = options.create ?? (() => {});
+    this.#history = options.history;
     this.#source = options.source ?? 'host';
     this.#resolveAgent = options.resolveAgent;
     this.#contextLimit = options.contextLimit;
@@ -1078,16 +1105,154 @@ export class AgentSession {
    */
   async #reattachNow(session: BoundSession): Promise<void> {
     try {
-      const resolve = session.agent ? this.#resolveAgent : undefined;
-      const handle = await this.#connect(resolve ? await this.#commandFor(session, resolve) : this.#command);
-      if (this.#turn || this.#session?.id !== session.id) return;
-      await this.#bindAgent(handle, session);
+      await this.#attach(session);
     } catch (error) {
       this.#setAttachment({ status: 'none' });
       this.#events.onNotice?.(
         `could not start the agent again: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
+  }
+
+  /** Start the agent if it is not running and have it load `session`. Nothing while a turn runs. */
+  async #attach(session: BoundSession): Promise<void> {
+    const resolve = session.agent ? this.#resolveAgent : undefined;
+    const handle = await this.#connect(resolve ? await this.#commandFor(session, resolve) : this.#command);
+    if (this.#turn || this.#session?.id !== session.id) return;
+    await this.#bindAgent(handle, session);
+  }
+
+  // ─── rewind (ADR 0044) ─────────────────────────────────────────────────────────────────────
+
+  /**
+   * The messages the open session can go back to, oldest first. Empty while its agent is not running or
+   * has another session loaded: only the agent knows. `prepareRewind` starts it.
+   */
+  rewindPoints(): readonly RewindPoint[] {
+    const session = this.#session;
+    if (!session || !this.#handle || !this.#history || this.#agentSession !== session.id) return [];
+    return rewindPoints(this.#history.read(session.id), this.#handle.client.userMessages(session.id));
+  }
+
+  /** `rewindPoints`, with the agent started and the session loaded first when needed. */
+  async prepareRewind(): Promise<readonly RewindPoint[]> {
+    if (this.#session && this.#agentSession !== this.#session.id && !this.#turn)
+      await this.#attach(this.#session);
+    return this.rewindPoints();
+  }
+
+  /**
+   * Go back to before the message of `cursorId`: the agent forgets it and everything after it, and the
+   * stored transcript loses the same lines (kept aside, `SessionStore.truncate`). The next prompt goes on
+   * from there. Only this session: another one it started is its own process and keeps running.
+   *
+   * A running turn is stopped by the agent as part of it, background work too. An agent that cannot do
+   * that refuses, and `RewindRefusedError` says what runs. **The agent goes first**: a transcript cut for
+   * a rewind that was then refused would have lost lines the agent still answers from.
+   */
+  async rewind(cursorId: string): Promise<RewindResult> {
+    if (this.#rewinding) throw new RewindRefusedError('busy', _('The chat is already being reset.'));
+    const run = this.#rewindNow(cursorId);
+    this.#rewinding = run.then(
+      () => {},
+      () => {},
+    );
+    try {
+      return await run;
+    } finally {
+      this.#rewinding = null;
+    }
+  }
+
+  async #rewindNow(cursorId: string): Promise<RewindResult> {
+    const session = this.#session;
+    const history = this.#history;
+    if (!session || !history) throw new Error('no stored session is open, so there is nothing to rewind');
+    // Between Send and the prompt going out there is a message the agent knows nothing of yet.
+    if (this.#turn && !this.#promptSent)
+      throw new RewindRefusedError('starting', _('The message is still being sent. Try again in a moment.'));
+    const points = await this.prepareRewind();
+    const point = points.find((candidate) => candidate.cursorId === cursorId);
+    const client = this.#handle?.client;
+    if (!point || !client || this.#session?.id !== session.id)
+      throw new RewindRefusedError('unavailable', _('The agent cannot go back to this message.'));
+    // An open question belongs to work that is about to go. Unanswered, it would hold up the stop.
+    if (this.permissionWaiting) this.#failClosed('turn-cancelled');
+    await this.#askToRewind(client, session.id, cursorId);
+    // The stopped turn has answered by now; its last lines are recorded before they are cut.
+    if (this.#turn) await Promise.race([this.#turn, this.#after(this.#closeGraceMs)]);
+    try {
+      history.cut(session.id, point, this.#now());
+    } catch (error) {
+      throw new Error(
+        fmt(_('The agent went back, but the stored transcript could not be shortened: {reason}'), {
+          reason: describe(error),
+        }),
+        { cause: error },
+      );
+    }
+    // Said about turns that are gone.
+    this.#limitNotices.delete(session.id);
+    this.#compaction = null;
+    this.#forgetRefusal();
+    this.#forgetTasks(session.id);
+    if (this.#usage?.sessionId === session.id) {
+      this.#usage = { sessionId: session.id, usage: NO_SESSION_USAGE };
+      this.#emitUsage();
+    }
+    const modelNotRestored = !(await this.#restoreModel(session.id, point.model));
+    const result: RewindResult = { point, model: this.#modelInUse()?.currentValue ?? null, modelNotRestored };
+    this.#events.onRewound?.(session.id, result);
+    this.#emit();
+    return result;
+  }
+
+  async #askToRewind(client: AcpClient, sessionId: SessionId, cursorId: string): Promise<void> {
+    let reason: string;
+    try {
+      const outcome = await client.rewind(sessionId, cursorId);
+      if (outcome.rewound) return;
+      reason = outcome.reason;
+    } catch (error) {
+      if (error instanceof RpcError) throw new RewindRefusedError('refused', describe(error));
+      throw error;
+    }
+    const running = (this.#tasks.get(sessionId) ?? [])
+      .filter((task) => !isTaskOver(task.state))
+      .map((task) => task.title);
+    const sentence =
+      reason === 'busy' || reason === 'backgroundWork'
+        ? _('The agent cannot go back while it is working. Stop the work or wait for it, then try again.')
+        : fmt(_('The agent did not go back: {reason}'), { reason });
+    throw new RewindRefusedError(
+      reason,
+      running.length === 0
+        ? sentence
+        : `${sentence} ${fmt(_('Still running: {names}'), { names: running.join(', ') })}`,
+      running,
+    );
+  }
+
+  /** The agent's model option as it last reported it. */
+  #modelInUse(): Extract<ConfigControl, { kind: 'select' }> | null {
+    const control = projectConfigOptions(this.#configOptions).find(
+      (candidate) => candidate.category === MODEL_CATEGORY,
+    );
+    return control?.kind === 'select' ? control : null;
+  }
+
+  /**
+   * Put back the model the message was sent to. The agent keeps the model of the dropped turns, so a chat
+   * that fell back to a weaker model would stay on it. A model the person picked is left alone: picking a
+   * better one and then going back is how a bad turn is tried again. `false`: it is not in use afterwards.
+   */
+  async #restoreModel(sessionId: SessionId, wanted: string | null): Promise<boolean> {
+    const control = this.#modelInUse();
+    if (wanted === null || control === null || control.currentValue === wanted) return true;
+    if (this.#modelChosen.get(sessionId) === control.currentValue) return true;
+    if (this.#agentSession !== sessionId) return false;
+    await this.#sendConfig(control.id, configRequest(control, wanted));
+    return this.#modelInUse()?.currentValue === wanted;
   }
 
   /**
@@ -1225,6 +1390,8 @@ export class AgentSession {
    * the message came about (dictated), where `turnContext` is what holds for every turn.
    */
   async prompt(text: string, images: readonly PromptImage[] = [], note: string | null = null): Promise<void> {
+    // Sent while the session goes back: it belongs after what is kept, in the agent and in the record.
+    if (this.#rewinding) await this.#rewinding;
     // Whatever was waiting for a yes was asked about a situation the person has just left.
     this.confirmations.expireScope(WINDOW_SCOPE, 'new-message');
     // Exclusive by construction (`bind` clears the one, `startConversation` the other).
@@ -1635,6 +1802,11 @@ export class AgentSession {
     // What goes over the wire: the person's words behind the turn's context and the message's note.
     const sent = this.#withTurnContext(body);
     this.#turnFeed = (notification) => this.#onUpdate(notification, body, sent, session.id);
+    this.#sentPrompt = {
+      sessionId: session.id,
+      cursor: null,
+      model: this.#agentSession === session.id ? (this.#modelInUse()?.currentValue ?? null) : null,
+    };
     let stopReason: StopReason;
     try {
       ({ stopReason } = await runTurn(handle.client, {
@@ -1645,6 +1817,7 @@ export class AgentSession {
       }));
     } finally {
       this.#turnFeed = null;
+      this.#sentPrompt = null;
     }
     // An answered turn is the end of the limit, whatever the provider had said about when. A Stop or
     // the model's own refusal is not an answer.
@@ -1661,7 +1834,7 @@ export class AgentSession {
    */
   #cancelledBy(stopReason: string): CancelledBy {
     if (stopReason !== 'cancelled') return 'none';
-    return this.#cancelRequested ? this.#cancelKind() : 'agent';
+    return this.#cancelRequested || this.#rewinding !== null ? this.#cancelKind() : 'agent';
   }
 
   #onUpdate(
@@ -1698,7 +1871,18 @@ export class AgentSession {
       // an echo of that is ours as well, and it must not put the note into a second bubble.
       return !isEchoOf(entry.text, body) && !isEchoOf(entry.text, sent);
     });
-    this.#record(sessionId, entries);
+    this.#record(sessionId, this.#withPromptRef(sessionId, entries));
+  }
+
+  /** The first line after the agent announced the prompt's cursor carries it (`PromptRef`), once. */
+  #withPromptRef(sessionId: SessionId, entries: TranscriptEntry[]): TranscriptEntry[] {
+    const sent = this.#sentPrompt;
+    const [first, ...rest] = entries;
+    if (sent === null || sent.cursor === null || sent.sessionId !== sessionId || first === undefined)
+      return entries;
+    this.#sentPrompt = null;
+    const promptRef = { cursor: sent.cursor, ...(sent.model !== null ? { model: sent.model } : {}) };
+    return [{ ...first, promptRef }, ...rest];
   }
 
   /**
@@ -1711,6 +1895,14 @@ export class AgentSession {
   #watchTasks(client: AcpClient): void {
     client.onWireMessage((message) => {
       if (message.method !== 'session/update') return;
+      const cursor = narrowCursorUpdate(message.params);
+      if (cursor) {
+        // Without a message id it is the cursor of the prompt this client sent (`cursors.ts`).
+        const sent = this.#sentPrompt;
+        if (sent?.sessionId === cursor.sessionId && cursor.rewindable && cursor.messageId === null)
+          sent.cursor ??= cursor.cursorId;
+        return;
+      }
       const task = narrowAsyncTaskNotification(message.params);
       if (task) {
         this.#updateTasks(task.sessionId, (tasks) => foldAsyncTask(tasks, task.update, this.#now));
@@ -2525,7 +2717,11 @@ export class AgentSession {
       this.#emitConfig();
       return;
     }
+    const sessionId = this.#agentSession;
     await this.#sendConfig(controlId, configRequest(this.#configControl(controlId), value));
+    const now = this.#modelInUse();
+    if (sessionId !== null && now?.id === controlId && now.currentValue === value)
+      this.#modelChosen.set(sessionId, value);
   }
 
   /** Flip a boolean option (a switch). Same refusals and same single door as `setConfigOption`. */
