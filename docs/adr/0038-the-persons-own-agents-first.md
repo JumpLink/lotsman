@@ -87,3 +87,24 @@ nothing said so ([#433](https://github.com/JumpLink/lotsman/issues/433)). Now:
 - The run itself is still `npm install --global`. Installing into a Lotsman-managed prefix without npm
   (the installer of `@gjsify/cli` made a library) is stage 2 of #433.
 
+## Amendment (2026-12-22): the options before the first chat
+
+New chat's card shows what each agent offered when it last answered, so it was empty before the first
+chat and stale after an adapter update (#433). After the window is drawn, Lotsman now asks each
+startable agent in the background: `initialize`, `session/new`, `session/close` where advertised, then
+the process ends (one minute at most, one agent at a time).
+
+- **No prompt is sent.** No turn runs and nothing is billed. Permission requests are refused and no MCP
+  server is passed.
+- The `session/new` folder is `options-probe` under Lotsman's cache directory, so an agent that records
+  an empty session (opencode) files it there and not under one of the person's projects.
+- An agent is asked only when its cache entry is missing or another version wrote it. The version is the
+  adapter's `package.json`, else `--version`; for an adapter with a separate program (`pi-acp` and `pi`,
+  `claude-agent-acp` and `claude`) both count, so a Claude Code update asks again too. That is deliberate:
+  a probe is cheap. An agent whose version cannot be told is asked once. A bundled copy uses its pin.
+- A failure (not logged in, timeout) keeps the old entry and is asked again at the next start.
+- After a successful *Update…* or *Install…* that agent is asked again at once, whatever its entry says,
+  in the same queue as the start's probe (one process at a time, stopped on quit). So new models show
+  without a restart. After *Install…* the agent can still be picked only after a restart, since the agent
+  list is read at start; with *Later* its options are already cached for then.
+

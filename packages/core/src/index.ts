@@ -677,7 +677,22 @@ export {
   withChoices,
   type ConfigCache,
   type ConfigChoices,
+  type ProbeStore,
 } from './config-cache.ts';
+export {
+  agentVersionKey,
+  needsProbe,
+  optionsProber,
+  probeAgentOptions,
+  PROBE_TIMEOUT_MS,
+  refreshAgentOptions,
+  type OptionsProbe,
+  type OptionsProber,
+  type OptionsSweep,
+  type VersionLookup,
+  type ProbeOutcome,
+} from './options-probe.ts';
+export { agentVersion, packageVersionOf } from './agents/agent-version.ts';
 export {
   agentModeBadge,
   composerMenu,

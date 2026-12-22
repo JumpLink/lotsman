@@ -79,6 +79,11 @@ export function configCacheFile(env: NodeJS.ProcessEnv = process.env, name: stri
   return envKnob(env, 'CONFIG_CACHE_FILE') || join(xdgCacheHome(env), name, 'agent-options.json');
 }
 
+/** The `session/new` folder of the options probe: inside the cache, so no project gets its empty session. */
+export function optionsProbeDir(env: NodeJS.ProcessEnv = process.env, name: string = runDirName()): string {
+  return join(xdgCacheHome(env), name, 'options-probe');
+}
+
 /**
  * The registry's latest adapter versions, checked at most once a day (issue #433): a cache, under
  * `$XDG_CACHE_HOME`. `LOTSMAN_ADAPTER_VERSIONS_FILE` overrides it.

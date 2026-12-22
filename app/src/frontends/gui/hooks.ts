@@ -301,6 +301,9 @@ export interface LotsmanHooks extends FrameworkHooks {
   /** `LOTSMAN_APP_NO_AGENT` — force the nothing-found resolution; beats `LOTSMAN_APP_AGENT`. */
   noAgent?: boolean;
 
+  /** `LOTSMAN_APP_NO_OPTIONS_PROBE` — do not ask the agents for their options after the window is drawn. */
+  noOptionsProbe?: boolean;
+
   /**
    * `LOTSMAN_APP_MODEL_POLICY` — stand in for the host's `LotsmanChatOptions.modelPolicy`, so the blocked
    * composer can be looked at. `free` is the ready-made `denyFreeHostedModels`; anything else is a
@@ -423,6 +426,7 @@ export function readHooks(env: Record<string, string | undefined> = process.env)
     notice: hookFlag(env, 'NOTICE'),
     noticeDismiss: hookFlag(env, 'NOTICE_DISMISS'),
     noAgent: hookFlag(env, 'NO_AGENT'),
+    noOptionsProbe: hookFlag(env, 'NO_OPTIONS_PROBE'),
     // A list for `SWITCH`'s reason, and read here for the same one. `main.ts` turns it into a
     // predicate; this file only says what the variable's text is.
     modelPolicy: hookList(env, 'MODEL_POLICY'),

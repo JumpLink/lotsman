@@ -248,6 +248,8 @@ export interface LotsmanChatOptions {
    * every chat's card; without this hook only a restart would stop the offer.
    */
   readonly onAdapterUpdated?: (agentId: string) => void;
+  /** An adapter install offered through `adapterOffers` succeeded. */
+  readonly onAdapterInstalled?: (agentId: string) => void;
   /**
    * Where a new chat runs, and the home it is abbreviated against. `null` when no directory could be
    * found at all: then `newChat()` does nothing and `hasNewChat` says so, so a host can disable its
@@ -784,7 +786,10 @@ export class LotsmanChat extends Adw.Bin {
       },
       onInstallAdapter: (offer) => {
         const restart = options.restartApp?.() ?? null;
-        this.#adapterDialog.ask(this, offer, restart ? { restart } : {});
+        this.#adapterDialog.ask(this, offer, {
+          ...(restart ? { restart } : {}),
+          installed: () => options.onAdapterInstalled?.(offer.id),
+        });
       },
       onUpdateAdapter: (update) =>
         this.#adapterDialog.askUpdate(this, update, () => options.onAdapterUpdated?.(update.id)),
@@ -1341,6 +1346,11 @@ export class LotsmanChat extends Adw.Bin {
     this.#transcript.setAgentName(chosen.id);
     this.#agent.chooseNewChatOptions(rememberedFor(this.#newSessionMemory(), chosen.id));
     this.#renderCard();
+  }
+
+  /** The cache of what agents offer changed outside this chat: redraw the row and the card. */
+  refreshOffered(): void {
+    this.#config.setView(this.#agent.configRow);
   }
 
   /** Redraw the card's *Device* row from `newChatDevices`, *this device* selected. */

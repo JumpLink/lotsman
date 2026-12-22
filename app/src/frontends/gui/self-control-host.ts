@@ -61,8 +61,12 @@ export interface SelfControlSurface {
   /** What is queued or typed and not sent: read into the resume record, dropped once the relaunch started. */
   readonly unsent: { read(): string; drop(): void };
   confirm<T>(action: ConfirmationAction, run: () => T): Promise<ConfirmedRun<T>>;
-  /** Close the window the way the close button does (the agent is shut down first). */
-  close(): void;
+  /**
+   * End this process for a restart: the window's close path (the agent is shut down first), but never
+   * kept in the background for running sessions. A close that only hid the window left the old process
+   * holding the app id, so the relaunched copy handed over to it and exited, and nothing restarted.
+   */
+  quit(): void;
   /** The session tools' desk (ADR 0021); absent, a session request is refused. */
   readonly sessions?: (request: ControlRequest) => Promise<ControlResponse>;
 }
@@ -198,7 +202,7 @@ export function restartLotsman(host: SelfControlHost, surface: SelfControlSurfac
       if (!command) throw new Error('Lotsman cannot find its own entry point to start again.');
       spawnDetached(command);
     },
-    quit: () => surface.close(),
+    quit: () => surface.quit(),
   });
 }
 

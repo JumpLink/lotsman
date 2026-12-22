@@ -66,6 +66,8 @@ import {
   noticeView,
   resolveCwd,
   resolveDefaultWithNote,
+  optionsProber,
+  agentLabel,
   resolveRecorded,
   type AdapterOffer,
   type AgentDetection,
@@ -149,7 +151,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { answerInbox } from '../../core/answer-inbox.ts';
-import { adapterVersionsFile, configCacheFile, listenPaths } from '../../core/paths.ts';
+import { adapterVersionsFile, configCacheFile, listenPaths, optionsProbeDir } from '../../core/paths.ts';
 import { installAcpTrace } from '../../core/acp-trace.ts';
 import { FileInbox } from '../../core/file-inbox.ts';
 import { questionBook } from '../../core/question-state.ts';
@@ -597,6 +599,35 @@ function installAccent(): void {
   Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
 }
 
+/** The window on screen, for a probe that wrote an entry to redraw. */
+let optionsChanged: () => void = () => {};
+
+/** Every options probe goes through this one queue; `stop` ends it and its agent process with the app. */
+const prober = optionsProber({
+  context: () =>
+    sandboxed ? gatherResolveContextAsync(paths) : Promise.resolve(gatherResolveContext(paths, false, false)),
+  store: configCache,
+  cwd: optionsProbeDir(),
+  changed: () => optionsChanged(),
+  log: (line) => console.log(line),
+});
+// A pinned stand-in is nothing to ask. `LOTSMAN_APP_NO_OPTIONS_PROBE` turns it off.
+const probeOff = Boolean(hooks.agent) || hooks.noOptionsProbe === true;
+let startupProbed = false;
+
+/** Once, after the window is drawn: ask the agents whose options are missing or from an older version. */
+function startOptionsProbe(): void {
+  if (startupProbed || probeOff) return;
+  startupProbed = true;
+  void prober.probe(startupChoices);
+}
+
+/** An adapter was installed or updated from the window: ask that agent again, whatever its entry says. */
+function reprobeAgent(id: string): void {
+  if (probeOff) return;
+  void prober.probe([{ id, source: 'host', label: agentLabel(id) }], { force: true });
+}
+
 const status = await runAdwaitaApp({
   applicationId: APP_ID,
   onStartup: (app) => {
@@ -700,6 +731,7 @@ const status = await runAdwaitaApp({
       },
       ...(modelPolicy ? { modelPolicy } : {}),
       configCache,
+      onAdapterChanged: reprobeAgent,
       ...(speech.engine ? { speech: speech.engine } : {}),
       ...(speech.setup ? { speechSetup: speech.setup } : {}),
       ...(speech.unavailable ? { speechUnavailable: speech.unavailable } : {}),
@@ -984,6 +1016,14 @@ const status = await runAdwaitaApp({
         },
       },
     });
+    optionsChanged = () => win.agentOptionsChanged();
+    // Low priority: the first frames are drawn before anything is spawned.
+    win.connect('map', () => {
+      GLib.idle_add(GLib.PRIORITY_LOW, () => {
+        startOptionsProbe();
+        return GLib.SOURCE_REMOVE;
+      });
+    });
     // After the window exists and off its first frame: the check may ask the npm registry (at most once a
     // day). A pinned stand-in agent has no adapter of the person's to compare.
     if (!hooks.agent) {
@@ -1019,6 +1059,7 @@ try {
 } catch (error) {
   console.log(`lotsman: turn marker — ${error instanceof Error ? error.message : String(error)}`);
 }
+await prober.stop();
 // What a window did not end (it closed with nothing running, so it shut no chat down) ends here.
 await sessionService.close();
 hostLock?.release();

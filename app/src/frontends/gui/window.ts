@@ -374,6 +374,8 @@ export interface MainWindowOptions {
   readonly newChat: { readonly cwd: string; readonly home: string | null } | null;
   /** The agents New chat offers, the default first; see `LotsmanChatOptions.newChatAgents`. */
   readonly newChatAgents?: readonly NewChatAgent[];
+  /** An agent's adapter was just installed or updated from this window. */
+  readonly onAdapterChanged?: (agentId: string) => void;
   /** Agents installed without their adapter; see `LotsmanChatOptions.adapterOffers`. */
   readonly adapterOffers?: readonly AdapterOffer[];
   /** Called with the folder a new conversation was made in, so the host can remember it. */
@@ -676,6 +678,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   #midTurnSource: number | null = null;
   /** True between "a close was requested" and "the agent has ended", so a second close is not blocked. */
   #closing = false;
+  /** Set by a restart: the next close ends the process even while sessions run. */
+  #quitting = false;
   /** The `LOTSMAN_APP_PERMISSION` staging timer, so a close cannot fire it into a window that is gone. */
   #permissionSource: number | null = null;
   /** The `LOTSMAN_APP_CONFIRM` timers (poll, then settle); both die with the window. */
@@ -976,7 +980,11 @@ export class MainWindow extends Adw.ApplicationWindow {
         halign: Gtk.Align.CENTER,
         cssClasses: ['suggested-action', 'pill'],
       });
-      install.connect('clicked', () => this.#adapterDialog.ask(this._noAgentPage, offer));
+      install.connect('clicked', () =>
+        this.#adapterDialog.ask(this._noAgentPage, offer, {
+          installed: () => this.#options.onAdapterChanged?.(offer.id),
+        }),
+      );
       this._noAgentAdapters.append(install);
     }
     this._noAgentAdapters.visible = view.adapters.length > 0;
@@ -1156,8 +1164,11 @@ export class MainWindow extends Adw.ApplicationWindow {
         if (chat) this.#settleReset(chat, record.id);
       },
       onActivity: () => this.#onActivity(),
-      onAdapterUpdated: (agentId) =>
-        this.setAdapterUpdates(this.#adapterUpdates.filter((update) => update.id !== agentId)),
+      onAdapterUpdated: (agentId) => {
+        this.setAdapterUpdates(this.#adapterUpdates.filter((update) => update.id !== agentId));
+        options.onAdapterChanged?.(agentId);
+      },
+      onAdapterInstalled: (agentId) => options.onAdapterChanged?.(agentId),
     });
     chat = built;
     const made = hosted as HostedSession | null;
@@ -2510,6 +2521,11 @@ export class MainWindow extends Adw.ApplicationWindow {
     } else if (this.#movedChats.delete(chat)) chat.setSendReason(undefined);
   }
 
+  /** The options probe wrote an entry: a waiting new chat shows it. */
+  agentOptionsChanged(): void {
+    for (const chat of this.#pool.all) chat.refreshOffered();
+  }
+
   /** The device node said a session moved: read the list again and lock what moved. */
   sessionsMoved(): void {
     if (this.#closing) return;
@@ -2645,7 +2661,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   #watchCloseRequest(): void {
     this.connect('close-request', () => {
       if (this.#closing) return false;
-      if (this.#keepInBackground()) return true;
+      // A restart must end the process; hiding it would keep the old copy alive (see `SelfControlSurface.quit`).
+      if (!this.#quitting && this.#keepInBackground()) return true;
       // **A dialog is a reason to run the close path, even with nothing running.** It is modal, so it
       // blocks the window — and a close-request it swallows would leave a window that cannot be
       // closed.
@@ -3275,7 +3292,10 @@ export class MainWindow extends Adw.ApplicationWindow {
           outcome: { type: 'expired', reason: 'session-ended' },
         } as const);
       },
-      close: () => this.close(),
+      quit: () => {
+        this.#quitting = true;
+        this.close();
+      },
       sessions: (request) => this.#desk.handle(request),
     };
     this.#selfControlSource = serveSelfControl(host, surface);

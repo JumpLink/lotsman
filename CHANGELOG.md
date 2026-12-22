@@ -40,6 +40,9 @@ and also records changes that are not a release of their own.
   Claude Agent SDK, so new Claude models only show up once the adapter is updated; updating Claude Code
   alone is not enough. The registry is asked at most once a day, with package names only
   ([#433](https://github.com/JumpLink/lotsman/issues/433), ADR 0038 amendment).
+- **Models and options before the first chat.** After the window is drawn, Lotsman asks each agent
+  without a cached entry, or updated since, what it offers (`session/new`, no prompt), so the new chat
+  card is filled and current ([ADR 0038](docs/adr/0038-the-persons-own-agents-first.md), amendment).
 - **"Restart now" after an adapter install.** The dialog that says the adapter is installed now has
   *Restart now* and *Later*. Restart now does what `lotsman_restart` does (the open conversation and
   unsent text come back), so a new agent can be used without closing Lotsman by hand. A host that cannot
@@ -52,6 +55,9 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **A restart while sessions run now restarts.** `lotsman_restart` and *Restart now* closed the window the
+  way the close button does, and with a session running that only hid it. The old process kept the app
+  id, so the relaunched copy handed over to it and exited. Now a restart ends the process like Quit.
 - **`lotsman agents` names an agent that only lacks its adapter**: Claude Code or Pi installed without
   `claude-agent-acp` / `pi-acp` shows `needs adapter` and the npm command that installs it, instead of
   "not found".

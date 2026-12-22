@@ -43,6 +43,8 @@ export interface AdapterDialogHooks {
    * without it (a host that cannot restart itself) the person only gets the Close button.
    */
   readonly restart?: () => void;
+  /** Runs after a successful install, so the host can act on the new adapter before any restart. */
+  readonly installed?: () => void;
 }
 
 /** One npm run as the dialogs see it: what the wait says, how it starts, and how its end is told. */
@@ -64,7 +66,10 @@ export class AdapterDialog {
       waiting: _('Installing the adapter…'),
       command: offer.command,
       start: () => (hooks.run ?? runAdapterInstall)(offer.id),
-      outcome: (result) => adapterOutcomeView(result, offer),
+      outcome: (result) => {
+        if (result.ok) hooks.installed?.();
+        return adapterOutcomeView(result, offer);
+      },
       restart: hooks.restart,
     });
   }
