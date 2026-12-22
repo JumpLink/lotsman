@@ -79,6 +79,12 @@ jobs:
       - name: Check the code against refs/acp/schema.v1.json
         run: node scripts/check-schema.mjs
 
+      # Every template child a .blp declares is listed in its consumer's hand-written InternalChildren.
+      # A missing one is undefined at runtime and throws on construction, and the unit suite never builds
+      # the real template — #438 dropped four `adapter*` ids and every chat died while CI stayed green.
+      - name: Check blueprint template children
+        run: node scripts/check-blueprint-sidecars.mjs
+
       # Every msgid translated in every catalogue, and the committed .pot in step with the sources.
       # gettext fails soft — a missing translation is the English msgid, shown without a word of
       # warning — so the only place that can catch it is here. Runs its own xgettext, which is why
