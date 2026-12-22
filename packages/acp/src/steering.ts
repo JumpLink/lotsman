@@ -18,6 +18,9 @@ export const STEER_METHOD = '_session/steering';
 /** What lotsman writes into every steering request. */
 export const STEER_META: Meta = { steering: { idleBehavior: 'promptRequired' } };
 
+/** The same, asking for a running command to go on in the background meanwhile. */
+export const STEER_BACKGROUND_META: Meta = { ...STEER_META, lotsman: { background: true } };
+
 export interface SteerRequest {
   readonly sessionId: SessionId;
   readonly prompt: ContentBlock[];
@@ -37,6 +40,15 @@ export function offersSteering(answer: InitializeResponse | undefined): boolean 
     steering !== null &&
     (steering as Record<string, unknown>)['supported'] === true
   );
+}
+
+/**
+ * Whether the message can send a running command to the background. The key is lotsman's own, written into
+ * the answer by what it loads into Claude's adapter (`claude-background.ts`), never by an agent.
+ */
+export function offersBackground(answer: InitializeResponse | undefined): boolean {
+  const own = (answer?._meta as Record<string, unknown> | null | undefined)?.['lotsman'];
+  return typeof own === 'object' && own !== null && (own as Record<string, unknown>)['background'] === true;
 }
 
 /**

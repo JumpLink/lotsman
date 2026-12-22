@@ -58,6 +58,11 @@ risk. It is not legal advice, and nothing here is promised to users: ask Anthrop
 4. **Say it in plain text.** "Runs Claude Code" is allowed; the name or logo in Lotsman's own name or
    logo is not.
 
+5. **One change to the running adapter, none to Claude Code.** Lotsman loads a few lines into the adapter's
+   Node process (through its environment, nothing on disk) so that "Send now" can move a running script to
+   the background ([ADR 0037](adr/0037-steer-a-running-turn.md), point 9). `LOTSMAN_CLAUDE_BACKGROUND=0`
+   starts it untouched.
+
 ## What differs from opencode
 
 - **Always the host copy.** There is no bundled Claude, so no isolated `HOME`/`XDG_*`: the adapter uses

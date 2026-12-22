@@ -1545,7 +1545,7 @@ export class LotsmanChat extends Adw.Bin {
     if (line === null) return;
     this._steerLabel.label = line;
     // Another surface on this session may have sent it; only the one that did can send it again.
-    this._steerStop.visible = this.#steered.length > 0;
+    this._steerStop.visible = this.#steered.length > 0 && wait?.for !== 'background';
   }
 
   async #stopTask(id: string): Promise<void> {

@@ -23,7 +23,8 @@ the decision lives.
   capability or `_meta` key for it, and the only extension method is `_session/steering`
   (advertised as top-level `_meta.steering.supported`, "interim until ACP has native mid-turn
   steering"). "Send now" steers since [ADR 0037](adr/0037-steer-a-running-turn.md), so the shell is no
-  longer killed, but the agent reads the message only when it has ended. Would need an ACP extension
+  longer killed, but the agent reads the message only when it has ended. For Claude it goes to the
+  background (point 9); this entry is about opencode. Would need an ACP extension
   upstream (opencode, file by hand) and, before use, a capability check (Trap 2).
 - **Agent picker follow-ups** — New chat's drop-down lists detected launchers only; it does not remember the last choice, and the CLI `lotsman start --agent` is unchanged. A per-agent login state in the picker is not built.
 

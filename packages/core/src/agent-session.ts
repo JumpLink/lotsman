@@ -78,6 +78,7 @@ import {
   isTaskOver,
   markStopping,
   mergeCallFacts,
+  onlyCommand,
   type CallFacts,
   stopRunning,
   type AgentTask,
@@ -157,7 +158,13 @@ import {
   type ConfirmedRun,
 } from './confirmation.ts';
 import { endedNotes, taskNoteRecord, wokeNote } from './task-note.ts';
-import { SENT_AGAIN_LINE, STEER_UNREAD_LINE, SteerWaits, type SteerWait } from './steering.ts';
+import {
+  MOVE_TO_BACKGROUND_MS,
+  SENT_AGAIN_LINE,
+  STEER_UNREAD_LINE,
+  SteerWaits,
+  type SteerWait,
+} from './steering.ts';
 import { openAgent, runTurn, withAuthHint, type AgentHandle, type OpenAgentOptions } from './run.ts';
 import { fitsInputCap, isJsonValue, toTranscript } from './transcript.ts';
 import {
@@ -170,6 +177,7 @@ import {
 } from './usage-state.ts';
 import { COMPACTION_RUNNING, type Compaction, foldCompaction, isCompactCommand } from './compaction.ts';
 import { contextLimitOf, withContextLimit } from './context-limit.ts';
+import { withClaudeBackground } from './agents/claude-background.ts';
 import { withMcpEnv } from './agents/pi.ts';
 import {
   agentExitedEntry,
@@ -581,6 +589,9 @@ export class AgentSession {
   #turnNote: string | null = null;
   /** Messages added to the running turn that wait for a tool to end (ADR 0037). */
   readonly #steerWaits = new SteerWaits();
+  /** The command a message is sending to the background, until its call has ended. */
+  #moving: { readonly call: string; readonly title: string; moved: boolean } | null = null;
+  #movingTimer: ReturnType<typeof setTimeout> | null = null;
   /** `steerKey` of the messages a cancelled turn left unread; only these may be sent `again`. */
   #unread = new Set<string>();
   /** What was added to the running turn, as it went out: an echo of it is not a second message. */
@@ -821,8 +832,10 @@ export class AgentSession {
     )
       return null;
     const unread = this.#steerWaits.size;
+    const tool = this.#callFacts.get(this.#turnSession)?.get(call)?.title ?? '';
+    if (this.#moving?.call === call) return { for: 'background', tool, unread };
     if (this.#state === 'waiting-for-you') return { for: 'answer', unread };
-    return { for: 'tool', tool: this.#callFacts.get(this.#turnSession)?.get(call)?.title ?? '', unread };
+    return { for: 'tool', tool, unread };
   }
 
   /**
@@ -1340,6 +1353,7 @@ export class AgentSession {
       this.#turnNote = null;
       this.#turnSession = null;
       this.#steeredTexts = [];
+      this.#endMoving();
       const unread = this.#steerWaits.clear();
       if (unread.length > 0) {
         // Measured: Claude forgets such a message on a cancel, so "sent" would be wrong in the record.
@@ -1396,14 +1410,27 @@ export class AgentSession {
     const sent = note ? `${note}\n\n${body}` : body;
     this.#steeredTexts.push(body, sent);
     const open = new Set(this.#callFacts.get(sessionId)?.keys());
+    // While a question is open the command waits for the person, not the message for the command.
+    const command =
+      handle.client.supportsBackground && this.#state !== 'waiting-for-you'
+        ? onlyCommand(this.#callFacts.get(sessionId))
+        : null;
+    if (command !== null) this.#startMoving(command, this.#callFacts.get(sessionId)?.get(command)?.title);
     let outcome: SteerOutcome;
     try {
-      outcome = await handle.client.steer({ sessionId, prompt: promptBlocks(sent, images) });
+      outcome = await handle.client.steer(
+        { sessionId, prompt: promptBlocks(sent, images) },
+        command !== null,
+      );
     } catch (error) {
+      this.#endMoving();
       this.#events.onNotice?.(`the message was not added to the running turn: ${describe(error)}`);
       return 'failed';
     }
-    if (outcome !== 'injected') return outcome;
+    if (outcome !== 'injected') {
+      this.#endMoving();
+      return outcome;
+    }
     this.#record(sessionId, [
       {
         kind: 'user',
@@ -1424,6 +1451,30 @@ export class AgentSession {
       this.#emit();
     }
     return outcome;
+  }
+
+  /** A command is being sent to the background; given up on after `MOVE_TO_BACKGROUND_MS`. */
+  #startMoving(call: string, title = ''): void {
+    this.#endMoving();
+    this.#moving = { call, title, moved: false };
+    this.#movingTimer = setTimeout(() => {
+      this.#endMoving();
+      this.#emit();
+    }, MOVE_TO_BACKGROUND_MS);
+  }
+
+  #endMoving(): void {
+    if (this.#movingTimer !== null) clearTimeout(this.#movingTimer);
+    this.#movingTimer = null;
+    this.#moving = null;
+  }
+
+  /** What became of the command: said in the transcript, because "Send now" is what moved or ended it. */
+  #noteMove(sessionId: SessionId, event: 'moved' | 'lost', title: string): void {
+    const task = { event, title } as const;
+    this.#record(sessionId, [
+      { kind: 'system', text: taskNoteRecord(task), at: this.#now(), sessionId, task },
+    ]);
   }
 
   /**
@@ -1852,6 +1903,12 @@ export class AgentSession {
       if (message.method !== 'session/update') return;
       const task = narrowAsyncTaskNotification(message.params);
       if (task) {
+        const { update } = task;
+        const moving = this.#moving;
+        if (moving && update.sessionUpdate === 'async_task_spawned' && update.toolCallId === moving.call) {
+          moving.moved = true;
+          if (task.sessionId === this.#turnSession) this.#noteMove(task.sessionId, 'moved', update.name);
+        }
         this.#updateTasks(task.sessionId, (tasks) => foldAsyncTask(tasks, task.update, this.#now));
         return;
       }
@@ -1958,6 +2015,12 @@ export class AgentSession {
     // A finished call is let go of: its task, if it was one, is over, and nothing else needs its fields.
     if (update.status === 'completed' || update.status === 'failed') {
       calls.delete(update.toolCallId);
+      if (this.#moving?.call === update.toolCallId) {
+        const { moved, title } = this.#moving;
+        this.#endMoving();
+        if (!moved && update.status === 'failed' && !this.#cancelRequested)
+          this.#noteMove(sessionId, 'lost', title);
+      }
       // A cancel ends the call as well, and then no next step reads the message.
       if (!this.#cancelRequested && this.#steerWaits.ended(update.toolCallId)) this.#emit();
     } else if (facts) {
@@ -2123,7 +2186,10 @@ export class AgentSession {
       const handle = await this.#open({
         // Only the process sees the server list; `#handleCommand` stays the launcher, so a toggle never
         // reads as a different agent and retires the process.
-        command: withMcpEnv(command, this.#activeMcp(this.#session?.id ?? null)),
+        command: withMcpEnv(
+          withClaudeBackground(command, this.#inheritedEnv),
+          this.#activeMcp(this.#session?.id ?? null),
+        ),
         gate: this.#gate(),
         concurrentPermissions: this.#inlinePermissions,
         // The AIR task and subagent updates (ADR 0016): this controller maps each child session to its

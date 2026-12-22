@@ -319,6 +319,8 @@ export interface FixtureAgentOptions {
    */
   steering?: true | string;
   steerEcho?: boolean;
+  /** Answer `initialize` as Claude's adapter does with lotsman's lines in it (`claude-background.ts`). */
+  steerBackground?: boolean;
   /** Answer `_session/async_task/stop` with this `stopped`; unset, the method is unknown. */
   stopTasks?: boolean;
   /** Ask for a file the client refused to answer, mid-turn. */
@@ -386,6 +388,8 @@ export class FixtureAgent {
 
   /** The content blocks of every `_session/steering` received, in order. */
   readonly steers: ContentBlock[][] = [];
+  /** The `_meta` of each of them. */
+  readonly steerMetas: unknown[] = [];
   /** The params of every `_session/async_task/stop`, in order. */
   readonly taskStops: unknown[] = [];
 
@@ -629,6 +633,7 @@ export class FixtureAgent {
         if (steering === undefined) break;
         const blocks = (params?.['prompt'] as ContentBlock[]) ?? [];
         this.steers.push(blocks);
+        this.steerMetas.push(params?.['_meta']);
         if (steering === 'error') {
           this.#send(encodeFailure(id as RequestId, { code: -32_603, message: 'not now' }));
           return;
@@ -841,7 +846,14 @@ export class FixtureAgent {
       authMethods: this.#options.authMethods ?? [],
       agentInfo: { name: 'FixtureAgent', version: '0.1.0' },
       ...this.#meta(),
-      ...(this.#options.steering !== undefined ? { _meta: { steering: { supported: true } } } : {}),
+      ...(this.#options.steering !== undefined
+        ? {
+            _meta: {
+              steering: { supported: true },
+              ...(this.#options.steerBackground ? { lotsman: { background: true } } : {}),
+            },
+          }
+        : {}),
     };
   }
 

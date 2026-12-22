@@ -148,6 +148,8 @@ export type TaskNote =
       readonly from: string;
       readonly to: string;
     }
+  /** "Send now" sent a running script to the background (`moved`), or it ended before that (`lost`). */
+  | { readonly event: 'moved' | 'lost'; readonly title: string }
   | {
       readonly event: 'woke';
       /** Why, in the agent's own words, when it said so. */

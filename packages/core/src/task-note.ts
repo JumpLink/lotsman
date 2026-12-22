@@ -63,6 +63,9 @@ function line(note: TaskNote, _: Translate): string {
       ? _('A watcher reported something, and the agent continues.')
       : fmt(_('The watcher “{title}” reported something, and the agent continues.'), { title: note.watcher });
   }
+  if (note.event === 'moved') return fmt(_('The script goes on in the background: {title}'), note);
+  if (note.event !== 'ended')
+    return fmt(_('The script ended before it could go to the background: {title}'), note);
   const facts = { title: note.title, time: taskElapsed(note.from, note.to, _) };
   switch (`${note.kind} ${note.state}`) {
     case 'script completed':

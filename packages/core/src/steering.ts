@@ -20,6 +20,8 @@ export type SteerWait = (
   | { readonly for: 'answer' }
   /** `tool` is the call's title as the agent sent it, `''` when it sent none. */
   | { readonly for: 'tool'; readonly tool: string }
+  /** The tool is on its way to the background; the message follows at once. */
+  | { readonly for: 'background'; readonly tool: string }
 ) & {
   /** How many of the last messages added to the turn are unread: a later one is never read first. */
   readonly unread: number;
@@ -38,10 +40,17 @@ export function steerWaitLine(wait: SteerWait | null | undefined): string | null
   if (!wait) return null;
   if (wait.for === 'answer') return _('The agent reads your message after you have answered its question.');
   const tool = short(wait.tool);
+  if (wait.for === 'background') return fmt(_('Moving to the background: {tool}'), { tool });
   return tool === ''
     ? _('The agent reads your message when the running tool has finished.')
     : fmt(_('The agent reads your message when this has finished: {tool}'), { tool });
 }
+
+/**
+ * How long a command may take to go to the background before the ordinary line and its "Stop and send"
+ * come back. Measured: 2 s.
+ */
+export const MOVE_TO_BACKGROUND_MS = 10_000;
 
 /** The second choice beside that line: end the turn, and send the message as a new one. */
 export const stopAndSendLabel = (): string => _('Stop and send');

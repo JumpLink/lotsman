@@ -27,6 +27,11 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **"Send now" sends Claude's running script to the background.** The script goes on, Claude reads the message
+  at once, and the transcript says so. It works for one running command at a time; otherwise the message waits
+  as with every other agent. `LOTSMAN_CLAUDE_BACKGROUND=0` turns it off
+  ([ADR 0037](docs/adr/0037-steer-a-running-turn.md), point 9).
+
 - **Background scripts and watchers say what they are.** The strip over the entry tells a script, a watcher
   and a turn the agent started by itself apart, shows for how long each runs, and has a Stop for a script.
   The transcript says how a script ended and after how long, and why an agent goes on without a message

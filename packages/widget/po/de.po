@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 22:44+0100\n"
+"POT-Creation-Date: 2026-12-22 23:02+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -171,7 +171,7 @@ msgstr ""
 "--agent claude` aus (startet `claude auth login`, der Browser öffnet sich) "
 "oder setze ANTHROPIC_API_KEY. lotsman sieht oder speichert die Anmeldung nie."
 
-#: packages/core/src/agent-session.ts:3126
+#: packages/core/src/agent-session.ts:3198
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr "Der Agent bietet {values} nicht an; seine eigene Wahl gilt."
 
@@ -186,71 +186,71 @@ msgstr ""
 "Schlüssel deines Anbieters in dessen Umgebung. lotsman sieht oder speichert "
 "ihn nie."
 
-#: packages/core/src/agent-tasks.ts:252
+#: packages/core/src/agent-tasks.ts:264
 msgid "Subagent"
 msgstr "Subagent"
 
-#: packages/core/src/agent-tasks.ts:407
+#: packages/core/src/agent-tasks.ts:419
 msgid "{state}: {title}"
 msgstr "{state}: {title}"
 
-#: packages/core/src/agent-tasks.ts:408
+#: packages/core/src/agent-tasks.ts:420
 msgid "{count} task running"
 msgid_plural "{count} tasks running"
 msgstr[0] "{count} Aufgabe läuft"
 msgstr[1] "{count} Aufgaben laufen"
 
-#: packages/core/src/agent-tasks.ts:436
+#: packages/core/src/agent-tasks.ts:448
 msgid "< 1 min"
 msgstr "< 1 Min."
 
-#: packages/core/src/agent-tasks.ts:437
+#: packages/core/src/agent-tasks.ts:449
 msgid "{m} min"
 msgstr "{m} Min."
 
-#: packages/core/src/agent-tasks.ts:439
+#: packages/core/src/agent-tasks.ts:451
 msgid "{h} h {m} min"
 msgstr "{h} Std. {m} Min."
 
-#: packages/core/src/agent-tasks.ts:452
+#: packages/core/src/agent-tasks.ts:464
 msgid "Stopping"
 msgstr "Wird beendet"
 
-#: packages/core/src/agent-tasks.ts:455
+#: packages/core/src/agent-tasks.ts:467
 msgid "Subagent running"
 msgstr "Subagent läuft"
 
-#: packages/core/src/agent-tasks.ts:457
+#: packages/core/src/agent-tasks.ts:469
 msgid "Watching"
 msgstr "Beobachtet"
 
-#: packages/core/src/agent-tasks.ts:459
+#: packages/core/src/agent-tasks.ts:471
 msgid "Script running"
 msgstr "Skript läuft"
 
-#: packages/core/src/agent-tasks.ts:461
+#: packages/core/src/agent-tasks.ts:473
 msgid "The agent continues by itself"
 msgstr "Der Agent macht von selbst weiter"
 
-#: packages/core/src/agent-tasks.ts:463
+#: packages/core/src/agent-tasks.ts:475
 msgid "Running in the background"
 msgstr "Läuft im Hintergrund"
 
-#: packages/core/src/agent-tasks.ts:466
+#: packages/core/src/agent-tasks.ts:478
 msgid "Paused"
 msgstr "Pausiert"
 
-#: packages/core/src/agent-tasks.ts:468 packages/widget/src/login-dialog.ts:223
+#: packages/core/src/agent-tasks.ts:480 packages/widget/src/login-dialog.ts:223
 #: packages/widget/src/provider-settings.ts:405
 #: packages/widget/src/tool-line.ts:31
 msgid "Done"
 msgstr "Fertig"
 
-#: packages/core/src/agent-tasks.ts:470 packages/widget/src/tool-line.ts:32
+#: packages/core/src/agent-tasks.ts:482 packages/widget/src/tool-line.ts:32
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
-#: packages/core/src/agent-tasks.ts:472
+#: packages/core/src/agent-tasks.ts:484
 msgid "Stopped"
 msgstr "Gestoppt"
 
@@ -1333,40 +1333,44 @@ msgstr ""
 "Der Agent hat sie jetzt nicht angenommen, deine Nachrichten bleiben in der "
 "Warteschlange."
 
-#: packages/core/src/steering.ts:39
+#: packages/core/src/steering.ts:41
 msgid "The agent reads your message after you have answered its question."
 msgstr "Der Agent liest deine Nachricht, wenn du seine Frage beantwortet hast."
 
-#: packages/core/src/steering.ts:42
+#: packages/core/src/steering.ts:43
+msgid "Moving to the background: {tool}"
+msgstr "Geht in den Hintergrund: {tool}"
+
+#: packages/core/src/steering.ts:45
 msgid "The agent reads your message when the running tool has finished."
 msgstr ""
 "Der Agent liest deine Nachricht, wenn das laufende Werkzeug fertig ist."
 
-#: packages/core/src/steering.ts:43
+#: packages/core/src/steering.ts:46
 msgid "The agent reads your message when this has finished: {tool}"
 msgstr "Der Agent liest deine Nachricht, wenn das hier fertig ist: {tool}"
 
-#: packages/core/src/steering.ts:47
+#: packages/core/src/steering.ts:56
 msgid "Stop and send"
 msgstr "Stoppen und senden"
 
-#: packages/core/src/steering.ts:49
+#: packages/core/src/steering.ts:58
 msgid ""
 "Ends the running turn and the tool in it, and sends your message at once"
 msgstr ""
 "Beendet den laufenden Zug samt Werkzeug und schickt deine Nachricht sofort"
 
-#: packages/core/src/steering.ts:52
+#: packages/core/src/steering.ts:61
 msgid "Added to the running turn"
 msgstr "In den laufenden Zug gegeben"
 
-#: packages/core/src/steering.ts:61
+#: packages/core/src/steering.ts:70
 msgid "The turn was stopped before the agent read the message added to it."
 msgstr ""
 "Der Zug wurde gestoppt, bevor der Agent die hinzugefügte Nachricht gelesen "
 "hat."
 
-#: packages/core/src/steering.ts:62
+#: packages/core/src/steering.ts:71
 msgid "The message was sent again, as a new turn."
 msgstr "Die Nachricht wurde als neuer Zug noch einmal geschickt."
 
@@ -1386,39 +1390,48 @@ msgstr "Ein Beobachter hat etwas gemeldet, der Agent macht weiter."
 msgid "The watcher “{title}” reported something, and the agent continues."
 msgstr "Der Beobachter „{title}“ hat etwas gemeldet, der Agent macht weiter."
 
-#: packages/core/src/task-note.ts:69
+#: packages/core/src/task-note.ts:66
+msgid "The script goes on in the background: {title}"
+msgstr "Das Skript läuft im Hintergrund weiter: {title}"
+
+#: packages/core/src/task-note.ts:68
+msgid "The script ended before it could go to the background: {title}"
+msgstr ""
+"Das Skript war zu Ende, bevor es in den Hintergrund gehen konnte: {title}"
+
+#: packages/core/src/task-note.ts:72
 msgid "Background script finished after {time}: {title}"
 msgstr "Hintergrundskript fertig nach {time}: {title}"
 
-#: packages/core/src/task-note.ts:71
+#: packages/core/src/task-note.ts:74
 msgid "Background script failed after {time}: {title}"
 msgstr "Hintergrundskript fehlgeschlagen nach {time}: {title}"
 
-#: packages/core/src/task-note.ts:73
+#: packages/core/src/task-note.ts:76
 msgid "Background script stopped after {time}: {title}"
 msgstr "Hintergrundskript beendet nach {time}: {title}"
 
-#: packages/core/src/task-note.ts:75
+#: packages/core/src/task-note.ts:78
 msgid "Watcher ended after {time}: {title}"
 msgstr "Beobachter zu Ende nach {time}: {title}"
 
-#: packages/core/src/task-note.ts:77
+#: packages/core/src/task-note.ts:80
 msgid "Watcher failed after {time}: {title}"
 msgstr "Beobachter fehlgeschlagen nach {time}: {title}"
 
-#: packages/core/src/task-note.ts:79
+#: packages/core/src/task-note.ts:82
 msgid "Watcher stopped after {time}: {title}"
 msgstr "Beobachter beendet nach {time}: {title}"
 
-#: packages/core/src/task-note.ts:81
+#: packages/core/src/task-note.ts:84
 msgid "Background task finished after {time}: {title}"
 msgstr "Hintergrundaufgabe fertig nach {time}: {title}"
 
-#: packages/core/src/task-note.ts:83
+#: packages/core/src/task-note.ts:86
 msgid "Background task failed after {time}: {title}"
 msgstr "Hintergrundaufgabe fehlgeschlagen nach {time}: {title}"
 
-#: packages/core/src/task-note.ts:85
+#: packages/core/src/task-note.ts:88
 msgid "Background task stopped after {time}: {title}"
 msgstr "Hintergrundaufgabe beendet nach {time}: {title}"
 
