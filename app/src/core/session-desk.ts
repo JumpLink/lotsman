@@ -41,7 +41,6 @@ import {
   quotaBlockFor,
   quotaBlocks,
   quotaBlockText,
-  type QuotaBlock,
   type QuotaProviderView,
   parsePersonAsk,
   type PersonAskOutcome,
@@ -1153,12 +1152,10 @@ export class SessionDesk {
       });
     // A hint, never a refusal: the figures may be old, and a provider may let a turn through anyway.
     const model = spec.model ?? defaultModelOf(this.#host.offered(spec.agent.id));
-    const usedUp = this.#usedUp((views) => {
-      const block = quotaBlockFor(views, spec.agent.id, model);
-      return block ? [block] : [];
-    })[0];
-    const hint = usedUp
-      ? ` Warning: ${usedUp}. Its turns will likely fail until then; lotsman_quota shows the rest.`
+    const block = this.#quotaHint(() => quotaBlockFor(this.#quotaViews(), spec.agent.id, model), null);
+    const usedUp = block ? quotaBlockText(block) : null;
+    const hint = block
+      ? ` Warning: ${usedUp}. ${block.onlyIf === undefined ? 'Its' : 'If so, its'} turns will likely fail until then; lotsman_quota shows the rest.`
       : '';
     const quotaData = usedUp ? { quota: usedUp } : {};
     if (!ask) this.#countStart(caller.key, 1);
@@ -1744,13 +1741,17 @@ export class SessionDesk {
     };
   }
 
-  /** Used-up allowances in words. A hint: whatever goes wrong here must not stop a listing or a start. */
-  #usedUp(pick: (views: readonly QuotaProviderView[]) => readonly QuotaBlock[]): string[] {
+  /** Allowances are a hint: whatever goes wrong reading them must not stop a listing or a start. */
+  #quotaHint<T>(read: () => T, none: T): T {
     try {
-      return pick(this.#host.quota?.() ?? []).map(quotaBlockText);
+      return read();
     } catch {
-      return [];
+      return none;
     }
+  }
+
+  #quotaViews(): readonly QuotaProviderView[] {
+    return this.#host.quota?.() ?? [];
   }
 
   #list(caller: Caller, args: Record<string, unknown>): ControlResponse {
@@ -1770,10 +1771,13 @@ export class SessionDesk {
           ...(holder !== null ? { parent: holder } : {}),
         };
       });
+    const views = this.#quotaHint(() => this.#quotaViews(), []);
     const agents = this.#host.specContext().agents.map((agent) => {
-      const usedUp = this.#usedUp((views) => quotaBlocks(views, agent.id));
+      const offer = agentOffer(agent, this.#host.offered(agent.id));
+      const models = offer.models?.map((model) => model.id);
+      const usedUp = quotaBlocks(views, agent.id, models).map(quotaBlockText);
       return {
-        ...agentOffer(agent, this.#host.offered(agent.id)),
+        ...offer,
         ...(usedUp.length > 0 ? { usedUp } : {}),
       };
     });

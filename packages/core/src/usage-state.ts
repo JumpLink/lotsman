@@ -237,8 +237,10 @@ export class LimitMemory {
   take(agentId: string, update: Loose): void {
     const before = this.recall(agentId);
     const after = foldLimits(before, update);
-    if (after !== before && !this.#reporting.has(agentId))
-      this.#onQuota({ kind: 'report', report: quotaFromLimits(agentId, after, Date.now()) });
+    if (after !== before && !this.#reporting.has(agentId)) {
+      const report = quotaFromLimits(agentId, after, Date.now());
+      if (report.windows.length > 0) this.#onQuota({ kind: 'report', report });
+    }
     // `foldRateLimit` builds a new object for every report; a report that repeats what is known is no change.
     if (after === before || JSON.stringify(after) === JSON.stringify(before)) return;
     this.#byAgent.set(agentId, after);

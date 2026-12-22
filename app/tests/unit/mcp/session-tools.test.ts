@@ -765,7 +765,11 @@ export default async () => {
       const r = rig();
       const now = Date.now();
       r.host.quota = () => quotaView([quotaFromRefusal('beta', 'vendor-plan/large', 7200, now)], now);
+      const quota = r.host.quota;
+      let reads = 0;
+      r.host.quota = () => (reads++, quota());
       const listed = await r.call('sessions_list');
+      expect(reads).toBe(1);
       expect(listed.text).toContain('LIMIT: vendor-plan is used up');
       const agents = listed.data?.['agents'] as { id: string; usedUp?: string[] }[];
       expect(agents.map((agent) => agent.usedUp?.length ?? 0)).toStrictEqual([0, 1]);
@@ -780,6 +784,9 @@ export default async () => {
       expect(free.ok).toBe(true);
       expect(free.text).not.toContain('Warning');
       expect(free.data?.['quota']).toBe(undefined);
+      r.host.quota = () => quotaView([quotaFromRefusal('alpha', 'opencode-go/large', 7200, now)], now);
+      const maybe = await start('opencode-go/large');
+      expect(maybe.text).toContain('only if beta uses the same account as alpha. If so, its turns');
       r.host.quota = () => {
         throw new Error('synthetic');
       };

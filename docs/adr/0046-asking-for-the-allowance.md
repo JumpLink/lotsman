@@ -30,28 +30,36 @@ What each source offers, read in the installed code and tried without a login:
 1. **One read-only tool, `lotsman_quota`**, in every session that gets Lotsman's server, also one without
    the session tools. Per agent and provider it gives each window with percent used and left, reset time,
    state, and when and from which source it was seen. The state is `ok`, `warning` (from 80 %, or when the
-   source says so), `used-up`, `unavailable` or `unknown`.
+   source says so), `used-up`, `unavailable` or `unknown`. An exhausted pool is used up even when none of
+   its meters is at its end. A limit Lotsman has no name for is left out: its id is the agent's text.
 2. **Unknown is said.** A provider nobody reported on is listed as `unknown` with the reason. A window whose
-   reset has passed loses its figures and is `unknown`, not free.
+   reset has passed loses its figures and is `unknown`, not free. So does a figure that named no reset
+   time, after 24 hours.
 3. **Claude's figures are what its agent pushes.** `quota/status_update` replaces `_claude/rateLimit` as
    soon as an agent sends it. Lotsman does not start a Claude session to get newer figures.
 4. **opencode is asked, not its provider.** The tool runs `opencode api --standalone
    experimental.usage.limits` with the program, config and login a session would use. opencode reads its own
    credential and makes the request; Lotsman gets percentages and times. Asked only when the tool is called,
-   at most once a minute. The route is experimental: any other answer is `unknown`.
+   at most once a minute over all sessions, whatever it answered: the time and the outcome are stored, and a
+   lock file lets the others wait for the one that asks. An answer takes 15 seconds at most; then Lotsman
+   goes on and ends the opencode it started. The route is experimental. When opencode answers that its login
+   has no figures, remembered ones are deleted, because they are another login's. When the call fails, they
+   stay, marked with their age.
 5. **A refusal is remembered** with its end, under the provider of the model that was refused. It is over at
-   that time, when a turn on that provider is answered, or when newer figures arrive. One without an end is
-   believed for 24 hours. A short burst limit is not an allowance and is not remembered
+   that time, when a turn on that provider is answered, or when newer figures of the plan itself arrive;
+   those of extra usage or of one model do not end it. One without an end is believed for 24 hours. A short burst limit is not an allowance and is not remembered
    (`rateLimitOf(error).usage`).
 6. **Providers stay apart.** The provider is the part of the model id before the slash. The free models of a
    provider are an entry of their own, so a used-up Go plan says nothing about them.
 7. **Hints, never a refusal.** `lotsman_sessions_list` marks an agent with a used-up provider, and
    `lotsman_session_start` says so in its answer and starts anyway: figures can be old, and extra usage can
-   let a turn through. Both read only what is remembered and ask nobody.
+   let a turn through. Both read only what is remembered and ask nobody. Where Lotsman cannot tell whether a
+   limit holds, the hint names the condition: OpenCode Go used up in opencode applies to pi only if both use
+   the same account, and a limit of one Claude model applies to `default` only if that is the model.
 8. **Remembered across a restart**, which amends ADR 0017. One file per agent, source and provider in
    `quota/` under the state directory, `0600`, holding percentages, times, window names and provider names.
-   No session, no text, no account name, no amount of money. The tier is `derived`. A changed login removes
-   the agent's files. ADR 0017 kept limits live only because the indicator needs no more; a limit that lasts
+   No session, no text, no account name, no amount of money. The tier is `derived`. A login through
+   Lotsman (the window, `lotsman auth`, `lotsman login`) removes the agent's files. ADR 0017 kept limits live only because the indicator needs no more; a limit that lasts
    until next month is worth knowing after a restart. The indicator itself still shows live figures only.
 9. **None of an agent's words cross into another session.** Window labels are Lotsman's own, by id; ids and
    provider names pass only as short tokens; a reset more than 400 days ahead is dropped. Stored files are
@@ -67,6 +75,13 @@ What each source offers, read in the installed code and tried without a login:
 
 ## Consequences
 
+- **Logins Lotsman cannot see** leave the old account's figures in place: `claude auth login`, `/login` or
+  `opencode auth login` in a terminal, another program that changes the agent's credentials, and an API key
+  set in the environment. For opencode the next question corrects it. For Claude the next turn's report
+  does; until then the reset times and the 24 hours above are the only bound. A session still running on
+  the old login goes on reporting that login's figures.
+- Inside a Flatpak, SIGKILL does not reach the host. An opencode there that ignores SIGTERM is left running;
+  the answer comes in time all the same.
 - With an opencode login by API key, the Go figures stay `unknown` until a turn is refused.
 - Claude's figures are as old as the last Claude turn in Lotsman; use elsewhere since then is not in them.
 - The signed-in answer of opencode's route is known from its schema, not yet from a live call.

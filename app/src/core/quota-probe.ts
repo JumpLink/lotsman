@@ -24,6 +24,8 @@ import {
 import { SESSION_TOKEN_ENV, MAIN_TOKEN_ENV } from './control-inbox.ts';
 
 const PROBE_TIMEOUT_MS = 15_000;
+/** How long a child may take to end on SIGTERM before SIGKILL. */
+const KILL_GRACE_MS = 1_000;
 
 /** `command` starts an opencode for ACP; the same program, config and login, for one API call. */
 export function limitsCommand(command: AgentCommand): AgentCommand {
@@ -38,12 +40,11 @@ export function probeEnv(env: NodeJS.ProcessEnv, own: AgentCommand['env']): Node
 
 /** What opencode printed, read. Anything but its JSON answer is "no figures", with the reason. */
 export function readLimits(stdout: string | null, observedAt: number): OpenCodeLimits {
-  if (stdout === null)
-    return { why: 'opencode did not answer; versions before 2.6 may not know the question' };
+  if (stdout === null) return { why: 'no-answer' };
   try {
     return quotaFromOpenCode(JSON.parse(stdout), observedAt);
   } catch {
-    return { why: 'opencode answered in a shape Lotsman does not know' };
+    return { why: 'shape' };
   }
 }
 
@@ -56,27 +57,53 @@ function openCode(paths: LotsmanPaths): AgentCommand | null {
   return null;
 }
 
-export async function probeOpenCodeLimits(paths: LotsmanPaths): Promise<OpenCodeLimits> {
-  const command = openCode(paths);
-  if (!command) return { why: 'opencode is not installed here' };
-  const run = toHostCommand(limitsCommand(command), currentSandboxFacts());
-  const stdout = await new Promise<string | null>((resolve) => {
+/**
+ * What `program` printed, or `null` when it failed or `timeoutMs` ran out. The answer comes on this timer,
+ * not on the child's end: `execFile`'s own timeout only sends a signal and waits. SIGTERM goes first
+ * because it is the one `flatpak-spawn` forwards to the host; a child that ignores it gets SIGKILL.
+ */
+export function outputWithin(
+  program: string,
+  args: readonly string[],
+  options: { readonly env: NodeJS.ProcessEnv; readonly cwd?: string; readonly timeoutMs: number },
+): Promise<string | null> {
+  const { env, cwd, timeoutMs } = options;
+  return new Promise((resolve) => {
     try {
       const child = execFile(
-        run.program,
-        [...run.args],
-        {
-          encoding: 'utf8',
-          timeout: PROBE_TIMEOUT_MS,
-          env: probeEnv(process.env, run.env),
-          ...(run.cwd ? { cwd: run.cwd } : {}),
+        program,
+        [...args],
+        { encoding: 'utf8', env, ...(cwd ? { cwd } : {}) },
+        (error, out) => {
+          clearTimeout(timer);
+          resolve(error ? null : String(out));
         },
-        (error, out) => resolve(error ? null : String(out)),
       );
+      let exited = false;
+      child.once('exit', () => (exited = true));
+      const timer = setTimeout(() => {
+        resolve(null);
+        if (exited) return;
+        child.kill('SIGTERM');
+        setTimeout(() => {
+          if (!exited) child.kill('SIGKILL');
+        }, KILL_GRACE_MS);
+      }, timeoutMs);
       child.stdin?.end();
     } catch {
       resolve(null);
     }
+  });
+}
+
+export async function probeOpenCodeLimits(paths: LotsmanPaths): Promise<OpenCodeLimits> {
+  const command = openCode(paths);
+  if (!command) return { why: 'not-installed' };
+  const run = toHostCommand(limitsCommand(command), currentSandboxFacts());
+  const stdout = await outputWithin(run.program, run.args, {
+    env: probeEnv(process.env, run.env),
+    ...(run.cwd ? { cwd: run.cwd } : {}),
+    timeoutMs: PROBE_TIMEOUT_MS,
   });
   return readLimits(stdout, Date.now());
 }

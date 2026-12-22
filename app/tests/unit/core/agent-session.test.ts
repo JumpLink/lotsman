@@ -3090,6 +3090,15 @@ export default async () => {
       expect(heard.at(-1)?.kind).toBe('answered');
     });
 
+    await it('a login forgets the limits also when no agent runs here (ADR 0046)', async () => {
+      const heard: QuotaNews[] = [];
+      const h = harness({ limitMemory: new LimitMemory((news) => heard.push(news)) });
+      await h.session.restartAgent();
+      expect(heard).toStrictEqual([]);
+      expect(await h.session.restartAgent({ loginOf: 'claude' })).toBe(true);
+      expect(heard).toStrictEqual([{ kind: 'forget', agent: 'claude' }]);
+    });
+
     await it("ignores another session's usage", async () => {
       const h = harness();
       await h.session.prompt('hello');

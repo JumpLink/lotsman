@@ -2074,7 +2074,7 @@ export class LotsmanChat extends Adw.Bin {
    */
   openSignIn(): void {
     this.#signIn.show(this, this.#loginAgent, {
-      onSignedIn: () => this.#agent.restartAgent(),
+      onSignedIn: () => this.#agent.restartAgent({ loginOf: this.#loginAgent.id }),
       onHint: (line) => this.#briefHint(line),
     });
   }
@@ -2103,7 +2103,7 @@ export class LotsmanChat extends Adw.Bin {
       ...(done ? { onStored: () => done() } : {}),
       onConnected: async () => {
         // A turn in flight is left alone, so say so instead of claiming a restart that did not happen.
-        if (!(await this.#agent.restartAgent()))
+        if (!(await this.#agent.restartAgent({ loginOf: agent.id })))
           throw new Error('a turn is still running — send again once it ends');
         this.#connection = { kind: 'connected' };
         this.#refreshOnboarding();
@@ -2131,7 +2131,7 @@ export class LotsmanChat extends Adw.Bin {
       allowCustomProviders: this.#allowCustomProviders,
       connect: (done) => this.#openLogin(done),
       onChanged: async () => {
-        if (!(await this.#agent.restartAgent()))
+        if (!(await this.#agent.restartAgent({ loginOf: this.#loginAgent.id })))
           throw new Error('a turn is still running — it uses the change from the next start');
       },
     }).page;

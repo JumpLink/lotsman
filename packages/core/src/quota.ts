@@ -54,8 +54,8 @@ export type QuotaNews =
 
 /** From here on a window warns even when the source does not. */
 const WARNING_PERCENT = 80;
-/** A refusal that named no end is believed this long. */
-export const REFUSAL_WITHOUT_END_MS = 24 * 60 * 60 * 1000;
+/** Whatever named no end is believed this long: a refusal, and a figure without a reset time. */
+export const WITHOUT_END_MS = 24 * 60 * 60 * 1000;
 
 export const CLAUDE_PROVIDER = 'anthropic';
 export const OPENCODE_GO_PROVIDER = 'opencode-go';
@@ -136,10 +136,13 @@ const LABELS: Readonly<Record<string, string>> = {
   refusal: 'The limit that refused the last turn',
 };
 
-function labelOf(id: string): string {
-  const model = modelOfWindow(id);
-  if (Object.hasOwn(LABELS, id)) return LABELS[id] ?? id;
-  return model ? `Weekly limit, ${model.model}` : `Other limit (${id})`;
+const MODEL_FAMILIES: readonly string[] = ['opus', 'sonnet', 'haiku', 'fable'];
+
+/** Lotsman's own words for a window, or `null` for one it does not know: that one is left out. */
+function labelOf(id: string): string | null {
+  if (Object.hasOwn(LABELS, id)) return LABELS[id] ?? null;
+  const family = modelOfWindow(id)?.model;
+  return family !== undefined && MODEL_FAMILIES.includes(family) ? `Weekly limit, ${family}` : null;
 }
 
 /**
@@ -158,6 +161,8 @@ export function quotaFromStatus(agent: string, params: unknown, observedAt: numb
     const poolState = text(pool['state']);
     const extra = poolId === 'extra_usage' ? ({ extra: true } as const) : {};
     const model = modelOfWindow(poolId) ?? {};
+    const poolWindow = idOf(poolId, null);
+    const poolLabel = labelOf(poolWindow);
     const meters = Array.isArray(pool['meters']) ? pool['meters'].map(record) : [];
     if (meters.length === 0 || (poolState !== null && !['available', 'exhausted'].includes(poolState))) {
       // The schema: an unknown pool state is to be read as `unavailable`.
@@ -167,9 +172,10 @@ export function quotaFromStatus(agent: string, params: unknown, observedAt: numb
           : poolState === 'exhausted'
             ? 'used-up'
             : 'unavailable';
+      if (poolLabel === null) continue;
       windows.push({
-        id: idOf(poolId, null),
-        label: labelOf(idOf(poolId, null)),
+        id: poolWindow,
+        label: poolLabel,
         usedPercent: null,
         resetsAt: null,
         state,
@@ -178,9 +184,13 @@ export function quotaFromStatus(agent: string, params: unknown, observedAt: numb
       });
       continue;
     }
+    const own: QuotaWindow[] = [];
     for (const meter of meters) {
       const meterId = name(meter?.['meterId']);
       if (!meter || !meterId) continue;
+      const id = idOf(poolId, meterId);
+      const label = labelOf(id);
+      if (label === null) continue;
       const usedPercent = number(meter['usedPercent']);
       const status = meter['status'];
       const state =
@@ -191,9 +201,9 @@ export function quotaFromStatus(agent: string, params: unknown, observedAt: numb
             : status === 'ok' && usedPercent === null
               ? 'ok'
               : stateFrom(usedPercent);
-      windows.push({
-        id: idOf(poolId, meterId),
-        label: labelOf(idOf(poolId, meterId)),
+      own.push({
+        id,
+        label,
         usedPercent,
         resetsAt: resetTime(isoTime(meter['resetsAt']), observedAt),
         state,
@@ -201,6 +211,22 @@ export function quotaFromStatus(agent: string, params: unknown, observedAt: numb
         ...extra,
       });
     }
+    // A pool can be exhausted with no meter at its end (`out_of_credits` at 62 %): the pool has the last word.
+    if (poolState === 'exhausted' && poolLabel !== null && !own.some(({ state }) => state === 'used-up')) {
+      const same = own.findIndex(({ id }) => id === poolWindow);
+      if (same >= 0) own[same] = { ...own[same]!, state: 'used-up' };
+      else
+        own.push({
+          id: poolWindow,
+          label: poolLabel,
+          usedPercent: null,
+          resetsAt: null,
+          state: 'used-up',
+          ...model,
+          ...extra,
+        });
+    }
+    windows.push(...own);
   }
   return {
     agent,
@@ -219,8 +245,9 @@ function idOf(poolId: string, meterId: string | null): string {
 
 /** The limits folded from `_claude/rateLimit` (`usage-state.ts`), for an adapter without `quota/status`. */
 export function quotaFromLimits(agent: string, limits: UsageLimits, observedAt: number): QuotaReport {
-  const known = limits.limits.filter((limit) => SAFE_NAME.test(limit.id)).slice(0, MAX_WINDOWS);
-  const windows = known.map((limit): QuotaWindow => {
+  const windows = limits.limits.flatMap((limit): QuotaWindow[] => {
+    const label = labelOf(limit.id);
+    if (label === null) return [];
     const usedPercent = limit.utilization === null ? null : Math.round(limit.utilization * 1000) / 10;
     const state: QuotaState =
       limit.status === 'rejected'
@@ -231,23 +258,52 @@ export function quotaFromLimits(agent: string, limits: UsageLimits, observedAt: 
             ? 'ok'
             : stateFrom(usedPercent);
     const model = modelOfWindow(limit.id);
-    return {
-      id: limit.id,
-      label: labelOf(limit.id),
-      usedPercent,
-      resetsAt: resetTime(limit.resetsAt === null ? null : limit.resetsAt * 1000, observedAt),
-      state,
-      ...model,
-      ...(limit.id === 'overage' ? { extra: true as const } : {}),
-    };
+    return [
+      {
+        id: limit.id,
+        label,
+        usedPercent,
+        resetsAt: resetTime(limit.resetsAt === null ? null : limit.resetsAt * 1000, observedAt),
+        state,
+        ...model,
+        ...(limit.id === 'overage' ? { extra: true as const } : {}),
+      },
+    ];
   });
-  return { agent, provider: quotaProviderOf(agent, null), source: 'rate-limit', observedAt, windows };
+  return {
+    agent,
+    provider: quotaProviderOf(agent, null),
+    source: 'rate-limit',
+    observedAt,
+    windows: windows.slice(0, MAX_WINDOWS),
+  };
 }
 
 const GO_WINDOWS = ['rolling', 'weekly', 'monthly'] as const;
 
-/** What opencode's `usage/limits` said: figures, or in one sentence why there are none. */
-export type OpenCodeLimits = { readonly report: QuotaReport } | { readonly why: string };
+const OPENCODE_WHY = {
+  'no-sign-in': 'opencode has no OpenCode Console sign-in to read them with; a login by API key shows none',
+  'no-go': 'opencode reported no OpenCode Go allowance for its login',
+  shape: 'opencode answered in a shape Lotsman does not know',
+  'no-answer': 'opencode did not answer; versions before 2.6 may not know the question',
+  'not-installed': 'opencode is not installed here',
+  busy: 'another session is still asking opencode',
+} as const;
+
+/** Why opencode gave no figures. A name, not a sentence: it is stored and read back. */
+export type OpenCodeWhy = keyof typeof OPENCODE_WHY;
+
+export const openCodeWhyText = (why: OpenCodeWhy): string => OPENCODE_WHY[why];
+
+export function isOpenCodeWhy(value: unknown): value is OpenCodeWhy {
+  return typeof value === 'string' && Object.hasOwn(OPENCODE_WHY, value);
+}
+
+/** opencode did answer: the login it has now shows no figures, so remembered ones are another login's. */
+export const saysNoFigures = (why: OpenCodeWhy): boolean => why === 'no-sign-in' || why === 'no-go';
+
+/** What opencode's `usage/limits` said: figures, or why there are none. */
+export type OpenCodeLimits = { readonly report: QuotaReport } | { readonly why: OpenCodeWhy };
 
 /**
  * `GET /api/experimental/usage/limits` of opencode's local server (2.6.1): `data` is `null` without a
@@ -256,13 +312,12 @@ export type OpenCodeLimits = { readonly report: QuotaReport } | { readonly why: 
  */
 export function quotaFromOpenCode(answer: unknown, observedAt: number): OpenCodeLimits {
   const body = record(answer);
-  if (!body || !('data' in body)) return { why: 'opencode answered in a shape Lotsman does not know' };
-  if (body['data'] === null)
-    return {
-      why: 'opencode has no OpenCode Console sign-in to read them with; a login by API key shows none',
-    };
-  const go = record(record(body['data'])?.['go']);
-  if (!go) return { why: 'opencode reported no OpenCode Go allowance for its login' };
+  if (body && body['data'] === null) return { why: 'no-sign-in' };
+  const data = record(body?.['data']);
+  if (!data) return { why: 'shape' };
+  if (data['go'] === undefined || data['go'] === null) return { why: 'no-go' };
+  const go = record(data['go']);
+  if (!go) return { why: 'shape' };
   const windows = GO_WINDOWS.flatMap((id): QuotaWindow[] => {
     const meter = record(go[id]);
     if (!meter) return [];
@@ -270,14 +325,14 @@ export function quotaFromOpenCode(answer: unknown, observedAt: number): OpenCode
     return [
       {
         id,
-        label: labelOf(id),
+        label: LABELS[id] ?? id,
         usedPercent,
         resetsAt: resetTime(number(meter['resetsAt']), observedAt),
         state: meter['limited'] === true ? 'used-up' : stateFrom(usedPercent),
       },
     ];
   });
-  if (windows.length === 0) return { why: 'opencode answered in a shape Lotsman does not know' };
+  if (windows.length === 0) return { why: 'shape' };
   return {
     report: {
       agent: 'opencode',
@@ -304,7 +359,7 @@ export function quotaFromRefusal(
     windows: [
       {
         id: 'refusal',
-        label: labelOf('refusal'),
+        label: LABELS['refusal'] ?? 'refusal',
         usedPercent: null,
         resetsAt: resetTime(
           retryAfterSeconds === null ? null : observedAt + retryAfterSeconds * 1000,
@@ -338,18 +393,18 @@ export function parseQuotaReport(value: unknown, now: number = Date.now()): Quot
     windows: windows.slice(0, MAX_WINDOWS).flatMap((entry): QuotaWindow[] => {
       const window = record(entry);
       const id = name(window?.['id']);
+      const label = id === null ? null : labelOf(id);
       const state = window?.['state'];
-      if (!window || !id || typeof state !== 'string' || !STATES.includes(state)) return [];
-      const model = name(window['model']);
+      if (!window || !id || label === null || typeof state !== 'string' || !STATES.includes(state)) return [];
       return [
         {
           id,
-          label: labelOf(id),
+          label,
           usedPercent: number(window['usedPercent']),
           resetsAt: resetTime(number(window['resetsAt']), observedAt),
           state: state as QuotaState,
-          ...(model ? { model } : {}),
-          ...(window['extra'] === true ? { extra: true as const } : {}),
+          ...modelOfWindow(id),
+          ...(id === 'overage' ? { extra: true as const } : {}),
         },
       ];
     }),
@@ -362,8 +417,8 @@ export function parseQuotaReport(value: unknown, now: number = Date.now()): Quot
 export interface QuotaWindowView extends QuotaWindow {
   readonly source: QuotaSource;
   readonly observedAt: number;
-  /** Its reset has passed since it was reported; the figures are gone with it. */
-  readonly hasReset: boolean;
+  /** Why its figures are gone: its reset has passed, or it named none and is too old to believe. */
+  readonly over: 'reset' | 'age' | null;
 }
 
 export interface QuotaProviderView {
@@ -383,10 +438,21 @@ const RANK: Readonly<Record<QuotaState, number>> = {
 };
 
 function refusalOver(report: QuotaReport, all: readonly QuotaReport[], now: number): boolean {
-  // Figures that came after it say how things stand; a refusal is only the last word until then.
-  const newer = all.some((other) => other.source !== 'refusal' && other.observedAt > report.observedAt);
-  const end = report.windows[0]?.resetsAt ?? report.observedAt + REFUSAL_WITHOUT_END_MS;
+  // Newer figures say how things stand; a refusal is only the last word until then. Extra usage and the
+  // limit of one model say nothing about the plan that refused.
+  const newer = all.some(
+    (other) =>
+      other.source !== 'refusal' &&
+      other.observedAt > report.observedAt &&
+      other.windows.some((w) => !w.extra && w.model === undefined && w.usedPercent !== null),
+  );
+  const end = report.windows[0]?.resetsAt ?? report.observedAt + WITHOUT_END_MS;
   return newer || end <= now;
+}
+
+function overBy(window: QuotaWindow, observedAt: number, now: number): QuotaWindowView['over'] {
+  if (window.resetsAt !== null) return window.resetsAt <= now ? 'reset' : null;
+  return observedAt + WITHOUT_END_MS <= now ? 'age' : null;
 }
 
 function providerView(reports: readonly QuotaReport[], now: number): QuotaProviderView | null {
@@ -397,13 +463,13 @@ function providerView(reports: readonly QuotaReport[], now: number): QuotaProvid
   for (const report of byAge) {
     if (report.source === 'refusal' && refusalOver(report, reports, now)) continue;
     for (const window of report.windows) {
-      const hasReset = window.resetsAt !== null && window.resetsAt <= now;
+      const over = overBy(window, report.observedAt, now);
       windows.set(window.id, {
         ...window,
-        ...(hasReset ? { usedPercent: null, state: 'unknown' as const } : {}),
+        ...(over ? { usedPercent: null, state: 'unknown' as const } : {}),
         source: report.source,
         observedAt: report.observedAt,
-        hasReset,
+        over,
       });
     }
   }
@@ -434,30 +500,68 @@ export interface QuotaBlock {
   readonly model?: string;
   /** Extra usage is on: turns may still go through, at a price. */
   readonly extraUsage: boolean;
+  /** Lotsman cannot tell whether it holds for this start: the condition, in words. */
+  readonly onlyIf?: string;
 }
+
+const fullWindows = (view: QuotaProviderView): QuotaWindowView[] =>
+  view.windows.filter((window) => window.state === 'used-up' && !window.extra);
 
 /** What stops a turn on `view`; with `model`, also a limit of that model's family. */
 function blockOf(view: QuotaProviderView, model: string | null): QuotaBlock | null {
-  const full = view.windows.filter((window) => window.state === 'used-up' && !window.extra);
+  const full = fullWindows(view);
   const general = full.filter((window) => window.model === undefined);
   const own = full.filter(
     (window) => window.model !== undefined && model?.toLowerCase().includes(window.model) === true,
   );
-  const stops = [...general, ...own];
+  const block = blockFrom(view, [...general, ...own]);
+  return block && general.length === 0 && own[0]?.model ? { ...block, model: own[0].model } : block;
+}
+
+/** Claude's `default` names no family, so a used-up one may be the family behind it. */
+function defaultModelBlock(view: QuotaProviderView): QuotaBlock | null {
+  const families = fullWindows(view).filter((window) => window.model !== undefined);
+  const block = blockFrom(view, families);
+  if (!block) return null;
+  return { ...block, onlyIf: `the default model is ${families.map(({ model }) => model).join(' or ')}` };
+}
+
+/** Providers that mean the same plan in every agent. Claude's plan is not one: others may bill an API key. */
+const SHARED_PROVIDERS: readonly string[] = [OPENCODE_GO_PROVIDER];
+
+/** The same plan, seen used up in another agent, when `agent` has no word of its own on it. */
+function sharedBlock(
+  views: readonly QuotaProviderView[],
+  agent: string,
+  provider: string,
+): QuotaBlock | null {
+  if (!SHARED_PROVIDERS.includes(provider)) return null;
+  const same = views.filter((view) => view.provider === provider);
+  if (same.some((view) => view.agent === agent && view.state !== 'unknown')) return null;
+  for (const view of same) {
+    const block = view.agent === agent ? null : blockOf(view, null);
+    if (block) return { ...block, onlyIf: `${agent} uses the same account as ${view.agent}` };
+  }
+  return null;
+}
+
+function blockFrom(view: QuotaProviderView, stops: readonly QuotaWindowView[]): QuotaBlock | null {
   if (stops.length === 0) return null;
   const ends = stops.map((window) => window.resetsAt);
   return {
     provider: view.provider,
     labels: stops.map((window) => window.label),
     until: ends.includes(null) ? null : Math.max(...ends.map((end) => end ?? 0)),
-    ...(general.length === 0 && own[0]?.model ? { model: own[0].model } : {}),
     extraUsage: view.windows.some(
       (window) => window.extra === true && (window.state === 'ok' || window.state === 'warning'),
     ),
   };
 }
 
-/** What would stop a session on `agent` with `model`, or `null`. A model not known matches no provider but the agent's own. */
+/**
+ * What would stop a session on `agent` with `model`, or `null`; with `onlyIf` when it only might. A model
+ * not known matches no provider but the agent's own.
+ */
 export function quotaBlockFor(
   views: readonly QuotaProviderView[],
   agent: string,
@@ -465,17 +569,27 @@ export function quotaBlockFor(
 ): QuotaBlock | null {
   const provider = quotaProviderOf(agent, model);
   const view = views.find((entry) => entry.agent === agent && entry.provider === provider);
-  return view ? blockOf(view, model) : null;
+  const sure = view ? blockOf(view, model) : null;
+  if (sure) return sure;
+  if (view && agent === 'claude' && (model === null || model === 'default')) return defaultModelBlock(view);
+  return sharedBlock(views, agent, provider);
 }
 
-/** Every provider of `agent` whose allowance is used up. */
-export function quotaBlocks(views: readonly QuotaProviderView[], agent: string): QuotaBlock[] {
-  return views.filter((view) => view.agent === agent).flatMap((view) => blockOf(view, null) ?? []);
+/** Every provider of `agent` whose allowance is used up; `models` are the ones it offers, when known. */
+export function quotaBlocks(
+  views: readonly QuotaProviderView[],
+  agent: string,
+  models: readonly string[] = [],
+): QuotaBlock[] {
+  const own = views.filter((view) => view.agent === agent).flatMap((view) => blockOf(view, null) ?? []);
+  const offered = new Set(models.map((model) => quotaProviderOf(agent, model)));
+  return [...own, ...[...offered].flatMap((provider) => sharedBlock(views, agent, provider) ?? [])];
 }
 
 /** "opencode-go is used up (Monthly limit), resets 2027-01-05T10:00:00.000Z". English: a model reads it. */
 export function quotaBlockText(block: QuotaBlock): string {
   const end = block.until === null ? 'reset time not known' : `resets ${new Date(block.until).toISOString()}`;
   const extra = block.extraUsage ? '; extra usage is on, so turns may still run, at extra cost' : '';
-  return `${block.provider} is used up (${block.labels.join(', ')}), ${end}${extra}`;
+  const condition = block.onlyIf === undefined ? '' : `; this applies only if ${block.onlyIf}`;
+  return `${block.provider} is used up (${block.labels.join(', ')}), ${end}${extra}${condition}`;
 }

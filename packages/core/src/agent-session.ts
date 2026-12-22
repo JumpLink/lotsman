@@ -1083,8 +1083,14 @@ export class AgentSession {
    * is left alone and the call is a no-op, because ending the process under it would be the cancel nobody
    * asked for. A failure (an `auth` trap, a refusal) is forgiven, since the cause is what the person just
    * fixed; the conversation the window points at stays, and the next prompt binds it again.
+   *
+   * `loginOf` names the agent that was signed in or out: its limits may be another account's.
    */
-  async restartAgent(options: { readonly reattach?: boolean } = {}): Promise<boolean> {
+  async restartAgent(
+    options: { readonly reattach?: boolean; readonly loginOf?: string } = {},
+  ): Promise<boolean> {
+    // Before the turn check, and by name: a login counts also while a turn runs or no agent does.
+    if (options.loginOf !== undefined) this.#limitMemory.forget(options.loginOf);
     if (this.#turn) return false;
     this.#setAttachment({ status: 'none' });
     // A login may be another account's; an agent that is only loaded again keeps its own limits.
