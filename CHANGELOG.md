@@ -48,6 +48,9 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **A restart while sessions run now restarts.** `lotsman_restart` and *Restart now* closed the window the
+  way the close button does, and with a session running that only hid it. The old process kept the app
+  id, so the relaunched copy handed over to it and exited. Now a restart ends the process like Quit.
 - **`lotsman agents` names an agent that only lacks its adapter**: Claude Code or Pi installed without
   `claude-agent-acp` / `pi-acp` shows `needs adapter` and the npm command that installs it, instead of
   "not found".
