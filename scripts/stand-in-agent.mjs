@@ -127,6 +127,7 @@ function newSessionId() {
 const TOOL_CALL_ID = 'standin_read_1';
 const SCRIPT_COMMAND = './run-the-long-tests.sh --all --verbose';
 let scripts = 0;
+let turns = 0;
 
 /**
  * The measured `initialize` answer (`AGENTS.md`, "The measured handshake"), with this script's own
@@ -371,6 +372,7 @@ input.on('close', () => {
 async function runTurn(id, sessionId, prompt) {
   const token = { cancelled: false, released: null, steered: [] };
   turn = token;
+  turns += 1;
   try {
     if (PROMPT_AUTH) {
       // **Issue #2's exact wire shape, and the reason this knob exists at all.** Measured 2026-10-02
@@ -411,7 +413,10 @@ async function runTurn(id, sessionId, prompt) {
         await flushStdout();
         process.exit(3);
       }
-      notify(sessionId, updateFor(step));
+      const update = updateFor(step);
+      // As a real agent: one id per answer, and a new one once it has read a message added to the turn.
+      if (update.content) update.messageId = `standin_answer_${turns}`;
+      notify(sessionId, update);
     }
 
     if (SCRIPT_MS > 0 && !token.cancelled) await runScript(sessionId, token);
@@ -512,6 +517,7 @@ function readSteered(sessionId, token) {
     notify(sessionId, {
       sessionUpdate: 'agent_message_chunk',
       content: { type: 'text', text: `\n\nRead in this turn: "${text}".` },
+      messageId: `standin_read_${scripts}`,
     });
 }
 

@@ -649,14 +649,14 @@ export class LotsmanChat extends Adw.Bin {
       send: (message) =>
         this.#agent.steer(message.text, message.images ?? [], this.#dictatedNote(message.dictated === true)),
       taken: (message) => {
-        if (this.#agent.snapshot.steerWait) this.#steered.push(message);
+        this.#steered.push(message);
         this.#renderSteerWait();
       },
     },
     onMiss: (miss) => this.#briefHint(sendNowMissSentence(miss)),
     onPhase: (phase) => this.#composer?.setSendNowBusy(phase !== 'idle'),
   });
-  /** What this chat added to the running turn and the agent has not read; "Stop and send" sends it again. */
+  /** What this chat added to the running turn; "Stop and send" sends the unread end of it again. */
   #steered: QueuedMessage[] = [];
   /**
    * The dictations in the entry that were not sent yet. An entry emptied by hand forgets them
@@ -1538,7 +1538,7 @@ export class LotsmanChat extends Adw.Bin {
   /** A message that went into the running turn and is not read yet: say so, and offer the other way. */
   #renderSteerWait(): void {
     const wait = this.#unavailable ? null : (this.#agent.snapshot.steerWait ?? null);
-    if (wait === null) this.#steered = [];
+    if (!turnRunning(this.#agent.snapshot.state)) this.#steered = [];
     const line = steerWaitLine(wait);
     this._steerNotice.visible = line !== null;
     if (line === null) return;
@@ -1549,8 +1549,9 @@ export class LotsmanChat extends Adw.Bin {
 
   /** "Stop and send": the turn ends, and what the agent had not read goes out again when it has. */
   #stopAndSend(): void {
-    const messages = this.#steered;
-    if (messages.length === 0 || !this.#agent.snapshot.steerWait) return;
+    const { steerWait } = this.#agent.snapshot;
+    const messages = steerWait ? this.#steered.slice(-steerWait.unread) : [];
+    if (messages.length === 0) return;
     this.#steered = [];
     this.#queue.putBack(messages);
     this.#cancelTurn();

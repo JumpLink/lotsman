@@ -121,7 +121,7 @@ async function main(): Promise<void> {
 }
 
 main()
-  .catch((error) => fail(`${error}\n${error?.stack ?? ""}`))
+  .catch((error) => fail(`${error}\n${error?.stack ?? ''}`))
   .finally(() => {
     console.log(failed ? 'FAILED' : `OK: steered, waited, read, and stop-and-send (${width} px)`);
     loop.quit();

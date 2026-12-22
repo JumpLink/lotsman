@@ -647,6 +647,9 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
         },
         from !== null,
       );
+      // Its message would go into a turn someone else started, unasked; it waits for the turn like a prompt.
+      if (method === 'steer' && principal.kind === 'agent')
+        throw new Error('an agent on another device may not add to a running turn');
       if (method === 'prompt' && viewer.hosted.controller.turnRunning)
         throw new Error('a turn is running; cancel it or wait');
       // An agent's message carries the line this machine writes (ADR 0035 §2): the device name is this
@@ -656,7 +659,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
         const device = options.deviceName?.(principal.device) ?? 'another device';
         list = [`${originLine(agentLabel, device)}\n${list[0]}`, list[1], null, list[3]];
       }
-      // `again` (its message is in the record already) is the one other thing a device may say about it.
+      // `again` is a claim (its message is in the record already); the session checks it against its own.
       const rest = method === 'prompt' ? [null, list[3] === true] : [null];
       if (method === 'steer') {
         value = await fn(list[0], images, ...rest);

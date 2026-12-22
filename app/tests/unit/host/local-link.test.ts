@@ -217,11 +217,16 @@ export default async () => {
   });
 
   await describe('local-link — a message into the running turn (ADR 0037)', async () => {
-    const steering = async (rights: readonly DeviceRight[] | null) => {
+    const steering = async (rights: readonly DeviceRight[] | null, agentOf?: string) => {
       const agent = new FixtureAgent({ steering: true, holdTurn: true });
       const { service, server, caller, stored } = await hostAndWindow(agent, {
         principal: () =>
-          rights === null ? { kind: 'person' } : { kind: 'device', id: 'dev_fixture', rights },
+          rights === null
+            ? { kind: 'person' }
+            : agentOf
+              ? { kind: 'agent', device: agentOf, session: 'ses_fixture_elsewhere', rights }
+              : { kind: 'device', id: 'dev_fixture', rights },
+        agentReach: () => true,
       });
       const { hosted: live } = service.host({
         command: OPENCODE_COMMAND,
@@ -260,10 +265,19 @@ export default async () => {
         });
         expect(await h.backend.steer('and this')).toBe('injected');
         expect(h.agent.steers.length).toBe(1);
-        expect(h.backend.snapshot.steerWait).toStrictEqual({ for: 'tool', tool: 'sleep 25' });
+        expect(h.backend.snapshot.steerWait).toStrictEqual({ for: 'tool', tool: 'sleep 25', unread: 1 });
         expect(h.stored.filter((e) => e.kind === 'user').length).toBe(2);
         await h.end();
       }
+    });
+
+    await it('an agent on another device adds nothing to a turn, whatever its device may do', async () => {
+      const h = await steering(['view', 'start'], 'dev_fixture');
+      let refused = '';
+      await h.backend.steer('and this').catch((error: Error) => (refused = error.message));
+      expect(refused).toContain('may not add to a running turn');
+      expect(h.agent.steers.length).toBe(0);
+      await h.end();
     });
 
     await it('a device that may only view steers nothing', async () => {

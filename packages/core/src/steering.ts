@@ -5,8 +5,10 @@
  * there is no such moment: measured on `claude-agent-acp` 0.119.2, a message sent 4 s into a 25 s
  * script was read when the script had ended. Without a line on screen that is a message that vanished.
  *
- * **What counts as "not read yet"**: the tool calls that were open when the agent took the message. Once
- * they have ended, its next step has the message. Nothing on the wire says so more directly.
+ * **What counts as "not read yet"**: the tool calls that were open when the agent took the message, and
+ * those the answer it was writing then goes on to start: that answer was begun without the message.
+ * Once they have ended, the next step has it. A new `messageId` is a new answer, so it has been read.
+ * An agent that sends no ids does not say which answer a later call belongs to; nothing is claimed.
  *
  * Pure, no `gi://`.
  */
@@ -14,10 +16,14 @@
 import { _, fmt } from './i18n.ts';
 
 /** What a steered message still waits for; in the snapshot, so a paired device's chat says it too. */
-export type SteerWait =
+export type SteerWait = (
   | { readonly for: 'answer' }
   /** `tool` is the call's title as the agent sent it, `''` when it sent none. */
-  | { readonly for: 'tool'; readonly tool: string };
+  | { readonly for: 'tool'; readonly tool: string }
+) & {
+  /** How many of the last messages added to the turn are unread: a later one is never read first. */
+  readonly unread: number;
+};
 
 /** How much of a tool's title the line shows: a shell command can be pages long. */
 const TOOL_TITLE_MAX = 48;
@@ -58,37 +64,62 @@ export function steerNote(line: string): string | null {
 }
 
 interface Waiting {
+  /** Which message it is, by the caller's own key. */
+  readonly message: string;
   readonly calls: Set<string>;
+  /** The answer that was being written when the message was taken; `null` when that is not known. */
+  readonly answer: string | null;
 }
 
 /** The steered messages of one turn that wait, and for which calls. */
 export class SteerWaits {
   #waiting: Waiting[] = [];
+  #answer: string | null = null;
 
   /** The agent took a message while `open` calls ran. */
-  add(open: Iterable<string>): void {
+  add(message: string, open: Iterable<string>): void {
     const calls = new Set(open);
-    if (calls.size > 0) this.#waiting.push({ calls });
+    if (calls.size > 0 || this.#answer !== null) this.#waiting.push({ message, calls, answer: this.#answer });
+  }
+
+  /** A piece of the agent's text or thinking arrived, belonging to `messageId`. */
+  wrote(messageId: string | null): void {
+    this.#answer = messageId;
+    this.#waiting = this.#waiting.filter((one) => one.calls.size > 0 || one.answer === messageId);
+  }
+
+  /** A call started. True when a message now waits for it. */
+  started(callId: string): boolean {
+    const holding = this.#waiting.filter((one) => one.answer !== null && !one.calls.has(callId));
+    for (const one of holding) one.calls.add(callId);
+    return holding.length > 0;
   }
 
   /** A call ended. True when a message stopped waiting. */
   ended(callId: string): boolean {
+    // What comes next is a new answer, and its id is not known yet.
+    this.#answer = null;
     const before = this.#waiting.length;
-    for (const one of this.#waiting) one.calls.delete(callId);
-    this.#waiting = this.#waiting.filter((one) => one.calls.size > 0);
+    this.#waiting = this.#waiting.filter((one) => !one.calls.delete(callId) || one.calls.size > 0);
     return this.#waiting.length !== before;
   }
 
-  /** The turn is over. True when a message was still waiting. */
-  clear(): boolean {
-    const had = this.#waiting.length > 0;
+  /** The turn is over. The messages that were still waiting. */
+  clear(): string[] {
+    const unread = this.#waiting.map((one) => one.message);
     this.#waiting = [];
-    return had;
+    this.#answer = null;
+    return unread;
   }
 
-  /** The call the line names: the first one still open, or `null` when nothing waits. */
+  /** How many messages wait. */
+  get size(): number {
+    return this.#waiting.length;
+  }
+
+  /** The call the line names: the first one still open, or `null` when no message waits for a tool. */
   get call(): string | null {
-    const [first] = this.#waiting[0]?.calls ?? [];
-    return first ?? null;
+    for (const { calls } of this.#waiting) for (const call of calls) return call;
+    return null;
   }
 }

@@ -495,6 +495,10 @@ interface AgentClientHandle {
   close(): void | Promise<void>;
 }
 
+/** One message of one session, to tell whether it is the one a stopped turn left unread. */
+const steerKey = (sessionId: SessionId, body: string, images: readonly PromptImage[]): string =>
+  JSON.stringify([sessionId, body, images]);
+
 export class AgentSession {
   readonly #command: AgentCommand;
   readonly #events: AgentSessionEvents;
@@ -575,6 +579,8 @@ export class AgentSession {
   #turnNote: string | null = null;
   /** Messages added to the running turn that wait for a tool to end (ADR 0037). */
   readonly #steerWaits = new SteerWaits();
+  /** `steerKey` of the messages a cancelled turn left unread; only these may be sent `again`. */
+  #unread = new Set<string>();
   /** What was added to the running turn, as it went out: an echo of it is not a second message. */
   #steeredTexts: string[] = [];
   /** What `#handle` was started from, so a session recorded on the other copy can replace it. */
@@ -801,9 +807,16 @@ export class AgentSession {
   /** Also while the bound session is another one: the message waits in the turn's session. */
   #steerWait(): SteerWait | null {
     const call = this.#steerWaits.call;
-    if (call === null || this.#turnSession === null || this.#session?.id !== this.#turnSession) return null;
-    if (this.#state === 'waiting-for-you') return { for: 'answer' };
-    return { for: 'tool', tool: this.#callFacts.get(this.#turnSession)?.get(call)?.title ?? '' };
+    if (
+      call === null ||
+      this.#cancelRequested ||
+      this.#turnSession === null ||
+      this.#session?.id !== this.#turnSession
+    )
+      return null;
+    const unread = this.#steerWaits.size;
+    if (this.#state === 'waiting-for-you') return { for: 'answer', unread };
+    return { for: 'tool', tool: this.#callFacts.get(this.#turnSession)?.get(call)?.title ?? '', unread };
   }
 
   /**
@@ -1262,6 +1275,8 @@ export class AgentSession {
    *
    * `again`: the message is in the transcript already. It was added to a turn that was stopped before the
    * agent read it (ADR 0037), so the record gets a line that says it was sent again, not a second copy.
+   * The caller only claims that, and may be a device: unless this session left that very message unread,
+   * the message is recorded in full. A prompt the record does not show must not exist.
    */
   async prompt(
     text: string,
@@ -1298,7 +1313,7 @@ export class AgentSession {
     if (!('pending' in target)) {
       this.#turnSession = target.id;
       this.#record(target.id, [
-        again
+        this.#unread.delete(steerKey(target.id, body, images)) && again
           ? { kind: 'system', text: SENT_AGAIN_LINE, at: this.#now(), sessionId: target.id }
           : { kind: 'user', text: body, at: this.#now(), sessionId: target.id, prompt: true, ...previews },
       ]);
@@ -1319,12 +1334,15 @@ export class AgentSession {
       this.#turnNote = null;
       this.#turnSession = null;
       this.#steeredTexts = [];
-      if (this.#steerWaits.clear()) {
+      const unread = this.#steerWaits.clear();
+      if (unread.length > 0) {
         // Measured: Claude forgets such a message on a cancel, so "sent" would be wrong in the record.
-        if (ended !== null && this.#cancelRequested)
+        if (ended !== null && this.#cancelRequested) {
+          for (const key of unread) this.#unread.add(key);
           this.#record(ended, [
             { kind: 'system', text: STEER_UNREAD_LINE, at: this.#now(), sessionId: ended },
           ]);
+        }
         this.#emit();
       }
       // One the agent never closed ends with its turn; a failure stays to be read.
@@ -1393,7 +1411,10 @@ export class AgentSession {
     ]);
     if (this.#turnSession === sessionId) {
       const still = this.#callFacts.get(sessionId);
-      this.#steerWaits.add([...open].filter((call) => still?.has(call)));
+      this.#steerWaits.add(
+        steerKey(sessionId, body, images),
+        [...open].filter((call) => still?.has(call)),
+      );
       this.#emit();
     }
     return outcome;
@@ -1918,6 +1939,11 @@ export class AgentSession {
   }
 
   #foldCall(sessionId: SessionId, update: SessionUpdate): void {
+    if (update.sessionUpdate === 'agent_message_chunk' || update.sessionUpdate === 'agent_thought_chunk') {
+      const { messageId } = update as { messageId?: unknown };
+      if (!this.#cancelRequested) this.#steerWaits.wrote(typeof messageId === 'string' ? messageId : null);
+      return;
+    }
     if (update.sessionUpdate !== 'tool_call' && update.sessionUpdate !== 'tool_call_update') return;
     let calls = this.#callFacts.get(sessionId);
     if (!calls) this.#callFacts.set(sessionId, (calls = new Map()));
@@ -1925,8 +1951,12 @@ export class AgentSession {
     // A finished call is let go of: its task, if it was one, is over, and nothing else needs its fields.
     if (update.status === 'completed' || update.status === 'failed') {
       calls.delete(update.toolCallId);
-      if (this.#steerWaits.ended(update.toolCallId)) this.#emit();
-    } else if (facts) calls.set(update.toolCallId, facts);
+      // A cancel ends the call as well, and then no next step reads the message.
+      if (!this.#cancelRequested && this.#steerWaits.ended(update.toolCallId)) this.#emit();
+    } else if (facts) {
+      calls.set(update.toolCallId, facts);
+      if (update.sessionUpdate === 'tool_call' && this.#steerWaits.started(update.toolCallId)) this.#emit();
+    }
     this.#updateTasks(sessionId, (tasks) => foldToolCall(tasks, update, this.#now, facts));
   }
 

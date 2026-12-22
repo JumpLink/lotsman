@@ -191,7 +191,7 @@ async function main(): Promise<void> {
 main()
   .catch((error) => {
     where = 'probe';
-    fail(`${error}\n${error?.stack ?? ""}`);
+    fail(`${error}\n${error?.stack ?? ''}`);
   })
   .finally(() => {
     console.log(failed ? 'FAILED' : 'OK: queued, send now, interrupted, one turn each — in the real chat');
