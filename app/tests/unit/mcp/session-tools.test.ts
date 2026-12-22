@@ -780,6 +780,10 @@ export default async () => {
       expect(free.ok).toBe(true);
       expect(free.text).not.toContain('Warning');
       expect(free.data?.['quota']).toBe(undefined);
+      r.host.quota = () => {
+        throw new Error('synthetic');
+      };
+      expect((await r.call('sessions_list')).ok).toBe(true);
     });
 
     await it('lists the agents with their models, efforts and modes, and not the main session itself', async () => {

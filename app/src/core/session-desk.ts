@@ -41,6 +41,7 @@ import {
   quotaBlockFor,
   quotaBlocks,
   quotaBlockText,
+  type QuotaBlock,
   type QuotaProviderView,
   parsePersonAsk,
   type PersonAskOutcome,
@@ -1152,11 +1153,14 @@ export class SessionDesk {
       });
     // A hint, never a refusal: the figures may be old, and a provider may let a turn through anyway.
     const model = spec.model ?? defaultModelOf(this.#host.offered(spec.agent.id));
-    const block = quotaBlockFor(this.#host.quota?.() ?? [], spec.agent.id, model);
-    const hint = block
-      ? ` Warning: ${quotaBlockText(block)}. Its turns will likely fail until then; lotsman_quota shows the rest.`
+    const usedUp = this.#usedUp((views) => {
+      const block = quotaBlockFor(views, spec.agent.id, model);
+      return block ? [block] : [];
+    })[0];
+    const hint = usedUp
+      ? ` Warning: ${usedUp}. Its turns will likely fail until then; lotsman_quota shows the rest.`
       : '';
-    const quotaData = block ? { quota: quotaBlockText(block) } : {};
+    const quotaData = usedUp ? { quota: usedUp } : {};
     if (!ask) this.#countStart(caller.key, 1);
     let settled = false;
     // Whether the caller already has "Pending … you get a notice" as its answer: from then on, a
@@ -1740,6 +1744,15 @@ export class SessionDesk {
     };
   }
 
+  /** Used-up allowances in words. A hint: whatever goes wrong here must not stop a listing or a start. */
+  #usedUp(pick: (views: readonly QuotaProviderView[]) => readonly QuotaBlock[]): string[] {
+    try {
+      return pick(this.#host.quota?.() ?? []).map(quotaBlockText);
+    } catch {
+      return [];
+    }
+  }
+
   #list(caller: Caller, args: Record<string, unknown>): ControlResponse {
     const extra = onlyKeys(args, []);
     if (extra) return refused(extra);
@@ -1757,9 +1770,8 @@ export class SessionDesk {
           ...(holder !== null ? { parent: holder } : {}),
         };
       });
-    const quota = this.#host.quota?.() ?? [];
     const agents = this.#host.specContext().agents.map((agent) => {
-      const usedUp = quotaBlocks(quota, agent.id).map(quotaBlockText);
+      const usedUp = this.#usedUp((views) => quotaBlocks(views, agent.id));
       return {
         ...agentOffer(agent, this.#host.offered(agent.id)),
         ...(usedUp.length > 0 ? { usedUp } : {}),

@@ -69,8 +69,21 @@ export function quotaProviderOf(agent: string, model: string | null): string {
   const slash = model?.indexOf('/') ?? -1;
   if (model === null || slash <= 0) return agent;
   const provider = model.slice(0, slash);
+  if (!SAFE_NAME.test(provider)) return agent;
   return isFreeModel(model) ? `${provider} (free models)` : provider;
 }
+
+/**
+ * Names come from an agent and end up in front of another session's model, so only a short token passes;
+ * labels are Lotsman's own words (`labelOf`), never the agent's.
+ */
+const SAFE_NAME = /^[A-Za-z0-9_.-]{1,64}$/;
+const SAFE_PROVIDER = /^[A-Za-z0-9_.-]{1,64}( \(free models\))?$/;
+const MAX_WINDOWS = 32;
+/** A reset further away than this is not believed: no allowance runs longer than a year. */
+const MAX_AHEAD_MS = 400 * 24 * 60 * 60 * 1000;
+/** A stored report from further in the future than this is not believed: clocks differ by less. */
+const CLOCK_SKEW_MS = 60 * 60 * 1000;
 
 type Loose = Readonly<Record<string, unknown>>;
 
@@ -86,7 +99,16 @@ function text(value: unknown): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 }
 
-function time(value: unknown): number | null {
+function name(value: unknown): string | null {
+  return typeof value === 'string' && SAFE_NAME.test(value) ? value : null;
+}
+
+/** A reset time (epoch ms) that can be true for something seen at `observedAt`, else `null`. */
+function resetTime(ms: number | null, observedAt: number): number | null {
+  return ms !== null && ms >= 0 && ms <= observedAt + MAX_AHEAD_MS ? ms : null;
+}
+
+function isoTime(value: unknown): number | null {
   const ms = typeof value === 'string' ? Date.parse(value) : Number.NaN;
   return Number.isNaN(ms) ? null : ms;
 }
@@ -102,12 +124,23 @@ function modelOfWindow(id: string): { model: string } | null {
   return family && family !== 'overage_included' ? { model: family } : null;
 }
 
-const CLAUDE_LABELS: Readonly<Record<string, string>> = {
+const LABELS: Readonly<Record<string, string>> = {
   five_hour: '5-hour limit',
   seven_day: 'Weekly limit',
   seven_day_overage_included: 'Weekly limit (extra usage included)',
   overage: 'Extra usage',
+  plan: 'Plan usage',
+  rolling: 'Rolling limit',
+  weekly: 'Weekly limit',
+  monthly: 'Monthly limit',
+  refusal: 'The limit that refused the last turn',
 };
+
+function labelOf(id: string): string {
+  const model = modelOfWindow(id);
+  if (Object.hasOwn(LABELS, id)) return LABELS[id] ?? id;
+  return model ? `Weekly limit, ${model.model}` : `Other limit (${id})`;
+}
 
 /**
  * ACP's `quota/status` answer or `quota/status_update` (unstable; claude-agent-acp 0.119.2 sends it to
@@ -120,9 +153,8 @@ export function quotaFromStatus(agent: string, params: unknown, observedAt: numb
   const windows: QuotaWindow[] = [];
   for (const raw of pools) {
     const pool = record(raw);
-    const poolId = text(pool?.['poolId']);
+    const poolId = name(pool?.['poolId']);
     if (!pool || !poolId) continue;
-    const poolLabel = text(pool['label']) ?? poolId;
     const poolState = text(pool['state']);
     const extra = poolId === 'extra_usage' ? ({ extra: true } as const) : {};
     const model = modelOfWindow(poolId) ?? {};
@@ -137,7 +169,7 @@ export function quotaFromStatus(agent: string, params: unknown, observedAt: numb
             : 'unavailable';
       windows.push({
         id: idOf(poolId, null),
-        label: poolLabel,
+        label: labelOf(idOf(poolId, null)),
         usedPercent: null,
         resetsAt: null,
         state,
@@ -147,7 +179,7 @@ export function quotaFromStatus(agent: string, params: unknown, observedAt: numb
       continue;
     }
     for (const meter of meters) {
-      const meterId = text(meter?.['meterId']);
+      const meterId = name(meter?.['meterId']);
       if (!meter || !meterId) continue;
       const usedPercent = number(meter['usedPercent']);
       const status = meter['status'];
@@ -161,16 +193,22 @@ export function quotaFromStatus(agent: string, params: unknown, observedAt: numb
               : stateFrom(usedPercent);
       windows.push({
         id: idOf(poolId, meterId),
-        label: 'model' in model || 'extra' in extra ? poolLabel : (text(meter['label']) ?? meterId),
+        label: labelOf(idOf(poolId, meterId)),
         usedPercent,
-        resetsAt: time(meter['resetsAt']),
+        resetsAt: resetTime(isoTime(meter['resetsAt']), observedAt),
         state,
         ...model,
         ...extra,
       });
     }
   }
-  return { agent, provider: quotaProviderOf(agent, null), source: 'agent-status', observedAt, windows };
+  return {
+    agent,
+    provider: quotaProviderOf(agent, null),
+    source: 'agent-status',
+    observedAt,
+    windows: windows.slice(0, MAX_WINDOWS),
+  };
 }
 
 /** One id for one window in both of Claude's sources, so the newer report replaces the older. */
@@ -181,7 +219,8 @@ function idOf(poolId: string, meterId: string | null): string {
 
 /** The limits folded from `_claude/rateLimit` (`usage-state.ts`), for an adapter without `quota/status`. */
 export function quotaFromLimits(agent: string, limits: UsageLimits, observedAt: number): QuotaReport {
-  const windows = limits.limits.map((limit): QuotaWindow => {
+  const known = limits.limits.filter((limit) => SAFE_NAME.test(limit.id)).slice(0, MAX_WINDOWS);
+  const windows = known.map((limit): QuotaWindow => {
     const usedPercent = limit.utilization === null ? null : Math.round(limit.utilization * 1000) / 10;
     const state: QuotaState =
       limit.status === 'rejected'
@@ -194,9 +233,9 @@ export function quotaFromLimits(agent: string, limits: UsageLimits, observedAt: 
     const model = modelOfWindow(limit.id);
     return {
       id: limit.id,
-      label: CLAUDE_LABELS[limit.id] ?? (model ? `Weekly limit, ${model.model}` : limit.id),
+      label: labelOf(limit.id),
       usedPercent,
-      resetsAt: limit.resetsAt === null ? null : limit.resetsAt * 1000,
+      resetsAt: resetTime(limit.resetsAt === null ? null : limit.resetsAt * 1000, observedAt),
       state,
       ...model,
       ...(limit.id === 'overage' ? { extra: true as const } : {}),
@@ -205,11 +244,7 @@ export function quotaFromLimits(agent: string, limits: UsageLimits, observedAt: 
   return { agent, provider: quotaProviderOf(agent, null), source: 'rate-limit', observedAt, windows };
 }
 
-const GO_WINDOWS = [
-  ['rolling', 'Rolling limit'],
-  ['weekly', 'Weekly limit'],
-  ['monthly', 'Monthly limit'],
-] as const;
+const GO_WINDOWS = ['rolling', 'weekly', 'monthly'] as const;
 
 /** What opencode's `usage/limits` said: figures, or in one sentence why there are none. */
 export type OpenCodeLimits = { readonly report: QuotaReport } | { readonly why: string };
@@ -228,16 +263,16 @@ export function quotaFromOpenCode(answer: unknown, observedAt: number): OpenCode
     };
   const go = record(record(body['data'])?.['go']);
   if (!go) return { why: 'opencode reported no OpenCode Go allowance for its login' };
-  const windows = GO_WINDOWS.flatMap(([id, label]): QuotaWindow[] => {
+  const windows = GO_WINDOWS.flatMap((id): QuotaWindow[] => {
     const meter = record(go[id]);
     if (!meter) return [];
     const usedPercent = number(meter['percent']);
     return [
       {
         id,
-        label,
+        label: labelOf(id),
         usedPercent,
-        resetsAt: number(meter['resetsAt']),
+        resetsAt: resetTime(number(meter['resetsAt']), observedAt),
         state: meter['limited'] === true ? 'used-up' : stateFrom(usedPercent),
       },
     ];
@@ -269,9 +304,12 @@ export function quotaFromRefusal(
     windows: [
       {
         id: 'refusal',
-        label: 'The limit that refused the last turn',
+        label: labelOf('refusal'),
         usedPercent: null,
-        resetsAt: retryAfterSeconds === null ? null : observedAt + retryAfterSeconds * 1000,
+        resetsAt: resetTime(
+          retryAfterSeconds === null ? null : observedAt + retryAfterSeconds * 1000,
+          observedAt,
+        ),
         state: 'used-up',
       },
     ],
@@ -281,33 +319,34 @@ export function quotaFromRefusal(
 const STATES: readonly string[] = ['ok', 'warning', 'used-up', 'unavailable', 'unknown'];
 const SOURCES: readonly string[] = ['agent-status', 'rate-limit', 'usage-limits', 'refusal'];
 
-/** A stored report read back, or `null` when it is not one. */
-export function parseQuotaReport(value: unknown): QuotaReport | null {
+/** A stored report read back, or `null` when it is not one. Checked like a fresh one: files outlive a bug. */
+export function parseQuotaReport(value: unknown, now: number = Date.now()): QuotaReport | null {
   const raw = record(value);
-  const agent = text(raw?.['agent']);
+  const agent = name(raw?.['agent']);
   const provider = text(raw?.['provider']);
   const observedAt = number(raw?.['observedAt']);
   const source = raw?.['source'];
   const windows = raw?.['windows'];
-  if (!agent || !provider || observedAt === null || !Array.isArray(windows)) return null;
+  if (!agent || !provider || !SAFE_PROVIDER.test(provider)) return null;
+  if (observedAt === null || observedAt > now + CLOCK_SKEW_MS || !Array.isArray(windows)) return null;
   if (typeof source !== 'string' || !SOURCES.includes(source)) return null;
   return {
     agent,
     provider,
     source: source as QuotaSource,
     observedAt,
-    windows: windows.flatMap((entry): QuotaWindow[] => {
+    windows: windows.slice(0, MAX_WINDOWS).flatMap((entry): QuotaWindow[] => {
       const window = record(entry);
-      const id = text(window?.['id']);
+      const id = name(window?.['id']);
       const state = window?.['state'];
       if (!window || !id || typeof state !== 'string' || !STATES.includes(state)) return [];
-      const model = text(window['model']);
+      const model = name(window['model']);
       return [
         {
           id,
-          label: text(window['label']) ?? id,
+          label: labelOf(id),
           usedPercent: number(window['usedPercent']),
-          resetsAt: number(window['resetsAt']),
+          resetsAt: resetTime(number(window['resetsAt']), observedAt),
           state: state as QuotaState,
           ...(model ? { model } : {}),
           ...(window['extra'] === true ? { extra: true as const } : {}),

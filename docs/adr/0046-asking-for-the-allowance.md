@@ -53,6 +53,9 @@ What each source offers, read in the installed code and tried without a login:
    No session, no text, no account name, no amount of money. The tier is `derived`. A changed login removes
    the agent's files. ADR 0017 kept limits live only because the indicator needs no more; a limit that lasts
    until next month is worth knowing after a restart. The indicator itself still shows live figures only.
+9. **None of an agent's words cross into another session.** Window labels are Lotsman's own, by id; ids and
+   provider names pass only as short tokens; a reset more than 400 days ahead is dropped. Stored files are
+   checked the same way when read.
 
 ## Not done
 
