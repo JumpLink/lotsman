@@ -52,7 +52,7 @@ import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
 import System from 'system';
 
-import type { TranscriptEntry, TurnFailure } from '@lotsman/session';
+import { endsInFailure, type TranscriptEntry, type TurnFailure } from '@lotsman/session';
 
 import {
   markdownToPango,
@@ -799,8 +799,8 @@ export class TranscriptView {
   }
 
   #keepAgainLast(): void {
-    const newest = this.#items.at(-1);
-    const due = this.#canSendAgain && newest?.kind === 'system' && newest.failure !== undefined;
+    // The same rule as the list's mark: a mode line or a notice after the failure does not take it away.
+    const due = this.#canSendAgain && endsInFailure(this.#items);
     const shown = this.#again.get_parent() === this.#column;
     if (shown && due && this.#again.get_prev_sibling() === (this.#rows.at(-1) ?? null)) return;
     if (shown) this.#column.remove(this.#again);

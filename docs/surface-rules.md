@@ -55,7 +55,9 @@ reason, when a limit ends. The chat draws it in the person's language with **Sen
 the newest thing said, and the session list marks the row (`lastTurnFailed`). The incident: a provider's usage
 limit was refused in a chat the person had just left. Hidden and idle, the chat was retired (ADR 0015) and its
 banner with it, because `failureUnseen` counted dialogs only; they came back to their own message and nothing
-else. So `failureOwed` also counts a banner that was never on screen, and the record holds the rest.
+else. The chat is still retired, for a limit can last for weeks and its agent process with it. Opening the
+conversation builds the banner again from the record (`noticeOnRecord`), unless the person closed it or picked
+another model (`LimitMemory.settled`, the window's). Its button then loads the session first, for the model list.
 A turn is **silent** (`isSilentTurn`) only if it brought no text, thought, tool call, plan or compaction, was
 not stopped, has no background work running, and was not a slash command, which may have nothing to say.
 

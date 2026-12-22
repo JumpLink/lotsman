@@ -2564,6 +2564,9 @@ export class MainWindow extends Adw.ApplicationWindow {
     try {
       this.#records = [...this.#loadSessions()];
       this.#sessions.setSessions(this.#records);
+      // The fresh records know better than what a chat retired since then was remembered with.
+      this.#lastTurnFailed.clear();
+      this.#showActivity();
     } catch (error) {
       this.#sessions.showError(error instanceof Error ? error.message : String(error));
     }

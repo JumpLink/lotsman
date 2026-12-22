@@ -1838,6 +1838,7 @@ export default async () => {
       expect(line?.text).toContain('monthly usage limit reached');
       expect(line?.failure?.until === undefined).toBe(false);
       expect(h.entries.at(-1)?.failure?.kind).toBe('usage-limit');
+      expect(h.entries.at(-1)?.at).toBe(h.session.snapshot.limitNotice?.at);
       expect(h.session.snapshot.limitNotice?.heading).toBe('Usage limit reached');
     });
 

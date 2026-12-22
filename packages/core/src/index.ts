@@ -559,11 +559,14 @@ export { dayAndMonth } from './day.ts';
 export {
   agentReason,
   EMPTY_TURN_TEXT,
-  failureOwed,
   failureText,
   isSilentTurn,
+  noticeOnRecord,
+  pictureCount,
   picturesToResend,
+  sentAfter,
   turnFailureEntry,
+  type SentMessage,
 } from './turn-failure.ts';
 export { endsInFailure } from '@lotsman/session';
 export {

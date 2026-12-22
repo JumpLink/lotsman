@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 22:30+0100\n"
+"POT-Creation-Date: 2026-12-22 23:12+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1439,142 +1439,142 @@ msgstr[1] ""
 "Seit {minutes} Minuten kein Lebenszeichen vom Agenten. Wenn er hängt, drücke "
 "Stopp."
 
-#: packages/core/src/usage-state.ts:331
+#: packages/core/src/usage-state.ts:336
 msgid "5 h"
 msgstr "5 Std."
 
-#: packages/core/src/usage-state.ts:333
+#: packages/core/src/usage-state.ts:338
 msgid "7 d"
 msgstr "7 T"
 
-#: packages/core/src/usage-state.ts:335
+#: packages/core/src/usage-state.ts:340
 msgid "7 d Opus"
 msgstr "7 T Opus"
 
-#: packages/core/src/usage-state.ts:337
+#: packages/core/src/usage-state.ts:342
 msgid "7 d Sonnet"
 msgstr "7 T Sonnet"
 
-#: packages/core/src/usage-state.ts:339
+#: packages/core/src/usage-state.ts:344
 msgid "7 d incl. extra"
 msgstr "7 T inkl. Extra"
 
-#: packages/core/src/usage-state.ts:341 packages/core/src/usage-state.ts:361
-#: packages/core/src/usage-state.ts:520
+#: packages/core/src/usage-state.ts:346 packages/core/src/usage-state.ts:366
+#: packages/core/src/usage-state.ts:525
 msgid "Extra usage"
 msgstr "Zusatznutzung"
 
-#: packages/core/src/usage-state.ts:351
+#: packages/core/src/usage-state.ts:356
 msgid "5-hour limit"
 msgstr "5-Stunden-Limit"
 
-#: packages/core/src/usage-state.ts:353
+#: packages/core/src/usage-state.ts:358
 msgid "Weekly limit"
 msgstr "Wochenlimit"
 
-#: packages/core/src/usage-state.ts:355
+#: packages/core/src/usage-state.ts:360
 msgid "Weekly limit, Opus"
 msgstr "Wochenlimit, Opus"
 
-#: packages/core/src/usage-state.ts:357
+#: packages/core/src/usage-state.ts:362
 msgid "Weekly limit, Sonnet"
 msgstr "Wochenlimit, Sonnet"
 
-#: packages/core/src/usage-state.ts:359
+#: packages/core/src/usage-state.ts:364
 msgid "Weekly limit incl. extra usage"
 msgstr "Wochenlimit inkl. Zusatznutzung"
 
-#: packages/core/src/usage-state.ts:378
+#: packages/core/src/usage-state.ts:383
 msgid "resets {time}"
 msgstr "frei ab {time}"
 
-#: packages/core/src/usage-state.ts:380
+#: packages/core/src/usage-state.ts:385
 msgid "resets in {n} day"
 msgid_plural "resets in {n} days"
 msgstr[0] "frei in {n} Tag"
 msgstr[1] "frei in {n} Tagen"
 
-#: packages/core/src/usage-state.ts:416
+#: packages/core/src/usage-state.ts:421
 msgid "out of credits"
 msgstr "kein Guthaben"
 
-#: packages/core/src/usage-state.ts:417
+#: packages/core/src/usage-state.ts:422
 msgid "not available"
 msgstr "nicht verfügbar"
 
-#: packages/core/src/usage-state.ts:460
+#: packages/core/src/usage-state.ts:465
 msgid "{percent} % free"
 msgstr "{percent} % frei"
 
-#: packages/core/src/usage-state.ts:464
+#: packages/core/src/usage-state.ts:469
 msgid "Context"
 msgstr "Kontext"
 
-#: packages/core/src/usage-state.ts:464
+#: packages/core/src/usage-state.ts:469
 msgid "Until auto-compact"
 msgstr "Bis zur automatischen Verdichtung"
 
-#: packages/core/src/usage-state.ts:465
+#: packages/core/src/usage-state.ts:470
 msgid "{free} of {size} free"
 msgstr "{free} von {size} frei"
 
-#: packages/core/src/usage-state.ts:466
+#: packages/core/src/usage-state.ts:471
 msgid "{used} tokens in use"
 msgstr "{used} Tokens belegt"
 
-#: packages/core/src/usage-state.ts:473
+#: packages/core/src/usage-state.ts:478
 msgid "Context window"
 msgstr "Kontextfenster"
 
-#: packages/core/src/usage-state.ts:474
+#: packages/core/src/usage-state.ts:479
 msgid "{size} tokens"
 msgstr "{size} Tokens"
 
-#: packages/core/src/usage-state.ts:475
+#: packages/core/src/usage-state.ts:480
 msgid "Auto-compact at {limit}, set in Preferences"
 msgstr "Automatische Verdichtung bei {limit}, festgelegt in den Einstellungen"
 
-#: packages/core/src/usage-state.ts:492 packages/core/src/usage-state.ts:545
+#: packages/core/src/usage-state.ts:497 packages/core/src/usage-state.ts:550
 msgid "reached"
 msgstr "erreicht"
 
-#: packages/core/src/usage-state.ts:493
+#: packages/core/src/usage-state.ts:498
 msgid "no figure"
 msgstr "kein Wert"
 
-#: packages/core/src/usage-state.ts:494
+#: packages/core/src/usage-state.ts:499
 msgid "{percent} % used"
 msgstr "{percent} % verbraucht"
 
-#: packages/core/src/usage-state.ts:525
+#: packages/core/src/usage-state.ts:530
 msgid "in use"
 msgstr "in Gebrauch"
 
-#: packages/core/src/usage-state.ts:526
+#: packages/core/src/usage-state.ts:531
 msgid "available"
 msgstr "verfügbar"
 
-#: packages/core/src/usage-state.ts:547
+#: packages/core/src/usage-state.ts:552
 msgid "{percent} %"
 msgstr "{percent} %"
 
-#: packages/core/src/usage-state.ts:548
+#: packages/core/src/usage-state.ts:553
 msgid "{limit}: {share}"
 msgstr "{limit}: {share}"
 
-#: packages/core/src/usage-state.ts:552
+#: packages/core/src/usage-state.ts:557
 msgid "{limit}, {reset}"
 msgstr "{limit}, {reset}"
 
-#: packages/core/src/usage-state.ts:562
+#: packages/core/src/usage-state.ts:567
 msgid "Limit reached"
 msgstr "Limit erreicht"
 
-#: packages/core/src/usage-state.ts:568
+#: packages/core/src/usage-state.ts:573
 msgid "Session cost"
 msgstr "Sitzungskosten"
 
-#: packages/core/src/usage-state.ts:577
+#: packages/core/src/usage-state.ts:582
 msgid "context {free}"
 msgstr "Kontext {free}"
 
@@ -1697,35 +1697,41 @@ msgstr "Warnung schließen"
 msgid "Choose another model"
 msgstr "Anderes Modell wählen"
 
-#: packages/widget/src/chat.ts:1042
+#: packages/widget/src/chat.ts:1049
 msgid "Ignored my own voice: “{text}”"
 msgstr "Eigene Stimme überhört: „{text}“"
 
-#: packages/widget/src/chat.ts:1339
+#: packages/widget/src/chat.ts:1350
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 "Von einer Agenten-Sitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1424
+#: packages/widget/src/chat.ts:1435
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1763 packages/widget/src/composer.ts:136
+#: packages/widget/src/chat.ts:1544
+msgid "Attach the picture again."
+msgid_plural "Attach the pictures again."
+msgstr[0] "Füge das Bild noch einmal an."
+msgstr[1] "Füge die Bilder noch einmal an."
+
+#: packages/widget/src/chat.ts:1811 packages/widget/src/composer.ts:136
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:2102
+#: packages/widget/src/chat.ts:2150
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:2362
+#: packages/widget/src/chat.ts:2410
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:2473
+#: packages/widget/src/chat.ts:2521
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "

@@ -129,6 +129,8 @@ export interface TranscriptEntry {
   images?: EntryImage[];
   /** Set on the `system` line of a turn that failed. */
   failure?: TurnFailure;
+  /** How many pictures the message had that did not come along (a paired device's lines carry none). */
+  picturesLeft?: number;
 }
 
 /**
@@ -267,12 +269,18 @@ export function newSession(input: NewSession): SessionRecord {
 }
 
 /** Whether a line is somebody saying or doing something, as opposed to bookkeeping (`system`, `host`). */
-function speaks(entry: TranscriptEntry): boolean {
+function speaks(entry: { readonly kind: EntryKind }): boolean {
   return entry.kind !== 'system' && entry.kind !== 'host';
 }
 
-/** Whether nobody has spoken since the last failed turn; `before` answers for what came before `turns`. */
-export function endsInFailure(turns: readonly TranscriptEntry[], before = false): boolean {
+/**
+ * Whether nobody has spoken since the last failed turn; `before` answers for what came before `turns`.
+ * Reads entries and the rows projected from them alike: bookkeeping after a failure does not end it.
+ */
+export function endsInFailure(
+  turns: readonly { readonly kind: EntryKind; readonly failure?: TurnFailure }[],
+  before = false,
+): boolean {
   for (let index = turns.length - 1; index >= 0; index--) {
     const entry = turns[index];
     if (entry?.failure !== undefined) return true;

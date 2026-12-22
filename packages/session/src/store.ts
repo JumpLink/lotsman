@@ -702,6 +702,7 @@ function sanitizeEntry(entry: TranscriptEntry): void {
   if ('images' in entry && !(Array.isArray(entry.images) && entry.images.every(isEntryImage)))
     delete entry.images;
   if ('failure' in entry && !isTurnFailure(entry.failure)) delete entry.failure;
+  if ('picturesLeft' in entry && typeof entry.picturesLeft !== 'number') delete entry.picturesLeft;
 }
 
 function isTurnFailure(value: unknown): boolean {

@@ -1066,7 +1066,8 @@ export class AgentSession {
   async restartAgent(options: { readonly reattach?: boolean } = {}): Promise<boolean> {
     if (this.#turn) return false;
     this.#setAttachment({ status: 'none' });
-    this.#forgetLimits();
+    // A login may be another account's; an agent that is only loaded again keeps its own limits.
+    if (!options.reattach) this.#forgetLimits();
     await this.#retireAfterPrevious();
     this.#emit();
     if (options.reattach && this.#session) await this.#reattachNow(this.#session);
@@ -2780,20 +2781,19 @@ export class AgentSession {
       const notice = limitNotice(kind, sentence, at, retryAfter, usage);
       if (this.#turnSession) this.#limitNotices.set(this.#turnSession, notice);
       if (this.#promptSent) {
-        this.#recordFailure({
-          kind: usage ? 'usage-limit' : kind,
-          ...(reason ? { reason } : {}),
-          ...(notice.until ? { until: notice.until } : {}),
-        });
+        // The banner's own time: a banner rebuilt from the record is then the same one (`noticeOnRecord`).
+        const failure = { kind: usage ? 'usage-limit' : kind, ...(reason ? { reason } : {}) };
+        this.#recordFailure({ ...failure, ...(notice.until ? { until: notice.until } : {}) }, at);
       }
       this.#reportModelRefusal(kind, sentence);
       return;
     }
+    const at = this.#now();
     if (isLimitNoticeKind(kind) && this.#turnSession) {
-      this.#limitNotices.set(this.#turnSession, limitNotice(kind, message, this.#now(), null));
+      this.#limitNotices.set(this.#turnSession, limitNotice(kind, message, at, null));
     }
     if (kind === 'model' || kind === 'quota' || kind === 'denied' || kind === 'key') {
-      if (this.#promptSent) this.#recordFailure({ kind, ...(reason ? { reason } : {}) });
+      if (this.#promptSent) this.#recordFailure({ kind, ...(reason ? { reason } : {}) }, at);
       this.#reportModelRefusal(kind, message);
       return;
     }
@@ -2859,9 +2859,9 @@ export class AgentSession {
   }
 
   /** Put a turn that brought no answer on record, or on the pane alone while the chat has no session yet. */
-  #recordFailure(failure: TurnFailure): void {
+  #recordFailure(failure: TurnFailure, at = this.#now()): void {
     const sessionId = this.#turnSession;
-    const line = turnFailureEntry(this.#now(), failure, sessionId ?? undefined);
+    const line = turnFailureEntry(at, failure, sessionId ?? undefined);
     if (sessionId) this.#record(sessionId, [line]);
     else this.#events.onEntries([line]);
   }

@@ -57,12 +57,18 @@ import {
   agentStatus,
   displayCwd,
   failureAction,
+  _n,
   failureToShow,
+  modelInUse,
+  type LimitNotice,
+  type SentMessage,
   FREE_MODEL_WARNING,
   freeModelWarningDue,
   endsInFailure,
-  failureOwed,
+  noticeOnRecord,
+  pictureCount,
   picturesToResend,
+  sentAfter,
   limitNoticeDue,
   compactionLine,
   type Compaction,
@@ -712,14 +718,14 @@ export class LotsmanChat extends Adw.Bin {
   #freeModelDismissed: string | null = null;
   /**
    * The `at` of every limit banner the person closed, across sessions: switching back keeps it
-   * closed, and a repeat refusal has a new `at` and shows again.
+   * closed, and a repeat refusal has a new `at` and shows again. The host's, so that it outlives this chat.
    */
-  readonly #limitDismissed = new Set<string>();
-  /** The refusals whose banner was on screen, by `at`: until then a hidden chat is not dropped. */
-  readonly #limitSeen = new Set<string>();
+  readonly #limitDismissed: Set<string>;
+  /** The banner of the opened record's failed last turn (`noticeOnRecord`), for a controller that never saw it. */
+  #recordedNotice: LimitNotice | null = null;
   /** The person's last message as recorded, and what this chat last sent itself, for "Send again". */
   #lastPrompt: TranscriptEntry | null = null;
-  #lastSent: { readonly text: string; readonly images: readonly PromptImage[] } | null = null;
+  #lastSent: SentMessage<PromptImage> | null = null;
   #turnFailed = false;
   /** Takes the limit banner down when the limit the provider named is over. */
   #limitTimer = 0;
@@ -783,6 +789,7 @@ export class LotsmanChat extends Adw.Bin {
     installWidgetCss();
     this.#login = new LoginDialog(options.scrollArea);
 
+    this.#limitDismissed = options.limitMemory?.settled ?? new Set();
     this.#unavailable = options.noAgent?.sendReason;
     this.#newChat = options.newChat;
     this.#onFolderUsed = options.onFolderUsed;
@@ -856,7 +863,7 @@ export class LotsmanChat extends Adw.Bin {
       // look the control up, and does not decide whether this is a change — the controller does all
       // of that (`setConfigOption`), and a widget-level check would be a second opinion with no tests.
       onSelect: (controlId, value) => {
-        void this.#agent.setConfigOption(controlId, value);
+        void this.#pickOption(controlId, value);
       },
       onPermissionMode: (mode) => this.#agent.setPermissionMode(mode),
       onSwitch: (controlId, on) => {
@@ -1156,7 +1163,7 @@ export class LotsmanChat extends Adw.Bin {
       this.#renderFreeModelNotice();
     });
     this.#renderFreeModelNotice();
-    this._limitChooseModel.connect('clicked', () => this.openModelDropdown());
+    this._limitChooseModel.connect('clicked', () => void this.#chooseModel());
     this._adapterRestart.connect('clicked', () => {
       // Between turns only: `restartAgent` leaves a running turn alone and answers false.
       this.#agent
@@ -1169,7 +1176,7 @@ export class LotsmanChat extends Adw.Bin {
         );
     });
     this._limitDismiss.connect('clicked', () => {
-      const at = this.#agent.snapshot.limitNotice?.at;
+      const at = this.#limitNow?.at;
       if (at) this.#limitDismissed.add(at);
       this.#renderLimitNotice();
     });
@@ -1236,6 +1243,8 @@ export class LotsmanChat extends Adw.Bin {
     this.#turnFailed = endsInFailure(record.turns);
     // A picture belongs to the session it was sent in.
     this.#lastSent = null;
+    this.#recordedNotice = noticeOnRecord(record.turns, Date.now());
+    this.#renderLimitNotice();
     this.#transcript.setEntries(record.turns);
     this.#silence.seed(record.turns);
     // Named, not indexed: `'empty'`/`'open'` read at the assignment and a `Gtk.Stack` is a map, so
@@ -1290,6 +1299,8 @@ export class LotsmanChat extends Adw.Bin {
     this.#lastPrompt = null;
     this.#lastSent = null;
     this.#turnFailed = false;
+    this.#recordedNotice = null;
+    this.#renderLimitNotice();
     this.#transcript.setEntries([]);
     this.#silence.reset();
     this._stack.visibleChildName = this.#unavailable ? 'no-agent' : this.#newPage();
@@ -1528,7 +1539,9 @@ export class LotsmanChat extends Adw.Bin {
     if (prompt === null || this.#unavailable !== undefined || this.turnRunning) return;
     const pictures = picturesToResend(prompt, this.#lastSent);
     if (pictures === null) {
-      this.#composer.insertAtCursor(prompt.text);
+      if (prompt.text !== '') this.#composer.insertAtCursor(prompt.text);
+      const count = pictureCount(prompt);
+      this.#briefHint(_n('Attach the picture again.', 'Attach the pictures again.', count));
       return;
     }
     this.#transcript.followEnd();
@@ -1656,14 +1669,14 @@ export class LotsmanChat extends Adw.Bin {
   #renderLimitNotice(): void {
     if (this.#limitTimer) GLib.source_remove(this.#limitTimer);
     this.#limitTimer = 0;
-    const notice = this.#agent.snapshot.limitNotice ?? null;
+    const notice = this.#limitNow;
     const due = !this.#unavailable && limitNoticeDue(notice, this.#limitDismissed, Date.now());
     this._limitNotice.visible = due;
     if (!due || notice === null) return;
-    if (!this.#background) this.#limitSeen.add(notice.at);
     this._limitHeading.label = notice.heading;
     this._limitBody.label = notice.body;
-    this._limitChooseModel.visible = this.#config.hasModelControl();
+    // Without a running agent there is no model list yet: the button loads the session first.
+    this._limitChooseModel.visible = this.#config.hasModelControl() || !this.#agent.agentRunning;
     if (notice.until !== null) {
       // At least a second, at most a day: GLib takes a 32-bit interval, and a stale wake-up only re-checks.
       const ms = Math.min(Math.max(Date.parse(notice.until) - Date.now(), 1000), 86_400_000);
@@ -1673,6 +1686,39 @@ export class LotsmanChat extends Adw.Bin {
         return GLib.SOURCE_REMOVE;
       });
     }
+  }
+
+  /** The banner this conversation is due: the controller's, or the one its record ends in. */
+  get #limitNow(): LimitNotice | null {
+    return this.#agent.snapshot.limitNotice ?? (this.#turnFailed ? this.#recordedNotice : null);
+  }
+
+  /** The person picked an option. Another model settles the banner, which was about the one they left. */
+  async #pickOption(controlId: string, value: string): Promise<void> {
+    const notice = this.#limitNow;
+    const model = (): string | null => modelInUse(this.#agent.configOptions);
+    const before = model();
+    await this.#agent.setConfigOption(controlId, value);
+    if (notice === null || model() === before) return;
+    this.#limitDismissed.add(notice.at);
+    this.#renderLimitNotice();
+  }
+
+  /** The banner's way on. An opened conversation has no agent until its first message, so it is loaded now. */
+  async #chooseModel(): Promise<void> {
+    if (!this.#config.hasModelControl() && !this.#agent.agentRunning) {
+      this._limitChooseModel.sensitive = false;
+      try {
+        await this.#agent.restartAgent({ reattach: true });
+      } catch (error) {
+        this.#onNotice(
+          `could not load the session: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      } finally {
+        this._limitChooseModel.sensitive = true;
+      }
+    }
+    this.openModelDropdown();
   }
 
   /**
@@ -1753,7 +1799,11 @@ export class LotsmanChat extends Adw.Bin {
    * transcript rather than the one being streamed.
    */
   #onEntries(entries: TranscriptEntry[]): void {
-    for (const entry of entries) if (entry.prompt === true) this.#lastPrompt = entry;
+    for (const entry of entries) {
+      if (entry.prompt !== true) continue;
+      this.#lastPrompt = entry;
+      this.#lastSent = sentAfter(this.#lastSent, entry);
+    }
     this.#turnFailed = endsInFailure(entries, this.#turnFailed);
     this.#transcript.appendEntries(entries);
     this.#silence.heard(entries);
@@ -2662,21 +2712,11 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /**
-   * A failure this chat held back while hidden: it is shown on `setForeground(true)`, so a host must
-   * not drop the chat before then.
+   * A failure dialog this chat held back while hidden: it is shown on `setForeground(true)`, so a host must
+   * not drop the chat before then. A banner is no reason: the record holds it (`noticeOnRecord`).
    */
   get failureUnseen(): boolean {
-    const { attachment, limitNotice } = this.#agent.snapshot;
-    return (
-      this.#background &&
-      failureOwed({
-        attachment,
-        shown: this.#shownFailure,
-        notice: limitNotice ?? null,
-        seen: this.#limitSeen,
-        nowMs: Date.now(),
-      })
-    );
+    return this.#background && failureToShow(this.#agent.snapshot.attachment, this.#shownFailure) !== null;
   }
 
   /** Messages queued behind the running turn. */

@@ -8,13 +8,13 @@
  */
 import { RpcError } from '@lotsman/acp';
 import type { SessionId } from '@lotsman/acp/types';
-import type { TranscriptEntry, TurnFailure } from '@lotsman/session';
+import { endsInFailure, type TranscriptEntry, type TurnFailure } from '@lotsman/session';
 
 import { dayAndMonth } from './day.ts';
-import { causeChain, failureNotice, failureToShow } from './failure.ts';
+import { causeChain, failureNotice, rateLimitSentence } from './failure.ts';
 import { _, fmt } from './i18n.ts';
-import { limitNoticeDue, type LimitNotice } from './limit-notice.ts';
-import { AGENT_REFUSED_PREFIX, type AgentAttachment } from './turn.ts';
+import { limitNotice, type LimitNotice } from './limit-notice.ts';
+import { AGENT_REFUSED_PREFIX } from './turn.ts';
 
 /** The record line of a turn that ended with nothing in it. */
 export const EMPTY_TURN_TEXT = 'the agent ended this turn without an answer';
@@ -69,18 +69,40 @@ function failureTitle(kind: string): string {
   }
 }
 
+/** What a chat last sent itself, for "Send again"; `recorded` once its line is in the conversation. */
+export interface SentMessage<T> {
+  readonly text: string;
+  readonly images: readonly T[];
+  readonly recorded?: true;
+}
+
+/** How many pictures a recorded message had, whether its previews are here or not. */
+export function pictureCount(prompt: TranscriptEntry): number {
+  return prompt.images?.length ?? prompt.picturesLeft ?? 0;
+}
+
 /**
- * The pictures to send again with `prompt`, or `null` when they are not at hand and the words go back to
- * the entry instead. `sent` is what this chat last sent itself: another viewer of the session may have
- * written the recorded prompt, so pictures go out only with the very message they were sent with.
+ * What is left of `sent` when `prompt` is recorded: marked as recorded if it is that message, `null` if
+ * another viewer of the session wrote it. Two messages can look the same (a picture without words), so
+ * once ours is recorded the next one is never taken for it.
+ */
+export function sentAfter<T>(sent: SentMessage<T> | null, prompt: TranscriptEntry): SentMessage<T> | null {
+  if (sent === null || sent.recorded) return null;
+  const ours = sent.text.trim() === prompt.text && sent.images.length === pictureCount(prompt);
+  return ours ? { ...sent, recorded: true } : null;
+}
+
+/**
+ * The pictures to send again with `prompt`, or `null` when they are not at hand and the person has to
+ * attach them again.
  */
 export function picturesToResend<T>(
   prompt: TranscriptEntry,
-  sent: { readonly text: string; readonly images: readonly T[] } | null,
+  sent: SentMessage<T> | null,
 ): readonly T[] | null {
-  const count = prompt.images?.length ?? 0;
+  const count = pictureCount(prompt);
   if (count === 0) return [];
-  return sent !== null && sent.text === prompt.text && sent.images.length === count ? sent.images : null;
+  return sent?.recorded && sent.images.length === count ? sent.images : null;
 }
 
 /**
@@ -115,16 +137,21 @@ export function saysSomething(update: { readonly sessionUpdate: string }): boole
 }
 
 /**
- * Whether a hidden chat still owes the person a failure, so its host must not drop it: a dialog not shown
- * yet, or a limit banner that was never on screen. `seen` holds the `at` of the banners that were.
+ * The banner of a conversation that ends in a failed turn, from its record: a chat that was retired while
+ * hidden, or a restarted window, shows it again. `null` when the last turn did not fail or its failure has
+ * no banner. A limit that is over by now is `limitNoticeDue`'s to leave out.
  */
-export function failureOwed(facts: {
-  readonly attachment: AgentAttachment;
-  readonly shown: AgentAttachment | null;
-  readonly notice: LimitNotice | null;
-  readonly seen: ReadonlySet<string>;
-  readonly nowMs: number;
-}): boolean {
-  if (failureToShow(facts.attachment, facts.shown) !== null) return true;
-  return limitNoticeDue(facts.notice, facts.seen, facts.nowMs);
+export function noticeOnRecord(turns: readonly TranscriptEntry[], nowMs: number): LimitNotice | null {
+  if (!endsInFailure(turns)) return null;
+  const entry = [...turns].reverse().find((line) => line.failure !== undefined);
+  const failure = entry?.failure;
+  if (!entry || !failure) return null;
+  const usage = failure.kind === 'usage-limit';
+  const kind = usage || failure.kind === 'rate-limit' ? 'rate-limit' : 'model';
+  if (kind === 'model' && failure.kind !== 'model') return null;
+  const until = failure.until === undefined ? NaN : Date.parse(failure.until);
+  const left = Number.isNaN(until) ? null : Math.max(0, Math.round((until - nowMs) / 1000));
+  const message = kind === 'model' ? '' : rateLimitSentence(left, nowMs);
+  const notice = limitNotice(kind, message, entry.at, null, usage);
+  return { ...notice, until: left === null ? null : new Date(until).toISOString() };
 }

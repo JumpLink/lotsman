@@ -70,7 +70,7 @@ and also records changes that are not a release of their own.
 - **A used-up usage limit is said, not swallowed.** When the provider refused a message in a chat that was
   not on screen, Lotsman shut the chat down and the warning went with it: only the person's own message was
   left. The failed turn now stays in the conversation with the agent's own reason and *Send again*, the
-  warning waits until it was seen, and the session list marks the session. The warning reads "Usage limit
+  warning is there again when the chat is opened, and the session list marks the session. The warning reads "Usage limit
   reached" with the day it ends ("in 15 days"), also from opencode's `retryAfterMs`. A turn that ends without
   any answer says so too.
 - **A restart while sessions run now restarts.** `lotsman_restart` and *Restart now* closed the window the

@@ -7,11 +7,13 @@ import { RpcError } from '@lotsman/acp';
 import {
   agentReason,
   endsInFailure,
-  failureOwed,
   failureText,
   isSilentTurn,
   limitNotice,
+  limitNoticeDue,
+  noticeOnRecord,
   picturesToResend,
+  sentAfter,
   rateLimitOf,
   rateLimitSentence,
   toTranscriptItems,
@@ -101,27 +103,51 @@ export default async () => {
     await it('sends pictures again only with the message this chat sent them with', async () => {
       const image = { mimeType: 'image/png', data: '', width: 1, height: 1 };
       const prompt = line('user', 'look', { prompt: true, images: [image] });
-      expect(picturesToResend(prompt, { text: 'look', images: ['a'] })).toStrictEqual(['a']);
-      expect(picturesToResend(prompt, { text: 'another', images: ['a'] })).toBe(null);
-      expect(picturesToResend(prompt, { text: 'look', images: [] })).toBe(null);
+      const sent = sentAfter({ text: ' look', images: ['a'] }, prompt);
+      expect(picturesToResend(prompt, sent)).toStrictEqual(['a']);
+      expect(picturesToResend(prompt, { text: 'look', images: ['a'] })).toBe(null);
+      expect(sentAfter({ text: 'another', images: ['a'] }, prompt)).toBe(null);
+      expect(sentAfter({ text: 'look', images: [] }, prompt)).toBe(null);
       expect(picturesToResend(prompt, null)).toBe(null);
       expect(picturesToResend(line('user', 'look', { prompt: true }), null)).toStrictEqual([]);
+      // Its pictures stayed on the origin: never sent without them.
+      expect(picturesToResend(line('user', '', { prompt: true, picturesLeft: 1 }), null)).toBe(null);
     });
 
-    await it('owes a hidden chat its limit banner until it was on screen once', async () => {
-      const attachment = { status: 'failed', kind: 'rate-limit', message: 'x' } as const;
-      const notice = limitNotice('rate-limit', '', AT, 1_291_403);
-      const now = Date.parse(AT) + 1000;
-      expect(failureOwed({ attachment, shown: null, notice, seen: new Set(), nowMs: now })).toBe(true);
-      expect(failureOwed({ attachment, shown: null, notice, seen: new Set([AT]), nowMs: now })).toBe(false);
-      expect(failureOwed({ attachment, shown: null, notice: null, seen: new Set(), nowMs: now })).toBe(false);
-      const auth = { status: 'failed', kind: 'auth', message: 'x' } as const;
-      expect(failureOwed({ attachment: auth, shown: null, notice: null, seen: new Set(), nowMs: now })).toBe(
-        true,
-      );
-      expect(failureOwed({ attachment: auth, shown: auth, notice: null, seen: new Set(), nowMs: now })).toBe(
-        false,
-      );
+    await it('never sends our picture for another viewer’s, also when both came without words', async () => {
+      const image = { mimeType: 'image/png', data: '', width: 1, height: 1 };
+      const bare = line('user', '', { prompt: true, images: [image] });
+      const ours = sentAfter({ text: '', images: ['A'] }, bare);
+      expect(picturesToResend(bare, ours)).toStrictEqual(['A']);
+      const theirs = sentAfter(ours, bare);
+      expect(picturesToResend(bare, theirs)).toBe(null);
+    });
+
+    await it('holds after a mode line or another note, for the button as for the list’s mark', async () => {
+      const turns = [line('user', 'hi'), failed, line('system', 'mode: build')];
+      expect(endsInFailure(toTranscriptItems(turns))).toBe(true);
+      expect(endsInFailure(turns)).toBe(true);
+      expect(endsInFailure(toTranscriptItems([...turns, line('user', 'again')]))).toBe(false);
+    });
+
+    await it('rebuilds the banner from the record, with the time that is left', async () => {
+      const until = '2026-12-29T10:00:00.000Z';
+      const limited = line('system', 'x', { failure: { kind: 'usage-limit', reason: REASON, until } });
+      const turns = [line('user', 'hi'), limited, line('system', 'mode: build')];
+      const now = Date.parse('2026-12-24T10:00:00.000Z');
+      const notice = noticeOnRecord(turns, now);
+      expect(notice?.heading).toBe('Usage limit reached');
+      expect(notice?.body).toContain('5 days');
+      expect(notice?.at).toBe(AT);
+      expect(limitNoticeDue(notice, new Set(), now)).toBe(true);
+      expect(limitNoticeDue(notice, new Set([AT]), now)).toBe(false);
+      const later = Date.parse(until) + 1;
+      expect(limitNoticeDue(noticeOnRecord(turns, later), new Set(), later)).toBe(false);
+      expect(noticeOnRecord([...turns, line('user', 'again')], now)).toBe(null);
+      expect(noticeOnRecord([line('system', 'x', { failure: { kind: 'empty' } })], now)).toBe(null);
+      const model = noticeOnRecord([line('system', 'x', { failure: { kind: 'model' } })], now);
+      expect(model?.kind).toBe('model');
+      expect(model?.until).toBe(null);
     });
   });
 };
