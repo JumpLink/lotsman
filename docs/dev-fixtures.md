@@ -76,6 +76,14 @@ LOTSMAN_APP_AGENT=stand-in LOTSMAN_APP_THINKING=1 LOTSMAN_STANDIN_PERMISSION=1 L
 
 **A confirmation card without an agent's help.** `LOTSMAN_APP_CONFIRM=pending|approved|declined|expired` puts a fixture action (`npm test` in a directory) through the real `AgentSession.confirm` once a session is filed (send a prompt with `LOTSMAN_APP_THINKING=1`). `pending` stays open, so its age refreshes after a minute; the others settle 2 s later through the book's own `answer` / `expire`, so the card is seen rebuilding in place. Nothing runs unless the answer is yes.
 
+**An answer with every Markdown block.** `LOTSMAN_STANDIN_MARKDOWN=1` streams one in pieces of 12
+characters (tables, lists, code, a quote); with `LOTSMAN_STANDIN_DELAY_MS=120` a screenshot catches a
+half-received table. `app/tests/probes/markdown-answer.ts` streams a long one into the real
+`TranscriptView` and prints CPU per chunk, whether the window grew, whether a finished block moved, the
+gap to the end, and what the two kinds of copy button put on the clipboard. Measured at 360 px, 6,192
+characters in 258 chunks, one label for the whole answer against one widget per block: 17.2 → 1.8 ms per
+chunk at the end of the answer, 2,769 → 554 ms in all.
+
 **The follow meeting a card, measured.** `app/tests/probes/card-scroll.ts` builds the real `TranscriptView`, appends a card to a long transcript and asserts the Yes button lies inside the viewport, that a decided (shrinking) card keeps the end in view and that a reader who scrolled up is not moved. Build and run it under `headless-run` (command in its header); it exits 1 on a failed case. It is the check for \"the adjustment says end but the screen does not\": `changed` fires inside the viewport's allocation, so the follow writes from an idle.
 
 **The keyboard opening, measured (#139).** `app/tests/probes/keyboard-inset.ts` takes 300 px off a 360×720 transcript in two ways. One is a spacer under it (Priel's inset helper, JumpLink/priel#2), the other a shorter window (the Atoll shell's resize, JumpLink/atoll#1). It asserts that a following view keeps the last message above the input as the keyboard opens, closes and opens again, that a reader 10 px short of the end counts as following, and that a reader who scrolled up is not moved. The `changed` follow in `transcript-view.ts` is what makes it pass: with that handler disconnected, both keyboard-opens cases fail at `value 1148` against an end of 1448. Run it under `headless-run` like the card probe. On VibeOS there is no `mutter` binary, but `gnome-shell` takes the same `--headless` flags, so a `mutter` shim on `PATH` that runs `exec gnome-shell "$@"` works.
