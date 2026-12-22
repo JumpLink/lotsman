@@ -13,6 +13,7 @@ import {
   installedPackageVersion,
   isNewerVersion,
   latestAdapterVersions,
+  registryOf,
   updateAdapter,
   type AgentDetection,
 } from '@lotsman/core';
@@ -86,6 +87,7 @@ export default async () => {
         installed: '0.118.1',
         latest: '0.119.2',
         command: `npm install --global ${CLAUDE_PKG}@0.119.2`,
+        path: CLAUDE_HOST.path,
       });
     });
 
@@ -173,6 +175,28 @@ export default async () => {
       expect(failed.restart).toBe(null);
     });
 
+    await it('npm succeeded but the adapter lotsman starts is still old: elsewhere, with its path', async () => {
+      const ok = async () => 0;
+      const result = await updateAdapter(update!, {
+        run: ok,
+        sandboxed: false,
+        installedNow: () => '0.118.1',
+      });
+      expect(result).toStrictEqual({ ok: false, kind: 'elsewhere', code: null });
+      const view = adapterUpdateOutcomeView(result, update!);
+      expect(view.heading).toBe('The adapter Lotsman starts was not updated');
+      expect(view.body.includes(CLAUDE_HOST.path!)).toBe(true);
+      expect(
+        await updateAdapter(update!, { run: ok, sandboxed: false, installedNow: () => '0.119.2' }),
+      ).toStrictEqual({ ok: true });
+      // Unreadable afterwards: npm's word stands.
+      expect(
+        await updateAdapter(update!, { run: ok, sandboxed: false, installedNow: () => null }),
+      ).toStrictEqual({
+        ok: true,
+      });
+    });
+
     await it('classifies a failure by exit code, like the install', async () => {
       const result = await updateAdapter(update!, { run: async () => 127, sandboxed: false });
       expect(result).toStrictEqual({ ok: false, kind: 'no-npm', code: 127 });
@@ -214,6 +238,34 @@ export default async () => {
       ]);
     });
 
+    await it('a fresh cache that lacks a package asked for is not fresh (an adapter installed since)', async () => {
+      const asked: string[] = [];
+      await latestAdapterVersions(pkgs, {
+        now: 1000 + 60_000,
+        readCache: () => ({ checkedAt: 1000, versions: { [CLAUDE_PKG]: '0.119.2' } }),
+        writeCache: () => {},
+        fetchLatest: async (name) => {
+          asked.push(name);
+          return '1.0.0';
+        },
+      });
+      expect(asked.sort()).toStrictEqual([CLAUDE_PKG, 'pi-acp'].sort());
+    });
+
+    await it('a check stamped in the future (clock set back) is not fresh', async () => {
+      let asked = 0;
+      await latestAdapterVersions([CLAUDE_PKG], {
+        now: 1000,
+        readCache: () => ({ checkedAt: 1000 + DAY, versions: { [CLAUDE_PKG]: '0.119.2' } }),
+        writeCache: () => {},
+        fetchLatest: async () => {
+          asked++;
+          return '0.119.2';
+        },
+      });
+      expect(asked).toBe(1);
+    });
+
     await it('an unreachable registry keeps the old answer and does not mark the check done', async () => {
       const written: unknown[] = [];
       const latest = await latestAdapterVersions(pkgs, {
@@ -227,6 +279,26 @@ export default async () => {
       expect(latest.get(CLAUDE_PKG)).toBe('0.118.1');
       expect(latest.has('pi-acp')).toBe(false);
       expect(written).toStrictEqual([]);
+    });
+  });
+
+  await describe('adapter update — which registry', async () => {
+    const npmrc = {
+      registry: 'https://mirror.example/npm/',
+      scopes: { '@agentclientprotocol': 'https://scoped.example/' },
+      authTokens: {},
+      basicAuth: {},
+    };
+
+    await it('a scope of its own wins, then npm_config_registry, then the config default', async () => {
+      expect(registryOf(CLAUDE_PKG, npmrc, { npm_config_registry: 'https://env.example' })).toBe(
+        'https://scoped.example/',
+      );
+      expect(registryOf('pi-acp', npmrc, { npm_config_registry: 'https://env.example' })).toBe(
+        'https://env.example/',
+      );
+      expect(registryOf('pi-acp', npmrc, {})).toBe('https://mirror.example/npm/');
+      expect(registryOf('pi-acp', undefined, {})).toBe('https://registry.npmjs.org/');
     });
   });
 };

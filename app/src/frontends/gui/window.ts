@@ -1115,6 +1115,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         if (chat) this.#settleReset(chat, record.id);
       },
       onActivity: () => this.#onActivity(),
+      onAdapterUpdated: (agentId) =>
+        this.setAdapterUpdates(this.#adapterUpdates.filter((update) => update.id !== agentId)),
     });
     chat = built;
     const made = hosted as HostedSession | null;

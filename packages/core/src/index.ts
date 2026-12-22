@@ -137,10 +137,11 @@ export {
   latestAdapterVersions,
   updateAdapter,
   type AdapterUpdate,
+  type AdapterUpdateOptions,
   type LatestVersionsCache,
   type LatestVersionsDeps,
 } from './agents/adapter-update.ts';
-export { gatherAdapterUpdates, installedAdapterVersions } from './agents/adapter-versions.ts';
+export { gatherAdapterUpdates, registryOf } from './agents/adapter-versions.ts';
 export {
   runAdapterInstall,
   runAdapterUpdate,

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 09:41+0100\n"
+"POT-Creation-Date: 2026-12-22 19:28+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -246,7 +246,7 @@ msgctxt "date"
 msgid "{day} {month}"
 msgstr "{day}. {month}"
 
-#: app/src/core/session-host.ts:162 app/src/frontends/gui/window.ts:2356
+#: app/src/core/session-host.ts:162 app/src/frontends/gui/window.ts:2358
 msgid "This session continues on {device}."
 msgstr "Diese Sitzung wird auf {device} fortgesetzt."
 
@@ -445,60 +445,72 @@ msgstr "Der Ordner {cwd} ist nicht auf diesem Gerät."
 msgid "The folder {cwd} was not allowed."
 msgstr "Der Ordner {cwd} wurde nicht erlaubt."
 
-#: app/src/frontends/cli/agents.ts:128
+#: app/src/frontends/cli/agents.ts:129
 msgid "no agent called {id} in the catalog"
 msgstr "Im Katalog gibt es keinen Agenten „{id}“"
 
-#: app/src/frontends/cli/agents.ts:132
+#: app/src/frontends/cli/agents.ts:133
 msgid "{title} {version} is already installed"
 msgstr "{title} {version} ist bereits installiert"
 
-#: app/src/frontends/cli/agents.ts:137
+#: app/src/frontends/cli/agents.ts:138
 msgid "{title} has no download for this platform"
 msgstr "Für {title} gibt es auf dieser Plattform keinen Download"
 
-#: app/src/frontends/cli/agents.ts:141
+#: app/src/frontends/cli/agents.ts:142
 msgid "Download {title} {version} ({megabytes} MB) from {url}?"
 msgstr "{title} {version} ({megabytes} MB) von {url} herunterladen?"
 
-#: app/src/frontends/cli/agents.ts:148
+#: app/src/frontends/cli/agents.ts:149
 msgid "nothing was downloaded; pass --yes to confirm without asking"
 msgstr "Es wurde nichts heruntergeladen; mit --yes ohne Rückfrage bestätigen"
 
-#: app/src/frontends/cli/agents.ts:153
+#: app/src/frontends/cli/agents.ts:154
 msgid "installed {program}"
 msgstr "{program} installiert"
 
-#: app/src/frontends/cli/agents.ts:175
+#: app/src/frontends/cli/agents.ts:179
+msgid "{id} has no npm adapter to update"
+msgstr "{id} hat keinen npm-Adapter zum Aktualisieren"
+
+#: app/src/frontends/cli/agents.ts:184
 msgid "no newer adapter for {id} is known"
 msgstr "für {id} ist kein neuerer Adapter bekannt"
 
-#: app/src/frontends/cli/agents.ts:178
+#: app/src/frontends/cli/agents.ts:187
 msgid ""
 "Update the {id} adapter from {installed} to {latest} with \"{command}\"?"
-msgstr "Den Adapter für {id} von {installed} auf {latest} aktualisieren, mit „{command}“?"
+msgstr ""
+"Den Adapter für {id} von {installed} auf {latest} aktualisieren, mit "
+"„{command}“?"
 
-#: app/src/frontends/cli/agents.ts:185
+#: app/src/frontends/cli/agents.ts:194
 msgid "nothing was updated; pass --yes to confirm without asking"
 msgstr "nichts wurde aktualisiert; mit --yes ohne Nachfrage bestätigen"
 
-#: app/src/frontends/cli/agents.ts:190
+#: app/src/frontends/cli/agents.ts:199
 msgid "updated the {id} adapter to {latest}"
 msgstr "Adapter für {id} auf {latest} aktualisiert"
 
-#: app/src/frontends/cli/agents.ts:195
+#: app/src/frontends/cli/agents.ts:204
+msgid ""
+"npm finished, but lotsman starts the {id} adapter from {path}, which npm did "
+"not change"
+msgstr "npm ist fertig, aber lotsman startet den Adapter für {id} aus {path}, und den hat npm nicht geändert"
+
+#: app/src/frontends/cli/agents.ts:213
 msgid "npm was not found; run this yourself: {command}"
 msgstr "npm wurde nicht gefunden; führe selbst aus: {command}"
 
-#: app/src/frontends/cli/agents.ts:196
+#: app/src/frontends/cli/agents.ts:214
 msgid "the update did not finish; run this yourself: {command}"
 msgstr "das Update wurde nicht fertig; führe selbst aus: {command}"
 
-#: app/src/frontends/cli/agents.ts:203
+#: app/src/frontends/cli/agents.ts:221
 msgid "list the agent launchers lotsman knows how to start"
 msgstr "die Agenten-Starter auflisten, die lotsman starten kann"
 
-#: app/src/frontends/cli/agents.ts:208
+#: app/src/frontends/cli/agents.ts:226
 msgid ""
 "remember which agent to start: <id>, <id>:host, <id>:bundled, or none to "
 "clear"
@@ -506,26 +518,28 @@ msgstr ""
 "merken, welcher Agent gestartet wird: <id>, <id>:host, <id>:bundled oder "
 "none zum Zurücksetzen"
 
-#: app/src/frontends/cli/agents.ts:212
+#: app/src/frontends/cli/agents.ts:230
 msgid ""
 "download the pinned copy of a catalog agent for this user (default: opencode)"
 msgstr ""
 "die festgelegte Version eines Katalog-Agenten für diese Person herunterladen "
 "(Standard: opencode)"
 
-#: app/src/frontends/cli/agents.ts:216
+#: app/src/frontends/cli/agents.ts:234
 msgid "update the npm adapter of an agent to its latest version (claude, pi)"
-msgstr "den npm-Adapter eines Agenten auf die neueste Version aktualisieren (claude, pi)"
+msgstr ""
+"den npm-Adapter eines Agenten auf die neueste Version aktualisieren (claude, "
+"pi)"
 
-#: app/src/frontends/cli/agents.ts:220
+#: app/src/frontends/cli/agents.ts:238
 msgid "do not ask before downloading or updating"
 msgstr "vor dem Herunterladen oder Aktualisieren nicht nachfragen"
 
-#: app/src/frontends/cli/agents.ts:247
+#: app/src/frontends/cli/agents.ts:265
 msgid "the earlier settings file was moved to {backup}"
 msgstr "die frühere Einstellungsdatei wurde nach {backup} verschoben"
 
-#: app/src/frontends/cli/agents.ts:284
+#: app/src/frontends/cli/agents.ts:302
 msgid "* the default for --agent"
 msgstr "* der Standard für --agent"
 
@@ -2202,8 +2216,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:698
 #: app/src/frontends/gui/session-list.ts:130
-#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1792
-#: app/src/frontends/gui/window.ts:2060
+#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1794
+#: app/src/frontends/gui/window.ts:2062
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -2451,7 +2465,7 @@ msgid "Folder on {device}"
 msgstr "Ordner auf {device}"
 
 #: app/src/frontends/gui/remote-sessions.ts:428
-#: app/src/frontends/gui/window.ts:1236
+#: app/src/frontends/gui/window.ts:1238
 msgid "Start"
 msgstr "Starten"
 
@@ -2693,19 +2707,19 @@ msgstr "Ein anderes Gespräch wartet auf dich"
 msgid "Install the {agent} adapter…"
 msgstr "Adapter für {agent} installieren…"
 
-#: app/src/frontends/gui/window.ts:2307
+#: app/src/frontends/gui/window.ts:2309
 msgid "The session moved"
 msgstr "Die Sitzung ist umgezogen"
 
-#: app/src/frontends/gui/window.ts:2314
+#: app/src/frontends/gui/window.ts:2316
 msgid "This session cannot move now"
 msgstr "Diese Sitzung kann jetzt nicht umziehen"
 
-#: app/src/frontends/gui/window.ts:2317
+#: app/src/frontends/gui/window.ts:2319
 msgid "Did the session move?"
 msgstr "Ist die Sitzung umgezogen?"
 
-#: app/src/frontends/gui/window.ts:2320
+#: app/src/frontends/gui/window.ts:2322
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
@@ -2713,11 +2727,11 @@ msgstr ""
 "{device} hat den letzten Schritt nicht beantwortet. Sieh dort nach: Steht "
 "dort, dass die Sitzung hier weitergeht, ist sie umgezogen. {reason}"
 
-#: app/src/frontends/gui/window.ts:2329
+#: app/src/frontends/gui/window.ts:2331
 msgid "The session did not move"
 msgstr "Die Sitzung ist nicht umgezogen"
 
-#: app/src/frontends/gui/window.ts:2337
+#: app/src/frontends/gui/window.ts:2339
 msgid "OK"
 msgstr "OK"
 

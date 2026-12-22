@@ -33,6 +33,8 @@ export interface AdapterUpdate {
   readonly latest: string;
   /** The command as a person would type it, pinned to `latest`, so a yes installs what was shown. */
   readonly command: string;
+  /** The adapter program lotsman starts; read again after the run, to see whether npm reached it. */
+  readonly path: string;
 }
 
 /** The npm package of this agent's adapter, or `null` when it has none (opencode speaks ACP itself). */
@@ -97,7 +99,7 @@ export function adapterUpdates(
 ): AdapterUpdate[] {
   const out: AdapterUpdate[] = [];
   for (const detection of detections) {
-    if (detection.source !== 'host') continue;
+    if (detection.source !== 'host' || detection.path === null) continue;
     const packageName = adapterPackageFor(detection.id);
     if (packageName === null) continue;
     const have = installed.get(detection.id);
@@ -110,17 +112,33 @@ export function adapterUpdates(
       installed: have,
       latest: offered,
       command: npmArgv([`${packageName}@${offered}`]).join(' '),
+      path: detection.path,
     });
   }
   return out;
 }
 
-/** Update one adapter to the version that was shown. Same run and same classification as the install. */
-export function updateAdapter(
+export interface AdapterUpdateOptions extends AdapterInstallOptions {
+  /**
+   * The version of the adapter at `update.path` after the run, or `null` when unreadable. npm's global
+   * prefix need not be where that adapter lives (pnpm, Volta, a distribution package, another Node), and
+   * then npm succeeds without touching what lotsman starts.
+   */
+  readonly installedNow?: () => string | null;
+}
+
+/**
+ * Update one adapter to the version that was shown. Same run and same classification as the install, plus
+ * one check: a success that left lotsman's adapter at another version is `elsewhere`, not a success.
+ */
+export async function updateAdapter(
   update: AdapterUpdate,
-  options: AdapterInstallOptions,
+  options: AdapterUpdateOptions,
 ): Promise<AdapterInstallResult> {
-  return runNpmInstall([`${update.packageName}@${update.latest}`], options);
+  const result = await runNpmInstall([`${update.packageName}@${update.latest}`], options);
+  if (!result.ok || options.installedNow === undefined) return result;
+  const now = options.installedNow();
+  return now === null || now === update.latest ? result : { ok: false, kind: 'elsewhere', code: null };
 }
 
 /** The row on the new-chat card: the agent, both versions, and the button that asks. */
@@ -160,6 +178,20 @@ export function adapterUpdateOutcomeView(
   result: AdapterInstallResult,
   update: AdapterUpdate,
 ): AdapterOutcomeView {
+  if (!result.ok && result.kind === 'elsewhere') {
+    return {
+      heading: _('The adapter Lotsman starts was not updated'),
+      body: fmt(
+        _(
+          'npm finished, but Lotsman starts the adapter for {agent} from {path}, which npm did not change. ' +
+            'Update it with the tool that installed it, or remove it so the npm copy is found.',
+        ),
+        { agent: update.label, path: update.path },
+      ),
+      command: null,
+      restart: null,
+    };
+  }
   if (!result.ok) return adapterOutcomeView(result, update);
   return {
     heading: _('Adapter updated'),
@@ -199,7 +231,11 @@ export async function latestAdapterVersions(
 ): Promise<Map<string, string>> {
   const cache = deps.readCache();
   const known = new Map(Object.entries(cache?.versions ?? {}));
-  if (cache !== null && deps.now - cache.checkedAt < LATEST_CHECK_INTERVAL_MS) return known;
+  // Fresh only when it answers every package asked for (an adapter installed since is checked now) and
+  // was written in the past (a clock set back would otherwise keep it fresh until it caught up).
+  const age = cache === null ? -1 : deps.now - cache.checkedAt;
+  const fresh = age >= 0 && age < LATEST_CHECK_INTERVAL_MS && packageNames.every((name) => known.has(name));
+  if (fresh) return known;
   let complete = true;
   await Promise.all(
     packageNames.map(async (name) => {

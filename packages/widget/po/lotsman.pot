@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 09:41+0100\n"
+"POT-Creation-Date: 2026-12-22 19:28+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,27 +18,27 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: packages/core/src/agents/adapter-setup.ts:100
+#: packages/core/src/agents/adapter-setup.ts:105
 msgid "Needs its adapter"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:100
+#: packages/core/src/agents/adapter-setup.ts:105
 msgid "Install…"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:117
+#: packages/core/src/agents/adapter-setup.ts:122
 msgid "Install the adapter for {agent}?"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:120
+#: packages/core/src/agents/adapter-setup.ts:125
 msgid ""
 "Lotsman talks to {agent} through an adapter. Lotsman installs it with npm "
 "into your own npm packages, with this command:"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:126
-#: packages/core/src/agents/adapter-update.ts:147
-#: packages/widget/src/adapter-dialog.ts:120
+#: packages/core/src/agents/adapter-setup.ts:131
+#: packages/core/src/agents/adapter-update.ts:168
+#: packages/widget/src/adapter-dialog.ts:125
 #: packages/widget/src/login-dialog.ts:213
 #: packages/widget/src/provider-settings.ts:127
 #: packages/widget/src/sign-in-dialog.ts:62
@@ -46,79 +46,90 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:127
+#: packages/core/src/agents/adapter-setup.ts:132
 msgid "Install"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:146
+#: packages/core/src/agents/adapter-setup.ts:151
 msgid "Adapter installed"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:148
+#: packages/core/src/agents/adapter-setup.ts:153
 msgid "Start Lotsman again to use {agent}."
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:150
+#: packages/core/src/agents/adapter-setup.ts:155
 msgid "Restart now"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:150
+#: packages/core/src/agents/adapter-setup.ts:155
 msgid "Later"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:155
+#: packages/core/src/agents/adapter-setup.ts:160
 msgid "npm was not found"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:157
+#: packages/core/src/agents/adapter-setup.ts:162
 msgid ""
 "Install Node.js with npm, or run this command in a terminal yourself, then "
 "start Lotsman again:"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:164
+#: packages/core/src/agents/adapter-setup.ts:169
 msgid "The installation did not finish"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:167
+#: packages/core/src/agents/adapter-setup.ts:172
 msgid ""
 "npm could not be started. You can run this command in a terminal yourself:"
 msgstr ""
 
-#: packages/core/src/agents/adapter-setup.ts:168
+#: packages/core/src/agents/adapter-setup.ts:173
 msgid ""
 "npm ended with exit code {code}. You can run this command in a terminal "
 "yourself:"
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:130
+#: packages/core/src/agents/adapter-update.ts:148
 msgid "Adapter {installed} → {latest}"
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:131
+#: packages/core/src/agents/adapter-update.ts:152
 msgid "Update…"
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:138
+#: packages/core/src/agents/adapter-update.ts:159
 msgid "Update the adapter for {agent}?"
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:141
+#: packages/core/src/agents/adapter-update.ts:162
 msgid ""
 "The adapter for {agent} is version {installed}; version {latest} is "
 "available. New models of {agent} only show up once its adapter knows them. "
 "Lotsman updates it with npm, with this command:"
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:148
+#: packages/core/src/agents/adapter-update.ts:169
 msgid "Update"
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:159
+#: packages/core/src/agents/adapter-update.ts:183
+msgid "The adapter Lotsman starts was not updated"
+msgstr ""
+
+#: packages/core/src/agents/adapter-update.ts:186
+msgid ""
+"npm finished, but Lotsman starts the adapter for {agent} from {path}, which "
+"npm did not change. Update it with the tool that installed it, or remove it "
+"so the npm copy is found."
+msgstr ""
+
+#: packages/core/src/agents/adapter-update.ts:197
 msgid "Adapter updated"
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:160
+#: packages/core/src/agents/adapter-update.ts:198
 msgid "New chats with {agent} use adapter {latest}."
 msgstr ""
 
@@ -1314,15 +1325,15 @@ msgstr ""
 msgid "Reading aloud is not available here: {reason}"
 msgstr ""
 
-#: packages/widget/src/adapter-dialog.ts:66
+#: packages/widget/src/adapter-dialog.ts:64
 msgid "Installing the adapter…"
 msgstr ""
 
-#: packages/widget/src/adapter-dialog.ts:77
+#: packages/widget/src/adapter-dialog.ts:79
 msgid "Updating the adapter…"
 msgstr ""
 
-#: packages/widget/src/adapter-dialog.ts:150
+#: packages/widget/src/adapter-dialog.ts:155
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
@@ -1332,8 +1343,8 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: packages/widget/src/adapter-dialog.ts:180
 #: packages/widget/src/adapter-dialog.ts:185
+#: packages/widget/src/adapter-dialog.ts:190
 msgid "Copy"
 msgstr ""
 
@@ -1393,34 +1404,34 @@ msgstr ""
 msgid "Choose another model"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1012
+#: packages/widget/src/chat.ts:1018
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1291
+#: packages/widget/src/chat.ts:1297
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1371
+#: packages/widget/src/chat.ts:1377
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1661 packages/widget/src/composer.ts:136
+#: packages/widget/src/chat.ts:1667 packages/widget/src/composer.ts:136
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2000
+#: packages/widget/src/chat.ts:2006
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2260
+#: packages/widget/src/chat.ts:2266
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2371
+#: packages/widget/src/chat.ts:2377
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 

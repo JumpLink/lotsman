@@ -67,9 +67,10 @@ nothing said so ([#433](https://github.com/JumpLink/lotsman/issues/433)). Now:
 
 - The installed version is read from the adapter's own `package.json` behind the resolved bin (`pi-acp
   --version` prints nothing). The registry's `latest` comes from `@gjsify/npm-registry`, through the
-  registry the person's npm uses (`~/.npmrc`), at most once a day (`adapter-versions.json` in the cache
-  directory). Only package names leave the machine; a failed check is not written, so the next start asks
-  again.
+  registry the person's npm uses (a scope's registry from the user config, then `npm_config_registry`,
+  then the config's default), at most once a day (`adapter-versions.json` in the cache directory), one
+  try with a 5 s timeout. Only package names leave the machine. A failed check is not written, and a
+  cache that lacks a package asked for is not fresh, so the next start asks again.
 - Only a **host** adapter is offered an update; a bundled copy is Lotsman's to pin.
 - `lotsman agents` prints an `update available:` line with both ways out; `lotsman agents --update <id>`
   asks on the terminal with the exact command (`--yes` skips the question).
@@ -77,7 +78,12 @@ nothing said so ([#433](https://github.com/JumpLink/lotsman/issues/433)). Now:
   answers after the window is drawn. The update has the same three dialogs and the same rules as the
   install: the exact command, pinned to the version shown; Cancel as default and close response; the
   outcome by exit code. **No restart is offered**: every chat spawns its own adapter, so the next new
-  chat already runs the new version, and running chats keep theirs.
+  chat already runs the new version, and running chats keep theirs. A success removes the offer from
+  every card.
+- **npm may not own the adapter Lotsman starts** (pnpm, Volta, a distribution package, another Node). The
+  adapter's version is read again after the run; if it did not change, the outcome says so with the path
+  instead of "updated".
+- The Preferences agent page does not show the offer yet; the card and the CLI do.
 - The run itself is still `npm install --global`. Installing into a Lotsman-managed prefix without npm
   (the installer of `@gjsify/cli` made a library) is stage 2 of #433.
 

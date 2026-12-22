@@ -38,7 +38,12 @@ export function npmArgv(packages: readonly string[]): string[] {
 
 export type AdapterInstallResult =
   | { readonly ok: true }
-  | { readonly ok: false; readonly kind: 'failed' | 'no-npm' | 'unknown'; readonly code: number | null };
+  | {
+      readonly ok: false;
+      /** `elsewhere`: npm succeeded, but the adapter lotsman starts is not the one it changed (update only). */
+      readonly kind: 'failed' | 'no-npm' | 'unknown' | 'elsewhere';
+      readonly code: number | null;
+    };
 
 export interface AdapterInstallOptions {
   /**

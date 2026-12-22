@@ -2,8 +2,9 @@
  * Gather the facts `adapterUpdates` reasons about (issue #433): the installed adapter's version from its
  * own `package.json`, and the registry's latest version, asked at most once a day. Nothing here decides.
  *
- * Only the package names leave the machine. The registry is the one the person's npm would use
- * (`~/.npmrc`, `npm_config_registry`), so a mirror or a private registry is asked instead of npmjs.org.
+ * Only the package names leave the machine. The registry is the one the person's npm would use (a scope's
+ * registry and the default from the user config, `npm_config_registry`), so a mirror or a private registry
+ * is asked instead of npmjs.org. Project and global npmrc files are not read.
  * Inside a Flatpak the host's adapter path may not be readable; its version then reads as unknown and no
  * update is offered, never a wrong one.
  */
@@ -12,7 +13,7 @@ import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { fetchPackument, parseNpmrc, type NpmrcConfig } from '@gjsify/npm-registry';
+import { fetchPackument, parseNpmrc, registryFor, type NpmrcConfig } from '@gjsify/npm-registry';
 
 import {
   adapterPackageFor,
@@ -32,19 +33,22 @@ function readText(path: string): string | null {
   }
 }
 
+/** The version of the adapter package behind `bin` (symlinks resolved), or `null` when unreadable. */
+export function readAdapterVersion(bin: string, packageName: string): string | null {
+  try {
+    return installedPackageVersion(realpathSync(bin), packageName, readText);
+  } catch {
+    return null;
+  }
+}
+
 /** Installed adapter versions by agent id, for the host adapters lotsman knows a package for. */
 export function installedAdapterVersions(detections: readonly AgentDetection[]): Map<string, string> {
   const out = new Map<string, string>();
   for (const detection of detections) {
     const packageName = adapterPackageFor(detection.id);
     if (detection.source !== 'host' || detection.path === null || packageName === null) continue;
-    let resolved: string;
-    try {
-      resolved = realpathSync(detection.path);
-    } catch {
-      continue;
-    }
-    const version = installedPackageVersion(resolved, packageName, readText);
+    const version = readAdapterVersion(detection.path, packageName);
     if (version !== null) out.set(detection.id, version);
   }
   return out;
@@ -84,10 +88,26 @@ function writeCache(file: string, entry: LatestVersionsCache): void {
   }
 }
 
-function userNpmrc(): NpmrcConfig | undefined {
-  const text = readText(join(homedir(), '.npmrc'));
+/** The person's npm user config: `npm_config_userconfig` if set, else `~/.npmrc`. */
+function userNpmrc(env: NodeJS.ProcessEnv): NpmrcConfig | undefined {
+  const text = readText(env['npm_config_userconfig'] || join(homedir(), '.npmrc'));
   return text === null ? undefined : parseNpmrc(text);
 }
+
+/**
+ * The registry npm would ask for `name`: a scope's own registry from the user config first, then
+ * `npm_config_registry`, then the config's default (npmjs.org when nothing is set).
+ */
+export function registryOf(name: string, npmrc: NpmrcConfig | undefined, env: NodeJS.ProcessEnv): string {
+  const scope = name.startsWith('@') ? name.slice(0, name.indexOf('/')) : null;
+  if (scope !== null && npmrc?.scopes[scope]) return registryFor(name, npmrc);
+  const fromEnv = env['npm_config_registry']?.trim();
+  if (fromEnv) return fromEnv.endsWith('/') ? fromEnv : `${fromEnv}/`;
+  return registryFor(name, npmrc);
+}
+
+/** One quick try: a silent network must not hold up `lotsman agents`; tomorrow's check tries again. */
+const REGISTRY_TIMEOUT_MS = 5000;
 
 /**
  * The adapter updates to offer. Never rejects: an unreachable registry, an unreadable cache or adapter
@@ -97,18 +117,26 @@ export async function gatherAdapterUpdates(
   detections: readonly AgentDetection[],
   cacheFile: string,
   now: number = Date.now(),
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<AdapterUpdate[]> {
   try {
     const installed = installedAdapterVersions(detections);
     const packages = [...installed.keys()].map((id) => adapterPackageFor(id)!);
     if (packages.length === 0) return [];
-    const npmrc = userNpmrc();
+    const npmrc = userNpmrc(env);
     const latest = await latestAdapterVersions(packages, {
       now,
       readCache: () => readCache(cacheFile),
       writeCache: (entry) => writeCache(cacheFile, entry),
-      fetchLatest: async (name) =>
-        (await fetchPackument(name, { npmrc, retries: 1 }))['dist-tags']['latest'] ?? null,
+      fetchLatest: async (name) => {
+        const packument = await fetchPackument(name, {
+          npmrc,
+          registry: registryOf(name, npmrc, env),
+          retries: 0,
+          timeoutMs: REGISTRY_TIMEOUT_MS,
+        });
+        return packument['dist-tags']['latest'] ?? null;
+      },
     });
     return adapterUpdates(detections, installed, latest);
   } catch {

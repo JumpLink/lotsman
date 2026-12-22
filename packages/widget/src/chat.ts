@@ -244,6 +244,11 @@ export interface LotsmanChatOptions {
    */
   readonly restartApp?: () => (() => void) | null;
   /**
+   * An adapter update offered through `setAdapterUpdates` succeeded (issue #433). The host drops it from
+   * every chat's card; without this hook only a restart would stop the offer.
+   */
+  readonly onAdapterUpdated?: (agentId: string) => void;
+  /**
    * Where a new chat runs, and the home it is abbreviated against. `null` when no directory could be
    * found at all: then `newChat()` does nothing and `hasNewChat` says so, so a host can disable its
    * own control rather than offering one that points at nothing.
@@ -781,7 +786,8 @@ export class LotsmanChat extends Adw.Bin {
         const restart = options.restartApp?.() ?? null;
         this.#adapterDialog.ask(this, offer, restart ? { restart } : {});
       },
-      onUpdateAdapter: (update) => this.#adapterDialog.askUpdate(this, update),
+      onUpdateAdapter: (update) =>
+        this.#adapterDialog.askUpdate(this, update, () => options.onAdapterUpdated?.(update.id)),
     });
     this._newChatCardHost.child = this.#card.widget;
     this.#adapterOffers = options.adapterOffers ?? [];

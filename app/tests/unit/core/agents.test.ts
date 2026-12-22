@@ -267,6 +267,7 @@ export default async () => {
         installed: '0.118.1',
         latest: '0.119.2',
         command: 'npm install --global @agentclientprotocol/claude-agent-acp@0.119.2',
+        path: '/synthetic/bin/claude-agent-acp',
       };
       const lines = agentsReport([claude], [host], host, [update]);
       const line = lines.find((entry) => entry.startsWith('update available'));

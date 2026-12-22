@@ -38,8 +38,6 @@ const RESTART = 'restart';
 export interface AdapterDialogHooks {
   /** Injected for tests; the default runs npm through the person's shell. */
   readonly run?: (agentId: string) => AdapterInstallRun;
-  /** Injected for tests; the default runs the update's npm through the person's shell. */
-  readonly runUpdate?: (update: AdapterUpdate) => AdapterInstallRun;
   /**
    * Restart Lotsman. With it, the outcome of a successful install offers "Restart now" next to "Later";
    * without it (a host that cannot restart itself) the person only gets the Close button.
@@ -71,14 +69,21 @@ export class AdapterDialog {
     });
   }
 
-  /** Ask whether to update `update`'s adapter to the version shown; update only on Update (issue #433). */
-  askUpdate(parent: Gtk.Widget, update: AdapterUpdate, hooks: AdapterDialogHooks = {}): void {
+  /**
+   * Ask whether to update `update`'s adapter to the version shown; update only on Update (issue #433).
+   * `updated` runs after a success, so the host can stop offering it. No restart: a new chat spawns the
+   * new adapter by itself.
+   */
+  askUpdate(parent: Gtk.Widget, update: AdapterUpdate, updated?: () => void): void {
     this.#ask(parent, adapterUpdateQuestionView(update), {
       waiting: _('Updating the adapter…'),
       command: update.command,
-      start: () => (hooks.runUpdate ?? runAdapterUpdate)(update),
-      outcome: (result) => adapterUpdateOutcomeView(result, update),
-      restart: hooks.restart,
+      start: () => runAdapterUpdate(update),
+      outcome: (result) => {
+        if (result.ok) updated?.();
+        return adapterUpdateOutcomeView(result, update);
+      },
+      restart: undefined,
     });
   }
 

@@ -10,6 +10,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 
 import { installAdapter, type AdapterInstallOptions, type AdapterInstallResult } from './adapter-setup.ts';
 import { updateAdapter, type AdapterUpdate } from './adapter-update.ts';
+import { readAdapterVersion } from './adapter-versions.ts';
 import { currentSandboxFacts, isSandboxed, shellRunArgv, type SandboxFacts } from './sandbox.ts';
 
 export interface AdapterInstallRun {
@@ -30,7 +31,14 @@ export function runAdapterInstall(agentId: string, deps: AdapterInstallDeps = {}
 
 /** The update of one adapter (issue #433), run the same way as the install. */
 export function runAdapterUpdate(update: AdapterUpdate, deps: AdapterInstallDeps = {}): AdapterInstallRun {
-  return runNpm((options) => updateAdapter(update, options), deps);
+  return runNpm(
+    (options) =>
+      updateAdapter(update, {
+        ...options,
+        installedNow: () => readAdapterVersion(update.path, update.packageName),
+      }),
+    deps,
+  );
 }
 
 function runNpm(

@@ -19,6 +19,7 @@ import {
   BUNDLED_AGENTS,
   DEFAULT_AGENT,
   LAUNCHERS,
+  adapterPackageFor,
   adaptersToInstall,
   NO_AGENT_REMEDY,
   describeChoice,
@@ -174,6 +175,10 @@ async function updateFromRegistry(
   id: string,
   yes: boolean,
 ): Promise<number> {
+  if (adapterPackageFor(id) === null) {
+    err(fmt(_('{id} has no npm adapter to update'), { id }));
+    return 1;
+  }
   const update = updates.find((candidate) => candidate.id === id);
   if (!update) {
     out(fmt(_('no newer adapter for {id} is known'), { id }));
@@ -193,6 +198,15 @@ async function updateFromRegistry(
   if (result?.ok) {
     out(fmt(_('updated the {id} adapter to {latest}'), { id, latest: update.latest }));
     return 0;
+  }
+  if (result?.ok === false && result.kind === 'elsewhere') {
+    err(
+      fmt(_('npm finished, but lotsman starts the {id} adapter from {path}, which npm did not change'), {
+        id,
+        path: update.path,
+      }),
+    );
+    return 1;
   }
   err(
     result?.ok === false && result.kind === 'no-npm'
