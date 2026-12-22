@@ -60,6 +60,8 @@ import {
   failureToShow,
   FREE_MODEL_WARNING,
   freeModelWarningDue,
+  endsInFailure,
+  failureOwed,
   limitNoticeDue,
   compactionLine,
   type Compaction,
@@ -712,6 +714,12 @@ export class LotsmanChat extends Adw.Bin {
    * closed, and a repeat refusal has a new `at` and shows again.
    */
   readonly #limitDismissed = new Set<string>();
+  /** The refusals whose banner was on screen, by `at`: until then a hidden chat is not dropped. */
+  readonly #limitSeen = new Set<string>();
+  /** The person's last message as recorded, and the pictures it was sent with, for "Send again". */
+  #lastPrompt: TranscriptEntry | null = null;
+  #lastImages: readonly PromptImage[] = [];
+  #turnFailed = false;
   /** Takes the limit banner down when the limit the provider named is over. */
   #limitTimer = 0;
   /** How long the running turn has said nothing (`core/turn-silence.ts`); its note replaces "Working". */
@@ -828,7 +836,9 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.toolPresenter ? { toolPresenter: options.toolPresenter } : {}),
       ...(options.scroller ? { scroller: options.scroller } : {}),
       ...(options.textGuard ? { textGuard: options.textGuard } : {}),
+      onSendAgain: () => this.#sendAgain(),
     });
+    this.#transcript.setCanSendAgain(this.#unavailable === undefined);
     // **Named now rather than at `open()`.** A first prompt creates its session inside the
     // controller, so that path never calls `open()` — and a caption only `open()` filled would leave
     // the *first* answer of a new chat with a bare timestamp and no speaker. `open()` still overrides
@@ -1221,6 +1231,8 @@ export class LotsmanChat extends Adw.Bin {
     this.#permissions.close();
     this.#asks.close('the chat moved to another session');
     this.#transcript.setAgentName(record.agent);
+    this.#lastPrompt = [...record.turns].reverse().find((entry) => entry.prompt === true) ?? null;
+    this.#turnFailed = endsInFailure(record.turns);
     this.#transcript.setEntries(record.turns);
     this.#silence.seed(record.turns);
     // Named, not indexed: `'empty'`/`'open'` read at the assignment and a `Gtk.Stack` is a map, so
@@ -1272,6 +1284,8 @@ export class LotsmanChat extends Adw.Bin {
     this.refreshNewChatDevices();
     this.#permissions.close();
     this.#asks.close('the chat started a new session');
+    this.#lastPrompt = null;
+    this.#turnFailed = false;
     this.#transcript.setEntries([]);
     this.#silence.reset();
     this._stack.visibleChildName = this.#unavailable ? 'no-agent' : this.#newPage();
@@ -1495,9 +1509,31 @@ export class LotsmanChat extends Adw.Bin {
     // read-only chat starts no turn.
     if (this.#unavailable !== undefined) return;
     if (!queued) this.#readAloud?.stop();
+    this.#lastImages = images;
     // A conversation says "spoken aloud" for every turn already (`turnContext`); one marker is enough.
     const note = dictated && this.#handsFree?.active !== true ? DICTATED_TURN_CONTEXT : null;
     void this.#agent.prompt(text, images, note);
+  }
+
+  /**
+   * The message of the failed turn, once more. A picture is kept only while this chat lives (the record
+   * holds a preview), so after that the words go back to the entry for the person to attach it again.
+   */
+  #sendAgain(): void {
+    const prompt = this.#lastPrompt;
+    if (prompt === null || this.#unavailable !== undefined || this.turnRunning) return;
+    const pictures = prompt.images?.length ?? 0;
+    if (pictures > 0 && this.#lastImages.length !== pictures) {
+      this.#composer.insertAtCursor(prompt.text);
+      return;
+    }
+    this.#transcript.followEnd();
+    this.#queue.submit(prompt.text, this.#agent.snapshot.state, pictures > 0 ? this.#lastImages : []);
+  }
+
+  /** Whether the last turn brought no answer and nobody has spoken since. */
+  get lastTurnFailed(): boolean {
+    return this.#turnFailed;
   }
 
   /**
@@ -1620,6 +1656,7 @@ export class LotsmanChat extends Adw.Bin {
     const due = !this.#unavailable && limitNoticeDue(notice, this.#limitDismissed, Date.now());
     this._limitNotice.visible = due;
     if (!due || notice === null) return;
+    if (!this.#background) this.#limitSeen.add(notice.at);
     this._limitHeading.label = notice.heading;
     this._limitBody.label = notice.body;
     this._limitChooseModel.visible = this.#config.hasModelControl();
@@ -1712,6 +1749,8 @@ export class LotsmanChat extends Adw.Bin {
    * transcript rather than the one being streamed.
    */
   #onEntries(entries: TranscriptEntry[]): void {
+    for (const entry of entries) if (entry.prompt === true) this.#lastPrompt = entry;
+    this.#turnFailed = endsInFailure(entries, this.#turnFailed);
     this.#transcript.appendEntries(entries);
     this.#silence.heard(entries);
     if (this.#silenceShown) this.#renderTurnNote();
@@ -2609,6 +2648,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#background = !on;
     if (on) {
       this.#showFailure(this.#agent.snapshot);
+      this.#renderLimitNotice();
       return;
     }
     this.#readAloud?.stop();
@@ -2622,7 +2662,17 @@ export class LotsmanChat extends Adw.Bin {
    * not drop the chat before then.
    */
   get failureUnseen(): boolean {
-    return this.#background && failureToShow(this.#agent.snapshot.attachment, this.#shownFailure) !== null;
+    const { attachment, limitNotice } = this.#agent.snapshot;
+    return (
+      this.#background &&
+      failureOwed({
+        attachment,
+        shown: this.#shownFailure,
+        notice: limitNotice ?? null,
+        seen: this.#limitSeen,
+        nowMs: Date.now(),
+      })
+    );
   }
 
   /** Messages queued behind the running turn. */
@@ -2701,6 +2751,7 @@ export class LotsmanChat extends Adw.Bin {
   setSendReason(reason: string | undefined): void {
     if (this.#unavailable === reason) return;
     this.#unavailable = reason;
+    this.#transcript.setCanSendAgain(reason === undefined);
     // What waited to be sent was meant for a session that is no longer this chat's to speak to.
     if (reason !== undefined) this.#queue.clear();
     this.#onSnapshot(this.#agent.snapshot);

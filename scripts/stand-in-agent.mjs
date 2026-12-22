@@ -43,6 +43,7 @@
  * | `LOTSMAN_STANDIN_RICH`           | unset   | Config row of three selects and two switches, Claude-shaped `usage_update`s (context, a 5-hour limit, a cost), and an answer with markdown. |
  * | `LOTSMAN_STANDIN_AUTH`           | unset   | Refuse `session/load` with `-32000` — trap 1, the auth dialog.        |
  * | `LOTSMAN_STANDIN_PROMPT_AUTH`    | unset   | Refuse `session/prompt` with the same `-32000` — issue #2, the model dialog. |
+ * | `LOTSMAN_STANDIN_PROMPT_ERROR`   | unset   | Refuse `session/prompt` as opencode does: `limit` (usage limit used up, 429), `model` (the account's settings do not allow the model, 400), `empty` (`end_turn` with nothing said). |
  * | `LOTSMAN_STANDIN_NO_RESUME`      | unset   | Offer neither `loadSession` nor `resume` — trap 2, the refusal dialog. |
  * | `LOTSMAN_STANDIN_SESSION_ID`     | `ses_standin_0001` | The id `session/new` answers first; two processes standing for two launchers need two. |
  * | `LOTSMAN_STANDIN_UNIQUE_ID`      | unset   | Name the first session after the process (`ses_standin_p<pid>`): a window starts one process per chat, and a session started over needs a second id. |
@@ -89,6 +90,7 @@ const USAGE = flag('LOTSMAN_STANDIN_USAGE');
 const RICH = flag('LOTSMAN_STANDIN_RICH');
 const AUTH = flag('LOTSMAN_STANDIN_AUTH');
 const PROMPT_AUTH = flag('LOTSMAN_STANDIN_PROMPT_AUTH');
+const PROMPT_ERROR = process.env.LOTSMAN_STANDIN_PROMPT_ERROR?.trim() ?? '';
 const NO_RESUME = flag('LOTSMAN_STANDIN_NO_RESUME');
 
 /**
@@ -375,6 +377,31 @@ async function runTurn(id, sessionId, prompt) {
       process.stderr.write('stand-in: the provider refused the turn\n');
       return replyError(id, -32_000, 'Authentication required: provider authentication required');
     }
+    // The pause leaves time to look elsewhere before the refusal arrives.
+    if (PROMPT_ERROR) await pause(DELAY_MS);
+    if (PROMPT_ERROR === 'limit') {
+      // Measured against `opencode acp`: the first turn of a new session, nothing streamed before it.
+      return replyError(
+        id,
+        -32_603,
+        'Internal error: OpenCode Go monthly usage limit reached. Switch to a free model, or turn on Extra Usage on the Go page in OpenCode Console to keep going.',
+        {
+          service: 'session',
+          errorName: 'provider.go-limit',
+          status: 429,
+          retryAfterMs: 1_291_403_000,
+        },
+      );
+    }
+    if (PROMPT_ERROR === 'model') {
+      return replyError(
+        id,
+        -32_603,
+        'Internal error: No endpoints of this model match the privacy settings of the account.',
+        { service: 'session', errorName: 'provider.invalid-request', status: 400 },
+      );
+    }
+    if (PROMPT_ERROR === 'empty') return reply(id, { stopReason: 'end_turn' });
     if (ECHO) {
       // Real agents echo the prompt back as `user_message_chunk`, and lotsman drops its own echo: the
       // surface draws the prompt the instant Send is pressed. Echoing here keeps that path exercised.
@@ -698,9 +725,9 @@ function reply(id, result) {
   send({ jsonrpc: '2.0', id, result });
 }
 
-function replyError(id, code, message) {
+function replyError(id, code, message, data) {
   if (id === undefined) return;
-  send({ jsonrpc: '2.0', id, error: { code, message } });
+  send({ jsonrpc: '2.0', id, error: { code, message, ...(data === undefined ? {} : { data }) } });
 }
 
 function send(message) {

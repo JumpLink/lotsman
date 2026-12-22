@@ -521,7 +521,6 @@ export {
 // ── What a turn is doing, and what went wrong ────────────────────────────────────────────────────
 export {
   agentExitedEntry,
-  agentRefusedEntry,
   AGENT_REFUSED_PREFIX,
   AGENT_EXITED_PREFIX,
   agentName,
@@ -547,6 +546,8 @@ export {
   failureNotice,
   failureToShow,
   isQuotaExhausted,
+  rateLimitOf,
+  rateLimitSentence,
   staleDialog,
   type FailureAction,
   type FailureActionContext,
@@ -554,6 +555,16 @@ export {
   type FailureKind,
   type FailureNotice,
 } from './failure.ts';
+export { dayAndMonth } from './day.ts';
+export {
+  agentReason,
+  EMPTY_TURN_TEXT,
+  failureOwed,
+  failureText,
+  isSilentTurn,
+  turnFailureEntry,
+} from './turn-failure.ts';
+export { endsInFailure } from '@lotsman/session';
 export {
   isLimitNoticeKind,
   limitNotice,

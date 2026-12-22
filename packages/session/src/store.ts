@@ -701,6 +701,16 @@ function sanitizeEntry(entry: TranscriptEntry): void {
   if ('agentTitle' in entry && typeof entry.agentTitle !== 'string') delete entry.agentTitle;
   if ('images' in entry && !(Array.isArray(entry.images) && entry.images.every(isEntryImage)))
     delete entry.images;
+  if ('failure' in entry && !isTurnFailure(entry.failure)) delete entry.failure;
+}
+
+function isTurnFailure(value: unknown): boolean {
+  return (
+    isObject(value) &&
+    typeof value.kind === 'string' &&
+    isOptionalString(value.reason) &&
+    isOptionalString(value.until)
+  );
 }
 
 function isEntryImage(value: unknown): boolean {
@@ -721,6 +731,7 @@ function isEntryImage(value: unknown): boolean {
  */
 function sanitizeTitles(record: SessionRecord): void {
   if (!record || typeof record !== 'object') return;
+  if ('lastTurnFailed' in record && record.lastTurnFailed !== true) delete record.lastTurnFailed;
   if ('parent' in record && (typeof record.parent !== 'string' || record.parent === '')) delete record.parent;
   if (
     'parentDevice' in record &&

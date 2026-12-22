@@ -46,7 +46,18 @@ by its **type and the turn state** (`RpcError` -32000, `UnsupportedCapabilityErr
 and `unsupported` and **`null` for `start`**; `model` and `rate-limit` ask for no decision and become
 one banner per session over the composer (`limit-notice.ts`), gone on a model change, an answered turn
 or the end of the named limit — a bad command or a handshake timeout is already the
-composer's caption. No failure is written to the transcript: no turn ran, so nothing to record.
+composer's caption. A failure before the prompt went out is not written to the transcript: no turn ran,
+so nothing to record.
+
+**A failed turn is on record, a banner is not** (`turn-failure.ts`). A refusal of a *sent* prompt, and a turn
+that ended with nothing in it, write one `system` line with a `failure` field: what happened, the agent's own
+reason, when a limit ends. The chat draws it in the person's language with **Send again** under it while it is
+the newest thing said, and the session list marks the row (`lastTurnFailed`). The incident: a provider's usage
+limit was refused in a chat the person had just left. Hidden and idle, the chat was retired (ADR 0015) and its
+banner with it, because `failureUnseen` counted dialogs only; they came back to their own message and nothing
+else. So `failureOwed` also counts a banner that was never on screen, and the record holds the rest.
+A turn is **silent** (`isSilentTurn`) only if it brought no text, thought, tool call, plan or compaction, was
+not stopped, has no background work running, and was not a slash command, which may have nothing to say.
 
 **`'auth'` and `'model'` are told apart structurally, because the wire cannot** ([issue
 #2](https://github.com/JumpLink/lotsman/issues/2), measured in

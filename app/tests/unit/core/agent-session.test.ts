@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { goLimit } from './turn-failure.test.ts';
 import { describe, expect, it } from '@gjsify/unit';
 
 import { AcpClient } from '@lotsman/acp/client';
@@ -1778,6 +1779,30 @@ export default async () => {
     });
   });
 
+  await describe('agent-session — a turn that ended without an answer', async () => {
+    await it('says so when nothing came at all', async () => {
+      const h = harness({ chunks: [] });
+      await h.session.prompt('hello');
+      expect(h.entries.at(-1)?.failure?.kind).toBe('empty');
+      expect(h.session.snapshot.state).toBe('idle');
+    });
+
+    await it('stays quiet for an answer, a slash command and a Stop', async () => {
+      const answered = harness({});
+      await answered.session.prompt('hello');
+      expect(answered.entries.some((entry) => entry.failure)).toBe(false);
+      const command = harness({ chunks: [] });
+      await command.session.prompt('/compact');
+      expect(command.entries.some((entry) => entry.failure)).toBe(false);
+      const stopped = harness({ chunks: [], holdTurn: true });
+      const sent = stopped.session.prompt('hello');
+      await stopped.flush();
+      stopped.session.stop();
+      await sent;
+      expect(stopped.entries.some((entry) => entry.failure)).toBe(false);
+    });
+  });
+
   await describe('agent-session — a provider rate limit', async () => {
     const limit = (data: unknown) => ({ promptError: { code: -32_603, message: 'x', data } });
 
@@ -1801,6 +1826,33 @@ export default async () => {
       expect(notice?.kind).toBe('rate-limit');
       expect(notice?.body).toContain('10 min');
       expect(notice?.until !== null && notice?.until !== undefined).toBe(true);
+    });
+
+    await it('puts a used-up limit on record in the first turn of a new chat, with the agent’s reason', async () => {
+      const h = harness({ promptError: goLimit, bind: false });
+      h.session.startConversation('/synthetic/project');
+      await h.session.prompt('hello');
+      const line = h.persisted.at(-1)?.entries.at(-1);
+      expect(line?.failure?.kind).toBe('usage-limit');
+      expect(line?.failure?.reason).toContain('monthly usage limit reached');
+      expect(line?.text).toContain('monthly usage limit reached');
+      expect(line?.failure?.until === undefined).toBe(false);
+      expect(h.entries.at(-1)?.failure?.kind).toBe('usage-limit');
+      expect(h.session.snapshot.limitNotice?.heading).toBe('Usage limit reached');
+    });
+
+    await it('puts a model the account may not use on record, in the agent’s words', async () => {
+      const h = harness({
+        promptError: {
+          code: -32_603,
+          message: 'Internal error: This model is not available in your region.',
+          data: { errorName: 'provider.invalid-request', status: 400 },
+        },
+      });
+      await h.session.prompt('hello');
+      const failure = h.entries.at(-1)?.failure;
+      expect(failure?.kind).toBe('error');
+      expect(failure?.reason).toBe('This model is not available in your region.');
     });
 
     await it('stays one banner per session: a repeat updates it', async () => {
@@ -2191,8 +2243,10 @@ export default async () => {
       await h.session.prompt('hello');
       const texts = h.entries.map((entry) => entry.text);
       expect(texts.some((text) => text.includes('exited during this turn'))).toBe(false);
-      // The person's own prompt is there, and nothing invented after it.
-      expect(texts).toEqualArray(['hello']);
+      // The person's own prompt, then what the agent answered: a refusal, on record.
+      expect(texts[0]).toBe('hello');
+      expect(texts.length).toBe(2);
+      expect(h.entries.at(-1)?.failure?.kind).toBe('model');
     });
 
     await it('still classifies the login trap as `auth`, with the same fixture agent and no prompt sent', async () => {

@@ -237,11 +237,13 @@ template $LotsmanChat: Adw.Bin {
               wrap-mode: word_char;
               xalign: 0;
             }
-          }
 
-          Gtk.Button limitChooseModel {
-            label: _("Choose another model");
-            valign: center;
+            // Under the text, not beside it: at 360 px the button left the sentence a few letters a line.
+            Gtk.Button limitChooseModel {
+              label: _("Choose another model");
+              halign: start;
+              margin-top: 6;
+            }
           }
 
           Gtk.Button limitDismiss {

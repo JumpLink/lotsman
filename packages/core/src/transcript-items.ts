@@ -64,7 +64,7 @@ import { IMAGES_REFUSED_PREFIX } from './prompt-images.ts';
 import { AGENT_TITLE_PREFIX } from './transcript.ts';
 import { AGENT_EXITED_PREFIX } from './turn.ts';
 import { USAGE_PREFIX } from './usage.ts';
-import type { EntryImage, EntryKind, McpCall, TranscriptEntry } from '@lotsman/session';
+import type { EntryImage, EntryKind, McpCall, TranscriptEntry, TurnFailure } from '@lotsman/session';
 
 /**
  * Kinds whose adjacent entries are one message rather than several — see decision 1.
@@ -178,6 +178,8 @@ export interface SystemItem {
   readonly at: string;
   /** `'error'` for a line that says something went wrong (the agent exited mid-turn); else `null`. */
   readonly tone: 'error' | null;
+  /** Set for a turn that failed: a row of its own, said in the person's language (`failureText`). */
+  readonly failure?: TurnFailure;
 }
 
 /**
@@ -296,7 +298,9 @@ export class TranscriptProjection {
         !sealed &&
         last.kind === entry.kind &&
         MERGED_KINDS.has(entry.kind) &&
-        entry.prompt !== true
+        entry.prompt !== true &&
+        entry.failure === undefined &&
+        last.entry.failure === undefined
       ) {
         last.chunks.push(chunk);
         dirty.add(runs.length - 1);
@@ -457,11 +461,14 @@ function toItem(run: Run): TranscriptItem {
         kind: 'system',
         text,
         at: run.at,
-        tone: run.chunks.some(
-          (chunk) => chunk.startsWith(AGENT_EXITED_PREFIX) || chunk.startsWith(IMAGES_REFUSED_PREFIX),
-        )
-          ? 'error'
-          : null,
+        tone:
+          run.entry.failure !== undefined ||
+          run.chunks.some(
+            (chunk) => chunk.startsWith(AGENT_EXITED_PREFIX) || chunk.startsWith(IMAGES_REFUSED_PREFIX),
+          )
+            ? 'error'
+            : null,
+        ...(run.entry.failure ? { failure: run.entry.failure } : {}),
       };
     case 'thought':
       return {
