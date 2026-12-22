@@ -319,10 +319,13 @@ export default async () => {
         const info = parseHostInfo(await caller.call('info'));
         expect(info?.os).toBe('linux');
         expect(info?.agents.map((a) => a.id)).toStrictEqual(['opencode:host']);
+        // Said per asker, so a device offers no session here that would be refused (ADR 0040).
+        expect(info?.mayStart).toBe(false);
         const start = (agentId: string, cwd: string) => caller.call('start', { agent: agentId, cwd });
         expect(await failure(start('opencode:host', '/synthetic/project'))).toContain('may not drive');
         expect(await failure(caller.call('folders', { path: '/synthetic' }))).toContain('may not drive');
         nodes.allow('start');
+        expect(parseHostInfo(await caller.call('info'))?.mayStart).toBe(true);
         expect(parseFolderList(await caller.call('folders', { path: '/synthetic' }))).toStrictEqual({
           path: '/synthetic',
           dirs: ['project'],

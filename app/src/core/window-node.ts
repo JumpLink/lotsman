@@ -17,6 +17,7 @@ import {
   type AnswerResult,
   type DeviceNodeOptions,
   type FrameLink,
+  type OfferSource,
   type Principal,
   type QuestionBook,
   type RunDeps,
@@ -88,6 +89,8 @@ export interface WindowDevices {
     request: Omit<TakeOverRequest, 'toDevice'>,
     target: TakeOverTarget,
   ): Promise<TakeOverResult>;
+  /** Move a session of this window to a device (ADR 0040); rejects while this window runs no node. */
+  readonly offers: OfferSource;
   /** A device as this window's host sees it, its rights read now (plan 4.8). */
   principalOf(device: string): Principal;
   dispose(): Promise<void>;
@@ -103,6 +106,8 @@ export function windowDevices(options: {
   readonly tunnels?: (deviceId: string, link: FrameLink) => void;
   /** Hand sessions over to a device with `move` (ADR 0040). */
   readonly takeOver?: DeviceNodeOptions['takeOver'];
+  /** Take a session another device offers (ADR 0040). */
+  readonly takeOffer?: DeviceNodeOptions['takeOffer'];
   readonly moved?: DeviceNodeOptions['moved'];
 }): WindowDevices {
   const paths = devicePaths(options.stateDir);
@@ -127,6 +132,7 @@ export function windowDevices(options: {
         ...(options.sessions ? { sessions: options.sessions } : {}),
         ...(options.tunnels ? { tunnels: options.tunnels } : {}),
         ...(options.takeOver ? { takeOver: options.takeOver } : {}),
+        ...(options.takeOffer ? { takeOffer: options.takeOffer } : {}),
         ...(options.moved ? { moved: options.moved } : {}),
       });
       const fwd: NonNullable<RunDeps['forward']> = (question, text) => peer.node.forward(question, text);
@@ -147,6 +153,11 @@ export function windowDevices(options: {
       };
     },
   });
+
+  const offers = (): OfferSource => {
+    if (!running) throw new Error('no node in this window');
+    return running.offers;
+  };
 
   const manager = new DeviceManager({
     store: deviceStore(paths),
@@ -184,6 +195,11 @@ export function windowDevices(options: {
       running
         ? running.takeOver(device, request, target)
         : Promise.reject(new Error('no node in this window')),
+    offers: {
+      prepare: async (device, id, round) => offers().prepare(device, id, round),
+      offer: async (device, id, report) => offers().offer(device, id, report),
+      outcome: async (id) => offers().outcome(id),
+    },
     principalOf: (device) =>
       running ? running.principalOf(device) : { kind: 'device', id: device, rights: [] },
     dispose: () => keeper.dispose(),

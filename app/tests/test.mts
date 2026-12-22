@@ -20,6 +20,7 @@ import turnWriter from './unit/session/turn-writer.test.ts';
 import auth from './unit/core/auth.test.ts';
 import naming from './unit/core/naming.test.ts';
 import sessionNaming from './unit/core/session-naming.test.ts';
+import offerLink from './unit/core/offer-link.test.ts';
 import takeOverLink from './unit/core/take-over-link.test.ts';
 import takeOverSource from './unit/core/take-over-source.test.ts';
 import takeOverTarget from './unit/core/take-over-target.test.ts';
@@ -201,6 +202,7 @@ run({
   remoteSourceTests,
   agentState,
   agentStateFiles,
+  offerLink,
   takeOverLink,
   takeOverSource,
   takeOverTarget,

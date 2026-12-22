@@ -38,7 +38,7 @@
 
 import { modelInUse } from '../model-policy.ts';
 import type { AgentSessionEvents, AgentSessionOptions } from '../agent-session.ts';
-import { callDevices, isDeviceOp, type DeviceDesk } from './device-desk.ts';
+import { EVENT_OFFER, OP_TAKE_OFFERS, callDevices, isDeviceOp, type DeviceDesk } from './device-desk.ts';
 import type { BoundSession } from '../agent-session.ts';
 import type { AgentSource } from '@lotsman/session';
 import type { DeviceRight } from '../devices.ts';
@@ -204,6 +204,11 @@ export interface HostInfo {
   readonly home: string;
   /** The agents a new session here can run, as the new-chat picker shows them. */
   readonly agents: readonly { readonly id: string; readonly label: string }[];
+  /**
+   * Whether the device that asked may start sessions here now, added by the host per asker. Absent: a
+   * Lotsman from before a session could be offered (`s.offer`).
+   */
+  readonly mayStart?: boolean;
 }
 
 /** `info`'s answer, checked: a malformed one is `null`. */
@@ -222,6 +227,7 @@ export function parseHostInfo(value: unknown): HostInfo | null {
     arch: v['arch'],
     home: v['home'],
     agents: agents.map((a) => ({ id: a.id, label: a.label })),
+    ...(typeof v['mayStart'] === 'boolean' ? { mayStart: v['mayStart'] } : {}),
   };
 }
 
@@ -271,6 +277,8 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
   const contexts = new WeakMap<HostedSession, string | null>();
   /** What each open ask is, so a device's reply is checked as what it answers. */
   const askKinds = new Map<string, { event: string; question?: PermissionQuestion; sub: number }>();
+  /** Set while this link is a window that takes offered sessions. */
+  let unwatchOffers: (() => void) | null = null;
   let nextSub = 1;
   let nextAsk = 1;
   let principalOf: () => Principal = options.principal ?? (() => PERSON);
@@ -441,7 +449,9 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
     if (op === 'info') {
       check('read');
       if (!options.info) throw new Error('this host offers no new sessions');
-      return options.info();
+      // Said here and not by `options.info`: it depends on who asks. A device offers no session where its
+      // offer would be refused (ADR 0040).
+      return { ...options.info(), mayStart: mayCall(principalOf(), 'start').ok };
     }
     if (op === 'folders') {
       // Folder names only, and only to whoever may already start an agent in any of them.
@@ -568,6 +578,14 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       link.send({ sub: viewer.sub, event: 'state', data: backendState(viewer.view) });
       return value === undefined ? null : value;
     }
+    if (op === OP_TAKE_OFFERS) {
+      if (principalOf().kind !== 'person') throw new Error('only a window of this machine takes offers');
+      const relay = options.devices?.()?.offerRelay;
+      if (!relay) throw new Error('no device node runs here');
+      unwatchOffers?.();
+      unwatchOffers = relay.watch((key, offer) => link.send({ event: EVENT_OFFER, key, offer }));
+      return true;
+    }
     if (isDeviceOp(op)) {
       if (isDevice()) throw new Error('a device reaches no other device through this host');
       const desk = options.devices?.() ?? null;
@@ -682,6 +700,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
     );
   });
   link.onClose(() => {
+    unwatchOffers?.();
     for (const viewer of viewers.values()) viewer.view.detach();
     viewers.clear();
   });

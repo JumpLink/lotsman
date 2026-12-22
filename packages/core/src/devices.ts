@@ -14,6 +14,8 @@
 
 import { DeviceList, type Device } from '@gjsify/peer';
 
+import { _ } from './i18n.ts';
+
 /** The application id in the pairing MACs and the channel path. */
 export const DEVICES_APP_ID = 'eu.jumplink.Lotsman';
 
@@ -23,6 +25,24 @@ export type DeviceRight = (typeof DEVICE_RIGHTS)[number];
 
 export function isDeviceRight(value: string): value is DeviceRight {
   return (DEVICE_RIGHTS as readonly string[]).includes(value);
+}
+
+/** The text of a right, for a label or a sentence. */
+export function rightLabel(right: DeviceRight): string {
+  switch (right) {
+    case 'view':
+      return _('View questions');
+    case 'reply':
+      return _('Answer replies');
+    case 'grant':
+      return _('Grant permissions');
+    case 'start':
+      return _('Start sessions');
+    case 'files':
+      return _('Send files');
+    case 'move':
+      return _('Take over sessions');
+  }
 }
 
 /** Split and check a list of right names; `all` stands for every right. Unknown names come back apart. */

@@ -127,6 +127,8 @@ export function openDeviceNode(options: {
   readonly tunnels?: DeviceNodeOptions['tunnels'];
   /** Hand sessions over to a device with `move` (ADR 0040). Absent: this process hands none over. */
   readonly takeOver?: DeviceNodeOptions['takeOver'];
+  /** Take a session another device offers (ADR 0040). Absent: every offer is refused. */
+  readonly takeOffer?: DeviceNodeOptions['takeOffer'];
   /** A session moved, here or on another device: the process refreshes what it shows. */
   readonly moved?: DeviceNodeOptions['moved'];
 }): { node: DeviceNode; refresh: () => void; inbox: FileInbox } {
@@ -154,6 +156,7 @@ export function openDeviceNode(options: {
     ...(options.sessions ? { sessions: options.sessions } : {}),
     ...(options.tunnels ? { tunnels: options.tunnels } : {}),
     ...(options.takeOver ? { takeOver: options.takeOver } : {}),
+    ...(options.takeOffer ? { takeOffer: options.takeOffer } : {}),
     ...(options.moved ? { moved: options.moved } : {}),
     files: {
       accept: (device, offer) => inbox.accept(device.id, offer),

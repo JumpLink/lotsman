@@ -65,6 +65,15 @@ export interface TakeOverHost {
   ): Promise<{ readonly cleanup?: string }>;
 }
 
+/** What became of a reservation; a source that offered the session learns the outcome from it. */
+export interface TicketEvent {
+  readonly session: string;
+  readonly device: string;
+  readonly state: 'taken' | 'refused' | 'released' | 'expired' | 'moved';
+  /** This device's own sentence, when it is the one that said no. */
+  readonly reason?: string;
+}
+
 export interface TakeOverServerOptions {
   readonly devices: { get(id: string): Device | undefined };
   /** Absent: this device hands no session over. */
@@ -73,6 +82,7 @@ export interface TakeOverServerOptions {
   /** Tell every connected device (`s.moved`). */
   readonly announce: (topic: string, data: unknown) => void;
   readonly log: (line: string) => void;
+  readonly onTicket?: (event: TicketEvent) => void;
 }
 
 interface Ticket {
@@ -113,6 +123,26 @@ export class TakeOverServer {
   }
 
   async handle(method: string, params: unknown, who: Device): Promise<unknown> {
+    try {
+      return await this.#serve(method, params, who);
+    } catch (error) {
+      const id = (params as { id?: unknown } | null)?.id;
+      if (method === METHOD_TAKE && isId(id) && error instanceof RpcError)
+        this.#tell({ session: id, device: who.id, state: 'refused', reason: error.message });
+      throw error;
+    }
+  }
+
+  /** Drops what ran out. `handle` does it too; a source that waits for an outcome cannot wait for a call. */
+  sweep(): void {
+    this.#expire();
+  }
+
+  #tell(event: TicketEvent): void {
+    this.#options.onTicket?.(event);
+  }
+
+  async #serve(method: string, params: unknown, who: Device): Promise<unknown> {
     const device = this.#device(who);
     const host = this.#options.host;
     if (!host) throw new RpcError('refused', _('This device does not hand sessions over.'));
@@ -136,7 +166,10 @@ export class TakeOverServer {
         return this.#confirm(host, ticketId, ticket, device);
       default:
         // A committed ticket stays until it expires: its `confirm` may still be asked again.
-        if (!ticket.commit) this.#tickets.delete(ticketId);
+        if (!ticket.commit) {
+          this.#tickets.delete(ticketId);
+          this.#tell({ session: ticket.session, device: ticket.device, state: 'released' });
+        }
         return {};
     }
   }
@@ -170,6 +203,7 @@ export class TakeOverServer {
     const ticket = `tk_${randomBytes(12).toString('hex')}`;
     this.#tickets.set(ticket, { session: id, device: device.id, at: this.#options.now() });
     this.#options.log(`${device.name}: is taking over ${id}`);
+    this.#tell({ session: id, device: device.id, state: 'taken' });
     return { ticket, agent: about.agent, cwd: about.cwd };
   }
 
@@ -211,17 +245,26 @@ export class TakeOverServer {
       if (ticket.text === undefined) throw new RpcError('refused', 'nothing was transferred yet');
       if (host.version(ticket.session) !== ticket.version) {
         this.#tickets.delete(id);
-        throw new RpcError('stale', _('The session changed while it was handed over. Try again.'));
+        const reason = _('The session changed while it was handed over. Try again.');
+        this.#tell({ session: ticket.session, device: ticket.device, state: 'released', reason });
+        throw new RpcError('stale', reason);
       }
       ticket.commit = host.finish(ticket.session, { device: device.id, name: device.name });
       ticket.commit.then(
         () => {
           ticket.committed = true;
+          this.#tell({ session: ticket.session, device: ticket.device, state: 'moved' });
           this.#afterCommit(ticket, device);
         },
-        () => {
+        (error: unknown) => {
           // Not committed: free the session for another try.
           if (this.#tickets.get(id) === ticket) this.#tickets.delete(id);
+          this.#tell({
+            session: ticket.session,
+            device: ticket.device,
+            state: 'released',
+            reason: error instanceof Error ? error.message : String(error),
+          });
         },
       );
     }
@@ -243,11 +286,13 @@ export class TakeOverServer {
   #expire(): void {
     const now = this.#options.now();
     for (const [id, ticket] of this.#tickets) {
-      if (now - ticket.at > TICKET_MS) this.#tickets.delete(id);
-      else if (!ticket.committed) {
+      if (now - ticket.at <= TICKET_MS) {
         const device = this.#options.devices.get(ticket.device);
-        if (!device || !this.#mayMove(device)) this.#tickets.delete(id);
+        if (ticket.committed || (device && this.#mayMove(device))) continue;
       }
+      this.#tickets.delete(id);
+      // A commit that is still running says itself how it ended.
+      if (!ticket.commit) this.#tell({ session: ticket.session, device: ticket.device, state: 'expired' });
     }
   }
 }

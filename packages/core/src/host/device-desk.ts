@@ -14,6 +14,11 @@
  * - `devices.take-over {device, method, params}`: one step of a take-over the window drives (ADR 0040), only
  *   `s.take` … `s.release`. The answer is `{value}`, or `{refused: {code, message}}` for the device's no:
  *   the window must tell that from a link or channel that broke, where the commit may stand.
+ * - `devices.offer-prepare {device, id, round}`, `devices.offer {device, id, report?}` and
+ *   `devices.offer-outcome {id}`: a move this device starts (`OfferSource`), on `listen`'s node.
+ * - `devices.offers`: this link takes sessions other devices offer. Each comes as an event
+ *   `{event: 'devices.offer', key, offer}` and is answered with `devices.offer-answer {key, accepted,
+ *   message}`. Ends with the link (`host-server.ts` registers it).
  * - `devices.pipe {device}`: this link becomes a tunnel to that device's session host (plan 4.8); every
  *   later frame is the device's, checked there against this device's rights (`host-server.ts`).
  *
@@ -26,6 +31,14 @@ import { MAX_FRAME_BYTES, type FrameLink, type LinkCaller } from './local-link.t
 import { base64ToBytes, bytesToBase64 } from '../bytes-base64.ts';
 import { takeOver, type TakeOverRequest, type TakeOverResult, type TakeOverTarget } from '../take-over.ts';
 import { remoteTakeOverSource, type TakeOverCall } from '../questions/take-over-link.ts';
+import {
+  parseSessionOffer,
+  type OfferAnswer,
+  type OfferOutcome,
+  type OfferRelay,
+  type OfferSource,
+  type SessionOffer,
+} from '../questions/offer-link.ts';
 import {
   parseWireSessions,
   parseWireTranscript,
@@ -49,6 +62,10 @@ export interface DeviceDesk extends SessionFetcher {
   openTunnel?(device: string): FrameLink;
   /** One step of a take-over from the device (`DeviceNode.takeOverCall`); absent: it is refused. */
   takeOverCall?(device: string, method: string, params: unknown): Promise<unknown>;
+  /** Move a session of this device to another (`DeviceNode.offers`); absent: it is refused. */
+  readonly offers?: OfferSource;
+  /** Where offers of other devices wait for a window; absent: no window takes one through this host. */
+  readonly offerRelay?: OfferRelay;
   /** Bytes to the device as a file (`DeviceNode.sendFile`, ADR 0036); absent: `devices.send-file` is refused. */
   sendFile?(device: string, bytes: Uint8Array, offer: FileOffer): Promise<string>;
 }
@@ -94,8 +111,17 @@ export const DEVICE_OPS = [
   'devices.read',
   'devices.answer',
   'devices.take-over',
+  'devices.offer-prepare',
+  'devices.offer',
+  'devices.offer-outcome',
+  'devices.offer-answer',
   'devices.send-file',
 ] as const;
+
+/** Registers a link as a window that takes offers; needs the link itself, so it is no `DeviceOp`. */
+export const OP_TAKE_OFFERS = 'devices.offers';
+/** The event an offer comes as on such a link. */
+export const EVENT_OFFER = 'devices.offer';
 export type DeviceOp = (typeof DEVICE_OPS)[number];
 
 export function isDeviceOp(value: unknown): value is DeviceOp {
@@ -106,6 +132,19 @@ const text = (value: unknown, what: string): string => {
   if (typeof value !== 'string' || value === '') throw new Error(`no ${what}`);
   return value;
 };
+
+function offersOf(desk: DeviceDesk): OfferSource {
+  if (!desk.offers) throw new Error('no session is offered through this host');
+  return desk.offers;
+}
+
+function parseOfferAnswer(value: unknown): OfferAnswer {
+  const v = (value ?? {}) as { accepted?: unknown; message?: unknown };
+  return {
+    accepted: v.accepted === true,
+    message: typeof v.message === 'string' ? v.message.slice(0, 1000) : '',
+  };
+}
 
 /** Serve one device call; `args` came off the wire and is checked here. Throws the error to send back. */
 export async function callDevices(
@@ -144,6 +183,27 @@ export async function callDevices(
         throw error;
       }
     }
+    case 'devices.offer-prepare': {
+      const report = await offersOf(desk).prepare(
+        text(args['device'], 'device'),
+        text(args['id'], 'session id'),
+        args['round'] === true,
+      );
+      return { report };
+    }
+    case 'devices.offer': {
+      const report = args['report'];
+      if (report !== undefined && typeof report !== 'string') throw new Error('a bad report');
+      return offersOf(desk).offer(
+        text(args['device'], 'device'),
+        text(args['id'], 'session id'),
+        report ?? null,
+      );
+    }
+    case 'devices.offer-outcome':
+      return offersOf(desk).outcome(text(args['id'], 'session id'));
+    case 'devices.offer-answer':
+      return desk.offerRelay?.answer(text(args['key'], 'offer'), parseOfferAnswer(args)) ?? false;
     case 'devices.send-file': {
       if (!desk.sendFile) throw new Error('no file is sent through this host');
       const data = args['data'];
@@ -188,6 +248,10 @@ export interface LinkedDevices {
   ): Promise<TakeOverResult>;
   /** Bytes to `device` as a file through `listen`'s node; resolves with the transfer id. */
   sendFile(device: string, bytes: Uint8Array, offer: FileOffer): Promise<string>;
+  /** Move a session `listen` runs to another device, on `listen`'s node. */
+  readonly offers: OfferSource;
+  /** Take the sessions other devices offer, as long as the link lives. */
+  takeOffers(receive: (offer: SessionOffer) => Promise<OfferAnswer>): Promise<void>;
 }
 
 /** A step's answer off the link: the device's value, or its refusal as the `RpcError` it was. */
@@ -226,6 +290,42 @@ export function linkedDevices(caller: LinkCaller): LinkedDevices {
         takeOverStep(await caller.call('devices.take-over', { device, method, params }));
       // `toDevice` stays empty: the source marks the session with the device its ticket belongs to.
       return takeOver({ ...request, toDevice: '' }, remoteTakeOverSource(call), target);
+    },
+    offers: {
+      prepare: async (device, id, round) => {
+        const reply = await caller.call('devices.offer-prepare', { device, id, round });
+        const report = (reply as { report?: unknown } | null)?.report;
+        return typeof report === 'string' ? report : null;
+      },
+      offer: async (device, id, report) =>
+        parseOfferAnswer(
+          await caller.call('devices.offer', { device, id, ...(report === null ? {} : { report }) }),
+        ),
+      outcome: async (id): Promise<OfferOutcome> => {
+        const reply = (await caller.call('devices.offer-outcome', { id })) as {
+          state?: unknown;
+          message?: unknown;
+        } | null;
+        if (reply?.state === 'moved') return { state: 'moved' };
+        return { state: 'kept', message: typeof reply?.message === 'string' ? reply.message : '' };
+      },
+    },
+    takeOffers: async (receive) => {
+      caller.listen((frame) => {
+        if (frame['event'] !== EVENT_OFFER) return;
+        const offer = parseSessionOffer(frame['offer']);
+        const key = frame['key'];
+        if (!offer || typeof key !== 'string') return;
+        void receive(offer)
+          .catch((error: unknown): OfferAnswer => ({
+            accepted: false,
+            message: error instanceof Error ? error.message : String(error),
+          }))
+          .then((answer) => caller.call('devices.offer-answer', { key, ...answer }))
+          // The link went away: `listen` answered for this window when it closed.
+          .catch(() => undefined);
+      });
+      await caller.call(OP_TAKE_OFFERS);
     },
     sendFile: async (device, bytes, offer) => {
       if (bytes.length > LINK_FILE_MAX_BYTES)

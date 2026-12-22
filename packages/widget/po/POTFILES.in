@@ -120,6 +120,7 @@ packages/core/src/questions/device-node.ts
 packages/core/src/questions/duration.ts
 packages/core/src/questions/lock-notice.ts
 packages/core/src/questions/node-lock.ts
+packages/core/src/questions/offer-link.ts
 packages/core/src/questions/person-ask.ts
 packages/core/src/questions/person-server.ts
 packages/core/src/questions/person.ts

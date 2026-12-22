@@ -22,6 +22,8 @@ export interface TakeOverRequest {
   readonly toDevice: string;
   /** Run the hand-over round (point 5a). The person turns it off to move at once. */
   readonly round: boolean;
+  /** A report the source already wrote (it offered the session, `offer-link.ts`): no round runs for it. */
+  readonly report?: string | null;
 }
 
 /** Whatever the transport carries to the target; the target knows what it is. */
@@ -108,8 +110,8 @@ export async function takeOver(
       // the reservation expires on its own
     }
   };
-  let report: string | null = null;
-  if (request.round) {
+  let report: string | null = request.report ?? null;
+  if (report === null && request.round) {
     try {
       report = await source.runHandoffRound(request.sessionId, request.toName);
     } catch (error) {
