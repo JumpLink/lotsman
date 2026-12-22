@@ -33,6 +33,7 @@ import {
   BlockState,
   classifyLine,
   finishSentence,
+  isTableRow,
   speakParagraphs,
   type SpeakableOptions,
 } from './speakable.ts';
@@ -245,6 +246,7 @@ export class SentenceChunker {
     if (this.#blocks.inFence || partial.trim() === '') return;
     if (/^(?: {4}|\t)/.test(partial) || /^\s{0,3}(?:`{3,}|~{3,})/.test(partial)) return;
     if (/^\s{0,3}(?:`{1,2}|~{1,2})$/.test(partial)) return;
+    if (isTableRow(partial)) return;
     const kind = classifyLine(partial, this.#opts.keepToolLines);
     if (kind.kind !== 'text') return;
     const joined = this.#segment === '' ? kind.text : `${this.#segment} ${kind.text}`;

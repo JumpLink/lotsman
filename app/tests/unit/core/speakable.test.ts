@@ -83,6 +83,31 @@ export default async () => {
       expect(speakableText('Read a — completed', { keepToolLines: true })).toBe('Read a — completed.');
     });
 
+    await it('never reads the pipes or dashes of a table, whatever its shape', async () => {
+      const tables: [string, string][] = [
+        ['| A |\n|---|\n| eins |', 'A.\neins.'],
+        ['| A | B |\n| - | :-: |\n| 1 | 2 |', 'A, B.\n1, 2.'],
+        ['A | B\n--|--\n1 | 2', 'A, B.\n1, 2.'],
+        ['| A | B\n|---|---\n| 1 | 2', 'A, B.\n1, 2.'],
+        ['| a \\| b | `c | d` |', 'a, b, c, d.'],
+        ['| eins<br>zwei | drei |', 'eins zwei, drei.'],
+        ['> | A | B |\n> |---|---|\n> | 1 | 2 |', 'A, B.\n1, 2.'],
+        ['| Satz eins. Satz | zwei |', 'Satz eins. Satz, zwei.'],
+      ];
+      for (const [markdown, spoken] of tables) {
+        expect(speakableText(markdown)).toBe(spoken);
+        for (const size of [1, 4, 1000]) {
+          const said = streamed(markdown, size).join('\n');
+          expect(said.replace(/[.\s]+/g, ' ').trim()).toBe(spoken.replace(/[.\s]+/g, ' ').trim());
+        }
+      }
+    });
+
+    await it('reads a quote of any depth', async () => {
+      expect(speakableText(`${'>   '.repeat(20_000)}deep`)).toBe('deep.');
+      expect(speakableText('> > ## Title\n> >    > text')).toBe('Title.\ntext.');
+    });
+
     await it('reads a table row as its cells', async () => {
       expect(speakableText('| Name | Preis |\n|---|---|\n| Brot | 3 € |')).toBe('Name, Preis.\nBrot, 3 €.');
     });

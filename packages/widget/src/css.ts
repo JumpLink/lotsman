@@ -120,6 +120,70 @@ button.lotsman-tool-row-opens {
   line-height: 1.45;
 }
 
+/* The answer's caption line. The copy button beside it is a 44 px target on a 20 px line: the margin
+   takes the difference back, so the target overhangs and nothing moves. Mostly above, where the row
+   is empty: the text starts 4 px below the caption, is drawn later and would take the press. The
+   padding puts the icon back beside the caption, and the hover shape is drawn around the icon. */
+.lotsman-answer-head button {
+  margin: -20px 0 -4px 0;
+  padding: 16px 8px 0 8px;
+  min-width: 28px;
+  min-height: 28px;
+  background-clip: content-box;
+}
+.lotsman-md-copy {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+/* The blocks of an answer (\`markdown-view.ts\`). A heading stands closer to what follows it than to
+   what came before; the column's spacing is the same on both sides, so the difference is its margin. */
+.lotsman-md-heading {
+  margin-top: 8px;
+}
+.lotsman-md-quote {
+  padding-left: 12px;
+  border-left: 3px solid alpha(@window_fg_color, 0.2);
+  opacity: 0.85;
+}
+.lotsman-md-rule {
+  margin: 4px 0;
+}
+/* The checkbox against the first line of its text, whose line height is the answer's. */
+.lotsman-md-task {
+  margin-top: 4px;
+}
+
+/* A table or a piece of code. \`card\` gives the shape; the shadow goes and a hairline takes its place,
+   because an answer may hold ten of them. The view colour, because \`card\`'s own is translucent in the
+   dark and the transcript's background pattern would run through the text. */
+.lotsman-md-card {
+  background-color: @view_bg_color;
+  box-shadow: none;
+  border: 1px solid alpha(@window_fg_color, 0.12);
+}
+.lotsman-md-code-head {
+  padding-left: 12px;
+}
+.lotsman-md-code {
+  font-size: 0.9em;
+  line-height: 1.35;
+  padding: 0 12px 14px 12px;
+}
+.lotsman-md-cell {
+  padding: 7px 12px;
+  line-height: 1.3;
+}
+.lotsman-md-table-head {
+  font-weight: 600;
+  background-color: alpha(@window_fg_color, 0.06);
+}
+.lotsman-md-table-row,
+.lotsman-md-table-entry:not(:first-child) {
+  border-top: 1px solid alpha(@window_fg_color, 0.1);
+}
+
 /* A centred system note — a plan, a mode change, an update this client does not know. Quieter than
    a bubble because it is neither speaker: the conversation's own bookkeeping should not be the most
    prominent thing on screen. \`opacity\` rather than a lighter colour, so it composites over whatever
@@ -349,6 +413,19 @@ export const CSS = {
   bubble: 'lotsman-bubble',
   bubbleUser: 'lotsman-bubble-user',
   agentText: 'lotsman-agent-text',
+  answerHead: 'lotsman-answer-head',
+  mdCopy: 'lotsman-md-copy',
+  mdHeading: 'lotsman-md-heading',
+  mdQuote: 'lotsman-md-quote',
+  mdRule: 'lotsman-md-rule',
+  mdTask: 'lotsman-md-task',
+  mdCard: 'lotsman-md-card',
+  mdCodeHead: 'lotsman-md-code-head',
+  mdCode: 'lotsman-md-code',
+  mdCell: 'lotsman-md-cell',
+  mdTableHead: 'lotsman-md-table-head',
+  mdTableRow: 'lotsman-md-table-row',
+  mdTableEntry: 'lotsman-md-table-entry',
   note: 'lotsman-note',
   noteError: 'lotsman-note-error',
   disclosureBody: 'lotsman-disclosure-body',

@@ -17,6 +17,8 @@
  * a time.
  */
 
+import { headingText, splitTableRow, tableAlignment } from './markdown.ts';
+
 export interface SpeakableOptions {
   /**
    * Spoken once in place of each code block. Absent: code is dropped without a trace. Pass an already
@@ -40,14 +42,21 @@ export interface SpeakableOptions {
 /** One tool line as the transcript writes it, or a bare status line. */
 const TOOL_LINE = /(?:^|\s)—\s(?:pending|in_progress|completed|failed)\s*$/;
 const RULE = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
-const TABLE_RULE = /^\s*\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)+\|?\s*$/;
-const TABLE_ROW = /^\s*\|.*\|\s*$/;
-const HEADING = /^\s{0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$/;
+/** A table row, also one without its outer pipes, and the start of one that is still arriving. */
+const TABLE_ROW = /^\s*\||\s\|(?:\s|$)/;
+/** Every level of a quote at once: a call per level ran out of stack on a line of `>`. */
+const QUOTE = /^\s{0,3}>(?:\s{0,4}>)*\s?/;
+const HEADING = /^\s{0,3}#{1,6}\s+([^]*)$/;
 const ITEM = /^\s*(?:[-*+]|\d{1,3}[.)])\s+(.*)$/;
 /** A line that opens a block of its own, whatever came before it. Also true of a partial line. */
 const BLOCK_START = /^\s{0,3}#{1,6}\s|^\s*(?:[-*+]|\d{1,3}[.)])\s|^\s*\||^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
 
 const EMOJI = /[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\u{1F1E6}-\u{1F1FF}\uFE0F\u200D\u20E3]/gu;
+
+/** Whether `line`, whole or still arriving, is read as the cells of a table row. */
+export function isTableRow(line: string): boolean {
+  return TABLE_ROW.test(line.replace(QUOTE, ''));
+}
 
 /** Whether `line` starts a heading, list item, table row or rule. */
 export function startsBlock(line: string): boolean {
@@ -124,25 +133,30 @@ function inline(raw: string, opts: SpeakableOptions = {}): string {
       isPath(token) ? lead : whole,
     );
   }
-  return text
-    .replace(/<https?:[^>\s]*>/g, ' ')
-    .replace(/<\/?[A-Za-z][^>]*>/g, '')
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/\[([^\]]+)\]\[[^\]]*\]/g, '$1')
-    .replace(/\bhttps?:\/\/[^\s)>\]]+/g, '')
-    .replace(/\bwww\.[^\s)>\]]+/g, '')
-    .replace(/(`+)([^`]*?)\1/g, '$2')
-    .replace(/(\*{1,3})(?=\S)([^*]*?\S)\1/g, '$2')
-    .replace(/(?<![\p{L}\p{N}_])(_{1,3})(?=\S)([^_]*?\S)\1(?![\p{L}\p{N}_])/gu, '$2')
-    .replace(/~~(.*?)~~/g, '$1')
-    .replace(/\]\([^)]*\)/g, '')
-    .replace(/\*{1,3}|~~/g, '')
-    .replace(EMOJI, '')
-    .replace(/\(\s*\)/g, '')
-    .replace(/\s+/g, ' ')
-    .replace(/\s+([,.;:!?])/g, '$1')
-    .trim();
+  return (
+    text
+      .replace(/<https?:[^>\s]*>/g, ' ')
+      .replace(/<br\s*\/?>/gi, ' ')
+      .replace(/<\/?[A-Za-z][^>]*>/g, '')
+      .replace(/!\[([^[\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/\[([^[\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/\[([^[\]]+)\]\[[^\]]*\]/g, '$1')
+      .replace(/\bhttps?:\/\/[^\s)>\]]+/g, '')
+      .replace(/\bwww\.[^\s)>\]]+/g, '')
+      .replace(/(`+)([^`]*?)\1/g, '$2')
+      .replace(/(\*{1,3})(?=\S)([^*]*?\S)\1/g, '$2')
+      .replace(/(?<![\p{L}\p{N}_])(_{1,3})(?=\S)([^_]*?\S)\1(?![\p{L}\p{N}_])/gu, '$2')
+      .replace(/~~(.*?)~~/g, '$1')
+      .replace(/\]\([^)]*\)/g, '')
+      .replace(/\*{1,3}|~~/g, '')
+      .replace(EMOJI, '')
+      .replace(/\(\s*\)/g, '')
+      .replace(/\s+/g, ' ')
+      // A pipe between words is a shell's or a table's, and a TTS would name it.
+      .replace(/ \|+(?= |$)/g, ',')
+      .replace(/\s+([,.;:!?])/g, '$1')
+      .trim()
+  );
 }
 
 /** Clean one paragraph, and make sure it ends like a sentence. Empty when nothing speakable is left. */
@@ -162,21 +176,19 @@ export type LineKind =
   | { readonly kind: 'block'; readonly text: string }
   | { readonly kind: 'text'; readonly text: string };
 
-export function classifyLine(line: string, keepToolLines = false): LineKind {
+export function classifyLine(source: string, keepToolLines = false): LineKind {
+  const line = source.replace(QUOTE, '');
   if (!keepToolLines && TOOL_LINE.test(line)) return { kind: 'break' };
-  if (line.trim() === '' || RULE.test(line) || TABLE_RULE.test(line)) return { kind: 'break' };
+  if (line.trim() === '' || RULE.test(line) || tableAlignment(line) !== null) return { kind: 'break' };
   const heading = HEADING.exec(line);
-  if (heading) return { kind: 'block', text: heading[1]! };
-  if (TABLE_ROW.test(line)) {
-    const cells = line
-      .split('|')
-      .map((cell) => cell.trim())
-      .filter((cell) => cell !== '');
+  if (heading) return { kind: 'block', text: headingText(heading[1]!) };
+  if (isTableRow(line)) {
+    const cells = splitTableRow(line).filter((cell) => cell !== '');
     return { kind: 'block', text: cells.join(', ') };
   }
   const item = ITEM.exec(line);
   if (item) return { kind: 'block', text: item[1]!.replace(/^\[[ xX]\]\s+/, '') };
-  return { kind: 'text', text: line.replace(/^\s{0,3}(?:>\s?)+/, '') };
+  return { kind: 'text', text: line };
 }
 
 /**

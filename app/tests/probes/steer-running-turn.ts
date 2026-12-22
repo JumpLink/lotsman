@@ -119,10 +119,12 @@ async function main(): Promise<void> {
   shoot(window, 'again');
 
   // Right after a steered message only the button is guarded: Escape and a host really stop the turn.
-  await soon('no third script', () => stored.filter((e) => e.kind === 'tool').length > 8, 5000);
-  await sleep(200);
+  const repeated = stored.findIndex((e) => e.kind === 'system' && e.text.includes('sent again'));
+  await soon('no third script', () => stored.slice(repeated).some((e) => e.kind === 'tool'), 5000);
+  // Past the guard of the press before.
+  await sleep(900);
   chat.send('One more thing');
-  chat.sendNow();
+  if (chat.sendNow() !== 'steering') fail('the third message did not steer');
   await soon('no line the third time', () => notice.visible && chat._steerStop.visible, 600);
   chat.stop();
   await soon('a stop right after a steered message did nothing', () => !chat.turnRunning, 1500);
