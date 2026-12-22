@@ -22,7 +22,9 @@ import Gtk from '@girs/gtk-4.0';
 import {
   _,
   adapterRowView,
+  adapterUpdateRowView,
   type AdapterOffer,
+  type AdapterUpdate,
   type ComposerPage,
   type McpTogglesView,
   type NewChatCard,
@@ -44,6 +46,8 @@ export interface NewChatCardOptions {
   readonly onDevice?: (index: number) => void;
   /** Install… on an agent that needs its adapter (ADR 0038): the offer last given to `setAdapters`. */
   readonly onInstallAdapter?: (offer: AdapterOffer) => void;
+  /** Update… on an adapter the registry is ahead of (issue #433): the update last given to `setAdapterUpdates`. */
+  readonly onUpdateAdapter?: (update: AdapterUpdate) => void;
 }
 
 /** One entry of the card's *Device* row: a name and a line under it (OS, agents, offline). */
@@ -66,6 +70,9 @@ export class NewChatCardView {
   readonly #setup: Adw.PreferencesGroup;
   #setupRows: Gtk.Widget[] = [];
   #setupKey = '';
+  readonly #updates: Adw.PreferencesGroup;
+  #updateRows: Gtk.Widget[] = [];
+  #updatesKey = '';
   #deviceRow: Adw.ComboRow | null = null;
   #deviceKey = '';
   #toolRows = new Map<string, Adw.SwitchRow>();
@@ -91,10 +98,16 @@ export class NewChatCardView {
       description: _('Installed on this device, but Lotsman cannot start them yet.'),
       visible: false,
     });
+    this.#updates = new Adw.PreferencesGroup({
+      title: _('Adapter updates'),
+      description: _('New models of an agent show up once its adapter knows them.'),
+      visible: false,
+    });
     const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 24 });
     column.append(this.#where);
     column.append(this.#group);
     column.append(this.#setup);
+    column.append(this.#updates);
     column.append(this.#tools);
     this.widget = new Adw.Clamp({
       child: column,
@@ -186,6 +199,30 @@ export class NewChatCardView {
       row.add_suffix(install);
       row.activatableWidget = install;
       this.#setup.add(row);
+      return row;
+    });
+  }
+
+  /**
+   * The adapters the registry is ahead of (issue #433), each with Update…. Its own group: the agent
+   * already works, so it does not belong under "Not set up yet". Hidden when empty or when the host gave
+   * no way to update; rebuilt only when the list changes.
+   */
+  setAdapterUpdates(updates: readonly AdapterUpdate[]): void {
+    const shown = this.#options.onUpdateAdapter ? updates : [];
+    this.#updates.visible = shown.length > 0;
+    const key = JSON.stringify(shown);
+    if (key === this.#updatesKey) return;
+    this.#updatesKey = key;
+    for (const row of this.#updateRows) this.#updates.remove(row);
+    this.#updateRows = shown.map((update) => {
+      const view = adapterUpdateRowView(update);
+      const row = new Adw.ActionRow({ title: view.title, subtitle: view.subtitle, useMarkup: false });
+      const button = new Gtk.Button({ label: view.button, valign: Gtk.Align.CENTER });
+      button.connect('clicked', () => this.#options.onUpdateAdapter?.(update));
+      row.add_suffix(button);
+      row.activatableWidget = button;
+      this.#updates.add(row);
       return row;
     });
   }

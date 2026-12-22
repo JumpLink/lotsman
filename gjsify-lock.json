@@ -26,6 +26,7 @@
     "@gjsify/node-runtime-darwin-x64@0.64.73-next.414",
     "@gjsify/node-runtime-win32-x64@0.64.73-next.414",
     "@gjsify/devtools-protocol@0.64.73-next.414",
+    "@gjsify/npm-registry@0.64.73-next.414",
     "@modelcontextprotocol/sdk@^1.32.2",
     "@gjsify/sqlite@0.64.73-next.414",
     "@girs/gio-2.0@5.4.0",

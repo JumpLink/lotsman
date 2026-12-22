@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-21 23:05+0100\n"
+"POT-Creation-Date: 2026-12-22 19:28+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -16,19 +16,19 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: packages/core/src/agents/adapter-setup.ts:89
+#: packages/core/src/agents/adapter-setup.ts:105
 msgid "Needs its adapter"
 msgstr "Braucht seinen Adapter"
 
-#: packages/core/src/agents/adapter-setup.ts:89
+#: packages/core/src/agents/adapter-setup.ts:105
 msgid "Install…"
 msgstr "Installieren…"
 
-#: packages/core/src/agents/adapter-setup.ts:106
+#: packages/core/src/agents/adapter-setup.ts:122
 msgid "Install the adapter for {agent}?"
 msgstr "Adapter für {agent} installieren?"
 
-#: packages/core/src/agents/adapter-setup.ts:109
+#: packages/core/src/agents/adapter-setup.ts:125
 msgid ""
 "Lotsman talks to {agent} through an adapter. Lotsman installs it with npm "
 "into your own npm packages, with this command:"
@@ -36,8 +36,9 @@ msgstr ""
 "Lotsman spricht über einen Adapter mit {agent}. Lotsman installiert ihn mit "
 "npm in deine eigenen npm-Pakete, mit diesem Befehl:"
 
-#: packages/core/src/agents/adapter-setup.ts:115
-#: packages/widget/src/adapter-dialog.ts:81
+#: packages/core/src/agents/adapter-setup.ts:131
+#: packages/core/src/agents/adapter-update.ts:168
+#: packages/widget/src/adapter-dialog.ts:125
 #: packages/widget/src/login-dialog.ts:213
 #: packages/widget/src/provider-settings.ts:127
 #: packages/widget/src/sign-in-dialog.ts:62
@@ -45,31 +46,31 @@ msgstr ""
 msgid "Cancel"
 msgstr "Abbrechen"
 
-#: packages/core/src/agents/adapter-setup.ts:116
+#: packages/core/src/agents/adapter-setup.ts:132
 msgid "Install"
 msgstr "Installieren"
 
-#: packages/core/src/agents/adapter-setup.ts:132
+#: packages/core/src/agents/adapter-setup.ts:151
 msgid "Adapter installed"
 msgstr "Adapter installiert"
 
-#: packages/core/src/agents/adapter-setup.ts:134
+#: packages/core/src/agents/adapter-setup.ts:153
 msgid "Start Lotsman again to use {agent}."
 msgstr "Starte Lotsman neu, um {agent} zu verwenden."
 
-#: packages/core/src/agents/adapter-setup.ts:136
+#: packages/core/src/agents/adapter-setup.ts:155
 msgid "Restart now"
 msgstr "Jetzt neu starten"
 
-#: packages/core/src/agents/adapter-setup.ts:136
+#: packages/core/src/agents/adapter-setup.ts:155
 msgid "Later"
 msgstr "Später"
 
-#: packages/core/src/agents/adapter-setup.ts:141
+#: packages/core/src/agents/adapter-setup.ts:160
 msgid "npm was not found"
 msgstr "npm wurde nicht gefunden"
 
-#: packages/core/src/agents/adapter-setup.ts:143
+#: packages/core/src/agents/adapter-setup.ts:162
 msgid ""
 "Install Node.js with npm, or run this command in a terminal yourself, then "
 "start Lotsman again:"
@@ -77,24 +78,69 @@ msgstr ""
 "Installiere Node.js mit npm, oder führe diesen Befehl selbst in einem "
 "Terminal aus und starte Lotsman dann neu:"
 
-#: packages/core/src/agents/adapter-setup.ts:150
+#: packages/core/src/agents/adapter-setup.ts:169
 msgid "The installation did not finish"
 msgstr "Die Installation wurde nicht abgeschlossen"
 
-#: packages/core/src/agents/adapter-setup.ts:153
+#: packages/core/src/agents/adapter-setup.ts:172
 msgid ""
 "npm could not be started. You can run this command in a terminal yourself:"
 msgstr ""
 "npm ließ sich nicht starten. Du kannst diesen Befehl selbst in einem "
 "Terminal ausführen:"
 
-#: packages/core/src/agents/adapter-setup.ts:154
+#: packages/core/src/agents/adapter-setup.ts:173
 msgid ""
 "npm ended with exit code {code}. You can run this command in a terminal "
 "yourself:"
 msgstr ""
 "npm endete mit dem Exit-Code {code}. Du kannst diesen Befehl selbst in einem "
 "Terminal ausführen:"
+
+#: packages/core/src/agents/adapter-update.ts:148
+msgid "Adapter {installed} → {latest}"
+msgstr "Adapter {installed} → {latest}"
+
+#: packages/core/src/agents/adapter-update.ts:152
+msgid "Update…"
+msgstr "Aktualisieren…"
+
+#: packages/core/src/agents/adapter-update.ts:159
+msgid "Update the adapter for {agent}?"
+msgstr "Adapter für {agent} aktualisieren?"
+
+#: packages/core/src/agents/adapter-update.ts:162
+msgid ""
+"The adapter for {agent} is version {installed}; version {latest} is "
+"available. New models of {agent} only show up once its adapter knows them. "
+"Lotsman updates it with npm, with this command:"
+msgstr ""
+"Der Adapter für {agent} hat Version {installed}, Version {latest} ist "
+"verfügbar. Neue Modelle von {agent} erscheinen erst, wenn sein Adapter sie "
+"kennt. Lotsman aktualisiert ihn mit npm, mit diesem Befehl:"
+
+#: packages/core/src/agents/adapter-update.ts:169
+msgid "Update"
+msgstr "Aktualisieren"
+
+#: packages/core/src/agents/adapter-update.ts:183
+msgid "The adapter Lotsman starts was not updated"
+msgstr "Der Adapter, den Lotsman startet, wurde nicht aktualisiert"
+
+#: packages/core/src/agents/adapter-update.ts:186
+msgid ""
+"npm finished, but Lotsman starts the adapter for {agent} from {path}, which "
+"npm did not change. Update it with the tool that installed it, or remove it "
+"so the npm copy is found."
+msgstr "npm ist fertig, aber Lotsman startet den Adapter für {agent} aus {path}, und den hat npm nicht geändert. Aktualisiere ihn mit dem Werkzeug, das ihn installiert hat, oder entferne ihn, damit die npm-Kopie gefunden wird."
+
+#: packages/core/src/agents/adapter-update.ts:197
+msgid "Adapter updated"
+msgstr "Adapter aktualisiert"
+
+#: packages/core/src/agents/adapter-update.ts:198
+msgid "New chats with {agent} use adapter {latest}."
+msgstr "Neue Chats mit {agent} nutzen Adapter {latest}."
 
 #: packages/core/src/agents/claude.ts:30
 msgid ""
@@ -1385,11 +1431,15 @@ msgstr "Die Stimme konnte nicht geladen werden: {message}"
 msgid "Reading aloud is not available here: {reason}"
 msgstr "Vorlesen ist hier nicht verfügbar: {reason}"
 
-#: packages/widget/src/adapter-dialog.ts:79
+#: packages/widget/src/adapter-dialog.ts:64
 msgid "Installing the adapter…"
 msgstr "Adapter wird installiert…"
 
-#: packages/widget/src/adapter-dialog.ts:111
+#: packages/widget/src/adapter-dialog.ts:79
+msgid "Updating the adapter…"
+msgstr "Adapter wird aktualisiert…"
+
+#: packages/widget/src/adapter-dialog.ts:155
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
@@ -1399,8 +1449,8 @@ msgstr "Adapter wird installiert…"
 msgid "Close"
 msgstr "Schließen"
 
-#: packages/widget/src/adapter-dialog.ts:141
-#: packages/widget/src/adapter-dialog.ts:146
+#: packages/widget/src/adapter-dialog.ts:185
+#: packages/widget/src/adapter-dialog.ts:190
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -1462,35 +1512,35 @@ msgstr "Warnung schließen"
 msgid "Choose another model"
 msgstr "Anderes Modell wählen"
 
-#: packages/widget/src/chat.ts:1010
+#: packages/widget/src/chat.ts:1018
 msgid "Ignored my own voice: “{text}”"
 msgstr "Eigene Stimme überhört: „{text}“"
 
-#: packages/widget/src/chat.ts:1289
+#: packages/widget/src/chat.ts:1297
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 "Von einer Agenten-Sitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1361
+#: packages/widget/src/chat.ts:1377
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1651 packages/widget/src/composer.ts:136
+#: packages/widget/src/chat.ts:1667 packages/widget/src/composer.ts:136
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:1990
+#: packages/widget/src/chat.ts:2006
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:2250
+#: packages/widget/src/chat.ts:2266
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:2361
+#: packages/widget/src/chat.ts:2377
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
@@ -1842,52 +1892,61 @@ msgstr "Verkleinern"
 msgid "Zoom In"
 msgstr "Vergrößern"
 
-#: packages/widget/src/new-chat-card.ts:80
+#: packages/widget/src/new-chat-card.ts:87
 msgid "Settings for this chat"
 msgstr "Einstellungen für diesen Chat"
 
-#: packages/widget/src/new-chat-card.ts:84
+#: packages/widget/src/new-chat-card.ts:91
 #: packages/widget/src/session-info-view.ts:60
 msgid "MCP servers"
 msgstr "MCP-Server"
 
-#: packages/widget/src/new-chat-card.ts:85
+#: packages/widget/src/new-chat-card.ts:92
 msgid "Tools this chat may use. Choose them before the first message."
 msgstr ""
 "Werkzeuge, die dieser Chat nutzen darf. Wähle sie vor der ersten Nachricht."
 
-#: packages/widget/src/new-chat-card.ts:90
+#: packages/widget/src/new-chat-card.ts:97
 msgid "Not set up yet"
 msgstr "Noch nicht eingerichtet"
 
-#: packages/widget/src/new-chat-card.ts:91
+#: packages/widget/src/new-chat-card.ts:98
 msgid "Installed on this device, but Lotsman cannot start them yet."
 msgstr ""
 "Auf diesem Gerät installiert, aber Lotsman kann sie noch nicht starten."
 
-#: packages/widget/src/new-chat-card.ts:143
+#: packages/widget/src/new-chat-card.ts:102
+msgid "Adapter updates"
+msgstr "Adapter-Updates"
+
+#: packages/widget/src/new-chat-card.ts:103
+msgid "New models of an agent show up once its adapter knows them."
+msgstr ""
+"Neue Modelle eines Agenten erscheinen erst, wenn sein Adapter sie kennt."
+
+#: packages/widget/src/new-chat-card.ts:156
 msgid "Device"
 msgstr "Gerät"
 
-#: packages/widget/src/new-chat-card.ts:144
-#: packages/widget/src/new-chat-card.ts:150
-#: packages/widget/src/new-chat-card.ts:164
+#: packages/widget/src/new-chat-card.ts:157
+#: packages/widget/src/new-chat-card.ts:163
+#: packages/widget/src/new-chat-card.ts:177
 msgid "Where the agent runs"
 msgstr "Wo der Agent läuft"
 
-#: packages/widget/src/new-chat-card.ts:194
+#: packages/widget/src/new-chat-card.ts:231
 msgid ""
 "Set them before the first message. Model and effort can still change later."
 msgstr ""
 "Vor der ersten Nachricht festlegen. Modell und Aufwand lassen sich später "
 "noch ändern."
 
-#: packages/widget/src/new-chat-card.ts:263
-#: packages/widget/src/new-chat-card.ts:274
+#: packages/widget/src/new-chat-card.ts:300
+#: packages/widget/src/new-chat-card.ts:311
 msgid "Agent"
 msgstr "Agent"
 
-#: packages/widget/src/new-chat-card.ts:299
+#: packages/widget/src/new-chat-card.ts:336
 msgid "Choose the working folder for this chat"
 msgstr "Arbeitsordner für diesen Chat wählen"
 

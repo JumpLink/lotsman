@@ -37,7 +37,7 @@ lotsman resume <id> [prompt..]                # reattach, then one turn
 lotsman cancel <id>                           # session/cancel
 lotsman auth [--agent opencode]               # interactive-login escape hatch
 lotsman login [provider] [--method id]        # login, no terminal
-lotsman agents                                # launchers and source
+lotsman agents [--update <id>]                # launchers and source; update a stale npm adapter
 lotsman listen [--quiet]                      # receive answers, carry questions to you
 lotsman questions [--all] [--json]            # what agents are waiting on
 lotsman answer <id> [text..] [--dialog]       # yes/no or reply
