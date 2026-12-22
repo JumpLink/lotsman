@@ -27,6 +27,12 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **"Send now" joins the running turn.** Claude, opencode and pi take a message without being stopped, so
+  the work of the turn is kept. The chat marks it *Added to the running turn*. While a script still runs,
+  a line says that the agent reads the message afterwards and offers *Stop and send*. Agents without
+  steering are interrupted as before; Enter still queues and Stop still stops
+  ([ADR 0037](docs/adr/0037-steer-a-running-turn.md), [#322](https://github.com/JumpLink/lotsman/issues/322)).
+
 - **"Another version of the adapter is installed" in running chats.** A chat keeps the adapter process it
   started with, and with it the old model list. After an adapter install or update in the window, or when
   the window comes to the front and finds an adapter changed on disk (at most once a minute), every chat

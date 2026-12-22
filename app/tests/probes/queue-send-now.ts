@@ -7,9 +7,8 @@
  * - the one button's three faces: Send while idle, Stop while a turn runs with nothing queued, Send
  *   now with a message queued — and no line under the entry while the turn runs, the turn's
  *   sentence sits under the newest bubble instead;
- * - a press interrupts the turn: the first queued message is out long before the turn would have
+ * - a press interrupts the turn: what waits is out as one message, long before the turn would have
  *   ended by itself, and the interrupted answer is shorter than a whole one;
- * - the order is kept, one turn each: the second message follows the turn of the first;
  * - a second press while the first is on its way is not a second cancel (the next turn is whole).
  *
  * The key (Ctrl+Shift+Enter) is not pressed here: GTK 4 has no synthetic key events. It calls the
@@ -108,7 +107,6 @@ async function check(native: boolean): Promise<void> {
   await sleep(600);
 
   const order = () => ['eins', 'zwei', 'drei'].filter((text) => stored.some((entry) => entry.includes(text)));
-  const position = (text: string) => stored.findIndex((entry) => entry.includes(text));
 
   if (face(chat) === STOP_ICON || face(chat) === SEND_NOW_ICON) fail(`idle shows ${face(chat)}, not Send`);
   shoot(window, `${where}-idle`);
@@ -133,40 +131,28 @@ async function check(native: boolean): Promise<void> {
   if (chat.sendNow() !== 'interrupting') fail('a second press was not answered with "interrupting"');
   if (
     !(await soon(
-      '"zwei" did not go out after the press',
-      () => chat.queued === 1 && order().join() === 'eins,zwei',
+      'what waited did not go out after the press',
+      () => chat.queued === 0 && order().join() === 'eins,zwei,drei',
       2 * DELAY_MS,
     ))
   )
     return void window.destroy();
   const took = (GLib.get_monotonic_time() - pressed) / 1000;
-  console.log(`${where}: "zwei" out ${Math.round(took)} ms after the press`);
+  console.log(`${where}: the queue out ${Math.round(took)} ms after the press`);
   // A turn left alone still had (SENTENCES - 1) sentences to go; the press must beat that by far.
-  if (took >= 2 * DELAY_MS) fail(`"zwei" took ${Math.round(took)} ms: the turn was not interrupted`);
+  if (took >= 2 * DELAY_MS) fail(`the queue took ${Math.round(took)} ms: the turn was not interrupted`);
   if (chat.streamed - streamedAtPress >= SENTENCES - 1)
     fail('the interrupted turn streamed its whole answer after the press');
-  if (!chat.turnRunning) fail('no turn is running for "zwei"');
-  if (face(chat) !== SEND_NOW_ICON) fail('"Send now" is gone while "drei" still waits');
+  if (!chat.turnRunning) fail('no turn is running for it');
+  if (face(chat) !== STOP_ICON) fail('the button is not Stop over an empty queue');
   await sleep(200);
   shoot(window, `${where}-sent`);
 
-  // "drei" is not sent with it: it follows the turn of "zwei", which is whole (no second cancel).
-  const streamedBeforeZwei = chat.streamed;
-  await sleep(DELAY_MS);
-  if (order().includes('drei')) fail('"drei" went out together with "zwei"');
-  await soon(
-    '"drei" did not follow the turn of "zwei"',
-    () => order().join() === 'eins,zwei,drei',
-    12 * DELAY_MS,
-  );
-  if (chat.queued !== 0) fail(`the queue still holds ${chat.queued}`);
-  if (face(chat) === SEND_NOW_ICON) fail('"Send now" is still there over an empty queue');
+  const streamedBefore = chat.streamed;
   await soon('the last turn did not end', () => !chat.turnRunning, 12 * DELAY_MS);
   await soon('the turn note outlived the turn', () => chat.turnNote === '', 1000);
-  if (chat.streamed - streamedBeforeZwei < 2 * SENTENCES - 1)
-    fail(`the two turns after the press streamed ${chat.streamed - streamedBeforeZwei} lines: one was cut`);
-  if (!(position('eins') < position('zwei') && position('zwei') < position('drei')))
-    fail(`stored out of order: ${order().join()}`);
+  // A second cancel would have cut this turn too.
+  if (chat.streamed - streamedBefore < SENTENCES - 1) fail('the turn after the press was cut');
   window.destroy();
   await sleep(300);
 }
@@ -194,7 +180,7 @@ main()
     fail(`${error}\n${error?.stack ?? ''}`);
   })
   .finally(() => {
-    console.log(failed ? 'FAILED' : 'OK: queued, send now, interrupted, one turn each — in the real chat');
+    console.log(failed ? 'FAILED' : 'OK: queued, send now, interrupted, one message — in the real chat');
     loop.quit();
   });
 // Not `run()`: the bundle's top level is a promise job, and a loop nested in one runs no other job.
