@@ -1397,6 +1397,7 @@ export {
   sendQueue,
   turnRunning,
   type QueuedMessage,
+  type QueueSender,
   type SendQueueOptions,
 } from './send-queue.ts';
 export {

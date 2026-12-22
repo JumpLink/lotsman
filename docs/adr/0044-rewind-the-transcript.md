@@ -72,7 +72,12 @@ where noted, on 0.117.1:
 9. **Only this session.** A session it started through the session tools is a process of its own with a
    record of its own, and keeps running, even if the message that started it is dropped. A background task or
    a subagent *inside* this session is stopped.
-10. **A message sent while the rewind runs waits for it**, and goes onto what was kept.
+10. **The person's queued messages are held back, not sent.** They were written for a conversation that no
+    longer exists. `SendQueue` marks them `unsent`, also those written while the rewind runs, and each one
+    is sent or dropped by the person. **What another session sent still goes**, after the rewind: an agent's
+    message, or the notice that a child session has finished. A waiting message that mixes the two is taken
+    apart. The words do not say who wrote a notice, so the caller of `SendQueue.submit` does. After a
+    refused rewind the queue goes on as before.
 
 ## Consequences
 
@@ -93,4 +98,6 @@ where noted, on 0.117.1:
 1. The mechanism: this record, `AcpClient.rewind`, `AgentSession.rewind`, `SessionStore.truncate`, the hidden
    command.
 2. The transcript's menu: "Reset to here", with a confirmation that names how many messages go. The chat
-   passes `transcriptHistory(store, writer)` and drops its rows on `onRewound`.
+   passes `transcriptHistory(store, writer)` and drops its rows on `onRewound`. It calls
+   `SendQueue.rewinding` and `rewindEnded` around the rewind, submits what the host sends as `'session'`,
+   and shows the messages held back with a way to send or drop each.

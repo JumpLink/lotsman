@@ -83,12 +83,12 @@ export class SendNow {
   }
 
   /**
-   * Send what is queued now. `ignored`: nothing is queued, the agent is gone, or a forced turn has
+   * Send what is queued now. `ignored`: nothing is in line, the agent is gone, or a forced turn has
    * only just ended (`SEND_NOW_GUARD_MS`). `sent`: no turn was
    * in the way, the queue sends as soon as its head is ready. Otherwise the phase it is in.
    */
   request(): 'ignored' | 'sent' | SendNowPhase {
-    if (this.#opts.queue.size === 0 || this.#opts.turn() === 'gone') return 'ignored';
+    if (this.#opts.queue.next === null || this.#opts.turn() === 'gone') return 'ignored';
     // A second press while the first is on its way must not send a second cancel into the next turn.
     if (this.#phase !== 'idle') return this.#phase;
     // Nor may the tail of the same gesture: the turn that runs now is the one this was pressed for.
@@ -117,7 +117,7 @@ export class SendNow {
   }
 
   #advance(): void {
-    const head = this.#opts.queue.items[0];
+    const head = this.#opts.queue.next;
     // Nothing left to force (the dictation had no words), or no turn in the way.
     if (!head || !turnRunning(this.#opts.turn())) {
       this.#settle();

@@ -284,6 +284,22 @@ export default async function run(): Promise<void> {
       expect(h.queue.items[0]?.held).toBe(true);
       h.spoken.dispose();
     });
+
+    await it('does not send or interrupt for messages a rewind held back', async () => {
+      const h = harness();
+      h.queue.rewinding();
+      h.queue.submit('old', 'idle');
+      expect(h.force.request()).toBe('ignored');
+      h.queue.rewindEnded(true, 'idle');
+      h.agent.starts();
+      expect(h.force.request()).toBe('ignored');
+      expect(h.log.interrupts).toBe(0);
+      expect(h.sent.length).toBe(0);
+      h.queue.submit('new', 'thinking');
+      expect(h.force.request()).toBe('interrupting');
+      h.agent.stops();
+      expect(h.texts()).toBe('new');
+    });
   });
 }
 

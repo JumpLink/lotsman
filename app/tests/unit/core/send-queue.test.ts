@@ -258,6 +258,177 @@ export default async function run(): Promise<void> {
     });
   });
 
+  await describe('send queue across a rewind', async () => {
+    const NOTICE = 'Session Builder: finished.';
+    /** Everything that is marked as not sent, and everything still in line. */
+    const split = (h: ReturnType<typeof harness>) => ({
+      unsent: h.queue.items.filter((item) => item.unsent).map((item) => item.text),
+      line: h.queue.items.filter((item) => !item.unsent).map((item) => item.text),
+    });
+
+    await it('holds the person’s message back, and sends it only when asked', async () => {
+      const h = harness();
+      const image = syntheticImage();
+      h.queue.turnEnded('thinking');
+      h.queue.submit('and then this', 'thinking', [image]);
+      h.queue.rewinding();
+      h.queue.turnEnded('stopped');
+      expect(h.sent.length).toBe(0);
+      h.queue.rewindEnded(true, 'stopped');
+      h.queue.unblocked('idle');
+      h.queue.turnEnded('thinking');
+      h.queue.turnEnded('idle');
+      expect(h.sent.length).toBe(0);
+      expect(split(h)).toStrictEqual({ unsent: ['and then this'], line: [] });
+      const id = h.queue.items[0]!.id;
+      expect(h.queue.sendUnsent(id, 'idle')).toBe(true);
+      expect(h.sent).toStrictEqual(['and then this']);
+      expect(h.images).toStrictEqual([[image]]);
+      expect(h.queue.size).toBe(0);
+      expect(h.queue.sendUnsent(id, 'idle')).toBe(false);
+    });
+
+    await it('delivers a session’s notice after the rewind, one that waited and one that arrived in it', async () => {
+      const h = harness();
+      h.queue.turnEnded('thinking');
+      h.queue.submit(NOTICE, 'thinking', [], false, 'session');
+      h.queue.rewinding();
+      h.queue.turnEnded('stopped');
+      expect(h.queue.submit('Session Tester: finished.', 'stopped', [], false, 'session')).toBe('queued');
+      expect(h.sent.length).toBe(0);
+      h.queue.rewindEnded(true, 'stopped');
+      expect(h.sent).toStrictEqual([`${NOTICE}\n\nSession Tester: finished.`]);
+      expect(h.queue.size).toBe(0);
+    });
+
+    await it('takes a message of both apart: the notice goes, the person’s words and pictures stay', async () => {
+      const h = harness();
+      const image = syntheticImage();
+      const agent = '[From session "A" on this device]\nhello';
+      h.queue.turnEnded('thinking');
+      h.queue.submit('mine', 'thinking', [image]);
+      h.queue.submit(agent, 'thinking');
+      h.queue.submit(NOTICE, 'thinking', [], false, 'session');
+      h.queue.submit('mine again', 'thinking');
+      expect(h.queue.items[0]?.text).toBe(
+        `[From the person]\nmine\n\n${agent}\n\n${NOTICE}\n\n[From the person]\nmine again`,
+      );
+      expect(h.queue.size).toBe(1);
+      h.queue.rewinding();
+      h.queue.turnEnded('stopped');
+      h.queue.rewindEnded(true, 'stopped');
+      expect(h.sent).toStrictEqual([`${agent}\n\n${NOTICE}`]);
+      expect(h.images).toStrictEqual([[]]);
+      expect(split(h)).toStrictEqual({ unsent: ['mine\n\nmine again'], line: [] });
+      expect(h.queue.items[0]?.images).toStrictEqual([image]);
+    });
+
+    await it('holds back what the person writes while the rewind runs', async () => {
+      const h = harness();
+      h.queue.rewinding();
+      expect(h.queue.submit('too early', 'idle')).toBe('queued');
+      h.queue.rewindEnded(true, 'idle');
+      expect(h.sent.length).toBe(0);
+      expect(split(h).unsent).toStrictEqual(['too early']);
+    });
+
+    await it('a message held back blocks nothing and nothing joins it', async () => {
+      const h = harness();
+      h.queue.rewinding();
+      h.queue.submit('old', 'idle');
+      h.queue.rewindEnded(true, 'idle');
+      expect(h.queue.submit('new', 'idle')).toBe('sent');
+      h.queue.turnEnded('thinking');
+      h.queue.submit('next', 'thinking');
+      expect(split(h)).toStrictEqual({ unsent: ['old'], line: ['next'] });
+      // Asked for while a turn runs, it joins what waits, as if it had been written now.
+      expect(h.queue.sendUnsent(h.queue.items[0]!.id, 'thinking')).toBe(true);
+      expect(split(h)).toStrictEqual({ unsent: [], line: ['next\n\nold'] });
+      h.queue.turnEnded('idle');
+      expect(h.sent).toStrictEqual(['new', 'next\n\nold']);
+    });
+
+    await it('a refused rewind changes nothing: what waited goes out as before', async () => {
+      const idle = harness();
+      idle.queue.turnEnded('thinking');
+      idle.queue.submit('mine', 'thinking');
+      idle.queue.rewinding();
+      idle.queue.turnEnded('idle');
+      expect(idle.sent.length).toBe(0);
+      idle.queue.rewindEnded(false, 'idle');
+      expect(idle.sent).toStrictEqual(['mine']);
+      const busy = harness();
+      busy.queue.turnEnded('thinking');
+      busy.queue.submit('mine', 'thinking');
+      busy.queue.rewinding();
+      busy.queue.rewindEnded(false, 'thinking');
+      expect(busy.sent.length).toBe(0);
+      busy.queue.turnEnded('idle');
+      expect(busy.sent).toStrictEqual(['mine']);
+    });
+
+    await it('a dictation from before the rewind is held back too, with or without its words', async () => {
+      const h = harness();
+      const spoken = h.queue.reserve();
+      h.queue.fill(spoken, 'spoken', true, 'idle');
+      const decoding = h.queue.reserve();
+      h.queue.rewinding();
+      h.queue.release(spoken, 'idle');
+      h.queue.rewindEnded(true, 'idle');
+      expect(h.queue.sendUnsent(decoding, 'idle')).toBe(false);
+      expect(h.queue.fill(decoding, 'late words', false, 'idle')).toBe(true);
+      h.queue.release(decoding, 'idle');
+      expect(h.sent.length).toBe(0);
+      expect(split(h).unsent).toStrictEqual(['spoken', 'late words']);
+      expect(h.queue.items.every((item) => item.dictated && !item.held && !item.pending)).toBe(true);
+      const grace = harness();
+      const id = grace.queue.reserve();
+      grace.queue.fill(id, 'in its grace', true, 'idle');
+      grace.queue.rewinding();
+      grace.queue.rewindEnded(true, 'idle');
+      grace.queue.release(id, 'idle');
+      expect(grace.sent.length).toBe(0);
+      expect(split(grace).unsent).toStrictEqual(['in its grace']);
+    });
+
+    await it('can be dropped, or taken back into the entry', async () => {
+      const h = harness();
+      h.queue.rewinding();
+      h.queue.submit('a', 'idle');
+      h.queue.rewindEnded(true, 'idle');
+      expect(h.queue.take(h.queue.items[0]!.id)).toBe('a');
+      h.queue.rewinding();
+      h.queue.submit('b', 'idle');
+      h.queue.rewindEnded(true, 'idle');
+      expect(h.queue.remove(h.queue.items[0]!.id)).toBe(true);
+      expect(h.queue.size).toBe(0);
+      expect(h.sent.length).toBe(0);
+    });
+
+    await it('stays held back over a second rewind', async () => {
+      const h = harness();
+      for (const text of ['first', 'second']) {
+        h.queue.rewinding();
+        h.queue.submit(text, 'idle');
+        h.queue.rewindEnded(true, 'idle');
+      }
+      expect(split(h)).toStrictEqual({ unsent: ['first', 'second'], line: [] });
+      expect(h.sent.length).toBe(0);
+    });
+
+    await it('an explicit send restarts an agent that is gone, a notice waits for that', async () => {
+      const h = harness();
+      h.queue.rewinding();
+      h.queue.submit('mine', 'idle');
+      h.queue.submit(NOTICE, 'idle', [], false, 'session');
+      h.queue.rewindEnded(true, 'gone');
+      expect(h.sent.length).toBe(0);
+      h.queue.sendUnsent(h.queue.items.find((item) => item.unsent)!.id, 'gone');
+      expect(h.sent.length).toBe(1);
+      expect(h.sent[0]).toContain('mine');
+    });
+  });
+
   await describe('escape arbiter', async () => {
     const at = (clock: { t: number }) => escapeArbiter(() => clock.t);
     const turn = (state: TurnState, speaking = false, conversation = false) => ({
