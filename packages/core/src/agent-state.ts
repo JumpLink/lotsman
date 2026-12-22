@@ -132,37 +132,67 @@ export function parseRewindMark(text: string): RewindMark | null {
   return null;
 }
 
-/**
- * The rows without the turns a rewind dropped. Claude Code keeps those in the file as a branch, and only
- * the adapter's mark on this device says not to follow it, so they must not travel. Every row that
- * descends from the dropped message goes, and with them the `last-prompt` rows: they name the place to go
- * on from, and an adapter process writes an outdated one until it exits. `rows` is the whole file, since
- * the chain runs through rows that are not exported.
- */
-function withoutRewound(
-  rows: readonly Record<string, unknown>[],
-  mark: RewindMark,
-): Record<string, unknown>[] {
-  const dropped = new Set<unknown>([mark.droppedPromptUuid]);
-  return rows.filter((row) => {
-    if (row['type'] === 'last-prompt') return false;
-    if (typeof row['uuid'] !== 'string') return true;
-    const parent = row['parentUuid'] ?? row['logicalParentUuid'];
-    if (!dropped.has(row['uuid']) && !dropped.has(parent)) return true;
-    dropped.add(row['uuid']);
-    return false;
-  });
+type Row = Record<string, unknown>;
+
+const parentOf = (row: Row): unknown => row['parentUuid'] ?? row['logicalParentUuid'];
+
+/** A message of the main conversation. */
+const isMessage = (row: Row): boolean =>
+  (row['type'] === 'user' || row['type'] === 'assistant') && row['isSidechain'] !== true;
+
+/** What a person sent, not the answer of a tool: a rewind always goes back to before one of these. */
+function isPrompt(row: Row): boolean {
+  if (row['type'] !== 'user' || row['isSidechain'] === true) return false;
+  const content = (row['message'] as { content?: unknown } | undefined)?.content;
+  return !(
+    Array.isArray(content) &&
+    content.some((part) => (part as { type?: unknown } | null)?.type === 'tool_result')
+  );
 }
 
-/** The row that says where the conversation goes on: its newest message. */
-function lastPromptRow(rows: readonly Record<string, unknown>[]): Record<string, unknown>[] {
-  for (let index = rows.length - 1; index >= 0; index -= 1) {
-    const row = rows[index]!;
-    if ((row['type'] !== 'user' && row['type'] !== 'assistant') || row['isSidechain'] === true) continue;
+/**
+ * The conversation that goes on after a rewind, or `null` when the mark does not fit the file. Claude Code
+ * keeps dropped turns in the file as branches, and only the mark on this device says not to follow the last
+ * one, so none of them may travel.
+ *
+ * Built from what is kept, because the mark names one branch and an earlier rewind may have left another at
+ * the same place. A row is written after its parent, and what the person sent after the last rewind after
+ * the message it dropped: so the newest message behind that one, and not below it, is where the
+ * conversation is, and without one it is where the agent goes on from. Its line of parents stays, and what
+ * hangs on that line, except from another prompt on. The `last-prompt` rows name the place to go on from,
+ * and an adapter process writes an outdated one until it exits, so they are replaced. `rows` is the whole
+ * file, since the line runs through rows that are not exported.
+ */
+function keptAfterRewind(rows: readonly Row[], mark: RewindMark): Row[] | null {
+  const byId = new Map<unknown, Row>();
+  for (const row of rows) if (typeof row['uuid'] === 'string') byId.set(row['uuid'], row);
+  const droppedAt = rows.findIndex((row) => row['uuid'] === mark.droppedPromptUuid);
+  if (droppedAt < 0 || !byId.has(mark.resumeSessionAt)) return null;
+
+  const dropped = new Set<unknown>([mark.droppedPromptUuid]);
+  let newest: unknown = mark.resumeSessionAt;
+  for (const row of rows.slice(droppedAt + 1)) {
     if (typeof row['uuid'] !== 'string') continue;
-    return [{ type: 'last-prompt', leafUuid: row['uuid'], sessionId: row['sessionId'] }];
+    if (dropped.has(parentOf(row))) dropped.add(row['uuid']);
+    else if (isMessage(row)) newest = row['uuid'];
   }
-  return [];
+
+  const kept = new Set<unknown>();
+  let last: Row | null = null;
+  for (let row = byId.get(newest); row && !kept.has(row['uuid']); row = byId.get(parentOf(row))) {
+    kept.add(row['uuid']);
+    // The place itself may be a row that is not exported.
+    if (last === null && isMessage(row)) last = row;
+  }
+  const out = rows.filter((row) => {
+    if (row['type'] === 'last-prompt') return false;
+    if (typeof row['uuid'] !== 'string' || kept.has(row['uuid'])) return true;
+    if (isPrompt(row) || !kept.has(parentOf(row))) return false;
+    kept.add(row['uuid']);
+    return true;
+  });
+  if (last) out.push({ type: 'last-prompt', leafUuid: last['uuid'], sessionId: last['sessionId'] });
+  return out;
 }
 
 /**
@@ -181,8 +211,9 @@ export function exportAgentState(
     if (rows[0]?.['type'] !== 'session') return fail('the Pi session file does not start with its header');
     return { ok: true, text };
   }
-  const kept = (rewound ? withoutRewound(rows, rewound) : rows).filter(claudeKeeps).map(keysOf);
-  if (rewound) kept.push(...lastPromptRow(kept));
+  const live = rewound ? keptAfterRewind(rows, rewound) : rows;
+  if (live === null) return fail('the chat was reset, and what was dropped then could not be told apart');
+  const kept = live.filter(claudeKeeps).map(keysOf);
   if (kept.length === 0) return fail('the Claude Code session file holds no conversation');
   return { ok: true, text: textOf(kept) };
 }

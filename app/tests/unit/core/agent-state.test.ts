@@ -254,5 +254,56 @@ export default async () => {
       // Without a rewind the file goes as before.
       expect(read(file, null).length).toBe(7);
     });
+
+    await it('leaves every earlier rewind behind too, also one to the same place', async () => {
+      const row = (type: string, uuid: string, parentUuid: string | null, more: object = {}) => ({
+        type,
+        uuid,
+        parentUuid,
+        sessionId: 'synthetic-1',
+        message: { content: uuid },
+        ...more,
+      });
+      const result = (uuid: string, parentUuid: string) =>
+        row('user', uuid, parentUuid, { message: { content: [{ type: 'tool_result', content: uuid }] } });
+      const read = (rows: object[], mark: { resumeSessionAt: string; droppedPromptUuid: string }) => {
+        const out = exportAgentState('claude', lines(...rows), mark);
+        if (!out.ok) return out.reason;
+        return parse(out.text).map((r) => (r['type'] === 'last-prompt' ? `at ${r['leafUuid']}` : r['uuid']));
+      };
+      const kept = [
+        row('user', 'u1', null),
+        // Two tools at once: the answer to the first hangs beside the line the conversation runs through.
+        row('assistant', 'tool-1', 'u1'),
+        row('assistant', 'tool-2', 'tool-1'),
+        result('result-1', 'tool-1'),
+        result('result-2', 'tool-2'),
+        row('assistant', 'a1', 'result-2'),
+        // Not exported, and the place the agent goes on from.
+        row('attachment', 'point', 'a1'),
+      ];
+      const conversation = ['u1', 'tool-1', 'tool-2', 'result-1', 'result-2', 'a1'];
+      const twice = [
+        ...kept,
+        row('user', 'first', 'point'),
+        row('assistant', 'first-answer', 'first'),
+        row('user', 'first-helper', null, { isSidechain: true }),
+        row('user', 'second', 'point'),
+        row('assistant', 'second-answer', 'second'),
+      ];
+      const mark = { resumeSessionAt: 'point', droppedPromptUuid: 'second' };
+      expect(read(twice, mark)).toStrictEqual([...conversation, 'at a1']);
+      const later = [...twice, row('user', 'third', 'point'), row('assistant', 'third-answer', 'third')];
+      expect(read(later, mark)).toStrictEqual([...conversation, 'third', 'third-answer', 'at third-answer']);
+      // Back to the same place a third time, over more than one message.
+      const again = [...later, row('user', 'fourth', 'third-answer')];
+      expect(read(again, { ...mark, droppedPromptUuid: 'third' })).toStrictEqual([...conversation, 'at a1']);
+      // A mark that does not fit the file says nothing about what was dropped.
+      for (const wrong of [
+        { ...mark, resumeSessionAt: 'elsewhere' },
+        { ...mark, droppedPromptUuid: 'elsewhere' },
+      ])
+        expect(read(twice, wrong)).toContain('the chat was reset');
+    });
   });
 };
