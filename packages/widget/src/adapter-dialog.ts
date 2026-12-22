@@ -25,10 +25,16 @@ import {
 const CANCEL = 'cancel';
 const INSTALL = 'install';
 const CLOSE = 'close';
+const RESTART = 'restart';
 
 export interface AdapterDialogHooks {
   /** Injected for tests; the default runs npm through the person's shell. */
   readonly run?: (agentId: string) => AdapterInstallRun;
+  /**
+   * Restart Lotsman. With it, the outcome of a successful install offers "Restart now" next to "Later";
+   * without it (a host that cannot restart itself) the person only gets the Close button.
+   */
+  readonly restart?: () => void;
 }
 
 export class AdapterDialog {
@@ -91,7 +97,19 @@ export class AdapterDialog {
       const done = new Adw.AlertDialog({ heading: outcome.heading, body: outcome.body });
       done.add_css_class('lotsman-adapter-dialog');
       if (outcome.command !== null) done.extraChild = commandCard(outcome.command);
-      done.add_response(CLOSE, _('Close'));
+      const restart = hooks.restart !== undefined ? outcome.restart : null;
+      if (restart !== null) {
+        done.add_response(CLOSE, restart.later);
+        done.add_response(RESTART, restart.now);
+        done.set_response_appearance(RESTART, Adw.ResponseAppearance.SUGGESTED);
+        done.set_default_response(RESTART);
+        done.set_close_response(CLOSE);
+        done.connect('response', (_dialog: Adw.AlertDialog, response: string) => {
+          if (response === RESTART) hooks.restart?.();
+        });
+      } else {
+        done.add_response(CLOSE, _('Close'));
+      }
       done.connect('closed', () => {
         if (this.#dialog === done) this.#dialog = null;
       });

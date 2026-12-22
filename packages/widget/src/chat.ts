@@ -238,6 +238,11 @@ export interface LotsmanChatOptions {
    */
   readonly adapterOffers?: readonly AdapterOffer[];
   /**
+   * What "Restart now" does after an adapter install: asked when the outcome opens, it returns the
+   * restart or `null` when this host cannot restart itself (then the dialog only has Close).
+   */
+  readonly restartApp?: () => (() => void) | null;
+  /**
    * Where a new chat runs, and the home it is abbreviated against. `null` when no directory could be
    * found at all: then `newChat()` does nothing and `hasNewChat` says so, so a host can disable its
    * own control rather than offering one that points at nothing.
@@ -771,7 +776,10 @@ export class LotsmanChat extends Adw.Bin {
         this.#devices.onNewChatDevice?.(index);
         this.refreshNewChatDevices();
       },
-      onInstallAdapter: (offer) => this.#adapterDialog.ask(this, offer),
+      onInstallAdapter: (offer) => {
+        const restart = options.restartApp?.() ?? null;
+        this.#adapterDialog.ask(this, offer, restart ? { restart } : {});
+      },
     });
     this._newChatCardHost.child = this.#card.widget;
     this.#adapterOffers = options.adapterOffers ?? [];

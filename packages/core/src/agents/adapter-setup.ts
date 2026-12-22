@@ -122,6 +122,8 @@ export interface AdapterOutcomeView {
   readonly heading: string;
   readonly body: string;
   readonly command: string | null;
+  /** The labels of the two buttons when a restart would help (only after a success), else `null`. */
+  readonly restart: { readonly now: string; readonly later: string } | null;
 }
 
 export function adapterOutcomeView(result: AdapterInstallResult, offer: AdapterOffer): AdapterOutcomeView {
@@ -131,6 +133,7 @@ export function adapterOutcomeView(result: AdapterInstallResult, offer: AdapterO
       // The agent list is read once at startup; a restart is what makes the new agent startable.
       body: fmt(_('Start Lotsman again to use {agent}.'), { agent: offer.label }),
       command: null,
+      restart: { now: _('Restart now'), later: _('Later') },
     };
   }
   if (result.kind === 'no-npm') {
@@ -140,6 +143,7 @@ export function adapterOutcomeView(result: AdapterInstallResult, offer: AdapterO
         'Install Node.js with npm, or run this command in a terminal yourself, then start Lotsman again:',
       ),
       command: offer.command,
+      restart: null,
     };
   }
   return {
@@ -151,5 +155,6 @@ export function adapterOutcomeView(result: AdapterInstallResult, offer: AdapterO
             code: result.code,
           }),
     command: offer.command,
+    restart: null,
   };
 }

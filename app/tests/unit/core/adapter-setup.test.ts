@@ -148,6 +148,13 @@ export default async () => {
       expect(done.command).toBe(null);
     });
 
+    await it('only a success offers the restart, with its two button labels', async () => {
+      const done = adapterOutcomeView({ ok: true }, CLAUDE_OFFER);
+      expect(done.restart).toStrictEqual({ now: 'Restart now', later: 'Later' });
+      expect(adapterOutcomeView({ ok: false, kind: 'no-npm', code: 127 }, CLAUDE_OFFER).restart).toBe(null);
+      expect(adapterOutcomeView({ ok: false, kind: 'failed', code: 1 }, CLAUDE_OFFER).restart).toBe(null);
+    });
+
     await it('without npm the command is shown to copy', async () => {
       const view = adapterOutcomeView({ ok: false, kind: 'no-npm', code: 127 }, CLAUDE_OFFER);
       expect(view.heading).toBe('npm was not found');

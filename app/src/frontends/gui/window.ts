@@ -168,7 +168,12 @@ import {
   resumeNeedsConfirmation,
   resumeText,
 } from '../../core/self-control.ts';
-import { serveSelfControl, type SelfControlHost } from './self-control-host.ts';
+import {
+  restartLotsman,
+  serveSelfControl,
+  type SelfControlHost,
+  type SelfControlSurface,
+} from './self-control-host.ts';
 import {
   MAIN_SESSION_ROLE,
   mainSessionCwd,
@@ -648,6 +653,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   #hostTimer = 0;
   readonly #screenLock: ScreenLock = watchScreenLock();
   #selfControlSource: number | null = null;
+  /** "Restart now" after an adapter install; set once self-control is served, else the dialog has no button. */
+  #restartApp: (() => void) | null = null;
   #selfControl: SelfControlHost | null = null;
   /** How many times the staging poll has fired. See `PERMISSION_STAGE_POLL_MS`. */
   #permissionTicks = 0;
@@ -1000,6 +1007,8 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.contextLimit ? { contextLimit: options.contextLimit, inheritedEnv: process.env } : {}),
       ...(options.newChatAgents ? { newChatAgents: options.newChatAgents } : {}),
       ...(options.adapterOffers?.length ? { adapterOffers: options.adapterOffers } : {}),
+      // After an adapter install: the same restart `lotsman_restart` does, on the person's own click.
+      restartApp: () => this.#restartApp,
       // The main session's folder is its own: it never becomes the person's next default.
       onFolderUsed: (cwd) => {
         if (main) return;
@@ -3079,7 +3088,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    */
   #startSelfControl(host: SelfControlHost): void {
     this.#selfControl = host;
-    this.#selfControlSource = serveSelfControl(host, {
+    const surface: SelfControlSurface = {
       widget: this,
       // The conversation an agent restarting Lotsman talks through: the one running chat, else the
       // visible one (ADR 0015).
@@ -3103,7 +3112,15 @@ export class MainWindow extends Adw.ApplicationWindow {
       },
       close: () => this.close(),
       sessions: (request) => this.#desk.handle(request),
-    });
+    };
+    this.#selfControlSource = serveSelfControl(host, surface);
+    this.#restartApp = () => {
+      try {
+        restartLotsman(host, surface);
+      } catch (error) {
+        console.log(`lotsman: restart — ${error instanceof Error ? error.message : String(error)}`);
+      }
+    };
     const resume = host.takeResume();
     const id = resume?.sessionId;
     const record = id ? this.#records.find((candidate) => candidate.id === id) : undefined;
