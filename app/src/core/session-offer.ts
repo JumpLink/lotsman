@@ -19,7 +19,7 @@ import {
 } from '@lotsman/core';
 
 import { _, fmt } from '../i18n.ts';
-import type { MainSessionSettings } from './settings.ts';
+import { DEFAULT_MAIN_SESSION_KEY, type SettingsRead } from './settings.ts';
 
 /** A paired device as the source knows it. */
 export interface MovePeer {
@@ -70,8 +70,8 @@ export interface OfferPorts {
   list(device: string): Promise<readonly WireSession[]>;
   /** The launcher ids this device can start. */
   agents(): readonly string[];
-  /** Whether a session from that device is on its way already: one card at a time. */
-  busy(device: string): boolean;
+  /** Whether that device may offer now (`OfferGate`): one card at a time, and a pause after a no. */
+  state(device: string): 'free' | 'busy' | 'paused';
   /** Begin the pull; not waited for. */
   start(offer: SessionOffer, session: WireSession): void;
   /** How long the list may take. */
@@ -84,9 +84,20 @@ export interface OfferPorts {
  */
 export async function answerOffer(offer: SessionOffer, ports: OfferPorts): Promise<OfferAnswer> {
   const no = (message: string): OfferAnswer => ({ accepted: false, message });
-  const busy = (): OfferAnswer =>
-    no(fmt(_('{device} is still taking another session from here.'), { device: ports.here }));
-  if (ports.busy(offer.device)) return busy();
+  const held = (): OfferAnswer | null => {
+    const state = ports.state(offer.device);
+    if (state === 'busy')
+      return no(fmt(_('{device} is still taking another session from here.'), { device: ports.here }));
+    if (state === 'paused')
+      return no(
+        fmt(_('The last move to {device} came to nothing. Wait a while, then try again.'), {
+          device: ports.here,
+        }),
+      );
+    return null;
+  };
+  const before = held();
+  if (before) return before;
   let sessions: readonly WireSession[];
   try {
     sessions = await within(ports.list(offer.device), ports.waitMs ?? 10_000, offer.name);
@@ -108,7 +119,8 @@ export async function answerOffer(offer: SessionOffer, ports: OfferPorts): Promi
       }),
     );
   // Asked again: another offer may have come in while the list was read.
-  if (ports.busy(offer.device)) return busy();
+  const meanwhile = held();
+  if (meanwhile) return meanwhile;
   ports.start(offer, session);
   return { accepted: true, message: '' };
 }
@@ -125,12 +137,50 @@ function within<T>(work: Promise<T>, ms: number, name: string): Promise<T> {
 
 /**
  * Whether the person here is asked before an offered session is taken: the setting that asks before a
- * session is started. Settings that cannot be read ask.
+ * session is started. `readSettings` answers a broken or unreadable file with the defaults and a problem;
+ * the default is not to ask, so a problem asks.
  */
-export function offerNeedsYes(settings: () => MainSessionSettings | undefined): boolean {
-  try {
-    return settings()?.askBeforeStart === true;
-  } catch {
-    return true;
+export function offerNeedsYes(read: SettingsRead): boolean {
+  if (read.problem !== null) return true;
+  return read.settings.mainSession?.[DEFAULT_MAIN_SESSION_KEY]?.askBeforeStart === true;
+}
+
+/** The first pause after an offer that came to nothing; it doubles with each further one. */
+const PAUSE_MS = 30_000;
+const PAUSE_MAX_MS = 30 * 60_000;
+
+/** How a pull ended, for the gate. `kept-by-person`: one the person here started, or that began nothing. */
+export type PullEnd = 'moved' | 'failed' | 'kept-by-person';
+
+/**
+ * How often another device may offer a session here. One pull per device at a time, whoever started it,
+ * and a growing pause after an offer that was declined or failed: a device with `start` must not be able
+ * to put a card or an error on screen in a loop. A session that moves ends the pauses.
+ */
+export class OfferGate {
+  readonly #now: () => number;
+  readonly #running = new Map<string, number>();
+  readonly #pauses = new Map<string, { readonly until: number; readonly failures: number }>();
+
+  constructor(now: () => number = () => Date.now()) {
+    this.#now = now;
+  }
+
+  state(device: string): 'free' | 'busy' | 'paused' {
+    if ((this.#running.get(device) ?? 0) > 0) return 'busy';
+    return this.#now() < (this.#pauses.get(device)?.until ?? 0) ? 'paused' : 'free';
+  }
+
+  begin(device: string): void {
+    this.#running.set(device, (this.#running.get(device) ?? 0) + 1);
+  }
+
+  end(device: string, how: PullEnd): void {
+    this.#running.set(device, Math.max(0, (this.#running.get(device) ?? 0) - 1));
+    if (how === 'moved') this.#pauses.delete(device);
+    if (how !== 'failed') return;
+    const failures = (this.#pauses.get(device)?.failures ?? 0) + 1;
+    const pause = Math.min(PAUSE_MS * 2 ** (failures - 1), PAUSE_MAX_MS);
+    this.#pauses.set(device, { until: this.#now() + pause, failures });
   }
 }

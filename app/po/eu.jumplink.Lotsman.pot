@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 19:35+0100\n"
+"POT-Creation-Date: 2026-12-22 19:54+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -242,7 +242,7 @@ msgctxt "date"
 msgid "{day} {month}"
 msgstr ""
 
-#: app/src/core/session-host.ts:162 app/src/frontends/gui/window.ts:2485
+#: app/src/core/session-host.ts:162 app/src/frontends/gui/window.ts:2508
 msgid "This session continues on {device}."
 msgstr ""
 
@@ -252,25 +252,30 @@ msgid ""
 "it, under Devices."
 msgstr ""
 
-#: app/src/core/session-offer.ts:88
+#: app/src/core/session-offer.ts:90
 msgid "{device} is still taking another session from here."
 msgstr ""
 
-#: app/src/core/session-offer.ts:95
+#: app/src/core/session-offer.ts:93
+msgid ""
+"The last move to {device} came to nothing. Wait a while, then try again."
+msgstr ""
+
+#: app/src/core/session-offer.ts:106
 msgid "{device} could not read the session: {reason}"
 msgstr ""
 
-#: app/src/core/session-offer.ts:102
+#: app/src/core/session-offer.ts:113
 msgid "{device} does not list that session."
 msgstr ""
 
-#: app/src/core/session-offer.ts:105
+#: app/src/core/session-offer.ts:116
 msgid ""
 "{device} does not run {agent}. A session moves only to a device with the "
 "same agent."
 msgstr ""
 
-#: app/src/core/session-offer.ts:119
+#: app/src/core/session-offer.ts:131
 msgid "{device} did not answer."
 msgstr ""
 
@@ -321,8 +326,8 @@ msgstr ""
 #: app/src/frontends/gui/mcp-page.ts:262 app/src/frontends/gui/mcp-page.ts:289
 #: app/src/frontends/gui/received-files.ts:153
 #: app/src/frontends/gui/rename-dialog.ts:39
-#: app/src/frontends/gui/take-over-dialogs.ts:116
-#: app/src/frontends/gui/take-over-dialogs.ts:212
+#: app/src/frontends/gui/take-over-dialogs.ts:129
+#: app/src/frontends/gui/take-over-dialogs.ts:225
 msgid "Cancel"
 msgstr ""
 
@@ -811,7 +816,7 @@ msgstr ""
 msgid "  devices: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:267 app/src/frontends/gui/main.ts:445
+#: app/src/frontends/cli/listen.ts:267 app/src/frontends/gui/main.ts:446
 msgid "This device is still starting. Try again in a moment."
 msgstr ""
 
@@ -1292,7 +1297,7 @@ msgstr ""
 
 #: app/src/frontends/gui/answer-window.ts:47
 #: app/src/frontends/gui/devices-page.ts:185
-#: app/src/frontends/gui/take-over-dialogs.ts:166
+#: app/src/frontends/gui/take-over-dialogs.ts:179
 msgid "Close"
 msgstr ""
 
@@ -1334,7 +1339,7 @@ msgid "Deny"
 msgstr ""
 
 #: app/src/frontends/gui/devices-page.ts:81
-#: app/src/frontends/gui/take-over-dialogs.ts:175
+#: app/src/frontends/gui/take-over-dialogs.ts:188
 msgid "Devices"
 msgstr ""
 
@@ -1517,12 +1522,12 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:444
+#: app/src/frontends/gui/main.ts:445
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:619
+#: app/src/frontends/gui/main.ts:620
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -2051,8 +2056,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:698
 #: app/src/frontends/gui/session-list.ts:137
-#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1824
-#: app/src/frontends/gui/window.ts:2092
+#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1835
+#: app/src/frontends/gui/window.ts:2103
 msgid "Main session"
 msgstr ""
 
@@ -2191,7 +2196,7 @@ msgid "From {device} · {size} · {when}"
 msgstr ""
 
 #: app/src/frontends/gui/received-files.ts:100
-#: app/src/frontends/gui/window.ts:641
+#: app/src/frontends/gui/window.ts:650
 msgid "Open"
 msgstr ""
 
@@ -2288,7 +2293,7 @@ msgid "Folder on {device}"
 msgstr ""
 
 #: app/src/frontends/gui/remote-sessions.ts:461
-#: app/src/frontends/gui/window.ts:1268
+#: app/src/frontends/gui/window.ts:1279
 msgid "Start"
 msgstr ""
 
@@ -2451,99 +2456,99 @@ msgstr ""
 msgid "the speech server did not answer in time"
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:46
+#: app/src/frontends/gui/take-over-dialogs.ts:52
 msgid "Continue the session from {device} here?"
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:47
+#: app/src/frontends/gui/take-over-dialogs.ts:53
 msgid ""
 "No hand-over was asked for. What the other device did not save will not be "
 "here."
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:48
-#: app/src/frontends/gui/take-over-dialogs.ts:63
+#: app/src/frontends/gui/take-over-dialogs.ts:54
+#: app/src/frontends/gui/take-over-dialogs.ts:73
 msgid "Continue here"
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:61
+#: app/src/frontends/gui/take-over-dialogs.ts:71
 msgid "{device} wants to move “{title}” here"
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:62
+#: app/src/frontends/gui/take-over-dialogs.ts:72
 msgid ""
 "It comes without a report. What the other device did not save will not be "
 "here."
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:75
+#: app/src/frontends/gui/take-over-dialogs.ts:86
 msgid "Move the session to {device}?"
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:76
+#: app/src/frontends/gui/take-over-dialogs.ts:87
 msgid "The agent wrote no report. What is not saved here will not be there."
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:77
-#: app/src/frontends/gui/take-over-dialogs.ts:213
+#: app/src/frontends/gui/take-over-dialogs.ts:88
+#: app/src/frontends/gui/take-over-dialogs.ts:226
 msgid "Move"
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:93
+#: app/src/frontends/gui/take-over-dialogs.ts:105
 msgid "Not now"
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:105
+#: app/src/frontends/gui/take-over-dialogs.ts:118
 msgid "Let the agent work in this folder?"
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:107
+#: app/src/frontends/gui/take-over-dialogs.ts:120
 msgid ""
 "The other device wants the agent to work in {folder}. Nothing on this device "
 "has worked there yet."
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:117
+#: app/src/frontends/gui/take-over-dialogs.ts:130
 msgid "Allow"
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:128
+#: app/src/frontends/gui/take-over-dialogs.ts:141
 msgid "Choose the folder for {folder}"
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:158
+#: app/src/frontends/gui/take-over-dialogs.ts:171
 msgid "Move “{title}” to another device?"
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:161
+#: app/src/frontends/gui/take-over-dialogs.ts:174
 msgid "No paired device that is connected now runs {agent}."
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:162
+#: app/src/frontends/gui/take-over-dialogs.ts:175
 msgid ""
 "The session continues there. Here it stays as a read-only copy. Files are "
 "not copied."
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:197
+#: app/src/frontends/gui/take-over-dialogs.ts:210
 msgid "Hand over first"
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:198
+#: app/src/frontends/gui/take-over-dialogs.ts:211
 msgid "The agent saves its work and reports what is open. This takes one turn."
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:230
+#: app/src/frontends/gui/take-over-dialogs.ts:243
 msgid "Moving to {device}…"
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:231
+#: app/src/frontends/gui/take-over-dialogs.ts:244
 msgid ""
 "{device} may ask for a yes or for a folder. The session stays here until it "
 "is there."
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:237
+#: app/src/frontends/gui/take-over-dialogs.ts:250
 msgid "Hide"
 msgstr ""
 
@@ -2578,41 +2583,41 @@ msgstr ""
 msgid "Only this device"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:640
+#: app/src/frontends/gui/window.ts:649
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:964
+#: app/src/frontends/gui/window.ts:975
 msgid "Install the {agent} adapter…"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2347
+#: app/src/frontends/gui/window.ts:2368
 msgid "The session moved"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2354 app/src/frontends/gui/window.ts:2428
+#: app/src/frontends/gui/window.ts:2375 app/src/frontends/gui/window.ts:2447
 msgid "This session cannot move now"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2357 app/src/frontends/gui/window.ts:2442
+#: app/src/frontends/gui/window.ts:2378 app/src/frontends/gui/window.ts:2461
 msgid "Did the session move?"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2360
+#: app/src/frontends/gui/window.ts:2381
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2369 app/src/frontends/gui/window.ts:2412
+#: app/src/frontends/gui/window.ts:2390 app/src/frontends/gui/window.ts:2431
 msgid "The session did not move"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2443
+#: app/src/frontends/gui/window.ts:2462
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2466
+#: app/src/frontends/gui/window.ts:2485
 msgid "OK"
 msgstr ""
 

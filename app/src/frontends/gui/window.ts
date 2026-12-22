@@ -122,6 +122,7 @@ import {
   liveActivity,
   type Naming,
   agentLabel,
+  TICKET_MS,
   noWindow,
   stateAgentOf,
   type DeviceRight,
@@ -223,7 +224,7 @@ import { UnsentDrafts } from '../../core/unsent-store.ts';
 import { remoteRowActionsOf } from './row-actions.ts';
 import { fileAgentState, unfileAgentState } from '../../core/agent-state-files.ts';
 import { takeOverTarget } from '../../core/take-over-target.ts';
-import { answerOffer, moveTargets, offerNeedsYes } from '../../core/session-offer.ts';
+import { OfferGate, answerOffer, moveTargets } from '../../core/session-offer.ts';
 import {
   askFolderAllowed,
   askMoveAway,
@@ -312,6 +313,12 @@ const BACKGROUND_CHECK_MS = 2000;
 /** How long `LOTSMAN_APP_CLOSE` waits before it presses close. */
 const CLOSE_HOOK_DELAY_MS = 1500;
 
+/**
+ * How long the card of an offered session stays: a little less than the reservation it answers for, which
+ * began just before it. A yes after that could only fail.
+ */
+const OFFER_CARD_MS = TICKET_MS - 60_000;
+
 export interface MainWindowOptions {
   /**
    * The session host of this app process (plan session-host 3.6): every chat's controller is a hosted
@@ -397,6 +404,8 @@ export interface MainWindowOptions {
     unput(id: string, previous: SessionRecord | undefined): void;
     /** "Move to Device…": this device offers one of its sessions to another. */
     readonly offers: OfferSource;
+    /** Whether the person is asked before an offered session is taken, read from the settings now. */
+    asksBeforeOffered(): boolean;
     /** What a paired device may do here, read now. */
     rightsOf(device: string): readonly DeviceRight[];
   };
@@ -653,8 +662,10 @@ export class MainWindow extends Adw.ApplicationWindow {
   readonly #takeOverActions: Gio.SimpleAction[] = [];
   /** Sessions of this device the person is moving away now: one dialog and one offer each. */
   readonly #movingAway = new Set<string>();
-  /** Devices whose offered session is on its way here, until that pull ended. */
-  readonly #offersFrom = new Set<string>();
+  /** The pulls that run here, by device, and which device has to wait before it offers again. */
+  readonly #offerGate = new OfferGate();
+  /** What the last offered session ended in, while it is on screen: a new one replaces it. */
+  #offeredNotice: Adw.AlertDialog | null = null;
   /** The records the sidebar lists, newest first — the list a new conversation is added to. */
   #records: SessionRecord[] = [];
   /** Chats made read-only because their session continues on another device (ADR 0040). */
@@ -2297,8 +2308,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         agents: () => this.#ownAgents(),
         review: async (report) => {
           if (!offered) return askTakeOver(this, origin.name, report);
-          return offerNeedsYes(() => this.#options.mainSession?.settings())
-            ? askOffered(this, origin.name, offered.title, report)
+          return take.asksBeforeOffered()
+            ? askOffered(this, origin.name, offered.title, report, OFFER_CARD_MS)
             : 'accept';
         },
         isFolder: (path) => GLib.file_test(path, GLib.FileTest.IS_DIR),
@@ -2322,6 +2333,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       { agent: listed.agent, from: origin.device },
     );
     let result: TakeOverResult;
+    this.#offerGate.begin(origin.device);
     try {
       result = await take.run(
         origin.device,
@@ -2338,22 +2350,31 @@ export class MainWindow extends Adw.ApplicationWindow {
     } catch (error) {
       result = { state: 'failed', reason: error instanceof Error ? error.message : String(error) };
     }
+    this.#offerGate.end(
+      origin.device,
+      result.state === 'moved' ? 'moved' : offered && result.state !== 'busy' ? 'failed' : 'kept-by-person',
+    );
     this.#refreshSessions();
     this.#lockMoved();
+    const say = (heading: string, body: string): void => {
+      if (offered) this.#offeredNotice?.force_close();
+      const dialog = this.#say(heading, body);
+      if (offered) this.#offeredNotice = dialog;
+    };
     switch (result.state) {
       case 'moved': {
         const record = this.#loadSessions().find((candidate) => candidate.id === origin.sessionId);
         if (record) this.#open(record);
-        if (result.cleanup !== undefined) this.#say(_('The session moved'), result.cleanup);
+        if (result.cleanup !== undefined) say(_('The session moved'), result.cleanup);
         return;
       }
       case 'declined':
       case 'busy':
         return;
       case 'refused':
-        return this.#say(_('This session cannot move now'), result.reason);
+        return say(_('This session cannot move now'), result.reason);
       case 'unconfirmed':
-        return this.#say(
+        return say(
           _('Did the session move?'),
           fmt(
             _(
@@ -2366,7 +2387,7 @@ export class MainWindow extends Adw.ApplicationWindow {
           ),
         );
       default:
-        return this.#say(_('The session did not move'), result.reason);
+        return say(_('The session did not move'), result.reason);
     }
   }
 
@@ -2388,13 +2409,11 @@ export class MainWindow extends Adw.ApplicationWindow {
       here: hostname(),
       list: (device) => pane.listFor(device),
       agents: () => this.#ownAgents(),
-      busy: (device) => this.#offersFrom.has(device),
+      state: (device) => this.#offerGate.state(device),
       start: ({ device, name, id, report }, session) => {
-        this.#offersFrom.add(device);
+        // Begins in the gate before it waits for anything, so a second offer finds it busy.
         const origin: RemoteOrigin = { device, name, online: true, sessionId: id };
-        void this.#takeOverFrom(origin, session, false, { report, title: session.label }).finally(() =>
-          this.#offersFrom.delete(device),
-        );
+        void this.#takeOverFrom(origin, session, false, { report, title: session.label });
       },
     });
   }
@@ -2424,7 +2443,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       try {
         report = await take.offers.prepare(target.id, record.id, round);
       } catch (error) {
-        return this.#say(
+        return void this.#say(
           _('This session cannot move now'),
           error instanceof Error ? error.message : String(error),
         );
@@ -2432,13 +2451,13 @@ export class MainWindow extends Adw.ApplicationWindow {
       // Without a round the choice was the yes; with one the person decides on what it reported.
       if (round && (await askMoveAway(this, target.name, report)) === 'decline') return;
       const answer = await take.offers.offer(target.id, record.id, report);
-      if (!answer.accepted) return this.#say(stays, answer.message);
+      if (!answer.accepted) return void this.#say(stays, answer.message);
       const settled = showMoving(this, target.name);
       let outcome: OfferOutcome;
       try {
         outcome = await take.offers.outcome(record.id);
       } catch (error) {
-        return this.#say(
+        return void this.#say(
           _('Did the session move?'),
           fmt(_('This window lost track of the move. Look on {device}. {reason}'), {
             device: target.name,
@@ -2458,15 +2477,19 @@ export class MainWindow extends Adw.ApplicationWindow {
   }
 
   /** One sentence in a dialog, for what a take-over ended in. */
-  #say(heading: string, body: string): void {
+  #say(heading: string, body: string): Adw.AlertDialog | null {
     // A move can end after the window did.
-    if (this.#closing) return;
+    if (this.#closing) return null;
     const dialog = new Adw.AlertDialog({ heading, body });
     dialog.set_body_use_markup(false);
     dialog.add_response('ok', _('OK'));
     dialog.set_default_response('ok');
     dialog.set_close_response('ok');
+    dialog.connect('closed', () => {
+      if (this.#offeredNotice === dialog) this.#offeredNotice = null;
+    });
     dialog.present(this);
+    return dialog;
   }
 
   /**

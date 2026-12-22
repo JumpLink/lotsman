@@ -88,6 +88,7 @@ import {
 import { connectSessionHost, holdHostLock, hostSessionOptions } from '../../core/session-host.ts';
 import { nameSession } from '../../core/session-naming.ts';
 import { askToStart } from './ask-start.ts';
+import { offerNeedsYes } from '../../core/session-offer.ts';
 import { remoteSource } from '../../core/remote-source.ts';
 import { answerArg } from '../../core/answer-dialog.ts';
 import { migratedPaths } from '../../core/migrate.ts';
@@ -963,6 +964,7 @@ const status = await runAdwaitaApp({
       takeOver: {
         run: (device, request, target) => remoteDevices.takeOver(device, request, target),
         offers: remoteDevices.offers,
+        asksBeforeOffered: () => offerNeedsYes(readSettings(paths.settingsFile)),
         rightsOf: (device) =>
           windowNode.manager.list().devices.find((entry) => entry.id === device)?.rights ?? [],
         record: (id) => {

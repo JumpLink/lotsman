@@ -36,6 +36,7 @@ export interface SessionOffer {
   readonly report: string | null;
 }
 
+/** `accepted`: yes, or no answer came and it may still be one. The outcome tells which. */
 export interface OfferAnswer {
   readonly accepted: boolean;
   readonly message: string;
@@ -88,7 +89,10 @@ interface OpenOffer {
   readonly device: string;
   readonly name: string;
   readonly at: number;
+  /** The target said yes; without it, its answer was lost. */
+  answered: boolean;
   taken: boolean;
+  committing: boolean;
   settled: boolean;
   readonly done: Promise<OfferOutcome>;
   readonly settle: (outcome: OfferOutcome) => void;
@@ -141,16 +145,17 @@ export class OfferSender implements OfferSource {
         id,
         ...(report === null ? {} : { report: cut(report) }),
       });
+      open.answered = true;
       const message = (answer as { message?: unknown } | null)?.message;
       return { accepted: true, message: typeof message === 'string' ? message : '' };
     } catch (error) {
-      // The answer was lost, but the pull is under way or done: that is a yes.
-      if (open.taken) return { accepted: true, message: '' };
+      // Only the answer was lost: the target may be taking the session. The offer stays open, and the pull
+      // or its absence (`sweep`) says what happened.
+      const lost = error instanceof RpcError && (error.code === 'timeout' || error.code === 'closed');
+      if (lost || open.taken) return { accepted: true, message: '' };
       if (this.#offers.get(id) === open) this.#offers.delete(id);
-      if (error instanceof RpcError) {
-        if (error.code === 'unknown-method') return no(offerTooOld(device.name));
-        if (error.code !== 'timeout' && error.code !== 'closed') return no(error.message);
-      }
+      if (error instanceof RpcError)
+        return no(error.code === 'unknown-method' ? offerTooOld(device.name) : error.message);
       return no(fmt(_('{device} did not answer. Is it still connected?'), { device: device.name }));
     }
   }
@@ -168,6 +173,9 @@ export class OfferSender implements OfferSource {
     switch (event.state) {
       case 'taken':
         open.taken = true;
+        return;
+      case 'committing':
+        open.committing = true;
         return;
       case 'moved':
         return open.settle({ state: 'moved' });
@@ -192,15 +200,34 @@ export class OfferSender implements OfferSource {
     }
   }
 
-  /** Ends offers the target accepted and never acted on. Called every few seconds. */
+  /**
+   * The node stops (it goes to `listen`, or the window closes): its reservations go with it, so no pull can
+   * finish. A commit that already runs does, and says so itself.
+   */
+  close(): void {
+    for (const open of this.#offers.values())
+      if (!open.settled && !open.committing)
+        open.settle({
+          state: 'kept',
+          message: fmt(
+            _('The link to the devices was closed here before {device} had the session. It stays here.'),
+            { device: open.name },
+          ),
+        });
+  }
+
+  /** Ends offers nothing came of: no `s.take` within `OFFER_TAKE_MS`. Called every few seconds. */
   sweep(): void {
     for (const open of this.#offers.values())
       if (!open.settled && !open.taken && this.#options.now() - open.at > OFFER_TAKE_MS)
         open.settle({
           state: 'kept',
-          message: fmt(_('{device} accepted, but never fetched the session. It stays here.'), {
-            device: open.name,
-          }),
+          message: fmt(
+            open.answered
+              ? _('{device} accepted, but never fetched the session. It stays here.')
+              : _('{device} neither answered nor fetched the session. It stays here.'),
+            { device: open.name },
+          ),
         });
   }
 
@@ -211,7 +238,9 @@ export class OfferSender implements OfferSource {
       device: device.id,
       name: device.name,
       at: this.#options.now(),
+      answered: false,
       taken: false,
+      committing: false,
       settled: false,
       done,
       settle: (outcome) => {

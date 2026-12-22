@@ -142,14 +142,17 @@ Facts the design rests on:
    second time, with the trust turned around.
    No message reports the outcome back. The source reads it off the pull: its own commit means moved; a
    `s.take` it refused, a `s.release`, a failed commit or a lapsed reservation means the session stayed.
-   An accepted offer without a `s.take` within a minute has failed too.
+   An offer without a `s.take` within a minute has failed too. A lost
+   answer is not a no: the offer stays open for that minute, because the target may be taking the session.
+   A node that stops ends its open offers, except one whose commit already runs.
 2. **Rights.** The sender needs `start` on the target, because an agent ends up running there. The target
    needs `view` and `move` on the source, as for any take-over; the source checks them before the round and
    again at `s.take`. A refusal names the right and the device to allow it on. The target reads the
    session's agent and title from the source's `s.list`, not from the offer.
 3. **Consent on the target** follows its setting *Ask before a session is started* (`askBeforeStart`). On:
    one card, "<device> wants to move “<title>” here", with the report. Off: it proceeds, as a remote start
-   under the `start` right does. Settings that cannot be read ask. Until now that setting covered only
+   under the `start` right does. Settings that cannot be read ask. The card closes as a no shortly before the
+   reservation runs out. Until now that setting covered only
    starts by agents; its text in Preferences says that it covers this too. The question about a folder
    this device never worked in (see "What the target checks") is asked either way.
    Without a window on the target the offer is refused: `listen` alone has nobody to ask and no folder
@@ -169,7 +172,12 @@ Facts the design rests on:
    `listen` hands the offer to the window connected to it (`devices.offers`) and passes on its answer.
    Without a window, or without its answer within 20 seconds, it refuses.
 
-A device takes one offered session at a time from the same device, so cards do not pile up.
+A device takes one session at a time from the same device, and after an offer that was declined or failed
+it refuses that device's offers for 30 seconds, doubling up to 30 minutes until one succeeds. So a device
+with `start` cannot put cards or errors on screen in a loop.
+
+The report stands in the take-over note as a quote, every line marked with `> `, on both ways to move: with
+asking off nobody reads it first, and an unmarked line could pass for the person's words.
 
 ## Implementation status (2026-12-22)
 

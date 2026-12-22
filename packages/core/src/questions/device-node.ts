@@ -399,6 +399,8 @@ export class DeviceNode {
     this.#tunnels.clear();
     if (this.#timer) clearInterval(this.#timer);
     this.#timer = undefined;
+    // Nothing sweeps from here on: whoever waits for an outcome hears it now.
+    this.#sender.close();
     this.#beacon?.stop();
     this.#beacon = undefined;
     for (const link of this.#links.values()) link.stop();
@@ -471,14 +473,19 @@ export class DeviceNode {
     if (method === METHOD_SESSIONS || method === METHOD_READ) return this.#serveSessions(method, params, who);
     if (TakeOverServer.serves(method)) return this.#takes.handle(method, params, who);
     if (method === METHOD_OFFER) {
-      const answer = await serveOffer(
-        params,
-        this.#options.devices.get(who.id),
-        this.#options.name,
-        this.#options.takeOffer,
-      );
-      this.#log(`${who.name}: offered a session, accepted`);
-      return answer;
+      try {
+        const answer = await serveOffer(
+          params,
+          this.#options.devices.get(who.id),
+          this.#options.name,
+          this.#options.takeOffer,
+        );
+        this.#log(`${who.name}: offered a session, accepted`);
+        return answer;
+      } catch (error) {
+        this.#log(`${who.name}: offered a session, refused (${describe(error)})`);
+        throw error;
+      }
     }
     if (method !== METHOD_ANSWER) throw new RpcError('unknown-method', `no method ${method}`);
     const p = typeof params === 'object' && params !== null ? (params as Record<string, unknown>) : {};

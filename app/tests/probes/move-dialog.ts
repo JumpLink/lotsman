@@ -15,7 +15,7 @@ import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
-import { askMoveTarget, showMoving } from '../../src/frontends/gui/take-over-dialogs.ts';
+import { askMoveTarget, askOffered, showMoving } from '../../src/frontends/gui/take-over-dialogs.ts';
 
 Adw.init();
 let failures = 0;
@@ -85,6 +85,13 @@ async function run(): Promise<void> {
   off.close();
   await third;
   await pause(400);
+
+  const lapsed = askOffered(win, 'Synthetic laptop', 'Synthetic session', null, 500);
+  await pause(300);
+  check('an offer is on screen', win.get_visible_dialog() !== null);
+  check('its card closes with the reservation, as a no', (await lapsed) === 'decline');
+  await pause(400);
+  check('and is gone', win.get_visible_dialog() === null);
 
   const settled = showMoving(win, 'Synthetic laptop');
   await pause(400);

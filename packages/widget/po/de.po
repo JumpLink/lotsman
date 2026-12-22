@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 19:35+0100\n"
+"POT-Creation-Date: 2026-12-22 19:54+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1052,40 +1052,40 @@ msgstr ""
 msgid " or the code"
 msgstr " oder den Code"
 
-#: packages/core/src/questions/device-node.ts:499
+#: packages/core/src/questions/device-node.ts:506
 msgid "{device} may not answer this {kind} question"
 msgstr "{device} darf diese Frage (Art: {kind}) nicht beantworten"
 
-#: packages/core/src/questions/device-node.ts:522
+#: packages/core/src/questions/device-node.ts:529
 msgid "the answer was taken; the session is continuing"
 msgstr "Die Antwort wurde angenommen; die Sitzung läuft weiter"
 
-#: packages/core/src/questions/device-node.ts:548
+#: packages/core/src/questions/device-node.ts:555
 msgid "{device} does not show its sessions to you"
 msgstr "{device} zeigt dir seine Sitzungen nicht"
 
-#: packages/core/src/questions/device-node.ts:742
+#: packages/core/src/questions/device-node.ts:749
 msgid "{device} is not connected; the question stays open"
 msgstr "{device} ist nicht verbunden; die Frage bleibt offen"
 
-#: packages/core/src/questions/device-node.ts:763
+#: packages/core/src/questions/device-node.ts:770
 msgid "{id} was answered on {device}"
 msgstr "{id} wurde auf {device} beantwortet"
 
-#: packages/core/src/questions/device-node.ts:947
+#: packages/core/src/questions/device-node.ts:954
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr "beantwortet auf {device}"
 
-#: packages/core/src/questions/device-node.ts:949
+#: packages/core/src/questions/device-node.ts:956
 msgid "expired on the device that asked it"
 msgstr "auf dem Gerät, das sie gestellt hat, abgelaufen"
 
-#: packages/core/src/questions/device-node.ts:950
+#: packages/core/src/questions/device-node.ts:957
 msgid "cancelled on the device that asked it"
 msgstr "auf dem Gerät, das sie gestellt hat, abgebrochen"
 
-#: packages/core/src/questions/device-node.ts:970
+#: packages/core/src/questions/device-node.ts:977
 msgid "the device that asked it is revoked"
 msgstr "das Gerät, das sie gestellt hat, wurde widerrufen"
 
@@ -1101,59 +1101,79 @@ msgstr "Eine Sitzung wartet auf dich"
 msgid "Question from {device}"
 msgstr "Frage von {device}"
 
-#: packages/core/src/questions/offer-link.ts:63
+#: packages/core/src/questions/offer-link.ts:64
 msgid ""
 "{device} may not take sessions from here. Allow {rights} for it under "
 "Devices on this device."
-msgstr "{device} darf von hier keine Sitzungen übernehmen. Erlaube dem Gerät hier unter „Geräte“ {rights}."
+msgstr ""
+"{device} darf von hier keine Sitzungen übernehmen. Erlaube dem Gerät hier "
+"unter „Geräte“ {rights}."
 
-#: packages/core/src/questions/offer-link.ts:74
+#: packages/core/src/questions/offer-link.ts:75
 msgid ""
 "This device may not start sessions on {device}. There, allow {right} for it "
 "under Devices."
-msgstr "Dieses Gerät darf auf {device} keine Sitzungen starten. Erlaube ihm dort unter „Geräte“ {right}."
+msgstr ""
+"Dieses Gerät darf auf {device} keine Sitzungen starten. Erlaube ihm dort "
+"unter „Geräte“ {right}."
 
-#: packages/core/src/questions/offer-link.ts:84
+#: packages/core/src/questions/offer-link.ts:85
 msgid ""
 "Lotsman on {device} is too old to be offered a session. Update it there."
-msgstr "Lotsman auf {device} ist zu alt, um eine Sitzung angeboten zu bekommen. Aktualisiere es dort."
+msgstr ""
+"Lotsman auf {device} ist zu alt, um eine Sitzung angeboten zu bekommen. "
+"Aktualisiere es dort."
 
-#: packages/core/src/questions/offer-link.ts:117
-#: packages/core/src/questions/take-over-link.ts:148
+#: packages/core/src/questions/offer-link.ts:121
+#: packages/core/src/questions/take-over-link.ts:149
 msgid "This device does not hand sessions over."
 msgstr "Dieses Gerät gibt keine Sitzungen ab."
 
-#: packages/core/src/questions/offer-link.ts:135
+#: packages/core/src/questions/offer-link.ts:139
 msgid "This session is already moving to {device}."
 msgstr "Diese Sitzung zieht bereits auf {device} um."
 
-#: packages/core/src/questions/offer-link.ts:154
+#: packages/core/src/questions/offer-link.ts:159
 msgid "{device} did not answer. Is it still connected?"
 msgstr "{device} hat nicht geantwortet. Ist das Gerät noch verbunden?"
 
-#: packages/core/src/questions/offer-link.ts:181
+#: packages/core/src/questions/offer-link.ts:189
 msgid "{device} took too long. The session stays here."
 msgstr "{device} hat zu lange gebraucht. Die Sitzung bleibt hier."
 
-#: packages/core/src/questions/offer-link.ts:188
+#: packages/core/src/questions/offer-link.ts:196
 msgid ""
 "{device} did not take the session: it was declined there, or it failed. It "
 "stays here."
-msgstr "{device} hat die Sitzung nicht übernommen: Sie wurde dort abgelehnt, oder es ging etwas schief. Sie bleibt hier."
+msgstr ""
+"{device} hat die Sitzung nicht übernommen: Sie wurde dort abgelehnt, oder es "
+"ging etwas schief. Sie bleibt hier."
 
-#: packages/core/src/questions/offer-link.ts:201
+#: packages/core/src/questions/offer-link.ts:213
+msgid ""
+"The link to the devices was closed here before {device} had the session. It "
+"stays here."
+msgstr "Die Verbindung zu den Geräten wurde hier getrennt, bevor {device} die Sitzung hatte. Sie bleibt hier."
+
+#: packages/core/src/questions/offer-link.ts:227
 msgid "{device} accepted, but never fetched the session. It stays here."
 msgstr "{device} hat zugesagt, die Sitzung aber nie abgeholt. Sie bleibt hier."
 
 #: packages/core/src/questions/offer-link.ts:228
+msgid "{device} neither answered nor fetched the session. It stays here."
+msgstr "{device} hat weder geantwortet noch die Sitzung geholt. Sie bleibt hier."
+
+#: packages/core/src/questions/offer-link.ts:257
 msgid "That device is not paired any more."
 msgstr "Dieses Gerät ist nicht mehr gekoppelt."
 
-#: packages/core/src/questions/offer-link.ts:271
+#: packages/core/src/questions/offer-link.ts:300
 msgid "No Lotsman window is open on {device}. Open it there, then try again."
-msgstr "Auf {device} ist kein Lotsman-Fenster offen. Öffne es dort und versuche es noch einmal."
+msgstr ""
+"Auf {device} ist kein Lotsman-Fenster offen. Öffne es dort und versuche es "
+"noch einmal."
 
-#: packages/core/src/questions/offer-link.ts:326
+#: packages/core/src/questions/offer-link.ts:355
 msgid "The Lotsman window on {device} did not answer."
 msgstr "Das Lotsman-Fenster auf {device} hat nicht geantwortet."
 
@@ -1217,33 +1237,33 @@ msgstr ""
 msgid "{id} needs \"done\"{orCode}."
 msgstr "{id} braucht „erledigt“{orCode}."
 
-#: packages/core/src/questions/take-over-link.ts:155
-#: packages/core/src/questions/take-over-link.ts:160
-#: packages/core/src/questions/take-over-link.ts:214
+#: packages/core/src/questions/take-over-link.ts:156
+#: packages/core/src/questions/take-over-link.ts:161
+#: packages/core/src/questions/take-over-link.ts:215
 msgid "The hand-over has expired. Start it again."
 msgstr "Die Übergabe ist abgelaufen. Starte sie neu."
 
-#: packages/core/src/questions/take-over-link.ts:157
+#: packages/core/src/questions/take-over-link.ts:158
 msgid "That hand-over belongs to another device."
 msgstr "Diese Übergabe gehört zu einem anderen Gerät."
 
-#: packages/core/src/questions/take-over-link.ts:181
+#: packages/core/src/questions/take-over-link.ts:182
 msgid "This device may not take sessions from here."
 msgstr "Dieses Gerät darf keine Sitzungen von hier übernehmen."
 
-#: packages/core/src/questions/take-over-link.ts:195
+#: packages/core/src/questions/take-over-link.ts:196
 msgid "There is no such session here."
 msgstr "Hier gibt es keine solche Sitzung."
 
-#: packages/core/src/questions/take-over-link.ts:198
+#: packages/core/src/questions/take-over-link.ts:199
 msgid "That session is already being taken over."
 msgstr "Diese Sitzung wird gerade übernommen."
 
-#: packages/core/src/questions/take-over-link.ts:200
+#: packages/core/src/questions/take-over-link.ts:201
 msgid "This device has too many hand-overs open."
 msgstr "Dieses Gerät hat zu viele Übergaben offen."
 
-#: packages/core/src/questions/take-over-link.ts:248
+#: packages/core/src/questions/take-over-link.ts:249
 msgid "The session changed while it was handed over. Try again."
 msgstr ""
 "Die Sitzung hat sich während der Übergabe geändert. Versuche es erneut."

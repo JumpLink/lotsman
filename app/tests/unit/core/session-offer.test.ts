@@ -4,9 +4,20 @@
  */
 import { describe, expect, it } from '@gjsify/unit';
 
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import type { DeviceRight, HostInfo, SessionOffer, WireSession } from '@lotsman/core';
 
-import { answerOffer, moveTargets, offerNeedsYes, type OfferPorts } from '../../../src/core/session-offer.ts';
+import { DEFAULT_SETTINGS, readSettings, saveSettings, withMainSession } from '../../../src/core/settings.ts';
+import {
+  OfferGate,
+  answerOffer,
+  moveTargets,
+  offerNeedsYes,
+  type OfferPorts,
+} from '../../../src/core/session-offer.ts';
 
 const info = (agents: string[], mayStart?: boolean): HostInfo => ({
   os: 'linux',
@@ -35,7 +46,7 @@ function ports(over: Partial<OfferPorts> = {}) {
     here: 'Phone',
     list: async () => [session],
     agents: () => ['pi'],
-    busy: () => false,
+    state: () => 'free',
     start: (offer, wire) => void started.push([offer, wire.agent]),
     waitMs: 50,
     ...over,
@@ -90,7 +101,8 @@ export default async () => {
         [{ list: async () => [] }, 'PC'],
         [{ list: () => Promise.reject(new Error('does not show its sessions')) }, 'does not show'],
         [{ list: () => new Promise(() => undefined) }, 'PC'],
-        [{ busy: () => true }, 'Phone'],
+        [{ state: () => 'busy' }, 'Phone'],
+        [{ state: () => 'paused' }, 'Phone'],
       ];
       for (const [over, part] of cases) {
         const p = ports(over);
@@ -103,7 +115,7 @@ export default async () => {
 
     await it('one that got busy while the list was read is refused too', async () => {
       let busy = false;
-      const p = ports({ busy: () => busy });
+      const p = ports({ state: () => (busy ? 'busy' : 'free') });
       const list = p.value.list;
       const slow: OfferPorts = {
         ...p.value,
@@ -116,15 +128,70 @@ export default async () => {
       expect(p.started).toStrictEqual([]);
     });
 
-    await it('asks the person when the setting says so, and when the setting cannot be read', async () => {
-      expect(offerNeedsYes(() => ({ askBeforeStart: true }))).toBe(true);
-      expect(offerNeedsYes(() => ({}))).toBe(false);
-      expect(offerNeedsYes(() => undefined)).toBe(false);
-      expect(
-        offerNeedsYes(() => {
-          throw new Error('settings.json is broken');
-        }),
-      ).toBe(true);
+    await it('asks when the setting says so, and when the settings file is broken or cannot be read', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'lotsman-offer-'));
+      const file = join(dir, 'settings.json');
+      const asks = (): boolean => offerNeedsYes(readSettings(file));
+      try {
+        expect(asks()).toBe(false);
+        writeFileSync(file, JSON.stringify({ version: 1 }));
+        expect(asks()).toBe(false);
+        saveSettings(file, withMainSession(DEFAULT_SETTINGS, 'default', { askBeforeStart: true }));
+        expect(asks()).toBe(true);
+        writeFileSync(file, '{ "version": 1, "mainSes');
+        expect(asks()).toBe(true);
+        // A folder in its place: there, and not readable as a file.
+        rmSync(file);
+        mkdirSync(file);
+        expect(asks()).toBe(true);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  });
+
+  await describe('how often another device may offer', async () => {
+    const gate = () => {
+      let now = 0;
+      const value = new OfferGate(() => now);
+      return { value, advance: (ms: number) => (now += ms) };
+    };
+
+    await it('counts every running pull from that device, whoever started it', async () => {
+      const { value } = gate();
+      value.begin('dev_pc');
+      value.begin('dev_pc');
+      value.end('dev_pc', 'kept-by-person');
+      expect(value.state('dev_pc')).toBe('busy');
+      expect(value.state('dev_tablet')).toBe('free');
+      value.end('dev_pc', 'kept-by-person');
+      expect(value.state('dev_pc')).toBe('free');
+    });
+
+    await it('pauses a device after an offer that came to nothing, longer each time, until one succeeds', async () => {
+      const g = gate();
+      const fail = (): void => {
+        g.value.begin('dev_pc');
+        g.value.end('dev_pc', 'failed');
+      };
+      fail();
+      expect(g.value.state('dev_pc')).toBe('paused');
+      expect(g.value.state('dev_tablet')).toBe('free');
+      g.advance(30_000);
+      expect(g.value.state('dev_pc')).toBe('free');
+      fail();
+      g.advance(30_000);
+      expect(g.value.state('dev_pc')).toBe('paused');
+      g.advance(30_000);
+      expect(g.value.state('dev_pc')).toBe('free');
+      for (let i = 0; i < 20; i++) fail();
+      g.advance(30 * 60_000);
+      expect(g.value.state('dev_pc')).toBe('free');
+      g.value.begin('dev_pc');
+      g.value.end('dev_pc', 'moved');
+      fail();
+      g.advance(30_000);
+      expect(g.value.state('dev_pc')).toBe('free');
     });
   });
 };

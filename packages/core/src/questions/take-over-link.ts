@@ -69,7 +69,8 @@ export interface TakeOverHost {
 export interface TicketEvent {
   readonly session: string;
   readonly device: string;
-  readonly state: 'taken' | 'refused' | 'released' | 'expired' | 'moved';
+  /** `committing`: the taker confirmed; `moved` or `released` follows, whatever happens to the node. */
+  readonly state: 'taken' | 'refused' | 'committing' | 'released' | 'expired' | 'moved';
   /** This device's own sentence, when it is the one that said no. */
   readonly reason?: string;
 }
@@ -249,6 +250,7 @@ export class TakeOverServer {
         this.#tell({ session: ticket.session, device: ticket.device, state: 'released', reason });
         throw new RpcError('stale', reason);
       }
+      this.#tell({ session: ticket.session, device: ticket.device, state: 'committing' });
       ticket.commit = host.finish(ticket.session, { device: device.id, name: device.name });
       ticket.commit.then(
         () => {

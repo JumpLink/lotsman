@@ -292,6 +292,50 @@ export default async () => {
       expect((await outcome).state).toBe('kept');
     });
 
+    await it('a lost answer is no failure: the offer stays open until it is known what happened', async () => {
+      for (const code of ['timeout', 'closed']) {
+        const lose = async () => {
+          throw new RpcError(code, 'synthetic');
+        };
+        const late = source({ request: lose });
+        expect((await late.sender.offer('dev_phone', 'ses_1', null)).accepted).toBe(true);
+        // Still open: a second offer of the same session is refused.
+        expect((await late.sender.offer('dev_phone', 'ses_1', null)).accepted).toBe(false);
+        late.advance(30_000);
+        await takeOver(REQ, remoteTakeOverSource(late.call), target([]));
+        expect(await late.sender.outcome('ses_1')).toStrictEqual({ state: 'moved' });
+
+        const never = source({ request: lose });
+        await never.sender.offer('dev_phone', 'ses_1', null);
+        never.advance(61_000);
+        const ended = await never.sender.outcome('ses_1');
+        expect(ended.state).toBe('kept');
+        // It never said yes, so the sentence must not claim it did.
+        expect('message' in ended && ended.message.includes('accepted')).toBe(false);
+      }
+    });
+
+    await it('closing the node ends every open offer, but not a commit that is running', async () => {
+      const taken = source();
+      await taken.sender.offer('dev_phone', 'ses_1', null);
+      await taken.call('s.take', { id: 'ses_1' });
+      taken.sender.close();
+      expect((await taken.sender.outcome('ses_1')).state).toBe('kept');
+
+      let done: () => void = () => undefined;
+      const s = source({
+        host: { finish: () => new Promise((resolve) => (done = () => resolve({}))) },
+      });
+      await s.sender.offer('dev_phone', 'ses_1', null);
+      const { ticket } = (await s.call('s.take', { id: 'ses_1' })) as { ticket: string };
+      await s.call('s.fetch', { ticket, offset: 0 });
+      const confirm = s.call('s.confirm', { ticket });
+      s.sender.close();
+      done();
+      await confirm;
+      expect(await s.sender.outcome('ses_1')).toStrictEqual({ state: 'moved' });
+    });
+
     await it("another device's take-over says nothing about this offer", async () => {
       const s = source();
       await s.sender.offer('dev_phone', 'ses_1', null);

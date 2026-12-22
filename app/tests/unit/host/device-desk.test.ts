@@ -398,6 +398,49 @@ export default async () => {
   });
 
   await describe('a session offered to another device (ADR 0040)', async () => {
+    await it('a node that stops ends its open offers, and a refused offer is logged', async () => {
+      const { a, b } = await pair();
+      const phone = a.list.list()[0]!;
+      const desktop = b.list.list()[0]!;
+      allowRights(a.list, phone.id, ['view', 'move']);
+      const log: string[] = [];
+      const base = {
+        questions: memoryBook(),
+        answer: async () => {
+          throw new Error('no question here');
+        },
+        port: 0,
+        host: '127.0.0.1',
+        beacon: false as const,
+        ...FAST,
+      };
+      const from = new DeviceNode({ ...base, identity: a.identity, devices: a.list, name: 'Test Desktop' });
+      const to = new DeviceNode({
+        ...base,
+        identity: b.identity,
+        devices: b.list,
+        name: 'Test Phone',
+        log: (line) => log.push(line),
+        takeOffer: async () => ({ accepted: true, message: '' }),
+      });
+      const port = await from.start();
+      b.list.addAddress(desktop.id, `127.0.0.1:${port}`);
+      try {
+        await to.start();
+        await until(() => from.connected(phone.id), 'the channel');
+        expect((await from.offers.offer(phone.id, 'ses_a', null)).accepted).toBe(false);
+        expect(log.some((line) => line.includes('refused') && line.includes('Start sessions'))).toBe(true);
+        allowRights(b.list, desktop.id, ['start']);
+        expect((await from.offers.offer(phone.id, 'ses_a', null)).accepted).toBe(true);
+        const outcome = from.offers.outcome('ses_a');
+        await from.stop();
+        expect((await outcome).state).toBe('kept');
+      } finally {
+        await from.stop();
+        await to.stop();
+      }
+    });
+
     await it('goes from one listen to the window behind another, and both sides hear how it ended', async () => {
       const { a, b } = await pair();
       const phone = a.list.list()[0]!;

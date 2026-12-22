@@ -21,13 +21,19 @@ function ask(
   responses: readonly [string, string][],
   fallback: string,
   suggested?: string,
+  /** Close it, as `fallback`, after this long. */
+  closeAfterMs?: number,
 ): Promise<string> {
   return new Promise((resolve) => {
+    const timer = closeAfterMs === undefined ? null : setTimeout(() => dialog.close(), closeAfterMs);
     for (const [id, label] of responses) dialog.add_response(id, label);
     if (suggested) dialog.set_response_appearance(suggested, Adw.ResponseAppearance.SUGGESTED);
     dialog.set_close_response(fallback);
     dialog.set_default_response(fallback);
-    dialog.connect('response', (_dialog: Adw.AlertDialog, response: string) => resolve(response));
+    dialog.connect('response', (_dialog: Adw.AlertDialog, response: string) => {
+      if (timer !== null) clearTimeout(timer);
+      resolve(response);
+    });
     dialog.present(parent);
   });
 }
@@ -49,18 +55,23 @@ export function askTakeOver(
   );
 }
 
-/** Another device moves a session here, and the person here wants to be asked first. */
+/**
+ * Another device moves a session here, and the person here wants to be asked first. After `closeAfterMs`
+ * the card closes as a no: the reservation it is about has run out.
+ */
 export function askOffered(
   parent: Gtk.Widget,
   from: string,
   title: string,
   report: string | null,
+  closeAfterMs: number,
 ): Promise<'accept' | 'decline'> {
   return askReport(
     parent,
     fmt(_('{device} wants to move “{title}” here'), { device: from, title }),
     report?.trim() || _('It comes without a report. What the other device did not save will not be here.'),
     _('Continue here'),
+    closeAfterMs,
   );
 }
 
@@ -83,6 +94,7 @@ async function askReport(
   heading: string,
   body: string,
   accept: string,
+  closeAfterMs?: number,
 ): Promise<'accept' | 'decline'> {
   const dialog = new Adw.AlertDialog({ heading, body });
   dialog.set_body_use_markup(false);
@@ -95,6 +107,7 @@ async function askReport(
     ],
     DECLINE,
     ACCEPT,
+    closeAfterMs,
   );
   return answer === ACCEPT ? 'accept' : 'decline';
 }
