@@ -27,6 +27,10 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **"Restart now" after an adapter install.** The dialog that says the adapter is installed now has
+  *Restart now* and *Later*. Restart now does what `lotsman_restart` does (the open conversation and
+  unsent text come back), so a new agent can be used without closing Lotsman by hand. A host that cannot
+  restart itself keeps the single Close button.
 - **Priel in the Intel macOS package**: the x86_64 zip now carries `libpriel` and its typelib from
   `@atoll-os/priel-darwin-x64` (Priel 0.0.2). Only the Windows build ships without Priel.
 - **Pictures to another device's session while `lotsman listen` runs**: the window hands the file to

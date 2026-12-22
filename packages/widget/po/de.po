@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-21 22:08+0100\n"
+"POT-Creation-Date: 2026-12-21 23:05+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -37,7 +37,7 @@ msgstr ""
 "npm in deine eigenen npm-Pakete, mit diesem Befehl:"
 
 #: packages/core/src/agents/adapter-setup.ts:115
-#: packages/widget/src/adapter-dialog.ts:75
+#: packages/widget/src/adapter-dialog.ts:81
 #: packages/widget/src/login-dialog.ts:213
 #: packages/widget/src/provider-settings.ts:127
 #: packages/widget/src/sign-in-dialog.ts:62
@@ -49,19 +49,27 @@ msgstr "Abbrechen"
 msgid "Install"
 msgstr "Installieren"
 
-#: packages/core/src/agents/adapter-setup.ts:130
+#: packages/core/src/agents/adapter-setup.ts:132
 msgid "Adapter installed"
 msgstr "Adapter installiert"
 
-#: packages/core/src/agents/adapter-setup.ts:132
+#: packages/core/src/agents/adapter-setup.ts:134
 msgid "Start Lotsman again to use {agent}."
 msgstr "Starte Lotsman neu, um {agent} zu verwenden."
 
-#: packages/core/src/agents/adapter-setup.ts:138
+#: packages/core/src/agents/adapter-setup.ts:136
+msgid "Restart now"
+msgstr "Jetzt neu starten"
+
+#: packages/core/src/agents/adapter-setup.ts:136
+msgid "Later"
+msgstr "Später"
+
+#: packages/core/src/agents/adapter-setup.ts:141
 msgid "npm was not found"
 msgstr "npm wurde nicht gefunden"
 
-#: packages/core/src/agents/adapter-setup.ts:140
+#: packages/core/src/agents/adapter-setup.ts:143
 msgid ""
 "Install Node.js with npm, or run this command in a terminal yourself, then "
 "start Lotsman again:"
@@ -69,18 +77,18 @@ msgstr ""
 "Installiere Node.js mit npm, oder führe diesen Befehl selbst in einem "
 "Terminal aus und starte Lotsman dann neu:"
 
-#: packages/core/src/agents/adapter-setup.ts:146
+#: packages/core/src/agents/adapter-setup.ts:150
 msgid "The installation did not finish"
 msgstr "Die Installation wurde nicht abgeschlossen"
 
-#: packages/core/src/agents/adapter-setup.ts:149
+#: packages/core/src/agents/adapter-setup.ts:153
 msgid ""
 "npm could not be started. You can run this command in a terminal yourself:"
 msgstr ""
 "npm ließ sich nicht starten. Du kannst diesen Befehl selbst in einem "
 "Terminal ausführen:"
 
-#: packages/core/src/agents/adapter-setup.ts:150
+#: packages/core/src/agents/adapter-setup.ts:154
 msgid ""
 "npm ended with exit code {code}. You can run this command in a terminal "
 "yourself:"
@@ -1189,7 +1197,7 @@ msgid_plural "{n} thoughts"
 msgstr[0] "Gedanke"
 msgstr[1] "{n} Gedanken"
 
-#: packages/core/src/turn-silence.ts:66
+#: packages/core/src/turn-silence.ts:95
 msgid "No sign from the agent for {minutes} minute. If it hangs, press Stop."
 msgid_plural ""
 "No sign from the agent for {minutes} minutes. If it hangs, press Stop."
@@ -1377,11 +1385,11 @@ msgstr "Die Stimme konnte nicht geladen werden: {message}"
 msgid "Reading aloud is not available here: {reason}"
 msgstr "Vorlesen ist hier nicht verfügbar: {reason}"
 
-#: packages/widget/src/adapter-dialog.ts:73
+#: packages/widget/src/adapter-dialog.ts:79
 msgid "Installing the adapter…"
 msgstr "Adapter wird installiert…"
 
-#: packages/widget/src/adapter-dialog.ts:94
+#: packages/widget/src/adapter-dialog.ts:111
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
@@ -1391,8 +1399,8 @@ msgstr "Adapter wird installiert…"
 msgid "Close"
 msgstr "Schließen"
 
-#: packages/widget/src/adapter-dialog.ts:123
-#: packages/widget/src/adapter-dialog.ts:128
+#: packages/widget/src/adapter-dialog.ts:141
+#: packages/widget/src/adapter-dialog.ts:146
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -1454,35 +1462,35 @@ msgstr "Warnung schließen"
 msgid "Choose another model"
 msgstr "Anderes Modell wählen"
 
-#: packages/widget/src/chat.ts:1000
+#: packages/widget/src/chat.ts:1010
 msgid "Ignored my own voice: “{text}”"
 msgstr "Eigene Stimme überhört: „{text}“"
 
-#: packages/widget/src/chat.ts:1277
+#: packages/widget/src/chat.ts:1289
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 "Von einer Agenten-Sitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1349
+#: packages/widget/src/chat.ts:1361
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1637 packages/widget/src/composer.ts:136
+#: packages/widget/src/chat.ts:1651 packages/widget/src/composer.ts:136
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:1976
+#: packages/widget/src/chat.ts:1990
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:2236
+#: packages/widget/src/chat.ts:2250
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:2347
+#: packages/widget/src/chat.ts:2361
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "

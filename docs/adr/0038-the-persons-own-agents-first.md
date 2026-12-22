@@ -56,4 +56,5 @@ The next release has to work on two machines: one with no agent at all, one with
   stdio (`runAdapterInstall`), a wait dialog can cancel it, and the outcome is read from the exit code: no
   npm (spawn `ENOENT` or the shell's 127) and a failure both show the command to copy.
 - After a successful install the person is asked to **start Lotsman again**: the agent list is probed
-  once at startup. Offering the agent in the running window without a restart is follow-up work.
+  once at startup, so the outcome dialog offers **Restart now** (the self-restart `lotsman_restart` uses, on the
+  person's own click) and *Later*. Offering the agent in the running window without a restart is follow-up work.

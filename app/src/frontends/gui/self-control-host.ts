@@ -178,6 +178,30 @@ function spawnDetached(argv: string[]): void {
   Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
 }
 
+/** Save the resume record, start a new copy and quit this one: what `lotsman_restart` and "Restart now" do. */
+export function restartLotsman(host: SelfControlHost, surface: SelfControlSurface): string {
+  return performRestart({
+    stateDir: host.stateDir,
+    sessionId: surface.openSessionId(),
+    version: APP_VERSION,
+    now: Date.now,
+    unsent: surface.unsent,
+    relaunch: () => {
+      const command = relaunchCommand({
+        argv: process.argv,
+        execPath: process.execPath,
+        pid: process.pid,
+        env: process.env,
+        appId: APP_ID,
+        systemdRun: GLib.find_program_in_path('systemd-run') !== null,
+      });
+      if (!command) throw new Error('Lotsman cannot find its own entry point to start again.');
+      spawnDetached(command);
+    },
+    quit: () => surface.close(),
+  });
+}
+
 /** Start serving the inbox; returns the GLib source id so the window can remove it on close. */
 export function serveSelfControl(host: SelfControlHost, surface: SelfControlSurface): number {
   const deps = {
@@ -188,27 +212,7 @@ export function serveSelfControl(host: SelfControlHost, surface: SelfControlSurf
     respond: (id: string, response: Parameters<ControlInbox['respond']>[1]) =>
       host.inbox.respond(id, response),
     ...(surface.sessions ? { sessions: surface.sessions } : {}),
-    restart: () =>
-      performRestart({
-        stateDir: host.stateDir,
-        sessionId: surface.openSessionId(),
-        version: APP_VERSION,
-        now: Date.now,
-        unsent: surface.unsent,
-        relaunch: () => {
-          const command = relaunchCommand({
-            argv: process.argv,
-            execPath: process.execPath,
-            pid: process.pid,
-            env: process.env,
-            appId: APP_ID,
-            systemdRun: GLib.find_program_in_path('systemd-run') !== null,
-          });
-          if (!command) throw new Error('Lotsman cannot find its own entry point to start again.');
-          spawnDetached(command);
-        },
-        quit: () => surface.close(),
-      }),
+    restart: () => restartLotsman(host, surface),
   };
   return GLib.timeout_add(GLib.PRIORITY_DEFAULT, CONTROL_POLL_MS, () => {
     // The same tick keeps the interrupted-turn marker in step; a failed write must not stop the inbox.
