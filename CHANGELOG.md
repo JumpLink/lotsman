@@ -62,6 +62,11 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **A chat opens again.** The stale-adapter notice added four `adapter*` ids to `chat.blp` but not to the
+  hand-written `InternalChildren` in `chat.ts`, so `LotsmanChat` threw on construction and no conversation
+  could be shown. The unit suite never builds the real template, so CI stayed green. A new check
+  (`check:blueprint`, in CI) asserts every template child a `.blp` declares is listed in its consumer, so
+  this class of drift fails the build instead of the window.
 - **A restart while sessions run now restarts.** `lotsman_restart` and *Restart now* closed the window the
   way the close button does, and with a session running that only hid it. The old process kept the app
   id, so the relaunched copy handed over to it and exited. Now a restart ends the process like Quit.
