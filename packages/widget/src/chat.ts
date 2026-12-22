@@ -48,6 +48,7 @@ import {
   composerView,
   WINDOW_SCOPE,
   _,
+  staleAdapterNotice,
   type AgentSession,
   type ChatBackend,
   type ChatBackendFactory,
@@ -558,6 +559,11 @@ export class LotsmanChat extends Adw.Bin {
   declare readonly _limitHeading: Gtk.Label;
   declare readonly _limitBody: Gtk.Label;
   declare readonly _limitChooseModel: Gtk.Button;
+  /** The newer-adapter notice (issue #433). Shown by `#renderAdapterNotice` only. */
+  declare readonly _adapterNotice: Gtk.Box;
+  declare readonly _adapterHeading: Gtk.Label;
+  declare readonly _adapterBody: Gtk.Label;
+  declare readonly _adapterRestart: Gtk.Button;
   declare readonly _limitDismiss: Gtk.Button;
   declare readonly _compactionNotice: Gtk.Box;
   declare readonly _compactionSpinner: Gtk.Spinner;
@@ -747,6 +753,8 @@ export class LotsmanChat extends Adw.Bin {
   #agentClose: (() => void) | null = null;
   /** Lines from the agent that are not transcript entries. See `#onNotice`. */
   readonly #notices: string[] = [];
+  /** When each agent's adapter last changed while this window ran, ISO by agent id (`markAdapterChanged`). */
+  readonly #adapterChanges = new Map<string, string>();
   /** Why no prompt can be sent at all (no agent found), or `undefined`. Feeds the composer. */
   #unavailable: string | undefined;
   readonly #gate: LotsmanChatOptions['gate'];
@@ -1138,6 +1146,17 @@ export class LotsmanChat extends Adw.Bin {
     });
     this.#renderFreeModelNotice();
     this._limitChooseModel.connect('clicked', () => this.openModelDropdown());
+    this._adapterRestart.connect('clicked', () => {
+      // Between turns only: `restartAgent` leaves a running turn alone and answers false.
+      this.#agent
+        .restartAgent({ reattach: true })
+        .then(() => this.#renderAdapterNotice())
+        .catch((error: unknown) =>
+          this.#onNotice(
+            `could not restart the agent: ${error instanceof Error ? error.message : String(error)}`,
+          ),
+        );
+    });
     this._limitDismiss.connect('clicked', () => {
       const at = this.#agent.snapshot.limitNotice?.at;
       if (at) this.#limitDismissed.add(at);
@@ -1518,6 +1537,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#showFailure(snapshot);
     this.#renderFreeModelNotice();
     this.#renderLimitNotice();
+    this.#renderAdapterNotice();
     // `?? null`: a host process from before the field sends a snapshot without it.
     this.#renderCompaction(snapshot.compaction ?? null);
     this.#hostActivity?.();
@@ -1612,6 +1632,29 @@ export class LotsmanChat extends Adw.Bin {
         return GLib.SOURCE_REMOVE;
       });
     }
+  }
+
+  /**
+   * The adapter of `agentId` changed at `at` (ISO): installed, updated here, or found changed on disk. A
+   * chat whose agent process is older says so (`staleAdapterNotice`) until its agent restarts.
+   */
+  markAdapterChanged(agentId: string, at: string): void {
+    this.#adapterChanges.set(agentId, at);
+    this.#renderAdapterNotice();
+  }
+
+  #renderAdapterNotice(): void {
+    const snapshot = this.#agent.snapshot;
+    const view = this.#unavailable ? null : staleAdapterNotice(snapshot.agentProcess, this.#adapterChanges);
+    this._adapterNotice.visible = view !== null;
+    if (view === null) return;
+    this._adapterHeading.label = view.heading;
+    this._adapterBody.label = view.body;
+    this._adapterRestart.label = view.button;
+    // A running turn would be left alone by `restartAgent`, and background jobs or subagents would end with
+    // the process: the button waits for both.
+    this._adapterRestart.sensitive =
+      snapshot.state !== 'thinking' && snapshot.state !== 'waiting-for-you' && !this.#agent.tasksRunning;
   }
 
   #renderFreeModelNotice(): void {

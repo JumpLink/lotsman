@@ -35,6 +35,10 @@ export declare const InternalChildren: [
   'limitBody',
   'limitChooseModel',
   'limitDismiss',
+  'adapterNotice',
+  'adapterHeading',
+  'adapterBody',
+  'adapterRestart',
   'compactionNotice',
   'compactionSpinner',
   'compactionFailed',
@@ -58,6 +62,10 @@ export interface Children {
   _limitBody: Gtk.Label;
   _limitChooseModel: Gtk.Button;
   _limitDismiss: Gtk.Button;
+  _adapterNotice: Gtk.Box;
+  _adapterHeading: Gtk.Label;
+  _adapterBody: Gtk.Label;
+  _adapterRestart: Gtk.Button;
   _compactionNotice: Gtk.Box;
   _compactionSpinner: Gtk.Spinner;
   _compactionFailed: Gtk.Image;

@@ -322,6 +322,18 @@ export interface AgentSnapshot {
    * Optional because a host process from before the field sends a snapshot without it.
    */
   readonly limitNotice?: LimitNotice | null;
+  /**
+   * The running agent process: which launcher it is and when it started (ISO), or `null` with none
+   * running. A surface compares it with when that agent's adapter last changed (`staleAdapterNotice`).
+   * Optional for an older host's snapshot.
+   */
+  readonly agentProcess?: AgentProcess | null;
+}
+
+/** See `AgentSnapshot.agentProcess`. */
+export interface AgentProcess {
+  readonly agentId: string;
+  readonly since: string;
 }
 
 /** The session a window is bound to. */
@@ -480,6 +492,8 @@ export class AgentSession {
   readonly #contextLimit: AgentSessionOptions['contextLimit'];
   readonly #inheritedEnv: Readonly<Record<string, string | undefined>>;
   readonly #now: () => string;
+  /** The running agent process; see `AgentSnapshot.agentProcess`. */
+  #agentProcess: AgentProcess | null = null;
   readonly #open: (options: OpenAgentOptions) => Promise<AgentHandle>;
   readonly #nodeMajor: (() => number | null) | undefined;
   readonly #closeGraceMs: number;
@@ -752,6 +766,7 @@ export class AgentSession {
       freeModel: freeModelInUse(this.#configOptions),
       compaction: this.#compaction,
       limitNotice: (this.#session && this.#limitNotices.get(this.#session.id)) ?? null,
+      agentProcess: this.#agentProcess,
     };
   }
 
@@ -1046,13 +1061,33 @@ export class AgentSession {
    * asked for. A failure (an `auth` trap, a refusal) is forgiven, since the cause is what the person just
    * fixed; the conversation the window points at stays, and the next prompt binds it again.
    */
-  async restartAgent(): Promise<boolean> {
+  async restartAgent(options: { readonly reattach?: boolean } = {}): Promise<boolean> {
     if (this.#turn) return false;
     this.#setAttachment({ status: 'none' });
     this.#forgetLimits();
     await this.#retireAfterPrevious();
     this.#emit();
+    if (options.reattach && this.#session) await this.#reattachNow(this.#session);
     return true;
+  }
+
+  /**
+   * Start the agent and load the bound session now rather than on the next prompt, so its options (the
+   * model list) are there to pick from at once (issue #433: a restart for a newer adapter). A failure is a
+   * notice only, and the next prompt tries again the usual way, with its usual failure handling.
+   */
+  async #reattachNow(session: BoundSession): Promise<void> {
+    try {
+      const resolve = session.agent ? this.#resolveAgent : undefined;
+      const handle = await this.#connect(resolve ? await this.#commandFor(session, resolve) : this.#command);
+      if (this.#turn || this.#session?.id !== session.id) return;
+      await this.#bindAgent(handle, session);
+    } catch (error) {
+      this.#setAttachment({ status: 'none' });
+      this.#events.onNotice?.(
+        `could not start the agent again: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   /**
@@ -1322,6 +1357,7 @@ export class AgentSession {
     this.#spawnedClose = null;
     this.#connecting = null;
     this.#processAlive = false;
+    this.#agentProcess = null;
     close?.();
   }
 
@@ -1715,6 +1751,11 @@ export class AgentSession {
       if (this.#handle?.client === client || this.#handle === null) {
         this.#stopAllTasks();
         this.#children.clear();
+        // A process that died while idle is not running an old adapter any more.
+        if (this.#agentProcess !== null) {
+          this.#agentProcess = null;
+          this.#emit();
+        }
       }
     });
   }
@@ -1903,6 +1944,7 @@ export class AgentSession {
           // Before the handshake — which is the entire reason `onSpawn` exists: there must be no interval
           // in which a process exists that nobody can end.
           this.#processAlive = true;
+          this.#agentProcess = { agentId: command.id, since: this.#now() };
           this.#spawnedClose = close;
           this.#events.onCloser?.(close);
         },
@@ -1919,6 +1961,8 @@ export class AgentSession {
       return await connecting;
     } catch (error) {
       this.#connecting = null;
+      // A failed handshake leaves no process behind that could be running an old adapter.
+      this.#agentProcess = null;
       throw error;
     }
   }
@@ -1962,6 +2006,7 @@ export class AgentSession {
     this.#spawnedClose = null;
     this.#connecting = null;
     this.#processAlive = false;
+    this.#agentProcess = null;
     this.#agentSession = null;
     this.#mcpHeld.clear();
     this.#configBySession.clear();

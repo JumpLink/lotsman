@@ -135,13 +135,22 @@ export {
   isNewerVersion,
   LATEST_CHECK_INTERVAL_MS,
   latestAdapterVersions,
+  compareAdapterStamps,
+  staleAdapterNotice,
   updateAdapter,
   type AdapterUpdate,
+  type StaleAdapterView,
+  type AdapterVersionStamp,
   type AdapterUpdateOptions,
   type LatestVersionsCache,
   type LatestVersionsDeps,
 } from './agents/adapter-update.ts';
-export { gatherAdapterUpdates, registryOf } from './agents/adapter-versions.ts';
+export {
+  adapterStamps,
+  gatherAdapterUpdates,
+  registryOf,
+  type AdapterStamp,
+} from './agents/adapter-versions.ts';
 export {
   runAdapterInstall,
   runAdapterUpdate,
@@ -258,6 +267,7 @@ export {
   AgentSession,
   type AgentSessionEvents,
   type AgentSessionOptions,
+  type AgentProcess,
   type AgentSnapshot,
   type BoundSession,
 } from './agent-session.ts';
