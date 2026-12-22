@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 22:44+0100\n"
+"POT-Creation-Date: 2026-12-22 23:02+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -171,7 +171,7 @@ msgstr ""
 "--agent claude` aus (startet `claude auth login`, der Browser öffnet sich) "
 "oder setze ANTHROPIC_API_KEY. lotsman sieht oder speichert die Anmeldung nie."
 
-#: packages/core/src/agent-session.ts:3126
+#: packages/core/src/agent-session.ts:3215
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr "Der Agent bietet {values} nicht an; seine eigene Wahl gilt."
 
@@ -241,6 +241,7 @@ msgid "Paused"
 msgstr "Pausiert"
 
 #: packages/core/src/agent-tasks.ts:468 packages/widget/src/login-dialog.ts:223
+#: packages/widget/src/markdown-view.ts:249
 #: packages/widget/src/provider-settings.ts:405
 #: packages/widget/src/tool-line.ts:31
 msgid "Done"
@@ -1319,54 +1320,71 @@ msgid "The session changed while it was handed over. Try again."
 msgstr ""
 "Die Sitzung hat sich während der Übergabe geändert. Versuche es erneut."
 
-#: packages/core/src/send-now.ts:54
+#: packages/core/src/send-now.ts:53
 msgid "Still transcribing, nothing was interrupted."
 msgstr "Transkription läuft noch, nichts unterbrochen."
 
-#: packages/core/src/send-now.ts:56
+#: packages/core/src/send-now.ts:55
 msgid "Not stopped yet, your messages stay queued."
 msgstr "Noch nicht gestoppt, die Nachrichten warten."
 
-#: packages/core/src/send-now.ts:58
+#: packages/core/src/send-now.ts:57
 msgid "The agent did not take it now, your messages stay queued."
-msgstr ""
-"Der Agent hat sie jetzt nicht angenommen, deine Nachrichten bleiben in der "
-"Warteschlange."
+msgstr "Der Agent hat sie jetzt nicht angenommen, deine Nachrichten bleiben in der Warteschlange."
 
-#: packages/core/src/steering.ts:39
-msgid "The agent reads your message after you have answered its question."
-msgstr "Der Agent liest deine Nachricht, wenn du seine Frage beantwortet hast."
+#: packages/core/src/steering.ts:52
+msgid "The agent has not read your message."
+msgstr "Der Agent hat deine Nachricht nicht gelesen."
 
-#: packages/core/src/steering.ts:42
+#: packages/core/src/steering.ts:54
+msgid "The agent reads your message when it has finished everything it is doing now."
+msgstr "Der Agent liest deine Nachricht, wenn er mit allem fertig ist, was er gerade tut."
+
+#: packages/core/src/steering.ts:58
+msgid "The agent may read your message only when the running tool has finished."
+msgstr "Der Agent liest deine Nachricht vielleicht erst, wenn das laufende Werkzeug fertig ist."
+
+#: packages/core/src/steering.ts:59
+msgid "The agent may read your message only when this has finished: {tool}"
+msgstr "Der Agent liest deine Nachricht vielleicht erst, wenn das hier fertig ist: {tool}"
+
+#: packages/core/src/steering.ts:61
 msgid "The agent reads your message when the running tool has finished."
-msgstr ""
-"Der Agent liest deine Nachricht, wenn das laufende Werkzeug fertig ist."
+msgstr "Der Agent liest deine Nachricht, wenn das laufende Werkzeug fertig ist."
 
-#: packages/core/src/steering.ts:43
+#: packages/core/src/steering.ts:62
 msgid "The agent reads your message when this has finished: {tool}"
 msgstr "Der Agent liest deine Nachricht, wenn das hier fertig ist: {tool}"
 
-#: packages/core/src/steering.ts:47
+#: packages/core/src/steering.ts:66
 msgid "Stop and send"
 msgstr "Stoppen und senden"
 
-#: packages/core/src/steering.ts:49
-msgid ""
-"Ends the running turn and the tool in it, and sends your message at once"
-msgstr ""
-"Beendet den laufenden Zug samt Werkzeug und schickt deine Nachricht sofort"
+#: packages/core/src/steering.ts:68
+msgid "Ends the running turn and the tool in it, and sends your message at once"
+msgstr "Beendet den laufenden Zug samt Werkzeug und schickt deine Nachricht sofort"
 
-#: packages/core/src/steering.ts:52
+#: packages/core/src/steering.ts:71
+msgid "Send again"
+msgstr "Noch einmal senden"
+
+#: packages/core/src/steering.ts:72
+msgid "Sends your message as a new turn"
+msgstr "Sendet deine Nachricht als neuen Zug"
+
+#: packages/core/src/steering.ts:75
 msgid "Added to the running turn"
 msgstr "In den laufenden Zug gegeben"
 
-#: packages/core/src/steering.ts:61
-msgid "The turn was stopped before the agent read the message added to it."
-msgstr ""
-"Der Zug wurde gestoppt, bevor der Agent die hinzugefügte Nachricht gelesen "
-"hat."
+#: packages/core/src/steering.ts:85
+msgid "The turn ended before the agent read the message added to it."
+msgstr "Der Zug endete, bevor der Agent die hinzugefügte Nachricht gelesen hat."
 
-#: packages/core/src/steering.ts:62
+#: packages/core/src/steering.ts:87
+msgid "The turn ended, and the agent may not have read the message added to it."
+msgstr "Der Zug ist zu Ende, und der Agent hat die hinzugefügte Nachricht vielleicht nicht gelesen."
+
+#: packages/core/src/steering.ts:88
 msgid "The message was sent again, as a new turn."
 msgstr "Die Nachricht wurde als neuer Zug noch einmal geschickt."
 
@@ -1675,6 +1693,10 @@ msgstr "Schließen"
 msgid "Copy"
 msgstr "Kopieren"
 
+#: packages/widget/src/agent-message.ts:46
+msgid "Copy answer"
+msgstr "Antwort kopieren"
+
 #: packages/widget/src/ask-card.ts:37
 msgid "The agent asks you"
 msgstr "Der Agent fragt dich"
@@ -1733,39 +1755,39 @@ msgstr "Warnung schließen"
 msgid "Choose another model"
 msgstr "Anderes Modell wählen"
 
-#: packages/widget/src/chat.ts:1051
+#: packages/widget/src/chat.ts:1061
 msgid "Ignored my own voice: “{text}”"
 msgstr "Eigene Stimme überhört: „{text}“"
 
-#: packages/widget/src/chat.ts:1348
+#: packages/widget/src/chat.ts:1356
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 "Von einer Agenten-Sitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1433
+#: packages/widget/src/chat.ts:1441
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1553
+#: packages/widget/src/chat.ts:1558
 msgid "The agent did not stop it."
 msgstr "Der Agent hat es nicht beendet."
 
-#: packages/widget/src/chat.ts:1785 packages/widget/src/composer.ts:135
+#: packages/widget/src/chat.ts:1809 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:2124
+#: packages/widget/src/chat.ts:2148
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:2385
+#: packages/widget/src/chat.ts:2409
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:2496
+#: packages/widget/src/chat.ts:2520
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
@@ -1990,6 +2012,7 @@ msgid "Copy the link"
 msgstr "Link kopieren"
 
 #: packages/widget/src/login-dialog.ts:196
+#: packages/widget/src/markdown-view.ts:332
 msgid "Copied"
 msgstr "Kopiert"
 
@@ -2079,6 +2102,39 @@ msgstr "Anbieter suchen"
 #: packages/widget/src/login-dialog.ts:307
 msgid "Popular"
 msgstr "Beliebt"
+
+#: packages/widget/src/markdown-table.ts:228
+msgid "Table: {columns}, {rows}"
+msgstr "Tabelle: {columns}, {rows}"
+
+#: packages/widget/src/markdown-table.ts:229
+msgid "{count} column"
+msgid_plural "{count} columns"
+msgstr[0] "{count} Spalte"
+msgstr[1] "{count} Spalten"
+
+#: packages/widget/src/markdown-table.ts:230
+msgid "{count} row"
+msgid_plural "{count} rows"
+msgstr[0] "{count} Zeile"
+msgstr[1] "{count} Zeilen"
+
+#: packages/widget/src/markdown-view.ts:249
+msgid "Not done"
+msgstr "Nicht erledigt"
+
+#: packages/widget/src/markdown-view.ts:278
+#: packages/widget/src/markdown-view.ts:284
+msgid "Code"
+msgstr "Code"
+
+#: packages/widget/src/markdown-view.ts:278
+msgid "Code: {language}"
+msgstr "Code: {language}"
+
+#: packages/widget/src/markdown-view.ts:292
+msgid "Copy code"
+msgstr "Code kopieren"
 
 #: packages/widget/src/media-preview.ts:56
 msgid "Open image {name}"
@@ -2461,23 +2517,23 @@ msgstr "Ausstehend"
 msgid "Running"
 msgstr "Läuft"
 
-#: packages/widget/src/transcript-view.ts:364
+#: packages/widget/src/transcript-view.ts:368
 msgid "Show earlier messages"
 msgstr "Frühere Nachrichten anzeigen"
 
-#: packages/widget/src/transcript-view.ts:1030
+#: packages/widget/src/transcript-view.ts:1062
 msgid "Waiting for approval"
 msgstr "Wartet auf Freigabe"
 
-#: packages/widget/src/transcript-view.ts:1112
+#: packages/widget/src/transcript-view.ts:1144
 msgid "From {session} on {device}"
 msgstr "Von {session} auf {device}"
 
-#: packages/widget/src/transcript-view.ts:1144
+#: packages/widget/src/transcript-view.ts:1176
 msgid "Image in your message"
 msgstr "Bild in deiner Nachricht"
 
-#: packages/widget/src/transcript-view.ts:1280
+#: packages/widget/src/transcript-view.ts:1278
 msgid "Tool call"
 msgstr "Werkzeugaufruf"
 
@@ -2643,6 +2699,3 @@ msgstr "Verbrauch"
 
 #~ msgid "({part}/{parts})"
 #~ msgstr "({part}/{parts})"
-
-#~ msgid "Send now"
-#~ msgstr "Jetzt senden"

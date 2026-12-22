@@ -12,7 +12,7 @@
  * - a second press while the first is on its way is not a second cancel (the next turn is whole).
  *
  * The key (Ctrl+Shift+Enter) is not pressed here: GTK 4 has no synthetic key events. It calls the
- * same `sendNow()` the button does. The button is pressed through `chat.stop()`, the composer's own
+ * same `sendNow()` the button does. The button is pressed through `chat.pressAction()`, the composer's own
  * activation, which is what the `LOTSMAN_APP_STOP` hook uses.
  *
  * ```sh
@@ -126,7 +126,7 @@ async function check(native: boolean): Promise<void> {
 
   const streamedAtPress = chat.streamed;
   const pressed = GLib.get_monotonic_time();
-  chat.stop();
+  chat.pressAction();
   // The same press again, at once: the first one is on its way and this one must change nothing.
   if (chat.sendNow() !== 'interrupting') fail('a second press was not answered with "interrupting"');
   if (

@@ -51,8 +51,11 @@ export interface QueuedMessage {
   readonly held?: true;
   /** On its way into the running turn (ADR 0037): it stays in line until the agent has answered. */
   readonly steering?: true;
-  /** It was added to a turn that was stopped before the agent read it: the record has it already. */
-  readonly again?: true;
+  /**
+   * It repeats messages that were added to a turn and not read, by the ids they were added with: the
+   * record has them already.
+   */
+  readonly again?: readonly string[];
   /** Its words came from speech recognition, at most corrected in places: the agent is told so. */
   readonly dictated?: true;
 }
@@ -60,15 +63,15 @@ export interface QueuedMessage {
 export interface SendQueueOptions {
   /**
    * Start a turn with this text; `queued` is true for one that waited (the voice may still be
-   * reading), `dictated` for words that came from speech recognition as they are, `again` for one put
-   * back with `putBack`.
+   * reading), `dictated` for words that came from speech recognition as they are, `again` for what was put
+   * back with `putBack`: the ids of the messages it repeats.
    */
   readonly send: (
     text: string,
     queued: boolean,
     images: readonly PromptImage[],
     dictated: boolean,
-    again: boolean,
+    again: readonly string[],
   ) => void;
   readonly onChange?: (items: readonly QueuedMessage[]) => void;
 }
@@ -119,7 +122,7 @@ export class SendQueue {
       ...(dictated ? { dictated: true as const } : {}),
     });
     if (!turnRunning(state) && this.#items.length === 0) {
-      this.#opts.send(body, false, images, dictated, false);
+      this.#opts.send(body, false, images, dictated, []);
       return 'sent';
     }
     const last = this.#items.at(-1);
@@ -250,14 +253,39 @@ export class SendQueue {
   }
 
   /**
-   * Messages the agent took and never read, because their turn is being stopped: first in line again, in
-   * their order. The end of that turn sends them, like everything that waits.
+   * Messages the agent took and never read, by the ids they were added with: first in line again, in
+   * their order, as one message like everything that waits. Typed and dictated ones, and those of
+   * different senders, stay apart. The end of the running turn sends them, or `sendNext`.
    */
-  putBack(messages: readonly QueuedMessage[]): void {
-    if (messages.length === 0) return;
-    const again = messages.map((message) => ({ ...message, id: this.#nextId++, again: true as const }));
+  putBack(unread: readonly { readonly id: string; readonly message: QueuedMessage }[]): void {
+    if (unread.length === 0) return;
+    const again: QueuedMessage[] = [];
+    for (const { id, message } of unread) {
+      const last = again.at(-1);
+      const joins =
+        last !== undefined &&
+        last.dictated === message.dictated &&
+        parseOrigin(last.text) === null &&
+        parseOrigin(message.text) === null;
+      if (!joins) {
+        again.push({ ...message, id: this.#nextId++, again: [id] });
+        continue;
+      }
+      const images = [...(last.images ?? []), ...(message.images ?? [])];
+      again[again.length - 1] = {
+        ...last,
+        text: [last.text, message.text].filter((part) => part !== '').join('\n\n'),
+        ...(images.length > 0 ? { images } : {}),
+        again: [...(last.again ?? []), id],
+      };
+    }
     this.#items.unshift(...again);
     this.#changed();
+  }
+
+  /** The person's own press with no turn running: the head of the line goes, to a new agent if need be. */
+  sendNext(state: TurnState): void {
+    if (!turnRunning(state)) this.#drainOne();
   }
 
   /** Take one message back out of the queue. One the agent is being given cannot be taken back. */
@@ -299,7 +327,7 @@ export class SendQueue {
     this.#items.shift();
     this.#parts.delete(next.id);
     this.#changed();
-    this.#opts.send(next.text, true, next.images ?? [], next.dictated === true, next.again === true);
+    this.#opts.send(next.text, true, next.images ?? [], next.dictated === true, next.again ?? []);
   }
 
   #changed(): void {
