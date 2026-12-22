@@ -12,6 +12,7 @@
   "scripts": {
     "check": "gjsify foreach -A check",
     "check:schema": "node scripts/check-schema.mjs",
+    "check:blueprint": "node scripts/check-blueprint-sidecars.mjs",
     "check:i18n": "node dev/check-i18n.js",
     "i18n:extract": "./dev/i18n.sh extract",
     "i18n:compile": "./dev/i18n.sh compile",
