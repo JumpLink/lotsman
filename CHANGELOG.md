@@ -85,6 +85,8 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **No lines are lost when two Lotsman processes save at once.** On GJS a lock released at the wrong moment
+  was read as "permission denied", and that save was dropped.
 - **Read-aloud named the pipes of some tables**: one column, no outer pipes, single dashes, a pipe inside a
   cell, a table in a quote. A line of thousands of `>` no longer stops it.
 - **A chat opens again.** The stale-adapter notice added four `adapter*` ids to `chat.blp` but not to the

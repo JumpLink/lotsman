@@ -22,8 +22,10 @@
  */
 
 import {
+  accessSync,
   chmodSync,
   closeSync,
+  constants,
   copyFileSync,
   existsSync,
   fsyncSync,
@@ -188,6 +190,25 @@ function ageOf(path: string, now: () => number): number | null {
 }
 
 /**
+ * Whether a failed exclusive create means "somebody holds it".
+ *
+ * On GJS the open reports no errno, and gjsify works it out from what is there afterwards. A lock let go
+ * in between leaves nothing to see, and the answer is `EACCES`. In a directory this process may write to,
+ * that is a lock that was just released, not a refusal.
+ */
+function isTaken(path: string, error: unknown): boolean {
+  const { code } = error as NodeJS.ErrnoException;
+  if (code === 'EEXIST') return true;
+  if (code !== 'EACCES') return false;
+  try {
+    accessSync(dirname(path), constants.W_OK | constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Create `path` holding `content`, exclusively (`O_EXCL`): `true` if this call made it. A reader may see
  * it blank for a moment, which the unreadable grace covers.
  *
@@ -199,7 +220,7 @@ function createExclusive(path: string, content: string): boolean {
   try {
     handle = openSync(path, 'wx', 0o600);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    if (isTaken(path, error)) return false;
     throw error;
   }
   try {
@@ -242,7 +263,12 @@ function withFileLock<T>(file: string, options: SessionStoreLockOptions, body: (
     if (createExclusive(lock, mine) && readLock(lock)?.token === PROCESS_TOKEN) break;
     const held = readLock(lock);
     const age = ageOf(lock, now);
-    if (!held || age === null) continue; // let go between our create and our read
+    if (!held || age === null) {
+      // Let go between our create and our read. Bounded, for a directory that only looks writable.
+      if (now() - started >= waitMs) throw new Error(`${file} cannot be locked; try again`);
+      sleep(1);
+      continue;
+    }
     if (isStale(held, age, staleMs, alive)) {
       breakStale(lock, breaker, held.text, mine, now);
       continue;
