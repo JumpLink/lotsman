@@ -15,6 +15,7 @@ import receivedCalls from './unit/acp/received-calls.test.ts';
 
 import sessionModel from './unit/session/model.test.ts';
 import sessionStore from './unit/session/store.test.ts';
+import { STORE_WRITER_ENV, writeAsSecondProcess } from './unit/session/store-writer.ts';
 import turnWriter from './unit/session/turn-writer.test.ts';
 
 import auth from './unit/core/auth.test.ts';
@@ -198,6 +199,13 @@ import echoCancel from './unit/gui/echo-cancel.test.ts';
 
 import i18n from './unit/i18n.test.ts';
 import smoke from './unit/smoke.test.ts';
+
+const writeTo = process.env[STORE_WRITER_ENV];
+if (writeTo) {
+  // A second process of the store's lock test, not a test run.
+  writeAsSecondProcess(writeTo);
+  process.exit(0);
+}
 
 run({
   naming,

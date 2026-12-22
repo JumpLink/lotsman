@@ -939,7 +939,19 @@ export {
   withContextLimit,
   type ContextLimitChoice,
 } from './context-limit.ts';
-export { escapeMarkup, markdownToPango } from './markdown.ts';
+export {
+  escapeMarkup,
+  fitColumns,
+  inlineMarkup,
+  markdownBlocks,
+  MarkdownDocument,
+  splitTableRow,
+  type CellAlign,
+  type ColumnNeed,
+  type MarkdownBlock,
+  type MarkdownListItem,
+  type MarkdownOptions,
+} from './markdown.ts';
 export {
   followLanded,
   followOnAppend,

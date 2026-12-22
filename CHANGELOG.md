@@ -25,8 +25,24 @@ and also records changes that are not a release of their own.
   Restart the window, `lotsman listen` and running agents together after the update: older Lotsman
   stops writing once the move is made.
 
+- **Opening or switching a session reads one session, not all of them.** The window read and parsed every
+  transcript of the store for each open, rename and naming, which grew with the store. At startup the
+  store is now read once instead of twice.
+- **Saving a running turn starts no process.** The store's lock was a hard link, and GJS has no call for
+  one, so every save (once a second while a turn streams) ran `ln` and held up the window for it. The lock
+  file is now created exclusively and written directly; an older Lotsman running beside it still respects
+  it, and it respects theirs.
+
 ### Added
 
+- **Markdown answers drawn as what they are.** Tables were raw `| a | b |` text; they are a grid with a
+  header and column alignment now, and one entry per row (`header: value`) where the columns do not fit,
+  as on a phone. Code stands in a card with its language and a copy button and scrolls sideways instead
+  of wrapping. Lists have a hanging indent, nesting and task boxes; headings have sizes; strikethrough,
+  rules and nested quotes are drawn. *Copy answer* in an answer's caption gives its original Markdown.
+  Only the last block of a streaming answer is redrawn: at the end of a 6,200-character answer a chunk
+  costs 1.8 ms instead of 17 ms. A selection ends at its block. In `@lotsman/core`, `markdownBlocks`,
+  `MarkdownDocument` and `inlineMarkup` replace `markdownToPango`.
 - **"Another version of the adapter is installed" in running chats.** A chat keeps the adapter process it
   started with, and with it the old model list. After an adapter install or update in the window, or when
   the window comes to the front and finds an adapter changed on disk (at most once a minute), every chat
@@ -62,6 +78,10 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **No lines are lost when two Lotsman processes save at once.** On GJS a lock released at the wrong moment
+  was read as "permission denied", and that save was dropped.
+- **Read-aloud named the pipes of some tables**: one column, no outer pipes, single dashes, a pipe inside a
+  cell, a table in a quote. A line of thousands of `>` no longer stops it.
 - **A chat opens again.** The stale-adapter notice added four `adapter*` ids to `chat.blp` but not to the
   hand-written `InternalChildren` in `chat.ts`, so `LotsmanChat` threw on construction and no conversation
   could be shown. The unit suite never builds the real template, so CI stayed green. A new check
