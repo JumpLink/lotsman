@@ -1520,6 +1520,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#noteState = snapshot.state;
     this.#noteBase = composerView(input).turnNote;
     this.#renderTurnNote();
+    this.#transcript.setStreaming(turnRunning(snapshot.state));
     if (snapshot.attachment.status === 'gone') {
       this.#permissions.close();
       this.#asks.close('the agent is gone');
