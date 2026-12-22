@@ -640,6 +640,17 @@ export default async () => {
       expect(h.closed()).toBe(closedBefore + 1);
     });
 
+    await it('says since when its agent process runs, and forgets it when the process is retired', async () => {
+      const h = harness();
+      expect(h.session.snapshot.agentSince ?? null).toBe(null);
+      await h.session.prompt('hello');
+      const since = h.session.snapshot.agentSince;
+      expect(typeof since).toBe('string');
+      expect(Number.isNaN(Date.parse(since!))).toBe(false);
+      expect(await h.session.restartAgent()).toBe(true);
+      expect(h.session.snapshot.agentSince ?? null).toBe(null);
+    });
+
     await it('serializes overlapping restarts: none returns, and no prompt spawns, before the old process ends', async () => {
       const h = harness({ slowClose: true, failAfterFirstOpen: true });
       await h.session.prompt('hello');

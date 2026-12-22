@@ -135,13 +135,15 @@ export {
   isNewerVersion,
   LATEST_CHECK_INTERVAL_MS,
   latestAdapterVersions,
+  staleAdapterNotice,
   updateAdapter,
   type AdapterUpdate,
+  type StaleAdapterView,
   type AdapterUpdateOptions,
   type LatestVersionsCache,
   type LatestVersionsDeps,
 } from './agents/adapter-update.ts';
-export { gatherAdapterUpdates, registryOf } from './agents/adapter-versions.ts';
+export { gatherAdapterUpdates, installedAdapterVersions, registryOf } from './agents/adapter-versions.ts';
 export {
   runAdapterInstall,
   runAdapterUpdate,

@@ -54,6 +54,7 @@ import {
   devtoolsDenyValue,
   adaptersToInstall,
   gatherAdapterUpdates,
+  installedAdapterVersions,
   emptyStateView,
   gatherCwdFacts,
   gatherResolveContext,
@@ -215,6 +216,8 @@ let nothingFound = false;
 let startupChoices: NewChatAgent[] = [];
 /** What each agent offered when it last answered: New chat's card and the naming row read it. */
 const configCache = fileConfigCache(configCacheFile());
+/** How often a window coming to the front looks whether an adapter changed on disk (issue #433). */
+const ADAPTER_LOOK_MS = 60_000;
 /** Agents installed without their adapter (ADR 0038), from the same probe: offered on the card and the no-agent page. */
 let startupAdapters: AdapterOffer[] = [];
 /** The same probe's detections, kept for the adapter update check that runs once the window is up (issue #433). */
@@ -1029,6 +1032,20 @@ const status = await runAdwaitaApp({
     if (!hooks.agent) {
       void gatherAdapterUpdates(startupDetections, adapterVersionsFile()).then((updates) => {
         if (updates.length > 0) win.setAdapterUpdates(updates);
+      });
+      // An adapter changed outside this window (npm in a terminal, `lotsman agents --update`): looked for
+      // when the window comes to the front, at most once a minute, by reading the adapters' package.json.
+      let seenAdapters = installedAdapterVersions(startupDetections);
+      let lastLook = Date.now();
+      win.connect('notify::is-active', () => {
+        if (!win.isActive || Date.now() - lastLook < ADAPTER_LOOK_MS) return;
+        lastLook = Date.now();
+        const now = installedAdapterVersions(startupDetections);
+        for (const [agentId, version] of now) {
+          const before = seenAdapters.get(agentId);
+          if (before !== undefined && before !== version) win.adapterChanged(agentId);
+        }
+        seenAdapters = now;
       });
     }
     const mine = () => win.sessionsMoved();

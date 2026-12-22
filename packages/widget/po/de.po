@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 19:54+0100\n"
+"POT-Creation-Date: 2026-12-22 20:06+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -38,7 +38,7 @@ msgstr ""
 
 #: packages/core/src/agents/adapter-setup.ts:131
 #: packages/core/src/agents/adapter-update.ts:168
-#: packages/widget/src/adapter-dialog.ts:125
+#: packages/widget/src/adapter-dialog.ts:130
 #: packages/widget/src/login-dialog.ts:213
 #: packages/widget/src/provider-settings.ts:127
 #: packages/widget/src/sign-in-dialog.ts:62
@@ -145,6 +145,20 @@ msgstr "Adapter aktualisiert"
 msgid "New chats with {agent} use adapter {latest}."
 msgstr "Neue Chats mit {agent} nutzen Adapter {latest}."
 
+#: packages/core/src/agents/adapter-update.ts:277
+msgid "A newer adapter for {agent} is installed"
+msgstr "Ein neuerer Adapter für {agent} ist installiert"
+
+#: packages/core/src/agents/adapter-update.ts:279
+msgid ""
+"This chat still runs the old one, so new models may be missing. Restarting "
+"the agent keeps the conversation."
+msgstr "Dieser Chat nutzt noch den alten, deshalb können neue Modelle fehlen. Ein Neustart des Agenten behält das Gespräch."
+
+#: packages/core/src/agents/adapter-update.ts:282
+msgid "Restart agent"
+msgstr "Agent neu starten"
+
 #: packages/core/src/agents/claude.ts:30
 msgid ""
 "Claude Code signs in through its own login: run `lotsman auth --agent "
@@ -155,7 +169,7 @@ msgstr ""
 "--agent claude` aus (startet `claude auth login`, der Browser öffnet sich) "
 "oder setze ANTHROPIC_API_KEY. lotsman sieht oder speichert die Anmeldung nie."
 
-#: packages/core/src/agent-session.ts:2893
+#: packages/core/src/agent-session.ts:2904
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr "Der Agent bietet {values} nicht an; seine eigene Wahl gilt."
 
@@ -1153,7 +1167,9 @@ msgstr ""
 msgid ""
 "The link to the devices was closed here before {device} had the session. It "
 "stays here."
-msgstr "Die Verbindung zu den Geräten wurde hier getrennt, bevor {device} die Sitzung hatte. Sie bleibt hier."
+msgstr ""
+"Die Verbindung zu den Geräten wurde hier getrennt, bevor {device} die "
+"Sitzung hatte. Sie bleibt hier."
 
 #: packages/core/src/questions/offer-link.ts:227
 msgid "{device} accepted, but never fetched the session. It stays here."
@@ -1161,7 +1177,8 @@ msgstr "{device} hat zugesagt, die Sitzung aber nie abgeholt. Sie bleibt hier."
 
 #: packages/core/src/questions/offer-link.ts:228
 msgid "{device} neither answered nor fetched the session. It stays here."
-msgstr "{device} hat weder geantwortet noch die Sitzung geholt. Sie bleibt hier."
+msgstr ""
+"{device} hat weder geantwortet noch die Sitzung geholt. Sie bleibt hier."
 
 #: packages/core/src/questions/offer-link.ts:257
 msgid "That device is not paired any more."
@@ -1506,15 +1523,15 @@ msgstr "Die Stimme konnte nicht geladen werden: {message}"
 msgid "Reading aloud is not available here: {reason}"
 msgstr "Vorlesen ist hier nicht verfügbar: {reason}"
 
-#: packages/widget/src/adapter-dialog.ts:64
+#: packages/widget/src/adapter-dialog.ts:66
 msgid "Installing the adapter…"
 msgstr "Adapter wird installiert…"
 
-#: packages/widget/src/adapter-dialog.ts:79
+#: packages/widget/src/adapter-dialog.ts:84
 msgid "Updating the adapter…"
 msgstr "Adapter wird aktualisiert…"
 
-#: packages/widget/src/adapter-dialog.ts:155
+#: packages/widget/src/adapter-dialog.ts:160
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
@@ -1524,8 +1541,8 @@ msgstr "Adapter wird aktualisiert…"
 msgid "Close"
 msgstr "Schließen"
 
-#: packages/widget/src/adapter-dialog.ts:185
 #: packages/widget/src/adapter-dialog.ts:190
+#: packages/widget/src/adapter-dialog.ts:195
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -1587,35 +1604,35 @@ msgstr "Warnung schließen"
 msgid "Choose another model"
 msgstr "Anderes Modell wählen"
 
-#: packages/widget/src/chat.ts:1018
+#: packages/widget/src/chat.ts:1033
 msgid "Ignored my own voice: “{text}”"
 msgstr "Eigene Stimme überhört: „{text}“"
 
-#: packages/widget/src/chat.ts:1297
+#: packages/widget/src/chat.ts:1316
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 "Von einer Agenten-Sitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1377
+#: packages/widget/src/chat.ts:1401
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1667 packages/widget/src/composer.ts:136
+#: packages/widget/src/chat.ts:1721 packages/widget/src/composer.ts:136
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:2006
+#: packages/widget/src/chat.ts:2060
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:2266
+#: packages/widget/src/chat.ts:2320
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:2377
+#: packages/widget/src/chat.ts:2431
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "

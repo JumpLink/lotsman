@@ -251,3 +251,34 @@ export async function latestAdapterVersions(
   if (complete) deps.writeCache({ checkedAt: deps.now, versions: Object.fromEntries(known) });
   return known;
 }
+
+/** What a chat running an adapter older than the installed one shows; see `staleAdapterNotice`. */
+export interface StaleAdapterView {
+  readonly heading: string;
+  readonly body: string;
+  readonly button: string;
+}
+
+/**
+ * The notice for a chat whose agent process (`agentSince`) started before its adapter last changed
+ * (`changedAt`), both ISO times, else `null`. Every chat spawns its own adapter, so a running chat keeps
+ * the old one, and with it the old model list, until its agent restarts (issue #433).
+ */
+export function staleAdapterNotice(
+  agentId: string,
+  agentSince: string | null | undefined,
+  changedAt: string | undefined,
+): StaleAdapterView | null {
+  if (!agentSince || !changedAt) return null;
+  const since = Date.parse(agentSince);
+  const changed = Date.parse(changedAt);
+  if (Number.isNaN(since) || Number.isNaN(changed) || since >= changed) return null;
+  return {
+    heading: fmt(_('A newer adapter for {agent} is installed'), { agent: agentLabel(agentId) }),
+    body: _(
+      'This chat still runs the old one, so new models may be missing. Restarting the agent keeps the ' +
+        'conversation.',
+    ),
+    button: _('Restart agent'),
+  };
+}

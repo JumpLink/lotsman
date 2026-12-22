@@ -322,6 +322,11 @@ export interface AgentSnapshot {
    * Optional because a host process from before the field sends a snapshot without it.
    */
   readonly limitNotice?: LimitNotice | null;
+  /**
+   * When the running agent process started (ISO), or `null` with none running. A surface compares it with
+   * when the agent's adapter last changed (`staleAdapterNotice`). Optional for an older host's snapshot.
+   */
+  readonly agentSince?: string | null;
 }
 
 /** The session a window is bound to. */
@@ -480,6 +485,8 @@ export class AgentSession {
   readonly #contextLimit: AgentSessionOptions['contextLimit'];
   readonly #inheritedEnv: Readonly<Record<string, string | undefined>>;
   readonly #now: () => string;
+  /** When the running agent process started; see `AgentSnapshot.agentSince`. */
+  #agentSince: string | null = null;
   readonly #open: (options: OpenAgentOptions) => Promise<AgentHandle>;
   readonly #nodeMajor: (() => number | null) | undefined;
   readonly #closeGraceMs: number;
@@ -752,6 +759,7 @@ export class AgentSession {
       freeModel: freeModelInUse(this.#configOptions),
       compaction: this.#compaction,
       limitNotice: (this.#session && this.#limitNotices.get(this.#session.id)) ?? null,
+      agentSince: this.#agentSince,
     };
   }
 
@@ -1322,6 +1330,7 @@ export class AgentSession {
     this.#spawnedClose = null;
     this.#connecting = null;
     this.#processAlive = false;
+    this.#agentSince = null;
     close?.();
   }
 
@@ -1903,6 +1912,7 @@ export class AgentSession {
           // Before the handshake — which is the entire reason `onSpawn` exists: there must be no interval
           // in which a process exists that nobody can end.
           this.#processAlive = true;
+          this.#agentSince = this.#now();
           this.#spawnedClose = close;
           this.#events.onCloser?.(close);
         },
@@ -1962,6 +1972,7 @@ export class AgentSession {
     this.#spawnedClose = null;
     this.#connecting = null;
     this.#processAlive = false;
+    this.#agentSince = null;
     this.#agentSession = null;
     this.#mcpHeld.clear();
     this.#configBySession.clear();

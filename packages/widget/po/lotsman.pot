@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 19:54+0100\n"
+"POT-Creation-Date: 2026-12-22 20:06+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -38,7 +38,7 @@ msgstr ""
 
 #: packages/core/src/agents/adapter-setup.ts:131
 #: packages/core/src/agents/adapter-update.ts:168
-#: packages/widget/src/adapter-dialog.ts:125
+#: packages/widget/src/adapter-dialog.ts:130
 #: packages/widget/src/login-dialog.ts:213
 #: packages/widget/src/provider-settings.ts:127
 #: packages/widget/src/sign-in-dialog.ts:62
@@ -133,6 +133,20 @@ msgstr ""
 msgid "New chats with {agent} use adapter {latest}."
 msgstr ""
 
+#: packages/core/src/agents/adapter-update.ts:277
+msgid "A newer adapter for {agent} is installed"
+msgstr ""
+
+#: packages/core/src/agents/adapter-update.ts:279
+msgid ""
+"This chat still runs the old one, so new models may be missing. Restarting "
+"the agent keeps the conversation."
+msgstr ""
+
+#: packages/core/src/agents/adapter-update.ts:282
+msgid "Restart agent"
+msgstr ""
+
 #: packages/core/src/agents/claude.ts:30
 msgid ""
 "Claude Code signs in through its own login: run `lotsman auth --agent "
@@ -140,7 +154,7 @@ msgid ""
 "ANTHROPIC_API_KEY. lotsman never sees or stores the login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:2893
+#: packages/core/src/agent-session.ts:2904
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
@@ -1387,15 +1401,15 @@ msgstr ""
 msgid "Reading aloud is not available here: {reason}"
 msgstr ""
 
-#: packages/widget/src/adapter-dialog.ts:64
+#: packages/widget/src/adapter-dialog.ts:66
 msgid "Installing the adapter…"
 msgstr ""
 
-#: packages/widget/src/adapter-dialog.ts:79
+#: packages/widget/src/adapter-dialog.ts:84
 msgid "Updating the adapter…"
 msgstr ""
 
-#: packages/widget/src/adapter-dialog.ts:155
+#: packages/widget/src/adapter-dialog.ts:160
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
@@ -1405,8 +1419,8 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: packages/widget/src/adapter-dialog.ts:185
 #: packages/widget/src/adapter-dialog.ts:190
+#: packages/widget/src/adapter-dialog.ts:195
 msgid "Copy"
 msgstr ""
 
@@ -1466,34 +1480,34 @@ msgstr ""
 msgid "Choose another model"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1018
+#: packages/widget/src/chat.ts:1033
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1297
+#: packages/widget/src/chat.ts:1316
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1377
+#: packages/widget/src/chat.ts:1401
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1667 packages/widget/src/composer.ts:136
+#: packages/widget/src/chat.ts:1721 packages/widget/src/composer.ts:136
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2006
+#: packages/widget/src/chat.ts:2060
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2266
+#: packages/widget/src/chat.ts:2320
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2377
+#: packages/widget/src/chat.ts:2431
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 

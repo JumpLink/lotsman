@@ -262,6 +262,62 @@ template $LotsmanChat: Adw.Bin {
         }
       }
 
+      // A newer adapter than the one this chat's agent runs (issue #433, `staleAdapterNotice`): the old
+      // process keeps the old model list until it restarts. The button restarts only this chat's agent.
+      Adw.Clamp {
+        maximum-size: 720;
+        tightening-threshold: 720;
+
+        Gtk.Box adapterNotice {
+          visible: false;
+          spacing: 12;
+          margin-start: 12;
+          margin-end: 12;
+          margin-top: 6;
+
+          styles [
+            "card",
+          ]
+
+          Gtk.Image {
+            icon-name: "software-update-available-symbolic";
+            valign: center;
+            margin-start: 12;
+          }
+
+          Gtk.Box {
+            orientation: vertical;
+            hexpand: true;
+            margin-top: 8;
+            margin-bottom: 8;
+            spacing: 2;
+
+            Gtk.Label adapterHeading {
+              use-markup: false;
+              wrap: true;
+              wrap-mode: word_char;
+              xalign: 0;
+
+              styles [
+                "heading",
+              ]
+            }
+
+            Gtk.Label adapterBody {
+              use-markup: false;
+              wrap: true;
+              wrap-mode: word_char;
+              xalign: 0;
+            }
+          }
+
+          Gtk.Button adapterRestart {
+            valign: center;
+            margin-end: 6;
+          }
+        }
+      }
+
       // A compaction of the history, running or failed (`core/compaction.ts`): without it a long
       // silent compaction reads as a hang, and Stop abandons it.
       Adw.Clamp {

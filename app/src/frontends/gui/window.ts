@@ -698,6 +698,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   #restartApp: (() => void) | null = null;
   /** The adapters the registry is ahead of (issue #433); see `setAdapterUpdates`. */
   #adapterUpdates: readonly AdapterUpdate[] = [];
+  /** When each agent's adapter last changed while this window ran; see `adapterChanged`. */
+  readonly #adapterChanges = new Map<string, string>();
   #selfControl: SelfControlHost | null = null;
   /** How many times the staging poll has fired. See `PERMISSION_STAGE_POLL_MS`. */
   #permissionTicks = 0;
@@ -982,7 +984,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       });
       install.connect('clicked', () =>
         this.#adapterDialog.ask(this._noAgentPage, offer, {
-          installed: () => this.#options.onAdapterChanged?.(offer.id),
+          installed: () => this.adapterChanged(offer.id),
         }),
       );
       this._noAgentAdapters.append(install);
@@ -1166,9 +1168,9 @@ export class MainWindow extends Adw.ApplicationWindow {
       onActivity: () => this.#onActivity(),
       onAdapterUpdated: (agentId) => {
         this.setAdapterUpdates(this.#adapterUpdates.filter((update) => update.id !== agentId));
-        options.onAdapterChanged?.(agentId);
+        this.adapterChanged(agentId);
       },
-      onAdapterInstalled: (agentId) => options.onAdapterChanged?.(agentId),
+      onAdapterInstalled: (agentId) => this.adapterChanged(agentId),
     });
     chat = built;
     const made = hosted as HostedSession | null;
@@ -1177,6 +1179,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (main) this.#mainChats.add(built);
     built.setForeground(false);
     built.setAdapterUpdates(this.#adapterUpdates);
+    for (const [agentId, at] of this.#adapterChanges) built.markAdapterChanged(agentId, at);
     this.#stack.add_child(built);
     this.#pool.add(built);
     return built;
@@ -1186,6 +1189,18 @@ export class MainWindow extends Adw.ApplicationWindow {
    * The adapters the registry is ahead of (issue #433), from the host's check after startup. Given to every
    * chat's new-chat card now, and to each chat built later.
    */
+  /**
+   * The adapter of `agentId` changed now: installed or updated from this window, or found changed on disk
+   * by the host. Every chat whose agent process is older offers to restart it (issue #433), a chat built
+   * later included, and the host re-reads that agent's options.
+   */
+  adapterChanged(agentId: string): void {
+    const at = new Date().toISOString();
+    this.#adapterChanges.set(agentId, at);
+    for (const chat of this.#pool.all) chat.markAdapterChanged(agentId, at);
+    this.#options.onAdapterChanged?.(agentId);
+  }
+
   setAdapterUpdates(updates: readonly AdapterUpdate[]): void {
     this.#adapterUpdates = updates;
     for (const chat of this.#pool.all) chat.setAdapterUpdates(updates);
