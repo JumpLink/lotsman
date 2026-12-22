@@ -25,6 +25,14 @@ and also records changes that are not a release of their own.
   Restart the window, `lotsman listen` and running agents together after the update: older Lotsman
   stops writing once the move is made.
 
+- **Opening or switching a session reads one session, not all of them.** The window read and parsed every
+  transcript of the store for each open, rename and naming, which grew with the store. At startup the
+  store is now read once instead of twice.
+- **Saving a running turn starts no process.** The store's lock was a hard link, and GJS has no call for
+  one, so every save (once a second while a turn streams) ran `ln` and held up the window for it. The lock
+  file is now created exclusively and written directly; an older Lotsman running beside it still respects
+  it, and it respects theirs.
+
 ### Added
 
 - **Markdown answers drawn as what they are.** Tables were raw `| a | b |` text; they are a grid with a
