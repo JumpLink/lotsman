@@ -87,6 +87,12 @@ and also records changes that are not a release of their own.
   could be shown. The unit suite never builds the real template, so CI stayed green. A new check
   (`check:blueprint`, in CI) asserts every template child a `.blp` declares is listed in its consumer, so
   this class of drift fails the build instead of the window.
+- **A used-up usage limit is said, not swallowed.** When the provider refused a message in a chat that was
+  not on screen, Lotsman shut the chat down and the warning went with it: only the person's own message was
+  left. The failed turn now stays in the conversation with the agent's own reason and *Send again*, the
+  warning is there again when the chat is opened, and the session list marks the session. The warning reads "Usage limit
+  reached" with the day it ends ("in 15 days"), also from opencode's `retryAfterMs`. A turn that ends without
+  any answer says so too.
 - **A restart while sessions run now restarts.** `lotsman_restart` and *Restart now* closed the window the
   way the close button does, and with a session running that only hid it. The old process kept the app
   id, so the relaunched copy handed over to it and exited. Now a restart ends the process like Quit.

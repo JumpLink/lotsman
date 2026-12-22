@@ -52,7 +52,7 @@ import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
 import System from 'system';
 
-import type { TranscriptEntry } from '@lotsman/session';
+import { endsInFailure, type TranscriptEntry, type TurnFailure } from '@lotsman/session';
 
 import {
   CONFIRMATION_HOST_TYPE,
@@ -78,6 +78,7 @@ import {
   type Throttle,
   type ToolItem,
   type TranscriptItem,
+  failureText,
 } from '@lotsman/core';
 import { AgentMessage } from './agent-message.ts';
 import { CONTENT_MAX_WIDTH_PX } from './constants.ts';
@@ -251,6 +252,9 @@ export class TranscriptView {
     wrap: true,
     cssClasses: ['dim-label', 'caption', CSS.turnNote],
   });
+  /** Under a failed turn that is the newest thing said: the message once more, after a model change too. */
+  readonly #again = new Gtk.Button({ label: _('Send again'), halign: Gtk.Align.CENTER, marginTop: 8 });
+  #canSendAgain = false;
   /** Who the agent bubbles are captioned with; set from the open record, before its entries. */
   #agentName = '';
   /**
@@ -347,8 +351,12 @@ export class TranscriptView {
       readonly toolPresenter?: ToolPresenter;
       readonly scroller?: ScrollerFactory;
       readonly textGuard?: TextGuard;
+      /** Send the person's last message once more. Absent: a failed turn offers no button. */
+      readonly onSendAgain?: () => void;
     } = {},
   ) {
+    this.#canSendAgain = options.onSendAgain !== undefined;
+    this.#again.connect('clicked', () => options.onSendAgain?.());
     this.#textGuard = options.textGuard;
     this.#toolPresenter = options.toolPresenter;
     this.#column = new Gtk.Box({
@@ -606,6 +614,7 @@ export class TranscriptView {
     // Opening a session *is* a request to see its newest entry, so it re-arms the follow the resize
     // path reads. Without this, opening a session at a narrow width while `#following` was false from
     // a previous session's scroll would leave the newest bubble below the fold on purpose.
+    this.#keepNoteLast();
     this.#following = true;
     this.#scrollToEnd();
   }
@@ -814,8 +823,24 @@ export class TranscriptView {
     this.#keepNoteLast();
   }
 
+  /** Offer "Send again" or not: a chat that may not send has nothing to offer. */
+  setCanSendAgain(can: boolean): void {
+    this.#canSendAgain = can;
+    this.#keepNoteLast();
+  }
+
+  #keepAgainLast(): void {
+    // The same rule as the list's mark: a mode line or a notice after the failure does not take it away.
+    const due = this.#canSendAgain && endsInFailure(this.#items);
+    const shown = this.#again.get_parent() === this.#column;
+    if (shown && due && this.#again.get_prev_sibling() === (this.#rows.at(-1) ?? null)) return;
+    if (shown) this.#column.remove(this.#again);
+    if (due) this.#column.append(this.#again);
+  }
+
   /** The note follows the newest row: re-appended after it, since GTK 4's box has no move. */
   #keepNoteLast(): void {
+    this.#keepAgainLast();
     const shown = this.#turnNote.get_parent() === this.#column;
     if (this.#turnNote.label === '') {
       if (shown) this.#column.remove(this.#turnNote);
@@ -1067,7 +1092,7 @@ function buildItem(
       return withMedia(line, mediaRefsOfInput(item.call.rawInput, GLib.get_home_dir()));
     }
     case 'system':
-      return buildNote(item.text, item.tone);
+      return item.failure ? buildFailure(item.failure) : buildNote(item.text, item.tone);
     case 'host': {
       if (item.type === CONFIRMATION_HOST_TYPE) {
         const confirmation = confirmationForCard(item.data, item.at, book);
@@ -1288,6 +1313,27 @@ function buildNote(text: string, tone: 'error' | null = null): Gtk.Widget {
     align: Gtk.Align.CENTER,
     cssClasses: tone === 'error' ? [CSS.note, CSS.noteError, 'error'] : [CSS.note],
   });
+}
+
+/**
+ * A turn that brought no answer: what happened, and the agent's own reason under it. Selectable, because
+ * the reason can name a page or a setting to look up.
+ */
+function buildFailure(failure: TurnFailure): Gtk.Widget {
+  const { title, detail } = failureText(failure);
+  const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2 });
+  box.append(buildNote(title, 'error'));
+  if (detail !== '') {
+    const why = buildLabel({
+      text: detail,
+      xalign: 0.5,
+      align: Gtk.Align.CENTER,
+      cssClasses: [CSS.note, CSS.noteError],
+    });
+    why.justify = Gtk.Justification.CENTER;
+    box.append(why);
+  }
+  return box;
 }
 
 /**

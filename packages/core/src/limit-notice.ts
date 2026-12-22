@@ -15,6 +15,7 @@
 
 import type { FailureKind } from './failure.ts';
 import { failureNotice } from './failure.ts';
+import { _ } from './i18n.ts';
 
 /** The failure kinds that become a banner rather than a dialog. */
 export type LimitNoticeKind = 'rate-limit' | 'model';
@@ -35,16 +36,22 @@ export function isLimitNoticeKind(kind: FailureKind): kind is LimitNoticeKind {
   return kind === 'rate-limit' || kind === 'model';
 }
 
-/** The banner for a refusal at `at`; `retryAfterSeconds` from the provider, `null` when absent. */
+/**
+ * The banner for a refusal at `at`; `retryAfterSeconds` from the provider, `null` when absent. `usage`: a plan's
+ * allowance is used up, rather than a short limit on requests.
+ */
 export function limitNotice(
   kind: LimitNoticeKind,
   message: string,
   at: string,
   retryAfterSeconds: number | null,
+  usage = false,
 ): LimitNotice {
   const notice = failureNotice(kind);
-  const heading = notice?.heading ?? '';
-  const base = notice?.body ?? '';
+  const heading = usage ? _('Usage limit reached') : (notice?.heading ?? '');
+  // "This is temporary" is no answer to a monthly allowance. The agent's own reason is in the conversation,
+  // on the failed turn's row right above the banner.
+  const base = usage ? _('Choose another model to go on now.') : (notice?.body ?? '');
   const until =
     retryAfterSeconds === null ? null : new Date(Date.parse(at) + retryAfterSeconds * 1000).toISOString();
   return {

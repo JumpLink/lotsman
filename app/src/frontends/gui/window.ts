@@ -615,6 +615,8 @@ export class MainWindow extends Adw.ApplicationWindow {
   readonly #newChatParent = new WeakMap<LotsmanChat, string>();
   /** Retired chats whose agent is still being shut down; a close waits for them. */
   readonly #retiring = new Map<LotsmanChat, Promise<void>>();
+  /** Whether each conversation this window has shown ended in a failed turn, for the list's mark. */
+  readonly #lastTurnFailed = new Map<string, boolean>();
   #sweepSource: number | null = null;
   /** One idle callback per burst of chat activity: a streamed answer moves the state on every chunk. */
   #activitySource: number | null = null;
@@ -1348,7 +1350,13 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** The row marks: the host's live sessions, overlaid by this window's own chats. */
   #showActivity(): void {
-    this.#sessions.setActivity(new Map([...this.#hostActivity, ...this.#pool.activity()]));
+    // A live chat knows better than the list's copy of the record, and is remembered once it is retired.
+    for (const chat of this.#pool.all)
+      if (chat.openSessionId) this.#lastTurnFailed.set(chat.openSessionId, chat.lastTurnFailed);
+    const failed = this.#records
+      .filter((record) => this.#lastTurnFailed.get(record.id) ?? record.lastTurnFailed === true)
+      .map((record) => [record.id, 'failed'] as const);
+    this.#sessions.setActivity(new Map([...failed, ...this.#hostActivity, ...this.#pool.activity()]));
   }
 
   /**
@@ -2577,6 +2585,9 @@ export class MainWindow extends Adw.ApplicationWindow {
     try {
       this.#records = [...this.#loadSessions()];
       this.#sessions.setSessions(this.#records);
+      // The fresh records know better than what a chat retired since then was remembered with.
+      this.#lastTurnFailed.clear();
+      this.#showActivity();
     } catch (error) {
       this.#sessions.showError(error instanceof Error ? error.message : String(error));
     }
@@ -3517,6 +3528,7 @@ function factsOf(
     draft: chat.unsent.trim() !== '',
     started: chat.hasChat,
     unseenFailure: chat.failureUnseen,
+    failed: chat.lastTurnFailed,
     tasks: chat.tasksRunning,
   };
 }

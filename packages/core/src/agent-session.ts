@@ -46,7 +46,7 @@ import type {
   SessionUpdate,
   StopReason,
 } from '@lotsman/acp/types';
-import type { AgentSource, HostRecord, SessionRecord, TranscriptEntry } from '@lotsman/session';
+import type { AgentSource, HostRecord, SessionRecord, TranscriptEntry, TurnFailure } from '@lotsman/session';
 
 import {
   acceptsImages,
@@ -112,6 +112,7 @@ import {
 import { conversationRecord, unsavedMessage } from './conversation.ts';
 import { needsNode } from './agents/host-agents.ts';
 import { failureKind, rateLimitOf, rateLimitSentence } from './failure.ts';
+import { agentReason, isSilentTurn, saysSomething, turnFailureEntry } from './turn-failure.ts';
 import { isLimitNoticeKind, limitNotice, type LimitNotice } from './limit-notice.ts';
 import {
   HOST_CONFIRM_NO_ONCE_NOTE,
@@ -163,7 +164,6 @@ import { contextLimitOf, withContextLimit } from './context-limit.ts';
 import { withMcpEnv } from './agents/pi.ts';
 import {
   agentExitedEntry,
-  agentRefusedEntry,
   agentStatus,
   isEchoOf,
   isOnScreen,
@@ -578,6 +578,8 @@ export class AgentSession {
    * away during the turn, which is `gone` plus a transcript line.
    */
   #promptSent = false;
+  /** Whether the running turn has brought anything yet (`isSilentTurn`). */
+  #turnSaid = false;
   /** The session the *agent* holds, which is not necessarily the one on screen. */
   #agentSession: SessionId | null = null;
   /** The turn promise, so Stop and a closing window can await the same settlement. */
@@ -1064,7 +1066,8 @@ export class AgentSession {
   async restartAgent(options: { readonly reattach?: boolean } = {}): Promise<boolean> {
     if (this.#turn) return false;
     this.#setAttachment({ status: 'none' });
-    this.#forgetLimits();
+    // A login may be another account's; an agent that is only loaded again keeps its own limits.
+    if (!options.reattach) this.#forgetLimits();
     await this.#retireAfterPrevious();
     this.#emit();
     if (options.reattach && this.#session) await this.#reattachNow(this.#session);
@@ -1634,7 +1637,11 @@ export class AgentSession {
     // between the prompt's answer and this line falls between the turn and the out-of-turn path.
     // What goes over the wire: the person's words behind the turn's context and the message's note.
     const sent = this.#withTurnContext(body);
-    this.#turnFeed = (notification) => this.#onUpdate(notification, body, sent, session.id);
+    this.#turnSaid = false;
+    this.#turnFeed = (notification) => {
+      if (saysSomething(notification.update)) this.#turnSaid = true;
+      this.#onUpdate(notification, body, sent, session.id);
+    };
     let stopReason: StopReason;
     try {
       ({ stopReason } = await runTurn(handle.client, {
@@ -1648,7 +1655,14 @@ export class AgentSession {
     }
     // An answered turn is the end of the limit, whatever the provider had said about when. A Stop or
     // the model's own refusal is not an answer.
-    if (stopReason !== 'cancelled' && stopReason !== 'refusal') this.#limitNotices.delete(session.id);
+    const silent = isSilentTurn({
+      body,
+      stopReason,
+      said: this.#turnSaid,
+      tasksRunning: this.tasksRunning,
+    });
+    if (silent) this.#recordFailure({ kind: 'empty' });
+    else if (stopReason !== 'cancelled' && stopReason !== 'refusal') this.#limitNotices.delete(session.id);
     this.#move({ kind: 'turn-ended', stopReason, cancelledBy: this.#cancelledBy(stopReason) });
   }
 
@@ -2757,19 +2771,29 @@ export class AgentSession {
     // what that branch does *not* do: it would leave the attachment `failed` with `attached: false`,
     // and this refusal is one the person fixes from the model dropdown — the row and its cache have to
     // survive it. The agent is alive and was never asked anything, which is as attached as it gets.
+    const reason = agentReason(error);
     if (kind === 'rate-limit') {
-      const retryAfter = rateLimitOf(error)?.retryAfterSeconds ?? null;
+      const limit = rateLimitOf(error);
+      const retryAfter = limit?.retryAfterSeconds ?? null;
+      const usage = limit?.usage === true;
       const at = this.#now();
       const sentence = rateLimitSentence(retryAfter, Date.parse(at));
-      if (this.#turnSession)
-        this.#limitNotices.set(this.#turnSession, limitNotice(kind, sentence, at, retryAfter));
+      const notice = limitNotice(kind, sentence, at, retryAfter, usage);
+      if (this.#turnSession) this.#limitNotices.set(this.#turnSession, notice);
+      if (this.#promptSent) {
+        // The banner's own time: a banner rebuilt from the record is then the same one (`noticeOnRecord`).
+        const failure = { kind: usage ? 'usage-limit' : kind, ...(reason ? { reason } : {}) };
+        this.#recordFailure({ ...failure, ...(notice.until ? { until: notice.until } : {}) }, at);
+      }
       this.#reportModelRefusal(kind, sentence);
       return;
     }
+    const at = this.#now();
     if (isLimitNoticeKind(kind) && this.#turnSession) {
-      this.#limitNotices.set(this.#turnSession, limitNotice(kind, message, this.#now(), null));
+      this.#limitNotices.set(this.#turnSession, limitNotice(kind, message, at, null));
     }
     if (kind === 'model' || kind === 'quota' || kind === 'denied' || kind === 'key') {
+      if (this.#promptSent) this.#recordFailure({ kind, ...(reason ? { reason } : {}) }, at);
       this.#reportModelRefusal(kind, message);
       return;
     }
@@ -2778,10 +2802,7 @@ export class AgentSession {
       // ("did not finish", `AcpClient`); an `RpcError` is the agent's own reply, so the process is alive
       // and attached. Retiring it here left the window promising a restart (pi-acp's `/compact` on a
       // short session). The turn ends, the reply goes on record, and the next message uses this process.
-      const sessionId = this.#turnSession;
-      const line = agentRefusedEntry(this.#now(), message, sessionId ?? undefined);
-      if (sessionId) this.#record(sessionId, [line]);
-      else this.#events.onEntries([line]);
+      this.#recordFailure({ kind: 'error', ...(reason ? { reason } : {}) });
       this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: 'none' });
       return;
     }
@@ -2824,10 +2845,8 @@ export class AgentSession {
    *   and **the dialog's own button opens the model dropdown** — clearing the row would make the
    *   button open nothing, which is the exact defect the `gone` path exists to prevent turned inside out.
    * - **No `agentExitedEntry` line.** Its sentence is "the agent exited during this turn — the turn was
-   *   never answered", and the agent did not exit: it answered. Nothing is written, because the only
-   *   entries this rule knows how to write are true of an answer and false here; a system line saying
-   *   the turn produced no output is true, but it is what the empty space after the person's own
-   *   prompt already says, and the refusal is on screen in the dialog and under the composer's button.
+   *   never answered", and the agent did not exit: it answered. The caller records that answer
+   *   (`#recordFailure`) when a prompt was sent; for `'denied'` none was, so nothing is written.
    *
    * `turn-ended` with `stopReason: null` rather than `agent-gone`: the turn *is* over, and the state
    * machine has no other event for a turn that failed without the transport ending. `stopped` is not
@@ -2839,9 +2858,18 @@ export class AgentSession {
     this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: 'none' });
   }
 
+  /** Put a turn that brought no answer on record, or on the pane alone while the chat has no session yet. */
+  #recordFailure(failure: TurnFailure, at = this.#now()): void {
+    const sessionId = this.#turnSession;
+    const line = turnFailureEntry(at, failure, sessionId ?? undefined);
+    if (sessionId) this.#record(sessionId, [line]);
+    else this.#events.onEntries([line]);
+  }
+
   #takeCompaction(update: unknown): void {
     const next = foldCompaction(this.#compaction, update);
     if (next === this.#compaction) return;
+    this.#turnSaid = true;
     this.#compaction = next;
     this.#emit();
   }

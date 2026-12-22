@@ -96,7 +96,11 @@ type ListState = 'list' | 'empty' | 'error';
 const openSessionDesc = () => _('The session you are looking at.');
 /** Read with the row, so the mark is never colour or motion alone (ADR 0015). */
 const activityLabel = (activity: RowActivity): string =>
-  activity === 'running' ? _('Running') : _('Waiting for you');
+  activity === 'running'
+    ? _('Running')
+    : activity === 'waiting'
+      ? _('Waiting for you')
+      : _('The last message was not answered');
 /** The row menu's entry; the window's header menu says the same through `window.blp`. */
 const renameLabel = () => _('Rename…');
 /** The same words as the header menu's entry in `window.blp`. */
@@ -532,7 +536,8 @@ export class SessionList {
     const own = this.#activityOf(id);
     if (own === 'waiting' || this.#collapse.isExpanded(id)) return own;
     const kids = (this.#below.get(id) ?? []).map((kid) => this.#activityOf(kid));
-    return kids.includes('waiting') ? 'waiting' : (own ?? (kids.includes('running') ? 'running' : null));
+    if (kids.includes('waiting')) return 'waiting';
+    return own === 'running' || kids.includes('running') ? 'running' : own;
   }
 
   /** How many sub-sessions under this row wait for the person. */
@@ -730,7 +735,8 @@ export class SessionList {
  * rows of this device and those of other devices (ADR 0034).
  */
 export function activitySlot(): Gtk.Stack {
-  const slot = new Gtk.Stack({ visible: false, valign: Gtk.Align.CENTER });
+  // As wide as the mark it shows: at the width of the widest one an icon left the title no room.
+  const slot = new Gtk.Stack({ visible: false, valign: Gtk.Align.CENTER, hhomogeneous: false });
   slot.add_named(new Gtk.Box(), 'none');
   slot.add_named(new Gtk.Spinner({ widthRequest: 16, heightRequest: 16 }), 'running');
   // "Waits for you": a permission request or an agent's question (ADR 0032) is open in this session.
@@ -738,6 +744,8 @@ export function activitySlot(): Gtk.Stack {
   waits.append(new Gtk.Image({ iconName: 'dialog-question-symbolic', cssClasses: ['accent'] }));
   waits.append(new Gtk.Label({ label: _('waits for you'), cssClasses: ['accent', 'caption'] }));
   slot.add_named(waits, 'waiting');
+  const failed = new Gtk.Image({ iconName: 'dialog-warning-symbolic', cssClasses: ['warning'] });
+  slot.add_named(failed, 'failed');
   return slot;
 }
 
