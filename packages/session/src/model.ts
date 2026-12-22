@@ -127,6 +127,19 @@ export interface TranscriptEntry {
    * not stored: a preview is a few kilobytes, the original megabytes.
    */
   images?: EntryImage[];
+  /**
+   * About the person's message above this line, on the first line of its turn: the transcript is only
+   * appended to, and the agent announces a message's cursor after the message was written (ADR 0044).
+   */
+  promptRef?: PromptRef;
+}
+
+/** What the agent said about a prompt once it took it in. An address and a label, never a permission. */
+export interface PromptRef {
+  /** The session cursor before the message, which a rewind takes. The agent decides if it still holds. */
+  cursor: string;
+  /** The model the message was sent to, as the agent's model option names it. */
+  model?: string;
 }
 
 /** A preview of an image a prompt carried: base64, at most a few hundred pixels on its long side. */
