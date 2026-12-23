@@ -3,6 +3,7 @@
 - Status: **Accepted**
 - Date: 2026-12-06 (revised 2026-12-06: AIR declared)
 - Deciders: Pascal Garber
+- Amended by: [ADR 0051](0051-subagents-of-every-agent.md) (subagents of every agent)
 - Related: [guardrails](../guardrails.md) (2 and 4), [ADR 0015](0015-parallel-conversations.md),
   `packages/acp/src/air.ts`, `packages/acp/src/received-calls.ts`, `packages/core/src/agent-tasks.ts`,
   `packages/widget/src/task-strip.ts`

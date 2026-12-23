@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 12:23+0100\n"
+"POT-Creation-Date: 2026-12-23 13:11+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -312,8 +312,8 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr ""
 
-#: app/src/core/session-host.ts:180 app/src/frontends/gui/window.ts:2733
-#: app/src/frontends/gui/window.ts:3594
+#: app/src/core/session-host.ts:180 app/src/frontends/gui/window.ts:2738
+#: app/src/frontends/gui/window.ts:3599
 msgid "This session continues on {device}."
 msgstr ""
 
@@ -1431,7 +1431,7 @@ msgid "Stop All"
 msgstr ""
 
 #: app/src/frontends/gui/continue-strip.ts:87
-#: app/src/frontends/gui/window.ts:2710
+#: app/src/frontends/gui/window.ts:2715
 msgid "OK"
 msgstr ""
 
@@ -2247,8 +2247,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:698
 #: app/src/frontends/gui/session-list.ts:158
-#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1993
-#: app/src/frontends/gui/window.ts:2312
+#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1998
+#: app/src/frontends/gui/window.ts:2317
 msgid "Main session"
 msgstr ""
 
@@ -2798,29 +2798,29 @@ msgstr ""
 msgid "Install the {agent} adapter…"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2593
+#: app/src/frontends/gui/window.ts:2598
 msgid "The session moved"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2600 app/src/frontends/gui/window.ts:2672
+#: app/src/frontends/gui/window.ts:2605 app/src/frontends/gui/window.ts:2677
 msgid "This session cannot move now"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2603 app/src/frontends/gui/window.ts:2686
+#: app/src/frontends/gui/window.ts:2608 app/src/frontends/gui/window.ts:2691
 msgid "Did the session move?"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2606
+#: app/src/frontends/gui/window.ts:2611
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2615 app/src/frontends/gui/window.ts:2656
+#: app/src/frontends/gui/window.ts:2620 app/src/frontends/gui/window.ts:2661
 msgid "The session did not move"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2687
+#: app/src/frontends/gui/window.ts:2692
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 

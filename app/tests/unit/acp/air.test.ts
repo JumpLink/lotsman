@@ -36,6 +36,8 @@ export default async () => {
             capabilities: ['asyncTasks', 'nativeSubagentSessions', 'backgroundSubagents', 'sessionRewind'],
           },
         },
+        // opencode's word for the same thing (ADR 0051); every other agent ignores the key.
+        'opencode/child-session-updates': true,
       });
     });
 

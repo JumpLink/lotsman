@@ -3610,7 +3610,7 @@ export default async () => {
     });
 
     await it('asks a request from a session it cannot place, labelled, and Auto does not answer it', async () => {
-      // An opencode child, a subagent whose spawn has not arrived: not cancelled, put to the person.
+      // A subagent whose spawn has not arrived: not cancelled, put to the person.
       const person = surface();
       const h = harness({ onPermission: person.onPermission, permissionMode: 'auto' });
       await h.session.prompt('hello');

@@ -110,7 +110,8 @@ export interface AcpClientOptions {
    */
   concurrentPermissions?: boolean;
   /**
-   * Declare the AIR capabilities in `initialize` (ADR 0016, `air.ts`). Only for a caller that maps child
+   * Declare the AIR capabilities (ADR 0016, `air.ts`) and opencode's child updates (ADR 0051,
+   * `child-sessions.ts`) in `initialize`. Only for a caller that maps child
    * sessions to their parent and listens after the turn: `AgentSession`. Default off.
    */
   airExtensions?: boolean;
