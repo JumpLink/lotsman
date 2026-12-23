@@ -32,8 +32,8 @@ export function runMain(parsed: Promise<unknown>, host: MainHost): void {
     host.exit(host.exitCode() || 1);
   };
   parsed.then(() => {
-    // The natural end of main ignores `process.exitCode` on gjsify (fixed upstream in gjsify#2007, not
-    // in a release yet), and a loop that is still running never ends by itself.
+    // The GLib loop is still running and never ends by itself. On Node a preset code ends the process
+    // too, whatever a failed command left open.
     if (host.loop || host.exitCode()) host.exit(host.exitCode() ?? 0);
   }, failed);
   host.loop?.run();
