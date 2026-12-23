@@ -90,8 +90,8 @@ export interface ComposerInput {
    * runs, because an idle queue sends by itself. Absent means no.
    */
   readonly queued?: boolean;
-  /** The page of a subagent that its agent runs (ADR 0051): nothing is written there, and Stop may be off. */
-  readonly subagent?: { readonly canStop: boolean };
+  /** The page of a subagent that its agent runs (ADR 0051): writing to it and stopping it are the agent's to offer. */
+  readonly subagent?: { readonly canStop: boolean; readonly canWrite: boolean };
 }
 
 export interface ComposerView {
@@ -112,6 +112,8 @@ export interface ComposerView {
   readonly status: string;
   /** The running turn's sentence, for under the newest bubble. Empty unless a turn runs. */
   readonly turnNote: string;
+  /** Nothing can be written here, but to the chat this subagent belongs to. */
+  readonly writeToParent?: true;
 }
 
 /** Why nothing can be written to a subagent (ADR 0051), for its entry and for whoever asks over a link. */
@@ -149,9 +151,15 @@ export function composerView(input: ComposerInput): ComposerView {
       // does not consult `agent` or `sessionId`.
       // A subagent is the one exception: stopping it alone is its agent's to offer.
       buttonEnabled: subagent?.canStop ?? true,
-      entryEditable: subagent === undefined,
+      entryEditable: subagent?.canWrite ?? true,
       // Not a reason for a sensitive button; the label says "Stop" and the turn note says why.
-      reason: subagent === undefined ? '' : subagent.canStop ? subagentReadOnly() : subagentNoStop(),
+      reason:
+        subagent?.canStop === false
+          ? subagentNoStop()
+          : subagent?.canWrite === false
+            ? subagentReadOnly()
+            : '',
+      ...(subagent?.canWrite === false ? { writeToParent: true as const } : {}),
       status: '',
       turnNote:
         state === 'thinking'
@@ -160,7 +168,8 @@ export function composerView(input: ComposerInput): ComposerView {
     };
   }
 
-  const off = input.unavailable ?? (input.subagent && subagentReadOnly());
+  const readOnly = input.subagent?.canWrite === false;
+  const off = input.unavailable ?? (readOnly ? subagentReadOnly() : undefined);
   if (off) {
     return {
       action: 'send',
@@ -169,6 +178,7 @@ export function composerView(input: ComposerInput): ComposerView {
       reason: off,
       status: '',
       turnNote: '',
+      ...(readOnly ? { writeToParent: true as const } : {}),
     };
   }
 

@@ -64,9 +64,13 @@ and also records changes that are not a release of their own.
 - **A subagent has a page of its own.** The subagents that OpenCode and Claude start stand in the sidebar under their
   chat, folded, with the mark *Subagent*. Opening one shows what it was asked to do and everything it did, while it
   runs and after a restart. You can answer its question and stop it there without stopping its chat; the header
-  leads back. You cannot write to it yet. pi's subagents have no page, because pi sends nothing but the call
+  leads back. pi's subagents have no page, because pi sends nothing but the call
   ([ADR 0051](docs/adr/0051-subagents-of-every-agent.md)). Restart the window and `lotsman listen` together after the
   update.
+- **You can write to an OpenCode subagent** on its page, while it works, after its end and after a restart. While it works, a
+  message waits for the end; *Send now* puts it into the work. Claude lets nobody but the chat write to its subagents, so
+  there *Write to its chat instead* opens the chat with the subagent named in the entry
+  ([ADR 0051](docs/adr/0051-subagents-of-every-agent.md)). A paired device needs the right to start sessions.
 - **Every interrupted session goes on.** After a restart, a crash or a reboot, Lotsman continues every
   session that was working, sub-sessions and hidden chats included, two at a time and the open one first.
   After quitting, the next start offers it: *Continue All*. The agents are told what happened and which

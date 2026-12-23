@@ -75,6 +75,8 @@ export function narrowChildUpdate(method: string, params: unknown): ChildSession
             lostOnLoad: true,
             // Measured: `session/close` ends the child, whoever prompted it; `session/cancel` does nothing.
             stop: 'close',
+            // Measured: after `session/resume` it takes a `session/prompt`, running or ended.
+            write: 'resume',
           }
         : { sessionUpdate: 'subagent_state_update', subagentSessionId: child, state };
     return { root, child, subagent };
@@ -102,6 +104,11 @@ export function childOfCall(toolCallId: unknown, known: Iterable<SessionId>): Se
   if (typeof toolCallId !== 'string') return null;
   for (const child of known) if (toolCallId.startsWith(`${child}:`)) return child;
   return null;
+}
+
+/** The id of a call of `child` as the wrapped channel names it; under its own id the agent leaves the child out. */
+export function callIdOfChild(child: SessionId, toolCallId: string): string {
+  return toolCallId.startsWith(`${child}:`) ? toolCallId : `${child}:${toolCallId}`;
 }
 
 /**

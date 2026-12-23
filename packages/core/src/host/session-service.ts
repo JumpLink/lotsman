@@ -11,7 +11,12 @@
  * No `gi://`, no timers: the host process decides when to look (`retireIdle`).
  */
 
-import { AgentSession, type AgentSessionOptions, type BoundSession } from '../agent-session.ts';
+import {
+  AgentSession,
+  type AgentSessionOptions,
+  type BoundSession,
+  type SubagentSession,
+} from '../agent-session.ts';
 import type { SessionOfGroup } from '../memory/look.ts';
 import type { PermissionQuestion } from '../permission.ts';
 import type { ChatBackend, ChatBackendFactory } from './chat-backend.ts';
@@ -28,12 +33,20 @@ export interface SessionServiceOptions {
   readonly onChange?: () => void;
   /** The stored session `id` when it is a subagent's (`storedSubagent`), so that it can be opened to read. */
   readonly subagent?: (id: string) => StoredSubagent | null;
+  /**
+   * A stored chat as this host opens one by itself: for a message to a subagent whose chat runs nowhere. Its
+   * words are the refusal when it throws. Absent: only a chat that runs can be reached.
+   */
+  readonly resume?: (
+    id: string,
+  ) => { readonly options: Omit<AgentSessionOptions, 'events'>; readonly session: BoundSession } | null;
 }
 
 export class SessionService {
   readonly #build: (options: AgentSessionOptions) => AgentSession | ChatBackend;
   readonly #onChange: () => void;
   readonly #subagent: NonNullable<SessionServiceOptions['subagent']>;
+  readonly #resume: SessionServiceOptions['resume'];
   readonly #slots = new Map<number, HostedSession>();
   #next = 1;
 
@@ -41,6 +54,7 @@ export class SessionService {
     this.#build = options.build ?? ((o) => new AgentSession(o));
     this.#onChange = options.onChange ?? (() => undefined);
     this.#subagent = options.subagent ?? (() => null);
+    this.#resume = options.resume;
   }
 
   /** A factory for `LotsmanChatOptions.backend`: each chat built with it is a hosted session's viewer. */
@@ -89,7 +103,7 @@ export class SessionService {
   }
 
   /** The page of a subagent that starts, or runs again while someone reads it. `null`: the id is another's. */
-  #pageOf(child: BoundSession, owner: HostedSession): ChildChat | null {
+  #pageOf(child: SubagentSession, owner: HostedSession): ChildChat | null {
     const held = this.find(child.id)?.controller;
     if (held && (!(held instanceof ChildChat) || (held.running && held.owner !== owner))) return null;
     const page = held ?? (this.#addChild(child).controller as ChildChat);
@@ -98,23 +112,53 @@ export class SessionService {
     return page;
   }
 
-  #addChild(child: BoundSession): HostedSession {
+  #addChild(child: SubagentSession): HostedSession {
     const slot = this.#next++;
     const hosted: HostedSession = new HostedSession(
       (fanOut) =>
-        new ChildChat(child, {
-          ...fanOut,
-          onSnapshot: (snapshot) => {
-            fanOut.onSnapshot(snapshot);
-            this.#dropIdleChild(slot);
-            this.#onChange();
+        new ChildChat(
+          child,
+          {
+            ...fanOut,
+            onSnapshot: (snapshot) => {
+              fanOut.onSnapshot(snapshot);
+              this.#dropIdleChild(slot);
+              this.#onChange();
+            },
           },
-        }),
+          async (text, how) => this.#chatOf(child).promptSubagent(child, text, how),
+        ),
       undefined,
       () => this.#dropIdleChild(slot),
     );
     this.#slots.set(slot, hosted);
     return hosted;
+  }
+
+  /** The chat a subagent belongs to. One that runs nowhere is opened; its agent starts with the message. */
+  #chatOf(child: SubagentSession): AgentSession {
+    let hosted = this.find(child.parent);
+    if (!hosted) {
+      const stored = this.#resume?.(child.parent) ?? null;
+      if (!stored) throw new Error(`session ${child.parent} is not open`);
+      const made = this.host({
+        ...stored.options,
+        events: { onSnapshot: () => undefined, onEntries: () => undefined },
+      });
+      made.view.bind(stored.session);
+      made.view.detach();
+      hosted = made.hosted;
+    }
+    const { controller } = hosted;
+    if (!(controller instanceof AgentSession))
+      throw new Error(`session ${child.parent} takes no message for it`);
+    return controller;
+  }
+
+  /** Whether writing in `hosted` starts an agent that runs nowhere: a subagent's whose chat is not open. */
+  wakes(hosted: HostedSession): boolean {
+    const { controller } = hosted;
+    return controller instanceof ChildChat && this.find(controller.session.parent) === undefined;
   }
 
   /** A subagent that does not work and that nobody reads costs nothing: its record is all there is. */

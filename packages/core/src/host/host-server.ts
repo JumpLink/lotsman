@@ -708,6 +708,11 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
         },
         from !== null,
       );
+      if (viewer.hosted.controller.snapshot.subagent) {
+        if (principal.kind === 'agent') throw new Error('write to the session it belongs to');
+        // Its chat's agent is started for it, as for a stored chat.
+        if (options.service.wakes(viewer.hosted)) check('resume');
+      }
       // Its message would go into a turn someone else started, unasked; it waits for the turn like a prompt.
       if (method === 'steer' && principal.kind === 'agent')
         throw new Error('an agent on another device may not add to a running turn');

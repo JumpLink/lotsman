@@ -7,12 +7,14 @@
  * write one session, and ending this chat ends nothing.
  *
  * What it can do is live state: `stop` only while the subagent runs and only as far as its agent takes it.
- * Writing to it is refused. A question of the subagent stands here and in its parent's chat;
+ * A message goes to its parent's session, which sends it (`AgentSession.promptSubagent`), when the agent takes
+ * one; else it is refused. A question of the subagent stands here and in its parent's chat;
  * `SessionService` lets the first answer count.
  *
  * No `gi://`.
  */
 
+import type { SteerOutcome } from '@lotsman/acp';
 import { isAgentChild, type SessionRecord, type SessionStore, type TranscriptEntry } from '@lotsman/session';
 import type { TurnWriter } from '@lotsman/session';
 
@@ -21,10 +23,13 @@ import type {
   AgentSnapshot,
   BoundSession,
   SubagentPage,
+  SubagentPrompt,
+  SubagentSession,
   SubagentStop,
 } from '../agent-session.ts';
 import { subagentReadOnly } from '../composer-state.ts';
 import { configRowInput } from '../config-row.ts';
+import { _, fmt } from '../i18n.ts';
 import { ConfirmationBook } from '../confirmation.ts';
 import { NO_MCP_TOGGLES } from '../mcp-toggles.ts';
 import type { PermissionQuestion } from '../permission.ts';
@@ -33,8 +38,15 @@ import { subagentEnd } from '../task-note.ts';
 import { LimitMemory, NO_SESSION_USAGE, usageView } from '../usage-state.ts';
 import type { ChatBackend } from './chat-backend.ts';
 
+/** Hands a message to the session the subagent belongs to. Rejects when that one cannot be reached. */
+export type SendToSubagent = (text: string, options: SubagentPrompt) => Promise<void>;
+
 export class ChildChat implements ChatBackend, SubagentPage {
-  readonly #session: BoundSession;
+  readonly session: SubagentSession;
+  readonly #send: SendToSubagent;
+  #canWrite: boolean;
+  /** A message of the person that is on its way or being answered. */
+  #sending: { cancelled: boolean } | null = null;
   readonly #events: AgentSessionEvents;
   readonly #open = new Map<string, (optionId: string | null) => void>();
   /** `null`: it does not run here. `stop` inside is `null` when its agent offers none. */
@@ -44,9 +56,11 @@ export class ChildChat implements ChatBackend, SubagentPage {
   readonly confirmations = new ConfirmationBook();
   readonly configRow = configRowInput({ options: null, busy: false, error: null });
 
-  constructor(session: BoundSession, events: AgentSessionEvents) {
-    this.#session = session;
+  constructor(session: SubagentSession, events: AgentSessionEvents, send: SendToSubagent) {
+    this.session = session;
     this.#events = events;
+    this.#send = send;
+    this.#canWrite = session.canWrite;
     this.#emit();
   }
 
@@ -63,6 +77,11 @@ export class ChildChat implements ChatBackend, SubagentPage {
 
   ended(): void {
     this.#run = null;
+    this.#emit();
+  }
+
+  readOnly(): void {
+    this.#canWrite = false;
     this.#emit();
   }
 
@@ -86,7 +105,7 @@ export class ChildChat implements ChatBackend, SubagentPage {
     this.#emit();
   }
 
-  /** Whether the subagent works now. */
+  /** Whether its agent says that it works now. */
   get running(): boolean {
     return this.#run !== null;
   }
@@ -94,25 +113,31 @@ export class ChildChat implements ChatBackend, SubagentPage {
   // ─── what a surface asks ─────────────────────────────────────────────────────────────────────
 
   get snapshot(): AgentSnapshot {
-    const running = this.#run !== null;
     return {
-      state: this.#open.size > 0 ? 'waiting-for-you' : running ? 'thinking' : 'idle',
+      state: this.#open.size > 0 ? 'waiting-for-you' : this.turnRunning ? 'thinking' : 'idle',
       attachment: { status: 'none' },
-      sessionId: this.#session.id,
+      sessionId: this.session.id,
       startsConversation: false,
       modelBlock: null,
       freeModel: null,
       compaction: null,
       limitNotice: null,
       agentProcess: null,
-      canSteer: false,
+      // A message joins the work the agent gave it. One of the person's own is answered first: the agent takes
+      // one at a time.
+      canSteer: this.#canWrite && this.#run !== null && this.#sending === null,
       steerWait: null,
-      subagent: { canStop: this.#run?.stop != null },
+      subagent: {
+        // One that has not gone out yet is only taken back.
+        canStop: this.#run === null ? this.#sending !== null : this.#run.stop !== null,
+        canWrite: this.#canWrite,
+      },
     };
   }
 
   /** Stop the subagent, not its parent. What it still asks is over with it. */
   stop(): void {
+    if (this.#sending) this.#sending.cancelled = true;
     const stop = this.#run?.stop;
     if (!stop) return;
     this.dismissPermission();
@@ -128,7 +153,7 @@ export class ChildChat implements ChatBackend, SubagentPage {
 
   // Its work keeps a list row busy. It names no turn, so nothing continues it after a restart (ADR 0045).
   get turnRunning(): boolean {
-    return this.running;
+    return this.running || this.#sending !== null;
   }
   readonly turnSessionId = null;
   // The process is the parent's: there is none to end here and none to give memory back (ADR 0050).
@@ -141,6 +166,7 @@ export class ChildChat implements ChatBackend, SubagentPage {
     return this.permissionWaiting;
   }
 
+  /** Not measured with any agent, so a picture is not offered. */
   readonly acceptsImages = false;
   readonly activeMcpServers = [];
   readonly commands = NO_COMMANDS;
@@ -151,6 +177,51 @@ export class ChildChat implements ChatBackend, SubagentPage {
   readonly permissionMode = 'manual';
   readonly startedWith = {};
   readonly usage = usageView({ ...NO_SESSION_USAGE, ...new LimitMemory().recall('') }, new Date(0));
+
+  // ─── writing to it ───────────────────────────────────────────────────────────────────────────
+
+  /** Resolves when it has answered. */
+  async prompt(text: string): Promise<void> {
+    if (!this.#canWrite) throw new Error(subagentReadOnly());
+    if (text.trim() === '' || this.#sending) return;
+    await this.#write(text, {});
+  }
+
+  /** Resolves when the message is in the running work, not when that ends. */
+  async steer(text: string): Promise<SteerOutcome> {
+    if (!this.snapshot.canSteer || text.trim() === '') return 'promptRequired';
+    return new Promise((resolve) => {
+      void this.#write(text, { steered: true, onSent: () => resolve('injected') }).then(() =>
+        resolve('failed'),
+      );
+    });
+  }
+
+  async #write(text: string, options: SubagentPrompt): Promise<void> {
+    const sending = { cancelled: false };
+    this.#sending = sending;
+    this.#emit();
+    try {
+      await this.#send(text, { ...options, cancelled: () => sending.cancelled });
+    } catch (error) {
+      // It never reached its parent's session, so it is on no record. Said here, for who wrote it.
+      const at = new Date().toISOString();
+      const sessionId = this.session.id;
+      const reason = error instanceof Error ? error.message : String(error);
+      this.entries([
+        { kind: 'user', text: text.trim(), at, sessionId, prompt: true },
+        {
+          kind: 'system',
+          text: fmt(_('The message did not go through: {reason}'), { reason }),
+          at,
+          sessionId,
+        },
+      ]);
+    } finally {
+      this.#sending = null;
+      this.#emit();
+    }
+  }
 
   // ─── what it does not do ─────────────────────────────────────────────────────────────────────
 
@@ -177,12 +248,6 @@ export class ChildChat implements ChatBackend, SubagentPage {
     throw new Error(subagentReadOnly());
   }
   appendHostEntry(): never {
-    throw new Error(subagentReadOnly());
-  }
-  async prompt(): Promise<never> {
-    throw new Error(subagentReadOnly());
-  }
-  async steer(): Promise<never> {
     throw new Error(subagentReadOnly());
   }
   async rewind(): Promise<never> {
@@ -214,7 +279,7 @@ export class ChildChat implements ChatBackend, SubagentPage {
 
 /** A subagent's session as the store holds it, and what was missing in it. */
 export interface StoredSubagent {
-  readonly session: BoundSession;
+  readonly session: SubagentSession;
   /** Lines added just now, for whoever read the record before. */
   readonly late: TranscriptEntry[];
 }
@@ -243,6 +308,13 @@ export function storedSubagent(
       late.push(subagentEnd(id, record.agentTitle ?? id, 'stopped', begun, at));
       writer.append(id, late);
     }
-    return { session: bind(record), late };
+    const session: SubagentSession = {
+      ...bind(record),
+      agentChild: true,
+      parent: record.parent!,
+      name: record.agentTitle ?? id,
+      canWrite: record.reattach === 'resume',
+    };
+    return { session, late };
   };
 }

@@ -115,6 +115,8 @@ import hostCalls from './unit/host/host-calls.test.ts';
 import localLink from './unit/host/local-link.test.ts';
 import deviceDesk from './unit/host/device-desk.test.ts';
 import subagentSessions from './unit/host/subagent-sessions.test.ts';
+import subagentWriting from './unit/host/subagent-writing.test.ts';
+import twinUpdates from './unit/core/twin-updates.test.ts';
 import deviceTunnel from './unit/host/device-tunnel.test.ts';
 import hostFolders from './unit/host/folders.test.ts';
 import diedAtWork from './unit/core/died-at-work.test.ts';
@@ -338,6 +340,8 @@ run({
   agentTasks,
   childSessions,
   subagentSessions,
+  subagentWriting,
+  twinUpdates,
   mcpToggles,
   sessionInfo,
   piMcp,

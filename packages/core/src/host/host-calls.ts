@@ -132,7 +132,7 @@ export async function callHost(
   if (!hosted) return fail(`session ${id} is not live here`);
   switch (op) {
     case 'prompt':
-      return prompt(hosted, principal, args);
+      return prompt(service, hosted, principal, args);
     case 'cancel': {
       const allowed = mayCall(principal, op);
       if (!allowed.ok) return fail(allowed.why);
@@ -160,6 +160,7 @@ export async function callHost(
 }
 
 function prompt(
+  service: SessionService,
   hosted: HostedSession,
   principal: Principal,
   args: Readonly<Record<string, unknown>>,
@@ -168,7 +169,15 @@ function prompt(
   if (!allowed.ok) return fail(allowed.why);
   const text = args['text'];
   if (typeof text !== 'string' || text.trim() === '') return fail('no text');
-  if (hosted.controller.snapshot.subagent) return fail(subagentReadOnly());
+  const { subagent } = hosted.controller.snapshot;
+  if (subagent) {
+    if (!subagent.canWrite) return fail(subagentReadOnly());
+    // An agent writes to the session that runs it, which knows what the subagent is for.
+    if (principal.kind === 'agent' || principal.kind === 'session')
+      return fail('write to the session it belongs to');
+    const wake = service.wakes(hosted) ? mayCall(principal, 'resume') : allowed;
+    if (!wake.ok) return fail(wake.why);
+  }
   if (hosted.controller.turnRunning) return fail('a turn is running; cancel it or wait');
   if (hosted.controller.snapshot.rewinding) return fail(new RewindInProgressError().message);
   // Not awaited: the turn's progress reaches every viewer as events; the call only says it went out.

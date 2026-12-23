@@ -28,6 +28,7 @@ import {
   LimitMemory,
   NodeLock,
   type SessionService,
+  type SessionServiceOptions,
   connectLink,
   gatherResolveContext,
   newChatAgents,
@@ -71,6 +72,16 @@ import { agentCallsOpen, remoteAgentReach } from './agent-calls.ts';
 import { devicePaths, readDevices } from './devices-state.ts';
 import { contextLimitSetting, readSettings } from './settings.ts';
 import { vouchFor } from './main-session.ts';
+
+/** What a `SessionService` opens by itself: a stored chat whose subagent gets a message (ADR 0051). */
+export function resumeFor(
+  host: Pick<ReturnType<typeof hostSessionOptions>, 'resume' | 'optionsFor'>,
+): NonNullable<SessionServiceOptions['resume']> {
+  return (id) => {
+    const stored = host.resume(id);
+    return stored && { options: host.optionsFor(stored.spec), session: stored.session };
+  };
+}
 
 export interface HostFiles {
   readonly lock: string;

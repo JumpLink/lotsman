@@ -349,6 +349,11 @@ export interface FixtureAgentOptions {
   steerBackground?: boolean;
   /** Say in `initialize` that `session/cancel` stops a subagent, as lotsman's lines in Claude's adapter do. */
   stopSubagent?: boolean;
+  /**
+   * Child sessions that take a prompt, as opencode 2.6.1 does (ADR 0051): only after `session/resume`, one at a
+   * time, answered by the test (`childPrompts`), and `session/close` cancels it and lets the session go.
+   */
+  children?: readonly string[];
   /** Answer `session/close` with an error. */
   refuseClose?: boolean;
   /** What the adapter's side answers to such a wish: `true` (the default), the command has started and moves. */
@@ -505,6 +510,37 @@ export class FixtureAgent {
       this.pushUpdate(sessionId, { sessionUpdate: 'session_rewound', cursorId: params['cursorId'] });
     }
     this.#reply(id, standard ? {} : { rewound: true });
+  }
+
+  /** The session of every `session/resume` and of every `session/load`, in order. */
+  readonly resumed: string[] = [];
+  readonly loaded: string[] = [];
+  readonly #heldChildren = new Set<string>();
+  /** Every prompt to one of `children`. `answer` ends it. */
+  readonly childPrompts: {
+    session: string;
+    text: string;
+    open: boolean;
+    answer: (reason?: string) => void;
+  }[] = [];
+
+  #promptChild(id: RequestId, session: string, prompt: readonly ContentBlock[]): void {
+    const refuse = (message: string) =>
+      this.#send(encodeFailure(id, { code: ERROR_CODES.INTERNAL_ERROR, message }));
+    if (!this.#heldChildren.has(session)) return refuse(`no session ${session}`);
+    if (this.childPrompts.some((one) => one.session === session && one.open))
+      return refuse('Session already has an active ACP prompt');
+    const entry = {
+      session,
+      text: prompt.map((block) => (block.type === 'text' ? block.text : '')).join(''),
+      open: true,
+      answer: (stopReason = 'end_turn') => {
+        if (!entry.open) return;
+        entry.open = false;
+        this.#reply(id, { stopReason });
+      },
+    };
+    this.childPrompts.push(entry);
   }
 
   /** The session of every `session/close` and every `session/cancel` received, in order. */
@@ -669,6 +705,7 @@ export class FixtureAgent {
         this.#sessionClosed = false;
         if (this.#options.omitLoadSession) return this.#methodNotFound(id, message.method);
         const sessionId = String(params?.['sessionId'] ?? SESSION_ID);
+        this.loaded.push(sessionId);
         if (this.#options.rewind) {
           this.#replay(sessionId);
           this.#reply(id, { ...this.#sessionState(), ...this.#meta() });
@@ -695,6 +732,9 @@ export class FixtureAgent {
 
       case CLIENT_METHODS.resumeSession: {
         if (!this.#authenticated) return this.#authRequired(id);
+        const resumed = String(params?.['sessionId']);
+        this.resumed.push(resumed);
+        if (this.#options.children?.includes(resumed)) this.#heldChildren.add(resumed);
         this.#reply(id, { ...this.#sessionState(), ...this.#meta() });
         return;
       }
@@ -739,6 +779,9 @@ export class FixtureAgent {
             return void this.#send(
               encodeFailure(id as RequestId, { code: ERROR_CODES.INTERNAL_ERROR, message: 'not this one' }),
             );
+          const closed = String(params?.['sessionId']);
+          this.#heldChildren.delete(closed);
+          this.childPrompts.find((one) => one.session === closed && one.open)?.answer('cancelled');
         }
         this.#reply(id, this.#meta());
         return;
@@ -763,6 +806,8 @@ export class FixtureAgent {
           return;
         }
         const sessionId = String(params?.['sessionId'] ?? SESSION_ID);
+        if (this.#options.children?.includes(sessionId))
+          return this.#promptChild(id as RequestId, sessionId, (params?.['prompt'] ?? []) as ContentBlock[]);
         if (this.#sessionClosed) {
           const message = 'Session not found';
           this.#send(encodeFailure(id as RequestId, { code: ERROR_CODES.INTERNAL_ERROR, message }));
