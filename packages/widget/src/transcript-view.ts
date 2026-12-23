@@ -807,8 +807,7 @@ export class TranscriptView {
   #trim(): void {
     const next = trimmedWindowStart(this.#first, this.#items.length, true);
     if (next === this.#first) return;
-    for (const row of this.#rows.splice(0, next - this.#first))
-      (row.get_parent() as Gtk.Box).remove(row);
+    for (const row of this.#rows.splice(0, next - this.#first)) (row.get_parent() as Gtk.Box).remove(row);
     for (const index of this.#stale) if (index < next) this.#stale.delete(index);
     this.#first = next;
     this.#fillTo = Math.max(this.#fillTo, next);
