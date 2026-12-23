@@ -21,10 +21,14 @@ export interface RewindTargets {
   readonly points: readonly RewindPoint[];
 }
 
-/** What the row offers. `load`: the agent has to be started first to know. */
+/**
+ * What the row offers. `load`: the agent has to be started first to know. `first`: nothing comes before the
+ * message, so there is no place to go back to; the chat can be started over with it (ADR 0029).
+ */
 export type ResetChoice =
   | { readonly kind: 'ready'; readonly point: RewindPoint }
   | { readonly kind: 'load' }
+  | { readonly kind: 'first'; readonly message: UserItem }
   | { readonly kind: 'disabled'; readonly reason: string };
 
 /** The index of the person's message `items[index]` belongs to, or -1 before the first one. */
@@ -43,15 +47,14 @@ export function resetChoice(
   if (rewinding) return disabled(_('The chat is already being reset.'));
   const at = messageIndexOf(items, index);
   const message = items[at];
-  if (!message) return disabled(_('No message of yours comes before this.'));
+  if (message?.kind !== 'user') return disabled(_('No message of yours comes before this.'));
   // The agent's word goes first: an older transcript can begin in the middle of a conversation.
   const point = targets.points.find((candidate) => candidate.at === message.at);
   if (point) return { kind: 'ready', point };
-  if (messageIndexOf(items, at - 1) < 0)
-    return disabled(_('This is the first message. Start a new chat instead.'));
+  if (messageIndexOf(items, at - 1) < 0) return { kind: 'first', message };
   if (!targets.loaded) return { kind: 'load' };
   if (!targets.offered) return disabled(_('This agent cannot go back in a chat.'));
-  if (message.kind === 'user' && message.steered)
+  if (message.steered)
     return disabled(_('This message was added to a running turn. Reset to the message that started it.'));
   return disabled(
     _('The agent no longer has this message as it was, for example after it summarized the chat.'),
@@ -60,6 +63,44 @@ export function resetChoice(
 
 function disabled(reason: string): ResetChoice {
   return { kind: 'disabled', reason };
+}
+
+/** No answer is not a no: the press asks again, and says what went wrong. */
+const UNKNOWN: RewindTargets = { loaded: false, offered: false, points: [] };
+
+/** What `ask` knows; a question that failed (a host that is gone or older) leaves it open. */
+export async function knownTargets(ask: () => Promise<RewindTargets>): Promise<RewindTargets> {
+  try {
+    return await ask();
+  } catch (error) {
+    console.warn(`lotsman: cannot ask what to reset to — ${String(error)}`);
+    return UNKNOWN;
+  }
+}
+
+/** Why the first message cannot be reset to where the chat cannot be started over. */
+export const firstMessageReason = (): string => _('This is the first message. Start a new chat instead.');
+
+/** What the menu row says: a reason when it cannot be used, a hint when it can. */
+export interface ResetRow {
+  readonly enabled: boolean;
+  readonly subtitle: string;
+}
+
+/** The row for `choice`; `startsOver` when the host can start the chat over. */
+export function resetRow(choice: ResetChoice, startsOver: boolean): ResetRow {
+  switch (choice.kind) {
+    case 'disabled':
+      return { enabled: false, subtitle: choice.reason };
+    case 'first':
+      return startsOver
+        ? { enabled: true, subtitle: _('Starts the chat over. The old one stays in the list.') }
+        : { enabled: false, subtitle: firstMessageReason() };
+    case 'load':
+      return { enabled: true, subtitle: _('Starts the agent to find the place.') };
+    case 'ready':
+      return { enabled: true, subtitle: '' };
+  }
 }
 
 /** How many messages go with a reset to `at`: the person's and the agent's, no tool lines or notices. */
@@ -137,6 +178,11 @@ export function resetQuestion(
   }
   if (around.queued) parts.push(_('Your waiting messages stay here and are not sent.'));
   return { heading: _('Reset to here?'), body: parts.join('\n\n'), confirm: _('Reset') };
+}
+
+/** What a chat started over with `message` has in its entry. Its sender line is no part of a row's text. */
+export function ownText(message: UserItem): string {
+  return message.from === undefined ? message.text : '';
 }
 
 /** The text that goes back into the entry: the person's own words, never another session's. */

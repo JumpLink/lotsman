@@ -316,6 +316,11 @@ export interface LotsmanChatOptions {
   /** Names of the sessions this one started that still work: a reset does not stop them, and says so. */
   readonly runningChildren?: (sessionId: string) => readonly string[];
   /**
+   * Start this session over with `text` in the entry, after asking the person (ADR 0029). It is what
+   * "Reset to here" does on the first message. Absent: that message cannot be reset to.
+   */
+  readonly startOverWith?: (sessionId: string, text: string) => void;
+  /**
    * The agent a stored session names, on the copy that held it — `resolveRecorded`. Left out when the
    * host pins one agent for everything, so a fixture record naming another is still answered by it.
    */
@@ -1226,6 +1231,12 @@ export class LotsmanChat extends Adw.Bin {
         queued: this.#queue.personWaiting,
         children: options.runningChildren?.(this.openSessionId ?? '') ?? [],
       }),
+      startOver:
+        options.startOverWith &&
+        ((text) => {
+          const id = this.openSessionId;
+          if (id !== null) options.startOverWith?.(id, text);
+        }),
       restore: (text, pictures) => {
         if (text !== '') this.#composer.insertAtCursor(text);
         if (pictures > 0) this.#attachAgain(pictures);

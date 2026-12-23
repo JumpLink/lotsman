@@ -64,7 +64,9 @@ and also records changes that are not a release of their own.
 - **Reset a chat to an earlier message.** A right click, a long press or the menu key on a message opens a
   menu with *Reset to here*: the message and everything after it go, its text comes back into the entry, and
   the chat goes on from there. It asks first and says how many messages go, which sessions keep running and
-  that changed files stay changed. Messages you had waiting are kept and marked *Not sent*. Where the agent
+  that changed files stay changed. It works in a chat that rests too: the agent is started for it. On the first
+  message it starts the chat over, and the old one stays in the list. Messages you had waiting are kept and
+  marked *Not sent*. Where the agent
   cannot go back, the entry is there with the reason ([ADR 0044](docs/adr/0044-rewind-the-transcript.md)).
 - **A memory limit per session.** Each agent runs with everything it starts in a systemd scope of its own,
   and all of them in one slice, so a runaway build or test run ends its own session and not the computer.

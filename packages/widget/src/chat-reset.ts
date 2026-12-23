@@ -12,25 +12,27 @@ import type Gtk from '@girs/gtk-4.0';
 
 import {
   _,
+  firstMessageReason,
+  knownTargets,
   messageIndexOf,
+  ownText,
   resetChoice,
   resetQuestion,
+  resetRow,
   textToRestore,
   type ChatBackend,
   type ResetChoice,
+  type ResetRow,
   type ResetSurroundings,
   type RewindPoint,
   type RewindTargets,
   type TranscriptItem,
 } from '@lotsman/core';
 
-import type { ResetRow } from './row-menu.ts';
-
 const CANCEL = 'cancel';
 const RESET = 'reset';
 
-/** An older host, or one that is gone, does not know the question: then nothing can be reset. */
-const NOTHING: RewindTargets = { loaded: true, offered: false, points: [] };
+const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 export interface ChatResetHooks {
   readonly parent: Gtk.Widget;
@@ -39,6 +41,11 @@ export interface ChatResetHooks {
   /** The session on screen, so that an answer for another one is told apart. */
   readonly sessionId: () => string | null;
   readonly surroundings: () => ResetSurroundings;
+  /**
+   * Start the chat over with `text` in the entry, after asking. Absent where the host cannot: then the
+   * first message says that nothing comes before it.
+   */
+  readonly startOver?: ((text: string) => void) | undefined;
   /** Put the message back into the entry. `pictures` were in it and are not kept. */
   readonly restore: (text: string, pictures: number) => void;
   /** One line under the entry. */
@@ -59,12 +66,8 @@ export class ChatReset {
   async row(index: number): Promise<ResetRow> {
     // Kept by its time, not its place: rows may have come or gone when the answer is there.
     const at = this.#messageAt(index);
-    const choice = this.#choice(at, await this.#targets(false));
-    if (choice.kind === 'disabled') return { enabled: false, subtitle: choice.reason };
-    return {
-      enabled: true,
-      subtitle: choice.kind === 'load' ? _('Starts the agent to find the place.') : '',
-    };
+    const choice = this.#choice(at, await this.#known());
+    return resetRow(choice, this.#hooks.startOver !== undefined);
   }
 
   /** The person chose the row at `index`: ask, reset, and give the message back. */
@@ -85,15 +88,25 @@ export class ChatReset {
 
   async #reset(at: string | null, session: string | null): Promise<void> {
     const moved = (): boolean => this.#hooks.sessionId() !== session;
-    let choice = this.#choice(at, await this.#targets(false));
+    let choice = this.#choice(at, await this.#known());
     if (choice.kind === 'load') {
       this.#hooks.hint(_('Starting the agent…'));
-      choice = this.#choice(at, await this.#targets(true));
+      try {
+        choice = this.#choice(at, await this.#hooks.backend().rewindTargets(true));
+      } catch (error) {
+        if (!moved()) this.#say(messageOf(error));
+        return;
+      }
       if (moved()) return;
       if (choice.kind === 'load')
         choice = { kind: 'disabled', reason: _('The agent did not start, so nothing was reset.') };
     }
     if (moved()) return;
+    if (choice.kind === 'first') {
+      // The host asks in its own words: nothing is lost by it, unlike by a reset.
+      if (this.#hooks.startOver) return this.#hooks.startOver(ownText(choice.message));
+      choice = { kind: 'disabled', reason: firstMessageReason() };
+    }
     if (choice.kind === 'disabled') return this.#say(choice.reason);
     const { point } = choice;
     if (!(await this.#asked(point)) || moved()) return;
@@ -102,7 +115,7 @@ export class ChatReset {
     try {
       kept = !(await this.#hooks.backend().rewind(point.cursorId)).modelNotRestored;
     } catch (error) {
-      return this.#say(error instanceof Error ? error.message : String(error));
+      return this.#say(messageOf(error));
     }
     if (moved()) return;
     this.#hooks.restore(textToRestore(point), pictures);
@@ -123,13 +136,9 @@ export class ChatReset {
     return resetChoice(this.#hooks.items(), this.#indexOf(at), targets, rewinding === true);
   }
 
-  async #targets(start: boolean): Promise<RewindTargets> {
-    try {
-      return await this.#hooks.backend().rewindTargets(start);
-    } catch (error) {
-      console.warn(`lotsman: cannot ask what to reset to — ${String(error)}`);
-      return NOTHING;
-    }
+  /** What is known without starting anything. */
+  #known(): Promise<RewindTargets> {
+    return knownTargets(() => this.#hooks.backend().rewindTargets(false));
   }
 
   #pictures(point: RewindPoint): number {

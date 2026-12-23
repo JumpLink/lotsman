@@ -17,18 +17,12 @@ import Gdk from '@girs/gdk-4.0';
 import Gtk from '@girs/gtk-4.0';
 import Adw from '@girs/adw-1';
 
-import { _, type TranscriptItem } from '@lotsman/core';
+import { _, type ResetRow, type TranscriptItem } from '@lotsman/core';
 
 import { boxedList, openMenu, rootPage } from './config-row.ts';
 import { CSS } from './css.ts';
 import type { ScrollAreaFactory } from './scroll-area.ts';
 import type { TranscriptView } from './transcript-view.ts';
-
-/** What the "Reset to here" row says: a reason when it cannot be used, a hint when it can. */
-export interface ResetRow {
-  readonly enabled: boolean;
-  readonly subtitle: string;
-}
 
 export interface RowMenuHooks {
   /** Where the menu opens: a widget that outlives the row, which is rebuilt while an answer streams. */

@@ -5,7 +5,8 @@
  * It proves, on a wide window (popover) and on a phone's (bottom sheet):
  * - the menu opens from a click, from a press-and-hold and from the menu key on the focused text;
  * - a chat that was only opened says that the agent is started first, and starts it on the press;
- * - the first message, and one from before a compaction, are shown with the reason and do nothing;
+ * - the first message starts the chat over with its text, through the host, without starting the agent;
+ * - one from before a compaction is shown with the reason and does nothing;
  * - the question names the messages that go, and Cancel leaves everything as it was;
  * - a reset in the middle of a turn drops the rows and the stored lines, puts the message back into the
  *   entry, keeps the person's waiting message as "Not sent", and delivers a session's notice afterwards;
@@ -115,6 +116,7 @@ async function main(): Promise<void> {
     return (store.get(ID)?.turns ?? []).filter((turn) => turn.kind === 'user').map((turn) => turn.text);
   };
 
+  const startedOver: string[] = [];
   const chat = new LotsmanChat({
     agent: standInCommand(join(GLib.get_current_dir(), 'scripts', 'stand-in-agent.mjs')),
     agentSource: 'host',
@@ -122,6 +124,7 @@ async function main(): Promise<void> {
     appendTurns: (id, entries) => writer.append(id, entries),
     history: transcriptHistory(store, writer),
     runningChildren: () => ['Count the files'],
+    startOverWith: (id, text) => void startedOver.push(`${id}: ${text}`),
   });
   const window = new Adw.Window({ defaultWidth: WIDTH, defaultHeight: 740, content: chat });
   window.present();
@@ -171,11 +174,12 @@ async function main(): Promise<void> {
   const head = all(window, isLabel).find((widget) => widget.get_text().startsWith('stand-in'))!;
   await pointerDo('hold', ...centreOf(head, window), 900);
   if (await soon('press and hold opens the menu', () => row('Reset to here') !== undefined)) {
-    await soon('the first message says why not', () => subtitle().includes('first message'));
-    expect('and it does nothing', row('Reset to here')!.activatable === false);
+    await soon('the first message starts the chat over', () => subtitle().includes('Starts the chat over'));
     expect('the head is no text to select', row('Select text') === undefined);
     await shoot('menu');
-    await closeMenu();
+    await press(row('Reset to here'), 'Reset to here');
+    await soon('the host is asked, with the message', () => startedOver.join() === `${ID}: one`);
+    expect('no agent was started for it', !chat.agentRunning);
   }
 
   // 2. A click, before the agent runs.

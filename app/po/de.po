@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 09:50+0100\n"
+"POT-Creation-Date: 2026-12-23 10:03+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -200,7 +200,7 @@ msgstr ""
 msgid "End Agent"
 msgstr "Agent beenden"
 
-#: app/src/core/end-agent.ts:20 app/src/core/session-reset.ts:131
+#: app/src/core/end-agent.ts:20 app/src/core/session-reset.ts:134
 #: app/src/frontends/gui/devices-page.ts:203
 #: app/src/frontends/gui/devices-page.ts:325
 #: app/src/frontends/gui/devices-page.ts:375
@@ -327,8 +327,8 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr "Sa"
 
-#: app/src/core/session-host.ts:179 app/src/frontends/gui/window.ts:2687
-#: app/src/frontends/gui/window.ts:3547
+#: app/src/core/session-host.ts:179 app/src/frontends/gui/window.ts:2695
+#: app/src/frontends/gui/window.ts:3555
 msgid "This session continues on {device}."
 msgstr "Diese Sitzung wird auf {device} fortgesetzt."
 
@@ -371,7 +371,7 @@ msgstr ""
 msgid "{device} did not answer."
 msgstr "{device} hat nicht geantwortet."
 
-#: app/src/core/session-reset.ts:119
+#: app/src/core/session-reset.ts:121
 msgid ""
 "The main session forgets this conversation and starts a fresh one with the "
 "same settings."
@@ -379,14 +379,14 @@ msgstr ""
 "Die Hauptsitzung vergisst dieses Gespräch und beginnt ein neues mit "
 "denselben Einstellungen."
 
-#: app/src/core/session-reset.ts:120
+#: app/src/core/session-reset.ts:122
 msgid ""
 "A fresh conversation with the same agent and settings takes this one’s place."
 msgstr ""
 "Ein neues Gespräch mit demselben Agenten und denselben Einstellungen tritt "
 "an seine Stelle."
 
-#: app/src/core/session-reset.ts:122
+#: app/src/core/session-reset.ts:124
 msgid ""
 "The conversation so far stays in the list as an ordinary session. Sessions "
 "it holds stay with it."
@@ -394,27 +394,31 @@ msgstr ""
 "Das bisherige Gespräch bleibt als gewöhnliche Sitzung in der Liste. Die "
 "Sitzungen, die es hält, bleiben bei ihm."
 
-#: app/src/core/session-reset.ts:123
+#: app/src/core/session-reset.ts:125
 msgid "The conversation so far stays in the list."
 msgstr "Das bisherige Gespräch bleibt in der Liste."
 
-#: app/src/core/session-reset.ts:124
+#: app/src/core/session-reset.ts:126
 msgid "The running answer is stopped."
 msgstr "Die laufende Antwort wird beendet."
 
-#: app/src/core/session-reset.ts:125
+#: app/src/core/session-reset.ts:127
+msgid "Your first message is put into the entry again."
+msgstr "Deine erste Nachricht steht dann wieder im Eingabefeld."
+
+#: app/src/core/session-reset.ts:128
 msgid "Text you have not sent stays in the entry."
 msgstr "Nicht gesendeter Text bleibt im Eingabefeld."
 
-#: app/src/core/session-reset.ts:128
+#: app/src/core/session-reset.ts:131
 msgid "Start the Main Session Over?"
 msgstr "Hauptsitzung neu beginnen?"
 
-#: app/src/core/session-reset.ts:128
+#: app/src/core/session-reset.ts:131
 msgid "Start Over?"
 msgstr "Neu beginnen?"
 
-#: app/src/core/session-reset.ts:130
+#: app/src/core/session-reset.ts:133
 msgid "Start Over"
 msgstr "Neu beginnen"
 
@@ -1553,7 +1557,7 @@ msgid "Stop All"
 msgstr "Alle stoppen"
 
 #: app/src/frontends/gui/continue-strip.ts:87
-#: app/src/frontends/gui/window.ts:2664
+#: app/src/frontends/gui/window.ts:2672
 msgid "OK"
 msgstr "OK"
 
@@ -2406,8 +2410,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:698
 #: app/src/frontends/gui/session-list.ts:158
-#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1970
-#: app/src/frontends/gui/window.ts:2282
+#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1973
+#: app/src/frontends/gui/window.ts:2290
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -2655,7 +2659,7 @@ msgid "Folder on {device}"
 msgstr "Ordner auf {device}"
 
 #: app/src/frontends/gui/remote-sessions.ts:461
-#: app/src/frontends/gui/window.ts:1376
+#: app/src/frontends/gui/window.ts:1379
 msgid "Start"
 msgstr "Starten"
 
@@ -2987,19 +2991,19 @@ msgstr "Verstanden"
 msgid "Install the {agent} adapter…"
 msgstr "Adapter für {agent} installieren…"
 
-#: app/src/frontends/gui/window.ts:2547
+#: app/src/frontends/gui/window.ts:2555
 msgid "The session moved"
 msgstr "Die Sitzung ist umgezogen"
 
-#: app/src/frontends/gui/window.ts:2554 app/src/frontends/gui/window.ts:2626
+#: app/src/frontends/gui/window.ts:2562 app/src/frontends/gui/window.ts:2634
 msgid "This session cannot move now"
 msgstr "Diese Sitzung kann jetzt nicht umziehen"
 
-#: app/src/frontends/gui/window.ts:2557 app/src/frontends/gui/window.ts:2640
+#: app/src/frontends/gui/window.ts:2565 app/src/frontends/gui/window.ts:2648
 msgid "Did the session move?"
 msgstr "Ist die Sitzung umgezogen?"
 
-#: app/src/frontends/gui/window.ts:2560
+#: app/src/frontends/gui/window.ts:2568
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
@@ -3007,11 +3011,11 @@ msgstr ""
 "{device} hat den letzten Schritt nicht beantwortet. Sieh dort nach: Steht "
 "dort, dass die Sitzung hier weitergeht, ist sie umgezogen. {reason}"
 
-#: app/src/frontends/gui/window.ts:2569 app/src/frontends/gui/window.ts:2610
+#: app/src/frontends/gui/window.ts:2577 app/src/frontends/gui/window.ts:2618
 msgid "The session did not move"
 msgstr "Die Sitzung ist nicht umgezogen"
 
-#: app/src/frontends/gui/window.ts:2641
+#: app/src/frontends/gui/window.ts:2649
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 "Dieses Fenster hat den Umzug aus den Augen verloren. Sieh auf {device} nach. "
