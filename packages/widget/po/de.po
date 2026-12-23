@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 14:23+0100\n"
+"POT-Creation-Date: 2026-12-23 14:35+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -453,28 +453,28 @@ msgstr ""
 "{program} konnte nicht auf {tried} aktualisiert werden. Version {version} "
 "ist weiter installiert."
 
-#: packages/core/src/agents/program-view.ts:340
+#: packages/core/src/agents/program-view.ts:342
 msgid "Off"
 msgstr "Aus"
 
-#: packages/core/src/agents/program-view.ts:341
+#: packages/core/src/agents/program-view.ts:343
 msgid "Lotsman looks for new versions only when you press Check now."
 msgstr ""
 "Lotsman sucht nur nach neuen Versionen, wenn du auf „Jetzt prüfen“ drückst."
 
-#: packages/core/src/agents/program-view.ts:345
+#: packages/core/src/agents/program-view.ts:347
 msgid "Tell me"
 msgstr "Bescheid sagen"
 
-#: packages/core/src/agents/program-view.ts:346
+#: packages/core/src/agents/program-view.ts:348
 msgid "Once a day Lotsman looks for new versions and shows them."
 msgstr "Lotsman sucht einmal am Tag nach neuen Versionen und zeigt sie an."
 
-#: packages/core/src/agents/program-view.ts:350
+#: packages/core/src/agents/program-view.ts:352
 msgid "By itself"
 msgstr "Von selbst"
 
-#: packages/core/src/agents/program-view.ts:352
+#: packages/core/src/agents/program-view.ts:354
 msgid ""
 "Lotsman installs a version that is at least a day old while the agent rests, "
 "and goes back if it does not work."
@@ -482,7 +482,11 @@ msgstr ""
 "Lotsman installiert eine Version, die mindestens einen Tag alt ist, während "
 "der Agent ruht, und kehrt zurück, wenn sie nicht funktioniert."
 
-#: packages/core/src/agents/program-view.ts:362
+#: packages/core/src/agents/program-view.ts:365
+msgid "Only with the button: your npm settings have an age rule of their own"
+msgstr "Nur mit dem Knopf: Deine npm-Einstellungen haben eine eigene Altersregel"
+
+#: packages/core/src/agents/program-view.ts:366
 msgid "Only with the button: its installer cannot do it safely alone"
 msgstr "Nur mit dem Knopf: Der Installer kann das allein nicht sicher"
 

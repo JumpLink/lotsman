@@ -101,6 +101,20 @@ function userNpmrc(env: NodeJS.ProcessEnv): NpmrcConfig | undefined {
 }
 
 /**
+ * Whether the person's npm settings already say how old a release has to be (`before`, `min-release-age`), in
+ * the environment, the user config or the global one of `prefix`. Only that is looked for.
+ */
+export function hasOwnAgeRule(prefix: string | null, env: NodeJS.ProcessEnv = process.env): boolean {
+  const names = Object.keys(env).map((name) => name.toLowerCase().replaceAll('-', '_'));
+  if (names.some((name) => /^npm_config_(before|min_release_age)$/.test(name))) return true;
+  const files = [
+    env['npm_config_userconfig'] || join(homedir(), '.npmrc'),
+    ...(prefix === null ? [] : [join(prefix, 'etc', 'npmrc')]),
+  ];
+  return files.some((file) => /^[ \t]*(before|min-release-age)[ \t]*=/m.test(readText(file) ?? ''));
+}
+
+/**
  * The registry npm would ask for `name`: a scope's own registry from the user config first, then
  * `npm_config_registry`, then the config's default (npmjs.org when nothing is set).
  */

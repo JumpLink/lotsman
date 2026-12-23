@@ -325,8 +325,10 @@ export function untoldUpdates(records: Readonly<Record<string, UpdateRecord>>): 
     return text === null ? [] : [{ key, text, trouble: record.outcome !== 'updated' }];
   });
   if (said.length === 0) return null;
+  // One sentence, so that it fits a banner on a phone; the page behind it tells them all.
+  const first = said.find(({ trouble }) => trouble) ?? said[0]!;
   return {
-    text: said.map(({ text }) => text).join(' '),
+    text: said.length === 1 ? first.text : `${first.text} (+${said.length - 1})`,
     keys: said.map(({ key }) => key),
     trouble: said.some(({ trouble }) => trouble),
   };
@@ -359,5 +361,7 @@ export function updateModeView(mode: AgentUpdateMode): { readonly title: string;
 export function onlyByButton(state: ProgramState): string | null {
   if (state.plan === null || state.updatesItself || unattendedPlan(state, state.plan.to) !== null)
     return null;
-  return _('Only with the button: its installer cannot do it safely alone');
+  return state.ownAgeRule
+    ? _('Only with the button: your npm settings have an age rule of their own')
+    : _('Only with the button: its installer cannot do it safely alone');
 }

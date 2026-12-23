@@ -43,6 +43,8 @@ export interface ProgramState {
   readonly plan: UpdatePlan | null;
   /** The npm package behind it, where there is one. */
   readonly packageName?: string | null;
+  /** The person's npm settings say themselves how old a release has to be; Lotsman's limit would replace it. */
+  readonly ownAgeRule?: boolean;
   /** Releases whose age is known, newest last. Only looked up for updates "by itself". */
   readonly releases?: readonly Release[];
 }
@@ -94,7 +96,7 @@ function packageCommand(
   const script = NEEDS_SCRIPT.has(packageName);
   if (install.owner === 'volta') return ['volta', 'install', spec];
   if (install.owner === 'pnpm')
-    return ['pnpm', 'add', '--global', ...alone, ...(script ? [`--allow-build=${packageName}`] : []), spec];
+    return ['pnpm', 'add', '--global', ...(script ? [`--allow-build=${packageName}`] : []), spec];
   if (install.owner !== 'npm') return null;
   return [
     'npm',
@@ -144,15 +146,12 @@ export const MIN_RELEASE_AGE_MS = 24 * 60 * 60 * 1000;
 /**
  * What a package manager is told when nobody watches. The age counts for everything that comes along, not only
  * for the package that was looked at, and no package runs a script it does not need. `null` for Volta, which
- * knows no such limit.
+ * knows no such limit, and for pnpm, which before 10.16 ignores it without a word.
  */
 function aloneLimits(install: ProgramInstall, packageName: string, now: number): readonly string[] | null {
+  if (install.owner !== 'npm') return null;
   const scripts = NEEDS_SCRIPT.has(packageName) ? [] : ['--ignore-scripts'];
-  if (install.owner === 'npm')
-    return [`--before=${new Date(now - MIN_RELEASE_AGE_MS).toISOString()}`, ...scripts];
-  if (install.owner === 'pnpm')
-    return [`--config.minimumReleaseAge=${MIN_RELEASE_AGE_MS / 60_000}`, ...scripts];
-  return null;
+  return [`--before=${new Date(now - MIN_RELEASE_AGE_MS).toISOString()}`, ...scripts];
 }
 
 export interface PlanFacts {
@@ -210,12 +209,13 @@ const factsOf = (state: ProgramState) => ({
 
 /**
  * The plan for an update nobody watches: it installs exactly `to`, with nothing younger than a day, and there
- * is a way back. `null` where that cannot be had (Pi's own installer, Volta) and for Claude Code, which
- * updates itself. Without `now` it only answers whether there is one: no release is that old.
+ * is a way back. `null` where that cannot be had (Pi's own installer, pnpm, Volta, an age rule of the
+ * person's own) and for Claude Code, which updates itself. Without `now` it only answers whether there is one: no release is that old.
  */
 export function unattendedPlan(state: ProgramState, to: string, now = 0): UpdatePlan | null {
   const { version: from } = state;
-  if (state.known.key === 'claude' || from === null || !isNewerVersion(to, from)) return null;
+  if (state.known.key === 'claude' || state.ownAgeRule || from === null || !isNewerVersion(to, from))
+    return null;
   const commands = commandsOf(factsOf(state));
   const command = commands.alone(to, now);
   const back = commands.alone(from, now);
@@ -230,7 +230,7 @@ export function wayBack(
   now: number,
 ): UpdatePlan | null {
   const commands = commandsOf(factsOf(state));
-  const back = commands.alone(version, now) ?? commands.back(version);
+  const back = (state.ownAgeRule ? null : commands.alone(version, now)) ?? commands.back(version);
   return back === null ? null : { from: version, to: cutOff, command: back, back };
 }
 

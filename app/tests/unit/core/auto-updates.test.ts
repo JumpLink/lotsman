@@ -18,6 +18,7 @@ import {
   comesByItself,
   duePlan,
   gatherPrograms,
+  hasOwnAgeRule,
   KNOWN_PROGRAMS,
   MIN_RELEASE_AGE_MS,
   offeredUpdates,
@@ -136,14 +137,8 @@ export default async () => {
       expect(argv('pi:adapter', 'npm')).toStrictEqual([...npm, before, '--ignore-scripts']);
       expect(argv('pi', 'npm')).toStrictEqual([...npm, before, '--ignore-scripts']);
       expect(argv('opencode', 'npm')).toStrictEqual([...npm, '--allow-scripts=@opencode/cli', before]);
-      expect(argv('pi:adapter', 'pnpm')).toStrictEqual([
-        'add',
-        '--global',
-        '--config.minimumReleaseAge=1440',
-        '--ignore-scripts',
-      ]);
-      // Volta knows no such limit, so that stays with the button.
-      expect(argv('pi:adapter', 'volta')).toBe(undefined);
+      // Volta knows no such limit and an older pnpm ignores it, so those stay with the button.
+      expect([argv('pi:adapter', 'pnpm'), argv('pi:adapter', 'volta')]).toStrictEqual([undefined, undefined]);
       // The same limits on the way back.
       const { back } = duePlan(program('pi:adapter'), null, NOW)!;
       expect(back!.argv.slice(-3)).toStrictEqual([before, '--ignore-scripts', 'pi-acp@1.0.0']);
@@ -177,6 +172,28 @@ export default async () => {
           expect(duePlan(program(key, { install: install(owner) }), null, NOW)).toBeNull();
       const pi = program('pi', { install: install('own'), packageName: null });
       expect(duePlan(pi, null, NOW)).toBeNull();
+    });
+
+    await it("an age rule in the person's npm settings is not replaced by Lotsman's", async () => {
+      await inDirectory(async (dir) => {
+        const userconfig = join(dir, 'user');
+        const env = { npm_config_userconfig: userconfig };
+        writeFileSync(userconfig, 'registry=https://registry.example/\n# min-release-age=7\n');
+        expect(hasOwnAgeRule(dir, env)).toBe(false);
+        writeFileSync(userconfig, 'min-release-age = 7\n');
+        expect(hasOwnAgeRule(null, env)).toBe(true);
+        writeFileSync(userconfig, '');
+        mkdirSync(join(dir, 'etc'));
+        writeFileSync(join(dir, 'etc/npmrc'), 'before=2026-01-01\n');
+        expect([hasOwnAgeRule(null, env), hasOwnAgeRule(dir, env)]).toStrictEqual([false, true]);
+        expect(hasOwnAgeRule(null, { ...env, 'NPM_CONFIG_MIN-RELEASE-AGE': '7' })).toBe(true);
+      });
+      const state = program('pi', { ownAgeRule: true });
+      expect(duePlan(state, null, NOW)).toBeNull();
+      const plan = { from: '1.0.0', to: '1.1.0', command: { argv: ['x'], display: 'x' }, back: null };
+      expect(onlyByButton({ ...state, plan })).toBe(
+        'Only with the button: your npm settings have an age rule of their own',
+      );
     });
 
     await it('says what still needs the button', async () => {
@@ -754,9 +771,10 @@ export default async () => {
         saveUpdateRecord(file, 'opencode', record);
         saveUpdateRecord(file, 'pi', record);
         const shown = readUpdateRecords(file);
-        expect(untoldUpdates(shown)?.text).toBe(
-          'OpenCode was updated from 1.0.0 to 1.1.0. Pi was updated from 1.0.0 to 1.1.0.',
-        );
+        expect(untoldUpdates(shown)?.text).toBe('OpenCode was updated from 1.0.0 to 1.1.0. (+1)');
+        const trouble = untoldUpdates({ ...shown, pi: { ...record, outcome: 'broken' } });
+        expect(trouble?.text).toBe('Pi does not work after the update to 1.1.0. (+1)');
+        expect(trouble?.keys).toStrictEqual(['opencode', 'pi']);
         saveUpdateRecord(file, 'pi', { ...record, at: '2026-01-03T12:00:00.000Z' });
         markTold(file, ['opencode', 'pi'], shown);
         expect(untoldUpdates(readUpdateRecords(file))?.keys).toStrictEqual(['pi']);

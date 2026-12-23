@@ -15,6 +15,7 @@ import { installedPackage } from './adapter-update.ts';
 import { agentVersion } from './agent-version.ts';
 import { bundledProgram, type BundledAgent } from './catalog.ts';
 import {
+  hasOwnAgeRule,
   latestVersions,
   readText,
   releasesFor,
@@ -191,6 +192,7 @@ export async function gatherPrograms(lookup: ProgramLookup): Promise<ProgramStat
       updatesItself: updatesItself(known, install),
       plan: updatePlan({ known, path: facts.path, version, install, packageName, latest: newest, home }),
       packageName,
+      ...(install.owner === 'npm' && hasOwnAgeRule(install.prefix, lookup.env) ? { ownAgeRule: true } : {}),
     };
   });
   const aged = lookup.ages ? await withReleases(states, sources, lookup) : states;

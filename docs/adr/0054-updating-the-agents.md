@@ -66,11 +66,11 @@ outcome, two versions.
    Replacing somebody's programs is for them to turn on. *Off* asks nobody until *Check now*.
 9. **Choosing *By itself* is the standing yes** that ADR 0038 asks for before anything is installed. It
    covers the programs in `KNOWN_PROGRAMS`, each from the source of its own installation (the table above),
-   and nothing else: no agent is installed that was not there, none changes its installer, and no agent can
-   turn it on for the person.
+   and nothing else: no agent is installed that was not there, none changes its installer, and Lotsman
+    gives agents no tool that turns it on.
 10. **Only where an exact version can be installed and taken back.** Reported and left to the button or to
     whoever installed it: Claude Code (it updates itself), Pi's own installer (always the newest, no way
-    back), Volta (no age limit), and everything somebody else installed (distribution, Homebrew, Nix,
+    back), Volta (no age limit), pnpm (it ignores one before 10.16), and everything somebody else installed (distribution, Homebrew, Nix,
     Flatpak, bundled).
 11. **A release has to be 24 hours old.** Broken and hijacked releases are usually noticed and withdrawn
     within hours. A longer wait would hold back the fixes that follow a release: OpenCode and the Claude
@@ -78,8 +78,9 @@ outcome, two versions.
     taken, not the newest one if it happens to be. The times come from the npm registry, for OpenCode's own
     installer from the package its service names (`@opencode/cli`). The list is asked for again right before
     installing: what it no longer holds is not installed, and neither is anything when it does not answer.
-    The age counts for the whole dependency tree (`npm --before`, pnpm's `minimumReleaseAge`), and packages
-    run no install script, except those that need one to fetch their program.
+    The age counts for the whole dependency tree (`npm --before`), and packages run no install script, except
+    those that need one to fetch their program. Where the person's npm settings have an age rule of their
+    own (`before`, `min-release-age`), Lotsman's would replace it, so those updates stay with the button.
 12. **One Lotsman at a time.** The window and `lotsman listen` run the same loop. A lock in
     `~/.local/state/lotsman/agent-updates/` holds for every update, those with the button too. The directory
     is in the home and not in the profile's state, because a development copy and a Flatpak have a state of
@@ -117,6 +118,5 @@ outcome, two versions.
   notice of ADR 0038, now for the agent's own program too.
 - Closing the window does not end a running installer: cut off half-way it could leave no agent at all.
 - **Measured for part 2**, in throwaway homes: OpenCode's installer and the Claude adapter updated and
-  checked, a broken `pi-acp` from a local registry taken back, npm 11 and pnpm 10 and 12 refusing what is too
-  young.
+  checked, a broken `pi-acp` from a local registry taken back, npm 11 refusing what is too young.
 - **Not measured:** Pi's own installer, pnpm and Volta with a real agent, and all of it inside a Flatpak.

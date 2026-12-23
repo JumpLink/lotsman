@@ -142,6 +142,7 @@ export {
 } from './agents/adapter-update.ts';
 export {
   checkIsDue,
+  hasOwnAgeRule,
   lastChecked,
   registryOf,
   releasesFor,

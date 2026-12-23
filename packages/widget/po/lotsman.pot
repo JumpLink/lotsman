@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 14:23+0100\n"
+"POT-Creation-Date: 2026-12-23 14:35+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -400,33 +400,37 @@ msgid ""
 "installed."
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:340
+#: packages/core/src/agents/program-view.ts:342
 msgid "Off"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:341
+#: packages/core/src/agents/program-view.ts:343
 msgid "Lotsman looks for new versions only when you press Check now."
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:345
+#: packages/core/src/agents/program-view.ts:347
 msgid "Tell me"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:346
+#: packages/core/src/agents/program-view.ts:348
 msgid "Once a day Lotsman looks for new versions and shows them."
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:350
+#: packages/core/src/agents/program-view.ts:352
 msgid "By itself"
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:352
+#: packages/core/src/agents/program-view.ts:354
 msgid ""
 "Lotsman installs a version that is at least a day old while the agent rests, "
 "and goes back if it does not work."
 msgstr ""
 
-#: packages/core/src/agents/program-view.ts:362
+#: packages/core/src/agents/program-view.ts:365
+msgid "Only with the button: your npm settings have an age rule of their own"
+msgstr ""
+
+#: packages/core/src/agents/program-view.ts:366
 msgid "Only with the button: its installer cannot do it safely alone"
 msgstr ""
 

@@ -49,6 +49,13 @@ and also records changes that are not a release of their own.
   Afterwards Lotsman checks that the agent answers and offers the way back when it does not
   ([ADR 0054](docs/adr/0054-updating-the-agents.md)).
 
+- **Agents update by themselves, if you want that.** *Agents and updates* has three choices: *Off*, *Tell me*
+  (the default) and *By itself*; `lotsman agents --updates off|tell|auto` does the same. *By itself* installs
+  a version that is at least a day old while the agent rests, not on a metered connection, a low battery or
+  short memory. A version that does not answer is taken back at once and not tried again. The window says in
+  one line what was updated. Claude Code updates itself, and what your distribution installed stays with it
+  ([ADR 0054](docs/adr/0054-updating-the-agents.md)).
+
 - **Choose which MCP servers new sessions start with.** Each server in Preferences → MCP servers has a switch
   "on in new sessions"; one tap leaves only Lotsman's own on ([ADR
   0052](docs/adr/0052-which-mcp-servers-a-session-starts-with.md)). Servers you already have stay on; one you
