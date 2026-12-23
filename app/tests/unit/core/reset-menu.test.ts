@@ -97,6 +97,18 @@ export default async () => {
   });
 
   await describe('reset to here — the question', async () => {
+    await it('a message added to a running turn: says so, unless the agent can go back to it', async () => {
+      const added: TranscriptEntry = { ...asked('and this', 4), steered: true };
+      const projection = project([...TURNS, added, said('4', 4)]);
+      const at = projection.items.length - 1;
+      const choice = resetChoice(projection.items, at, targets(), false);
+      expect(choice.kind === 'disabled' && choice.reason).toContain('added to a running turn');
+      const known = targets({ points: [point(4, 'and this')] });
+      expect(resetChoice(projection.items, at, known, false).kind).toBe('ready');
+      // "Send again" repeats what started the turn.
+      expect(projection.lastPrompt?.text).toBe('three');
+    });
+
     await it('counts messages, not tool lines, and names the one that goes', async () => {
       expect(messagesFrom(items, 3)).toBe(4);
       const { body } = resetQuestion(items, 3, quiet);

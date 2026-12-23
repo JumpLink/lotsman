@@ -5,7 +5,7 @@
 - Deciders: Pascal Garber
 - Related: [ADR 0016](0016-agent-tasks-and-air-extensions.md) (the AIR extensions),
   [ADR 0017](0017-usage-indicator.md) (the `_meta` exceptions), [ADR 0029](0029-starting-a-session-over.md)
-  (starting over), [ADR 0042](0042-one-file-per-session.md) (one file per session)
+  (starting over), [ADR 0037](0037-steer-a-running-turn.md) (adding to a running turn), [ADR 0042](0042-one-file-per-session.md) (one file per session)
 
 ## Context
 
@@ -105,6 +105,13 @@ where noted, on 0.117.1:
     cannot be read, or does not fit the file, stops the move. The adapter removes the mark once the
     conversation has gone on and is loaded again; Claude Code then finds the way itself, and the dropped turns
     travel as branches it does not follow.
+15. **What was added to a turn goes with that turn** (ADR 0037). After the cut nothing of it is offered as
+    *Send again*, and a prompt that claims to repeat it is recorded in full, as the record no longer has it.
+    What was added to an earlier turn stays. A message the agent is still being given when the rewind starts
+    belongs to the turn that goes, whatever the agent answers: it is held back like the other waiting ones,
+    once, and not recorded. After a refused rewind the answer counts as usual. Held back messages are never
+    added to a running turn, and "Send now" does not interrupt one for them. A turn that sent such messages
+    again has no line of its own, so it is no point to go back to.
 
 ## Consequences
 
@@ -125,7 +132,11 @@ where noted, on 0.117.1:
 
 1. The mechanism: this record, `AcpClient.rewind`, `AgentSession.rewind`, `SessionStore.truncate`, the hidden
    command.
-2. The transcript's menu: "Reset to here", with a confirmation that names how many messages go. The chat
-   passes `transcriptHistory(store, writer)` and drops its rows on `onRewound`. It calls
-   `SendQueue.rewinding` and `rewindEnded` around the rewind, submits what the host sends as `'session'`,
-   and shows the messages held back with a way to send or drop each.
+2. The transcript's menu: "Reset to here" on a right click, a long press and the menu key (`row-menu.ts`,
+   `chat-reset.ts`, and `reset-menu.ts` in the core for what it says). A row stands for the person's message at
+   or before it. The confirmation names how many messages go, the sessions that keep running, and that changed
+   files stay. A place that cannot be reached is shown disabled with the reason. The chat passes
+   `transcriptHistory(store, writer)`, drops its rows on `onRewound`, calls `SendQueue.rewinding` and
+   `rewindEnded` around the rewind, submits what the host sends as `'session'`, and shows each message held
+   back with a way to send or drop it. A paired device needs the right to start for it, and only `view` to ask
+   what is reachable. An agent on another device may not reset a session.

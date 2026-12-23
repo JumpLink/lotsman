@@ -20,6 +20,7 @@ import Adw from '@girs/adw-1';
 import { _, type TranscriptItem } from '@lotsman/core';
 
 import { boxedList, openMenu, rootPage } from './config-row.ts';
+import { CSS } from './css.ts';
 import type { ScrollAreaFactory } from './scroll-area.ts';
 import type { TranscriptView } from './transcript-view.ts';
 
@@ -112,7 +113,8 @@ export class RowMenu {
           return row;
         };
         if (copied !== '') add(_('Copy'), 'edit-copy-symbolic', () => anchor.get_clipboard().set(copied));
-        if (touch && label)
+        // A caption (who and when, a tool's state) is no text of the message.
+        if (touch && label && !label.has_css_class('caption'))
           add(_('Select text'), 'edit-select-all-symbolic', () => {
             label.selectable = true;
             label.grab_focus();
@@ -121,12 +123,12 @@ export class RowMenu {
         if (this.#hooks.offersReset()) {
           const row = add(_('Reset to here'), 'edit-undo-symbolic', () => this.#hooks.reset(index));
           const show = ({ enabled, subtitle }: ResetRow): void => {
-            // Dim and without a press, but not insensitive: the reason has to stay readable and reachable.
+            // Without a press, but not insensitive: the reason has to stay readable and reachable.
             row.activatable = enabled;
             row.subtitle = subtitle;
             row.update_state([Gtk.AccessibleState.DISABLED], [!enabled]);
-            if (enabled) row.remove_css_class('dim-label');
-            else row.add_css_class('dim-label');
+            if (enabled) row.remove_css_class(CSS.rowOff);
+            else row.add_css_class(CSS.rowOff);
           };
           show({ enabled: false, subtitle: '' });
           void this.#hooks.resetRow(index).then(show);

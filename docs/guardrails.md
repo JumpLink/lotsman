@@ -87,6 +87,10 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
    kinds are narrowed by their top-level fields; neither reads the agent's `_meta`.
    Session cursors (`cursor_update`, `session_rewound`,
    [ADR 0044](adr/0044-rewind-the-transcript.md)) are read the same way.
+   **Amendment ([ADR 0037](adr/0037-steer-a-running-turn.md)):** `_meta.steering.supported` on the
+   `initialize` answer is read as a capability, in `packages/acp/src/steering.ts` only. Exactly `true`
+   counts; anything else is an agent without it, never an error. It decides how "Send now" delivers a
+   message the person sent, and grants nothing.
    **Amendment ([ADR 0017](adr/0017-usage-indicator.md)):** the usage indicator reads exactly one key of
    the agent's `_meta`, `_claude/rateLimit`, for display only. Every field is narrowed on its own; a
    missing, malformed or unknown value is skipped, never an error, and no other key is read.

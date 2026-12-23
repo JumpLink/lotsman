@@ -71,13 +71,17 @@ import {
   TranscriptProjection,
   anchoredValue,
   earlierWindowStart,
+  fillStep,
   openWindowStart,
   trimmedWindowStart,
   wantsEarlier,
+  TRANSCRIPT_FILL_MS,
+  TRANSCRIPT_FIRST_ROWS,
   type AdjustmentSignal,
   type Throttle,
   type ToolItem,
   type TranscriptItem,
+  steeredCaption,
   failureText,
   linksIn,
 } from '@lotsman/core';
@@ -155,6 +159,43 @@ export type ScrollerFactory = (child: Gtk.Widget) => TranscriptScroller;
  */
 export type TextGuard = (label: Gtk.Label) => void;
 
+/** Rows per box of `OlderRows`, and boxes made at once. */
+const OLDER_BOX_ROWS = 10;
+const OLDER_BOXES = 5;
+
+/**
+ * Where rows go that are built above the ones on screen, newest first.
+ *
+ * **GTK restyles every widget that follows an inserted one in the same parent**, children included. A
+ * row put at the top of the column so cost about 40 ms with 150 rows under it, whatever was in the row.
+ * So the boxes are made empty, ahead of the rows, and a row joins at most `OLDER_BOX_ROWS` others.
+ * The topmost box stays empty until it is needed: then it takes the next boxes, and moves nobody.
+ */
+class OlderRows {
+  readonly widget = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
+  #top = this.widget;
+  #free: Gtk.Box[] = [];
+  #inBox = 0;
+
+  prepend(row: Gtk.Widget): void {
+    if (this.#free.length === 0) {
+      const boxes = Array.from(
+        { length: OLDER_BOXES + 1 },
+        () => new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL }),
+      );
+      for (const box of boxes) this.#top.append(box);
+      this.#top = boxes.shift()!;
+      this.#free = boxes;
+    }
+    this.#free.at(-1)!.prepend(row);
+    if (++this.#inBox < OLDER_BOX_ROWS) return;
+    this.#free.pop();
+    this.#inBox = 0;
+  }
+}
+
+const monotonicMs = (): number => GLib.get_monotonic_time() / 1000;
+
 /** Every selectable label at or below `widget`. */
 function selectableLabels(widget: Gtk.Widget, into: Gtk.Label[] = []): Gtk.Label[] {
   if (widget instanceof Gtk.Label && widget.selectable) into.push(widget);
@@ -190,6 +231,16 @@ export class TranscriptView {
   #first = 0;
   /** "Show earlier messages", the column's first child, shown while `#first > 0`. */
   readonly #earlier: Gtk.Button;
+  /** Holds the rows built after the open, above the ones it built; the column's second child. */
+  #older = new OlderRows();
+  /** The item the window should reach back to; below `#first` while older rows are still being built. */
+  #fillTo = 0;
+  /** The tick callback that builds them a few per frame, or 0. */
+  #fillTick = 0;
+  /** When the reader last moved the view (monotonic, ms). */
+  #movedAt = 0;
+  /** Whether the chat is on screen; a hidden one keeps its changed rows in `#stale` (`setShown`). */
+  #shown = true;
   /** The pending near-the-top check (`EARLIER_SETTLE_MS`), or 0. */
   #earlierTimer = 0;
   /**
@@ -380,6 +431,7 @@ export class TranscriptView {
     });
     this.#earlier.connect('clicked', () => this.showEarlier());
     this.#column.append(this.#earlier);
+    this.#column.append(this.#older.widget);
 
     const clamp = new Adw.Clamp({
       child: this.#column,
@@ -441,8 +493,11 @@ export class TranscriptView {
     // continuous "following" state, and the next chunk would yank them back down.
     this.#scroller.get_vadjustment()?.connect('value-changed', () => {
       this.#onAdjustment('value-changed');
-      if (!this.#selfScrolling && this.#first > 0) this.#checkEarlierSoon();
+      if (this.#selfScrolling) return;
+      this.#movedAt = monotonicMs();
+      if (this.#first > 0) this.#checkEarlierSoon();
     });
+    this.#column.connect('map', () => this.#fill());
   }
 
   /** Build the older page once the reader has come to rest near the top (`wantsEarlier`). */
@@ -457,9 +512,48 @@ export class TranscriptView {
     });
   }
 
+  /** Reach one page further back; the rows are built over the next frames (`#fill`). */
+  showEarlier(): void {
+    if (this.#fillTo >= this.#first) this.#fillTo = earlierWindowStart(this.#first);
+    this.#fill();
+  }
+
   /**
-   * Build the next older page of rows above the ones on screen, and keep the text the reader is looking
-   * at where it is.
+   * Build the rows between `#fillTo` and `#first`, a few per frame, when `fillStep` allows it. The frame
+   * that is due now is left alone: after an open it is the one that shows the conversation.
+   */
+  #fill(): void {
+    if (this.#fillTick || this.#fillTo >= this.#first || !this.#column.get_mapped()) return;
+    let due = true;
+    this.#fillTick = this.#column.add_tick_callback(() => {
+      if (due) {
+        due = false;
+        return GLib.SOURCE_CONTINUE;
+      }
+      const step = fillStep({
+        first: this.#first,
+        target: this.#fillTo,
+        width: this.#column.get_width(),
+        followPending: this.#followPending,
+        restedMs: monotonicMs() - this.#movedAt,
+        settleMs: EARLIER_SETTLE_MS,
+      });
+      if (step === 'build') this.#buildEarlier();
+      // Hidden: a tick would keep the frame clock running for nothing. `map` starts it again.
+      if (step !== 'done' && this.#column.get_mapped()) return GLib.SOURCE_CONTINUE;
+      this.#fillTick = 0;
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
+  #stopFill(): void {
+    if (this.#fillTick) this.#column.remove_tick_callback(this.#fillTick);
+    this.#fillTick = 0;
+  }
+
+  /**
+   * Build older rows above the ones on screen for up to `TRANSCRIPT_FILL_MS`, at least one, and keep the
+   * text the reader is looking at where it is.
    *
    * **The new rows are measured before the frame, not corrected after it.** Their height for the
    * column's current width is added to the adjustment in the same call, so the first frame that draws
@@ -467,29 +561,28 @@ export class TranscriptView {
    * frame of the new rows where the old text was, and the follow path documents that a `set_value`
    * made inside that allocation is lost to the screen anyway.
    */
-  showEarlier(): void {
-    const next = earlierWindowStart(this.#first);
-    if (next === this.#first) return;
+  #buildEarlier(): void {
     const width = this.#column.get_width();
-    // The button goes away with the last page, and its height with it.
-    let added = next === 0 && this.#earlier.visible ? -this.#earlier.get_height() : 0;
-    const built: Gtk.Widget[] = [];
-    let sibling: Gtk.Widget = this.#earlier;
-    for (let index = next; index < this.#first; index++) {
+    const until = monotonicMs() + TRANSCRIPT_FILL_MS;
+    let added = 0;
+    do {
+      const index = this.#first - 1;
       const item = this.#items[index];
-      if (!item) continue;
+      if (!item) break;
       const row = this.#buildRow(index, item);
-      this.#column.insert_child_after(row, sibling);
+      this.#older.prepend(row);
       this.#guardText(row);
-      sibling = row;
-      built.push(row);
-      if (width > 0) added += row.measure(Gtk.Orientation.VERTICAL, width)[0];
+      this.#rows.unshift(row);
+      this.#first = index;
+      added += row.measure(Gtk.Orientation.VERTICAL, width)[0];
+    } while (this.#first > this.#fillTo && monotonicMs() < until);
+    if (this.#first === 0 && this.#earlier.visible) {
+      // The button goes away with the last row, and its height with it.
+      added -= this.#earlier.get_height();
+      this.#earlier.visible = false;
     }
-    this.#rows = built.concat(this.#rows);
-    this.#first = next;
-    this.#earlier.visible = next > 0;
     const adjustment = this.#scroller.get_vadjustment();
-    if (!adjustment || width <= 0) return;
+    if (!adjustment) return;
     const upper = adjustment.get_upper() + added;
     const pageSize = adjustment.get_page_size();
     this.#selfScrolling = true;
@@ -614,16 +707,22 @@ export class TranscriptView {
   /** Every row of the current projection anew, the view at its end. */
   #redrawAll(): void {
     this.#redraw.cancel();
+    this.#stopFill();
     this.#stale.clear();
     this.#followOwed = false;
     if (this.#earlierTimer) GLib.source_remove(this.#earlierTimer);
     this.#earlierTimer = 0;
-    for (const row of this.#rows) this.#column.remove(row);
+    for (const row of this.#rows) (row.get_parent() as Gtk.Box).remove(row);
     if (this.#rows.length > 0) this.#collectDropped();
+    this.#column.remove(this.#older.widget);
+    this.#older = new OlderRows();
+    this.#column.insert_child_after(this.#older.widget, this.#earlier);
     this.#rows = [];
     this.#items = this.#projection.items;
-    // The newest window only; the rest is built a page at a time when the reader scrolls up.
-    this.#first = openWindowStart(this.#items.length);
+    // The newest rows now and the rest of the window over the next frames (`#fill`); what is older than
+    // the window is built a page at a time when the reader scrolls up.
+    this.#first = openWindowStart(this.#items.length, TRANSCRIPT_FIRST_ROWS);
+    this.#fillTo = openWindowStart(this.#items.length);
     this.#earlier.visible = this.#first > 0;
     for (let index = this.#first; index < this.#items.length; index++) {
       const item = this.#items[index];
@@ -635,6 +734,7 @@ export class TranscriptView {
     this.#keepNoteLast();
     this.#following = true;
     this.#scrollToEnd();
+    this.#fill();
   }
 
   /**
@@ -725,14 +825,26 @@ export class TranscriptView {
   #trim(): void {
     const next = trimmedWindowStart(this.#first, this.#items.length, true);
     if (next === this.#first) return;
-    for (const row of this.#rows.splice(0, next - this.#first)) this.#column.remove(row);
+    for (const row of this.#rows.splice(0, next - this.#first)) (row.get_parent() as Gtk.Box).remove(row);
     for (const index of this.#stale) if (index < next) this.#stale.delete(index);
     this.#first = next;
+    this.#fillTo = Math.max(this.#fillTo, next);
     this.#earlier.visible = true;
+  }
+
+  /**
+   * Whether the chat is on screen. A hidden one leaves its changed rows undrawn, however often a running
+   * turn changes them, and draws them once when it is shown. New rows are still added as they come: they
+   * are few, and their order among the cards (`addCard`) is the order they arrived in.
+   */
+  setShown(shown: boolean): void {
+    this.#shown = shown;
+    if (shown) this.#drawStale();
   }
 
   /** Rebuild every row whose item changed since the last redraw, then pay an owed follow. */
   #drawStale(): void {
+    if (!this.#shown) return;
     for (const index of this.#stale) this.#replaceRow(index);
     this.#stale.clear();
     if (this.#followOwed) {
@@ -871,10 +983,12 @@ export class TranscriptView {
 
   /** The row `widget` is in, or `null` for a card, a button of the column or a widget elsewhere. */
   rowOf(widget: Gtk.Widget | null): { readonly index: number; readonly row: Gtk.Widget } | null {
-    let row = widget;
-    while (row && row.get_parent() !== this.#column) row = row.get_parent();
-    const local = row ? this.#rows.indexOf(row) : -1;
-    return row && local >= 0 ? { index: this.#first + local, row } : null;
+    // Upwards until it is one of the rows: older ones are in boxes of their own (`OlderRows`).
+    for (let row = widget; row && row !== this.#column; row = row.get_parent()) {
+      const local = this.#rows.indexOf(row);
+      if (local >= 0) return { index: this.#first + local, row };
+    }
+    return null;
   }
 
   /** The note follows the newest row: re-appended after it, since GTK 4's box has no move. */
@@ -901,9 +1015,8 @@ export class TranscriptView {
    * **`insert_child_after` rather than remove-and-append**, because the row has to land back at the
    * *same index*: appending would move that line to the bottom of the conversation every time a chunk
    * arrived, so a turn whose last thing was a tool call would shuffle it downwards with each chunk of the
-   * answer above it. `insert_child_after(row, sibling)` with the row before it puts the replacement
-   * exactly where the old one was, and the "Show earlier messages" button, always the column's first
-   * child, is the sibling of the first row.
+   * answer above it. Put after the old row, in the box that holds it, the replacement is exactly where
+   * the old one was once that is gone.
    *
    * GTK 4 removed `gtk_box_reorder_child`, so there is no "move" call to reach for here; the insertion
    * point is the whole mechanism.
@@ -920,10 +1033,9 @@ export class TranscriptView {
       return;
     }
     const row = this.#buildRow(index, item);
-    // The button is always the column's first child, so the first row goes right after it.
-    const sibling = this.#rows[local - 1] ?? this.#earlier;
-    this.#column.insert_child_after(row, sibling);
-    this.#column.remove(previous);
+    const box = previous.get_parent() as Gtk.Box;
+    box.insert_child_after(row, previous);
+    box.remove(previous);
     this.#rows[local] = row;
     this.#guardText(row);
   }
@@ -1201,13 +1313,18 @@ const MESSAGE_IMAGE_WIDTH_PX = 200;
  */
 function buildUserMessage(item: Extract<TranscriptItem, { kind: 'user' }>): Gtk.Widget {
   const own = buildOwnMessage(item);
-  if (!item.from) return own;
   // Another session wrote it (ADR 0035 §2): drawn like a message, under a caption naming the sender,
-  // so it never reads as the person's own word.
+  // so it never reads as the person's own word. One added to a running turn (ADR 0037) says that too:
+  // the answer around it is the same turn's.
+  const from = item.from
+    ? fmt(_('From {session} on {device}'), { session: item.from.session, device: item.from.device })
+    : '';
+  const caption = [from, item.steered ? steeredCaption() : ''].filter((part) => part !== '').join(' · ');
+  if (caption === '') return own;
   const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2, halign: Gtk.Align.END });
   column.append(
     new Gtk.Label({
-      label: fmt(_('From {session} on {device}'), { session: item.from.session, device: item.from.device }),
+      label: caption,
       xalign: 1,
       wrap: true,
       cssClasses: ['dim-label', 'caption'],

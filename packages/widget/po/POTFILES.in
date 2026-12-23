@@ -137,6 +137,7 @@ packages/core/src/questions/strings.ts
 packages/core/src/questions/take-over-link.ts
 packages/core/src/questions/window-publish.ts
 packages/core/src/read-aloud.ts
+packages/core/src/reset-menu.ts
 packages/core/src/rewind.ts
 packages/core/src/run.ts
 packages/core/src/schema.ts
@@ -148,6 +149,7 @@ packages/core/src/slash-commands.ts
 packages/core/src/speakable.ts
 packages/core/src/spoken-messages.ts
 packages/core/src/spoken-reply.ts
+packages/core/src/steering.ts
 packages/core/src/take-over.ts
 packages/core/src/task/deps.ts
 packages/core/src/task/gate.ts
@@ -182,6 +184,7 @@ packages/widget/src/ask-card.ts
 packages/widget/src/chat-background.ts
 packages/widget/src/chat.blp
 packages/widget/src/chat-pattern.ts
+packages/widget/src/chat-reset.ts
 packages/widget/src/chat.ts
 packages/widget/src/command-menu.ts
 packages/widget/src/composer.ts
@@ -209,6 +212,7 @@ packages/widget/src/permission-card.ts
 packages/widget/src/permission-dialog.ts
 packages/widget/src/provider-settings.ts
 packages/widget/src/reader.ts
+packages/widget/src/row-menu.ts
 packages/widget/src/scroll-area.ts
 packages/widget/src/session-info-line.ts
 packages/widget/src/session-info-view.ts

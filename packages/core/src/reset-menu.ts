@@ -51,6 +51,8 @@ export function resetChoice(
     return disabled(_('This is the first message. Start a new chat instead.'));
   if (!targets.loaded) return { kind: 'load' };
   if (!targets.offered) return disabled(_('This agent cannot go back in a chat.'));
+  if (message.kind === 'user' && message.steered)
+    return disabled(_('This message was added to a running turn. Reset to the message that started it.'));
   return disabled(
     _('The agent no longer has this message as it was, for example after it summarized the chat.'),
   );

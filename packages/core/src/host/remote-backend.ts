@@ -67,6 +67,7 @@ export const CHAT_BACKEND_METHODS = [
   'stageConfigOption',
   'stagePermissionRequest',
   'startConversation',
+  'steer',
   'stop',
 ] as const;
 
@@ -229,9 +230,15 @@ export class RemoteBackend {
   async command(method: string, args: readonly unknown[]): Promise<unknown> {
     const sub = await this.#ready;
     if (sub === null || this.#detached) throw new Error('not connected to the session host');
+    // Only a prompt starts a turn, so only it carries the turn's context.
     const extra = method === 'prompt' ? { context: this.#turnContext?.() ?? null } : {};
-    if (method === 'prompt' && Array.isArray(args[1]) && args[1].length > 0 && this.#upload)
-      args = [args[0], await this.#uploaded(args[1] as readonly PromptImage[])];
+    if (
+      (method === 'prompt' || method === 'steer') &&
+      Array.isArray(args[1]) &&
+      args[1].length > 0 &&
+      this.#upload
+    )
+      args = [args[0], await this.#uploaded(args[1] as readonly PromptImage[]), ...args.slice(2)];
     return this.#caller.call('call', { sub, method, args: args as Frame[string], ...extra });
   }
 

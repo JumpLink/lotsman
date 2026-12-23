@@ -9,7 +9,8 @@
  * - the question names the messages that go, and Cancel leaves everything as it was;
  * - a reset in the middle of a turn drops the rows and the stored lines, puts the message back into the
  *   entry, keeps the person's waiting message as "Not sent", and delivers a session's notice afterwards;
- * - the message held back goes out when, and only when, its Send is pressed.
+ * - the message held back goes out when, and only when, its Send is pressed;
+ * - a row that was built later, above the first ones, has the menu too.
  *
  * Injected input has a left button and no finger, so the probe sets the menu's click to the primary button
  * and lets the long press take a mouse. Which button and which device is then the only thing not covered.
@@ -44,6 +45,7 @@ const loop = new GLib.MainLoop(null, false);
 const WIDTH = Number(GLib.getenv('PROBE_WIDTH') ?? '360');
 const ID = 'ses_standin_reset';
 const MENU_KEY = '0xff67';
+const SHIFT_KEY = '0xffe1';
 
 let failed = false;
 const fail = (message: string): void => {
@@ -92,7 +94,9 @@ async function main(): Promise<void> {
   if (!pointerInput) throw new Error('set LOTSMAN_PROBE_INPUT, see the header');
   installWidgetCss();
   usePriel(null);
-  GLib.setenv('LOTSMAN_STANDIN_DELAY_MS', '150', true);
+  GLib.setenv('LOTSMAN_STANDIN_DELAY_MS', '100', true);
+  // Long enough for the keys and presses of step 4 to land inside one turn.
+  GLib.setenv('LOTSMAN_STANDIN_SCRIPT_MS', '7000', true);
   GLib.setenv('LOTSMAN_STANDIN_REWIND', JSON.stringify(['one', 'two', 'three']), true);
   GLib.setenv('LOTSMAN_STANDIN_REWIND_FROM', '2', true);
 
@@ -135,14 +139,17 @@ async function main(): Promise<void> {
   const inMenu = (widget: Gtk.Widget): boolean => widget.get_ancestor(Adw.ActionRow.$gtype) !== null;
   const row = (title: string): Adw.ActionRow | undefined =>
     all(window, isRow).find((widget) => widget.title === title);
+  const subtitle = (): string => row('Reset to here')?.subtitle ?? '';
   const button = (text: string): Gtk.Button | undefined =>
     all(window, isButton).find((widget) => widget.label === text);
   const press = async (widget: Gtk.Widget | undefined, what: string): Promise<void> => {
     if (!widget) return fail(`nothing to press: ${what}`);
     await pointerDo('click', ...centreOf(widget, window));
   };
+  // Each run of the input helper is a keyboard of its own, and the window misses its first key.
+  const key = (keysym: string): Promise<boolean> => pointerDo('key', SHIFT_KEY, 'key', keysym);
   const closeMenu = async (): Promise<void> => {
-    await pointerDo('key', '0xff1b');
+    await key('0xff1b');
     await soon('the menu closes', () => row('Copy') === undefined);
   };
 
@@ -159,14 +166,14 @@ async function main(): Promise<void> {
   if (!click || !hold) throw new Error('the column has no menu gestures');
   hold.touchOnly = false;
 
-  // 1. Press and hold, on the first message.
-  await pointerDo('hold', ...centreOf(label('one')!, window), 900);
+  // 1. Press and hold, on the head of the first answer: a mouse held on selectable text selects, as only a
+  // finger does not.
+  const head = all(window, isLabel).find((widget) => widget.get_text().startsWith('stand-in'))!;
+  await pointerDo('hold', ...centreOf(head, window), 900);
   if (await soon('press and hold opens the menu', () => row('Reset to here') !== undefined)) {
-    await soon('the first message says why not', () =>
-      row('Reset to here')!.subtitle.includes('first message'),
-    );
+    await soon('the first message says why not', () => subtitle().includes('first message'));
     expect('and it does nothing', row('Reset to here')!.activatable === false);
-    expect('a held text can be selected', row('Select text') !== undefined);
+    expect('the head is no text to select', row('Select text') === undefined);
     await shoot('menu');
     await closeMenu();
   }
@@ -175,7 +182,7 @@ async function main(): Promise<void> {
   click.button = Gdk.BUTTON_PRIMARY;
   await press(label('An answer to three.'), 'the last answer');
   if (await soon('a click opens the menu', () => row('Reset to here')?.activatable === true)) {
-    expect('it says the agent is started', row('Reset to here')!.subtitle.includes('Starts the agent'));
+    expect('it says the agent is started', subtitle().includes('Starts the agent'));
     expect('nothing was started by looking', !chat.agentRunning);
     await shoot('load');
     click.button = Gdk.BUTTON_SECONDARY;
@@ -190,23 +197,24 @@ async function main(): Promise<void> {
 
   // 3. The menu key, on a message the agent summarised away.
   label('two')?.grab_focus();
-  await pointerDo('key', MENU_KEY);
+  await key(MENU_KEY);
   if (await soon('the menu key opens the menu', () => row('Reset to here') !== undefined)) {
-    await soon('before a compaction: the reason', () => row('Reset to here')!.subtitle.includes('no longer'));
+    await soon('before a compaction: the reason', () => subtitle().includes('no longer'));
     await shoot('compacted');
     await closeMenu();
   }
 
   // 4. In the middle of a turn, with a message of the person's and a session's notice waiting.
-  GLib.setenv('LOTSMAN_STANDIN_DELAY_MS', '150', true);
   chat.prompt('four');
   await soon('a turn runs', () => chat.streamed > 0);
   chat.restoreDraft('and also this');
-  chat.stop();
+  // As the person sends it: `chat.send` is a session's.
+  all(window, (widget): widget is Gtk.TextView => widget instanceof Gtk.TextView)[0]?.grab_focus();
+  await key('0xff0d');
   await soon('the person’s message waits', () => chat.queued === 1);
   chat.send('A session you started is done.');
   label('three')?.grab_focus();
-  await pointerDo('key', MENU_KEY);
+  await key(MENU_KEY);
   await soon('the message can be reset to', () => row('Reset to here')?.activatable === true);
   await press(row('Reset to here'), 'Reset to here');
   if (await soon('the question comes again', () => button('Reset') !== undefined)) {
@@ -225,12 +233,28 @@ async function main(): Promise<void> {
     () => stored().join() === 'one,two,A session you started is done.',
   );
   expect('the waiting message stays', chat.queued === 1 && label('Not sent') !== undefined);
-  await soon('that turn ends', () => !chat.turnRunning, 8000);
+  await soon('that turn ends', () => !chat.turnRunning, 12000);
   await sleep(300);
   expect('and it is still not sent', stored().length === 3 && chat.queued === 1);
   await shoot('after');
   await press(button('Send'), 'Send');
   await soon('Send sends it', () => stored().at(-1) === 'and also this' && chat.queued === 0);
+
+  // 5. A row built later, above the first ones: it is in a box of its own (`OlderRows`).
+  const long = 'ses_standin_long';
+  store.create(newSession({ id: long, agent: 'stand-in', cwd: dir, at: at(0) }));
+  store.append(
+    long,
+    Array.from({ length: 40 }, (_, index): TranscriptEntry => {
+      const kind = index % 2 === 0 ? 'user' : 'agent';
+      return { kind, text: `line ${index}`, at: at(index), ...(kind === 'user' ? { prompt: true } : {}) };
+    }),
+  );
+  chat.open(store.get(long)!);
+  await soon('the older rows are built', () => label('line 2') !== undefined);
+  label('line 2')?.grab_focus();
+  await key(MENU_KEY);
+  await soon('an older row has the menu', () => subtitle().includes('Starts the agent'));
 
   await chat.shutdown();
   window.destroy();
@@ -238,11 +262,19 @@ async function main(): Promise<void> {
   rmSync(dir, { recursive: true, force: true });
 }
 
+/** Says where it hung: a run that is killed from outside loses what it printed. */
+GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 55, () => {
+  console.log(`FAILED (${WIDTH}): not finished after 55 s`);
+  imports.system.exit(1);
+  return GLib.SOURCE_REMOVE;
+});
+
 main()
   .catch((error) => fail(error instanceof Error ? (error.stack ?? error.message) : String(error)))
   .finally(() => {
     console.log(failed ? 'FAILED' : `OK (${WIDTH}): the reset menu, in the real chat`);
     loop.quit();
   });
-loop.run();
+// Not `run()`: the bundle's top level is a promise job, and a loop nested in one runs no other job.
+await loop.runAsync();
 imports.system.exit(failed ? 1 : 0);

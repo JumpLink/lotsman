@@ -16,7 +16,6 @@ import receivedCalls from './unit/acp/received-calls.test.ts';
 
 import sessionModel from './unit/session/model.test.ts';
 import sessionStore from './unit/session/store.test.ts';
-import { STORE_WRITER_ENV, writeAsSecondProcess } from './unit/session/store-writer.ts';
 import turnWriter from './unit/session/turn-writer.test.ts';
 
 import auth from './unit/core/auth.test.ts';
@@ -190,6 +189,8 @@ import turnEndTest from './unit/core/turn-end.test.ts';
 import promptImagesTest from './unit/core/prompt-images.test.ts';
 import pasteGateTest from './unit/core/paste-gate.test.ts';
 import sendNowTest from './unit/core/send-now.test.ts';
+import steeringTest from './unit/core/steering.test.ts';
+import acpSteeringTest from './unit/acp/steering.test.ts';
 import sendQueueTest from './unit/core/send-queue.test.ts';
 import spokenMessagesTest from './unit/core/spoken-messages.test.ts';
 import micViewTest from './unit/core/mic-view.test.ts';
@@ -202,13 +203,6 @@ import echoCancel from './unit/gui/echo-cancel.test.ts';
 
 import i18n from './unit/i18n.test.ts';
 import smoke from './unit/smoke.test.ts';
-
-const writeTo = process.env[STORE_WRITER_ENV];
-if (writeTo) {
-  // A second process of the store's lock test, not a test run.
-  writeAsSecondProcess(writeTo);
-  process.exit(0);
-}
 
 run({
   naming,
@@ -394,6 +388,8 @@ run({
   sendQueueTest,
   spokenMessagesTest,
   sendNowTest,
+  steeringTest,
+  acpSteeringTest,
   micViewTest,
   voiceButtonTest,
   spokenReply,

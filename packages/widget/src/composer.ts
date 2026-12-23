@@ -125,8 +125,7 @@ const handsFreeLabel = () => _('Hands-free conversation');
 const autoSendLabel = () => _('Send dictation automatically');
 const editQueuedLabel = () => _('Edit this message');
 /** Stop with a message waiting: the one button's third face (`composerView`'s `send-now`). */
-const sendNowTooltip = () =>
-  _('Send the queued messages now; a running turn is interrupted (Ctrl+Shift+Enter)');
+const sendNowTooltip = () => _('Send the queued messages now (Ctrl+Shift+Enter)');
 const SEND_NOW_ICON = 'media-skip-forward-symbolic';
 const handsFreeStartLabel = () => _('Tap for a hands-free conversation.');
 const handsFreeEndLabel = () => _('Hands-free conversation is on. Tap to end it.');
@@ -210,6 +209,8 @@ export interface ComposerOptions {
    * control for a feature that cannot run is worse than no control.
    */
   readonly onReadAloud?: (on: boolean) => void;
+  /** The options sheet shows the read-aloud row: time to find out whether there is a voice. */
+  readonly onReadAloudShown?: () => void;
   /**
    * Reading aloud is wanted but this machine has no voice: the row is built **insensitive** and its
    * subtitle says why. A person who looks for the feature finds the reason instead of nothing.
@@ -267,6 +268,8 @@ export class Composer {
   #handsFreeView: HandsFreeView | null = null;
   /** The sheet's "Hands-free conversation" row while the sheet has built one, to keep it in step. */
   #handsFreeRow: Adw.SwitchRow | null = null;
+  /** The read-aloud row while the sheet shows it. */
+  #readAloudRow: Adw.SwitchRow | null = null;
   /**
    * Inside the bar's press/release/cancel dispatch. A render then is put off to the next idle: it
    * swaps the icon and the sensitivity of the very button whose gesture is dispatching, and GTK frees
@@ -419,7 +422,7 @@ export class Composer {
       visible: () => this.#readAloudOffered,
       build: () => {
         const reason = this.#readAloudReason;
-        return switchRow(
+        const row = switchRow(
           readAloudLabel(),
           reason === null ? null : voiceUnavailableTooltip(reason),
           this.#readAloudOn,
@@ -429,6 +432,12 @@ export class Composer {
             this.#onReadAloud?.(on);
           },
         );
+        this.#readAloudRow = row;
+        row.connect('unrealize', () => {
+          if (this.#readAloudRow === row) this.#readAloudRow = null;
+        });
+        options.onReadAloudShown?.();
+        return row;
       },
     });
     const { onDictationAutoSend } = options;
@@ -1104,6 +1113,10 @@ export class Composer {
     if (!this.#readAloudOffered) return;
     if (reason !== null) this.#readAloudOn = false;
     this.#readAloudReason = reason;
+    const row = this.#readAloudRow;
+    if (!row) return;
+    row.subtitle = reason === null ? '' : voiceUnavailableTooltip(reason);
+    row.sensitive = reason === null;
   }
 
   /** Push to talk's state, from `dictationView`: whether the button answers, and the status line. */

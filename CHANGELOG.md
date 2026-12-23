@@ -25,6 +25,13 @@ and also records changes that are not a release of their own.
   Restart the window, `lotsman listen` and running agents together after the update: older Lotsman
   stops writing once the move is made.
 
+- **A long conversation opens in steps.** The newest rows are drawn in the first frame and the rest of the
+  window a few per frame after it, and so is each older page when you scroll back; it waits while the view
+  moves, and the text you read stays where it is. All rows in one frame held the window up for up to half a
+  second.
+- **A chat that is not on screen draws nothing while its turn runs**; it catches up when you open it.
+- **The first chat of a run no longer loads the speech engine** when reading aloud is off. The voice is
+  looked for when the options sheet shows the *Read answers aloud* row.
 - **Opening or switching a session reads one session, not all of them.** The window read and parsed every
   transcript of the store for each open, rename and naming, which grew with the store. At startup the
   store is now read once instead of twice.
@@ -35,13 +42,24 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Reset a chat to an earlier message.** A right click, a long press or the menu key on a message opens a
+  menu with *Reset to here*: the message and everything after it go, its text comes back into the entry, and
+  the chat goes on from there. It asks first and says how many messages go, which sessions keep running and
+  that changed files stay changed. Messages you had waiting are kept and marked *Not sent*. Where the agent
+  cannot go back, the entry is there with the reason ([ADR 0044](docs/adr/0044-rewind-the-transcript.md)).
 - **Going back to an earlier message, the mechanism.** `AgentSession.rewind` drops a message and everything
   after it from the agent's conversation and from the stored transcript, and takes back a model fallback the
   agent made by itself. A running turn and background work of that session are stopped; other sessions keep
   running. The send queue can hold the person's waiting messages back over a rewind, to be sent or dropped
   one by one, and still deliver what other sessions sent. Measured with `claude-agent-acp` 0.117.1 and 0.119.2. The dropped lines are kept in
-  `<id>.rewound.jsonl` until the session is deleted. No menu in the chat yet; the hidden
-  `lotsman rewind <id>` drives it ([ADR 0044](docs/adr/0044-rewind-the-transcript.md)).
+  `<id>.rewound.jsonl` until the session is deleted. The hidden
+  `lotsman rewind <id>` drives it without a window ([ADR 0044](docs/adr/0044-rewind-the-transcript.md)).
+- **"Send now" joins the running turn.** Claude, opencode and pi take a message without being stopped, so
+  the work of the turn is kept. The chat marks it *Added to the running turn*. While a script still runs,
+  a line says that the agent reads the message afterwards and offers *Stop and send*. If the turn
+  ends before the agent has read it, the chat says so and offers *Send again*. Agents without
+  steering are interrupted as before; Enter still queues and Stop still stops
+  ([ADR 0037](docs/adr/0037-steer-a-running-turn.md), [#322](https://github.com/JumpLink/lotsman/issues/322)).
 - **Markdown answers drawn as what they are.** Tables were raw `| a | b |` text; they are a grid with a
   header and column alignment now, and one entry per row (`header: value`) where the columns do not fit,
   as on a phone. Code stands in a card with its language and a copy button and scrolls sideways instead
@@ -85,6 +103,8 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **The session list no longer loses its left edge.** A nested sub-session or one that waits for you asked for
+  more width than the sidebar, or a phone, has. Such rows now shorten their text instead.
 - **No lines are lost when two Lotsman processes save at once.** On GJS a lock released at the wrong moment
   was read as "permission denied", and that save was dropped.
 - **Read-aloud named the pipes of some tables**: one column, no outer pipes, single dashes, a pipe inside a

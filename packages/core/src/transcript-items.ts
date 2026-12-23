@@ -61,7 +61,9 @@
 import { parseOrigin, type MessageOrigin } from './origin-line.ts';
 import { _n, fmt } from './i18n.ts';
 import { IMAGES_REFUSED_PREFIX } from './prompt-images.ts';
+import { steerNote } from './steering.ts';
 import { AGENT_TITLE_PREFIX } from './transcript.ts';
+import { startsTurn } from './turn-failure.ts';
 import { AGENT_EXITED_PREFIX } from './turn.ts';
 import { USAGE_PREFIX } from './usage.ts';
 import type {
@@ -104,6 +106,8 @@ export interface UserItem {
   readonly images?: readonly EntryImage[];
   /** Another session wrote it (ADR 0035 §2): `text` is then the message without Lotsman's line. */
   readonly from?: MessageOrigin;
+  /** It was added to the running turn instead of starting one (ADR 0037). */
+  readonly steered?: true;
 }
 
 /** The agent's answer. Merged across chunks, so one of these is one answer however it streamed. */
@@ -268,10 +272,10 @@ export class TranscriptProjection {
     return this.#items;
   }
 
-  /** The person's newest message as it was recorded, or `null`. */
+  /** The person's newest message that started a turn, as it was recorded, or `null`. */
   get lastPrompt(): TranscriptEntry | null {
     for (let index = this.#runs.length - 1; index >= 0; index--)
-      if (this.#runs[index]!.entry.prompt === true) return this.#runs[index]!.entry;
+      if (startsTurn(this.#runs[index]!.entry)) return this.#runs[index]!.entry;
     return null;
   }
 
@@ -516,14 +520,19 @@ function frozenCopy<T>(value: T): T {
 function toItem(run: Run): TranscriptItem {
   // Trimmed exactly once, here, on the finished run — never per chunk.
   // System lines are whole lines, so they are joined by a newline; stream fragments are not.
-  const text = run.chunks.join(run.kind === 'system' ? '\n' : '').trim();
+  const text = (
+    run.kind === 'system'
+      ? run.chunks.map((chunk) => steerNote(chunk) ?? chunk).join('\n')
+      : run.chunks.join('')
+  ).trim();
   switch (run.kind) {
     case 'user': {
       const origin = run.entry.prompt ? parseOrigin(text) : null;
       const said = origin ? { text: origin.body.trim(), from: origin.from } : { text };
+      const steered = run.entry.steered === true ? { steered: true as const } : {};
       return run.entry.images?.length
-        ? { kind: 'user', ...said, at: run.at, images: run.entry.images }
-        : { kind: 'user', ...said, at: run.at };
+        ? { kind: 'user', ...said, at: run.at, images: run.entry.images, ...steered }
+        : { kind: 'user', ...said, at: run.at, ...steered };
     }
     case 'agent':
       return { kind: 'agent', text, at: run.at };

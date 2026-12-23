@@ -568,6 +568,7 @@ export {
   linksIn,
   picturesToResend,
   sentAfter,
+  startsTurn,
   turnFailureEntry,
   type SentMessage,
   type LastMessage,
@@ -968,12 +969,16 @@ export {
 export {
   anchoredValue,
   earlierWindowStart,
+  fillStep,
   openWindowStart,
   trimmedWindowStart,
   wantsEarlier,
+  TRANSCRIPT_FILL_MS,
+  TRANSCRIPT_FIRST_ROWS,
   TRANSCRIPT_PAGE_SIZE,
   TRANSCRIPT_TRIM_SLACK,
   TRANSCRIPT_WINDOW_SIZE,
+  type FillState,
 } from './transcript-window.ts';
 export { createThrottle, REDRAW_INTERVAL_MS, type Throttle, type ThrottleSchedule } from './throttle.ts';
 
@@ -1433,6 +1438,20 @@ export {
   type SendQueueOptions,
 } from './send-queue.ts';
 export {
+  sendAgainHint,
+  sendAgainLabel,
+  SENT_AGAIN_LINE,
+  STEER_MAYBE_UNREAD_LINE,
+  STEER_UNREAD_LINE,
+  steeredCaption,
+  steerWaitLine,
+  stopAndSendHint,
+  stopAndSendLabel,
+  SteerWaits,
+  type SteerWait,
+} from './steering.ts';
+
+export {
   SEND_NOW_CANCEL_MS,
   SEND_NOW_GUARD_MS,
   SEND_NOW_TRANSCRIBE_MS,
@@ -1442,6 +1461,8 @@ export {
   type SendNowMiss,
   type SendNowOptions,
   type SendNowPhase,
+  type SendNowSteer,
+  type SteerAnswer,
 } from './send-now.ts';
 export {
   ESCAPE_ARM_MS,
