@@ -637,7 +637,12 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
     // A person resets a chat. An agent of another device never takes messages out of a session here.
     if (method === 'rewind' && principalOf().kind === 'agent')
       throw new Error('an agent does not reset a session');
-    if (method === 'rewindTargets' && list[0] === true) checkOn(viewer.hosted, 'prompt');
+    if (method === 'rewindTargets') {
+      // Exactly what was checked is passed on: a `1` must not pass here as "no" and start the agent there.
+      const start = Boolean(list[0]);
+      if (start) checkOn(viewer.hosted, 'prompt');
+      list = [start];
+    }
     const fn = (viewer.view as unknown as Record<string, (...a: unknown[]) => unknown>)[method]!;
     let value: unknown;
     if (method === 'prompt' || method === 'steer') {

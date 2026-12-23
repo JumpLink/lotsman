@@ -362,7 +362,8 @@ export default async () => {
         await raw.command('rewind', ['c2']);
         nodes.deny('start');
         await raw.command('rewindTargets', [false]);
-        expect(await failure(raw.command('rewindTargets', [true]))).toContain('may not drive');
+        for (const start of [true, 1, 'x', {}])
+          expect(await failure(raw.command('rewindTargets', [start]))).toContain('may not drive');
         expect(await failure(raw.command('rewind', ['c2']))).toContain('may not drive');
         nodes.allow('start');
         // An agent speaks for itself from the first call of its own link.
