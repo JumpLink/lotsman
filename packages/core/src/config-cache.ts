@@ -9,8 +9,10 @@
  *
  * **A pending choice is applied, never trusted.** What the person picks on a cached row is held in
  * memory, sent with `session/set_config_option` once `session/new` has answered, and only then does the
- * agent's answer become the row (and refresh the cache). A choice the agent no longer offers is dropped
- * without a word: the agent's own value is shown instead, which is the truth.
+ * agent's answer become the row (and refresh the cache). A choice the agent no longer offers is not sent:
+ * the agent's own value is shown, which is the truth, and the row says so.
+ *
+ * An opened chat whose agent does not run yet draws its model and effort from here too (`waitingRow`).
  *
  * Pure: reading and writing the file is the host's (`ConfigCache`), so this runs on Node and GJS.
  */
@@ -71,22 +73,4 @@ export function withChoices(
     if (choice === undefined || !offered(options, option.id, choice)) return option;
     return { ...option, currentValue: choice } as SessionConfigOption;
   });
-}
-
-/**
- * What to send once the agent has answered: the choices it still offers and that differ from what it
- * reports as current. Everything else is dropped silently.
- */
-export function choicesToApply(
-  fresh: readonly SessionConfigOption[],
-  choices: ConfigChoices,
-): { id: string; value: string | boolean }[] {
-  const out: { id: string; value: string | boolean }[] = [];
-  for (const [id, value] of choices) {
-    if (!offered(fresh, id, value)) continue;
-    const current = fresh.find((option) => option.id === id)?.currentValue;
-    if (current === value) continue;
-    out.push({ id, value });
-  }
-  return out;
 }

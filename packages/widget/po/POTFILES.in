@@ -179,6 +179,7 @@ packages/core/src/voice-button.ts
 packages/core/src/voice-context.ts
 packages/core/src/voice-policy.ts
 packages/core/src/voice-setup.ts
+packages/core/src/wanted-options.ts
 packages/widget/src/adapter-dialog.ts
 packages/widget/src/agent-message.ts
 packages/widget/src/ask-card.ts

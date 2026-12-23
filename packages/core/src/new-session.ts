@@ -287,7 +287,11 @@ export function validateNewSessionSpec(raw: unknown, context: SpecContext): Spec
 
 const FIELD_CATEGORY = { model: MODEL_CATEGORY, effort: EFFORT_CATEGORY } as const;
 
-function controlFor(controls: readonly ConfigControl[], field: keyof WantedOptions): ConfigControl | null {
+/** The control the agent itself put in the category of `field`, or `null`. */
+export function controlFor(
+  controls: readonly ConfigControl[],
+  field: keyof WantedOptions,
+): ConfigControl | null {
   return controls.find((control) => control.category === FIELD_CATEGORY[field]) ?? null;
 }
 

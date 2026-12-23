@@ -318,6 +318,27 @@ export default async () => {
       });
     });
 
+    await it('sets the picked effort again on the model it went back to (ADR 0049)', async () => {
+      const effortsByModel = { [STRONG]: ['low', 'high'] };
+      await withChat({ holdTurn: true, effortsByModel }, async (h) => {
+        await h.session.prepareRewind();
+        await h.session.setConfigOption('effort', 'high');
+        await fallBack(h, 'three', WEAK);
+        await goBackTo(h, 'three');
+        expect(h.agent.configSets.map((set) => set.value)).toStrictEqual(['high', STRONG, 'high']);
+      });
+    });
+
+    await it('leaves the substitute when the person picked it as it was', async () => {
+      await withChat({ holdTurn: true }, async (h) => {
+        await h.session.prepareRewind();
+        await fallBack(h, 'three', WEAK);
+        await h.session.setConfigOption('model', WEAK);
+        expect((await goBackTo(h, 'three')).model).toBe(WEAK);
+        expect(h.agent.configSets.length).toBe(0);
+      });
+    });
+
     await it('says so when the agent refuses that model', async () => {
       await withChat({ holdTurn: true, refuseConfigOptions: ['model'] }, async (h) => {
         await h.session.prepareRewind();

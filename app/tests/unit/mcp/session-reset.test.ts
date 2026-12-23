@@ -74,6 +74,18 @@ export default async () => {
       });
     });
 
+    await it('what the person picked goes along, live or retired, before what the agent shows', async () => {
+      const picked = { ...record, wanted: { model: 'picked-model', effort: 'max' } };
+      expect(resetSpec(picked, null, 'manual')).toStrictEqual({
+        agent: { id: 'alpha' },
+        model: 'picked-model',
+        effort: 'max',
+        mode: 'manual',
+        cwd: '/synthetic/work',
+      });
+      expect(resetSpec(picked, { options: OPTIONS, mode: 'auto' }, 'manual').model).toBe('picked-model');
+    });
+
     await it('the slot carries the person’s own name and the parent, never a made-up title', async () => {
       expect(resetSlot(record)).toStrictEqual({ from: 'ses_a' });
       const named = withParent(withUserTitle(record, 'Planning'), 'ses_parent');
