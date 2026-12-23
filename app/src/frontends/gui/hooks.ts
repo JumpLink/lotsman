@@ -233,7 +233,7 @@ export interface LotsmanHooks extends FrameworkHooks {
   preferencesAgent?: string;
 
   /**
-   * `LOTSMAN_APP_PREFERENCES_PAGE` — open the dialog on a page by name (`agent`, `providers`,
+   * `LOTSMAN_APP_PREFERENCES_PAGE` — open the dialog on a page by name (`agent`, `updates`, `providers`,
    * `session-info`). The view switcher is the devtools plane's blind spot as well, and `providers` and
    * `session-info` each start their own connection, so a screenshot of either shows the real answer.
    */
