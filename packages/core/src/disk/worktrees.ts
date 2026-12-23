@@ -53,7 +53,7 @@ export interface WorktreeState {
   /** In the default branch, as far as was last fetched; `null` when no default branch is known. */
   readonly merged: boolean | null;
   readonly onDefaultBranch: boolean;
-  /** Commits that no remote has; `null` when the repository has no remote. */
+  /** Commits that no remote has; `null` when the repository has no remote, or that cannot be told. */
   readonly unpushed: number | null;
   /** Changed, staged or untracked files. */
   readonly changed: number;
@@ -132,16 +132,18 @@ export function worktreeStateFrom(output: string, path: string): WorktreeState |
   const branch = one('branch') || null;
   const defaults = values.get('default') ?? [];
   const merges = values.get('merged') ?? [];
+  // Cut off history, or a commit known by its tag: that no remote branch leads to it says nothing.
+  const unclear = !merges.includes('yes') && (values.has('shallow') || values.has('tagged'));
   return {
     head,
     branch,
-    merged: merges.includes('yes') ? true : merges.includes('no') ? false : null,
+    merged: merges.includes('yes') ? true : merges.includes('no') && !unclear ? false : null,
     onDefaultBranch:
       branch !== null &&
       defaults.some(
         (ref) => ref === branch || ref.replace(/^refs\/remotes\/[^/]+\//, 'refs/heads/') === branch,
       ),
-    unpushed: unpushed === 'none' ? null : Number(unpushed),
+    unpushed: unpushed === 'none' || unclear ? null : Number(unpushed),
     changed,
     localFiles: [...localFiles, ...(values.get('hidden') ?? []).map(plainName)],
     unfinished: values.has('unfinished'),

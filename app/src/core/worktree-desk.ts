@@ -65,6 +65,8 @@ if [ -n "$remotes" ]; then
     defaults="$defaults $ref"
   done
   echo "unpushed $(g rev-list --count HEAD --not --remotes)"
+  [ "$(g rev-parse --is-shallow-repository)" = false ] || echo shallow
+  [ "$(g rev-list --count HEAD --not --remotes --tags)" != 0 ] || echo tagged
 else
   for name in $(g config init.defaultBranch) main master; do
     if g show-ref -q --verify "refs/heads/$name"; then defaults="refs/heads/$name"; break; fi
@@ -224,8 +226,8 @@ export async function measureWorktrees(
 
 export type RemoveResult =
   | { readonly removed: true }
-  /** No reason: it is gone, it changed since it was shown, or git refused. */
-  | { readonly removed: false; readonly because: readonly KeptReason[] };
+  /** No reason: it is gone, it changed since it was shown, or git refused, which `refused` says. */
+  | { readonly removed: false; readonly because: readonly KeptReason[]; readonly refused?: true };
 
 /**
  * Remove `shown`, which a person said yes to. Everything is looked at again right before, and git looks once
@@ -246,7 +248,7 @@ export async function removeWorktree(
     ['git', `--git-dir=${now.common}`, 'worktree', 'remove', '--', now.path],
     { limitMs: null },
   );
-  return code === 0 ? { removed: true } : { removed: false, because: [] };
+  return code === 0 ? { removed: true } : { removed: false, because: [], refused: true };
 }
 
 /** Whether a session was used so lately that it counts as going on, whatever its agent does. */

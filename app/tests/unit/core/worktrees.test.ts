@@ -170,6 +170,20 @@ export default async () => {
       expect(said((lines) => ['|?? new', '| M one', ...lines])?.changed).toBe(2);
     });
 
+    await it('claims no unsaved work where history is cut off or a tag names the commit', async () => {
+      const open = (word: string) =>
+        said((lines) => [
+          ...(word ? [word] : []),
+          ...lines.map((l) => (l === 'merged yes' ? 'merged no' : l === 'unpushed 0' ? 'unpushed 4' : l)),
+        ]);
+      expect(open('')).toStrictEqual({ ...STATE, usedAt: 1767000000000, merged: false, unpushed: 4 });
+      for (const word of ['shallow', 'tagged']) {
+        expect(keptBecause({ ...TREE, state: open(word) }, NOW)).toStrictEqual(['unknown']);
+        // Found in the default branch is a proof either way.
+        expect(said((lines) => [word, ...lines])?.merged).toBe(true);
+      }
+    });
+
     await it('merged into any remote counts, and none known is not known', async () => {
       expect(said((lines) => ['merged no', ...lines])?.merged).toBe(true);
       const none = said((lines) => lines.filter((line) => !/^(merged|default)/.test(line)));
@@ -371,6 +385,29 @@ export default async () => {
         expect(existsSync(join(root, 'part-tree'))).toBe(false);
         expect(existsSync(join(root, 'hub/parts/part/one'))).toBe(true);
         expect(await removeWorktree(by('hub-empty'), () => quietOnes)).toStrictEqual({ removed: true });
+      });
+    });
+
+    await it('does not call a shallow clone or one from a tag unsaved work', async () => {
+      await withFolder(async (root) => {
+        await sh(
+          root,
+          `${REPOSITORY}
+          git -C main switch -q -c release; echo r > main/r; commit main r; git -C main tag v1
+          git -C main push -q origin v1
+          echo more > main/more; git -C main switch -q main; commit main more; git -C main push -q origin main
+          git clone -q "$ROOT/origin.git" tagged 2>/dev/null
+          git -C tagged worktree add -q "$ROOT/from-tag" -b from-tag v1
+          git clone -q --depth 1 --no-single-branch "file://$ROOT/origin.git" shallow 2>/dev/null
+          git -C shallow worktree add -q "$ROOT/cut-off" -b cut-off
+          echo x > cut-off/x; commit cut-off x
+          quiet from-tag cut-off`,
+        );
+        const sessions = [folder(root, 'tagged'), folder(root, 'shallow')];
+        expect(reasons((await lookAtWorktrees({ sessions })).worktrees)).toStrictEqual({
+          'from-tag': ['unknown'],
+          'cut-off': ['unknown'],
+        });
       });
     });
 
