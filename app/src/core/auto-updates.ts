@@ -26,6 +26,9 @@ export const TICK_MS = 5 * 60_000;
 /** With nothing to do, how long until the programs are looked at again. The sources are asked once a day. */
 const LOOK_AGAIN_MS = 60 * 60_000;
 
+/** An agent that does not work already is looked at again after this. */
+const UNWELL_MS = 24 * 60 * 60_000;
+
 /** An installer that takes longer hangs. */
 const RUN_LIMIT_MS = 10 * 60_000;
 
@@ -56,6 +59,8 @@ export class AutoUpdates {
   #held: string | null = null;
   /** Agents an update waits for. While all of them are in use there is nothing to look at. */
   #waitsFor: readonly string[] = [];
+  /** Programs that did not work before anything was changed, and until when they are left alone. */
+  readonly #unwell = new Map<string, number>();
 
   constructor(options: AutoUpdatesOptions) {
     this.#options = options;
@@ -103,7 +108,10 @@ export class AutoUpdates {
     this.#waitsFor = [];
     let states = await this.#options.gather(false);
     await this.#settle(states);
-    const due = (state: ProgramState) => duePlan(state, readTries(dir)[state.known.key] ?? null, this.#now());
+    const due = (state: ProgramState) =>
+      this.#now() < (this.#unwell.get(state.known.key) ?? 0)
+        ? null
+        : duePlan(state, readTries(dir)[state.known.key] ?? null, this.#now());
     const waitsFor = new Set<string>();
     if (states.some((state) => due(state) !== null && !inUse(state.known.agentId))) {
       // The last question before anything changes: a release that was withdrawn since is not installed.
@@ -119,25 +127,27 @@ export class AutoUpdates {
         continue;
       }
       const name = knownProgramName(known);
-      let began = false;
       let limit: ReturnType<typeof setTimeout> | undefined;
       const run = this.#options.updater.alone(state, plan, () => {
-        began = free() && due(state) !== null;
-        if (!began) return false;
-        log(`${name} ${plan.from} → ${plan.to}`);
+        if (!free() || due(state) === null) return false;
         // From here on: waiting for another Lotsman's update is not this installer's time.
         limit = setTimeout(() => run.cancel(), RUN_LIMIT_MS);
         return true;
       });
       const result = await run.done;
       clearTimeout(limit);
-      if (!began) {
+      if (result === 'not-now') {
         waitsFor.add(known.agentId);
+        continue;
+      }
+      if (result === 'unwell') {
+        this.#unwell.set(known.key, this.#now() + UNWELL_MS);
+        log(`${name} ${plan.from} does not work already, so it is not updated to ${plan.to}`);
         continue;
       }
       const record = aloneRecord(result, plan, new Date(this.#now()).toISOString());
       const why = result.result.kind === 'broken' ? ` (${result.result.reason})` : '';
-      log(`${name}: ${record.outcome}${why}`);
+      log(`${name} ${plan.from} → ${plan.to}: ${record.outcome}${why}`);
       await this.#options.done(state, record);
     }
     this.#waitsFor = [...waitsFor];
@@ -178,7 +188,7 @@ export class AutoUpdates {
         });
         continue;
       }
-      const plan = state ? wayBack(state, from, version) : null;
+      const plan = state ? wayBack(state, from, version, this.#now()) : null;
       const back = state && plan ? await updater.back(state, plan).done : null;
       const known = KNOWN_PROGRAMS.find((program) => program.key === key);
       if (known)

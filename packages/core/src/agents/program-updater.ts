@@ -92,6 +92,12 @@ export interface UpdateRun<T> {
   cancel(): void;
 }
 
+/**
+ * Nothing was changed. `unwell`: the installed version does not work already, so whether the new one is to
+ * blame could not be told afterwards.
+ */
+export type NotBegun = 'not-now' | 'unwell';
+
 export interface ProgramUpdater {
   update(state: ProgramState, plan: UpdatePlan): UpdateRun<UpdateResult>;
   /** Bring the version before the update back. */
@@ -100,7 +106,7 @@ export interface ProgramUpdater {
    * Update with nobody watching (ADR 0054): a version that does not work is taken back at once. `still` is
    * asked once nobody else updates: what held before the wait may not hold after it.
    */
-  alone(state: ProgramState, plan: UpdatePlan, still: () => boolean): UpdateRun<AloneResult>;
+  alone(state: ProgramState, plan: UpdatePlan, still: () => boolean): UpdateRun<AloneResult | NotBegun>;
   /** Whether what is installed now works, without changing anything. */
   works(state: ProgramState): Promise<boolean>;
 }
@@ -118,7 +124,7 @@ export function programUpdater(options: UpdaterOptions): ProgramUpdater {
     plan: UpdatePlan,
     run: (deps: UpdateDeps) => Promise<T>,
     stopped: T,
-    still: () => boolean = () => true,
+    refused: (deps: UpdateDeps) => Promise<T | null> = async () => null,
   ): UpdateRun<T> => {
     const stop = new AbortController();
     const go = async (): Promise<T> => {
@@ -126,9 +132,11 @@ export function programUpdater(options: UpdaterOptions): ProgramUpdater {
       if (release === null) return stopped;
       let ended: (() => void) | undefined;
       try {
-        if (!still()) return stopped;
+        const it = deps(state, stop.signal);
+        const no = await refused(it);
+        if (no !== null) return no;
         ended = options.began?.(state, plan);
-        return await run(deps(state, stop.signal));
+        return await run(it);
       } finally {
         ended?.();
         release();
@@ -140,10 +148,14 @@ export function programUpdater(options: UpdaterOptions): ProgramUpdater {
     update: (state, plan) =>
       start(state, plan, (it) => runUpdate(plan, it), { kind: 'cancelled', from: plan.from }),
     back: (state, plan) => start(state, plan, (it) => runBack(plan, it), { ok: false, version: plan.to }),
-    alone: (state, plan, still) => {
-      const stopped: AloneResult = { result: { kind: 'cancelled', from: plan.from }, back: null };
-      return start(state, plan, (it) => runAlone(plan, it), stopped, still);
-    },
+    alone: (state, plan, still) =>
+      start<AloneResult | NotBegun>(
+        state,
+        plan,
+        (it) => runAlone(plan, it),
+        'not-now',
+        async (it) => (!still() ? 'not-now' : (await worksNow(it)) ? null : 'unwell'),
+      ),
     works: (state) => worksNow(deps(state, new AbortController().signal)),
   };
 }

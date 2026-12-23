@@ -25,7 +25,6 @@ import {
   openAgent,
   programRowView,
   programUpdater,
-  releaseInAnswer,
   releasesFor,
   releasesOf,
   setAgentStartGate,
@@ -126,6 +125,30 @@ export default async () => {
       expect(duePlan(program('pi'), null, NOW)!.command.argv.at(-1)).toBe(`${known('pi').packages[0]}@1.1.0`);
     });
 
+    await it('nothing younger than a day comes along with it, and no script it does not need', async () => {
+      const argv = (key: string, owner: ProgramInstall['owner']) =>
+        duePlan(program(key, { install: install(owner, '/synthetic') }), null, NOW)?.command.argv.slice(
+          1,
+          -1,
+        );
+      const before = `--before=${new Date(NOW - MIN_RELEASE_AGE_MS).toISOString()}`;
+      const npm = ['install', '--global', '--prefix', '/synthetic'];
+      expect(argv('pi:adapter', 'npm')).toStrictEqual([...npm, before, '--ignore-scripts']);
+      expect(argv('pi', 'npm')).toStrictEqual([...npm, before, '--ignore-scripts']);
+      expect(argv('opencode', 'npm')).toStrictEqual([...npm, '--allow-scripts=@opencode/cli', before]);
+      expect(argv('pi:adapter', 'pnpm')).toStrictEqual([
+        'add',
+        '--global',
+        '--config.minimumReleaseAge=1440',
+        '--ignore-scripts',
+      ]);
+      // Volta knows no such limit, so that stays with the button.
+      expect(argv('pi:adapter', 'volta')).toBe(undefined);
+      // The same limits on the way back.
+      const { back } = duePlan(program('pi:adapter'), null, NOW)!;
+      expect(back!.argv.slice(-3)).toStrictEqual([before, '--ignore-scripts', 'pi-acp@1.0.0']);
+    });
+
     await it('without an age, a newer version or both versions there is nothing to do', async () => {
       expect(duePlan(program('opencode', { releases: [] }), null, NOW)).toBeNull();
       expect(duePlan(program('opencode', { version: '1.1.0' }), null, NOW)).toBeNull();
@@ -159,7 +182,7 @@ export default async () => {
     await it('says what still needs the button', async () => {
       const plan = { from: '1.0.0', to: '1.1.0', command: { argv: ['x'], display: 'x' }, back: null };
       const pi = program('pi', { install: install('own'), packageName: null, plan });
-      expect(onlyByButton(pi)).toBe('Only with the button: its installer has no way back');
+      expect(onlyByButton(pi)).toBe('Only with the button: its installer cannot do it safely alone');
       expect(programRowView(pi, null, 'auto').subtitle.includes('Only with the button')).toBe(true);
       expect(programRowView(pi, null, 'tell').subtitle.includes('Only with the button')).toBe(false);
       expect(onlyByButton(program('opencode', { plan }))).toBeNull();
@@ -189,46 +212,41 @@ export default async () => {
       expect(releasesOf({ versions, time }).map(({ version }) => version)).toStrictEqual(['1.9.0', '1.10.0']);
     });
 
-    await it("reads the time in OpenCode's answer, and nothing from an answer without one", async () => {
-      expect(releaseInAnswer('{"version":"1.2.3","time_created":1767225600000}')).toStrictEqual({
-        version: '1.2.3',
-        at: 1767225600000,
-      });
-      expect(releaseInAnswer('{"version":"1.2.3"}')).toBeNull();
-      expect(releaseInAnswer('1.2.3')).toBeNull();
-      expect(releaseInAnswer('<html>')).toBeNull();
-    });
-
-    await it('asks once per release, remembers an address from day to day, and believes a package list', async () => {
+    await it('asks once per release and believes the list: what it no longer holds was withdrawn', async () => {
       await inDirectory(async (dir) => {
         const cacheFile = join(dir, 'latest.json');
         writeFileSync(cacheFile, JSON.stringify({ checkedAt: NOW, versions: { x: '1.0.0' } }));
-        const answers: Record<string, Release[]> = { opencode: [aged('1.1.0', 1)], pkg: [aged('2.0.0', 1)] };
-        const asked: string[] = [];
-        const releases = async (source: VersionSource) => {
-          const name = source.kind === 'package' ? source.name : source.kind;
-          asked.push(name);
-          return answers[name]!;
-        };
-        const look = async (opencode: string, pkg: string, force = false) => {
-          const found = await releasesFor(
-            [
-              { source: { kind: 'opencode' }, latest: opencode },
-              { source: { kind: 'package', name: 'pkg' }, latest: pkg },
-            ],
-            { cacheFile, releases, force },
-          );
+        let answer: Release[] | null = [aged('1.1.0', 20)];
+        let asked = 0;
+        const look = async (latest: string, { now = NOW, force = false } = {}) => {
+          const releases = async () => {
+            asked++;
+            if (answer === null) throw new Error('offline');
+            return answer;
+          };
+          const found = await releasesFor([{ source: { kind: 'opencode' }, latest }], {
+            cacheFile,
+            now,
+            force,
+            releases,
+          });
           return [...found.values()].map((list) => list.map(({ version }) => version).join());
         };
-        expect(await look('1.1.0', '2.0.0')).toStrictEqual(['1.1.0', '2.0.0']);
-        await look('1.1.0', '2.0.0');
-        expect(asked.join()).toBe('opencode,pkg');
+        expect(await look('1.1.0')).toStrictEqual(['1.1.0']);
+        expect(await look('1.1.0', { now: NOW + 90 * HOUR })).toStrictEqual(['1.1.0']);
+        expect(asked).toBe(1);
 
-        answers['opencode'] = [aged('1.2.0', 0)];
-        answers['pkg'] = [aged('2.0.1', 0)];
-        expect(await look('1.2.0', '2.0.1')).toStrictEqual(['1.1.0,1.2.0', '2.0.1']);
-        await look('1.2.0', '2.0.1', true);
-        expect(asked.length).toBe(6);
+        // A registry that does not list the newest version yet is asked again a day later, not every hour.
+        await look('1.2.0', { now: NOW + HOUR });
+        expect(asked).toBe(1);
+        answer = [aged('1.2.0', 0)];
+        expect(await look('1.2.0', { now: NOW + 25 * HOUR })).toStrictEqual(['1.2.0']);
+
+        // Right before something is installed only a fresh answer counts.
+        answer = null;
+        expect(await look('1.2.0', { force: true })).toStrictEqual([]);
+        answer = [];
+        expect(await look('1.2.0', { force: true })).toStrictEqual(['']);
       });
     });
 
@@ -574,6 +592,22 @@ export default async () => {
         world.now += 2 * HOUR;
         await loop.tick();
         expect(world.versions['opencode']).toBe('1.2.0');
+      });
+    });
+
+    await it('an agent that does not work already is not touched, and not blamed on an update', async () => {
+      await inDirectory(async (dir) => {
+        const { world, lotsmanWith } = computer(dir, { broken: '1.0.0' });
+        const { loop, told, lines } = lotsmanWith();
+        await loop.tick();
+        expect([world.ran, Object.keys(told), Object.keys(readTries(dir))]).toStrictEqual([[], [], []]);
+        expect(lines[0]).toBe('OpenCode 1.0.0 does not work already, so it is not updated to 1.1.0');
+        world.now += 2 * HOUR;
+        await loop.tick();
+        expect(lines.length).toBe(2);
+        world.now += 24 * HOUR;
+        await loop.tick();
+        expect(lines.length).toBe(4);
       });
     });
 

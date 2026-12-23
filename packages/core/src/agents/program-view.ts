@@ -359,5 +359,5 @@ export function updateModeView(mode: AgentUpdateMode): { readonly title: string;
 export function onlyByButton(state: ProgramState): string | null {
   if (state.plan === null || state.updatesItself || unattendedPlan(state, state.plan.to) !== null)
     return null;
-  return _('Only with the button: its installer has no way back');
+  return _('Only with the button: its installer cannot do it safely alone');
 }

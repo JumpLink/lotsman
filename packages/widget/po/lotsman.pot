@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 14:03+0100\n"
+"POT-Creation-Date: 2026-12-23 14:23+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -92,28 +92,28 @@ msgid ""
 "yourself:"
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:178
+#: packages/core/src/agents/adapter-update.ts:184
 msgid "Another version of the adapter for {agent} is installed"
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:179
+#: packages/core/src/agents/adapter-update.ts:185
 msgid "Another version of {agent} is installed"
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:182
+#: packages/core/src/agents/adapter-update.ts:188
 msgid ""
 "This chat still runs the one it started with, so new models may be missing. "
 "Restarting the agent keeps the conversation, but ends its background scripts "
 "and watchers."
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:186
+#: packages/core/src/agents/adapter-update.ts:192
 msgid ""
 "This chat still runs the one it started with, so new models may be missing. "
 "Restarting the agent keeps the conversation."
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:189
+#: packages/core/src/agents/adapter-update.ts:195
 msgid "Restart agent"
 msgstr ""
 
@@ -427,7 +427,7 @@ msgid ""
 msgstr ""
 
 #: packages/core/src/agents/program-view.ts:362
-msgid "Only with the button: its installer has no way back"
+msgid "Only with the button: its installer cannot do it safely alone"
 msgstr ""
 
 #: packages/core/src/agent-tasks.ts:369

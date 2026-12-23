@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 14:03+0100\n"
+"POT-Creation-Date: 2026-12-23 14:23+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -98,15 +98,15 @@ msgstr ""
 "npm endete mit dem Exit-Code {code}. Du kannst diesen Befehl selbst in einem "
 "Terminal ausführen:"
 
-#: packages/core/src/agents/adapter-update.ts:178
+#: packages/core/src/agents/adapter-update.ts:184
 msgid "Another version of the adapter for {agent} is installed"
 msgstr "Eine andere Version des Adapters für {agent} ist installiert"
 
-#: packages/core/src/agents/adapter-update.ts:179
+#: packages/core/src/agents/adapter-update.ts:185
 msgid "Another version of {agent} is installed"
 msgstr "Eine andere Version von {agent} ist installiert"
 
-#: packages/core/src/agents/adapter-update.ts:182
+#: packages/core/src/agents/adapter-update.ts:188
 msgid ""
 "This chat still runs the one it started with, so new models may be missing. "
 "Restarting the agent keeps the conversation, but ends its background scripts "
@@ -116,7 +116,7 @@ msgstr ""
 "können neue Modelle fehlen. Ein Neustart des Agenten behält das Gespräch, "
 "beendet aber seine Hintergrund-Skripte und Beobachter."
 
-#: packages/core/src/agents/adapter-update.ts:186
+#: packages/core/src/agents/adapter-update.ts:192
 msgid ""
 "This chat still runs the one it started with, so new models may be missing. "
 "Restarting the agent keeps the conversation."
@@ -124,7 +124,7 @@ msgstr ""
 "Dieser Chat nutzt noch den, mit dem er gestartet ist, deshalb können neue "
 "Modelle fehlen. Ein Neustart des Agenten behält das Gespräch."
 
-#: packages/core/src/agents/adapter-update.ts:189
+#: packages/core/src/agents/adapter-update.ts:195
 msgid "Restart agent"
 msgstr "Agent neu starten"
 
@@ -437,7 +437,9 @@ msgstr "{program} wurde von {from} auf {to} aktualisiert."
 
 #: packages/core/src/agents/program-view.ts:295
 msgid "{program} {tried} did not work. Lotsman went back to {version}."
-msgstr "{program} {tried} hat nicht funktioniert. Lotsman ist zu {version} zurückgekehrt."
+msgstr ""
+"{program} {tried} hat nicht funktioniert. Lotsman ist zu {version} "
+"zurückgekehrt."
 
 #: packages/core/src/agents/program-view.ts:301
 msgid "{program} does not work after the update to {tried}."
@@ -447,7 +449,9 @@ msgstr "{program} funktioniert nach der Aktualisierung auf {tried} nicht."
 msgid ""
 "{program} could not be updated to {tried}. Version {version} is still "
 "installed."
-msgstr "{program} konnte nicht auf {tried} aktualisiert werden. Version {version} ist weiter installiert."
+msgstr ""
+"{program} konnte nicht auf {tried} aktualisiert werden. Version {version} "
+"ist weiter installiert."
 
 #: packages/core/src/agents/program-view.ts:340
 msgid "Off"
@@ -455,7 +459,8 @@ msgstr "Aus"
 
 #: packages/core/src/agents/program-view.ts:341
 msgid "Lotsman looks for new versions only when you press Check now."
-msgstr "Lotsman sucht nur nach neuen Versionen, wenn du auf „Jetzt prüfen“ drückst."
+msgstr ""
+"Lotsman sucht nur nach neuen Versionen, wenn du auf „Jetzt prüfen“ drückst."
 
 #: packages/core/src/agents/program-view.ts:345
 msgid "Tell me"
@@ -473,11 +478,13 @@ msgstr "Von selbst"
 msgid ""
 "Lotsman installs a version that is at least a day old while the agent rests, "
 "and goes back if it does not work."
-msgstr "Lotsman installiert eine Version, die mindestens einen Tag alt ist, während der Agent ruht, und kehrt zurück, wenn sie nicht funktioniert."
+msgstr ""
+"Lotsman installiert eine Version, die mindestens einen Tag alt ist, während "
+"der Agent ruht, und kehrt zurück, wenn sie nicht funktioniert."
 
 #: packages/core/src/agents/program-view.ts:362
-msgid "Only with the button: its installer has no way back"
-msgstr "Nur mit dem Knopf: Der Installer kann nicht zurück"
+msgid "Only with the button: its installer cannot do it safely alone"
+msgstr "Nur mit dem Knopf: Der Installer kann das allein nicht sicher"
 
 #: packages/core/src/agent-tasks.ts:369
 msgid "Subagent"

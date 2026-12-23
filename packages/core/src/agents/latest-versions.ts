@@ -18,6 +18,7 @@ import {
   isNewerVersion,
   LATEST_CHECK_INTERVAL_MS,
   latestAdapterVersions,
+  type KnownReleases,
   type LatestVersionsCache,
   type Release,
 } from './adapter-update.ts';
@@ -68,14 +69,15 @@ function readCache(file: string): LatestVersionsCache | null {
   }
 }
 
-function readReleases(value: unknown): Record<string, Release[]> | null {
+function readReleases(value: unknown): Record<string, KnownReleases> | null {
   if (typeof value !== 'object' || value === null) return null;
-  const out: Record<string, Release[]> = {};
-  for (const [name, list] of Object.entries(value as Record<string, unknown>)) {
-    if (!Array.isArray(list)) continue;
-    out[name] = (list as Partial<Release>[]).flatMap(({ version, at }) =>
+  const out: Record<string, KnownReleases> = {};
+  for (const [name, entry] of Object.entries(value as Record<string, Partial<KnownReleases> | null>)) {
+    if (typeof entry?.askedAt !== 'number' || !Array.isArray(entry.list)) continue;
+    const list = (entry.list as Partial<Release>[]).flatMap(({ version, at }) =>
       typeof version === 'string' && typeof at === 'number' ? [{ version, at }] : [],
     );
+    out[name] = { askedAt: entry.askedAt, list };
   }
   return out;
 }
@@ -194,25 +196,6 @@ export function releasesOf(document: PackageTimes): Release[] {
     .slice(-RELEASES_KEPT);
 }
 
-/** The release an updater's address names, with its time; only OpenCode's gives one (`time_created`). */
-export function releaseInAnswer(text: string): Release | null {
-  try {
-    const { version, time_created: at } = JSON.parse(text) as { version?: unknown; time_created?: unknown };
-    const read = typeof version === 'string' ? versionIn(version) : null;
-    return read !== null && typeof at === 'number' ? { version: read, at } : null;
-  } catch {
-    return null;
-  }
-}
-
-/** What was known and what is new, newest last, one entry per version. */
-function merged(before: readonly Release[], now: readonly Release[]): Release[] {
-  const byVersion = new Map([...before, ...now].map((release) => [release.version, release]));
-  return [...byVersion.values()]
-    .sort((a, b) => (isNewerVersion(a.version, b.version) ? 1 : -1))
-    .slice(-RELEASES_KEPT);
-}
-
 export interface ReleaseLookup {
   readonly cacheFile: string;
   readonly now?: number;
@@ -223,54 +206,63 @@ export interface ReleaseLookup {
   readonly releases?: (source: VersionSource) => Promise<readonly Release[]>;
 }
 
+/** OpenCode's service names only its newest release; the package it names there lists all, with their times. */
+const OPENCODE_PACKAGE = '@opencode/cli';
+
 /**
  * The releases with their times, for an update nobody presses a button for. Asked only for a program whose
- * newest version is newer than the installed one and not in the cache yet, so at most once per release. An
- * address that only names its newest release is remembered from day to day: that is how an earlier one
- * becomes old enough while newer ones keep coming.
+ * newest version is newer than the installed one, and once per release: a list with its times is megabytes.
+ *
+ * The list is the whole truth: what it no longer holds was withdrawn. So with `force`, right before something
+ * is installed, a source that does not answer has no releases, whatever was known before.
  */
 export async function releasesFor(
   sources: readonly { readonly source: VersionSource; readonly latest: string }[],
   lookup: ReleaseLookup,
 ): Promise<Map<string, readonly Release[]>> {
   const env = lookup.env ?? process.env;
+  const now = lookup.now ?? Date.now();
   const cache = readCache(lookup.cacheFile);
-  const known = new Map<string, readonly Release[]>(Object.entries(cache?.releases ?? {}));
+  const known: Record<string, KnownReleases> = { ...cache?.releases };
   const ask =
     lookup.releases ??
     (async (source: VersionSource): Promise<readonly Release[]> => {
-      if (source.kind !== 'package') {
-        const response = await fetch(ADDRESS[source.kind], { signal: AbortSignal.timeout(TIMEOUT_MS) });
-        const release = response.ok ? releaseInAnswer(await response.text()) : null;
-        return release ? [release] : [];
-      }
+      const name = source.kind === 'package' ? source.name : OPENCODE_PACKAGE;
       const npmrc = userNpmrc(env);
-      const document = await fetchPackument(source.name, {
+      const document = await fetchPackument(name, {
         npmrc,
-        registry: registryOf(source.name, npmrc, env),
+        registry: registryOf(name, npmrc, env),
         retries: 0,
         timeoutMs: RELEASES_TIMEOUT_MS,
         fullMetadata: true,
       });
       return releasesOf(document as PackageTimes);
     });
+  const out = new Map<string, readonly Release[]>();
   let changed = false;
   for (const { source, latest } of sources) {
     const name = sourceName(source);
-    const before = known.get(name) ?? [];
-    if (!lookup.force && before.some((release) => release.version === latest)) continue;
+    const before = known[name];
+    // A list without the newest version is a registry that lags behind: asked again tomorrow, not every hour.
+    const fresh =
+      before !== undefined &&
+      (before.list.some(({ version }) => version === latest) ||
+        Math.abs(now - before.askedAt) < LATEST_CHECK_INTERVAL_MS);
+    if (fresh && !lookup.force) {
+      out.set(name, before.list);
+      continue;
+    }
     try {
-      const now = await ask(source);
-      if (now.length === 0) continue;
-      // A package's document is the whole truth: what it no longer lists was withdrawn.
-      known.set(name, source.kind === 'package' ? now : merged(before, now));
+      const list = await ask(source);
+      out.set(name, list);
+      known[name] = { askedAt: now, list };
       changed = true;
     } catch {
       // No age, no update by itself; asked again next time.
     }
   }
-  if (changed && cache) writeCache(lookup.cacheFile, { ...cache, releases: Object.fromEntries(known) });
-  return known;
+  if (changed && cache) writeCache(lookup.cacheFile, { ...cache, releases: known });
+  return out;
 }
 
 /** Whether the daily question is due, for a window that stays open for days. */

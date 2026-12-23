@@ -88,12 +88,13 @@ function packageCommand(
   install: ProgramInstall,
   packageName: string,
   version: string,
+  alone: readonly string[] = [],
 ): readonly string[] | null {
   const spec = `${packageName}@${version}`;
   const script = NEEDS_SCRIPT.has(packageName);
   if (install.owner === 'volta') return ['volta', 'install', spec];
   if (install.owner === 'pnpm')
-    return ['pnpm', 'add', '--global', ...(script ? [`--allow-build=${packageName}`] : []), spec];
+    return ['pnpm', 'add', '--global', ...alone, ...(script ? [`--allow-build=${packageName}`] : []), spec];
   if (install.owner !== 'npm') return null;
   return [
     'npm',
@@ -101,7 +102,8 @@ function packageCommand(
     '--global',
     ...(install.prefix === null ? [] : ['--prefix', install.prefix]),
     ...(script ? [`--allow-scripts=${packageName}`] : []),
-    ...(known.key === 'pi' ? ['--ignore-scripts'] : []),
+    ...(known.key === 'pi' && alone.length === 0 ? ['--ignore-scripts'] : []),
+    ...alone,
     spec,
   ];
 }
@@ -132,6 +134,27 @@ function shown(argv: readonly string[], home: string | null): string {
     .join(' ');
 }
 
+/**
+ * How old a release has to be before it is installed by itself. A broken or hijacked one is usually noticed
+ * and withdrawn within hours, and a day later it is gone from the list. Longer would hold back the fixes that
+ * follow a release.
+ */
+export const MIN_RELEASE_AGE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * What a package manager is told when nobody watches. The age counts for everything that comes along, not only
+ * for the package that was looked at, and no package runs a script it does not need. `null` for Volta, which
+ * knows no such limit.
+ */
+function aloneLimits(install: ProgramInstall, packageName: string, now: number): readonly string[] | null {
+  const scripts = NEEDS_SCRIPT.has(packageName) ? [] : ['--ignore-scripts'];
+  if (install.owner === 'npm')
+    return [`--before=${new Date(now - MIN_RELEASE_AGE_MS).toISOString()}`, ...scripts];
+  if (install.owner === 'pnpm')
+    return [`--config.minimumReleaseAge=${MIN_RELEASE_AGE_MS / 60_000}`, ...scripts];
+  return null;
+}
+
 export interface PlanFacts {
   readonly known: KnownProgram;
   readonly path: string;
@@ -157,11 +180,14 @@ function commandsOf(facts: Omit<PlanFacts, 'version' | 'latest'>) {
     packageName === null ? null : packageCommand(known, install, packageName, version);
   return {
     update: (version: string) => command(ownCommand(known, install, version) ?? pinned(version)),
-    // Only OpenCode's updater takes the version it should install; the others go to the newest one.
-    exactly: (version: string) =>
-      command(
-        known.key === 'opencode' ? (ownCommand(known, install, version) ?? pinned(version)) : pinned(version),
-      ),
+    /** Exactly this version with nobody watching; `null` where that cannot be had safely. */
+    alone: (version: string, now: number) => {
+      // OpenCode's updater takes the version it should install, and the file it fetches brings nothing else.
+      if (install.owner === 'own')
+        return command(known.key === 'opencode' ? ownCommand(known, install, version) : null);
+      const limits = packageName === null ? null : aloneLimits(install, packageName, now);
+      return command(limits && packageCommand(known, install, packageName!, version, limits));
+    },
     back: (version: string) => command(ownBack(known, install, version) ?? pinned(version)),
   };
 }
@@ -183,21 +209,28 @@ const factsOf = (state: ProgramState) => ({
 });
 
 /**
- * The plan for an update nobody watches: it installs exactly `to`, and there is a way back. `null` where
- * either is missing (Pi's own installer has neither) and for Claude Code, which updates itself.
+ * The plan for an update nobody watches: it installs exactly `to`, with nothing younger than a day, and there
+ * is a way back. `null` where that cannot be had (Pi's own installer, Volta) and for Claude Code, which
+ * updates itself. Without `now` it only answers whether there is one: no release is that old.
  */
-export function unattendedPlan(state: ProgramState, to: string): UpdatePlan | null {
+export function unattendedPlan(state: ProgramState, to: string, now = 0): UpdatePlan | null {
   const { version: from } = state;
   if (state.known.key === 'claude' || from === null || !isNewerVersion(to, from)) return null;
   const commands = commandsOf(factsOf(state));
-  const command = commands.exactly(to);
-  const back = commands.back(from);
+  const command = commands.alone(to, now);
+  const back = commands.alone(from, now);
   return command === null || back === null ? null : { from, to, command, back };
 }
 
 /** The way back to `version` for an update that was cut off, whatever is installed now. */
-export function wayBack(state: ProgramState, version: string, cutOff: string): UpdatePlan | null {
-  const back = commandsOf(factsOf(state)).back(version);
+export function wayBack(
+  state: ProgramState,
+  version: string,
+  cutOff: string,
+  now: number,
+): UpdatePlan | null {
+  const commands = commandsOf(factsOf(state));
+  const back = commands.alone(version, now) ?? commands.back(version);
   return back === null ? null : { from: version, to: cutOff, command: back, back };
 }
 

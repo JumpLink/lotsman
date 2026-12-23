@@ -1,6 +1,6 @@
 # 54. Updating the agents, not only their adapters
 
-- Status: **Proposed**
+- Status: **Accepted**
 - Date: 2026-12-23
 - Deciders: Pascal Garber
 - Related: [ADR 0006](0006-per-user-agent-install.md), [ADR 0038](0038-the-persons-own-agents-first.md)
@@ -59,10 +59,56 @@ version without naming the one installed. The answers are kept for a day in the 
 How the last update of each program went is kept in `agent-updates.json` in the state directory: time,
 outcome, two versions.
 
+## Decision, part 2: by itself
+
+8. **Three choices, and *Tell me* is the default** (`agentUpdates` in the settings: `off`, `tell`, `auto`;
+   the page, or `lotsman agents --updates <choice>`). Looking costs one question a day and changes nothing.
+   Replacing somebody's programs is for them to turn on. *Off* asks nobody until *Check now*.
+9. **Choosing *By itself* is the standing yes** that ADR 0038 asks for before anything is installed. It
+   covers the programs in `KNOWN_PROGRAMS`, each from the source of its own installation (the table above),
+   and nothing else: no agent is installed that was not there, none changes its installer, and no agent can
+   turn it on for the person.
+10. **Only where an exact version can be installed and taken back.** Reported and left to the button or to
+    whoever installed it: Claude Code (it updates itself), Pi's own installer (always the newest, no way
+    back), Volta (no age limit), and everything somebody else installed (distribution, Homebrew, Nix,
+    Flatpak, bundled).
+11. **A release has to be 24 hours old.** Broken and hijacked releases are usually noticed and withdrawn
+    within hours. A longer wait would hold back the fixes that follow a release: OpenCode and the Claude
+    adapter release every day or two, sometimes twice a day. So the *newest release that is old enough* is
+    taken, not the newest one if it happens to be. The times come from the npm registry, for OpenCode's own
+    installer from the package its service names (`@opencode/cli`). The list is asked for again right before
+    installing: what it no longer holds is not installed, and neither is anything when it does not answer.
+    The age counts for the whole dependency tree (`npm --before`, pnpm's `minimumReleaseAge`), and packages
+    run no install script, except those that need one to fetch their program.
+12. **One Lotsman at a time.** The window and `lotsman listen` run the same loop. A lock in
+    `~/.local/state/lotsman/agent-updates/` holds for every update, those with the button too. The directory
+    is in the home and not in the profile's state, because a development copy and a Flatpak have a state of
+    their own and the same agents. A holder that died is recognised by its process number and start time.
+13. **Only while the agent rests.** Every Lotsman writes there which agents work in it: a turn, a start, a
+    probe. An update waits until nobody used the agent for five minutes, and looks again once it has the
+    lock. An agent that starts while its program is being replaced waits for the end. Idle chats keep their
+    process and get the *Restart agent* notice.
+14. **At a quiet moment:** not on a metered connection or without one, not below 30 % battery, not while
+    memory is short (`roomForSession`); one program after the other, each at most once a day.
+15. **The agent has to work before and after.** One that does not answer *before* is left alone, since a
+    missing `pi`, for example, would look like the fault of `pi-acp`'s update. One that does not answer
+    *after* goes back to the version before, at once and without a question: that is part of the yes.
+16. **A version is tried once**, however it ended and whoever tried it (`tried.json`, written before the
+    installer starts). Only a later release is a new try. That also keeps a version away that the person
+    went back from. If Lotsman ended in the middle of an update, the next look checks what is there, and
+    takes it back if it does not work.
+17. **One quiet line** says what was updated, with versions, on a banner in the window until it is read.
+    When something went wrong, `lotsman listen` also sends it as a notification. Each is told once.
+
 ## Consequences
 
-- Nothing runs without a yes yet. A setting that lets Lotsman update by itself is the next step and gets its
-  own section here.
+- Nothing runs without a yes: the button's, or the standing one of *By itself*.
+- An agent that runs in a terminal, outside Lotsman, is not seen, and neither is one in a Lotsman older than
+  this. Its program may be replaced under it, as its own updater would do.
+- A failure that has nothing to do with the version, such as a full disk, uses up the try for that version.
+  The button still installs it.
+- A version that answers and works badly is not noticed. The button installs the next one, and the page
+  offers the way back only for one that does not answer.
 - Three more addresses are asked, at most once a day and only for an agent installed that way. If one of
   them changes, that agent loses its offer and nothing else.
 - Claude Code updates itself, unless the person turned that off; Lotsman says so and does not read that
@@ -70,4 +116,7 @@ outcome, two versions.
 - Running chats keep the process they started with. After an update an idle chat gets the *Restart agent*
   notice of ADR 0038, now for the agent's own program too.
 - Closing the window does not end a running installer: cut off half-way it could leave no agent at all.
+- **Measured for part 2**, in throwaway homes: OpenCode's installer and the Claude adapter updated and
+  checked, a broken `pi-acp` from a local registry taken back, npm 11 and pnpm 10 and 12 refusing what is too
+  young.
 - **Not measured:** Pi's own installer, pnpm and Volta with a real agent, and all of it inside a Flatpak.

@@ -137,13 +137,13 @@ export {
   type AdapterVersionStamp,
   type LatestVersionsCache,
   type LatestVersionsDeps,
+  type KnownReleases,
   type Release,
 } from './agents/adapter-update.ts';
 export {
   checkIsDue,
   lastChecked,
   registryOf,
-  releaseInAnswer,
   releasesFor,
   releasesOf,
   versionInAnswer,
@@ -155,7 +155,6 @@ export {
   DEFAULT_AGENT_UPDATES,
   duePlan,
   offeredUpdates,
-  MIN_RELEASE_AGE_MS,
   UPDATE_INTERVAL_MS,
   type AgentUpdateMode,
   type TriedVersion,
@@ -172,6 +171,7 @@ export {
 export {
   chatUpdates,
   selectPrograms,
+  MIN_RELEASE_AGE_MS,
   unattendedPlan,
   updatePlan,
   versionIn,
@@ -204,6 +204,7 @@ export {
   checkAnswers,
   programUpdater,
   shellRunner,
+  type NotBegun,
   type ProgramUpdater,
   type UpdateRun,
 } from './agents/program-updater.ts';

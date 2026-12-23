@@ -6,7 +6,13 @@
  */
 
 import { isNewerVersion, type Release } from './adapter-update.ts';
-import { chatUpdates, unattendedPlan, type ProgramState, type UpdatePlan } from './program-update.ts';
+import {
+  chatUpdates,
+  MIN_RELEASE_AGE_MS,
+  unattendedPlan,
+  type ProgramState,
+  type UpdatePlan,
+} from './program-update.ts';
 
 /** `off`: only what a button starts. `tell`: say that something is newer. `auto`: update by itself. */
 export type AgentUpdateMode = 'off' | 'tell' | 'auto';
@@ -15,12 +21,6 @@ export const AGENT_UPDATE_MODES: readonly AgentUpdateMode[] = ['off', 'tell', 'a
 
 /** Telling costs nothing and changes nothing; replacing the person's programs is theirs to turn on. */
 export const DEFAULT_AGENT_UPDATES: AgentUpdateMode = 'tell';
-
-/**
- * How old a release has to be. A broken or hijacked one is usually noticed and withdrawn within hours, and
- * a day later it is gone from the list. Longer would hold back the fixes that follow a release.
- */
-export const MIN_RELEASE_AGE_MS = 24 * 60 * 60 * 1000;
 
 /** One program is changed at most once in this time. */
 export const UPDATE_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -58,7 +58,7 @@ export function duePlan(state: ProgramState, tried: TriedVersion | null, now: nu
     // A time in the future is a clock that was set back, not a reason to wait.
     if (tried.at <= now && now - tried.at < UPDATE_INTERVAL_MS) return null;
   }
-  return unattendedPlan(state, release.version);
+  return unattendedPlan(state, release.version, now);
 }
 
 /** Whether the newest version will come by itself, so nobody has to be asked to press the button. */
