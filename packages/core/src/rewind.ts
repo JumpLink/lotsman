@@ -14,6 +14,8 @@ import type { SessionId } from '@lotsman/acp/types';
 import type { SessionStore, TranscriptEntry, TurnWriter } from '@lotsman/session';
 
 import { _ } from './i18n.ts';
+import { SENT_AGAIN_LINE } from './steering.ts';
+import { startsTurn } from './turn-failure.ts';
 import { isEchoOf } from './turn.ts';
 
 /** A message of the person's the session can go back to: it and everything after it would go. */
@@ -63,24 +65,34 @@ interface Prompt {
 /**
  * The person's messages of a transcript, each with what a later line of its turn recorded about it. Every
  * `user` line counts, not only those marked `prompt`: the CLI and an older window wrote them without.
+ *
+ * `lineless`: the cursors of turns that repeat messages added to an earlier turn (ADR 0037). They have no
+ * line of their own, and must not be taken for one by their text: "one" and "two" sent again as one message
+ * end like "two", and a cut there would leave "one" in a transcript whose agent has forgotten it.
  */
-function promptsOf(turns: readonly TranscriptEntry[]): Prompt[] {
+function promptsOf(turns: readonly TranscriptEntry[]): { prompts: Prompt[]; lineless: string[] } {
   const prompts: Prompt[] = [];
-  // What a `promptRef` is about: the last line marked as a prompt. `AgentSession` writes both.
+  const lineless: string[] = [];
+  // What a `promptRef` is about: the last line that started a turn. `AgentSession` writes both. One added to
+  // a running turn started none.
   let last: Prompt | null = null;
   for (const [index, entry] of turns.entries()) {
     if (entry.kind === 'user') {
       const prompt = { index, entry, cursorId: null, model: null };
       prompts.push(prompt);
-      if (entry.prompt === true) last = prompt;
+      if (startsTurn(entry)) last = prompt;
       continue;
     }
+    if (entry.kind === 'system' && entry.text === SENT_AGAIN_LINE) last = null;
     if (entry.promptRef === undefined) continue;
-    if (last === null) continue;
+    if (last === null) {
+      lineless.push(entry.promptRef.cursor);
+      continue;
+    }
     last.cursorId = entry.promptRef.cursor;
     last.model = entry.promptRef.model ?? null;
   }
-  return prompts;
+  return { prompts, lineless };
 }
 
 /** Whether `sent` is the message the person wrote as `body`, with or without context in front of it. */
@@ -115,9 +127,11 @@ export function rewindPoints(
   turns: readonly TranscriptEntry[],
   messages: readonly UserMessage[],
 ): RewindPoint[] {
-  const prompts = promptsOf(turns);
+  const { prompts, lineless } = promptsOf(turns);
   const known = new Set(messages.map((message) => message.cursorId).filter((id) => id !== null));
-  const recorded = new Set(prompts.map((prompt) => prompt.cursorId).filter((id) => id !== null));
+  const recorded = new Set(
+    [...prompts.map((prompt) => prompt.cursorId), ...lineless].filter((id) => id !== null),
+  );
   const same = (row: number, column: number): boolean => {
     const prompt = prompts[row]!;
     const message = messages[column]!;

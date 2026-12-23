@@ -56,6 +56,13 @@ export interface QueuedMessage {
   readonly pending?: true;
   /** Transcribed, and waiting out the grace period before it may be sent. */
   readonly held?: true;
+  /** On its way into the running turn (ADR 0037): it stays in line until the agent has answered. */
+  readonly steering?: true;
+  /**
+   * It repeats messages that were added to a turn and not read, by the ids they were added with: the
+   * record has them already.
+   */
+  readonly again?: readonly string[];
   /** Its words came from speech recognition, at most corrected in places: the agent is told so. */
   readonly dictated?: true;
   /** Written before a rewind and held back by it: sent only by `sendUnsent`. */
@@ -75,9 +82,16 @@ interface Part {
 export interface SendQueueOptions {
   /**
    * Start a turn with this text; `queued` is true for one that waited (the voice may still be
-   * reading), `dictated` for words that came from speech recognition as they are.
+   * reading), `dictated` for words that came from speech recognition as they are, `again` for what was put
+   * back with `putBack`: the ids of the messages it repeats.
    */
-  readonly send: (text: string, queued: boolean, images: readonly PromptImage[], dictated: boolean) => void;
+  readonly send: (
+    text: string,
+    queued: boolean,
+    images: readonly PromptImage[],
+    dictated: boolean,
+    again: readonly string[],
+  ) => void;
   readonly onChange?: (items: readonly QueuedMessage[]) => void;
 }
 
@@ -91,6 +105,10 @@ export class SendQueue {
   #items: QueuedMessage[] = [];
   /** Message id → its parts as submitted. A dictation has none: it is one part, the person's. */
   readonly #parts = new Map<number, readonly Part[]>();
+  /** The parts of a message that was given to the running turn, for one that comes back (`putBack`). */
+  readonly #given = new WeakMap<QueuedMessage, readonly Part[]>();
+  /** Messages the agent took into the running turn while a rewind ran: its end says what became of them. */
+  readonly #takenMeanwhile = new Set<number>();
   /** A rewind runs: nothing is sent until it has ended. */
   #rewinding = false;
   #nextId = 1;
@@ -129,7 +147,7 @@ export class SendQueue {
     // says so. Only the *automatic* drains below wait for a person to send first.
     if (body === '' && images.length === 0) return 'ignored';
     if (!turnRunning(state) && !this.#rewinding && this.next === null) {
-      this.#opts.send(body, false, images, dictated);
+      this.#opts.send(body, false, images, dictated, []);
       return 'sent';
     }
     this.#enqueue([{ text: body, images, sender }], dictated);
@@ -143,7 +161,8 @@ export class SendQueue {
     let index = this.#items.length - 1;
     while (index >= 0 && this.#items[index]!.unsent) index--;
     const last = this.#items[index];
-    if (last && !last.pending && !last.held && (last.dictated === true) === dictated)
+    const open = last && !last.pending && !last.held && !last.steering && !last.again;
+    if (open && (last.dictated === true) === dictated)
       this.#items[index] = this.#message(last.id, [...this.#partsOf(last), ...parts], dictated);
     else this.#items.push(this.#message(this.#nextId++, parts, dictated));
   }
@@ -176,9 +195,19 @@ export class SendQueue {
   /**
    * The rewind is over. `rewound`: the person's messages are held back from here on, those written
    * while it ran too, and what other sessions sent goes out. A refused one leaves the line as it was.
+   *
+   * A message that was on its way into the running turn when the rewind began went with that turn, taken
+   * or not, and the record does not have it. It is a waiting message like the others; what the agent still
+   * answers about it says nothing any more. After a refused rewind the answer counts.
    */
   rewindEnded(rewound: boolean, state: TurnState): void {
     this.#rewinding = false;
+    if (!rewound && this.#takenMeanwhile.size > 0) {
+      this.#items = this.#items.filter((item) => !this.#takenMeanwhile.has(item.id));
+      for (const id of this.#takenMeanwhile) this.#parts.delete(id);
+      this.#changed();
+    }
+    this.#takenMeanwhile.clear();
     if (rewound && this.next !== null) {
       this.#items = this.#items.flatMap((item) => this.#heldBack(item));
       this.#changed();
@@ -194,7 +223,8 @@ export class SendQueue {
     const parts = this.#partsOf(item);
     const mine = parts.filter((part) => part.sender === 'person');
     const theirs = parts.filter((part) => part.sender === 'session');
-    if (mine.length === 0) return [item];
+    // Built anew: no longer on its way, and what it repeated is gone, so it is a message in full.
+    if (mine.length === 0) return [this.#message(item.id, theirs, dictated)];
     const kept: QueuedMessage = { ...this.#message(item.id, mine, dictated), unsent: true };
     return theirs.length === 0 ? [kept] : [kept, this.#message(this.#nextId++, theirs, dictated)];
   }
@@ -267,7 +297,7 @@ export class SendQueue {
   /** `take`, with the images the message carried. */
   takeMessage(id: number): QueuedMessage | null {
     const item = this.#items.find((candidate) => candidate.id === id);
-    if (!item || item.pending) return null;
+    if (!item || item.pending || item.steering) return null;
     this.remove(id);
     return item;
   }
@@ -283,9 +313,87 @@ export class SendQueue {
     this.#drainOne();
   }
 
-  /** Take one message back out of the queue. */
+  /**
+   * The head of the line goes into the running turn (ADR 0037). It keeps its place and blocks the line
+   * until `steered` says what became of it: a turn that ends meanwhile must not send it a second time.
+   * `null` when there is no head that could go; one a rewind holds back is none.
+   */
+  beginSteer(): QueuedMessage | null {
+    const head = this.next;
+    if (!head || head.pending || head.held || head.steering) return null;
+    this.#items[this.#items.indexOf(head)] = { ...head, steering: true };
+    this.#given.set(head, this.#partsOf(head));
+    this.#changed();
+    return head;
+  }
+
+  /**
+   * The agent answered: a message it took leaves the line, any other is an ordinary queued one again.
+   * False when the message was no longer on its way: a rewind took back the turn it was meant for.
+   */
+  steered(id: number, taken: boolean, state: TurnState): boolean {
+    const index = this.#items.findIndex((item) => item.id === id && item.steering);
+    if (index < 0) return false;
+    if (taken && this.#rewinding) {
+      this.#takenMeanwhile.add(id);
+      return true;
+    }
+    const { steering: _steering, ...item } = this.#items[index]!;
+    if (taken) {
+      this.#items.splice(index, 1);
+      this.#parts.delete(id);
+    } else this.#items[index] = item;
+    this.#changed();
+    // The turn may have ended while the agent was asked, and its edge found the line blocked.
+    this.#drainIfFree(state);
+    return true;
+  }
+
+  /**
+   * Messages the agent took and never read, by the ids they were added with: first in line again, in
+   * their order, as one message like everything that waits. Typed and dictated ones, and those of
+   * different senders, stay apart. The end of the running turn sends them, or `sendNext`.
+   */
+  putBack(unread: readonly { readonly id: string; readonly message: QueuedMessage }[]): void {
+    if (unread.length === 0) return;
+    const again: QueuedMessage[] = [];
+    for (const { id, message } of unread) {
+      const last = again.at(-1);
+      const parts = this.#given.get(message) ?? this.#partsOf(message);
+      const senders = new Set([...parts, ...(last ? this.#partsOf(last) : [])].map((part) => part.sender));
+      const joins =
+        last !== undefined &&
+        last.dictated === message.dictated &&
+        senders.size === 1 &&
+        parseOrigin(last.text) === null &&
+        parseOrigin(message.text) === null;
+      if (!joins) {
+        const item = { ...message, id: this.#nextId++, again: [id] };
+        this.#parts.set(item.id, parts);
+        again.push(item);
+        continue;
+      }
+      this.#parts.set(last.id, [...this.#partsOf(last), ...parts]);
+      const images = [...(last.images ?? []), ...(message.images ?? [])];
+      again[again.length - 1] = {
+        ...last,
+        text: [last.text, message.text].filter((part) => part !== '').join('\n\n'),
+        ...(images.length > 0 ? { images } : {}),
+        again: [...(last.again ?? []), id],
+      };
+    }
+    this.#items.unshift(...again);
+    this.#changed();
+  }
+
+  /** The person's own press with no turn running: the head of the line goes, to a new agent if need be. */
+  sendNext(state: TurnState): void {
+    if (!turnRunning(state)) this.#drainOne();
+  }
+
+  /** Take one message back out of the queue. One the agent is being given cannot be taken back. */
   remove(id: number): boolean {
-    const index = this.#items.findIndex((item) => item.id === id);
+    const index = this.#items.findIndex((item) => item.id === id && !item.steering);
     if (index < 0) return false;
     this.#items.splice(index, 1);
     this.#parts.delete(id);
@@ -308,20 +416,21 @@ export class SendQueue {
 
   /** The explicit way to empty the queue; cancelling a turn never does this. */
   clear(): void {
-    if (this.#items.length === 0) return;
-    this.#items = [];
-    this.#parts.clear();
+    const kept = this.#items.filter((item) => item.steering);
+    if (this.#items.length === kept.length) return;
+    for (const item of this.#items) if (!item.steering) this.#parts.delete(item.id);
+    this.#items = kept;
     this.#changed();
   }
 
   #drainOne(): void {
     const next = this.next;
     // The head of the line is not ready: nothing overtakes it.
-    if (!next || next.pending || next.held) return;
+    if (!next || next.pending || next.held || next.steering) return;
     this.#items.splice(this.#items.indexOf(next), 1);
     this.#parts.delete(next.id);
     this.#changed();
-    this.#opts.send(next.text, true, next.images ?? [], next.dictated === true);
+    this.#opts.send(next.text, true, next.images ?? [], next.dictated === true, next.again ?? []);
   }
 
   #changed(): void {

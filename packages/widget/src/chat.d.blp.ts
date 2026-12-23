@@ -39,6 +39,9 @@ export declare const InternalChildren: [
   'adapterHeading',
   'adapterBody',
   'adapterRestart',
+  'steerNotice',
+  'steerLabel',
+  'steerStop',
   'compactionNotice',
   'compactionSpinner',
   'compactionFailed',
@@ -66,6 +69,9 @@ export interface Children {
   _adapterHeading: Gtk.Label;
   _adapterBody: Gtk.Label;
   _adapterRestart: Gtk.Button;
+  _steerNotice: Gtk.Box;
+  _steerLabel: Gtk.Label;
+  _steerStop: Gtk.Button;
   _compactionNotice: Gtk.Box;
   _compactionSpinner: Gtk.Spinner;
   _compactionFailed: Gtk.Image;

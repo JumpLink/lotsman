@@ -33,6 +33,7 @@
     "./methods": "./src/methods.ts",
     "./narrow": "./src/narrow.ts",
     "./received-calls": "./src/received-calls.ts",
+    "./steering": "./src/steering.ts",
     "./transport": "./src/transport.ts",
     "./types": "./src/types.ts"
   },

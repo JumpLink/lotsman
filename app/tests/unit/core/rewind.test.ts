@@ -10,6 +10,8 @@ import {
   AgentSession,
   RewindInProgressError,
   RewindRefusedError,
+  SENT_AGAIN_LINE,
+  STEER_UNREAD_LINE,
   rewindPoints,
   transcriptHistory,
   type RewindResult,
@@ -65,9 +67,10 @@ async function withChat(options: FixtureAgentOptions, run: (h: Harness) => Promi
   }
   const writer = createTurnWriter(store);
   const rewound: RewindResult[] = [];
+  let clock = 0;
   const session = new AgentSession({
     command: { id: 'fixture', title: 'Fixture', program: 'fixture', args: [] },
-    now: () => AT,
+    now: () => new Date(Date.parse(AT) + ++clock).toISOString(),
     events: {
       onSnapshot: () => {},
       onEntries: () => {},
@@ -166,6 +169,33 @@ export default async () => {
       expect(found(turns, messages)).toStrictEqual([['c3', 3]]);
       expect(found(turns, [])).toStrictEqual([]);
       expect(found([], messages)).toStrictEqual([]);
+    });
+
+    const added = (text: string): TranscriptEntry => ({ ...asked(text), steered: true });
+    const noted = (text: string): TranscriptEntry => ({ kind: 'system', text, at: AT });
+
+    await it('gives a turn’s cursor to the message that started it, not to one added to it', async () => {
+      const turns = [asked('one'), answered('1'), asked('two'), added('and this'), answered('2', 'c2')];
+      expect(found(turns, [known('one', null), known('two', 'c2')])).toStrictEqual([['c2', 2]]);
+    });
+
+    await it('takes no line for messages that were sent again together: a cut would split them', async () => {
+      const turns = [
+        asked('first'),
+        added('one'),
+        added('two'),
+        answered('1', 'c1'),
+        noted(STEER_UNREAD_LINE),
+        noted(SENT_AGAIN_LINE),
+        answered('2', 'c2'),
+        asked('last'),
+        answered('3', 'c3'),
+      ];
+      const messages = [known('first', 'c1'), known('one\n\ntwo', 'c2'), known('last', 'c3')];
+      expect(found(turns, messages)).toStrictEqual([
+        ['c1', 0],
+        ['c3', 7],
+      ]);
     });
   });
 
@@ -379,6 +409,105 @@ export default async () => {
         session.bind({ id: ID, cwd: '/fixture' });
         await session.prompt('next');
         expect(texts()).toStrictEqual(['one', '1', 'next', 'answer']);
+      });
+    });
+
+    const ADDS: FixtureAgentOptions = { steering: true, holdTurn: true };
+
+    await it('forgets what was added to a turn it cut: not offered again, and a claim to repeat it is none', async () => {
+      await withChat(ADDS, async ({ session, agent, texts }) => {
+        await session.prepareRewind();
+        const turn = session.prompt('three');
+        await settle();
+        agent.pushUpdate(ID, {
+          sessionUpdate: 'tool_call',
+          toolCallId: 'a',
+          status: 'pending',
+          title: 'sleep',
+        });
+        expect(await session.steer('and this', [], null, 'x')).toBe('injected');
+        session.stop();
+        await turn;
+        expect(session.snapshot.steerWait).toStrictEqual({ for: 'lost', unread: ['x'] });
+        await session.rewind(session.rewindPoints().find((point) => point.text === 'three')!.cursorId);
+        expect(session.snapshot.steerWait).toBe(null);
+        expect(texts()).toStrictEqual(['one', '1', 'two', '2']);
+        const again = session.prompt('and this', [], null, ['x']);
+        await settle();
+        agent.releaseTurn();
+        await again;
+        expect(texts()[4]).toBe('and this');
+        expect(texts().includes(SENT_AGAIN_LINE)).toBe(false);
+      });
+    });
+
+    await it('keeps what was added to an earlier turn, which is still in the record', async () => {
+      await withChat(ADDS, async ({ session, agent, texts }) => {
+        await session.prepareRewind();
+        for (const text of ['three', 'four']) {
+          const turn = session.prompt(text);
+          await settle();
+          agent.pushUpdate(ID, {
+            sessionUpdate: 'tool_call',
+            toolCallId: text,
+            status: 'pending',
+            title: 'sleep',
+          });
+          if (text === 'three') await session.steer('and this', [], null, 'x');
+          session.stop();
+          await turn;
+        }
+        await session.rewind(session.rewindPoints().find((point) => point.text === 'four')!.cursorId);
+        const again = session.prompt('and this', [], null, ['x']);
+        await settle();
+        agent.releaseTurn();
+        await again;
+        expect(texts().filter((text) => text === 'and this').length).toBe(1);
+        expect(texts().includes(SENT_AGAIN_LINE)).toBe(true);
+      });
+    });
+
+    await it('a message on its way into the turn goes with it, whenever the agent answers', async () => {
+      for (const late of [false, true]) {
+        await withChat({ ...ADDS, holdSteer: true }, async ({ session, agent, texts }) => {
+          await session.prepareRewind();
+          const turn = session.prompt('three');
+          await settle();
+          const steered = session.steer('and this', [], null, 'x');
+          await settle();
+          const rewind = session.rewind(session.rewindPoints()[0]!.cursorId);
+          expect(session.snapshot.canSteer).toBe(false);
+          expect(await session.steer('too late')).toBe('promptRequired');
+          if (!late) agent.answerSteer('injected');
+          await rewind;
+          await turn;
+          if (late) agent.answerSteer('injected');
+          expect(await steered).toBe(late ? 'promptRequired' : 'injected');
+          expect(texts()).toStrictEqual(['one', '1']);
+          expect(session.snapshot.steerWait).toBe(null);
+          expect(agent.steers.length).toBe(1);
+        });
+      }
+    });
+
+    await it('a refused rewind leaves what was added to the running turn where it is', async () => {
+      await withChat({ ...ADDS, rewind: 'air' }, async ({ session, agent, texts }) => {
+        const [point] = await session.prepareRewind();
+        const turn = session.prompt('three');
+        await settle();
+        agent.pushUpdate(ID, {
+          sessionUpdate: 'tool_call',
+          toolCallId: 'a',
+          status: 'pending',
+          title: 'sleep',
+        });
+        await session.steer('and this', [], null, 'x');
+        await refusal(session.rewind(point!.cursorId));
+        expect(session.snapshot.canSteer).toBe(true);
+        expect(session.snapshot.steerWait).toStrictEqual({ for: 'tool', tool: 'sleep', unread: ['x'] });
+        expect(texts().includes('and this')).toBe(true);
+        agent.releaseTurn();
+        await turn;
       });
     });
 

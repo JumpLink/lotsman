@@ -321,7 +321,8 @@ export default async () => {
         const controller = service.find(STORED)!.controller;
         const snapshot = { ...controller.snapshot, rewinding: true as const };
         Object.defineProperty(controller, 'snapshot', { get: () => snapshot, configurable: true });
-        expect(await failure(raw.command('prompt', ['next']))).toBe(new RewindInProgressError().message);
+        for (const method of ['prompt', 'steer'])
+          expect(await failure(raw.command(method, ['next']))).toBe(new RewindInProgressError().message);
         Reflect.deleteProperty(controller, 'snapshot');
         expect(await failure(raw.command('prompt', ['next']))).toBe('');
         expect(await until(() => agent.prompts.length === 1)).toBe(true);

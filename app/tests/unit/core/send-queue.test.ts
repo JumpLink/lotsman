@@ -405,6 +405,86 @@ export default async function run(): Promise<void> {
       expect(h.sent.length).toBe(0);
     });
 
+    await it('what a rewind holds is not added to a running turn, only what was written after it', async () => {
+      const h = harness();
+      h.queue.turnEnded('thinking');
+      h.queue.submit('old', 'thinking');
+      h.queue.rewinding();
+      expect(h.queue.beginSteer()).toBe(null);
+      h.queue.turnEnded('stopped');
+      h.queue.rewindEnded(true, 'stopped');
+      expect(h.queue.beginSteer()).toBe(null);
+      h.queue.turnEnded('thinking');
+      h.queue.submit('new', 'thinking');
+      const given = h.queue.beginSteer()!;
+      expect(given.text).toBe('new');
+      expect(split(h)).toStrictEqual({ unsent: ['old'], line: ['new'] });
+      expect(h.queue.steered(given.id, true, 'thinking')).toBe(true);
+      expect(split(h)).toStrictEqual({ unsent: ['old'], line: [] });
+    });
+
+    /** A message is being added to the running turn when a rewind starts; the agent answers then or after. */
+    const handedOver = (taken: boolean, inTime: boolean, rewound: boolean) => {
+      const h = harness();
+      h.queue.turnEnded('thinking');
+      h.queue.submit('mine', 'thinking');
+      const { id } = h.queue.beginSteer()!;
+      h.queue.rewinding();
+      const answer = () => h.queue.steered(id, taken, rewound ? 'stopped' : 'thinking');
+      if (rewound) h.queue.turnEnded('stopped');
+      if (inTime) answer();
+      h.queue.rewindEnded(rewound, rewound ? 'stopped' : 'thinking');
+      if (!inTime) answer();
+      return h;
+    };
+
+    await it('a message on its way into the turn that goes is held back once, whatever the answer', async () => {
+      for (const taken of [true, false])
+        for (const inTime of [true, false]) {
+          const h = handedOver(taken, inTime, true);
+          expect(h.sent.length).toBe(0);
+          expect(split(h)).toStrictEqual({ unsent: ['mine'], line: [] });
+          expect(h.queue.items[0]?.steering).toBe(undefined);
+          expect(h.queue.sendUnsent(h.queue.items[0]!.id, 'idle')).toBe(true);
+          expect(h.sent).toStrictEqual(['mine']);
+          expect(h.queue.size).toBe(0);
+        }
+    });
+
+    await it('after a refused rewind the answer counts: taken it is gone, refused it goes out once', async () => {
+      for (const taken of [true, false])
+        for (const inTime of [true, false]) {
+          const h = handedOver(taken, inTime, false);
+          expect(split(h)).toStrictEqual({ unsent: [], line: taken ? [] : ['mine'] });
+          h.queue.turnEnded('idle');
+          expect(h.sent).toStrictEqual(taken ? [] : ['mine']);
+          expect(h.queue.size).toBe(0);
+        }
+    });
+
+    await it('a message put back to be sent again is one in full after a rewind: what it repeats is gone', async () => {
+      const again: (readonly string[])[] = [];
+      const queue = sendQueue({ send: (_text, _queued, _images, _dictated, ids) => void again.push(ids) });
+      const image = syntheticImage();
+      queue.turnEnded('thinking');
+      queue.submit('mine', 'thinking', [image]);
+      queue.submit(NOTICE, 'thinking', [], false, 'session');
+      const message = queue.beginSteer()!;
+      queue.steered(message.id, true, 'thinking');
+      queue.putBack([{ id: 'x', message }]);
+      expect(queue.items[0]?.again).toStrictEqual(['x']);
+      queue.rewinding();
+      queue.turnEnded('stopped');
+      queue.rewindEnded(true, 'stopped');
+      // The notice in it still goes, the person's part waits for the person.
+      expect(again).toStrictEqual([[]]);
+      expect(queue.items.length).toBe(1);
+      const { id, ...rest } = queue.items[0]!;
+      expect(rest).toStrictEqual({ text: 'mine', images: [image], unsent: true });
+      queue.sendUnsent(id, 'idle');
+      expect(again).toStrictEqual([[], []]);
+    });
+
     await it('stays held back over a second rewind', async () => {
       const h = harness();
       for (const text of ['first', 'second']) {

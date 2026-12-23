@@ -109,9 +109,10 @@ export interface SessionHost {
   /**
    * Send to a session: queued behind a running turn, reopened with `session/load` when retired. With
    * `interrupt` a running turn is cancelled for it, as "Send now" does for the person (ADR 0010, point
-   * 12): `'interrupting'` then, and the message follows what was queued before it.
+   * 12): `'interrupting'` then, and the message follows what was queued before it. An agent that takes a
+   * message into its running turn is given it instead (ADR 0037): `'steering'`.
    */
-  send(id: string, text: string, interrupt?: boolean): 'sent' | 'queued' | 'interrupting';
+  send(id: string, text: string, interrupt?: boolean): 'sent' | 'queued' | 'steering' | 'interrupting';
   /** Cancel the running turn; `false` when none ran. */
   cancel(id: string): boolean;
   /** End the session: cancel what runs and shut its agent down. Its record stays. */
@@ -1461,7 +1462,7 @@ export class SessionDesk {
     id: string,
     message: string,
     interrupt: boolean,
-  ): ControlResponse | 'sent' | 'queued' | 'interrupting' {
+  ): ControlResponse | 'sent' | 'queued' | 'steering' | 'interrupting' {
     // An interrupt is a cancel: outside the subtree only of a turn this caller caused.
     this.#holdOrRefuse(caller, id, interrupt ? 'caused' : 'open');
     if (this.#ended.has(id)) return refused(`Refused: session ${id} was ended.`);
@@ -1498,9 +1499,11 @@ export class SessionDesk {
     const text =
       how === 'interrupting'
         ? `Interrupting: the running turn of session ${id} is being cancelled; the message follows once it has stopped, after what was queued before it.`
-        : how === 'queued'
-          ? `Queued: session ${id} is busy; the message follows its turn.`
-          : `Sent to session ${id}.`;
+        : how === 'steering'
+          ? `Added to the running turn of session ${id}: the agent reads it at its next step, so after a tool that is running now.`
+          : how === 'queued'
+            ? `Queued: session ${id} is busy; the message follows its turn.`
+            : `Sent to session ${id}.`;
     return { ok: true, text, data: { status: how, id } };
   }
 
