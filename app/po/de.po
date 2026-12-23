@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 07:33+0100\n"
+"POT-Creation-Date: 2026-12-23 09:19+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -2588,7 +2588,7 @@ msgstr ""
 "Beginne mit dem +-Knopf oben einen Chat. Deine Sitzungen stehen dann hier."
 
 #: app/src/frontends/gui/session-list.ts:599
-#: app/src/frontends/gui/session-list.ts:836
+#: app/src/frontends/gui/session-list.ts:842
 msgid "{count} sub-session"
 msgid_plural "{count} sub-sessions"
 msgstr[0] "{count} Untersitzung"
@@ -2608,27 +2608,19 @@ msgid_plural "{count} sub-sessions wait for you"
 msgstr[0] "{count} Untersitzung wartet auf dich"
 msgstr[1] "{count} Untersitzungen warten auf dich"
 
-#: app/src/frontends/gui/session-list.ts:775
-msgid "waits for you"
-msgstr "wartet auf dich"
-
-#: app/src/frontends/gui/session-list.ts:859
-msgid "Started by an agent"
-msgstr "Von einem Agenten gestartet"
-
-#: app/src/frontends/gui/session-list.ts:908
+#: app/src/frontends/gui/session-list.ts:906
 msgid "Sub-session of {parent}"
 msgstr "Untersitzung von {parent}"
 
-#: app/src/frontends/gui/session-list.ts:916
+#: app/src/frontends/gui/session-list.ts:914
 msgid "On {device}"
 msgstr "Auf {device}"
 
-#: app/src/frontends/gui/session-list.ts:917
+#: app/src/frontends/gui/session-list.ts:915
 msgid "On {device}, offline"
 msgstr "Auf {device}, offline"
 
-#: app/src/frontends/gui/session-list.ts:926
+#: app/src/frontends/gui/session-list.ts:924
 msgid "{device} (offline)"
 msgstr "{device} (offline)"
 
@@ -2834,13 +2826,19 @@ msgstr ""
 msgid "OK"
 msgstr "OK"
 
-#: app/src/index.ts:70
+#: app/src/index.ts:71
 msgid ""
 "use the directories of this build profile (development: the window of "
 "build:app:dev)"
 msgstr ""
 "die Verzeichnisse dieses Build-Profils verwenden (development: das Fenster "
 "von build:app:dev)"
+
+#~ msgid "waits for you"
+#~ msgstr "wartet auf dich"
+
+#~ msgid "Started by an agent"
+#~ msgstr "Von einem Agenten gestartet"
 
 #~ msgctxt "month"
 #~ msgid "Jan"

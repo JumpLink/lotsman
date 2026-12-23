@@ -1,4 +1,4 @@
-# 44. Background commands and watchers for agents that have none
+# 48. Background commands and watchers for agents that have none
 
 - Status: **Proposed** (2026-12-22, nothing is built)
 - Date: 2026-12-22

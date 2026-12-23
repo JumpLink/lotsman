@@ -297,6 +297,23 @@ export async function connectSessionHost(stateDir: string): Promise<LinkCaller |
 }
 
 /**
+ * Whether another process may be running `sessionId`: `listen`'s host says so itself. A window that hosts
+ * its own sessions cannot be asked, so any open one counts.
+ */
+export async function sessionHeldElsewhere(stateDir: string, sessionId: string): Promise<boolean> {
+  const holder = new NodeLock({ file: hostFiles(stateDir).lock }).holder();
+  if (!holder) return false;
+  const caller = await connectSessionHost(stateDir);
+  if (!caller) return true;
+  try {
+    const live = (await caller.call('list', {})) as readonly { readonly id: string }[];
+    return live.some((entry) => entry.id === sessionId);
+  } finally {
+    caller.link.close();
+  }
+}
+
+/**
  * A window that hosts in its own process takes the lock too, without a link (nobody connects to a
  * window), so a `listen` started later does not host a second time. `null` when another holds it.
  */

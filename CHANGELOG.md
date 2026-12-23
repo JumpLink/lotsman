@@ -25,6 +25,13 @@ and also records changes that are not a release of their own.
   Restart the window, `lotsman listen` and running agents together after the update: older Lotsman
   stops writing once the move is made.
 
+- **A long conversation opens in steps.** The newest rows are drawn in the first frame and the rest of the
+  window a few per frame after it, and so is each older page when you scroll back; it waits while the view
+  moves, and the text you read stays where it is. All rows in one frame held the window up for up to half a
+  second.
+- **A chat that is not on screen draws nothing while its turn runs**; it catches up when you open it.
+- **The first chat of a run no longer loads the speech engine** when reading aloud is off. The voice is
+  looked for when the options sheet shows the *Read answers aloud* row.
 - **Opening or switching a session reads one session, not all of them.** The window read and parsed every
   transcript of the store for each open, rename and naming, which grew with the store. At startup the
   store is now read once instead of twice.
@@ -41,6 +48,13 @@ and also records changes that are not a release of their own.
   from you, for example because a watcher reported something
   ([ADR 0016](docs/adr/0016-agent-tasks-and-air-extensions.md)).
 
+- **Going back to an earlier message, the mechanism.** `AgentSession.rewind` drops a message and everything
+  after it from the agent's conversation and from the stored transcript, and takes back a model fallback the
+  agent made by itself. A running turn and background work of that session are stopped; other sessions keep
+  running. The send queue can hold the person's waiting messages back over a rewind, to be sent or dropped
+  one by one, and still deliver what other sessions sent. Measured with `claude-agent-acp` 0.117.1 and 0.119.2. The dropped lines are kept in
+  `<id>.rewound.jsonl` until the session is deleted. No menu in the chat yet; the hidden
+  `lotsman rewind <id>` drives it ([ADR 0044](docs/adr/0044-rewind-the-transcript.md)).
 - **"Send now" joins the running turn.** Claude, opencode and pi take a message without being stopped, so
   the work of the turn is kept. The chat marks it *Added to the running turn*. While a script still runs,
   a line says that the agent reads the message afterwards and offers *Stop and send*. If the turn
@@ -91,6 +105,8 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **The session list no longer loses its left edge.** A nested sub-session or one that waits for you asked for
+  more width than the sidebar, or a phone, has. Such rows now shorten their text instead.
 - **No lines are lost when two Lotsman processes save at once.** On GJS a lock released at the wrong moment
   was read as "permission denied", and that save was dropped.
 - **Read-aloud named the pipes of some tables**: one column, no outer pipes, single dashes, a pipe inside a
