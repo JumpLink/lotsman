@@ -72,6 +72,7 @@
  */
 
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 
 const DELAY_MS = number('LOTSMAN_STANDIN_DELAY_MS', 350);
@@ -420,6 +421,13 @@ input.on('line', (line) => {
       // refused *after* `initialize` succeeded — which is the point: the handshake works and the
       // session does not, so the failure cannot be caught anywhere earlier than the reattach.
       if (AUTH) return replyError(id, -32_000, 'Authentication required: run `opencode auth login`');
+      // What the Claude adapter answers for a session whose folder was removed.
+      if (typeof params.cwd === 'string' && !existsSync(params.cwd))
+        return replyError(
+          id,
+          -32_602,
+          'Invalid params: `cwd` does not exist on the machine running the agent',
+        );
       // The id the client asked for: lotsman prompts the session its store holds, not this script's.
       // No history is replayed — a real agent does, and lotsman deliberately does not record that
       // replay; see `AgentSession.#bindAgent`.
