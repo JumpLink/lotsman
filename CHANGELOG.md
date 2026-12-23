@@ -153,7 +153,8 @@ and also records changes that are not a release of their own.
 ### Fixed
 
 - **Auto and "Always in this chat" no longer answer for an OpenCode subagent.** Its question came under the chat's own
-  session, so both could allow its edit without saying whose it was. It is now asked, with the subagent's name on the card.
+  session, so both could allow its edit without saying whose it was. It is now asked, with the subagent's name on the card. This also holds for one
+  that was announced while another conversation was open.
 - **A message to a session at work in `lotsman listen` is no longer lost** when the window has no chat open
   for it: it waits until the session is free, like in any other chat.
 - **The model and effort you pick in a chat stay.** Lotsman ends the agent of a hidden, idle chat, and the

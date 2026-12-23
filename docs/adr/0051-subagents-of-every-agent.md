@@ -60,11 +60,14 @@ is one tool call however many it starts. gemini-cli, qwen-code, kilocode and cli
    no agent's name. Another agent's channel is another branch in that file.
 2. **Without a channel, the call is the row**, recognised by the shape of its input: `subagent_type`, a prompt with a
    description on a `think` call, or `{agent, task}`. The last line of its text is the step. Never its title.
-3. **The chat window declares `opencode/child-session-updates`**, as it declares AIR. `lotsman start` and `listen` wait for
-   one turn and declare neither. No `_meta` of an agent is read (guardrail 4): ids, title and status are top-level fields.
+3. **Every chat declares `opencode/child-session-updates`**, as it declares AIR: in the window and where `lotsman listen` hosts
+   it. `lotsman start` and the one-turn tasks of `listen` wait for one turn and declare neither. No `_meta` of an agent is
+   read (guardrail 4): ids, title and status are top-level fields.
 4. **A child's question is known by its call id.** It is matched against the child ids the agent announced. The card
    then names the subagent, and neither Auto nor a stored grant answers. Before this, Auto could answer an OpenCode
    subagent's edit without a label. An "always" given to a child is kept for that child only.
+   A child announced while another conversation is open is known too. A call id that names a session nobody announced is asked
+   as "another session". A host's own rules see the title with and without the name in front.
 5. **The end is a line in the transcript** ("Subagent failed after 3 min: …") when the subagent outlives its call. This
    holds for Claude's background subagents too.
 6. **A child the agent goes silent about is dropped** on a load of its parent (`lostOnLoad`), or its row would run for ever.
@@ -103,7 +106,7 @@ subagent named. That works for Claude: it reached a running child and woke an en
 
 - pi shows one row per call, also for several subagents at once, and no steps of the single ones. It gets no page: there
   is no child, only a call.
-- Subagents of an agent run outside Lotsman's window (`lotsman start`, `listen`) stay invisible.
+- Subagents in `lotsman start` and in a task of `listen` stay invisible.
 - The lines in Claude's adapter are a second reason to have them. They do nothing when the adapter looks different.
 
 ### Upstream (opencode, file by hand)
