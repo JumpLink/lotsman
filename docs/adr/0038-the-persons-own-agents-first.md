@@ -116,5 +116,14 @@ the process ends (one minute at most, one agent at a time).
   minute, timed by the manifest's mtime, so a chat started between the change and the look is not told),
   a chat whose own process is older shows a notice with *Restart agent* (`staleAdapterNotice`). The button
   waits while a turn or background work runs, restarts the agent and loads the session again at once
-  (`restartAgent({reattach: true})`), so the new model list is there before the next prompt. *Restart
-  agent* in the session row menu is still open.
+  (`restartAgent({reattach: true})`), so the new model list is there before the next prompt.
+- **Amended 2026-12-23: *Restart Agent* is in the session row's menu too**, for every chat with an agent
+  process of its own, wherever it runs: in the window, in `lotsman listen` or on a paired device. A
+  subagent's page has none and gets no entry.
+  - An idle agent restarts at once. When a turn, an open question or background work would end, the window
+    asks first and names it, in the words of *End Agent*. What is lost comes from the session host at that
+    moment, not from the row. If the agent starts to work in between, the host refuses and the window asks.
+  - A yes cancels the turn, waits for the agent to end it, and ends the process if it does not. The turn counts
+    as stopped by the person. A message queued meanwhile goes to the new process. No prompt is sent.
+  - The host call is `restart`. A paired device needs `start`, as it does to stop a session, and sees the
+    entry only while it has that right. No agent can call it, here or on another device.

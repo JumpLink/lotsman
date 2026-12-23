@@ -19,7 +19,8 @@ export interface ContinueStripActions {
   readonly onDecline: () => void;
   readonly onStop: () => void;
   readonly onDismiss: () => void;
-  readonly onAuto: (yes: boolean) => void;
+  /** `always`: also after every later restart. */
+  readonly onAuto: (answer: 'no' | 'yes' | 'always') => void;
   readonly onOpenLost: (id: string) => void;
   readonly onDismissLost: (id: string) => void;
 }
@@ -96,8 +97,9 @@ export class ContinueStrip {
     this.#progress = new Card([button(_('Stop All'), actions.onStop), button(_('OK'), actions.onDismiss)]);
     this.#auto = new Card(
       [
-        button(_('Stay in Manual'), () => actions.onAuto(false), false),
-        button(_('Use Auto'), () => actions.onAuto(true), false),
+        button(_('Stay in Manual'), () => actions.onAuto('no'), false),
+        button(_('Use Auto'), () => actions.onAuto('yes'), false),
+        button(_('Always'), () => actions.onAuto('always'), false),
       ],
       true,
     );
@@ -109,7 +111,7 @@ export class ContinueStrip {
   }
 
   show(view: ContinueView): void {
-    this.#offer.show(view.offered > 0 ? offerText(view.offered) : null);
+    this.#offer.show(view.offered > 0 ? offerText(view.offered, view.offeredAuto) : null);
     this.#progress.show(view.progress ? progressText(view.progress) : null);
     this.#auto.show(view.auto ? autoText(view.auto) : null);
     const busy = this.#overChat && (view.auto !== null || view.offered > 0);
@@ -137,24 +139,31 @@ const lostText = ({ title, asked, why }: ContinueView['lost'][number], more: num
   ].join('\n'),
 });
 
-const offerText = (count: number) => ({
+const offerText = (count: number, auto: boolean) => ({
   title: fmt(_n('{count} session was interrupted', '{count} sessions were interrupted', count), { count }),
-  body: _('They were still working when you quit Lotsman.'),
+  body: [
+    _('They were still working when you quit Lotsman.'),
+    ...(auto ? [_('Those that ran in Auto go on in Auto.')] : []),
+  ].join(' '),
 });
 
-const progressText = ({ started, total, shortOfMemory }: NonNullable<ContinueView['progress']>) => ({
+const progressText = ({ started, total, shortOfMemory, auto }: NonNullable<ContinueView['progress']>) => ({
   title: fmt(
     _n('Going on with {count} interrupted session', 'Going on with {count} interrupted sessions', total),
     {
       count: total,
     },
   ),
-  body:
-    started >= total
-      ? ''
-      : shortOfMemory
-        ? fmt(_('{started} of {total} started. The next one waits for free memory.'), { started, total })
-        : fmt(_('{started} of {total} started'), { started, total }),
+  body: [
+    ...(started >= total
+      ? []
+      : [
+          shortOfMemory
+            ? fmt(_('{started} of {total} started. The next one waits for free memory.'), { started, total })
+            : fmt(_('{started} of {total} started'), { started, total }),
+        ]),
+    ...(auto.length > 0 ? [fmt(_('In Auto, as before: {titles}'), { titles: auto.join(' · ') })] : []),
+  ].join('\n'),
 });
 
 const autoText = (titles: readonly string[]) => ({
@@ -166,5 +175,8 @@ const autoText = (titles: readonly string[]) => ({
     ),
     { count: titles.length },
   ),
-  body: titles.join(' · '),
+  body: [
+    titles.join(' · '),
+    _('“Always” does the same after every restart. You can change it in Preferences.'),
+  ].join('\n'),
 });

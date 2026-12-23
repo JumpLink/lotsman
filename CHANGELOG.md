@@ -45,6 +45,17 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Restart Agent in a chat's row menu**, by right click or long press, for a chat whose agent runs: in the
+  window, in `lotsman listen` or on a paired device that lets this one start sessions. The conversation is
+  loaded again. While the agent answers or runs something in the background, Lotsman first says what is lost
+  ([ADR 0038](docs/adr/0038-the-persons-own-agents-first.md)).
+
+- **Copy Session ID in a session's menu**, in the list and in the open chat, also for subagents and the
+  sessions of other devices. Name it to an agent that shall look at that session.
+
+- **The new-chat card keeps its MCP switches as the default.** Switch the servers on the card and choose *Use
+  as Default for New Chats*; until now only Preferences had the defaults ([ADR 0052](docs/adr/0052-which-mcp-servers-a-session-starts-with.md)).
+
 - **Agents and updates.** Preferences → Agent → *Agents and updates* lists each agent and its adapter with
   the installed version, who installed it, the newer version and how the last update went; `lotsman agents`
   prints the same. *Update…* and `lotsman agents --update <id>` now update Claude Code, OpenCode and Pi
@@ -91,7 +102,8 @@ and also records changes that are not a release of their own.
   session that was working, sub-sessions and hidden chats included, two at a time and the open one first.
   After quitting, the next start offers it: *Continue All*. The agents are told what happened and which
   related sessions go on too, and the end of a sub-session still reaches the one that started it. All of
-  them start in Manual; one question asks whether those that ran in Auto may again. *Stop All* ends it
+  them start in Manual; one question asks whether those that ran in Auto may again, and *Always*, there or in
+  Preferences, answers it for every later restart. *Stop All* ends it
   ([ADR 0045](docs/adr/0045-interrupted-sessions-go-on.md)). For the first restart from an older copy, name
   the sessions with `scripts/continue-after-restart.mjs`. Where `lotsman listen` runs the chats and was
   restarted too, the window goes on with them the same way; `listen` does so alone, in Manual, only when no

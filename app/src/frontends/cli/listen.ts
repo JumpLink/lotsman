@@ -54,7 +54,7 @@ import { LOCAL_PRINCIPAL, createSessionStore, forPrincipal } from '@lotsman/sess
 
 import { currentDialogCommand, openAnswerDialog } from '../../core/answer-dialog.ts';
 import type { ListenPaths } from '../../core/paths.ts';
-import { agentUpdatesSetting, desktopMode, readSettings } from '../../core/settings.ts';
+import { agentUpdatesSetting, autoAfterRestart, desktopMode, readSettings } from '../../core/settings.ts';
 import { stderrChannel } from '../../core/stderr-channel.ts';
 import { devicePaths, deviceStore, nodeLock, openDeviceNode, readDevices } from '../../core/devices-state.ts';
 import { remotePeers } from '../../core/remote-peers.ts';
@@ -284,6 +284,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         records: () => forPrincipal(sessionStore.all(), LOCAL_PRINCIPAL),
         record: (id) => sessionStore.get(id),
         running: (id) => sessionHost?.service.status(id) === 'running',
+        agentRuns: (id) => sessionHost?.service.runsAgent(id) === true,
       },
       tunnels: (deviceId, link) => serveTunnel(deviceId, link),
       // ADR 0040: a device with `move` takes a session over; the host below holds the sessions.
@@ -431,6 +432,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       },
       room: () => roomForSession().enough,
       alone,
+      autoAfterRestart: () => autoAfterRestart(readSettings(paths.settingsFile).settings),
       log: (line) => err(fmt(_('  sessions: {line}'), { line })),
     });
     try {

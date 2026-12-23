@@ -94,6 +94,7 @@ function world(records: readonly ContinueRecord[], over: Partial<ContinuePorts> 
     missingFolder: () => null,
     notContinued: (id, facts) =>
       void calls.push(`told of ${id}${facts.asked ? ' asked' : ''}${facts.folder ? ` ${facts.folder}` : ''}`),
+    autoAfterRestart: () => false,
     onChange: () => {},
     log: () => {},
     ...over,
@@ -462,6 +463,130 @@ export default async () => {
       w.it.answerAuto(false);
       for (const id of ['a', 'b', 'c']) await (settle(), w.up(id));
       expect(w.calls.some((call) => call.includes('auto'))).toBe(false);
+    });
+  });
+
+  await describe('continue: the person chose Auto after every restart', async () => {
+    const on = { autoAfterRestart: () => true };
+    const autos = (calls: readonly string[]) => calls.filter((call) => /^auto |^begin .* auto$/.test(call));
+
+    await it('exactly the sessions that ran in Auto go on in it, without a question', async () => {
+      const w = world(
+        ['a', 'b', 'c'].map((id) => record(id)),
+        on,
+      );
+      w.it.take(left({ go: [cut('a', { ranAuto: true }), cut('b'), cut('c', { ranAuto: true })] }));
+      await settle();
+      for (const id of ['a', 'b', 'c']) await w.up(id);
+      expect(begun(w.calls)).toStrictEqual(['begin a auto', 'begin b', 'begin c auto']);
+      expect(w.it.view.auto).toBe(null);
+      expect(w.it.view.progress!.auto).toStrictEqual(['Title a', 'Title c']);
+      expect(w.it.staysManual('b')).toBe(true);
+      expect(w.calls.includes('auto b')).toBe(false);
+    });
+
+    await it('a supervised session never does, whatever the record says', async () => {
+      for (const over of [on, {}]) {
+        const w = world([record('a', { supervised: true })], over);
+        w.it.take(left({ go: [cut('a', { ranAuto: true })] }));
+        await settle();
+        await w.up('a');
+        expect(autos(w.calls)).toStrictEqual([]);
+        expect(w.it.view.auto).toBe(null);
+      }
+    });
+
+    await it('a parent at rest is woken in Auto when it ran in it, another one in Manual', async () => {
+      const w = world(
+        [record('p'), record('q'), record('c', { parent: 'p' }), record('d', { parent: 'q' })],
+        on,
+      );
+      w.it.take(left({ go: [cut('c')], awaited: ['d'], autoHolders: ['p'] }));
+      await settle();
+      expect(w.it.view.auto).toBe(null);
+      expect(w.it.restsInAuto('p')).toBe(true);
+      expect(w.it.restsInAuto('q')).toBe(false);
+      expect(w.it.wake('p', 'c is done')).toBe(true);
+      expect(w.it.wake('q', 'd is done')).toBe(true);
+      expect(begun(w.calls)).toStrictEqual(['begin c', 'begin p auto', 'begin q']);
+    });
+
+    await it('someone with nothing but notices to read goes on in Auto when it ran in it', async () => {
+      const w = world([record('p')], on);
+      w.notices.set('p', 'c is done');
+      w.it.take(left({ notices: { p: ['c is done'] }, autoHolders: ['p'] }));
+      await settle();
+      expect(begun(w.calls)).toStrictEqual(['begin p auto']);
+    });
+
+    await it('one that is not continued by itself is not put into Auto by a message', async () => {
+      const w = world([record('twice')], on);
+      w.it.take(left({ skipped: [{ id: 'twice', why: 'twice' }] }));
+      await settle();
+      expect(begun(w.calls)).toStrictEqual([]);
+      expect(w.it.wake('twice', 'a word')).toBe(true);
+      expect(begun(w.calls)).toStrictEqual(['begin twice']);
+    });
+
+    await it('after a quit the tap is still needed, and says what it does', async () => {
+      const w = world([record('a'), record('b')], on);
+      w.it.take(left({ ended: 'quit', offer: [cut('a', { ranAuto: true }), cut('b')] }));
+      await settle();
+      expect(begun(w.calls)).toStrictEqual([]);
+      expect(w.it.view.offeredAuto).toBe(true);
+      w.it.acceptOffer();
+      await settle();
+      expect(begun(w.calls)).toStrictEqual(['begin a auto', 'begin b']);
+    });
+
+    await it('one the person did not want to go on is woken in Manual', async () => {
+      const w = world([record('a'), record('b'), record('c')], on);
+      w.it.take(left({ go: ['a', 'b', 'c'].map((id) => cut(id, { ranAuto: true })) }));
+      await settle();
+      w.it.stopAll();
+      expect(w.it.wake('c', 'a word')).toBe(true);
+      expect(begun(w.calls)).toStrictEqual(['begin a auto', 'begin b auto', 'begin c']);
+    });
+
+    await it('Manual chosen by the person in the chat ends it, for a parent at rest too', async () => {
+      const w = world([record('p'), record('a'), record('b'), record('c', { parent: 'p' })], on);
+      const ran = ['a', 'b', 'c'].map((id) => cut(id, { ranAuto: true }));
+      w.it.take(left({ go: ran, autoHolders: ['p'] }));
+      await settle();
+      for (const id of ['p', 'a', 'c']) w.it.choseManual(id);
+      await w.up('a');
+      await w.up('b');
+      await settle();
+      expect(begun(w.calls)).toStrictEqual(['begin a auto', 'begin b auto', 'begin c']);
+      // `a` was put into Manual while its agent came up, and is not taken back.
+      expect(w.calls.includes('auto a')).toBe(false);
+      expect(w.it.restsInAuto('p')).toBe(false);
+      expect(w.it.wake('p', 'b is done')).toBe(true);
+      expect(begun(w.calls).at(-1)).toBe('begin p');
+    });
+
+    await it('one that could not go on is woken in Manual later', async () => {
+      const tried: boolean[] = [];
+      const begin = (_id: string, _text: string, auto: boolean) => {
+        tried.push(auto);
+        return Promise.reject(new Error('no agent'));
+      };
+      const w = world([record('a')], { ...on, begin });
+      w.it.take(left({ go: [cut('a', { ranAuto: true })] }));
+      await settle();
+      expect(w.it.wake('a', 'a word')).toBe(true);
+      expect(tried).toStrictEqual([true, false]);
+    });
+
+    await it('the choice is read when they go on, not once at the start', async () => {
+      let chosen = false;
+      const w = world([record('a')], { autoAfterRestart: () => chosen });
+      w.it.take(left({ ended: 'quit', offer: [cut('a', { ranAuto: true })] }));
+      expect(w.it.view.offeredAuto).toBe(false);
+      chosen = true;
+      w.it.acceptOffer();
+      await settle();
+      expect(begun(w.calls)).toStrictEqual(['begin a auto']);
     });
   });
 

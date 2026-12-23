@@ -7,13 +7,18 @@ import type { ResetConfirmation } from './session-reset.ts';
 
 const NAMED = 3;
 
-export function endAgentConfirmation(tasks: readonly string[]): ResetConfirmation {
+/** The sentence that names what stops with the agent; `NAMED` at most. */
+export function stopsInBackground(tasks: readonly string[]): string {
   const names = tasks.slice(0, NAMED).map((title) => fmt(_('“{title}”'), { title }));
   if (tasks.length > NAMED) names.push(_('and more'));
+  return fmt(_('This stops what it runs in the background: {tasks}.'), { tasks: names.join(', ') });
+}
+
+export function endAgentConfirmation(tasks: readonly string[]): ResetConfirmation {
   return {
     heading: _('End the Agent?'),
     body: [
-      fmt(_('This stops what it runs in the background: {tasks}.'), { tasks: names.join(', ') }),
+      stopsInBackground(tasks),
       _('The conversation stays. Your next message starts the agent again.'),
     ].join(' '),
     confirm: _('End Agent'),

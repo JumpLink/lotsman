@@ -1,6 +1,6 @@
 # 52. Which MCP servers a session starts with
 
-- Status: **Proposed**
+- Status: **Accepted**
 - Date: 2026-12-23
 - Deciders: Pascal Garber
 - Related: [ADR 0027](0027-global-mcp-servers.md) (the person's list; this amends its point 4),
@@ -30,6 +30,10 @@ Lotsman's own server is the only one on by default, and each session can still b
    **A server added from now on is off** unless the person switches it on in the form; one an agent proposes
    (`lotsman_mcp_add`) is always added switched off. A server a package brings later is on, since Lotsman
    cannot tell a new one from an old one.
+
+   *Amended 2026-12-23:* the person looked for the defaults on the new-chat card and not in Preferences. While
+   the card's switches differ from the defaults, it offers **"Use as Default for New Chats"**. It sets the
+   default of each server the card names, the agent's own included. A card an agent filled does not offer it.
 
 3. **Lotsman's own server stays on** and is listed first on the page, without a switch. `ownMcp` and
    `LOTSMAN_MCP` turn it off as before. Without it an agent could not ask for another server (point 7).

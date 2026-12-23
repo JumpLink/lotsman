@@ -140,6 +140,8 @@ import {
   defaultFolder,
   withLastCwd,
   withNewChatMemory,
+  autoAfterRestart,
+  withAutoAfterRestart,
   withPermissionMode,
   withDictationAutoSend,
   withReadAloud,
@@ -184,7 +186,7 @@ import {
   type GlobalMcpServer,
 } from '../../core/global-mcp.ts';
 import { mcpSecrets } from './mcp-keyring.ts';
-import { mcpSwitchesOf, type McpSwitches } from '../../core/mcp-switches.ts';
+import { mcpSwitchesOf, withDefaultsFrom, type McpSwitches } from '../../core/mcp-switches.ts';
 import type { OwnServersOfAgent } from './mcp-page.ts';
 import type { McpServer } from '@lotsman/acp';
 import { fileConfigCache } from '../../core/config-cache.ts';
@@ -517,6 +519,7 @@ const windowNode = windowDevices({
       return sessionStore.get(id);
     },
     running: (id) => sessionService.status(id) === 'running',
+    agentRuns: (id) => sessionService.runsAgent(id),
   },
   // A device's chat on a session here (plan 4.8): this window's host with the device as the principal,
   // or `listen`'s, which reads the device's rights from its own list (`as-device`).
@@ -854,6 +857,9 @@ const status = await runAdwaitaApp({
             const result = await callHost(sessionService, { kind: 'person' }, 'list', {});
             return result.ok ? parseLiveEntries(result.value) : [];
           },
+      hostRestart: remoteHost
+        ? (id, stop) => remoteHost.call('restart', { id, stop })
+        : (id, stop) => sessionService.restart(id, stop),
       memoryState,
       memoryUse,
       supervisedMcpServers: () => readOnlyMcpServers(paths.settingsFile),
@@ -892,6 +898,21 @@ const status = await runAdwaitaApp({
           }
         : {}),
       permissionMode: readSettings(paths.settingsFile).settings.permissionMode ?? 'manual',
+      autoAfterRestart: {
+        on: () => autoAfterRestart(readSettings(paths.settingsFile).settings),
+        switchOn: () => {
+          try {
+            saveSettings(
+              paths.settingsFile,
+              withAutoAfterRestart(readSettings(paths.settingsFile).settings, true),
+            );
+          } catch (error) {
+            console.log(
+              `lotsman: could not remember Auto after a restart — ${error instanceof Error ? error.message : String(error)}`,
+            );
+          }
+        },
+      },
       onPermissionMode: (mode: PermissionMode) => {
         try {
           saveSettings(
@@ -977,6 +998,20 @@ const status = await runAdwaitaApp({
         return mcpServers.length > 0 ? mcpServers : undefined;
       },
       mcpDefaults,
+      mcpDefaultsKeeper: {
+        differ: (toggles) => {
+          const { settings } = readSettings(paths.settingsFile);
+          return withDefaultsFrom(settings, systemMcp(), toggles) !== settings;
+        },
+        keep: (toggles) => {
+          try {
+            const { settings } = readSettings(paths.settingsFile);
+            saveSettings(paths.settingsFile, withDefaultsFrom(settings, systemMcp(), toggles));
+          } catch (error) {
+            console.error(`lotsman: the servers of new chats: ${String(error)}`);
+          }
+        },
+      },
       mcpKnown: () => switches().known,
       ownMcpServers,
       canHoldOwnMcp,
@@ -1140,6 +1175,12 @@ const status = await runAdwaitaApp({
           },
           agentServers: readOwnServers,
         },
+        loadAutoAfterRestart: () => autoAfterRestart(readSettings(paths.settingsFile).settings),
+        saveAutoAfterRestart: (on) =>
+          saveSettings(
+            paths.settingsFile,
+            withAutoAfterRestart(readSettings(paths.settingsFile).settings, on),
+          ),
         loadMainSession: () =>
           readSettings(paths.settingsFile).settings.mainSession?.[DEFAULT_MAIN_SESSION_KEY] ?? {},
         saveMainSession: (entry) =>

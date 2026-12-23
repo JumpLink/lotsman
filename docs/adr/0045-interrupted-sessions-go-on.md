@@ -130,7 +130,8 @@ Before this change, a stored session that was opened took the default mode of ne
 the open session was continued in Auto, unasked, even if it had been in Manual itself. Doing the same for
 every hidden session would be the pre-authorized session guardrail 1 forbids.
 
-- **Every session Lotsman continues starts in Manual**, whatever the default is. The mode is set and
+- **Every session Lotsman continues starts in Manual**, whatever the default is, unless it ran in Auto and the
+  person chose *Always* (below). The mode is set and
   confirmed by whoever runs the session before the prompt goes out; if it is not, nothing is sent. The same
   holds for a parent at rest that a child's notice wakes.
 - **Another agent's message is not the person's word.** One for a session that still waits is kept with its
@@ -138,9 +139,24 @@ every hidden session would be the pre-authorized session guardrail 1 forbids.
   closed since, wakes it in Manual. Only the person going on themselves, or a yes, ends this.
 - **One question for all of them:** *5 sessions ran in Auto. Continue them in Auto?*, with their names. No
   answer, or *Stay in Manual*, leaves them in Manual. A yes covers the named sessions, in memory, for as
-  long as their chats live. The next restart asks again.
-- `interrupted.json` holds `ranAuto`. That is an observation, not a grant: the only thing it can do is make
-  the window ask. Someone who edits the file gains a question.
+  long as their chats live. The next restart asks again, unless the answer was *Always*.
+- **Amended 2026-12-23: the question can be answered once and for all.** Someone who restarts often gave the
+  same yes every time. *Always* on the card says yes now and sets `autoAfterRestart` in `settings.json`; the
+  same switch is in Preferences, under *Sessions*. It is off by default.
+  - It covers exactly the sessions with `ranAuto`, and a parent at rest that ran in Auto (`autoHolders`) when a
+    sub-session's notice wakes it. One that was in Manual stays in Manual, whatever the default of new chats
+    is. Choosing Manual in a chat ends it for that session, and one that could not go on is woken in Manual. The card about the progress names those that go on in Auto, beside *Stop All*.
+  - What it does not change: a supervised session never goes to Auto; one cut off twice or too old is not
+    continued; after a quit the tap is still needed, and the card says that it includes Auto; a message from
+    another agent puts no session into Auto that was not in it; an open card or an old question is not answered;
+    what Auto never answers is asked.
+  - Only the person makes this choice, on the card or in Preferences. No tool, no window action on the session
+    bus and no paired device can.
+- `interrupted.json` holds `ranAuto`. With the choice off that is an observation: the only thing it can do is
+  make the window ask, and someone who edits the file gains a question. **With the choice on it is more than
+  that.** Whoever can write this file or `hosted-turns.json` as the person's user could put a session into Auto
+  at the next start. The files are `0600`, and whoever can write them could write `settings.json` as well. No
+  session record holds any of it.
 - The question is made of plain buttons. It is not a window action, because those are on the session bus,
   where an agent could activate them. No button is suggested and none takes the focus.
 - A yes does not answer a card that is already open, as switching the mode never has.
@@ -157,7 +173,8 @@ and hand the agents their tools with a token it knows. The chats still run in `l
   writes them on its own record and says so (`turns.taken`). If it goes away before that, `listen` has them
   back. A turn is with one of the two, never with both. A paired device cannot ask for them.
 - **Without a window `listen` goes on alone**, in the same line and with the same words. Each session is in
-  Manual, whatever `settings.json` says, and a card is published as a question. Its agent has the person's
+  Manual, whatever the default mode is, and a card is published as a question. With *Always* those that ran in
+  Auto go on in Auto here too, and only those. Its agent has the person's
   MCP servers and Lotsman's own; one that needs the keyring or a sign-in is left out. A window opened later
   does not ask about Auto for these: the person switches a chat themselves.
 - The default profile still does not go on alone. The turns wait there for a window, up to a day.

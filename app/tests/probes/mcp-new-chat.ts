@@ -14,7 +14,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { mcpTitle, standInCommand } from '@lotsman/core';
+import { _, mcpTitle, standInCommand } from '@lotsman/core';
 import type { SessionRecord } from '@lotsman/session';
 
 import { LotsmanChat } from '../../../packages/widget/src/chat.ts';
@@ -70,6 +70,10 @@ const inert = (name: string) => ({ name, command: `/usr/bin/${name}-mcp`, args: 
 void (async () => {
   const created: SessionRecord[] = [];
   const saved: (readonly string[])[] = [];
+  const START = ['lotsman', 'notes', '@claude'];
+  let defaults = START;
+  const namesOn = (toggles: readonly { name: string; on: boolean }[]) =>
+    toggles.filter(({ on }) => on).map(({ name }) => name);
   const cwd = mkdtempSync(join(tmpdir(), 'lotsman-mcp-new-chat-'));
   // The stand-in under Claude's id: an agent whose own servers can be switched has one more row.
   const agent = {
@@ -82,7 +86,11 @@ void (async () => {
     agentSource: 'host',
     newChat: { cwd, home: null },
     mcpServers: ['notes', 'mail', 'calendar', 'lotsman'].map(inert),
-    mcpDefaults: ['lotsman', 'notes', '@claude'],
+    mcpDefaults: START,
+    mcpDefaultsKeeper: {
+      differ: (toggles) => namesOn(toggles).sort().join() !== [...defaults].sort().join(),
+      keep: (toggles) => void (defaults = namesOn(toggles)),
+    },
     ownMcpServers: () => ['files', 'wiki'].map((name) => ({ ...own, name })),
     createSession: (record) => void created.push(record),
     saveMcp: (_id, names) => void saved.push(names),
@@ -114,7 +122,24 @@ void (async () => {
     all(chat, (w): w is Adw.SwitchRow => w instanceof Adw.SwitchRow).find((r) => r.title === title)!;
   row('mail').active = true;
   row('notes').active = false;
+  const keep = () =>
+    all(chat, (w): w is Adw.ButtonRow => w instanceof Adw.ButtonRow && w.get_mapped()).filter(
+      (w) => w.title === _('Use as Default for New Chats'),
+    );
+  row('notes').active = true;
+  row('mail').active = false;
+  await pause(100);
+  check('nothing to keep while the card is on the defaults', keep().length, 0);
+  row('mail').active = true;
+  row('notes').active = false;
   row(mcpTitle('@claude')).active = false;
+  await pause(300);
+  check('switches that differ can become the default', keep().length, 1);
+  if (scroller) scroller.vadjustment.value = scroller.vadjustment.upper;
+  await shoot(window, 'keep');
+  keep()[0]?.emit('activated');
+  await pause(100);
+  check('they are kept, and the row goes', [defaults, keep().length], [['mail', 'lotsman'], 0]);
   chat.send('eins');
   for (let i = 0; i < 300 && (created.length === 0 || chat.turnRunning); i += 1) await pause(50);
   check('the record names what it started with', created[0]?.mcp, ['mail', 'lotsman']);

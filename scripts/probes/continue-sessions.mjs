@@ -21,6 +21,11 @@
  * folder is removed meanwhile, which must start no agent, show a card and tell its parent, and one whose
  * folder is still there, which must be told that it got no answer. `PROBE_DISMISS_AT=X,Y` then dismisses the card.
  *
+ * `PROBE_KEEP_AUTO=1` runs `restart`, `crash`, `term` or `listen-alone` with the person's choice that sessions go
+ * on in Auto after every restart: exactly those that ran in Auto do, one in Manual stays in it, nothing is
+ * asked. `PROBE_ALWAYS_AT=X,Y` makes that choice on the card of the first session instead, by a click on
+ * "Always", and the rest of the run then checks the same.
+ *
  * `PROBE_SHOT=<prefix>` saves pictures; `PROBE_AUTO_AT=X,Y` clicks there once the Auto question is up, and
  * `PROBE_CONTINUE_AT=X,Y` on the offer after a quit. Exits 1 on a failed check.
  */
@@ -53,6 +58,7 @@ if (!LIB) {
   process.exit(2);
 }
 
+let keepAuto = process.env.PROBE_KEEP_AUTO === '1';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const APP_ID = 'eu.jumplink.Lotsman.Devel';
 const home = mkdtempSync(join(tmpdir(), 'lotsman-continue-'));
@@ -63,7 +69,12 @@ for (const dir of ['bin', 'run', 'work', 'config/lotsman-devel', 'data', 'state'
   mkdirSync(at(dir), { recursive: true, mode: 0o700 });
 writeFileSync(
   at('config/lotsman-devel/settings.json'),
-  JSON.stringify({ version: 1, permissionMode: 'auto', mainSession: { default: { maxChildren: 9 } } }),
+  JSON.stringify({
+    version: 1,
+    permissionMode: 'auto',
+    mainSession: { default: { maxChildren: 9 } },
+    ...(keepAuto ? { autoAfterRestart: true } : {}),
+  }),
 );
 for (const [file, value] of [
   ['users.json', { version: 1, users: [{ id: 'me', addresses: [] }] }],
@@ -295,13 +306,28 @@ async function seed(open) {
   launch('second');
   await until('the seeded session goes on', () => prompts(since).some(({ id }) => id === open));
   check(true, 'a session named from outside goes on');
-  // It runs in Manual until the person says otherwise, so its question waits: Allow.
   await sleep(4000);
   shot('seeded');
+  // By the person's choice it is in Auto again, and what Auto allows is not asked.
+  if (keepAuto) return;
+  // It runs in Manual until the person says otherwise, so its question waits: Allow.
   check(
     !received().some(({ at: when, message }) => when >= since && message.result?.outcome),
     'and asks first',
   );
+  if (process.env.PROBE_ALWAYS_AT) {
+    const settings = () => JSON.parse(readFileSync(at('config/lotsman-devel/settings.json'), 'utf8'));
+    check(settings().autoAfterRestart === undefined, 'the choice is off until it is made');
+    click(process.env.PROBE_ALWAYS_AT);
+    await sleep(1500);
+    keepAuto = settings().autoAfterRestart === true;
+    check(keepAuto, '"Always" stores it');
+    shot('always');
+    check(
+      !received().some(({ at: when, message }) => when >= since && message.result?.outcome),
+      'and answers no card that was open already',
+    );
+  }
   click(process.env.PROBE_ALLOW_AT ?? '745,525');
 }
 
@@ -310,6 +336,7 @@ async function seed(open) {
  * and starts them again.
  */
 async function restartListen({ cutOff, names, open, other }) {
+  const inAuto = (id) => keepAuto && id !== other;
   const [oldWindow] = windows();
   const [oldListen] = listeners();
   const journal = JSON.parse(readFileSync(join(stateDir, 'hosted-turns.json'), 'utf8'));
@@ -362,8 +389,8 @@ async function restartListen({ cutOff, names, open, other }) {
     await sleep(3000);
     const live = await look();
     check(
-      cutOff.every((id) => live.get(id)?.cards.length === 1),
-      'without a window each one waits with a card',
+      cutOff.every((id) => live.get(id)?.cards.length === (inAuto(id) ? 0 : 1)),
+      `without a window each one ${keepAuto ? 'in Manual ' : ''}waits with a card`,
     );
     launch('second');
     await until('the next window', () => windows().length === 1);
@@ -374,8 +401,11 @@ async function restartListen({ cutOff, names, open, other }) {
   for (const id of cutOff) {
     const modes = [...(seen.get(id) ?? ['never seen'])].join(', ');
     check(told(id).length === 1, `${names[id]} is told once (${told(id).length})`);
-    check(modes === 'manual', `${names[id]} is in Manual at the host all along (${modes})`);
+    const wanted = inAuto(id) ? 'auto' : 'manual';
+    check(modes.split(', ').at(-1) === wanted, `${names[id]} is in ${wanted} at the host (${modes})`);
+    if (!inAuto(id)) check(modes === 'manual', 'all along');
   }
+  if (keepAuto) return report(prompts(since), since, names);
   check(
     cutOff.every((id) => live.get(id)?.cards.length === 1),
     'every permission request is an open card',
@@ -384,7 +414,7 @@ async function restartListen({ cutOff, names, open, other }) {
 
   // The click is only for sessions the window went on with. What `listen` began alone stays in Manual.
   if (how === 'listen') {
-    click(process.env.PROBE_AUTO_AT ?? '130,211');
+    click(process.env.PROBE_AUTO_AT ?? '130,279');
     await sleep(3000);
     shot('after');
     live = await look();
@@ -517,7 +547,8 @@ try {
   else {
     if (!inListen) await seed(open);
 
-    const other = await start(open, 'Other root', 'HANG', true);
+    // With the choice for Auto one session is in Manual, and must stay there.
+    const other = await start(open, 'Other root', 'HANG', true, keepAuto ? { mode: 'manual' } : {});
     const child = await start(open, 'Child', 'HANG');
     const grandchild = await start(child, 'Grandchild', 'HANG');
     const idle = await start(open, 'Idle root', 'Say hello', true);
@@ -619,7 +650,24 @@ try {
           'the idle root hears from its child',
         );
       console.log(`     permission answers: ${answers().join(', ') || 'none'}`);
-      if (!process.env.PROBE_AUTO_AT) check(allowed().length === 0, 'nothing is allowed without the person');
+      if (keepAuto) {
+        // Each session has an agent of its own, so its process says whose request was allowed.
+        const pidOf = (id) =>
+          received().findLast(({ at: when, message }) => when >= since && message.params?.sessionId === id)
+            ?.pid;
+        const granted = new Set(
+          received()
+            .filter(
+              ({ at: when, message }) => when >= since && message.result?.outcome?.outcome === 'selected',
+            )
+            .map(({ pid: agent }) => agent),
+        );
+        for (const id of [...cutOff, idle]) {
+          const auto = granted.has(pidOf(id));
+          check(auto === (id !== other), `${names[id]} goes on in ${auto ? 'Auto' : 'Manual'}`);
+        }
+      } else if (!process.env.PROBE_AUTO_AT)
+        check(allowed().length === 0, 'nothing is allowed without the person');
     }
   }
 } catch (error) {

@@ -26,7 +26,10 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   programs, from their own source, a day old, with a way back. No tool lets an agent change that setting.
 - **What was unfinished** is in `<state dir>/interrupted.json`, `0600` ([ADR 0045](adr/0045-interrupted-sessions-go-on.md)):
   session ids and times, notices not delivered yet, and messages of other sessions that waited in a queue.
-  Never the person's words, never a grant; `ranAuto` only makes the window ask. Gone when nothing runs.
+  Never the person's words. `ranAuto` only makes the window ask, unless the person chose Auto after every
+  restart (`autoAfterRestart` in `settings.json`, off by default; no agent and no paired device can set it).
+  Then `ranAuto` here and in `hosted-turns.json` decides that a session goes on in Auto: whoever can write these
+  files as the user could put one into Auto, and could write `settings.json` as well. Gone when nothing runs.
   Backup tier: `derived`.
 - **What providers reported of their allowances** is in `<state dir>/quota/`, `0600`: percentages, times,
   window and provider names, never a session, an account or an amount of money
@@ -63,7 +66,9 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
    ever grows an `allow`/`permissions`/`grants`/`capabilities`/`policy` key, because a TypeScript
    type alone cannot stop a later `{ ...session, grants: [...] }` from type-checking.
    **A session Lotsman continues by itself starts in Manual**, whatever the default mode is, and goes back to
-   Auto only after the person's yes in this run, in memory ([ADR 0045](adr/0045-interrupted-sessions-go-on.md)).
+   Auto only after the person's yes in this run, in memory, or by their choice *Always* for every restart,
+   which is in `settings.json` and never on a session record
+   ([ADR 0045](adr/0045-interrupted-sessions-go-on.md)).
 2. **Fail closed on `request_permission`.** `denyAll` remains the default `PermissionGate`; the Adwaita
    surface passes its own, which asks a person and answers `cancelled` on every path where nobody chose
    — Escape, Stop, a closing window, an agent that died, a closed dialog. Never "auto-allow because the
