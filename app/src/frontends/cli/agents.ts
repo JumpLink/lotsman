@@ -32,7 +32,7 @@ import {
   launcherIds,
   KNOWN_PROGRAMS,
   ownerLine,
-  programName,
+  knownProgramName,
   programUpdater,
   recordLine,
   resolveAgent,
@@ -241,7 +241,7 @@ export async function updatePrograms(
 
 async function updateOne(state: ProgramState, yes: boolean, terminal: UpdateTerminal): Promise<number> {
   const { plan, known } = state;
-  const name = programName(known);
+  const name = knownProgramName(known);
   if (plan === null) {
     out(
       state.latest === null
@@ -375,14 +375,6 @@ const command = (paths: LotsmanPaths): CommandModule => ({
     }
     const { settings, problem } = readSettings(file);
     const catalog = effectiveCatalog(paths.dataDir);
-    const facts = gatherAgentFacts(LAUNCHERS, undefined, undefined, catalog);
-    const detections = detectAgents(facts, catalog);
-    const { detection: chosen, note } = resolveAgent({
-      setting: settings.agent,
-      detections,
-      catalog,
-      bundledAvailable: (id) => facts.find((fact) => fact.id === id)?.bundledExists === true,
-    });
     const records = updateRecordsFile(listenPaths().stateDir);
     const look = { cacheFile: adapterVersionsFile(), bundled: catalog };
     let states = await gatherPrograms(look);
@@ -404,6 +396,15 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       }
       states = await gatherPrograms(look);
     }
+    // After an update: it may have changed what is found below.
+    const facts = gatherAgentFacts(LAUNCHERS, undefined, undefined, catalog);
+    const detections = detectAgents(facts, catalog);
+    const { detection: chosen, note } = resolveAgent({
+      setting: settings.agent,
+      detections,
+      catalog,
+      bundledAvailable: (id) => facts.find((fact) => fact.id === id)?.bundledExists === true,
+    });
     for (const line of versionsReport(states, readUpdateRecords(records))) out(line);
     for (const line of agentsReport(LAUNCHERS, detections, chosen)) out(line);
     for (const line of settingsReport(file, settings, problem)) out(line);

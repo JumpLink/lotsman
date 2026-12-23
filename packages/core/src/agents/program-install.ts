@@ -74,7 +74,7 @@ export const KNOWN_PROGRAMS: readonly KnownProgram[] = [
 ];
 
 /** The name a person reads: "Claude Code", or "Claude Code adapter". English, for the CLI and logs. */
-export function programName(known: KnownProgram): string {
+export function knownProgramName(known: KnownProgram): string {
   return known.part === 'agent' ? agentLabel(known.agentId) : `${agentLabel(known.agentId)} adapter`;
 }
 

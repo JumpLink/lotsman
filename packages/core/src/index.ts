@@ -142,7 +142,7 @@ export { lastChecked, registryOf, versionInAnswer } from './agents/latest-versio
 export {
   classifyInstall,
   KNOWN_PROGRAMS,
-  programName,
+  knownProgramName,
   type InstallOwner,
   type KnownProgram,
   type ProgramFacts,

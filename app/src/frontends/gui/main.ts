@@ -77,7 +77,6 @@ import {
   resolveRecorded,
   type AdapterOffer,
   type AdapterStamp,
-  type AgentDetection,
   type NewChatAgent,
   type NewSessionMemory,
   type PermissionMode,
