@@ -246,6 +246,9 @@ const DEVICE_COMMANDS: Readonly<Record<string, CheckOp>> = {
   bind: 'read',
   // A device's card going away is that viewer leaving, never an answer (`#reply` answers).
   dismissPermission: 'read',
+  // Going back drives the session as a prompt does. Asking what is reachable starts nothing here.
+  rewind: 'prompt',
+  rewindTargets: 'read',
 };
 
 /** A card as a device sees it: without the options it may not choose (a remote yes is `allow_once`). */
@@ -631,6 +634,15 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
         throw new Error('a device follows the session it opened');
     }
     if (method === 'dismissPermission') return null;
+    // A person resets a chat. An agent of another device never takes messages out of a session here.
+    if (method === 'rewind' && principalOf().kind === 'agent')
+      throw new Error('an agent does not reset a session');
+    if (method === 'rewindTargets') {
+      // Exactly what was checked is passed on: a `1` must not pass here as "no" and start the agent there.
+      const start = Boolean(list[0]);
+      if (start) checkOn(viewer.hosted, 'prompt');
+      list = [start];
+    }
     const fn = (viewer.view as unknown as Record<string, (...a: unknown[]) => unknown>)[method]!;
     let value: unknown;
     if (method === 'prompt' || method === 'steer') {

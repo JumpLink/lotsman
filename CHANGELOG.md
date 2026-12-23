@@ -42,6 +42,11 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Reset a chat to an earlier message.** A right click, a long press or the menu key on a message opens a
+  menu with *Reset to here*: the message and everything after it go, its text comes back into the entry, and
+  the chat goes on from there. It asks first and says how many messages go, which sessions keep running and
+  that changed files stay changed. Messages you had waiting are kept and marked *Not sent*. Where the agent
+  cannot go back, the entry is there with the reason ([ADR 0044](docs/adr/0044-rewind-the-transcript.md)).
 - **A memory limit per session.** Each agent runs with everything it starts in a systemd scope of its own,
   and all of them in one slice, so a runaway build or test run ends its own session and not the computer.
   The limits follow the device: 15.7 GB per session and 50.1 GB for all on a 62.7 GB desktop, 3 GB and 6 GB on
@@ -54,8 +59,8 @@ and also records changes that are not a release of their own.
   agent made by itself. A running turn and background work of that session are stopped; other sessions keep
   running. The send queue can hold the person's waiting messages back over a rewind, to be sent or dropped
   one by one, and still deliver what other sessions sent. Measured with `claude-agent-acp` 0.117.1 and 0.119.2. The dropped lines are kept in
-  `<id>.rewound.jsonl` until the session is deleted. No menu in the chat yet; the hidden
-  `lotsman rewind <id>` drives it ([ADR 0044](docs/adr/0044-rewind-the-transcript.md)).
+  `<id>.rewound.jsonl` until the session is deleted. The hidden
+  `lotsman rewind <id>` drives it without a window ([ADR 0044](docs/adr/0044-rewind-the-transcript.md)).
 - **"Send now" joins the running turn.** Claude, opencode and pi take a message without being stopped, so
   the work of the turn is kept. The chat marks it *Added to the running turn*. While a script still runs,
   a line says that the agent reads the message afterwards and offers *Stop and send*. If the turn

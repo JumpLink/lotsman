@@ -45,6 +45,7 @@ import {
   type LinkServer,
   type LotsmanPaths,
   type NodeKind,
+  transcriptHistory,
 } from '@lotsman/core';
 import {
   LOCAL_PRINCIPAL,
@@ -188,6 +189,7 @@ export function hostSessionOptions(
       limitMemory,
       inheritedEnv: process.env,
       append: (id, entries) => writer.append(id, entries),
+      history: transcriptHistory(store, writer),
       create: (record) => {
         writer.flush();
         store.create(record);

@@ -33,6 +33,19 @@ export default async function run(): Promise<void> {
       expect(h.images).toStrictEqual([[image], [image]]);
     });
 
+    await it('knows whether something of the person’s waits, held back or not', async () => {
+      const h = harness();
+      expect(h.queue.personWaiting).toBe(false);
+      h.queue.submit('a child is done', 'thinking', [], false, 'session');
+      expect(h.queue.personWaiting).toBe(false);
+      h.queue.submit('mine', 'thinking');
+      expect(h.queue.personWaiting).toBe(true);
+      h.queue.rewinding();
+      h.queue.rewindEnded(true, 'idle');
+      expect(h.sent).toStrictEqual(['a child is done']);
+      expect(h.queue.personWaiting).toBe(true);
+    });
+
     await it('appends to the waiting message with a blank line, images too, and sends it as one turn', async () => {
       const h = harness();
       const image = syntheticImage();

@@ -1581,6 +1581,17 @@ export {
   type RewindResult,
   type TranscriptHistory,
 } from './rewind.ts';
+export {
+  messageIndexOf,
+  messagesFrom,
+  resetChoice,
+  resetQuestion,
+  textToRestore,
+  type ResetChoice,
+  type ResetQuestion,
+  type ResetSurroundings,
+  type RewindTargets,
+} from './reset-menu.ts';
 export { originLine, parseOrigin, type MessageOrigin } from './origin-line.ts';
 export { FILE_MAX_BYTES, FILE_RETENTION_MS, INBOX_MAX_BYTES, displayName, promptOf } from './files.ts';
 export {
