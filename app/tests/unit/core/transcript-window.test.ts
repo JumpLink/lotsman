@@ -3,9 +3,11 @@ import { describe, expect, it } from '@gjsify/unit';
 import {
   anchoredValue,
   earlierWindowStart,
+  fillStep,
   openWindowStart,
   trimmedWindowStart,
   wantsEarlier,
+  TRANSCRIPT_FIRST_ROWS,
   TRANSCRIPT_PAGE_SIZE,
   TRANSCRIPT_TRIM_SLACK,
   TRANSCRIPT_WINDOW_SIZE,
@@ -21,6 +23,27 @@ export default async () => {
     await it('builds only the newest window of a long one', async () => {
       expect(openWindowStart(5000)).toBe(5000 - TRANSCRIPT_WINDOW_SIZE);
       expect(openWindowStart(10, 4)).toBe(6);
+    });
+
+    await it('opens with the newest rows and fills the window back to its start', async () => {
+      const at = { width: 360, followPending: false, restedMs: 1000, settleMs: 150 };
+      const first = openWindowStart(5000, TRANSCRIPT_FIRST_ROWS);
+      const target = openWindowStart(5000);
+      expect(first).toBe(5000 - TRANSCRIPT_FIRST_ROWS);
+      expect(fillStep({ ...at, first, target })).toBe('build');
+      expect(fillStep({ ...at, first: target, target })).toBe('done');
+      // A short conversation is built whole in the open.
+      expect(fillStep({ ...at, first: 0, target: 0 })).toBe('done');
+    });
+
+    await it('builds nothing while the view moves or cannot be measured', async () => {
+      const at = { first: 100, target: 0, width: 360, followPending: false, restedMs: 150, settleMs: 150 };
+      expect(fillStep(at)).toBe('build');
+      expect(fillStep({ ...at, restedMs: 149 })).toBe('wait');
+      expect(fillStep({ ...at, followPending: true })).toBe('wait');
+      expect(fillStep({ ...at, width: 0 })).toBe('wait');
+      // Nothing left to build: a moving view does not keep the tick alive.
+      expect(fillStep({ ...at, first: 0, restedMs: 0 })).toBe('done');
     });
 
     await it('steps back one page at a time and stops at the first item', async () => {

@@ -203,6 +203,9 @@ import Template from './chat.blp';
  */
 export type HostGateAnswer = 'ask' | 'decline';
 
+/** Past the opening animation of the options sheet, which the voice check would stall. */
+const VOICE_CHECK_DELAY_MS = 400;
+
 /**
  * What `LotsmanChat` needs from the host around it.
  *
@@ -590,6 +593,8 @@ export class LotsmanChat extends Adw.Bin {
    * text arrived, the turn ended, the person stopped it, the toggle moved — and nothing else.
    */
   readonly #readAloud: ReadAloud | null;
+  /** The voice was looked for, or is about to be (`#checkVoiceSoon`). */
+  #voiceChecked = false;
   /** Decides whether the toggle may go on: the voice must exist, after one explained download. */
   readonly #voice: VoiceGate | null;
   readonly #voiceDialogs = new VoiceDialogs();
@@ -1116,7 +1121,12 @@ export class LotsmanChat extends Adw.Bin {
       onStop: () => this.#cancelTurn(),
       // **Only when there is something to toggle.** `Composer` reads an absent callback as "do not
       // build the control", which is why the gate is checked once, above, rather than in two files.
-      ...(this.#readAloud ? { onReadAloud: (on: boolean) => void this.#voice?.request(on) } : {}),
+      ...(this.#readAloud
+        ? {
+            onReadAloud: (on: boolean) => void this.#voice?.request(on),
+            onReadAloudShown: () => this.#checkVoiceSoon(),
+          }
+        : {}),
       ...(speechUnavailable ? { readAloudUnavailable: speechUnavailable } : {}),
       // Two independent gates, not one: a host can offer push to talk without hands-free, or
       // hands-free without push to talk, and the voice button offers only what has a callback.
@@ -1150,7 +1160,8 @@ export class LotsmanChat extends Adw.Bin {
     // Esc silences it. On `this` rather than on the composer, so it works wherever the focus is in
     // the conversation — see `#escapeToStop`.
     this.add_controller(this.#escapeToStop());
-    if (this.#voice) void this.#restoreReadAloud(options.readAloud === true);
+    // Off, the check waits for the row: it loads the speech engine, about 0.35 s in a run's first chat.
+    if (options.readAloud === true) void this.#restoreReadAloud(true);
     // The two TypeScript-built widgets into the template's hosts, and the host's two pages into its
     // slots. Each `Adw.Bin` is a placeholder with exactly one child, so this is a substitution
     // rather than a nesting — the tree that renders is the tree `chat.blp` draws.
@@ -2350,13 +2361,24 @@ export class LotsmanChat extends Adw.Bin {
     if (changed) this.#onReadAloudChanged?.(on);
   }
 
+  /** Once per chat, after the options sheet has opened: the check would hold up its first frames. */
+  #checkVoiceSoon(): void {
+    if (this.#voiceChecked) return;
+    this.#voiceChecked = true;
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, VOICE_CHECK_DELAY_MS, () => {
+      void this.#restoreReadAloud(false);
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
   /**
-   * At start: say whether the voice is usable (an insensitive toggle with the reason otherwise) and
-   * restore the remembered choice — **only when the voice is already there**; a start never downloads.
+   * Say whether the voice is usable (an insensitive toggle with the reason otherwise) and restore the
+   * remembered choice — **only when the voice is already there**; a start never downloads.
    */
   async #restoreReadAloud(wanted: boolean): Promise<void> {
     const gate = this.#voice;
     if (!gate) return;
+    this.#voiceChecked = true;
     const availability = await gate.refresh();
     this.#composer.setReadAloudUnavailable(
       availability.kind === 'unavailable' && availability.reason !== '' ? availability.reason : null,
@@ -2703,6 +2725,7 @@ export class LotsmanChat extends Adw.Bin {
   setForeground(on: boolean): void {
     if (this.#background === !on) return;
     this.#background = !on;
+    this.#transcript.setShown(on);
     if (on) {
       this.#showFailure(this.#agent.snapshot);
       this.#renderLimitNotice();
