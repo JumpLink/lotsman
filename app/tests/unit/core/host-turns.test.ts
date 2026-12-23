@@ -216,6 +216,40 @@ export default async () => {
         expect(service.all.length).toBe(1);
       });
     });
+
+    await it('with the person’s choice, those that ran in Auto go on in it and no other', async () => {
+      const turns = [
+        { id: 'a', ranAuto: true as const },
+        { id: 'b' },
+        { id: 'held', ranAuto: true as const },
+      ];
+      const at = Date.now();
+      for (const chosen of [true, false])
+        await withTurns(
+          [],
+          { turns: turns.map((turn) => ({ ...turn, at })), autoAfterRestart: () => chosen },
+          async ({ left, prompts }) => {
+            left.begin(0);
+            await until(() => prompts.length === 3);
+            const a = chosen ? 'auto' : 'manual';
+            // `held` is supervised: its host never puts it into Auto.
+            expect([...prompts].sort()).toStrictEqual([
+              `a ${a}: go on, a`,
+              'b manual: go on, b',
+              'held manual: go on, held',
+            ]);
+          },
+        );
+    });
+
+    await it('a continuation keeps on record that it ran in Auto', async () => {
+      withDir((dir) => {
+        const journal = new TurnJournal(dir);
+        journal.hold([{ id: 'a', at: 1000, ranAuto: true }]);
+        journal.continuing('a', 2000);
+        expect(takeTurns(dir, 3000)).toStrictEqual([{ id: 'a', at: 2000, ranAuto: true, continued: true }]);
+      });
+    });
   });
 
   await describe('host-turns: a window takes them over', async () => {
@@ -290,7 +324,9 @@ async function until(ready: () => boolean): Promise<void> {
 /** The turns of `ids` left to a host whose chats only write down what they are told, and in which mode. */
 async function withTurns(
   ids: readonly string[],
-  options: Partial<Pick<ConstructorParameters<typeof LeftTurns>[1], 'room' | 'alone' | 'folderGone'>> & {
+  options: Partial<
+    Pick<ConstructorParameters<typeof LeftTurns>[1], 'room' | 'alone' | 'folderGone' | 'autoAfterRestart'>
+  > & {
     readonly turns?: readonly LeftTurn[];
   },
   run: (made: {
@@ -325,7 +361,7 @@ async function withTurns(
     optionsFor: () => ({}) as never,
     resume: (id) => {
       if (id === 'moved') throw new Error('it continues elsewhere');
-      return { spec: {} as never, session: { id } as never };
+      return { spec: {} as never, session: { id, ...(id === 'held' ? { supervised: true } : {}) } as never };
     },
     text: (id) => `go on, ${id}`,
     room: () => true,

@@ -115,6 +115,10 @@ export interface PreferencesActions {
   readonly saveMemoryAgent?: (setting: MemoryAgentSetting) => { readonly backup: string | null };
   /** The agents that can be made to ask before every act. */
   readonly memoryAgents?: () => readonly MemoryAgentChoice[];
+  /** Whether sessions that ran in Auto go on in it after a restart (ADR 0045). Absent: no such switch. */
+  readonly loadAutoAfterRestart?: () => boolean;
+  /** Persist it; throws like `save`. */
+  readonly saveAutoAfterRestart?: (on: boolean) => { readonly backup: string | null };
   /** The main session's folder, roots and child limit (ADR 0021). Absent: no Main session group. */
   readonly loadMainSession?: () => MainSessionSettings;
   /** Persist it; throws like `save`. An empty entry removes it. */
@@ -562,10 +566,10 @@ export class PreferencesDialog {
         return {};
       }
     };
-    const save = (change: (entry: MainSessionSettings) => MainSessionSettings): void => {
+    const save = (write: () => { readonly backup: string | null }): void => {
       if (this.#readOnly) return;
       try {
-        const { backup } = store(change(current()));
+        const { backup } = write();
         if (backup !== null) this.#backup = backup;
         this.#error = null;
       } catch (error) {
@@ -590,10 +594,36 @@ export class PreferencesDialog {
     ask.connect('notify::active', () => {
       if (this.#rendering) return;
       const on = ask.active;
-      save(({ askBeforeStart: _old, ...rest }) => (on ? { ...rest, askBeforeStart: true } : rest));
+      const { askBeforeStart: _old, ...rest } = current();
+      save(() => store(on ? { ...rest, askBeforeStart: true } : rest));
     });
     group.add(ask);
+    const auto = this.#autoRow(save);
+    if (auto) group.add(auto);
     return group;
+  }
+
+  /** The same choice as “Always” on the window's card about Auto. */
+  #autoRow(save: (write: () => { readonly backup: string | null }) => void): Adw.SwitchRow | null {
+    const { loadAutoAfterRestart, saveAutoAfterRestart } = this.#actions;
+    if (!loadAutoAfterRestart || !saveAutoAfterRestart) return null;
+    let active = false;
+    try {
+      active = loadAutoAfterRestart();
+    } catch {
+      // Unreadable settings: the window asks, as when it is off.
+    }
+    const row = new Adw.SwitchRow({
+      title: _('Go on in Auto after a restart'),
+      subtitle: _(
+        'After a restart or a crash, a session that ran in Auto goes on in Auto without asking you, even while you are away. A session in Manual stays in Manual.',
+      ),
+      active,
+    });
+    row.connect('notify::active', () => {
+      if (!this.#rendering) save(() => saveAutoAfterRestart(row.active));
+    });
+    return row;
   }
 
   /**

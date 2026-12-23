@@ -5,8 +5,9 @@
  * Pure over `ContinuePorts`, which the window implements with its chats. The window draws `view` and calls
  * back; it decides nothing.
  *
- * **Permissions.** Every session is begun in Manual, whatever the stored default is. Only `answerAuto(true)`,
- * the person's own tap in this run, puts the sessions it named into Auto, and only in memory. A message
+ * **Permissions.** Every session is begun in Manual, whatever the stored default is. Two things put one that
+ * ran in Auto back into it, and only in memory: `answerAuto(true)`, the person's own tap in this run, and
+ * their choice for every restart (`autoAfterRestart`), which is that tap given beforehand. A message
  * from another agent or a notice is no such tap: while the person has not gone on with a session themselves,
  * whatever wakes it goes through `holds` and `wake`.
  */
@@ -30,6 +31,8 @@ export interface ContinueRecord {
   readonly parent?: string;
   /** It continues on another device (ADR 0040). */
   readonly moved: boolean;
+  /** It asks before every act (ADR 0053), so it is never put into Auto. */
+  readonly supervised?: boolean;
 }
 
 /** What whoever started a session is told beside that it does not go on. */
@@ -67,6 +70,8 @@ export interface ContinuePorts {
   missingFolder(id: string): string | null;
   /** Whoever started it is told that it does not go on. */
   notContinued(id: string, facts: NotContinued): void;
+  /** The person chose that sessions that ran in Auto go on in it without a question. */
+  autoAfterRestart(): boolean;
   onChange(): void;
   log(line: string): void;
   /** For `ContinuationQueue`. */
@@ -82,9 +87,13 @@ export interface ContinueView {
     readonly started: number;
     readonly total: number;
     readonly shortOfMemory: boolean;
+    /** Those of them that go on in Auto. */
+    readonly auto: readonly string[];
   } | null;
   /** How many were cut off by a quit and wait for the tap. */
   readonly offered: number;
+  /** The tap puts those that ran in Auto back into it, by the person's choice for every restart. */
+  readonly offeredAuto: boolean;
   /** The sessions that ran in Auto, to be asked about once; `null` when there is no question. */
   readonly auto: readonly string[] | null;
   /** Questions that went with their agent, in sessions that do not go on. Oldest first. */
@@ -192,11 +201,7 @@ export class ContinueSessions {
   answerAuto(yes: boolean): void {
     const asked = [...this.#autoOpen];
     this.#autoOpen.clear();
-    if (yes)
-      for (const id of asked) {
-        this.#autoYes.add(id);
-        if (this.#started.has(id) || this.#resting.has(id)) this.#ports.setMode(id, 'auto');
-      }
+    if (yes) for (const id of asked) this.#allowAuto(id);
     this.#ports.onChange();
   }
 
@@ -257,9 +262,15 @@ export class ContinueSessions {
     return this.#started.has(id) && !this.#autoYes.has(id);
   }
 
+  /** `id` is a parent at rest whose next notice wakes it in Auto: over another restart too. */
+  restsInAuto(id: string): boolean {
+    return this.#resting.has(id) && this.#autoYes.has(id);
+  }
+
   /**
    * A notice or an agent's message for `id`: `true` when it is delivered here, because the last copy left
-   * `id` and nobody has gone on with it. It starts in Manual like every other one, not in the stored default.
+   * `id` and nobody has gone on with it. It starts in Manual like every other one without a yes, not in the
+   * stored default.
    */
   wake(id: string, text: string): boolean {
     if (!this.#guarded.has(id) || this.holds(id)) return false;
@@ -299,8 +310,19 @@ export class ContinueSessions {
     const { left, total, shortOfMemory } = this.#queue;
     const going = left > 0 || [...this.#started].some((id) => this.#ports.running(id));
     return {
-      progress: going && !this.#dismissed ? { started: total - left, total, shortOfMemory } : null,
+      progress:
+        going && !this.#dismissed
+          ? {
+              started: total - left,
+              total,
+              shortOfMemory,
+              auto: [...this.#autoYes].filter((id) => !this.#stuck.has(id)).map((id) => this.#titleOf(id)),
+            }
+          : null,
       offered: this.#offered.size,
+      offeredAuto:
+        this.#ports.autoAfterRestart() &&
+        [...this.#offered].some((id) => this.#entries.get(id)?.ranAuto && !this.#isSupervised(id)),
       auto: this.#autoOpen.size > 0 ? [...this.#autoOpen].map((id) => this.#titleOf(id)) : null,
       lost: [...this.#lost.values()].map(({ id, asked, why }) => ({
         id,
@@ -312,8 +334,26 @@ export class ContinueSessions {
   }
 
   #askAboutResting(): void {
-    for (const id of this.#restingAuto) if (this.#resting.has(id)) this.#autoOpen.add(id);
+    this.#askAuto([...this.#restingAuto].filter((id) => this.#resting.has(id)));
     this.#restingAuto.clear();
+  }
+
+  /** These ran in Auto: the person said for every restart that they go on in it, or is asked now. */
+  #askAuto(ids: readonly string[]): void {
+    const chosen = this.#ports.autoAfterRestart();
+    for (const id of ids)
+      if (this.#isSupervised(id)) continue;
+      else if (chosen) this.#allowAuto(id);
+      else this.#autoOpen.add(id);
+  }
+
+  #allowAuto(id: string): void {
+    this.#autoYes.add(id);
+    if (this.#started.has(id) || this.#resting.has(id)) this.#ports.setMode(id, 'auto');
+  }
+
+  #isSupervised(id: string): boolean {
+    return this.#ports.records().find((record) => record.id === id)?.supervised === true;
   }
 
   #add(all: readonly InterruptedEntry[]): void {
@@ -325,7 +365,7 @@ export class ContinueSessions {
       return;
     }
     this.#dismissed = false;
-    for (const { id, ranAuto } of entries) if (ranAuto) this.#autoOpen.add(id);
+    this.#askAuto(entries.flatMap(({ id, ranAuto }) => (ranAuto ? [id] : [])));
     this.#queue.add(entries.map(({ id }) => id));
   }
 
@@ -429,6 +469,8 @@ export class ContinueSessions {
   #giveUp(id: string, why: string): void {
     const asked = this.#entries.get(id)?.asked;
     this.#ports.takeNotices(id);
+    // A yes for going on is none for whoever wakes it later.
+    this.#autoYes.delete(id);
     this.#forget(id);
     if (asked) this.#lose(id, asked, why);
   }

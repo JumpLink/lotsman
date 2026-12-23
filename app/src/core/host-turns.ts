@@ -5,7 +5,8 @@
  * without one does `listen` prompt them itself. The window's counterpart is `InterruptedJournal`.
  *
  * **A scope, not a grant**: an entry names what to reopen, and `resume` checks again. `ranAuto` is an
- * observation that makes a window ask, as in `interrupted.json`.
+ * observation, as in `interrupted.json`: it makes a window ask, unless the person chose Auto after every
+ * restart (`autoAfterRestart` in `settings.json`).
  */
 
 import { readFileSync, rmSync } from 'node:fs';
@@ -126,8 +127,9 @@ export class TurnJournal {
    * On disk before the turn starts, so one that takes the host down with it is not repeated either.
    */
   continuing(id: string, now: number = Date.now()): void {
+    const ranAuto = this.#entries.get(id)?.ranAuto;
     this.#waiting.delete(id);
-    this.#entries.set(id, { at: now, continued: true });
+    this.#entries.set(id, { at: now, ...(ranAuto ? { ranAuto } : {}), continued: true });
     this.#write();
   }
 
@@ -177,6 +179,8 @@ export interface ContinuePorts {
   readonly room: () => boolean;
   /** Whether `listen` may go on with them when no window comes. */
   readonly alone: boolean;
+  /** The person's choice that what ran in Auto goes on in it. Absent: everything goes on in Manual. */
+  readonly autoAfterRestart?: () => boolean;
 }
 
 /** How long a start may hold its place in the line. */
@@ -191,7 +195,8 @@ export const WINDOW_WAIT_MS = 30_000;
  * own record (`taken`); one that goes away before that gives them back. After `WINDOW_WAIT_MS` without a
  * window, `listen` prompts them itself, a few at a time (`ContinuationQueue`): with no viewer, so a card is
  * published like any unwatched one, and a window that opens such a session joins the running turn. The mode
- * is the default one, Manual: nothing here can ask about Auto. What still waits then is a window's to take.
+ * is Manual, because nothing here can ask about Auto, or Auto for those that ran in it when the person chose
+ * that for every restart. What still waits then is a window's to take.
  *
  * With `alone: false` (the default profile, ADR 0014) `listen` never goes on by itself; they wait for a window.
  */
@@ -214,8 +219,9 @@ export class LeftTurns implements TurnOffer {
           ports.log(`${id}: its folder is gone; it waits for a window`);
           return;
         }
+        const ranAuto = this.#turns.get(id)?.ranAuto === true;
         this.#turns.delete(id);
-        await continueTurn(id, ports);
+        await continueTurn(id, ranAuto, ports);
       },
       onFailed: (id, error) => {
         ports.journal.drop(id);
@@ -274,7 +280,7 @@ export class LeftTurns implements TurnOffer {
   }
 }
 
-async function continueTurn(id: string, ports: ContinuePorts): Promise<void> {
+async function continueTurn(id: string, ranAuto: boolean, ports: ContinuePorts): Promise<void> {
   const stored = ports.resume(id);
   const open = ports.service.find(id);
   // Gone, or somebody went on there meanwhile.
@@ -289,14 +295,15 @@ async function continueTurn(id: string, ports: ContinuePorts): Promise<void> {
     ? { hosted: open, view: open.attach(events) }
     : ports.service.host({ ...ports.optionsFor(stored.spec), events });
   if (!open) view.bind(stored.session);
-  view.setSessionMode('manual');
+  const auto = ranAuto && !stored.session.supervised && ports.autoAfterRestart?.() === true;
+  view.setSessionMode(auto ? 'auto' : 'manual');
   let over = false;
   void view
     .prompt(ports.text(id))
     .catch((error: unknown) => ports.log(`${id}: ${error instanceof Error ? error.message : String(error)}`))
     .finally(() => (over = true));
   view.detach();
-  ports.log(`${id}: continued`);
+  ports.log(`${id}: continued in ${auto ? 'Auto' : 'Manual'}`);
   const until = Date.now() + START_WAIT_MS;
   while (!over && Date.now() < until && hosted.controller.snapshot.attachment.status !== 'attached')
     await new Promise<void>((done) => setTimeout(done, START_LOOK_MS));

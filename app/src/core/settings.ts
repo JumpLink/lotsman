@@ -90,6 +90,11 @@ export interface Settings {
   readonly lastCwd?: string;
   /** How a new chat answers permission questions: the last choice, never a per-session grant. Absent: `manual`. */
   readonly permissionMode?: PermissionMode;
+  /**
+   * After a restart, sessions that ran in Auto go on in Auto without a question (ADR 0045). Only the person
+   * switches it on: no tool, no action on the session bus and no paired device. Absent: they are asked.
+   */
+  readonly autoAfterRestart?: boolean;
   /** Whether the agent's answers are read aloud (ADR 0010 stage 1). Absent: off. */
   readonly readAloud?: boolean;
   /**
@@ -220,6 +225,7 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'mcpServers' &&
       key !== 'lastCwd' &&
       key !== 'permissionMode' &&
+      key !== 'autoAfterRestart' &&
       key !== 'readAloud' &&
       key !== 'dictationAutoSend' &&
       // Written through 2026-12-09 (the voice button's remembered mode). Still accepted, so an
@@ -263,6 +269,9 @@ export function parseSettings(raw: string): ParsedSettings {
   const dictationAutoSend = value['dictationAutoSend'];
   if (dictationAutoSend !== undefined && typeof dictationAutoSend !== 'boolean')
     return { problem: '"dictationAutoSend" must be true or false', kind };
+  const autoAfterRestart = value['autoAfterRestart'];
+  if (autoAfterRestart !== undefined && typeof autoAfterRestart !== 'boolean')
+    return { problem: '"autoAfterRestart" must be true or false', kind };
   const readAloud = value['readAloud'];
   if (readAloud !== undefined && typeof readAloud !== 'boolean')
     return { problem: '"readAloud" must be true or false', kind };
@@ -317,6 +326,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(globalMcp ? { mcpServers: globalMcp } : {}),
       ...(typeof lastCwd === 'string' ? { lastCwd } : {}),
       ...(permissionMode ? { permissionMode } : {}),
+      ...(autoAfterRestart !== undefined ? { autoAfterRestart } : {}),
       ...(readAloud !== undefined ? { readAloud } : {}),
       ...(dictationAutoSend !== undefined ? { dictationAutoSend } : {}),
       ...(idle !== undefined ? { conversationIdleSeconds: idle } : {}),
@@ -646,6 +656,17 @@ export function withMainSession(settings: Settings, profile: string, entry: Main
 
 export function withLastCwd(settings: Settings, lastCwd: string): Settings {
   return { ...settings, lastCwd };
+}
+
+/** Whether sessions that ran in Auto go on in it after a restart without a question. */
+export function autoAfterRestart(settings: Settings): boolean {
+  return settings.autoAfterRestart === true;
+}
+
+/** `settings` with that choice; off is the absence of the key. */
+export function withAutoAfterRestart(settings: Settings, on: boolean): Settings {
+  const { autoAfterRestart: _old, ...rest } = settings;
+  return on ? { ...rest, autoAfterRestart: true } : rest;
 }
 
 export function withDesktopMode(settings: Settings, mode: DesktopMode): Settings {
