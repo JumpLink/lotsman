@@ -166,6 +166,7 @@ import {
   type ScrollAreaOptions,
   type SpeechEngine,
   type VoiceSetup,
+  type McpDefaultsKeeper,
 } from '@lotsman/widget';
 import {
   APP_NAME,
@@ -497,6 +498,8 @@ export interface MainWindowOptions {
   readonly mcpServers?: readonly McpServer[];
   /** The names of those a new chat starts with (ADR 0052), read whenever one is made. Absent: all. */
   readonly mcpDefaults?: () => readonly string[];
+  /** Lets the person keep the new-chat card's switches as those names. */
+  readonly mcpDefaultsKeeper?: McpDefaultsKeeper;
   /** Every server name Lotsman decides about, and what an agent's own files name (ADR 0052 point 8). */
   readonly mcpKnown?: AgentSessionOptions['mcpKnown'];
   readonly ownMcpServers?: AgentSessionOptions['ownMcpServers'];
@@ -1261,6 +1264,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(mcpServers ? { mcpServers } : {}),
       ...(options.supervisedMcpServers ? { supervisedMcpServers: options.supervisedMcpServers() } : {}),
       ...(options.mcpDefaults ? { mcpDefaults: options.mcpDefaults() } : {}),
+      ...(options.mcpDefaultsKeeper ? { mcpDefaultsKeeper: options.mcpDefaultsKeeper } : {}),
       ...(options.mcpKnown ? { mcpKnown: options.mcpKnown } : {}),
       ...(options.ownMcpServers ? { ownMcpServers: options.ownMcpServers } : {}),
       ...(options.canHoldOwnMcp ? { canHoldOwnMcp: options.canHoldOwnMcp } : {}),

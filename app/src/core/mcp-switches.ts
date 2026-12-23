@@ -19,10 +19,10 @@ import {
   type McpHold,
 } from '@lotsman/core';
 
-import { defaultMcpNames, mergeGlobalMcp, readSystemMcp } from './global-mcp.ts';
+import { defaultMcpNames, mergeGlobalMcp, readSystemMcp, startsOn, withMcpSwitch } from './global-mcp.ts';
 import type { GlobalMcpServer } from './global-mcp.ts';
 import { OWN_MCP_NAME } from './own-mcp.ts';
-import { readSettings, type Settings } from './settings.ts';
+import { readSettings, withAgentMcp, withGlobalMcp, type Settings } from './settings.ts';
 
 export interface McpSwitches {
   /** Every name Lotsman decides about, also one it cannot hand out now. */
@@ -48,6 +48,34 @@ export function mcpSwitchesOf(
     ],
     defaults: [...defaultMcpNames(merged, [OWN_MCP_NAME]), ...ownMcpMarks(settings)],
   };
+}
+
+/**
+ * `settings` with these switches as the start of every new chat; the same object when they are already.
+ * Lotsman's own server has no default to set (ADR 0052 point 3), and what is not named keeps its own.
+ */
+export function withDefaultsFrom(
+  settings: Settings,
+  system: readonly GlobalMcpServer[],
+  switches: readonly { readonly name: string; readonly on: boolean }[],
+): Settings {
+  const wanted = new Map(switches.map(({ name, on }) => [name, on]));
+  const user = settings.mcpServers ?? [];
+  const servers = mergeGlobalMcp(system, user)
+    .filter(({ server }) => server.enabled !== false)
+    .filter(({ server }) => (wanted.get(server.name) ?? startsOn(server)) !== startsOn(server))
+    .map(({ server }) => server.name);
+  const agents = OWN_MCP_AGENTS.filter((id) => {
+    const on = wanted.get(ownMcpMark(id));
+    return on !== undefined && on !== (settings.agentMcp?.[id] !== false);
+  });
+  if (servers.length === 0 && agents.length === 0) return settings;
+  const list = servers.reduce(
+    (entries, name) => withMcpSwitch(system, entries, name, { defaultOn: wanted.get(name)! }),
+    [...user],
+  );
+  const own = Object.fromEntries(agents.map((id) => [id, wanted.get(ownMcpMark(id))!]));
+  return withAgentMcp(withGlobalMcp(settings, list), { ...settings.agentMcp, ...own });
 }
 
 /** The switches as they are now; a missing system file brings nothing. */

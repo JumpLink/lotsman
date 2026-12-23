@@ -185,7 +185,7 @@ import {
   type GlobalMcpServer,
 } from '../../core/global-mcp.ts';
 import { mcpSecrets } from './mcp-keyring.ts';
-import { mcpSwitchesOf, type McpSwitches } from '../../core/mcp-switches.ts';
+import { mcpSwitchesOf, withDefaultsFrom, type McpSwitches } from '../../core/mcp-switches.ts';
 import type { OwnServersOfAgent } from './mcp-page.ts';
 import type { McpServer } from '@lotsman/acp';
 import { fileConfigCache } from '../../core/config-cache.ts';
@@ -991,6 +991,20 @@ const status = await runAdwaitaApp({
         return mcpServers.length > 0 ? mcpServers : undefined;
       },
       mcpDefaults,
+      mcpDefaultsKeeper: {
+        differ: (toggles) => {
+          const { settings } = readSettings(paths.settingsFile);
+          return withDefaultsFrom(settings, systemMcp(), toggles) !== settings;
+        },
+        keep: (toggles) => {
+          try {
+            const { settings } = readSettings(paths.settingsFile);
+            saveSettings(paths.settingsFile, withDefaultsFrom(settings, systemMcp(), toggles));
+          } catch (error) {
+            console.error(`lotsman: the servers of new chats: ${String(error)}`);
+          }
+        },
+      },
       mcpKnown: () => switches().known,
       ownMcpServers,
       canHoldOwnMcp,

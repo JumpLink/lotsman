@@ -27,6 +27,8 @@ import {
   type AdapterOffer,
   type ComposerPage,
   mcpTitle,
+  NO_MCP_TOGGLES,
+  type McpToggle,
   type McpTogglesView,
   type NewChatCard,
   type ProgramState,
@@ -36,6 +38,14 @@ const CARD_MAX_WIDTH_PX = 480;
 const CHEVRON_ICON = 'go-next-symbolic';
 const FOLDER_ICON = 'folder-open-symbolic';
 
+/** How a host lets the person keep the card's switches as the start of every new chat. */
+export interface McpDefaultsKeeper {
+  /** Whether new chats start with other servers than these say. */
+  readonly differ: (toggles: readonly McpToggle[]) => boolean;
+  /** From now on they start with these. */
+  readonly keep: (toggles: readonly McpToggle[]) => void;
+}
+
 export interface NewChatCardOptions {
   /** The person picked the agent at `index` of the list last given to `setAgents`. */
   readonly onAgent: (index: number) => void;
@@ -44,6 +54,7 @@ export interface NewChatCardOptions {
   readonly onFolder: () => void;
   /** A server's switch was flipped on the card. */
   readonly onMcpToggle?: (name: string, on: boolean) => void;
+  readonly mcpDefaults?: McpDefaultsKeeper;
   /** The person picked the device at `index` of the list last given to `setDevices` (ADR 0034 §10). */
   readonly onDevice?: (index: number) => void;
   /** Install… on an agent that needs its adapter (ADR 0038): the offer last given to `setAdapters`. */
@@ -88,6 +99,10 @@ export class NewChatCardView {
   #deviceRow: Adw.ComboRow | null = null;
   #deviceKey = '';
   #toolRows = new Map<string, Adw.SwitchRow>();
+  /** Keeps the switches for new chats; shown while they say something else than the defaults. */
+  readonly #keepTools = new Adw.ButtonRow({ title: _('Use as Default for New Chats'), visible: false });
+  #toggles: McpTogglesView = NO_MCP_TOGGLES;
+  #proposed = false;
   /** True while `setMcpToggles` moves a switch itself, so that move is not read as a click. */
   #syncing = false;
   /** True while `setAgents` moves the selection itself, so that move is not read as a pick. */
@@ -103,6 +118,11 @@ export class NewChatCardView {
       title: _('MCP servers'),
       description: _('The ones switched on start with this chat. You can change that later too.'),
       visible: false,
+    });
+    this.#tools.add(this.#keepTools);
+    this.#keepTools.connect('activated', () => {
+      options.mcpDefaults?.keep(this.#toggles.toggles);
+      this.#syncKeepTools();
     });
     this.#where = new Adw.PreferencesGroup({ visible: false });
     this.#setup = new Adw.PreferencesGroup({
@@ -250,6 +270,8 @@ export class NewChatCardView {
    */
   setProposal(text: string | null): void {
     this.#group.description = text ?? NewChatCardView.#plainCaption();
+    this.#proposed = text !== null;
+    this.#syncKeepTools();
   }
 
   update(card: NewChatCard): void {
@@ -279,7 +301,7 @@ export class NewChatCardView {
     const names = view.toggles.map((toggle) => toggle.name);
     const same = names.length === this.#toolRows.size && names.every((name) => this.#toolRows.has(name));
     if (!same) {
-      for (const row of this.#toolRows.values()) this.#tools.remove(row);
+      for (const row of [...this.#toolRows.values(), this.#keepTools]) this.#tools.remove(row);
       this.#toolRows = new Map();
       for (const toggle of view.toggles) {
         const row = new Adw.SwitchRow({ title: toggle.title ?? toggle.name, useMarkup: false });
@@ -295,6 +317,7 @@ export class NewChatCardView {
         this.#toolRows.set(toggle.name, row);
         this.#tools.add(row);
       }
+      this.#tools.add(this.#keepTools);
     }
     this.#syncing = true;
     for (const toggle of view.toggles) {
@@ -305,6 +328,15 @@ export class NewChatCardView {
       row.tooltipText = toggle.tooltip;
     }
     this.#syncing = false;
+    this.#toggles = view;
+    this.#syncKeepTools();
+  }
+
+  /** Not on a card an agent filled: its choice is for that one session. */
+  #syncKeepTools(): void {
+    const { toggles, selectable } = this.#toggles;
+    this.#keepTools.visible =
+      selectable && !this.#proposed && this.#options.mcpDefaults?.differ(toggles) === true;
   }
 
   #comboRow(labels: readonly string[]): Adw.ComboRow {
