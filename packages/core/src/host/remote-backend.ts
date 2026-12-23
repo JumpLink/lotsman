@@ -58,6 +58,8 @@ export const CHAT_BACKEND_METHODS = [
   'dismissPermission',
   'prompt',
   'restartAgent',
+  'rewind',
+  'rewindTargets',
   'setConfigOption',
   'setConfigSwitch',
   'setMcpServer',

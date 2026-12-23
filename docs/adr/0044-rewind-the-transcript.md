@@ -123,7 +123,8 @@ where noted, on 0.117.1:
   own `session/load` is the authority on history, as before. The surplus lines are only shown.
 - Files the agent changed in the dropped turns stay changed.
 - A fallback is only known while the chat runs. After a restart the model in use stays, and has to be picked
-  by hand after a rewind.
+  by hand after a rewind, unless the person had picked one: that one is set again
+  ([ADR 0049](0049-the-model-and-effort-of-a-session.md)).
 - `lotsman rewind <id> [--to <n>]`, hidden from `--help`, drives the same code without a window. It refuses
   a session `lotsman listen` runs, and any session while a window is open, since a window cannot be asked
   which ones it has: that agent still holds the dropped turns.
@@ -132,7 +133,11 @@ where noted, on 0.117.1:
 
 1. The mechanism: this record, `AcpClient.rewind`, `AgentSession.rewind`, `SessionStore.truncate`, the hidden
    command.
-2. The transcript's menu: "Reset to here", with a confirmation that names how many messages go. The chat
-   passes `transcriptHistory(store, writer)` and drops its rows on `onRewound`. It calls
-   `SendQueue.rewinding` and `rewindEnded` around the rewind, submits what the host sends as `'session'`,
-   and shows the messages held back with a way to send or drop each.
+2. The transcript's menu: "Reset to here" on a right click, a long press and the menu key (`row-menu.ts`,
+   `chat-reset.ts`, and `reset-menu.ts` in the core for what it says). A row stands for the person's message at
+   or before it. The confirmation names how many messages go, the sessions that keep running, and that changed
+   files stay. A place that cannot be reached is shown disabled with the reason. The chat passes
+   `transcriptHistory(store, writer)`, drops its rows on `onRewound`, calls `SendQueue.rewinding` and
+   `rewindEnded` around the rewind, submits what the host sends as `'session'`, and shows each message held
+   back with a way to send or drop it. A paired device needs the right to start for it, and only `view` to ask
+   what is reachable. An agent on another device may not reset a session.

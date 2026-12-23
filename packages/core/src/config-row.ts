@@ -23,12 +23,11 @@
  *
  * **The agent's `currentValue` is the only truth.** Every view here is built from the last list the
  * agent reported — from `session/new`, from `session/load`/`session/resume`, from a
- * `config_option_update`, and from the answer to a set. lotsman keeps no preference of its own: a
- * preferred model held by lotsman would be configuration authority over the agent, which is the "always
- * allow" mistake in different clothes (see `LOTSMAN_CLIENT_CAPABILITIES`). The one thing that is written
- * down is the agent's own last answer, per agent id, in the XDG cache (`config-cache.ts`): it lets a new
- * chat show the row before the agent starts, is replaced by the agent's next answer, and a value the
- * agent no longer offers is dropped.
+ * `config_option_update`, and from the answer to a set. lotsman invents no preference of its own. Two
+ * things are written down: the agent's own last answer, per agent id, in the XDG cache
+ * (`config-cache.ts`), which lets a chat show the row before its agent starts; and the model and effort a
+ * person picked in a session, on its record (ADR 0049, `wanted-options.ts`), which are put to the agent
+ * again after a reattach. Never its `mode`: that would be a stored permission.
  *
  * **A `boolean` option is a switch, drawn beside the dropdowns.** lotsman announces
  * `session.configOptions.boolean` (`gate.ts`) together with the widget that draws it, so an agent may

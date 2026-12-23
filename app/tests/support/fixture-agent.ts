@@ -272,6 +272,11 @@ export interface FixtureAgentOptions {
    * changes (it does not for `effort` or `mode`). Defaults to true.
    */
   pushConfigOptionUpdate?: boolean;
+  /**
+   * The effort levels each model has, by model id. Setting one of these models rebuilds the `effort`
+   * option with its levels, back on `default`, the way Claude's adapter does.
+   */
+  effortsByModel?: Readonly<Record<string, readonly string[]>>;
   /** Answer a successful `session/set_config_option` without the option list, which the protocol allows. */
   bareConfigAnswer?: boolean;
   /** Never answer `initialize` — for the initialize timeout. */
@@ -1077,6 +1082,18 @@ export class FixtureAgent {
       { ...option, currentValue: value },
       ...this.#configOptions.slice(index + 1),
     ];
+    const efforts = configId === 'model' ? this.#options.effortsByModel?.[value] : undefined;
+    if (efforts) {
+      this.#configOptions = this.#configOptions.map((entry) =>
+        entry.id === 'effort' && entry.type === 'select'
+          ? {
+              ...entry,
+              currentValue: 'default',
+              options: ['default', ...efforts].map((v) => ({ value: v, name: v })),
+            }
+          : entry,
+      );
+    }
     // opencode pushes an update for a **model** change and returns the list for the others. Both,
     // here: a client has to cope with either and must not depend on the notification arriving.
     return this.#replyWithOptions(id, params, configId === 'model');

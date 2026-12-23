@@ -48,16 +48,17 @@ function currentValue(options: readonly SessionConfigOption[] | null, category: 
 }
 
 /**
- * The settings the fresh session starts with. Model, effort, mode and the MCP servers switched off come
- * from the live chat; a session with no chat (retired) starts on its agent's defaults, in `fallbackMode`.
+ * The settings the fresh session starts with. The model and the effort are the ones the person picked in
+ * the replaced session (ADR 0049), else what its live chat shows; mode and the MCP servers switched off
+ * come from the live chat. A session with no chat (retired) starts in `fallbackMode`.
  */
 export function resetSpec(
   record: SessionRecord,
   live: LiveSettings | null,
   fallbackMode: PermissionMode,
 ): NewSessionSpec {
-  const model = live ? currentValue(live.options, MODEL_CATEGORY) : undefined;
-  const effort = live ? currentValue(live.options, EFFORT_CATEGORY) : undefined;
+  const model = record.wanted?.model ?? (live ? currentValue(live.options, MODEL_CATEGORY) : undefined);
+  const effort = record.wanted?.effort ?? (live ? currentValue(live.options, EFFORT_CATEGORY) : undefined);
   return {
     agent: record.agentSource ? { id: record.agent, source: record.agentSource } : { id: record.agent },
     ...(model !== undefined ? { model } : {}),
