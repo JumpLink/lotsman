@@ -236,6 +236,12 @@ function rank(category: string | null): number {
   return index === -1 ? CATEGORY_ORDER.length : index;
 }
 
+/**
+ * Whether a value is the agent's "default" entry (Claude offers one for the model and one for the effort,
+ * opencode for the effort). Picking it hands the choice back to the agent, so once applied it is forgotten.
+ */
+export const isAgentDefault = (value: string): boolean => value.toLowerCase() === 'default';
+
 /** The label of what is selected now, for a button that shows the current value. */
 export function currentLabel(control: ConfigControl): string {
   if (control.kind === 'switch') return control.currentValue ? 'on' : 'off';

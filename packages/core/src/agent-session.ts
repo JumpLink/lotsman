@@ -137,7 +137,6 @@ import {
   type WantedOptions,
 } from './new-session.ts';
 import {
-  isAgentDefault,
   unofferedSentence,
   waitingRow,
   WANTED_FIELDS,
@@ -148,6 +147,7 @@ import { CommandMemory, NO_COMMANDS, slashCommandsOf, type SlashCommand } from '
 import {
   currentLabel,
   findControl,
+  isAgentDefault,
   MODEL_CATEGORY,
   projectConfigOptions,
   configValue,

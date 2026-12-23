@@ -24,12 +24,6 @@ export type WantedField = keyof WantedOptions;
 /** The order they are sent in: the effort levels on offer depend on the model. */
 export const WANTED_FIELDS: readonly WantedField[] = ['model', 'effort'];
 
-/**
- * Whether a value is the agent's "default" entry (Claude offers one for the model and one for the effort,
- * opencode for the effort). Picking it hands the choice back to the agent, so once applied it is forgotten.
- */
-export const isAgentDefault = (value: string): boolean => value.toLowerCase() === 'default';
-
 /** Which wish picking `controlId` is, or `null` for an option that is never kept. */
 export function wantedFieldOf(
   options: readonly SessionConfigOption[] | null,

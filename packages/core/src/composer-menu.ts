@@ -11,7 +11,7 @@
  * The widget draws this and decides nothing: Node can test the split, the labels and the empty cases.
  */
 import { _, fmt } from './i18n.ts';
-import { MODEL_CATEGORY } from './config.ts';
+import { isAgentDefault, MODEL_CATEGORY } from './config.ts';
 import type { ConfigRowControl, ConfigRowSwitch, ConfigRowView } from './config-row.ts';
 import type { McpToggle, McpTogglesView } from './mcp-toggles.ts';
 import { permissionModeName, type PermissionMode } from './permission-mode.ts';
@@ -102,7 +102,7 @@ export function agentModeBadge(control: ConfigRowControl | null): string | null 
 function unlessDefault(control: ConfigRowControl | null): string | null {
   if (control === null || control.selected < 0) return null;
   const value = control.values[control.selected];
-  if (value === undefined || value.value.toLowerCase() === 'default') return null;
+  if (value === undefined || isAgentDefault(value.value)) return null;
   return value.name;
 }
 
