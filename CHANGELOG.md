@@ -50,6 +50,9 @@ and also records changes that are not a release of their own.
   loaded again. While the agent answers or runs something in the background, Lotsman first says what is lost
   ([ADR 0038](docs/adr/0038-the-persons-own-agents-first.md)).
 
+- **Copy Session ID in a session's menu**, in the list and in the open chat, also for subagents and the
+  sessions of other devices. Name it to an agent that shall look at that session.
+
 - **Agents and updates.** Preferences → Agent → *Agents and updates* lists each agent and its adapter with
   the installed version, who installed it, the newer version and how the last update went; `lotsman agents`
   prints the same. *Update…* and `lotsman agents --update <id>` now update Claude Code, OpenCode and Pi

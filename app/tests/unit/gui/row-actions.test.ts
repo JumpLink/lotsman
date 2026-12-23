@@ -61,6 +61,16 @@ export default async function run(): Promise<void> {
       expect(`${sides.start} ${sides.end}`).toBe('null null');
     });
 
+    await it('offers to copy the id on every row, before what ends or restarts an agent, never by a swipe', async () => {
+      const withId = { ...all, copyId: true, restartAgent: true, endAgent: true };
+      expect(rowActionsOf(withId, true, 'main').join()).toBe('rename,copy-id,restart-agent,end-agent');
+      expect(rowActionsOf({ ...all, copyId: true }, true, null).join()).toBe(
+        'rename,hand-over,subscribe,copy-id',
+      );
+      const sides = swipeSidesOf(['copy-id']);
+      expect(`${sides.start} ${sides.end}`).toBe('null null');
+    });
+
     await it('names what ending an agent stops, three at most', async () => {
       const { body, confirm } = endAgentConfirmation(['a', 'b', 'c', 'd']);
       expect(body).toBe(
@@ -140,6 +150,13 @@ export default async function run(): Promise<void> {
       expect(remoteRowActionsOf(false, row).join()).toBe('restart-agent');
       expect(remoteRowActionsOf(true, { ...row, online: false }).length).toBe(0);
       expect(remoteRowActionsOf(true, { ...row, moved: true }).length).toBe(0);
+    });
+
+    await it("copies a remote session's id also while its device is out of reach", async () => {
+      const row = { online: true, moved: false, copyId: true };
+      expect(remoteRowActionsOf(true, row).join()).toBe('take-over,take-over-quick,copy-id');
+      expect(remoteRowActionsOf(true, { ...row, online: false }).join()).toBe('copy-id');
+      expect(remoteRowActionsOf(true, { ...row, moved: true }).join()).toBe('copy-id');
     });
   });
 }
