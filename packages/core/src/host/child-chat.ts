@@ -162,6 +162,8 @@ export class ChildChat implements ChatBackend, SubagentPage {
   get permissionWaiting(): boolean {
     return this.#open.size > 0;
   }
+  // A restart asks its parent's chat, which goes on; this page never does (ADR 0045).
+  readonly waitingQuestion = null;
   get permissionAsked(): boolean {
     return this.permissionWaiting;
   }

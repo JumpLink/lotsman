@@ -425,6 +425,24 @@ export default async () => {
     });
   });
 
+  await describe('agent-session — the question that waits', async () => {
+    await it('is named in one line while it is open', async () => {
+      let answer: (id: string | null) => void = () => {};
+      const h = harness({
+        permissionOptions: [{ optionId: 'once', kind: 'allow_once', name: 'Allow once' }],
+        onPermission: () => new Promise((resolve) => (answer = resolve)),
+      });
+      expect(h.session.waitingQuestion).toBe(null);
+      const turn = h.session.prompt('hello');
+      await h.waitUntil(() => h.session.permissionWaiting);
+      expect((h.session.waitingQuestion ?? '').length > 0).toBe(true);
+      expect(h.session.waitingQuestion!.includes('\n')).toBe(false);
+      answer(null);
+      await turn;
+      expect(h.session.waitingQuestion).toBe(null);
+    });
+  });
+
   // Images in a prompt (ADR 0028). The fixture advertises `promptCapabilities.image` unless told not to.
   await describe('agent-session — images in a prompt', async () => {
     const IMAGE = syntheticImage();

@@ -45,6 +45,7 @@ import {
   type TakeOverHost,
   effectiveCatalog,
   untoldUpdates,
+  folderGone,
 } from '@lotsman/core';
 
 import { hostname } from 'node:os';
@@ -421,8 +422,13 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
           version: builtVersion ?? 'unknown',
           ended: 'died',
           work: ['turn'],
+          asked: interrupted.find((turn) => turn.id === id)?.asked ?? null,
           ...relativesOf(id, records, all),
         }),
+      folderGone: (id) => {
+        const cwd = records.find((record) => record.id === id)?.cwd;
+        return cwd !== undefined && folderGone(cwd);
+      },
       room: () => roomForSession().enough,
       alone,
       log: (line) => err(fmt(_('  sessions: {line}'), { line })),

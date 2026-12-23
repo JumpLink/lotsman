@@ -35,6 +35,7 @@ const left = (over: Partial<Interruption>): Interruption => ({
   go: [],
   offer: [],
   skipped: [],
+  lost: [],
   awaited: [],
   autoHolders: [],
   notices: {},
@@ -62,6 +63,7 @@ function world(records: readonly ContinueRecord[], over: Partial<ContinuePorts> 
       drop: (id) => void calls.push(`drop ${id}`),
       continuing: (id) => void calls.push(`continuing ${id}`),
       settled: (id) => void calls.push(`settled ${id}`),
+      keepLost: (lost) => void calls.push(`lost ${lost.map(({ id }) => id).join()}`),
     },
     records: () => records,
     room: () => true,
@@ -89,7 +91,9 @@ function world(records: readonly ContinueRecord[], over: Partial<ContinuePorts> 
       notices.delete(id);
       return text;
     },
-    notContinued: (id) => void calls.push(`told of ${id}`),
+    missingFolder: () => null,
+    notContinued: (id, facts) =>
+      void calls.push(`told of ${id}${facts.asked ? ' asked' : ''}${facts.folder ? ` ${facts.folder}` : ''}`),
     onChange: () => {},
     log: () => {},
     ...over,
@@ -193,6 +197,140 @@ export default async () => {
       expect(begun(w.calls)).toStrictEqual([]);
       expect(w.calls.some((call) => call.startsWith('note a') && call.includes('second time'))).toBe(true);
       expect(w.it.marks().get('a')).toBe('stuck');
+    });
+  });
+
+  await describe('continue: a question the person had not answered', async () => {
+    const asked = (id: string, over: Partial<InterruptedEntry> = {}) =>
+      cut(id, { asked: 'EnterWorktree', ...over });
+
+    await it('is shown outside the chat when the session cannot go on, with which, what and why', async () => {
+      const w = world([record('a')], {
+        begin: () => Promise.reject(new Error('its agent did not start')),
+      });
+      w.it.take(left({ go: [asked('a')] }));
+      await settle();
+      const [lost, ...more] = w.it.view.lost;
+      expect(more.length).toBe(0);
+      expect([lost?.id, lost?.title, lost?.asked]).toStrictEqual(['a', 'Title a', 'EnterWorktree']);
+      expect(lost?.why).toContain('did not start');
+      expect(w.calls).toContain('lost a');
+      expect(w.calls).toContain('told of a asked');
+      expect(w.calls.some((call) => call.startsWith('note a') && call.includes('EnterWorktree'))).toBe(true);
+    });
+
+    await it('one that asked nothing leaves no card', async () => {
+      const w = world([record('a')], { begin: () => Promise.reject(new Error('no')) });
+      w.it.take(left({ go: [cut('a')] }));
+      await settle();
+      expect(w.it.view.lost.length).toBe(0);
+      expect(w.calls).toContain('told of a');
+    });
+
+    await it('is shown when it is not continued: too old, cut off twice, declined, stopped', async () => {
+      const w = world([record('old'), record('twice'), record('no')]);
+      w.it.take(
+        left({
+          ended: 'quit',
+          offer: [asked('no')],
+          skipped: [
+            { id: 'old', why: 'old', asked: 'Bash' },
+            { id: 'twice', why: 'twice', asked: 'Bash' },
+          ],
+        }),
+      );
+      await settle();
+      expect(w.it.view.lost.map(({ id }) => id)).toStrictEqual(['old', 'twice']);
+      w.it.declineOffer();
+      expect(w.it.view.lost.map(({ id }) => id)).toStrictEqual(['old', 'twice', 'no']);
+      const all = ['a', 'b', 'c'];
+      const line = world(all.map((id) => record(id)));
+      line.it.take(left({ go: all.map((id) => asked(id)) }));
+      await settle();
+      line.it.stopAll();
+      expect(line.it.view.lost.map(({ id }) => id)).toStrictEqual(['c']);
+    });
+
+    await it('stays until the chat was opened or the card dismissed', async () => {
+      const w = world([record('a'), record('b')], { begin: () => Promise.reject(new Error('no')) });
+      w.it.take(left({ go: [asked('a'), asked('b')] }));
+      await settle();
+      w.it.dismiss();
+      expect(w.it.view.lost.length).toBe(2);
+      w.it.seen('a');
+      expect(w.it.view.lost.map(({ id }) => id)).toStrictEqual(['b']);
+      w.it.dismissLost('b');
+      expect(w.it.view.lost.length).toBe(0);
+      expect(w.calls.filter((call) => call.startsWith('lost ')).pop()).toBe('lost ');
+    });
+
+    await it('one an earlier start could not go on with is shown again, unless its session is gone', async () => {
+      const w = world([record('a'), record('away', { moved: true })]);
+      const lost = (id: string) => ({ id, asked: 'Bash', why: 'Its folder is gone.', at: 1 });
+      w.it.take(left({ lost: [lost('a'), lost('away'), lost('deleted')] }));
+      expect(w.it.view.lost.map(({ id, why }) => `${id}: ${why}`)).toStrictEqual(['a: Its folder is gone.']);
+      expect(begun(w.calls)).toStrictEqual([]);
+      w.running.add('a');
+      w.it.observe();
+      expect(w.it.view.lost.length).toBe(0);
+    });
+
+    await it('the agent is told that it was not answered, is no yes, and may be asked again', async () => {
+      const w = world([record('a'), record('b')]);
+      w.it.take(left({ go: [asked('a'), cut('b')] }));
+      await settle();
+      const text = w.sent.get('a')!;
+      expect(text).toContain('EnterWorktree');
+      expect(text).toContain('was not answered');
+      expect(text).toContain('not a yes');
+      expect(text).toContain('ask again');
+      expect(w.sent.get('b')!.includes('not answered')).toBe(false);
+      await w.up('a');
+      expect(w.it.view.lost.length).toBe(0);
+    });
+  });
+
+  await describe('continue: a folder that is gone', async () => {
+    const gone = { missingFolder: (id: string) => (id === 'a' ? '~/work/tree' : null) };
+
+    await it('is found before the agent starts and before the attempt is on record', async () => {
+      const w = world([record('a'), record('b')], gone);
+      w.it.take(left({ go: [cut('a', { asked: 'EnterWorktree' }), cut('b')] }));
+      await settle();
+      expect(begun(w.calls)).toStrictEqual(['begin b']);
+      expect(w.calls.includes('continuing a')).toBe(false);
+      expect(w.calls).toContain('drop a');
+      expect(w.calls.filter((call) => call.startsWith('note a')).length).toBe(1);
+      expect(w.it.view.lost[0]?.why).toContain('~/work/tree');
+      expect(w.calls).toContain('told of a asked ~/work/tree');
+      expect(w.it.marks().get('a')).toBe('stuck');
+    });
+
+    await it('its parent is not told that it goes on', async () => {
+      const w = world([record('p'), record('a', { parent: 'p' }), record('b', { parent: 'p' })], gone);
+      w.it.take(left({ go: [cut('p'), cut('a'), cut('b')] }));
+      await settle();
+      expect(w.sent.get('p')).toContain('Title b');
+      expect(w.sent.get('p')!.includes('Title a')).toBe(false);
+      expect(w.calls.indexOf('told of a ~/work/tree') < w.calls.indexOf('begin p')).toBe(true);
+      expect(w.it.view.progress?.total).toBe(2);
+    });
+
+    await it('keeps the notices that wait for the session', async () => {
+      const w = world([record('a')], gone);
+      w.notices.set('a', 'Synthetic notice.');
+      w.it.take(left({ go: [cut('a')] }));
+      await settle();
+      expect(w.notices.get('a')).toBe('Synthetic notice.');
+    });
+
+    await it('wakes nobody for a message either', async () => {
+      const w = world([record('a')], gone);
+      w.it.take(left({ skipped: [{ id: 'a', why: 'old' }] }));
+      expect(w.it.wake('a', 'Synthetic message.')).toBe(true);
+      await settle();
+      expect(begun(w.calls)).toStrictEqual([]);
+      expect(w.calls.some((call) => call.startsWith('note a') && call.includes('~/work/tree'))).toBe(true);
     });
   });
 

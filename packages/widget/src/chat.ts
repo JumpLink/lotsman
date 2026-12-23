@@ -79,6 +79,7 @@ import {
   windowCanSignIn,
   folderGone,
   gatherNodeMajor,
+  questionLine,
   onboardingView,
   openLoginSession,
   probeConnections,
@@ -3089,6 +3090,18 @@ export class LotsmanChat extends Adw.Bin {
       this.#agent.permissionWaiting ||
       this.#agent.confirmations.pending().length > 0 ||
       this.#asks.open > 0
+    );
+  }
+
+  /** What it asks the person, in one line, for the record a restart reads (ADR 0045); `null` for nothing. */
+  get waitingQuestion(): string | null {
+    const ask = this.#asks.first;
+    const [confirmation] = this.#agent.confirmations.pending();
+    // An older host sends no `waitingQuestion`; its viewer then knows none.
+    return (
+      this.#agent.waitingQuestion ??
+      (ask ? questionLine([ask.question]) : null) ??
+      (confirmation ? questionLine([confirmation.action.summary]) : null)
     );
   }
 

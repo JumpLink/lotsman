@@ -23,6 +23,7 @@ import {
   folderGone,
   MissingFolderError,
   missingFolderText,
+  questionLine,
   failureAction,
   failureKind,
   failureNotice,
@@ -467,6 +468,12 @@ export default async function failure(): Promise<void> {
       expect(missingFolderText('/home/a/tree', 'session', '/home/a')).toContain('~/tree');
       expect(error.message).toContain('/synthetic/tree');
       expect(new MissingFolderError('/synthetic/tree', 'new').message).toContain('another folder');
+    });
+
+    await it('a question is one short line', () => {
+      expect(questionLine(['Edit\n  a.ts', 'a.ts', '/synthetic/a.ts'])).toBe('Edit a.ts · /synthetic/a.ts');
+      expect(questionLine(['Edit a.ts', 'a.ts:3'])).toBe('Edit a.ts');
+      expect(questionLine(['x'.repeat(500)]).length).toBe(200);
     });
   });
 }

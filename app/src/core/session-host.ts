@@ -116,7 +116,12 @@ export function hostSessionOptions(
   optionsFor: (spec: HostSessionSpec) => Omit<AgentSessionOptions, 'events'>;
   flush: () => void;
   /** This profile's sessions, as a continuation names them to each other (ADR 0045). */
-  records: () => readonly { readonly id: string; readonly title: string; readonly parent?: string }[];
+  records: () => readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly cwd: string;
+    readonly parent?: string;
+  }[];
   /** A stored session as a device resumes it (plan 4.8): the host's own record and resolution. */
   resume: (id: string) => { spec: HostSessionSpec; session: BoundSession } | null;
   /** A subagent's stored session, to be read without an agent (ADR 0051). */
@@ -158,6 +163,7 @@ export function hostSessionOptions(
         .map((record) => ({
           id: record.id,
           title: labelOf(record),
+          cwd: record.cwd,
           ...(record.parent !== undefined && record.parentDevice === undefined
             ? { parent: record.parent }
             : {}),

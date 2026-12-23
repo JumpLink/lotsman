@@ -175,6 +175,7 @@ import {
 } from './mcp-toggles.ts';
 import { conversationRecord, unsavedMessage } from './conversation.ts';
 import { needsNode } from './agents/host-agents.ts';
+import { questionLine } from './questions/question-line.ts';
 import { failureKind, MissingFolderError, outOfMemoryOf, rateLimitOf, rateLimitSentence } from './failure.ts';
 import {
   agentReason,
@@ -1259,6 +1260,14 @@ export class AgentSession {
    */
   get permissionWaiting(): boolean {
     return this.#desk.busy;
+  }
+
+  /** What waits for the person's answer, in one line; `null` for nothing. The oldest when it is more. */
+  get waitingQuestion(): string | null {
+    const view = this.#desk.first?.view;
+    if (view) return questionLine([view.tool, ...view.locations.slice(0, 1)]);
+    const [confirmation] = this.confirmations.pending();
+    return confirmation ? questionLine([confirmation.action.summary]) : null;
   }
 
   /** True while a turn is in flight. Stop and the closing window both ask this first. */

@@ -45,6 +45,7 @@ export const CHAT_BACKEND_GETTERS = [
   'turnRunning',
   'turnSessionId',
   'usage',
+  'waitingQuestion',
 ] as const;
 
 /** The commands a remote viewer may send. */
