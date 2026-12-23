@@ -1056,7 +1056,14 @@ export {
   type ModelDecision,
   type ModelPolicy,
 } from './model-policy.ts';
-export { fitsInputCap, mcpCallsOf, modelSwapEntry, noticeEntry, toTranscript } from './transcript.ts';
+export {
+  cameBackEntry,
+  fitsInputCap,
+  mcpCallsOf,
+  modelSwapEntry,
+  noticeEntry,
+  toTranscript,
+} from './transcript.ts';
 export {
   FINISHED_TASKS_KEPT,
   NO_TASKS,

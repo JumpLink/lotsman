@@ -232,6 +232,94 @@ export default async () => {
     });
   });
 
+  await describe('kept options — a chat that comes back on something else', async () => {
+    const OWN = 'openrouter/openai/gpt-6.1-sol';
+    /** The lines about it, as the transcript gets them. */
+    const told = (perProcess: FixtureAgentOptions[] = [{}]) => {
+      const lines: string[] = [];
+      const made = chat(perProcess, {
+        append: (_id, entries) =>
+          void lines.push(...entries.flatMap(({ notice }) => (notice?.before ? [notice.title] : []))),
+      });
+      return { ...made, lines };
+    };
+    const on = (id: string, value: string): SessionConfigOption[] =>
+      opencodeConfigOptions().map((option) =>
+        option.id === id ? ({ ...option, currentValue: value } as SessionConfigOption) : option,
+      );
+
+    await it('says once what it was and what it is, and sets nothing', async () => {
+      const { session, agents, saved, lines } = told();
+      session.bind({ ...A, reported: { model: SONNET, effort: 'high' } });
+      await session.prompt('one');
+      expect(lines.length).toBe(1);
+      expect(lines[0]).toContain('claude-sonnet-5.5');
+      expect(lines[0]).toContain('gpt-6.1-sol');
+      await session.prompt('two');
+      await session.restartAgent();
+      await session.prompt('three');
+      expect(lines.length).toBe(1);
+      expect(asked(agents[0])).toStrictEqual(['prompt', 'prompt']);
+      expect(saved).toStrictEqual([]);
+    });
+
+    await it('says it of the effort when the model is the same', async () => {
+      const { session, lines } = told([{ configOptions: on('effort', 'low') }]);
+      session.bind({ ...A, reported: { model: OWN, effort: 'high' } });
+      await session.prompt('one');
+      expect(lines.length).toBe(1);
+      expect(lines[0]).toContain('effort');
+    });
+
+    await it('says nothing when it is the same, was never known, or a pick decides', async () => {
+      const same = told([{ configOptions: on('effort', 'low') }]);
+      same.session.bind({ ...A, reported: { model: OWN, effort: 'low' } });
+      await same.session.prompt('one');
+      const unknown = told();
+      unknown.session.bind(A);
+      await unknown.session.prompt('one');
+      const picked = told();
+      picked.session.bind({ ...A, wanted: { model: CODEX }, reported: { model: SONNET, effort: 'high' } });
+      await picked.session.prompt('one');
+      expect([...same.lines, ...unknown.lines, ...picked.lines]).toStrictEqual([]);
+    });
+
+    await it('a pick of "default" while it rested is a pick as well', async () => {
+      const { session, lines } = told([{ configOptions: on('effort', 'medium') }]);
+      session.bind({ ...A, reported: { model: OWN, effort: 'high' } });
+      await session.setConfigOption('effort', 'default');
+      await session.prompt('one');
+      expect(lines).toStrictEqual([]);
+    });
+
+    await it('"default" that stands for the model it ran on is no change', async () => {
+      const options = [
+        {
+          id: 'model',
+          name: 'Model',
+          category: 'model',
+          type: 'select',
+          currentValue: 'default',
+          options: [
+            { value: 'default', name: 'Default (recommended)', description: 'Large 2' },
+            { value: 'large', name: 'Large 2' },
+            { value: 'small', name: 'Small 1' },
+          ],
+        },
+      ] as unknown as SessionConfigOption[];
+      const same = told([{ configOptions: options }]);
+      same.session.bind({ ...A, reported: { model: 'large' } });
+      await same.session.prompt('one');
+      expect(same.lines).toStrictEqual([]);
+      const other = told([{ configOptions: options }]);
+      other.session.bind({ ...A, reported: { model: 'small' } });
+      await other.session.prompt('one');
+      expect(other.lines.length).toBe(1);
+      expect(other.lines[0]).toContain('Small 1');
+      expect(other.lines[0]).toContain('Large 2');
+    });
+  });
+
   await describe('kept options — what a resting chat last ran on', async () => {
     const DEFAULT_MODEL = 'openrouter/openai/gpt-6.1-sol';
     /** What a new chat starts with here: another model and effort than this chat's agent reported. */

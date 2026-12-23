@@ -1516,8 +1516,19 @@ function buildFailure(failure: TurnFailure): Gtk.Widget {
 /** Above this a title is cut on a phone, so the body repeats it in full. */
 const NOTICE_TITLE_MAX = 36;
 
+/** Nobody picked it, so the way back is named: the row right under the conversation. */
+const cameBackText = (before: string, { model, effort }: EntryNotice): string =>
+  model !== undefined
+    ? fmt(_('This chat ran on {before}. Now it runs on {model}. You can change it below.'), { before, model })
+    : fmt(_('The effort of this chat was {before}. Now it is {effort}. You can change it below.'), {
+        before,
+        effort: effort ?? '',
+      });
+
 /** Something the agent said beside its answer, or a model it moved to: one line, the rest behind it. */
 function buildNotice(notice: EntryNotice): Gtk.Widget {
+  if (notice.before !== undefined && (notice.model ?? notice.effort) !== undefined)
+    return buildNote(cameBackText(notice.before, notice));
   const title = notice.model ? fmt(_('Now running on {model}'), { model: notice.model }) : notice.title;
   if (!notice.detail) return buildNote(title, notice.severity === 'error' ? 'error' : null);
   const alarming = notice.severity === 'error' || notice.severity === 'warning';

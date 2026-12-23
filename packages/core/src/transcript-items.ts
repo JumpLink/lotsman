@@ -377,7 +377,8 @@ export class TranscriptProjection {
    * Let `entry` take the last row's place when it says the same thing better. `false` when `entry` still
    * needs a row of its own.
    *
-   * - A model change takes in the notice right before it, which is the agent's explanation of it.
+   * - A model change takes in the notice right before it, which is the agent's explanation of it. One found
+   *   after a new start (`before`) has none: what stands before it is about something else.
    * - A refusal takes in the message it was explained with (`TurnFailure.reason`), so that its ids and
    *   boilerplate are read on demand. Text the agent had written before it stays a bubble.
    *
@@ -387,10 +388,12 @@ export class TranscriptProjection {
     const index = this.#runs.length - 1;
     const last = this.#runs[index];
     if (!last) return false;
-    if (entry.notice?.model !== undefined && last.entry.notice && last.entry.notice.model === undefined) {
+    const own = entry.notice;
+    const swapped = own?.model !== undefined && own.before === undefined;
+    if (swapped && last.entry.notice && last.entry.notice.model === undefined) {
       const { title, detail } = last.entry.notice;
       const why = [title, detail].filter(Boolean).join('\n\n');
-      const notice = { ...entry.notice, detail: why };
+      const notice = { ...own, detail: why };
       this.#runs[index] = { ...last, chunks: [entry.text], entry: { ...entry, notice } };
       dirty.add(index);
       return true;

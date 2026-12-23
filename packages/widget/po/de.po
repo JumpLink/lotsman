@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 15:00+0100\n"
+"POT-Creation-Date: 2026-12-23 16:07+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -138,7 +138,7 @@ msgstr ""
 "--agent claude` aus (startet `claude auth login`, der Browser öffnet sich) "
 "oder setze ANTHROPIC_API_KEY. lotsman sieht oder speichert die Anmeldung nie."
 
-#: packages/core/src/agent-session.ts:553
+#: packages/core/src/agent-session.ts:561
 msgid ""
 "Lotsman may start this session by itself, so it asks you every time. That "
 "cannot be changed here."
@@ -146,7 +146,7 @@ msgstr ""
 "Lotsman darf diese Sitzung von selbst starten, deshalb fragt sie dich jedes "
 "Mal. Das lässt sich hier nicht ändern."
 
-#: packages/core/src/agent-session.ts:556
+#: packages/core/src/agent-session.ts:564
 msgid ""
 "This session must ask before the agent does anything, and the agent could "
 "not be set to ask. Nothing was sent."
@@ -154,19 +154,19 @@ msgstr ""
 "In dieser Sitzung muss der Agent vor jeder Handlung fragen, und er ließ sich "
 "nicht darauf einstellen. Es wurde nichts gesendet."
 
-#: packages/core/src/agent-session.ts:1718 packages/core/src/reset-menu.ts:47
+#: packages/core/src/agent-session.ts:1726 packages/core/src/reset-menu.ts:47
 msgid "The chat is already being reset."
 msgstr "Der Chat wird gerade schon zurückgesetzt."
 
-#: packages/core/src/agent-session.ts:1735
+#: packages/core/src/agent-session.ts:1743
 msgid "The message is still being sent. Try again in a moment."
 msgstr "Die Nachricht wird noch gesendet. Versuch es gleich noch einmal."
 
-#: packages/core/src/agent-session.ts:1740
+#: packages/core/src/agent-session.ts:1748
 msgid "The agent cannot go back to this message."
 msgstr "Der Agent kann nicht zu dieser Nachricht zurück."
 
-#: packages/core/src/agent-session.ts:1755
+#: packages/core/src/agent-session.ts:1763
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
@@ -174,7 +174,7 @@ msgstr ""
 "Der Agent ist zurückgegangen, aber der gespeicherte Verlauf ließ sich nicht "
 "kürzen: {reason}"
 
-#: packages/core/src/agent-session.ts:1822
+#: packages/core/src/agent-session.ts:1830
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
@@ -182,15 +182,15 @@ msgstr ""
 "Der Agent kann nicht zurück, solange er arbeitet. Stoppe die Arbeit oder "
 "warte sie ab und versuch es dann noch einmal."
 
-#: packages/core/src/agent-session.ts:1823
+#: packages/core/src/agent-session.ts:1831
 msgid "The agent did not go back: {reason}"
 msgstr "Der Agent ist nicht zurückgegangen: {reason}"
 
-#: packages/core/src/agent-session.ts:1828
+#: packages/core/src/agent-session.ts:1836
 msgid "Still running: {names}"
 msgstr "Es läuft noch: {names}"
 
-#: packages/core/src/agent-session.ts:3272
+#: packages/core/src/agent-session.ts:3282
 #: packages/core/src/host/child-chat.ts:215
 msgid "The message did not go through: {reason}"
 msgstr "Die Nachricht ist nicht angekommen: {reason}"
@@ -657,16 +657,16 @@ msgstr "Der Agent wurde beendet. Deine nächste Nachricht startet ihn neu."
 msgid "Stopped."
 msgstr "Gestoppt."
 
-#: packages/core/src/config-row.ts:206
+#: packages/core/src/config-row.ts:207
 msgid "The agent did not change this. Its previous value is still in use."
 msgstr ""
 "Der Agent hat dies nicht geändert. Der bisherige Wert ist weiter in Gebrauch."
 
-#: packages/core/src/config-row.ts:249
+#: packages/core/src/config-row.ts:250
 msgid "Choose…"
 msgstr "Auswählen…"
 
-#: packages/core/src/config-row.ts:251
+#: packages/core/src/config-row.ts:252
 msgid "Not known yet"
 msgstr "Noch nicht bekannt"
 
@@ -2032,7 +2032,7 @@ msgstr "Aufgabe „{id}“ hat keinen Parameter „{name}“"
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr "Aufgabe „{id}“ braucht den Parameter „{name}“"
 
-#: packages/core/src/transcript-items.ts:605
+#: packages/core/src/transcript-items.ts:608
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] "Gedanke"
@@ -3207,7 +3207,18 @@ msgstr "Mehr dazu auf {site}"
 msgid "Explanation from the agent"
 msgstr "Erklärung des Agenten"
 
-#: packages/widget/src/transcript-view.ts:1521
+#: packages/widget/src/transcript-view.ts:1522
+msgid ""
+"This chat ran on {before}. Now it runs on {model}. You can change it below."
+msgstr "Dieser Chat lief auf {before}. Jetzt läuft er auf {model}. Du kannst das unten ändern."
+
+#: packages/widget/src/transcript-view.ts:1523
+msgid ""
+"The effort of this chat was {before}. Now it is {effort}. You can change it "
+"below."
+msgstr "Der Aufwand in diesem Chat war {before}. Jetzt ist er {effort}. Du kannst das unten ändern."
+
+#: packages/widget/src/transcript-view.ts:1532
 msgid "Now running on {model}"
 msgstr "Läuft jetzt mit {model}"
 

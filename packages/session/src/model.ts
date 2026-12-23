@@ -163,6 +163,10 @@ export interface EntryNotice {
   severity?: string;
   /** Set when this is lotsman's own line: the agent moved the session to this model by itself. */
   model?: string;
+  /** The same for the effort. Only ever with `before`. */
+  effort?: string;
+  /** What it was, when the session came back like that from a new start of its agent. */
+  before?: string;
 }
 
 /**

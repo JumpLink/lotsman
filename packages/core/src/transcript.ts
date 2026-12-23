@@ -117,6 +117,21 @@ export function modelSwapEntry(at: string, sessionId: string, model: string): Tr
   return { kind: 'system', at, sessionId, text, notice: { title: text, model } };
 }
 
+/** The session's agent started anew and answers on another model or effort than the session last ran on. */
+export function cameBackEntry(
+  at: string,
+  sessionId: string,
+  field: 'model' | 'effort',
+  before: string,
+  now: string,
+): TranscriptEntry {
+  const text =
+    field === 'model'
+      ? `this chat ran on ${before}, now it runs on ${now}`
+      : `the effort of this chat was ${before}, now it is ${now}`;
+  return { kind: 'system', at, sessionId, text, notice: { title: text, [field]: now, before } };
+}
+
 function textEntry(
   kind: TranscriptEntry['kind'],
   text: string,

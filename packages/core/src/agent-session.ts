@@ -149,6 +149,7 @@ import {
   currentLabel,
   findControl,
   isAgentDefault,
+  labelOf,
   MODEL_CATEGORY,
   projectConfigOptions,
   configValue,
@@ -231,7 +232,14 @@ import {
   type SteerWait,
 } from './steering.ts';
 import { openAgent, runTurn, withAuthHint, type AgentHandle, type OpenAgentOptions } from './run.ts';
-import { fitsInputCap, isJsonValue, modelSwapEntry, noticeEntry, toTranscript } from './transcript.ts';
+import {
+  cameBackEntry,
+  fitsInputCap,
+  isJsonValue,
+  modelSwapEntry,
+  noticeEntry,
+  toTranscript,
+} from './transcript.ts';
 import {
   foldUsage,
   LimitMemory,
@@ -2552,9 +2560,11 @@ export class AgentSession {
     this.#mcpHeld.set(session.id, this.#mcpNames(session.id, session.agent?.id));
     if (answer.configOptions) {
       // A resume may start the agent's own process again, on its defaults.
+      const told = this.#beforeAnswer(session.id);
       this.#markWanted(session.id);
       this.#takeConfigOptions(answer.configOptions, session.id);
       if (this.#isDue(session.id)) await this.#settle(session.id);
+      told();
     }
     this.#emitMcp();
   }
@@ -4270,9 +4280,36 @@ export class AgentSession {
     // **Once per reattach, before the prompt.** Marked first, so the row never shows the agent's default
     // in between. Nothing else re-applies a wish: a model the agent moves to later stays for as long as this
     // process holds the session, or the two would take turns for ever (ADR 0049).
+    const told = this.#beforeAnswer(session.id);
     this.#markWanted(session.id);
     this.#takeConfigOptions(answer.configOptions, session.id);
     if (this.#isDue(session.id)) await this.#settle(session.id);
+    told();
+  }
+
+  /**
+   * Hold what a session last ran on and what is picked for it, before an agent that starts anew is heard;
+   * call the answer once the picks were put to it. It says in the conversation when the session came back on
+   * something else that nobody picked. **It only says so**: what a session ran on is no pick (ADR 0049).
+   */
+  #beforeAnswer(sessionId: SessionId): () => void {
+    const last = this.#reported.get(sessionId) ?? {};
+    // Read now: a pick of "default" is forgotten as soon as it was taken.
+    const picked = this.#wanted.get(sessionId) ?? {};
+    return () => {
+      const options = this.#configBySession.get(sessionId) ?? null;
+      const now = reportedIn(options);
+      // The model first, and alone: its effort levels are its own.
+      const field = WANTED_FIELDS.find(
+        (each) => last[each] !== undefined && now[each] !== undefined && last[each] !== now[each],
+      );
+      if (field === undefined || picked[field] !== undefined || this.#rewinding) return;
+      const control = controlFor(projectConfigOptions(options), field);
+      if (!control) return;
+      const [before, after] = [labelOf(control, last[field]!), currentLabel(control)];
+      if (before !== after)
+        this.#record(sessionId, [cameBackEntry(this.#now(), sessionId, field, before, after)]);
+    };
   }
 
   /**

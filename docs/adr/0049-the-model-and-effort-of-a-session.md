@@ -61,6 +61,13 @@ ignored, and a new chat checked its effort against the levels of the model it wa
    description is exactly the name of another value on the same list is shown by that name on the button and
    in the settings rows. Claude describes "Default (recommended)" as "Opus 5.6", which is on its list. Any
    other description is a sentence, and the agent's own name stays. The list itself is unchanged.
+10. **A chat that comes back on something else says so** (added 2026-12-23). An agent that starts anew may load
+   a session on its own default, and nobody was told. When the model, or on the same model the effort, is
+   another than the one in `reported`, and no pick decides it, the conversation gets one line with what it was
+   and what it is. Lotsman changes nothing: `reported` is no pick, and the row under the chat is where one is
+   made. Since `reported` then holds the new value, the line does not come again. A "default" that stands for
+   the model the chat ran on is no change; that the agent's default means another model by now is not seen,
+   because its id is the same.
 
 The controller (`AgentSession`) does all of this, so a hosted session and a viewer on another device get the
 same: the host stores the pick. `lotsman resume` asks for the stored values before its prompt.

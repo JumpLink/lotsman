@@ -177,6 +177,8 @@ export function toWireEntry(entry: TranscriptEntry): WireEntry {
             ...(notice.detail !== undefined ? { detail: cap(notice.detail, TEXT_MAX) } : {}),
             ...(notice.severity !== undefined ? { severity: cap(notice.severity, 40) } : {}),
             ...(notice.model !== undefined ? { model: cap(notice.model, 200) } : {}),
+            ...(notice.effort !== undefined ? { effort: cap(notice.effort, 200) } : {}),
+            ...(notice.before !== undefined ? { before: cap(notice.before, 200) } : {}),
           },
         }
       : {}),
