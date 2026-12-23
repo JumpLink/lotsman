@@ -16,6 +16,7 @@ import { readFileSync, statSync } from 'node:fs';
 import type { SessionConfigOption } from '@lotsman/acp/types';
 import {
   ACP_TRACE_FILE,
+  quotaView,
   traceOfSession,
   type TraceFilter,
   type LiveStatus,
@@ -28,6 +29,7 @@ import { join } from 'node:path';
 
 import { agentModeOf } from './main-session.ts';
 import { listenPaths } from './paths.ts';
+import { quotaStore } from './quota.ts';
 import { roomForSession } from './memory-watch.ts';
 import { type DeskDevice, type LiveSession, type SessionHost } from './session-desk.ts';
 
@@ -111,6 +113,7 @@ export function deskHost(window: DeskWindow, host?: DeskHostSide): SessionHost {
     dataTier: () => 'private',
     trace: (id, last, filter) => readTrace(join(listenPaths().stateDir, ACP_TRACE_FILE), id, last, filter),
     offered: (agentId) => window.offered(agentId),
+    quota: () => quotaView(quotaStore(listenPaths().stateDir).read(), Date.now()),
     rename: (id, title) => window.rename(id, title),
     reset: (id, note) => window.reset(id, note),
     ...(host?.vouch ? { vouch: host.vouch } : {}),

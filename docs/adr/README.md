@@ -53,6 +53,7 @@ parts stays **Accepted** and names the record and the parts.
 | [0042](0042-one-file-per-session.md) | One file per session, the transcript appended | Proposed |
 | [0043](0043-session-notices.md) | Session notices and a model the agent moves to | Proposed |
 | [0044](0044-rewind-the-transcript.md) | Rewind the transcript | Accepted |
+| [0046](0046-asking-for-the-allowance.md) | An agent asks how much of an allowance is left | Proposed |
 | [0047](0047-a-memory-limit-per-session.md) | A memory limit per session | Accepted |
 | [0049](0049-the-model-and-effort-of-a-session.md) | The model and effort a person picked belong to the session | Proposed |
 | [0050](0050-reacting-when-memory-runs-low.md) | Reacting when memory runs low | Proposed |

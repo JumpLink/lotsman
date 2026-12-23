@@ -3,7 +3,7 @@
  * `task-commands.ts`, the one `lotsman status` and `lotsman tasks` call too, so they cannot answer
  * differently.
  *
- * **Two tools read, one asks.** `lotsman_status` and `lotsman_tasks` change nothing. `lotsman_run` runs a
+ * **Three tools read, one asks.** `lotsman_status`, `lotsman_tasks` and `lotsman_quota` change nothing. `lotsman_run` runs a
  * task, which can leave the machine, so it never runs one itself: it checks the request and files it in
  * the run inbox (`core/run-inbox.ts`); the window takes it, asks the person through the shared
  * confirmation (ADR 0011 step 3) and runs it only after a yes. A headless `lotsman listen` does not:
@@ -18,6 +18,7 @@ import type { ToolDefinition } from '@lotsman/core';
 import type { ListenPaths } from '../../core/paths.ts';
 import type { ControlInbox, WaitOptions } from '../../core/control-inbox.ts';
 import { mcpInbox, type McpInbox } from '../../core/mcp-inbox.ts';
+import { storedQuota, type QuotaAnswer } from '../../core/quota.ts';
 import { runInbox, type RunInbox } from '../../core/run-inbox.ts';
 import { readSkill } from '../../core/skills.ts';
 import { runAction, statusView, tasksView } from './task-commands.ts';
@@ -27,6 +28,7 @@ const NO_ARGUMENTS = { type: 'object', properties: {}, additionalProperties: fal
 
 export const TOOL_STATUS = 'lotsman_status';
 export const TOOL_TASKS = 'lotsman_tasks';
+export const TOOL_QUOTA = 'lotsman_quota';
 export const TOOL_RUN = 'lotsman_run';
 export const TOOL_MCP_ADD = 'lotsman_mcp_add';
 export const TOOL_SCREENSHOT = 'lotsman_screenshot';
@@ -42,7 +44,7 @@ export const TOOL_ASK_PERSON = 'lotsman_ask_person';
 
 export { MAIN_TOKEN_ENV, SESSION_TOKEN_ENV, TOOLS_SCOPE_ENV } from '../../core/control-inbox.ts';
 
-/** The tools. Two read; `lotsman_run` only proposes — nothing here runs a task, sends a message or changes a file. */
+/** The tools. Three read; `lotsman_run` only proposes — nothing here runs a task, sends a message or changes a file. */
 /**
  * The rule every agent with the session tools has to know (the "Smartphone" session of 2026-12-17
  * started research agents with `setsid nohup claude -p … &` and `opencode run …`: invisible in Lotsman,
@@ -70,6 +72,7 @@ export function lotsmanTools(
   mainToken: string | null = null,
   mcp: McpInbox = mcpInbox(listen.stateDir),
   askOnly = false,
+  quota: () => Promise<QuotaAnswer> = async () => storedQuota(listen.stateDir),
 ): readonly ToolDefinition[] {
   return [
     {
@@ -183,6 +186,21 @@ export function lotsmanTools(
             'unless they say yes. Do not call this again.',
           data: { status: 'pending', id, name: server.name },
         };
+      },
+    },
+    {
+      name: TOOL_QUOTA,
+      description:
+        'How much of the allowance of each AI provider is left: Claude (5-hour and weekly limits), ' +
+        'OpenCode Go (rolling, weekly and monthly limits) and what is known of others. Ask before you ' +
+        'start sessions or choose a model for long work, so that nothing starts on a limit that is used ' +
+        'up. Gives per agent and provider each window with percent used and left, reset time, state (ok, ' +
+        'warning, used-up, unavailable, unknown), and when and from where it was seen. "unknown" means ' +
+        'nobody reported it, not that it is free. Read-only; may take a few seconds.',
+      inputSchema: NO_ARGUMENTS,
+      run: async () => {
+        const { text, ...data } = await quota();
+        return { text, data };
       },
     },
     ...(control ? selfControlTools(control, wait) : []),

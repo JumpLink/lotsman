@@ -19,6 +19,7 @@ import {
   type AgentHandle,
   type NewSessionSpec,
   type OpenAgentOptions,
+  type QuotaProviderView,
   type SpecContext,
 } from '@lotsman/core';
 import type { SessionConfigOption } from '@lotsman/acp/types';
@@ -319,6 +320,9 @@ export class TestSessionHost implements SessionHost {
   trace(id: string, last: number, filter?: { method?: string; since?: string }): string[] | null {
     return this.#options.trace?.(id, last, filter) ?? null;
   }
+
+  /** What is remembered of the allowances (ADR 0046); a test sets it. */
+  quota: () => readonly QuotaProviderView[] = () => [];
 
   offered(agentId: string): readonly SessionConfigOption[] | null {
     return this.#options.offered?.[agentId] ?? null;
