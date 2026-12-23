@@ -53,6 +53,9 @@ and also records changes that are not a release of their own.
 - **Copy Session ID in a session's menu**, in the list and in the open chat, also for subagents and the
   sessions of other devices. Name it to an agent that shall look at that session.
 
+- **The new-chat card keeps its MCP switches as the default.** Switch the servers on the card and choose *Use
+  as Default for New Chats*; until now only Preferences had the defaults ([ADR 0052](docs/adr/0052-which-mcp-servers-a-session-starts-with.md)).
+
 - **Agents and updates.** Preferences → Agent → *Agents and updates* lists each agent and its adapter with
   the installed version, who installed it, the newer version and how the last update went; `lotsman agents`
   prints the same. *Update…* and `lotsman agents --update <id>` now update Claude Code, OpenCode and Pi
