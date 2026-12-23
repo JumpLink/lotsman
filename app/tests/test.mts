@@ -74,6 +74,7 @@ import detect from './unit/core/detect.test.ts';
 import adapterSetup from './unit/core/adapter-setup.test.ts';
 import adapterUpdate from './unit/core/adapter-update.test.ts';
 import programUpdates from './unit/core/program-updates.test.ts';
+import autoUpdates from './unit/core/auto-updates.test.ts';
 import staleAdapter from './unit/core/stale-adapter.test.ts';
 import newChat from './unit/core/new-chat.test.ts';
 import newSession from './unit/core/new-session.test.ts';
@@ -289,6 +290,7 @@ run({
   adapterSetup,
   adapterUpdate,
   programUpdates,
+  autoUpdates,
   staleAdapter,
   newChat,
   newSession,

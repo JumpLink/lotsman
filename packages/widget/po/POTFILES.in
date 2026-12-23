@@ -4,6 +4,7 @@ packages/core/src/agents/adapter-setup.ts
 packages/core/src/agents/adapter-update.ts
 packages/core/src/agents/agent-group.ts
 packages/core/src/agents/agent-version.ts
+packages/core/src/agents/auto-update.ts
 packages/core/src/agents/catalog.ts
 packages/core/src/agents/choice.ts
 packages/core/src/agents/claude-background.ts

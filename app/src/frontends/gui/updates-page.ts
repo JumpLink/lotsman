@@ -8,7 +8,15 @@
 import Adw from '@girs/adw-1';
 import Gtk from '@girs/gtk-4.0';
 
-import { agentLabel, agentUpdateNote, launcherIds, programRowView } from '@lotsman/core';
+import {
+  AGENT_UPDATE_MODES,
+  agentLabel,
+  agentUpdateNote,
+  launcherIds,
+  programRowView,
+  updateModeView,
+  type AgentUpdateMode,
+} from '@lotsman/core';
 
 import { _, _n, fmt } from '../../i18n.ts';
 import type { ProgramUpdates } from './program-updates.ts';
@@ -39,6 +47,7 @@ export class UpdatesPage {
     const top = new Adw.PreferencesGroup();
     top.add(this.#status);
     this.#content.add(top);
+    this.#content.add(this.#modeGroup());
 
     const view = new Adw.ToolbarView({ content: this.#content });
     view.add_top_bar(new Adw.HeaderBar());
@@ -47,6 +56,37 @@ export class UpdatesPage {
     this.#unlisten = updates.listen(() => this.#render());
     this.#render();
     if (updates.states === null) void updates.refresh();
+  }
+
+  /** The three choices. "By itself" is the standing yes of ADR 0054, so it says what it covers. */
+  #modeGroup(): Adw.PreferencesGroup {
+    const group = new Adw.PreferencesGroup({ title: _('Update agents') });
+    const checks = new Map<AgentUpdateMode, Gtk.CheckButton>();
+    for (const mode of AGENT_UPDATE_MODES) {
+      const check = new Gtk.CheckButton({ valign: Gtk.Align.CENTER, active: mode === this.#updates.mode });
+      const first = checks.get('off');
+      if (first) check.set_group(first);
+      checks.set(mode, check);
+      const row = new Adw.ActionRow({
+        ...updateModeView(mode),
+        useMarkup: false,
+        activatableWidget: check,
+      });
+      row.add_prefix(check);
+      check.connect('toggled', () => {
+        if (!check.active || this.#updates.mode === mode) return;
+        try {
+          this.#updates.setMode(mode);
+        } catch (error) {
+          group.description = fmt(_('Could not save your choice: {reason}'), {
+            reason: error instanceof Error ? error.message : String(error),
+          });
+          checks.get(this.#updates.mode)?.set_active(true);
+        }
+      });
+      group.add(row);
+    }
+    return group;
   }
 
   dispose(): void {
@@ -77,7 +117,7 @@ export class UpdatesPage {
         description: agentUpdateNote(states, id) ?? '',
       });
       for (const state of mine) {
-        const view = programRowView(state, records[state.known.key] ?? null);
+        const view = programRowView(state, records[state.known.key] ?? null, this.#updates.mode);
         const row = new Adw.ActionRow({ title: view.title, subtitle: view.subtitle, useMarkup: false });
         if (view.button !== null) {
           const button = new Gtk.Button({ label: view.button, valign: Gtk.Align.CENTER });

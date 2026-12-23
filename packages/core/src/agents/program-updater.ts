@@ -17,8 +17,11 @@ import type { KnownProgram } from './program-install.ts';
 import type { ProgramState, UpdatePlan } from './program-update.ts';
 import { currentSandboxFacts, shellRunArgv, type SandboxFacts } from './sandbox.ts';
 import {
+  runAlone,
   runBack,
   runUpdate,
+  worksNow,
+  type AloneResult,
   type BackResult,
   type CommandRunner,
   type UpdateDeps,
@@ -56,7 +59,7 @@ const CHECK_TIMEOUT_MS = 45_000;
 export async function checkAnswers(known: KnownProgram, cwd: string): Promise<void> {
   const command = findLauncher(known.agentId);
   if (!command) return;
-  await withThrowawayAgent({ command, timeoutMs: CHECK_TIMEOUT_MS }, async (client) => {
+  await withThrowawayAgent({ command, timeoutMs: CHECK_TIMEOUT_MS, whileUpdating: true }, async (client) => {
     if (known.agentId !== 'pi') return;
     mkdirSync(cwd, { recursive: true, mode: 0o700 });
     try {
@@ -74,6 +77,13 @@ export interface UpdaterOptions {
   readonly runner?: CommandRunner;
   readonly version?: (known: KnownProgram) => Promise<string | null>;
   readonly check?: (known: KnownProgram, cwd: string) => Promise<void>;
+  /**
+   * Waits until no other Lotsman updates anything, and returns what lets the next one in; `null` when
+   * `signal` ended the wait. Absent: nobody else can be updating.
+   */
+  readonly lock?: (agentId: string, signal: AbortSignal) => Promise<(() => void) | null>;
+  /** A run begins and ends; what a process that dies in between leaves behind. */
+  readonly began?: (state: ProgramState, plan: UpdatePlan) => () => void;
 }
 
 /** One run in progress. `done` never rejects. */
@@ -86,23 +96,54 @@ export interface ProgramUpdater {
   update(state: ProgramState, plan: UpdatePlan): UpdateRun<UpdateResult>;
   /** Bring the version before the update back. */
   back(state: ProgramState, plan: UpdatePlan): UpdateRun<BackResult>;
+  /**
+   * Update with nobody watching (ADR 0054): a version that does not work is taken back at once. `still` is
+   * asked once nobody else updates: what held before the wait may not hold after it.
+   */
+  alone(state: ProgramState, plan: UpdatePlan, still: () => boolean): UpdateRun<AloneResult>;
+  /** Whether what is installed now works, without changing anything. */
+  works(state: ProgramState): Promise<boolean>;
 }
 
 export function programUpdater(options: UpdaterOptions): ProgramUpdater {
-  const start = <T>(state: ProgramState, run: (deps: UpdateDeps) => Promise<T>): UpdateRun<T> => {
+  const deps = ({ known }: ProgramState, signal: AbortSignal): UpdateDeps => ({
+    runner: options.runner ?? shellRunner(),
+    version: () => (options.version ?? programVersion)(known),
+    // No chat starts `claude` itself: that it says its version is all there is to check.
+    ...(known.inChats ? { check: () => (options.check ?? checkAnswers)(known, options.cwd) } : {}),
+    signal,
+  });
+  const start = <T>(
+    state: ProgramState,
+    plan: UpdatePlan,
+    run: (deps: UpdateDeps) => Promise<T>,
+    stopped: T,
+    still: () => boolean = () => true,
+  ): UpdateRun<T> => {
     const stop = new AbortController();
-    const { known } = state;
-    const done = run({
-      runner: options.runner ?? shellRunner(),
-      version: () => (options.version ?? programVersion)(known),
-      // No chat starts `claude` itself: that it says its version is all there is to check.
-      ...(known.inChats ? { check: () => (options.check ?? checkAnswers)(known, options.cwd) } : {}),
-      signal: stop.signal,
-    });
-    return { done, cancel: () => stop.abort() };
+    const go = async (): Promise<T> => {
+      const release = options.lock ? await options.lock(state.known.agentId, stop.signal) : () => {};
+      if (release === null) return stopped;
+      let ended: (() => void) | undefined;
+      try {
+        if (!still()) return stopped;
+        ended = options.began?.(state, plan);
+        return await run(deps(state, stop.signal));
+      } finally {
+        ended?.();
+        release();
+      }
+    };
+    return { done: go(), cancel: () => stop.abort() };
   };
   return {
-    update: (state, plan) => start(state, (deps) => runUpdate(plan, deps)),
-    back: (state, plan) => start(state, (deps) => runBack(plan, deps)),
+    update: (state, plan) =>
+      start(state, plan, (it) => runUpdate(plan, it), { kind: 'cancelled', from: plan.from }),
+    back: (state, plan) => start(state, plan, (it) => runBack(plan, it), { ok: false, version: plan.to }),
+    alone: (state, plan, still) => {
+      const stopped: AloneResult = { result: { kind: 'cancelled', from: plan.from }, back: null };
+      return start(state, plan, (it) => runAlone(plan, it), stopped, still);
+    },
+    works: (state) => worksNow(deps(state, new AbortController().signal)),
   };
 }

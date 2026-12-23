@@ -14,7 +14,14 @@ import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
-import { KNOWN_PROGRAMS, programUpdater, type ProgramState, type UpdateRecord } from '@lotsman/core';
+import {
+  KNOWN_PROGRAMS,
+  programUpdater,
+  updateModeView,
+  type AgentUpdateMode,
+  type ProgramState,
+  type UpdateRecord,
+} from '@lotsman/core';
 
 import { NewChatCardView } from '../../../packages/widget/src/new-chat-card.ts';
 import { initI18n } from '../../src/i18n-gettext.ts';
@@ -111,6 +118,7 @@ void (async () => {
     'pi:adapter': { at: '2026-01-02T12:00:00.000Z', outcome: 'updated', from: '0.0.35', to: '0.0.36' },
   };
   const ran: string[] = [];
+  let mode: AgentUpdateMode = 'tell';
   const updates = new ProgramUpdates({
     gather: async () => programs(),
     updater: programUpdater({
@@ -131,6 +139,13 @@ void (async () => {
     records: () => records,
     saveRecord: (key, record) => void (records[key] = record),
     checkedAt: () => Date.UTC(2026, 0, 2, 12, 0),
+    mode: () => mode,
+    saveMode: (next) => {
+      if (next === 'off') throw new Error('the disk is full');
+      mode = next;
+    },
+    tries: () => ({}),
+    markTold: () => {},
   });
   await updates.refresh();
 
@@ -159,6 +174,23 @@ void (async () => {
   down.value = down.upper;
   await shoot(window, 'page-end');
   down.value = 0;
+  const choice = (title: string): Gtk.CheckButton => {
+    const row = find(
+      view.page,
+      (it): it is Adw.ActionRow => it instanceof Adw.ActionRow && it.title === title,
+    );
+    return row!.activatableWidget as Gtk.CheckButton;
+  };
+  const [never, tell, alone] = [updateModeView('off'), updateModeView('tell'), updateModeView('auto')].map(
+    ({ title }) => choice(title),
+  );
+  expect('"Tell me" is chosen', tell!.active);
+  alone!.active = true;
+  await shoot(window, 'by-itself');
+  expect('"By itself" is saved', (mode as AgentUpdateMode) === 'auto');
+  never!.active = true;
+  await shoot(window, 'not-saved');
+  expect('a choice that cannot be saved jumps back', alone!.active && !never!.active);
 
   const row = find(
     view.page,

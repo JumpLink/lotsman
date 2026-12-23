@@ -43,6 +43,8 @@ import {
   type FrameLink,
   OfferRelay,
   type TakeOverHost,
+  effectiveCatalog,
+  untoldUpdates,
 } from '@lotsman/core';
 
 import { hostname } from 'node:os';
@@ -51,7 +53,7 @@ import { LOCAL_PRINCIPAL, createSessionStore, forPrincipal } from '@lotsman/sess
 
 import { currentDialogCommand, openAnswerDialog } from '../../core/answer-dialog.ts';
 import type { ListenPaths } from '../../core/paths.ts';
-import { desktopMode, readSettings } from '../../core/settings.ts';
+import { agentUpdatesSetting, desktopMode, readSettings } from '../../core/settings.ts';
 import { stderrChannel } from '../../core/stderr-channel.ts';
 import { devicePaths, deviceStore, nodeLock, openDeviceNode, readDevices } from '../../core/devices-state.ts';
 import { remotePeers } from '../../core/remote-peers.ts';
@@ -70,6 +72,15 @@ import { builtVersion, runProfile } from '../../core/build-profile.ts';
 import { readAgentState } from '../../core/agent-state-files.ts';
 import { hostedPorts, lazyTakeOverHost, takeOverHost } from '../../core/take-over-source.ts';
 import { answerInbox } from '../../core/answer-inbox.ts';
+import { shareAgentUse } from '../../core/agent-use.ts';
+import { freeConnection } from '../../core/network.ts';
+import { autoUpdates, sharedUpdater } from '../../core/update-service.ts';
+import {
+  markTold,
+  readUpdateRecords,
+  saveUpdateRecord,
+  updateRecordsFile,
+} from '../../core/update-records.ts';
 
 const FAILED = new Set(['unknown', 'dropped', 'expired', 'busy', 'invalid']);
 
@@ -483,6 +494,27 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       );
     }
 
+    // Updates of the agents by themselves, where the person chose that (ADR 0054). A window runs the same loop.
+    const agentUse = shareAgentUse(() => sessionHost?.service.agentSessions() ?? []);
+    const updateRecords = updateRecordsFile(listen.stateDir);
+    const updates = autoUpdates({
+      mode: () => agentUpdatesSetting(readSettings(paths.settingsFile).settings),
+      bundled: effectiveCatalog(paths.dataDir),
+      updater: sharedUpdater(),
+      freeConnection,
+      done: async ({ known }, record) => {
+        saveUpdateRecord(updateRecords, known.key, record);
+        const news = untoldUpdates({ [known.key]: record });
+        // What went well waits for the window. Trouble is told now, and then not a second time there.
+        if (!news?.trouble) return;
+        for (const user of loaded.users)
+          await opened.channel.send(user, { title: _('Agent update'), body: news.text, questionId: null });
+        markTold(updateRecords, news.keys, readUpdateRecords(updateRecords));
+      },
+      log: (line) => err(fmt(_('  agent updates: {line}'), { line })),
+    });
+    updates.start();
+
     const recordTurns = () => {
       try {
         journal?.sync(sessionHost?.service.all ?? []);
@@ -546,6 +578,8 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       clearInterval(cardTimer);
       clearInterval(turnTimer);
       unwatched?.close();
+      updates.stop();
+      agentUse.close();
       memoryWatch?.close();
       if (devicesTimer) clearInterval(devicesTimer);
       nodeRunning = false;

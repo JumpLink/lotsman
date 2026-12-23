@@ -15,6 +15,7 @@ import { _, fmt } from '../../i18n.ts';
 import type { CommandModule } from 'yargs';
 
 import {
+  AGENT_UPDATE_MODES,
   AgentInstallError,
   BUNDLED_AGENTS,
   DEFAULT_AGENT,
@@ -33,28 +34,31 @@ import {
   KNOWN_PROGRAMS,
   ownerLine,
   knownProgramName,
-  programUpdater,
   recordLine,
   resolveAgent,
   selectPrograms,
   updateRecord,
   type AgentCommand,
   type AgentDetection,
+  type AgentUpdateMode,
   type LotsmanPaths,
   type ProgramState,
   type ProgramUpdater,
   type UpdateRecord,
 } from '@lotsman/core';
 import {
+  agentUpdatesSetting,
   parseChoiceSpec,
   readSettings,
   saveSettings,
   withAgent,
+  withAgentUpdates,
   type Settings,
 } from '../../core/settings.ts';
 
 import { err, out, pickArgv } from './output.ts';
-import { adapterVersionsFile, listenPaths, optionsProbeDir } from '../../core/paths.ts';
+import { adapterVersionsFile, listenPaths } from '../../core/paths.ts';
+import { sharedUpdater } from '../../core/update-service.ts';
 import {
   readUpdateRecords,
   saveUpdateRecord,
@@ -334,6 +338,11 @@ const command = (paths: LotsmanPaths): CommandModule => ({
         type: 'string',
         describe: _('update an agent and its adapter: <id>, or only <id>:adapter (opencode, claude, pi)'),
       })
+      .option('updates', {
+        type: 'string',
+        choices: AGENT_UPDATE_MODES,
+        describe: _('what to do about newer versions: off, tell, or auto (install them by itself)'),
+      })
       .option('yes', {
         type: 'boolean',
         describe: _('do not ask before downloading or updating'),
@@ -373,6 +382,11 @@ const command = (paths: LotsmanPaths): CommandModule => ({
         return;
       }
     }
+    const updates = pickArgv<AgentUpdateMode>(argv as Record<string, unknown>, 'updates');
+    if (updates !== undefined) {
+      const { backup } = saveSettings(file, withAgentUpdates(readSettings(file).settings, updates));
+      if (backup) err(fmt(_('the earlier settings file was moved to {backup}'), { backup }));
+    }
     const { settings, problem } = readSettings(file);
     const catalog = effectiveCatalog(paths.dataDir);
     const records = updateRecordsFile(listenPaths().stateDir);
@@ -385,7 +399,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
         update,
         pickArgv<boolean>(argv as Record<string, unknown>, 'yes') === true,
         {
-          updater: programUpdater({ cwd: optionsProbeDir() }),
+          updater: sharedUpdater(),
           confirm,
           record: (key, record) => saveUpdateRecord(records, key, record),
         },
@@ -406,6 +420,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       bundledAvailable: (id) => facts.find((fact) => fact.id === id)?.bundledExists === true,
     });
     for (const line of versionsReport(states, readUpdateRecords(records))) out(line);
+    out(fmt(_('updates of agents: {mode}'), { mode: agentUpdatesSetting(settings) }));
     for (const line of agentsReport(LAUNCHERS, detections, chosen)) out(line);
     for (const line of settingsReport(file, settings, problem)) out(line);
     if (note) err(note);

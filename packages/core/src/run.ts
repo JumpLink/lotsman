@@ -68,8 +68,20 @@ export interface OpenAgentOptions {
   onSpawn?: (close: () => void | Promise<void>) => void;
   /** See `AcpClientOptions.concurrentPermissions`: for a gate that shows every question at once. */
   concurrentPermissions?: boolean;
+  /** The look after an update: it starts the agent while everybody else waits (`setAgentStartGate`). */
+  whileUpdating?: boolean;
   /** See `AcpClientOptions.airExtensions`: for a caller that maps subagent child sessions (ADR 0016). */
   airExtensions?: boolean;
+}
+
+let startGate: ((agentId: string) => Promise<void> | null) | null = null;
+
+/**
+ * Set once by the app at start: what an agent's start waits for while its program is being replaced
+ * (ADR 0054), or `null` when nothing does. Half an installation would fail the start.
+ */
+export function setAgentStartGate(gate: ((agentId: string) => Promise<void> | null) | null): void {
+  startGate = gate;
 }
 
 /**
@@ -80,6 +92,9 @@ export interface OpenAgentOptions {
  * meets is a sentence rather than a stack.
  */
 export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle> {
+  // Only awaited when there is something to wait for: a caller may count on the process existing at once.
+  const updating = options.whileUpdating || options.command.bundled ? null : startGate?.(options.command.id);
+  if (updating) await updating;
   const logLines: string[] = [];
   const channel = new StdioChannel({
     command: options.command,

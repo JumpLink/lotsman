@@ -9,7 +9,7 @@
  * read from the source that belongs to the way the program was installed.
  */
 
-import { isNewerVersion } from './adapter-update.ts';
+import { isNewerVersion, type Release } from './adapter-update.ts';
 import type { KnownProgram, ProgramInstall } from './program-install.ts';
 
 /** A command to run, and the same as a person would type it. */
@@ -41,6 +41,10 @@ export interface ProgramState {
   readonly updatesItself: boolean;
   /** `null` when nothing is newer or Lotsman may not update it. */
   readonly plan: UpdatePlan | null;
+  /** The npm package behind it, where there is one. */
+  readonly packageName?: string | null;
+  /** Releases whose age is known, newest last. Only looked up for updates "by itself". */
+  readonly releases?: readonly Release[];
 }
 
 /**
@@ -138,9 +142,9 @@ export interface PlanFacts {
   readonly home: string | null;
 }
 
-export function updatePlan(facts: PlanFacts): UpdatePlan | null {
-  const { known, install, version: from, latest: to, packageName } = facts;
-  if (from === null || to === null || !isNewerVersion(to, from)) return null;
+/** The commands that put one exact version in place, for a program as it is installed. */
+function commandsOf(facts: Omit<PlanFacts, 'version' | 'latest'>) {
+  const { known, install, packageName } = facts;
   const command = (argv: readonly string[] | null): UpdateCommand | null =>
     argv === null
       ? null
@@ -151,9 +155,50 @@ export function updatePlan(facts: PlanFacts): UpdatePlan | null {
         };
   const pinned = (version: string) =>
     packageName === null ? null : packageCommand(known, install, packageName, version);
-  const forward = command(ownCommand(known, install, to) ?? pinned(to));
-  if (forward === null) return null;
-  return { from, to, command: forward, back: command(ownBack(known, install, from) ?? pinned(from)) };
+  return {
+    update: (version: string) => command(ownCommand(known, install, version) ?? pinned(version)),
+    // Only OpenCode's updater takes the version it should install; the others go to the newest one.
+    exactly: (version: string) =>
+      command(
+        known.key === 'opencode' ? (ownCommand(known, install, version) ?? pinned(version)) : pinned(version),
+      ),
+    back: (version: string) => command(ownBack(known, install, version) ?? pinned(version)),
+  };
+}
+
+export function updatePlan(facts: PlanFacts): UpdatePlan | null {
+  const { version: from, latest: to } = facts;
+  if (from === null || to === null || !isNewerVersion(to, from)) return null;
+  const commands = commandsOf(facts);
+  const forward = commands.update(to);
+  return forward === null ? null : { from, to, command: forward, back: commands.back(from) };
+}
+
+const factsOf = (state: ProgramState) => ({
+  known: state.known,
+  path: state.path,
+  install: state.install,
+  packageName: state.packageName ?? null,
+  home: null,
+});
+
+/**
+ * The plan for an update nobody watches: it installs exactly `to`, and there is a way back. `null` where
+ * either is missing (Pi's own installer has neither) and for Claude Code, which updates itself.
+ */
+export function unattendedPlan(state: ProgramState, to: string): UpdatePlan | null {
+  const { version: from } = state;
+  if (state.known.key === 'claude' || from === null || !isNewerVersion(to, from)) return null;
+  const commands = commandsOf(factsOf(state));
+  const command = commands.exactly(to);
+  const back = commands.back(from);
+  return command === null || back === null ? null : { from, to, command, back };
+}
+
+/** The way back to `version` for an update that was cut off, whatever is installed now. */
+export function wayBack(state: ProgramState, version: string, cutOff: string): UpdatePlan | null {
+  const back = commandsOf(factsOf(state)).back(version);
+  return back === null ? null : { from: version, to: cutOff, command: back, back };
 }
 
 /** Worth telling a person outside the page: an update that a chat would notice. */

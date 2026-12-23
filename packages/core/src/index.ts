@@ -137,8 +137,29 @@ export {
   type AdapterVersionStamp,
   type LatestVersionsCache,
   type LatestVersionsDeps,
+  type Release,
 } from './agents/adapter-update.ts';
-export { lastChecked, registryOf, versionInAnswer } from './agents/latest-versions.ts';
+export {
+  checkIsDue,
+  lastChecked,
+  registryOf,
+  releaseInAnswer,
+  releasesFor,
+  releasesOf,
+  versionInAnswer,
+} from './agents/latest-versions.ts';
+export {
+  AGENT_UPDATE_MODES,
+  agedRelease,
+  comesByItself,
+  DEFAULT_AGENT_UPDATES,
+  duePlan,
+  offeredUpdates,
+  MIN_RELEASE_AGE_MS,
+  UPDATE_INTERVAL_MS,
+  type AgentUpdateMode,
+  type TriedVersion,
+} from './agents/auto-update.ts';
 export {
   classifyInstall,
   KNOWN_PROGRAMS,
@@ -151,9 +172,11 @@ export {
 export {
   chatUpdates,
   selectPrograms,
+  unattendedPlan,
   updatePlan,
   versionIn,
   versionSource,
+  wayBack,
   type ProgramState,
   type UpdateCommand,
   type UpdatePlan,
@@ -169,8 +192,10 @@ export {
   type ProgramLookup,
 } from './agents/program-probe.ts';
 export {
+  runAlone,
   runBack,
   runUpdate,
+  type AloneResult,
   type BackResult,
   type CommandRunner,
   type UpdateResult,
@@ -184,15 +209,20 @@ export {
 } from './agents/program-updater.ts';
 export {
   agentUpdateNote,
+  aloneRecord,
   backOutcomeView,
   ownerLine,
   programLabel,
   programRowView,
+  untoldUpdates,
+  updateModeView,
+  onlyByButton,
   recordLine,
   updateOfferView,
   updateOutcomeView,
   updateQuestionView,
   updateRecord,
+  type UntoldView,
   type UpdateOutcomeView,
   type UpdateQuestionView,
   type UpdateRecord,
@@ -360,6 +390,7 @@ export { displayCwd, resolveCwd, type CwdFacts } from './cwd.ts';
 // ── Starting an agent, and one prompt turn ───────────────────────────────────────────────────────
 export {
   openAgent,
+  setAgentStartGate,
   runTurn,
   withAuthHint,
   type AgentHandle,
