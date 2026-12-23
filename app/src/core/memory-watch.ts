@@ -24,6 +24,8 @@ import {
   type SessionService,
 } from '@lotsman/core';
 
+import { IncidentKeeper, incidentStore, lookWithRoom, type MemoryReport } from './memory-cause.ts';
+
 /** The device's memory right now, or `null` where `/proc` does not say. */
 export function readMemory(): MemoryReading | null {
   try {
@@ -66,6 +68,14 @@ export function roomForSession(): SessionRoom {
   return sessionRoom(readMemory(), running?.state ?? null);
 }
 
+/** What holds the memory now, and what held it the last times it ran low. */
+export async function memoryReport(
+  stateDir: string,
+  sessions?: SessionService['agentSessions'],
+): Promise<MemoryReport> {
+  return { now: await lookWithRoom(readMemory, sessions), incidents: incidentStore(stateDir).read() };
+}
+
 const CLAIM_MS = 10_000;
 const CLAIM = /^stop-(\d+)$/;
 
@@ -100,7 +110,9 @@ function claimDirectory(env: NodeJS.ProcessEnv): string | null {
 }
 
 export interface MemoryWatchOptions {
-  readonly service: Pick<SessionService, 'restIdle'>;
+  readonly service: Pick<SessionService, 'restIdle' | 'agentSessions'>;
+  /** Where the last times of low memory are kept (ADR 0053). */
+  readonly stateDir: string;
   readonly onState?: (state: MemoryWatchState) => void;
   readonly log: (line: string) => void;
   /** Instead of the device's own: a run that must not wait for real pressure. */
@@ -120,6 +132,16 @@ export function startMemoryWatch(
   const first = readMemory();
   if (knob === '0' || knob === 'false' || !first) return null;
   const claims = options.claims ?? claimDirectory(env);
+  const incidents = new IncidentKeeper({
+    store: incidentStore(options.stateDir),
+    look: () => lookWithRoom(readMemory, () => options.service.agentSessions()),
+    log: options.log,
+    onCause: () => options.onState?.(state()),
+  });
+  const state = (): MemoryWatchState => {
+    const { cause } = incidents;
+    return cause ? { ...watchdog.state, cause } : watchdog.state;
+  };
   const watchdog = new MemoryWatchdog(
     {
       read: readMemory,
@@ -128,7 +150,10 @@ export function startMemoryWatch(
       endIdle: () => options.service.restIdle(),
       ...(claims === null ? {} : { mayStop: () => claimStop(claims) }),
       log: options.log,
-      ...(options.onState ? { onState: options.onState } : {}),
+      onState: (next) => {
+        incidents.follow(next);
+        options.onState?.(state());
+      },
     },
     options.marks ?? memoryMarks(first.total),
   );
@@ -136,7 +161,7 @@ export function startMemoryWatch(
   const unhook = onAgentStart(() => watchdog.wake());
   if (liveAgentGroups().length > 0) watchdog.wake();
   return {
-    state: () => watchdog.state,
+    state,
     close: () => {
       unhook();
       watchdog.close();

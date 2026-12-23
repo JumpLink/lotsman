@@ -169,6 +169,8 @@ export interface HostServerOptions {
   ) => string | null;
   /** What the memory watchdog of this process says (ADR 0050), for a window whose sessions run here. */
   readonly memory?: () => MemoryWatchState;
+  /** What holds the memory now and held it before (ADR 0053), plain values. */
+  readonly memoryReport?: () => Promise<unknown>;
   /** The turns this host found cut off, for a window that goes on with them (ADR 0045). */
   readonly turns?: TurnOffer;
   readonly startFor?: (request: { readonly agent: string; readonly cwd: string }) => {
@@ -468,6 +470,17 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
     if (op === 'memory') {
       if (principalOf().kind !== 'person') throw new Error('only a window of this machine asks that');
       return options.memory?.() ?? MEMORY_FINE;
+    }
+    if (op === 'memory.report') {
+      if (principalOf().kind !== 'person') throw new Error('only a window of this machine asks that');
+      if (!options.memoryReport) throw new Error('this host does not look at the memory');
+      return options.memoryReport();
+    }
+    if (op === 'memory.rest') {
+      if (principalOf().kind !== 'person') throw new Error('only a window of this machine asks that');
+      const id = args['id'];
+      if (typeof id !== 'string' || id === '') throw new Error('which session?');
+      return (await options.service.restIdle(id)) > 0;
     }
     if (op === 'turns' || op === 'turns.taken') {
       if (principalOf().kind !== 'person') throw new Error('only a window of this machine takes turns');

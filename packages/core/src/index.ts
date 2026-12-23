@@ -276,6 +276,24 @@ export {
   type MemoryWatchState,
   type WatchedGroup,
 } from './memory/watchdog.ts';
+export {
+  mainCause,
+  parseMemorySnapshot,
+  processesFrom,
+  PROGRAMS_KEPT,
+  programName,
+  programsOf,
+  sharesFrom,
+  snapshotOf,
+  withShares,
+  worthSharing,
+  type MemoryCause,
+  type MemorySnapshot,
+  type ProcessMemory,
+  type ProgramMemory,
+  type SessionMemory,
+} from './memory/cause.ts';
+export { lookAtMemory, type MemoryLookOptions, type SessionOfGroup } from './memory/look.ts';
 export { memoryText, memTotalFrom, sessionLimits, type SessionLimits } from './agents/session-limits.ts';
 export { adoptShellPath, mergePath, readShellPath } from './agents/shell-path.ts';
 export {

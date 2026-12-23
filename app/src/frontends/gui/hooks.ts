@@ -300,9 +300,13 @@ export interface LotsmanHooks extends FrameworkHooks {
 
   /**
    * `LOTSMAN_APP_MEMORY` — show the banner of a device that is short of memory (ADR 0050) without being it:
-   * `tight`, `idle` (two idle agents were ended) or `elsewhere`. Nothing is ended for it.
+   * `tight`, `idle` (two idle agents were ended), `elsewhere` or `cause` (with the main cause, and invented
+   * numbers on the page behind it). Nothing is ended for it.
    */
   memory?: string;
+
+  /** `LOTSMAN_APP_MEMORY_PAGE` — open *Memory Use* through `win.memory`, as the menu and the banner do. */
+  memoryPage?: boolean;
 
   /** `LOTSMAN_APP_NO_AGENT` — force the nothing-found resolution; beats `LOTSMAN_APP_AGENT`. */
   noAgent?: boolean;
@@ -432,6 +436,7 @@ export function readHooks(env: Record<string, string | undefined> = process.env)
     notice: hookFlag(env, 'NOTICE'),
     noticeDismiss: hookFlag(env, 'NOTICE_DISMISS'),
     memory: hookValue(env, 'MEMORY'),
+    memoryPage: hookFlag(env, 'MEMORY_PAGE'),
     noAgent: hookFlag(env, 'NO_AGENT'),
     noOptionsProbe: hookFlag(env, 'NO_OPTIONS_PROBE'),
     // A list for `SWITCH`'s reason, and read here for the same one. `main.ts` turns it into a

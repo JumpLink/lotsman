@@ -95,6 +95,11 @@ and also records changes that are not a release of their own.
   **Continue**. If something else holds the memory, nothing is ended and the window says that. Works in a
   Flatpak too. `LOTSMAN_MEMORY_WATCH=0` turns it off
   ([ADR 0050](docs/adr/0050-reacting-when-memory-runs-low.md)).
+- **Lotsman says what uses the memory.** When memory runs low, the banner names the main cause in one sentence
+  ("181 copies of example use 21 GB"), and its button opens **Memory Use**, also in the main menu: the sessions, which
+  you can open or whose idle agent you can end, the programs with their number of processes, and the last ten times
+  memory ran low. Agents read the same with `lotsman_memory`. Only program names are kept, never a command line or a
+  path ([ADR 0053](docs/adr/0053-finding-what-uses-the-memory.md)).
 - **Going back to an earlier message, the mechanism.** `AgentSession.rewind` drops a message and everything
   after it from the agent's conversation and from the stored transcript, and takes back a model fallback the
   agent made by itself. A running turn and background work of that session are stopped; other sessions keep
