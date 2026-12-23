@@ -11,7 +11,7 @@
 import { RpcError } from '@lotsman/acp';
 import type { AcpClient } from '@lotsman/acp/client';
 import type { SessionConfigOption } from '@lotsman/acp/types';
-import { cleanMcp, cleanWanted, type SessionRecord } from '@lotsman/session';
+import { cleanMcp, cleanWanted, isAgentChild, type SessionRecord } from '@lotsman/session';
 
 import type { BoundSession } from './agent-session.ts';
 import { withChoices } from './config-cache.ts';
@@ -81,6 +81,7 @@ export function boundSession(record: SessionRecord): BoundSession {
     cwd: record.cwd,
     agent: record.agentSource ? { id: record.agent, source: record.agentSource } : { id: record.agent },
     ...(wanted ? { wanted } : {}),
+    ...(isAgentChild(record) ? { agentChild: true as const } : {}),
     ...(record.supervised ? { supervised: true } : {}),
     ...(mcp ? { mcp } : {}),
   };

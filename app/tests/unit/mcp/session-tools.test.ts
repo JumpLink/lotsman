@@ -1869,6 +1869,7 @@ export default async () => {
         let clock = Date.parse(AT);
         const host: SessionHost = {
           records: () => [record],
+          record: () => record,
           live: () => ({ status }),
           specContext: () => ({ agents: [], defaultMode: 'manual', defaultCwd: ROOT, exists: () => true }),
           start: () => Promise.reject(new Error('no start here')),
@@ -2086,6 +2087,73 @@ export default async () => {
       const refusedSend = await r.call('session_send', { id: 'ses_own_1', message: 'hi', interrupt: true });
       expect(refusedSend.ok).toBe(false);
       expect(r.host.sent.length).toBe(0);
+    });
+
+    await describe('the agent’s own subagents (ADR 0051)', async () => {
+      const subagent = (id: string, parent: string, at = AT): SessionRecord => ({
+        ...ownSession(id, `words of ${id}`),
+        updatedAt: at,
+        parent,
+        agentChild: true,
+      });
+      const main = () => ownSession('ses_main', 'main words');
+      const child = () => ({ ...ownSession('ses_child', 'child words'), parent: 'ses_main' });
+
+      await it('are read by whoever may read their parent, with the transcript the list leaves out', async () => {
+        const full = subagent('ses_sub', 'ses_child');
+        const r = rig({
+          records: [main(), child(), { ...full, turns: [] }, subagent('ses_deep', 'ses_sub')],
+          mainId: () => 'ses_main',
+          mainModel: 'paid-model',
+          dataTier: () => 'public',
+          limits: { agentCalls: CLOSED },
+        });
+        Object.assign(r.host, { record: (id: string) => (id === full.id ? full : undefined) });
+        expect((await r.call('session_read', { id: 'ses_sub' })).data?.['answer']).toBe('words of ses_sub');
+        const own = r.desk.issue(() => 'ses_child');
+        expect((await r.call('session_read', { id: 'ses_sub' }, own)).ok).toBe(true);
+        expect((await r.call('session_read', { id: 'ses_deep' }, own)).ok).toBe(true);
+        const other = r.desk.issue(() => 'ses_stranger');
+        expect((await r.call('session_read', { id: 'ses_sub' }, other)).ok).toBe(false);
+      });
+
+      await it('are not held: they count for no limit, owe no notice, and take no message and no stop', async () => {
+        const r = rig({
+          records: [main(), child(), subagent('ses_sub', 'ses_child')],
+          mainId: () => 'ses_main',
+        });
+        expect(r.desk.holderOf('ses_child')).toBe('ses_main');
+        expect(r.desk.holderOf('ses_sub')).toBeNull();
+        for (const [kind, args] of [
+          ['session_send', { id: 'ses_sub', message: 'hi' }],
+          ['session_stop', { id: 'ses_sub' }],
+          ['session_stop', { id: 'ses_sub', end: true }],
+          ['session_ask', { id: 'ses_sub', question: 'hi?' }],
+        ] as const) {
+          const answer = await r.call(kind, args);
+          expect(answer.ok).toBe(false);
+          expect(answer.text).toContain('send to or stop ses_child instead');
+        }
+        expect(r.host.sent.length).toBe(0);
+      });
+
+      await it('are listed under their parent, of the ended ones the newest five', async () => {
+        const day = (n: number) => `2026-12-02T10:${String(n).padStart(2, '0')}:00.000Z`;
+        const many = Array.from({ length: 12 }, (_, n) => subagent(`ses_sub_${n}`, 'ses_child', day(n)));
+        const r = rig({ records: [main(), child(), ...many], mainId: () => 'ses_main' });
+        Object.assign(r.host, { live: (id: string) => (id === 'ses_sub_0' ? { status: 'running' } : null) });
+        const listed = await r.call('sessions_list');
+        const rows = (listed.data!['sessions'] as { id: string; subagent?: true; parent?: string }[]).filter(
+          (row) => row.subagent,
+        );
+        expect(rows.map((row) => row.id).sort()).toStrictEqual(
+          ['ses_sub_0', 'ses_sub_10', 'ses_sub_11', 'ses_sub_7', 'ses_sub_8', 'ses_sub_9'].sort(),
+        );
+        expect(rows.every((row) => row.parent === 'ses_child')).toBe(true);
+        expect(listed.data?.['moreSubagents']).toBe(6);
+        expect(listed.text).toContain('subagent of ses_child');
+        expect(listed.text).toContain('(6 more ended subagents)');
+      });
     });
   });
 };

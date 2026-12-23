@@ -37,6 +37,7 @@ import { type DeskDevice, type LiveSession, type SessionHost } from './session-d
 /** What only a window can do for the desk. */
 export interface DeskWindow {
   records(): readonly SessionRecord[];
+  record: SessionHost['record'];
   /** A chat of this window on `id`, as the desk sees it; `null` when none holds it. */
   chat(id: string): LiveSession | null;
   /** Stop the running turn of this window's chat on `id`; `null` when no chat holds it. */
@@ -97,6 +98,7 @@ function mcpOf(window: DeskWindow, id: string | null): readonly string[] | null 
 export function deskHost(window: DeskWindow, host?: DeskHostSide): SessionHost {
   return {
     records: () => window.records(),
+    record: (id) => window.record(id),
     live: (id) => {
       const chat = window.chat(id);
       if (chat) return chat;

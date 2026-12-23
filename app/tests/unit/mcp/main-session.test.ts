@@ -67,6 +67,7 @@ const select = (id: string, category: string, current: string, values: string[])
 function emptyHost(records: ReturnType<typeof newSession>[] = []): SessionHost {
   return {
     records: () => records,
+    record: (id) => records.find((candidate) => candidate.id === id),
     live: () => null,
     specContext: () => ({
       agents: [{ id: 'alpha', source: 'host', label: 'Alpha' }],

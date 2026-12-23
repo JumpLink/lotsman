@@ -109,6 +109,15 @@ template $LotsmanMainWindow: Adw.ApplicationWindow {
           // Title and a compact subtitle: the folder the open chat's agent works in.
           title-widget: Adw.WindowTitle contentTitle {};
 
+          // From a subagent's page to the chat it belongs to (ADR 0051). `MainWindow` shows it there and
+          // takes libadwaita's own back button away, so a narrow window has one way back, not two.
+          [start]
+          Gtk.Button parentButton {
+            icon-name: "go-previous-symbolic";
+            action-name: "win.open-parent";
+            visible: false;
+          }
+
           // The open session's menu: what the sidebar's row menu offers for a row, for the chat on
           // screen. Three dots, not a second hamburger: the hamburger is the app's menu (sidebar bar).
           [end]

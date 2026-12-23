@@ -347,6 +347,10 @@ export interface FixtureAgentOptions {
   steerEcho?: boolean;
   /** Answer `initialize` as Claude's adapter does with lotsman's lines in it (`claude-background.ts`). */
   steerBackground?: boolean;
+  /** Say in `initialize` that `session/cancel` stops a subagent, as lotsman's lines in Claude's adapter do. */
+  stopSubagent?: boolean;
+  /** Answer `session/close` with an error. */
+  refuseClose?: boolean;
   /** What the adapter's side answers to such a wish: `true` (the default), the command has started and moves. */
   steerMoves?: boolean;
   /** Answer `_session/async_task/stop` with this `stopped`; unset, the method is unknown. */
@@ -503,6 +507,9 @@ export class FixtureAgent {
     this.#reply(id, standard ? {} : { rewound: true });
   }
 
+  /** The session of every `session/close` and every `session/cancel` received, in order. */
+  readonly closedSessions: string[] = [];
+  readonly cancels: string[] = [];
   /** The content blocks of every `_session/steering` received, in order. */
   readonly steers: ContentBlock[][] = [];
   /** The `_meta` of each of them. */
@@ -726,6 +733,13 @@ export class FixtureAgent {
       case CLIENT_METHODS.closeSession:
       case CLIENT_METHODS.deleteSession:
         if (!this.#authenticated) return this.#authRequired(id);
+        if (message.method === CLIENT_METHODS.closeSession) {
+          this.closedSessions.push(String(params?.['sessionId']));
+          if (this.#options.refuseClose)
+            return void this.#send(
+              encodeFailure(id as RequestId, { code: ERROR_CODES.INTERNAL_ERROR, message: 'not this one' }),
+            );
+        }
         this.#reply(id, this.#meta());
         return;
 
@@ -798,6 +812,7 @@ export class FixtureAgent {
       }
 
       case CLIENT_NOTIFICATIONS.cancel:
+        this.cancels.push(String(params?.['sessionId']));
         this.#cancelRequested = true;
         // A held turn is released by the cancel, which is the whole point of holding it: the client sees
         // the notification arrive, the turn then answers `cancelled` on its own, and a caller that left
@@ -1009,7 +1024,9 @@ export class FixtureAgent {
               ...(this.#options.steerBackground ? { lotsman: { background: true } } : {}),
             },
           }
-        : {}),
+        : this.#options.stopSubagent
+          ? { _meta: { lotsman: { stopSubagent: true } } }
+          : {}),
     };
   }
 

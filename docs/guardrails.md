@@ -87,7 +87,8 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
    names only its call, so `AcpClient` completes it from the call's earlier updates before any gate sees
    it: a person is never shown less of a call than a plain request shows. opencode asks for a child under
    the parent's session id; the child is known by its call id
-   ([ADR 0051](adr/0051-subagents-of-every-agent.md)), and the same rules hold.
+   ([ADR 0051](adr/0051-subagents-of-every-agent.md)), and the same rules hold. The question also stands on the
+   subagent's own page; it is one question, and the person's first answer counts.
 3. **`fs/read_text_file` and `fs/write_text_file` are answered `false`** in the capability
    announcement, and answered a refusal error if an agent asks anyway. The agent gets no file
    access through that channel at all. File access is a decision, not a default — these two may be

@@ -54,7 +54,7 @@
  * | `LOTSMAN_STANDIN_STEER`          | unset   | Offer `_session/steering` (ADR 0037): a message joins the turn and is answered at its next step. `background`: it sends the running script to the background, as Claude does. |
  * | `LOTSMAN_STANDIN_SCRIPT_MS`      | unset   | Run a foreground script this long in every turn, so a steered message has something to wait for. |
  * | `LOTSMAN_STANDIN_TASKS`          | unset   | The first turn leaves a stoppable background script and a watcher behind; so many ms later the watcher wakes the agent. |
- * | `LOTSMAN_STANDIN_SUBAGENTS`      | unset   | The first turn starts two subagents the way opencode does: child sessions that outlive the turn. So many ms later one asks to write a file and ends, and the other fails. |
+ * | `LOTSMAN_STANDIN_SUBAGENTS`      | unset   | The first turn starts two subagents the way opencode does: child sessions that outlive the turn. So many ms later one asks to write a file and ends, and the other fails. Each says what it does, and `session/close` with its id stops it. |
  * | `LOTSMAN_STANDIN_UNIQUE_ID`      | unset   | Name the first session after the process (`ses_standin_p<pid>`): a window starts one process per chat, and a session started over needs a second id. |
  *
  * ```sh
@@ -149,6 +149,8 @@ const SCRIPT_COMMAND = './run-the-long-tests.sh --all --verbose';
 let scripts = 0;
 let turns = 0;
 let backgroundScript = false;
+/** The subagents that work now, by child id: how each is interrupted. */
+const children = new Map();
 
 /**
  * The measured `initialize` answer (`AGENTS.md`, "The measured handshake"), with this script's own
@@ -445,6 +447,11 @@ input.on('line', (line) => {
       if (moves) moves();
       return;
     }
+    case 'session/close': {
+      // opencode takes a subagent's own id here and interrupts it; its parent goes on (measured, 2.6.1).
+      children.get(params.sessionId)?.();
+      return reply(id, {});
+    }
     case '_session/async_task/stop': {
       const known = params.asyncTaskId === 'standin_script' && backgroundScript;
       if (known) {
@@ -709,7 +716,23 @@ function startSubagents(sessionId) {
       tell({ type: 'update', update: { sessionUpdate: 'tool_call', name, ...toolCall } });
       return toolCall;
     };
-    return { status: (status, more) => tell({ type: 'status', status, ...more }), call };
+    const done = (n) =>
+      tell({
+        type: 'update',
+        update: { sessionUpdate: 'tool_call_update', toolCallId: `${id}:call_${n}`, status: 'completed' },
+      });
+    const status = (value, more) => {
+      if (value === 'running') children.set(id, () => status('interrupted'));
+      else if (value !== 'created' && !children.delete(id)) return;
+      tell({ type: 'status', status: value, ...more });
+    };
+    const says = (text) =>
+      children.has(id) &&
+      tell({
+        type: 'update',
+        update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } },
+      });
+    return { status, call, done, says, works: () => children.has(id) };
   };
   const delegate = (toolCallId, description, childId) => {
     const base = { toolCallId, title: 'subagent', kind: 'think' };
@@ -736,9 +759,14 @@ function startSubagents(sessionId) {
   };
   const writer = delegate('standin_sub_1', 'Write the notes', 'ses_standin_child_1');
   const reader = delegate('standin_sub_2', 'Look for the parser', 'ses_standin_child_2');
+  writer.says('I read the notes first, then I write the new ones.');
+  reader.says('I look for the parser in the sources.');
   writer.call(1, 'read', 'read', '/work/notes.md');
   reader.call(1, 'grep', 'search', '/work/src');
+  writer.done(1);
+  reader.done(1);
   setTimeout(async () => {
+    if (!writer.works()) return;
     const write = writer.call(2, 'write', 'edit', '/work/notes.md');
     const content = [{ type: 'diff', path: '/work/notes.md', oldText: null, newText: 'Notes\n' }];
     await askPermission(sessionId, {
@@ -748,6 +776,8 @@ function startSubagents(sessionId) {
       rawInput: { path: 'notes.md', content: 'Notes\n' },
       content,
     });
+    writer.done(2);
+    writer.says('The notes are written.');
     writer.status('completed');
     await pause(SUBAGENTS_MS);
     reader.status('failed', { error: { type: 'provider.unavailable', message: 'synthetic failure' } });

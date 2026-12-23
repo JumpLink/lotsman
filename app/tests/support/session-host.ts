@@ -143,6 +143,10 @@ export class TestSessionHost implements SessionHost {
     return this.#records;
   }
 
+  record(id: string): SessionRecord | undefined {
+    return this.records().find((record) => record.id === id);
+  }
+
   child(id: string): ChatBackend | undefined {
     return this.#children.get(id)?.session;
   }

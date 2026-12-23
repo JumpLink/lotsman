@@ -33,7 +33,7 @@
 
 import { _, _p } from '../i18n.ts';
 import { dayAndMonth } from '@lotsman/core';
-import { byRecency, type SessionRecord } from '@lotsman/session';
+import { byRecency, isAgentChild, type SessionRecord } from '@lotsman/session';
 
 export type SessionGroupLabel = 'today' | 'yesterday' | 'this-week' | 'earlier';
 
@@ -173,6 +173,8 @@ export interface TreeRow {
   readonly children: number;
   /** The parent's record, for a row with `depth > 0`. */
   readonly parent: SessionRecord | null;
+  /** The row that stands for the older ended subagents of `parent`: how many. It is no session. */
+  readonly more?: number;
 }
 
 /**
@@ -206,6 +208,83 @@ export function nestTree(ordered: readonly SessionRecord[]): TreeRow[] {
   }
   // What a cycle left out: placed as roots, so nothing disappears.
   for (const record of ordered) place(record, 0, null);
+  return rows;
+}
+
+/** How many ended subagents stay in a list under their parent (ADR 0051); a parent can start dozens a day. */
+export const ENDED_SUBAGENTS_LISTED = 5;
+
+/**
+ * Which of `records` a list leaves out: per parent, the ended subagents past the newest few. `kept` says
+ * which stay whatever their age: those that work, wait or are open. By parent, the ids left out.
+ */
+export function olderSubagents(
+  records: readonly SessionRecord[],
+  kept: (id: string) => boolean,
+): Map<string, Set<string>> {
+  const byParent = new Map<string, SessionRecord[]>();
+  for (const record of records) {
+    if (!isAgentChild(record) || kept(record.id)) continue;
+    const list = byParent.get(record.parent!) ?? [];
+    list.push(record);
+    byParent.set(record.parent!, list);
+  }
+  const out = new Map<string, Set<string>>();
+  for (const [parent, ended] of byParent) {
+    if (ended.length <= ENDED_SUBAGENTS_LISTED) continue;
+    const older = [...ended].sort(byRecency).slice(ENDED_SUBAGENTS_LISTED);
+    out.set(parent, new Set(older.map((record) => record.id)));
+  }
+  return out;
+}
+
+const MORE = 'more:';
+
+/**
+ * The rows of `tree` a list builds: all of them, except the agents' subagents (ADR 0051). Those are built
+ * once their parent is expanded, and of the ended ones only the newest, with a row for the rest, until `all`
+ * names the parent. So a day with hundreds of subagents costs a list nothing until someone looks.
+ */
+export function builtRows(
+  tree: readonly TreeRow[],
+  is: {
+    readonly expanded: (id: string) => boolean;
+    /** Works, waits or is open: built whatever its age. */
+    readonly kept: (id: string) => boolean;
+    readonly all: (parent: string) => boolean;
+  },
+): TreeRow[] {
+  const older = olderSubagents(
+    tree.map((row) => row.record),
+    is.kept,
+  );
+  const rows: TreeRow[] = [];
+  const left = new Set<string>();
+  // The parents whose subtree is being walked, for the row that ends it.
+  const open: TreeRow[] = [];
+  const close = (depth: number): void => {
+    while (open.length > 0 && open[open.length - 1]!.depth >= depth) {
+      const { record, depth: at } = open.pop()!;
+      const more = older.get(record.id)?.size;
+      if (!more || left.has(record.id) || !is.expanded(record.id) || is.all(record.id)) continue;
+      const stand = { ...record, id: `${MORE}${record.id}`, turns: [] };
+      rows.push({ record: stand, depth: at + 1, children: 0, parent: record, more });
+    }
+  };
+  for (const row of tree) {
+    close(row.depth);
+    open.push(row);
+    const { record, parent } = row;
+    if (
+      parent &&
+      (left.has(parent.id) ||
+        (isAgentChild(record) &&
+          (!is.expanded(parent.id) || (!is.all(parent.id) && older.get(parent.id)?.has(record.id) === true))))
+    )
+      left.add(record.id);
+    else rows.push(row);
+  }
+  close(0);
   return rows;
 }
 

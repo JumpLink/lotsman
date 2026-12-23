@@ -57,6 +57,7 @@ export class HostedSession {
   readonly #viewers = new Set<ViewerEvents>();
   readonly #cache: Cached = {};
   readonly #cards = new Map<string, OpenCard>();
+  readonly #onDetach: () => void;
   #closer: (() => void) | null = null;
   #ended = false;
 
@@ -70,7 +71,10 @@ export class HostedSession {
   constructor(
     create: (events: AgentSessionEvents) => AgentSession | ChatBackend,
     mcpServers?: AgentSessionOptions['mcpServers'],
+    /** A viewer left. */
+    onDetach: () => void = () => undefined,
   ) {
+    this.#onDetach = onDetach;
     this.#controller = create(this.#events());
     this.mcpServers = mcpServers;
   }
@@ -142,7 +146,7 @@ export class HostedSession {
     const controller = this.#controller;
     const viewers = this.#viewers;
     const detach = (): void => {
-      viewers.delete(events);
+      if (viewers.delete(events)) this.#onDetach();
     };
     // A viewer that opens the session the controller already holds re-binds nothing: a `bind` would
     // expire the session's confirmations and re-emit under a running turn another viewer started.

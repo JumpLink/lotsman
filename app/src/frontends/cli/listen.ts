@@ -265,6 +265,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       // "running" from the host below, once it runs.
       sessions: {
         records: () => forPrincipal(sessionStore.all(), LOCAL_PRINCIPAL),
+        record: (id) => sessionStore.get(id),
         running: (id) => sessionHost?.service.status(id) === 'running',
       },
       tunnels: (deviceId, link) => serveTunnel(deviceId, link),
@@ -379,7 +380,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       log: (line) => err(fmt(_('  memory: {line}'), { line })),
     });
     const hostOptions = hostSessionOptions(paths);
-    const service = new SessionService();
+    const service = new SessionService({ subagent: hostOptions.subagent });
     // Taken whoever hosts: left on disk while a window hosts, they would be continued by some later start,
     // long after the person went on with them.
     const interrupted = takeTurns(listen.stateDir);

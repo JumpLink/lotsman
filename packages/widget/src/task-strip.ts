@@ -67,14 +67,27 @@ interface TaskRow {
   readonly refresh: () => void;
 }
 
-function buildRow(task: AgentTask, onStop: (id: string) => void): TaskRow {
+function buildRow(
+  task: AgentTask,
+  onStop: (id: string) => void,
+  onOpen: ((sessionId: string) => void) | undefined,
+): TaskRow {
   const row = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 8 });
-  row.append(activity(task));
+  const head = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 8, hexpand: true });
+  head.append(activity(task));
   const text = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, hexpand: true });
   const caption = line('', ['dim-label', 'caption']);
   text.append(line(task.title, []));
   text.append(caption);
-  row.append(text);
+  head.append(text);
+  const child = task.childSessionId;
+  // A subagent with a session of its own has a page to go to (ADR 0051).
+  let named: Gtk.Widget = row;
+  if (child !== undefined && onOpen) {
+    named = new Gtk.Button({ child: head, hexpand: true, cssClasses: ['flat'] });
+    (named as Gtk.Button).connect('clicked', () => onOpen(child));
+    row.append(named);
+  } else row.append(head);
   if (task.canStop) {
     const stop = new Gtk.Button({
       iconName: 'media-playback-stop-symbolic',
@@ -92,7 +105,7 @@ function buildRow(task: AgentTask, onStop: (id: string) => void): TaskRow {
     const now = taskCaption(task, Date.now());
     if (caption.label === now) return;
     caption.label = now;
-    row.update_property(
+    named.update_property(
       [Gtk.AccessibleProperty.LABEL],
       [fmt(_('{title}: {state}'), { title: task.title, state: now })],
     );
@@ -120,10 +133,19 @@ export class TaskStrip {
   #drawn: TaskRow[] = [];
   #timer = 0;
   readonly #onStop: (id: string) => void;
+  readonly #onOpen: ((sessionId: string) => void) | undefined;
 
-  /** `scroller`: the host's touch scroller for the open list; absent, a `Gtk.ScrolledWindow`. */
-  constructor(onStop: (id: string) => void, scroller?: ScrollAreaFactory) {
+  /**
+   * `scroller`: the host's touch scroller for the open list; absent, a `Gtk.ScrolledWindow`. `onOpen`: show a
+   * subagent's own session; absent, its row only names it.
+   */
+  constructor(
+    onStop: (id: string) => void,
+    scroller?: ScrollAreaFactory,
+    onOpen?: (sessionId: string) => void,
+  ) {
     this.#onStop = onStop;
+    this.#onOpen = onOpen;
     const head = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 8 });
     head.append(this.#headIcon);
     head.append(this.#summary);
@@ -189,7 +211,7 @@ export class TaskStrip {
       this.#rows.remove(child);
       child = next;
     }
-    this.#drawn = view.running.map((task) => buildRow(task, this.#onStop));
+    this.#drawn = view.running.map((task) => buildRow(task, this.#onStop, this.#onOpen));
     for (const row of this.#drawn) this.#rows.append(row.widget);
     this.#refresh();
   }

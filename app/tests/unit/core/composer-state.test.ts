@@ -312,6 +312,25 @@ export default async () => {
       expect(view.buttonEnabled).toBe(true);
     });
   });
+  await describe('the page of a subagent', async () => {
+    await it('takes no text in any state, and says why', async () => {
+      for (const state of ALL)
+        for (const canStop of [true, false]) {
+          const view = composerView({ ...at(state, NOTHING), subagent: { canStop } });
+          expect(view.entryEditable).toBe(false);
+          expect(view.reason).toContain('The agent runs this subagent by itself.');
+          expect(view.action).toBe(state === 'thinking' || state === 'waiting-for-you' ? 'stop' : 'send');
+        }
+    });
+
+    await it('Stop is on only where its agent offers it; Send never is', async () => {
+      expect(composerView({ ...at('thinking'), subagent: { canStop: true } }).buttonEnabled).toBe(true);
+      const off = composerView({ ...at('thinking'), subagent: { canStop: false } });
+      expect(off.buttonEnabled).toBe(false);
+      expect(off.reason).toContain('stop the chat it belongs to');
+      expect(composerView({ ...at('idle'), subagent: { canStop: false } }).buttonEnabled).toBe(false);
+    });
+  });
   await describe('the working clock', async () => {
     await it('counts minutes and seconds, then hours', async () => {
       expect(workingElapsed(0)).toBe('0:00');

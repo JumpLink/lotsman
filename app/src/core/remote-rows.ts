@@ -22,6 +22,8 @@ export interface RemoteRowSession {
   readonly parent?: string;
   /** The device the parent runs on, when it is not the session's own. */
   readonly parentDevice?: string;
+  /** The agent of `parent` runs it by itself (ADR 0051). */
+  readonly agentChild?: true;
   readonly activity?: 'running' | 'waiting';
   /** The avatar's symbol the naming agent picked, as the serving device sent it. */
   readonly icon?: string;
@@ -93,6 +95,7 @@ export class RemoteRows {
             at: session.updatedAt,
           }),
           ...(parent !== undefined ? { parent } : {}),
+          ...(parent !== undefined && session.agentChild ? { agentChild: true as const } : {}),
           ...(session.icon !== undefined ? { avatarIcon: session.icon } : {}),
           ...(session.movedTo !== undefined
             ? {

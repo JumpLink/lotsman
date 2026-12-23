@@ -52,14 +52,24 @@ export function offersBackground(answer: InitializeResponse | undefined): boolea
   return saysBackground(answer);
 }
 
+/**
+ * Whether a subagent can be stopped with `session/cancel` under its own id although its announcement does not
+ * offer it (ADR 0051). Lotsman's own key again, written by the same lines.
+ */
+export function offersSubagentStop(answer: InitializeResponse | undefined): boolean {
+  return ownKey(answer, 'stopSubagent');
+}
+
 /** Whether the answer to a steering request says that the command is on its way there; same key, same writer. */
 export function movesToBackground(answer: unknown): boolean {
   return saysBackground(answer);
 }
 
-function saysBackground(answer: unknown): boolean {
+const saysBackground = (answer: unknown): boolean => ownKey(answer, 'background');
+
+function ownKey(answer: unknown, key: 'background' | 'stopSubagent'): boolean {
   const own = (answer as { _meta?: Record<string, unknown> | null } | null | undefined)?._meta?.['lotsman'];
-  return typeof own === 'object' && own !== null && (own as Record<string, unknown>)['background'] === true;
+  return typeof own === 'object' && own !== null && (own as Record<string, unknown>)[key] === true;
 }
 
 /**

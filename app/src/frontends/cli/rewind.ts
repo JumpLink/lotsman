@@ -11,8 +11,8 @@
 
 import type { CommandModule } from 'yargs';
 
-import { AgentSession, transcriptHistory, type LotsmanPaths } from '@lotsman/core';
-import { createSessionStore } from '@lotsman/session';
+import { AgentSession, subagentReadOnly, transcriptHistory, type LotsmanPaths } from '@lotsman/core';
+import { createSessionStore, isAgentChild } from '@lotsman/session';
 
 import { listenPaths } from '../../core/paths.ts';
 import { sessionHeldElsewhere } from '../../core/session-host.ts';
@@ -43,6 +43,11 @@ export const rewindCommand = (paths: LotsmanPaths): CommandModule => ({
     }
     if (to !== undefined && (await sessionHeldElsewhere(listenPaths().stateDir, id))) {
       err('a running Lotsman may have this session open; close the window (or stop `lotsman listen`) first');
+      process.exitCode = 1;
+      return;
+    }
+    if (isAgentChild(record)) {
+      err(subagentReadOnly());
       process.exitCode = 1;
       return;
     }

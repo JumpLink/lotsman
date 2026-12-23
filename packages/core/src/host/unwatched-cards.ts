@@ -13,6 +13,9 @@
  * - The card closed (answered in a viewer, the session ended): the question is settled `cancelled`, a
  *   no-op when the answer came through it (first answer wins).
  *
+ * - A subagent's page holds a copy of a card of its parent's session (ADR 0051): only the parent's is
+ *   published, or the person would hear of one question twice.
+ *
  * The host process calls `reconcile` on its own clock. No `gi://`, no timer.
  */
 
@@ -25,7 +28,9 @@ export interface CardSource {
   readonly openCards: readonly string[];
   card(questionId: string): PermissionQuestion | null;
   answer(questionId: string, optionId: string | null): boolean;
-  readonly controller: { readonly snapshot: { readonly sessionId: string | null } };
+  readonly controller: {
+    readonly snapshot: { readonly sessionId: string | null; readonly subagent?: unknown };
+  };
 }
 
 export interface UnwatchedCardsOptions {
@@ -59,8 +64,8 @@ export class UnwatchedCards {
   reconcile(): void {
     const wanted = new Map<string, { hosted: CardSource; card: PermissionQuestion; sessionId: string }>();
     for (const hosted of this.#options.sessions()) {
-      const sessionId = hosted.controller.snapshot.sessionId;
-      if (hosted.viewers > 0 || sessionId === null) continue;
+      const { sessionId, subagent } = hosted.controller.snapshot;
+      if (hosted.viewers > 0 || sessionId === null || subagent !== undefined) continue;
       for (const id of hosted.openCards) {
         const card = hosted.card(id);
         if (card) wanted.set(id, { hosted, card, sessionId });
