@@ -17,6 +17,9 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   deleted ([ADR 0044](adr/0044-rewind-the-transcript.md)).
 - **Words typed or queued and not sent** are in `<state dir>/unsent.json`, `0600`, per session id, until
   they are sent or deleted from the entry; the file is removed when nothing is unsent. Backup tier: `state`.
+- **What newer versions are asked of**: the person's npm registry by package name, and `downloads.claude.ai`,
+  `opencode.ai` and `pi.dev` for an agent of theirs, at most once a day; the installed version is not sent.
+  `<state dir>/agent-updates.json` (`0600`) holds how the last update went ([ADR 0054](adr/0054-updating-the-agents.md)).
 - **What was unfinished** is in `<state dir>/interrupted.json`, `0600` ([ADR 0045](adr/0045-interrupted-sessions-go-on.md)):
   session ids and times, notices not delivered yet, and messages of other sessions that waited in a queue.
   Never the person's words, never a grant; `ranAuto` only makes the window ask. Gone when nothing runs.
@@ -119,5 +122,6 @@ even in gjsify — it would be exactly the gate beifahrer forbids, one level up 
 looks neutral; manifest and policy stay in the app that holds the gate), and **MCP is passed
 through, not known** (`newSession` forwards `mcpServers` to `session/new` as opaque objects and
 never reads past `type`, so the project stays standalone-publishable and gets suite integration for
-free).
+free). A session record names the servers it has on ([ADR 0052](adr/0052-which-mcp-servers-a-session-starts-with.md)):
+names only, so it is scope and no grant; `cleanMcp` drops anything else.
 

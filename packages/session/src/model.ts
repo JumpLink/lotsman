@@ -274,6 +274,14 @@ export interface SessionRecord {
    * way in, from disk as from a caller.
    */
   wanted?: WantedSettings;
+  /**
+   * The **names** of the MCP servers this session has switched on (ADR 0052), so that whoever starts its
+   * agent again gives it the same ones. Never a command, an address, a variable or a token: those come from
+   * the settings and the keyring of the moment, and a name without a server there does nothing. What is
+   * reachable, not what is allowed (guardrail 1): every call is still asked. Absent: nobody chose, which
+   * means every server, as for all sessions before that ADR.
+   */
+  mcp?: readonly string[];
   /** How this session is put back in front of an agent. Recorded, then honoured on resume. */
   reattach: 'load' | 'resume' | null;
   turns: TranscriptEntry[];
@@ -328,6 +336,7 @@ export interface NewSession {
   boundTo?: string | null;
   title?: string | null;
   reattach?: 'load' | 'resume' | null;
+  mcp?: readonly string[];
   at: string;
   supervised?: true;
 }
@@ -348,6 +357,8 @@ export function newSession(input: NewSession): SessionRecord {
   // Left off the record when not given, so a record stays byte-identical to what older lotsman wrote.
   if (input.agentSource) record.agentSource = input.agentSource;
   if (input.supervised) record.supervised = true;
+  const mcp = cleanMcp(input.mcp);
+  if (mcp !== null) record.mcp = mcp;
   assertScopeIsNotAuthority(record as unknown as Record<string, unknown>);
   return record;
 }
@@ -441,6 +452,27 @@ export function withWanted(record: SessionRecord, wanted: WantedSettings): Sessi
   const { wanted: _previous, ...rest } = record;
   const clean = cleanWanted(wanted);
   return clean === null ? rest : { ...rest, wanted: clean };
+}
+
+const MCP_NAME = /^[a-z0-9][a-z0-9._-]*$/i;
+const MAX_MCP_NAME = 200;
+const MAX_MCP = 200;
+
+/**
+ * `value` as a record's list of server names, or `null` when it is no list. **Only what looks like a name
+ * gets in**, on read, on write and from another device, so nothing else (a command, a header) can.
+ */
+export function cleanMcp(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const names = value.filter(
+    (name): name is string => typeof name === 'string' && name.length <= MAX_MCP_NAME && MCP_NAME.test(name),
+  );
+  return [...new Set(names)].slice(0, MAX_MCP);
+}
+
+/** Keep which servers the session has on. An empty list is a choice: none. `updatedAt` stays. */
+export function withMcp(record: SessionRecord, names: readonly string[]): SessionRecord {
+  return { ...record, mcp: cleanMcp(names) ?? [] };
 }
 
 /** Record which session started `record` (ADR 0023). Display only, like `userTitle`; `updatedAt` stays. */

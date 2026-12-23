@@ -54,11 +54,18 @@ export function piMcpServers(servers: readonly McpServer[]): PiMcpServer[] {
   return out;
 }
 
+/**
+ * Whether the launcher gets its servers in its environment, so that a changed list needs a new process. By
+ * id, not a launcher flag: the launcher table stays programs, not capabilities. pi-acp drops `mcpServers`
+ * (its README says so), the other launchers take them.
+ */
+export function takesMcpFromEnv(command: AgentCommand): boolean {
+  return command.id === PI_COMMAND.id;
+}
+
 /** `command` with the servers in its environment, when it is a launcher that needs them that way. */
 export function withMcpEnv(command: AgentCommand, servers: readonly McpServer[]): AgentCommand {
-  // By id, not a launcher flag: the launcher table stays programs, not capabilities. pi-acp drops
-  // `mcpServers` (its README says so), the other launchers take them.
-  if (command.id !== PI_COMMAND.id || servers.length === 0) return command;
+  if (!takesMcpFromEnv(command) || servers.length === 0) return command;
   return { ...command, env: { ...command.env, [MCP_SERVERS_ENV]: JSON.stringify(piMcpServers(servers)) } };
 }
 

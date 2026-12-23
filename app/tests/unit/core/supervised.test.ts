@@ -46,6 +46,7 @@ function open(over: FixtureAgentOptions = {}, options: Partial<AgentSessionOptio
     permissionMode: 'auto',
     inlinePermissions: true,
     mcpServers: [server('person-server')],
+    mcpDefaults: ['person-server'],
     supervisedMcpServers: [server('lotsman')],
     create: (record) => created.push(record),
     events: {

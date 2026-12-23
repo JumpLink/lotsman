@@ -63,6 +63,7 @@ import type {
   StopReason,
 } from '@lotsman/acp/types';
 import {
+  cleanMcp,
   cleanWanted,
   type AgentSource,
   type HostRecord,
@@ -162,6 +163,7 @@ import {
   mcpTogglesView,
   resumePending,
   toggleMcpServer,
+  type McpOn,
   type McpTogglesView,
 } from './mcp-toggles.ts';
 import { conversationRecord, unsavedMessage } from './conversation.ts';
@@ -233,7 +235,7 @@ import {
 import { COMPACTION_RUNNING, type Compaction, foldCompaction, isCompactCommand } from './compaction.ts';
 import { contextLimitOf, withContextLimit } from './context-limit.ts';
 import { withClaudeBackground } from './agents/claude-background.ts';
-import { withMcpEnv } from './agents/pi.ts';
+import { takesMcpFromEnv, withMcpEnv } from './agents/pi.ts';
 import { AGENT_MODE_CATEGORY } from './composer-menu.ts';
 import { canSupervise, modeToSet, onceOnly, supervisedMeta } from './supervised.ts';
 import {
@@ -446,6 +448,8 @@ export interface BoundSession {
   readonly wanted?: WantedOptions;
   /** Every act in it needs a person (`supervised.ts`). */
   readonly supervised?: true;
+  /** The names of the MCP servers it has on (ADR 0052), as its record holds them. Absent: all. */
+  readonly mcp?: readonly string[];
 }
 
 /**
@@ -536,6 +540,8 @@ export interface AgentSessionOptions {
    * the wish still holds for as long as this controller lives.
    */
   readonly saveWanted?: (sessionId: SessionId, wanted: WantedOptions) => void;
+  /** Persist which MCP servers a session has on (`withMcp`), whenever the person changes it. Names only. */
+  readonly saveMcp?: (sessionId: SessionId, names: readonly string[]) => void;
   /** The stored transcript, for a rewind (`transcriptHistory`, ADR 0044). Absent: `rewind` refuses. */
   readonly history?: TranscriptHistory;
   /** Which copy `command` is, for the record a new conversation writes. Default `host`. */
@@ -579,6 +585,8 @@ export interface AgentSessionOptions {
   readonly mcpServers?: readonly McpServer[];
   /** What a supervised session gets instead of `mcpServers`. Absent: no server at all. */
   readonly supervisedMcpServers?: readonly McpServer[];
+  /** The names of those a new conversation starts with (ADR 0052). Absent: all of them. */
+  readonly mcpDefaults?: readonly string[];
   /**
    * The embedding host's rule about which models a prompt may reach (`model-policy.ts`). Absent means
    * every model the agent offers is allowed, which is lotsman's own window and the CLI.
@@ -660,9 +668,15 @@ export class AgentSession {
   readonly #closeGraceMs: number;
   readonly #moveWaitMs: number;
   readonly #mcpServers: McpServer[] | undefined;
-  /** Servers switched off, per conversation; `#mcpOffPending` is the one that has no session yet. */
-  readonly #mcpOff = new Map<SessionId, Set<string>>();
-  #mcpOffPending = new Set<string>();
+  readonly #mcpDefaults: McpOn;
+  readonly #saveMcp: NonNullable<AgentSessionOptions['saveMcp']>;
+  /** Servers switched on, per conversation; `#mcpOnPending` is the one that has no session yet. */
+  readonly #mcpOn = new Map<SessionId, McpOn>();
+  #mcpOnPending: McpOn = null;
+  /** What `#mcpWaits` was when the toggles were last drawn. */
+  #mcpWaited = false;
+  /** The names a process got in its environment (Pi, ADR 0026), fixed for as long as it lives. */
+  #mcpSpawned: string[] | null = null;
   /** The server names the agent holds for each session: what `session/new` or the last resume carried. */
   readonly #mcpHeld = new Map<SessionId, string[]>();
   readonly #modelPolicy: ModelPolicy | undefined;
@@ -946,6 +960,9 @@ export class AgentSession {
     this.#moveWaitMs = options.moveWaitMs ?? MOVE_TO_BACKGROUND_MS;
     this.#mcpServers = options.mcpServers ? [...options.mcpServers] : undefined;
     this.#supervisedMcpServers = [...(options.supervisedMcpServers ?? [])];
+    this.#mcpDefaults = options.mcpDefaults ? new Set(options.mcpDefaults) : null;
+    this.#mcpOnPending = this.#mcpDefaults;
+    this.#saveMcp = options.saveMcp ?? (() => {});
     this.#modelPolicy = options.modelPolicy;
     this.#turnContext = options.turnContext;
     this.#hostTools = options.hostTools;
@@ -1243,6 +1260,11 @@ export class AgentSession {
     if (session !== null && !this.#wanted.has(session.id)) {
       this.#wanted.set(session.id, cleanWanted(session.wanted) ?? {});
     }
+    // The same rule: a session keeps the servers it had, whatever is on in new ones by now (ADR 0052).
+    if (session !== null && !this.#mcpOn.has(session.id)) {
+      const names = cleanMcp(session.mcp);
+      this.#mcpOn.set(session.id, names === null ? null : new Set(names));
+    }
     if (session?.supervised) this.#supervised.add(session.id);
     this.#permissionMode = this.#isSupervised(session?.id ?? null)
       ? 'manual'
@@ -1299,7 +1321,7 @@ export class AgentSession {
     } else {
       this.#forgiveStartFailure();
     }
-    this.#mcpOffPending = new Set();
+    this.#mcpOnPending = this.#mcpDefaults;
     this.#state = transition(this.#state, { kind: 'chat-reset' });
     this.#compaction = null;
     this.#emit();
@@ -1362,6 +1384,16 @@ export class AgentSession {
   }
 
   /**
+   * The MCP servers the waiting new chat starts with, by name: exactly these, not the defaults. For a start's
+   * spec and a session started over (ADR 0052). Does nothing once the chat has a session.
+   */
+  chooseNewChatServers(names: readonly string[]): void {
+    if (!this.#pending) return;
+    this.#mcpOnPending = new Set(names);
+    this.#emitMcp();
+  }
+
+  /**
    * The model and effort the last new chat of this controller started with, as the person chose them
    * (a remembered wish or a pick on the card) and the agent offered them. Empty for options the agent
    * chose itself: those are its default, and remembering them would pin a default the agent may change.
@@ -1380,6 +1412,8 @@ export class AgentSession {
     this.#pending = { ...pending, supervised: true };
     // A mode picked before this would still be sent.
     this.#pendingChoices = new Map();
+    // The defaults name the person's servers, and this chat has others.
+    this.#mcpOnPending = null;
     this.#permissionMode = 'manual';
     this.#events.onPermissionMode?.('manual', false);
     this.#emitMcp();
@@ -2168,10 +2202,13 @@ export class AgentSession {
       if (this.#turnImages.length > 0 && !acceptsImages(handle.client.agentCapabilities)) {
         throw new ImagesNotAcceptedError();
       }
+      // Taken once: a switch flipped while the agent answers belongs to the next turn.
+      const mcp = this.#activeMcp(null);
+      const mcpOn = this.#mcpOnPending;
       const answer = await withAuthHint('session/new', () =>
         handle.client.newSession({
           cwd: pending.cwd,
-          mcpServers: this.#activeMcp(null),
+          mcpServers: mcp,
           ...this.#sessionMeta(null, command.id),
         }),
       );
@@ -2197,6 +2234,8 @@ export class AgentSession {
         supportsResumeSession: handle.client.supportsResumeSession,
         wanted,
         ...(pending.supervised ? { supervised: true } : {}),
+        // Also when there are none: a record without the field means every server (ADR 0052).
+        mcp: mcpServerNames(mcp),
       });
       try {
         this.#create(record);
@@ -2220,9 +2259,13 @@ export class AgentSession {
       this.#sessionCwd.set(session.id, pending.cwd);
       this.#rememberCommands(session.id);
       if (current) this.#emitCommands();
-      this.#mcpHeld.set(session.id, mcpServerNames(this.#activeMcp(null)));
-      if (this.#mcpOffPending.size > 0) this.#mcpOff.set(session.id, this.#mcpOffPending);
-      if (current) this.#mcpOffPending = new Set();
+      this.#mcpHeld.set(session.id, mcpServerNames(mcp));
+      this.#mcpOn.set(session.id, new Set(mcpServerNames(mcp)));
+      if (current) {
+        const flipped = this.#mcpOnPending;
+        this.#mcpOnPending = this.#mcpDefaults;
+        if (flipped !== mcpOn && flipped !== null) this.#storeMcp(session.id, flipped);
+      }
       this.#turnSession = session.id;
       // Persisted only; the surface drew this line before the handshake began.
       this.#append(session.id, [
@@ -2338,6 +2381,8 @@ export class AgentSession {
   #mcpResumeDue(handle: AgentClientHandle, session: BoundSession): boolean {
     return (
       handle.client.supportsResumeSession &&
+      // An agent may start its own process again for it, and work in the background would go with it.
+      !this.tasksRunning &&
       resumePending(this.#mcpHeld.get(session.id) ?? null, this.#activeMcp(session.id))
     );
   }
@@ -2364,8 +2409,7 @@ export class AgentSession {
 
   /** The servers a conversation runs with; `null` is the conversation that has no session yet. */
   #activeMcp(sessionId: SessionId | null): McpServer[] {
-    const off = sessionId === null ? this.#mcpOffPending : (this.#mcpOff.get(sessionId) ?? new Set<string>());
-    return activeMcpServers(this.#serversOf(sessionId), off);
+    return activeMcpServers(this.#serversOf(sessionId), this.#mcpOnOf(sessionId));
   }
 
   /** The servers a conversation can have: the person's, or for a supervised one only those its host named. */
@@ -2377,6 +2421,20 @@ export class AgentSession {
   #sessionMeta(sessionId: SessionId | null, agentId: string): { _meta?: Record<string, unknown> } {
     const meta = this.#isSupervised(sessionId) ? supervisedMeta(agentId) : undefined;
     return meta ? { _meta: { ...meta } } : {};
+  }
+
+  #mcpOnOf(sessionId: SessionId | null): McpOn {
+    return sessionId === null ? this.#mcpOnPending : (this.#mcpOn.get(sessionId) ?? null);
+  }
+
+  /** The person changed a session's servers: for this controller, and on record for the next one. */
+  #storeMcp(sessionId: SessionId, on: ReadonlySet<string>): void {
+    this.#mcpOn.set(sessionId, on);
+    try {
+      this.#saveMcp(sessionId, [...on]);
+    } catch (error) {
+      this.#events.onNotice?.(`the chosen MCP servers could not be saved: ${describe(error)}`);
+    }
   }
 
   /**
@@ -2394,10 +2452,11 @@ export class AgentSession {
     if (servers.length === 0) return NO_MCP_TOGGLES;
     return mcpTogglesView({
       servers,
-      off: shown === null ? this.#mcpOffPending : (this.#mcpOff.get(shown) ?? new Set<string>()),
+      on: this.#mcpOnOf(shown),
       agentHolds: shown !== null && this.#agentSession === shown,
       resume: this.#handle ? this.#handle.client.supportsResumeSession : null,
-      started: shown !== null,
+      respawn: this.#mcpSpawned !== null && this.#handle?.client.supportsLoadSession === true,
+      waiting: this.#mcpWaits(),
     });
   }
 
@@ -2406,15 +2465,24 @@ export class AgentSession {
     if (!this.mcpToggles.selectable) return;
     const shown = this.#session?.id ?? null;
     const servers = this.#serversOf(shown);
-    if (shown === null) {
-      this.#mcpOffPending = toggleMcpServer(servers, this.#mcpOffPending, name, on);
-    } else {
-      this.#mcpOff.set(shown, toggleMcpServer(servers, this.#mcpOff.get(shown) ?? new Set(), name, on));
-    }
+    const next = toggleMcpServer(servers, this.#mcpOnOf(shown), name, on);
+    if (shown === null) this.#mcpOnPending = next;
+    else if (next !== null) this.#storeMcp(shown, next);
     this.#emitMcp();
   }
 
+  /** The person changed the servers of the chat on screen, and background work holds the change up. */
+  #mcpWaits(): boolean {
+    const shown = this.#session?.id ?? null;
+    return (
+      shown !== null &&
+      this.tasksRunning &&
+      resumePending(this.#mcpHeld.get(shown) ?? null, this.#activeMcp(shown))
+    );
+  }
+
   #emitMcp(): void {
+    this.#mcpWaited = this.#mcpWaits();
     this.#events.onMcpToggles?.(this.mcpToggles);
   }
 
@@ -2966,6 +3034,8 @@ export class AgentSession {
 
   #emitTasks(): void {
     this.#events.onTasks?.(this.tasks);
+    // A changed server list waits for background work, and its tooltip says so.
+    if (this.#mcpWaited !== this.#mcpWaits()) this.#emitMcp();
   }
 
   /** The command the process was started from: that is the login a limit is about. */
@@ -3027,6 +3097,15 @@ export class AgentSession {
       this.#forgetLimits();
       this.#retireAfterPrevious();
     }
+    // An agent whose list is fixed at start (Pi) gets a changed one as a new process; the session is loaded
+    // again below, by `#bindAgent`. Not while work runs in the background: it would end with the process.
+    if (
+      this.#handle &&
+      this.#handle.client.supportsLoadSession &&
+      !this.tasksRunning &&
+      resumePending(this.#mcpSpawned, this.#activeMcp(this.#session?.id ?? null))
+    )
+      this.#retireAfterPrevious();
     // A loop: a restart may queue another retirement while this one is awaited.
     while (this.#retiring) {
       const retiring = this.#retiring;
@@ -3037,13 +3116,12 @@ export class AgentSession {
     if (this.#connecting) return this.#connecting;
     const connecting = (async () => {
       this.#setAttachment({ status: 'attaching' });
+      const mcp = this.#activeMcp(this.#session?.id ?? null);
+      const plain = withClaudeBackground(command, this.#inheritedEnv);
       const handle = await this.#open({
         // Only the process sees the server list; `#handleCommand` stays the launcher, so a toggle never
         // reads as a different agent and retires the process.
-        command: withMcpEnv(
-          withClaudeBackground(command, this.#inheritedEnv),
-          this.#activeMcp(this.#session?.id ?? null),
-        ),
+        command: withMcpEnv(plain, mcp),
         gate: this.#gate(),
         concurrentPermissions: this.#inlinePermissions,
         // The AIR task and subagent updates (ADR 0016): this controller maps each child session to its
@@ -3067,6 +3145,7 @@ export class AgentSession {
         close: handle.close,
         ...(handle.agentGroup === undefined ? {} : { agentGroup: handle.agentGroup }),
       };
+      this.#mcpSpawned = takesMcpFromEnv(command) ? mcpServerNames(mcp) : null;
       this.#watchTasks(handle.client);
       this.#handleCommand = command;
       this.#agentName = handle.agentInfo;
@@ -3126,6 +3205,7 @@ export class AgentSession {
     this.#agentProcess = null;
     this.#agentSession = null;
     this.#mcpHeld.clear();
+    this.#mcpSpawned = null;
     this.#configBySession.clear();
     // Whatever was in the air went with the process; its wishes are due again at the next reattach.
     this.#settling.clear();

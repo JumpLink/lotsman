@@ -3,11 +3,15 @@
 import { describe, expect, it } from '@gjsify/unit';
 
 import {
+  defaultMcpNames,
   mergeGlobalMcp,
   parseGlobalMcp,
   readSystemMcp,
   resolveGlobalMcp,
   systemConfigDirs,
+  withMcpSwitch,
+  withOnlyLotsman,
+  type GlobalMcpEntry,
   type GlobalMcpServer,
 } from '../../../src/core/global-mcp.ts';
 import { parseSettings } from '../../../src/core/settings.ts';
@@ -71,6 +75,59 @@ export default async () => {
         { name: 'device', enabled: false },
       ]);
       expect(typeof parseGlobalMcp([{ name: 'device', enabled: false }])).toBe('string');
+    });
+  });
+
+  await describe('which servers new sessions start with (ADR 0052)', async () => {
+    const SYSTEM: GlobalMcpServer[] = [
+      { name: 'device', command: '/usr/libexec/device-mcp', args: [] },
+      { name: 'quiet', command: '/usr/libexec/quiet-mcp', args: [], defaultOn: false },
+    ];
+    const OWN: GlobalMcpServer[] = [
+      { name: 'notes', command: 'notes-mcp', args: [] },
+      { name: 'mail', command: 'mail-mcp', args: [], defaultOn: false },
+      { name: 'gone', command: 'gone-mcp', args: [], enabled: false },
+    ];
+    const names = (user: readonly GlobalMcpEntry[]) =>
+      defaultMcpNames(mergeGlobalMcp(SYSTEM, user), ['lotsman']);
+
+    await it('an entry without the field stays on, as before; the field takes only true or false', async () => {
+      expect(parseGlobalMcp(OWN)).toStrictEqual(OWN);
+      expect(typeof parseGlobalMcp([{ ...OWN[0]!, defaultOn: 'no' }])).toBe('string');
+      expect(names(OWN)).toStrictEqual(['device', 'notes', 'lotsman']);
+    });
+
+    await it('a short note says it for a system server, and says at least one thing', async () => {
+      const note = [{ name: 'device', defaultOn: false }];
+      expect(parseGlobalMcp(note, true)).toStrictEqual(note);
+      expect(typeof parseGlobalMcp([{ name: 'device' }], true)).toBe('string');
+      expect(names(note)).toStrictEqual(['lotsman']);
+      expect(names([{ name: 'quiet', defaultOn: true }])).toStrictEqual(['device', 'quiet', 'lotsman']);
+    });
+
+    await it('a switch changes one entry in its place, and a note goes once it says what the system says', async () => {
+      const on = withMcpSwitch(SYSTEM, OWN, 'mail', { defaultOn: true });
+      expect(on.map((entry) => entry.name)).toStrictEqual(['notes', 'mail', 'gone']);
+      expect(names(on)).toStrictEqual(['device', 'notes', 'mail', 'lotsman']);
+      const off = withMcpSwitch(SYSTEM, [], 'device', { defaultOn: false });
+      expect(off).toStrictEqual([{ name: 'device', defaultOn: false }]);
+      const both = withMcpSwitch(SYSTEM, off, 'device', { enabled: false });
+      expect(both).toStrictEqual([{ name: 'device', enabled: false, defaultOn: false }]);
+      expect(withMcpSwitch(SYSTEM, both, 'device', { enabled: true })).toStrictEqual(off);
+      expect(withMcpSwitch(SYSTEM, off, 'device', { defaultOn: true })).toStrictEqual([]);
+      expect(withMcpSwitch(SYSTEM, OWN, 'nobody', { enabled: false })).toStrictEqual(OWN);
+    });
+
+    await it('one tap leaves only Lotsman on, and every server stays offered', async () => {
+      const after = withOnlyLotsman(SYSTEM, OWN);
+      expect(names(after)).toStrictEqual(['lotsman']);
+      expect(typeof parseGlobalMcp(after, true)).toBe('object');
+      const offered = (user: readonly GlobalMcpEntry[]) =>
+        mergeGlobalMcp(SYSTEM, user)
+          .filter(({ server }) => server.enabled !== false)
+          .map(({ server }) => server.name);
+      expect(offered(after)).toStrictEqual(offered(OWN));
+      expect(withOnlyLotsman(SYSTEM, after)).toStrictEqual(after);
     });
   });
 

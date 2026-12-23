@@ -252,6 +252,8 @@ const DEVICE_COMMANDS: Readonly<Record<string, CheckOp>> = {
   setConfigSwitch: 'config',
   stageConfigOption: 'config',
   setPermissionMode: 'config',
+  // A server of this machine's own list, on or off: less than the permission mode above.
+  setMcpServer: 'config',
   // Opening the session it follows: a no-op on the host (`HostedView.bind`); any other target is refused.
   bind: 'read',
   // A device's card going away is that viewer leaving, never an answer (`#reply` answers).

@@ -146,7 +146,7 @@ import {
   unsentImagesLine,
   type McpServer,
   type AdapterOffer,
-  type AdapterUpdate,
+  type ProgramState,
   type NewChatAgent,
   type NewSessionMemory,
   type NewSessionSpec,
@@ -186,7 +186,7 @@ import { Composer } from './composer.ts';
 import type { BarAction } from './message-bar.ts';
 import { installWidgetCss } from './css.ts';
 import { ConfigRow } from './config-row.ts';
-import { NewChatCardView, type NewChatDeviceLabel } from './new-chat-card.ts';
+import { NewChatCardView, proposalCaption, type NewChatDeviceLabel } from './new-chat-card.ts';
 import { UsageIndicator } from './usage-indicator.ts';
 import { FailureDialog } from './failure-dialog.ts';
 import { SignInDialog } from './sign-in-dialog.ts';
@@ -271,10 +271,11 @@ export interface LotsmanChatOptions {
    */
   readonly restartApp?: () => (() => void) | null;
   /**
-   * An adapter update offered through `setAdapterUpdates` succeeded (issue #433). The host drops it from
-   * every chat's card; without this hook only a restart would stop the offer.
+   * Update… on the new chat card, for one of the programs given to `setUpdates` (ADR 0054). The host asks
+   * and runs it (`AdapterDialog.askUpdate`), because one update at a time holds for the whole window, not
+   * for a chat. Without it no update is offered.
    */
-  readonly onAdapterUpdated?: (agentId: string) => void;
+  readonly onUpdate?: (state: ProgramState) => void;
   /** An adapter install offered through `adapterOffers` succeeded. */
   readonly onAdapterInstalled?: (agentId: string) => void;
   /**
@@ -309,6 +310,8 @@ export interface LotsmanChatOptions {
   readonly createSession?: (record: SessionRecord) => void;
   /** Keep the model and effort the person picked in a session (`withWanted`, ADR 0049). */
   readonly saveWanted?: AgentSessionOptions['saveWanted'];
+  /** Persists which MCP servers a session has on; see `AgentSessionOptions`. */
+  readonly saveMcp?: AgentSessionOptions['saveMcp'];
   /** Persist streamed transcript lines. Called once per arriving batch, in order. */
   readonly appendTurns?: (sessionId: string, entries: TranscriptEntry[]) => void;
   /** The stored transcript, for "Reset to here" (`transcriptHistory`, ADR 0044). Absent: no reset. */
@@ -342,6 +345,8 @@ export interface LotsmanChatOptions {
   readonly mcpServers?: readonly McpServer[];
   /** What a supervised chat gets instead; see `AgentSessionOptions`. */
   readonly supervisedMcpServers?: readonly McpServer[];
+  /** The names of those a new conversation starts with (ADR 0052). Absent: all of them. */
+  readonly mcpDefaults?: readonly string[];
   /**
    * The host's own instruction in front of every turn, read at send time and never recorded as the
    * person's words: a role (ADR 0021's main session). The voice instruction of a conversation follows it.
@@ -878,8 +883,7 @@ export class LotsmanChat extends Adw.Bin {
           installed: () => options.onAdapterInstalled?.(offer.id),
         });
       },
-      onUpdateAdapter: (update) =>
-        this.#adapterDialog.askUpdate(this, update, () => options.onAdapterUpdated?.(update.id)),
+      ...(options.onUpdate ? { onUpdate: options.onUpdate } : {}),
     });
     this._newChatCardHost.child = this.#card.widget;
     this.#adapterOffers = options.adapterOffers ?? [];
@@ -954,6 +958,7 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.createSession ? { create: options.createSession } : {}),
       ...(options.history ? { history: options.history } : {}),
       ...(options.saveWanted ? { saveWanted: options.saveWanted } : {}),
+      ...(options.saveMcp ? { saveMcp: options.saveMcp } : {}),
       ...(options.agentSource ? { source: options.agentSource } : {}),
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
       ...(options.contextLimit ? { contextLimit: options.contextLimit } : {}),
@@ -964,6 +969,7 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.mcpServers || options.profile
         ? { mcpServers: options.mcpServers ?? options.profile?.mcpServers ?? [] }
         : {}),
+      ...(options.mcpDefaults ? { mcpDefaults: options.mcpDefaults } : {}),
       // **The host's model rule, to the one place that sends a prompt.** The widget keeps no copy: the
       // controller filters the row, computes the composer's block and refuses in front of the wire, so
       // the policy is asked once per question rather than once per surface.
@@ -1428,10 +1434,17 @@ export class LotsmanChat extends Adw.Bin {
    * With `send` true the first message goes at once; the host only does that when no question was
    * needed. The mode is this chat's only (`chooseNewChatMode`), never the next new chat's default.
    *
+   * `asksFor` names the MCP servers the proposing session does not have itself (ADR 0052): the card says so.
+   *
    * `false` when no new chat can be made here, or the spec names an agent this chat does not offer;
    * then nothing changed beyond what `newChat` itself does.
    */
-  proposeNewChat(spec: NewSessionSpec, prompt: string, send: boolean): boolean {
+  proposeNewChat(
+    spec: NewSessionSpec,
+    prompt: string,
+    send: boolean,
+    asksFor: readonly string[] = [],
+  ): boolean {
     if (!this.#newChat || this.#unavailable) return false;
     const index = this.#newChatAgents.findIndex((entry) => entry.id === spec.agent.id);
     if (index < 0 && spec.agent.id !== this.#loginAgent.id) return false;
@@ -1455,14 +1468,14 @@ export class LotsmanChat extends Adw.Bin {
     this.#waitingCwd = spec.cwd;
     this.#agent.chooseNewChatFolder(spec.cwd);
     this.#agent.chooseNewChatMode(spec.mode);
-    // Only narrows: a server the spec names off starts off; the person can still switch it back on.
-    for (const name of spec.mcpOff ?? []) this.#agent.setMcpServer(name, false);
+    // Exactly the spec's servers; the person can still switch any of them before sending.
+    if (spec.mcp !== undefined) this.#agent.chooseNewChatServers(spec.mcp);
     this.#renderCard();
     if (send) {
       this.prompt(prompt);
       return true;
     }
-    this.#card.setProposal(_('Proposed by an agent session. Nothing runs until you send it.'));
+    this.#card.setProposal(proposalCaption(asksFor));
     this.#clearEntry();
     this.restoreDraft(prompt);
     return true;
@@ -1508,9 +1521,29 @@ export class LotsmanChat extends Adw.Bin {
     await (this.#agent.setSessionMode(mode) as void | Promise<void>);
   }
 
-  /** The MCP servers switched off in this conversation. */
-  get mcpServersOff(): string[] {
-    return this.#agent.mcpToggles.toggles.filter((toggle) => !toggle.on).map((toggle) => toggle.name);
+  /** The MCP servers the waiting new chat starts with; does nothing once it has a session. */
+  chooseNewChatServers(names: readonly string[]): void {
+    this.#agent.chooseNewChatServers(names);
+  }
+
+  /** The MCP servers switched on in this conversation. */
+  get mcpServersOn(): string[] {
+    return this.#agent.mcpToggles.toggles.filter((toggle) => toggle.on).map((toggle) => toggle.name);
+  }
+
+  /** A changed server list waits until the work in the background has ended. */
+  get mcpChangeWaits(): boolean {
+    return this.#agent.mcpToggles.waiting === true;
+  }
+
+  /**
+   * Switch an MCP server for this conversation, from its next message, as the person's own switch does.
+   * `false` when the agent cannot change them while it holds the session.
+   */
+  switchMcpServer(name: string, on: boolean): boolean {
+    if (!this.#agent.mcpToggles.selectable) return false;
+    this.#agent.setMcpServer(name, on);
+    return true;
   }
 
   /** Hands-free is on: the microphone belongs to this chat. */
@@ -1546,11 +1579,11 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /**
-   * The adapters the registry is ahead of (issue #433), offered on the new-chat card with Update…. Set by
-   * the host whenever its check answers, which is after the window is drawn: the check may go to the network.
+   * The agents and adapters with a newer version (ADR 0054), offered on the new-chat card with Update…. Set
+   * by the host whenever its check answers, which is after the window is drawn: it may go to the network.
    */
-  setAdapterUpdates(updates: readonly AdapterUpdate[]): void {
-    this.#card.setAdapterUpdates(updates);
+  setUpdates(updates: readonly ProgramState[]): void {
+    this.#card.setUpdates(updates);
   }
 
   /** Redraw the card from the composer's sheet as it stands. Only while a new chat is waiting. */
@@ -1959,7 +1992,7 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /**
-   * The adapter of `agentId` changed at `at` (ISO): installed, updated here, or found changed on disk. A
+   * A program of `agentId` changed at `at` (ISO): installed, updated here, or found changed on disk. A
    * chat whose agent process is older says so (`staleAdapterNotice`) until its agent restarts.
    */
   markAdapterChanged(agentId: string, at: string): void {

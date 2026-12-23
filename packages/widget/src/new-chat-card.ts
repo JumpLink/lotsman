@@ -21,13 +21,14 @@ import Gtk from '@girs/gtk-4.0';
 
 import {
   _,
+  fmt,
   adapterRowView,
-  adapterUpdateRowView,
+  updateOfferView,
   type AdapterOffer,
-  type AdapterUpdate,
   type ComposerPage,
   type McpTogglesView,
   type NewChatCard,
+  type ProgramState,
 } from '@lotsman/core';
 
 const CARD_MAX_WIDTH_PX = 480;
@@ -46,14 +47,24 @@ export interface NewChatCardOptions {
   readonly onDevice?: (index: number) => void;
   /** Install… on an agent that needs its adapter (ADR 0038): the offer last given to `setAdapters`. */
   readonly onInstallAdapter?: (offer: AdapterOffer) => void;
-  /** Update… on an adapter the registry is ahead of (issue #433): the update last given to `setAdapterUpdates`. */
-  readonly onUpdateAdapter?: (update: AdapterUpdate) => void;
+  /** Update… on an agent or adapter with a newer version (ADR 0054): one of those given to `setUpdates`. */
+  readonly onUpdate?: (state: ProgramState) => void;
 }
 
 /** One entry of the card's *Device* row: a name and a line under it (OS, agents, offline). */
 export interface NewChatDeviceLabel {
   readonly title: string;
   readonly detail: string;
+}
+
+/** Who filled the card, and which MCP servers that session asks for beyond its own (ADR 0052). */
+export function proposalCaption(asksFor: readonly string[]): string {
+  const proposed = _('Proposed by an agent session. Nothing runs until you send it.');
+  if (asksFor.length === 0) return proposed;
+  const servers = fmt(_('It asks for MCP servers it does not have itself: {names}.'), {
+    names: asksFor.join(', '),
+  });
+  return `${proposed} ${servers}`;
 }
 
 export class NewChatCardView {
@@ -89,7 +100,7 @@ export class NewChatCardView {
     });
     this.#tools = new Adw.PreferencesGroup({
       title: _('MCP servers'),
-      description: _('Tools this chat may use. Choose them before the first message.'),
+      description: _('The ones switched on start with this chat. You can change that later too.'),
       visible: false,
     });
     this.#where = new Adw.PreferencesGroup({ visible: false });
@@ -99,8 +110,8 @@ export class NewChatCardView {
       visible: false,
     });
     this.#updates = new Adw.PreferencesGroup({
-      title: _('Adapter updates'),
-      description: _('New models of an agent show up once its adapter knows them.'),
+      title: _('Updates'),
+      description: _('New models of an agent often need a newer version.'),
       visible: false,
     });
     const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 24 });
@@ -204,22 +215,22 @@ export class NewChatCardView {
   }
 
   /**
-   * The adapters the registry is ahead of (issue #433), each with Update…. Its own group: the agent
+   * The agents and adapters with a newer version (ADR 0054), each with Update…. Its own group: the agent
    * already works, so it does not belong under "Not set up yet". Hidden when empty or when the host gave
    * no way to update; rebuilt only when the list changes.
    */
-  setAdapterUpdates(updates: readonly AdapterUpdate[]): void {
-    const shown = this.#options.onUpdateAdapter ? updates : [];
+  setUpdates(updates: readonly ProgramState[]): void {
+    const shown = this.#options.onUpdate ? updates : [];
     this.#updates.visible = shown.length > 0;
     const key = JSON.stringify(shown);
     if (key === this.#updatesKey) return;
     this.#updatesKey = key;
     for (const row of this.#updateRows) this.#updates.remove(row);
     this.#updateRows = shown.map((update) => {
-      const view = adapterUpdateRowView(update);
+      const view = updateOfferView(update);
       const row = new Adw.ActionRow({ title: view.title, subtitle: view.subtitle, useMarkup: false });
-      const button = new Gtk.Button({ label: view.button, valign: Gtk.Align.CENTER });
-      button.connect('clicked', () => this.#options.onUpdateAdapter?.(update));
+      const button = new Gtk.Button({ label: view.button ?? '', valign: Gtk.Align.CENTER });
+      button.connect('clicked', () => this.#options.onUpdate?.(update));
       row.add_suffix(button);
       row.activatableWidget = button;
       this.#updates.add(row);

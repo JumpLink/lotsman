@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 13:12+0100\n"
+"POT-Creation-Date: 2026-12-23 13:41+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -181,17 +181,33 @@ msgstr ""
 msgid "End Agent"
 msgstr ""
 
-#: app/src/core/end-agent.ts:20 app/src/core/session-reset.ts:134
+#: app/src/core/end-agent.ts:20 app/src/core/session-reset.ts:136
 #: app/src/frontends/gui/devices-page.ts:203
 #: app/src/frontends/gui/devices-page.ts:325
 #: app/src/frontends/gui/devices-page.ts:375
-#: app/src/frontends/gui/mcp-page.ts:262 app/src/frontends/gui/mcp-page.ts:289
+#: app/src/frontends/gui/mcp-page.ts:340 app/src/frontends/gui/mcp-page.ts:367
 #: app/src/frontends/gui/memory-page.ts:91
 #: app/src/frontends/gui/received-files.ts:153
 #: app/src/frontends/gui/rename-dialog.ts:39
 #: app/src/frontends/gui/take-over-dialogs.ts:129
-#: app/src/frontends/gui/take-over-dialogs.ts:225
+#: app/src/frontends/gui/take-over-dialogs.ts:247
 msgid "Cancel"
+msgstr ""
+
+#: app/src/core/mcp-reach.ts:61
+msgid "This session asks for the MCP server “{name}”."
+msgstr ""
+
+#: app/src/core/mcp-reach.ts:62
+msgid "Switch It On"
+msgstr ""
+
+#: app/src/core/mcp-reach.ts:62 app/src/core/question-actions.ts:58
+msgid "No"
+msgstr ""
+
+#: app/src/core/mcp-reach.ts:63
+msgid "The agent says: {why}"
 msgstr ""
 
 #: app/src/core/memory-agent.ts:189 app/src/frontends/gui/memory-page.ts:103
@@ -314,10 +330,6 @@ msgstr ""
 msgid "Yes"
 msgstr ""
 
-#: app/src/core/question-actions.ts:58
-msgid "No"
-msgstr ""
-
 #: app/src/core/question-actions.ts:72
 #: app/src/frontends/gui/remote-questions.ts:220
 #: app/src/frontends/gui/remote-questions.ts:326
@@ -387,8 +399,8 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr ""
 
-#: app/src/core/session-host.ts:179 app/src/frontends/gui/window.ts:2763
-#: app/src/frontends/gui/window.ts:3628
+#: app/src/core/session-host.ts:180 app/src/frontends/gui/window.ts:2803
+#: app/src/frontends/gui/window.ts:3668
 msgid "This session continues on {device}."
 msgstr ""
 
@@ -425,48 +437,48 @@ msgstr ""
 msgid "{device} did not answer."
 msgstr ""
 
-#: app/src/core/session-reset.ts:121
+#: app/src/core/session-reset.ts:123
 msgid ""
 "The main session forgets this conversation and starts a fresh one with the "
 "same settings."
 msgstr ""
 
-#: app/src/core/session-reset.ts:122
+#: app/src/core/session-reset.ts:124
 msgid ""
 "A fresh conversation with the same agent and settings takes this one’s place."
 msgstr ""
 
-#: app/src/core/session-reset.ts:124
+#: app/src/core/session-reset.ts:126
 msgid ""
 "The conversation so far stays in the list as an ordinary session. Sessions "
 "it holds stay with it."
 msgstr ""
 
-#: app/src/core/session-reset.ts:125
+#: app/src/core/session-reset.ts:127
 msgid "The conversation so far stays in the list."
 msgstr ""
 
-#: app/src/core/session-reset.ts:126
+#: app/src/core/session-reset.ts:128
 msgid "The running answer is stopped."
 msgstr ""
 
-#: app/src/core/session-reset.ts:127
+#: app/src/core/session-reset.ts:129
 msgid "Your first message is put into the entry again."
 msgstr ""
 
-#: app/src/core/session-reset.ts:128
+#: app/src/core/session-reset.ts:130
 msgid "Text you have not sent stays in the entry."
 msgstr ""
 
-#: app/src/core/session-reset.ts:131
+#: app/src/core/session-reset.ts:133
 msgid "Start the Main Session Over?"
 msgstr ""
 
-#: app/src/core/session-reset.ts:131
+#: app/src/core/session-reset.ts:133
 msgid "Start Over?"
 msgstr ""
 
-#: app/src/core/session-reset.ts:133
+#: app/src/core/session-reset.ts:135
 msgid "Start Over"
 msgstr ""
 
@@ -580,113 +592,136 @@ msgstr ""
 msgid "The session moved, but its agent here did not stop: {reason}"
 msgstr ""
 
-#: app/src/core/take-over-target.ts:110
+#: app/src/core/take-over-target.ts:141
 msgid "The transfer is not for the agent that was asked for."
 msgstr ""
 
-#: app/src/core/take-over-target.ts:112
+#: app/src/core/take-over-target.ts:143
 msgid "The agent file does not belong to the agent of the session."
 msgstr ""
 
-#: app/src/core/take-over-target.ts:117
+#: app/src/core/take-over-target.ts:148
 msgid "This device already has a session with that id."
 msgstr ""
 
-#: app/src/core/take-over-target.ts:124
+#: app/src/core/take-over-target.ts:155
 msgid "The folder {cwd} is not on this device."
 msgstr ""
 
-#: app/src/core/take-over-target.ts:130
+#: app/src/core/take-over-target.ts:161
 msgid "The folder {cwd} was not allowed."
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:129
+#: app/src/frontends/cli/agents.ts:165
 msgid "no agent called {id} in the catalog"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:133
+#: app/src/frontends/cli/agents.ts:169
 msgid "{title} {version} is already installed"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:138
+#: app/src/frontends/cli/agents.ts:174
 msgid "{title} has no download for this platform"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:142
+#: app/src/frontends/cli/agents.ts:178
 msgid "Download {title} {version} ({megabytes} MB) from {url}?"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:149
+#: app/src/frontends/cli/agents.ts:185
 msgid "nothing was downloaded; pass --yes to confirm without asking"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:154
+#: app/src/frontends/cli/agents.ts:190
 msgid "installed {program}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:179
-msgid "{id} has no npm adapter to update"
+#: app/src/frontends/cli/agents.ts:225
+msgid "no agent called {id}; try one of: {ids}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:184
-msgid "no newer adapter for {id} is known"
+#: app/src/frontends/cli/agents.ts:234
+msgid "{id} is not installed"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:187
-msgid ""
-"Update the {id} adapter from {installed} to {latest} with \"{command}\"?"
+#: app/src/frontends/cli/agents.ts:249
+msgid "{name} {version} is up to date"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:194
-msgid "nothing was updated; pass --yes to confirm without asking"
+#: app/src/frontends/cli/agents.ts:253
+msgid "Update {name} from {from} to {to} with \"{command}\"?"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:199
-msgid "updated the {id} adapter to {latest}"
+#: app/src/frontends/cli/agents.ts:260
+msgid "{name} was not updated; pass --yes to confirm without asking"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:204
-msgid ""
-"npm finished, but lotsman starts the {id} adapter from {path}, which npm did "
-"not change"
+#: app/src/frontends/cli/agents.ts:268
+msgid "updated {name} from {from} to {to}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:213
-msgid "npm was not found; run this yourself: {command}"
+#: app/src/frontends/cli/agents.ts:272
+msgid "the updater finished, but {path} is still {version}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:214
+#: app/src/frontends/cli/agents.ts:280
+msgid "{program} was not found; run this yourself: {command}"
+msgstr ""
+
+#: app/src/frontends/cli/agents.ts:289
 msgid "the update did not finish; run this yourself: {command}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:221
+#: app/src/frontends/cli/agents.ts:294
+msgid "{name} does not work after the update: {reason}"
+msgstr ""
+
+#: app/src/frontends/cli/agents.ts:301
+msgid "Go back to {version} with \"{command}\"?"
+msgstr ""
+
+#: app/src/frontends/cli/agents.ts:306
+msgid "to go back yourself: {command}"
+msgstr ""
+
+#: app/src/frontends/cli/agents.ts:313
+msgid "{name} is back at {version}"
+msgstr ""
+
+#: app/src/frontends/cli/agents.ts:315
+msgid "going back did not work; run this yourself: {command}"
+msgstr ""
+
+#: app/src/frontends/cli/agents.ts:322
 msgid "list the agent launchers lotsman knows how to start"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:226
+#: app/src/frontends/cli/agents.ts:327
 msgid ""
 "remember which agent to start: <id>, <id>:host, <id>:bundled, or none to "
 "clear"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:230
+#: app/src/frontends/cli/agents.ts:331
 msgid ""
 "download the pinned copy of a catalog agent for this user (default: opencode)"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:234
-msgid "update the npm adapter of an agent to its latest version (claude, pi)"
+#: app/src/frontends/cli/agents.ts:335
+msgid ""
+"update an agent and its adapter: <id>, or only <id>:adapter (opencode, "
+"claude, pi)"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:238
+#: app/src/frontends/cli/agents.ts:339
 msgid "do not ask before downloading or updating"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:265
+#: app/src/frontends/cli/agents.ts:366
 msgid "the earlier settings file was moved to {backup}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:302
+#: app/src/frontends/cli/agents.ts:412
 msgid "* the default for --agent"
 msgstr ""
 
@@ -711,7 +746,7 @@ msgid "type the answer in a window"
 msgstr ""
 
 #: app/src/frontends/cli/answer.ts:80 app/src/frontends/cli/auth.ts:46
-#: app/src/frontends/cli/cancel.ts:30 app/src/frontends/cli/resume.ts:50
+#: app/src/frontends/cli/cancel.ts:30 app/src/frontends/cli/resume.ts:51
 #: app/src/frontends/cli/run.ts:27 app/src/frontends/cli/start.ts:57
 msgid "do not echo the agent's log lines"
 msgstr ""
@@ -748,7 +783,7 @@ msgid ""
 msgstr ""
 
 #: app/src/frontends/cli/auth.ts:88 app/src/frontends/cli/cancel.ts:66
-#: app/src/frontends/cli/listen-deps.ts:142 app/src/frontends/cli/resume.ts:99
+#: app/src/frontends/cli/listen-deps.ts:142 app/src/frontends/cli/resume.ts:100
 #: app/src/frontends/cli/start.ts:91
 msgid "  [agent] {line}"
 msgstr ""
@@ -955,7 +990,7 @@ msgstr ""
 msgid "  devices: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:274 app/src/frontends/gui/main.ts:480
+#: app/src/frontends/cli/listen.ts:274 app/src/frontends/gui/main.ts:510
 msgid "This device is still starting. Try again in a moment."
 msgstr ""
 
@@ -1244,32 +1279,32 @@ msgstr ""
 msgid "    → {resolution}"
 msgstr ""
 
-#: app/src/frontends/cli/resume.ts:36
+#: app/src/frontends/cli/resume.ts:37
 msgid "reattach a recorded session and optionally run one prompt turn"
 msgstr ""
 
-#: app/src/frontends/cli/resume.ts:39
+#: app/src/frontends/cli/resume.ts:40
 msgid "the session id from `lotsman sessions`"
 msgstr ""
 
-#: app/src/frontends/cli/resume.ts:43
+#: app/src/frontends/cli/resume.ts:44
 msgid "the prompt; omit it to reattach and stop"
 msgstr ""
 
-#: app/src/frontends/cli/resume.ts:47
+#: app/src/frontends/cli/resume.ts:48
 msgid ""
 "must match the session's agent; the session's own agent is used when omitted"
 msgstr ""
 
-#: app/src/frontends/cli/resume.ts:49
+#: app/src/frontends/cli/resume.ts:50
 msgid "refuse every tool call without asking"
 msgstr ""
 
-#: app/src/frontends/cli/resume.ts:64
+#: app/src/frontends/cli/resume.ts:65
 msgid "no session with id {id} — `lotsman sessions` lists what lotsman has"
 msgstr ""
 
-#: app/src/frontends/cli/resume.ts:149 app/src/frontends/cli/start.ts:146
+#: app/src/frontends/cli/resume.ts:157 app/src/frontends/cli/start.ts:147
 msgid "— {stopReason} —"
 msgstr ""
 
@@ -1327,7 +1362,7 @@ msgstr ""
 msgid "refuse every tool call without asking, even on a terminal"
 msgstr ""
 
-#: app/src/frontends/cli/start.ts:106
+#: app/src/frontends/cli/start.ts:105
 msgid "{agentInfo} — session {sessionId} in {cwd}"
 msgstr ""
 
@@ -1453,7 +1488,7 @@ msgstr ""
 
 #: app/src/frontends/gui/answer-window.ts:47
 #: app/src/frontends/gui/devices-page.ts:185
-#: app/src/frontends/gui/take-over-dialogs.ts:179
+#: app/src/frontends/gui/take-over-dialogs.ts:201
 msgid "Close"
 msgstr ""
 
@@ -1507,7 +1542,7 @@ msgid "Stop All"
 msgstr ""
 
 #: app/src/frontends/gui/continue-strip.ts:87
-#: app/src/frontends/gui/window.ts:2740
+#: app/src/frontends/gui/window.ts:2780
 msgid "OK"
 msgstr ""
 
@@ -1550,7 +1585,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: app/src/frontends/gui/devices-page.ts:81
-#: app/src/frontends/gui/take-over-dialogs.ts:188
+#: app/src/frontends/gui/take-over-dialogs.ts:210
 msgid "Devices"
 msgstr ""
 
@@ -1654,7 +1689,7 @@ msgid "A device you pair gets all rights; turn off what it may not do."
 msgstr ""
 
 #: app/src/frontends/gui/devices-page.ts:299
-#: app/src/frontends/gui/mcp-page.ts:296
+#: app/src/frontends/gui/mcp-page.ts:374
 #: app/src/frontends/gui/mcp-requests.ts:38
 msgid "Name"
 msgstr ""
@@ -1733,12 +1768,12 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:479
+#: app/src/frontends/gui/main.ts:509
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:730
+#: app/src/frontends/gui/main.ts:775
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1760,241 +1795,297 @@ msgstr ""
 msgid "You are signed in. You can close this tab and go back to Lotsman."
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:91
-msgid "MCP servers"
+#: app/src/frontends/gui/mcp-page.ts:68
+msgid "Not offered"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:95
-msgid "Add server"
+#: app/src/frontends/gui/mcp-page.ts:69
+msgid "On in new sessions"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:97
-msgid "Add an MCP server for every agent"
-msgstr ""
-
-#: app/src/frontends/gui/mcp-page.ts:102
-msgid "Your servers"
+#: app/src/frontends/gui/mcp-page.ts:69
+msgid "Only when switched on"
 msgstr ""
 
 #: app/src/frontends/gui/mcp-page.ts:104
-msgid ""
-"Available to every agent. You choose which ones a chat uses on its new-chat "
-"card, before the first message."
+msgid "MCP servers"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:109
-msgid "Servers of your agents"
+#: app/src/frontends/gui/mcp-page.ts:108
+msgid "Add server"
 msgstr ""
 
 #: app/src/frontends/gui/mcp-page.ts:110
-msgid ""
-"Set up in the agents themselves. Lotsman shows them here but never changes "
-"them."
+msgid "Add an MCP server for every agent"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:146
+#: app/src/frontends/gui/mcp-page.ts:114
+msgid "Your servers"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:116
+msgid ""
+"A server that is on starts with every new session and uses memory there. "
+"Switch the others on in a chat when you need them."
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:120
+msgid "Servers of your agents"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:122
+msgid ""
+"Set up in the agents themselves. They start in every session of their agent; "
+"Lotsman cannot switch them off and never changes them."
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:126
+msgid "Only Lotsman by Default"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:133
+msgid "Only Lotsman on"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:134
+msgid "Undo"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:176
 msgid "No servers yet"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:147
+#: app/src/frontends/gui/mcp-page.ts:177
 msgid "Add one, for example a remote server with its URL and API key."
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:161
+#: app/src/frontends/gui/mcp-page.ts:195
+msgid "Lotsman itself · On in new sessions"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:211
 msgid "from the system"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:163
+#: app/src/frontends/gui/mcp-page.ts:213
 msgid "replaces the system entry"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:177 app/src/frontends/gui/mcp-page.ts:284
-msgid "Edit {name}"
+#: app/src/frontends/gui/mcp-page.ts:224 app/src/frontends/gui/mcp-page.ts:228
+msgid "Start new sessions with {name}"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:188
-msgid "Use the system version of {name}"
+#: app/src/frontends/gui/mcp-page.ts:232
+msgid "Offer in Chats"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:189
-msgid "Remove {name}"
+#: app/src/frontends/gui/mcp-page.ts:233
+msgid "Off keeps the entry here and shows it in no chat."
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:223
+#: app/src/frontends/gui/mcp-page.ts:258
+msgid "Edit…"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:264
+msgid "Use System Version…"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:264
+msgid "Remove…"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:283
+msgid "only in {folder}"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:295
 msgid "off"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:227
+#: app/src/frontends/gui/mcp-page.ts:299
 msgid "None found"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:240
-#: app/src/frontends/gui/preferences.ts:519
-#: app/src/frontends/gui/preferences.ts:552
-#: app/src/frontends/gui/preferences.ts:606
-#: app/src/frontends/gui/preferences.ts:737
-#: app/src/frontends/gui/preferences.ts:855
-#: app/src/frontends/gui/preferences.ts:933
-#: app/src/frontends/gui/preferences.ts:967
-#: app/src/frontends/gui/preferences.ts:1076
-#: app/src/frontends/gui/preferences.ts:1095
+#: app/src/frontends/gui/mcp-page.ts:312
+#: app/src/frontends/gui/preferences.ts:539
+#: app/src/frontends/gui/preferences.ts:572
+#: app/src/frontends/gui/preferences.ts:626
+#: app/src/frontends/gui/preferences.ts:757
+#: app/src/frontends/gui/preferences.ts:875
+#: app/src/frontends/gui/preferences.ts:953
+#: app/src/frontends/gui/preferences.ts:987
+#: app/src/frontends/gui/preferences.ts:1096
+#: app/src/frontends/gui/preferences.ts:1115
 msgid "Could not save your choice: {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:256
+#: app/src/frontends/gui/mcp-page.ts:334
 msgid "Use the system version of {name}?"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:257
+#: app/src/frontends/gui/mcp-page.ts:335
 msgid "Remove {name}?"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:259
+#: app/src/frontends/gui/mcp-page.ts:337
 msgid "Your own entry is deleted and the one from the system applies again."
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:260
+#: app/src/frontends/gui/mcp-page.ts:338
 msgid ""
 "Chats that have started keep it. New chats will not offer it, and its stored "
 "key is deleted."
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:263
+#: app/src/frontends/gui/mcp-page.ts:341
 msgid "Use system version"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:263
+#: app/src/frontends/gui/mcp-page.ts:341
 msgid "Remove"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:284
+#: app/src/frontends/gui/mcp-page.ts:362
+msgid "Edit {name}"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:362
 msgid "Add MCP server"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:290
+#: app/src/frontends/gui/mcp-page.ts:368
 msgid "Save"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:290
+#: app/src/frontends/gui/mcp-page.ts:368
 msgid "Add"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:299
+#: app/src/frontends/gui/mcp-page.ts:377
 msgid "Kind"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:300
+#: app/src/frontends/gui/mcp-page.ts:378
 msgid "Remote (URL)"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:300
+#: app/src/frontends/gui/mcp-page.ts:378
 msgid "Local (command)"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:305
+#: app/src/frontends/gui/mcp-page.ts:383
 msgid "URL"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:307
+#: app/src/frontends/gui/mcp-page.ts:385
 msgid "Key header (e.g. xi-api-key)"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:311
+#: app/src/frontends/gui/mcp-page.ts:389
 msgid "API key (empty keeps the stored one)"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:311 app/src/frontends/gui/mcp-page.ts:318
+#: app/src/frontends/gui/mcp-page.ts:389 app/src/frontends/gui/mcp-page.ts:396
 msgid "API key"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:313
+#: app/src/frontends/gui/mcp-page.ts:391
 #: app/src/frontends/gui/mcp-requests.ts:41
 msgid "Command"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:314
+#: app/src/frontends/gui/mcp-page.ts:392
 msgid "Arguments"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:317
+#: app/src/frontends/gui/mcp-page.ts:395
 #: app/src/frontends/gui/mcp-requests.ts:43
 msgid "Sign-in"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:318
+#: app/src/frontends/gui/mcp-page.ts:396
 msgid "None"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:318
+#: app/src/frontends/gui/mcp-page.ts:396
 msgid "Browser"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:334
+#: app/src/frontends/gui/mcp-page.ts:412
 msgid "Checking what the server needs…"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:340
+#: app/src/frontends/gui/mcp-page.ts:418
 msgid "The server wants a browser sign-in."
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:342
+#: app/src/frontends/gui/mcp-page.ts:420
 msgid "The server wants a key. Enter the header it expects."
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:344
+#: app/src/frontends/gui/mcp-page.ts:422
 msgid "The server needs no sign-in."
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:345
+#: app/src/frontends/gui/mcp-page.ts:423
 msgid "The server could not be reached; choose by hand."
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:364
+#: app/src/frontends/gui/mcp-page.ts:442
 msgid "Browser sign-in"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:364 app/src/frontends/gui/mcp-page.ts:369
+#: app/src/frontends/gui/mcp-page.ts:442 app/src/frontends/gui/mcp-page.ts:447
 msgid "Not signed in"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:365 app/src/frontends/gui/mcp-page.ts:370
+#: app/src/frontends/gui/mcp-page.ts:443 app/src/frontends/gui/mcp-page.ts:448
 msgid "Sign in"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:369
+#: app/src/frontends/gui/mcp-page.ts:447
 msgid "Signed in"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:370
+#: app/src/frontends/gui/mcp-page.ts:448
 msgid "Sign in again"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:383
+#: app/src/frontends/gui/mcp-page.ts:459
+msgid "On in New Sessions"
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:460
+msgid "Off: only in a chat you switch it on in."
+msgstr ""
+
+#: app/src/frontends/gui/mcp-page.ts:469
 msgid "Keys and sign-ins are kept in your desktop keyring, never in a file."
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:407
+#: app/src/frontends/gui/mcp-page.ts:493
 msgid "Waiting for the browser…"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:418
+#: app/src/frontends/gui/mcp-page.ts:504
 msgid "Sign-in failed: {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:468
+#: app/src/frontends/gui/mcp-page.ts:558
 msgid "Sign in first, then save."
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:494
+#: app/src/frontends/gui/mcp-page.ts:584
 msgid "There is already a server called {name}."
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:499
+#: app/src/frontends/gui/mcp-page.ts:589
 msgid "Enter the key for this header, or leave the header empty."
 msgstr ""
 
-#: app/src/frontends/gui/mcp-page.ts:513
-#: app/src/frontends/gui/preferences.ts:1035
+#: app/src/frontends/gui/mcp-page.ts:603
+#: app/src/frontends/gui/preferences.ts:1055
 msgid "Could not store the key in the keyring: {reason}"
 msgstr ""
 
@@ -2003,7 +2094,7 @@ msgid "An agent proposed the MCP server \"{name}\", but that name is taken."
 msgstr ""
 
 #: app/src/frontends/gui/mcp-requests.ts:36
-msgid "Offer the MCP server \"{name}\" in every new chat"
+msgid "Add the MCP server \"{name}\", for chats you switch it on in"
 msgstr ""
 
 #: app/src/frontends/gui/mcp-requests.ts:40
@@ -2026,19 +2117,19 @@ msgstr ""
 msgid "The name \"{name}\" is taken."
 msgstr ""
 
-#: app/src/frontends/gui/mcp-requests.ts:61
+#: app/src/frontends/gui/mcp-requests.ts:62
 msgid ""
 "Added \"{name}\". Sign in under Preferences → MCP servers; until then it is "
 "left out."
 msgstr ""
 
-#: app/src/frontends/gui/mcp-requests.ts:66
+#: app/src/frontends/gui/mcp-requests.ts:67
 msgid ""
 "Added \"{name}\". Enter its key under Preferences → MCP servers; until then "
 "it is left out."
 msgstr ""
 
-#: app/src/frontends/gui/mcp-requests.ts:69
+#: app/src/frontends/gui/mcp-requests.ts:70
 msgid "Added \"{name}\"."
 msgstr ""
 
@@ -2180,7 +2271,7 @@ msgid "Agents that have ended started these processes, and they still run."
 msgstr ""
 
 #: app/src/frontends/gui/memory-page.ts:297
-#: app/src/frontends/gui/preferences.ts:537
+#: app/src/frontends/gui/preferences.ts:557
 msgid "Sessions"
 msgstr ""
 
@@ -2233,153 +2324,153 @@ msgstr ""
 msgid "There is not enough free space for the speech model."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:139
+#: app/src/frontends/gui/preferences.ts:143
 msgid ""
 "Which voice reads the answers aloud. A server receives the text of every "
 "answer it speaks; a profile marked local-only always uses the local voice."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:144
+#: app/src/frontends/gui/preferences.ts:148
 msgid ""
 "How long a hands-free conversation waits before it sends what you said. A "
 "short answer goes out sooner; a sentence that breaks off in the middle waits "
 "longest, and what you say meanwhile joins the same message."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:156
+#: app/src/frontends/gui/preferences.ts:160
 msgid "Short pause"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:156
+#: app/src/frontends/gui/preferences.ts:160
 msgid "Normal pause"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:156
+#: app/src/frontends/gui/preferences.ts:160
 msgid "Long pause"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:157
+#: app/src/frontends/gui/preferences.ts:161
 msgid "Sends after {finished} s, after an unfinished sentence {unfinished} s."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:167
+#: app/src/frontends/gui/preferences.ts:171
 msgid "Local voice"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:168
+#: app/src/frontends/gui/preferences.ts:172
 msgid "Speaks on this computer. Nothing leaves it."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:172
+#: app/src/frontends/gui/preferences.ts:176
 msgid "Pocket server"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:173
+#: app/src/frontends/gui/preferences.ts:177
 msgid "A Kyutai Pocket TTS server you run, at the address below."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:177
+#: app/src/frontends/gui/preferences.ts:181
 msgid "Mistral (hosted)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:178
+#: app/src/frontends/gui/preferences.ts:182
 msgid ""
 "Voxtral TTS. Mistral receives the text of each answer. Needs an API key."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:184
+#: app/src/frontends/gui/preferences.ts:188
 msgid ""
 "When an agent gives a session no title of its own, a naming agent reads the "
 "first message and the first answer, gives the session a short title and "
 "picks the symbol of its avatar. A name you give a session always wins."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:187
+#: app/src/frontends/gui/preferences.ts:191
 msgid ""
 "A change applies the next time lotsman starts. This window keeps its agent."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:190
+#: app/src/frontends/gui/preferences.ts:194
 msgid ""
 "How lotsman listen shows a question an agent asks. A change applies to the "
 "next question."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:199
+#: app/src/frontends/gui/preferences.ts:203
 msgid "Notification"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:200
+#: app/src/frontends/gui/preferences.ts:204
 msgid "Buttons answer in a window, or allow and decline at once."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:204
+#: app/src/frontends/gui/preferences.ts:208
 msgid "Answer window"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:205
+#: app/src/frontends/gui/preferences.ts:209
 msgid "The window opens as soon as a question arrives."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:211
+#: app/src/frontends/gui/preferences.ts:215
 msgid ""
 "Where Claude Code compacts the conversation on its own. The chat on screen "
 "restarts its agent between turns to use it; other chats use it when their "
 "agent starts next."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:216
+#: app/src/frontends/gui/preferences.ts:220
 msgid ""
 "The session you talk to and that hands work to others. It starts sessions on "
 "its own, at most this many at once. A change applies to its next request."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:256
+#: app/src/frontends/gui/preferences.ts:261
 #: app/src/frontends/gui/window.blp:267
 msgid "Preferences"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:259
-#: app/src/frontends/gui/preferences.ts:266
-#: app/src/frontends/gui/preferences.ts:776
+#: app/src/frontends/gui/preferences.ts:264
+#: app/src/frontends/gui/preferences.ts:271
+#: app/src/frontends/gui/preferences.ts:796
 #: app/src/frontends/gui/remote-sessions.ts:445
 msgid "Agent"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:364
+#: app/src/frontends/gui/preferences.ts:384
 msgid "Could not read the settings: {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:407
+#: app/src/frontends/gui/preferences.ts:427
 msgid "The earlier settings file was moved to {path}."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:415
+#: app/src/frontends/gui/preferences.ts:435
 msgid "Questions"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:447
+#: app/src/frontends/gui/preferences.ts:467
 msgid "Context limit"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:455
+#: app/src/frontends/gui/preferences.ts:475
 msgid "Other limit in tokens, such as 300k"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:489
+#: app/src/frontends/gui/preferences.ts:509
 msgid "Type a number of tokens, such as 300k."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:517
+#: app/src/frontends/gui/preferences.ts:537
 msgid ""
 "A turn is running: the chat on screen uses the new limit from its next start."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:564
+#: app/src/frontends/gui/preferences.ts:584
 msgid "Ask before a session is started"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:566
+#: app/src/frontends/gui/preferences.ts:586
 msgid ""
 "When an agent wants to start a session, show it filled in and run it only "
 "once you send it. A Manual start in one of the folders under Main session "
@@ -2387,160 +2478,160 @@ msgid ""
 "yes too."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:596
+#: app/src/frontends/gui/preferences.ts:616
 msgid "Name sessions with"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:617
+#: app/src/frontends/gui/preferences.ts:637
 msgid ""
 "The first message and answer of each unnamed session go to {agent}, with its "
 "default model."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:622
+#: app/src/frontends/gui/preferences.ts:642
 msgid ""
 "The first message and answer of each unnamed session go to {agent}, with "
 "{model}."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:628
+#: app/src/frontends/gui/preferences.ts:648
 msgid "Model for the naming agent (empty: the agent's default)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:636
-#: app/src/frontends/gui/preferences.ts:745
+#: app/src/frontends/gui/preferences.ts:656
+#: app/src/frontends/gui/preferences.ts:765
 msgid "Off"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:636
+#: app/src/frontends/gui/preferences.ts:656
 msgid "Sessions keep their first line as the title."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:639
+#: app/src/frontends/gui/preferences.ts:659
 msgid "The session's own agent"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:641
+#: app/src/frontends/gui/preferences.ts:661
 msgid ""
 "The same agent and model as the session, so the text goes nowhere it has not "
 "already gone."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:688
-#: app/src/frontends/gui/preferences.ts:813
+#: app/src/frontends/gui/preferences.ts:708
+#: app/src/frontends/gui/preferences.ts:833
 msgid "{agent} offers no model \"{model}\"."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:694
+#: app/src/frontends/gui/preferences.ts:714
 msgid "{model} is a free hosted model, and a free model never names a session."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:726
+#: app/src/frontends/gui/preferences.ts:746
 msgid "When memory runs low"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:727
+#: app/src/frontends/gui/preferences.ts:747
 msgid "An agent can look for the cause. It asks before it does anything."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:745
+#: app/src/frontends/gui/preferences.ts:765
 msgid "Lotsman only shows what uses the memory."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:746
+#: app/src/frontends/gui/preferences.ts:766
 msgid "Offer it"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:746
+#: app/src/frontends/gui/preferences.ts:766
 msgid "You start it with a button on the page Memory Use."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:748
+#: app/src/frontends/gui/preferences.ts:768
 msgid "Start it by itself"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:749
+#: app/src/frontends/gui/preferences.ts:769
 msgid ""
 "Once each time memory ran low, twice a day at most, and only when there is "
 "room again."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:769
+#: app/src/frontends/gui/preferences.ts:789
 msgid "No agent for this"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:770
+#: app/src/frontends/gui/preferences.ts:790
 msgid ""
 "It takes one that can be told to ask every time. Today that is Claude Code."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:780
+#: app/src/frontends/gui/preferences.ts:800
 msgid "Not available here"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:783
+#: app/src/frontends/gui/preferences.ts:803
 msgid "{agent}, with {model}"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:804
+#: app/src/frontends/gui/preferences.ts:824
 msgid "Model (empty: a cheap one)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:818
+#: app/src/frontends/gui/preferences.ts:838
 msgid ""
 "{model} is a free hosted model. The names of your programs do not go to one."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:840
+#: app/src/frontends/gui/preferences.ts:860
 #: app/src/frontends/gui/session-list.ts:158
-#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:2034
-#: app/src/frontends/gui/window.ts:2358
+#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:2046
+#: app/src/frontends/gui/window.ts:2371
 msgid "Main session"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:865
+#: app/src/frontends/gui/preferences.ts:885
 msgid "Folder"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:869
+#: app/src/frontends/gui/preferences.ts:889
 msgid "The folder must be an absolute path."
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:874
+#: app/src/frontends/gui/preferences.ts:894
 msgid "Folders it may start sessions in without asking (separated by :)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:881
+#: app/src/frontends/gui/preferences.ts:901
 msgid "Not an absolute path: {path}"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:886
+#: app/src/frontends/gui/preferences.ts:906
 msgid "Sessions it may run at once"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:912
+#: app/src/frontends/gui/preferences.ts:932
 msgid "Conversation"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:957
+#: app/src/frontends/gui/preferences.ts:977
 msgid "Voice"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:997
+#: app/src/frontends/gui/preferences.ts:1017
 msgid "Pocket server address, such as http://192.168.1.20:8020"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:1008
+#: app/src/frontends/gui/preferences.ts:1028
 msgid "Voice (empty: the server's default)"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:1019
-#: app/src/frontends/gui/preferences.ts:1029
+#: app/src/frontends/gui/preferences.ts:1039
+#: app/src/frontends/gui/preferences.ts:1049
 msgid "Mistral API key"
 msgstr ""
 
-#: app/src/frontends/gui/preferences.ts:1021
-#: app/src/frontends/gui/preferences.ts:1029
+#: app/src/frontends/gui/preferences.ts:1041
+#: app/src/frontends/gui/preferences.ts:1049
 msgid "Mistral API key (stored in the keyring)"
 msgstr ""
 
@@ -2633,7 +2724,7 @@ msgid "From {device} · {size} · {when}"
 msgstr ""
 
 #: app/src/frontends/gui/received-files.ts:100
-#: app/src/frontends/gui/window.ts:695
+#: app/src/frontends/gui/window.ts:703
 msgid "Open"
 msgstr ""
 
@@ -2730,7 +2821,7 @@ msgid "Folder on {device}"
 msgstr ""
 
 #: app/src/frontends/gui/remote-sessions.ts:461
-#: app/src/frontends/gui/window.ts:1400
+#: app/src/frontends/gui/window.ts:1404
 msgid "Start"
 msgstr ""
 
@@ -2939,7 +3030,7 @@ msgid "The agent wrote no report. What is not saved here will not be there."
 msgstr ""
 
 #: app/src/frontends/gui/take-over-dialogs.ts:88
-#: app/src/frontends/gui/take-over-dialogs.ts:226
+#: app/src/frontends/gui/take-over-dialogs.ts:248
 msgid "Move"
 msgstr ""
 
@@ -2961,44 +3052,105 @@ msgstr ""
 msgid "Allow"
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:141
+#: app/src/frontends/gui/take-over-dialogs.ts:140
+msgid "Give the Session These MCP Servers?"
+msgstr ""
+
+#: app/src/frontends/gui/take-over-dialogs.ts:142
+msgid ""
+"It had {names} on the other device. Here they are off by default. Without "
+"them it still moves."
+msgstr ""
+
+#: app/src/frontends/gui/take-over-dialogs.ts:151
+msgid "Leave Off"
+msgstr ""
+
+#: app/src/frontends/gui/take-over-dialogs.ts:152
+msgid "Switch On"
+msgstr ""
+
+#: app/src/frontends/gui/take-over-dialogs.ts:163
 msgid "Choose the folder for {folder}"
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:171
+#: app/src/frontends/gui/take-over-dialogs.ts:193
 msgid "Move “{title}” to another device?"
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:174
+#: app/src/frontends/gui/take-over-dialogs.ts:196
 msgid "No paired device that is connected now runs {agent}."
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:175
+#: app/src/frontends/gui/take-over-dialogs.ts:197
 msgid ""
 "The session continues there. Here it stays as a read-only copy. Files are "
 "not copied."
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:210
+#: app/src/frontends/gui/take-over-dialogs.ts:232
 msgid "Hand over first"
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:211
+#: app/src/frontends/gui/take-over-dialogs.ts:233
 msgid "The agent saves its work and reports what is open. This takes one turn."
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:243
+#: app/src/frontends/gui/take-over-dialogs.ts:265
 msgid "Moving to {device}…"
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:244
+#: app/src/frontends/gui/take-over-dialogs.ts:266
 msgid ""
 "{device} may ask for a yes or for a folder. The session stays here until it "
 "is there."
 msgstr ""
 
-#: app/src/frontends/gui/take-over-dialogs.ts:250
+#: app/src/frontends/gui/take-over-dialogs.ts:272
 msgid "Hide"
+msgstr ""
+
+#: app/src/frontends/gui/updates-page.ts:29
+#: app/src/frontends/gui/updates-page.ts:45
+msgid "Agents and updates"
+msgstr ""
+
+#: app/src/frontends/gui/updates-page.ts:35
+msgid "Check now"
+msgstr ""
+
+#: app/src/frontends/gui/updates-page.ts:37
+msgid "New versions"
+msgstr ""
+
+#: app/src/frontends/gui/updates-page.ts:61
+msgid "Looking for new versions…"
+msgstr ""
+
+#: app/src/frontends/gui/updates-page.ts:63
+msgid "No updates"
+msgstr ""
+
+#: app/src/frontends/gui/updates-page.ts:64
+msgid "{n} update"
+msgid_plural "{n} updates"
+msgstr[0] ""
+msgstr[1] ""
+
+#: app/src/frontends/gui/updates-page.ts:97
+msgid "No agents found"
+msgstr ""
+
+#: app/src/frontends/gui/updates-page.ts:98
+msgid "Install Claude Code, OpenCode or Pi, then start Lotsman again."
+msgstr ""
+
+#: app/src/frontends/gui/updates-page.ts:109
+msgid "Not checked yet"
+msgstr ""
+
+#: app/src/frontends/gui/updates-page.ts:116
+msgid "Checked on {time}"
 msgstr ""
 
 #: app/src/frontends/gui/window.blp:65 app/src/frontends/gui/window.blp:68
@@ -3032,45 +3184,45 @@ msgstr ""
 msgid "Only this device"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:694
+#: app/src/frontends/gui/window.ts:702
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:892
+#: app/src/frontends/gui/window.ts:906
 msgid "Details"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:892
+#: app/src/frontends/gui/window.ts:906
 msgid "Got it"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:1051
+#: app/src/frontends/gui/window.ts:1065
 msgid "Install the {agent} adapter…"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2623
+#: app/src/frontends/gui/window.ts:2663
 msgid "The session moved"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2630 app/src/frontends/gui/window.ts:2702
+#: app/src/frontends/gui/window.ts:2670 app/src/frontends/gui/window.ts:2742
 msgid "This session cannot move now"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2633 app/src/frontends/gui/window.ts:2716
+#: app/src/frontends/gui/window.ts:2673 app/src/frontends/gui/window.ts:2756
 msgid "Did the session move?"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2636
+#: app/src/frontends/gui/window.ts:2676
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2645 app/src/frontends/gui/window.ts:2686
+#: app/src/frontends/gui/window.ts:2685 app/src/frontends/gui/window.ts:2726
 msgid "The session did not move"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2717
+#: app/src/frontends/gui/window.ts:2757
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 

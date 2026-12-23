@@ -42,6 +42,21 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Agents and updates.** Preferences → Agent → *Agents and updates* lists each agent and its adapter with
+  the installed version, who installed it, the newer version and how the last update went; `lotsman agents`
+  prints the same. *Update…* and `lotsman agents --update <id>` now update Claude Code, OpenCode and Pi
+  themselves, not only their adapters, with the tool that installed them, and never to an older version.
+  Afterwards Lotsman checks that the agent answers and offers the way back when it does not
+  ([ADR 0054](docs/adr/0054-updating-the-agents.md)).
+
+- **Choose which MCP servers new sessions start with.** Each server in Preferences → MCP servers has a switch
+  "on in new sessions"; one tap leaves only Lotsman's own on ([ADR
+  0052](docs/adr/0052-which-mcp-servers-a-session-starts-with.md)). Servers you already have stay on; one you
+  add from now on is off until you switch it on. A session keeps the servers it had through restarts, *Start
+  Over* and a move. In a running chat a server can be switched on or off from the next message. An agent can
+  ask for one with `lotsman_mcp_request`, and a session it starts gets none it does not have itself without
+  your yes. Preferences also lists the servers an agent starts from its own files. An older Lotsman does not
+  read the new setting: restart the window and `lotsman listen` together after the update.
 - **Subagents of every agent.** A subagent OpenCode starts by itself now shows like one of Claude: a running row with
   its name and what it does, also after the turn, and the chat counts as working. pi's subagent calls get a row
   too. How a subagent that ran in the background ended is a line in the transcript, for Claude as well
@@ -157,6 +172,8 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **Reading a long line aloud no longer holds up the window.** Many links that never end on one line took four
+  times as long for twice the text (0.4 s for 96,000 characters); now it is a few milliseconds.
 - **Auto and "Always in this chat" no longer answer for an OpenCode subagent.** Its question came under the chat's own
   session, so both could allow its edit without saying whose it was. It is now asked, with the subagent's name on the card. This also holds for one
   that was announced while another conversation was open.

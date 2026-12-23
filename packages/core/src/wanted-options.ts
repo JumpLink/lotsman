@@ -11,7 +11,7 @@
 import { RpcError } from '@lotsman/acp';
 import type { AcpClient } from '@lotsman/acp/client';
 import type { SessionConfigOption } from '@lotsman/acp/types';
-import { cleanWanted, type SessionRecord } from '@lotsman/session';
+import { cleanMcp, cleanWanted, type SessionRecord } from '@lotsman/session';
 
 import type { BoundSession } from './agent-session.ts';
 import { withChoices } from './config-cache.ts';
@@ -72,15 +72,17 @@ export function waitingRow(
   return row;
 }
 
-/** `record` as a chat binds it: its id, its folder, the agent that holds it and what the person wants. */
+/** `record` as a chat binds it: its id, its folder, the agent that holds it and what was chosen for it. */
 export function boundSession(record: SessionRecord): BoundSession {
   const wanted = cleanWanted(record.wanted);
+  const mcp = cleanMcp(record.mcp);
   return {
     id: record.id,
     cwd: record.cwd,
     agent: record.agentSource ? { id: record.agent, source: record.agentSource } : { id: record.agent },
     ...(wanted ? { wanted } : {}),
     ...(record.supervised ? { supervised: true } : {}),
+    ...(mcp ? { mcp } : {}),
   };
 }
 

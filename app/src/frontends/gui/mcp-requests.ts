@@ -33,7 +33,7 @@ export function mcpRequestHost(listen: ListenPaths, store: McpRequestStore): Req
       const keys = isHttp(server) ? (server.secretHeaders ?? []) : [];
       const action: ConfirmationAction = {
         kind: 'add-mcp-server',
-        summary: fmt(_('Offer the MCP server "{name}" in every new chat'), { name: server.name }),
+        summary: fmt(_('Add the MCP server "{name}", for chats you switch it on in'), { name: server.name }),
         details: [
           { label: _('Name'), value: server.name },
           isHttp(server)
@@ -56,7 +56,8 @@ export function mcpRequestHost(listen: ListenPaths, store: McpRequestStore): Req
     },
     run: async ({ server }) => {
       if (taken(server.name)) throw new Error(fmt(_('The name "{name}" is taken.'), { name: server.name }));
-      store.save([...store.load(), server]);
+      // Offered, and off until somebody switches it on: an agent's proposal starts nowhere by itself (ADR 0052).
+      store.save([...store.load(), { ...server, defaultOn: false }]);
       if (isHttp(server) && server.auth === 'oauth')
         return fmt(_('Added "{name}". Sign in under Preferences → MCP servers; until then it is left out.'), {
           name: server.name,

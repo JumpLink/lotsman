@@ -56,6 +56,7 @@ import {
   type SessionStore,
   type TurnWriter,
   withParent,
+  withMcp,
   withWanted,
 } from '@lotsman/session';
 import { _, fmt } from '../i18n.ts';
@@ -208,6 +209,10 @@ export function hostSessionOptions(
       saveWanted: (id, wanted) => {
         writer.flush();
         store.update(id, (record) => withWanted(record, wanted));
+      },
+      saveMcp: (id, names) => {
+        writer.flush();
+        store.update(id, (record) => withMcp(record, names));
       },
       contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
       resolveAgent: async (id, source) => {

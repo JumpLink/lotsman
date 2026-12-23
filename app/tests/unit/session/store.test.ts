@@ -20,6 +20,7 @@ import {
   labelOf,
   newSession,
   withUserTitle,
+  withMcp,
   withWanted,
   type TranscriptEntry,
 } from '@lotsman/session';
@@ -286,6 +287,29 @@ export default async () => {
         expect(createSessionStore(file).get('a')?.wanted).toStrictEqual({ model: 'm' });
         store.update('a', (record) => withWanted(record, {}));
         expect(readFileSync(onDisk, 'utf8').includes('wanted')).toBe(false);
+      });
+    });
+
+    await it('keeps the names of the MCP servers a session has on, and nothing that is no name (ADR 0052)', async () => {
+      await withTempDir(async (dir) => {
+        const file = join(dir, 'sessions.json');
+        const onDisk = join(dir, 'sessions.d', 'a.json');
+        const store = createSessionStore(file);
+        const at = { agent: 'opencode', cwd: '/tmp', at: AT };
+        store.create(newSession({ id: 'a', ...at, mcp: ['lotsman'] }));
+        store.create(newSession({ id: 'old', ...at }));
+        const changed = store.update('a', (record) => withMcp(record, ['lotsman', 'notes', 'notes']));
+        expect(changed?.updatedAt).toBe(AT);
+        expect(createSessionStore(file).get('a')?.mcp).toStrictEqual(['lotsman', 'notes']);
+        // Nobody said anything about the old one, and none at all is something else.
+        expect(createSessionStore(file).get('old')?.mcp).toBe(undefined);
+        store.update('a', (record) => withMcp(record, []));
+        expect(createSessionStore(file).get('a')?.mcp).toStrictEqual([]);
+        // A hand edit cannot smuggle a command, a header or a token in.
+        const raw = JSON.parse(readFileSync(onDisk, 'utf8')) as Record<string, unknown>;
+        raw['mcp'] = ['notes', '/bin/sh -c x', { name: 'x', command: 'y' }, 'Authorization: k', 7];
+        writeFileSync(onDisk, JSON.stringify(raw));
+        expect(createSessionStore(file).get('a')?.mcp).toStrictEqual(['notes']);
       });
     });
 

@@ -23,6 +23,8 @@
 import { _, fmt } from '../../i18n.ts';
 import { DevicesPage, type DevicesPageActions } from './devices-page.ts';
 import { McpServersPage, type McpPageActions } from './mcp-page.ts';
+import type { ProgramUpdates } from './program-updates.ts';
+import { UpdatesPage } from './updates-page.ts';
 import Adw from '@girs/adw-1';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
@@ -121,6 +123,8 @@ export interface PreferencesActions {
   readonly mcp?: McpPageActions;
   /** Paired devices and pairing (ADR 0030). Absent: no Devices page. */
   readonly devices?: DevicesPageActions;
+  /** The agents' versions and updates (ADR 0054). Absent: no "Agents and updates" row. */
+  readonly updates?: ProgramUpdates;
 }
 
 /** What the dialog asks of the chat on screen: the window it last heard of, and a restart. */
@@ -228,6 +232,7 @@ export class PreferencesDialog {
   #limits: Adw.PreferencesGroup | null = null;
   #naming: Adw.PreferencesGroup | null = null;
   #memory: Adw.PreferencesGroup | null = null;
+  #updates: UpdatesPage | null = null;
   readonly #chat: PreferencesChat | null;
   /** A sentence that is not an error: a change that waits for the agent's next start. */
   #info: string | null = null;
@@ -266,6 +271,15 @@ export class PreferencesDialog {
     const group = new Adw.PreferencesGroup({ title: _('Agent'), description: scopeLine() });
     page.add(noteGroup);
     page.add(group);
+    const updates = this.#actions.updates
+      ? new UpdatesPage(this.#actions.updates, (sub) => dialog.push_subpage(sub))
+      : null;
+    if (updates) {
+      const versions = new Adw.PreferencesGroup();
+      versions.add(updates.row);
+      page.add(versions);
+    }
+    this.#updates = updates;
     page.add(this.#contextLimitGroup());
     page.add(this.#modeGroup());
     const speech = this.#speechGroup();
@@ -295,6 +309,8 @@ export class PreferencesDialog {
     this.#detected = null;
     dialog.connect('closed', () => {
       devices?.dispose();
+      updates?.dispose();
+      this.#updates = null;
       if (this.#dialog === dialog) this.#dialog = null;
       this.#rows = [];
       this.#checks.clear();
@@ -323,10 +339,14 @@ export class PreferencesDialog {
     }
   }
 
-  /** Show a page by name (`agent`, or a page the caller added); `false` when there is none. */
+  /** Show a page by name (`agent`, `updates`, or a page the caller added); `false` when there is none. */
   showPage(name: string): boolean {
     const dialog = this.#dialog;
     if (!dialog) return false;
+    if (name === 'updates' && this.#updates) {
+      dialog.push_subpage(this.#updates.page);
+      return true;
+    }
     // An unknown name leaves the visible page as it was, so reading it back is the answer.
     dialog.visiblePageName = name;
     return dialog.visiblePageName === name;

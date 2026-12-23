@@ -37,14 +37,14 @@ lotsman resume <id> [prompt..]                # reattach, then one turn
 lotsman cancel <id>                           # session/cancel
 lotsman auth [--agent opencode]               # interactive-login escape hatch
 lotsman login [provider] [--method id]        # login, no terminal
-lotsman agents [--update <id>]                # launchers and source; update a stale npm adapter
+lotsman agents [--update <id>]                # launchers, versions; update an agent and its adapter (ADR 0054)
 lotsman listen [--quiet]                      # receive answers, carry questions to you
 lotsman questions [--all] [--json]            # what agents are waiting on
 lotsman answer <id> [text..] [--dialog]       # yes/no or reply
 lotsman run <id> [--param k=v] [--json]       # run a task now
 lotsman tasks | status [--json]               # tasks / running, last runs, questions
 lotsman devices pair [code] | list | rename | revoke | allow | deny   # paired devices, rights view/reply/grant/start (ADR 0030)
-lotsman mcp                                # stdio MCP server: lotsman_status / lotsman_tasks / lotsman_quota (read-only; what is left of each provider's allowance, ADR 0046) / lotsman_memory (what uses the memory, ADR 0053) and lotsman_run (files a request; the window asks, runs only after a yes — a headless `listen` does not; ADR 0011; lotsman_ask_person in every window chat, answered only by the person, ADR 0032; off: settings `ownMcp:false` or LOTSMAN_MCP=0)
+lotsman mcp                                # stdio MCP server: lotsman_status / lotsman_tasks / lotsman_quota (read-only; what is left of each provider's allowance, ADR 0046) / lotsman_memory (what uses the memory, ADR 0053) and lotsman_run (files a request; the window asks, runs only after a yes — a headless `listen` does not; ADR 0011; lotsman_ask_person in every window chat, answered only by the person, ADR 0032; lotsman_mcp_request likewise, a server switched on only by their yes, ADR 0052; off: settings `ownMcp:false` or LOTSMAN_MCP=0)
 ```
 
 Full behaviour, bundled-agent precedence and one-turn semantics:

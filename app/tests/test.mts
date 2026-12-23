@@ -73,6 +73,7 @@ import flatpakModule from './unit/core/flatpak-module.test.ts';
 import detect from './unit/core/detect.test.ts';
 import adapterSetup from './unit/core/adapter-setup.test.ts';
 import adapterUpdate from './unit/core/adapter-update.test.ts';
+import programUpdates from './unit/core/program-updates.test.ts';
 import staleAdapter from './unit/core/stale-adapter.test.ts';
 import newChat from './unit/core/new-chat.test.ts';
 import newSession from './unit/core/new-session.test.ts';
@@ -286,6 +287,7 @@ run({
   detect,
   adapterSetup,
   adapterUpdate,
+  programUpdates,
   staleAdapter,
   newChat,
   newSession,
