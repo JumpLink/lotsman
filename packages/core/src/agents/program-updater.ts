@@ -59,11 +59,12 @@ const CHECK_TIMEOUT_MS = 45_000;
 export async function checkAnswers(known: KnownProgram, cwd: string): Promise<void> {
   const command = findLauncher(known.agentId);
   if (!command) return;
-  await withThrowawayAgent({ command, timeoutMs: CHECK_TIMEOUT_MS, whileUpdating: true }, async (client) => {
+  const agent = { command, cwd, timeoutMs: CHECK_TIMEOUT_MS, whileUpdating: true };
+  await withThrowawayAgent(agent, async (client, meta) => {
     if (known.agentId !== 'pi') return;
     mkdirSync(cwd, { recursive: true, mode: 0o700 });
     try {
-      const { sessionId } = await client.newSession({ cwd, mcpServers: [] });
+      const { sessionId } = await client.newSession({ cwd, mcpServers: [], ...meta });
       if (client.supportsCloseSession) await client.closeSession({ sessionId }).catch(() => undefined);
     } catch (error) {
       if (!isAuthRequired(error)) throw error;

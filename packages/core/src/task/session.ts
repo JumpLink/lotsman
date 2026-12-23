@@ -16,9 +16,11 @@ import { projectConfigOptions } from '../config.ts';
 import { applyConfigOptions } from '../profile/apply.ts';
 import type { Profile } from '../profile/profile.ts';
 import { resolveProfile, type ProfileSession } from '../profile/resolve.ts';
-import { withAuthHint, type AgentHandle } from '../run.ts';
+import type { AgentCommand } from '../agents/stdio.ts';
+import { withAuthHint, type AgentHandle, type OpenAgentOptions } from '../run.ts';
 import type { Task } from './task.ts';
 import { ModelUnavailableError, type RunDeps } from './deps.ts';
+import { sessionMeta, type SessionMeta } from '../session-meta.ts';
 
 const DEFAULT_MODEL_RETRY_MS = 15_000;
 
@@ -29,8 +31,9 @@ export async function continueSession(
   sessionId: string,
   servers: readonly McpServer[],
   extra: readonly McpServer[],
+  meta: SessionMeta,
 ): Promise<{ how: 'loaded' | 'resumed'; configOptions: SessionConfigOption[] | null } | null> {
-  const params = { cwd, mcpServers: [...servers, ...extra] };
+  const params = { cwd, mcpServers: [...servers, ...extra], ...meta };
   if (client.supportsLoadSession) {
     try {
       const loaded = await withAuthHint('session/load', () => client.loadSession({ sessionId, ...params }));
@@ -86,6 +89,24 @@ export function sessionOf(deps: RunDeps, profile: Profile): ProfileSession {
  */
 export function serversFor(task: Task, profile: ProfileSession): McpServer[] {
   return [...(task.mcpServers.length > 0 ? task.mcpServers : profile.mcpServers)];
+}
+
+/**
+ * What the agent's own files may start beside `servers`, as `deps.mcpHold` says it: for the opener, and for each
+ * session call.
+ */
+export function taskHold(
+  deps: Pick<RunDeps, 'mcpHold'>,
+  command: AgentCommand,
+  task: Task,
+  servers: readonly McpServer[],
+): { readonly atStart: Pick<OpenAgentOptions, 'mcpHold'>; readonly meta: SessionMeta } {
+  const hold = deps.mcpHold?.(
+    command,
+    task.cwd,
+    servers.map(({ name }) => name),
+  );
+  return { atStart: hold ? { mcpHold: hold } : {}, meta: sessionMeta(command.id, { hold }) };
 }
 
 /** The profile's model, then its other options, on a session that just started. */

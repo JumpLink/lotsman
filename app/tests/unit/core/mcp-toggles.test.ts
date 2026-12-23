@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@gjsify/unit';
 
 import {
+  mcpTitle,
   NO_MCP_TOGGLES,
   activeMcpServers,
   mcpTogglesView,
@@ -14,6 +15,8 @@ const SERVERS: McpServer[] = [
   { type: 'http', name: 'remote', url: 'https://example.invalid/mcp', headers: [] },
 ];
 
+const names = (on: ReadonlySet<string> | null) => (on === null ? null : [...on]);
+
 export default async () => {
   await describe('mcp-toggles — which servers a conversation runs with', async () => {
     await it('has the ones switched on; without a word all of them; an unknown name does nothing', async () => {
@@ -25,7 +28,6 @@ export default async () => {
     });
 
     await it('toggles by name, keeps a name without a server, and ignores a click on one that is none', async () => {
-      const names = (on: ReadonlySet<string> | null) => (on === null ? null : [...on]);
       expect(names(toggleMcpServer(SERVERS, null, 'steuer', false))).toStrictEqual(['remote']);
       expect(names(toggleMcpServer(SERVERS, new Set(['gone']), 'steuer', true))).toStrictEqual([
         'gone',
@@ -48,15 +50,38 @@ export default async () => {
     });
 
     await it('is pending exactly when the held names differ from the active ones', async () => {
-      expect(resumePending(['steuer', 'remote'], SERVERS)).toBe(false);
-      expect(resumePending(['remote', 'steuer'], SERVERS)).toBe(false);
-      expect(resumePending(['steuer', 'remote'], [SERVERS[0]!])).toBe(true);
-      expect(resumePending(['steuer'], SERVERS)).toBe(true);
-      expect(resumePending(['steuer', 'other'], SERVERS)).toBe(true);
+      expect(resumePending(['steuer', 'remote'], ['steuer', 'remote'])).toBe(false);
+      expect(resumePending(['remote', 'steuer'], ['steuer', 'remote'])).toBe(false);
+      expect(resumePending(['steuer', 'remote'], ['steuer'])).toBe(true);
+      expect(resumePending(['steuer'], ['steuer', 'remote'])).toBe(true);
+      expect(resumePending(['steuer', 'other'], ['steuer', 'remote'])).toBe(true);
     });
   });
 
   await describe('mcp-toggles — the view', async () => {
+    await it('has one more switch over the agent’s own servers, under a name a person can read', async () => {
+      const own = { mark: '@claude', agent: 'Claude Code', names: ['files', 'mail'] };
+      const base = { servers: SERVERS, agentHolds: false, resume: null };
+      const view = mcpTogglesView({ ...base, own, on: new Set(['steuer']) });
+      const last = view.toggles[view.toggles.length - 1]!;
+      expect(last.name).toBe('@claude');
+      expect(last.title).toBe('Own servers of Claude Code');
+      expect(last.detail).toBe('files, mail');
+      expect(last.on).toBe(false);
+      expect(mcpTogglesView({ ...base, servers: [], own, on: null }).toggles.map((t) => t.on)).toStrictEqual([
+        true,
+      ]);
+      expect(names(toggleMcpServer(SERVERS, new Set(['steuer']), '@claude', true, '@claude'))).toStrictEqual([
+        'steuer',
+        '@claude',
+      ]);
+      expect(names(toggleMcpServer(SERVERS, null, 'steuer', false, '@claude'))).toStrictEqual([
+        'remote',
+        '@claude',
+      ]);
+      expect(mcpTitle('mail')).toBe('mail');
+    });
+
     await it('is hidden with no servers', async () => {
       const view = mcpTogglesView({ servers: [], on: null, agentHolds: false, resume: null });
       expect(view).toStrictEqual(NO_MCP_TOGGLES);

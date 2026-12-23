@@ -64,6 +64,12 @@ and also records changes that are not a release of their own.
   ask for one with `lotsman_mcp_request`, and a session it starts gets none it does not have itself without
   your yes. Preferences also lists the servers an agent starts from its own files. An older Lotsman does not
   read the new setting: restart the window and `lotsman listen` together after the update.
+- **A server that is off in Lotsman stays off.** Agents also start MCP servers from files of their own
+  (`.mcp.json`, also of a folder above, `~/.claude.json`, `opencode.json`, Pi's `mcp.json`), so one you had
+  switched off could run all the same. Now your switch decides. For servers only the agent's files name there
+  is one switch per agent in Preferences → MCP servers, "Start Its Own Servers Too"; it is on until you change
+  it. Pi needs the current version of Lotsman's Pi extension for it
+  ([ADR 0052](docs/adr/0052-which-mcp-servers-a-session-starts-with.md) point 8).
 - **Subagents of every agent.** A subagent OpenCode starts by itself now shows like one of Claude: a running row with
   its name and what it does, also after the turn, and the chat counts as working. pi's subagent calls get a row
   too. How a subagent that ran in the background ended is a line in the transcript, for Claude as well

@@ -63,12 +63,12 @@ export async function runRequest(request: RequestRun, deps: RunDeps): Promise<Re
     task,
     deps,
     deps.now(),
-    async (client, extra, profile) => {
+    async (client, extra, profile, meta) => {
       const servers = serversFor(task, profile);
       // The request's own preamble replaces the profile's, like its servers do.
       const opening = withPreamble(request.preamble.trim() || profile.preamble, request.text);
       if (request.sessionId) {
-        const continued = await continueSession(client, task.cwd, request.sessionId, servers, extra);
+        const continued = await continueSession(client, task.cwd, request.sessionId, servers, extra, meta);
         if (continued) {
           how = continued.how;
           return { sessionId: request.sessionId, configOptions: continued.configOptions, text: request.text };
@@ -76,7 +76,7 @@ export async function runRequest(request: RequestRun, deps: RunDeps): Promise<Re
         how = 'fresh';
       }
       const session = await withAuthHint('session/new', () =>
-        client.newSession({ cwd: task.cwd, mcpServers: [...servers, ...extra] }),
+        client.newSession({ cwd: task.cwd, mcpServers: [...servers, ...extra], ...meta }),
       );
       return { sessionId: session.sessionId, configOptions: session.configOptions ?? null, text: opening };
     },

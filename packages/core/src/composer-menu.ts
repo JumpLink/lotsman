@@ -135,7 +135,7 @@ function toolRow(toggle: McpToggle, selectable: boolean, waiting: boolean): Comp
   const own = toggle.name === LOTSMAN_SERVER;
   return {
     name: toggle.name,
-    title: own ? _('Lotsman tools') : fmt(_('Tools: {name}'), { name: toggle.name }),
+    title: own ? _('Lotsman tools') : (toggle.title ?? fmt(_('Tools: {name}'), { name: toggle.name })),
     subtitle: selectable && !waiting ? _('Lets the agent use them in this chat.') : toggle.tooltip,
     on: toggle.on,
     selectable,

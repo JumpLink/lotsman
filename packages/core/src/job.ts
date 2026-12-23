@@ -35,6 +35,7 @@ import { AuthRequiredError } from './failure.ts';
 import { modelAllowed, modelBlock, type ModelPolicy } from './model-policy.ts';
 import { chunkToText } from './policy.ts';
 import { openAgent, runTurn, withAuthHint, type AgentHandle, type OpenAgentOptions } from './run.ts';
+import { sessionMeta } from './session-meta.ts';
 
 /**
  * Why a job failed. One kind per remedy a host can take, and no kind that a retry would fix silently:
@@ -126,6 +127,8 @@ export interface JobOptions<T> {
   readonly schema?: object;
   /** Forwarded unchanged to `session/new`. Default `[]`. */
   readonly mcpServers?: readonly McpServer[];
+  /** What the agent's own files may start; see `OpenAgentOptions.mcpHold`. */
+  readonly mcpHold?: OpenAgentOptions['mcpHold'];
   /** Answers the agent's permission requests. Default `denyAll`; nobody is ever asked. */
   readonly gate?: PermissionGate;
   readonly signal?: AbortSignal;
@@ -245,6 +248,7 @@ export async function runJob<T>(options: JobOptions<T>): Promise<JobResult<T>> {
     const opened = await open({
       command: options.command,
       gate: { permission: gate },
+      ...(options.mcpHold ? { mcpHold: options.mcpHold } : {}),
       ...(options.onLog ? { onLog: (line: string) => options.onLog?.({ source: 'agent', line }) } : {}),
       onSpawn: (close) => {
         closeSpawned = close;
@@ -258,7 +262,11 @@ export async function runJob<T>(options: JobOptions<T>): Promise<JobResult<T>> {
     handle = opened;
     const client = opened.client;
     const session = await withAuthHint('session/new', () =>
-      client.newSession({ cwd: options.cwd, mcpServers: [...(options.mcpServers ?? [])] }),
+      client.newSession({
+        cwd: options.cwd,
+        mcpServers: [...(options.mcpServers ?? [])],
+        ...sessionMeta(options.command.id, { hold: options.mcpHold }),
+      }),
     );
     sessionId = session.sessionId;
     log('session', { session: session.sessionId });

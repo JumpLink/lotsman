@@ -17,6 +17,8 @@ import {
   AgentSession,
   CLAUDE_AUTO_COMPACT_ENV,
   CLAUDE_COMMAND,
+  withMcpHold,
+  type KnownMcp,
   IMAGES_REFUSED_PREFIX,
   LimitMemory,
   type QuotaNews,
@@ -133,6 +135,11 @@ interface HarnessOptions extends FixtureAgentOptions {
   mcpServers?: McpServer[];
   /** The names a new conversation starts with (ADR 0052). */
   mcpDefaults?: string[];
+  mcpKnown?: KnownMcp[];
+  /** What the agent's own files name, for every agent and folder (ADR 0052 point 8). */
+  ownNames?: string[];
+  /** An agent that starts those whatever it is told. */
+  unheld?: boolean;
   /** Leave `append` out, like a host that configured no `appendTurns`. */
   noAppend?: boolean;
   /**
@@ -226,6 +233,14 @@ function harness(options: HarnessOptions = {}): Harness {
     ...(options.source ? { source: options.source } : {}),
     ...(options.mcpServers ? { mcpServers: options.mcpServers } : {}),
     ...(options.mcpDefaults ? { mcpDefaults: options.mcpDefaults } : {}),
+    ...(options.mcpKnown ? { mcpKnown: () => options.mcpKnown! } : {}),
+    ...(options.ownNames
+      ? {
+          ownMcpServers: (command: AgentCommand) =>
+            options.ownNames!.map((name) => ({ agent: command.id, name, where: 'x', enabled: true })),
+        }
+      : {}),
+    ...(options.unheld ? { canHoldOwnMcp: () => false } : {}),
     saveMcp: (id, names) => void savedMcp.push({ id, names }),
     // Spread, like every other optional: `modelPolicy: undefined` and an absent `modelPolicy` mean
     // the same thing to the controller, and only one of them is what a host that set nothing passes.
@@ -240,7 +255,9 @@ function harness(options: HarnessOptions = {}): Harness {
     // The gate lotsman passes is the gate the client answers with, so the refusal assertions are about
     // the wire and not about a local array — that is what makes guardrail 2 a measurement.
     open: async (openOptions) => {
-      opened.push(openOptions.command);
+      const { mcpHold } = openOptions;
+      // As `openAgent` does it, over the fixture's transport.
+      opened.push(mcpHold ? withMcpHold(openOptions.command, mcpHold, {}) : openOptions.command);
       openOptions.onSpawn?.(() => {
         spawnCloserUsed = true;
       });
@@ -1148,6 +1165,99 @@ export default async () => {
       expect(h.agents[1]!.calls('session/new').length).toBe(0);
       await h.session.prompt('three');
       expect(h.opened.length).toBe(2);
+    });
+
+    await it('no switch for an agent that starts its own servers whatever it is told', async () => {
+      const of = (unheld: boolean) => {
+        const h = harness({ bind: false, command: PI_COMMAND, ownNames: ['files'], mcpDefaults: [], unheld });
+        h.session.startConversation('/synthetic/project');
+        return h.session.mcpToggles;
+      };
+      expect(of(false).toggles.map(({ name, on }) => [name, on])).toStrictEqual([['@pi', false]]);
+      expect(of(true).toggles.length).toBe(0);
+      // It has them all the same, and a session that takes over is told so.
+      expect(of(true).alsoOn).toStrictEqual(['@pi']);
+    });
+
+    await it('Claude is told which servers of its files stay off, in every session call', async () => {
+      const KNOWN = [
+        { name: 'steuer', offered: true },
+        { name: 'remote', offered: true },
+        { name: 'gone-for-good', offered: false },
+      ];
+      const claude = {
+        command: CLAUDE_COMMAND,
+        mcpServers: SERVERS,
+        mcpKnown: KNOWN,
+        ownNames: ['files', 'steuer'],
+      };
+      const sdk = (h: Harness, method: string, at = 0) =>
+        (h.agent.calls(method)[at]?.params as { _meta?: { claudeCode?: { options?: unknown } } } | undefined)
+          ?._meta?.claudeCode?.options;
+      const denied = (...names: string[]) => ({
+        settings: { deniedMcpServers: names.map((serverName) => ({ serverName })) },
+      });
+      const only = { strictMcpConfig: true, settings: { disableClaudeAiConnectors: true } };
+
+      const h = harness({ ...claude, bind: false, mcpDefaults: ['steuer', '@claude', '@pi'] });
+      h.session.startConversation('/synthetic/project');
+      const own = h.session.mcpToggles.toggles[2]!;
+      expect([own.name, own.on, own.detail]).toStrictEqual(['@claude', true, 'files']);
+      await h.session.prompt('one');
+      expect(sdk(h, 'session/new')).toStrictEqual(denied('remote', 'gone-for-good'));
+      // The mark of another agent is not this session's business.
+      expect(h.created[0]?.mcp).toStrictEqual(['steuer', '@claude']);
+      h.session.setMcpServer('@claude', false);
+      await h.session.prompt('two');
+      expect(sdk(h, 'session/resume')).toStrictEqual(only);
+      expect(named(h, 'session/resume')).toStrictEqual(['steuer']);
+      expect(h.savedMcp[0]?.names).toStrictEqual(['steuer']);
+      await h.session.prompt('three');
+      expect(resumes(h).length).toBe(1);
+
+      const stored = harness({ ...claude, bind: false, mcpDefaults: ['steuer', '@claude'] });
+      stored.session.bind({ ...SESSION, agent: { id: 'claude', source: 'host' }, mcp: ['remote'] });
+      await stored.session.prompt('hello');
+      expect(sdk(stored, 'session/load')).toStrictEqual(only);
+
+      // From before the field: everything as it was, but for what the person switched off for good.
+      const old = harness({ ...claude, bind: false });
+      old.session.bind({ ...SESSION, agent: { id: 'claude', source: 'host' } });
+      await old.session.prompt('hello');
+      expect(sdk(old, 'session/load')).toStrictEqual(denied('gone-for-good'));
+    });
+
+    await it('says what is on where the agent’s files name nothing, and sends nothing without the switch', async () => {
+      const h = harness({ command: CLAUDE_COMMAND, bind: false, mcpDefaults: ['@claude'], ownNames: [] });
+      h.session.startConversation('/synthetic/project');
+      expect(h.session.mcpToggles.visible).toBe(false);
+      expect(h.session.mcpToggles.alsoOn).toStrictEqual(['@claude']);
+      const plain = harness({ command: CLAUDE_COMMAND, bind: false, mcpDefaults: [] });
+      plain.session.startConversation('/synthetic/project');
+      await plain.session.prompt('hello');
+      expect('_meta' in (plain.agent.calls('session/new')[0]!.params as object)).toBe(false);
+    });
+
+    await it('opencode gets its own servers switched as a new process, its list with a resume', async () => {
+      const h = harness({ bind: false, mcpServers: SERVERS, ownNames: ['files'], respawn: {} });
+      h.session.bind({ ...SESSION, mcp: ['steuer', '@opencode'] });
+      const layer = (at: number) =>
+        JSON.parse(h.opened[at]!.env!['OPENCODE_CONFIG_CONTENT']!) as {
+          mcp: Record<string, { enabled: boolean }>;
+          policies?: unknown[];
+        };
+      await h.session.prompt('one');
+      expect(Object.keys(layer(0).mcp)).toStrictEqual(['steuer', 'remote']);
+      expect(layer(0).policies).toBeUndefined();
+      h.session.setMcpServer('remote', true);
+      await h.session.prompt('two');
+      expect(h.opened.length).toBe(1);
+      h.session.setMcpServer('@opencode', false);
+      await h.session.prompt('three');
+      expect(h.opened.length).toBe(2);
+      expect(layer(1).mcp['files']?.enabled).toBe(false);
+      expect(layer(1).policies?.length).toBe(3);
+      expect(listOf(h.agents[1]!.calls('session/load')[0]?.params)).toStrictEqual(['steuer', 'remote']);
     });
 
     await it('offers no toggles for a host without servers', async () => {

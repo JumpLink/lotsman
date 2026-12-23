@@ -8,7 +8,7 @@
  * Pure, names only. The answers are for a model, in English and not translated; the question is the person's.
  */
 
-import type { AskAnswer, McpOffer, PersonAsk } from '@lotsman/core';
+import { markedAgent, mcpTitle, type AskAnswer, type McpOffer, type PersonAsk } from '@lotsman/core';
 
 import { _, fmt } from '../i18n.ts';
 import { OWN_MCP_NAME } from './own-mcp.ts';
@@ -46,9 +46,13 @@ export function startServers(
 /** The servers as `lotsman_sessions_list` shows them, one line each. */
 export function offerLines(offers: readonly McpOffer[], own: readonly string[]): string[] {
   const has = new Set([...own, OWN_MCP_NAME]);
+  const what = (name: string): string => {
+    const agent = markedAgent(name);
+    return agent === null ? name : `${name} (the servers ${agent} starts from its own files; for it only)`;
+  };
   return offers.map(
     ({ name, on }) =>
-      `${name}: ${on ? 'on' : 'off'} by default` +
+      `${what(name)}: ${on ? 'on' : 'off'} by default` +
       (has.has(name) ? '; you have it' : '; you do not have it, so a start with it asks the person first'),
   );
 }
@@ -58,7 +62,12 @@ export const MAX_SERVER_REASON = 500;
 /** The card in the asking chat: which server, and why in the agent's own words. */
 export function serverAsk(name: string, why: string): PersonAsk {
   return {
-    question: fmt(_('This session asks for the MCP server “{name}”.'), { name }),
+    question:
+      markedAgent(name) === null
+        ? fmt(_('This session asks for the MCP server “{name}”.'), { name })
+        : fmt(_('This session asks for the MCP servers from its agent’s own files ({name}).'), {
+            name: mcpTitle(name),
+          }),
     choices: [_('Switch It On'), _('No')],
     context: fmt(_('The agent says: {why}'), { why }),
   };

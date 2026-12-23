@@ -92,7 +92,7 @@ import settings from './unit/core/settings.test.ts';
 import globalMcp from './unit/core/global-mcp.test.ts';
 import mcpInbox from './unit/core/mcp-inbox.test.ts';
 import mcpOauth from './unit/core/mcp-oauth.test.ts';
-import agentMcp from './unit/core/agent-mcp.test.ts';
+import ownMcp from './unit/core/own-mcp.test.ts';
 import settingsView from './unit/core/settings-view.test.ts';
 import scroll from './unit/core/scroll.test.ts';
 import transcriptWindow from './unit/core/transcript-window.test.ts';
@@ -308,7 +308,7 @@ run({
   globalMcp,
   mcpInbox,
   mcpOauth,
-  agentMcp,
+  ownMcp,
   settingsView,
   scroll,
   transcriptWindow,

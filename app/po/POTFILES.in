@@ -1,7 +1,6 @@
 app/src/core/acp-trace.ts
 app/src/core/action-log.ts
 app/src/core/agent-calls.ts
-app/src/core/agent-mcp.ts
 app/src/core/agent-state-files.ts
 app/src/core/agent-use.ts
 app/src/core/answer-dialog.ts
@@ -33,6 +32,7 @@ app/src/core/main.ts
 app/src/core/mcp-inbox.ts
 app/src/core/mcp-oauth.ts
 app/src/core/mcp-reach.ts
+app/src/core/mcp-switches.ts
 app/src/core/memory-agent.ts
 app/src/core/memory-cause.ts
 app/src/core/memory-notice.ts

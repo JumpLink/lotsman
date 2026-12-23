@@ -12,6 +12,7 @@ import { AcpClient } from '@lotsman/acp/client';
 import { DENY_EVERYTHING } from '@lotsman/acp/gate';
 import type { SessionConfigOption } from '@lotsman/acp/types';
 import {
+  CLAUDE_COMMAND,
   OPENCODE_COMMAND,
   agentVersionKey,
   needsProbe,
@@ -72,11 +73,16 @@ function harness(fixture: FixtureAgentOptions = {}, hang = false) {
   return { agent, seen, open, methods };
 }
 
-const run = (h: ReturnType<typeof harness>, store: ProbeStore, version: string | null = '2.0.0') =>
+const run = (
+  h: ReturnType<typeof harness>,
+  store: ProbeStore,
+  version: string | null = '2.0.0',
+  command = OPENCODE_COMMAND,
+) =>
   refreshAgentOptions({
-    agentId: 'opencode',
+    agentId: command.id,
     version,
-    command: OPENCODE_COMMAND,
+    command,
     cwd: '/fixture/probe',
     store,
     open: h.open,
@@ -100,6 +106,15 @@ export default async () => {
   });
 
   await describe('options probe: the run', async () => {
+    await it('starts none of the servers of the agent’s own files', async () => {
+      const h = harness();
+      await run(h, memoryStore().store, '2.0.0', CLAUDE_COMMAND);
+      const { _meta } = h.agent.sent[1]!.params as {
+        _meta?: { claudeCode: { options: Record<string, unknown> } };
+      };
+      expect(_meta?.claudeCode.options['strictMcpConfig']).toBe(true);
+    });
+
     await it('stores what session/new offers, closes the session and sends no prompt', async () => {
       const h = harness();
       const { store, entries } = memoryStore();

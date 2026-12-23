@@ -350,6 +350,10 @@ export interface LotsmanChatOptions {
   readonly supervisedMcpServers?: readonly McpServer[];
   /** The names of those a new conversation starts with (ADR 0052). Absent: all of them. */
   readonly mcpDefaults?: readonly string[];
+  /** Every server name the host decides about, and the agents' own servers: see `AgentSessionOptions`. */
+  readonly mcpKnown?: AgentSessionOptions['mcpKnown'];
+  readonly ownMcpServers?: AgentSessionOptions['ownMcpServers'];
+  readonly canHoldOwnMcp?: AgentSessionOptions['canHoldOwnMcp'];
   /**
    * The host's own instruction in front of every turn, read at send time and never recorded as the
    * person's words: a role (ADR 0021's main session). The voice instruction of a conversation follows it.
@@ -975,6 +979,9 @@ export class LotsmanChat extends Adw.Bin {
         ? { mcpServers: options.mcpServers ?? options.profile?.mcpServers ?? [] }
         : {}),
       ...(options.mcpDefaults ? { mcpDefaults: options.mcpDefaults } : {}),
+      ...(options.mcpKnown ? { mcpKnown: options.mcpKnown } : {}),
+      ...(options.ownMcpServers ? { ownMcpServers: options.ownMcpServers } : {}),
+      ...(options.canHoldOwnMcp ? { canHoldOwnMcp: options.canHoldOwnMcp } : {}),
       // **The host's model rule, to the one place that sends a prompt.** The widget keeps no copy: the
       // controller filters the row, computes the composer's block and refuses in front of the wire, so
       // the policy is asked once per question rather than once per surface.
@@ -1540,7 +1547,8 @@ export class LotsmanChat extends Adw.Bin {
 
   /** The MCP servers switched on in this conversation. */
   get mcpServersOn(): string[] {
-    return this.#agent.mcpToggles.toggles.filter((toggle) => toggle.on).map((toggle) => toggle.name);
+    const { toggles, alsoOn = [] } = this.#agent.mcpToggles;
+    return [...toggles.filter((toggle) => toggle.on).map((toggle) => toggle.name), ...alsoOn];
   }
 
   /** A changed server list waits until the work in the background has ended. */

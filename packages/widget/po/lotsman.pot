@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 14:35+0100\n"
+"POT-Creation-Date: 2026-12-23 14:40+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -124,47 +124,47 @@ msgid ""
 "ANTHROPIC_API_KEY. lotsman never sees or stores the login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:507
+#: packages/core/src/agent-session.ts:521
 msgid ""
 "Lotsman may start this session by itself, so it asks you every time. That "
 "cannot be changed here."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:510
+#: packages/core/src/agent-session.ts:524
 msgid ""
 "This session must ask before the agent does anything, and the agent could "
 "not be set to ask. Nothing was sent."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1626 packages/core/src/reset-menu.ts:47
+#: packages/core/src/agent-session.ts:1664 packages/core/src/reset-menu.ts:47
 msgid "The chat is already being reset."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1643
+#: packages/core/src/agent-session.ts:1681
 msgid "The message is still being sent. Try again in a moment."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1648
+#: packages/core/src/agent-session.ts:1686
 msgid "The agent cannot go back to this message."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1663
+#: packages/core/src/agent-session.ts:1701
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1730
+#: packages/core/src/agent-session.ts:1768
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1731
+#: packages/core/src/agent-session.ts:1769
 msgid "The agent did not go back: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1736
+#: packages/core/src/agent-session.ts:1774
 msgid "Still running: {names}"
 msgstr ""
 
@@ -658,30 +658,30 @@ msgstr ""
 msgid "the situation changed"
 msgstr ""
 
-#: packages/core/src/context-limit.ts:44
+#: packages/core/src/context-limit.ts:43
 msgid "The limit must be at least {min} tokens."
 msgstr ""
 
-#: packages/core/src/context-limit.ts:46
+#: packages/core/src/context-limit.ts:45
 msgid "The limit must not be larger than the context window ({window} tokens)."
 msgstr ""
 
-#: packages/core/src/context-limit.ts:117
+#: packages/core/src/context-limit.ts:116
 msgid "Agent default"
 msgstr ""
 
-#: packages/core/src/context-limit.ts:117
-#: packages/core/src/context-limit.ts:128
+#: packages/core/src/context-limit.ts:116
+#: packages/core/src/context-limit.ts:127
 msgid "{tokens} tokens"
 msgstr ""
 
-#: packages/core/src/context-limit.ts:124
+#: packages/core/src/context-limit.ts:123
 #: packages/widget/src/login-dialog.ts:308
 #: packages/widget/src/provider-settings.ts:318
 msgid "Other"
 msgstr ""
 
-#: packages/core/src/context-limit.ts:127
+#: packages/core/src/context-limit.ts:126
 msgid "Type a limit below"
 msgstr ""
 
@@ -1166,20 +1166,29 @@ msgstr ""
 msgid "Choose another model to go on now."
 msgstr ""
 
-#: packages/core/src/mcp-toggles.ts:116
+#: packages/core/src/mcp-toggles.ts:112
+msgid "Own servers of {agent}"
+msgstr ""
+
+#: packages/core/src/mcp-toggles.ts:146
 msgid "This agent cannot change MCP servers in a running conversation."
 msgstr ""
 
-#: packages/core/src/mcp-toggles.ts:118
+#: packages/core/src/mcp-toggles.ts:148
 msgid "Work runs in the background. The change applies once it has ended."
 msgstr ""
 
-#: packages/core/src/mcp-toggles.ts:119
+#: packages/core/src/mcp-toggles.ts:149
 msgid "MCP server {name}. A change applies from the next message."
 msgstr ""
 
-#: packages/core/src/mcp-toggles.ts:128
+#: packages/core/src/mcp-toggles.ts:161
 msgid "MCP server {name}"
+msgstr ""
+
+#: packages/core/src/mcp-toggles.ts:175
+msgid ""
+"Servers from the agent’s own files. A change applies from the next message."
 msgstr ""
 
 #: packages/core/src/mic-view.ts:42
@@ -1802,15 +1811,15 @@ msgstr ""
 msgid "Subagent stopped after {time}: {title}"
 msgstr ""
 
-#: packages/core/src/task/run.ts:62
+#: packages/core/src/task/run.ts:63
 msgid "the agent asked a question that was not recorded"
 msgstr ""
 
-#: packages/core/src/task/run.ts:64
+#: packages/core/src/task/run.ts:65
 msgid "a request was declined"
 msgstr ""
 
-#: packages/core/src/task/run.ts:84
+#: packages/core/src/task/run.ts:85
 msgid "there is no task \"{id}\"; `lotsman tasks` lists them"
 msgstr ""
 
@@ -2167,44 +2176,44 @@ msgstr ""
 msgid "The chat was not reset"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1134
+#: packages/widget/src/chat.ts:1141
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1619
+#: packages/widget/src/chat.ts:1627
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1742
+#: packages/widget/src/chat.ts:1750
 msgid "The agent did not stop it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1799
+#: packages/widget/src/chat.ts:1807
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/chat.ts:1853
+#: packages/widget/src/chat.ts:1861
 msgid "Resetting the chat…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2096 packages/widget/src/composer.ts:135
+#: packages/widget/src/chat.ts:2104 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2441
+#: packages/widget/src/chat.ts:2449
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2718
+#: packages/widget/src/chat.ts:2726
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2829
+#: packages/widget/src/chat.ts:2837
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -2579,65 +2588,65 @@ msgstr ""
 msgid "Zoom In"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:62
+#: packages/widget/src/new-chat-card.ts:63
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:64
+#: packages/widget/src/new-chat-card.ts:65
 msgid "It asks for MCP servers it does not have itself: {names}."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:98
+#: packages/widget/src/new-chat-card.ts:99
 msgid "Settings for this chat"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:102
+#: packages/widget/src/new-chat-card.ts:103
 #: packages/widget/src/session-info-view.ts:60
 msgid "MCP servers"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:103
+#: packages/widget/src/new-chat-card.ts:104
 msgid ""
 "The ones switched on start with this chat. You can change that later too."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:108
+#: packages/widget/src/new-chat-card.ts:109
 msgid "Not set up yet"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:109
+#: packages/widget/src/new-chat-card.ts:110
 msgid "Installed on this device, but Lotsman cannot start them yet."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:113
+#: packages/widget/src/new-chat-card.ts:114
 msgid "Updates"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:114
+#: packages/widget/src/new-chat-card.ts:115
 msgid "New models of an agent often need a newer version."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:167
+#: packages/widget/src/new-chat-card.ts:168
 msgid "Device"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:168
-#: packages/widget/src/new-chat-card.ts:174
-#: packages/widget/src/new-chat-card.ts:188
+#: packages/widget/src/new-chat-card.ts:169
+#: packages/widget/src/new-chat-card.ts:175
+#: packages/widget/src/new-chat-card.ts:189
 msgid "Where the agent runs"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:242
+#: packages/widget/src/new-chat-card.ts:243
 msgid ""
 "Set them before the first message. Model and effort can still change later."
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:311
-#: packages/widget/src/new-chat-card.ts:322
+#: packages/widget/src/new-chat-card.ts:312
+#: packages/widget/src/new-chat-card.ts:323
 msgid "Agent"
 msgstr ""
 
-#: packages/widget/src/new-chat-card.ts:347
+#: packages/widget/src/new-chat-card.ts:348
 msgid "Choose the working folder for this chat"
 msgstr ""
 

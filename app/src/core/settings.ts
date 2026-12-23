@@ -79,6 +79,11 @@ export interface Settings {
   readonly channel?: ChannelSettings;
   /** Whether sessions get Lotsman's own tool server (`lotsman mcp`, ADR 0011). Absent: on. */
   readonly ownMcp?: boolean;
+  /**
+   * Whether an agent's sessions also start the servers from its own files, by agent id (ADR 0052 point 8).
+   * Absent: they do. Not `ownMcp`, which is Lotsman's own server.
+   */
+  readonly agentMcp?: Readonly<Record<string, boolean>>;
   /** The person's own MCP servers, for every agent (ADR 0027). Credentials are in the keyring, never here. */
   readonly mcpServers?: readonly GlobalMcpEntry[];
   /** The folder the last new chat was started in; a preference, not a secret. Absent: the usual resolution. */
@@ -211,6 +216,7 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'agent' &&
       key !== 'channel' &&
       key !== 'ownMcp' &&
+      key !== 'agentMcp' &&
       key !== 'mcpServers' &&
       key !== 'lastCwd' &&
       key !== 'permissionMode' &&
@@ -246,6 +252,9 @@ export function parseSettings(raw: string): ParsedSettings {
   const ownMcp = value['ownMcp'];
   if (ownMcp !== undefined && typeof ownMcp !== 'boolean')
     return { problem: '"ownMcp" must be true or false', kind };
+  const agentMcp = value['agentMcp'];
+  if (agentMcp !== undefined && !isSwitches(agentMcp))
+    return { problem: '"agentMcp" must map agent ids to true or false', kind };
   const globalMcp = parseGlobalMcp(value['mcpServers'], true);
   if (typeof globalMcp === 'string') return { problem: globalMcp, kind };
   const lastCwd = value['lastCwd'];
@@ -304,6 +313,7 @@ export function parseSettings(raw: string): ParsedSettings {
       agent,
       ...(channel ? { channel } : {}),
       ...(ownMcp !== undefined ? { ownMcp } : {}),
+      ...(agentMcp ? { agentMcp } : {}),
       ...(globalMcp ? { mcpServers: globalMcp } : {}),
       ...(typeof lastCwd === 'string' ? { lastCwd } : {}),
       ...(permissionMode ? { permissionMode } : {}),
@@ -519,6 +529,17 @@ export function desktopMode(settings: Settings): DesktopMode {
  */
 export function withAgent(settings: Settings, agent: AgentChoice | null): Settings {
   return { ...settings, agent };
+}
+
+function isSwitches(value: unknown): value is Record<string, boolean> {
+  return isRecord(value) && Object.values(value).every((on) => typeof on === 'boolean');
+}
+
+/** `settings` with the switches over the agents' own servers replaced; one that is on is not written. */
+export function withAgentMcp(settings: Settings, switches: Readonly<Record<string, boolean>>): Settings {
+  const { agentMcp: _old, ...rest } = settings;
+  const off = Object.fromEntries(Object.entries(switches).filter(([, on]) => !on));
+  return Object.keys(off).length > 0 ? { ...rest, agentMcp: off } : rest;
 }
 
 /** `settings` with the global MCP server list replaced; empty removes the key. */
