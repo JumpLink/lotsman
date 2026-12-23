@@ -307,7 +307,9 @@ export interface LotsmanChatOptions {
   readonly newSessionMemory?: () => NewSessionMemory;
   /**
    * A new conversation started with these settings (ADR 0021's `NewSessionSpec`): the host may
-   * remember them for the next New chat. The model and effort are only the ones the person chose.
+   * remember them for the next New chat. The model and effort are only the ones the person chose. Not called
+   * for a chat an agent started or proposed, or one that took another's place, unless the person picked the
+   * agent on its card.
    */
   readonly onNewSessionUsed?: (spec: NewSessionSpec) => void;
   /**
@@ -849,11 +851,12 @@ export class LotsmanChat extends Adw.Bin {
   #openRecord: SessionRecord | null = null;
   readonly #newChat: LotsmanChatOptions['newChat'];
   readonly #newChatAgents: readonly NewChatAgent[];
-  /** The folder the last conversation made here ran in: the default of the next New chat. */
   /** The folder the person last chose in this widget and used. */
   #lastCwd: string | null = null;
   /** The waiting chat's folder is the person's own choice. */
   #cwdChosen = false;
+  /** The waiting chat was filled from a spec: its agent, model and effort are nobody's choice for the next one. */
+  #filledIn = false;
   /** The folder the waiting new chat will run in. */
   #waitingCwd: string | null = null;
   readonly #onFolderUsed: LotsmanChatOptions['onFolderUsed'];
@@ -1457,6 +1460,7 @@ export class LotsmanChat extends Adw.Bin {
     const last = this.#lastCwd !== null && !folderGone(this.#lastCwd) ? this.#lastCwd : null;
     const cwd = typeof chat.cwd === 'function' ? chat.cwd() : (last ?? chat.cwd);
     this.#cwdChosen = false;
+    this.#filledIn = false;
     this.#waitingCwd = cwd;
     this.#agent.startConversation(cwd);
     this.#card.setProposal(null);
@@ -1514,6 +1518,7 @@ export class LotsmanChat extends Adw.Bin {
     if (index < 0 && spec.agent.id !== this.#loginAgent.id) return false;
     this.newChat();
     if (this.#waitingCwd === null) return false;
+    this.#filledIn = true;
     if (index >= 0) {
       const chosen = this.#newChatAgents[index]!;
       this.#newChatAgentIndex = index;
@@ -1625,6 +1630,7 @@ export class LotsmanChat extends Adw.Bin {
   #chooseNewChatAgent(index: number): void {
     const chosen = this.#newChatAgents[index];
     if (!chosen || this.#waitingCwd === null) return;
+    this.#filledIn = false;
     this.#newChatAgentIndex = index;
     this.#agent.chooseNewChatAgent({ id: chosen.id, source: chosen.source });
     // The caption names who answers this chat, not the window's own agent.
@@ -2200,12 +2206,13 @@ export class LotsmanChat extends Adw.Bin {
       this.#lastCwd = record.cwd;
       this.#onFolderUsed?.(record.cwd);
     }
-    this.#onNewSessionUsed?.({
-      agent: record.agentSource ? { id: record.agent, source: record.agentSource } : { id: record.agent },
-      ...this.#agent.startedWith,
-      mode: this.#agent.permissionMode,
-      cwd: record.cwd,
-    });
+    if (!this.#filledIn)
+      this.#onNewSessionUsed?.({
+        agent: record.agentSource ? { id: record.agent, source: record.agentSource } : { id: record.agent },
+        ...this.#agent.startedWith,
+        mode: this.#agent.permissionMode,
+        cwd: record.cwd,
+      });
     this._stack.visibleChildName = 'open';
   }
 

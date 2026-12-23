@@ -1,7 +1,8 @@
 /**
  * Which folder a new chat starts in, through the real `LotsmanChat` and the stand-in agent: only one the
  * person chose on the card is told to the host, one an agent proposes never is, and the card says when the
- * folder may not last. Exits 1 on a failure. The folder dialog is answered by the probe.
+ * folder may not last. An agent's start does not change the agent, model and effort of the next new chat
+ * either. Exits 1 on a failure. The folder dialog is answered by the probe.
  *
  * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{temporary,worktree}.png`; `PROBE_WIDTH` as in `mcp-page.ts`,
  * and run the same way.
@@ -77,6 +78,7 @@ Object.assign(Gtk.FileDialog.prototype, {
 void (async () => {
   const created: SessionRecord[] = [];
   const chosen: string[] = [];
+  let remembered = 0;
   let start = folder('start');
   const agent = standInCommand(join(GLib.get_current_dir(), 'scripts', 'stand-in-agent.mjs'));
   const chat = new LotsmanChat({
@@ -85,6 +87,7 @@ void (async () => {
     newChat: { cwd: () => start, home: homedir() },
     createSession: (record) => void created.push(record),
     onFolderUsed: (cwd) => void chosen.push(cwd),
+    onNewSessionUsed: () => void (remembered += 1),
   });
   const window = new Adw.Window({ defaultWidth: width, defaultHeight: 740 });
   window.set_content(chat);
@@ -106,18 +109,25 @@ void (async () => {
   await shoot(window, 'temporary');
   check('a chat starts in the default', await send('eins'), start);
   check('which is no choice of the person', chosen, []);
+  check('its agent and model are for the next one', remembered, 1);
 
   const tree = folder('tree');
   const spec = { agent: { id: agent.id }, mode: 'manual' as const, cwd: tree };
   check('an agent starts one in its worktree', chat.proposeNewChat(spec, 'zwei', true), true);
   check('and it runs there', await send(''), tree);
   check('that is not the person’s choice either', chosen, []);
+  check('nor are its agent and model', remembered, 1);
+  check('one an agent proposes is filled in', chat.proposeNewChat(spec, 'zwei b', false), true);
+  chat.clearDraft();
+  await send('zwei b');
+  check('and not remembered when the person sends it', remembered, 1);
 
   chat.newChat();
   answer = folder('mine');
   row().emit('activated');
   check('the person chooses a folder', await send('drei'), answer);
   check('and the host is told', chosen, [answer]);
+  check('a chat of the person’s own is remembered again', remembered, 2);
 
   start = folder('later');
   chat.newChat();
