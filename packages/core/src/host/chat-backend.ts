@@ -32,6 +32,8 @@ export type ChatBackend = Pick<
   | 'permissionWaiting'
   | 'prompt'
   | 'restartAgent'
+  | 'rewind'
+  | 'rewindTargets'
   | 'setConfigOption'
   | 'setConfigSwitch'
   | 'setMcpServer'

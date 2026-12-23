@@ -182,6 +182,8 @@ export interface ComposerOptions {
   readonly onQueueRemove?: (id: number) => void;
   /** A queued message was tapped: take it out of the queue and into the entry, to be corrected. */
   readonly onQueueEdit?: (id: number) => void;
+  /** Send a message a reset of the chat held back (`QueuedMessage.unsent`). */
+  readonly onQueueSend?: (id: number) => void;
   /** The explicit clear of the whole queue. */
   readonly onQueueClear?: () => void;
   /**
@@ -321,6 +323,7 @@ export class Composer {
   readonly #onQueueRemove: ((id: number) => void) | undefined;
   readonly #onQueueClear: (() => void) | undefined;
   readonly #onQueueEdit: ((id: number) => void) | undefined;
+  readonly #onQueueSend: ((id: number) => void) | undefined;
   readonly #onQueueSendNow: (() => void) | undefined;
   /** The "Send now" button of the queue as last built, and whether its request is on its way. */
   #sendNowBusy = false;
@@ -357,6 +360,7 @@ export class Composer {
     this.#onDraftEmptied = options.onDraftEmptied;
     this.#onQueueClear = options.onQueueClear;
     this.#onQueueEdit = options.onQueueEdit;
+    this.#onQueueSend = options.onQueueSend;
     this.#onQueueSendNow = options.onQueueSendNow;
     this.#dictationAutoSend = options.dictationAutoSend !== false;
     this.#onReadAloud = options.onReadAloud;
@@ -625,6 +629,7 @@ export class Composer {
           this.#countdowns.push({ label: countdown, until });
           row.append(countdown);
         }
+        if (item.unsent) row.append(this.#unsentActions(item));
       }
       row.append(remove);
       this.#queueBox.append(row);
@@ -635,7 +640,7 @@ export class Composer {
       this.#pendingQueued = pending;
       this.#render();
     }
-    const queued = items.length > 0 && this.#onQueueSendNow !== undefined;
+    const queued = items.some((item) => !item.unsent) && this.#onQueueSendNow !== undefined;
     if (queued !== this.#hasQueued) {
       this.#hasQueued = queued;
       this.#render();
@@ -654,6 +659,21 @@ export class Composer {
       actions.append(clear);
     }
     if (actions.get_first_child()) this.#queueBox.append(actions);
+  }
+
+  /** What a message held back by a reset says and offers: it goes only when the person sends it (ADR 0044). */
+  #unsentActions(item: QueuedMessage): Gtk.Widget {
+    const box = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 6 });
+    box.append(new Gtk.Label({ label: _('Not sent'), cssClasses: ['caption', 'warning'] }));
+    const send = new Gtk.Button({
+      label: _('Send'),
+      valign: Gtk.Align.CENTER,
+      cssClasses: ['flat', 'caption'],
+    });
+    send.update_property([Gtk.AccessibleProperty.LABEL], [`${_('Send')}: ${item.text}`]);
+    send.connect('clicked', () => this.#onQueueSend?.(item.id));
+    box.append(send);
+    return box;
   }
 
   /** A "Send now" is on its way (waiting for a transcription, or for the turn to stop): no second press. */

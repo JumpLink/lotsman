@@ -183,6 +183,9 @@ export class RewindRefusedError extends Error {
 
 /** A prompt came while the conversation was being reset. It was neither recorded nor sent. */
 export class RewindInProgressError extends Error {
+  /** Travels over the host's link, where the class does not. */
+  readonly code = 'rewinding';
+
   constructor() {
     super(_('The chat is being reset, so this message was not sent. Send it again in a moment.'));
     this.name = 'RewindInProgressError';

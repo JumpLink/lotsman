@@ -691,6 +691,25 @@ export class TranscriptView {
    * open is not a request at all — see `appendEntries`; the person sending is one — see `followEnd`.
    */
   setEntries(entries: readonly TranscriptEntry[]): void {
+    this.#projection = new TranscriptProjection();
+    this.#projection.push(entries);
+    this.#redrawAll();
+  }
+
+  /**
+   * The conversation was reset (ADR 0044): the message sent at `at` and every row after it go. `false`
+   * when no such message is here.
+   */
+  cutAt(at: string): boolean {
+    const index = this.#items.findIndex((item) => item.kind === 'user' && item.at === at);
+    if (index < 0) return false;
+    this.#projection.cut(index);
+    this.#redrawAll();
+    return true;
+  }
+
+  /** Every row of the current projection anew, the view at its end. */
+  #redrawAll(): void {
     this.#redraw.cancel();
     this.#stopFill();
     this.#stale.clear();
@@ -703,8 +722,6 @@ export class TranscriptView {
     this.#older = new OlderRows();
     this.#column.insert_child_after(this.#older.widget, this.#earlier);
     this.#rows = [];
-    this.#projection = new TranscriptProjection();
-    this.#projection.push(entries);
     this.#items = this.#projection.items;
     // The newest rows now and the rest of the window over the next frames (`#fill`); what is older than
     // the window is built a page at a time when the reader scrolls up.
@@ -954,6 +971,29 @@ export class TranscriptView {
     if (shown && due && this.#again.get_prev_sibling() === (this.#rows.at(-1) ?? null)) return;
     if (shown) this.#column.remove(this.#again);
     if (due) this.#column.append(this.#again);
+  }
+
+  get items(): readonly TranscriptItem[] {
+    return this.#items;
+  }
+
+  get lastPrompt(): TranscriptEntry | null {
+    return this.#projection.lastPrompt;
+  }
+
+  /** The box the rows are in, for controllers of a surface (`row-menu.ts`). */
+  get column(): Gtk.Widget {
+    return this.#column;
+  }
+
+  /** The row `widget` is in, or `null` for a card, a button of the column or a widget elsewhere. */
+  rowOf(widget: Gtk.Widget | null): { readonly index: number; readonly row: Gtk.Widget } | null {
+    // Upwards until it is one of the rows: older ones are in boxes of their own (`OlderRows`).
+    for (let row = widget; row && row !== this.#column; row = row.get_parent()) {
+      const local = this.#rows.indexOf(row);
+      if (local >= 0) return { index: this.#first + local, row };
+    }
+    return null;
   }
 
   /** The note follows the newest row: re-appended after it, since GTK 4's box has no move. */

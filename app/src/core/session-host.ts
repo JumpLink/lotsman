@@ -20,6 +20,7 @@ import { realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 
 import {
+  boundSession,
   listFolders,
   LinkCaller,
   NodeLock,
@@ -43,6 +44,7 @@ import {
   type LinkServer,
   type LotsmanPaths,
   type NodeKind,
+  transcriptHistory,
 } from '@lotsman/core';
 import {
   LOCAL_PRINCIPAL,
@@ -52,6 +54,7 @@ import {
   type SessionStore,
   type TurnWriter,
   withParent,
+  withWanted,
 } from '@lotsman/session';
 import { _, fmt } from '../i18n.ts';
 
@@ -173,11 +176,7 @@ export function hostSessionOptions(
       if ('problem' in resolved) throw new Error(resolved.problem);
       return {
         spec: { command: resolved.agent.command, source: resolved.agent.source },
-        session: {
-          id: record.id,
-          cwd: record.cwd,
-          agent: record.agentSource ? { id: record.agent, source: record.agentSource } : { id: record.agent },
-        },
+        session: boundSession(record),
       };
     },
     optionsFor: (spec) => ({
@@ -186,9 +185,14 @@ export function hostSessionOptions(
       configCache,
       inheritedEnv: process.env,
       append: (id, entries) => writer.append(id, entries),
+      history: transcriptHistory(store, writer),
       create: (record) => {
         writer.flush();
         store.create(record);
+      },
+      saveWanted: (id, wanted) => {
+        writer.flush();
+        store.update(id, (record) => withWanted(record, wanted));
       },
       contextLimit: (agentId) => contextLimitSetting(readSettings(paths.settingsFile).settings, agentId),
       resolveAgent: async (id, source) => {
