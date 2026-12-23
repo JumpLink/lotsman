@@ -1,4 +1,4 @@
-import { DEVTOOLS_INSTANCE_ENV, resolveBusAddress } from '@gjsify/devtools-protocol';
+import { DEVTOOLS_DENY_ENV, DEVTOOLS_INSTANCE_ENV, resolveBusAddress } from '@gjsify/devtools-protocol';
 
 /**
  * Keeps the agents a window starts away from that window's devtools plane.
@@ -13,8 +13,7 @@ import { DEVTOOLS_INSTANCE_ENV, resolveBusAddress } from '@gjsify/devtools-proto
  * of the same app (a dev build the agent is meant to test) stays reachable.
  */
 
-/** The variable gjsify's devtools bridge reads; a literal until gjsify exports `DEVTOOLS_DENY_ENV`. */
-export const DEVTOOLS_DENY_ENV = 'GJSIFY_DEVTOOLS_DENY';
+export { DEVTOOLS_DENY_ENV };
 
 /** The bus name this process's devtools plane would answer on, for the app id `appId`. */
 export function ownDevtoolsBusName(env: Record<string, string | undefined>, appId: string): string {
