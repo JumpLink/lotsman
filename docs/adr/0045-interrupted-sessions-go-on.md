@@ -145,7 +145,7 @@ every hidden session would be the pre-authorized session guardrail 1 forbids.
   same switch is in Preferences, under *Sessions*. It is off by default.
   - It covers exactly the sessions with `ranAuto`, and a parent at rest that ran in Auto (`autoHolders`) when a
     sub-session's notice wakes it. One that was in Manual stays in Manual, whatever the default of new chats
-    is. The card about the progress names those that go on in Auto, beside *Stop All*.
+    is. Choosing Manual in a chat ends it for that session, and one that could not go on is woken in Manual. The card about the progress names those that go on in Auto, beside *Stop All*.
   - What it does not change: a supervised session never goes to Auto; one cut off twice or too old is not
     continued; after a quit the tap is still needed, and the card says that it includes Auto; a message from
     another agent puts no session into Auto that was not in it; an open card or an old question is not answered;

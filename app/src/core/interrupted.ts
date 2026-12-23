@@ -261,8 +261,9 @@ export function readInterruption(stateDir: string, options: TakeOptions = {}): I
   if (legacy && !sessions.has(legacy.id)) sessions.set(legacy.id, legacy);
 
   for (const [id, turn] of turns) {
-    // From here on it is this window's, wherever it runs: a next copy must not take it for `listen`'s.
-    const { inListen: _was, ...known } = sessions.get(id) ?? { ...turn, work: [] };
+    // From here on it is this window's, wherever it runs: a next copy must not take it for `listen`'s. Its mode
+    // is what `listen` says: it may have changed since the window wrote its record.
+    const { inListen: _was, ranAuto: _then, ...known } = sessions.get(id) ?? { ...turn, work: [] };
     const work = WORK.filter((kind) => kind === 'turn' || known.work.includes(kind));
     sessions.set(id, {
       ...known,
