@@ -43,6 +43,7 @@ import {
   withUserTitle,
   withMcp,
   withReported,
+  withFolder,
   withWanted,
   type AgentSource,
 } from '@lotsman/session';
@@ -1217,6 +1218,10 @@ const status = await runAdwaitaApp({
       saveReported: (id, reported) => {
         turnWriter.flush();
         sessionStore.update(id, (record) => withReported(record, reported));
+      },
+      saveFolder: (id, cwd, news) => {
+        turnWriter.flush();
+        sessionStore.update(id, (record) => withFolder(record, cwd, news));
       },
       saveMcp: (id, names) => {
         turnWriter.flush();

@@ -326,6 +326,63 @@ export default async () => {
       expect(w.notices.get('a')).toBe('Synthetic notice.');
     });
 
+    await it('goes on where it was cut off once the person gave the folder back, in Manual and once', async () => {
+      const w = world([record('a')], { ...gone, autoAfterRestart: () => true });
+      w.notices.set('a', 'Synthetic notice.');
+      w.it.take(left({ go: [cut('a', { asked: 'EnterWorktree', ranAuto: true })] }));
+      await settle();
+      expect(w.it.view.lost[0]?.folder).toBe(true);
+      // The tap opens the chat first.
+      w.it.seen('a');
+      expect(w.it.folderBack('a')).toBe(true);
+      expect(begun(w.calls)).toStrictEqual(['begin a']);
+      for (const part of ['EnterWorktree', 'not a yes', 'Synthetic notice.'])
+        expect(w.sent.get('a')).toContain(part);
+      await w.up('a');
+      expect(w.calls.includes('auto a')).toBe(false);
+      expect([w.it.marks().size, w.it.view.lost.length]).toStrictEqual([0, 0]);
+      expect(w.it.folderBack('a')).toBe(false);
+    });
+
+    await it('a question from an earlier start still says what was asked', async () => {
+      const w = world([record('a'), record('b')], gone);
+      const lost = { asked: 'Bash', why: 'Gone.', at: 1 };
+      w.it.take(
+        left({
+          lost: [
+            { id: 'a', folder: true, ...lost },
+            { id: 'b', ...lost },
+          ],
+        }),
+      );
+      w.it.seen('a');
+      w.it.seen('b');
+      expect([w.it.folderBack('a'), w.it.folderBack('b')]).toStrictEqual([true, false]);
+      expect(w.sent.get('a')).toContain('Bash');
+    });
+
+    await it('a message that would have woken it goes along then', async () => {
+      const w = world([record('p'), record('a', { parent: 'p' })], {
+        missingFolder: (id) => (id === 'p' ? '~/work/tree' : null),
+      });
+      w.it.take(left({ go: [cut('a')] }));
+      await settle();
+      expect(w.it.wake('p', 'Session a: finished.')).toBe(true);
+      await settle();
+      expect(w.it.folderBack('p')).toBe(true);
+      expect(w.sent.get('p')).toBe('Session a: finished.');
+    });
+
+    await it('where nothing was cut off, or the person went on, there is nothing to go on with', async () => {
+      const w = world([record('a'), record('b')], gone);
+      expect(w.it.folderBack('b')).toBe(false);
+      w.it.take(left({ go: [cut('a')] }));
+      await settle();
+      w.running.add('a');
+      w.it.observe();
+      expect(w.it.folderBack('a')).toBe(false);
+    });
+
     await it('wakes nobody for a message either', async () => {
       const w = world([record('a')], gone);
       w.it.take(left({ skipped: [{ id: 'a', why: 'old' }] }));

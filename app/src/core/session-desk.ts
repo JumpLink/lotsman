@@ -464,6 +464,10 @@ export function capTail(text: string, maxBytes: number): { text: string; truncat
   return { text: `…${chars.slice(from).join('')}`, truncated: true };
 }
 
+/** The person has a button for it, an agent that holds the session has none: it can do the same itself. */
+const FOLDER_WAY_ON =
+  'It can go on with everything it knows: create the folder again (empty, or as the git worktree it was) and send it a message that says what is in the folder now and that its earlier files may be missing.';
+
 /** The one line a notice says about a session. Templates: no child text ever goes in. */
 export function noticeLine(title: string, event: NoticeEvent): string {
   switch (event.type) {
@@ -473,7 +477,7 @@ export function noticeLine(title: string, event: NoticeEvent): string {
       return `Session ${title}: waiting for the person.`;
     case 'failed':
       return event.kind === 'folder'
-        ? `Session ${title}: failed: its folder is no longer there, so its agent was not started. Start a new session in a folder that exists, or put the folder back and send it a message.`
+        ? `Session ${title}: failed: its folder is no longer there, so its agent was not started. ${FOLDER_WAY_ON}`
         : `Session ${title}: failed: ${event.kind}.`;
   }
 }
@@ -496,7 +500,7 @@ export function notContinuedLine(title: string, id: string, facts: NotContinued 
     ...(facts.folder === undefined
       ? []
       : [
-          `Its folder ${facts.folder} is no longer there, so its agent cannot be started. Read the session to see how far it got, then start a new session in a folder that exists, or put the folder back and send it a message.`,
+          `Its folder ${facts.folder} is no longer there, so its agent cannot be started. ${FOLDER_WAY_ON} Or read the session to see how far it got, then start a new session in a folder that exists.`,
         ]),
     ...(facts.asked
       ? ['It was waiting for the person, and its question was not answered: do not take that for a yes.']

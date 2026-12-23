@@ -451,6 +451,8 @@ export interface MainWindowOptions {
   readonly saveWanted?: AgentSessionOptions['saveWanted'];
   /** Keep the model and effort the agent last reported for a session (`withReported`, ADR 0049). */
   readonly saveReported?: AgentSessionOptions['saveReported'];
+  /** Keep where a session runs after its folder was gone (`withFolder`, ADR 0045). */
+  readonly saveFolder?: AgentSessionOptions['saveFolder'];
   /** Keep which MCP servers a session has on (ADR 0052). Names only. */
   readonly saveMcp?: AgentSessionOptions['saveMcp'];
   /**
@@ -1201,6 +1203,9 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.createSession ? { createSession: options.createSession } : {}),
       ...(options.saveWanted ? { saveWanted: options.saveWanted } : {}),
       ...(options.saveReported ? { saveReported: options.saveReported } : {}),
+      ...(options.saveFolder ? { saveFolder: options.saveFolder } : {}),
+      onFolder: (id, cwd) => this.#onFolder(id, cwd),
+      onFolderBack: (id) => this.#continue?.folderBack(id) ?? false,
       ...(options.saveMcp ? { saveMcp: options.saveMcp } : {}),
       ...(options.appendTurns ? { appendTurns: options.appendTurns } : {}),
       ...(options.history ? { history: options.history } : {}),
@@ -2853,6 +2858,19 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#nameContent(record);
   }
 
+  /** The list was read at startup; a session's folder may be another one since. */
+  #onFolder(id: string, cwd: string): void {
+    const listed = this.#records.find((record) => record.id === id);
+    if (!listed || listed.cwd === cwd) return;
+    const record = { ...listed, cwd };
+    this.#records = this.#records.map((each) => (each.id === id ? record : each));
+    this.#sessions.setSessions(this.#records);
+    this.#showActivity();
+    if (this.#pool.visible?.openSessionId !== id) return;
+    this.#setOpenRecord(record);
+    this.#nameContent(record);
+  }
+
   #nameContent(record: SessionRecord): void {
     this._contentPage.title = labelOf(record);
     this._contentTitle.title = labelOf(record);
@@ -4040,6 +4058,10 @@ export class MainWindow extends Adw.ApplicationWindow {
           this.#continue?.dismissLost(id);
         },
         onDismissLost: (id) => this.#continue?.dismissLost(id),
+        onFolderLost: (id) => {
+          this.#openListed(id);
+          this.#pool.find(id)?.goOnWithFolder();
+        },
       },
       content,
     );

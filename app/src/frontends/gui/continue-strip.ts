@@ -10,6 +10,8 @@
 import Gtk from '@girs/gtk-4.0';
 import Pango from '@girs/pango-1.0';
 
+import { createFolderLabel } from '@lotsman/core';
+
 import type { ContinueView } from '../../core/continue-sessions.ts';
 import { _, _n, fmt } from '../../i18n.ts';
 import { CSS } from './css.ts';
@@ -23,6 +25,8 @@ export interface ContinueStripActions {
   readonly onAuto: (answer: 'no' | 'yes' | 'always') => void;
   readonly onOpenLost: (id: string) => void;
   readonly onDismissLost: (id: string) => void;
+  /** Create the folder of that session again and go on with it. */
+  readonly onFolderLost: (id: string) => void;
 }
 
 /** One card: text over its buttons, so it holds at the phone's 360 px. */
@@ -41,15 +45,18 @@ class Card {
     cssClasses: ['caption'],
   });
 
-  /** `stacked`: one button per row, for labels a narrow sidebar would cut off side by side. */
-  constructor(buttons: readonly Gtk.Button[], stacked = false) {
+  /**
+   * `stacked`: one button per row, for labels a narrow sidebar would cut off side by side. `first` has a row of
+   * its own above the others.
+   */
+  constructor(buttons: readonly Gtk.Button[], stacked = false, first?: Gtk.Button) {
     const row = new Gtk.Box({
       orientation: stacked ? Gtk.Orientation.VERTICAL : Gtk.Orientation.HORIZONTAL,
       spacing: 8,
       homogeneous: true,
     });
     for (const button of buttons) row.append(button);
-    for (const child of [this.#title, this.#body, row]) this.widget.append(child);
+    for (const child of [this.#title, this.#body, ...(first ? [first] : []), row]) this.widget.append(child);
   }
 
   /** `null` hides it. */
@@ -82,6 +89,7 @@ export class ContinueStrip {
   readonly #progress: Card;
   readonly #auto: Card;
   readonly #lost: Card;
+  readonly #lostFolder: Gtk.Button;
   /** Whose question the card shows. */
   #lostId = '';
 
@@ -106,10 +114,19 @@ export class ContinueStrip {
       ],
       true,
     );
-    this.#lost = new Card([
-      button(_('Dismiss'), () => actions.onDismissLost(this.#lostId)),
-      button(_('Open'), () => actions.onOpenLost(this.#lostId)),
-    ]);
+    this.#lostFolder = button(createFolderLabel(), () => actions.onFolderLost(this.#lostId));
+    // The sidebar is too narrow for it on one line.
+    const label = this.#lostFolder.get_child();
+    if (label instanceof Gtk.Label)
+      label.set({ ellipsize: Pango.EllipsizeMode.NONE, wrap: true, justify: Gtk.Justification.CENTER });
+    this.#lost = new Card(
+      [
+        button(_('Dismiss'), () => actions.onDismissLost(this.#lostId)),
+        button(_('Open'), () => actions.onOpenLost(this.#lostId)),
+      ],
+      false,
+      this.#lostFolder,
+    );
     for (const card of [this.#auto, this.#offer, this.#lost, this.#progress]) this.widget.append(card.widget);
   }
 
@@ -120,6 +137,7 @@ export class ContinueStrip {
     const busy = this.#overChat && (view.auto !== null || view.offered > 0);
     const [lost] = busy ? [] : view.lost;
     this.#lostId = lost?.id ?? '';
+    this.#lostFolder.visible = lost?.folder === true;
     this.#lost.show(lost ? lostText(lost, view.lost.length - 1) : null);
     this.widget.visible =
       view.offered > 0 || view.progress !== null || view.auto !== null || lost !== undefined;
@@ -127,11 +145,12 @@ export class ContinueStrip {
 }
 
 /** One at a time: with ten of them the list below would be pushed off a phone's screen. */
-const lostText = ({ title, asked, why }: ContinueView['lost'][number], more: number) => ({
+const lostText = ({ title, asked, why, folder }: ContinueView['lost'][number], more: number) => ({
   title: fmt(_('A question from “{title}” was not answered'), { title }),
   body: [
     fmt(_('It had asked: {question}'), { question: asked }),
     why,
+    ...(folder ? [_('Lotsman can create it again, but it will be empty.')] : []),
     ...(more > 0
       ? [
           fmt(_n('{count} more question after this one', '{count} more questions after this one', more), {
