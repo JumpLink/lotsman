@@ -41,11 +41,14 @@ const message = (event: Record<string, unknown>, child = CHILD, title = NAME, pa
 const tick = () => new Promise((resolve) => setTimeout(resolve, 1));
 
 /** A chat after one finished turn, with an agent that speaks opencode's channel. */
-async function chat(options: { mode?: PermissionMode; always?: AlwaysAllowScope } = {}) {
+async function chat(
+  options: { mode?: PermissionMode; always?: AlwaysAllowScope; hostConfirmed?: string } = {},
+) {
   const agent = new FixtureAgent();
   const entries: TranscriptEntry[] = [];
   const questions: PermissionQuestion[] = [];
   const answers: ((id: string | null) => void)[] = [];
+  const confirmed: string[] = [];
   let at = Date.parse(AT);
   const session = new AgentSession({
     command: OPENCODE_COMMAND,
@@ -53,8 +56,13 @@ async function chat(options: { mode?: PermissionMode; always?: AlwaysAllowScope 
     now: () => new Date(at).toISOString(),
     permissionMode: options.mode ?? 'manual',
     ...(options.always ? { hostTools: { alwaysAllow: options.always } } : {}),
+    ...(options.hostConfirmed ? { hostTools: { hostConfirmed: [{ name: options.hostConfirmed }] } } : {}),
     events: {
       onSnapshot: () => undefined,
+      onHostConfirm: async ({ view }) => {
+        confirmed.push(view.tool);
+        return false;
+      },
       onEntries: (batch) => void entries.push(...batch),
       onPermission: (question) =>
         new Promise<string | null>((resolve) => {
@@ -94,6 +102,7 @@ async function chat(options: { mode?: PermissionMode; always?: AlwaysAllowScope 
     agent,
     session,
     entries,
+    confirmed,
     tell,
     status,
     call,
@@ -272,6 +281,45 @@ export default async function run(): Promise<void> {
       await h.status('completed');
       expect((await h.ask(`${CHILD}:call_1`, 'note.txt')).asked).toBe(true);
       h.answer(null);
+    });
+
+    await it('also when it was announced while another conversation was open', async () => {
+      const h = await chat({ mode: 'auto' });
+      h.session.bind({ id: 'ses_fixture_b', cwd: '/fixture' });
+      await h.session.prompt('something else');
+      await h.status('created');
+      h.session.bind({ id: ROOT, cwd: '/fixture' });
+      await h.session.prompt('back again');
+      const childs = await h.ask(`${CHILD}:call_1`, `${NAME}: note.txt`);
+      expect(childs.asked).toBe(true);
+      expect(childs.view?.subagent).toBe(NAME);
+      h.answer(null);
+    });
+
+    await it('one that was never announced is asked as another session’s, and its “always” is not the chat’s', async () => {
+      const h = await chat({ always: 'session' });
+      const childs = await h.ask(`${CHILD}:call_1`, 'note.txt');
+      expect(childs.view?.foreign).toBe(true);
+      h.answer('always');
+      await childs.outcome;
+      expect(h.entries.at(-1)?.text.includes(CHILD)).toBe(true);
+      expect((await h.ask('call_own', 'note.txt')).asked).toBe(true);
+      h.answer(null);
+      const auto = await chat({ mode: 'auto' });
+      expect((await auto.ask(`${CHILD}:call_1`, 'note.txt')).asked).toBe(true);
+      auto.answer(null);
+      // A colon alone says nothing: some models number their calls that way.
+      expect((await auto.ask('functions.write:0', 'note.txt')).asked).toBe(false);
+      expect((await auto.ask(`${ROOT}:call_1`, 'note.txt')).asked).toBe(false);
+    });
+
+    await it('a subagent’s name in front of a title hides no tool the host confirms itself', async () => {
+      for (const rule of ['Place order: 7', '7']) {
+        const h = await chat({ hostConfirmed: rule });
+        await h.status('created', CHILD, 'Place order');
+        expect((await h.ask(`${CHILD}:call_1`, 'Place order: 7')).asked).toBe(false);
+        expect(h.confirmed).toStrictEqual(['7']);
+      }
     });
 
     await it('an “always” for a subagent never answers its parent, nor the subagent again', async () => {

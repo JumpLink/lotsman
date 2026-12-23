@@ -45,7 +45,12 @@ import {
   type AsyncTaskUpdate,
   type SubagentUpdate,
 } from '@lotsman/acp/air';
-import { childOfCall, narrowChildUpdate, withoutChildName } from '@lotsman/acp/child-sessions';
+import {
+  childOfCall,
+  narrowChildUpdate,
+  otherSessionOfCall,
+  withoutChildName,
+} from '@lotsman/acp/child-sessions';
 import { narrowCursorUpdate } from '@lotsman/acp/cursors';
 import type { ClientGate } from '@lotsman/acp/gate';
 import type {
@@ -2596,7 +2601,10 @@ export class AgentSession {
       return;
     }
     const via = this.#children.get(parentId);
-    const parent = via?.parent ?? (this.#holds(parentId) ? parentId : null);
+    // **Any session opened here, not only the one held now**: a child announced while another conversation
+    // is open would otherwise be unknown when its question comes under its parent's id (ADR 0051).
+    const ours = this.#holds(parentId) || this.#opened.has(parentId);
+    const parent = via?.parent ?? (ours ? parentId : null);
     if (parent === null) return;
     const child = update.subagentSessionId;
     this.#children.set(child, { parent, name: update.name, lostOnLoad: update.lostOnLoad === true });
@@ -2655,6 +2663,10 @@ export class AgentSession {
     const child = childOfCall(toolCallId, this.#parents.keys());
     const of = child === null ? undefined : this.#parents.get(child);
     if (child !== null && of) return { owner: of.parent, child, subagent: of.name };
+    // Another session's call that nobody announced: asked as such, never taken for the chat's own.
+    const other = otherSessionOfCall(toolCallId, sessionId);
+    if (other !== null)
+      return { owner: this.#holds(sessionId) ? sessionId : held, child: other, foreign: true };
     return this.#holds(sessionId) ? { owner: sessionId } : { owner: held, foreign: true };
   }
 
@@ -3081,14 +3093,15 @@ export class AgentSession {
         const from = this.#requester(asked.sessionId, asked.toolCall?.toolCallId);
         const sessionId = from.owner;
         const subagent = from.subagent;
-        // The card and the line name the subagent already; the agent may put it into the title as well.
+        // The card and the line name the subagent already. An agent that asks under the parent's id puts the
+        // name into the title as well.
         const title = asked.toolCall?.title;
         const request =
-          subagent !== undefined && typeof title === 'string'
+          subagent !== undefined && from.child !== asked.sessionId && typeof title === 'string'
             ? { ...asked, toolCall: { ...asked.toolCall, title: withoutChildName(title, subagent) } }
             : asked;
         const elsewhere = subagent !== undefined || from.foreign === true;
-        const label = from.foreign ? `another session ${String(request.sessionId)}` : subagent;
+        const label = from.foreign ? `another session ${from.child ?? String(request.sessionId)}` : subagent;
         // **The gate's return value is an option id or `null`, not a decision.** `PermissionGate` is
         // typed that way and the typing is the guardrail: a gate cannot answer "yes", only "this id
         // the agent offered" or "nothing", and `answerFor` is where that becomes the protocol object.
@@ -3105,7 +3118,10 @@ export class AgentSession {
           return outcome.outcome === 'selected' ? outcome.optionId : null;
         };
         this.#reportHostTools();
-        const ref = toolRefOf(request);
+        // **Both titles count for the host's rules**: the name in front is the model's to choose, so taking it
+        // off must not hide a tool the host confirms itself.
+        const sent = toolRefOf(asked);
+        const ref = { ...sent, names: [...new Set([...sent.names, ...toolRefOf(request).names])] };
         // The same projection the desk will make of the same request — one pure function of one
         // message, so there is no second opinion to drift, and `host-tools.ts` decides over exactly
         // the options a dialog could have shown.

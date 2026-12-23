@@ -101,3 +101,17 @@ export function childOfCall(toolCallId: unknown, known: Iterable<SessionId>): Se
   for (const child of known) if (toolCallId.startsWith(`${child}:`)) return child;
   return null;
 }
+
+/**
+ * The other session a call id names in front, in a request made under `sessionId`, or `null`. For a child
+ * nobody announced, so that its question is not taken for the chat's own.
+ *
+ * Only an id that starts like the session's own (`ses_`) counts: a colon alone says nothing, since some
+ * models number their calls `functions.write:0`.
+ */
+export function otherSessionOfCall(toolCallId: unknown, sessionId: SessionId): SessionId | null {
+  const tag = /^[a-z]+_/i.exec(sessionId)?.[0];
+  if (typeof toolCallId !== 'string' || tag === undefined || !toolCallId.startsWith(tag)) return null;
+  const named = toolCallId.slice(0, toolCallId.indexOf(':'));
+  return toolCallId.includes(':') && named !== sessionId ? named : null;
+}
