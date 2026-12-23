@@ -1344,8 +1344,14 @@ export class AgentSession {
    * is left alone and the call is a no-op, because ending the process under it would be the cancel nobody
    * asked for. A failure (an `auth` trap, a refusal) is forgiven, since the cause is what the person just
    * fixed; the conversation the window points at stays, and the next prompt binds it again.
+   *
+   * `loginOf` names the agent that was signed in or out: its limits may be another account's.
    */
-  async restartAgent(options: { readonly reattach?: boolean } = {}): Promise<boolean> {
+  async restartAgent(
+    options: { readonly reattach?: boolean; readonly loginOf?: string } = {},
+  ): Promise<boolean> {
+    // Before the turn check, and by name: a login counts also while a turn runs or no agent does.
+    if (options.loginOf !== undefined) this.#limitMemory.forget(options.loginOf);
     if (this.#turn || this.#rewinding) return false;
     this.#setAttachment({ status: 'none' });
     // A login may be another account's; an agent that is only loaded again keeps its own limits.
@@ -2353,7 +2359,10 @@ export class AgentSession {
       this.#recordFailure({ kind: 'refusal', ...(reason ? { reason } : {}) }, at);
       this.#limitNotices.set(session.id, limitNotice('refusal', '', at, null));
     } else if (silent) this.#recordFailure({ kind: 'empty' });
-    else if (stopReason !== 'cancelled') this.#limitNotices.delete(session.id);
+    else if (stopReason !== 'cancelled') {
+      this.#limitNotices.delete(session.id);
+      this.#limitMemory.answered(this.#handleAgent(), this.#modelId());
+    }
     this.#move({ kind: 'turn-ended', stopReason, cancelledBy: this.#cancelledBy(stopReason) });
   }
 
@@ -2434,6 +2443,8 @@ export class AgentSession {
    */
   #watchTasks(client: AcpClient): void {
     client.onWireMessage((message) => {
+      if (message.method === 'quota/status_update')
+        this.#limitMemory.takeStatus(this.#handleAgent(), message.params);
       if (message.method !== 'session/update') return;
       const cursor = narrowCursorUpdate(message.params);
       if (cursor) {
@@ -2775,12 +2786,16 @@ export class AgentSession {
     this.#events.onTasks?.(this.tasks);
   }
 
+  /** The command the process was started from: that is the login a limit is about. */
+  #handleAgent(): string {
+    return this.#handleCommand?.id ?? this.#command.id;
+  }
+
   /** Fold a `usage_update` of a held session; redraw only when something the view reads moved. */
   #takeUsage(sessionId: SessionId, update: SessionUpdate): void {
     if (update.sessionUpdate !== 'usage_update') return;
-    // Under the command the process was started from: that is the login the limit is about. The
-    // memory tells every subscriber, this chat included, when it changed.
-    this.#limitMemory.take(this.#handleCommand?.id ?? this.#command.id, update);
+    // The memory tells every subscriber, this chat included, when it changed.
+    this.#limitMemory.take(this.#handleAgent(), update);
     const before = this.#usage?.sessionId === sessionId ? this.#usage.usage : NO_SESSION_USAGE;
     const after = foldUsage(before, update);
     if (after === before) return;
@@ -3378,6 +3393,11 @@ export class AgentSession {
     return projectConfigOptions(this.#configOptions).find((control) => control.category === MODEL_CATEGORY);
   }
 
+  #modelId(): string | null {
+    const value = this.#currentModel()?.currentValue;
+    return typeof value === 'string' ? value : null;
+  }
+
   /**
    * Say in the conversation that the agent moved the session to another model during a turn (a safeguard
    * fallback, `/model`): the row above the composer changes silently. A person's own pick never lands here:
@@ -3873,6 +3893,7 @@ export class AgentSession {
       const limit = rateLimitOf(error);
       const retryAfter = limit?.retryAfterSeconds ?? null;
       const usage = limit?.usage === true;
+      if (usage) this.#limitMemory.refused(this.#handleAgent(), this.#modelId(), retryAfter);
       const at = this.#now();
       const sentence = rateLimitSentence(retryAfter, Date.parse(at));
       const notice = limitNotice(kind, sentence, at, retryAfter, usage);

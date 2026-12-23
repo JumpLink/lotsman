@@ -1173,6 +1173,11 @@ export class FixtureAgent {
     );
   }
 
+  /** Send any notification, also one the v1 schema does not define. */
+  notify(method: string, params: unknown): void {
+    this.#send(encodeNotification(method, params));
+  }
+
   #update(notification: SessionNotification): void {
     this.#send(encodeNotification(AGENT_NOTIFICATIONS.sessionUpdate, notification));
   }

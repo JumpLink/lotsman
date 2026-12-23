@@ -19,6 +19,7 @@ import {
   CLAUDE_COMMAND,
   IMAGES_REFUSED_PREFIX,
   LimitMemory,
+  type QuotaNews,
   CommandMemory,
   OPENCODE_COMMAND,
   composerView,
@@ -3101,6 +3102,32 @@ export default async () => {
       // A login restarts the agent: the old login's limits may be another account's.
       await a.session.restartAgent();
       expect(b.usageViews.at(-1)?.limit).toBe(null);
+    });
+
+    await it('tells what may be remembered: a snapshot, a used-up plan, and its end (ADR 0046)', async () => {
+      const heard: QuotaNews[] = [];
+      const limitMemory = new LimitMemory((news) => heard.push(news));
+      const h = harness({ limitMemory, promptError: goLimit });
+      await h.session.prompt('hello');
+      const refused = heard.at(-1);
+      expect(refused?.kind === 'report' && refused.report.source).toBe('refusal');
+      expect(refused?.kind === 'report' && refused.report.agent).toBe('opencode');
+      h.agent.notify('quota/status_update', { pools: [{ poolId: 'plan', state: 'exhausted', meters: [] }] });
+      await h.flush();
+      const status = heard.at(-1);
+      expect(status?.kind === 'report' && status.report.windows[0]?.state).toBe('used-up');
+      const fine = harness({ limitMemory });
+      await fine.session.prompt('hello');
+      expect(heard.at(-1)?.kind).toBe('answered');
+    });
+
+    await it('a login forgets the limits also when no agent runs here (ADR 0046)', async () => {
+      const heard: QuotaNews[] = [];
+      const h = harness({ limitMemory: new LimitMemory((news) => heard.push(news)) });
+      await h.session.restartAgent();
+      expect(heard).toStrictEqual([]);
+      expect(await h.session.restartAgent({ loginOf: 'claude' })).toBe(true);
+      expect(heard).toStrictEqual([{ kind: 'forget', agent: 'claude' }]);
     });
 
     await it("ignores another session's usage", async () => {
