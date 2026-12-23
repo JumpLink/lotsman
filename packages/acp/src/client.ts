@@ -137,7 +137,7 @@ export class AcpClient {
   readonly #airExtensions: boolean;
   readonly #updateListeners = new Set<SessionUpdateListener>();
   readonly #wireListeners = new Set<WireListener>();
-  readonly #closeListeners = new Set<() => void>();
+  readonly #closeListeners = new Set<(reason: Error | undefined) => void>();
   /** Each open tool call as received, so a permission request that leaves its description out is shown whole. */
   readonly #received = new ReceivedCalls();
   /** Each session's user messages with the cursor before them (ADR 0044). */
@@ -539,9 +539,10 @@ export class AcpClient {
   /**
    * Called once when the connection ends, from either side. For state that lives as long as the agent
    * does rather than as long as a request — work the agent reported running between turns, which no
-   * pending call would ever reject for. Returns an unsubscribe function.
+   * pending call would ever reject for. `reason` is the transport's, when it gave one. Returns an
+   * unsubscribe function.
    */
-  onClosed(listener: () => void): () => void {
+  onClosed(listener: (reason: Error | undefined) => void): () => void {
     this.#closeListeners.add(listener);
     return () => this.#closeListeners.delete(listener);
   }
@@ -826,7 +827,7 @@ export class AcpClient {
     this.#closeListeners.clear();
     for (const listener of listeners) {
       try {
-        listener();
+        listener(reason);
       } catch (error) {
         this.#reportError('a close listener threw', error);
       }

@@ -49,6 +49,13 @@ and also records changes that are not a release of their own.
   the same place. The sidebar marks a chat whose agent only background work keeps running, and its menu can
   end that agent ([ADR 0016](docs/adr/0016-agent-tasks-and-air-extensions.md)).
 
+- **A memory limit per session.** Each agent runs with everything it starts in a systemd scope of its own,
+  and all of them in one slice, so a runaway build or test run ends its own session and not the computer.
+  The limits follow the device: 15.7 GB per session and 50.1 GB for all on a 62.7 GB desktop, 3 GB and 6 GB on
+  an 8 GB phone. The chat says "Stopped because memory ran out" with the amount, and the next message starts
+  the agent again. `lotsman status` shows the limits; `LOTSMAN_SESSION_LIMITS=0` turns them off. Needs
+  systemd 254 or newer; in a Flatpak, and without a user manager, sessions run as before
+  ([ADR 0047](docs/adr/0047-a-memory-limit-per-session.md)).
 - **Going back to an earlier message, the mechanism.** `AgentSession.rewind` drops a message and everything
   after it from the agent's conversation and from the stored transcript, and takes back a model fallback the
   agent made by itself. A running turn and background work of that session are stopped; other sessions keep

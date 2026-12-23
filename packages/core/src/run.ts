@@ -22,6 +22,7 @@ import {
 import { promptBlocks, type PromptImage } from './prompt-images.ts';
 import { classifyAuthMethods } from '@lotsman/acp/gate';
 
+import { nextAgentScope } from './agents/scope.ts';
 import { stdioTransport, type AgentCommand } from './agents/stdio.ts';
 import { acpTraceSink } from './acp-trace.ts';
 import { tracedTransport } from '@lotsman/acp/transport';
@@ -79,6 +80,7 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
   const logLines: string[] = [];
   const raw = stdioTransport({
     command: options.command,
+    scope: nextAgentScope(),
     onStderr: (line) => {
       logLines.push(line);
       options.onLog?.(line);

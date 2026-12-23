@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 09:19+0100\n"
+"POT-Creation-Date: 2026-12-23 09:22+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -193,7 +193,7 @@ msgstr ""
 msgid "Still running: {names}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3691
+#: packages/core/src/agent-session.ts:3715
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
@@ -679,119 +679,119 @@ msgstr ""
 msgid "Got it"
 msgstr ""
 
-#: packages/core/src/failure.ts:262
+#: packages/core/src/failure.ts:271
 msgid "The provider did not say when the limit ends."
 msgstr ""
 
-#: packages/core/src/failure.ts:269
+#: packages/core/src/failure.ts:278
 msgid "The limit ends in {days} day ({date})."
 msgid_plural "The limit ends in {days} days ({date})."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/failure.ts:277
+#: packages/core/src/failure.ts:286
 msgid "The limit ends in about {duration} (around {time})."
 msgstr ""
 
-#: packages/core/src/failure.ts:475
+#: packages/core/src/failure.ts:485
 msgid "The agent wants you to log in first"
 msgstr ""
 
-#: packages/core/src/failure.ts:477
+#: packages/core/src/failure.ts:487
 msgid ""
 "It cannot answer a prompt until somebody has logged in. Everything else "
 "keeps working; the prompt on screen was not sent."
 msgstr ""
 
-#: packages/core/src/failure.ts:487
+#: packages/core/src/failure.ts:497
 msgid "The model refused the request"
 msgstr ""
 
-#: packages/core/src/failure.ts:495
+#: packages/core/src/failure.ts:505
 msgid ""
 "The provider turned this request down. It may be limited by region or rate, "
 "or it may need a login. Choose another model, or run lotsman auth in a "
 "terminal."
 msgstr ""
 
-#: packages/core/src/failure.ts:504
+#: packages/core/src/failure.ts:514
 msgid "This model is not allowed here"
 msgstr ""
 
-#: packages/core/src/failure.ts:512
+#: packages/core/src/failure.ts:522
 msgid ""
 "The app this chat is part of does not allow its data to be sent to this "
 "model, so the prompt was not sent. Choose another model from the list and "
 "send it again."
 msgstr ""
 
-#: packages/core/src/failure.ts:522
+#: packages/core/src/failure.ts:532
 msgid "The provider account has no credit"
 msgstr ""
 
-#: packages/core/src/failure.ts:526
+#: packages/core/src/failure.ts:536
 msgid ""
 "You are logged in, but the provider refused this request because the account "
 "has no credit. Choose a model that is free, or add credit at the provider."
 msgstr ""
 
-#: packages/core/src/failure.ts:534
+#: packages/core/src/failure.ts:544
 msgid "The provider is limiting requests"
 msgstr ""
 
-#: packages/core/src/failure.ts:536
+#: packages/core/src/failure.ts:546
 msgid ""
 "This is temporary. Wait until the limit ends, or choose another model for "
 "the next message."
 msgstr ""
 
-#: packages/core/src/failure.ts:543
+#: packages/core/src/failure.ts:553
 msgid "This agent cannot reopen this session"
 msgstr ""
 
-#: packages/core/src/failure.ts:545
+#: packages/core/src/failure.ts:555
 msgid ""
 "It advertises neither session/load nor session/resume, so there is no way "
 "for lotsman to attach it to a conversation that already exists. Start a new "
 "chat to continue; the conversation is not shown as an empty transcript."
 msgstr ""
 
-#: packages/core/src/failure.ts:555
+#: packages/core/src/failure.ts:565
 msgid "The agent is not installed"
 msgstr ""
 
-#: packages/core/src/failure.ts:556
+#: packages/core/src/failure.ts:566
 msgid ""
 "Lotsman could not find the agent program on this computer, so nothing was "
 "started."
 msgstr ""
 
-#: packages/core/src/failure.ts:563
+#: packages/core/src/failure.ts:573
 msgid "Node.js is missing or too old"
 msgstr ""
 
-#: packages/core/src/failure.ts:566
+#: packages/core/src/failure.ts:576
 msgid ""
 "This agent runs on Node.js {version} or newer. Install or update Node.js, "
 "then start a new chat."
 msgstr ""
 
-#: packages/core/src/failure.ts:575
+#: packages/core/src/failure.ts:585
 msgid "The agent is built for another processor"
 msgstr ""
 
-#: packages/core/src/failure.ts:577
+#: packages/core/src/failure.ts:587
 msgid ""
 "The program cannot run on this computer, for example an x86-64 build on an "
 "arm64 device. Install the build for this machine (uname -m names it) and try "
 "again."
 msgstr ""
 
-#: packages/core/src/failure.ts:585
+#: packages/core/src/failure.ts:595
 msgid "The API key was refused"
 msgstr ""
 
-#: packages/core/src/failure.ts:587
+#: packages/core/src/failure.ts:597
 msgid ""
 "The provider rejected the API key this agent uses. Check the key in the "
 "environment the agent starts in, or sign in again, then send the prompt "
@@ -910,7 +910,7 @@ msgid ""
 "nothing was approved."
 msgstr ""
 
-#: packages/core/src/limit-notice.ts:53 packages/core/src/turn-failure.ts:76
+#: packages/core/src/limit-notice.ts:53 packages/core/src/turn-failure.ts:93
 msgid "The model declined this message"
 msgstr ""
 
@@ -918,7 +918,7 @@ msgstr ""
 msgid "Choose another model and send it again."
 msgstr ""
 
-#: packages/core/src/limit-notice.ts:60 packages/core/src/turn-failure.ts:69
+#: packages/core/src/limit-notice.ts:60 packages/core/src/turn-failure.ts:84
 msgid "Usage limit reached"
 msgstr ""
 
@@ -1504,19 +1504,31 @@ msgid_plural "{n} thoughts"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/turn-failure.ts:49
+#: packages/core/src/turn-failure.ts:56
 msgid "Another model may answer it, or the same one in other words."
 msgstr ""
 
-#: packages/core/src/turn-failure.ts:56
+#: packages/core/src/turn-failure.ts:60
+msgid "Your next message starts the agent again."
+msgstr ""
+
+#: packages/core/src/turn-failure.ts:64
+msgid "The session used {size}."
+msgstr ""
+
+#: packages/core/src/turn-failure.ts:71
 msgid "The limit ends on {date} at {time}."
 msgstr ""
 
-#: packages/core/src/turn-failure.ts:78
+#: packages/core/src/turn-failure.ts:91
+msgid "Stopped because memory ran out"
+msgstr ""
+
+#: packages/core/src/turn-failure.ts:95
 msgid "The agent ended without an answer"
 msgstr ""
 
-#: packages/core/src/turn-failure.ts:80
+#: packages/core/src/turn-failure.ts:97
 msgid "The agent answered with an error"
 msgstr ""
 

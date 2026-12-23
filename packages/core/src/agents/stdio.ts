@@ -22,6 +22,8 @@ import { accessSync, constants } from 'node:fs';
 import { channelTransport, type RawChannel, type Transport } from '@lotsman/acp/transport';
 
 import { prepareIsolation } from './isolation.ts';
+import { outOfMemoryIn, scopedCommand, type AgentScope } from './scope.ts';
+import { memoryText } from './session-limits.ts';
 import {
   currentSandboxFacts,
   FLATPAK_SPAWN,
@@ -72,6 +74,8 @@ export interface StdioChannelOptions {
    * `flatpak-spawn` only exists inside a Flatpak.
    */
   sandboxFacts?: SandboxFacts;
+  /** Start it in a group of its own with a memory limit (`scope.ts`). Absent: beside lotsman, as ever. */
+  scope?: AgentScope | null;
 }
 
 const DEFAULT_KILL_GRACE_MS = 2000;
@@ -135,6 +139,21 @@ export class AgentExitError extends Error {
   }
 }
 
+/**
+ * The agent's whole group was ended because memory ran out: its own limit, the limit of all sessions, or the
+ * device. Told by the scope's result, never by the exit, which is a bare SIGKILL like any other.
+ */
+export class AgentOutOfMemoryError extends AgentExitError {
+  /** The most memory the group used, when known. */
+  readonly peakBytes: number | null;
+  constructor(program: string, peakBytes: number | null) {
+    super(program, null, 'SIGKILL');
+    this.name = 'AgentOutOfMemoryError';
+    this.message = `${program} was stopped because memory ran out${peakBytes === null ? '' : ` (${memoryText(peakBytes)})`}`;
+    this.peakBytes = peakBytes;
+  }
+}
+
 export class StdioChannel implements RawChannel {
   readonly command: AgentCommand;
   #child: ChildProcessWithoutNullStreams;
@@ -144,6 +163,8 @@ export class StdioChannel implements RawChannel {
   #closed = false;
   #killTimer: ReturnType<typeof setTimeout> | undefined;
   #killGraceMs: number;
+  /** Lotsman ended it, so a signal needs no other reason. */
+  #terminated = false;
   /** The child has been reaped and `#exitReason` is the answer. */
   #hasExited = false;
   #exitReason: Error | undefined = undefined;
@@ -162,7 +183,9 @@ export class StdioChannel implements RawChannel {
     this.#killGraceMs = options.killGraceMs ?? DEFAULT_KILL_GRACE_MS;
     // At launch rather than when the command is built: building one stays free of side effects.
     if (options.command.bundled) prepareIsolation(options.command.env);
-    const actual = resolveSpawnCommand(options.command, options.sandboxFacts ?? currentSandboxFacts());
+    const resolved = resolveSpawnCommand(options.command, options.sandboxFacts ?? currentSandboxFacts());
+    const scope = options.scope && canWrap(resolved) ? options.scope : null;
+    const actual = scope ? scopedCommand(resolved, scope) : resolved;
     const { cwd, env } = actual;
     this.#child = spawn(actual.program, actual.args, {
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -219,10 +242,21 @@ export class StdioChannel implements RawChannel {
       // exit(code 0) is a clean end; anything else carries a reason the client should surface
       // rather than swallow — a crashed agent and a cancelled one look the same otherwise.
       // `program`, not `actual.program`: a message has to name the agent a person recognises.
-      this.#hasExited = true;
-      this.#exitReason = code === 0 ? undefined : new AgentExitError(program, code, signal);
-      // NOT `#end` here: the process being gone is only half of "the agent has finished talking".
-      this.#maybeEnd();
+      const exited = (reason: Error | undefined): void => {
+        this.#hasExited = true;
+        this.#exitReason = reason;
+        // NOT `#end` here: the process being gone is only half of "the agent has finished talking".
+        this.#maybeEnd();
+      };
+      const plain = code === 0 ? undefined : new AgentExitError(program, code, signal);
+      // Any signal, not SIGKILL alone: GJS's `child_process` names every one SIGTERM (measured).
+      if (!scope || !signal || this.#terminated) {
+        exited(plain);
+        return;
+      }
+      void outOfMemoryIn(scope.unit).then((found) =>
+        exited(found ? new AgentOutOfMemoryError(program, found.peakBytes) : plain),
+      );
     });
   }
 
@@ -261,6 +295,7 @@ export class StdioChannel implements RawChannel {
    */
   terminate(): void {
     if (this.#closed) return;
+    this.#terminated = true;
     this.#signal('SIGTERM');
     this.#killTimer = setTimeout(() => {
       if (!this.#closed) this.#signal('SIGKILL');
@@ -368,6 +403,14 @@ export class StdioChannel implements RawChannel {
 
 export function stdioTransport(options: StdioChannelOptions): Transport {
   return channelTransport(new StdioChannel(options));
+}
+
+/**
+ * Whether the program can be started through a wrapper. One that is not there is spawned directly, so its
+ * `ENOENT` still arrives as the spawn error `failureKind` reads as "not installed".
+ */
+function canWrap(command: AgentCommand): boolean {
+  return which(command.program, { ...process.env, ...command.env }, { flatpakInfoExists: false }) !== null;
 }
 
 /**
