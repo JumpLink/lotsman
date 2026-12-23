@@ -54,6 +54,8 @@ interface Harness {
   readonly dir: string;
   readonly rewound: RewindResult[];
   texts(): string[];
+  /** The next start of the agent fails. */
+  readonly faults: { start: boolean };
 }
 
 /** A chat over a real store, with two earlier turns lotsman recorded before it knew cursors. */
@@ -67,7 +69,9 @@ async function withChat(options: FixtureAgentOptions, run: (h: Harness) => Promi
   }
   const writer = createTurnWriter(store);
   const rewound: RewindResult[] = [];
+  const faults = { start: false };
   let clock = 0;
+  let peer = agent;
   const session = new AgentSession({
     command: { id: 'fixture', title: 'Fixture', program: 'fixture', args: [] },
     now: () => new Date(Date.parse(AT) + ++clock).toISOString(),
@@ -81,8 +85,11 @@ async function withChat(options: FixtureAgentOptions, run: (h: Harness) => Promi
     append: (id, entries) => writer.append(id, entries),
     history: transcriptHistory(store, writer),
     open: async (open) => {
+      if (faults.start) throw new Error('no such program');
+      // The next process, after the first one died.
+      if (peer.closed) peer = new FixtureAgent({ rewind: 'both', history: ['one', 'two'], ...options });
       const client = new AcpClient({
-        transport: agent.transport,
+        transport: peer.transport,
         gate: open.gate,
         airExtensions: open.airExtensions === true,
       });
@@ -96,7 +103,7 @@ async function withChat(options: FixtureAgentOptions, run: (h: Harness) => Promi
       writer.flush();
       return (store.get(ID)?.turns ?? []).map((turn) => turn.text);
     };
-    await run({ session, agent, store, dir, rewound, texts });
+    await run({ session, agent, store, dir, rewound, texts, faults });
   } finally {
     writer.flush();
     await session.shutdown(0);
@@ -216,6 +223,40 @@ export default async () => {
         expect([loaded, offered]).toStrictEqual([true, true]);
         expect(points.map((point) => point.text)).toStrictEqual(['two']);
         expect(agent.prompts.length).toBe(0);
+      });
+    });
+
+    await it('an agent that died between turns is not loaded: it is started again and reset', async () => {
+      await withChat({}, async ({ session, agent, texts }) => {
+        await session.prompt('three');
+        expect((await session.rewindTargets()).loaded).toBe(true);
+        agent.vanish('the agent process ended with code 1');
+        expect((await session.rewindTargets()).loaded).toBe(false);
+        expect(session.snapshot.attachment.status).toBe('none');
+        const { points } = await session.rewindTargets(true);
+        await session.rewind(points.find((point) => point.text === 'two')!.cursorId);
+        expect(texts()).toStrictEqual(['one', '1']);
+      });
+    });
+
+    await it('and the next message goes to a new one', async () => {
+      await withChat({}, async ({ session, agent, texts }) => {
+        await session.prompt('three');
+        agent.vanish('the agent process ended with code 1');
+        await session.prompt('four');
+        expect(texts().slice(-2)).toStrictEqual(['four', 'answer']);
+      });
+    });
+
+    await it('says why the agent did not start, and leaves the chat as it was', async () => {
+      await withChat({}, async ({ session, faults }) => {
+        faults.start = true;
+        let said = '';
+        await session.rewindTargets(true).catch((error: unknown) => (said = String(error)));
+        expect(said).toContain('no such program');
+        expect(session.snapshot.attachment.status).toBe('none');
+        faults.start = false;
+        expect((await session.rewindTargets(true)).points.map((point) => point.text)).toStrictEqual(['two']);
       });
     });
 

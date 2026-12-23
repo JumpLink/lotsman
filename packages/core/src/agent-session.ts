@@ -1404,8 +1404,15 @@ export class AgentSession {
 
   /** `rewindPoints`, with the agent started and the session loaded first when needed. */
   async prepareRewind(): Promise<readonly RewindPoint[]> {
-    if (this.#session && this.#agentSession !== this.#session.id && !this.#turn)
-      await this.#attach(this.#session);
+    if (this.#session && this.#agentSession !== this.#session.id && !this.#turn) {
+      try {
+        await this.#attach(this.#session);
+      } catch (error) {
+        // The caller says why. The chat is as before: the next message tries again.
+        this.#setAttachment({ status: 'none' });
+        throw error;
+      }
+    }
     return this.rewindPoints();
   }
 
@@ -2519,8 +2526,19 @@ export class AgentSession {
           this.#emit();
         }
         this.#noteIdleOutOfMemory(reason);
+        this.#letGoOfDeadAgent(client);
       }
     });
+  }
+
+  /**
+   * An agent that died between turns holds no session any more. Kept, it counted as loaded: a reset was
+   * offered and then failed, and so did the next message. A turn's own end is `#reportFailure`'s.
+   */
+  #letGoOfDeadAgent(client: AcpClient): void {
+    if (this.#turn || this.#handle?.client !== client) return;
+    void this.#retireAfterPrevious();
+    this.#setAttachment({ status: 'none' });
   }
 
   /**
