@@ -4,11 +4,14 @@ import { describe, expect, it } from '@gjsify/unit';
 import type { TranscriptEntry } from '@lotsman/session';
 
 import {
+  knownTargets,
   messageIndexOf,
   messagesFrom,
   originLine,
+  ownText,
   resetChoice,
   resetQuestion,
+  resetRow,
   textToRestore,
   TranscriptProjection,
   type RewindPoint,
@@ -81,18 +84,49 @@ export default async () => {
 
     await it('says why it cannot', async () => {
       expect(reasonAt(0)).toContain('No message of yours');
-      expect(reasonAt(2)).toContain('first message');
       expect(reasonAt(4)).toContain('no longer has this message');
       expect(reasonAt(4, { offered: false, points: [] })).toContain('cannot go back in a chat');
       expect(reasonAt(7, {}, true)).toContain('already being reset');
     });
 
-    await it('asks the agent only where its answer matters: not for the first message', async () => {
+    await it('asks the agent only where its answer matters: the first message has no place before it', async () => {
       const unloaded = { loaded: false, offered: false, points: [] };
       expect(reasonAt(4, unloaded)).toBe('load');
-      expect(reasonAt(1, unloaded)).toContain('first message');
+      expect(reasonAt(1, unloaded)).toBe('first');
+      expect(reasonAt(2)).toBe('first');
       // An older transcript that begins in the middle: the agent knows what came before.
       expect(reasonAt(1, { points: [point(1, 'one')] })).toBe('ready');
+    });
+  });
+
+  await describe('reset to here — a chat whose agent does not run', async () => {
+    const row = (index: number, known: RewindTargets, startsOver = true, list = items) =>
+      resetRow(resetChoice(list, index, known, false), startsOver);
+    const idle = targets({ loaded: false, offered: false, points: [] });
+
+    await it('can be used on every message, also when it has only one', async () => {
+      expect(row(7, idle)).toStrictEqual({ enabled: true, subtitle: 'Starts the agent to find the place.' });
+      const one = project([asked('one', 1), said('1', 1)]).items;
+      for (const known of [idle, targets({ offered: false, points: [] })]) {
+        expect(row(1, known, true, one).enabled).toBe(true);
+        expect(row(1, known, true, one).subtitle).toContain('Starts the chat over');
+        // Where the host cannot start over, the reason stands.
+        expect(row(1, known, false, one).enabled).toBe(false);
+        expect(row(1, known, false, one).subtitle).toContain('first message');
+      }
+    });
+
+    await it('a question that failed is no "cannot"', async () => {
+      const known = await knownTargets(() => Promise.reject(new Error('the session host went away')));
+      expect(row(7, known).enabled).toBe(true);
+      expect(await knownTargets(async () => targets())).toStrictEqual(targets());
+    });
+
+    await it('starts over with the person’s own words only', async () => {
+      const line = originLine('Main');
+      const [own, foreign] = project([asked('one', 1), asked(`${line}\ntwo`, 2)]).items;
+      expect(own?.kind === 'user' && ownText(own)).toBe('one');
+      expect(foreign?.kind === 'user' && ownText(foreign)).toBe('');
     });
   });
 

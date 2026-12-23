@@ -48,8 +48,9 @@ unasked with more than the person would allow, and the permission rule below doe
 for every session and in both profiles.
 
 The window does not catch SIGTERM, so a reboot, a logout and an out-of-memory kill all count as a crash.
-They may end the agents first. A session whose agent dies at work is therefore not over for 30 seconds: it
-stays on record, its chat stays, and the session that started it is not told that it finished.
+They may end the agents first. A session whose agent dies at work, even if only a background script ran, is
+therefore not over for 30 seconds: it stays on record, its chat stays, and the session that started it is
+not told that it finished.
 
 An agent stopped because memory ran out ([ADR 0050](0050-reacting-when-memory-runs-low.md)) is the exception:
 its session leaves the record at once and is not continued by itself, or it would fill the memory again. The

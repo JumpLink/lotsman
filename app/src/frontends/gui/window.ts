@@ -1110,6 +1110,9 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.appendTurns ? { appendTurns: options.appendTurns } : {}),
       ...(options.history ? { history: options.history } : {}),
       runningChildren: (id) => this.#runningChildren(id),
+      ...(newChat && !options.noAgent
+        ? { startOverWith: (id: string, text: string) => void this.#confirmReset(id, text) }
+        : {}),
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
       ...(options.contextLimit ? { contextLimit: options.contextLimit } : {}),
       inheritedEnv: process.env,
@@ -2164,15 +2167,19 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#resetAction = action;
   }
 
-  /** Say what starting over does to this session, and do it when the person agrees. */
-  #confirmReset(id: string): Adw.AlertDialog | null {
+  /**
+   * Say what starting over does to this session, and do it when the person agrees. `text` is its first
+   * message, for the entry of the fresh chat ("Reset to here" on it).
+   */
+  #confirmReset(id: string, text = ''): Adw.AlertDialog | null {
     if (this.#options.newChat === null || this.#options.noAgent) return null;
     const chat = this.#pool.find(id);
     const words = resetConfirmation({
       main: id === this.#mainPin,
       running: chat !== undefined && (chat.turnRunning || chat.awaitingPerson),
+      restores: text !== '',
     });
-    return showResetDialog(this, words, () => this.#resetSession(id, null, true));
+    return showResetDialog(this, words, () => this.#resetSession(id, null, true, text));
   }
 
   /** Name what would stop, and end the agent when the person agrees. The chat then retires as usual. */
@@ -2248,7 +2255,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    * The fresh session has no id until then. Until it has, `#resetSlots` keeps what it takes over and
    * `#liveChat` sends it what is meant for the old id; `#settleReset` moves the rest.
    */
-  #resetSession(id: string, note: string | null, byPerson: boolean): void {
+  #resetSession(id: string, note: string | null, byPerson: boolean, text = ''): void {
     this.#resetWishes.delete(id);
     if (this.#closing || this.#options.newChat === null || this.#options.noAgent) return;
     const record = this.#sessionHost()
@@ -2278,7 +2285,8 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (note !== null) this.#carry.set(fresh, note);
     if (main) this.#unpinMain();
     // What the person wrote and did not send is theirs, not the conversation's: back into the entry.
-    if (unsent.trim() !== '') fresh.restoreDraft(unsent);
+    const entry = [text, unsent].filter((part) => part.trim() !== '').join('\n\n');
+    if (entry !== '') fresh.restoreDraft(entry);
     // The person asked for it, so they get the fresh chat; a session's own reset stays where it was.
     if (byPerson || shown) {
       this.#awaitedOpen = null;

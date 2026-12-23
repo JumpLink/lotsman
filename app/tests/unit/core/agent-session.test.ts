@@ -2218,6 +2218,58 @@ export default async () => {
       expect(h.opened.length).toBe(2);
     });
 
+    const script = {
+      sessionUpdate: 'async_task_spawned',
+      asyncTaskId: 'task_fixture',
+      name: 'run the suite',
+      taskType: 'bash',
+    };
+
+    await it('is gone when only background work ran, and no look in between finds it finished', async () => {
+      const h = harness({ respawn: {} });
+      await h.session.prompt('start the tests in the background');
+      h.agent.pushUpdate(SESSION.id, script);
+      await h.flush();
+      const before = h.snapshots.length;
+      h.agent.vanish('the agent process ended with code 1');
+      await h.flush();
+      const after = h.snapshots.slice(before).map(({ attachment }) => attachment.status);
+      expect(after.length > 0 && after.every((status) => status === 'gone')).toBe(true);
+      expect(h.session.tasksRunning).toBe(false);
+      const { attachment } = h.session.snapshot;
+      expect(attachment.status === 'gone' && attachment.reason).toContain('code 1');
+      await h.session.prompt('second');
+      expect(h.opened.length).toBe(2);
+      expect(h.agents[1]!.calls('session/prompt').length).toBe(1);
+      expect(h.session.snapshot.attachment.status).toBe('attached');
+    });
+
+    await it('at rest, or with its work done, it leaves nothing behind', async () => {
+      const h = harness();
+      await h.session.prompt('start the tests in the background');
+      h.agent.pushUpdate(SESSION.id, script);
+      h.agent.pushUpdate(SESSION.id, {
+        sessionUpdate: 'async_task_state_update',
+        asyncTaskId: 'task_fixture',
+        state: 'completed',
+      });
+      await h.flush();
+      h.agent.vanish('the agent process ended with code 1');
+      await h.flush();
+      expect(h.session.snapshot.attachment.status).toBe('none');
+    });
+
+    await it('memory that ran out under background work does not count as gone', async () => {
+      const h = harness();
+      await h.session.prompt('start the tests in the background');
+      h.agent.pushUpdate(SESSION.id, script);
+      await h.flush();
+      h.agent.vanish(new AgentOutOfMemoryError('fake-agent', null));
+      await h.flush();
+      expect(h.session.snapshot.attachment.status).toBe('none');
+      expect(h.entries.some((entry) => entry.failure?.kind === 'memory')).toBe(true);
+    });
+
     await it('has no fabricated completion in the transcript', async () => {
       const h = harness({ holdTurn: true });
       const sent = h.session.prompt('hello');

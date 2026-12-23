@@ -113,6 +113,8 @@ export interface ResetConfirmation {
 export function resetConfirmation(input: {
   readonly main: boolean;
   readonly running: boolean;
+  /** The first message goes back into the entry: "Reset to here" on it. */
+  readonly restores?: boolean;
 }): ResetConfirmation {
   const sentences = [
     input.main
@@ -122,6 +124,7 @@ export function resetConfirmation(input: {
       ? _('The conversation so far stays in the list as an ordinary session. Sessions it holds stay with it.')
       : _('The conversation so far stays in the list.'),
     ...(input.running ? [_('The running answer is stopped.')] : []),
+    ...(input.restores ? [_('Your first message is put into the entry again.')] : []),
     _('Text you have not sent stays in the entry.'),
   ];
   return {

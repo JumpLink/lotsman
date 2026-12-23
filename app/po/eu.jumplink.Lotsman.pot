@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 09:50+0100\n"
+"POT-Creation-Date: 2026-12-23 10:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -181,7 +181,7 @@ msgstr ""
 msgid "End Agent"
 msgstr ""
 
-#: app/src/core/end-agent.ts:20 app/src/core/session-reset.ts:131
+#: app/src/core/end-agent.ts:20 app/src/core/session-reset.ts:134
 #: app/src/frontends/gui/devices-page.ts:203
 #: app/src/frontends/gui/devices-page.ts:325
 #: app/src/frontends/gui/devices-page.ts:375
@@ -300,8 +300,8 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr ""
 
-#: app/src/core/session-host.ts:179 app/src/frontends/gui/window.ts:2687
-#: app/src/frontends/gui/window.ts:3547
+#: app/src/core/session-host.ts:179 app/src/frontends/gui/window.ts:2695
+#: app/src/frontends/gui/window.ts:3555
 msgid "This session continues on {device}."
 msgstr ""
 
@@ -338,44 +338,48 @@ msgstr ""
 msgid "{device} did not answer."
 msgstr ""
 
-#: app/src/core/session-reset.ts:119
+#: app/src/core/session-reset.ts:121
 msgid ""
 "The main session forgets this conversation and starts a fresh one with the "
 "same settings."
 msgstr ""
 
-#: app/src/core/session-reset.ts:120
+#: app/src/core/session-reset.ts:122
 msgid ""
 "A fresh conversation with the same agent and settings takes this one’s place."
 msgstr ""
 
-#: app/src/core/session-reset.ts:122
+#: app/src/core/session-reset.ts:124
 msgid ""
 "The conversation so far stays in the list as an ordinary session. Sessions "
 "it holds stay with it."
 msgstr ""
 
-#: app/src/core/session-reset.ts:123
+#: app/src/core/session-reset.ts:125
 msgid "The conversation so far stays in the list."
 msgstr ""
 
-#: app/src/core/session-reset.ts:124
+#: app/src/core/session-reset.ts:126
 msgid "The running answer is stopped."
 msgstr ""
 
-#: app/src/core/session-reset.ts:125
+#: app/src/core/session-reset.ts:127
+msgid "Your first message is put into the entry again."
+msgstr ""
+
+#: app/src/core/session-reset.ts:128
 msgid "Text you have not sent stays in the entry."
 msgstr ""
 
-#: app/src/core/session-reset.ts:128
+#: app/src/core/session-reset.ts:131
 msgid "Start the Main Session Over?"
 msgstr ""
 
-#: app/src/core/session-reset.ts:128
+#: app/src/core/session-reset.ts:131
 msgid "Start Over?"
 msgstr ""
 
-#: app/src/core/session-reset.ts:130
+#: app/src/core/session-reset.ts:133
 msgid "Start Over"
 msgstr ""
 
@@ -1415,7 +1419,7 @@ msgid "Stop All"
 msgstr ""
 
 #: app/src/frontends/gui/continue-strip.ts:87
-#: app/src/frontends/gui/window.ts:2664
+#: app/src/frontends/gui/window.ts:2672
 msgid "OK"
 msgstr ""
 
@@ -2175,8 +2179,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:698
 #: app/src/frontends/gui/session-list.ts:158
-#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1970
-#: app/src/frontends/gui/window.ts:2282
+#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1973
+#: app/src/frontends/gui/window.ts:2290
 msgid "Main session"
 msgstr ""
 
@@ -2412,7 +2416,7 @@ msgid "Folder on {device}"
 msgstr ""
 
 #: app/src/frontends/gui/remote-sessions.ts:461
-#: app/src/frontends/gui/window.ts:1376
+#: app/src/frontends/gui/window.ts:1379
 msgid "Start"
 msgstr ""
 
@@ -2726,29 +2730,29 @@ msgstr ""
 msgid "Install the {agent} adapter…"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2547
+#: app/src/frontends/gui/window.ts:2555
 msgid "The session moved"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2554 app/src/frontends/gui/window.ts:2626
+#: app/src/frontends/gui/window.ts:2562 app/src/frontends/gui/window.ts:2634
 msgid "This session cannot move now"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2557 app/src/frontends/gui/window.ts:2640
+#: app/src/frontends/gui/window.ts:2565 app/src/frontends/gui/window.ts:2648
 msgid "Did the session move?"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2560
+#: app/src/frontends/gui/window.ts:2568
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2569 app/src/frontends/gui/window.ts:2610
+#: app/src/frontends/gui/window.ts:2577 app/src/frontends/gui/window.ts:2618
 msgid "The session did not move"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2641
+#: app/src/frontends/gui/window.ts:2649
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 

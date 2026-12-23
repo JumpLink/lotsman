@@ -124,6 +124,9 @@ export default async () => {
       expect(resetConfirmation({ main: false, running: true }).body).toContain(
         'The running answer is stopped.',
       );
+      expect(plain.body).not.toContain('first message');
+      const first = resetConfirmation({ main: false, running: false, restores: true });
+      expect(first.body).toContain('Your first message is put into the entry again.');
       const main = resetConfirmation({ main: true, running: false });
       expect(main.heading).toBe('Start the Main Session Over?');
       expect(main.body).toContain('Sessions it holds stay with it.');

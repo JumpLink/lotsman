@@ -115,10 +115,12 @@ where noted, on 0.117.1:
 
 ## Consequences
 
-- The first message cannot be reset to. Starting over does that.
+- The first message cannot be reset to, as nothing comes before it. The menu starts the chat over there
+  ([ADR 0029](0029-starting-a-session-over.md)), with that message in the entry; the old chat stays in the list.
 - After a compaction, only the messages after it can be reached.
 - The points are known only while the agent runs with the session loaded. A chat that was only opened has to
-  start its agent first (`prepareRewind`).
+  start its agent first (`prepareRewind`). The same goes for a chat whose agent died between turns, and for a
+  host that did not answer: not known is never shown as "cannot".
 - Between the agent's answer and the cut a crash leaves the transcript longer than what the agent knows. Its
   own `session/load` is the authority on history, as before. The surplus lines are only shown.
 - Files the agent changed in the dropped turns stay changed.
