@@ -63,6 +63,7 @@ import { _n, fmt } from './i18n.ts';
 import { IMAGES_REFUSED_PREFIX } from './prompt-images.ts';
 import { steerNote } from './steering.ts';
 import { AGENT_TITLE_PREFIX } from './transcript.ts';
+import { startsTurn } from './turn-failure.ts';
 import { AGENT_EXITED_PREFIX } from './turn.ts';
 import { USAGE_PREFIX } from './usage.ts';
 import type {
@@ -269,6 +270,24 @@ export class TranscriptProjection {
   /** The items so far. Owned by the projection: copy it to keep a snapshot. */
   get items(): readonly TranscriptItem[] {
     return this.#items;
+  }
+
+  /** The person's newest message that started a turn, as it was recorded, or `null`. */
+  get lastPrompt(): TranscriptEntry | null {
+    for (let index = this.#runs.length - 1; index >= 0; index--)
+      if (startsTurn(this.#runs[index]!.entry)) return this.#runs[index]!.entry;
+    return null;
+  }
+
+  /**
+   * Drop the items from `index` on, as a rewind does with the lines behind them. `index` is a message of
+   * the person's, which always starts an item, so no item is left that the record holds only half of.
+   */
+  cut(index: number): void {
+    this.#runs.length = Math.min(this.#runs.length, index);
+    this.#items.length = this.#runs.length;
+    for (const [key, row] of this.#rowOf) if (row >= index) this.#rowOf.delete(key);
+    this.#sealed = false;
   }
 
   /**

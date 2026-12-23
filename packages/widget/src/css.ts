@@ -196,6 +196,12 @@ button.lotsman-tool-row-opens {
   opacity: 1;
 }
 
+/* Only the name and the icon: the subtitle says why the row cannot be used, and is dim already. */
+.lotsman-row-off image,
+.lotsman-row-off label.title {
+  opacity: 0.5;
+}
+
 /* The body under a row's line, and nothing about its type. \`margin-left\` is the icon and the gap
    after it (16 + 8), which puts the body under the title text. The size is the title's: \`font-size\`
    multiplies down the tree, but nothing above this label sets one, so 0.9em here is 0.9em.
@@ -428,6 +434,8 @@ export const CSS = {
   mdTableEntry: 'lotsman-md-table-entry',
   note: 'lotsman-note',
   noteError: 'lotsman-note-error',
+  /** A menu row that cannot be used: its name is dim, its reason stays readable. */
+  rowOff: 'lotsman-row-off',
   disclosureBody: 'lotsman-disclosure-body',
   thought: 'lotsman-thought',
   menuButton: 'lotsman-menu-button',
