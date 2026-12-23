@@ -48,6 +48,7 @@ import { assertScopeIsNotAuthority } from '@lotsman/acp/gate';
 import {
   endsInFailure,
   appendTurns,
+  cleanMcp,
   cleanWanted,
   byRecency,
   type HostRecord,
@@ -817,6 +818,11 @@ function sanitizeTitles(record: SessionRecord): void {
     const wanted = cleanWanted(record.wanted);
     if (wanted === null) delete record.wanted;
     else record.wanted = wanted;
+  }
+  if ('mcp' in record) {
+    const mcp = cleanMcp(record.mcp);
+    if (mcp === null) delete record.mcp;
+    else record.mcp = mcp;
   }
   if ('movedTo' in record) {
     const to = record.movedTo as unknown;

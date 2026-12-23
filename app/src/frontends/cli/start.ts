@@ -99,9 +99,8 @@ const command = (paths: LotsmanPaths): CommandModule => ({
         },
       });
       handle = agent;
-      const session = await withAuthHint('session/new', () =>
-        agent.client.newSession({ cwd, mcpServers: mcpServersFor(paths.settingsFile) }),
-      );
+      const mcpServers = mcpServersFor(paths.settingsFile);
+      const session = await withAuthHint('session/new', () => agent.client.newSession({ cwd, mcpServers }));
       err(
         fmt(_('{agentInfo} — session {sessionId} in {cwd}'), {
           agentInfo: agent.agentInfo,
@@ -120,6 +119,8 @@ const command = (paths: LotsmanPaths): CommandModule => ({
           at: at(),
           supportsLoadSession: agent.client.supportsLoadSession,
           supportsResumeSession: agent.client.supportsResumeSession,
+          // The names it started with, so a resume or a window gives it the same (ADR 0052).
+          mcp: mcpServers.map((server) => server.name),
         }),
       );
 

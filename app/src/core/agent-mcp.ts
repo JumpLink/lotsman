@@ -13,6 +13,8 @@ export interface AgentMcpEntry {
   /** Host of a remote server, or the program of a local one. */
   readonly where: string;
   readonly enabled: boolean;
+  /** The one folder it belongs to; absent: every session of the agent has it. */
+  readonly folder?: string;
 }
 
 /** JSON with comments and trailing commas, as opencode writes it (`opencode.jsonc`). */
@@ -58,7 +60,7 @@ function program(command: unknown): string {
 }
 
 /** `mcp` of an opencode config: `{type: 'remote', url}` or `{type: 'local', command: [...]}`. */
-export function opencodeMcp(config: unknown): AgentMcpEntry[] {
+export function opencodeMcp(config: unknown, folder: string | null = null): AgentMcpEntry[] {
   const mcp = record(config) ? config['mcp'] : undefined;
   if (!record(mcp)) return [];
   return Object.entries(mcp).flatMap(([name, entry]) =>
@@ -69,21 +71,44 @@ export function opencodeMcp(config: unknown): AgentMcpEntry[] {
             name,
             where: entry['type'] === 'remote' ? hostOf(entry['url']) : program(entry['command']),
             enabled: entry['enabled'] !== false,
+            ...(folder === null ? {} : { folder }),
           },
         ]
       : [],
   );
 }
 
-/** `mcpServers` at the top of Claude Code's `~/.claude.json` (user scope): `{command}` or `{url}`. */
-export function claudeMcp(config: unknown): AgentMcpEntry[] {
+/**
+ * Claude Code's `~/.claude.json`: `mcpServers` at the top (user scope), and those it keeps for `folder`
+ * under `projects` (local scope). Only that one folder is looked up; the others are not named.
+ */
+export function claudeMcp(config: unknown, folder: string | null = null): AgentMcpEntry[] {
+  const projects = record(config) ? config['projects'] : undefined;
+  const project = folder !== null && record(projects) ? projects[folder] : undefined;
+  return [
+    ...serverEntries('claude', config),
+    ...(folder === null ? [] : inFolder(serverEntries('claude', project), folder)),
+  ];
+}
+
+/** A folder's `.mcp.json` (project scope), which Claude Code reads for a session in it. */
+export function claudeFolderMcp(config: unknown, folder: string): AgentMcpEntry[] {
+  return inFolder(serverEntries('claude', config), folder);
+}
+
+function inFolder(entries: readonly AgentMcpEntry[], folder: string): AgentMcpEntry[] {
+  return entries.map((entry) => ({ ...entry, folder }));
+}
+
+/** A `mcpServers` object as Claude Code and Pi write it: `{command}` or `{url}` by name. */
+export function serverEntries(agent: string, config: unknown): AgentMcpEntry[] {
   const servers = record(config) ? config['mcpServers'] : undefined;
   if (!record(servers)) return [];
   return Object.entries(servers).flatMap(([name, entry]) =>
     record(entry)
       ? [
           {
-            agent: 'claude',
+            agent,
             name,
             where: entry['url'] !== undefined ? hostOf(entry['url']) : program(entry['command']),
             enabled: true,

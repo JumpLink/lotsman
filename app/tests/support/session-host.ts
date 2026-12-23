@@ -15,6 +15,7 @@ import {
   SessionService,
   openAgent,
   type ChatBackend,
+  type McpOffer,
   type AgentCommand,
   type AgentHandle,
   type NewSessionSpec,
@@ -33,6 +34,8 @@ import { carryOverContext } from '../../src/core/session-reset.ts';
 export interface AskedStart {
   readonly spec: NewSessionSpec;
   readonly prompt: string;
+  /** The MCP servers the card says the asking session does not have itself. */
+  readonly asksFor: readonly string[];
   /** The person starts it (maybe after changing a row): resolves with the new id. */
   confirm(): Promise<string | null>;
   /** The person dismisses the card. */
@@ -64,6 +67,8 @@ export interface TestSessionHostOptions {
   /** What each agent offered when it last answered, by launcher id; absent: it never answered. */
   readonly offered?: Readonly<Record<string, readonly SessionConfigOption[]>>;
   readonly now?: () => string;
+  /** The person's MCP servers and their defaults (ADR 0052); absent: none are known here. */
+  readonly mcpServers?: readonly McpOffer[];
 }
 
 interface Child {
@@ -80,6 +85,10 @@ export class TestSessionHost implements SessionHost {
   readonly asked: AskedStart[] = [];
   /** The command each child's process was opened with, in order. */
   readonly opened: AgentCommand[] = [];
+  /** What each start's spec said, by the new session's id. */
+  specOf(id: string): NewSessionSpec | undefined {
+    return this.#children.get(id)?.spec;
+  }
   readonly sent: { id: string; text: string }[] = [];
   /** The parent each start named, by the new session's id (ADR 0023). */
   readonly parents = new Map<string, string | null>();
@@ -155,6 +164,7 @@ export class TestSessionHost implements SessionHost {
       defaultMode: 'manual',
       defaultCwd: this.#options.defaultCwd,
       exists: this.#options.exists ?? (() => true),
+      ...(this.#options.mcpServers ? { mcpServers: this.#options.mcpServers } : {}),
     };
   }
 
@@ -164,6 +174,7 @@ export class TestSessionHost implements SessionHost {
     ask: boolean,
     parent: string | null = null,
     root = false,
+    asksFor: readonly string[] = [],
   ): Promise<string | null> {
     if (root) parent = null;
     if (!ask)
@@ -175,6 +186,7 @@ export class TestSessionHost implements SessionHost {
       this.asked.push({
         spec,
         prompt,
+        asksFor,
         confirm: async () => {
           const id = await this.#open(spec, prompt);
           if (id !== null) this.parents.set(id, parent);

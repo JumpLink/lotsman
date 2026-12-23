@@ -131,12 +131,12 @@ export function modeButton(mode: PermissionMode, agentMode: ConfigRowControl | n
   };
 }
 
-function toolRow(toggle: McpToggle, selectable: boolean): ComposerToolRow {
+function toolRow(toggle: McpToggle, selectable: boolean, waiting: boolean): ComposerToolRow {
   const own = toggle.name === LOTSMAN_SERVER;
   return {
     name: toggle.name,
     title: own ? _('Lotsman tools') : fmt(_('Tools: {name}'), { name: toggle.name }),
-    subtitle: selectable ? _('Lets the agent use them in this chat.') : toggle.tooltip,
+    subtitle: selectable && !waiting ? _('Lets the agent use them in this chat.') : toggle.tooltip,
     on: toggle.on,
     selectable,
     label: toggle.label,
@@ -156,7 +156,7 @@ export function composerMenu(view: ConfigRowView, mcp: McpTogglesView): Composer
       (control) => control !== model && control !== found && control !== agentMode,
     ),
     switches: view.switches,
-    tools: mcp.toggles.map((toggle) => toolRow(toggle, mcp.selectable)),
+    tools: mcp.toggles.map((toggle) => toolRow(toggle, mcp.selectable, mcp.waiting === true)),
   };
   const hasMore = more.selects.length + more.switches.length + more.tools.length > 0;
   if (model === null) {

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 13:21+0100\n"
+"POT-Creation-Date: 2026-12-23 13:30+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -200,17 +200,33 @@ msgstr ""
 msgid "End Agent"
 msgstr "Agent beenden"
 
-#: app/src/core/end-agent.ts:20 app/src/core/session-reset.ts:134
+#: app/src/core/end-agent.ts:20 app/src/core/session-reset.ts:136
 #: app/src/frontends/gui/devices-page.ts:203
 #: app/src/frontends/gui/devices-page.ts:325
 #: app/src/frontends/gui/devices-page.ts:375
-#: app/src/frontends/gui/mcp-page.ts:262 app/src/frontends/gui/mcp-page.ts:289
+#: app/src/frontends/gui/mcp-page.ts:340 app/src/frontends/gui/mcp-page.ts:367
 #: app/src/frontends/gui/received-files.ts:153
 #: app/src/frontends/gui/rename-dialog.ts:39
 #: app/src/frontends/gui/take-over-dialogs.ts:129
-#: app/src/frontends/gui/take-over-dialogs.ts:225
+#: app/src/frontends/gui/take-over-dialogs.ts:247
 msgid "Cancel"
 msgstr "Abbrechen"
+
+#: app/src/core/mcp-reach.ts:61
+msgid "This session asks for the MCP server “{name}”."
+msgstr "Diese Sitzung bittet um den MCP-Server „{name}“."
+
+#: app/src/core/mcp-reach.ts:62
+msgid "Switch It On"
+msgstr "Einschalten"
+
+#: app/src/core/mcp-reach.ts:62 app/src/core/question-actions.ts:58
+msgid "No"
+msgstr "Nein"
+
+#: app/src/core/mcp-reach.ts:63
+msgid "The agent says: {why}"
+msgstr "Der Agent sagt: {why}"
 
 #: app/src/core/memory-notice.ts:19
 msgid "Files kept in memory use {size}."
@@ -284,10 +300,6 @@ msgstr "Erledigt"
 msgid "Yes"
 msgstr "Ja"
 
-#: app/src/core/question-actions.ts:58
-msgid "No"
-msgstr "Nein"
-
 #: app/src/core/question-actions.ts:72
 #: app/src/frontends/gui/remote-questions.ts:220
 #: app/src/frontends/gui/remote-questions.ts:326
@@ -358,8 +370,8 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr "Sa"
 
-#: app/src/core/session-host.ts:179 app/src/frontends/gui/window.ts:2728
-#: app/src/frontends/gui/window.ts:3593
+#: app/src/core/session-host.ts:180 app/src/frontends/gui/window.ts:2772
+#: app/src/frontends/gui/window.ts:3637
 msgid "This session continues on {device}."
 msgstr "Diese Sitzung wird auf {device} fortgesetzt."
 
@@ -402,7 +414,7 @@ msgstr ""
 msgid "{device} did not answer."
 msgstr "{device} hat nicht geantwortet."
 
-#: app/src/core/session-reset.ts:121
+#: app/src/core/session-reset.ts:123
 msgid ""
 "The main session forgets this conversation and starts a fresh one with the "
 "same settings."
@@ -410,14 +422,14 @@ msgstr ""
 "Die Hauptsitzung vergisst dieses Gespräch und beginnt ein neues mit "
 "denselben Einstellungen."
 
-#: app/src/core/session-reset.ts:122
+#: app/src/core/session-reset.ts:124
 msgid ""
 "A fresh conversation with the same agent and settings takes this one’s place."
 msgstr ""
 "Ein neues Gespräch mit demselben Agenten und denselben Einstellungen tritt "
 "an seine Stelle."
 
-#: app/src/core/session-reset.ts:124
+#: app/src/core/session-reset.ts:126
 msgid ""
 "The conversation so far stays in the list as an ordinary session. Sessions "
 "it holds stay with it."
@@ -425,31 +437,31 @@ msgstr ""
 "Das bisherige Gespräch bleibt als gewöhnliche Sitzung in der Liste. Die "
 "Sitzungen, die es hält, bleiben bei ihm."
 
-#: app/src/core/session-reset.ts:125
+#: app/src/core/session-reset.ts:127
 msgid "The conversation so far stays in the list."
 msgstr "Das bisherige Gespräch bleibt in der Liste."
 
-#: app/src/core/session-reset.ts:126
+#: app/src/core/session-reset.ts:128
 msgid "The running answer is stopped."
 msgstr "Die laufende Antwort wird beendet."
 
-#: app/src/core/session-reset.ts:127
+#: app/src/core/session-reset.ts:129
 msgid "Your first message is put into the entry again."
 msgstr "Deine erste Nachricht steht dann wieder im Eingabefeld."
 
-#: app/src/core/session-reset.ts:128
+#: app/src/core/session-reset.ts:130
 msgid "Text you have not sent stays in the entry."
 msgstr "Nicht gesendeter Text bleibt im Eingabefeld."
 
-#: app/src/core/session-reset.ts:131
+#: app/src/core/session-reset.ts:133
 msgid "Start the Main Session Over?"
 msgstr "Hauptsitzung neu beginnen?"
 
-#: app/src/core/session-reset.ts:131
+#: app/src/core/session-reset.ts:133
 msgid "Start Over?"
 msgstr "Neu beginnen?"
 
-#: app/src/core/session-reset.ts:133
+#: app/src/core/session-reset.ts:135
 msgid "Start Over"
 msgstr "Neu beginnen"
 
@@ -571,23 +583,23 @@ msgid "The session moved, but its agent here did not stop: {reason}"
 msgstr ""
 "Die Sitzung ist umgezogen, aber ihr Agent hier wurde nicht beendet: {reason}"
 
-#: app/src/core/take-over-target.ts:110
+#: app/src/core/take-over-target.ts:141
 msgid "The transfer is not for the agent that was asked for."
 msgstr "Die Übertragung gehört nicht zum angefragten Agenten."
 
-#: app/src/core/take-over-target.ts:112
+#: app/src/core/take-over-target.ts:143
 msgid "The agent file does not belong to the agent of the session."
 msgstr "Die Agent-Datei gehört nicht zum Agenten der Sitzung."
 
-#: app/src/core/take-over-target.ts:117
+#: app/src/core/take-over-target.ts:148
 msgid "This device already has a session with that id."
 msgstr "Dieses Gerät hat schon eine Sitzung mit dieser Kennung."
 
-#: app/src/core/take-over-target.ts:124
+#: app/src/core/take-over-target.ts:155
 msgid "The folder {cwd} is not on this device."
 msgstr "Der Ordner {cwd} ist nicht auf diesem Gerät."
 
-#: app/src/core/take-over-target.ts:130
+#: app/src/core/take-over-target.ts:161
 msgid "The folder {cwd} was not allowed."
 msgstr "Der Ordner {cwd} wurde nicht erlaubt."
 
@@ -706,7 +718,7 @@ msgstr "vor dem Herunterladen oder Aktualisieren nicht nachfragen"
 msgid "the earlier settings file was moved to {backup}"
 msgstr "die frühere Einstellungsdatei wurde nach {backup} verschoben"
 
-#: app/src/frontends/cli/agents.ts:411
+#: app/src/frontends/cli/agents.ts:412
 msgid "* the default for --agent"
 msgstr "* der Standard für --agent"
 
@@ -735,7 +747,7 @@ msgid "type the answer in a window"
 msgstr "die Antwort in einem Fenster eingeben"
 
 #: app/src/frontends/cli/answer.ts:80 app/src/frontends/cli/auth.ts:46
-#: app/src/frontends/cli/cancel.ts:30 app/src/frontends/cli/resume.ts:50
+#: app/src/frontends/cli/cancel.ts:30 app/src/frontends/cli/resume.ts:51
 #: app/src/frontends/cli/run.ts:27 app/src/frontends/cli/start.ts:57
 msgid "do not echo the agent's log lines"
 msgstr "die Logzeilen des Agenten nicht ausgeben"
@@ -782,7 +794,7 @@ msgstr ""
 "versuche es erneut"
 
 #: app/src/frontends/cli/auth.ts:88 app/src/frontends/cli/cancel.ts:66
-#: app/src/frontends/cli/listen-deps.ts:142 app/src/frontends/cli/resume.ts:99
+#: app/src/frontends/cli/listen-deps.ts:142 app/src/frontends/cli/resume.ts:100
 #: app/src/frontends/cli/start.ts:91
 msgid "  [agent] {line}"
 msgstr "  [agent] {line}"
@@ -1010,7 +1022,7 @@ msgstr "listen startet noch"
 msgid "  devices: {line}"
 msgstr "  Geräte: {line}"
 
-#: app/src/frontends/cli/listen.ts:273 app/src/frontends/gui/main.ts:469
+#: app/src/frontends/cli/listen.ts:273 app/src/frontends/gui/main.ts:497
 msgid "This device is still starting. Try again in a moment."
 msgstr "Dieses Gerät startet noch. Versuche es gleich noch einmal."
 
@@ -1331,38 +1343,38 @@ msgstr "    {line}"
 msgid "    → {resolution}"
 msgstr "    → {resolution}"
 
-#: app/src/frontends/cli/resume.ts:36
+#: app/src/frontends/cli/resume.ts:37
 msgid "reattach a recorded session and optionally run one prompt turn"
 msgstr ""
 "eine aufgezeichnete Sitzung wieder anbinden und optional einen Prompt-Zug "
 "ausführen"
 
-#: app/src/frontends/cli/resume.ts:39
+#: app/src/frontends/cli/resume.ts:40
 msgid "the session id from `lotsman sessions`"
 msgstr "die Sitzungs-ID aus „lotsman sessions“"
 
-#: app/src/frontends/cli/resume.ts:43
+#: app/src/frontends/cli/resume.ts:44
 msgid "the prompt; omit it to reattach and stop"
 msgstr "der Prompt; ohne Angabe wird nur wieder angebunden"
 
-#: app/src/frontends/cli/resume.ts:47
+#: app/src/frontends/cli/resume.ts:48
 msgid ""
 "must match the session's agent; the session's own agent is used when omitted"
 msgstr ""
 "muss zum Agenten der Sitzung passen; ohne Angabe wird der Agent der Sitzung "
 "verwendet"
 
-#: app/src/frontends/cli/resume.ts:49
+#: app/src/frontends/cli/resume.ts:50
 msgid "refuse every tool call without asking"
 msgstr "jeden Werkzeugaufruf ohne Nachfrage ablehnen"
 
-#: app/src/frontends/cli/resume.ts:64
+#: app/src/frontends/cli/resume.ts:65
 msgid "no session with id {id} — `lotsman sessions` lists what lotsman has"
 msgstr ""
 "keine Sitzung mit der ID {id} — „lotsman sessions“ listet auf, was lotsman "
 "kennt"
 
-#: app/src/frontends/cli/resume.ts:149 app/src/frontends/cli/start.ts:146
+#: app/src/frontends/cli/resume.ts:157 app/src/frontends/cli/start.ts:147
 msgid "— {stopReason} —"
 msgstr "— {stopReason} —"
 
@@ -1422,7 +1434,7 @@ msgstr "das Verzeichnis, in dem die Sitzung läuft (Standard: das aktuelle)"
 msgid "refuse every tool call without asking, even on a terminal"
 msgstr "jeden Werkzeugaufruf ohne Nachfrage ablehnen, auch im Terminal"
 
-#: app/src/frontends/cli/start.ts:106
+#: app/src/frontends/cli/start.ts:105
 msgid "{agentInfo} — session {sessionId} in {cwd}"
 msgstr "{agentInfo} — Sitzung {sessionId} in {cwd}"
 
@@ -1550,7 +1562,7 @@ msgstr "die Aufgaben als JSON ausgeben"
 
 #: app/src/frontends/gui/answer-window.ts:47
 #: app/src/frontends/gui/devices-page.ts:185
-#: app/src/frontends/gui/take-over-dialogs.ts:179
+#: app/src/frontends/gui/take-over-dialogs.ts:201
 msgid "Close"
 msgstr "Schließen"
 
@@ -1607,7 +1619,7 @@ msgid "Stop All"
 msgstr "Alle stoppen"
 
 #: app/src/frontends/gui/continue-strip.ts:87
-#: app/src/frontends/gui/window.ts:2705
+#: app/src/frontends/gui/window.ts:2749
 msgid "OK"
 msgstr "OK"
 
@@ -1651,7 +1663,7 @@ msgstr[0] "{count} Sitzung lief in Auto. In Auto fortsetzen?"
 msgstr[1] "{count} Sitzungen liefen in Auto. In Auto fortsetzen?"
 
 #: app/src/frontends/gui/devices-page.ts:81
-#: app/src/frontends/gui/take-over-dialogs.ts:188
+#: app/src/frontends/gui/take-over-dialogs.ts:210
 msgid "Devices"
 msgstr "Geräte"
 
@@ -1767,7 +1779,7 @@ msgstr ""
 "Ein gekoppeltes Gerät bekommt alle Rechte; schalte aus, was es nicht darf."
 
 #: app/src/frontends/gui/devices-page.ts:299
-#: app/src/frontends/gui/mcp-page.ts:296
+#: app/src/frontends/gui/mcp-page.ts:374
 #: app/src/frontends/gui/mcp-requests.ts:38
 msgid "Name"
 msgstr "Name"
@@ -1850,13 +1862,13 @@ msgstr "Es ließ sich kein Mikrofon öffnen."
 msgid "Dictation is switched off."
 msgstr "Diktat ist ausgeschaltet."
 
-#: app/src/frontends/gui/main.ts:468
+#: app/src/frontends/gui/main.ts:496
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 "Die Sitzungen dieses Geräts laufen in lotsman listen; übernimm sie dort."
 
-#: app/src/frontends/gui/main.ts:721
+#: app/src/frontends/gui/main.ts:749
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1887,81 +1899,125 @@ msgstr ""
 "Du bist angemeldet. Du kannst diesen Tab schließen und zu Lotsman "
 "zurückkehren."
 
-#: app/src/frontends/gui/mcp-page.ts:91
+#: app/src/frontends/gui/mcp-page.ts:68
+msgid "Not offered"
+msgstr "Nicht angeboten"
+
+#: app/src/frontends/gui/mcp-page.ts:69
+msgid "On in new sessions"
+msgstr "In neuen Sitzungen an"
+
+#: app/src/frontends/gui/mcp-page.ts:69
+msgid "Only when switched on"
+msgstr "Nur nach Einschalten"
+
+#: app/src/frontends/gui/mcp-page.ts:104
 msgid "MCP servers"
 msgstr "MCP-Server"
 
-#: app/src/frontends/gui/mcp-page.ts:95
+#: app/src/frontends/gui/mcp-page.ts:108
 msgid "Add server"
 msgstr "Server hinzufügen"
 
-#: app/src/frontends/gui/mcp-page.ts:97
+#: app/src/frontends/gui/mcp-page.ts:110
 msgid "Add an MCP server for every agent"
 msgstr "Einen MCP-Server für alle Agents hinzufügen"
 
-#: app/src/frontends/gui/mcp-page.ts:102
+#: app/src/frontends/gui/mcp-page.ts:114
 msgid "Your servers"
 msgstr "Deine Server"
 
-#: app/src/frontends/gui/mcp-page.ts:104
+#: app/src/frontends/gui/mcp-page.ts:116
 msgid ""
-"Available to every agent. You choose which ones a chat uses on its new-chat "
-"card, before the first message."
+"A server that is on starts with every new session and uses memory there. "
+"Switch the others on in a chat when you need them."
 msgstr ""
-"Für alle Agents verfügbar. Welche ein Chat nutzt, wählst du auf der Karte "
-"des neuen Chats, vor der ersten Nachricht."
+"Ein eingeschalteter Server startet mit jeder neuen Sitzung und braucht dort "
+"Speicher. Die anderen schaltest du im Chat ein, wenn du sie brauchst."
 
-#: app/src/frontends/gui/mcp-page.ts:109
+#: app/src/frontends/gui/mcp-page.ts:120
 msgid "Servers of your agents"
 msgstr "Server deiner Agents"
 
-#: app/src/frontends/gui/mcp-page.ts:110
+#: app/src/frontends/gui/mcp-page.ts:122
 msgid ""
-"Set up in the agents themselves. Lotsman shows them here but never changes "
-"them."
+"Set up in the agents themselves. They start in every session of their agent; "
+"Lotsman cannot switch them off and never changes them."
 msgstr ""
-"In den Agents selbst eingerichtet. Lotsman zeigt sie hier nur an und ändert "
-"sie nie."
+"In den Agents selbst eingerichtet. Sie starten in jeder Sitzung ihres "
+"Agents; Lotsman kann sie nicht ausschalten und ändert sie nie."
 
-#: app/src/frontends/gui/mcp-page.ts:146
+#: app/src/frontends/gui/mcp-page.ts:126
+msgid "Only Lotsman by Default"
+msgstr "Standardmäßig nur Lotsman"
+
+#: app/src/frontends/gui/mcp-page.ts:133
+msgid "Only Lotsman on"
+msgstr "Nur Lotsman an"
+
+#: app/src/frontends/gui/mcp-page.ts:134
+msgid "Undo"
+msgstr "Rückgängig"
+
+#: app/src/frontends/gui/mcp-page.ts:176
 msgid "No servers yet"
 msgstr "Noch keine Server"
 
-#: app/src/frontends/gui/mcp-page.ts:147
+#: app/src/frontends/gui/mcp-page.ts:177
 msgid "Add one, for example a remote server with its URL and API key."
 msgstr ""
 "Füge einen hinzu, zum Beispiel einen entfernten Server mit URL und API-"
 "Schlüssel."
 
-#: app/src/frontends/gui/mcp-page.ts:161
+#: app/src/frontends/gui/mcp-page.ts:195
+msgid "Lotsman itself · On in new sessions"
+msgstr "Lotsman selbst · In neuen Sitzungen an"
+
+#: app/src/frontends/gui/mcp-page.ts:211
 msgid "from the system"
 msgstr "vom System"
 
-#: app/src/frontends/gui/mcp-page.ts:163
+#: app/src/frontends/gui/mcp-page.ts:213
 msgid "replaces the system entry"
 msgstr "ersetzt den Systemeintrag"
 
-#: app/src/frontends/gui/mcp-page.ts:177 app/src/frontends/gui/mcp-page.ts:284
-msgid "Edit {name}"
-msgstr "{name} bearbeiten"
+#: app/src/frontends/gui/mcp-page.ts:224 app/src/frontends/gui/mcp-page.ts:228
+msgid "Start new sessions with {name}"
+msgstr "Neue Sitzungen mit {name} starten"
 
-#: app/src/frontends/gui/mcp-page.ts:188
-msgid "Use the system version of {name}"
-msgstr "Systemversion von {name} verwenden"
+#: app/src/frontends/gui/mcp-page.ts:232
+msgid "Offer in Chats"
+msgstr "In Chats anbieten"
 
-#: app/src/frontends/gui/mcp-page.ts:189
-msgid "Remove {name}"
-msgstr "{name} entfernen"
+#: app/src/frontends/gui/mcp-page.ts:233
+msgid "Off keeps the entry here and shows it in no chat."
+msgstr "Aus: Der Eintrag bleibt hier und erscheint in keinem Chat."
 
-#: app/src/frontends/gui/mcp-page.ts:223
+#: app/src/frontends/gui/mcp-page.ts:258
+msgid "Edit…"
+msgstr "Bearbeiten …"
+
+#: app/src/frontends/gui/mcp-page.ts:264
+msgid "Use System Version…"
+msgstr "Systemversion verwenden …"
+
+#: app/src/frontends/gui/mcp-page.ts:264
+msgid "Remove…"
+msgstr "Entfernen …"
+
+#: app/src/frontends/gui/mcp-page.ts:283
+msgid "only in {folder}"
+msgstr "nur in {folder}"
+
+#: app/src/frontends/gui/mcp-page.ts:295
 msgid "off"
 msgstr "aus"
 
-#: app/src/frontends/gui/mcp-page.ts:227
+#: app/src/frontends/gui/mcp-page.ts:299
 msgid "None found"
 msgstr "Keine gefunden"
 
-#: app/src/frontends/gui/mcp-page.ts:240
+#: app/src/frontends/gui/mcp-page.ts:312
 #: app/src/frontends/gui/preferences.ts:518
 #: app/src/frontends/gui/preferences.ts:551
 #: app/src/frontends/gui/preferences.ts:605
@@ -1973,19 +2029,19 @@ msgstr "Keine gefunden"
 msgid "Could not save your choice: {reason}"
 msgstr "Deine Auswahl konnte nicht gespeichert werden: {reason}"
 
-#: app/src/frontends/gui/mcp-page.ts:256
+#: app/src/frontends/gui/mcp-page.ts:334
 msgid "Use the system version of {name}?"
 msgstr "Systemversion von {name} verwenden?"
 
-#: app/src/frontends/gui/mcp-page.ts:257
+#: app/src/frontends/gui/mcp-page.ts:335
 msgid "Remove {name}?"
 msgstr "{name} entfernen?"
 
-#: app/src/frontends/gui/mcp-page.ts:259
+#: app/src/frontends/gui/mcp-page.ts:337
 msgid "Your own entry is deleted and the one from the system applies again."
 msgstr "Dein eigener Eintrag wird gelöscht, und der vom System gilt wieder."
 
-#: app/src/frontends/gui/mcp-page.ts:260
+#: app/src/frontends/gui/mcp-page.ts:338
 msgid ""
 "Chats that have started keep it. New chats will not offer it, and its stored "
 "key is deleted."
@@ -1993,145 +2049,157 @@ msgstr ""
 "Bereits gestartete Chats behalten ihn. Neue Chats bieten ihn nicht mehr an, "
 "und der gespeicherte Schlüssel wird gelöscht."
 
-#: app/src/frontends/gui/mcp-page.ts:263
+#: app/src/frontends/gui/mcp-page.ts:341
 msgid "Use system version"
 msgstr "Systemversion verwenden"
 
-#: app/src/frontends/gui/mcp-page.ts:263
+#: app/src/frontends/gui/mcp-page.ts:341
 msgid "Remove"
 msgstr "Entfernen"
 
-#: app/src/frontends/gui/mcp-page.ts:284
+#: app/src/frontends/gui/mcp-page.ts:362
+msgid "Edit {name}"
+msgstr "{name} bearbeiten"
+
+#: app/src/frontends/gui/mcp-page.ts:362
 msgid "Add MCP server"
 msgstr "MCP-Server hinzufügen"
 
-#: app/src/frontends/gui/mcp-page.ts:290
+#: app/src/frontends/gui/mcp-page.ts:368
 msgid "Save"
 msgstr "Speichern"
 
-#: app/src/frontends/gui/mcp-page.ts:290
+#: app/src/frontends/gui/mcp-page.ts:368
 msgid "Add"
 msgstr "Hinzufügen"
 
-#: app/src/frontends/gui/mcp-page.ts:299
+#: app/src/frontends/gui/mcp-page.ts:377
 msgid "Kind"
 msgstr "Art"
 
-#: app/src/frontends/gui/mcp-page.ts:300
+#: app/src/frontends/gui/mcp-page.ts:378
 msgid "Remote (URL)"
 msgstr "Entfernt (URL)"
 
-#: app/src/frontends/gui/mcp-page.ts:300
+#: app/src/frontends/gui/mcp-page.ts:378
 msgid "Local (command)"
 msgstr "Lokal (Befehl)"
 
-#: app/src/frontends/gui/mcp-page.ts:305
+#: app/src/frontends/gui/mcp-page.ts:383
 msgid "URL"
 msgstr "URL"
 
-#: app/src/frontends/gui/mcp-page.ts:307
+#: app/src/frontends/gui/mcp-page.ts:385
 msgid "Key header (e.g. xi-api-key)"
 msgstr "Header für den Schlüssel (z. B. xi-api-key)"
 
-#: app/src/frontends/gui/mcp-page.ts:311
+#: app/src/frontends/gui/mcp-page.ts:389
 msgid "API key (empty keeps the stored one)"
 msgstr "API-Schlüssel (leer lässt den gespeicherten)"
 
-#: app/src/frontends/gui/mcp-page.ts:311 app/src/frontends/gui/mcp-page.ts:318
+#: app/src/frontends/gui/mcp-page.ts:389 app/src/frontends/gui/mcp-page.ts:396
 msgid "API key"
 msgstr "API-Schlüssel"
 
-#: app/src/frontends/gui/mcp-page.ts:313
+#: app/src/frontends/gui/mcp-page.ts:391
 #: app/src/frontends/gui/mcp-requests.ts:41
 msgid "Command"
 msgstr "Befehl"
 
-#: app/src/frontends/gui/mcp-page.ts:314
+#: app/src/frontends/gui/mcp-page.ts:392
 msgid "Arguments"
 msgstr "Argumente"
 
-#: app/src/frontends/gui/mcp-page.ts:317
+#: app/src/frontends/gui/mcp-page.ts:395
 #: app/src/frontends/gui/mcp-requests.ts:43
 msgid "Sign-in"
 msgstr "Anmeldung"
 
-#: app/src/frontends/gui/mcp-page.ts:318
+#: app/src/frontends/gui/mcp-page.ts:396
 msgid "None"
 msgstr "Keine"
 
-#: app/src/frontends/gui/mcp-page.ts:318
+#: app/src/frontends/gui/mcp-page.ts:396
 msgid "Browser"
 msgstr "Browser"
 
-#: app/src/frontends/gui/mcp-page.ts:334
+#: app/src/frontends/gui/mcp-page.ts:412
 msgid "Checking what the server needs…"
 msgstr "Prüfe, was der Server braucht …"
 
-#: app/src/frontends/gui/mcp-page.ts:340
+#: app/src/frontends/gui/mcp-page.ts:418
 msgid "The server wants a browser sign-in."
 msgstr "Der Server verlangt eine Anmeldung im Browser."
 
-#: app/src/frontends/gui/mcp-page.ts:342
+#: app/src/frontends/gui/mcp-page.ts:420
 msgid "The server wants a key. Enter the header it expects."
 msgstr ""
 "Der Server verlangt einen Schlüssel. Trage den Header ein, den er erwartet."
 
-#: app/src/frontends/gui/mcp-page.ts:344
+#: app/src/frontends/gui/mcp-page.ts:422
 msgid "The server needs no sign-in."
 msgstr "Der Server braucht keine Anmeldung."
 
-#: app/src/frontends/gui/mcp-page.ts:345
+#: app/src/frontends/gui/mcp-page.ts:423
 msgid "The server could not be reached; choose by hand."
 msgstr "Der Server ist nicht erreichbar; wähle von Hand."
 
-#: app/src/frontends/gui/mcp-page.ts:364
+#: app/src/frontends/gui/mcp-page.ts:442
 msgid "Browser sign-in"
 msgstr "Anmeldung im Browser"
 
-#: app/src/frontends/gui/mcp-page.ts:364 app/src/frontends/gui/mcp-page.ts:369
+#: app/src/frontends/gui/mcp-page.ts:442 app/src/frontends/gui/mcp-page.ts:447
 msgid "Not signed in"
 msgstr "Nicht angemeldet"
 
-#: app/src/frontends/gui/mcp-page.ts:365 app/src/frontends/gui/mcp-page.ts:370
+#: app/src/frontends/gui/mcp-page.ts:443 app/src/frontends/gui/mcp-page.ts:448
 msgid "Sign in"
 msgstr "Anmelden"
 
-#: app/src/frontends/gui/mcp-page.ts:369
+#: app/src/frontends/gui/mcp-page.ts:447
 msgid "Signed in"
 msgstr "Angemeldet"
 
-#: app/src/frontends/gui/mcp-page.ts:370
+#: app/src/frontends/gui/mcp-page.ts:448
 msgid "Sign in again"
 msgstr "Erneut anmelden"
 
-#: app/src/frontends/gui/mcp-page.ts:383
+#: app/src/frontends/gui/mcp-page.ts:459
+msgid "On in New Sessions"
+msgstr "In neuen Sitzungen an"
+
+#: app/src/frontends/gui/mcp-page.ts:460
+msgid "Off: only in a chat you switch it on in."
+msgstr "Aus: nur in einem Chat, in dem du ihn einschaltest."
+
+#: app/src/frontends/gui/mcp-page.ts:469
 msgid "Keys and sign-ins are kept in your desktop keyring, never in a file."
 msgstr ""
 "Schlüssel und Anmeldungen liegen im Schlüsselbund deines Desktops, nie in "
 "einer Datei."
 
-#: app/src/frontends/gui/mcp-page.ts:407
+#: app/src/frontends/gui/mcp-page.ts:493
 msgid "Waiting for the browser…"
 msgstr "Warte auf den Browser …"
 
-#: app/src/frontends/gui/mcp-page.ts:418
+#: app/src/frontends/gui/mcp-page.ts:504
 msgid "Sign-in failed: {reason}"
 msgstr "Anmeldung fehlgeschlagen: {reason}"
 
-#: app/src/frontends/gui/mcp-page.ts:468
+#: app/src/frontends/gui/mcp-page.ts:558
 msgid "Sign in first, then save."
 msgstr "Erst anmelden, dann speichern."
 
-#: app/src/frontends/gui/mcp-page.ts:494
+#: app/src/frontends/gui/mcp-page.ts:584
 msgid "There is already a server called {name}."
 msgstr "Es gibt schon einen Server namens {name}."
 
-#: app/src/frontends/gui/mcp-page.ts:499
+#: app/src/frontends/gui/mcp-page.ts:589
 msgid "Enter the key for this header, or leave the header empty."
 msgstr "Gib den Schlüssel für diesen Header ein oder lass den Header leer."
 
 #
-#: app/src/frontends/gui/mcp-page.ts:513
+#: app/src/frontends/gui/mcp-page.ts:603
 #: app/src/frontends/gui/preferences.ts:913
 msgid "Could not store the key in the keyring: {reason}"
 msgstr ""
@@ -2144,8 +2212,9 @@ msgstr ""
 "vergeben."
 
 #: app/src/frontends/gui/mcp-requests.ts:36
-msgid "Offer the MCP server \"{name}\" in every new chat"
-msgstr "MCP-Server „{name}“ in jedem neuen Chat anbieten"
+msgid "Add the MCP server \"{name}\", for chats you switch it on in"
+msgstr ""
+"MCP-Server „{name}“ hinzufügen, für Chats, in denen du ihn einschaltest"
 
 #: app/src/frontends/gui/mcp-requests.ts:40
 msgid "Address"
@@ -2168,7 +2237,7 @@ msgstr "den Schlüssel trägst du in den Einstellungen ein"
 msgid "The name \"{name}\" is taken."
 msgstr "Der Name „{name}“ ist vergeben."
 
-#: app/src/frontends/gui/mcp-requests.ts:61
+#: app/src/frontends/gui/mcp-requests.ts:62
 msgid ""
 "Added \"{name}\". Sign in under Preferences → MCP servers; until then it is "
 "left out."
@@ -2176,7 +2245,7 @@ msgstr ""
 "„{name}“ hinzugefügt. Melde dich unter Einstellungen → MCP-Server an; bis "
 "dahin bleibt er draußen."
 
-#: app/src/frontends/gui/mcp-requests.ts:66
+#: app/src/frontends/gui/mcp-requests.ts:67
 msgid ""
 "Added \"{name}\". Enter its key under Preferences → MCP servers; until then "
 "it is left out."
@@ -2184,7 +2253,7 @@ msgstr ""
 "„{name}“ hinzugefügt. Trag den Schlüssel unter Einstellungen → MCP-Server "
 "ein; bis dahin bleibt er draußen."
 
-#: app/src/frontends/gui/mcp-requests.ts:69
+#: app/src/frontends/gui/mcp-requests.ts:70
 msgid "Added \"{name}\"."
 msgstr "„{name}“ hinzugefügt."
 
@@ -2586,8 +2655,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:718
 #: app/src/frontends/gui/session-list.ts:158
-#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:2000
-#: app/src/frontends/gui/window.ts:2323
+#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:2016
+#: app/src/frontends/gui/window.ts:2340
 msgid "Main session"
 msgstr "Hauptsitzung"
 
@@ -2736,7 +2805,7 @@ msgid "From {device} · {size} · {when}"
 msgstr "Von {device} · {size} · {when}"
 
 #: app/src/frontends/gui/received-files.ts:100
-#: app/src/frontends/gui/window.ts:692
+#: app/src/frontends/gui/window.ts:698
 msgid "Open"
 msgstr "Öffnen"
 
@@ -2835,7 +2904,7 @@ msgid "Folder on {device}"
 msgstr "Ordner auf {device}"
 
 #: app/src/frontends/gui/remote-sessions.ts:461
-#: app/src/frontends/gui/window.ts:1383
+#: app/src/frontends/gui/window.ts:1391
 msgid "Start"
 msgstr "Starten"
 
@@ -3052,7 +3121,7 @@ msgstr ""
 "dort nicht da."
 
 #: app/src/frontends/gui/take-over-dialogs.ts:88
-#: app/src/frontends/gui/take-over-dialogs.ts:226
+#: app/src/frontends/gui/take-over-dialogs.ts:248
 msgid "Move"
 msgstr "Verschieben"
 
@@ -3076,19 +3145,39 @@ msgstr ""
 msgid "Allow"
 msgstr "Erlauben"
 
-#: app/src/frontends/gui/take-over-dialogs.ts:141
+#: app/src/frontends/gui/take-over-dialogs.ts:140
+msgid "Give the Session These MCP Servers?"
+msgstr "Der Sitzung diese MCP-Server geben?"
+
+#: app/src/frontends/gui/take-over-dialogs.ts:142
+msgid ""
+"It had {names} on the other device. Here they are off by default. Without "
+"them it still moves."
+msgstr ""
+"Auf dem anderen Gerät hatte sie {names}. Hier sind sie standardmäßig aus. "
+"Auch ohne sie zieht die Sitzung um."
+
+#: app/src/frontends/gui/take-over-dialogs.ts:151
+msgid "Leave Off"
+msgstr "Aus lassen"
+
+#: app/src/frontends/gui/take-over-dialogs.ts:152
+msgid "Switch On"
+msgstr "Einschalten"
+
+#: app/src/frontends/gui/take-over-dialogs.ts:163
 msgid "Choose the folder for {folder}"
 msgstr "Ordner für {folder} wählen"
 
-#: app/src/frontends/gui/take-over-dialogs.ts:171
+#: app/src/frontends/gui/take-over-dialogs.ts:193
 msgid "Move “{title}” to another device?"
 msgstr "„{title}“ auf ein anderes Gerät verschieben?"
 
-#: app/src/frontends/gui/take-over-dialogs.ts:174
+#: app/src/frontends/gui/take-over-dialogs.ts:196
 msgid "No paired device that is connected now runs {agent}."
 msgstr "Auf keinem gekoppelten Gerät, das gerade verbunden ist, läuft {agent}."
 
-#: app/src/frontends/gui/take-over-dialogs.ts:175
+#: app/src/frontends/gui/take-over-dialogs.ts:197
 msgid ""
 "The session continues there. Here it stays as a read-only copy. Files are "
 "not copied."
@@ -3096,21 +3185,21 @@ msgstr ""
 "Die Sitzung geht dort weiter. Hier bleibt sie als schreibgeschützte Kopie. "
 "Dateien werden nicht kopiert."
 
-#: app/src/frontends/gui/take-over-dialogs.ts:210
+#: app/src/frontends/gui/take-over-dialogs.ts:232
 msgid "Hand over first"
 msgstr "Erst übergeben"
 
-#: app/src/frontends/gui/take-over-dialogs.ts:211
+#: app/src/frontends/gui/take-over-dialogs.ts:233
 msgid "The agent saves its work and reports what is open. This takes one turn."
 msgstr ""
 "Der Agent sichert seine Arbeit und berichtet, was offen ist. Das kostet "
 "einen Durchgang."
 
-#: app/src/frontends/gui/take-over-dialogs.ts:243
+#: app/src/frontends/gui/take-over-dialogs.ts:265
 msgid "Moving to {device}…"
 msgstr "Umzug auf {device} …"
 
-#: app/src/frontends/gui/take-over-dialogs.ts:244
+#: app/src/frontends/gui/take-over-dialogs.ts:266
 msgid ""
 "{device} may ask for a yes or for a folder. The session stays here until it "
 "is there."
@@ -3118,7 +3207,7 @@ msgstr ""
 "{device} fragt vielleicht nach einem Ja oder nach einem Ordner. Die Sitzung "
 "bleibt hier, bis sie dort ist."
 
-#: app/src/frontends/gui/take-over-dialogs.ts:250
+#: app/src/frontends/gui/take-over-dialogs.ts:272
 msgid "Hide"
 msgstr "Ausblenden"
 
@@ -3198,35 +3287,35 @@ msgstr "Kopieren"
 msgid "Only this device"
 msgstr "Nur dieses Gerät"
 
-#: app/src/frontends/gui/window.ts:691
+#: app/src/frontends/gui/window.ts:697
 msgid "Another conversation is waiting for you"
 msgstr "Ein anderes Gespräch wartet auf dich"
 
-#: app/src/frontends/gui/window.ts:888
+#: app/src/frontends/gui/window.ts:894
 msgid "Details"
 msgstr "Details"
 
-#: app/src/frontends/gui/window.ts:888
+#: app/src/frontends/gui/window.ts:894
 msgid "Got it"
 msgstr "Verstanden"
 
-#: app/src/frontends/gui/window.ts:1047
+#: app/src/frontends/gui/window.ts:1053
 msgid "Install the {agent} adapter…"
 msgstr "Adapter für {agent} installieren…"
 
-#: app/src/frontends/gui/window.ts:2588
+#: app/src/frontends/gui/window.ts:2632
 msgid "The session moved"
 msgstr "Die Sitzung ist umgezogen"
 
-#: app/src/frontends/gui/window.ts:2595 app/src/frontends/gui/window.ts:2667
+#: app/src/frontends/gui/window.ts:2639 app/src/frontends/gui/window.ts:2711
 msgid "This session cannot move now"
 msgstr "Diese Sitzung kann jetzt nicht umziehen"
 
-#: app/src/frontends/gui/window.ts:2598 app/src/frontends/gui/window.ts:2681
+#: app/src/frontends/gui/window.ts:2642 app/src/frontends/gui/window.ts:2725
 msgid "Did the session move?"
 msgstr "Ist die Sitzung umgezogen?"
 
-#: app/src/frontends/gui/window.ts:2601
+#: app/src/frontends/gui/window.ts:2645
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
@@ -3234,11 +3323,11 @@ msgstr ""
 "{device} hat den letzten Schritt nicht beantwortet. Sieh dort nach: Steht "
 "dort, dass die Sitzung hier weitergeht, ist sie umgezogen. {reason}"
 
-#: app/src/frontends/gui/window.ts:2610 app/src/frontends/gui/window.ts:2651
+#: app/src/frontends/gui/window.ts:2654 app/src/frontends/gui/window.ts:2695
 msgid "The session did not move"
 msgstr "Die Sitzung ist nicht umgezogen"
 
-#: app/src/frontends/gui/window.ts:2682
+#: app/src/frontends/gui/window.ts:2726
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 "Dieses Fenster hat den Umzug aus den Augen verloren. Sieh auf {device} nach. "
@@ -3251,6 +3340,29 @@ msgid ""
 msgstr ""
 "die Verzeichnisse dieses Build-Profils verwenden (development: das Fenster "
 "von build:app:dev)"
+
+#~ msgid ""
+#~ "Available to every agent. You choose which ones a chat uses on its new-"
+#~ "chat card, before the first message."
+#~ msgstr ""
+#~ "Für alle Agents verfügbar. Welche ein Chat nutzt, wählst du auf der Karte "
+#~ "des neuen Chats, vor der ersten Nachricht."
+
+#~ msgid ""
+#~ "Set up in the agents themselves. Lotsman shows them here but never "
+#~ "changes them."
+#~ msgstr ""
+#~ "In den Agents selbst eingerichtet. Lotsman zeigt sie hier nur an und "
+#~ "ändert sie nie."
+
+#~ msgid "Use the system version of {name}"
+#~ msgstr "Systemversion von {name} verwenden"
+
+#~ msgid "Remove {name}"
+#~ msgstr "{name} entfernen"
+
+#~ msgid "Offer the MCP server \"{name}\" in every new chat"
+#~ msgstr "MCP-Server „{name}“ in jedem neuen Chat anbieten"
 
 #~ msgid ""
 #~ "Update the {id} adapter from {installed} to {latest} with \"{command}\"?"
@@ -3598,3 +3710,6 @@ msgstr ""
 
 #~ msgid "Not ended: the agent is working or already gone."
 #~ msgstr "Nicht beendet: Der Agent arbeitet oder läuft nicht mehr."
+
+#~ msgid "New sessions start with Lotsman only"
+#~ msgstr "Neue Sitzungen starten nur mit Lotsman"

@@ -104,6 +104,7 @@ import {
   type AgentCommand,
   type ConfirmationAction,
   type EmptyStateView,
+  type McpOffer,
   type McpServer,
   type ModelPolicy,
   type NewChatAgent,
@@ -236,6 +237,7 @@ import { takeOverTarget } from '../../core/take-over-target.ts';
 import { OfferGate, answerOffer, moveTargets } from '../../core/session-offer.ts';
 import {
   askFolderAllowed,
+  askServersAllowed,
   askMoveAway,
   askMoveTarget,
   askOffered,
@@ -425,6 +427,8 @@ export interface MainWindowOptions {
   readonly createSession?: (record: SessionRecord) => void;
   /** Keep the model and effort the person picked in a session (ADR 0049). */
   readonly saveWanted?: AgentSessionOptions['saveWanted'];
+  /** Keep which MCP servers a session has on (ADR 0052). Names only. */
+  readonly saveMcp?: AgentSessionOptions['saveMcp'];
   /**
    * Continue a session of another device here (ADR 0040). `run` goes through the window's device node,
    * the rest reads and writes the store. Absent: no "Continue on this device" in the rows.
@@ -473,6 +477,8 @@ export interface MainWindowOptions {
    * and a host that cannot reach the option would be the reason to edit two files instead of one.
    */
   readonly mcpServers?: readonly McpServer[];
+  /** The names of those a new chat starts with (ADR 0052), read whenever one is made. Absent: all. */
+  readonly mcpDefaults?: () => readonly string[];
   /**
    * The main session (ADR 0021): where its pin is kept, the data directory its own folder goes under,
    * and its settings, read on every request. Absent: no main session, and every session request is
@@ -1123,6 +1129,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.agentSource ? { agentSource: options.agentSource } : {}),
       ...(options.createSession ? { createSession: options.createSession } : {}),
       ...(options.saveWanted ? { saveWanted: options.saveWanted } : {}),
+      ...(options.saveMcp ? { saveMcp: options.saveMcp } : {}),
       ...(options.appendTurns ? { appendTurns: options.appendTurns } : {}),
       ...(options.history ? { history: options.history } : {}),
       runningChildren: (id) => this.#runningChildren(id),
@@ -1182,6 +1189,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         options.onPermissionMode?.(mode);
       },
       ...(mcpServers ? { mcpServers } : {}),
+      ...(options.mcpDefaults ? { mcpDefaults: options.mcpDefaults() } : {}),
       ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
       ...(options.configCache ? { configCache: options.configCache } : {}),
       limitMemory: this.#limitMemory,
@@ -1601,10 +1609,17 @@ export class MainWindow extends Adw.ApplicationWindow {
                 },
               ],
         defaultCwd: () => this.#lastCwd ?? this.#options.newChat?.cwd ?? GLib.get_home_dir(),
-        mcpServers: () => (this.#options.mcpServers ?? []).map((server) => server.name),
+        mcpServers: () => this.#mcpOffers(),
+        mcpOfChat: (id) => (id === null ? this.#freshMain() : this.#liveChat(id))?.mcpServersOn ?? null,
+        switchOn: (id, server) => {
+          const chat = this.#liveChat(id);
+          if (!chat?.switchMcpServer(server, true)) return 'impossible';
+          return chat.mcpChangeWaits ? 'waits' : 'on';
+        },
+        shows: (id) => this.#liveChat(id) !== undefined,
         // A top-level session on purpose (`root`) gets no parent; otherwise the asking session, or the pin.
-        start: (spec, prompt, ask, parent, root) =>
-          this.#proposeStart(spec, prompt, ask, root ? null : (parent ?? this.#mainPin)),
+        start: (spec, prompt, ask, parent, root, asksFor) =>
+          this.#proposeStart(spec, prompt, ask, root ? null : (parent ?? this.#mainPin), asksFor),
         send: (id, text, interrupt) => this.#sendTo(id, text, interrupt === true),
         // ADR 0032: the asking session's own chat shows the card; a session without a live chat is not asked.
         ask: async (id, ask) => {
@@ -1659,6 +1674,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     prompt: string,
     ask: boolean,
     parent: string | null,
+    asksFor: readonly string[] = [],
   ): Promise<string | null> {
     if (this.#options.newChat === null || this.#options.noAgent || this.#closing)
       return Promise.resolve(null);
@@ -1670,7 +1686,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     // The tree (ADR 0023): `#onConversation` writes the parent in the same step that files the record,
     // so the row never shows up as a session of its own first.
     if (parent !== null) this.#newChatParent.set(chat, parent);
-    if (!chat.proposeNewChat(spec, prompt, !ask)) {
+    if (!chat.proposeNewChat(spec, prompt, !ask, asksFor)) {
       this.#newChatParent.delete(chat);
       this.#settleProposal(chat, null);
       this.#revokeToken(chat);
@@ -2293,8 +2309,9 @@ export class MainWindow extends Adw.ApplicationWindow {
     const main = id === this.#mainPin && this.#options.mainSession !== undefined;
     const spec = resetSpec(
       record,
-      old ? { options: old.configOptions, mode: old.permissionMode, mcpOff: old.mcpServersOff } : null,
+      old ? { options: old.configOptions, mode: old.permissionMode, mcp: old.mcpServersOn } : null,
       this.#permissionMode ?? 'manual',
+      (this.#options.mcpServers ?? []).map((server) => server.name),
     );
     const fresh = this.#buildChat(main);
     if (!fresh.startOver(spec)) {
@@ -2459,6 +2476,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       // New chat over a proposed card is the person setting the proposal aside: the start is declined.
       this.#settleProposal(chat, null);
       chat.newChat();
+      this.#applyMcpDefaults(chat);
       if (parent !== null) this.#newChatParent.set(chat, parent);
       else this.#newChatParent.delete(chat);
       if (draft) chat.restoreDraft(draft);
@@ -2467,6 +2485,30 @@ export class MainWindow extends Adw.ApplicationWindow {
     this._contentPage.title = APP_NAME;
     this._contentHeader.showTitle = false;
     this._split.showContent = true;
+  }
+
+  /** The servers a chat here can have, and which are on by default (ADR 0052). */
+  #mcpOffers(): McpOffer[] {
+    const on = this.#options.mcpDefaults?.() ?? null;
+    return (this.#options.mcpServers ?? []).map(({ name }) => ({
+      name,
+      on: on === null || on.includes(name),
+    }));
+  }
+
+  /** A card built before the person changed the defaults shows the ones of now (ADR 0052). */
+  #applyMcpDefaults(chat: LotsmanChat): void {
+    const names = this.#options.mcpDefaults?.();
+    if (names) chat.chooseNewChatServers(names);
+  }
+
+  /** Preferences changed which servers new chats start with: the empty card on screen follows. */
+  mcpDefaultsChanged(): void {
+    const chat = this.#pool.visible;
+    // A proposed card and a chat started over have servers of their own.
+    if (!chat || chat.openSessionId !== null || chat.turnRunning) return;
+    if (this.#askedCards.has(chat) || this.#resetSlots.has(chat)) return;
+    this.#applyMcpDefaults(chat);
   }
 
   /**
@@ -2535,6 +2577,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         isFolder: (path) => GLib.file_test(path, GLib.FileTest.IS_DIR),
         knownFolder: (path) => this.#loadSessions().some((record) => record.cwd === path),
         confirmFolder: (path) => askFolderAllowed(this, path),
+        servers: () => this.#mcpOffers(),
+        confirmServers: (names) => askServersAllowed(this, names),
         chooseFolder: (cwd) => chooseLocalFolder(this, cwd),
         record: (id) => take.record(id),
         put: (record) => take.put(record),

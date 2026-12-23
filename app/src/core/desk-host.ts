@@ -20,6 +20,7 @@ import {
   traceOfSession,
   type TraceFilter,
   type LiveStatus,
+  type McpOffer,
   type NewChatAgent,
   type NewSessionSpec,
 } from '@lotsman/core';
@@ -42,7 +43,12 @@ export interface DeskWindow {
   cancelChat(id: string): boolean | null;
   agents(): readonly NewChatAgent[];
   defaultCwd(): string;
-  mcpServers(): readonly string[];
+  /** The person's MCP servers a new chat can have, and which are on by default (ADR 0052). */
+  mcpServers(): readonly McpOffer[];
+  /** The servers this window's chat on `id` has on (`null`: the main session's); `null` without a chat. */
+  mcpOfChat?(id: string | null): readonly string[] | null;
+  switchOn?: SessionHost['switchOn'];
+  shows?: SessionHost['shows'];
   start: SessionHost['start'];
   send: SessionHost['send'];
   ask?: SessionHost['ask'];
@@ -76,6 +82,18 @@ function isFolder(path: string): boolean {
   }
 }
 
+/**
+ * The servers session `id` has on: what its chat shows, else its record. A record without the field had
+ * every server, as all sessions before ADR 0052.
+ */
+function mcpOf(window: DeskWindow, id: string | null): readonly string[] | null {
+  const shown = window.mcpOfChat?.(id) ?? null;
+  if (shown !== null || id === null) return shown;
+  const record = window.records().find((candidate) => candidate.id === id);
+  if (!record) return null;
+  return record.mcp ?? window.mcpServers().map((offer) => offer.name);
+}
+
 export function deskHost(window: DeskWindow, host?: DeskHostSide): SessionHost {
   return {
     records: () => window.records(),
@@ -93,7 +111,11 @@ export function deskHost(window: DeskWindow, host?: DeskHostSide): SessionHost {
       exists: isFolder,
       mcpServers: window.mcpServers(),
     }),
-    start: (spec, prompt, ask, parent, root) => window.start(spec, prompt, ask, parent, root),
+    mcpOf: (id) => mcpOf(window, id),
+    ...(window.switchOn ? { switchOn: window.switchOn } : {}),
+    ...(window.shows ? { shows: window.shows } : {}),
+    start: (spec, prompt, ask, parent, root, asksFor) =>
+      window.start(spec, prompt, ask, parent, root, asksFor),
     send: (id, text, interrupt) => window.send(id, text, interrupt),
     ...(window.ask ? { ask: window.ask } : {}),
     ...(window.devices ? { devices: () => window.devices?.() ?? [] } : {}),

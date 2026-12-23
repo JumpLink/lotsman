@@ -248,6 +248,7 @@ export {
   type NewChatCardRow,
   type NewSessionAgent,
   type NewSessionMemory,
+  type McpOffer,
   type NewSessionSpec,
   type OfferedValue,
   type SpecContext,
@@ -874,6 +875,7 @@ export {
   mcpTogglesView,
   resumePending,
   toggleMcpServer,
+  type McpOn,
   type McpToggle,
   type McpTogglesView,
 } from './mcp-toggles.ts';

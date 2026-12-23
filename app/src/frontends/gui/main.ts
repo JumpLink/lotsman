@@ -41,6 +41,7 @@ import {
   withNaming,
   withParent,
   withUserTitle,
+  withMcp,
   withWanted,
   type AgentSource,
 } from '@lotsman/session';
@@ -150,8 +151,9 @@ import { realSpeech, withHostedSpeech } from './speech-engine.ts';
 import { cachedKeyring } from './speech-keyring.ts';
 import { loadPriel } from './priel.ts';
 import { MainWindow } from './window.ts';
-import { mcpServersFor } from '../../core/own-mcp.ts';
+import { mcpServersFor, OWN_MCP_NAME } from '../../core/own-mcp.ts';
 import {
+  defaultMcpNames,
   mergeGlobalMcp,
   readSystemMcp,
   type GlobalMcpEntry,
@@ -159,7 +161,14 @@ import {
   type GlobalMcpServer,
 } from '../../core/global-mcp.ts';
 import { mcpSecrets } from './mcp-keyring.ts';
-import { claudeMcp, opencodeMcp, parseJsonc, type AgentMcpEntry } from '../../core/agent-mcp.ts';
+import {
+  claudeFolderMcp,
+  claudeMcp,
+  opencodeMcp,
+  parseJsonc,
+  serverEntries,
+  type AgentMcpEntry,
+} from '../../core/agent-mcp.ts';
 import type { McpServer } from '@lotsman/acp';
 import { fileConfigCache } from '../../core/config-cache.ts';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -339,7 +348,11 @@ const dictation = hooks.dictation ? dictationFromHook(true) : await realDictatio
 
 const mcpSecretStore = mcpSecrets();
 
-/** What the agents' own config files declare (display only). A missing or broken file is no entry. */
+/**
+ * What the agents' own config files declare (display only). A missing or broken file is no entry. The files
+ * each agent was seen to load by itself (`scripts/probes/acp-mcp-switch-on.mjs own`): the person's, and those
+ * of a folder, looked up for the folder the last new chat ran in.
+ */
 async function readAgentMcpServers(): Promise<AgentMcpEntry[]> {
   const home = GLib.get_home_dir();
   const read = (path: string, parse: (config: unknown) => AgentMcpEntry[]) => {
@@ -349,10 +362,19 @@ async function readAgentMcpServers(): Promise<AgentMcpEntry[]> {
       return [];
     }
   };
+  const folder = readSettings(paths.settingsFile).settings.lastCwd ?? null;
+  const inFolder = (name: string, parse: (config: unknown, folder: string) => AgentMcpEntry[]) =>
+    folder === null ? [] : read(join(folder, name), (config) => parse(config, folder));
   return [
-    ...read(join(GLib.get_user_config_dir(), 'opencode', 'opencode.jsonc'), opencodeMcp),
-    ...read(join(GLib.get_user_config_dir(), 'opencode', 'opencode.json'), opencodeMcp),
-    ...read(join(home, '.claude.json'), claudeMcp),
+    ...read(join(GLib.get_user_config_dir(), 'opencode', 'opencode.jsonc'), (config) => opencodeMcp(config)),
+    ...read(join(GLib.get_user_config_dir(), 'opencode', 'opencode.json'), (config) => opencodeMcp(config)),
+    ...inFolder('opencode.jsonc', opencodeMcp),
+    ...inFolder('opencode.json', opencodeMcp),
+    ...read(join(home, '.claude.json'), (config) => claudeMcp(config, folder)),
+    ...inFolder('.mcp.json', claudeFolderMcp),
+    ...read(join(process.env['PI_CODING_AGENT_DIR'] || join(home, '.pi', 'agent'), 'mcp.json'), (config) =>
+      serverEntries('pi', config),
+    ),
   ];
 }
 
@@ -419,9 +441,16 @@ const mcpStore = {
   loadSystem: systemMcp,
   save: (servers: readonly GlobalMcpEntry[]) => {
     saveSettings(paths.settingsFile, withGlobalMcp(readSettings(paths.settingsFile).settings, servers));
-    void rebuildMcp();
+    void rebuildMcp().then(() => mcpDefaultsChanged());
   },
 };
+
+/** The servers a new chat starts with (ADR 0052): the settings of now, Lotsman's own and the dev hook's. */
+function mcpDefaults(): string[] {
+  return defaultMcpNames(mergeGlobalMcp(systemMcp(), mcpStore.load()), [OWN_MCP_NAME, ...(hooks.mcp ?? [])]);
+}
+/** Set once the window is there: its empty card follows a change made in Preferences. */
+let mcpDefaultsChanged = (): void => {};
 
 installAcpTrace(listenPaths().stateDir);
 installSessionScopes();
@@ -849,6 +878,7 @@ const status = await runAdwaitaApp({
       get mcpServers() {
         return mcpServers.length > 0 ? mcpServers : undefined;
       },
+      mcpDefaults,
       ...(runRequests ? { runRequests } : {}),
       remoteQuestions,
       // The inbox `listen` or this window's node writes to: one per profile, under its state directory.
@@ -1031,6 +1061,10 @@ const status = await runAdwaitaApp({
         turnWriter.flush();
         sessionStore.update(id, (record) => withWanted(record, wanted));
       },
+      saveMcp: (id, names) => {
+        turnWriter.flush();
+        sessionStore.update(id, (record) => withMcp(record, names));
+      },
       renameSession: (id, title) => {
         turnWriter.flush();
         return sessionStore.update(id, (record) => withUserTitle(record, title));
@@ -1103,6 +1137,7 @@ const status = await runAdwaitaApp({
       },
     });
     optionsChanged = () => win.agentOptionsChanged();
+    mcpDefaultsChanged = () => win.mcpDefaultsChanged();
     // Low priority: the first frames are drawn before anything is spawned.
     win.connect('map', () => {
       GLib.idle_add(GLib.PRIORITY_LOW, () => {

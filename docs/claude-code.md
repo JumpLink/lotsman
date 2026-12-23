@@ -75,6 +75,8 @@ risk. It is not legal advice, and nothing here is promised to users: ask Anthrop
   for Claude they are unavailable with the sign-in hint as the reason.
 - **MCP.** The adapter honours `mcpServers` on `session/new` and on `session/resume`, and stops servers
   that left the list ([ADR 0007](adr/0007-profiles-tasks-triggers.md), M1). Lotsman forwards them unchanged.
+  Claude Code also starts the servers of `~/.claude.json` and of the folder's `.mcp.json` by itself; Lotsman
+  only lists those ([ADR 0052](adr/0052-which-mcp-servers-a-session-starts-with.md)).
 - **Skills.** The adapter reads `<cwd>/.claude/skills` and `$CLAUDE_CONFIG_DIR/skills`. Lotsman sets no
   `CLAUDE_CONFIG_DIR`, so the person's own skills apply; a profile has no skills-path field (ADR 0007, M2).
 

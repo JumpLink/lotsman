@@ -134,6 +134,28 @@ export async function askFolderAllowed(parent: Gtk.Widget, folder: string): Prom
   return answer === ACCEPT;
 }
 
+/** The session had MCP servers that are off by default here (ADR 0052). A no moves it without them. */
+export async function askServersAllowed(parent: Gtk.Widget, names: readonly string[]): Promise<boolean> {
+  const dialog = new Adw.AlertDialog({
+    heading: _('Give the Session These MCP Servers?'),
+    body: fmt(
+      _('It had {names} on the other device. Here they are off by default. Without them it still moves.'),
+      { names: names.join(', ') },
+    ),
+  });
+  dialog.set_body_use_markup(false);
+  const answer = await ask(
+    parent,
+    dialog,
+    [
+      [DECLINE, _('Leave Off')],
+      [ACCEPT, _('Switch On')],
+    ],
+    DECLINE,
+  );
+  return answer === ACCEPT;
+}
+
 /** The old folder is not on this device: pick another one (`Gtk.FileDialog`, a portal inside a Flatpak). */
 export function chooseLocalFolder(parent: Gtk.Widget, missing: string): Promise<string | null> {
   return new Promise((resolve) => {

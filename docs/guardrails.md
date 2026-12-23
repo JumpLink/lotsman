@@ -122,5 +122,6 @@ even in gjsify — it would be exactly the gate beifahrer forbids, one level up 
 looks neutral; manifest and policy stay in the app that holds the gate), and **MCP is passed
 through, not known** (`newSession` forwards `mcpServers` to `session/new` as opaque objects and
 never reads past `type`, so the project stays standalone-publishable and gets suite integration for
-free).
+free). A session record names the servers it has on ([ADR 0052](adr/0052-which-mcp-servers-a-session-starts-with.md)):
+names only, so it is scope and no grant; `cleanMcp` drops anything else.
 
