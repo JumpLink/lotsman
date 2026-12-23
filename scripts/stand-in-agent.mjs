@@ -47,6 +47,8 @@
  * | `LOTSMAN_STANDIN_PROMPT_ERROR`   | unset   | Refuse `session/prompt` as opencode does: `limit` (usage limit used up, 429), `model` (the account's settings do not allow the model, 400), `empty` (`end_turn` with nothing said). |
  * | `LOTSMAN_STANDIN_REFUSAL`        | unset   | The first model declines every message as claude-agent-acp reports it: the explanation (synthetic ids, a link) as a message of its own, then `stopReason: 'refusal'`. Any other model answers. Needs `LOTSMAN_STANDIN_CONFIG` to change it. |
  * | `LOTSMAN_STANDIN_FALLBACK`       | unset   | Another model answers instead of the first: `persistent` moves the session to it (`config_option_update`), `once` only says so. The notice is a `notice` for a client that announced `session.notices`, else a quote in the answer. |
+ * | `LOTSMAN_STANDIN_REWIND`         | unset   | Announce session cursors and take `session/rewind`, as claude-agent-acp 0.119 does (ADR 0044). `1`, or a JSON list: the messages a loaded session already holds. |
+ * | `LOTSMAN_STANDIN_REWIND_FROM`    | `1`     | The first message that can be gone back to, counted from 0; the ones before are as after a compaction. |
  * | `LOTSMAN_STANDIN_NO_RESUME`      | unset   | Offer neither `loadSession` nor `resume` — trap 2, the refusal dialog. |
  * | `LOTSMAN_STANDIN_SESSION_ID`     | `ses_standin_0001` | The id `session/new` answers first; two processes standing for two launchers need two. |
  * | `LOTSMAN_STANDIN_UNIQUE_ID`      | unset   | Name the first session after the process (`ses_standin_p<pid>`): a window starts one process per chat, and a session started over needs a second id. |
@@ -98,6 +100,8 @@ const PROMPT_ERROR = process.env.LOTSMAN_STANDIN_PROMPT_ERROR?.trim() ?? '';
 const REFUSAL = flag('LOTSMAN_STANDIN_REFUSAL');
 const FALLBACK = process.env.LOTSMAN_STANDIN_FALLBACK?.trim() ?? '';
 const NO_RESUME = flag('LOTSMAN_STANDIN_NO_RESUME');
+const REWIND = flag('LOTSMAN_STANDIN_REWIND');
+const REWIND_FROM = number('LOTSMAN_STANDIN_REWIND_FROM', 1);
 
 /**
  * The configuration this script offers, built once here and then rewritten by every set.
@@ -108,6 +112,7 @@ const NO_RESUME = flag('LOTSMAN_STANDIN_NO_RESUME');
  * zone, and building it further down meant the first `session/new` could land before it existed.
  */
 let clientNotices = false;
+let clientCursors = false;
 let configOptions = CONFIG ? buildConfigOptions() : null;
 
 /**
@@ -368,6 +373,7 @@ input.on('line', (line) => {
   switch (method) {
     case 'initialize':
       clientNotices = params.clientCapabilities?.session?.notices != null;
+      clientCursors = params.clientCapabilities?.session?.cursors != null;
       return reply(id, AGENT_INFO);
     case 'authenticate':
     case 'logout':
@@ -384,7 +390,11 @@ input.on('line', (line) => {
       // The id the client asked for: lotsman prompts the session its store holds, not this script's.
       // No history is replayed — a real agent does, and lotsman deliberately does not record that
       // replay; see `AgentSession.#bindAgent`.
+      if (REWIND) replay(String(params.sessionId ?? SESSION_ID));
       return reply(id, sessionState(String(params.sessionId ?? SESSION_ID)));
+    case 'session/rewind':
+      if (REWIND) return void rewindTo(id, params);
+      return replyError(id, -32_601, 'the stand-in agent rewinds only with LOTSMAN_STANDIN_REWIND');
     case 'session/set_mode':
       // `session/set_mode` is the *other* door to the mode, and lotsman does not use it (the config row
       // sets `mode` as a config option, see `core/config-row.ts`). It is answered by moving the mode
@@ -412,10 +422,63 @@ input.on('close', () => {
   turn = null;
 });
 
+/** The person's messages this process holds, by the id their cursor is made of. */
+const messages = [];
+let messageCount = 0;
+
+function remember(text) {
+  messageCount += 1;
+  messages.push({ id: `m${messageCount}`, text });
+  return messages.length - 1;
+}
+
+/** The position before message `index`. The first message has none, as measured. */
+function announceCursor(sessionId, index, anchor) {
+  if (!clientCursors || index < 1) return;
+  notify(sessionId, {
+    sessionUpdate: 'cursor_update',
+    cursorId: `before:${messages[index].id}`,
+    capabilities: { fork: {}, ...(index >= REWIND_FROM ? { rewind: {} } : {}) },
+    anchor,
+  });
+}
+
+/** What `session/load` replays: the messages of `LOTSMAN_STANDIN_REWIND`, each with its cursor. */
+function replay(sessionId) {
+  if (messages.length === 0 && process.env.LOTSMAN_STANDIN_REWIND.trim().startsWith('['))
+    for (const text of JSON.parse(process.env.LOTSMAN_STANDIN_REWIND)) remember(text);
+  messages.forEach(({ id, text }, index) => {
+    notify(sessionId, {
+      sessionUpdate: 'user_message_chunk',
+      messageId: id,
+      content: { type: 'text', text },
+    });
+    announceCursor(sessionId, index, { type: 'user_message', messageId: id, position: 'before' });
+  });
+}
+
+/** Stops the running turn first, then forgets the message of the cursor and all after it. */
+async function rewindTo(id, params) {
+  if (typeof params.sessionId !== 'string') return replyError(id, -32_602, 'no session id');
+  const at = messages.findIndex((message) => `before:${message.id}` === params.cursorId);
+  if (at < Math.max(1, REWIND_FROM)) return replyError(id, -32_602, 'not a rewind position');
+  cancelTurn();
+  while (turn !== null) await pause(10);
+  messages.splice(at);
+  notify(params.sessionId, { sessionUpdate: 'session_rewound', cursorId: params.cursorId });
+  reply(id, {});
+}
+
 /** One prompt turn, streamed with a pause between notifications. */
 async function runTurn(id, sessionId, prompt) {
   const token = { cancelled: false, released: null };
   turn = token;
+  if (REWIND) {
+    const index = remember(
+      (Array.isArray(prompt) ? prompt : []).map((block) => block?.text ?? '').join('\n\n'),
+    );
+    announceCursor(sessionId, index, { type: 'agent_message', messageId: 'standin', position: 'after' });
+  }
   try {
     if (PROMPT_AUTH) {
       // **Issue #2's exact wire shape, and the reason this knob exists at all.** Measured 2026-10-02
