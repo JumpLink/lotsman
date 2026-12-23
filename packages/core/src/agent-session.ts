@@ -1235,11 +1235,13 @@ export class AgentSession {
    * asked for. A failure (an `auth` trap, a refusal) is forgiven, since the cause is what the person just
    * fixed; the conversation the window points at stays, and the next prompt binds it again.
    */
-  async restartAgent(options: { readonly reattach?: boolean } = {}): Promise<boolean> {
+  async restartAgent(
+    options: { readonly reattach?: boolean; readonly keepLimits?: boolean } = {},
+  ): Promise<boolean> {
     if (this.#turn || this.#rewinding) return false;
     this.#setAttachment({ status: 'none' });
-    // A login may be another account's; an agent that is only loaded again keeps its own limits.
-    if (!options.reattach) this.#forgetLimits();
+    // A login may be another account's; an agent that is only loaded again, or rests, keeps its own limits.
+    if (!options.reattach && !options.keepLimits) this.#forgetLimits();
     await this.#retireAfterPrevious();
     this.#emit();
     if (options.reattach && this.#session) await this.#reattachNow(this.#session);

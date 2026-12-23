@@ -236,6 +236,37 @@ export {
   type AgentScope,
   type ScopeSettings,
 } from './agents/scope.ts';
+export {
+  AGENT_GROUP_ENV,
+  cgroupMemory,
+  cgroupOf,
+  groupsFromProc,
+  liveAgentGroups,
+  measureAgents,
+  onAgentStart,
+  type AgentGroup,
+} from './agents/agent-group.ts';
+export {
+  agentsAreTheCause,
+  groupBytes,
+  memoryMarks,
+  memoryReadingFrom,
+  MemoryStages,
+  STAGE,
+  stageOf,
+  type GroupMemory,
+  type MemoryMarks,
+  type MemoryReading,
+  type Stage,
+} from './memory/stages.ts';
+export {
+  MEMORY_FINE,
+  MemoryWatchdog,
+  parseMemoryState,
+  type MemoryWatchPorts,
+  type MemoryWatchState,
+  type WatchedGroup,
+} from './memory/watchdog.ts';
 export { memoryText, memTotalFrom, sessionLimits, type SessionLimits } from './agents/session-limits.ts';
 export { adoptShellPath, mergePath, readShellPath } from './agents/shell-path.ts';
 export {
@@ -553,6 +584,7 @@ export {
   AuthRequiredError,
   failureAction,
   failureKind,
+  outOfMemoryOf,
   isKeyRejected,
   MIN_NODE_MAJOR,
   parseNodeMajor,
@@ -573,6 +605,8 @@ export {
   agentReason,
   DECLINED_TURN_TEXT,
   EMPTY_TURN_TEXT,
+  continueAfterMemory,
+  stoppedForMemory,
   failureText,
   foldLastMessage,
   isSilentTurn,

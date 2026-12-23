@@ -69,7 +69,8 @@ export function memTotalFrom(meminfo: string): number | null {
   return match ? Number(match[1]) * 1024 : null;
 }
 
-/** "15.7 GB", the way a device's memory is usually named. */
+/** "15.7 GB", "14 GB" or "300 MB", the way a device's memory is usually named. */
 export function memoryText(bytes: number): string {
-  return `${(bytes / GIB).toFixed(1)} GB`;
+  if (bytes < GIB) return `${Math.max(1, Math.round(bytes / MIB))} MB`;
+  return `${(bytes / GIB).toFixed(1).replace(/\.0$/, '')} GB`;
 }
