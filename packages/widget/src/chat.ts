@@ -1470,6 +1470,13 @@ export class LotsmanChat extends Adw.Bin {
     return this.#agent.permissionMode;
   }
 
+  /** The permission mode of the open session only, never the next chat's default (`AgentSession.setSessionMode`).
+   *  Resolves once it is set: a session in a host answers over its link, and one that refuses rejects. */
+  async setSessionMode(mode: PermissionMode): Promise<void> {
+    // `ChatBackend` types the in-process call; a remote one hands back the host's answer.
+    await (this.#agent.setSessionMode(mode) as void | Promise<void>);
+  }
+
   /** The MCP servers switched off in this conversation. */
   get mcpServersOff(): string[] {
     return this.#agent.mcpToggles.toggles.filter((toggle) => !toggle.on).map((toggle) => toggle.name);
@@ -2474,6 +2481,11 @@ export class LotsmanChat extends Adw.Bin {
     return [...this.#queue.items.map((item) => item.text), this.#composer.text()]
       .filter((text) => text !== '')
       .join('\n\n');
+  }
+
+  /** The texts waiting in the queue, oldest first; the entry's own text is not among them. */
+  get queuedTexts(): readonly string[] {
+    return this.#queue.items.map((item) => item.text);
   }
 
   /** How many pictures wait unsent in the queue and the entry; they are not part of `unsent`. */

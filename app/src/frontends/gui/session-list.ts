@@ -97,14 +97,22 @@ type ListState = 'list' | 'empty' | 'error';
 /** Read after the row's name, which is where "the one you are looking at" belongs. See `#mark`. */
 const openSessionDesc = () => _('The session you are looking at.');
 /** Read with the row, so the mark is never colour or motion alone (ADR 0015). */
-const activityLabel = (activity: RowActivity): string =>
-  activity === 'running'
-    ? _('Running')
-    : activity === 'waiting'
-      ? _('Waiting for you')
-      : activity === 'background'
-        ? _('Working in the background')
-        : _('The last message was not answered');
+const activityLabel = (activity: RowActivity): string => {
+  switch (activity) {
+    case 'running':
+      return _('Running');
+    case 'waiting':
+      return _('Waiting for you');
+    case 'failed':
+      return _('The last message was not answered');
+    case 'background':
+      return _('Working in the background');
+    case 'queued':
+      return _('Interrupted, goes on in a moment');
+    case 'stuck':
+      return _('Interrupted, not continued');
+  }
+};
 /** The row menu's entry; the window's header menu says the same through `window.blp`. */
 const renameLabel = () => _('Rename…');
 /** The same words as the header menu's entry in `window.blp`. */
@@ -567,7 +575,7 @@ export class SessionList {
     const kids = (this.#below.get(id) ?? []).map((kid) => this.#activityOf(kid));
     if (kids.includes('waiting')) return 'waiting';
     if (own === 'running' || kids.includes('running')) return 'running';
-    return own ?? (kids.includes('background') ? 'background' : null);
+    return own ?? (['stuck', 'queued', 'background'] as const).find((mark) => kids.includes(mark)) ?? null;
   }
 
   /** How many sub-sessions under this row wait for the person. */
@@ -775,6 +783,11 @@ export function activitySlot(): Gtk.Stack {
   slot.add_named(waits, 'waiting');
   const failed = new Gtk.Image({ iconName: 'dialog-warning-symbolic', cssClasses: ['warning'] });
   slot.add_named(failed, 'failed');
+  slot.add_named(
+    new Gtk.Image({ iconName: 'content-loading-symbolic', cssClasses: ['dim-label'] }),
+    'queued',
+  );
+  slot.add_named(new Gtk.Image({ iconName: 'dialog-warning-symbolic', cssClasses: ['warning'] }), 'stuck');
   // Still, like the strip's icons: a watcher runs for hours, and motion costs frames.
   slot.add_named(new Gtk.Image({ iconName: 'system-run-symbolic', cssClasses: ['dim-label'] }), 'background');
   return slot;

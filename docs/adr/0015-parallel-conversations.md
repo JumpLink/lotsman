@@ -49,12 +49,10 @@ chat reuses a chat that has not sent yet, otherwise builds a fresh one.
 
 ## Consequences
 
-- **Only one turn survives a restart or a crash.** `TurnMarker` (ADR 0014) records the visible chat's
-  running turn, else any running turn, and the restart record names one session. With several
-  turns running, `lotsman_restart` resumes one conversation and the close cancels the others; after
-  a crash only the marked turn is continued. Unsent text of every session is kept in `unsent.json` in
+- **Every turn survives a restart or a crash** since [ADR 0045](0045-interrupted-sessions-go-on.md); before
+  it, only one did. Unsent text of every session is kept in `unsent.json` in
   the state directory (`0600`, text only) and comes back into the entry when the session is opened,
-  never sent by itself; a new chat that has no session yet is not covered. Recording several would need a new marker and record format.
+  never sent by itself; a new chat that has no session yet is not covered.
 - A login or a provider change restarts only the visible chat's agent; the others pick it up when
   they next start.
 - Memory grows with the number of conversations running at the same time, not with the number

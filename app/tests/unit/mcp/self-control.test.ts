@@ -21,8 +21,6 @@ import { ownMcpServer } from '../../../src/core/own-mcp.ts';
 import type { ListenPaths } from '../../../src/core/paths.ts';
 import {
   handleControl,
-  INTERRUPTED_MAX_AGE_MS,
-  interruptedText,
   lastOpenFile,
   performRestart,
   readLastOpen,
@@ -31,16 +29,9 @@ import {
   reopensLastConversation,
   restartAction,
   restartNeedsConfirmation,
-  resumeAction,
   resumeFile,
-  resumeNeedsConfirmation,
-  resumeOnce,
-  resumeText,
   RESUME_MAX_AGE_MS,
-  takeAnyResume,
   takeResume,
-  TurnMarker,
-  turnMarkerFile,
   writeResume,
   type ControlDeps,
 } from '../../../src/core/self-control.ts';
@@ -60,6 +51,11 @@ const ID = '123e4567-e89b-12d3-a456-426614174000';
 function temp<T>(body: (dir: string) => Promise<T> | T): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'lotsman-self-'));
   return Promise.resolve(body(dir)).finally(() => rmSync(dir, { recursive: true, force: true }));
+}
+
+/** The record of unfinished work as `performRestart` drives it; `calls` says in which order. */
+function record(calls: string[] = []) {
+  return { end: (by: 'restart') => calls.push(`end ${by}`), resume: () => calls.push('resume') };
 }
 
 function listenIn(dir: string): ListenPaths {
@@ -296,6 +292,7 @@ export default async () => {
         const order: string[] = [];
         const text = performRestart({
           stateDir: dir,
+          journal: record(order),
           sessionId: 's1',
           version: 'v1',
           now: () => 1000,
@@ -303,7 +300,7 @@ export default async () => {
             order.push(existsSync(resumeFile(dir)) ? 'relaunch(record ready)' : 'relaunch(no record)'),
           quit: () => order.push('quit'),
         });
-        expect(order).toStrictEqual(['relaunch(record ready)', 'quit']);
+        expect(order).toStrictEqual(['end restart', 'relaunch(record ready)', 'quit']);
         expect(text).toContain('v1');
         expect(takeResume(dir, 1500)).toStrictEqual({ sessionId: 's1', from: 'v1', at: 1000 });
       });
@@ -314,6 +311,7 @@ export default async () => {
         const order: string[] = [];
         performRestart({
           stateDir: dir,
+          journal: record(),
           sessionId: 's1',
           version: 'v1',
           now: () => 1000,
@@ -337,6 +335,7 @@ export default async () => {
         try {
           performRestart({
             stateDir: dir,
+            journal: record(),
             sessionId: 's1',
             version: 'v1',
             now: () => 1,
@@ -357,9 +356,11 @@ export default async () => {
       await temp((dir) => {
         let quit = false;
         let thrown = '';
+        const calls: string[] = [];
         try {
           performRestart({
             stateDir: dir,
+            journal: record(calls),
             sessionId: 's1',
             version: 'v1',
             now: () => 1,
@@ -375,6 +376,7 @@ export default async () => {
         }
         expect(thrown).toBe('cannot start');
         expect(quit).toBe(false);
+        expect(calls).toStrictEqual(['end restart', 'resume']);
         expect(existsSync(resumeFile(dir))).toBe(false);
       });
     });
@@ -448,10 +450,6 @@ export default async () => {
   });
 
   await describe('agent control: resume', async () => {
-    await it('the automatic turn names the version', () => {
-      expect(resumeText('0.7.0-12-gabcdef')).toBe('Lotsman restarted, version 0.7.0-12-gabcdef.');
-    });
-
     await it('a record is taken once', async () => {
       await temp((dir) => {
         writeResume(dir, { sessionId: 's1', from: 'v', at: 10 });
@@ -468,102 +466,6 @@ export default async () => {
         writeFileSync(resumeFile(dir), '{not json');
         expect(takeResume(dir, 20)).toBe(null);
       });
-    });
-
-    await it('a running turn leaves a marker; its end and a clean close remove it', async () => {
-      await temp((dir) => {
-        const marker = new TurnMarker(dir, 'v1');
-        marker.sync('s1', 100);
-        expect(existsSync(turnMarkerFile(dir))).toBe(true);
-        marker.sync(null);
-        expect(existsSync(turnMarkerFile(dir))).toBe(false);
-        marker.sync('s1', 100);
-        marker.clear();
-        expect(existsSync(turnMarkerFile(dir))).toBe(false);
-      });
-    });
-
-    await it('a marker taken while its turn still runs is written again', async () => {
-      await temp((dir) => {
-        const marker = new TurnMarker(dir, 'v1');
-        marker.sync('s1', 100);
-        expect(takeAnyResume(dir, 100)?.sessionId).toBe('s1');
-        expect(existsSync(turnMarkerFile(dir))).toBe(false);
-        marker.sync('s1', 200);
-        expect(existsSync(turnMarkerFile(dir))).toBe(true);
-      });
-    });
-
-    await it('the records are taken on the first window, not at process start, and once', async () => {
-      await temp((dir) => {
-        new TurnMarker(dir, 'v1').sync('s1', Date.now());
-        const take = resumeOnce(dir);
-        expect(existsSync(turnMarkerFile(dir))).toBe(true);
-        expect(take()?.sessionId).toBe('s1');
-        expect(existsSync(turnMarkerFile(dir))).toBe(false);
-        new TurnMarker(dir, 'v1').sync('s2', Date.now());
-        expect(take()?.sessionId).toBe('s1');
-        expect(existsSync(turnMarkerFile(dir))).toBe(true);
-      });
-    });
-
-    await it('the marker holds the session and the version, never the prompt', async () => {
-      await temp((dir) => {
-        new TurnMarker(dir, 'v1').sync('s1', 100);
-        const text = readFileSync(turnMarkerFile(dir), 'utf8');
-        expect(Object.keys(JSON.parse(text)).sort()).toStrictEqual(['at', 'from', 'sessionId']);
-      });
-    });
-
-    await it('a copy that died mid-turn is continued, once, within a day', async () => {
-      await temp((dir) => {
-        new TurnMarker(dir, 'v1').sync('s1', 100);
-        const resume = takeAnyResume(dir, 200)!;
-        expect(resume.reason).toBe('interrupted');
-        expect(resume.sessionId).toBe('s1');
-        expect(takeAnyResume(dir, 200)).toBe(null);
-        new TurnMarker(dir, 'v1').sync('s1', 100);
-        expect(takeAnyResume(dir, 100 + INTERRUPTED_MAX_AGE_MS + 1)).toBe(null);
-        expect(existsSync(turnMarkerFile(dir))).toBe(false);
-      });
-    });
-
-    await it('a turn that listen ran is left to listen, and continued here when listen is gone', async () => {
-      await temp((dir) => {
-        new TurnMarker(dir, 'v1', true).sync('s1', 100);
-        expect(takeAnyResume(dir, 200, true)).toBe(null);
-        expect(existsSync(turnMarkerFile(dir))).toBe(false);
-        new TurnMarker(dir, 'v1', true).sync('s1', 100);
-        expect(takeAnyResume(dir, 200, false)?.sessionId).toBe('s1');
-        // This window ran it itself: listen has no record of it.
-        new TurnMarker(dir, 'v1').sync('s1', 100);
-        expect(takeAnyResume(dir, 200, true)?.sessionId).toBe('s1');
-      });
-    });
-
-    await it('a restart record wins over a marker, and both are taken', async () => {
-      await temp((dir) => {
-        new TurnMarker(dir, 'v1').sync('s-turn', 100);
-        writeResume(dir, { sessionId: 's-restart', from: 'v1', at: 150 });
-        const resume = takeAnyResume(dir, 200)!;
-        expect(resume.reason).toBe('restart');
-        expect(resume.sessionId).toBe('s-restart');
-        expect(takeAnyResume(dir, 200)).toBe(null);
-      });
-    });
-
-    await it('only an interrupted turn in the default profile asks first', () => {
-      expect(resumeNeedsConfirmation('default', 'interrupted')).toBe(true);
-      expect(resumeNeedsConfirmation('development', 'interrupted')).toBe(false);
-      expect(resumeNeedsConfirmation('default', 'restart')).toBe(false);
-      expect(resumeAction('v9').kind).toBe('resume-interrupted');
-      expect(resumeAction('v9').details[0]!.value).toBe('v9');
-    });
-
-    await it('the interrupted turn says what happened and names the version', () => {
-      const text = interruptedText('0.7.0-1-gabc');
-      expect(text).toContain('0.7.0-1-gabc');
-      expect(text).toContain('continue where you left off');
     });
 
     await it('no open conversation is a record with no session', async () => {
@@ -624,44 +526,12 @@ export default async () => {
   });
 
   await describe('agent control: review follow-ups', async () => {
-    await it('an automatic continuation that dies too is not continued again', async () => {
-      await temp((dir) => {
-        const marker = new TurnMarker(dir, '1.0.0');
-        marker.continuing(ID);
-        marker.sync(ID, 1_000);
-        expect(JSON.parse(readFileSync(turnMarkerFile(dir), 'utf8')).continued).toBe(true);
-        expect(takeAnyResume(dir, 2_000)).toBe(null);
-      });
-    });
-
-    await it('the continuation mark ends with its turn', async () => {
-      await temp((dir) => {
-        const marker = new TurnMarker(dir, '1.0.0');
-        marker.continuing(ID);
-        marker.sync(ID, 1_000);
-        marker.sync(null, 1_500);
-        marker.sync(ID, 2_000);
-        expect(takeAnyResume(dir, 3_000)?.reason).toBe('interrupted');
-      });
-    });
-
     await it('a stale restart record still gives back the unsent words, and reopens nothing', async () => {
       await temp((dir) => {
         writeResume(dir, { sessionId: ID, from: '1.0.0', at: 0, unsent: 'half a thought' });
-        const resume = takeAnyResume(dir, RESUME_MAX_AGE_MS + 1);
+        const resume = takeResume(dir, RESUME_MAX_AGE_MS + 1);
         expect(resume?.sessionId).toBe(null);
         expect(resume?.unsent).toBe('half a thought');
-      });
-    });
-
-    await it('the unsent words of a stale restart ride along with an interrupted turn', async () => {
-      await temp((dir) => {
-        writeResume(dir, { sessionId: ID, from: '1.0.0', at: 0, unsent: 'still mine' });
-        new TurnMarker(dir, '1.0.0').sync(ID, RESUME_MAX_AGE_MS);
-        const resume = takeAnyResume(dir, RESUME_MAX_AGE_MS + 1);
-        expect(resume?.reason).toBe('interrupted');
-        expect(resume?.sessionId).toBe(ID);
-        expect(resume?.unsent).toBe('still mine');
       });
     });
   });

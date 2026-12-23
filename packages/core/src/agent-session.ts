@@ -3634,6 +3634,19 @@ export class AgentSession {
     this.#events.onPermissionMode?.(mode, false);
   }
 
+  /**
+   * The mode of the open session only, set by the host: never the default of the next chat, and nothing is
+   * persisted. A session Lotsman continues by itself starts in Manual this way, whatever the default is, and
+   * goes to Auto only after the person said so (ADR 0045).
+   */
+  setSessionMode(mode: PermissionMode): void {
+    if (!this.#session) return;
+    this.#modeBySession.set(this.#session.id, mode);
+    if (mode === this.#permissionMode) return;
+    this.#permissionMode = mode;
+    this.#events.onPermissionMode?.(mode, false);
+  }
+
   /** The host's rules, plus lotsman remembering an "always" itself where the surface says "in this chat". */
   #policy(): HostToolPolicy | undefined {
     if (!this.#inlinePermissions || this.#hostTools?.alwaysAllow !== undefined) return this.#hostTools;
@@ -3950,7 +3963,7 @@ export class AgentSession {
     this.#clearConfigRow();
     this.#configBySession.clear();
     this.#emitConfig();
-    this.#setAttachment({ status: 'gone', reason: message });
+    this.#setAttachment({ status: 'gone', reason: message, ...(ended ? { forMemory: true as const } : {}) });
     this.#move({ kind: 'agent-gone', reason: message });
     // The dead handle is useless and would be reused as if alive; the next prompt starts a fresh agent.
     void this.#retireAfterPrevious();

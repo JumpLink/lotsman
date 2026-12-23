@@ -21,7 +21,7 @@ import { basename, dirname, join } from 'node:path';
 
 import { scopeOrPlain, type ConfirmationAction, type ConfirmedRun } from '@lotsman/core';
 
-import { _, fmt } from '../i18n.ts';
+import { _ } from '../i18n.ts';
 import type { BuildProfile } from './build-profile.ts';
 import type { ControlRequest, ControlResponse } from './control-inbox.ts';
 import { ensureDir, writePrivateFile } from './private-file.ts';
@@ -35,14 +35,6 @@ export const RESUME_MAX_AGE_MS = 120_000;
 /** Whether the person is asked before a restart. The default profile asks; a development build does not. */
 export function restartNeedsConfirmation(profile: BuildProfile): boolean {
   return profile !== 'development';
-}
-
-/**
- * The one automatic turn the agent gets after a restart. English and untranslated, like a tool
- * description: the model reads it. It is the person's message in the transcript, so it says what it is.
- */
-export function resumeText(version: string): string {
-  return `Lotsman restarted, version ${version}.`;
 }
 
 interface RelaunchFacts {
@@ -122,32 +114,13 @@ export function relaunchCommand(facts: RelaunchFacts): string[] | null {
 interface ResumeRecord {
   /** The conversation that was open, or `null` when none was (nothing to resume then). */
   readonly sessionId: string | null;
-  /** The version that asked for the restart, or that was running the interrupted turn. */
+  /** The version that asked for the restart. */
   readonly from: string;
   /** Epoch ms. */
   readonly at: number;
   /** What the person had queued or typed and not sent, put back into the entry, never sent. */
   readonly unsent?: string;
-  /** The interrupted turn was itself the automatic continuation: it is not continued again. */
-  readonly continued?: boolean;
-  /** `lotsman listen` ran the interrupted turn, not the window: `listen` continues it (`host-turns.ts`). */
-  readonly inListen?: boolean;
 }
-
-/**
- * Why this copy resumes a conversation: a `lotsman_restart`, or a turn that was still running when the last
- * copy ended without closing (a crash, a kill, the phone going down).
- */
-type ResumeReason = 'restart' | 'interrupted';
-
-export type Resume = ResumeRecord & { readonly reason: ResumeReason };
-
-/**
- * An interrupted turn older than this is not continued. A day covers a phone that went down overnight; past
- * that the checkout, the branch and the person's plans have likely moved on, and an agent picking up
- * unprompted would surprise more than help.
- */
-export const INTERRUPTED_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export function resumeFile(stateDir: string): string {
   return join(stateDir, 'restart-resume.json');
@@ -160,11 +133,7 @@ export function writeResume(stateDir: string, record: ResumeRecord): void {
 
 /** Read and delete the record: a resume happens once. A stale or malformed one is dropped. */
 export function takeResume(stateDir: string, now: number = Date.now()): ResumeRecord | null {
-  return takeRecord(resumeFile(stateDir), now, RESUME_MAX_AGE_MS);
-}
-
-/** Read and delete a record file; `null` for none, a stale one or a malformed one. */
-function takeRecord(file: string, now: number, maxAge: number): ResumeRecord | null {
+  const file = resumeFile(stateDir);
   if (!existsSync(file)) return null;
   let text: string;
   try {
@@ -175,124 +144,17 @@ function takeRecord(file: string, now: number, maxAge: number): ResumeRecord | n
   try {
     const value: unknown = JSON.parse(text);
     if (typeof value !== 'object' || value === null) return null;
-    const { sessionId, from, at, unsent, continued, inListen } = value as Record<string, unknown>;
+    const { sessionId, from, at, unsent } = value as Record<string, unknown>;
     if ((typeof sessionId !== 'string' && sessionId !== null) || typeof from !== 'string') return null;
     if (typeof at !== 'number') return null;
     const words = typeof unsent === 'string' && unsent !== '' ? { unsent } : {};
     // Too old to act on, but the person's unsent words are still theirs: they come back, nothing reopens.
-    if (now - at > maxAge) return 'unsent' in words ? { sessionId: null, from, at, ...words } : null;
-    return {
-      sessionId,
-      from,
-      at,
-      ...words,
-      ...(continued === true ? { continued: true } : {}),
-      ...(inListen === true ? { inListen: true } : {}),
-    };
+    if (now - at > RESUME_MAX_AGE_MS)
+      return 'unsent' in words ? { sessionId: null, from, at, ...words } : null;
+    return { sessionId, from, at, ...words };
   } catch {
     return null;
   }
-}
-
-// ─── the interrupted turn ─────────────────────────────────────────────────────────────────────
-
-/**
- * The marker a running turn leaves: which conversation and since when, never what was asked. A clean close
- * and the end of the turn remove it; a copy that dies keeps it, and the next start continues that session.
- * **A scope, not a grant** (guardrail 1): it names what to reopen, and every call after it is checked again.
- */
-export function turnMarkerFile(stateDir: string): string {
-  return join(stateDir, 'turn-running.json');
-}
-
-/** Keeps the marker in step with the window, writing only when the running session changes. */
-export class TurnMarker {
-  readonly #stateDir: string;
-  readonly #version: string;
-  readonly #inListen: boolean;
-  #current: string | null = null;
-  #continuation: string | null = null;
-
-  /** `inListen`: the window's chats run in `lotsman listen`. */
-  constructor(stateDir: string, version: string, inListen = false) {
-    this.#stateDir = stateDir;
-    this.#version = version;
-    this.#inListen = inListen;
-  }
-
-  /** The session whose turn is running now, or `null` when none is. */
-  sync(sessionId: string | null, now: number = Date.now()): void {
-    // A marker that vanished under a running turn is written again: a second copy started by the
-    // launcher, or anyone else, may have taken it.
-    if (sessionId === this.#current && (sessionId === null || existsSync(turnMarkerFile(this.#stateDir))))
-      return;
-    this.#current = sessionId;
-    if (sessionId === null) {
-      this.#continuation = null;
-      rmSync(turnMarkerFile(this.#stateDir), { force: true });
-      return;
-    }
-    ensureDir(this.#stateDir);
-    const record: ResumeRecord = {
-      sessionId,
-      from: this.#version,
-      at: now,
-      ...(sessionId === this.#continuation ? { continued: true } : {}),
-      ...(this.#inListen ? { inListen: true } : {}),
-    };
-    writePrivateFile(turnMarkerFile(this.#stateDir), `${JSON.stringify(record)}\n`, 'turn');
-  }
-
-  /**
-   * The next turn in `sessionId` is the automatic continuation of an interrupted one. If that one dies too,
-   * the next start does not continue it again: a turn that crashes the app every time would otherwise
-   * prompt the agent on every start.
-   */
-  continuing(sessionId: string): void {
-    this.#continuation = sessionId;
-  }
-
-  /** A clean close: whatever ran, the person ended it. */
-  clear(): void {
-    this.sync(null);
-  }
-}
-
-/**
- * `takeAnyResume`, deferred to the first call and remembered. **Only the copy that builds a window may
- * take the records**: a second launch hands over to the running instance and exits, and taking them at
- * process start let that short-lived copy delete the marker of a turn still running in the first.
- */
-export function resumeOnce(
-  stateDir: string,
-  take: (stateDir: string) => Resume | null = takeAnyResume,
-): () => Resume | null {
-  let taken: { readonly resume: Resume | null } | null = null;
-  return () => (taken ??= { resume: take(stateDir) }).resume;
-}
-
-/**
- * What this copy resumes, taken once at start. **Both files are always taken**, so a leftover marker never
- * fires later; a restart record wins, because a restart is the newer, deliberate ending.
- *
- * `inListen`: this window's chats run in `lotsman listen`. A turn that ran there is not the window's to
- * continue: it is still running, has ended, or was continued by `listen` itself.
- */
-export function takeAnyResume(stateDir: string, now: number = Date.now(), inListen = false): Resume | null {
-  const restart = takeResume(stateDir, now);
-  const interrupted = takeRecord(turnMarkerFile(stateDir), now, INTERRUPTED_MAX_AGE_MS);
-  if (restart?.sessionId) return { ...restart, reason: 'restart' };
-  // A stale restart record still carries the unsent words; they ride along with whatever else is found.
-  const unsent = restart?.unsent ? { unsent: restart.unsent } : {};
-  if (interrupted?.sessionId && !interrupted.continued && !(inListen && interrupted.inListen))
-    return { ...interrupted, ...unsent, reason: 'interrupted' };
-  // Nothing to continue: a restart without a conversation, or only its unsent words.
-  return restart ? { ...restart, reason: 'restart' } : null;
-}
-
-/** Whether the person is asked before an interrupted turn is continued. Same rule as the restart. */
-export function resumeNeedsConfirmation(profile: BuildProfile, reason: ResumeReason): boolean {
-  return reason === 'interrupted' && restartNeedsConfirmation(profile);
 }
 
 // ─── the last open conversation (development profile only) ────────────────────────────────────
@@ -327,25 +189,6 @@ export function readLastOpen(stateDir: string): string | null {
   }
 }
 
-/** The automatic turn after an interruption. It is the person's message in the transcript, so it is translated. */
-export function interruptedText(version: string): string {
-  return fmt(
-    _(
-      'Lotsman was started again after it ended while you were working (version {version}). Your last turn did not finish; continue where you left off.',
-    ),
-    { version },
-  );
-}
-
-/** What the person is asked before an interrupted turn is continued (default profile). */
-export function resumeAction(version: string): ConfirmationAction {
-  return {
-    kind: 'resume-interrupted',
-    summary: _('Continue the conversation that was interrupted when Lotsman last ended.'),
-    details: [{ label: _('Version now'), value: version }],
-  };
-}
-
 // ─── the orchestration ────────────────────────────────────────────────────────────────────────
 
 interface RestartDeps {
@@ -358,6 +201,8 @@ interface RestartDeps {
    * its way: a queue left full is drained into the agent being shut down, and that message is lost.
    */
   readonly unsent?: { read(): string; drop(): void };
+  /** The record of every session's unfinished work (ADR 0045): closed as a restart, reopened if none happens. */
+  readonly journal: { end(by: 'restart'): void; resume(): void };
   /** Start the new copy, detached. Throws when it cannot. */
   readonly relaunch: () => void;
   /** End this copy, the way a close does (the agent is shut down first). */
@@ -376,9 +221,12 @@ export function performRestart(deps: RestartDeps): string {
     at: deps.now(),
     ...(unsent ? { unsent } : {}),
   });
+  // Before the agents are shut down: their turns end with this copy, and those are the ones to continue.
+  deps.journal.end('restart');
   try {
     deps.relaunch();
   } catch (error) {
+    deps.journal.resume();
     rmSync(resumeFile(deps.stateDir), { force: true });
     throw error;
   }
@@ -391,7 +239,7 @@ export function performRestart(deps: RestartDeps): string {
 export function restartAction(version: string): ConfirmationAction {
   return {
     kind: 'restart-lotsman',
-    summary: _('Restart Lotsman. The conversation continues afterwards.'),
+    summary: _('Restart Lotsman. Sessions that are working continue afterwards.'),
     details: [{ label: _('Version now'), value: version }],
   };
 }

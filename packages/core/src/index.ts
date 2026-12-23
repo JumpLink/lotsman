@@ -1516,6 +1516,7 @@ export {
 } from './prompt-images.ts';
 export { PASTE_HOLD_MS, PasteGate } from './paste-gate.ts';
 export {
+  PERSON_LINE,
   SendQueue,
   sendQueue,
   turnRunning,

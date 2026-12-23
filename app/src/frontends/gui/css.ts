@@ -74,6 +74,10 @@ export const APP_CSS = `
   border-radius: 999px;
   background-color: alpha(currentColor, 0.08);
 }
+/* A card about interrupted sessions (ADR 0045); libadwaita's card has no padding of its own. */
+.lotsman-continue {
+  padding: 12px;
+}
 `.trim();
 
 /**
@@ -87,6 +91,7 @@ export const CSS = {
   avatar: 'lotsman-avatar',
   dateHeader: 'lotsman-date-header',
   openRow: 'lotsman-open-row',
+  continueCard: 'lotsman-continue',
   deviceChip: 'lotsman-device-chip',
   calm: WIDGET_CSS_CLASSES.calm,
   dim: DIM,

@@ -1,0 +1,422 @@
+/**
+ * Going on with the sessions a restart, a crash or a quit cut off (ADR 0045): what is continued by itself,
+ * what waits for the person's tap, what is asked about Auto, and what the list and each chat say.
+ *
+ * Pure over `ContinuePorts`, which the window implements with its chats. The window draws `view` and calls
+ * back; it decides nothing.
+ *
+ * **Permissions.** Every session is begun in Manual, whatever the stored default is. Only `answerAuto(true)`,
+ * the person's own tap in this run, puts the sessions it named into Auto, and only in memory. A message
+ * from another agent or a notice is no such tap: while the person has not gone on with a session themselves,
+ * whatever wakes it goes through `holds` and `wake`.
+ */
+
+import { _, fmt } from '../i18n.ts';
+import { ContinuationQueue } from './continuation-queue.ts';
+import { continuationText, relativesOf } from './continuation-text.ts';
+import type { InterruptedEntry, InterruptedJournal, Interruption, SkipReason } from './interrupted.ts';
+
+export interface ContinueRecord {
+  readonly id: string;
+  readonly title: string;
+  readonly parent?: string;
+  /** It continues on another device (ADR 0040). */
+  readonly moved: boolean;
+}
+
+export interface ContinuePorts {
+  readonly version: string;
+  readonly journal: Pick<InterruptedJournal, 'carry' | 'drop' | 'continuing' | 'settled'>;
+  records(): readonly ContinueRecord[];
+  /** Memory for one more agent. */
+  room(): boolean;
+  /**
+   * Open the session out of sight if it has no chat, put it into the mode (this session only) and send
+   * `text`. Resolves once the turn runs or has ended; rejects with why it cannot.
+   */
+  begin(id: string, text: string, auto: boolean): Promise<void>;
+  /** A turn runs in it now. */
+  running(id: string): boolean;
+  /** The mode of a session's chat, for as long as that chat lives; nothing without a chat. */
+  setMode(id: string, mode: 'manual' | 'auto'): void;
+  /** It has a chat now. */
+  open(id: string): boolean;
+  /** Stop its turn, like the Stop button. */
+  cancel(id: string): void;
+  /** A line in the chat that is not a message. */
+  note(id: string, text: string): void;
+  /** The notices waiting for it, taken; `null` for none. */
+  takeNotices(id: string): string | null;
+  /** Whoever started it is told that it does not go on. */
+  notContinued(id: string): void;
+  onChange(): void;
+  log(line: string): void;
+  /** For `ContinuationQueue`. */
+  readonly later?: (run: () => void, ms: number) => void;
+}
+
+/** A row's mark: it waits for its turn, or it was not continued and nobody has looked yet. */
+export type ContinueMark = 'queued' | 'stuck';
+
+export interface ContinueView {
+  /** Sessions going on by themselves; `null` when there is nothing to say or to stop. */
+  readonly progress: {
+    readonly started: number;
+    readonly total: number;
+    readonly shortOfMemory: boolean;
+  } | null;
+  /** How many were cut off by a quit and wait for the tap. */
+  readonly offered: number;
+  /** The sessions that ran in Auto, to be asked about once; `null` when there is no question. */
+  readonly auto: readonly string[] | null;
+}
+
+const skippedText = (why: SkipReason): string =>
+  why === 'twice'
+    ? _('This session was cut off a second time while Lotsman was going on with it, so it waits for you.')
+    : _('This session was cut off more than a day ago, so Lotsman does not go on with it by itself.');
+
+export class ContinueSessions {
+  readonly #ports: ContinuePorts;
+  readonly #queue: ContinuationQueue;
+  readonly #entries = new Map<string, InterruptedEntry>();
+  readonly #offered = new Set<string>();
+  /** Continued by this run: what "Stop all" ends. */
+  readonly #started = new Set<string>();
+  readonly #stuck = new Set<string>();
+  /** Stopped while their agent was still coming up. */
+  readonly #stopped = new Set<string>();
+  /** Ran in Auto before, and the person has not said yet. */
+  readonly #autoOpen = new Set<string>();
+  readonly #autoYes = new Set<string>();
+  /** At rest themselves, waiting for a sub-session's notice, which wakes them without the person. */
+  readonly #resting = new Set<string>();
+  /** Those of them that ran in Auto. */
+  readonly #restingAuto = new Set<string>();
+  /** Everything the last copy left, until the person goes on with it themselves: never woken in a default. */
+  readonly #guarded = new Set<string>();
+  /** Being woken by a notice or a message right now. */
+  readonly #waking = new Set<string>();
+  #ended: Interruption['ended'] = 'died';
+  #dismissed = false;
+
+  constructor(ports: ContinuePorts) {
+    this.#ports = ports;
+    this.#queue = new ContinuationQueue({
+      start: (id) => this.#start(id),
+      room: () => ports.room(),
+      onChange: () => ports.onChange(),
+      onFailed: (id, error) => this.#failed(id, error),
+      ...(ports.later ? { later: ports.later } : {}),
+    });
+  }
+
+  /** Take over what the last copy left. Sessions that are not here, or moved to another device, are not touched. */
+  take(left: Interruption, restoreNotices: () => void = () => {}): void {
+    this.#ended = left.ended;
+    const records = new Map(this.#ports.records().map((record) => [record.id, record]));
+    const here = ({ id }: { readonly id: string }): boolean => records.get(id)?.moved === false;
+    // Someone with nothing but notices to read is woken in the same line as the rest.
+    const listed = new Set([...left.go, ...left.offer].map(({ id }) => id));
+    const told: InterruptedEntry[] = Object.keys(left.notices)
+      .filter((id) => id !== '' && !listed.has(id))
+      .map((id) => ({
+        id,
+        at: Date.now(),
+        work: [],
+        ...(left.autoHolders.includes(id) ? { ranAuto: true as const } : {}),
+      }));
+    const quit = left.ended === 'quit';
+    const go = [...left.go, ...(quit ? [] : told)].filter(here);
+    const offer = [...left.offer, ...(quit ? told : [])].filter(here);
+    for (const entry of [...go, ...offer]) this.#entries.set(entry.id, entry);
+    for (const { id } of offer) this.#offered.add(id);
+    for (const { id } of [...go, ...offer, ...left.skipped.filter(here)]) this.#guarded.add(id);
+    for (const id of [...left.awaited, ...[...go, ...offer, ...left.skipped].map((entry) => entry.id)]) {
+      const holder = records.get(id)?.parent;
+      if (holder === undefined || this.#entries.has(holder) || !here({ id: holder })) continue;
+      this.#resting.add(holder);
+      this.#guarded.add(holder);
+      this.#ports.setMode(holder, 'manual');
+      if (left.autoHolders.includes(holder)) this.#restingAuto.add(holder);
+    }
+    if (!quit) this.#askAboutResting();
+    this.#queue.reserve(go.map(({ id }) => id));
+    restoreNotices();
+    this.#ports.journal.carry([...go, ...offer].filter(({ work }) => work.length > 0));
+    for (const { id, why } of left.skipped.filter(here)) this.#leave(id, skippedText(why));
+    this.#add(go);
+  }
+
+  /** The person's tap on "Continue All" after a quit. */
+  acceptOffer(): void {
+    const accepted = [...this.#offered].flatMap((id) => this.#entries.get(id) ?? []);
+    this.#offered.clear();
+    this.#askAboutResting();
+    this.#add(accepted);
+  }
+
+  /** The person does not want them continued; nothing is offered again. */
+  declineOffer(): void {
+    for (const id of this.#offered) this.#giveUp(id);
+    this.#offered.clear();
+    this.#ports.onChange();
+  }
+
+  /** The one question about Auto. A no, or no answer, leaves every session in Manual. */
+  answerAuto(yes: boolean): void {
+    const asked = [...this.#autoOpen];
+    this.#autoOpen.clear();
+    if (yes)
+      for (const id of asked) {
+        this.#autoYes.add(id);
+        if (this.#started.has(id) || this.#resting.has(id)) this.#ports.setMode(id, 'auto');
+      }
+    this.#ports.onChange();
+  }
+
+  /** Stop all of it: nothing more starts, and what was started here is stopped. */
+  stopAll(): void {
+    for (const id of this.#queue.stop()) {
+      this.#ports.note(id, _('Not continued: you stopped it.'));
+      this.#giveUp(id);
+    }
+    for (const id of this.#entries.keys()) if (this.#queue.stateOf(id) === 'starting') this.#stopped.add(id);
+    for (const id of this.#waking) this.#stopped.add(id);
+    for (const id of this.#started) if (this.#ports.running(id)) this.#ports.cancel(id);
+    this.#dismissed = true;
+    this.#ports.onChange();
+  }
+
+  /** The person has read that they go on. */
+  dismiss(): void {
+    this.#dismissed = true;
+    this.#ports.onChange();
+  }
+
+  /** The person opened `id`, so its "not continued" mark has done its work. */
+  seen(id: string): void {
+    if (this.#stuck.delete(id)) this.#ports.onChange();
+  }
+
+  /** `id` waits here for its turn or for the tap: nobody else sends to it by itself meanwhile. */
+  holds(id: string): boolean {
+    return this.#offered.has(id) || this.#queue.stateOf(id) !== null || this.#waking.has(id);
+  }
+
+  /** `id` is being started right now: its chat is idle until the mode is confirmed, and must stay. */
+  beginning(id: string): boolean {
+    return this.#queue.stateOf(id) === 'starting' || this.#waking.has(id);
+  }
+
+  /** Where the person went on themselves, the mode is theirs again and there is nothing left to ask. */
+  observe(): void {
+    for (const id of this.#guarded)
+      if (!this.#started.has(id) && !this.holds(id) && this.#ports.running(id)) {
+        this.#guarded.delete(id);
+        this.#resting.delete(id);
+        this.#autoOpen.delete(id);
+      }
+  }
+
+  /** `id` was continued without a yes for Auto: a chat opened for it again starts in Manual. */
+  staysManual(id: string): boolean {
+    return this.#started.has(id) && !this.#autoYes.has(id);
+  }
+
+  /**
+   * A notice or an agent's message for `id`: `true` when it is delivered here, because the last copy left
+   * `id` and nobody has gone on with it. It starts in Manual like every other one, not in the stored default.
+   */
+  wake(id: string, text: string): boolean {
+    if (!this.#guarded.has(id) || this.holds(id)) return false;
+    // Its mode is set already, and the chat still has it; after a yes the default applies again.
+    if (this.#started.has(id) && (this.#ports.open(id) || this.#autoYes.has(id))) return false;
+    this.#resting.delete(id);
+    this.#waking.add(id);
+    void this.#ports
+      .begin(id, text, this.#autoYes.has(id))
+      .then(
+        () => {
+          this.#started.add(id);
+          if (this.#stopped.delete(id)) this.#ports.cancel(id);
+          else if (this.#autoYes.has(id)) this.#ports.setMode(id, 'auto');
+        },
+        (error: unknown) => this.#failed(id, error),
+      )
+      .finally(() => {
+        this.#waking.delete(id);
+        this.#ports.onChange();
+      });
+    return true;
+  }
+
+  marks(): Map<string, ContinueMark> {
+    const marks = new Map<string, ContinueMark>();
+    for (const id of this.#stuck) marks.set(id, 'stuck');
+    for (const id of this.#entries.keys()) if (this.#queue.stateOf(id) !== null) marks.set(id, 'queued');
+    return marks;
+  }
+
+  get view(): ContinueView {
+    const { left, total, shortOfMemory } = this.#queue;
+    const going = left > 0 || [...this.#started].some((id) => this.#ports.running(id));
+    return {
+      progress: going && !this.#dismissed ? { started: total - left, total, shortOfMemory } : null,
+      offered: this.#offered.size,
+      auto: this.#autoOpen.size > 0 ? [...this.#autoOpen].map((id) => this.#titleOf(id)) : null,
+    };
+  }
+
+  #askAboutResting(): void {
+    for (const id of this.#restingAuto) if (this.#resting.has(id)) this.#autoOpen.add(id);
+    this.#restingAuto.clear();
+  }
+
+  #add(entries: readonly InterruptedEntry[]): void {
+    if (entries.length === 0) {
+      this.#ports.onChange();
+      return;
+    }
+    this.#dismissed = false;
+    for (const { id, ranAuto } of entries) if (ranAuto) this.#autoOpen.add(id);
+    this.#queue.add(entries.map(({ id }) => id));
+  }
+
+  async #start(id: string): Promise<void> {
+    const entry = this.#entries.get(id);
+    // Moved to another device while it waited: it goes on there, and nothing is written here.
+    if (this.#ports.records().find((record) => record.id === id)?.moved) {
+      this.#forget(id);
+      return;
+    }
+    // The person was faster: their turn runs, and a second prompt would only get in its way.
+    if (!entry || this.#ports.running(id)) {
+      this.#guarded.delete(id);
+      this.#forget(id);
+      return;
+    }
+    const cut = entry.work.includes('turn') || entry.work.includes('tasks');
+    const parts = [
+      cut ? this.#text(entry) : '',
+      entry.messages ?? '',
+      this.#ports.takeNotices(id) ?? '',
+    ].filter((part) => part !== '');
+    if (parts.length === 0) {
+      this.#forget(id);
+      return;
+    }
+    // Before anything is sent: a crash from here on does not continue it a second time.
+    this.#ports.journal.continuing(id);
+    if (cut) this.#ports.note(id, _('Lotsman goes on with this session by itself.'));
+    try {
+      await this.#ports.begin(id, parts.join('\n\n'), this.#autoYes.has(id));
+      this.#started.add(id);
+      if (this.#stopped.delete(id)) {
+        this.#ports.cancel(id);
+        return;
+      }
+      // The yes may have come while the agent was coming up.
+      if (this.#autoYes.has(id)) this.#ports.setMode(id, 'auto');
+    } finally {
+      this.#ports.journal.settled(id);
+    }
+  }
+
+  #text(entry: InterruptedEntry): string {
+    const continued = new Set([...this.#entries.keys()].filter((id) => !this.#offered.has(id)));
+    return continuationText({
+      version: this.#ports.version,
+      ended: this.#ended,
+      work: entry.work,
+      ...relativesOf(entry.id, this.#ports.records(), continued),
+    });
+  }
+
+  #failed(id: string, error: unknown): void {
+    const reason = error instanceof Error ? error.message : String(error);
+    this.#ports.log(`${id}: not continued: ${reason}`);
+    this.#autoOpen.delete(id);
+    this.#leave(id, fmt(_('Lotsman could not go on with this session: {reason}'), { reason }));
+    this.#entries.delete(id);
+  }
+
+  /** Say in the chat why it stands still, mark its row, and tell whoever started it. */
+  #leave(id: string, text: string): void {
+    this.#stuck.add(id);
+    this.#ports.note(id, text);
+    this.#ports.notContinued(id);
+  }
+
+  /** The person said no: its notices go as well, or delivering them would wake it all the same. */
+  #giveUp(id: string): void {
+    this.#ports.takeNotices(id);
+    this.#forget(id);
+  }
+
+  #forget(id: string): void {
+    this.#entries.delete(id);
+    this.#autoOpen.delete(id);
+    this.#ports.journal.drop(id);
+  }
+
+  #titleOf(id: string): string {
+    return this.#ports.records().find((record) => record.id === id)?.title ?? id;
+  }
+}
+
+/** What starting a continuation needs of a chat; `LotsmanChat` satisfies it. */
+export interface ContinueChat {
+  readonly permissionMode: 'manual' | 'auto';
+  readonly snapshot: { readonly attachment: { readonly status: string; readonly message?: string } };
+  readonly turnRunning: boolean;
+  /** Lines the agent has sent so far. */
+  readonly streamed: number;
+  readonly sendReason: string | undefined;
+  /** Resolves once whoever runs the session has taken it. */
+  setSessionMode(mode: 'manual' | 'auto'): Promise<void>;
+  send(text: string): 'sent' | 'queued' | 'ignored';
+}
+
+/** How long the mode may take to be confirmed; a chat in `lotsman listen` answers over a link. */
+const MODE_WAIT_MS = 5000;
+/** A start holds its place in the line until the agent says something, at most this long. */
+const START_WAIT_MS = 45_000;
+const LOOK_MS = 200;
+
+/**
+ * Put `chat` into the mode, send, and wait until its agent is at work. **The mode first, and confirmed**: a
+ * host that does not know the command would otherwise run the turn in the stored default, which may be Auto.
+ * `permissionMode` alone does not confirm it: a chat in `lotsman listen` reads Manual until its host answers.
+ */
+export async function beginIn(
+  chat: ContinueChat,
+  text: string,
+  auto: boolean,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((done) => setTimeout(done, ms)),
+): Promise<void> {
+  const mode = auto ? 'auto' : 'manual';
+  let answer: 'none' | 'taken' | 'refused' = 'none';
+  chat.setSessionMode(mode).then(
+    () => (answer = 'taken'),
+    () => (answer = 'refused'),
+  );
+  // An in-process chat has answered by the next microtask.
+  await Promise.resolve();
+  const confirmed = (): boolean => answer === 'taken' && chat.permissionMode === mode;
+  for (let waited = 0; !confirmed(); waited += LOOK_MS) {
+    if (waited >= MODE_WAIT_MS || (answer as string) === 'refused')
+      throw new Error(_('its permission mode could not be set'));
+    await sleep(LOOK_MS);
+  }
+  const before = chat.streamed;
+  if (chat.send(text) === 'ignored') throw new Error(chat.sendReason ?? _('it cannot take a message now'));
+  let ran = false;
+  for (let waited = 0; waited < START_WAIT_MS; waited += LOOK_MS) {
+    const { status, message } = chat.snapshot.attachment;
+    if (status === 'failed' || status === 'gone') throw new Error(message ?? _('its agent did not start'));
+    ran ||= chat.turnRunning;
+    if (status === 'attached' && (chat.streamed > before || (ran && !chat.turnRunning))) return;
+    await sleep(LOOK_MS);
+  }
+}

@@ -51,12 +51,14 @@ export interface ChatFacts {
 }
 
 /**
+/**
  * The sidebar's mark for one conversation. `waiting` wins: a question is what needs the person.
- * `background`: no turn, but a script or watcher holds the agent, and with it the memory.
+ * `background`: no turn, but a script or watcher holds the agent, and with it the memory. `queued` and
+ * `stuck` are an interrupted session's that waits to be continued or was not (ADR 0045).
  */
-export type RowActivity = 'running' | 'waiting' | 'failed' | 'background';
+export type RowActivity = 'running' | 'waiting' | 'failed' | 'background' | 'queued' | 'stuck';
 
-export function rowActivity(facts: ChatFacts): RowActivity | null {
+export function rowActivity(facts: ChatFacts): 'running' | 'waiting' | 'failed' | 'background' | null {
   if (facts.waiting) return 'waiting';
   if (facts.running) return 'running';
   if (facts.failed) return 'failed';
@@ -211,19 +213,5 @@ export class ChatPool<T> {
         .filter(endable)
         .flatMap(({ sessionId }) => sessionId ?? []),
     );
-  }
-
-  /**
-   * The one turn the interrupted-turn marker names: the visible chat's if it runs one, else the first
-   * running turn. ADR 0015 says why only one.
-   */
-  turnSessionId(turnOf: (chat: T) => string | null): string | null {
-    const shown = this.#visible === null ? null : turnOf(this.#visible);
-    if (shown !== null) return shown;
-    for (const chat of this.#chats) {
-      const id = turnOf(chat);
-      if (id !== null) return id;
-    }
-    return null;
   }
 }

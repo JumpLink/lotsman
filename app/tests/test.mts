@@ -111,6 +111,9 @@ import localLink from './unit/host/local-link.test.ts';
 import deviceDesk from './unit/host/device-desk.test.ts';
 import deviceTunnel from './unit/host/device-tunnel.test.ts';
 import hostFolders from './unit/host/folders.test.ts';
+import diedAtWork from './unit/core/died-at-work.test.ts';
+import interrupted from './unit/core/interrupted.test.ts';
+import continueSessions from './unit/core/continue-sessions.test.ts';
 import hostTurns from './unit/core/host-turns.test.ts';
 import sessionHost from './unit/core/session-host.test.ts';
 import agentTasks from './unit/core/agent-tasks.test.ts';
@@ -313,6 +316,9 @@ run({
   deviceDesk,
   deviceTunnel,
   hostFolders,
+  diedAtWork,
+  interrupted,
+  continueSessions,
   hostTurns,
   sessionHost,
   agentTasks,

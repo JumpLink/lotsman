@@ -181,7 +181,8 @@ export type AgentAttachment =
   /** Spawned, handshaking. Stop is already live, because the turn already started. */
   | { readonly status: 'attaching' }
   | { readonly status: 'attached'; readonly name: string }
-  | { readonly status: 'gone'; readonly reason: string }
+  /** `forMemory`: it was stopped because memory ran out, so nothing starts it again by itself. */
+  | { readonly status: 'gone'; readonly reason: string; readonly forMemory?: true }
   /**
    * The agent never came up — **or refused the turn.**
    *

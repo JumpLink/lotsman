@@ -123,6 +123,8 @@ import {
   MEMORY_FINE,
   type MemoryWatchState,
   liveActivity,
+  parseOrigin,
+  PERSON_LINE,
   type Naming,
   agentLabel,
   TICKET_MS,
@@ -172,19 +174,18 @@ import type { AppDictation } from './dictation-hook.ts';
 import type { LotsmanHooks } from './hooks.ts';
 import { notRunText, runAction } from '../cli/task-commands.ts';
 import { memoryNotice } from '../../core/memory-notice.ts';
+import { roomForSession } from '../../core/memory-watch.ts';
 import type { McpRequest } from '../../core/mcp-inbox.ts';
 import type { RequestHost, RunRequestHost } from './run-requests.ts';
-import { buildProfile } from '../../core/build-profile.ts';
 import { deskHost } from '../../core/desk-host.ts';
 import { listenPaths } from '../../core/paths.ts';
 import { quotaStore } from '../../core/quota.ts';
-import { ChatPool, type ChatFacts } from './chat-pool.ts';
-import {
-  interruptedText,
-  resumeAction,
-  resumeNeedsConfirmation,
-  resumeText,
-} from '../../core/self-control.ts';
+import { ChatPool, type ChatFacts, type RowActivity } from './chat-pool.ts';
+import { beginIn, ContinueSessions, type ContinuePorts } from '../../core/continue-sessions.ts';
+import { withoutMessages } from '../../core/continuation-text.ts';
+import { DiedAtWork } from '../../core/died-at-work.ts';
+import { AGENT_GONE_GRACE_MS, agentDied, type DeskState, type LiveWork } from '../../core/interrupted.ts';
+import { ContinueStrip } from './continue-strip.ts';
 import {
   restartLotsman,
   serveSelfControl,
@@ -725,9 +726,16 @@ export class MainWindow extends Adw.ApplicationWindow {
   #remoteQuestions: RemoteQuestionStrip | null = null;
   #remoteSessions: RemoteSessionsPane | null = null;
   #remoteTimer = 0;
+  /** The interrupted sessions this copy goes on with (ADR 0045); `null` until self-control is served. */
+  #continue: ContinueSessions | null = null;
+  readonly #continueStrips: ContinueStrip[] = [];
+  /** Sub-sessions that worked in `listen` when the last window ended; the desk watches them once known. */
+  readonly #awaited: string[] = [];
   /** What the host said runs or waits, by session id; this window's own chats win over it. */
   #hostActivity: ReturnType<typeof liveActivity> = new Map();
   #hostTimer = 0;
+  readonly #diedAtWork = new DiedAtWork<LotsmanChat>();
+  readonly #graceSources = new Set<number>();
   readonly #screenLock: ScreenLock = watchScreenLock();
   #selfControlSource: number | null = null;
   /** "Restart now" after an adapter install; set once self-control is served, else the dialog has no button. */
@@ -868,6 +876,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     const content = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
     this.#memoryBanner.connect('button-clicked', () => (this.#memoryBanner.revealed = false));
     content.append(this.#memoryBanner);
+    content.append(this.#continueStrip(true));
     content.append(this.#waitingBanner);
     content.append(this.#stack);
     if (options.remoteQuestions) {
@@ -924,16 +933,15 @@ export class MainWindow extends Adw.ApplicationWindow {
       );
     }
     if (options.hostLive) this.#watchHost(options.hostLive, options.memoryState);
-    if (this.#remoteQuestions || this.#remoteSessions) {
+    {
       const sidebar = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
       this.#sessions.widget.vexpand = true;
+      sidebar.append(this.#continueStrip(false));
       if (this.#remoteQuestions) sidebar.append(this.#remoteQuestions.widget);
       sidebar.append(this.#sessions.widget);
       // Other devices' sessions stand in the list itself; only the "listen holds the node" line is here.
       if (this.#remoteSessions) sidebar.prepend(this.#remoteSessions.sidebar);
       this._sidebarHost.child = sidebar;
-    } else {
-      this._sidebarHost.child = this.#sessions.widget;
     }
     this._chatHost.child = content;
     // Before any chat is shown, so the first `#show` already points it at that chat's composer.
@@ -1294,7 +1302,11 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#activitySource = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
       this.#activitySource = null;
       this.#showActivity();
-      for (const chat of this.#pool.all) if (chat.openSessionId) this.#desk.observe(chat.openSessionId);
+      for (const chat of this.#pool.all) {
+        this.#watchAgent(chat);
+        if (chat.openSessionId && !this.#diedAtWork.has(chat)) this.#desk.observe(chat.openSessionId);
+      }
+      this.#continue?.observe();
       this.#deliverNotices();
       this.#nameFinished();
       // An agent's start that failed is answered now ("did not start", which is then true), so the
@@ -1306,6 +1318,19 @@ export class MainWindow extends Adw.ApplicationWindow {
       this.#scheduleSweep();
       return GLib.SOURCE_REMOVE;
     });
+  }
+
+  /** An agent that dies at work may be the first of a whole shutdown: its session is not over yet. */
+  #watchAgent(chat: LotsmanChat): void {
+    const working = chat.turnRunning || chat.tasksRunning;
+    const gone = agentDied(chat.snapshot.attachment);
+    if (!this.#diedAtWork.observe(chat, { working, gone })) return;
+    const source = GLib.timeout_add(GLib.PRIORITY_DEFAULT, AGENT_GONE_GRACE_MS, () => {
+      this.#graceSources.delete(source);
+      this.#onActivity();
+      return GLib.SOURCE_REMOVE;
+    });
+    this.#graceSources.add(source);
   }
 
   /**
@@ -1380,9 +1405,16 @@ export class MainWindow extends Adw.ApplicationWindow {
       .filter((record) => this.#lastTurnFailed.get(record.id) ?? record.lastTurnFailed === true)
       .map((record) => [record.id, 'failed'] as const);
     this.#sessions.setActivity(
-      new Map([...failed, ...this.#hostActivity, ...this.#pool.activity()]),
+      new Map<string, RowActivity>([
+        ...failed,
+        ...(this.#continue?.marks() ?? []),
+        ...this.#hostActivity,
+        ...this.#pool.activity(),
+      ]),
       this.#pool.endable(),
     );
+    const view = this.#continue?.view;
+    if (view) for (const strip of this.#continueStrips) strip.show(view);
   }
 
   /**
@@ -1410,7 +1442,15 @@ export class MainWindow extends Adw.ApplicationWindow {
           const same =
             next.size === this.#hostActivity.size &&
             [...next].every(([id, mark]) => this.#hostActivity.get(id) === mark);
+          const ended = [...this.#hostActivity.keys()].filter((id) => !next.has(id));
           this.#hostActivity = next;
+          // A session no chat here holds reports to whoever started it through this look alone.
+          for (const id of this.#awaited.splice(0)) {
+            this.#desk.awaitEnd(id);
+            ended.push(id);
+          }
+          for (const id of new Set([...ended, ...next.keys()]))
+            if (!this.#pool.find(id)) this.#desk.observe(id);
           if (unknown) this.#refreshSessions();
           if (!same) this.#showActivity();
         })
@@ -1744,6 +1784,12 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** Send for the desk: to the live chat, or to a retired one reopened hidden (`session/load`). */
   #sendTo(id: string, text: string, interrupt = false): 'sent' | 'queued' | 'steering' | 'interrupting' {
+    // A session the last copy left is woken by the rules of ADR 0045, whoever writes to it.
+    if (this.#continue?.holds(id)) {
+      this.#desk.holdMessage(id, text);
+      return 'queued';
+    }
+    if (this.#continue?.wake(id, text)) return 'sent';
     let chat = this.#liveChat(id);
     if (!chat) {
       if ([...this.#retiring.keys()].some((retiring) => retiring.openSessionId === id))
@@ -1782,6 +1828,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #openStored(record: SessionRecord): LotsmanChat {
     const chat = this.#chatFor(record.id);
     chat.open(record);
+    if (this.#continue?.staysManual(record.id)) void chat.setSessionMode('manual').catch(() => {});
     const draft = this.#drafts.take(record.id);
     if (draft !== '') chat.restoreDraft(draft);
     return chat;
@@ -1935,6 +1982,8 @@ export class MainWindow extends Adw.ApplicationWindow {
     // Each parent gets its children's notices (ADR 0023); the main session's key is its pin.
     for (const holder of this.#desk.noticeHolders()) {
       const id = holder ?? this.#mainPin;
+      // It is about to be continued, or waits for the person's tap: its notices go with that.
+      if (id !== null && this.#continue?.holds(id)) continue;
       // Between a main session's reset and its first prompt nothing is pinned: its fresh chat takes them.
       const chat = id === null ? this.#freshMain() : this.#liveChat(id);
       if (id === null && !chat) continue;
@@ -1942,6 +1991,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       const text = this.#desk.takeNotices(holder);
       if (text === null) continue;
       try {
+        if (id !== null && this.#continue?.wake(id, text)) continue;
         if (chat) chat.send(text);
         else if (id !== null) this.#sendTo(id, text);
       } catch (error) {
@@ -2161,9 +2211,13 @@ export class MainWindow extends Adw.ApplicationWindow {
   /**
    * Whether a fresh chat without a session must stay although nothing shows it: it is the main
    * session, it carries a note, or the desk still ties sessions to the one it replaced. Any other is a
-   * new chat the person left, and goes like one; the conversation it replaced is in the list.
+   * new chat the person left, and goes like one; the conversation it replaced is in the list. One whose
+   * session is being continued stays as well: it is idle until its mode is confirmed (ADR 0045).
    */
   #holdsPlace(chat: LotsmanChat): boolean {
+    if (this.#diedAtWork.has(chat)) return true;
+    const id = chat.openSessionId;
+    if (id !== null && this.#continue?.beginning(id)) return true;
     const slot = this.#resetSlots.get(chat);
     if (!slot) return false;
     return this.#mainChats.has(chat) || this.#carry.has(chat) || this.#desk.tied(slot.from);
@@ -2730,6 +2784,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#lockIfMoved(chat, record);
     this.#show(chat);
     this.#selfControl?.noteOpen(record.id);
+    this.#continue?.seen(record.id);
     // The title can be shown now: it names the session, not the app, so it is no longer the
     // double title the template's content header hides it against.
     this.#nameContent(record);
@@ -2811,13 +2866,16 @@ export class MainWindow extends Adw.ApplicationWindow {
         GLib.source_remove(this.#selfControlSource);
         this.#selfControlSource = null;
       }
-      // A clean close ends whatever ran: the next start must not continue it as interrupted.
-      this.#selfControl?.marker.clear();
+      // The person ended whatever still ran: the next start offers to go on with it (ADR 0045). A restart
+      // has closed the record already.
+      this.#selfControl?.journal.end('quit');
       for (const source of this.#runRequestSources) GLib.source_remove(source);
       this.#runRequestSources.clear();
       this.#remoteQuestions?.dispose();
       if (this.#remoteTimer) GLib.source_remove(this.#remoteTimer);
       if (this.#hostTimer) GLib.source_remove(this.#hostTimer);
+      for (const source of this.#graceSources) GLib.source_remove(source);
+      this.#graceSources.clear();
       this.#hostTimer = 0;
       this.#remoteTimer = 0;
       this.#remoteSessions?.dispose();
@@ -3393,8 +3451,11 @@ export class MainWindow extends Adw.ApplicationWindow {
       // The conversation an agent restarting Lotsman talks through: the one running chat, else the
       // visible one (ADR 0015).
       openSessionId: () => this.#pool.selfControlChat()?.openSessionId ?? null,
-      // One marker for several turns: the visible chat's, else any (ADR 0015).
-      turnSessionId: () => this.#pool.turnSessionId((chat) => chat.turnSessionId),
+      unfinished: () => ({
+        sessions: this.#pool.all.flatMap((chat) => workOf(chat) ?? []),
+        desk: this.#deskState(),
+        open: this.#pool.visible?.openSessionId ?? null,
+      }),
       unsent: {
         read: () => this.#pool.selfControlChat()?.unsent ?? '',
         drop: () => this.#pool.selfControlChat()?.dropUnsent(),
@@ -3424,47 +3485,132 @@ export class MainWindow extends Adw.ApplicationWindow {
         console.log(`lotsman: restart — ${error instanceof Error ? error.message : String(error)}`);
       }
     };
-    const resume = host.takeResume();
-    const id = resume?.sessionId;
-    const record = id ? this.#records.find((candidate) => candidate.id === id) : undefined;
-    if (!resume || !record) {
-      // Nothing to continue: the development copy still goes back to where it was, so a test restart
-      // needs no tap. Opening binds nothing new and sends nothing.
-      const last = resume?.sessionId ? null : host.lastOpen();
-      const previous = last ? this.#records.find((candidate) => candidate.id === last) : undefined;
-      if (previous) this.#open(previous);
-      // The unsent words need a composer on screen; without a conversation that is a new chat.
-      if (resume?.unsent) {
-        if (!this.#pool.visible) this.#startNewChat();
-        const chat = this.#pool.visible;
-        if (chat) chat.restoreDraft(resume.unsent);
-        else console.log('lotsman: resume — no composer to put the unsent text into, dropped');
-      }
+    this.#takeInterruption(host);
+  }
+
+  /**
+   * Go on with what the last copy left (ADR 0045). The session that was on screen is opened; every other
+   * one is continued out of sight. The person's unsent words come back into the entry, never sent.
+   */
+  #takeInterruption(host: SelfControlHost): void {
+    const taken = host.takeInterruption();
+    if (!taken) return;
+    const { left, unsent } = taken;
+    for (const { id, messages } of [...left.go, ...left.offer])
+      if (messages) this.#drafts.without(id, messages);
+    const byId = (id: string | null) =>
+      id === null ? undefined : this.#records.find((record) => record.id === id);
+    // After a quit the window starts as it always did; the development copy goes back to where it was, so
+    // a test restart needs no tap.
+    const open = left.ended === 'quit' ? undefined : byId(left.open);
+    const first = open ?? byId(host.lastOpen());
+    if (first) this.#open(first);
+    if (unsent !== null) {
+      // The words need a composer on screen; without a conversation that is a new chat.
+      if (!this.#pool.visible) this.#startNewChat();
+      const own = left.go.find(({ id }) => id === left.open)?.messages ?? '';
+      const words = withoutMessages(unsent, own);
+      if (this.#pool.visible) this.#pool.visible.restoreDraft(words);
+      else console.log('lotsman: resume — no composer to put the unsent text into, dropped');
+    }
+    const continued = new Set([...left.go, ...left.offer].map(({ id }) => id));
+    this.#awaited.push(...left.awaited.filter((id) => !continued.has(id)));
+    this.#continue = new ContinueSessions(this.#continuePorts(host));
+    // Held back by `holds` from here on, so restoring them wakes nobody before its turn.
+    this.#continue.take(left, () => this.#desk.restoreNotices(left.notices));
+  }
+
+  #continuePorts(host: SelfControlHost): ContinuePorts {
+    return {
+      version: APP_VERSION,
+      journal: host.journal,
+      records: () =>
+        this.#records.map((record) => ({
+          id: record.id,
+          title: labelOf(record),
+          moved: isMoved(record),
+          ...(record.parent !== undefined && record.parentDevice === undefined
+            ? { parent: record.parent }
+            : {}),
+        })),
+      room: () => roomForSession().enough,
+      begin: async (id, text, auto) => {
+        // A chat of it that is still shutting down would be a second agent on one session.
+        await [...this.#retiring].find(([chat]) => chat.openSessionId === id)?.[1];
+        if (this.#closing) return;
+        const listed = this.#records.find((record) => record.id === id);
+        if (!listed) throw new Error(`no session ${id}`);
+        // Read again: it may have moved to another device while it waited here.
+        const record = this.#fresh(listed);
+        if (isMoved(record))
+          throw new Error(
+            fmt(_('This session continues on {device}.'), { device: record.movedTo?.name ?? '?' }),
+          );
+        const chat = this.#liveChat(id) ?? this.#openStored(record);
+        await beginIn(chat, text, auto);
+      },
+      running: (id) => this.#pool.find(id)?.turnRunning === true,
+      setMode: (id, mode) =>
+        void this.#pool
+          .find(id)
+          ?.setSessionMode(mode)
+          .catch(() => {}),
+      open: (id) => this.#liveChat(id) !== undefined,
+      cancel: (id) => this.#pool.find(id)?.stop(),
+      note: (id, text) => this.#noteIn(id, text),
+      takeNotices: (id) => this.#desk.takeNotices(id),
+      notContinued: (id) => this.#desk.notContinued(id),
+      onChange: () => this.#onActivity(),
+      log: (line) => console.log(`lotsman: interrupted sessions: ${line}`),
+    };
+  }
+
+  /** What the desk owes, with those of the waiting sessions that ran in Auto. */
+  #deskState(): DeskState {
+    const state = this.#desk.state;
+    if (state.awaited.length === 0) return state;
+    const awaited = new Set(state.awaited);
+    const holders = this.#records.flatMap(({ id, parent }) => (parent && awaited.has(id) ? [parent] : []));
+    // A retired chat would come back in the default, so that is its mode here.
+    const autoHolders = [...new Set(holders)].filter(
+      (id) => (this.#pool.find(id)?.permissionMode ?? this.#permissionMode) === 'auto',
+    );
+    return { ...state, autoHolders };
+  }
+
+  /** A host line in a session's transcript, through its chat or, without one, straight into its record. */
+  #noteIn(id: string, text: string): void {
+    const icon = 'view-refresh-symbolic';
+    const chat = this.#pool.find(id);
+    if (chat) {
+      void chat.appendHostItem({ type: 'continuation', text, icon }).catch(() => {});
       return;
     }
-    this.#open(record);
-    // Held, not looked up again: the person may have opened another conversation by the time the
-    // idle callback below runs, and the resume belongs to this one.
-    const chat = this.#chat;
-    const send = () => {
-      const unavailable = chat.sendReason;
-      if (unavailable) console.log(`lotsman: ${resume.reason} resume — not sent: ${unavailable}`);
-      else {
-        if (resume.reason === 'interrupted') host.marker.continuing(record.id);
-        // `send`, not `prompt`: the entry holds words the last copy kept, or typed while a card asked.
-        if (!chat.turnRunning)
-          chat.send(resume.reason === 'restart' ? resumeText(APP_VERSION) : interruptedText(APP_VERSION));
-      }
-      // The person's unsent words wait in the entry, unsent.
-      if (resume.unsent) chat.restoreDraft(resume.unsent);
-    };
-    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-      // The card is a transcript line, so it is asked after the conversation is open.
-      if (resumeNeedsConfirmation(buildProfile, resume.reason))
-        void chat.confirm(resumeAction(APP_VERSION), send);
-      else send();
-      return GLib.SOURCE_REMOVE;
+    this.#options.appendTurns?.(id, [
+      {
+        kind: 'host',
+        text,
+        at: new Date().toISOString(),
+        sessionId: id,
+        host: { type: 'continuation', icon },
+      },
+    ]);
+  }
+
+  /** The strip about interrupted sessions, one per pane: on a collapsed window only one pane shows. */
+  #continueStrip(content: boolean): Gtk.Widget {
+    const strip = new ContinueStrip({
+      onContinue: () => this.#continue?.acceptOffer(),
+      onDecline: () => this.#continue?.declineOffer(),
+      onStop: () => this.#continue?.stopAll(),
+      onDismiss: () => this.#continue?.dismiss(),
+      onAuto: (yes) => this.#continue?.answerAuto(yes),
     });
+    this.#continueStrips.push(strip);
+    // Side by side with the list it would say everything twice.
+    const bin = new Adw.Bin({ child: strip.widget, visible: !content });
+    if (content) this._split.bind_property('collapsed', bin, 'visible', GObject.BindingFlags.SYNC_CREATE);
+    return bin;
   }
 
   /**
@@ -3568,6 +3714,23 @@ function liveOf(chat: LotsmanChat): LiveSession {
   if (chat.awaitingPerson) return { status: 'waiting' };
   if (chat.turnRunning) return { status: 'running' };
   return { status: 'idle' };
+}
+
+/** A chat's unfinished work for the record a restart reads (ADR 0045); `null` before it has a session. */
+function workOf(chat: LotsmanChat): LiveWork | null {
+  const id = chat.openSessionId;
+  if (id === null) return null;
+  return {
+    id,
+    turn: chat.turnRunning,
+    tasks: chat.tasksRunning,
+    // Only what other sessions wrote; a message that also holds the person's words stays theirs.
+    messages: chat.queuedTexts
+      .filter((text) => parseOrigin(text) !== null && !text.includes(PERSON_LINE))
+      .join('\n\n'),
+    auto: chat.permissionMode === 'auto',
+    gone: agentDied(chat.snapshot.attachment),
+  };
 }
 
 /** What `ChatPool` reads of a chat, fresh on every question. */

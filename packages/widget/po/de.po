@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 09:40+0100\n"
+"POT-Creation-Date: 2026-12-23 09:50+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -1594,7 +1594,7 @@ msgstr ""
 #: packages/core/src/steering.ts:80 packages/widget/src/transcript-view.ts:309
 #: packages/widget/src/transcript-view.ts:969
 msgid "Send again"
-msgstr "Noch einmal senden"
+msgstr "Erneut senden"
 
 #: packages/core/src/steering.ts:81
 msgid "Sends your message as a new turn"
@@ -2071,40 +2071,40 @@ msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 "Von einer Agenten-Sitzung vorgeschlagen. Nichts läuft, bevor du es sendest."
 
-#: packages/widget/src/chat.ts:1536
+#: packages/widget/src/chat.ts:1543
 msgid "Choose the working folder"
 msgstr "Arbeitsordner wählen"
 
-#: packages/widget/src/chat.ts:1659
+#: packages/widget/src/chat.ts:1666
 msgid "The agent did not stop it."
 msgstr "Der Agent hat es nicht beendet."
 
-#: packages/widget/src/chat.ts:1716
+#: packages/widget/src/chat.ts:1723
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] "Füge das Bild noch einmal an."
 msgstr[1] "Füge die Bilder noch einmal an."
 
-#: packages/widget/src/chat.ts:1770
+#: packages/widget/src/chat.ts:1777
 msgid "Resetting the chat…"
 msgstr "Chat wird zurückgesetzt…"
 
-#: packages/widget/src/chat.ts:2013 packages/widget/src/composer.ts:135
+#: packages/widget/src/chat.ts:2020 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr "Dieser Agent nimmt keine Bilder an."
 
-#: packages/widget/src/chat.ts:2352
+#: packages/widget/src/chat.ts:2359
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr "Anbieter"
 
-#: packages/widget/src/chat.ts:2624
+#: packages/widget/src/chat.ts:2636
 msgid "Press Esc again to cancel"
 msgstr "Erneut Esc drücken zum Abbrechen"
 
-#: packages/widget/src/chat.ts:2735
+#: packages/widget/src/chat.ts:2747
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 "Die Antworten werden nicht gesprochen: Auf diesem Computer gibt es keine "
@@ -2888,11 +2888,11 @@ msgstr "Verbrauch: {description}"
 msgid "Usage"
 msgstr "Verbrauch"
 
-#~ msgid "{title}: {state}, {step}"
-#~ msgstr "{title}: {state}, {step}"
-
 #~ msgid "The session used {size}."
 #~ msgstr "Die Sitzung belegte {size}."
+
+#~ msgid "{title}: {state}, {step}"
+#~ msgstr "{title}: {state}, {step}"
 
 #~ msgid ""
 #~ "Send the queued messages now; a running turn is interrupted "

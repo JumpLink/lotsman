@@ -17,6 +17,10 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   deleted ([ADR 0044](adr/0044-rewind-the-transcript.md)).
 - **Words typed or queued and not sent** are in `<state dir>/unsent.json`, `0600`, per session id, until
   they are sent or deleted from the entry; the file is removed when nothing is unsent. Backup tier: `state`.
+- **What was unfinished** is in `<state dir>/interrupted.json`, `0600` ([ADR 0045](adr/0045-interrupted-sessions-go-on.md)):
+  session ids and times, notices not delivered yet, and messages of other sessions that waited in a queue.
+  Never the person's words, never a grant; `ranAuto` only makes the window ask. Gone when nothing runs.
+  Backup tier: `derived`.
 - **What providers reported of their allowances** is in `<state dir>/quota/`, `0600`: percentages, times,
   window and provider names, never a session, an account or an amount of money
   ([ADR 0046](adr/0046-asking-for-the-allowance.md)). Lotsman asks the agent, never the provider, and
@@ -51,6 +55,8 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
    `assertScopeIsNotAuthority` (`gate.ts`) is the runtime canary: it throws if a persisted record
    ever grows an `allow`/`permissions`/`grants`/`capabilities`/`policy` key, because a TypeScript
    type alone cannot stop a later `{ ...session, grants: [...] }` from type-checking.
+   **A session Lotsman continues by itself starts in Manual**, whatever the default mode is, and goes back to
+   Auto only after the person's yes in this run, in memory ([ADR 0045](adr/0045-interrupted-sessions-go-on.md)).
 2. **Fail closed on `request_permission`.** `denyAll` remains the default `PermissionGate`; the Adwaita
    surface passes its own, which asks a person and answers `cancelled` on every path where nobody chose
    — Escape, Stop, a closing window, an agent that died, a closed dialog. Never "auto-allow because the

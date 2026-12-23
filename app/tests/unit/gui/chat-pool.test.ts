@@ -221,19 +221,5 @@ export default async () => {
       b.facts = { ...b.facts, running: false };
       expect(p.selfControlChat()).toBe(b);
     });
-
-    await it('names the visible turn first, else any running turn', async () => {
-      const a = chat('a', { sessionId: 'A', running: true }, 'A');
-      const b = chat('b', { sessionId: 'B', running: true }, 'B');
-      const c = chat('c', { sessionId: 'C' });
-      const p = pool(a, b, c);
-      p.show(b);
-      expect(p.turnSessionId((x) => x.turn)).toBe('B');
-      p.show(c);
-      expect(p.turnSessionId((x) => x.turn)).toBe('A');
-      a.turn = null;
-      b.turn = null;
-      expect(p.turnSessionId((x) => x.turn)).toBe(null);
-    });
   });
 };

@@ -22,6 +22,15 @@ import {
   type ControlRequest,
   type ControlResponse,
 } from '../../core/control-inbox.ts';
+import { claimTurns } from '../../core/host-turns.ts';
+import {
+  InterruptedJournal,
+  readInterruption,
+  withRestarted,
+  type DeskState,
+  type Interruption,
+  type LiveWork,
+} from '../../core/interrupted.ts';
 import type { ListenPaths } from '../../core/paths.ts';
 import {
   handleControl,
@@ -30,10 +39,7 @@ import {
   relaunchCommand,
   rememberOpen,
   reopensLastConversation,
-  resumeOnce,
-  takeAnyResume,
-  TurnMarker,
-  type Resume,
+  takeResume,
 } from '../../core/self-control.ts';
 import { APP_ID, APP_VERSION } from './constants.ts';
 
@@ -42,10 +48,14 @@ const CONTROL_POLL_MS = 500;
 export interface SelfControlHost {
   readonly inbox: ControlInbox;
   readonly stateDir: string;
-  /** The restart or interrupted turn this copy continues, or `null`; read on the first window only. */
-  readonly takeResume: () => Resume | null;
-  /** The running turn's marker; the window clears it on a clean close. */
-  readonly marker: TurnMarker;
+  /**
+   * What the last copy left unfinished, and the person's words it carried. **Only the copy that builds a
+   * window may call it**: a second launch hands over to the running instance and exits, and it must not
+   * take the records of turns still running in the first. The first call only; later ones find nothing.
+   */
+  readonly takeInterruption: () => { readonly left: Interruption; readonly unsent: string | null } | null;
+  /** The record of what is unfinished now (ADR 0045). */
+  readonly journal: InterruptedJournal;
   /** Note the conversation just opened; the development copy reopens it on a plain start. */
   readonly noteOpen: (sessionId: string) => void;
   /** The conversation to open on a plain start, or `null` (always, outside the development profile). */
@@ -56,8 +66,12 @@ export interface SelfControlHost {
 export interface SelfControlSurface {
   readonly widget: Gtk.Widget;
   openSessionId(): string | null;
-  /** The session whose turn is running, or `null`: what the interrupted-turn marker names. */
-  turnSessionId(): string | null;
+  /** Every session's unfinished work, what the desk still owes, and the session on screen (ADR 0045). */
+  unfinished(): {
+    readonly sessions: readonly LiveWork[];
+    readonly desk: DeskState;
+    readonly open: string | null;
+  };
   /** What is queued or typed and not sent: read into the resume record, dropped once the relaunch started. */
   readonly unsent: { read(): string; drop(): void };
   confirm<T>(action: ConfirmationAction, run: () => T): Promise<ConfirmedRun<T>>;
@@ -73,11 +87,21 @@ export interface SelfControlSurface {
 
 /** `inListen`: the window's chats run in `lotsman listen`, which continues its own turns after a restart. */
 export function selfControlHost(listen: ListenPaths, inListen: boolean): SelfControlHost {
+  let taken = false;
   return {
     inbox: controlInbox(listen.stateDir),
     stateDir: listen.stateDir,
-    takeResume: resumeOnce(listen.stateDir, (dir) => takeAnyResume(dir, Date.now(), inListen)),
-    marker: new TurnMarker(listen.stateDir, APP_VERSION, inListen),
+    takeInterruption: () => {
+      if (taken) return null;
+      taken = true;
+      const restart = takeResume(listen.stateDir);
+      const left = readInterruption(listen.stateDir, {
+        inListen,
+        claim: (ids) => claimTurns(listen.stateDir, ids),
+      });
+      return { left: withRestarted(left, restart?.sessionId ?? null), unsent: restart?.unsent ?? null };
+    },
+    journal: new InterruptedJournal(listen.stateDir, APP_VERSION, inListen),
     noteOpen: (sessionId) => {
       if (!reopensLastConversation(buildProfile)) return;
       try {
@@ -190,6 +214,7 @@ export function restartLotsman(host: SelfControlHost, surface: SelfControlSurfac
     version: APP_VERSION,
     now: Date.now,
     unsent: surface.unsent,
+    journal: host.journal,
     relaunch: () => {
       const command = relaunchCommand({
         argv: process.argv,
@@ -219,11 +244,12 @@ export function serveSelfControl(host: SelfControlHost, surface: SelfControlSurf
     restart: () => restartLotsman(host, surface),
   };
   return GLib.timeout_add(GLib.PRIORITY_DEFAULT, CONTROL_POLL_MS, () => {
-    // The same tick keeps the interrupted-turn marker in step; a failed write must not stop the inbox.
+    // The same tick keeps the record of unfinished work in step; a failed write must not stop the inbox.
     try {
-      host.marker.sync(surface.turnSessionId());
+      const { sessions, desk, open } = surface.unfinished();
+      host.journal.sync(sessions, desk, open);
     } catch (error) {
-      console.log(`lotsman: turn marker — ${error instanceof Error ? error.message : String(error)}`);
+      console.log(`lotsman: unfinished work — ${error instanceof Error ? error.message : String(error)}`);
     }
     for (const request of host.inbox.take()) {
       void handleControl(request, deps).catch((error: unknown) =>

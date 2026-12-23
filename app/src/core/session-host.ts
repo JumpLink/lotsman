@@ -52,6 +52,7 @@ import {
   createSessionStore,
   createTurnWriter,
   forPrincipal,
+  labelOf,
   type SessionStore,
   type TurnWriter,
   withParent,
@@ -95,6 +96,8 @@ export function hostSessionOptions(
 ): {
   optionsFor: (spec: HostSessionSpec) => Omit<AgentSessionOptions, 'events'>;
   flush: () => void;
+  /** This profile's sessions, as a continuation names them to each other (ADR 0045). */
+  records: () => readonly { readonly id: string; readonly title: string; readonly parent?: string }[];
   /** A stored session as a device resumes it (plan 4.8): the host's own record and resolution. */
   resume: (id: string) => { spec: HostSessionSpec; session: BoundSession } | null;
   /** This machine for a device's "Run where?" (plan 4.5). */
@@ -126,6 +129,14 @@ export function hostSessionOptions(
       new FileInbox(join(listenPaths().stateDir, 'devices', 'inbox')).take(device, tid, session),
     deviceName: (id) => readDevices(devicePaths(listenPaths().stateDir)).get(id)?.name ?? null,
     flush: () => writer.flush(),
+    records: () =>
+      forPrincipal(store.all(), LOCAL_PRINCIPAL).map((record) => ({
+        id: record.id,
+        title: labelOf(record),
+        ...(record.parent !== undefined && record.parentDevice === undefined
+          ? { parent: record.parent }
+          : {}),
+      })),
     setParent: (id, parent, device) => {
       writer.flush();
       store.update(id, (record) => withParent(record, parent, device));

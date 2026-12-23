@@ -64,6 +64,7 @@ export const CHAT_BACKEND_METHODS = [
   'setConfigSwitch',
   'setMcpServer',
   'setPermissionMode',
+  'setSessionMode',
   'stageConfigOption',
   'stagePermissionRequest',
   'startConversation',

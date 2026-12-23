@@ -27,13 +27,15 @@ const OPTIONS = [
   { optionId: 'reject', name: 'Reject', kind: 'reject_once' as const },
 ];
 
-function service(agent: FixtureAgent): SessionService {
+function service(agent: FixtureAgent, spawned?: () => Promise<void>): SessionService {
   return new SessionService({
     build: (options: AgentSessionOptions) =>
       new AgentSession({
         ...options,
         open: async (o) => {
           const client = new AcpClient({ transport: agent.transport, gate: o.gate });
+          o.onSpawn?.(() => client.close());
+          await spawned?.();
           await client.initialize();
           return { client, logLines: [], agentInfo: 'FixtureAgent 0.1.0', close: () => client.close() };
         },
@@ -172,6 +174,29 @@ export default async () => {
       expect(svc.status('ses_fixture_host_3')).toBe('idle');
       expect(await svc.retireIdle()).toBe(1);
       expect(svc.status('ses_fixture_host_3')).toBe(null);
+    });
+
+    await it('the memory watchdog leaves a session alone that is opened but not started', async () => {
+      let atStart = -1;
+      // Looked at in the handshake: the process is there, the turn has not said anything yet.
+      const svc: SessionService = service(new FixtureAgent(), async () => {
+        atStart = await svc.restIdle();
+      });
+      const { view, hosted } = svc.host({
+        command: OPENCODE_COMMAND,
+        events: { onSnapshot: () => undefined, onEntries: () => undefined },
+      });
+      view.bind({ id: 'ses_fixture_host_4', cwd: '/fixture' });
+      // As a session about to be continued (ADR 0045): open, its mode set, no agent yet.
+      view.setSessionMode('manual');
+      expect(await svc.restIdle()).toBe(0);
+      await view.prompt('go on');
+      expect(atStart).toBe(0);
+      expect(hosted.controller.agentRunning).toBe(true);
+      expect(await svc.restIdle()).toBe(1);
+      expect(hosted.controller.permissionMode).toBe('manual');
+      expect(svc.status('ses_fixture_host_4')).toBe('idle');
+      await svc.close(0);
     });
 
     await it('a session that is being reset counts as working and takes no prompt', async () => {
