@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 23:56+0100\n"
+"POT-Creation-Date: 2026-12-23 23:59+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1004,6 +1004,117 @@ msgstr ""
 msgid "Recording interrupted, nothing was sent."
 msgstr ""
 
+#: packages/core/src/disk/words.ts:17
+msgid "System and personal files"
+msgstr ""
+
+#: packages/core/src/disk/words.ts:19
+msgid "Personal files"
+msgstr ""
+
+#: packages/core/src/disk/words.ts:21
+msgid "System"
+msgstr ""
+
+#: packages/core/src/disk/words.ts:23
+msgid "Temporary files"
+msgstr ""
+
+#: packages/core/src/disk/words.ts:25
+msgid "Working folder"
+msgstr ""
+
+#: packages/core/src/disk/words.ts:35
+msgid ""
+"The space for temporary files is almost full: {free} left. Builds can fail."
+msgstr ""
+
+#: packages/core/src/disk/words.ts:37
+msgid "The system disk is almost full: {free} left. Saving can fail."
+msgstr ""
+
+#: packages/core/src/disk/words.ts:38
+msgid "The disk is almost full: {free} left. Saving can fail."
+msgstr ""
+
+#: packages/core/src/disk/words.ts:40
+msgid "The space for temporary files is running out: {free} left."
+msgstr ""
+
+#: packages/core/src/disk/words.ts:41
+msgid "The system disk is running out of space: {free} left."
+msgstr ""
+
+#: packages/core/src/disk/words.ts:42
+msgid "The disk is running out of space: {free} left."
+msgstr ""
+
+#: packages/core/src/disk/words.ts:50
+msgid "A session uses it"
+msgstr ""
+
+#: packages/core/src/disk/words.ts:52
+msgid "A program works in it"
+msgstr ""
+
+#: packages/core/src/disk/words.ts:54
+msgid "{count} file not committed"
+msgid_plural "{count} files not committed"
+msgstr[0] ""
+msgstr[1] ""
+
+#: packages/core/src/disk/words.ts:58
+msgid "A merge or rebase is not finished"
+msgstr ""
+
+#: packages/core/src/disk/words.ts:60
+msgid "Not merged"
+msgstr ""
+
+#: packages/core/src/disk/words.ts:62
+msgid "{count} commit not pushed"
+msgid_plural "{count} commits not pushed"
+msgstr[0] ""
+msgstr[1] ""
+
+#: packages/core/src/disk/words.ts:67
+msgid "Holds {name}, which git does not keep"
+msgstr ""
+
+#: packages/core/src/disk/words.ts:70
+msgid "Holds {name} and {count} more that git does not keep"
+msgid_plural "Holds {name} and {count} more that git does not keep"
+msgstr[0] ""
+msgstr[1] ""
+
+#: packages/core/src/disk/words.ts:78
+msgid "Holds the main branch"
+msgstr ""
+
+#: packages/core/src/disk/words.ts:80
+msgid "On no branch"
+msgstr ""
+
+#: packages/core/src/disk/words.ts:82
+msgid "Locked"
+msgstr ""
+
+#: packages/core/src/disk/words.ts:84
+msgid "Has submodules, so git does not remove it"
+msgstr ""
+
+#: packages/core/src/disk/words.ts:86
+msgid "Another worktree is inside"
+msgstr ""
+
+#: packages/core/src/disk/words.ts:88
+msgid "Used within a day"
+msgstr ""
+
+#: packages/core/src/disk/words.ts:90
+msgid "Not everything could be checked"
+msgstr ""
+
 #: packages/core/src/empty-state.ts:47
 msgid "No agent found"
 msgstr ""
@@ -1235,7 +1346,7 @@ msgstr ""
 msgid "Waiting… {text}"
 msgstr ""
 
-#: packages/core/src/host/agent-copies.ts:44
+#: packages/core/src/host/agent-copies.ts:41
 msgid "it is not installed here"
 msgstr ""
 

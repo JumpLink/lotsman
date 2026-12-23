@@ -421,6 +421,42 @@ export {
 export { parseMemoryCause } from './memory/cause.ts';
 export { lookAtMemory, type MemoryLookOptions, type SessionOfGroup } from './memory/look.ts';
 export { endLeftOvers, leftOversFrom, readLeftOvers, type LeftOver } from './memory/leftovers.ts';
+export {
+  DISK_STAGE,
+  diskMarks,
+  diskStageOf,
+  DiskStages,
+  diskText,
+  diskToTell,
+  fileSystemsFrom,
+  parseTold,
+  stillTold,
+  withTold,
+  type DiskPlace,
+  type DiskRole,
+  type DiskStage,
+  type FileSystem,
+  type LowDisk,
+  type ToldDisks,
+} from './disk/space.ts';
+export {
+  isInside,
+  keptBecause,
+  pathPatterns,
+  pathsInUse,
+  QUIET_MS,
+  repositoryName,
+  sizesFrom,
+  worktreesFrom,
+  worktreeStateFrom,
+  type KeptReason,
+  type ListedWorktree,
+  type RepositoryWorktrees,
+  type Worktree,
+  type WorktreeSession,
+  type WorktreeState,
+} from './disk/worktrees.ts';
+export { diskNotice, fileSystemName, keptTexts } from './disk/words.ts';
 export { canSupervise } from './supervised.ts';
 export { sessionMeta, type SessionMeta } from './session-meta.ts';
 export { memoryText, memTotalFrom, sessionLimits, type SessionLimits } from './agents/session-limits.ts';
