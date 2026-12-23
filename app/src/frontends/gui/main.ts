@@ -591,7 +591,10 @@ const sessionStore = createSessionStore(paths.sessionsFile, {
 // The session host of this process (plan session-host): every chat's agent is a hosted session here.
 const sessionService = new SessionService({
   subagent: (id) => storedSubagent(sessionStore, turnWriter, boundSession)(id),
-  resume: (id) => resumeFor(hostSessionOptions(paths, { store: sessionStore, writer: turnWriter }))(id),
+  resume: (id) => {
+    const stored = resumeFor(hostSessionOptions(paths, { store: sessionStore, writer: turnWriter }))(id);
+    return stored && modelPolicy ? { ...stored, options: { ...stored.options, modelPolicy } } : stored;
+  },
 });
 // One host per profile (plan session-host 3.7): when `lotsman listen` hosts, every chat of this window is
 // a viewer there and survives the window; otherwise this process hosts and holds the lock.

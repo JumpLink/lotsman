@@ -162,6 +162,7 @@ async function drive(): Promise<void> {
   const times = (what: string) => labels(chat).filter((label) => label.includes(what)).length;
   await write('And the blue ones?');
   await until('it works again', () => button('Stop') !== undefined, 2000);
+  await sleep(150);
   shoot(window, '5a-written');
   await until('its answer', () => shows(chat, 'You wrote: And the blue ones?'));
   await until('its second end', () => times('Subagent finished') === 2);
@@ -195,6 +196,7 @@ async function drive(): Promise<void> {
   };
   if (page.send('Look in the tests too') !== 'queued') fail('it does not wait behind the work');
   await until('Send now', () => button('Send the queued') !== undefined, 2000);
+  await sleep(150);
   shoot(window, '6a-waits');
   button('Send the queued')!.emit('clicked');
   await until('its answer in the work', () => shows(chat, 'You wrote: Look in the tests too'));

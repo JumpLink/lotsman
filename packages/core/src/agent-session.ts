@@ -750,8 +750,8 @@ export class AgentSession {
   readonly #subagents = new Map<SessionId, Subagent>();
   /** The session whose history the agent is sending again: a subagent in it is an old one. */
   #loading: SessionId | null = null;
-  /** The subagents this connection holds for writing (`session/resume`). */
-  readonly #resumed = new Set<SessionId>();
+  /** The subagents this connection holds for writing (`session/resume`), with the options each reported. */
+  readonly #resumed = new Map<SessionId, SessionConfigOption[] | null>();
   /** Messages to subagents on their way or being answered: the agent has work, whatever its chat does. */
   #toSubagents = 0;
   /** The agent is started and attached for such a message. A turn waits for it, or both would load the session. */
@@ -3224,6 +3224,9 @@ export class AgentSession {
     let ended: 'completed' | 'failed' | 'stopped' | null = joined ? null : 'stopped';
     try {
       const client = await this.#clientFor(parent, child, session);
+      // The host's rule about models, as for the chat's own prompt (`#deliver`). A subagent has its own model.
+      const block = modelBlock(this.#resumed.get(child.id), this.#modelPolicy);
+      if (block !== null) throw new ModelDeniedError(block);
       if (options.cancelled?.() !== true) {
         // Its own row, count and Stop, as when the agent starts it.
         if (!joined)
@@ -3327,14 +3330,14 @@ export class AgentSession {
       throw new Error(subagentReadOnly());
     }
     if (!this.#resumed.has(child.id)) {
-      await withAuthHint('resuming the subagent', () =>
+      const answer = await withAuthHint('resuming the subagent', () =>
         client.resumeSession({
           sessionId: child.id,
           cwd: child.cwd,
           mcpServers: this.#activeMcp(parent.id),
         }),
       );
-      this.#resumed.add(child.id);
+      this.#resumed.set(child.id, answer.configOptions ?? null);
     }
     return client;
   }
@@ -3366,6 +3369,8 @@ export class AgentSession {
     const session = this.#subagents.get(sessionId);
     const update = session?.bound.canWrite ? childUpdate(sessionId, sent) : sent;
     if (session?.twins?.isNew(channel, update) === false) return;
+    if (update.sessionUpdate === 'config_option_update' && this.#resumed.has(sessionId))
+      this.#resumed.set(sessionId, update.configOptions);
     if (session) {
       if (session.prompt === null && !session.told)
         session.prompt = this.#delegationOf(sessionId, session.parent);

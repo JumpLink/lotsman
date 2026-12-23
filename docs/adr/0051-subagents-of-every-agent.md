@@ -118,7 +118,8 @@ stop. With the stand-in also over the link to `lotsman listen` (`app/tests/probe
    (`AgentSession.promptSubagent`), which resumes the child once per connection and prompts it. No second process opens it.
 2. **Only where the agent takes one**: the channel that announced the child says how (`write: 'resume'`), and the agent must
    offer `session/resume`. The record keeps that as `reattach: 'resume'`, so an ended child can be written to after a restart;
-   the running agent is asked again before anything goes out. A supervised chat's children take none: nothing holds them in the
+   the running agent is asked again before anything goes out. A host's rule about models holds for the child's own model, and one
+   the agent does not name is refused. A supervised chat's children take none: nothing holds them in the
    mode that asks.
 3. **A child that works takes the message into its work**: "Send now" joins it, without a stop. One that ended starts again, with
    its row, its count, its Stop and a new line about the end. The agent sends no status for that, so the prompt's answer is the end.

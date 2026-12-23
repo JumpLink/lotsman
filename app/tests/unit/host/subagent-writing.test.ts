@@ -54,13 +54,16 @@ const ended = async (h: Host) => {
 };
 
 /** A host started anew on the store of one whose subagent had ended: nothing of it is live. */
-const restarted = async (options: Parameters<typeof host>[3] = {}) => {
+const restarted = async (
+  options: Parameters<typeof host>[3] = {},
+  fixture: Parameters<typeof host>[0] = {},
+) => {
   const first = await host(TAKES);
   await first.start();
   await first.says('Three lines.');
   await first.end();
   await first.close(true);
-  return host(TAKES, first.dir, 'closed', options);
+  return host({ ...TAKES, ...fixture }, first.dir, 'closed', options);
 };
 
 const asPhone = async (h: Host, rights: Extract<Principal, { kind: 'device' }>['rights']) => {
@@ -326,6 +329,45 @@ export default async function run(): Promise<void> {
       await tick();
       expect(claude.service.find('a0')?.controller.snapshot.subagent?.canWrite).toBe(false);
       await claude.close();
+    });
+
+    await it('nobody, where the host’s rule refuses the subagent’s model, or it names none', async () => {
+      const model = (currentValue: string) => ({
+        configOptions: [
+          {
+            id: 'model',
+            name: 'Model',
+            category: 'model',
+            type: 'select' as const,
+            currentValue,
+            options: [
+              { value: 'local/one', name: 'One' },
+              { value: 'cloud/two', name: 'Two' },
+            ],
+          },
+        ],
+      });
+      const modelPolicy = (id: string) => (id.startsWith('local/') ? ('allow' as const) : ('deny' as const));
+      const cases: [Parameters<typeof host>[0], number][] = [
+        [model('local/one'), 1],
+        [model('cloud/two'), 0],
+        [{ configOptions: [] }, 0],
+      ];
+      for (const [fixture, sent] of cases) {
+        const h = await restarted({ modelPolicy } as never, fixture);
+        const { caller, backend } = await openAsWindow(h);
+        void backend.prompt('Hello?');
+        expect(await until(() => h.agents[0]?.resumed.length === 1)).toBe(true);
+        await until(() => (sent === 1 ? h.agent.childPrompts.length === 1 : ends(h).length === 2));
+        expect(h.agent.childPrompts.length).toBe(sent);
+        expect(h.turns().some((entry) => entry.text.startsWith('The message did not go through'))).toBe(
+          sent === 0,
+        );
+        h.agent.childPrompts[0]?.answer();
+        expect(await until(() => !backend.turnRunning)).toBe(true);
+        caller.link.close();
+        await h.close();
+      }
     });
 
     await it('no agent: it writes to the session the subagent belongs to', async () => {
