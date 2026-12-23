@@ -178,7 +178,7 @@ import { buildProfile } from '../../core/build-profile.ts';
 import { deskHost } from '../../core/desk-host.ts';
 import { listenPaths } from '../../core/paths.ts';
 import { quotaStore } from '../../core/quota.ts';
-import { ChatPool, type ChatFacts, type RowActivity } from './chat-pool.ts';
+import { ChatPool, type ChatFacts } from './chat-pool.ts';
 import {
   interruptedText,
   resumeAction,
@@ -209,6 +209,7 @@ import {
   resetSpec,
   type ResetSlot,
 } from '../../core/session-reset.ts';
+import { endAgentConfirmation } from '../../core/end-agent.ts';
 import {
   DEFAULT_MAIN_SESSION_KEY,
   type MainSessionSettings,
@@ -725,7 +726,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #remoteSessions: RemoteSessionsPane | null = null;
   #remoteTimer = 0;
   /** What the host said runs or waits, by session id; this window's own chats win over it. */
-  #hostActivity: ReadonlyMap<string, RowActivity> = new Map();
+  #hostActivity: ReturnType<typeof liveActivity> = new Map();
   #hostTimer = 0;
   readonly #screenLock: ScreenLock = watchScreenLock();
   #selfControlSource: number | null = null;
@@ -840,6 +841,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         : {}),
       ...(options.priel ? { priel: options.priel, onRefresh: () => this.#refreshSessions() } : {}),
       ...(options.renameSession ? { onRename: (record: SessionRecord) => this.#rename(record.id) } : {}),
+      onEndAgent: (record: SessionRecord) => this.#confirmEndAgent(record.id),
       ...(options.newChat !== null
         ? { onReset: (record: SessionRecord) => void this.#confirmReset(record.id) }
         : {}),
@@ -1101,7 +1103,8 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.history ? { history: options.history } : {}),
       runningChildren: (id) => this.#runningChildren(id),
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
-      ...(options.contextLimit ? { contextLimit: options.contextLimit, inheritedEnv: process.env } : {}),
+      ...(options.contextLimit ? { contextLimit: options.contextLimit } : {}),
+      inheritedEnv: process.env,
       ...(options.newChatAgents ? { newChatAgents: options.newChatAgents } : {}),
       ...(options.adapterOffers?.length ? { adapterOffers: options.adapterOffers } : {}),
       // After an adapter install: the same restart `lotsman_restart` does, on the person's own click.
@@ -1376,7 +1379,10 @@ export class MainWindow extends Adw.ApplicationWindow {
     const failed = this.#records
       .filter((record) => this.#lastTurnFailed.get(record.id) ?? record.lastTurnFailed === true)
       .map((record) => [record.id, 'failed'] as const);
-    this.#sessions.setActivity(new Map([...failed, ...this.#hostActivity, ...this.#pool.activity()]));
+    this.#sessions.setActivity(
+      new Map([...failed, ...this.#hostActivity, ...this.#pool.activity()]),
+      this.#pool.endable(),
+    );
   }
 
   /**
@@ -2111,6 +2117,20 @@ export class MainWindow extends Adw.ApplicationWindow {
       running: chat !== undefined && (chat.turnRunning || chat.awaitingPerson),
     });
     return showResetDialog(this, words, () => this.#resetSession(id, null, true));
+  }
+
+  /** Name what would stop, and end the agent when the person agrees. The chat then retires as usual. */
+  #confirmEndAgent(id: string): Adw.AlertDialog | null {
+    const chat = this.#pool.find(id);
+    // The menu was open while its last task ended.
+    if (!chat || chat.runningTasks.length === 0) return null;
+    return showResetDialog(this, endAgentConfirmation(chat.runningTasks), () => {
+      chat
+        .endAgent()
+        .catch((error: unknown) =>
+          console.log(`lotsman: ending an agent — ${error instanceof Error ? error.message : String(error)}`),
+        );
+    });
   }
 
   /** Names of the sessions `id` started that work right now, here or in the host process. */

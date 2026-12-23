@@ -47,6 +47,7 @@ export type ChatBackend = Pick<
   | 'startedWith'
   | 'steer'
   | 'stop'
+  | 'stopTask'
   | 'tasksRunning'
   | 'turnRunning'
   | 'turnSessionId'

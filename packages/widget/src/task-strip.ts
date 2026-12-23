@@ -4,7 +4,8 @@
  * **Why it exists.** A backgrounded command is `completed` as a tool call the moment it detaches, and a
  * subagent is one dim "Running" word in the transcript; once the turn has ended the working bar is gone
  * too, so nothing on screen said the agent was still at work. The strip says it — "2 tasks running" —
- * and opens to one row per task: the agent's title, its last step, a still icon.
+ * and opens to one row per task: the agent's title, what it is and for how long, a still icon, and Stop
+ * where the agent takes one.
  *
  * **It only renders.** What runs, what the summary says and what a state is called are decided in
  * `@lotsman/core`'s `agent-tasks.ts`; this file draws an `AgentTasksView`.
@@ -15,11 +16,22 @@
  */
 
 import Gtk from '@girs/gtk-4.0';
-import { _, fmt, taskIcon, taskStateLabel, type AgentTask, type AgentTasksView } from '@lotsman/core';
+import GLib from '@girs/glib-2.0';
+import {
+  _,
+  fmt,
+  taskCaption,
+  taskElapsed,
+  taskIcon,
+  type AgentTask,
+  type AgentTasksView,
+} from '@lotsman/core';
 
 import { scrollArea, type ScrollAreaFactory } from './scroll-area.ts';
 
 const ICON_PX = 16;
+/** The times on screen are in minutes; twice a minute keeps them honest and draws a frame only on a change. */
+const TIME_TICK_S = 30;
 
 /**
  * A still icon, never a spinner: `taskIcon` says why. Hidden from assistive tech: the row's label says it.
@@ -49,26 +61,44 @@ function line(text: string, cssClasses: string[]): Gtk.Label {
   });
 }
 
-function buildRow(task: AgentTask): Gtk.Widget {
+interface TaskRow {
+  readonly widget: Gtk.Widget;
+  /** Say the running time as of now. */
+  readonly refresh: () => void;
+}
+
+function buildRow(task: AgentTask, onStop: (id: string) => void): TaskRow {
   const row = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 8 });
   row.append(activity(task));
   const text = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, hexpand: true });
-  const state = taskStateLabel(task);
-  const caption = task.lastStep ?? state;
+  const caption = line('', ['dim-label', 'caption']);
   text.append(line(task.title, []));
-  text.append(line(caption, ['dim-label', 'caption']));
+  text.append(caption);
   row.append(text);
+  if (task.canStop) {
+    const stop = new Gtk.Button({
+      iconName: 'media-playback-stop-symbolic',
+      tooltipText: fmt(_('Stop {title}'), { title: task.title }),
+      sensitive: !task.stopping,
+      valign: Gtk.Align.CENTER,
+      cssClasses: ['flat', 'circular'],
+    });
+    stop.connect('clicked', () => onStop(task.id));
+    row.append(stop);
+  }
   // The title alone in the tooltip: the full text when the row ellipsized it.
   row.tooltipText = task.title;
-  row.update_property(
-    [Gtk.AccessibleProperty.LABEL],
-    [
-      task.lastStep === null
-        ? fmt(_('{title}: {state}'), { title: task.title, state })
-        : fmt(_('{title}: {state}, {step}'), { title: task.title, state, step: task.lastStep }),
-    ],
-  );
-  return row;
+  const refresh = () => {
+    const now = taskCaption(task, Date.now());
+    if (caption.label === now) return;
+    caption.label = now;
+    row.update_property(
+      [Gtk.AccessibleProperty.LABEL],
+      [fmt(_('{title}: {state}'), { title: task.title, state: now })],
+    );
+  };
+  refresh();
+  return { widget: row, refresh };
 }
 
 /** The tallest the open list grows before it scrolls. */
@@ -78,6 +108,8 @@ export class TaskStrip {
   readonly widget: Gtk.Expander;
   readonly #summary = line('', []);
   readonly #headIcon = new Gtk.Box();
+  /** How long the oldest task has run. */
+  readonly #time = new Gtk.Label({ cssClasses: ['dim-label', 'numeric'] });
   readonly #rows = new Gtk.Box({
     orientation: Gtk.Orientation.VERTICAL,
     spacing: 6,
@@ -85,12 +117,17 @@ export class TaskStrip {
     marginStart: 4,
   });
   #view: AgentTasksView | null = null;
+  #drawn: TaskRow[] = [];
+  #timer = 0;
+  readonly #onStop: (id: string) => void;
 
   /** `scroller`: the host's touch scroller for the open list; absent, a `Gtk.ScrolledWindow`. */
-  constructor(scroller?: ScrollAreaFactory) {
+  constructor(onStop: (id: string) => void, scroller?: ScrollAreaFactory) {
+    this.#onStop = onStop;
     const head = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 8 });
     head.append(this.#headIcon);
     head.append(this.#summary);
+    head.append(this.#time);
     // Capped, so five subagents opened on a 360 px phone cannot push the composer off the screen.
     const list = scrollArea(scroller, this.#rows, {
       propagateNaturalHeight: true,
@@ -105,6 +142,25 @@ export class TaskStrip {
       resizeToplevel: false,
       cssClasses: ['caption'],
     });
+    // Only while it is on screen: a chat in the background has nobody to tell the time.
+    this.widget.connect('map', () => {
+      this.#refresh();
+      this.#timer ||= GLib.timeout_add_seconds(GLib.PRIORITY_LOW, TIME_TICK_S, () => {
+        this.#refresh();
+        return GLib.SOURCE_CONTINUE;
+      });
+    });
+    this.widget.connect('unmap', () => {
+      if (this.#timer) GLib.source_remove(this.#timer);
+      this.#timer = 0;
+    });
+  }
+
+  #refresh(): void {
+    const oldest = this.#view?.running[0];
+    const time = oldest ? taskElapsed(oldest.startedAt, Date.now()) : '';
+    if (this.#time.label !== time) this.#time.label = time;
+    for (const row of this.#drawn) row.refresh();
   }
 
   /** Draw a decided view. Rebuilt rather than diffed: a handful of rows at most. */
@@ -133,7 +189,9 @@ export class TaskStrip {
       this.#rows.remove(child);
       child = next;
     }
-    for (const task of view.running) this.#rows.append(buildRow(task));
+    this.#drawn = view.running.map((task) => buildRow(task, this.#onStop));
+    for (const row of this.#drawn) this.#rows.append(row.widget);
+    this.#refresh();
   }
 
   /** The view last drawn, for the headless probe. */

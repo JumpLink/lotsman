@@ -484,7 +484,8 @@ export default async () => {
       h.session.chooseNewChatAgent({ id: 'claude', source: 'host' });
       await h.session.prompt('hello');
       expect(asked).toStrictEqual([['claude', 'host']]);
-      expect(h.opened).toStrictEqual([CLAUDE]);
+      // Without what lotsman loads into Claude's adapter (`claude-background.ts`).
+      expect(h.opened.map(({ env: _env, ...command }) => command)).toStrictEqual([CLAUDE]);
       expect(h.created[0]!.agent).toBe('claude');
       expect(h.created[0]!.agentSource).toBe('host');
     });
@@ -3207,7 +3208,7 @@ export default async () => {
       h.agent.pushUpdate(SESSION.id, spawned);
       await h.flush();
       expect(h.session.tasks.visible).toBe(true);
-      expect(h.taskViews.at(-1)?.summary).toBe('1 task running');
+      expect(h.taskViews.at(-1)?.summary).toBe('Script running: run the suite');
       h.agent.pushUpdate(SESSION.id, finished);
       await h.flush();
       expect(h.taskViews.at(-1)?.visible).toBe(false);

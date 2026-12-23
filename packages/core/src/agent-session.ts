@@ -42,6 +42,7 @@ import {
 import {
   narrowAsyncTaskNotification,
   narrowSubagentNotification,
+  type AsyncTaskUpdate,
   type SubagentUpdate,
 } from '@lotsman/acp/air';
 import { narrowCursorUpdate } from '@lotsman/acp/cursors';
@@ -60,6 +61,7 @@ import {
   type AgentSource,
   type HostRecord,
   type SessionRecord,
+  type TaskNote,
   type TranscriptEntry,
   type TurnFailure,
 } from '@lotsman/session';
@@ -77,6 +79,8 @@ import {
 import { sameCommand, type RecordedResolution } from './agents/resolve.ts';
 import type { AgentCommand, AgentOutOfMemoryError } from './agents/stdio.ts';
 import {
+  adoptTasks,
+  ofChild,
   NO_TASKS,
   agentTasksView,
   endTurn,
@@ -86,7 +90,9 @@ import {
   foldToolCall,
   hasRunningTask,
   isTaskOver,
+  markStopping,
   mergeCallFacts,
+  onlyCommand,
   type CallFacts,
   stopRunning,
   type AgentTask,
@@ -198,7 +204,9 @@ import {
   type ConfirmationAction,
   type ConfirmedRun,
 } from './confirmation.ts';
+import { endedNotes, taskNoteRecord, wokeNote, type WokeContext } from './task-note.ts';
 import {
+  MOVE_TO_BACKGROUND_MS,
   SENT_AGAIN_LINE,
   STEER_MAYBE_UNREAD_LINE,
   STEER_UNREAD_LINE,
@@ -217,6 +225,7 @@ import {
 } from './usage-state.ts';
 import { COMPACTION_RUNNING, type Compaction, foldCompaction, isCompactCommand } from './compaction.ts';
 import { contextLimitOf, withContextLimit } from './context-limit.ts';
+import { withClaudeBackground } from './agents/claude-background.ts';
 import { withMcpEnv } from './agents/pi.ts';
 import {
   agentExitedEntry,
@@ -539,6 +548,8 @@ export interface AgentSessionOptions {
   readonly open?: (options: OpenAgentOptions) => Promise<AgentHandle>;
   /** Node's major version on this machine, `null` if absent (`gatherNodeMajor`); asked only after a Node-based adapter failed to start. */
   readonly nodeMajor?: () => number | null;
+  /** How long the line says that a command moves to the background. Default `MOVE_TO_BACKGROUND_MS`. */
+  readonly moveWaitMs?: number;
   /** How long a close waits for a cancelled turn. Default `CLOSE_GRACE_MS`. */
   readonly closeGraceMs?: number;
   /**
@@ -625,6 +636,7 @@ export class AgentSession {
   readonly #open: (options: OpenAgentOptions) => Promise<AgentHandle>;
   readonly #nodeMajor: (() => number | null) | undefined;
   readonly #closeGraceMs: number;
+  readonly #moveWaitMs: number;
   readonly #mcpServers: McpServer[] | undefined;
   /** Servers switched off, per conversation; `#mcpOffPending` is the one that has no session yet. */
   readonly #mcpOff = new Map<SessionId, Set<string>>();
@@ -688,6 +700,18 @@ export class AgentSession {
   #turnNote: string | null = null;
   /** Messages added to the running turn that wait for a tool to end (ADR 0037). */
   readonly #steerWaits = new SteerWaits();
+  /** The command a message is sending to the background, until its call has ended. */
+  #moving: {
+    readonly call: string;
+    readonly title: string;
+    /** The agent's side said that it is on its way. Before that nothing is claimed about the command. */
+    sure: boolean;
+    /** The line over the composer says so; it gives up after a while, what is recorded does not. */
+    shown: boolean;
+    moved: boolean;
+    failed: boolean;
+  } | null = null;
+  #movingTimer: ReturnType<typeof setTimeout> | null = null;
   /** The messages a turn left unread, by id; only these may be sent `again`. */
   readonly #unread = new Map<string, UnreadMessage>();
   /** Those of them a surface still offers to send again: until the next prompt. */
@@ -748,6 +772,16 @@ export class AgentSession {
    * session reopened tomorrow has no process behind it, so nothing in it can still be running.
    */
   readonly #tasks = new Map<SessionId, readonly AgentTask[]>();
+  /** Every session this chat had its agent open; a task may end after the chat has moved on. */
+  readonly #opened = new Set<SessionId>();
+  /** Sessions whose newest line says that a background task ended. */
+  readonly #endNoted = new Set<SessionId>();
+  /** What the lines about the agent's own turns said last; see `WokeContext`. */
+  readonly #woke = new Map<SessionId, WokeContext>();
+  /** The message being written in a session, by kind and id. A line in the middle would split it. */
+  readonly #writing = new Map<SessionId, string>();
+  /** Lines about background work that wait for the message, the tool step or the turn to end. */
+  readonly #heldNotes = new Map<SessionId, TranscriptEntry[]>();
   /** Each running tool call's fields so far, by session and call id; see `mergeCallFacts`. */
   readonly #callFacts = new Map<SessionId, Map<string, CallFacts>>();
   /**
@@ -756,6 +790,8 @@ export class AgentSession {
    * (ADR 0016). A nested child maps to the same top-level parent. Live state, never persisted.
    */
   readonly #children = new Map<SessionId, { readonly parent: SessionId; readonly name: string }>();
+  /** Every child so far, ended ones too: what a subagent left running still belongs to its parent. */
+  readonly #parents = new Map<SessionId, { readonly parent: SessionId; readonly name: string }>();
   /**
    * The context and cost the agent last reported, and for which session. Only the session the agent
    * holds reports, so one is enough; another session bound shows none until its agent reports. Live
@@ -880,6 +916,7 @@ export class AgentSession {
     this.#now = options.now ?? (() => new Date().toISOString());
     this.#open = options.open ?? ((openOptions) => openAgent(openOptions));
     this.#closeGraceMs = options.closeGraceMs ?? CLOSE_GRACE_MS;
+    this.#moveWaitMs = options.moveWaitMs ?? MOVE_TO_BACKGROUND_MS;
     this.#mcpServers = options.mcpServers ? [...options.mcpServers] : undefined;
     this.#modelPolicy = options.modelPolicy;
     this.#turnContext = options.turnContext;
@@ -952,6 +989,7 @@ export class AgentSession {
     if (wait === null || this.#cancelRequested || session !== this.#turnSession) return null;
     if (wait === 'turn') return { for: 'turn', unread };
     const tool = this.#callFacts.get(session)?.get(wait.call)?.title ?? '';
+    if (this.#moving?.shown && this.#moving.call === wait.call) return { for: 'background', tool, unread };
     return { for: 'tool', tool, unread, ...(wait.sure ? {} : { maybe: true as const }) };
   }
 
@@ -1035,7 +1073,9 @@ export class AgentSession {
    * subagent. A chat with running work is not retired (ADR 0015): ending its agent would end the work.
    */
   get tasksRunning(): boolean {
-    for (const tasks of this.#tasks.values()) if (hasRunningTask(tasks)) return true;
+    // Only sessions of this chat: work in one it never opened has no row here and no Stop, and would keep
+    // the chat alive with nothing to show for it. A subagent's work is in its parent's list.
+    for (const [id, tasks] of this.#tasks) if (this.#opened.has(id) && hasRunningTask(tasks)) return true;
     return false;
   }
 
@@ -1448,6 +1488,10 @@ export class AgentSession {
       this.#compaction = null;
       this.#forgetRefusal();
     }
+    // Lines that still waited to be written, and the causes told so far, belong to the dropped turns.
+    this.#heldNotes.delete(session.id);
+    this.#writing.delete(session.id);
+    this.#woke.delete(session.id);
     this.#forgetTasks(session.id);
     if (this.#usage?.sessionId === session.id) {
       this.#usage = { sessionId: session.id, usage: NO_SESSION_USAGE };
@@ -1731,6 +1775,7 @@ export class AgentSession {
     // A failed compaction was about the last turn; `/compact` is one from its first moment.
     this.#compaction = isCompactCommand(body) ? COMPACTION_RUNNING : null;
     if (!('pending' in target)) {
+      this.#flushNotes(target.id);
       this.#turnSession = target.id;
       this.#record(target.id, [
         this.#sentAgain(target.id, again, body, images)
@@ -1756,6 +1801,7 @@ export class AgentSession {
       this.#turnNote = null;
       this.#turnSession = null;
       this.#steeredTexts = [];
+      this.#endMoving();
       const unread = this.#steerWaits.clear();
       const steered = this.#steered;
       this.#steered = new Map();
@@ -1780,6 +1826,7 @@ export class AgentSession {
       if (ended !== null) {
         this.#updateTasks(ended, (tasks) => endTurn(tasks, this.#now));
         this.#callFacts.delete(ended);
+        this.#flushNotes(ended);
       }
     });
     this.#turn = turn;
@@ -1822,16 +1869,30 @@ export class AgentSession {
     const turn = this.#turn;
     this.#steerWaits.ask(message, this.#callFacts.get(sessionId)?.keys() ?? []);
     const question = this.#askDepth > 0;
+    // While a question is open the command waits for the person, not the message for the command.
+    const command =
+      handle.client.supportsBackground && this.#state !== 'waiting-for-you'
+        ? onlyCommand(this.#callFacts.get(sessionId))
+        : null;
+    if (command !== null) this.#startMoving(command, this.#callFacts.get(sessionId)?.get(command)?.title);
     const cuts = this.#cuts.get(sessionId);
     let outcome: SteerOutcome;
     try {
-      outcome = await handle.client.steer({ sessionId, prompt: promptBlocks(sent, images) });
+      const request = { sessionId, prompt: promptBlocks(sent, images) };
+      if (command === null) outcome = await handle.client.steer(request);
+      else {
+        const answer = await handle.client.steerToBackground(request, command);
+        outcome = answer.outcome;
+        this.#sureMoving(sessionId, command, answer.moving);
+      }
     } catch (error) {
+      if (!this.#moving?.sure) this.#endMoving();
       this.#steerWaits.refused(message);
       this.#events.onNotice?.(`the message was not added to the running turn: ${describe(error)}`);
       return 'failed';
     }
     if (outcome !== 'injected') {
+      if (!this.#moving?.sure) this.#endMoving();
       this.#steerWaits.refused(message);
       return outcome;
     }
@@ -1863,6 +1924,50 @@ export class AgentSession {
       this.#emit();
     }
     return outcome;
+  }
+
+  /** A command is asked to go to the background. Until the agent's side agrees (`#sureMoving`) it is not said. */
+  #startMoving(call: string, title = ''): void {
+    // A second message while the same command is on its way changes nothing about it.
+    if (this.#moving?.call === call) return;
+    this.#endMoving();
+    this.#moving = { call, title, sure: false, shown: false, moved: false, failed: false };
+  }
+
+  /**
+   * The answer: it moves, or the message was added plainly because the command has not started. After
+   * `MOVE_TO_BACKGROUND_MS` only the waiting line gives up: the move or the loss is recorded whenever it comes.
+   */
+  #sureMoving(sessionId: SessionId, call: string, moving: boolean): void {
+    // An earlier message's "no" has cleared it, and the command started meanwhile.
+    if (moving && this.#moving === null && this.#callFacts.get(sessionId)?.has(call))
+      this.#startMoving(call, this.#callFacts.get(sessionId)?.get(call)?.title);
+    const now = this.#moving;
+    if (now?.call !== call || now.sure) return;
+    if (!moving || now.failed) {
+      this.#endMoving();
+      if (moving && !now.moved && !this.#cancelRequested) this.#noteMove(sessionId, 'lost', now.title);
+      return;
+    }
+    now.sure = now.shown = true;
+    this.#movingTimer = setTimeout(() => {
+      now.shown = false;
+      this.#emit();
+    }, this.#moveWaitMs);
+  }
+
+  #endMoving(): void {
+    if (this.#movingTimer !== null) clearTimeout(this.#movingTimer);
+    this.#movingTimer = null;
+    this.#moving = null;
+  }
+
+  /** What became of the command: said in the transcript, because "Send now" is what moved or ended it. */
+  #noteMove(sessionId: SessionId, event: 'moved' | 'lost', title: string): void {
+    const task = { event, title } as const;
+    this.#record(sessionId, [
+      { kind: 'system', text: taskNoteRecord(task), at: this.#now(), sessionId, task },
+    ]);
   }
 
   #steerIdUsed(id: string): boolean {
@@ -2004,6 +2109,7 @@ export class AgentSession {
       }
       if (current) this.#modeBySession.set(session.id, this.#permissionMode);
       this.#agentSession = session.id;
+      this.#opened.add(session.id);
       // The announcement may have come in before the window knew this session was its own.
       this.#sessionCwd.set(session.id, pending.cwd);
       this.#rememberCommands(session.id);
@@ -2238,6 +2344,7 @@ export class AgentSession {
       }));
     } finally {
       this.#turnFeed = null;
+      this.#flushNotes(session.id);
       this.#sentPrompt = null;
     }
     // An answered turn is the end of the limit, whatever the provider had said about when. A Stop or
@@ -2296,6 +2403,7 @@ export class AgentSession {
         this.#takeConfigUpdate(notification.update);
         this.#noteModelSwap(sessionId, before);
       } else this.#takeConfigUpdate(notification.update);
+      this.#beforeUpdate(sessionId, notification.update);
       this.#foldCall(sessionId, notification.update);
       this.#takeUsage(sessionId, notification.update);
       this.#takeCompaction(notification.update);
@@ -2315,6 +2423,8 @@ export class AgentSession {
       return !isEchoOf(entry.text, body) && !isEchoOf(entry.text, sent);
     });
     this.#record(sessionId, this.#withPromptRef(sessionId, entries));
+    // The step that just ended may have been the one a line waited for.
+    if (notification.sessionId === sessionId && !this.#midAnswer(sessionId)) this.#flushNotes(sessionId);
   }
 
   /** The first line after the agent announced the prompt's cursor carries it (`PromptRef`), once. */
@@ -2350,7 +2460,13 @@ export class AgentSession {
       }
       const task = narrowAsyncTaskNotification(message.params);
       if (task) {
-        this.#updateTasks(task.sessionId, (tasks) => foldAsyncTask(tasks, task.update, this.#now));
+        const { update } = task;
+        const moving = this.#moving;
+        if (moving && update.sessionUpdate === 'async_task_spawned' && update.toolCallId === moving.call) {
+          moving.moved = true;
+          if (task.sessionId === this.#turnSession) this.#noteMove(task.sessionId, 'moved', update.name);
+        }
+        this.#takeAsyncTask(task.sessionId, task.update);
         return;
       }
       const told = narrowNoticeNotification(message.params);
@@ -2396,6 +2512,7 @@ export class AgentSession {
       if (this.#handle?.client === client || this.#handle === null) {
         this.#stopAllTasks();
         this.#children.clear();
+        this.#parents.clear();
         // A process that died while idle is not running an old adapter any more.
         if (this.#agentProcess !== null) {
           this.#agentProcess = null;
@@ -2448,8 +2565,25 @@ export class AgentSession {
     const via = this.#children.get(parentId);
     const parent = via?.parent ?? (this.#holds(parentId) ? parentId : null);
     if (parent === null) return;
-    this.#children.set(update.subagentSessionId, { parent, name: update.name });
+    const child = update.subagentSessionId;
+    this.#children.set(child, { parent, name: update.name });
+    this.#parents.set(child, { parent, name: update.name });
     this.#updateTasks(parent, (tasks) => foldSubagent(tasks, update, this.#now));
+    const early = this.#tasks.get(child);
+    if (early === undefined) return;
+    this.#tasks.delete(child);
+    this.#updateTasks(parent, (tasks) => adoptTasks(tasks, early, child, update.name));
+  }
+
+  /** A subagent's scripts and watchers are listed, noted and stopped in its parent's chat (ADR 0016). */
+  #takeAsyncTask(sessionId: SessionId, update: AsyncTaskUpdate): void {
+    const child = this.#parents.get(sessionId);
+    if (child === undefined) {
+      this.#updateTasks(sessionId, (tasks) => foldAsyncTask(tasks, update, this.#now));
+      return;
+    }
+    const [own, owner] = ofChild(update, sessionId, child.name);
+    this.#updateTasks(child.parent, (tasks) => foldAsyncTask(tasks, own, this.#now, owner));
   }
 
   /**
@@ -2483,6 +2617,16 @@ export class AgentSession {
     // A finished call is let go of: its task, if it was one, is over, and nothing else needs its fields.
     if (update.status === 'completed' || update.status === 'failed') {
       calls.delete(update.toolCallId);
+      if (this.#moving?.call === update.toolCallId) {
+        const { moved, sure, title } = this.#moving;
+        const lost = !moved && update.status === 'failed' && !this.#cancelRequested;
+        // Failed while the agent is still being asked: whose doing that was, its answer says.
+        if (lost && !sure) this.#moving.failed = true;
+        else {
+          this.#endMoving();
+          if (lost) this.#noteMove(sessionId, 'lost', title);
+        }
+      }
       // A cancel ends the call as well, and then no next step reads the message.
       if (!this.#cancelRequested && this.#steerWaits.ended(update.toolCallId)) this.#emit();
     } else if (facts) {
@@ -2525,12 +2669,120 @@ export class AgentSession {
     const after = fold(before);
     if (after === before) return;
     this.#tasks.set(sessionId, after);
+    this.#noteTasks(sessionId, before, after);
     if (this.#session?.id === sessionId) this.#emitTasks();
+  }
+
+  /** What the transcript says about it: a script or watcher ended, the agent went on by itself. */
+  #noteTasks(sessionId: SessionId, before: readonly AgentTask[], after: readonly AgentTask[]): void {
+    // An update names its session itself: only one this chat opened has a record it may write to.
+    if (!this.#opened.has(sessionId)) return;
+    const said = this.#woke.get(sessionId) ?? { lastReason: null, endUnanswered: false };
+    const ends = endedNotes(before, after);
+    this.#note(sessionId, ends);
+    const woke = wokeNote(before, after, said);
+    const ownTurnOver = before.some(
+      (task) =>
+        task.kind === 'turn' &&
+        !isTaskOver(task.state) &&
+        !after.some((one) => one.id === task.id && !isTaskOver(one.state)),
+    );
+    // The agent's own turn starts or ends: what it wrote before is a whole message.
+    if ((woke !== null || ownTurnOver) && this.#turnSession !== sessionId) {
+      this.#callFacts.delete(sessionId);
+      this.#flushNotes(sessionId);
+    }
+    // Right under "the script finished", why the agent goes on is already said.
+    if (woke && !this.#endNoted.has(sessionId)) this.#note(sessionId, [woke]);
+    if (woke)
+      this.#woke.set(sessionId, {
+        lastReason: (woke.event === 'woke' && woke.reason) || said.lastReason,
+        endUnanswered: false,
+      });
+    else if (ends.length > 0) this.#woke.set(sessionId, { ...said, endUnanswered: true });
+  }
+
+  /** Record lines about background work, or hold them while they would split what the agent writes. */
+  #note(sessionId: SessionId, notes: readonly TaskNote[]): void {
+    if (notes.length === 0) return;
+    const at = this.#now();
+    const lines = notes.map((task) => ({
+      kind: 'system' as const,
+      text: taskNoteRecord(task),
+      at,
+      sessionId,
+      task,
+    }));
+    this.#heldNotes.set(sessionId, [...(this.#heldNotes.get(sessionId) ?? []), ...lines]);
+    if (!this.#midAnswer(sessionId)) this.#flushNotes(sessionId);
+  }
+
+  #flushNotes(sessionId: SessionId): void {
+    this.#writing.delete(sessionId);
+    const lines = this.#heldNotes.get(sessionId);
+    if (lines === undefined) return;
+    this.#heldNotes.delete(sessionId);
+    this.#record(sessionId, lines);
+    if (lines.at(-1)?.task?.event === 'ended') this.#endNoted.add(sessionId);
+  }
+
+  /**
+   * Whether the agent is in the middle of a message or a tool step. Only while a turn runs, the person's
+   * or its own: after it nothing says that a message ended, and a line must not wait for ever.
+   */
+  #midAnswer(sessionId: SessionId): boolean {
+    const working =
+      this.#turnSession === sessionId ||
+      (this.#tasks.get(sessionId) ?? []).some((task) => task.kind === 'turn' && !isTaskOver(task.state));
+    return working && (this.#writing.has(sessionId) || (this.#callFacts.get(sessionId)?.size ?? 0) > 0);
+  }
+
+  /** An update that starts something new ends the message before it: the lines that waited go first. */
+  #beforeUpdate(sessionId: SessionId, update: SessionUpdate): void {
+    const { sessionUpdate } = update;
+    const chunk = sessionUpdate === 'agent_message_chunk' || sessionUpdate === 'agent_thought_chunk';
+    if (!chunk && sessionUpdate !== 'tool_call') return;
+    const { messageId } = update as { messageId?: unknown };
+    const message = chunk ? `${sessionUpdate} ${typeof messageId === 'string' ? messageId : ''}` : null;
+    if (message !== null && this.#writing.get(sessionId) === message) return;
+    this.#writing.delete(sessionId);
+    if (!this.#midAnswer(sessionId)) this.#flushNotes(sessionId);
+    if (message !== null) this.#writing.set(sessionId, message);
+  }
+
+  /**
+   * End one background task. Only one its agent announced as stoppable, so an agent without async tasks
+   * is never asked. The row says "Stopping" until the agent reports the end; `false` when it refused.
+   */
+  async stopTask(taskId: string): Promise<boolean> {
+    const sessionId = this.#session?.id;
+    const task = sessionId && this.#tasks.get(sessionId)?.find((one) => one.id === taskId);
+    // It ended as the button was pressed: there is nothing the agent failed to do.
+    if (task && isTaskOver(task.state)) return true;
+    if (!sessionId || !task || !this.#handle || !task.canStop || task.stopping) return false;
+    const { owner } = task;
+    this.#updateTasks(sessionId, (tasks) => markStopping(tasks, taskId, true));
+    let stopped = false;
+    try {
+      stopped = await this.#handle.client.stopAsyncTask(
+        owner
+          ? { sessionId: owner.sessionId, asyncTaskId: owner.taskId }
+          : { sessionId, asyncTaskId: taskId },
+      );
+    } catch (error) {
+      this.#events.onNotice?.(`the task was not stopped: ${describe(error)}`);
+    }
+    if (stopped) return true;
+    this.#updateTasks(sessionId, (tasks) => markStopping(tasks, taskId, false));
+    // The agent also refuses a task that ended while it was asked.
+    const now = this.#tasks.get(sessionId)?.find((one) => one.id === taskId);
+    return now === undefined || isTaskOver(now.state);
   }
 
   #stopAllTasks(): void {
     for (const sessionId of [...this.#tasks.keys()]) {
       this.#updateTasks(sessionId, (tasks) => stopRunning(tasks, null, this.#now));
+      this.#flushNotes(sessionId);
     }
   }
 
@@ -2570,6 +2822,7 @@ export class AgentSession {
   /** Persist, then hand the same lines to the surface. Persistence first: a crash keeps the work. */
   #record(sessionId: SessionId, entries: TranscriptEntry[]): void {
     if (entries.length === 0) return;
+    this.#endNoted.delete(sessionId);
     this.#append(sessionId, entries);
     // Recorded always, drawn only for the chat on screen: a turn that is being stopped after the person
     // left it keeps filling its own record, and none of that belongs in the pane they went to.
@@ -2609,7 +2862,10 @@ export class AgentSession {
       const handle = await this.#open({
         // Only the process sees the server list; `#handleCommand` stays the launcher, so a toggle never
         // reads as a different agent and retires the process.
-        command: withMcpEnv(command, this.#activeMcp(this.#session?.id ?? null)),
+        command: withMcpEnv(
+          withClaudeBackground(command, this.#inheritedEnv),
+          this.#activeMcp(this.#session?.id ?? null),
+        ),
         gate: this.#gate(),
         concurrentPermissions: this.#inlinePermissions,
         // The AIR task and subagent updates (ADR 0016): this controller maps each child session to its
@@ -2696,6 +2952,7 @@ export class AgentSession {
     this.#emitConfig();
     this.#stopAllTasks();
     this.#children.clear();
+    this.#parents.clear();
     // Awaited, so the replacement does not spawn while the old process is still in SIGTERM → grace
     // with its data directory and locks held. A close that throws is not a reason to refuse the new one.
     try {
@@ -3090,6 +3347,7 @@ export class AgentSession {
       }),
     );
     this.#agentSession = session.id;
+    this.#opened.add(session.id);
     this.#mcpHeld.set(session.id, mcpServerNames(this.#activeMcp(session.id)));
     this.#emitMcp();
     this.#dropOthers(session.id);

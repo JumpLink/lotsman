@@ -54,6 +54,7 @@ import {
   type LoadSessionRequest,
   type LoadSessionResponse,
   type McpServer,
+  type Meta,
   type NewSessionRequest,
   type NewSessionResponse,
   type PromptRequest,
@@ -74,8 +75,12 @@ import {
   type WriteTextFileRequest,
 } from './types.ts';
 
+import { ASYNC_TASK_STOP_METHOD, asyncTaskStopped, type AsyncTaskStopRequest } from './air.ts';
 import {
+  movesToBackground,
+  offersBackground,
   offersSteering,
+  steerBackgroundMeta,
   STEER_META,
   STEER_METHOD,
   steerOutcome,
@@ -408,6 +413,11 @@ export class AcpClient {
     return this.prompt({ sessionId, prompt: [{ type: 'text', text }] });
   }
 
+  /** Whether such a message can send a running command to the background. */
+  get supportsBackground(): boolean {
+    return this.supportsSteering && offersBackground(this.#initializeResult);
+  }
+
   /** Whether the agent takes a message into a running turn (`steering.ts`). False before the handshake. */
   get supportsSteering(): boolean {
     return offersSteering(this.#initializeResult);
@@ -416,14 +426,37 @@ export class AcpClient {
   /**
    * Add a message to the running turn. Rejects for an agent that did not offer it, and when the agent
    * answers an error; the message is then not the agent's.
+   *
    */
   async steer(params: SteerRequest): Promise<SteerOutcome> {
+    return steerOutcome(await this.#steer(params, STEER_META));
+  }
+
+  /**
+   * The same, and the command of `toolCallId` goes on in the background instead of holding the message.
+   * `moving` is whether it does: only a command that has started can, and the agent's side decides that.
+   * Only with `supportsBackground`; the caller makes sure that no other call is open.
+   */
+  async steerToBackground(
+    params: SteerRequest,
+    toolCallId: string,
+  ): Promise<{ readonly outcome: SteerOutcome; readonly moving: boolean }> {
+    const answer = await this.#steer(params, steerBackgroundMeta(toolCallId));
+    return { outcome: steerOutcome(answer), moving: movesToBackground(answer) };
+  }
+
+  async #steer(params: SteerRequest, _meta: Meta): Promise<unknown> {
     if (!this.supportsSteering) {
       throw new UnsupportedCapabilityError('the agent does not offer steering a running turn', {
         steering: false,
       });
     }
-    return steerOutcome(await this.#request(STEER_METHOD, { ...params, _meta: STEER_META }));
+    return this.#request(STEER_METHOD, { ...params, _meta });
+  }
+
+  /** Ask the agent to end one async task it announced as stoppable (`air.ts`). False: it did not. */
+  async stopAsyncTask(params: AsyncTaskStopRequest): Promise<boolean> {
+    return asyncTaskStopped(await this.#request(ASYNC_TASK_STOP_METHOD, params));
   }
 
   /**

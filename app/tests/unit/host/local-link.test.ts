@@ -242,9 +242,9 @@ export default async () => {
     });
   });
 
-  await describe('local-link — a message into the running turn (ADR 0037)', async () => {
+  await describe('local-link — what a viewer elsewhere may do in a running session', async () => {
     const steering = async (rights: readonly DeviceRight[] | null, agentOf?: string) => {
-      const agent = new FixtureAgent({ steering: true, holdTurn: true });
+      const agent = new FixtureAgent({ steering: true, holdTurn: true, stopTasks: true });
       const { service, server, caller, stored } = await hostAndWindow(agent, {
         principal: () =>
           rights === null
@@ -293,6 +293,28 @@ export default async () => {
         expect(h.agent.steers.length).toBe(1);
         expect(h.backend.snapshot.steerWait).toStrictEqual({ for: 'tool', tool: 'sleep 25', unread: ['x'] });
         expect(h.stored.filter((e) => e.kind === 'user').length).toBe(2);
+        await h.end();
+      }
+    });
+
+    await it('a person on a device stops one background script; one that may only view does not', async () => {
+      const spawned = {
+        sessionUpdate: 'async_task_spawned',
+        asyncTaskId: 's',
+        name: 'long tests',
+        taskType: 'shell',
+        canStop: true,
+      };
+      for (const [rights, agentOf, stops] of [
+        [['view', 'start'], undefined, 1],
+        [['view'], undefined, 0],
+        [['view', 'start'], 'dev_fixture', 0],
+      ] as const) {
+        const h = await steering(rights, agentOf);
+        h.agent.pushUpdate('ses_fixture_link_steer', spawned);
+        expect(await until(() => h.backend.tasksRunning)).toBe(true);
+        expect(await h.backend.stopTask('s').catch(() => false)).toBe(stops === 1);
+        expect(h.agent.taskStops.length).toBe(stops);
         await h.end();
       }
     });

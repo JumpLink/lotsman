@@ -42,6 +42,18 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **"Send now" sends Claude's running script to the background.** The script goes on, Claude reads the message
+  at once, and the transcript says so. It works for one command at a time, once that has really started (after
+  about 3 seconds); otherwise the message waits as with every other agent. `LOTSMAN_CLAUDE_BACKGROUND=0` turns it off
+  ([ADR 0037](docs/adr/0037-steer-a-running-turn.md), point 9).
+
+- **Background scripts and watchers say what they are.** The strip over the entry tells a script, a watcher
+  and a turn the agent started by itself apart, shows for how long each runs, and has a Stop for a script.
+  The transcript says how a script ended and after how long, and why an agent goes on without a message
+  from you, for example because a watcher reported something. A subagent's scripts are listed and stopped in
+  the same place. The sidebar marks a chat whose agent only background work keeps running, and its menu can
+  end that agent ([ADR 0016](docs/adr/0016-agent-tasks-and-air-extensions.md)).
+
 - **Reset a chat to an earlier message.** A right click, a long press or the menu key on a message opens a
   menu with *Reset to here*: the message and everything after it go, its text comes back into the entry, and
   the chat goes on from there. It asks first and says how many messages go, which sessions keep running and
@@ -73,6 +85,7 @@ and also records changes that are not a release of their own.
   ends before the agent has read it, the chat says so and offers *Send again*. Agents without
   steering are interrupted as before; Enter still queues and Stop still stops
   ([ADR 0037](docs/adr/0037-steer-a-running-turn.md), [#322](https://github.com/JumpLink/lotsman/issues/322)).
+
 - **Markdown answers drawn as what they are.** Tables were raw `| a | b |` text; they are a grid with a
   header and column alignment now, and one entry per row (`header: value`) where the columns do not fit,
   as on a phone. Code stands in a card with its language and a copy button and scrolls sideways instead

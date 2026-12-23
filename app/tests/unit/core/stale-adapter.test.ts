@@ -21,6 +21,11 @@ export default async () => {
       });
     });
 
+    await it('with background work it says that this ends too, instead of waiting for it', async () => {
+      const view = staleAdapterNotice(before, CHANGES, true);
+      expect(view?.body.endsWith('but ends its background scripts and watchers.')).toBe(true);
+    });
+
     await it('started after the change, another agent changed, or no process: nothing', async () => {
       expect(staleAdapterNotice({ agentId: 'claude', since: '2026-01-02T11:00:00.000Z' }, CHANGES)).toBe(
         null,

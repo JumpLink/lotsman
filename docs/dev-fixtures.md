@@ -103,7 +103,9 @@ chunk at the end of the answer, 2,769 → 554 ms in all.
 
 **"Send now" on the composer's button, in the real chat (ADR 0010, point 12).** `app/tests/probes/queue-send-now.ts` drives `LotsmanChat` against the stand-in with a slow turn (`LOTSMAN_STANDIN_DELAY_MS=900`), checks the button's three faces (Send, Stop, Send now) and the turn note under the newest bubble, queues two messages and presses the button: both are out as one message long before the turn would have ended, a second press is not a second cancel. Both bars; for Priel's, point `GI_TYPELIB_PATH` and `LD_LIBRARY_PATH` at a libpriel, otherwise that half is skipped with a line. `PROBE_PNG=<prefix>` writes `<prefix>-<bar>-{idle,stop,queued,sent}.png`; `PROBE_WIDTH` sets the window width (default 360); run it under `headless-run --size <w>x800`.
 
-**"Send now" into the running turn (ADR 0037).** `LOTSMAN_STANDIN_STEER=1` lets the stand-in take a message into its turn, and `LOTSMAN_STANDIN_SCRIPT_MS=<ms>` runs a foreground script in every turn for the message to wait for. `app/tests/probes/steer-running-turn.ts` drives both in the real chat, the waiting line and "Stop and send" included; `PROBE_PNG` and `PROBE_WIDTH` as above. A probe ends in `await loop.runAsync()`, not `loop.run()`: the bundle's top level is a promise job, and a loop nested in one runs no other job.
+**Background scripts and watchers (ADR 0016).** `LOTSMAN_STANDIN_TASKS=<ms>` lets the first turn leave a stoppable script and a watcher behind; that long later the watcher wakes the agent. `app/tests/probes/background-tasks.ts` shows the strip, the wake line and Stop in the real chat; `PROBE_PNG` and `PROBE_WIDTH` as above.
+
+**"Send now" into the running turn (ADR 0037).** `LOTSMAN_STANDIN_STEER=1` lets the stand-in take a message into its turn, and `LOTSMAN_STANDIN_SCRIPT_MS=<ms>` runs a foreground script in every turn for the message to wait for. `app/tests/probes/steer-running-turn.ts` drives both in the real chat, the waiting line and "Stop and send" included; `PROBE_PNG` and `PROBE_WIDTH` as above. With `LOTSMAN_STANDIN_STEER=background` the message sends the script to the background, as with Claude (`steer-to-background.ts`). A probe ends in `await loop.runAsync()`, not `loop.run()`: the bundle's top level is a promise job, and a loop nested in one runs no other job.
 
 **"Reset to here" (ADR 0044).** `LOTSMAN_STANDIN_REWIND` lets the stand-in name positions and go back: `1`, or a JSON list of the messages a loaded session already holds. `LOTSMAN_STANDIN_REWIND_FROM=<n>` makes the first ones unreachable, as after a compaction. `app/tests/probes/reset-menu.ts` drives the menu, the question and a reset in the middle of a turn in the real chat, with injected clicks and keys. Two things about the input helper: each run is a keyboard of its own and the window misses its first key, and a mouse held on selectable text selects, so press and hold is tried on a caption. **Not covered headlessly: a finger's long press on the text itself.** The virtual seat has no touch device.
 
@@ -682,4 +684,18 @@ by hand.
 cd app
 gjsify build tests/probes/rewind-real-agent.ts --app gjs --outfile dist/rewind-real.gjs.mjs
 gjsify run dist/rewind-real.gjs.mjs
+```
+
+## "Send now" against the real adapter
+
+`app/tests/probes/steer-background-real-agent.ts` steers a message into a running command of the installed
+`claude-agent-acp` ([ADR 0037](adr/0037-steer-a-running-turn.md), point 9), twice at once: 0.3 s after the
+command's input, where it must run to its end in the foreground, and 5 s after, where it must go on in the
+background. Run it after an update of the adapter. It costs four short turns, uses a temp directory and
+deletes its sessions; remove `~/.claude/projects/-tmp-lotsman-steer-real-*` by hand.
+
+```bash
+cd app
+gjsify build tests/probes/steer-background-real-agent.ts --app gjs --outfile dist/steer-background-real.gjs.mjs
+gjsify run dist/steer-background-real.gjs.mjs
 ```

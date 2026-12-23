@@ -97,7 +97,36 @@ live state and never persisted; the strip is hidden when nothing runs.
   shows of it. A decision about a subagent's request is recorded in the parent's record, labelled.
 - Stop during a turn cancels every open question of the chat, a background subagent's too; the adapter
   answers that subagent with a refusal and it goes on.
-- Lotsman cannot stop a single task. The adapter offers `_session/async_task/stop`; a Stop button per
-  row would be a request lotsman sends, not a grant.
+- Stop on a row ends that one task (amended below); a subagent has none, since AIR announces no way to.
 - Adding an AIR capability means editing `LOTSMAN_AIR_CAPABILITIES` and this record; a test pins the
   list and that nothing is declared without `airExtensions`.
+
+## Amended 2026-12-22: what a task is, how it ended, and why the agent woke
+
+Measured on claude-agent-acp 0.119.2 with a real background `sleep` and a real Monitor:
+
+- **`taskType` tells them apart**: `shell` is a script, `monitor` a watcher, `turn` a turn the agent
+  started without a prompt. Each has its icon and words; any other type stays "background" work.
+- **A watcher cannot be stopped** (`canStop: false`, and a stop answers `stopped: false`), so its row has no
+  button. For the others Stop sends `_session/async_task/stop`, and the row says "Stopping" until the end
+  arrives. It is a request, not a grant, and goes only to an agent that announced the task as stoppable.
+  From a paired device it needs the right `start`; an agent there may not.
+- **A line never splits what the agent writes.** It waits for the message, the tool step or the turn to end,
+  or for the agent to end.
+- **A subagent's scripts and watchers are the parent's.** Their updates name the child session, which has no
+  chat. They are listed and noted in the parent's, and Stop goes to the child's id. They stay there when the
+  subagent has ended. Work in a session this chat never opened is ignored: nothing would show or stop it.
+- **The adapter's cause can be old.** It names the last task summary it heard, again and again. A cause that
+  is the report of a task already noted as ended is dropped.
+- **Such a chat is marked in the sidebar**, and its row offers *End Agent and Its Background Work…*. It does
+  not retire (ADR 0015), and a watcher may never end. *Restart agent* does not wait for it either; it says
+  that the work ends.
+- **How it ended is a transcript line** ("Background script failed after 12 min: …"), also when it ended
+  because its agent did. The strip stays what runs now.
+- **A turn the agent starts by itself has a line before its answer** with the cause the adapter names. For a
+  watcher's event it names none and sends a filler sentence; then the line names the watcher that runs.
+  Right after "script finished" the line is left out, the cause stands there already.
+- **The newest output is not shown: the updates do not carry it.** They name a file
+  (`outputFilePath`), and lotsman does not read files an agent points at (guardrail 3).
+- The running time is in minutes and drawn twice a minute while the strip is on screen. Nothing moves
+  (`taskIcon` has the cost of motion).
