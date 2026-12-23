@@ -102,8 +102,9 @@ import { askToStart } from './ask-start.ts';
 import { offerNeedsYes } from '../../core/session-offer.ts';
 import { remoteSource } from '../../core/remote-source.ts';
 import { answerArg } from '../../core/answer-dialog.ts';
-import { stagedMemory } from '../../core/memory-notice.ts';
-import { startMemoryWatch } from '../../core/memory-watch.ts';
+import { parseMemoryReport } from '../../core/memory-cause.ts';
+import { stagedMemory, stagedReport } from '../../core/memory-notice.ts';
+import { memoryReport, startMemoryWatch } from '../../core/memory-watch.ts';
 import { migratedPaths } from '../../core/migrate.ts';
 import { markSeen, readNotices, writeNotices } from '../../core/notices.ts';
 import {
@@ -137,6 +138,7 @@ import { runAnswerWindow } from './answer-window.ts';
 import { ACCENT, accentCss } from './accent.ts';
 import { APP_CSS } from './css.ts';
 import { readHooks } from './hooks.ts';
+import type { MemoryUseHost } from './memory-page.ts';
 import { modelPolicyFromHook } from './model-policy-hook.ts';
 import { dictationFromHook } from './dictation-hook.ts';
 import { installHoldActions, installListenAction } from './hold-actions.ts';
@@ -554,12 +556,29 @@ const hostLock = remoteHost ? null : holdHostLock(listenPaths().stateDir);
 // Whoever hosts the sessions watches the memory (ADR 0050): one decision, not one per process.
 const memoryWatch = remoteHost
   ? null
-  : startMemoryWatch({ service: sessionService, log: (line) => console.log(`lotsman: ${line}`) });
+  : startMemoryWatch({
+      service: sessionService,
+      stateDir: listenPaths().stateDir,
+      log: (line) => console.log(`lotsman: ${line}`),
+    });
 const memoryState = async (): Promise<MemoryWatchState> => {
   const staged = stagedMemory(hooks.memory);
   if (staged) return staged;
   if (remoteHost) return parseMemoryState(await remoteHost.call('memory'));
   return memoryWatch?.state() ?? MEMORY_FINE;
+};
+const memoryUse: MemoryUseHost = {
+  report: async (ids) => {
+    const staged = stagedReport(hooks.memory, ids);
+    if (staged) return staged;
+    return remoteHost
+      ? parseMemoryReport(await remoteHost.call('memory.report'))
+      : memoryReport(listenPaths().stateDir, () => sessionService.agentSessions());
+  },
+  endIdle: async (id) =>
+    remoteHost
+      ? (await remoteHost.call('memory.rest', { id })) === true
+      : (await sessionService.restIdle(id)) > 0,
 };
 if (remoteHost) console.log('lotsman: sessions run in lotsman listen');
 // Where an agent's `lotsman_screenshot` / `lotsman_restart` land, and the restart this copy resumes from.
@@ -710,6 +729,7 @@ const status = await runAdwaitaApp({
             return result.ok ? parseLiveEntries(result.value) : [];
           },
       memoryState,
+      memoryUse,
       ...(remoteHost ? { remoteBackend: remoteBackends(remoteHost) } : {}),
       agent: agent.command,
       agentSource: agent.source,

@@ -39,6 +39,7 @@ import {
   lotsmanTools,
   TOOL_RESTART,
   TOOL_MCP_ADD,
+  TOOL_MEMORY,
   TOOL_QUOTA,
   TOOL_RUN,
   TOOL_SCREENSHOT,
@@ -103,6 +104,7 @@ export default async () => {
           TOOL_RUN,
           TOOL_MCP_ADD,
           TOOL_QUOTA,
+          TOOL_MEMORY,
           TOOL_SCREENSHOT,
           TOOL_RESTART,
         ]);
@@ -136,6 +138,7 @@ export default async () => {
           TOOL_RUN,
           TOOL_MCP_ADD,
           TOOL_QUOTA,
+          TOOL_MEMORY,
         ]);
       });
     });

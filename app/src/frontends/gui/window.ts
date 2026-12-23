@@ -173,7 +173,7 @@ import {
 import type { AppDictation } from './dictation-hook.ts';
 import type { LotsmanHooks } from './hooks.ts';
 import { notRunText, runAction } from '../cli/task-commands.ts';
-import { memoryNotice } from '../../core/memory-notice.ts';
+import { memoryNotice, type TitleOf } from '../../core/memory-notice.ts';
 import { roomForSession } from '../../core/memory-watch.ts';
 import type { McpRequest } from '../../core/mcp-inbox.ts';
 import type { RequestHost, RunRequestHost } from './run-requests.ts';
@@ -246,6 +246,7 @@ import {
 import { deviceChoices, type DeviceChoice } from '../../core/device-choice.ts';
 import { watchScreenLock, type ScreenLock } from './screen-lock.ts';
 import { isPictureName, type FileInbox } from '../../core/file-inbox.ts';
+import { showMemoryUse, type MemoryUseHost } from './memory-page.ts';
 import { showReceivedFiles } from './received-files.ts';
 import { showRenameDialog } from './rename-dialog.ts';
 import { showResetDialog } from './reset-dialog.ts';
@@ -365,6 +366,8 @@ export interface MainWindowOptions {
   readonly hostLive?: () => Promise<readonly LiveEntry[]>;
   /** What the memory watchdog of the process that runs the sessions says (ADR 0050); read with `hostLive`. */
   readonly memoryState?: () => MemoryWatchState | Promise<MemoryWatchState>;
+  /** What uses the memory (ADR 0053), for *Memory Use*. Absent: no entry, and the banner only closes. */
+  readonly memoryUse?: MemoryUseHost;
   /** Cancel a turn the host runs for a session no chat here holds (`listen`'s, over the link). */
   readonly hostCancel?: (id: string) => void;
   /** Which session on `listen`'s host filed a control request, by its proof (#353); see `SessionHost.vouch`. */
@@ -688,7 +691,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     revealed: false,
     useMarkup: false,
   });
-  readonly #memoryBanner = new Adw.Banner({ buttonLabel: _('Got it'), revealed: false, useMarkup: false });
+  readonly #memoryBanner = new Adw.Banner({ revealed: false, useMarkup: false });
   #memoryText: string | null = null;
   /**
    * The session on screen, or `null` while none is. The window's own copy, because what it needs is
@@ -874,7 +877,11 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#stack.visibleChildName = 'closed';
     this.#waitingBanner.connect('button-clicked', () => this.#openWaiting());
     const content = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL });
-    this.#memoryBanner.connect('button-clicked', () => (this.#memoryBanner.revealed = false));
+    this.#memoryBanner.buttonLabel = options.memoryUse ? _('Details') : _('Got it');
+    this.#memoryBanner.connect('button-clicked', () => {
+      this.#memoryBanner.revealed = false;
+      this.activate_action('memory', null);
+    });
     content.append(this.#memoryBanner);
     content.append(this.#continueStrip(true));
     content.append(this.#waitingBanner);
@@ -973,6 +980,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#installMainSession();
     this.#installOnlyHere();
     this.#installReceivedFiles();
+    this.#installMemoryUse();
     // The voice belongs to the chat on screen: a hold or a listen never reaches a hidden one.
     options.hold?.attach({
       press: () => void this.#pool.visible?.holdPress(() => options.hold?.held === true),
@@ -1919,6 +1927,24 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.add_action(action);
   }
 
+  /** `win.memory` (ADR 0053): what uses the memory, from the banner's button and the main menu. */
+  #installMemoryUse(): void {
+    const host = this.#options.memoryUse;
+    if (!host) return;
+    const action = new Gio.SimpleAction({ name: 'memory' });
+    action.connect('activate', () =>
+      showMemoryUse(this, {
+        host: { ...host, report: () => host.report(this.#records.map(({ id }) => id)) },
+        titleOf: this.#titleOf,
+        open: (id) => {
+          const record = this.#sessions.select(id);
+          if (record) this.#open(record);
+        },
+      }),
+    );
+    this.add_action(action);
+  }
+
   /** The *Device* row's entries: this device, then the online devices the window lists. */
   /** The paired devices for `lotsman_sessions_list`; nothing without a remote pane. */
   #deskDevices(): DeskDevice[] {
@@ -2011,10 +2037,15 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
   }
 
+  readonly #titleOf: TitleOf = (id) => {
+    const record = this.#records.find((one) => one.id === id);
+    return record ? labelOf(record) : null;
+  };
+
   /** One quiet line while memory is short. Dismissed, it comes back only when it has something else to say. */
   #showMemory(state: MemoryWatchState): void {
     if (this.#closing) return;
-    const text = memoryNotice(state);
+    const text = memoryNotice(state, this.#titleOf);
     if (text === this.#memoryText) return;
     this.#memoryText = text;
     if (text !== null) this.#memoryBanner.title = text;
@@ -3080,6 +3111,10 @@ export class MainWindow extends Adw.ApplicationWindow {
       });
     }
     if (hooks.confirm !== undefined) this.#stageConfirmation(hooks.confirm);
+    if (hooks.memoryPage === true) {
+      console.log('lotsman: LOTSMAN_APP_MEMORY_PAGE — opening Memory Use');
+      this.activate_action('memory', null);
+    }
     if (hooks.noticeDismiss === true) {
       if (this.#notice) {
         console.log('lotsman: LOTSMAN_APP_NOTICE_DISMISS — pressing the banner’s Got it');
