@@ -15,6 +15,7 @@ import { spawn } from 'node:child_process';
 import type { CommandModule } from 'yargs';
 
 import {
+  agentKey,
   arrangeAuth,
   currentSandboxFacts,
   describeAuthMethod,
@@ -43,12 +44,16 @@ const command = (paths: LotsmanPaths): CommandModule => ({
         type: 'string',
         describe: _('Pi: the provider to sign in to (pi auth login <provider>)'),
       })
+      .option('account', {
+        type: 'string',
+        describe: _('which of the agent’s accounts, by its id in the settings'),
+      })
       .option('quiet', { type: 'boolean', describe: _("do not echo the agent's log lines") })
       .strict(),
   handler: async (argv) => {
     const raw = argv as Record<string, unknown>;
     const quiet = pickArgv<boolean>(raw, 'quiet') === true;
-    const resolved = agentForNew(paths, pickArgv<string>(raw, 'agent'));
+    const resolved = agentForNew(paths, pickArgv<string>(raw, 'agent'), pickArgv<string>(raw, 'account'));
     if (!resolved) return;
     const launcher = resolved.command;
     if (resolved.isolation) {
@@ -92,7 +97,8 @@ const command = (paths: LotsmanPaths): CommandModule => ({
     });
 
     // `refused` too: the login ran and exited 0, so whose account it is now is not known.
-    if (['authenticated', 'signed-in', 'refused'].includes(result.kind)) forgetQuota(launcher.id);
+    if (['authenticated', 'signed-in', 'refused'].includes(result.kind))
+      forgetQuota(agentKey(launcher.id, launcher.account));
 
     switch (result.kind) {
       case 'none':

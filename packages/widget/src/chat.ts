@@ -42,7 +42,14 @@ import Gio from '@girs/gio-2.0';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
-import { isAgentChild, type AgentSource, type SessionRecord, type TranscriptEntry } from '@lotsman/session';
+import {
+  agentRefOf,
+  isAgentChild,
+  type AgentRef,
+  type AgentSource,
+  type SessionRecord,
+  type TranscriptEntry,
+} from '@lotsman/session';
 
 import {
   composerView,
@@ -151,8 +158,11 @@ import {
   type EmptyStateView,
   type FailureNotice,
   type HostToolPolicy,
+  agentKey,
   agentLabel,
+  chosenAgent,
   defaultAgentIndex,
+  findNewChatAgent,
   EMPTY_NEW_SESSION_MEMORY,
   newChatCard,
   rememberedFor,
@@ -179,7 +189,7 @@ import {
   type ReadAloud,
   type Recorder,
   type Transcriber,
-  type RecordedResolution,
+  type ResolveAgent,
   type UsageView,
   type SpeechEngine,
   type VoiceSetup,
@@ -381,7 +391,7 @@ export interface LotsmanChatOptions {
    * The agent a stored session names, on the copy that held it — `resolveRecorded`. Left out when the
    * host pins one agent for everything, so a fixture record naming another is still answered by it.
    */
-  readonly resolveAgent?: (id: string, source: AgentSource | undefined) => Promise<RecordedResolution>;
+  readonly resolveAgent?: ResolveAgent;
   /**
    * The context limit the person set for an agent (ADR 0020), asked whenever an agent process starts;
    * `null` is the agent's default. Absent: always the default.
@@ -840,6 +850,7 @@ export class LotsmanChat extends Adw.Bin {
   readonly #probeAbort = new AbortController();
   /** The agent the widget starts, which is also the one a login is for. */
   readonly #loginAgent: AgentCommand;
+  readonly #resolveAgent: ResolveAgent | undefined;
   /**
    * The failure this widget has already put a dialog up for, held by identity.
    *
@@ -1001,6 +1012,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#onWriteToSubagent = options.onWriteToSubagent;
     this.#onWriteToParent = options.onWriteToParent;
     this.#loginAgent = options.agent;
+    this.#resolveAgent = options.resolveAgent;
     this.#providerOnboarding = options.providerOnboarding === true;
     this.#modelPolicy = options.modelPolicy;
     this.#confirmTool = options.confirmTool;
@@ -1487,7 +1499,7 @@ export class LotsmanChat extends Adw.Bin {
     // `bind` stopped a turn that belongs to another chat; its question, if any, is already settled.
     this.#permissions.close();
     this.#asks.close('the chat moved to another session');
-    this.#transcript.setAgentName(record.agent);
+    this.#transcript.setAgentName(this.#nameOf(agentRefOf(record)));
     this.#lastPrompt = [...record.turns].reverse().find(startsTurn) ?? null;
     this.#turnFailed = endsUnanswered(record.turns);
     // A picture belongs to the session it was sent in.
@@ -1535,9 +1547,9 @@ export class LotsmanChat extends Adw.Bin {
     this.#newChatAgentIndex = defaultAgentIndex(agents, memory);
     const chosen = agents[this.#newChatAgentIndex];
     if (chosen) {
-      this.#agent.chooseNewChatAgent({ id: chosen.id, source: chosen.source });
+      this.#agent.chooseNewChatAgent(chosenAgent(chosen));
       // The caption names who answers this chat, not the window's own agent.
-      this.#transcript.setAgentName(chosen.id);
+      this.#transcript.setAgentName(this.#nameOf(chosen));
     }
     this.#agent.chooseNewChatOptions(rememberedFor(memory, chosen?.id ?? this.#loginAgent.id));
     this.#card.setAgents(
@@ -1578,17 +1590,19 @@ export class LotsmanChat extends Adw.Bin {
     asksFor: readonly string[] = [],
   ): boolean {
     if (!this.#newChat || this.#unavailable) return false;
-    const index = this.#newChatAgents.findIndex((entry) => entry.id === spec.agent.id);
-    if (index < 0 && spec.agent.id !== this.#loginAgent.id) return false;
+    const index = findNewChatAgent(this.#newChatAgents, spec.agent);
+    // An account that is not offered is no reason to start on another one.
+    if (index < 0 && (spec.agent.id !== this.#loginAgent.id || spec.agent.account !== undefined))
+      return false;
     this.newChat();
     if (this.#waitingCwd === null) return false;
     this.#filledIn = true;
     if (index >= 0) {
       const chosen = this.#newChatAgents[index]!;
       this.#newChatAgentIndex = index;
-      this.#agent.chooseNewChatAgent({ id: chosen.id, source: chosen.source });
+      this.#agent.chooseNewChatAgent(chosenAgent(chosen));
       // The caption names who answers this chat, not the window's own agent.
-      this.#transcript.setAgentName(chosen.id);
+      this.#transcript.setAgentName(this.#nameOf(chosen));
       this.#card.setAgents(
         this.#newChatAgents.map((entry) => entry.label),
         index,
@@ -1690,15 +1704,23 @@ export class LotsmanChat extends Adw.Bin {
     return this.#readAloud?.speaking === true || this.#handsFree?.state.kind === 'speaking';
   }
 
+  /** Who answers, as the caption over an answer says it: the agent, and which of its accounts. */
+  #nameOf(agent: AgentRef): string {
+    const { id, account } = agent;
+    if (account === undefined) return id;
+    const label = this.#newChatAgents.find((entry) => entry.id === id && entry.account === account)?.label;
+    return label ?? `${id} · ${account}`;
+  }
+
   /** The person picked another agent on the card: its own remembered model and effort come with it. */
   #chooseNewChatAgent(index: number): void {
     const chosen = this.#newChatAgents[index];
     if (!chosen || this.#waitingCwd === null) return;
     this.#filledIn = false;
     this.#newChatAgentIndex = index;
-    this.#agent.chooseNewChatAgent({ id: chosen.id, source: chosen.source });
+    this.#agent.chooseNewChatAgent(chosenAgent(chosen));
     // The caption names who answers this chat, not the window's own agent.
-    this.#transcript.setAgentName(chosen.id);
+    this.#transcript.setAgentName(this.#nameOf(chosen));
     this.#agent.chooseNewChatOptions(rememberedFor(this.#newSessionMemory(), chosen.id));
     this.#renderCard();
   }
@@ -2446,7 +2468,7 @@ export class LotsmanChat extends Adw.Bin {
     }
     if (!this.#filledIn)
       this.#onNewSessionUsed?.({
-        agent: record.agentSource ? { id: record.agent, source: record.agentSource } : { id: record.agent },
+        agent: agentRefOf(record),
         ...this.#agent.startedWith,
         mode: this.#agent.permissionMode,
         cwd: record.cwd,
@@ -2670,10 +2692,29 @@ export class LotsmanChat extends Adw.Bin {
    * window sees only the exit code. The agent is restarted after a zero exit.
    */
   openSignIn(): void {
-    this.#signIn.show(this, this.#loginAgent, {
-      onSignedIn: () => this.#agent.restartAgent({ loginOf: this.#loginAgent.id }),
-      onHint: (line) => this.#briefHint(line),
-    });
+    void this.#signInAgent().then(
+      (agent) =>
+        this.#signIn.show(this, agent, {
+          onSignedIn: () => this.#agent.restartAgent({ loginOf: agentKey(agent.id, agent.account) }),
+          onHint: (line) => this.#briefHint(line),
+        }),
+      (error: unknown) => this.#onNotice(error instanceof Error ? error.message : String(error)),
+    );
+  }
+
+  /**
+   * The agent a sign-in is for: on the account of the chat on screen, because a login anywhere else would
+   * replace the one that is there.
+   */
+  async #signInAgent(): Promise<AgentCommand> {
+    const agent = this.#openRecord
+      ? agentRefOf(this.#openRecord)
+      : this.#newChatAgents[this.#newChatAgentIndex];
+    if (agent?.account === undefined || agent.id !== this.#loginAgent.id || !this.#resolveAgent)
+      return this.#loginAgent;
+    const found = await this.#resolveAgent(agent.id, agent.source, agent.account);
+    if ('problem' in found) throw new Error(found.problem);
+    return found.agent.command;
   }
 
   /**

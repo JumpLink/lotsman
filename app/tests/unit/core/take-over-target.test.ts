@@ -37,6 +37,7 @@ function rig(
     allow?: boolean;
     servers?: boolean;
     agents?: string[];
+    accounts?: string[];
   } = {},
 ) {
   const log: string[] = [];
@@ -44,6 +45,7 @@ function rig(
   if (over.existing) store.set(over.existing.id, over.existing);
   const ports: TakeOverTargetPorts = {
     agents: () => over.agents ?? ['pi'],
+    hasAccount: (agent, account) => (over.accounts ?? []).includes(`${agent}@${account}`),
     review: async () => 'accept',
     knownFolder: (path) => (over.known ?? ['/syn/pc', '/syn/phone']).includes(path),
     confirmFolder: async (path) => {

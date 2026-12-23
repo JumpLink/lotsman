@@ -31,6 +31,7 @@ export interface ConversationInput {
   readonly id: string;
   readonly agent: string;
   readonly agentSource: AgentSource;
+  readonly agentAccount?: string | undefined;
   readonly cwd: string;
   /** What the person asked first; empty for `lotsman start` without a prompt. */
   readonly prompt: string;
@@ -51,6 +52,7 @@ export function conversationRecord(input: ConversationInput): SessionRecord {
     id: input.id,
     agent: input.agent,
     agentSource: input.agentSource,
+    ...(input.agentAccount === undefined ? {} : { agentAccount: input.agentAccount }),
     cwd: input.cwd,
     title: titleFromPrompt(input.prompt),
     at: input.at,

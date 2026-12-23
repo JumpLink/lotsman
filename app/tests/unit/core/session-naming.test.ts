@@ -84,7 +84,7 @@ export default async () => {
       const record = piSession();
       expect(
         namingAgentOf(record, { agent: 'opencode', model: 'ollama-local/qwen4-local' }, () => null),
-      ).toStrictEqual({ id: 'opencode', source: undefined, model: 'ollama-local/qwen4-local' });
+      ).toStrictEqual({ id: 'opencode', model: 'ollama-local/qwen4-local' });
       const { d, seen } = deps({ setting: { agent: 'off' } });
       expect(await nameSession(record, d)).toBe(null);
       expect(seen.length).toBe(0);

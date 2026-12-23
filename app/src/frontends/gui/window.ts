@@ -116,7 +116,7 @@ import {
   EMPTY_NEW_SESSION_MEMORY,
   rememberNewSession,
   type NoticeView,
-  type RecordedResolution,
+  type ResolveAgent,
   type SkillTask,
   type AgentSessionOptions,
   type HostedSession,
@@ -129,7 +129,9 @@ import {
   parseOrigin,
   PERSON_LINE,
   type Naming,
+  agentKey,
   agentLabel,
+  findNewChatAgent,
   TICKET_MS,
   noWindow,
   stateAgentOf,
@@ -246,7 +248,7 @@ import { RemoteSessionsPane, type RemoteSessionsHost } from './remote-sessions.t
 import { RemoteRows, remoteKey, type RemoteOrigin } from '../../core/remote-rows.ts';
 import { NEW_CHAT, UnsentDrafts } from '../../core/unsent-store.ts';
 import { remoteRowActionsOf } from './row-actions.ts';
-import { fileAgentState, unfileAgentState } from '../../core/agent-state-files.ts';
+import { fileAgentState, unfileAgentState, type AgentStateRoots } from '../../core/agent-state-files.ts';
 import { takeOverTarget } from '../../core/take-over-target.ts';
 import { OfferGate, answerOffer, moveTargets } from '../../core/session-offer.ts';
 import {
@@ -460,6 +462,8 @@ export interface MainWindowOptions {
    * the rest reads and writes the store. Absent: no "Continue on this device" in the rows.
    */
   readonly takeOver?: {
+    /** Where the agent's files of a session belong on this device, on its account. */
+    readonly stateRoots: (account?: string) => AgentStateRoots;
     run(
       device: string,
       request: Omit<TakeOverRequest, 'toDevice'>,
@@ -492,7 +496,7 @@ export interface MainWindowOptions {
    * The agent a stored session names, on the copy that held it — `resolveRecorded`. Left out when
    * `LOTSMAN_APP_AGENT` pins an agent, so a fixture record naming `opencode` is still answered by the stand-in.
    */
-  readonly resolveAgent?: (id: string, source: AgentSource | undefined) => Promise<RecordedResolution>;
+  readonly resolveAgent?: ResolveAgent;
   /** The context limit saved for an agent (ADR 0020), read whenever an agent process starts. */
   readonly contextLimit?: (agentId: string) => number | null;
   /**
@@ -1718,10 +1722,12 @@ export class MainWindow extends Adw.ApplicationWindow {
         defaultCwd: () => this.#newChatFolder(),
         mcpServers: () => this.#mcpOffers(),
         canHoldOwnMcp: (agentId) => this.#options.canHoldOwnMcp?.(agentId) ?? true,
-        ownMcp: (agentId, cwd) =>
+        ownMcp: (agentId, cwd, account) =>
           (
-            this.#options.ownMcpServers?.({ id: agentId, title: agentId, program: agentId, args: [] }, cwd) ??
-            []
+            this.#options.ownMcpServers?.(
+              { id: agentId, title: agentId, program: agentId, args: [], ...(account ? { account } : {}) },
+              cwd,
+            ) ?? []
           )
             .filter((entry) => entry.enabled)
             .map(({ name, source = '' }) => ({ name, source })),
@@ -1753,7 +1759,10 @@ export class MainWindow extends Adw.ApplicationWindow {
           return chat ? modelInUse(chat.configOptions) : null;
         },
         // The same cache New chat's card reads: what each agent offered when it last answered.
-        offered: (agentId) => this.#options.configCache?.read(agentId) ?? null,
+        offered: (agentId, account) =>
+          this.#options.configCache?.read(agentKey(agentId, account)) ??
+          this.#options.configCache?.read(agentId) ??
+          null,
         rename: (id, title) => this.#applyTitle(id, title),
         reset: (id, note) => {
           this.#resetWishes.set(id, note);
@@ -2896,6 +2905,8 @@ export class MainWindow extends Adw.ApplicationWindow {
     const target = takeOverTarget(
       {
         agents: () => this.#ownAgents(),
+        hasAccount: (agent, account) =>
+          findNewChatAgent(this.#options.newChatAgents ?? [], { id: agent, account }) >= 0,
         review: async (report) => {
           if (!offered) return askTakeOver(this, origin.name, report);
           return take.asksBeforeOffered()
@@ -2911,8 +2922,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         record: (id) => take.record(id),
         put: (record) => take.put(record),
         unput: (id, previous) => take.unput(id, previous),
-        fileState: (agent, text, cwd, id, replace) =>
-          fileAgentState(agent, text, cwd, id, undefined, { replace }),
+        fileState: (agent, text, cwd, id, replace, account) =>
+          fileAgentState(agent, text, cwd, id, take.stateRoots(account), { replace }),
         unfileState: (path, backup) => unfileAgentState(path, backup),
         start: async (id, note) => {
           // A chat of this session that was read-only (it was moved away once) must not take the note.

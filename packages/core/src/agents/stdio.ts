@@ -37,6 +37,8 @@ import {
 export interface AgentCommand {
   /** The adapter id, e.g. `opencode`. What a session record stores as `agent`. */
   readonly id: string;
+  /** Which of the agent's further accounts it runs on (`onAccount`). Absent: the agent's own login. */
+  readonly account?: string;
   /** What a human sees in `lotsman agents`. */
   readonly title: string;
   /** The binary, resolved on PATH. */

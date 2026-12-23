@@ -288,8 +288,29 @@ export {
   type ResolvedAgent,
   type ResolvedSource,
 } from './agents/resolve.ts';
-export { agentLabel, needsPicker, newChatAgents, type NewChatAgent } from './agents/new-chat.ts';
 export {
+  agentLabel,
+  findNewChatAgent,
+  needsPicker,
+  newChatAgents,
+  withAccounts,
+  withoutAccounts,
+  type NewChatAgent,
+} from './agents/new-chat.ts';
+export {
+  FIRST_ACCOUNT,
+  accountEnv,
+  accountFolder,
+  accountsOf,
+  agentKey,
+  agentOfKey,
+  onAccount,
+  parseAgentAccounts,
+  type AgentAccount,
+  type AgentAccounts,
+} from './agents/accounts.ts';
+export {
+  chosenAgent,
   defaultAgentIndex,
   defaultNewSessionSpec,
   EMPTY_NEW_SESSION_MEMORY,
@@ -446,6 +467,8 @@ export {
   AgentSession,
   type AgentSessionEvents,
   type AgentSessionOptions,
+  type NewChatRef,
+  type ResolveAgent,
   type AgentProcess,
   type AgentSnapshot,
   type BoundSession,

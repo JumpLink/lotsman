@@ -9,6 +9,7 @@
  * are `unknown`: neither free nor full.
  */
 
+import { agentOfKey } from './agents/accounts.ts';
 import { isFreeModel } from './free-models.ts';
 import type { UsageLimits } from './usage-state.ts';
 
@@ -36,6 +37,7 @@ export interface QuotaWindow {
 
 /** What one source said about one provider at one moment. */
 export interface QuotaReport {
+  /** The agent and its account (`agentKey`): each login has an allowance of its own. */
   readonly agent: string;
   readonly provider: string;
   readonly source: QuotaSource;
@@ -65,7 +67,7 @@ export const OPENCODE_GO_PROVIDER = 'opencode-go';
  * allowance of its own, so it is a provider of its own here: a used-up plan says nothing about it.
  */
 export function quotaProviderOf(agent: string, model: string | null): string {
-  if (agent === 'claude') return CLAUDE_PROVIDER;
+  if (agentOfKey(agent) === 'claude') return CLAUDE_PROVIDER;
   const slash = model?.indexOf('/') ?? -1;
   if (model === null || slash <= 0) return agent;
   const provider = model.slice(0, slash);
@@ -101,6 +103,13 @@ function text(value: unknown): string | null {
 
 function name(value: unknown): string | null {
   return typeof value === 'string' && SAFE_NAME.test(value) ? value : null;
+}
+
+/** An agent as a report names it: its id, and which of its accounts (`agentKey`). */
+function agentName(value: unknown): string | null {
+  const [id, account, ...more] = typeof value === 'string' ? value.split('@') : [];
+  if (name(id) === null || more.length > 0 || (account !== undefined && name(account) === null)) return null;
+  return value as string;
 }
 
 /** A reset time (epoch ms) that can be true for something seen at `observedAt`, else `null`. */
@@ -377,7 +386,7 @@ const SOURCES: readonly string[] = ['agent-status', 'rate-limit', 'usage-limits'
 /** A stored report read back, or `null` when it is not one. Checked like a fresh one: files outlive a bug. */
 export function parseQuotaReport(value: unknown, now: number = Date.now()): QuotaReport | null {
   const raw = record(value);
-  const agent = name(raw?.['agent']);
+  const agent = agentName(raw?.['agent']);
   const provider = text(raw?.['provider']);
   const observedAt = number(raw?.['observedAt']);
   const source = raw?.['source'];
@@ -571,7 +580,8 @@ export function quotaBlockFor(
   const view = views.find((entry) => entry.agent === agent && entry.provider === provider);
   const sure = view ? blockOf(view, model) : null;
   if (sure) return sure;
-  if (view && agent === 'claude' && (model === null || model === 'default')) return defaultModelBlock(view);
+  if (view && agentOfKey(agent) === 'claude' && (model === null || model === 'default'))
+    return defaultModelBlock(view);
   return sharedBlock(views, agent, provider);
 }
 

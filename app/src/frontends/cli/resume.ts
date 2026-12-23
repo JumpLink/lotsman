@@ -106,7 +106,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       process.exitCode = 1;
       return;
     }
-    const resolved = agentForRecorded(paths, record.agent, record.agentSource);
+    const resolved = agentForRecorded(paths, record.agent, record.agentSource, record.agentAccount);
     if (!resolved) return;
     const launcher = resolved.command;
     const terminal = processTerminal();
