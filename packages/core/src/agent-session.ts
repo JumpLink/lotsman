@@ -76,7 +76,7 @@ import {
 } from './prompt-images.ts';
 
 import { sameCommand, type RecordedResolution } from './agents/resolve.ts';
-import type { AgentCommand } from './agents/stdio.ts';
+import type { AgentCommand, AgentOutOfMemoryError } from './agents/stdio.ts';
 import {
   adoptTasks,
   ofChild,
@@ -147,7 +147,7 @@ import {
 } from './mcp-toggles.ts';
 import { conversationRecord, unsavedMessage } from './conversation.ts';
 import { needsNode } from './agents/host-agents.ts';
-import { failureKind, rateLimitOf, rateLimitSentence } from './failure.ts';
+import { failureKind, outOfMemoryOf, rateLimitOf, rateLimitSentence } from './failure.ts';
 import {
   agentReason,
   foldLastMessage,
@@ -2408,7 +2408,7 @@ export class AgentSession {
       this.#updateTasks(child.parent, (tasks) => foldChildStep(tasks, notification.sessionId, title));
     });
     // Nothing the process ran survives it, whether it exited, crashed or was closed.
-    client.onClosed(() => {
+    client.onClosed((reason) => {
       if (this.#handle?.client === client || this.#handle === null) {
         this.#stopAllTasks();
         this.#children.clear();
@@ -2418,8 +2418,27 @@ export class AgentSession {
           this.#agentProcess = null;
           this.#emit();
         }
+        this.#noteIdleOutOfMemory(reason);
       }
     });
+  }
+
+  /**
+   * Memory ran out between turns: a build the agent left running, for example. No prompt is waiting that
+   * would report it, so it goes on record here, and the dead process is let go for the next message.
+   */
+  #noteIdleOutOfMemory(reason: Error | undefined): void {
+    const ended = outOfMemoryOf(reason);
+    if (ended === null || this.#turn || !this.#handle) return;
+    const sessionId = this.#agentSession;
+    if (sessionId) this.#record(sessionId, [this.#outOfMemoryEntry(ended, sessionId)]);
+    void this.#retireAfterPrevious();
+    this.#setAttachment({ status: 'none' });
+  }
+
+  #outOfMemoryEntry(ended: AgentOutOfMemoryError, sessionId: SessionId): TranscriptEntry {
+    const bytes = ended.peakBytes;
+    return turnFailureEntry(this.#now(), { kind: 'memory', ...(bytes === null ? {} : { bytes }) }, sessionId);
   }
 
   /** Whether `sessionId` is a session this controller holds on its connection: its own, or its turn's. */
@@ -3638,7 +3657,12 @@ export class AgentSession {
       return;
     }
     const sessionId = this.#turnSession;
-    if (sessionId) this.#record(sessionId, [agentExitedEntry(sessionId, this.#now(), message)]);
+    const ended = outOfMemoryOf(error);
+    if (sessionId) {
+      this.#record(sessionId, [
+        ended ? this.#outOfMemoryEntry(ended, sessionId) : agentExitedEntry(sessionId, this.#now(), message),
+      ]);
+    }
     // **The config row goes with the agent.** Live dropdowns over a process that has exited are controls
     // pointing at nothing: a person would pick a model, the row would accept it, and the request would go
     // into a connection that is closed. The cache goes too, for the same reason — restoring a dead
