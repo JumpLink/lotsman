@@ -20,7 +20,7 @@ one long conversation by design, and the person talks to it about unrelated thin
 ## Decision
 
 **Start Over replaces the conversation, not the session's place.** A fresh agent session takes the
-place of the old one: same agent, folder, model, effort, permission mode and switched-off MCP servers,
+place of the old one: same agent, folder, model, effort, permission mode and MCP servers,
 same parent and children in the tree, same holder, and for the main session the same role, token,
 tools and voice surface.
 

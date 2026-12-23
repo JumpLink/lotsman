@@ -62,6 +62,15 @@ import { failureAtEnd, labelOf, type SessionRecord } from '@lotsman/session';
 
 import { proofMatches, type ControlRequest, type ControlResponse } from './control-inbox.ts';
 import type { DeskState } from './interrupted.ts';
+import {
+  MAX_SERVER_REASON,
+  offerLines,
+  serverAllowed,
+  serverAsk,
+  serverDecision,
+  startServers,
+  type SwitchedOn,
+} from './mcp-reach.ts';
 import type { TokenScope } from './main-session.ts';
 import type { SessionRoom } from './memory-watch.ts';
 import type { MainSessionSettings } from './settings.ts';
@@ -104,6 +113,7 @@ export interface SessionHost {
    * `parent` is the session that asked (absent or `null`: the main session, which the window maps to
    * its pin), for the record's display-only `parent` field. `root`: a top-level session the agent chose
    * on purpose; the window then writes no parent at all.
+   * `asksFor`: the servers in `spec.mcp` the asking session does not have; the card names them.
    * Resolves with the new session's id once it has one, or `null` when nothing started.
    */
   start(
@@ -112,6 +122,7 @@ export interface SessionHost {
     ask: boolean,
     parent?: string | null,
     root?: boolean,
+    asksFor?: readonly string[],
   ): Promise<StartOutcome>;
   /**
    * Send to a session: queued behind a running turn, reopened with `session/load` when retired. With
@@ -199,6 +210,17 @@ export interface SessionHost {
    * "not answered" when nobody did. Absent: the question is refused.
    */
   ask?(id: string, ask: PersonAsk): Promise<PersonAskOutcome>;
+  /**
+   * The MCP servers a session has on, by name (ADR 0052); `id` `null` is the main session before it has an
+   * id. `null`, or absent: not known, and then it is taken to have the ones on by default.
+   */
+  mcpOf?(id: string | null): readonly string[] | null;
+  /**
+   * Switch a server on for session `id`, from its next message. Only ever called after the person's yes.
+   */
+  switchOn?(id: string, server: string): SwitchedOn;
+  /** Whether a chat here can show session `id` a question. Absent: `ask` finds out. */
+  shows?(id: string): boolean;
 }
 
 /** `settings.json` `mainSession.<profile id>`, as far as stage 2 reads it. */
@@ -620,10 +642,11 @@ function describeSpec(spec: NewSessionSpec): string {
     `${spec.mode} mode`,
     `in ${spec.cwd}`,
     ...(spec.title ? [`titled "${spec.title}"`] : []),
+    ...(spec.mcp ? [`MCP servers: ${spec.mcp.join(' ') || 'none'}`] : []),
   ].join(', ');
 }
 
-function specData(spec: NewSessionSpec): Record<string, string> {
+function specData(spec: NewSessionSpec): Record<string, unknown> {
   return {
     agent: spec.agent.id,
     ...(spec.model ? { model: spec.model } : {}),
@@ -631,6 +654,7 @@ function specData(spec: NewSessionSpec): Record<string, string> {
     mode: spec.mode,
     cwd: spec.cwd,
     ...(spec.title ? { title: spec.title } : {}),
+    ...(spec.mcp ? { mcp: spec.mcp } : {}),
   };
 }
 
@@ -695,6 +719,9 @@ export class SessionDesk {
   readonly #issued = new Map<string, () => string | null>();
   /** Tokens of `#issued` that carry `lotsman_ask_person` only (ADR 0032). */
   readonly #askOnly = new Set<string>();
+  /** The server each session is asking the person for right now, and those they said no to (ADR 0052). */
+  readonly #mcpAsks = new Map<string, string>();
+  readonly #mcpDeclined = new Map<string, ReadonlySet<string>>();
   /** Parked tokens and the session each one stands for; `moved` keeps it current across a start over. */
   readonly #parked = new Map<string, string>();
   /** The last status each interested session was seen in, for the transitions a notice reports. */
@@ -1091,7 +1118,7 @@ export class SessionDesk {
     const caller = await this.#callerOf(request);
     if (typeof caller === 'string') return refused(caller);
     const args = request.args ?? {};
-    if (caller.askOnly === true && request.kind !== 'person_ask')
+    if (caller.askOnly === true && request.kind !== 'person_ask' && request.kind !== 'mcp_request')
       return refused('Refused: this session does not hold the session tools.');
     try {
       const kind = request.kind;
@@ -1106,6 +1133,8 @@ export class SessionDesk {
       switch (request.kind) {
         case 'person_ask':
           return await this.#ask(caller, args);
+        case 'mcp_request':
+          return this.#askForServer(caller, args);
         case 'session_start':
           return await this.#start(caller, args);
         case 'session_send':
@@ -1140,6 +1169,76 @@ export class SessionDesk {
     const outcome = await this.#host.ask(caller.id, ask);
     const { text, data } = askResult(outcome);
     return { ok: true, text, data };
+  }
+
+  /** The servers the asking session has on; one nobody can tell counts as having the defaults. */
+  #mcpOf(caller: Caller): readonly string[] {
+    const known = this.#host.mcpOf?.(caller.id) ?? null;
+    if (known !== null) return known;
+    const offers = this.#host.specContext().mcpServers ?? [];
+    return offers.filter((offer) => offer.on).map((offer) => offer.name);
+  }
+
+  /**
+   * `lotsman_mcp_request` (ADR 0052): the person is asked, on the card of ADR 0032, whether this session may
+   * have one of their servers. Answered at once, because an answer may take hours; the decision comes as a
+   * message, and with a yes the server is there from that message on. One question at a time per session, and
+   * a no is not asked again.
+   */
+  #askForServer(caller: Caller, args: Record<string, unknown>): ControlResponse {
+    const extra = onlyKeys(args, ['server', 'why']);
+    if (extra) return refused(extra);
+    const { server, why } = args;
+    if (typeof server !== 'string' || server === '') return refused('"server" must be the name of a server');
+    if (typeof why !== 'string' || why.trim() === '')
+      return refused('"why" must say in a sentence what you need it for; the person reads it');
+    if (why.length > MAX_SERVER_REASON)
+      return refused(`"why" is longer than ${MAX_SERVER_REASON} characters`);
+    const id = caller.id;
+    if (id === null) return refused('Refused: this session has no id yet; send its first message first.');
+    const offers = this.#host.specContext().mcpServers ?? [];
+    if (!offers.some((offer) => offer.name === server))
+      return refused(
+        `Refused: the person has no MCP server "${server}" (there are: ${offers.map((o) => o.name).join(', ') || 'none'}). ` +
+          'lotsman_mcp_add proposes a new one.',
+      );
+    if (this.#mcpOf(caller).includes(server))
+      return { ok: true, text: `You already have "${server}".`, data: { status: 'on', server } };
+    if (!this.#host.ask || !this.#host.switchOn)
+      return refused('Refused: this Lotsman cannot ask the person from a chat.');
+    if (this.#host.shows?.(id) === false)
+      return refused('Refused: no window shows this session now, so nobody would see the question.');
+    if (this.#mcpAsks.get(id) === server || this.#mcpDeclined.get(id)?.has(server))
+      return refused(
+        this.#mcpAsks.get(id) === server
+          ? `The person was already asked for "${server}" and has not answered yet. You get a message when they do.`
+          : `Refused: the person already said no to "${server}" in this session. Go on without it.`,
+      );
+    if (this.#mcpAsks.has(id))
+      return refused('Refused: another server is being asked for. Wait for that answer.');
+    this.#mcpAsks.set(id, server);
+    const ask = serverAsk(server, why.trim());
+    void this.#host
+      .ask(id, ask)
+      .then((outcome) => {
+        // Stopped, or the chat went: nobody decided. A message now would start a turn nobody wants.
+        if (outcome.kind !== 'answered') return;
+        const yes = serverAllowed(ask, outcome.answer);
+        if (!yes) this.#mcpDeclined.set(id, new Set([...(this.#mcpDeclined.get(id) ?? []), server]));
+        // The chat closed or its session ended meanwhile: nothing to switch, and nobody to tell.
+        if (this.#ended.has(id) || this.#host.live(id) === null) return;
+        const switched = yes ? this.#host.switchOn!(id, server) : null;
+        this.#host.send(id, serverDecision(server, switched, outcome.answer));
+      })
+      .catch(() => undefined)
+      .finally(() => this.#mcpAsks.delete(id));
+    return {
+      ok: true,
+      text:
+        `Asked: the person sees in this chat that you want "${server}". Nothing is switched on yet. You get a ` +
+        'message once they decide. Go on with what does not need it, or end your turn; do not call this again.',
+      data: { status: 'asked', server },
+    };
   }
 
   /**
@@ -1193,7 +1292,8 @@ export class SessionDesk {
         );
       return this.#startOn(caller, args['device'], args['settings'], prompt);
     }
-    const checked = validateNewSessionSpec(args['settings'] ?? {}, this.#host.specContext());
+    const context = this.#host.specContext();
+    const checked = validateNewSessionSpec(args['settings'] ?? {}, context);
     if (!checked.ok) return refused(`Refused: ${checked.problems.join('; ')}.`);
     const maxDepth = this.#limits.maxDepth ?? DEFAULT_MAX_DEPTH;
     if (this.#depth(caller.key) + 1 > maxDepth)
@@ -1203,19 +1303,23 @@ export class SessionDesk {
       );
     const matched = this.#matchOffered(checked.spec);
     if (typeof matched === 'string') return refused(matched);
-    const spec = matched;
+    // Never more than the asking session has, unless the person says yes on the card (ADR 0052).
+    const wanted = (args['settings'] as { mcp?: Record<string, unknown> } | undefined)?.mcp ?? {};
+    const servers = startServers(context.mcpServers ?? [], wanted, this.#mcpOf(caller));
+    const spec = context.mcpServers ? { ...matched, mcp: servers.names } : matched;
     const room = this.#roomFor(caller.key);
     if (room) return refused(room);
     const limits = this.#limits;
     // The person's setting decides for every session (ADR 0023, 2026-12-13 amendment): off, an agent
     // works on its own; a child still inherits nothing and its permission requests reach the person.
     const ask =
-      limits.askBeforeStart &&
-      startAsksPerson(spec, {
-        roots: limits.roots,
-        agentMode: this.#host.agentMode(spec),
-        ...(this.#realpath ? { realpath: this.#realpath } : {}),
-      });
+      servers.asksFor.length > 0 ||
+      (limits.askBeforeStart &&
+        startAsksPerson(spec, {
+          roots: limits.roots,
+          agentMode: this.#host.agentMode(spec),
+          ...(this.#realpath ? { realpath: this.#realpath } : {}),
+        }));
     // A hint, never a refusal: the figures may be old, and a provider may let a turn through anyway.
     const model = spec.model ?? defaultModelOf(this.#host.offered(spec.agent.id));
     const block = this.#quotaHint(() => quotaBlockFor(this.#quotaViews(), spec.agent.id, model), null);
@@ -1236,7 +1340,7 @@ export class SessionDesk {
       settled = true;
       if (!ask) this.#countStart(caller.key, -1);
     };
-    const started = this.#host.start(spec, prompt, ask, caller.id, root).then(
+    const started = this.#host.start(spec, prompt, ask, caller.id, root, servers.asksFor).then(
       (id) => {
         done();
         // A card set aside (dismissed, replaced, retired, the window closed) is said, never silent;
@@ -1270,6 +1374,10 @@ export class SessionDesk {
         return null;
       },
     );
+    const beyond =
+      servers.asksFor.length > 0
+        ? ` The person is asked because you do not have ${servers.asksFor.join(', ')} yourself.`
+        : '';
     const pending: ControlResponse = {
       ok: true,
       text:
@@ -1277,7 +1385,7 @@ export class SessionDesk {
           ? 'Pending: the person was shown the settings and the first message, and the session starts only ' +
             'when they start it. Nothing has run yet. Once started, it is listed as held by you, and you ' +
             'get a notice when its first turn ends; if they set it aside, you get a notice saying so. ' +
-            'Do not call this again.'
+            `Do not call this again.${beyond}`
           : root
             ? 'Pending: the top-level session is starting. It is not your child: it is not held by you ' +
               'and sends you no notice; find it with lotsman_sessions_list. Do not call this again.'
@@ -1287,6 +1395,7 @@ export class SessionDesk {
       data: {
         status: 'pending',
         asked: ask,
+        ...(servers.asksFor.length > 0 ? { asksFor: servers.asksFor } : {}),
         ...specData(spec),
         ...(root ? { root: true } : {}),
         ...quotaData,
@@ -1849,6 +1958,13 @@ export class SessionDesk {
         ...(usedUp.length > 0 ? { usedUp } : {}),
       };
     });
+    const own = this.#mcpOf(caller);
+    const offers = this.#host.specContext().mcpServers ?? [];
+    const mcpServers = offers.map((offer) => ({
+      name: offer.name,
+      defaultOn: offer.on,
+      yours: own.includes(offer.name),
+    }));
     const devices = this.#host.devices?.() ?? [];
     const limits = this.#limits;
     const running = this.#running(caller.key);
@@ -1875,6 +1991,9 @@ export class SessionDesk {
             `Agents a session can start on (yours running now: ${running} of ${limits.maxChildren}; ` +
               `${asks ? 'a start may ask the person first' : 'a start runs at once'}):`,
             ...agents.map(offerText),
+            ...(mcpServers.length > 0
+              ? ['', 'MCP servers for a start (settings.mcp):', ...offerLines(offers, own)]
+              : []),
           ]
         : [`You cannot start sessions: sessions may only go ${maxDepth} deep.`]),
       ...(devices.length > 0 ? ['', 'Paired devices (read-only here):', ...devices.map(deviceText)] : []),
@@ -1885,6 +2004,7 @@ export class SessionDesk {
       data: {
         sessions,
         agents,
+        mcpServers,
         devices,
         running,
         maxChildren: limits.maxChildren,

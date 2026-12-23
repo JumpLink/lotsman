@@ -55,6 +55,7 @@ export const CHAT_BACKEND_METHODS = [
   'chooseNewChatFolder',
   'chooseNewChatMode',
   'chooseNewChatOptions',
+  'chooseNewChatServers',
   'dismissPermission',
   'prompt',
   'restartAgent',
@@ -79,6 +80,7 @@ export interface HostSessionSpec {
   readonly source?: AgentSessionOptions['source'];
   readonly permissionMode?: AgentSessionOptions['permissionMode'];
   readonly mcpServers?: AgentSessionOptions['mcpServers'];
+  readonly mcpDefaults?: AgentSessionOptions['mcpDefaults'];
 }
 
 /** The plain part of a viewer's controller options. */
@@ -88,6 +90,7 @@ export function specOf(options: AgentSessionOptions): HostSessionSpec {
     ...(options.source ? { source: options.source } : {}),
     ...(options.permissionMode ? { permissionMode: options.permissionMode } : {}),
     ...(options.mcpServers ? { mcpServers: options.mcpServers } : {}),
+    ...(options.mcpDefaults ? { mcpDefaults: options.mcpDefaults } : {}),
   };
 }
 

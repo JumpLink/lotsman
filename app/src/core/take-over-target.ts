@@ -18,10 +18,19 @@ import {
   type StateResult,
   type TakeOverPayload,
   type TakeOverTarget,
+  type McpOffer,
 } from '@lotsman/core';
 import { isAbsolute } from 'node:path';
 
-import { LOCAL_PRINCIPAL, cleanWanted, isMoved, withWanted, type SessionRecord } from '@lotsman/session';
+import {
+  LOCAL_PRINCIPAL,
+  cleanMcp,
+  cleanWanted,
+  isMoved,
+  withMcp,
+  withWanted,
+  type SessionRecord,
+} from '@lotsman/session';
 
 import { _, fmt } from '../i18n.ts';
 
@@ -35,6 +44,10 @@ export interface TakeOverTargetPorts {
   knownFolder(path: string): boolean;
   /** The folder is one this device has not worked in; the person says whether the session may run there. */
   confirmFolder(path: string): Promise<boolean>;
+  /** This device's MCP servers and their defaults (ADR 0052). */
+  servers(): readonly McpOffer[];
+  /** The session had servers that are off by default here; the person says whether it gets them. */
+  confirmServers(names: readonly string[]): Promise<boolean>;
   /** Another folder for the session when the old one is not here; `null`: the person gave none. */
   chooseFolder?(cwd: string): Promise<string | null>;
   /** The stored session with this id, read fresh. */
@@ -60,9 +73,10 @@ export interface TakeOverTargetPorts {
 /**
  * The record as this device holds it. Built from a list of fields, not from a copy: what the other device
  * wrote in a field this list does not know does not come along. Its own principal, no tree on another
- * device, no mark, and the agent is the one of this device's list (`agentSource` is not carried).
+ * device, no mark, and the agent is the one of this device's list (`agentSource` is not carried). `mcp` is
+ * what `adoptedServers` left of its server names.
  */
-export function adoptedRecord(record: SessionRecord, cwd: string): SessionRecord {
+export function adoptedRecord(record: SessionRecord, cwd: string, mcp: readonly string[]): SessionRecord {
   const base: SessionRecord = {
     id: record.id,
     agent: record.agent,
@@ -80,7 +94,24 @@ export function adoptedRecord(record: SessionRecord, cwd: string): SessionRecord
     if (typeof value === 'string') base[key] = value;
   }
   // The model and the effort only: a permission mode another device wrote there is dropped (ADR 0049).
-  return withWanted(base, cleanWanted(record.wanted) ?? {});
+  return withMcp(withWanted(base, cleanWanted(record.wanted) ?? {}), mcp);
+}
+
+/**
+ * The servers a moved session gets here (ADR 0052). The names came from another device, so they decide only
+ * among this device's own servers, and one that is off by default here needs the person's yes: `asks`. A
+ * record that names none is from an older Lotsman there, and gets this device's defaults, never everything.
+ */
+export function adoptedServers(
+  record: SessionRecord,
+  offers: readonly McpOffer[],
+): { readonly on: readonly string[]; readonly asks: readonly string[] } {
+  const names = cleanMcp(record.mcp);
+  const had = offers.filter((offer) => (names === null ? offer.on : names.includes(offer.name)));
+  return {
+    on: had.filter((offer) => offer.on).map((offer) => offer.name),
+    asks: had.filter((offer) => !offer.on).map((offer) => offer.name),
+  };
 }
 
 /** What this take-over was asked for; the transfer must be it. */
@@ -128,13 +159,18 @@ export function takeOverTarget(ports: TakeOverTargetPorts, ask: TakeOverAsk): Ta
       // is for the person to allow.
       if (!ports.knownFolder(cwd) && !(await ports.confirmFolder(cwd)))
         throw new Error(fmt(_('The folder {cwd} was not allowed.'), { cwd }));
+      const servers = adoptedServers(record, ports.servers());
+      const mcp =
+        servers.asks.length > 0 && (await ports.confirmServers(servers.asks))
+          ? [...servers.on, ...servers.asks]
+          : servers.on;
       filed = { id: record.id, previous, started: false };
       if (state) {
         const placed = ports.fileState(state.agent, state.text, cwd, record.id, previous !== undefined);
         if (!placed.ok) throw new Error(placed.reason);
         filed.state = placed.backup === undefined ? { path: placed.path } : placed;
       }
-      ports.put(adoptedRecord(record, cwd));
+      ports.put(adoptedRecord(record, cwd, mcp));
       filed.started = true;
       await ports.start(record.id, note);
     },

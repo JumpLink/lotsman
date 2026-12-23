@@ -5,6 +5,8 @@
 
 import { describe, expect, it } from '@gjsify/unit';
 
+import { newSession } from '@lotsman/session';
+
 import { deskHost, type DeskWindow } from '../../../src/core/desk-host.ts';
 
 function window(chats: Record<string, { running: boolean }>, cancelled: string[]): DeskWindow {
@@ -19,7 +21,10 @@ function window(chats: Record<string, { running: boolean }>, cancelled: string[]
     },
     agents: () => [],
     defaultCwd: () => '/tmp',
-    mcpServers: () => ['synthetic'],
+    mcpServers: () => [
+      { name: 'notes', on: true },
+      { name: 'mail', on: false },
+    ],
     start: async () => null,
     send: () => 'sent',
     end: async () => undefined,
@@ -56,6 +61,23 @@ export default async () => {
       expect(context.exists('/tmp')).toBe(true);
       expect(context.exists('/tmp/lotsman-no-such-dir-synthetic')).toBe(false);
       expect(host.dataTier('ses_any')).toBe('private');
+    });
+
+    await it('knows a session’s servers from its chat, else its record; an old record had all (ADR 0052)', async () => {
+      const at = '2026-12-01T10:00:00.000Z';
+      const record = (id: string, mcp?: string[]) =>
+        newSession({ id, agent: 'alpha', cwd: '/synthetic', at, ...(mcp ? { mcp } : {}) });
+      const host = deskHost({
+        ...window({}, []),
+        records: () => [record('ses_new', ['notes']), record('ses_none', []), record('ses_old')],
+        mcpOfChat: (id) => (id === 'ses_shown' ? ['mail'] : null),
+      });
+      expect(host.mcpOf?.('ses_shown')).toStrictEqual(['mail']);
+      expect(host.mcpOf?.('ses_new')).toStrictEqual(['notes']);
+      expect(host.mcpOf?.('ses_none')).toStrictEqual([]);
+      expect(host.mcpOf?.('ses_old')).toStrictEqual(['notes', 'mail']);
+      expect(host.mcpOf?.('ses_unknown')).toBe(null);
+      expect(host.mcpOf?.(null)).toBe(null);
     });
   });
 };

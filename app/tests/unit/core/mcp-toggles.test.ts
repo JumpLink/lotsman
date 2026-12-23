@@ -16,22 +16,29 @@ const SERVERS: McpServer[] = [
 
 export default async () => {
   await describe('mcp-toggles — which servers a conversation runs with', async () => {
-    await it('keeps everything while nothing is off, and drops what is', async () => {
-      expect(activeMcpServers(SERVERS, new Set())).toStrictEqual(SERVERS);
-      expect(activeMcpServers(SERVERS, new Set(['remote'])).map((s) => s.name)).toEqualArray(['steuer']);
+    await it('has the ones switched on; without a word all of them; an unknown name does nothing', async () => {
+      expect(activeMcpServers(SERVERS, null)).toStrictEqual(SERVERS);
+      expect(activeMcpServers(SERVERS, new Set()).length).toBe(0);
+      expect(activeMcpServers(SERVERS, new Set(['steuer', 'gone'])).map((s) => s.name)).toEqualArray([
+        'steuer',
+      ]);
     });
 
-    await it('toggles by name and ignores a name that is not a server', async () => {
-      const off = toggleMcpServer(SERVERS, new Set(), 'steuer', false);
-      expect([...off]).toEqualArray(['steuer']);
-      expect([...toggleMcpServer(SERVERS, off, 'steuer', true)]).toEqualArray([]);
-      expect([...toggleMcpServer(SERVERS, new Set(), 'ghost', false)]).toEqualArray([]);
+    await it('toggles by name, keeps a name without a server, and ignores a click on one that is none', async () => {
+      const names = (on: ReadonlySet<string> | null) => (on === null ? null : [...on]);
+      expect(names(toggleMcpServer(SERVERS, null, 'steuer', false))).toStrictEqual(['remote']);
+      expect(names(toggleMcpServer(SERVERS, new Set(['gone']), 'steuer', true))).toStrictEqual([
+        'gone',
+        'steuer',
+      ]);
+      expect(names(toggleMcpServer(SERVERS, new Set(['remote']), 'ghost', true))).toStrictEqual(['remote']);
+      expect(toggleMcpServer(SERVERS, null, 'ghost', false)).toBe(null);
     });
 
     await it('does not mutate the set it was given', async () => {
-      const off = new Set<string>();
-      toggleMcpServer(SERVERS, off, 'steuer', false);
-      expect(off.size).toBe(0);
+      const on = new Set(['steuer']);
+      toggleMcpServer(SERVERS, on, 'steuer', false);
+      expect(on.size).toBe(1);
     });
   });
 
@@ -51,12 +58,12 @@ export default async () => {
 
   await describe('mcp-toggles — the view', async () => {
     await it('is hidden with no servers', async () => {
-      const view = mcpTogglesView({ servers: [], off: new Set(), agentHolds: false, resume: null });
+      const view = mcpTogglesView({ servers: [], on: null, agentHolds: false, resume: null });
       expect(view).toStrictEqual(NO_MCP_TOGGLES);
     });
 
     await it('lists one toggle per server name, all on by default, named for a screen reader', async () => {
-      const view = mcpTogglesView({ servers: SERVERS, off: new Set(), agentHolds: false, resume: null });
+      const view = mcpTogglesView({ servers: SERVERS, on: null, agentHolds: false, resume: null });
       expect(view.visible).toBe(true);
       expect(view.selectable).toBe(true);
       expect(view.toggles.map((t) => t.name)).toEqualArray(['steuer', 'remote']);
@@ -64,22 +71,30 @@ export default async () => {
       expect(view.toggles[0]?.label).toBe('MCP server steuer');
     });
 
-    await it('locks the toggles once the conversation has a session, and says why', async () => {
+    await it('shows what is off, and stays usable in a running chat (ADR 0052)', async () => {
       const view = mcpTogglesView({
         servers: SERVERS,
-        off: new Set(),
-        agentHolds: false,
+        on: new Set(['steuer']),
+        agentHolds: true,
         resume: true,
-        started: true,
       });
-      expect(view.selectable).toBe(false);
-      expect(view.toggles[0]?.tooltip).toBe('MCP servers are set before the first message.');
+      expect(view.selectable).toBe(true);
+      expect(view.toggles.map((t) => t.on)).toStrictEqual([true, false]);
+      expect(view.toggles[1]?.tooltip).toBe('MCP server remote. A change applies from the next message.');
+    });
+
+    await it('is usable where a new process can load the session, and says when a change waits', async () => {
+      const input = { servers: SERVERS, on: null, agentHolds: true, resume: false, respawn: true };
+      expect(mcpTogglesView(input).selectable).toBe(true);
+      expect(mcpTogglesView({ ...input, waiting: true }).toggles[0]?.tooltip).toBe(
+        'Work runs in the background. The change applies once it has ended.',
+      );
     });
 
     await it('collapses duplicate names into one toggle', async () => {
       const view = mcpTogglesView({
         servers: [...SERVERS, SERVERS[0]!],
-        off: new Set(),
+        on: null,
         agentHolds: false,
         resume: null,
       });
@@ -87,7 +102,7 @@ export default async () => {
     });
 
     await it('disables the toggles only when the agent holds the session and offers no resume', async () => {
-      const input = { servers: SERVERS, off: new Set(['remote']) };
+      const input = { servers: SERVERS, on: new Set(['steuer']) };
       expect(mcpTogglesView({ ...input, agentHolds: true, resume: false }).selectable).toBe(false);
       expect(mcpTogglesView({ ...input, agentHolds: true, resume: true }).selectable).toBe(true);
       expect(mcpTogglesView({ ...input, agentHolds: false, resume: false }).selectable).toBe(true);

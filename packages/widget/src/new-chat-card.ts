@@ -21,6 +21,7 @@ import Gtk from '@girs/gtk-4.0';
 
 import {
   _,
+  fmt,
   adapterRowView,
   adapterUpdateRowView,
   type AdapterOffer,
@@ -56,6 +57,16 @@ export interface NewChatDeviceLabel {
   readonly detail: string;
 }
 
+/** Who filled the card, and which MCP servers that session asks for beyond its own (ADR 0052). */
+export function proposalCaption(asksFor: readonly string[]): string {
+  const proposed = _('Proposed by an agent session. Nothing runs until you send it.');
+  if (asksFor.length === 0) return proposed;
+  const servers = fmt(_('It asks for MCP servers it does not have itself: {names}.'), {
+    names: asksFor.join(', '),
+  });
+  return `${proposed} ${servers}`;
+}
+
 export class NewChatCardView {
   readonly widget: Gtk.Widget;
   readonly #group: Adw.PreferencesGroup;
@@ -89,7 +100,7 @@ export class NewChatCardView {
     });
     this.#tools = new Adw.PreferencesGroup({
       title: _('MCP servers'),
-      description: _('Tools this chat may use. Choose them before the first message.'),
+      description: _('The ones switched on start with this chat. You can change that later too.'),
       visible: false,
     });
     this.#where = new Adw.PreferencesGroup({ visible: false });

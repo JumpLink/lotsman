@@ -47,10 +47,10 @@ export interface NewSessionSpec {
   readonly cwd: string;
   readonly title?: string;
   /**
-   * MCP servers this session starts without. A spec can only narrow: it switches servers off, never
-   * on one the person's list does not have.
+   * The names of the MCP servers this session starts with, out of the person's list (ADR 0052). Absent: the
+   * ones that are on in new sessions.
    */
-  readonly mcpOff?: readonly string[];
+  readonly mcp?: readonly string[];
 }
 
 /** The two agent options a spec names. Either may be absent: then the agent's default stands. */
@@ -185,6 +185,13 @@ export function defaultNewSessionSpec(input: {
   };
 }
 
+/** One of the person's MCP servers, as a start is checked against it: its name and its default. */
+export interface McpOffer {
+  readonly name: string;
+  /** On in new sessions. */
+  readonly on: boolean;
+}
+
 export type SpecValidation =
   | { readonly ok: true; readonly spec: NewSessionSpec }
   | { readonly ok: false; readonly problems: readonly string[] };
@@ -197,8 +204,8 @@ export interface SpecContext {
   readonly defaultCwd: string;
   /** Whether a folder exists. Injected so the rule is testable without a filesystem. */
   readonly exists: (path: string) => boolean;
-  /** The names of the MCP servers a new chat here starts with; a spec may only switch these off. */
-  readonly mcpServers?: readonly string[];
+  /** The person's MCP servers a new chat here can have, and whether each is on without a word (ADR 0052). */
+  readonly mcpServers?: readonly McpOffer[];
 }
 
 /**
@@ -256,17 +263,22 @@ export function validateNewSessionSpec(raw: unknown, context: SpecContext): Spec
   if (title !== undefined && (typeof title !== 'string' || title.length > MAX_TITLE_LENGTH))
     problems.push(`"title" must be text of at most ${MAX_TITLE_LENGTH} characters`);
 
-  const mcpOff: string[] = [];
+  let mcp: string[] | null = null;
   const rawMcp = raw['mcp'];
   if (rawMcp !== undefined) {
     if (!isRecord(rawMcp)) problems.push('"mcp" must map server names to true or false');
     else {
-      const known = new Set(context.mcpServers ?? []);
-      for (const [name, on] of Object.entries(rawMcp)) {
-        if (typeof on !== 'boolean') problems.push(`"mcp.${name}" must be true or false`);
-        else if (!known.has(name)) problems.push(`there is no MCP server "${name}" here`);
-        else if (!on) mcpOff.push(name);
+      const offers = context.mcpServers ?? [];
+      const on = new Set(offers.filter((offer) => offer.on).map((offer) => offer.name));
+      for (const [name, wish] of Object.entries(rawMcp)) {
+        if (typeof wish !== 'boolean') problems.push(`"mcp.${name}" must be true or false`);
+        else if (!offers.some((offer) => offer.name === name)) {
+          const names = offers.map((offer) => offer.name).join(', ') || 'none';
+          problems.push(`there is no MCP server "${name}" here (there are: ${names})`);
+        } else if (wish) on.add(name);
+        else on.delete(name);
       }
+      mcp = [...on];
     }
   }
 
@@ -280,7 +292,7 @@ export function validateNewSessionSpec(raw: unknown, context: SpecContext): Spec
       mode,
       cwd,
       ...(typeof title === 'string' && title.trim() !== '' ? { title: title.trim() } : {}),
-      ...(mcpOff.length > 0 ? { mcpOff } : {}),
+      ...(mcp !== null ? { mcp } : {}),
     },
   };
 }

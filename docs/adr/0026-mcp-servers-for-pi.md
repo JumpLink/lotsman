@@ -33,4 +33,6 @@ hand; tracking issue in this repo).
   could already read the server's environment, and the extension removes it before Pi runs commands.
   The token stays in memory only, never in a file (guardrails).
 - The list is fixed at spawn: a server switched off later still reaches Pi until the agent restarts.
+  **Amendment ([ADR 0052](0052-which-mcp-servers-a-session-starts-with.md)):** a changed switch now restarts
+  the process before the next message, and the session is loaded again.
 - Once `pi-acp` passes `mcpServers` on, drop the variable and the extension.
