@@ -72,6 +72,7 @@ packages/core/src/host/folders.ts
 packages/core/src/host/host-calls.ts
 packages/core/src/host/hosted-session.ts
 packages/core/src/host/host-server.ts
+packages/core/src/host/left-turns.ts
 packages/core/src/host/local-link.ts
 packages/core/src/host/remote-backend.ts
 packages/core/src/host/session-service.ts
@@ -93,6 +94,8 @@ packages/core/src/mcp/client.ts
 packages/core/src/mcp/connect-server.ts
 packages/core/src/mcp/session-info.ts
 packages/core/src/mcp-toggles.ts
+packages/core/src/memory/cause.ts
+packages/core/src/memory/look.ts
 packages/core/src/memory/stages.ts
 packages/core/src/memory/watchdog.ts
 packages/core/src/mic-view.ts

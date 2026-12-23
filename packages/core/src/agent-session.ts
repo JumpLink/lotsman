@@ -590,6 +590,7 @@ export interface AgentSessionOptions {
 /** What the controller needs of an `AgentHandle`: the connection, and a way to end it. */
 interface AgentClientHandle {
   readonly client: AcpClient;
+  readonly agentGroup?: string;
   close(): void | Promise<void>;
 }
 
@@ -1117,6 +1118,11 @@ export class AgentSession {
   /** True once a process exists — during the handshake too, which is exactly when it matters. */
   get agentRunning(): boolean {
     return this.#processAlive;
+  }
+
+  /** The id of the running agent's processes (ADR 0050), or `null` without one that answered. */
+  get agentGroup(): string | null {
+    return this.#handle?.agentGroup ?? null;
   }
 
   /**
@@ -2914,7 +2920,11 @@ export class AgentSession {
           this.#events.onCloser?.(close);
         },
       });
-      this.#handle = { client: handle.client, close: handle.close };
+      this.#handle = {
+        client: handle.client,
+        close: handle.close,
+        ...(handle.agentGroup === undefined ? {} : { agentGroup: handle.agentGroup }),
+      };
       this.#watchTasks(handle.client);
       this.#handleCommand = command;
       this.#agentName = handle.agentInfo;

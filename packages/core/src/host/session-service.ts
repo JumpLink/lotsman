@@ -12,6 +12,7 @@
  */
 
 import { AgentSession, type AgentSessionOptions } from '../agent-session.ts';
+import type { SessionOfGroup } from '../memory/look.ts';
 import type { ChatBackend, ChatBackendFactory } from './chat-backend.ts';
 import { HostedSession, type HostedView } from './hosted-session.ts';
 
@@ -121,19 +122,26 @@ export class SessionService {
   /**
    * End the agents of the sessions that do nothing right now, to give their memory back (ADR 0050). The
    * sessions stay, with their viewers: the next message starts the agent again. Returns how many ended.
+   * With `only`, that session's agent alone.
    */
-  async restIdle(): Promise<number> {
+  async restIdle(only?: string): Promise<number> {
     const idle = [...this.#slots.values()].filter(
-      (hosted) =>
-        !busy(hosted) &&
-        hosted.controller.agentRunning &&
-        !hosted.controller.permissionWaiting &&
-        hosted.controller.snapshot.attachment.status !== 'attaching',
+      (hosted) => canRest(hosted) && (only === undefined || hosted.controller.snapshot.sessionId === only),
     );
     const ended = await Promise.all(
       idle.map(({ controller }) => controller.restartAgent({ keepLimits: true })),
     );
     return ended.filter(Boolean).length;
+  }
+
+  /** Which session each running agent belongs to, and whether it could be ended now (ADR 0053). */
+  agentSessions(): SessionOfGroup[] {
+    return [...this.#slots.values()].flatMap((hosted) => {
+      const { agentGroup: group } = hosted.controller as { readonly agentGroup?: string | null };
+      return group == null
+        ? []
+        : [{ group, session: hosted.controller.snapshot.sessionId, idle: canRest(hosted) }];
+    });
   }
 
   /** Whether any hosted session still works or waits for the person: what keeps a host process up. */
@@ -147,6 +155,17 @@ export class SessionService {
     this.#slots.clear();
     await Promise.all(all.map((hosted) => hosted.end(graceMs)));
   }
+}
+
+/** Its agent runs and does nothing, so ending it loses no work. */
+function canRest(hosted: HostedSession): boolean {
+  const { controller } = hosted;
+  return (
+    !busy(hosted) &&
+    controller.agentRunning &&
+    !controller.permissionWaiting &&
+    controller.snapshot.attachment.status !== 'attaching'
+  );
 }
 
 function busy(hosted: HostedSession): boolean {

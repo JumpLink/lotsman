@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 10:03+0100\n"
+"POT-Creation-Date: 2026-12-23 12:23+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -162,35 +162,35 @@ msgid ""
 "ANTHROPIC_API_KEY. lotsman never sees or stores the login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1448 packages/core/src/reset-menu.ts:47
+#: packages/core/src/agent-session.ts:1454 packages/core/src/reset-menu.ts:47
 msgid "The chat is already being reset."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1465
+#: packages/core/src/agent-session.ts:1471
 msgid "The message is still being sent. Try again in a moment."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1470
+#: packages/core/src/agent-session.ts:1476
 msgid "The agent cannot go back to this message."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1485
+#: packages/core/src/agent-session.ts:1491
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1552
+#: packages/core/src/agent-session.ts:1558
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1553
+#: packages/core/src/agent-session.ts:1559
 msgid "The agent did not go back: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1558
+#: packages/core/src/agent-session.ts:1564
 msgid "Still running: {names}"
 msgstr ""
 
@@ -1349,58 +1349,58 @@ msgid ""
 "summarized the chat."
 msgstr ""
 
-#: packages/core/src/reset-menu.ts:83
+#: packages/core/src/reset-menu.ts:82
 msgid "This is the first message. Start a new chat instead."
 msgstr ""
 
-#: packages/core/src/reset-menu.ts:98
+#: packages/core/src/reset-menu.ts:97
 msgid "Starts the chat over. The old one stays in the list."
 msgstr ""
 
-#: packages/core/src/reset-menu.ts:101
+#: packages/core/src/reset-menu.ts:100
 msgid "Starts the agent to find the place."
 msgstr ""
 
-#: packages/core/src/reset-menu.ts:150
+#: packages/core/src/reset-menu.ts:149
 msgid "{count} message is removed."
 msgid_plural "This message and all after it are removed, {count} in total."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/reset-menu.ts:160
+#: packages/core/src/reset-menu.ts:159
 msgid "“{message}” is removed."
 msgid_plural ""
 "“{message}” and everything after it are removed, {count} messages in total."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/reset-menu.ts:166
+#: packages/core/src/reset-menu.ts:165
 msgid "Files that were changed stay as they are."
 msgstr ""
 
-#: packages/core/src/reset-menu.ts:168
+#: packages/core/src/reset-menu.ts:167
 msgid "What the agent is doing now is stopped."
 msgstr ""
 
-#: packages/core/src/reset-menu.ts:174
+#: packages/core/src/reset-menu.ts:173
 msgid "Keep running: {names} and {count} more."
 msgstr ""
 
-#: packages/core/src/reset-menu.ts:175
+#: packages/core/src/reset-menu.ts:174
 msgid "Keeps running: {names}."
 msgid_plural "Keep running: {names}."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/reset-menu.ts:180
+#: packages/core/src/reset-menu.ts:179
 msgid "Your waiting messages stay here and are not sent."
 msgstr ""
 
-#: packages/core/src/reset-menu.ts:181
+#: packages/core/src/reset-menu.ts:180
 msgid "Reset to here?"
 msgstr ""
 
-#: packages/core/src/reset-menu.ts:181
+#: packages/core/src/reset-menu.ts:180
 msgid "Reset"
 msgstr ""
 
