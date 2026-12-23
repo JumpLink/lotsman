@@ -40,6 +40,9 @@ and also records changes that are not a release of their own.
   file is now created exclusively and written directly; an older Lotsman running beside it still respects
   it, and it respects theirs.
 
+- Bumped gjsify to 0.64.74. The message field without Priel grows when a narrower window wraps its text.
+  The workaround for a lock released at the wrong moment is gone: gjsify now answers that case itself.
+
 ### Added
 
 - **Agents and updates.** Preferences → Agent → *Agents and updates* lists each agent and its adapter with
