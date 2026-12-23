@@ -2,9 +2,11 @@ app/src/core/acp-trace.ts
 app/src/core/action-log.ts
 app/src/core/agent-calls.ts
 app/src/core/agent-state-files.ts
+app/src/core/agent-use.ts
 app/src/core/answer-dialog.ts
 app/src/core/answer-inbox.ts
 app/src/core/answer-view.ts
+app/src/core/auto-updates.ts
 app/src/core/build-profile.ts
 app/src/core/config-cache.ts
 app/src/core/config-files.ts
@@ -36,9 +38,11 @@ app/src/core/memory-cause.ts
 app/src/core/memory-notice.ts
 app/src/core/memory-watch.ts
 app/src/core/migrate.ts
+app/src/core/network.ts
 app/src/core/notices.ts
 app/src/core/own-mcp.ts
 app/src/core/paths.ts
+app/src/core/power.ts
 app/src/core/private-file.ts
 app/src/core/question-actions.ts
 app/src/core/question-state.ts
@@ -65,7 +69,9 @@ app/src/core/take-over-source.ts
 app/src/core/take-over-target.ts
 app/src/core/tree-collapse.ts
 app/src/core/unsent-store.ts
+app/src/core/update-lock.ts
 app/src/core/update-records.ts
+app/src/core/update-service.ts
 app/src/core/window-node.ts
 app/src/frontends/cli/agents.ts
 app/src/frontends/cli/answer.ts

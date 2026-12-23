@@ -60,9 +60,10 @@ import {
   adaptersToInstall,
   effectiveCatalog,
   gatherPrograms,
+  checkIsDue,
   lastChecked,
+  type AgentUpdateMode,
   programStamps,
-  programUpdater,
   compareAdapterStamps,
   emptyStateView,
   gatherCwdFacts,
@@ -144,8 +145,10 @@ import {
   withConversationPatience,
   speechSetting,
   withSpeech,
+  agentUpdatesSetting,
   memoryAgentSetting,
   namingSetting,
+  withAgentUpdates,
   withMemoryAgent,
   withNamingSetting,
   withMainSession,
@@ -188,7 +191,17 @@ import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { answerInbox } from '../../core/answer-inbox.ts';
 import { ProgramUpdates } from './program-updates.ts';
-import { readUpdateRecords, saveUpdateRecord, updateRecordsFile } from '../../core/update-records.ts';
+import {
+  markTold,
+  readUpdateRecords,
+  saveUpdateRecord,
+  updateRecordsFile,
+} from '../../core/update-records.ts';
+import { shareAgentUse } from '../../core/agent-use.ts';
+import { TICK_MS } from '../../core/auto-updates.ts';
+import { freeConnection } from '../../core/network.ts';
+import { readTries, sharedUpdatesDir } from '../../core/update-lock.ts';
+import { autoUpdates, sharedUpdater } from '../../core/update-service.ts';
 import { adapterVersionsFile, configCacheFile, listenPaths, optionsProbeDir } from '../../core/paths.ts';
 import { installAcpTrace } from '../../core/acp-trace.ts';
 import { installSessionScopes } from '../../core/session-scopes.ts';
@@ -747,6 +760,8 @@ function reprobeAgent(id: string): void {
 }
 
 const updateRecords = updateRecordsFile(listenPaths().stateDir);
+const updater = sharedUpdater();
+const updateMode = (): AgentUpdateMode => agentUpdatesSetting(readSettings(paths.settingsFile).settings);
 /** The agents' versions and updates (ADR 0054), one for the window: its cards and its preferences. */
 const updates = new ProgramUpdates({
   gather: (force) =>
@@ -754,12 +769,35 @@ const updates = new ProgramUpdates({
       cacheFile: adapterVersionsFile(),
       bundled: effectiveCatalog(paths.dataDir),
       ...(force ? { force: true } : {}),
+      // "Off": nothing is asked of anybody until the person presses "Check now".
+      ...(!force && updateMode() === 'off' ? { offline: true } : {}),
     }),
-  updater: programUpdater({ cwd: optionsProbeDir() }),
+  updater,
   records: () => readUpdateRecords(updateRecords),
   saveRecord: (key, record) => saveUpdateRecord(updateRecords, key, record),
   checkedAt: () => lastChecked(adapterVersionsFile()),
+  mode: updateMode,
+  saveMode: (mode) =>
+    void saveSettings(paths.settingsFile, withAgentUpdates(readSettings(paths.settingsFile).settings, mode)),
+  tries: () => readTries(sharedUpdatesDir()),
+  markTold: (keys, shown) => markTold(updateRecords, keys, shown),
 });
+/** Updates by themselves, where the person chose that (ADR 0054). `lotsman listen` runs the same loop. */
+const byItself = hooks.agent
+  ? null
+  : autoUpdates({
+      mode: updateMode,
+      bundled: effectiveCatalog(paths.dataDir),
+      updater,
+      freeConnection,
+      done: (state, record) => {
+        saveUpdateRecord(updateRecords, state.known.key, record);
+        updates.updated();
+        if (record.outcome === 'updated' && state.known.inChats) updates.changed(state.known.agentId);
+      },
+      log: (line) => console.log(`lotsman: agent updates — ${line}`),
+    });
+const agentUse = shareAgentUse(() => sessionService.agentSessions());
 
 const status = await runAdwaitaApp({
   applicationId: APP_ID,
@@ -1214,6 +1252,13 @@ const status = await runAdwaitaApp({
         // not reported a second time.
         seenAdapters = programStamps(updates.states ?? []);
       });
+      byItself?.start();
+      // A window may stay open for days, and `lotsman listen` may have updated something meanwhile.
+      const daily = setInterval(() => {
+        if (updateMode() !== 'off' && checkIsDue(adapterVersionsFile())) void updates.refresh();
+        else win.showUpdateNews();
+      }, TICK_MS);
+      win.connect('destroy', () => clearInterval(daily));
       let lastLook = Date.now();
       win.connect('notify::is-active', () => {
         if (!win.isActive || Date.now() - lastLook < ADAPTER_LOOK_MS) return;
@@ -1254,6 +1299,8 @@ try {
   console.log(`lotsman: unfinished work — ${error instanceof Error ? error.message : String(error)}`);
 }
 await prober.stop();
+byItself?.stop();
+agentUse.close();
 memoryWatch?.close();
 // What a window did not end (it closed with nothing running, so it shut no chat down) ends here.
 await sessionService.close();

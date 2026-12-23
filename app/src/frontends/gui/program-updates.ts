@@ -4,10 +4,19 @@
  * same button, so there is never a second update beside a running one.
  */
 
-import { chatUpdates, type ProgramState, type ProgramUpdater, type UpdateRecord } from '@lotsman/core';
+import {
+  offeredUpdates,
+  untoldUpdates,
+  type AgentUpdateMode,
+  type ProgramState,
+  type ProgramUpdater,
+  type UntoldView,
+  type UpdateRecord,
+} from '@lotsman/core';
 import { AdapterDialog } from '@lotsman/widget';
 import type Gtk from '@girs/gtk-4.0';
 
+import type { Try } from '../../core/update-lock.ts';
 import type { UpdateRecords } from '../../core/update-records.ts';
 
 export interface ProgramUpdatesOptions {
@@ -17,6 +26,12 @@ export interface ProgramUpdatesOptions {
   readonly records: () => UpdateRecords;
   readonly saveRecord: (key: string, record: UpdateRecord) => void;
   readonly checkedAt: () => number | null;
+  readonly mode: () => AgentUpdateMode;
+  /** Throws when the choice cannot be saved. */
+  readonly saveMode: (mode: AgentUpdateMode) => void;
+  /** The versions that were tried, by program. */
+  readonly tries: () => Readonly<Record<string, Try>>;
+  readonly markTold: (keys: readonly string[], shown: UpdateRecords) => void;
 }
 
 export class ProgramUpdates {
@@ -37,9 +52,34 @@ export class ProgramUpdates {
     return this.#states;
   }
 
-  /** What the new chat card offers: updates a chat would notice. */
+  /** What the new chat card offers. */
   get offers(): readonly ProgramState[] {
-    return chatUpdates(this.#states ?? []);
+    return offeredUpdates(this.#states ?? [], this.mode, this.#options.tries);
+  }
+
+  get mode(): AgentUpdateMode {
+    return this.#options.mode();
+  }
+
+  setMode(mode: AgentUpdateMode): void {
+    const before = this.mode;
+    this.#options.saveMode(mode);
+    this.#tell();
+    // "Off" looked at nothing; the other two show what is newer.
+    if (before === 'off') void this.refresh();
+  }
+
+  /** What Lotsman updated by itself and has not said yet, and the way to say that it was read. */
+  get untold(): { readonly view: UntoldView; readonly told: () => void } | null {
+    const { records } = this;
+    const view = untoldUpdates(records);
+    return view && { view, told: () => this.#options.markTold(view.keys, records) };
+  }
+
+  /** An update by itself has ended, here or in `lotsman listen`: show it. */
+  updated(): void {
+    this.#tell();
+    void this.#again();
   }
 
   get checking(): boolean {

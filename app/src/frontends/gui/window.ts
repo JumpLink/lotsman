@@ -715,6 +715,9 @@ export class MainWindow extends Adw.ApplicationWindow {
   });
   readonly #memoryBanner = new Adw.Banner({ revealed: false, useMarkup: false });
   #memoryText: string | null = null;
+  /** What Lotsman updated by itself (ADR 0054), until the person has read it. */
+  readonly #updates: ProgramUpdates | null;
+  readonly #updatesBanner = new Adw.Banner({ revealed: false, useMarkup: false });
   readonly #memoryAgent: MemoryAgent | null;
   /**
    * The session on screen, or `null` while none is. The window's own copy, because what it needs is
@@ -838,9 +841,11 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#loadSessions = options.loadSessions;
     this.#options = options;
     const { updates } = options;
+    this.#updates = updates ?? null;
     if (updates) {
       updates.listen(() => {
         for (const chat of this.#pool.all) chat.setUpdates(updates.offers);
+        this.showUpdateNews();
       });
       updates.changed = (agentId) => this.adapterChanged(agentId);
       this.connect('destroy', () => updates.dispose());
@@ -921,6 +926,14 @@ export class MainWindow extends Adw.ApplicationWindow {
       this.activate_action('memory', null);
     });
     content.append(this.#memoryBanner);
+    this.#updatesBanner.buttonLabel = _('Details');
+    this.#updatesBanner.connect('button-clicked', () => {
+      this.#updatesBanner.revealed = false;
+      options.updates?.untold?.told();
+      this.activate_action('app.preferences', null);
+      this.#preferences?.showPage('updates');
+    });
+    content.append(this.#updatesBanner);
     content.append(this.#continueStrip(true));
     content.append(this.#waitingBanner);
     content.append(this.#stack);
@@ -2143,6 +2156,14 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#memoryText = text;
     if (text !== null) this.#memoryBanner.title = text;
     this.#memoryBanner.revealed = text !== null;
+  }
+
+  /** One quiet line about what Lotsman updated by itself, here or in `lotsman listen`; it stays until read. */
+  showUpdateNews(): void {
+    if (this.#closing) return;
+    const news = this.#updates?.untold ?? null;
+    if (news) this.#updatesBanner.title = news.view.text;
+    this.#updatesBanner.revealed = news !== null;
   }
 
   #showNotice(view: NoticeView, remember: ((id: NoticeView['id']) => void) | undefined): void {

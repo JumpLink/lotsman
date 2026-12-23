@@ -26,6 +26,9 @@ import type { AgentCallLimits } from './agent-calls.ts';
 import { chmodSync, readFileSync, renameSync } from 'node:fs';
 
 import {
+  AGENT_UPDATE_MODES,
+  DEFAULT_AGENT_UPDATES,
+  type AgentUpdateMode,
   CHANNEL_NAMES,
   MIN_CONTEXT_LIMIT,
   parseContextLimit,
@@ -135,6 +138,8 @@ export interface Settings {
   readonly naming?: NamingSetting;
   /** The agent that looks for the cause of low memory (ADR 0053). Absent: `DEFAULT_MEMORY_AGENT`. */
   readonly memoryAgent?: MemoryAgentSetting;
+  /** What Lotsman does about newer versions of the agents (ADR 0054). Absent: `DEFAULT_AGENT_UPDATES`. */
+  readonly agentUpdates?: AgentUpdateMode;
   /**
    * Which sessions get the session tools (ADR 0023): `all` (every session, each with its own token),
    * `main` (only the main session, as ADR 0021 had it) or `off`. Absent: `all`.
@@ -231,7 +236,8 @@ export function parseSettings(raw: string): ParsedSettings {
       key !== 'agentCalls' &&
       key !== 'sessionTools' &&
       key !== 'naming' &&
-      key !== 'memoryAgent'
+      key !== 'memoryAgent' &&
+      key !== 'agentUpdates'
     )
       return { problem: unknownField('', key), kind };
   }
@@ -286,6 +292,9 @@ export function parseSettings(raw: string): ParsedSettings {
   if (typeof naming === 'string') return { problem: naming, kind };
   const memoryAgent = value['memoryAgent'] === undefined ? undefined : parseMemoryAgent(value['memoryAgent']);
   if (typeof memoryAgent === 'string') return { problem: memoryAgent, kind };
+  const agentUpdates = AGENT_UPDATE_MODES.find((mode) => mode === value['agentUpdates']);
+  if (value['agentUpdates'] !== undefined && agentUpdates === undefined)
+    return { problem: '"agentUpdates" must be "off", "tell" or "auto"', kind };
   const sessionTools = value['sessionTools'];
   if (
     sessionTools !== undefined &&
@@ -321,6 +330,7 @@ export function parseSettings(raw: string): ParsedSettings {
       ...(sessionTools !== undefined ? { sessionTools } : {}),
       ...(naming ? { naming } : {}),
       ...(memoryAgent ? { memoryAgent } : {}),
+      ...(agentUpdates ? { agentUpdates } : {}),
     },
   });
   const agent = value['agent'];
@@ -596,6 +606,16 @@ export function memoryAgentSetting(settings: Settings): MemoryAgentSetting {
 /** `settings` with that choice. */
 export function withMemoryAgent(settings: Settings, memoryAgent: MemoryAgentSetting): Settings {
   return { ...settings, memoryAgent };
+}
+
+/** What Lotsman does about newer versions of the agents; `auto` is the person's standing yes (ADR 0054). */
+export function agentUpdatesSetting(settings: Settings): AgentUpdateMode {
+  return settings.agentUpdates ?? DEFAULT_AGENT_UPDATES;
+}
+
+/** `settings` with that choice. */
+export function withAgentUpdates(settings: Settings, agentUpdates: AgentUpdateMode): Settings {
+  return { ...settings, agentUpdates };
 }
 
 /** Who names a session its agent did not name (ADR 0039); the session's own agent when none is saved. */

@@ -20,6 +20,10 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
 - **What newer versions are asked of**: the person's npm registry by package name, and `downloads.claude.ai`,
   `opencode.ai` and `pi.dev` for an agent of theirs, at most once a day; the installed version is not sent.
   `<state dir>/agent-updates.json` (`0600`) holds how the last update went ([ADR 0054](adr/0054-updating-the-agents.md)).
+  `~/.local/state/lotsman/agent-updates/` (`0600` in `0700`), shared by every Lotsman of the person: the lock,
+  which agent ids are in use, and the last version tried of each program. No session, folder or grant.
+- **An agent is updated without a question only while the person's setting is `auto`** (ADR 0054): known
+  programs, from their own source, a day old, with a way back. No tool lets an agent change that setting.
 - **What was unfinished** is in `<state dir>/interrupted.json`, `0600` ([ADR 0045](adr/0045-interrupted-sessions-go-on.md)):
   session ids and times, notices not delivered yet, and messages of other sessions that waited in a queue.
   Never the person's words, never a grant; `ranAuto` only makes the window ask. Gone when nothing runs.

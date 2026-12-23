@@ -75,10 +75,25 @@ export function installedPackage(
   return null;
 }
 
+/** One release, with the time its source gave it. */
+export interface Release {
+  readonly version: string;
+  /** Epoch ms. */
+  readonly at: number;
+}
+
+/** A source's releases, newest last, and when it was asked for them. */
+export interface KnownReleases {
+  readonly askedAt: number;
+  readonly list: readonly Release[];
+}
+
 /** What the last check found, by package name or by the updater's address (`latest-versions.ts`). */
 export interface LatestVersionsCache {
   readonly checkedAt: number;
   readonly versions: Readonly<Record<string, string>>;
+  /** The releases whose age is known, by the same name; asked only for updates "by itself" (ADR 0054). */
+  readonly releases?: Readonly<Record<string, KnownReleases>>;
 }
 
 export interface LatestVersionsDeps {
@@ -125,7 +140,14 @@ export async function latestAdapterVersions(
       }
     }),
   );
-  if (complete) deps.writeCache({ checkedAt: deps.now, versions: Object.fromEntries(known) });
+  if (complete) {
+    const { releases } = cache ?? {};
+    deps.writeCache({
+      checkedAt: deps.now,
+      versions: Object.fromEntries(known),
+      ...(releases ? { releases } : {}),
+    });
+  }
   return known;
 }
 

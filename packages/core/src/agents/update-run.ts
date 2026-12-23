@@ -93,3 +93,22 @@ export async function runBack(plan: UpdatePlan, deps: UpdateDeps): Promise<BackR
   if (now === plan.from && (await problem(deps, now)) === null) return { ok: true };
   return { ok: false, version: now };
 }
+
+/** How an update nobody watched went, and the way back where one was needed. */
+export interface AloneResult {
+  readonly result: UpdateResult;
+  readonly back: BackResult | null;
+}
+
+/** Update, and take a version that does not work back at once. Never rejects. */
+export async function runAlone(plan: UpdatePlan, deps: UpdateDeps): Promise<AloneResult> {
+  const result = await runUpdate(plan, deps);
+  if (result.kind !== 'broken') return { result, back: null };
+  // The way back is not cut short by what ended the update: it is what makes the agent work again.
+  return { result, back: await runBack(plan, { ...deps, signal: new AbortController().signal }) };
+}
+
+/** Whether the program says its version and answers. Never rejects. */
+export async function worksNow(deps: UpdateDeps): Promise<boolean> {
+  return (await problem(deps, await deps.version().catch(() => null))) === null;
+}

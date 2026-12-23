@@ -62,4 +62,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0051](0051-subagents-of-every-agent.md) | Subagents of every agent | Accepted |
 | [0052](0052-which-mcp-servers-a-session-starts-with.md) | Which MCP servers a session starts with | Proposed |
 | [0053](0053-finding-what-uses-the-memory.md) | Finding what uses the memory | Accepted (part 1) |
-| [0054](0054-updating-the-agents.md) | Updating the agents, not only their adapters | Proposed |
+| [0054](0054-updating-the-agents.md) | Updating the agents, not only their adapters; by itself where the person chose that | Accepted |

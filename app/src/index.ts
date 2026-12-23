@@ -43,6 +43,7 @@ import { builtVersion, dirNameFor, profileForRun, useRunProfile } from './core/b
 import { gjsMainLoop, runMain } from './core/main.ts';
 import { migratedPaths } from './core/migrate.ts';
 import { listenPaths } from './core/paths.ts';
+import { shareAgentUse } from './core/agent-use.ts';
 import { installAcpTrace } from './core/acp-trace.ts';
 import { installSessionScopes } from './core/session-scopes.ts';
 
@@ -58,6 +59,7 @@ const { paths, notes } = migratedPaths(process.env, profile);
 const listen = listenPaths(process.env, dirNameFor(profile));
 installAcpTrace(listen.stateDir);
 installSessionScopes();
+shareAgentUse();
 for (const note of notes) console.error(`lotsman: ${note}`);
 
 function reportError(err: unknown): void {

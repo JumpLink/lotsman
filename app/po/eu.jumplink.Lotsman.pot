@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 14:40+0100\n"
+"POT-Creation-Date: 2026-12-23 14:46+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -404,8 +404,8 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr ""
 
-#: app/src/core/session-host.ts:205 app/src/frontends/gui/window.ts:2951
-#: app/src/frontends/gui/window.ts:3818
+#: app/src/core/session-host.ts:205 app/src/frontends/gui/window.ts:2972
+#: app/src/frontends/gui/window.ts:3839
 msgid "This session continues on {device}."
 msgstr ""
 
@@ -617,116 +617,125 @@ msgstr ""
 msgid "The folder {cwd} was not allowed."
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:165
+#: app/src/frontends/cli/agents.ts:169
 msgid "no agent called {id} in the catalog"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:169
+#: app/src/frontends/cli/agents.ts:173
 msgid "{title} {version} is already installed"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:174
+#: app/src/frontends/cli/agents.ts:178
 msgid "{title} has no download for this platform"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:178
+#: app/src/frontends/cli/agents.ts:182
 msgid "Download {title} {version} ({megabytes} MB) from {url}?"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:185
+#: app/src/frontends/cli/agents.ts:189
 msgid "nothing was downloaded; pass --yes to confirm without asking"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:190
+#: app/src/frontends/cli/agents.ts:194
 msgid "installed {program}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:225
+#: app/src/frontends/cli/agents.ts:229
 msgid "no agent called {id}; try one of: {ids}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:234
+#: app/src/frontends/cli/agents.ts:238
 msgid "{id} is not installed"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:249
+#: app/src/frontends/cli/agents.ts:253
 msgid "{name} {version} is up to date"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:253
+#: app/src/frontends/cli/agents.ts:257
 msgid "Update {name} from {from} to {to} with \"{command}\"?"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:260
+#: app/src/frontends/cli/agents.ts:264
 msgid "{name} was not updated; pass --yes to confirm without asking"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:268
+#: app/src/frontends/cli/agents.ts:272
 msgid "updated {name} from {from} to {to}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:272
+#: app/src/frontends/cli/agents.ts:276
 msgid "the updater finished, but {path} is still {version}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:280
+#: app/src/frontends/cli/agents.ts:284
 msgid "{program} was not found; run this yourself: {command}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:289
+#: app/src/frontends/cli/agents.ts:293
 msgid "the update did not finish; run this yourself: {command}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:294
+#: app/src/frontends/cli/agents.ts:298
 msgid "{name} does not work after the update: {reason}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:301
+#: app/src/frontends/cli/agents.ts:305
 msgid "Go back to {version} with \"{command}\"?"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:306
+#: app/src/frontends/cli/agents.ts:310
 msgid "to go back yourself: {command}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:313
+#: app/src/frontends/cli/agents.ts:317
 msgid "{name} is back at {version}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:315
+#: app/src/frontends/cli/agents.ts:319
 msgid "going back did not work; run this yourself: {command}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:322
+#: app/src/frontends/cli/agents.ts:326
 msgid "list the agent launchers lotsman knows how to start"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:327
+#: app/src/frontends/cli/agents.ts:331
 msgid ""
 "remember which agent to start: <id>, <id>:host, <id>:bundled, or none to "
 "clear"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:331
+#: app/src/frontends/cli/agents.ts:335
 msgid ""
 "download the pinned copy of a catalog agent for this user (default: opencode)"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:335
+#: app/src/frontends/cli/agents.ts:339
 msgid ""
 "update an agent and its adapter: <id>, or only <id>:adapter (opencode, "
 "claude, pi)"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:339
+#: app/src/frontends/cli/agents.ts:344
+msgid ""
+"what to do about newer versions: off, tell, or auto (install them by itself)"
+msgstr ""
+
+#: app/src/frontends/cli/agents.ts:348
 msgid "do not ask before downloading or updating"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:366
+#: app/src/frontends/cli/agents.ts:375 app/src/frontends/cli/agents.ts:388
 msgid "the earlier settings file was moved to {backup}"
 msgstr ""
 
-#: app/src/frontends/cli/agents.ts:412
+#: app/src/frontends/cli/agents.ts:423
+msgid "updates of agents: {mode}"
+msgstr ""
+
+#: app/src/frontends/cli/agents.ts:427
 msgid "* the default for --agent"
 msgstr ""
 
@@ -854,13 +863,13 @@ msgid "  {line}"
 msgstr ""
 
 #: app/src/frontends/cli/choose.ts:46 app/src/frontends/cli/listen-deps.ts:139
-#: app/src/frontends/cli/listen.ts:142 app/src/frontends/cli/listen.ts:267
+#: app/src/frontends/cli/listen.ts:153 app/src/frontends/cli/listen.ts:278
 #: app/src/frontends/cli/questions.ts:33
 msgid "  {problem}"
 msgstr ""
 
-#: app/src/frontends/cli/choose.ts:51 app/src/frontends/cli/listen.ts:175
-#: app/src/frontends/cli/listen.ts:221 app/src/frontends/cli/provider.ts:210
+#: app/src/frontends/cli/choose.ts:51 app/src/frontends/cli/listen.ts:186
+#: app/src/frontends/cli/listen.ts:232 app/src/frontends/cli/provider.ts:210
 msgid "  {note}"
 msgstr ""
 
@@ -962,104 +971,112 @@ msgstr ""
 msgid "  {warning}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:95
+#: app/src/frontends/cli/listen.ts:106
 msgid "  #{questionId}: {message}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:125
+#: app/src/frontends/cli/listen.ts:136
 msgid "  #{questionId}: {reason}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:179 app/src/frontends/cli/listen.ts:286
+#: app/src/frontends/cli/listen.ts:190 app/src/frontends/cli/listen.ts:297
 msgid "  {name}: {message}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:203
+#: app/src/frontends/cli/listen.ts:214
 msgid "ask the person when an agent has a question and carry the answer back"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:206
+#: app/src/frontends/cli/listen.ts:217
 msgid "do not echo the agents' log lines"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:209
+#: app/src/frontends/cli/listen.ts:220
 msgid ""
 "port for other paired devices to reach this one (default: any free port)"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:264 app/src/frontends/cli/listen.ts:333
+#: app/src/frontends/cli/listen.ts:275 app/src/frontends/cli/listen.ts:344
 msgid "listen is still starting"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:268
+#: app/src/frontends/cli/listen.ts:279
 msgid "  devices: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:280 app/src/frontends/gui/main.ts:508
+#: app/src/frontends/cli/listen.ts:291 app/src/frontends/gui/main.ts:521
 msgid "This device is still starting. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:307
+#: app/src/frontends/cli/listen.ts:318
 msgid "  {dropped} permission question(s) from an earlier listen cancelled"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:309
+#: app/src/frontends/cli/listen.ts:320
 msgid ""
 "lotsman listen — listening for answers, questions via {channel}, state in "
 "{dir}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:346
+#: app/src/frontends/cli/listen.ts:357
 msgid ""
 "  devices: {kind} (pid {pid}) already runs the device node of this profile; "
 "not starting a second"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:354
+#: app/src/frontends/cli/listen.ts:365
 msgid "  devices: listening on port {port} for paired devices"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:363
+#: app/src/frontends/cli/listen.ts:374
 msgid "  devices: not started ({reason}); questions stay on this device"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:374 app/src/frontends/cli/listen.ts:383
-#: app/src/frontends/cli/listen.ts:385
+#: app/src/frontends/cli/listen.ts:385 app/src/frontends/cli/listen.ts:394
+#: app/src/frontends/cli/listen.ts:396
 msgid "  memory: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:382
+#: app/src/frontends/cli/listen.ts:393
 msgid "Memory is fine again."
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:417 app/src/frontends/cli/listen.ts:465
-#: app/src/frontends/cli/listen.ts:473 app/src/frontends/cli/listen.ts:498
+#: app/src/frontends/cli/listen.ts:428 app/src/frontends/cli/listen.ts:476
+#: app/src/frontends/cli/listen.ts:484 app/src/frontends/cli/listen.ts:530
 msgid "  sessions: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:467
+#: app/src/frontends/cli/listen.ts:478
 msgid "  sessions: a window opened now runs its chats here"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:481
+#: app/src/frontends/cli/listen.ts:492
 msgid ""
 "  sessions: {kind} (pid {pid}) hosts the sessions of this profile; not "
 "hosting"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:488
+#: app/src/frontends/cli/listen.ts:499
 msgid "  sessions: not hosted ({reason})"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:510
-msgid "  stopping: {why}"
-msgstr ""
-
 #: app/src/frontends/cli/listen.ts:519
-msgid "  window answer: {message}"
+msgid "Agent update"
 msgstr ""
 
 #: app/src/frontends/cli/listen.ts:522
+msgid "  agent updates: {line}"
+msgstr ""
+
+#: app/src/frontends/cli/listen.ts:542
+msgid "  stopping: {why}"
+msgstr ""
+
+#: app/src/frontends/cli/listen.ts:551
+msgid "  window answer: {message}"
+msgstr ""
+
+#: app/src/frontends/cli/listen.ts:554
 msgid "  window answer: {reason}"
 msgstr ""
 
@@ -1553,7 +1570,7 @@ msgid "Stop All"
 msgstr ""
 
 #: app/src/frontends/gui/continue-strip.ts:87
-#: app/src/frontends/gui/window.ts:2926
+#: app/src/frontends/gui/window.ts:2947
 msgid "OK"
 msgstr ""
 
@@ -1779,16 +1796,16 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:376
+#: app/src/frontends/gui/main.ts:389
 msgid "Can be switched only with Lotsman’s Pi extension"
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:507
+#: app/src/frontends/gui/main.ts:520
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:781
+#: app/src/frontends/gui/main.ts:822
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -1957,6 +1974,7 @@ msgstr ""
 #: app/src/frontends/gui/preferences.ts:987
 #: app/src/frontends/gui/preferences.ts:1096
 #: app/src/frontends/gui/preferences.ts:1115
+#: app/src/frontends/gui/updates-page.ts:81
 msgid "Could not save your choice: {reason}"
 msgstr ""
 
@@ -2624,8 +2642,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:860
 #: app/src/frontends/gui/session-list.ts:159
-#: app/src/frontends/gui/window.blp:294 app/src/frontends/gui/window.ts:2096
-#: app/src/frontends/gui/window.ts:2513
+#: app/src/frontends/gui/window.blp:294 app/src/frontends/gui/window.ts:2109
+#: app/src/frontends/gui/window.ts:2534
 msgid "Main session"
 msgstr ""
 
@@ -2861,7 +2879,7 @@ msgid "Folder on {device}"
 msgstr ""
 
 #: app/src/frontends/gui/remote-sessions.ts:467
-#: app/src/frontends/gui/window.ts:1431
+#: app/src/frontends/gui/window.ts:1444
 msgid "Start"
 msgstr ""
 
@@ -3171,46 +3189,50 @@ msgstr ""
 msgid "Hide"
 msgstr ""
 
-#: app/src/frontends/gui/updates-page.ts:29
-#: app/src/frontends/gui/updates-page.ts:45
+#: app/src/frontends/gui/updates-page.ts:37
+#: app/src/frontends/gui/updates-page.ts:54
 msgid "Agents and updates"
 msgstr ""
 
-#: app/src/frontends/gui/updates-page.ts:35
+#: app/src/frontends/gui/updates-page.ts:43
 msgid "Check now"
 msgstr ""
 
-#: app/src/frontends/gui/updates-page.ts:37
+#: app/src/frontends/gui/updates-page.ts:45
 msgid "New versions"
 msgstr ""
 
-#: app/src/frontends/gui/updates-page.ts:61
+#: app/src/frontends/gui/updates-page.ts:63
+msgid "Update agents"
+msgstr ""
+
+#: app/src/frontends/gui/updates-page.ts:101
 msgid "Looking for new versions…"
 msgstr ""
 
-#: app/src/frontends/gui/updates-page.ts:63
+#: app/src/frontends/gui/updates-page.ts:103
 msgid "No updates"
 msgstr ""
 
-#: app/src/frontends/gui/updates-page.ts:64
+#: app/src/frontends/gui/updates-page.ts:104
 msgid "{n} update"
 msgid_plural "{n} updates"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/updates-page.ts:97
+#: app/src/frontends/gui/updates-page.ts:137
 msgid "No agents found"
 msgstr ""
 
-#: app/src/frontends/gui/updates-page.ts:98
+#: app/src/frontends/gui/updates-page.ts:138
 msgid "Install Claude Code, OpenCode or Pi, then start Lotsman again."
 msgstr ""
 
-#: app/src/frontends/gui/updates-page.ts:109
+#: app/src/frontends/gui/updates-page.ts:149
 msgid "Not checked yet"
 msgstr ""
 
-#: app/src/frontends/gui/updates-page.ts:116
+#: app/src/frontends/gui/updates-page.ts:156
 msgid "Checked on {time}"
 msgstr ""
 
@@ -3249,61 +3271,61 @@ msgstr ""
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:918
+#: app/src/frontends/gui/window.ts:923 app/src/frontends/gui/window.ts:929
 msgid "Details"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:918
+#: app/src/frontends/gui/window.ts:923
 msgid "Got it"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:1078
+#: app/src/frontends/gui/window.ts:1091
 msgid "Install the {agent} adapter…"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2280
+#: app/src/frontends/gui/window.ts:2301
 msgid "Back to {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2310
+#: app/src/frontends/gui/window.ts:2331
 msgid "The chat it belongs to is just being closed. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2323
+#: app/src/frontends/gui/window.ts:2344
 msgid "Tell the subagent “{name}”:"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2727
+#: app/src/frontends/gui/window.ts:2748
 msgid "Subagent of {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2809
+#: app/src/frontends/gui/window.ts:2830
 msgid "The session moved"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2816 app/src/frontends/gui/window.ts:2888
+#: app/src/frontends/gui/window.ts:2837 app/src/frontends/gui/window.ts:2909
 msgid "This session cannot move now"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2819 app/src/frontends/gui/window.ts:2902
+#: app/src/frontends/gui/window.ts:2840 app/src/frontends/gui/window.ts:2923
 msgid "Did the session move?"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2822
+#: app/src/frontends/gui/window.ts:2843
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2831 app/src/frontends/gui/window.ts:2872
+#: app/src/frontends/gui/window.ts:2852 app/src/frontends/gui/window.ts:2893
 msgid "The session did not move"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2903
+#: app/src/frontends/gui/window.ts:2924
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 
-#: app/src/index.ts:73
+#: app/src/index.ts:75
 msgid ""
 "use the directories of this build profile (development: the window of "
 "build:app:dev)"
