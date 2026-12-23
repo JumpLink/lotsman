@@ -294,7 +294,8 @@ device's reading tools; starting, sending and stopping wait for the unlock.
    - ~~**The child limit counts held live children plus starts not yet settled**, an open card
      included.~~ Replaced by the amendment: running or waiting held children plus starts on their way
      up; an open card does not count. A send that reopens a retired child checks the limit and memory again.
-   - **1 GB is 1 GiB of `MemAvailable`**; an unreadable value refuses.
+   - **1 GB is 1 GiB of `MemAvailable`**; an unreadable value refuses. *(Since
+     [ADR 0050](0050-reacting-when-memory-runs-low.md): 10 % of the memory, at least 1 GiB.)*
    - **Unknown means strict.** The window cannot yet tell the agent's own mode, the main session's
      model or a session's data tier: an unknown agent mode asks, an unknown model counts as free, and
      `read` withholds the text unless the tier is known public. Bypass modes are found by rule
@@ -387,7 +388,7 @@ without a person seeing it first. A main session steered by injected text (a web
 child's answer it reads) could launch work the person never asked for. The person accepts that for a
 main session they talk to and watch; whoever wants the old guard turns asking on.
 
-**What still holds:** the limit and the 1 GiB `MemAvailable` floor; the depth limit and a child's
+**What still holds:** the limit and the `MemAvailable` floor (ADR 0050); the depth limit and a child's
 own asked starts (ADR 0023, which replaced "no grandchildren"); the per-run token (point 5); a Manual child's permission requests go to the person,
 never to the main agent (point 4); the main session itself runs under its own permission mode;
 children are ordinary sessions in the list that the person can open, type into, stop and rename like
