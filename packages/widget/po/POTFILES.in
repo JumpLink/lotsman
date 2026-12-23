@@ -21,7 +21,9 @@ packages/core/src/agents/pi.ts
 packages/core/src/agents/probe.ts
 packages/core/src/agents/resolve.ts
 packages/core/src/agents/sandbox.ts
+packages/core/src/agents/scope.ts
 packages/core/src/agents/server.ts
+packages/core/src/agents/session-limits.ts
 packages/core/src/agents/shell-path.ts
 packages/core/src/agents/sign-in.ts
 packages/core/src/agents/stdio.ts

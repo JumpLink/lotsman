@@ -156,6 +156,8 @@ export interface TurnFailure {
   reason?: string;
   /** When a limit ends (ISO), if the provider named it. */
   until?: string;
+  /** For `memory`: the most memory the session used, in bytes. */
+  bytes?: number;
 }
 
 /** A preview of an image a prompt carried: base64, at most a few hundred pixels on its long side. */

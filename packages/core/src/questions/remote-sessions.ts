@@ -152,6 +152,7 @@ export function toWireEntry(entry: TranscriptEntry): WireEntry {
             kind: cap(failure.kind, 40),
             ...(failure.reason !== undefined ? { reason: cap(failure.reason, REASON_MAX) } : {}),
             ...(failure.until !== undefined ? { until: failure.until } : {}),
+            ...(failure.bytes !== undefined ? { bytes: failure.bytes } : {}),
           },
         }
       : {}),
@@ -226,6 +227,7 @@ function wireExtras(
             kind: failure['kind'],
             ...(isText(failure['reason'], REASON_MAX) ? { reason: failure['reason'] } : {}),
             ...(isDate(failure['until']) ? { until: failure['until'] } : {}),
+            ...(Number.isSafeInteger(failure['bytes']) ? { bytes: failure['bytes'] as number } : {}),
           },
         }
       : {}),
