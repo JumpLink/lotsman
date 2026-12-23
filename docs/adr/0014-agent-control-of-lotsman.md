@@ -39,6 +39,10 @@ approving. Widening any of these is a decision that needs a new ADR.
 
 ### Restart and resume
 
+**Amended by [ADR 0045](0045-interrupted-sessions-go-on.md):** every working session goes on after a
+restart, not only the open one. The steps below are how the new copy is started and how the open session
+and the unsent words come back.
+
 1. Write `restart-resume.json` (open session id, version, time, and the text the person had typed or
    queued but not sent) to the state directory, mode 0600. That text is the only prompt text kept
    outside `sessions.json`: it lives there until the next start takes it, and it is put back into the
@@ -60,25 +64,11 @@ A relaunch that fails leaves the old copy running and removes the record.
 
 ### Interrupted turns
 
-A copy that ends without closing (crash, kill, the phone going down) used to leave the conversation
-standing. While a turn runs, the window keeps `turn-running.json` (session id, version, time; never the
-prompt) in the state directory, synced on the control poll; the turn's end and a clean close remove it.
-At start the copy takes both files once (`takeAnyResume`): a restart record wins, else a marker younger
-than **24 hours** reopens that session and sends one automatic turn saying Lotsman ended mid-turn and to
-continue. A day covers a phone that went down overnight; older, the checkout and the person's plans have
-likely moved on. The development profile continues at once; the default profile asks first with the
-same card (`resume-interrupted`). The marker is a scope like the record: it says what to reopen, never
-what is allowed. It names the session the running turn belongs to, not the one on screen. A person who
-closes the window or quits the app mid-turn ended it: nothing is continued. The automatic continuation
-is continued **at most once**: its marker carries `continued`, so a turn that crashes the app every
-time does not prompt the agent again on every start.
-
-Turns that run in `lotsman listen` are `listen`'s to continue. It keeps `hosted-turns.json` (session ids and
-times) in the state directory, and its next start continues each of them under the same rules: a day,
-once, and only in the development profile, because `listen` cannot show the card; the default profile logs
-them. systemd stops the whole control group, so a turn whose agent died in the last 5 seconds still counts as
-cut off. The window marks such a turn `inListen` and leaves it alone while it is connected to `listen`.
-A continued session starts in the default permission mode and without the window's MCP servers.
+**Replaced by [ADR 0045](0045-interrupted-sessions-go-on.md).** A marker, `turn-running.json`, named the one
+turn that was running, and a crash continued it: at once in the development profile, after a card in the
+default one. Quitting mid-turn continued nothing. What stayed from here: a day, at most once, and turns
+that run in `lotsman listen` are `listen`'s to continue (`hosted-turns.json`; a turn whose agent died in the
+last 5 seconds still counts as cut off, because systemd stops the whole control group).
 
 ### The last open conversation (development profile)
 

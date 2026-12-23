@@ -35,6 +35,14 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Every interrupted session goes on.** After a restart, a crash or a reboot, Lotsman continues every
+  session that was working, sub-sessions and hidden chats included, two at a time and the open one first.
+  After quitting, the next start offers it: *Continue All*. The agents are told what happened and which
+  related sessions go on too, and the end of a sub-session still reaches the one that started it. All of
+  them start in Manual; one question asks whether those that ran in Auto may again. *Stop All* ends it
+  ([ADR 0045](docs/adr/0045-interrupted-sessions-go-on.md)). For the first restart from an older copy, name
+  the sessions with `scripts/continue-after-restart.mjs`.
+
 - **Markdown answers drawn as what they are.** Tables were raw `| a | b |` text; they are a grid with a
   header and column alignment now, and one entry per row (`header: value`) where the columns do not fit,
   as on a phone. Code stands in a card with its language and a copy button and scrolls sideways instead
