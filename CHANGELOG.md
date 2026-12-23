@@ -85,6 +85,11 @@ and also records changes that are not a release of their own.
   sessions below its own with `lotsman_session_account`
   ([ADR 0056](docs/adr/0056-several-accounts-for-one-agent.md)).
 
+- **Accounts of Claude Code in Preferences**, under *Agent*: add one, sign in with Claude Code's own login, rename
+  it, or take it off the list. The list says who is signed in and what is left. A new account is there without a
+  restart, in the window and in `lotsman listen`. Removing one leaves its folder and login alone; its chats can be
+  read and go on when the account is added again ([ADR 0056](docs/adr/0056-several-accounts-for-one-agent.md)).
+
 - **The usage sheet shows what is left on each account**, when an agent has more than one: tap the usage line.
   Figures the window did not just hear say from when they are. The accounts in the chat options name the limit
   nearest its end instead of only saying that something is left

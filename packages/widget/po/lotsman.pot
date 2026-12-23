@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 23:59+0100\n"
+"POT-Creation-Date: 2026-12-24 00:16+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -23,7 +23,7 @@ msgid "{date}, {time}"
 msgstr ""
 
 #: packages/core/src/account-usage.ts:49
-#: packages/core/src/change-account.ts:113 packages/core/src/usage-state.ts:548
+#: packages/core/src/change-account.ts:123 packages/core/src/usage-state.ts:548
 msgid "{percent} % used"
 msgstr ""
 
@@ -50,6 +50,18 @@ msgstr ""
 
 #: packages/core/src/account-usage.ts:84
 msgid "as of {time}"
+msgstr ""
+
+#: packages/core/src/agents/account-edit.ts:46
+msgid "Give the account a name."
+msgstr ""
+
+#: packages/core/src/agents/account-edit.ts:48
+msgid "A name has at most {n} characters."
+msgstr ""
+
+#: packages/core/src/agents/account-edit.ts:52
+msgid "There is an account “{name}” already."
 msgstr ""
 
 #: packages/core/src/agents/adapter-setup.ts:93
@@ -597,41 +609,41 @@ msgstr ""
 msgid "Stopped"
 msgstr ""
 
-#: packages/core/src/change-account.ts:112
+#: packages/core/src/change-account.ts:122
 msgid "Has allowance left"
 msgstr ""
 
-#: packages/core/src/change-account.ts:114 packages/core/src/usage-state.ts:602
+#: packages/core/src/change-account.ts:124 packages/core/src/usage-state.ts:602
 msgid "{limit}: {share}"
 msgstr ""
 
-#: packages/core/src/change-account.ts:116
+#: packages/core/src/change-account.ts:126
 msgid "Allowance not known"
 msgstr ""
 
-#: packages/core/src/change-account.ts:117
+#: packages/core/src/change-account.ts:127
 msgid "Allowance used up"
 msgstr ""
 
-#: packages/core/src/change-account.ts:119
+#: packages/core/src/change-account.ts:129
 msgid "Allowance used up until {date}, {time}"
 msgstr ""
 
-#: packages/core/src/change-account.ts:128
+#: packages/core/src/change-account.ts:138
 msgid ""
 "The whole conversation is copied to that account’s folder on this device, "
 "and what the agent sends goes to the provider under that account."
 msgstr ""
 
-#: packages/core/src/change-account.ts:132
+#: packages/core/src/change-account.ts:142
 msgid "Go On with {account}"
 msgstr ""
 
-#: packages/core/src/change-account.ts:142
+#: packages/core/src/change-account.ts:152
 msgid "This chat goes on with {account}."
 msgstr ""
 
-#: packages/core/src/change-account.ts:157
+#: packages/core/src/change-account.ts:167
 msgid ""
 "You were stopped by a usage limit. This chat now runs on another account. "
 "Continue where you left off."
@@ -2269,7 +2281,7 @@ msgstr ""
 
 #: packages/widget/src/adapter-dialog.ts:128
 #: packages/widget/src/adapter-dialog.ts:214
-#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:2378
+#: packages/widget/src/chat-reset.ts:181 packages/widget/src/chat.ts:2415
 #: packages/widget/src/failure-dialog.ts:19
 #: packages/widget/src/login-dialog.ts:140
 #: packages/widget/src/login-dialog.ts:228
@@ -2379,60 +2391,60 @@ msgstr ""
 msgid "The chat was not reset"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1292
+#: packages/widget/src/chat.ts:1297
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1816
+#: packages/widget/src/chat.ts:1853
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1907
+#: packages/widget/src/chat.ts:1944
 msgid "The chat can go on. Write a message."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2093
+#: packages/widget/src/chat.ts:2130
 msgid "The agent did not stop it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2159
+#: packages/widget/src/chat.ts:2196
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/chat.ts:2219
+#: packages/widget/src/chat.ts:2256
 msgid "Resetting the chat…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2221
+#: packages/widget/src/chat.ts:2258
 msgid "Taking the chat to the other account…"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2338
+#: packages/widget/src/chat.ts:2375
 msgid "How much it has left is not known."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2377
+#: packages/widget/src/chat.ts:2414
 msgid "The account was not changed"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2557 packages/widget/src/composer.ts:135
+#: packages/widget/src/chat.ts:2594 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2927
+#: packages/widget/src/chat.ts:2964
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3212
+#: packages/widget/src/chat.ts:3249
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:3323
+#: packages/widget/src/chat.ts:3360
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 

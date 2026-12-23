@@ -30,7 +30,7 @@ export const FIRST_ACCOUNT = 'default';
 const FOLDER_ENV: Readonly<Record<string, string>> = { [CLAUDE_COMMAND.id]: 'CLAUDE_CONFIG_DIR' };
 
 const ACCOUNT_ID = /^[a-z0-9][a-z0-9._-]{0,31}$/i;
-const MAX_NAME_LENGTH = 40;
+export const MAX_ACCOUNT_NAME = 40;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -52,8 +52,8 @@ export function parseAgentAccounts(raw: unknown): AgentAccounts | null | string 
       if (typeof id !== 'string' || !ACCOUNT_ID.test(id) || id === FIRST_ACCOUNT)
         return `"${at}": an account needs an id of letters, digits, "-", "_" or ".", other than "${FIRST_ACCOUNT}"`;
       if (accounts.some((account) => account.id === id)) return `"${at}" has the account "${id}" twice`;
-      if (typeof name !== 'string' || name.trim() === '' || name.length > MAX_NAME_LENGTH)
-        return `"${at}.${id}.name" must be text of at most ${MAX_NAME_LENGTH} characters`;
+      if (typeof name !== 'string' || name.trim() === '' || name.length > MAX_ACCOUNT_NAME)
+        return `"${at}.${id}.name" must be text of at most ${MAX_ACCOUNT_NAME} characters`;
       if (typeof folder !== 'string' || !/^(\/|~\/)./.test(folder))
         return `"${at}.${id}.folder" must be an absolute path, or one that starts with ~/`;
       accounts.push({ id, name: name.trim(), folder });

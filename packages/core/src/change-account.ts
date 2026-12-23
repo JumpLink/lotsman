@@ -66,9 +66,19 @@ export function accountChoices(
   model: string | null,
   views: readonly QuotaProviderView[],
 ): AccountChoice[] {
+  const all = accountStates(agents, agent, model, views);
+  return all.length < 2 ? [] : all;
+}
+
+/** Every account of the agent among `agents`, also when there is one, with what is known of its allowance. */
+export function accountStates(
+  agents: readonly NewChatAgent[],
+  agent: AgentRef,
+  model: string | null,
+  views: readonly QuotaProviderView[],
+): AccountChoice[] {
   if ((agent.source ?? 'host') !== 'host') return [];
   const same = agents.filter((entry) => entry.id === agent.id && entry.source === 'host');
-  if (same.length < 2) return [];
   return same.map((entry) => {
     const key = agentKey(entry.id, entry.account);
     const block = quotaBlockFor(views, key, model);

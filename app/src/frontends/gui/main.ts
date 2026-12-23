@@ -41,6 +41,7 @@ import {
   withNaming,
   withParent,
   withUserTitle,
+  isAgentChild,
   withMcp,
   withReported,
   withAccount,
@@ -50,7 +51,9 @@ import {
 } from '@lotsman/session';
 
 import {
+  CLAUDE_COMMAND,
   canHoldOwnMcp,
+  signedIn,
   withAccounts,
   withoutAccounts,
   holdsOwnMcp,
@@ -114,6 +117,14 @@ import {
 } from '@lotsman/core';
 import { connectSessionHost, holdHostLock, hostSessionOptions, resumeFor } from '../../core/session-host.ts';
 import { accountChoicesFor, accountMover } from '../../core/account-state.ts';
+import {
+  accountCommand,
+  accountEntries,
+  addAccount,
+  removeAccount,
+  renameAccount,
+  type AccountEditPorts,
+} from '../../core/account-edit.ts';
 import { nameSession } from '../../core/session-naming.ts';
 import {
   ownServersOf,
@@ -187,6 +198,7 @@ import { appSpeechFromHook } from './speech-hook.ts';
 import { realSpeech, withHostedSpeech } from './speech-engine.ts';
 import { cachedKeyring } from './speech-keyring.ts';
 import { loadPriel } from './priel.ts';
+import type { AccountsPageActions } from './accounts-page.ts';
 import { MainWindow } from './window.ts';
 import { mcpServersFor, readOnlyMcpServers } from '../../core/own-mcp.ts';
 import {
@@ -784,6 +796,31 @@ const prober = optionsProber({
 const probeOff = Boolean(hooks.agent) || hooks.noOptionsProbe === true;
 let startupProbed = false;
 
+/** Claude Code is here on the person's own install, or was: only that one can have several accounts. */
+const hasClaude = (): boolean =>
+  startupChoices.some(({ id, source }) => id === CLAUDE_COMMAND.id && source === 'host') ||
+  readSettings(paths.settingsFile).settings.agentAccounts !== undefined;
+const accountPorts: AccountEditPorts = {
+  settingsFile: paths.settingsFile,
+  stateDir: listenPaths().stateDir,
+  sessions: () => {
+    turnWriter.flush();
+    return sessionStore.heads().filter((head) => !isAgentChild(head));
+  },
+};
+/** The window whose chats offer the accounts. */
+let accountsWindow: MainWindow | null = null;
+const accountActions: AccountsPageActions = {
+  list: () => accountEntries(accountPorts),
+  add: (given) => addAccount(accountPorts, given),
+  rename: (id, name) => renameAccount(accountPorts, id, name),
+  remove: (id) => removeAccount(accountPorts, id),
+  command: (account) => accountCommand(accountPorts, account),
+  signedIn: (account) => signedIn(accountCommand(accountPorts, account)),
+  onSignedIn: (account) => accountsWindow?.accountSignedIn(CLAUDE_COMMAND.id, account),
+  onChanged: () => accountsWindow?.accountsChanged(),
+};
+
 /** Once, after the window is drawn: ask the agents whose options are missing or from an older version. */
 function startOptionsProbe(): void {
   if (startupProbed || probeOff) return;
@@ -1093,7 +1130,16 @@ const status = await runAdwaitaApp({
             }),
           }
         : {}),
-      ...(!hooks.agent && needsPicker(startupChoices) ? { newChatAgents: startupChoices } : {}),
+      // The accounts afresh each time: one added in Preferences is there without a restart (ADR 0056).
+      ...(!hooks.agent && startupChoices.length > 0
+        ? {
+            newChatAgents: () =>
+              withAccounts(
+                withoutAccounts(startupChoices),
+                readSettings(paths.settingsFile).settings.agentAccounts,
+              ),
+          }
+        : {}),
       accountsFor: (ref, model) => accountChoicesFor(paths.settingsFile, listenPaths().stateDir, ref, model),
       ...(startupAdapters.length > 0 ? { adapterOffers: startupAdapters } : {}),
       ...(hooks.agent
@@ -1114,6 +1160,7 @@ const status = await runAdwaitaApp({
           }),
       preferences: {
         ...(hooks.agent ? {} : { updates }),
+        ...(!hooks.agent && hasClaude() ? { accounts: accountActions } : {}),
         // The file is read afresh on every open and after every choice, so the rows show the file, not a
         // memory of it. Never a blocking child: with no host answer yet (`detected` null) the PATH walk
         // is all that runs, and inside a Flatpak the host rows say "Checking…" until `detect` answers.
@@ -1340,6 +1387,7 @@ const status = await runAdwaitaApp({
       },
     });
     optionsChanged = () => win.agentOptionsChanged();
+    accountsWindow = win;
     mcpDefaultsChanged = () => win.mcpDefaultsChanged();
     // Low priority: the first frames are drawn before anything is spawned.
     win.connect('map', () => {
