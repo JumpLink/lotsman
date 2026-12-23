@@ -18,6 +18,10 @@ and also records changes that are not a release of their own.
 
 ### Changed
 
+- **A chat opened or started from a paired device has this computer's MCP servers**, by the switches of the chat.
+  It had none, Lotsman's own included, also when the window opened it later. When `lotsman listen` runs it, a
+  server that needs the keyring or a sign-in is still left out.
+
 - **One file per session.** Sessions move out of `sessions.json` into `sessions.d/`, a record file and an
   appended transcript per session ([ADR 0042](docs/adr/0042-one-file-per-session.md)). Writing a
   streamed line no longer rewrites every conversation: 0.2 ms instead of 416 ms on a copy of a 66 MB

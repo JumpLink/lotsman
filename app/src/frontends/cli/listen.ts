@@ -67,7 +67,6 @@ import {
   startSessionHost,
   type RunningHost,
 } from '../../core/session-host.ts';
-import { serversWithoutWindow, withOwnToken } from '../../core/listen-mcp.ts';
 import { LeftTurns, TurnJournal, WINDOW_WAIT_MS, takeTurns } from '../../core/host-turns.ts';
 import { continuationText, relativesOf } from '../../core/continuation-text.ts';
 import { keepEndedAgents } from '../../core/ended-agents.ts';
@@ -408,14 +407,12 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     const turnJournal = new TurnJournal(listen.stateDir);
     // The default profile asks before a cut-off turn goes on (ADR 0014), and nothing here can ask.
     const alone = !restartNeedsConfirmation(runProfile());
-    const mcp = interrupted.length > 0 && alone ? await serversWithoutWindow(paths.settingsFile) : [];
     const records = hostOptions.records();
     const all = new Set(interrupted.map(({ id }) => id));
     const left = new LeftTurns(interrupted, {
       service,
       journal: turnJournal,
-      optionsFor: (spec) =>
-        hostOptions.optionsFor({ ...spec, mcpServers: withOwnToken(mcp, paths.settingsFile) }),
+      optionsFor: hostOptions.optionsFor,
       resume: hostOptions.resume,
       // systemd stops and starts `listen`; from here the two look the same, so no "you asked for it".
       text: (id) =>

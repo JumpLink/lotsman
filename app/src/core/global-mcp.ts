@@ -220,6 +220,28 @@ export interface GlobalMcpSkipped {
   readonly reason: string;
 }
 
+/** The enabled servers that need neither the keyring nor a sign-in, as ACP `mcpServers`. */
+export function plainMcp(servers: readonly GlobalMcpServer[]): McpServer[] {
+  const out: McpServer[] = [];
+  for (const server of servers) {
+    if (server.enabled === false) continue;
+    if (!isHttp(server)) out.push(stdioOf(server));
+    else if (server.auth !== 'oauth' && (server.secretHeaders ?? []).length === 0)
+      out.push({ type: 'http', name: server.name, url: server.url, headers: headersOf(server) });
+  }
+  return out;
+}
+
+const stdioOf = (server: GlobalMcpStdio): McpServer => ({
+  name: server.name,
+  command: server.command,
+  args: [...server.args],
+  env: (server.env ?? []).map(({ name, value }) => ({ name, value })),
+});
+
+const headersOf = (server: GlobalMcpHttp): { name: string; value: string }[] =>
+  (server.headers ?? []).map(({ name, value }) => ({ name, value }));
+
 /**
  * The enabled servers as ACP `mcpServers`. `lookup(server, header)` answers a secret header's value from
  * the keyring, `null` when none is stored; that server is skipped and named in `skipped`.
@@ -235,15 +257,10 @@ export async function resolveGlobalMcp(
   for (const server of servers) {
     if (server.enabled === false) continue;
     if (!isHttp(server)) {
-      out.push({
-        name: server.name,
-        command: server.command,
-        args: [...server.args],
-        env: (server.env ?? []).map(({ name, value }) => ({ name, value })),
-      });
+      out.push(stdioOf(server));
       continue;
     }
-    const headers = (server.headers ?? []).map(({ name, value }) => ({ name, value }));
+    const headers = headersOf(server);
     if (server.auth === 'oauth') {
       const got = bearer ? await bearer(server.name) : { reason: 'sign-in is not available here' };
       if ('reason' in got) {

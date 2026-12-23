@@ -54,6 +54,7 @@ import {
   transcriptHistory,
   folderGone,
 } from '@lotsman/core';
+import type { McpServer } from '@lotsman/acp/types';
 import {
   LOCAL_PRINCIPAL,
   createSessionStore,
@@ -76,6 +77,7 @@ import { quotaStore } from './quota.ts';
 import { agentCallsOpen, remoteAgentReach } from './agent-calls.ts';
 import { devicePaths, readDevices } from './devices-state.ts';
 import { contextLimitSetting, readSettings } from './settings.ts';
+import { serversWithoutWindow, withOwnToken } from './listen-mcp.ts';
 import { vouchFor } from './main-session.ts';
 
 /** What a `SessionService` opens by itself: a stored chat whose subagent gets a message (ADR 0051). */
@@ -113,6 +115,8 @@ export function hostSessionOptions(
   paths: LotsmanPaths,
   /** The process's own store and writer, when it has them: one writer per file and process. */
   shared?: { readonly store: SessionStore; readonly writer: TurnWriter },
+  /** This device's servers now. A window has more to give: a key from the keyring, a sign-in. */
+  servers: () => readonly McpServer[] = () => serversWithoutWindow(paths.settingsFile),
 ): {
   optionsFor: (spec: HostSessionSpec) => Omit<AgentSessionOptions, 'events'>;
   flush: () => void;
@@ -146,6 +150,9 @@ export function hostSessionOptions(
   const writer = shared?.writer ?? createTurnWriter(store);
   const configCache = fileConfigCache(configCacheFile());
   const context = () => gatherResolveContext(paths, false, false);
+  // What no window opens gets this device's servers all the same (ADR 0052). Whoever opens a chat first starts
+  // its agent, so without them a chat opened from a phone would have none for the window either.
+  const serversHere = (): McpServer[] => withOwnToken(servers(), paths.settingsFile);
   const limitMemory = new LimitMemory((news) => quotaStore(listenPaths().stateDir).take(news));
   return {
     agentReach: remoteAgentReach(
@@ -196,7 +203,7 @@ export function hostSessionOptions(
       const resolved = resolveRecorded(id, source, context());
       if ('problem' in resolved) throw new Error(resolved.problem);
       return {
-        spec: { command: resolved.agent.command, source: resolved.agent.source },
+        spec: { command: resolved.agent.command, source: resolved.agent.source, mcpServers: serversHere() },
         agent: { id, source },
         cwd: folder,
       };
@@ -223,13 +230,13 @@ export function hostSessionOptions(
       }
       if ('problem' in resolved) throw new Error(resolved.problem);
       return {
-        spec: { command: resolved.agent.command, source: resolved.agent.source },
+        spec: { command: resolved.agent.command, source: resolved.agent.source, mcpServers: serversHere() },
         session: boundSession(record),
       };
     },
     optionsFor: (spec) => ({
       ...spec,
-      // A session a device started brings no list of its own; these say what the agent's files may start.
+      // A session a device opens or starts brings none of its own.
       mcpDefaults: spec.mcpDefaults ?? mcpSwitches(paths.settingsFile).defaults,
       mcpKnown: () => mcpSwitches(paths.settingsFile).known,
       ownMcpServers,

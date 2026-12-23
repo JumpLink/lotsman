@@ -102,6 +102,7 @@ import {
   type MemoryWatchState,
   relayTunnel,
   serveHostLink,
+  vouchedIn,
   noWindow,
   type OfferAnswer,
   type SessionOffer,
@@ -160,7 +161,7 @@ import {
   withGlobalMcp,
   DEFAULT_MAIN_SESSION_KEY,
 } from '../../core/settings.ts';
-import { MAIN_PIN_FILE, vouchedOf } from '../../core/main-session.ts';
+import { MAIN_PIN_FILE, vouchedOf, vouchFor } from '../../core/main-session.ts';
 import type { ControlRequest } from '../../core/control-inbox.ts';
 import { settingsChoicesView } from '../../core/settings-view.ts';
 import { runAnswerWindow } from './answer-window.ts';
@@ -538,7 +539,7 @@ const windowNode = windowDevices({
         if (!caller) throw new Error('lotsman listen is not reachable');
         return caller;
       });
-    const own = hostSessionOptions(paths, { store: sessionStore, writer: turnWriter });
+    const own = hostSessionOptions(paths, { store: sessionStore, writer: turnWriter }, () => mcpServers);
     serveHostLink(link, {
       service: sessionService,
       optionsFor: own.optionsFor,
@@ -616,7 +617,9 @@ const sessionStore = createSessionStore(paths.sessionsFile, {
 const sessionService = new SessionService({
   subagent: (id) => storedSubagent(sessionStore, turnWriter, boundSession)(id),
   resume: (id) => {
-    const stored = resumeFor(hostSessionOptions(paths, { store: sessionStore, writer: turnWriter }))(id);
+    const stored = resumeFor(
+      hostSessionOptions(paths, { store: sessionStore, writer: turnWriter }, () => mcpServers),
+    )(id);
     return stored && modelPolicy ? { ...stored, options: { ...stored.options, modelPolicy } } : stored;
   },
 });
@@ -850,7 +853,11 @@ const status = await runAdwaitaApp({
                 await remoteHost.call('vouch', { request: { id: request.id, proof: request.proof } }),
               ),
           }
-        : {}),
+        : {
+            // A chat a paired device opened here has a token no chat of the window issued.
+            hostVouch: async ({ id, proof }: ControlRequest) =>
+              vouchedOf(vouchedIn(sessionService, vouchFor, { id, proof })),
+          }),
       hostLive: remoteHost
         ? async () => parseLiveEntries(await remoteHost.call('list'))
         : async () => {

@@ -122,7 +122,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       const mcpServers =
         on === undefined
           ? mcpServersFor(paths.settingsFile)
-          : (await serversWithoutWindow(paths.settingsFile)).filter(({ name }) => on.includes(name));
+          : serversWithoutWindow(paths.settingsFile).filter(({ name }) => on.includes(name));
       const names = mcpServers.map((server) => server.name);
       const hold = mcpHoldFor(mcpSwitches(paths.settingsFile), launcher, record.cwd, names, on ?? null);
       const agent = await openAgent({

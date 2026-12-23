@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@gjsify/unit';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 
 import {
   AgentSession,
@@ -10,12 +10,16 @@ import {
   parseMemoryState,
   SessionService,
   STAGE,
+  type HostSessionSpec,
+  type LotsmanPaths,
 } from '@lotsman/core';
+import { createSessionStore, LOCAL_PRINCIPAL } from '@lotsman/session';
 
 import {
   connectSessionHost,
   holdHostLock,
   hostFiles,
+  hostSessionOptions,
   sessionHeldElsewhere,
   startSessionHost,
 } from '../../../src/core/session-host.ts';
@@ -29,7 +33,74 @@ const heldElsewhere = (stateDir: string, kind: 'listen' | 'window') => {
   return lock;
 };
 
+const serverNames = (spec: HostSessionSpec | undefined) => (spec?.mcpServers ?? []).map(({ name }) => name);
+
+/** The variables a session's own token travels in, for the servers of `spec`. */
+const tokens = (spec: HostSessionSpec | undefined) =>
+  ((spec?.mcpServers ?? []) as readonly { env?: readonly { name: string; value: string }[] }[]).flatMap(
+    ({ env }) => (env ?? []).filter(({ name }) => name === 'LOTSMAN_SESSION_TOKEN'),
+  );
+
 export default async () => {
+  await describe('session host — a chat no window opened', async () => {
+    await it('has this device’s servers, opened or started by another device', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'lotsman-host-servers-'));
+      const bin = join(dir, 'bin');
+      mkdirSync(bin);
+      writeFileSync(join(bin, 'opencode'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+      const paths = {
+        dataDir: dir,
+        sessionsFile: join(dir, 'sessions.json'),
+        settingsFile: join(dir, 'settings.json'),
+      } as LotsmanPaths;
+      const setServers = (...names: string[]) =>
+        writeFileSync(
+          paths.settingsFile,
+          JSON.stringify({
+            version: 1,
+            mcpServers: names.map((name) => ({ name, command: `${name}-mcp`, args: [] })),
+          }),
+        );
+      const at = '2026-01-01T00:00:00.000Z';
+      createSessionStore(paths.sessionsFile).create({
+        id: 'ses_fixture_1',
+        principal: LOCAL_PRINCIPAL,
+        agent: 'opencode',
+        agentSource: 'host',
+        cwd: dir,
+        title: null,
+        createdAt: at,
+        updatedAt: at,
+        turns: [],
+      } as never);
+      const path = process.env['PATH'];
+      process.env['PATH'] = [bin, path].join(delimiter);
+      try {
+        setServers('notes');
+        const host = hostSessionOptions(paths);
+        const opened = host.resume('ses_fixture_1')?.spec;
+        expect(serverNames(opened).includes('notes')).toBe(true);
+        expect(serverNames(host.startFor({ agent: 'opencode:host', cwd: dir }).spec).includes('notes')).toBe(
+          true,
+        );
+        // Read for each chat: one added while the host runs is there for the next.
+        setServers('notes', 'mail');
+        expect(serverNames(host.resume('ses_fixture_1')?.spec).includes('mail')).toBe(true);
+
+        // A window hands out its own list, and each chat gets a token of its own.
+        const own = { name: 'lotsman', command: 'lotsman', args: ['mcp'], env: [] };
+        const window = hostSessionOptions(paths, undefined, () => [own]);
+        const [first, second] = [window.resume('ses_fixture_1')?.spec, window.resume('ses_fixture_1')?.spec];
+        expect(serverNames(first)).toStrictEqual(['lotsman']);
+        expect(tokens(first).length).toBe(1);
+        expect(tokens(first)[0]!.value === tokens(second)[0]!.value).toBe(false);
+      } finally {
+        if (path === undefined) delete process.env['PATH'];
+        else process.env['PATH'] = path;
+      }
+    });
+  });
+
   await describe('session host — one per profile', async () => {
     await it('listen hosts, a window connects, the address goes with the host', async () => {
       const stateDir = mkdtempSync(join(tmpdir(), 'lotsman-host-state-'));

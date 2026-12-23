@@ -1,6 +1,7 @@
 /**
- * The MCP servers of a session `lotsman listen` goes on with alone (ADR 0045): what a window would hand its
- * agent, minus what needs the keyring or a sign-in. Without them a parent could not reach its sub-sessions.
+ * The MCP servers of a session no window opened: one `lotsman listen` goes on with alone (ADR 0045), and one a
+ * paired device opens or starts here. What a window would hand its agent, minus what needs the keyring or a
+ * sign-in. Without them a parent could not reach its sub-sessions.
  *
  * No `gi://`.
  */
@@ -9,12 +10,12 @@ import { readFileSync } from 'node:fs';
 
 import type { McpServer } from '@lotsman/acp/types';
 
-import { mergeGlobalMcp, readSystemMcp, resolveGlobalMcp } from './global-mcp.ts';
+import { mergeGlobalMcp, plainMcp, readSystemMcp } from './global-mcp.ts';
 import { mintMainToken, withSessionToken } from './main-session.ts';
 import { mcpServersFor } from './own-mcp.ts';
 import { readSettings } from './settings.ts';
 
-export async function serversWithoutWindow(settingsFile: string): Promise<McpServer[]> {
+export function serversWithoutWindow(settingsFile: string): McpServer[] {
   const system = readSystemMcp((path) => {
     try {
       return readFileSync(path, 'utf8');
@@ -23,11 +24,7 @@ export async function serversWithoutWindow(settingsFile: string): Promise<McpSer
     }
   });
   const merged = mergeGlobalMcp(system.servers, readSettings(settingsFile).settings.mcpServers ?? []);
-  const { servers } = await resolveGlobalMcp(
-    merged.map(({ server }) => server),
-    async () => null,
-  );
-  return mcpServersFor(settingsFile, servers);
+  return mcpServersFor(settingsFile, plainMcp(merged.map(({ server }) => server)));
 }
 
 /**
