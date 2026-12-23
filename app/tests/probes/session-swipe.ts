@@ -192,5 +192,6 @@ main().catch((error: unknown) => {
   failures += 1;
   loop.quit();
 });
-loop.run();
+// `run()` would hold the promise jobs `main` waits for, as this module is awaited itself.
+await loop.runAsync();
 if (failures > 0) imports.system.exit(1);
