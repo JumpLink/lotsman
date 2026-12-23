@@ -91,7 +91,7 @@ export async function host(
   dir = mkdtempSync(join(tmpdir(), 'lotsman-sub-')),
   /** `closed`: the chat is only on record, as after a restart. */
   chat: 'open' | 'closed' | 'supervised' = 'open',
-  options: Partial<Omit<AgentSessionOptions, 'events' | 'command'>> = {},
+  options: Partial<Omit<AgentSessionOptions, 'events'>> = {},
 ) {
   // One process per connection; `agents.at(-1)` is the one that runs.
   const agents: FixtureAgent[] = [];

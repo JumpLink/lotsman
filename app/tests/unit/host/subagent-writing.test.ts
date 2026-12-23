@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from '@gjsify/unit';
 import {
+  CLAUDE_COMMAND,
   OPENCODE_COMMAND,
   RemoteBackend,
   asChatBackend,
@@ -12,6 +13,7 @@ import {
   type ChatBackend,
   type Principal,
 } from '@lotsman/core';
+import { withMcp } from '@lotsman/session';
 
 import {
   CHILD,
@@ -257,6 +259,36 @@ export default async function run(): Promise<void> {
       expect(await until(() => words(seen.entries).includes('agent: Four blue.'))).toBe(true);
       expect(said(h).slice(2)).toStrictEqual(['user: And the blue ones?', 'agent: Four blue.']);
       expect(ends(h)).toStrictEqual(['completed', 'completed']);
+      caller.link.close();
+      await h.close();
+    });
+
+    await it('it is opened with its chat’s servers and its chat’s rule about the agent’s own ones', async () => {
+      // Claude's id, since only its rule goes with the call; the others get theirs when they start.
+      const mail = { name: 'mail', command: 'synthetic-mail', args: [], env: [] };
+      const notes = { name: 'notes', command: 'synthetic-notes', args: [], env: [] };
+      const h = await restarted({
+        command: CLAUDE_COMMAND,
+        mcpServers: [mail, notes],
+        ownMcpServers: () => [],
+      });
+      h.store.update(ROOT, (record) => withMcp(record, ['notes']));
+      const { caller, backend } = await openAsWindow(h);
+      void backend.prompt('Hello?');
+      expect(await until(() => h.agents[0]?.childPrompts.length === 1)).toBe(true);
+      const opened = (method: string) => {
+        const { _meta, mcpServers } = h.agent.calls(method)[0]!.params as Record<string, unknown>;
+        return { _meta, mcpServers };
+      };
+      expect(opened('session/resume')).toStrictEqual(opened('session/load'));
+      expect(opened('session/resume')).toStrictEqual({
+        _meta: {
+          claudeCode: { options: { strictMcpConfig: true, settings: { disableClaudeAiConnectors: true } } },
+        },
+        mcpServers: [notes],
+      });
+      h.agent.childPrompts[0]!.answer();
+      expect(await until(() => !backend.turnRunning)).toBe(true);
       caller.link.close();
       await h.close();
     });

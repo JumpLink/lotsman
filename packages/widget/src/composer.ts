@@ -1309,7 +1309,6 @@ export class Composer {
     this.#activate();
   }
 
-  /** Empty the entry. The *caller* decides whether to. */
   /** The beginning of a message, as given: the person goes on right behind it. */
   startDraft(text: string): void {
     this.#bar.setText(text);
@@ -1317,6 +1316,7 @@ export class Composer {
     this.#bar.grabFocus();
   }
 
+  /** Empty the entry. The *caller* decides whether to. */
   clearDraft(): void {
     this.#bar.setText('');
     this.#images.clear();

@@ -3334,7 +3334,9 @@ export class AgentSession {
         client.resumeSession({
           sessionId: child.id,
           cwd: child.cwd,
+          // Its chat's servers and its chat's rule about the agent's own ones.
           mcpServers: this.#activeMcp(parent.id),
+          ...this.#sessionMeta(parent.id, this.#agentIdOf(parent)),
         }),
       );
       this.#resumed.set(child.id, answer.configOptions ?? null);
