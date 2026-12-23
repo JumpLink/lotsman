@@ -1,0 +1,297 @@
+/**
+ * Archiving and deleting stored sessions (ADR 0055), in the process that holds the live ones: only it knows
+ * what works, and only it can end an agent before its session goes. A window, a paired device and the window's
+ * own process all come through `callShelf`.
+ *
+ * No `gi://`.
+ */
+
+import {
+  archivedIds,
+  isAgentChild,
+  localParentOf,
+  treeOf,
+  withArchived,
+  withoutArchived,
+  withoutParent,
+  type SessionHead,
+  type SessionStore,
+} from '@lotsman/session';
+
+import { mayCall, type Principal } from './host-calls.ts';
+import { works, type SessionService } from './session-service.ts';
+
+export interface ArchiveOutcome {
+  /** What changed. */
+  readonly done: readonly string[];
+  /** Not archived: something in its tree works or waits for the person. */
+  readonly busy: readonly string[];
+}
+
+/** What a delete would do to the agent's own copy. */
+export interface DeleteAnswer {
+  readonly id: string;
+  /** Which agent, e.g. `claude`. */
+  readonly agent: string;
+  /** Whether that agent deletes its copy too; `null`: it could not be asked. */
+  readonly agentDeletes: boolean | null;
+}
+
+export interface DeleteOutcome {
+  /** Gone, with the subagents they ran. */
+  readonly done: readonly string[];
+  /** Still there: it works, and `stop` was not given. */
+  readonly busy: readonly string[];
+  /** Gone here, while the agent still has its own copy, and why. */
+  readonly kept: readonly { readonly id: string; readonly agent: string; readonly why: string }[];
+  /** Files that may still name them and could not be changed. */
+  readonly left: readonly string[];
+}
+
+/** The agents' own copies of sessions (`agent-copies.ts`). */
+export interface AgentCopies {
+  /** Whether the agent of `record` can delete one; `null` when it cannot be asked. Never rejects. */
+  deletes(record: SessionHead): Promise<boolean | null>;
+  /** Delete them, and say for each one that stayed why. Never rejects. */
+  remove(records: readonly SessionHead[]): Promise<ReadonlyMap<string, string>>;
+}
+
+export interface ShelfPorts {
+  readonly service: Pick<SessionService, 'find' | 'end' | 'restIdle'>;
+  readonly store: Pick<SessionStore, 'heads' | 'update' | 'remove' | 'removeFromCopies'>;
+  /** Write what waits for the store. */
+  readonly flush: () => void;
+  /** Which of the store's sessions are the person's: no other may be named here. */
+  readonly mine?: (record: SessionHead) => boolean;
+  /** Whether a question to the person is open in `id`, beside the cards of a live session. */
+  readonly asks?: (id: string) => boolean;
+  readonly agents: AgentCopies;
+  /** Everything else this profile keeps by these ids. Returns the files that could not be changed. */
+  readonly forget: (ids: readonly string[]) => readonly string[];
+  readonly now?: () => string;
+  readonly log?: (line: string) => void;
+}
+
+export class SessionShelf {
+  readonly #ports: ShelfPorts;
+  readonly #going = new Set<string>();
+
+  constructor(ports: ShelfPorts) {
+    this.#ports = ports;
+  }
+
+  /** Throws for a session that is being deleted: opened now, its agent would write a new copy. */
+  assertThere(id: string): void {
+    if (this.#going.has(id)) throw new Error('this session is being deleted');
+  }
+
+  async archive(ids: readonly string[]): Promise<ArchiveOutcome> {
+    const heads = this.#heads();
+    const away = archivedIds(heads);
+    const done: string[] = [];
+    const busy: string[] = [];
+    const at = this.#ports.now?.() ?? new Date().toISOString();
+    for (const id of new Set(ids)) {
+      const head = heads.find((one) => one.id === id);
+      // A subagent goes where its parent goes.
+      if (!head || isAgentChild(head) || away.has(id) || this.#going.has(id)) continue;
+      const tree = treeOf(heads, id);
+      if (tree.some((one) => this.#works(one))) {
+        busy.push(id);
+        continue;
+      }
+      this.#ports.store.update(id, (record) => withArchived(record, at));
+      done.push(id);
+      // Its agent does nothing and nobody looks at it: give the memory back.
+      for (const one of tree) await this.#ports.service.restIdle(one).catch(() => 0);
+    }
+    return { done, busy };
+  }
+
+  /** Back into the list, with what each one hangs under: a session is found below its parent. */
+  unarchive(ids: readonly string[]): ArchiveOutcome {
+    const byId = new Map(this.#heads().map((head) => [head.id, head]));
+    const done = new Set<string>();
+    for (const id of ids) {
+      const seen = new Set<string>();
+      for (let at: string | null = id; at !== null && !seen.has(at);) {
+        seen.add(at);
+        const head = byId.get(at);
+        if (!head) break;
+        if (head.archivedAt !== undefined && !done.has(at)) {
+          this.#ports.store.update(at, withoutArchived);
+          done.add(at);
+        }
+        at = localParentOf(head);
+      }
+    }
+    return { done: [...done], busy: [] };
+  }
+
+  /** What the question before a delete has to say about the agents' own copies. */
+  async ask(ids: readonly string[]): Promise<DeleteAnswer[]> {
+    const wanted = new Set(ids);
+    const heads = this.#heads().filter((head) => wanted.has(head.id));
+    return Promise.all(
+      heads.map(async (head) => ({
+        id: head.id,
+        agent: head.agent,
+        agentDeletes: await this.#ports.agents.deletes(head),
+      })),
+    );
+  }
+
+  /**
+   * For good. In this order, so that a crash leaves the session listed or gone and never a copy nobody knows
+   * of: its agent ends, the agent's copy goes, the record goes, then everything else that has its id.
+   */
+  async delete(ids: readonly string[], stop: boolean): Promise<DeleteOutcome> {
+    const { service, store, agents } = this.#ports;
+    const before = this.#heads();
+    const busy: string[] = [];
+    const targets = before.filter((head) => {
+      if (!ids.includes(head.id) || isAgentChild(head) || this.#going.has(head.id)) return false;
+      if (stop || !this.#works(head.id)) return true;
+      busy.push(head.id);
+      return false;
+    });
+    const going = new Set(targets.map(({ id }) => id));
+    for (const id of going) this.#going.add(id);
+    try {
+      await Promise.all([...going].map((id) => service.end(id)));
+      const kept = await agents.remove(targets);
+      this.#flush();
+      this.#letGo(going);
+      const gone = [...going].flatMap((id) => store.remove(id));
+      // Someone may have looked into it meanwhile. What it still has to write finds no record.
+      await Promise.all([...going].map((id) => service.end(id)));
+      this.#flush();
+      const left = [...store.removeFromCopies(gone), ...this.#ports.forget(gone)];
+      if (left.length > 0) this.#ports.log?.(`could not clean ${left.join(', ')}`);
+      return {
+        done: [...going].filter((id) => gone.includes(id)),
+        busy,
+        kept: targets.flatMap(({ id, agent }) => {
+          const why = kept.get(id);
+          return why === undefined ? [] : [{ id, agent, why }];
+        }),
+        left,
+      };
+    } finally {
+      for (const id of going) this.#going.delete(id);
+    }
+  }
+
+  /**
+   * What the going sessions started and what stays is a session of its own from now on, and stays in the
+   * archive when it was there only because of its parent.
+   */
+  #letGo(going: ReadonlySet<string>): void {
+    const heads = this.#heads();
+    const away = archivedIds(heads);
+    const at = this.#ports.now?.() ?? new Date().toISOString();
+    for (const head of heads) {
+      const up = localParentOf(head);
+      if (up === null || !going.has(up) || going.has(head.id) || isAgentChild(head)) continue;
+      const hide = away.has(head.id) && head.archivedAt === undefined;
+      this.#ports.store.update(head.id, (record) => {
+        const own = withoutParent(record);
+        return hide ? withArchived(own, at) : own;
+      });
+    }
+  }
+
+  #heads(): SessionHead[] {
+    this.#flush();
+    const { mine } = this.#ports;
+    const heads = this.#ports.store.heads();
+    return mine ? heads.filter(mine) : heads;
+  }
+
+  /** A line that cannot be written is the writer's to try again; it must not keep a session from going. */
+  #flush(): void {
+    try {
+      this.#ports.flush();
+    } catch (error) {
+      this.#ports.log?.(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  #works(id: string): boolean {
+    const hosted = this.#ports.service.find(id);
+    return (hosted !== undefined && works(hosted)) || this.#ports.asks?.(id) === true;
+  }
+}
+
+export const SHELF_OPS = ['archive', 'unarchive', 'delete.ask', 'delete'] as const;
+export type ShelfOp = (typeof SHELF_OPS)[number];
+
+export function isShelfOp(value: unknown): value is ShelfOp {
+  return typeof value === 'string' && (SHELF_OPS as readonly string[]).includes(value);
+}
+
+/** How many sessions one call may name. */
+const MAX_IDS = 1000;
+
+const texts = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((one): one is string => typeof one === 'string' && one !== '').slice(0, MAX_IDS)
+    : [];
+
+/** Serve one call; `args` came off a wire and is checked here. Throws the reason when it may not. */
+export async function callShelf(
+  shelf: SessionShelf,
+  principal: Principal,
+  op: ShelfOp,
+  args: Readonly<Record<string, unknown>>,
+): Promise<ArchiveOutcome | DeleteOutcome | DeleteAnswer[]> {
+  const allowed = mayCall(principal, op === 'archive' || op === 'unarchive' ? 'archive' : 'delete');
+  if (!allowed.ok) throw new Error(allowed.why);
+  const ids = texts(args['ids']);
+  if (ids.length === 0) throw new Error('no session ids');
+  switch (op) {
+    case 'archive':
+      return shelf.archive(ids);
+    case 'unarchive':
+      return shelf.unarchive(ids);
+    case 'delete.ask':
+      return shelf.ask(ids);
+    case 'delete':
+      return shelf.delete(ids, args['stop'] === true);
+  }
+}
+
+const fields = (value: unknown): Record<string, unknown> =>
+  typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+
+/** `archive`'s and `unarchive`'s answer as it came off a link. */
+export function parseArchived(value: unknown): ArchiveOutcome {
+  const { done, busy } = fields(value);
+  return { done: texts(done), busy: texts(busy) };
+}
+
+/** `delete.ask`'s answer; an entry that does not have the shape is dropped. */
+export function parseDeleteAnswers(value: unknown): DeleteAnswer[] {
+  return (Array.isArray(value) ? value : []).flatMap((one: unknown) => {
+    const { id, agent, agentDeletes } = fields(one);
+    return typeof id === 'string' && typeof agent === 'string'
+      ? [{ id, agent, agentDeletes: typeof agentDeletes === 'boolean' ? agentDeletes : null }]
+      : [];
+  });
+}
+
+/** `delete`'s answer. */
+export function parseDeleted(value: unknown): DeleteOutcome {
+  const { done, busy, kept, left } = fields(value);
+  return {
+    done: texts(done),
+    busy: texts(busy),
+    kept: (Array.isArray(kept) ? kept : []).flatMap((one: unknown) => {
+      const { id, agent, why } = fields(one);
+      return typeof id === 'string' && typeof agent === 'string' && typeof why === 'string'
+        ? [{ id, agent, why }]
+        : [];
+    }),
+    left: texts(left),
+  };
+}

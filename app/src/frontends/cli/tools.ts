@@ -592,10 +592,14 @@ export function sessionTools(
         'The sessions in your reach: id, title, agent, status, whether you hold it, and its parent (the ' +
         'main session sees every session in Lotsman); then each agent a session can start on, with the ' +
         'models, efforts and modes it offered, and how many of your sessions run against the limit. ' +
-        'Read-only. With device: the sessions on that paired device instead.',
+        'Read-only. Sessions the person archived are left out. With device: the sessions on that paired ' +
+        'device instead.',
       inputSchema: {
         type: 'object',
-        properties: { device: onDevice },
+        properties: {
+          device: onDevice,
+          archived: { type: 'boolean', description: 'List the archived sessions instead.' },
+        },
         additionalProperties: false,
       },
       run: (args) => ask('sessions_list', args),

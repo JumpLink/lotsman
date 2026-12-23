@@ -821,6 +821,22 @@ export default async () => {
       expect(agents[1]!.models?.map((model) => model.id)).toContain('large');
     });
 
+    await it('leaves archived sessions out, says how many, and lists them when asked', async () => {
+      const away = { ...ownSession('ses_away', 'x'), archivedAt: '2026-12-01T10:00:00.000Z' };
+      const under = { ...ownSession('ses_under', 'x'), parent: 'ses_away' };
+      const r = rig({ records: [ownSession('ses_own_1', 'x'), away, under] });
+      const listed = await r.call('sessions_list');
+      expect(listed.text).toContain('ses_own_1');
+      expect(listed.text).toContain('(2 archived, left out; archived=true lists them)');
+      expect(listed.text).not.toContain('ses_away');
+      expect(listed.data?.['moreArchived']).toBe(2);
+      const archived = (await r.call('sessions_list', { archived: true })).data;
+      expect((archived?.['sessions'] as { id: string }[]).map(({ id }) => id).sort()).toStrictEqual([
+        'ses_away',
+        'ses_under',
+      ]);
+    });
+
     await it('counts only children whose turn runs or waits: not an idle one, not a card, not the main session', async () => {
       const r = rig({ limits: { maxChildren: 1, askBeforeStart: true }, fixture: { holdTurn: true } });
       // A card waiting for the person runs nothing and takes no place.

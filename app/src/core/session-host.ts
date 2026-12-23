@@ -15,12 +15,17 @@
 
 import { mcpSwitches } from './mcp-switches.ts';
 import { FileInbox } from './file-inbox.ts';
+import { questionBook } from './question-state.ts';
+import { forgetSessions } from './session-leftovers.ts';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 
 import {
+  SessionShelf,
+  agentCopies,
+  isOpen,
   canHoldOwnMcp,
   ownMcpServers,
   boundSession,
@@ -129,6 +134,11 @@ export function hostSessionOptions(
     readonly cwd: string;
     readonly parent?: string;
   }[];
+  /**
+   * Archives and deletes this profile's sessions (ADR 0055) beside `service`, which holds the live ones.
+   * `forget`: what this process keeps of a deleted one in memory; called before the files are cleaned.
+   */
+  shelfFor: (service: SessionService, forget?: (ids: ReadonlySet<string>) => void) => SessionShelf;
   /** A stored session as a device resumes it (plan 4.8): the host's own record and resolution. */
   resume: (id: string) => { spec: HostSessionSpec; session: BoundSession } | null;
   /** A subagent's stored session, to be read without an agent (ADR 0051). */
@@ -165,6 +175,25 @@ export function hostSessionOptions(
       new FileInbox(join(listenPaths().stateDir, 'devices', 'inbox')).take(device, tid, session),
     deviceName: (id) => readDevices(devicePaths(listenPaths().stateDir)).get(id)?.name ?? null,
     flush: () => writer.flush(),
+    shelfFor: (service, forget) => {
+      const { stateDir } = listenPaths();
+      const questions = questionBook(stateDir, () => new Date());
+      return new SessionShelf({
+        service,
+        store,
+        flush: () => writer.flush(),
+        mine: (record) => record.principal === LOCAL_PRINCIPAL,
+        // One that was mirrored from another device is about a session there.
+        asks: (id) =>
+          questions.read().some((q) => q.sessionId === id && q.origin === undefined && isOpen(q, new Date())),
+        agents: agentCopies({ resolve: (id, source) => resolveRecorded(id, source, context()) }),
+        forget: (ids) => {
+          forget?.(new Set(ids));
+          return forgetSessions(stateDir, ids);
+        },
+        log: (line) => console.log(`lotsman: sessions — ${line}`),
+      });
+    },
     subagent: storedSubagent(store, writer, boundSession),
     records: () =>
       // A subagent goes on with its parent's turn, never by itself, so none is named there.
@@ -315,6 +344,7 @@ export async function startSessionHost(options: {
   readonly memory?: HostServerOptions['memory'];
   readonly memoryReport?: HostServerOptions['memoryReport'];
   readonly turns?: HostServerOptions['turns'];
+  readonly shelf?: HostServerOptions['shelf'];
 }): Promise<{ host: RunningHost } | { heldBy: { pid: number; kind: NodeKind } }> {
   const files = hostFiles(options.stateDir);
   const lock = new NodeLock({ file: files.lock });
@@ -338,6 +368,7 @@ export async function startSessionHost(options: {
         ...(options.memory ? { memory: options.memory } : {}),
         ...(options.memoryReport ? { memoryReport: options.memoryReport } : {}),
         ...(options.turns ? { turns: options.turns } : {}),
+        ...(options.shelf ? { shelf: options.shelf } : {}),
         vouch: vouchFor,
       }),
     );

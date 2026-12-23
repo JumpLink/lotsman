@@ -17,6 +17,8 @@ import receivedCalls from './unit/acp/received-calls.test.ts';
 import sessionModel from './unit/session/model.test.ts';
 import sessionStore from './unit/session/store.test.ts';
 import turnWriter from './unit/session/turn-writer.test.ts';
+import sessionShelf from './unit/host/session-shelf.test.ts';
+import sessionLeftovers from './unit/core/session-leftovers.test.ts';
 
 import auth from './unit/core/auth.test.ts';
 import naming from './unit/core/naming.test.ts';
@@ -256,6 +258,8 @@ run({
   sessionModel,
   sessionStore,
   turnWriter,
+  sessionShelf,
+  sessionLeftovers,
   auth,
   config,
   composerMenu,

@@ -569,6 +569,12 @@ export function withParent(record: SessionRecord, parent: SessionId, device?: st
     : { ...rest, parent, parentDevice: device };
 }
 
+/** `record` as a session of its own: the one that started it was deleted (ADR 0055). `updatedAt` stays. */
+export function withoutParent(record: SessionRecord): SessionRecord {
+  const { parent: _gone, parentDevice: _there, agentChild: _run, ...rest } = record;
+  return rest;
+}
+
 /**
  * Mark `record` as taken over by another device (ADR 0040). `updatedAt` stays: nothing was said. A mark
  * with an empty device or name changes nothing, because "continued on …" with a blank says nothing.

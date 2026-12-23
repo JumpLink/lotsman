@@ -47,9 +47,9 @@ export function isHostOp(value: unknown): value is HostOp {
 /**
  * What `mayCall` checks: a host op, or what a viewer does on a link (`host-server.ts`): `read` follows a
  * session (attach, its events), `config` changes its model, mode or option, `resume` starts the agent of a
- * stored session that no host runs yet.
+ * stored session that no host runs yet. `archive` (and back) and `delete` are the shelf's (`session-shelf.ts`).
  */
-export type CheckOp = HostOp | 'read' | 'config' | 'resume' | 'start';
+export type CheckOp = HostOp | 'read' | 'config' | 'resume' | 'start' | 'archive' | 'delete';
 
 /** What a card is, for the rights check: a tool permission or a question to the person. */
 export type CardKind = 'permission' | 'ask';
@@ -65,11 +65,20 @@ export function mayCall(principal: Principal, op: CheckOp, card?: CardKind): Dec
     if (op === 'answer' && card !== 'ask') return { ok: false, why: 'an agent never answers a permission' };
     if (op === 'answer') return { ok: false, why: 'only the person answers a question' };
     if (op === 'restart') return { ok: false, why: 'only the person restarts an agent' };
+    if (op === 'archive' || op === 'delete')
+      return { ok: false, why: 'only the person archives or deletes a session' };
     return OK;
   }
   if (principal.kind === 'agent') {
     if (op === 'answer') return { ok: false, why: 'an agent never answers a card' };
-    if (op === 'stop' || op === 'restart' || op === 'config' || op === 'start')
+    if (
+      op === 'stop' ||
+      op === 'restart' ||
+      op === 'config' ||
+      op === 'start' ||
+      op === 'archive' ||
+      op === 'delete'
+    )
       return { ok: false, why: 'an agent on another device may not do that here' };
   }
   const has = (right: DeviceRight): boolean => principal.rights.includes(right);
@@ -84,6 +93,8 @@ export function mayCall(principal: Principal, op: CheckOp, card?: CardKind): Dec
     case 'config':
     case 'resume':
     case 'start':
+    case 'archive':
+    case 'delete':
       return has('start') ? OK : { ok: false, why: 'this device may not drive sessions here' };
     case 'answer': {
       const right: DeviceRight = card === 'ask' ? 'reply' : 'grant';

@@ -68,6 +68,11 @@ export class UnsentDrafts {
     return text;
   }
 
+  /** Deleted sessions (ADR 0055): their words go too, with the next `save`. */
+  forget(ids: ReadonlySet<string>): void {
+    for (const id of ids) this.#kept.delete(id);
+  }
+
   /** Take what is delivered as other sessions' messages out of the kept words (ADR 0045). */
   without(sessionId: string, messages: string): void {
     const text = this.#kept.get(sessionId);

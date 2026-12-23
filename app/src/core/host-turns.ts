@@ -268,6 +268,15 @@ export class LeftTurns implements TurnOffer {
     this.#offered = [];
   }
 
+  /** Deleted sessions (ADR 0055): nobody goes on with them. */
+  forget(ids: ReadonlySet<string>): void {
+    for (const id of ids) {
+      this.#turns.delete(id);
+      this.#queue.release(id);
+    }
+    this.#offered = this.#offered.filter((id) => !ids.has(id));
+  }
+
   back(): void {
     this.#offered = [];
     this.#go();

@@ -434,6 +434,10 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       autoAfterRestart: () => autoAfterRestart(readSettings(paths.settingsFile).settings),
       log: (line) => err(fmt(_('  sessions: {line}'), { line })),
     });
+    const shelf = hostOptions.shelfFor(service, (ids) => {
+      left.forget(ids);
+      for (const id of ids) turnJournal.drop(id);
+    });
     try {
       const started = await startSessionHost({
         kind: 'listen',
@@ -451,6 +455,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         memory: () => memoryWatch?.state() ?? MEMORY_FINE,
         memoryReport: () => memoryReport(listen.stateDir, () => service.agentSessions()),
         turns: left,
+        shelf,
         deviceRights: (id) => {
           const device = readDevices(devicePaths(listen.stateDir)).get(id);
           return device && device.revokedAt === undefined ? knownRights(device) : null;
@@ -470,6 +475,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
             agentReach: hostOptions.agentReach,
             deviceName: hostOptions.deviceName,
             takeImage: hostOptions.takeImage,
+            shelf,
             principal: () => peer.node.principalOf(deviceId),
           });
         // A card of a session no window shows is published as a question, so a device or

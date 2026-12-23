@@ -185,6 +185,15 @@ export class FileInbox {
     rmSync(join(this.#root, deviceId, `${id}${SIDECAR}`), { force: true });
   }
 
+  /** Deleted sessions (ADR 0055): the pictures a device sent ahead for their next message. */
+  dropFor(sessions: ReadonlySet<string>): void {
+    for (const device of this.#devices())
+      for (const id of this.#ids(device)) {
+        const prompt = this.#sidecar(device, id)?.prompt;
+        if (prompt !== undefined && sessions.has(prompt)) this.remove(device, id);
+      }
+  }
+
   /** A revoked device: everything it sent goes. */
   forget(deviceId: string): void {
     if (SAFE_ID.test(deviceId)) rmSync(join(this.#root, deviceId), { recursive: true, force: true });

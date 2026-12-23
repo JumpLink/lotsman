@@ -67,6 +67,8 @@ export interface SessionStore {
    * dozens a day, and every start of the app reads this list. `get` reads the whole record.
    */
   all(): SessionRecord[];
+  /** Every record without its transcript, in no order: what a tree or a mark is read from, quickly. */
+  heads(): SessionHead[];
   get(id: string): SessionRecord | undefined;
   create(record: SessionRecord): SessionRecord;
   update(id: string, change: (record: SessionRecord) => SessionRecord): SessionRecord;
@@ -94,6 +96,9 @@ export interface SessionStore {
    */
   removeFromCopies(ids: readonly string[]): readonly string[];
 }
+
+/** A record without its transcript. */
+export type SessionHead = Omit<SessionRecord, 'turns'>;
 
 /** What `appendMany` could not write. */
 export interface AppendResult {
@@ -656,6 +661,16 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
     return records.sort(byRecency);
   };
 
+  const heads = (): SessionHead[] => {
+    settle();
+    if (!existsSync(dir)) return [];
+    return readdirSync(dir).flatMap((name) =>
+      name.startsWith('.') || !name.endsWith('.json')
+        ? []
+        : (readHeadAt(name.slice(0, -'.json'.length)) ?? []),
+    );
+  };
+
   const get = (id: string): SessionRecord | undefined => {
     settle();
     return readRecord(id);
@@ -811,7 +826,7 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
       return left;
     });
 
-  return { all, get, create, update, append, appendMany, truncate, remove, removeFromCopies };
+  return { all, heads, get, create, update, append, appendMany, truncate, remove, removeFromCopies };
 }
 
 /**

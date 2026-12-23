@@ -280,7 +280,7 @@ export class SessionService {
     const hosted = this.find(id);
     if (!hosted || !runsAgent(hosted)) return 'none';
     const { controller } = hosted;
-    if (!stop && (busy(hosted) || controller.permissionWaiting)) return 'busy';
+    if (!stop && works(hosted)) return 'busy';
     if (!(await controller.restartAgent({ reattach: true, stop }))) return 'busy';
     return controller.agentRunning ? 'restarted' : 'failed';
   }
@@ -316,12 +316,12 @@ export function runsAgent(hosted: HostedSession): boolean {
 /** Its agent runs and does nothing, so ending it loses no work. */
 function canRest(hosted: HostedSession): boolean {
   const { controller } = hosted;
-  return (
-    !busy(hosted) &&
-    controller.agentRunning &&
-    !controller.permissionWaiting &&
-    controller.snapshot.attachment.status !== 'attaching'
-  );
+  return !works(hosted) && controller.agentRunning && controller.snapshot.attachment.status !== 'attaching';
+}
+
+/** Whether it works or waits for the person, so putting it away or deleting it would cost something. */
+export function works(hosted: HostedSession): boolean {
+  return busy(hosted) || hosted.controller.permissionWaiting;
 }
 
 function busy(hosted: HostedSession): boolean {
