@@ -758,6 +758,7 @@ export class LotsmanChat extends Adw.Bin {
   #lastPrompt: TranscriptEntry | null = null;
   #lastSent: SentMessage<PromptImage> | null = null;
   #turnFailed = false;
+  #runningTasks: readonly string[] = [];
   /** Takes the limit banner down when the limit the provider named is over. */
   #limitTimer = 0;
   /** How long the running turn has said nothing (`core/turn-silence.ts`); its note replaces "Working". */
@@ -978,7 +979,9 @@ export class LotsmanChat extends Adw.Bin {
         // turn has answered, so the snapshot cannot carry it (ADR 0016).
         // Also an activity: a chat whose work still runs is not retired, and one whose work ended may be.
         onTasks: (view) => {
+          this.#runningTasks = view.running.map((task) => task.title);
           this.#composer?.setTasks(view);
+          this.#renderAdapterNotice();
           this.#hostActivity?.();
         },
         onUsage: (view) => this.#usage.setView(view),
@@ -1824,16 +1827,17 @@ export class LotsmanChat extends Adw.Bin {
 
   #renderAdapterNotice(): void {
     const snapshot = this.#agent.snapshot;
-    const view = this.#unavailable ? null : staleAdapterNotice(snapshot.agentProcess, this.#adapterChanges);
+    const view = this.#unavailable
+      ? null
+      : staleAdapterNotice(snapshot.agentProcess, this.#adapterChanges, this.#agent.tasksRunning);
     this._adapterNotice.visible = view !== null;
     if (view === null) return;
     this._adapterHeading.label = view.heading;
     this._adapterBody.label = view.body;
     this._adapterRestart.label = view.button;
-    // A running turn would be left alone by `restartAgent`, and background jobs or subagents would end with
-    // the process: the button waits for both.
-    this._adapterRestart.sensitive =
-      snapshot.state !== 'thinking' && snapshot.state !== 'waiting-for-you' && !this.#agent.tasksRunning;
+    // A running turn would be left alone by `restartAgent`, so the button waits for it. Background work is
+    // not waited for, a watcher may run for ever: the text says that it ends.
+    this._adapterRestart.sensitive = snapshot.state !== 'thinking' && snapshot.state !== 'waiting-for-you';
   }
 
   #renderFreeModelNotice(): void {
@@ -2832,6 +2836,16 @@ export class LotsmanChat extends Adw.Bin {
       this.#agent.confirmations.pending().length > 0 ||
       this.#asks.open > 0
     );
+  }
+
+  /** End the agent and what it runs in the background; the conversation stays, the next message starts one. */
+  endAgent(): Promise<boolean> {
+    return this.#agent.restartAgent();
+  }
+
+  /** What still runs in the background, as the strip names it. */
+  get runningTasks(): readonly string[] {
+    return this.#runningTasks;
   }
 
   /** Background jobs or subagents of this chat's agent still run; see `AgentSession.tasksRunning`. */

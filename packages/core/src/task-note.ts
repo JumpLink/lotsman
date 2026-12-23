@@ -37,14 +37,48 @@ export function endedNotes(before: readonly AgentTask[], after: readonly AgentTa
   );
 }
 
+/**
+ * Whether the reason is the report of a task that has ended already. **The adapter names the last task
+ * summary it heard as the cause of every later turn of its own**, so a watcher's event an hour after a
+ * script would read as "script completed" again.
+ */
+function isOldReport(reason: string, tasks: readonly AgentTask[], lastReason: string | null): boolean {
+  return tasks.some(
+    (task) =>
+      isTaskOver(task.state) &&
+      task.kind !== 'turn' &&
+      (task.lastStep === reason || (task.title !== '' && reason.includes(`"${task.title}"`))) &&
+      // A subagent's end has no line of its own, so its report is news once.
+      (NOTED.has(task.kind) || lastReason === reason),
+  );
+}
+
+/** What earlier lines said: the reason last given, and whether a task's end still waits for its answer. */
+export interface WokeContext {
+  readonly lastReason: string | null;
+  readonly endUnanswered: boolean;
+}
+
 /** The turn the agent just started by itself, or `null` when `after` has no new one. */
-export function wokeNote(before: readonly AgentTask[], after: readonly AgentTask[]): TaskNote | null {
+export function wokeNote(
+  before: readonly AgentTask[],
+  after: readonly AgentTask[],
+  said: WokeContext = { lastReason: null, endUnanswered: false },
+): TaskNote | null {
   const turn = after.find(
-    (task) => task.kind === 'turn' && !isTaskOver(task.state) && !before.some((old) => old.id === task.id),
+    (task) =>
+      task.kind === 'turn' &&
+      task.owner === undefined &&
+      !isTaskOver(task.state) &&
+      !before.some((old) => old.id === task.id),
   );
   if (!turn) return null;
   // The agent says why when it knows; only without that is it the watcher that still runs.
-  if (turn.lastStep !== null) return { event: 'woke', reason: turn.lastStep };
+  if (turn.lastStep !== null) {
+    if (!isOldReport(turn.lastStep, after, said.lastReason)) return { event: 'woke', reason: turn.lastStep };
+    // The first turn after that end is most likely its answer: no watcher is blamed for it.
+    if (said.endUnanswered) return { event: 'woke' };
+  }
   const watchers = after.filter((task) => task.kind === 'watcher' && !isTaskOver(task.state));
   if (watchers.length === 0) return { event: 'woke' };
   return watchers.length === 1

@@ -41,6 +41,12 @@ const KIND_OF_TYPE: Readonly<Record<string, AgentTaskKind>> = {
 /** `paused` is still under way; `completed`, `failed` and `stopped` are over. */
 export type AgentTaskState = 'running' | 'paused' | 'completed' | 'failed' | 'stopped';
 
+export interface TaskOwner {
+  readonly sessionId: string;
+  readonly taskId: string;
+  readonly name: string;
+}
+
 export interface AgentTask {
   /** Unique within one session's list: the agent's task id, or `tool:` + the tool call id. */
   readonly id: string;
@@ -60,6 +66,8 @@ export interface AgentTask {
   readonly stopping?: true;
   /** The child session a subagent runs in, when the agent announced one. */
   readonly childSessionId?: string;
+  /** Whose work it is when a subagent started it: the ids the agent knows it by, and the subagent's name. */
+  readonly owner?: TaskOwner;
   /** The delegation's prompt, which joins a subagent's tool call and its child session into one row. */
   readonly prompt?: string;
 }
@@ -115,6 +123,40 @@ function ended(task: AgentTask, state: AgentTaskState, now: () => string): Agent
 }
 
 /**
+ * A subagent's own script or watcher, in the words of its parent's list (ADR 0016): two sessions may use
+ * one task id, so it gets the child's in front.
+ */
+export function ofChild(
+  update: AsyncTaskUpdate,
+  sessionId: string,
+  name: string,
+): [AsyncTaskUpdate, TaskOwner] {
+  const taskId = update.asyncTaskId;
+  return [
+    { ...update, asyncTaskId: `${sessionId}/${taskId}` },
+    { sessionId, taskId, name },
+  ];
+}
+
+/** `child`'s tasks, heard before its parent was known, moved into the parent's list. */
+export function adoptTasks(
+  parent: readonly AgentTask[],
+  child: readonly AgentTask[],
+  sessionId: string,
+  name: string,
+): readonly AgentTask[] {
+  if (child.length === 0) return parent;
+  return bounded([
+    ...parent,
+    ...child.map((task) => ({
+      ...task,
+      id: `${sessionId}/${task.id}`,
+      owner: { sessionId, taskId: task.id, name },
+    })),
+  ]);
+}
+
+/**
  * One async-task update folded into the list. A spawn or a state for a task the list never saw is taken
  * as its start; a progress beat for one is ignored. A task that is over stays over.
  */
@@ -122,6 +164,7 @@ export function foldAsyncTask(
   tasks: readonly AgentTask[],
   update: AsyncTaskUpdate,
   now: () => string,
+  owner?: TaskOwner,
 ): readonly AgentTask[] {
   const id = update.asyncTaskId;
   const known = tasks.find((task) => task.id === id);
@@ -141,6 +184,7 @@ export function foldAsyncTask(
           startedAt: now(),
           endedAt: null,
           ...(update.canStop ? { canStop: true as const } : {}),
+          ...(owner ? { owner } : {}),
         },
       ]);
     }
@@ -156,11 +200,12 @@ export function foldAsyncTask(
         const task: AgentTask = {
           id,
           kind: 'background',
-          title: id,
+          title: owner?.taskId ?? id,
           lastStep: update.summary,
           state: 'running',
           startedAt: now(),
           endedAt: null,
+          ...(owner ? { owner } : {}),
         };
         return bounded([...tasks, ended(task, update.state, now)]);
       }
@@ -440,8 +485,8 @@ const elapsedHours = (_: (msgid: string) => string, h: number, m: number): strin
 
 /** A row's second line: what it is doing, for how long, and the last thing the agent said about it. */
 export function taskCaption(task: AgentTask, now: number): string {
-  return [taskStateLabel(task), taskElapsed(task.startedAt, now), task.lastStep]
-    .filter((part) => part !== null)
+  return [taskStateLabel(task), taskElapsed(task.startedAt, now), task.owner?.name, task.lastStep]
+    .filter((part) => part !== null && part !== undefined && part !== '')
     .join(' · ');
 }
 

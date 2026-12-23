@@ -888,6 +888,7 @@ export {
   type AgentTaskState,
   type CallFacts,
   type AgentTasksView,
+  type TaskOwner,
 } from './agent-tasks.ts';
 export type { HostRecord, McpCall, ToolCallRecord } from '@lotsman/session';
 export {

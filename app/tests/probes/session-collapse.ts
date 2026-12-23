@@ -7,9 +7,10 @@
  * <werkstatt>/scripts/headless-run --size 360x640 -- ./node_modules/.bin/gjsify run /tmp/session-collapse.gjs.mjs
  * ```
  *
- * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-collapsed.png` and `<prefix>-expanded.png`.
+ * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{collapsed,background,expanded}.png`.
  */
 import Adw from '@girs/adw-1';
+import Gio from '@girs/gio-2.0';
 import GLib from '@girs/glib-2.0';
 import Gtk from '@girs/gtk-4.0';
 
@@ -78,7 +79,15 @@ async function shoot(window: Gtk.Window, path: string | null): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const list = new SessionList({ onOpen: () => {} });
+  // The context bin's part, so the menu a row was built with can be read back.
+  const menus: Gio.MenuModel[] = [];
+  const priel = {
+    newContextBin: (child: Gtk.Widget, menu: Gio.MenuModel) => (menus.push(menu), child),
+    newScrollView: (child: Gtk.Widget) => new Gtk.ScrolledWindow({ child }),
+    newRefreshView: (child: Gtk.Widget) =>
+      Object.assign(child, { onRefreshRequested: () => {}, refreshing: false }),
+  } as unknown as NonNullable<ConstructorParameters<typeof SessionList>[0]['priel']>;
+  const list = new SessionList({ onOpen: () => {}, onRename: () => {}, onEndAgent: () => {}, priel });
   list.setSessions([
     record('p', 'Refactor the sidebar', 1),
     record('c1', 'Read the list code', 2, 'p'),
@@ -130,6 +139,17 @@ async function main(): Promise<void> {
   };
   check('collapsed parent shows "waits for you"', slot(rows()[0]!), 'parent slot');
 
+  // A script or watcher keeps the agent of the last row alive (ADR 0016): marked, and it can be ended.
+  const soloMenu = menus[4]!;
+  const before = soloMenu.get_n_items();
+  list.setActivity(new Map<string, RowActivity>([['solo', 'background']]), new Set(['solo']));
+  await pause(100);
+  check('background work offers to end the agent', soloMenu.get_n_items() === before + 1, `${before} + 1`);
+  await shoot(window, shot ? `${shot}-background.png` : null);
+  list.setActivity(new Map());
+  check('and no longer once it is over', soloMenu.get_n_items() === before, `${soloMenu.get_n_items()}`);
+  list.setActivity(waiting);
+
   list.setSessions([
     record('p', 'Refactor the sidebar', 1),
     record('c1', 'Read the list code', 2, 'p'),
@@ -153,5 +173,6 @@ main().catch((error: unknown) => {
   failures += 1;
   loop.quit();
 });
-loop.run();
-if (failures > 0) imports.system.exit(1);
+// Not `run()`: the bundle's top level is a promise job, and a loop nested in one runs no other job.
+await loop.runAsync();
+imports.system.exit(failures > 0 ? 1 : 0);

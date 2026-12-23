@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 23:32+0100\n"
+"POT-Creation-Date: 2026-12-23 07:43+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -133,17 +133,24 @@ msgstr ""
 msgid "New chats with {agent} use adapter {latest}."
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:293
+#: packages/core/src/agents/adapter-update.ts:295
 msgid "Another version of the adapter for {agent} is installed"
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:297
+#: packages/core/src/agents/adapter-update.ts:300
+msgid ""
+"This chat still runs the one it started with, so new models may be missing. "
+"Restarting the agent keeps the conversation, but ends its background scripts "
+"and watchers."
+msgstr ""
+
+#: packages/core/src/agents/adapter-update.ts:304
 msgid ""
 "This chat still runs the one it started with, so new models may be missing. "
 "Restarting the agent keeps the conversation."
 msgstr ""
 
-#: packages/core/src/agents/adapter-update.ts:300
+#: packages/core/src/agents/adapter-update.ts:307
 msgid "Restart agent"
 msgstr ""
 
@@ -154,7 +161,7 @@ msgid ""
 "ANTHROPIC_API_KEY. lotsman never sees or stores the login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3296
+#: packages/core/src/agent-session.ts:3407
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
@@ -165,72 +172,72 @@ msgid ""
 "in its environment. lotsman never sees or stores it."
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:252
+#: packages/core/src/agent-tasks.ts:297
 msgid "Subagent"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:407
+#: packages/core/src/agent-tasks.ts:452
 msgid "{state}: {title}"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:408
+#: packages/core/src/agent-tasks.ts:453
 msgid "{count} task running"
 msgid_plural "{count} tasks running"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/agent-tasks.ts:436
+#: packages/core/src/agent-tasks.ts:481
 msgid "< 1 min"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:437
+#: packages/core/src/agent-tasks.ts:482
 msgid "{m} min"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:439
+#: packages/core/src/agent-tasks.ts:484
 msgid "{h} h {m} min"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:452
+#: packages/core/src/agent-tasks.ts:497
 msgid "Stopping"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:455
+#: packages/core/src/agent-tasks.ts:500
 msgid "Subagent running"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:457
+#: packages/core/src/agent-tasks.ts:502
 msgid "Watching"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:459
+#: packages/core/src/agent-tasks.ts:504
 msgid "Script running"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:461
+#: packages/core/src/agent-tasks.ts:506
 msgid "The agent continues by itself"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:463
+#: packages/core/src/agent-tasks.ts:508
 msgid "Running in the background"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:466
+#: packages/core/src/agent-tasks.ts:511
 msgid "Paused"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:468 packages/widget/src/login-dialog.ts:223
+#: packages/core/src/agent-tasks.ts:513 packages/widget/src/login-dialog.ts:223
 #: packages/widget/src/markdown-view.ts:249
 #: packages/widget/src/provider-settings.ts:405
 #: packages/widget/src/tool-line.ts:31
 msgid "Done"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:470 packages/widget/src/tool-line.ts:32
+#: packages/core/src/agent-tasks.ts:515 packages/widget/src/tool-line.ts:32
 msgid "Failed"
 msgstr ""
 
-#: packages/core/src/agent-tasks.ts:472
+#: packages/core/src/agent-tasks.ts:517
 msgid "Stopped"
 msgstr ""
 
@@ -1365,55 +1372,55 @@ msgstr ""
 msgid "The message was sent again, as a new turn."
 msgstr ""
 
-#: packages/core/src/task-note.ts:60
+#: packages/core/src/task-note.ts:94
 msgid "The agent continues by itself: {reason}"
 msgstr ""
 
-#: packages/core/src/task-note.ts:61
+#: packages/core/src/task-note.ts:95
 msgid "The agent continues by itself."
 msgstr ""
 
-#: packages/core/src/task-note.ts:63
+#: packages/core/src/task-note.ts:97
 msgid "A watcher reported something, and the agent continues."
 msgstr ""
 
-#: packages/core/src/task-note.ts:64
+#: packages/core/src/task-note.ts:98
 msgid "The watcher “{title}” reported something, and the agent continues."
 msgstr ""
 
-#: packages/core/src/task-note.ts:69
+#: packages/core/src/task-note.ts:103
 msgid "Background script finished after {time}: {title}"
 msgstr ""
 
-#: packages/core/src/task-note.ts:71
+#: packages/core/src/task-note.ts:105
 msgid "Background script failed after {time}: {title}"
 msgstr ""
 
-#: packages/core/src/task-note.ts:73
+#: packages/core/src/task-note.ts:107
 msgid "Background script stopped after {time}: {title}"
 msgstr ""
 
-#: packages/core/src/task-note.ts:75
+#: packages/core/src/task-note.ts:109
 msgid "Watcher ended after {time}: {title}"
 msgstr ""
 
-#: packages/core/src/task-note.ts:77
+#: packages/core/src/task-note.ts:111
 msgid "Watcher failed after {time}: {title}"
 msgstr ""
 
-#: packages/core/src/task-note.ts:79
+#: packages/core/src/task-note.ts:113
 msgid "Watcher stopped after {time}: {title}"
 msgstr ""
 
-#: packages/core/src/task-note.ts:81
+#: packages/core/src/task-note.ts:115
 msgid "Background task finished after {time}: {title}"
 msgstr ""
 
-#: packages/core/src/task-note.ts:83
+#: packages/core/src/task-note.ts:117
 msgid "Background task failed after {time}: {title}"
 msgstr ""
 
-#: packages/core/src/task-note.ts:85
+#: packages/core/src/task-note.ts:119
 msgid "Background task stopped after {time}: {title}"
 msgstr ""
 
@@ -1736,44 +1743,44 @@ msgstr ""
 msgid "Choose another model"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1082
+#: packages/widget/src/chat.ts:1085
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1388
+#: packages/widget/src/chat.ts:1391
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1473
+#: packages/widget/src/chat.ts:1476
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1591
+#: packages/widget/src/chat.ts:1594
 msgid "The agent did not stop it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1634
+#: packages/widget/src/chat.ts:1637
 msgid "Attach the picture again."
 msgid_plural "Attach the pictures again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/widget/src/chat.ts:1905 packages/widget/src/composer.ts:135
+#: packages/widget/src/chat.ts:1909 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2244
+#: packages/widget/src/chat.ts:2248
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2505
+#: packages/widget/src/chat.ts:2509
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2616
+#: packages/widget/src/chat.ts:2620
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
