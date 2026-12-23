@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 22:09+0100\n"
+"POT-Creation-Date: 2026-12-23 23:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -477,8 +477,8 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr ""
 
-#: app/src/core/session-host.ts:226 app/src/frontends/gui/window.ts:3113
-#: app/src/frontends/gui/window.ts:3979
+#: app/src/core/session-host.ts:226 app/src/frontends/gui/window.ts:3112
+#: app/src/frontends/gui/window.ts:3978
 msgid "This session continues on {device}."
 msgstr ""
 
@@ -1648,7 +1648,7 @@ msgid "Continue All"
 msgstr ""
 
 #: app/src/frontends/gui/continue-strip.ts:106
-#: app/src/frontends/gui/window.ts:3088
+#: app/src/frontends/gui/window.ts:3087
 msgid "OK"
 msgstr ""
 
@@ -2776,8 +2776,8 @@ msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:890
 #: app/src/frontends/gui/session-list.ts:175
-#: app/src/frontends/gui/window.blp:297 app/src/frontends/gui/window.ts:2169
-#: app/src/frontends/gui/window.ts:2651
+#: app/src/frontends/gui/window.blp:297 app/src/frontends/gui/window.ts:2168
+#: app/src/frontends/gui/window.ts:2650
 msgid "Main session"
 msgstr ""
 
@@ -3421,49 +3421,49 @@ msgstr ""
 msgid "Install the {agent} adapter…"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2364
+#: app/src/frontends/gui/window.ts:2363
 msgid "Session ID copied"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2384
+#: app/src/frontends/gui/window.ts:2383
 msgid "Back to {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2414
+#: app/src/frontends/gui/window.ts:2413
 msgid "The chat it belongs to is just being closed. Try again in a moment."
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2427
+#: app/src/frontends/gui/window.ts:2426
 msgid "Tell the subagent “{name}”:"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2887
+#: app/src/frontends/gui/window.ts:2886
 msgid "Subagent of {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2971
+#: app/src/frontends/gui/window.ts:2970
 msgid "The session moved"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2978 app/src/frontends/gui/window.ts:3050
+#: app/src/frontends/gui/window.ts:2977 app/src/frontends/gui/window.ts:3049
 msgid "This session cannot move now"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2981 app/src/frontends/gui/window.ts:3064
+#: app/src/frontends/gui/window.ts:2980 app/src/frontends/gui/window.ts:3063
 msgid "Did the session move?"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2984
+#: app/src/frontends/gui/window.ts:2983
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2993 app/src/frontends/gui/window.ts:3034
+#: app/src/frontends/gui/window.ts:2992 app/src/frontends/gui/window.ts:3033
 msgid "The session did not move"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3065
+#: app/src/frontends/gui/window.ts:3064
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 

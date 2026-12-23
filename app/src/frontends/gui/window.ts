@@ -1758,11 +1758,10 @@ export class MainWindow extends Adw.ApplicationWindow {
           const chat = this.#pool.find(id);
           return chat ? modelInUse(chat.configOptions) : null;
         },
-        // The same cache New chat's card reads: what each agent offered when it last answered.
-        offered: (agentId, account) =>
-          this.#options.configCache?.read(agentKey(agentId, account)) ??
-          this.#options.configCache?.read(agentId) ??
-          null,
+        // The same cache New chat's card reads: what each agent offered when it last answered. Never what it
+        // offered on another account: the agent's own mode decides whether a start is asked about, and
+        // each account's folder has its own.
+        offered: (agentId, account) => this.#options.configCache?.read(agentKey(agentId, account)) ?? null,
         rename: (id, title) => this.#applyTitle(id, title),
         reset: (id, note) => {
           this.#resetWishes.set(id, note);

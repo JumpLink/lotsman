@@ -61,6 +61,11 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Several accounts for Claude Code**, a private and a work subscription say. A further account is a name and
+  the folder Claude Code is signed in to, `agentAccounts` in `settings.json`. New chat,
+  `lotsman start --account` and `lotsman_session_start` offer it, and a session stays on its account
+  ([ADR 0056](docs/adr/0056-several-accounts-for-one-agent.md)).
+
 - **Restart Agent in a chat's row menu**, by right click or long press, for a chat whose agent runs: in the
   window, in `lotsman listen` or on a paired device that lets this one start sessions. The conversation is
   loaded again. While the agent answers or runs something in the background, Lotsman first says what is lost

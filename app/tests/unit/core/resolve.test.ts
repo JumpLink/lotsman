@@ -342,6 +342,7 @@ export default async () => {
         true,
       );
       expect(sameCommand({ ...host, env: { A: '1' } }, { ...host, env: { A: '2' } })).toBe(false);
+      expect(sameCommand(host, { ...host, account: 'work' })).toBe(false);
     });
   });
 

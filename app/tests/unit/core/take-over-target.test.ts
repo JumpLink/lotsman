@@ -41,6 +41,7 @@ function rig(
   } = {},
 ) {
   const log: string[] = [];
+  const accounts: (string | undefined)[] = [];
   const store = new Map<string, SessionRecord>();
   if (over.existing) store.set(over.existing.id, over.existing);
   const ports: TakeOverTargetPorts = {
@@ -77,7 +78,8 @@ function rig(
       if (previous) store.set(id, previous);
       else store.delete(id);
     },
-    fileState: (agent, _text, cwd, id, replace) => {
+    fileState: (agent, _text, cwd, id, replace, account) => {
+      accounts.push(account);
       log.push(`file ${agent} ${cwd} ${id} ${replace ? 'replace' : 'new'}`);
       return over.fileFails
         ? { ok: false, reason: 'disk full' }
@@ -94,7 +96,7 @@ function rig(
       log.push(`stop ${id}`);
     },
   };
-  return { target: takeOverTarget(ports, { agent: 'pi', from: 'dev_phone' }), log, store };
+  return { target: takeOverTarget(ports, { agent: 'pi', from: 'dev_phone' }), log, store, accounts };
 }
 
 const said = async (run: () => Promise<unknown>): Promise<string> => {
@@ -174,6 +176,18 @@ export default async () => {
         mcp: [],
         asked: [],
       });
+    });
+
+    await it('keeps the account of the session, and refuses one this device does not have (ADR 0056)', async () => {
+      const from = payload();
+      const moved = { ...from, record: { ...from.record, agentAccount: 'work' } };
+      const here = rig({ accounts: ['pi@work'] });
+      await here.target.adopt(moved, 'NOTE');
+      expect(here.store.get('ses_1')?.agentAccount).toBe('work');
+      expect(here.accounts).toStrictEqual(['work']);
+      const without = rig();
+      expect(await said(() => without.target.adopt(moved, 'NOTE'))).toContain('“work”');
+      expect(without.log).toStrictEqual([]);
     });
 
     await it('files the state, then the record, then starts the agent with the note', async () => {

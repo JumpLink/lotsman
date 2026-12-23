@@ -229,6 +229,7 @@ export function sameCommand(a: AgentCommand, b: AgentCommand): boolean {
   const env = (command: AgentCommand) => JSON.stringify(Object.entries(command.env ?? {}).sort());
   return (
     a.id === b.id &&
+    a.account === b.account &&
     a.program === b.program &&
     JSON.stringify(a.args) === JSON.stringify(b.args) &&
     (a.bundled ?? false) === (b.bundled ?? false) &&

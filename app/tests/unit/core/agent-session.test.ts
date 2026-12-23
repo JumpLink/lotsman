@@ -39,6 +39,7 @@ import {
   type ModelPolicy,
   type PermissionQuestion,
   type RecordedResolution,
+  type ResolveAgent,
   type SlashCommand,
 } from '@lotsman/core';
 import { syntheticImage } from './prompt-images.test.ts';
@@ -123,7 +124,7 @@ interface HarnessOptions extends FixtureAgentOptions {
   source?: AgentSource;
   /** What `create` throws, to exercise a store that cannot write. */
   createFails?: Error;
-  resolveAgent?: (id: string, source: AgentSource | undefined) => Promise<RecordedResolution>;
+  resolveAgent?: ResolveAgent;
   /** `close()` returns a promise that `finishClose()` resolves, like a process that is still ending. */
   slowClose?: boolean;
   /**
@@ -586,6 +587,31 @@ export default async () => {
       expect(h.opened.map(({ env: _env, ...command }) => command)).toStrictEqual([CLAUDE]);
       expect(h.created[0]!.agent).toBe('claude');
       expect(h.created[0]!.agentSource).toBe('host');
+    });
+
+    await it('keeps the chosen account in the record, the limits and the options cache (ADR 0056)', async () => {
+      const own: AgentCommand = { id: 'claude', title: 'c', program: '/synthetic/claude', args: [] };
+      const asked: (string | undefined)[] = [];
+      const cached: string[] = [];
+      const h = fresh({
+        configCache: { read: () => null, write: (id) => void cached.push(id) },
+        respawn: {},
+        resolveAgent: async (_id, _source, account) => {
+          asked.push(account);
+          const command = account === undefined ? own : { ...own, account };
+          return { agent: { command, source: 'host', version: null, isolation: null } };
+        },
+      });
+      h.session.chooseNewChatAgent({ id: 'claude', source: 'host', account: 'work' });
+      await h.session.prompt('hello');
+      expect(h.opened[0]!.account).toBe('work');
+      expect(h.created[0]!.agentAccount).toBe('work');
+      expect(new Set(cached)).toStrictEqual(new Set(['claude@work']));
+      // The next chat of the pane is on the agent's own login again, in a process of its own.
+      h.session.startConversation(NEW_CWD, { id: 'claude', source: 'host' });
+      await h.session.prompt('hello');
+      expect(asked).toStrictEqual(['work', undefined]);
+      expect(h.opened.length).toBe(2);
     });
 
     await it('starts in the chosen folder and records it', async () => {
