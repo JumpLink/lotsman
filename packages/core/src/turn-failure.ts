@@ -10,6 +10,7 @@ import { RpcError } from '@lotsman/acp';
 import type { SessionId, SessionUpdate } from '@lotsman/acp/types';
 import { endsInFailure, type TranscriptEntry, type TurnFailure } from '@lotsman/session';
 
+import { memoryText } from './agents/session-limits.ts';
 import { dayAndMonth } from './day.ts';
 import { causeChain, failureNotice, rateLimitSentence } from './failure.ts';
 import { _, fmt } from './i18n.ts';
@@ -20,6 +21,8 @@ import { AGENT_REFUSED_PREFIX } from './turn.ts';
 export const EMPTY_TURN_TEXT = 'the agent ended this turn without an answer';
 /** The record line of a turn the model declined. The explanation is the agent's own line before it. */
 export const DECLINED_TURN_TEXT = 'the model declined this message';
+/** The record line of a session that was ended because memory ran out. */
+export const OUT_OF_MEMORY_TEXT = 'the agent was stopped because memory ran out';
 const REASON_MAX = 1000;
 
 /**
@@ -35,7 +38,11 @@ export function agentReason(error: unknown): string {
 /** The `system` line of a failed turn. Without `sessionId` for a chat that has no record yet. */
 export function turnFailureEntry(at: string, failure: TurnFailure, sessionId?: SessionId): TranscriptEntry {
   const why = failure.reason ? ` (${failure.reason})` : '';
-  const own: Record<string, string> = { empty: EMPTY_TURN_TEXT, refusal: DECLINED_TURN_TEXT };
+  const own: Record<string, string> = {
+    empty: EMPTY_TURN_TEXT,
+    refusal: DECLINED_TURN_TEXT,
+    memory: OUT_OF_MEMORY_TEXT,
+  };
   const text = own[failure.kind] ?? `${AGENT_REFUSED_PREFIX}${why}`;
   return { kind: 'system', at, text, failure, ...(sessionId ? { sessionId } : {}) };
 }
@@ -47,6 +54,14 @@ export function failureText(failure: TurnFailure): { readonly title: string; rea
     return {
       title: failureTitle(failure.kind),
       detail: _('Another model may answer it, or the same one in other words.'),
+    };
+  }
+  if (failure.kind === 'memory') {
+    const again = _('Your next message starts the agent again.');
+    const used = failure.bytes === undefined ? null : memoryText(failure.bytes);
+    return {
+      title: failureTitle(failure.kind),
+      detail: used === null ? again : `${fmt(_('The session used {size}.'), { size: used })} ${again}`,
     };
   }
   const until = failure.until === undefined ? null : new Date(failure.until);
@@ -72,6 +87,8 @@ function failureTitle(kind: string): string {
     case 'quota':
     case 'key':
       return failureNotice(kind)?.heading ?? '';
+    case 'memory':
+      return _('Stopped because memory ran out');
     case 'refusal':
       return _('The model declined this message');
     case 'empty':
@@ -91,6 +108,14 @@ export interface SentMessage<T> {
 /** How many pictures a recorded message had, whether its previews are here or not. */
 export function pictureCount(prompt: TranscriptEntry): number {
   return prompt.images?.length ?? prompt.picturesLeft ?? 0;
+}
+
+/**
+ * Whether the entry is the message that started a turn, which is what "Send again" repeats. One added to a
+ * running turn (ADR 0037) is not: alone it would leave out the question, and it has a button of its own.
+ */
+export function startsTurn(entry: TranscriptEntry): boolean {
+  return entry.prompt === true && entry.steered !== true;
 }
 
 /**

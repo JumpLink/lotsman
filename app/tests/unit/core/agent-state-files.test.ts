@@ -48,6 +48,32 @@ export default async () => {
       });
     });
 
+    await it('honours the adapter’s rewind mark, and refuses one it cannot read', async () => {
+      await inTemp((roots) => {
+        const dir = join(roots.claude, '-syn-pc');
+        mkdirSync(join(dir, 'syn-1'), { recursive: true });
+        const dropped = {
+          type: 'user',
+          uuid: 'v',
+          parentUuid: 'u',
+          sessionId: 'syn-1',
+          message: 'taken back',
+        };
+        writeFileSync(join(dir, 'syn-1.jsonl'), `${CLAUDE}${JSON.stringify(dropped)}\n`);
+        const text = () => {
+          const read = readAgentState('claude', '/syn/pc', 'syn-1', roots);
+          return read.ok ? read.text : null;
+        };
+        expect(text()?.includes('taken back')).toBe(true);
+        const mark = join(dir, 'syn-1', 'rewind.json');
+        writeFileSync(mark, JSON.stringify({ resumeSessionAt: 'u', droppedPromptUuid: 'v' }));
+        expect(text()?.includes('taken back')).toBe(false);
+        expect(text()?.includes('"leafUuid":"u"')).toBe(true);
+        writeFileSync(mark, '{}');
+        expect(text()).toBe(null);
+      });
+    });
+
     await it('finds a Pi file only by its whole id, not by the end of another id', async () => {
       await inTemp((roots) => {
         const dir = join(roots.pi, '--syn-pc--');

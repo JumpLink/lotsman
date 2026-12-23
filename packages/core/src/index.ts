@@ -215,6 +215,14 @@ export {
   type WantedOptions,
 } from './new-session.ts';
 export {
+  applyWanted,
+  boundSession,
+  unofferedSentence,
+  waitingRow,
+  wantedFieldOf,
+  type WantedField,
+} from './wanted-options.ts';
+export {
   currentSandboxFacts,
   FLATPAK_SPAWN,
   hostCwdArgv,
@@ -225,9 +233,22 @@ export {
   toHostCommand,
   type SandboxFacts,
 } from './agents/sandbox.ts';
+export {
+  nextAgentScope,
+  parseScopeEnd,
+  scopedCommand,
+  scopeOrPlain,
+  scopesWork,
+  setSessionScopes,
+  userUnitFrom,
+  type AgentScope,
+  type ScopeSettings,
+} from './agents/scope.ts';
+export { memoryText, memTotalFrom, sessionLimits, type SessionLimits } from './agents/session-limits.ts';
 export { adoptShellPath, mergePath, readShellPath } from './agents/shell-path.ts';
 export {
   AgentExitError,
+  AgentOutOfMemoryError,
   needsWindowsShell,
   parseHostProbeOutput,
   probeAccepts,
@@ -568,6 +589,7 @@ export {
   linksIn,
   picturesToResend,
   sentAfter,
+  startsTurn,
   turnFailureEntry,
   type SentMessage,
   type LastMessage,
@@ -701,7 +723,6 @@ export {
   type PermissionMode,
 } from './permission-mode.ts';
 export {
-  choicesToApply,
   sanitizeCachedOptions,
   withChoices,
   type ConfigCache,
@@ -828,6 +849,7 @@ export {
   agentStateName,
   exportAgentState,
   importAgentState,
+  parseRewindMark,
   stateAgentOf,
   type StateAgent,
   type StateResult,
@@ -995,12 +1017,16 @@ export {
 export {
   anchoredValue,
   earlierWindowStart,
+  fillStep,
   openWindowStart,
   trimmedWindowStart,
   wantsEarlier,
+  TRANSCRIPT_FILL_MS,
+  TRANSCRIPT_FIRST_ROWS,
   TRANSCRIPT_PAGE_SIZE,
   TRANSCRIPT_TRIM_SLACK,
   TRANSCRIPT_WINDOW_SIZE,
+  type FillState,
 } from './transcript-window.ts';
 export { createThrottle, REDRAW_INTERVAL_MS, type Throttle, type ThrottleSchedule } from './throttle.ts';
 
@@ -1456,8 +1482,23 @@ export {
   sendQueue,
   turnRunning,
   type QueuedMessage,
+  type QueueSender,
   type SendQueueOptions,
 } from './send-queue.ts';
+export {
+  sendAgainHint,
+  sendAgainLabel,
+  SENT_AGAIN_LINE,
+  STEER_MAYBE_UNREAD_LINE,
+  STEER_UNREAD_LINE,
+  steeredCaption,
+  steerWaitLine,
+  stopAndSendHint,
+  stopAndSendLabel,
+  SteerWaits,
+  type SteerWait,
+} from './steering.ts';
+
 export {
   SEND_NOW_CANCEL_MS,
   SEND_NOW_GUARD_MS,
@@ -1468,6 +1509,8 @@ export {
   type SendNowMiss,
   type SendNowOptions,
   type SendNowPhase,
+  type SendNowSteer,
+  type SteerAnswer,
 } from './send-now.ts';
 export {
   ESCAPE_ARM_MS,
@@ -1529,6 +1572,15 @@ export {
   type ToolServer,
   type ToolServerOptions,
 } from './tool-server.ts';
+export {
+  RewindInProgressError,
+  RewindRefusedError,
+  rewindPoints,
+  transcriptHistory,
+  type RewindPoint,
+  type RewindResult,
+  type TranscriptHistory,
+} from './rewind.ts';
 export { originLine, parseOrigin, type MessageOrigin } from './origin-line.ts';
 export { FILE_MAX_BYTES, FILE_RETENTION_MS, INBOX_MAX_BYTES, displayName, promptOf } from './files.ts';
 export {

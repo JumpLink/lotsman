@@ -50,6 +50,9 @@ import {
   _,
   staleAdapterNotice,
   type AgentSession,
+  type AgentSessionOptions,
+  boundSession,
+  modelControl,
   type ChatBackend,
   type ChatBackendFactory,
   LoginController,
@@ -59,7 +62,6 @@ import {
   failureAction,
   _n,
   failureToShow,
-  modelInUse,
   type LimitNotice,
   type SentMessage,
   FREE_MODEL_WARNING,
@@ -69,6 +71,7 @@ import {
   pictureCount,
   picturesToResend,
   sentAfter,
+  startsTurn,
   limitNoticeDue,
   compactionLine,
   type Compaction,
@@ -94,6 +97,11 @@ import {
   micView,
   sendNow,
   sendNowMissSentence,
+  sendAgainHint,
+  sendAgainLabel,
+  steerWaitLine,
+  stopAndSendHint,
+  stopAndSendLabel,
   sendQueue,
   IMAGES_REFUSED_PREFIX,
   type PromptImage,
@@ -101,6 +109,7 @@ import {
   type SpokenMessages,
   turnRunning,
   type EscapeArbiter,
+  type QueuedMessage,
   type SendNow,
   type SendQueue,
   SPOKEN_KIND,
@@ -203,6 +212,9 @@ import Template from './chat.blp';
  */
 export type HostGateAnswer = 'ask' | 'decline';
 
+/** Past the opening animation of the options sheet, which the voice check would stall. */
+const VOICE_CHECK_DELAY_MS = 400;
+
 /**
  * What `LotsmanChat` needs from the host around it.
  *
@@ -290,6 +302,8 @@ export interface LotsmanChatOptions {
   readonly onNewChatDevice?: (index: number) => void;
   /** Write a new conversation's record. `SessionStore.create`. */
   readonly createSession?: (record: SessionRecord) => void;
+  /** Keep the model and effort the person picked in a session (`withWanted`, ADR 0049). */
+  readonly saveWanted?: AgentSessionOptions['saveWanted'];
   /** Persist streamed transcript lines. Called once per arriving batch, in order. */
   readonly appendTurns?: (sessionId: string, entries: TranscriptEntry[]) => void;
   /**
@@ -574,6 +588,10 @@ export class LotsmanChat extends Adw.Bin {
   declare readonly _adapterBody: Gtk.Label;
   declare readonly _adapterRestart: Gtk.Button;
   declare readonly _limitDismiss: Gtk.Button;
+  /** A steered message that waits for a tool (ADR 0037). Shown by `#renderSteerWait` only. */
+  declare readonly _steerNotice: Gtk.Box;
+  declare readonly _steerLabel: Gtk.Label;
+  declare readonly _steerStop: Gtk.Button;
   declare readonly _compactionNotice: Gtk.Box;
   declare readonly _compactionSpinner: Gtk.Spinner;
   declare readonly _compactionFailed: Gtk.Image;
@@ -590,6 +608,8 @@ export class LotsmanChat extends Adw.Bin {
    * text arrived, the turn ended, the person stopped it, the toggle moved — and nothing else.
    */
   readonly #readAloud: ReadAloud | null;
+  /** The voice was looked for, or is about to be (`#checkVoiceSoon`). */
+  #voiceChecked = false;
   /** Decides whether the toggle may go on: the voice must exist, after one explained download. */
   readonly #voice: VoiceGate | null;
   readonly #voiceDialogs = new VoiceDialogs();
@@ -613,7 +633,7 @@ export class LotsmanChat extends Adw.Bin {
   readonly #handsFree: HandsFree | null;
   /** Messages typed or spoken while a turn runs; FIFO, one turn each (ADR 0010, "The queue"). */
   readonly #queue: SendQueue = sendQueue({
-    send: (text, queued, images, dictated) => this.#startTurn(text, queued, images, dictated),
+    send: (text, queued, images, dictated, again) => this.#startTurn(text, queued, images, dictated, again),
     onChange: (items) => {
       this.#composer?.setQueue(items, this.#spoken.graceEnds);
       this.#sendNow.queueChanged();
@@ -644,9 +664,29 @@ export class LotsmanChat extends Adw.Bin {
       // In a conversation the microphone reopens at once, as after an Esc during speech.
       this.#handsFree?.interruptSpeech();
     },
+    // An agent that takes a message into its turn is not interrupted (ADR 0037).
+    steer: {
+      can: (message) => this.#agent.snapshot.canSteer === true && !message.text.startsWith('/'),
+      send: (message) =>
+        this.#agent.steer(
+          message.text,
+          message.images ?? [],
+          this.#dictatedNote(message.dictated === true),
+          this.#steerId(message),
+        ),
+      taken: (message) => {
+        this.#steered.push(message);
+        this.#renderSteerWait();
+      },
+    },
     onMiss: (miss) => this.#briefHint(sendNowMissSentence(miss)),
     onPhase: (phase) => this.#composer?.setSendNowBusy(phase !== 'idle'),
   });
+  /** What this chat added to the last turn; what the agent has not read of it can go out again. */
+  #steered: QueuedMessage[] = [];
+  /** Several chats can add to one turn, so an id names the chat as well as its message. */
+  readonly #steerPrefix = GLib.uuid_string_random();
+  readonly #steerId = (message: QueuedMessage): string => `${this.#steerPrefix}:${message.id}`;
   /**
    * The dictations in the entry that were not sent yet. An entry emptied by hand forgets them
    * (`onDraftEmptied`), so a sentence typed afterwards is the person's own.
@@ -721,6 +761,8 @@ export class LotsmanChat extends Adw.Bin {
    * closed, and a repeat refusal has a new `at` and shows again. The host's, so that it outlives this chat.
    */
   readonly #limitDismissed: Set<string>;
+  /** The model the row shows, whether the agent reported it or a pick waits for it. */
+  #rowModel: string | null = null;
   /** The banner of the opened record's failed last turn (`noticeOnRecord`), for a controller that never saw it. */
   #recordedNotice: LimitNotice | null = null;
   /** The person's last message as recorded, and what this chat last sent itself, for "Send again". */
@@ -889,6 +931,7 @@ export class LotsmanChat extends Adw.Bin {
       inlinePermissions: true,
       ...(options.appendTurns ? { append: options.appendTurns } : {}),
       ...(options.createSession ? { create: options.createSession } : {}),
+      ...(options.saveWanted ? { saveWanted: options.saveWanted } : {}),
       ...(options.agentSource ? { source: options.agentSource } : {}),
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
       ...(options.contextLimit ? { contextLimit: options.contextLimit } : {}),
@@ -958,6 +1001,8 @@ export class LotsmanChat extends Adw.Bin {
           if (chosen) options.onPermissionMode?.(mode);
         },
         onConfig: (view) => {
+          const model = modelControl(view);
+          this.#rowModel = model?.values[model.selected]?.value ?? null;
           this.#config.setView(view);
           this.#composer.setInput(composerInput(this.#agent.snapshot, this.#unavailable));
           this.#renderFreeModelNotice();
@@ -1113,10 +1158,18 @@ export class LotsmanChat extends Adw.Bin {
             },
           }
         : {}),
-      onStop: () => this.#cancelTurn(),
+      // Only the button is guarded: the second tap of a double tap on Send now finds Stop there.
+      onStop: () => {
+        if (!this.#sendNow.guarding) this.#cancelTurn();
+      },
       // **Only when there is something to toggle.** `Composer` reads an absent callback as "do not
       // build the control", which is why the gate is checked once, above, rather than in two files.
-      ...(this.#readAloud ? { onReadAloud: (on: boolean) => void this.#voice?.request(on) } : {}),
+      ...(this.#readAloud
+        ? {
+            onReadAloud: (on: boolean) => void this.#voice?.request(on),
+            onReadAloudShown: () => this.#checkVoiceSoon(),
+          }
+        : {}),
       ...(speechUnavailable ? { readAloudUnavailable: speechUnavailable } : {}),
       // Two independent gates, not one: a host can offer push to talk without hands-free, or
       // hands-free without push to talk, and the voice button offers only what has a callback.
@@ -1150,7 +1203,8 @@ export class LotsmanChat extends Adw.Bin {
     // Esc silences it. On `this` rather than on the composer, so it works wherever the focus is in
     // the conversation — see `#escapeToStop`.
     this.add_controller(this.#escapeToStop());
-    if (this.#voice) void this.#restoreReadAloud(options.readAloud === true);
+    // Off, the check waits for the row: it loads the speech engine, about 0.35 s in a run's first chat.
+    if (options.readAloud === true) void this.#restoreReadAloud(true);
     // The two TypeScript-built widgets into the template's hosts, and the host's two pages into its
     // slots. Each `Adw.Bin` is a placeholder with exactly one child, so this is a substitution
     // rather than a nesting — the tree that renders is the tree `chat.blp` draws.
@@ -1166,6 +1220,7 @@ export class LotsmanChat extends Adw.Bin {
     });
     this.#renderFreeModelNotice();
     this._limitChooseModel.connect('clicked', () => void this.#chooseModel());
+    this._steerStop.connect('clicked', () => this.#stopAndSend());
     this._adapterRestart.connect('clicked', () => {
       // Between turns only: `restartAgent` leaves a running turn alone and answers false.
       this.#agent
@@ -1232,16 +1287,12 @@ export class LotsmanChat extends Adw.Bin {
     this.#failures.close();
     // The recorded agent travels with the session, so the first prompt reattaches it on the copy
     // that holds its history (`resolveRecorded`) rather than on the widget's single agent.
-    this.#agent.bind({
-      id: record.id,
-      cwd: record.cwd,
-      agent: record.agentSource ? { id: record.agent, source: record.agentSource } : { id: record.agent },
-    });
+    this.#agent.bind(boundSession(record));
     // `bind` stopped a turn that belongs to another chat; its question, if any, is already settled.
     this.#permissions.close();
     this.#asks.close('the chat moved to another session');
     this.#transcript.setAgentName(record.agent);
-    this.#lastPrompt = [...record.turns].reverse().find((entry) => entry.prompt === true) ?? null;
+    this.#lastPrompt = [...record.turns].reverse().find(startsTurn) ?? null;
     this.#turnFailed = endsInFailure(record.turns);
     // A picture belongs to the session it was sent in.
     this.#lastSent = null;
@@ -1521,15 +1572,62 @@ export class LotsmanChat extends Adw.Bin {
    * the moment the turn ends, while the last sentence may still be spoken. A fresh one silences the
    * last answer: a person who has started the next thing has stopped listening to the previous one.
    */
-  #startTurn(text: string, queued: boolean, images: readonly PromptImage[] = [], dictated = false): void {
+  #startTurn(
+    text: string,
+    queued: boolean,
+    images: readonly PromptImage[] = [],
+    dictated = false,
+    again: readonly string[] = [],
+  ): void {
     // Whatever reached the queue by another road (a spoken line, a message queued before the lock): a
     // read-only chat starts no turn.
     if (this.#unavailable !== undefined) return;
     if (!queued) this.#readAloud?.stop();
     this.#lastSent = { text, images };
-    // A conversation says "spoken aloud" for every turn already (`turnContext`); one marker is enough.
-    const note = dictated && this.#handsFree?.active !== true ? DICTATED_TURN_CONTEXT : null;
-    void this.#agent.prompt(text, images, note);
+    this.#steered = [];
+    void this.#agent.prompt(text, images, this.#dictatedNote(dictated), again);
+  }
+
+  /** A conversation says "spoken aloud" for every turn already (`turnContext`); one marker is enough. */
+  #dictatedNote(dictated: boolean): string | null {
+    return dictated && this.#handsFree?.active !== true ? DICTATED_TURN_CONTEXT : null;
+  }
+
+  /** The unread messages this chat sent. Another surface's are not its own to send again. */
+  #ownUnread(): { id: string; message: QueuedMessage }[] {
+    const unread = this.#agent.snapshot.steerWait?.unread ?? [];
+    return this.#steered
+      .map((message) => ({ id: this.#steerId(message), message }))
+      .filter(({ id }) => unread.includes(id));
+  }
+
+  /** A message that went into the turn and is not read yet: say so, and offer the other way. */
+  #renderSteerWait(): void {
+    const wait = this.#unavailable ? null : (this.#agent.snapshot.steerWait ?? null);
+    const line = steerWaitLine(wait);
+    const own = this.#ownUnread().length > 0;
+    const lost = wait?.for === 'lost';
+    // Once the turn is over the transcript says it; the line is there for its button.
+    this._steerNotice.visible = line !== null && (own || !lost);
+    if (line === null) return;
+    this._steerLabel.label = line;
+    this._steerStop.visible = own;
+    this._steerStop.label = lost ? sendAgainLabel() : stopAndSendLabel();
+    this._steerStop.tooltipText = lost ? sendAgainHint() : stopAndSendHint();
+  }
+
+  /** "Stop and send", or "Send again" once the turn is over: what the agent had not read goes out again. */
+  #stopAndSend(): void {
+    const unread = this.#ownUnread();
+    if (unread.length === 0) return;
+    this.#steered = [];
+    this.#queue.putBack(unread);
+    if (!turnRunning(this.#agent.snapshot.state)) {
+      this.#queue.sendNext(this.#agent.snapshot.state);
+      return;
+    }
+    this.#cancelTurn();
+    this.#handsFree?.interruptSpeech();
   }
 
   /**
@@ -1596,6 +1694,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#renderAdapterNotice();
     // `?? null`: a host process from before the field sends a snapshot without it.
     this.#renderCompaction(snapshot.compaction ?? null);
+    this.#renderSteerWait();
     this.#hostActivity?.();
   }
 
@@ -1699,10 +1798,10 @@ export class LotsmanChat extends Adw.Bin {
   /** The person picked an option. Another model settles the banner, which was about the one they left. */
   async #pickOption(controlId: string, value: string): Promise<void> {
     const notice = this.#limitNow;
-    const model = (): string | null => modelInUse(this.#agent.configOptions);
-    const before = model();
+    // Off the row, not the agent's list: a pick that waits for the next prompt settles the banner too.
+    const before = this.#rowModel;
     await this.#agent.setConfigOption(controlId, value);
-    if (notice === null || model() === before) return;
+    if (notice === null || this.#rowModel === before) return;
     this.#limitDismissed.add(notice.at);
     this.#renderLimitNotice();
   }
@@ -1803,7 +1902,7 @@ export class LotsmanChat extends Adw.Bin {
    */
   #onEntries(entries: TranscriptEntry[]): void {
     for (const entry of entries) {
-      if (entry.prompt !== true) continue;
+      if (!startsTurn(entry)) continue;
       this.#lastPrompt = entry;
       this.#lastSent = sentAfter(this.#lastSent, entry);
     }
@@ -2252,12 +2351,13 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /**
-   * Send what is queued now: the running turn is interrupted like Stop does, and the queue goes out
+   * Send what is queued now. An agent that can takes it into the running turn (ADR 0037, `'steering'`);
+   * for any other the turn is interrupted like Stop does, and the queue goes out
    * in its order, the first message at once (ADR 0010, point 12). The button above the entry, the
    * shortcut, and a host sending on someone's behalf (`lotsman_session_send` with `interrupt`).
    * `'ignored'`: nothing is queued. `'sent'`: no turn was in the way.
    */
-  sendNow(): 'ignored' | 'sent' | 'waiting' | 'interrupting' {
+  sendNow(): 'ignored' | 'sent' | 'waiting' | 'steering' | 'interrupting' {
     if (this.#unavailable) return 'ignored';
     const result = this.#sendNow.request();
     return result === 'idle' ? 'sent' : result;
@@ -2350,13 +2450,24 @@ export class LotsmanChat extends Adw.Bin {
     if (changed) this.#onReadAloudChanged?.(on);
   }
 
+  /** Once per chat, after the options sheet has opened: the check would hold up its first frames. */
+  #checkVoiceSoon(): void {
+    if (this.#voiceChecked) return;
+    this.#voiceChecked = true;
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, VOICE_CHECK_DELAY_MS, () => {
+      void this.#restoreReadAloud(false);
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
   /**
-   * At start: say whether the voice is usable (an insensitive toggle with the reason otherwise) and
-   * restore the remembered choice — **only when the voice is already there**; a start never downloads.
+   * Say whether the voice is usable (an insensitive toggle with the reason otherwise) and restore the
+   * remembered choice — **only when the voice is already there**; a start never downloads.
    */
   async #restoreReadAloud(wanted: boolean): Promise<void> {
     const gate = this.#voice;
     if (!gate) return;
+    this.#voiceChecked = true;
     const availability = await gate.refresh();
     this.#composer.setReadAloudUnavailable(
       availability.kind === 'unavailable' && availability.reason !== '' ? availability.reason : null,
@@ -2593,10 +2704,15 @@ export class LotsmanChat extends Adw.Bin {
   }
 
   /**
-   * Press the composer's button while a turn runs — Stop, or Send now with a message queued — through
-   * the composer's own handler, so the ordering the widget contributes holds.
+   * End the running turn, as Stop does and whatever the button shows; what is queued goes out after it.
+   * For Escape and for a host that cancels on someone's behalf.
    */
   stop(): void {
+    if (turnRunning(this.#agent.snapshot.state)) this.#cancelTurn();
+  }
+
+  /** Press the composer's button while a turn runs, Stop or Send now, as a pointer does. For hooks and probes. */
+  pressAction(): void {
     this.#composer.stop();
   }
 
@@ -2703,6 +2819,7 @@ export class LotsmanChat extends Adw.Bin {
   setForeground(on: boolean): void {
     if (this.#background === !on) return;
     this.#background = !on;
+    this.#transcript.setShown(on);
     if (on) {
       this.#showFailure(this.#agent.snapshot);
       this.#renderLimitNotice();
@@ -2887,6 +3004,9 @@ GObject.registerClass(
       'limitBody',
       'limitChooseModel',
       'limitDismiss',
+      'steerNotice',
+      'steerLabel',
+      'steerStop',
       'adapterNotice',
       'adapterHeading',
       'adapterBody',

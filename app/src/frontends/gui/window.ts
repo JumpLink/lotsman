@@ -409,6 +409,8 @@ export interface MainWindowOptions {
   readonly onPermissionMode?: (mode: PermissionMode) => void;
   /** Write a new conversation's record. `SessionStore.create`. */
   readonly createSession?: (record: SessionRecord) => void;
+  /** Keep the model and effort the person picked in a session (ADR 0049). */
+  readonly saveWanted?: AgentSessionOptions['saveWanted'];
   /**
    * Continue a session of another device here (ADR 0040). `run` goes through the window's device node,
    * the rest reads and writes the store. Absent: no "Continue on this device" in the rows.
@@ -1081,6 +1083,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       newChat,
       ...(options.agentSource ? { agentSource: options.agentSource } : {}),
       ...(options.createSession ? { createSession: options.createSession } : {}),
+      ...(options.saveWanted ? { saveWanted: options.saveWanted } : {}),
       ...(options.appendTurns ? { appendTurns: options.appendTurns } : {}),
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
       ...(options.contextLimit ? { contextLimit: options.contextLimit, inheritedEnv: process.env } : {}),
@@ -1715,7 +1718,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   }
 
   /** Send for the desk: to the live chat, or to a retired one reopened hidden (`session/load`). */
-  #sendTo(id: string, text: string, interrupt = false): 'sent' | 'queued' | 'interrupting' {
+  #sendTo(id: string, text: string, interrupt = false): 'sent' | 'queued' | 'steering' | 'interrupting' {
     let chat = this.#liveChat(id);
     if (!chat) {
       if ([...this.#retiring.keys()].some((retiring) => retiring.openSessionId === id))
@@ -1731,7 +1734,10 @@ export class MainWindow extends Adw.ApplicationWindow {
     // The chat's own "Send now": the same cancel as Stop, and the queue keeps its order.
     // `interrupting` only when a cancel went out: a dictation of the person still being transcribed
     // at the head of the line is waited for, and the message is then what it is, queued.
-    if (interrupt && sent === 'queued' && chat.sendNow() === 'interrupting') return 'interrupting';
+    if (interrupt && sent === 'queued') {
+      const how = chat.sendNow();
+      if (how === 'interrupting' || how === 'steering') return how;
+    }
     return sent;
   }
 
@@ -3249,7 +3255,7 @@ export class MainWindow extends Adw.ApplicationWindow {
    *
    * **Through the composer's handler, not the controller.** See `hooks.ts`: the ordering the screenshot
    * has to show — the permission dialog dismissed with `turn-cancelled` first, then the cancel sent — is
-   * the *surface's* contribution, and bypassing it would photograph the controller. `LotsmanChat.stop()`
+   * the *surface's* contribution, and bypassing it would photograph the controller. `pressAction()`
    * is the composer's own Stop, which is why this is still a press rather than a cancel.
    */
   #applyStopHook(hooks: LotsmanHooks): void {
@@ -3279,7 +3285,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
     if (hooks.stop === true) {
       console.log('lotsman: LOTSMAN_APP_STOP — pressing Stop');
-      this.#chat.stop();
+      this.#chat.pressAction();
     }
   }
 

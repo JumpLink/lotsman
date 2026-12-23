@@ -445,8 +445,9 @@ export function sessionTools(
       description:
         'Send a message to a session below you: one you started, one your children started, or one the ' +
         'person handed to you. It is queued when a turn runs and follows that turn. With interrupt=true ' +
-        'the running turn is cancelled instead (its partial answer is kept, a tool call in progress is ' +
-        'abandoned) and what is queued there goes out at once, in its order, your message last: for a ' +
+        'what is queued there goes out at once, in its order, your message last: into the running turn when ' +
+        'its agent can take one (it reads it at its next step, after a tool that runs now), else the turn ' +
+        'is cancelled for it (its partial answer is kept, a tool call in progress is abandoned). For a ' +
         'correction that must not wait, not for an addition. Your message arrives with a line naming you. ' +
         "You reach the person's own sessions only when they turned agent calls on; at most 3 hops from " +
         'their message, no circles, 6 messages a minute.',
@@ -458,7 +459,8 @@ export function sessionTools(
           message: { type: 'string', description: 'The message.' },
           interrupt: {
             type: 'boolean',
-            description: 'Cancel the running turn and deliver now, instead of after it. Default false.',
+            description:
+              'Deliver into the running turn, or by cancelling it, instead of after it. Default false.',
           },
         },
         required: ['id', 'message'],

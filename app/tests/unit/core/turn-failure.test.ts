@@ -14,6 +14,7 @@ import {
   noticeOnRecord,
   picturesToResend,
   sentAfter,
+  startsTurn,
   rateLimitOf,
   rateLimitSentence,
   toTranscriptItems,
@@ -78,6 +79,14 @@ export default async () => {
       expect(endsInFailure([failed, line('system', 'usage: context 1 of 2')])).toBe(true);
       expect(endsInFailure([failed, line('user', 'again')])).toBe(false);
       expect(endsInFailure([])).toBe(false);
+    });
+
+    await it('"Send again" repeats the message that started the turn, not one added to it', () => {
+      const asked = { ...line('user', 'the question'), prompt: true as const };
+      const added = { ...line('user', 'and this'), prompt: true as const, steered: true as const };
+      expect([asked, added, line('agent', 'x')].filter(startsTurn).map((e) => e.text)).toStrictEqual([
+        'the question',
+      ]);
     });
 
     await it('marks the record, and the next message clears the mark', async () => {

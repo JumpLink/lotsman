@@ -27,11 +27,13 @@
     ".": "./src/index.ts",
     "./air": "./src/air.ts",
     "./client": "./src/client.ts",
+    "./cursors": "./src/cursors.ts",
     "./gate": "./src/gate.ts",
     "./jsonrpc": "./src/jsonrpc.ts",
     "./methods": "./src/methods.ts",
     "./narrow": "./src/narrow.ts",
     "./received-calls": "./src/received-calls.ts",
+    "./steering": "./src/steering.ts",
     "./transport": "./src/transport.ts",
     "./types": "./src/types.ts"
   },

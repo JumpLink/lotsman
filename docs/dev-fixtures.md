@@ -101,7 +101,9 @@ chunk at the end of the answer, 2,769 → 554 ms in all.
 
 **The session tools on two launchers (ADR 0021 stage 2).** `app/tests/probes/session-tools.ts` runs the six session tools from `lotsman mcp` through a real control inbox against real stand-in subprocesses: the main session on `stand-in`, the child on `stand-in-b`, the same script under another id and `LOTSMAN_STANDIN_SESSION_ID`. The child reaches its launcher through `resolveAgent`, the New-chat path, so the cross-provider start is covered. It checks the start, a model asked for by name applied by its id, the finished notice, that an idle child does not count against the limit, the list, read, send and stop with `end`. Then it starts a session over (ADR 0029) on a third launcher with `LOTSMAN_STANDIN_UNIQUE_ID`, so the fresh process answers another id: the request, the old agent shut down, both records, the carry-over note in front of the first message, the holder told the new id and reaching it, and the main session asking for itself. No GUI needed; run it from the repository root (command in its header), it exits 1 on the first broken step.
 
-**"Send now" on the composer's button, in the real chat (ADR 0010, point 12).** `app/tests/probes/queue-send-now.ts` drives `LotsmanChat` against the stand-in with a slow turn (`LOTSMAN_STANDIN_DELAY_MS=900`), checks the button's three faces (Send, Stop, Send now) and the turn note under the newest bubble, queues two messages and presses the button: the first is out long before the turn would have ended, the second follows its turn, a second press is not a second cancel. Both bars; for Priel's, point `GI_TYPELIB_PATH` and `LD_LIBRARY_PATH` at a libpriel, otherwise that half is skipped with a line. `PROBE_PNG=<prefix>` writes `<prefix>-<bar>-{idle,stop,queued,sent}.png`; `PROBE_WIDTH` sets the window width (default 360); run it under `headless-run --size <w>x800`.
+**"Send now" on the composer's button, in the real chat (ADR 0010, point 12).** `app/tests/probes/queue-send-now.ts` drives `LotsmanChat` against the stand-in with a slow turn (`LOTSMAN_STANDIN_DELAY_MS=900`), checks the button's three faces (Send, Stop, Send now) and the turn note under the newest bubble, queues two messages and presses the button: both are out as one message long before the turn would have ended, a second press is not a second cancel. Both bars; for Priel's, point `GI_TYPELIB_PATH` and `LD_LIBRARY_PATH` at a libpriel, otherwise that half is skipped with a line. `PROBE_PNG=<prefix>` writes `<prefix>-<bar>-{idle,stop,queued,sent}.png`; `PROBE_WIDTH` sets the window width (default 360); run it under `headless-run --size <w>x800`.
+
+**"Send now" into the running turn (ADR 0037).** `LOTSMAN_STANDIN_STEER=1` lets the stand-in take a message into its turn, and `LOTSMAN_STANDIN_SCRIPT_MS=<ms>` runs a foreground script in every turn for the message to wait for. `app/tests/probes/steer-running-turn.ts` drives both in the real chat, the waiting line and "Stop and send" included; `PROBE_PNG` and `PROBE_WIDTH` as above. A probe ends in `await loop.runAsync()`, not `loop.run()`: the bundle's top level is a promise job, and a loop nested in one runs no other job.
 
 `LOTSMAN_APP_THINKING=1` sends the prompt, `LOTSMAN_APP_PROMPT=<text>` says which. The two rules about *reading* a
 knob — what `LOTSMAN_STANDIN_CHUNKS` does with a number, and that both spellings of "off" are off — are stated
@@ -661,3 +663,20 @@ question. Both runtimes, as in curlew and beifahrer:
 
 If a change makes the Node run impossible, the change is in the wrong file — that dual run is the
 entire point of the `packages/acp` ↔ `app` split.
+
+## Rewind against the real adapter
+
+`app/tests/probes/rewind-real-agent.ts` runs `AgentSession.rewind` against the installed
+`claude-agent-acp` ([ADR 0044](adr/0044-rewind-the-transcript.md)): it stops a running turn and one
+that waits for a permission, asks the agent what it still knows, and loads the exported session file from
+another folder, as the target of a take-over does. A real fallback cannot be provoked; the fixture agent
+stands in for that. It costs a few short
+turns on the person's own login and uses a temp directory for the store. It deletes its session at the end,
+but the adapter keeps Claude Code's transcript file: remove `~/.claude/projects/-tmp-lotsman-rewind-real-*`
+by hand.
+
+```bash
+cd app
+gjsify build tests/probes/rewind-real-agent.ts --app gjs --outfile dist/rewind-real.gjs.mjs
+gjsify run dist/rewind-real.gjs.mjs
+```

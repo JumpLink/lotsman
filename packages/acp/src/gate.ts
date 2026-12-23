@@ -72,7 +72,12 @@ export function clientCapabilities(air: boolean): ClientCapabilities {
   if (!air) return LOTSMAN_CLIENT_CAPABILITIES;
   return {
     ...LOTSMAN_CLIENT_CAPABILITIES,
-    session: { ...LOTSMAN_CLIENT_CAPABILITIES.session, notices: {} },
+    session: {
+      ...LOTSMAN_CLIENT_CAPABILITIES.session,
+      notices: {},
+      // Cursors and the rewind they name (ADR 0044): only for the chat, which has a transcript to cut.
+      ...(LOTSMAN_AIR_META ? { cursors: {}, rewind: {} } : {}),
+    },
     ...(LOTSMAN_AIR_META ? { _meta: LOTSMAN_AIR_META } : {}),
   };
 }

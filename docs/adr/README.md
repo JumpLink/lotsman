@@ -45,11 +45,14 @@ parts stays **Accepted** and names the record and the parts.
 | [0033](0033-scanning-a-pairing-code.md) | Scanning a pairing code: camera portal, GStreamer, a decoder in core | Accepted |
 | [0035](0035-agents-talk-to-agents.md) | Agents talk to agents, on this device and on others | Proposed |
 | [0036](0036-files-across-devices.md) | Files across devices | Proposed |
-| [0037](0037-steer-a-running-turn.md) | Steer a running turn | Proposed |
+| [0037](0037-steer-a-running-turn.md) | Steer a running turn | Accepted |
 | [0038](0038-the-persons-own-agents-first.md) | The person's own agents first, the bundled OpenCode last | Accepted |
 | [0039](0039-naming-a-session.md) | Naming a session when its agent does not | Accepted |
 | [0040](0040-continuing-a-session-on-another-device.md) | Continuing a session on another device | Accepted |
 | [0041](0041-messenger-removed.md) | The messenger is removed, to be designed again | Accepted |
 | [0042](0042-one-file-per-session.md) | One file per session, the transcript appended | Proposed |
 | [0043](0043-session-notices.md) | Session notices and a model the agent moves to | Proposed |
+| [0044](0044-rewind-the-transcript.md) | Rewind the transcript | Accepted |
 | [0046](0046-asking-for-the-allowance.md) | An agent asks how much of an allowance is left | Proposed |
+| [0047](0047-a-memory-limit-per-session.md) | A memory limit per session | Accepted |
+| [0049](0049-the-model-and-effort-of-a-session.md) | The model and effort a person picked belong to the session | Proposed |

@@ -230,6 +230,7 @@ export class HostedSession {
         c.conversation = [record, current];
         this.#each((v) => v.onConversation?.(record, current));
       },
+      onRewound: (sessionId, result) => this.#each((v) => v.onRewound?.(sessionId, result)),
       onPermission: (question) =>
         new Promise<string | null>((resolve) => {
           const card: OpenCard = {

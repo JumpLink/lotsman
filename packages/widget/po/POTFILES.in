@@ -21,7 +21,9 @@ packages/core/src/agents/pi.ts
 packages/core/src/agents/probe.ts
 packages/core/src/agents/resolve.ts
 packages/core/src/agents/sandbox.ts
+packages/core/src/agents/scope.ts
 packages/core/src/agents/server.ts
+packages/core/src/agents/session-limits.ts
 packages/core/src/agents/shell-path.ts
 packages/core/src/agents/sign-in.ts
 packages/core/src/agents/stdio.ts
@@ -136,7 +138,9 @@ packages/core/src/questions/remote-view.ts
 packages/core/src/questions/strings.ts
 packages/core/src/questions/take-over-link.ts
 packages/core/src/questions/window-publish.ts
+packages/core/src/quota.ts
 packages/core/src/read-aloud.ts
+packages/core/src/rewind.ts
 packages/core/src/run.ts
 packages/core/src/schema.ts
 packages/core/src/scroll.ts
@@ -147,6 +151,7 @@ packages/core/src/slash-commands.ts
 packages/core/src/speakable.ts
 packages/core/src/spoken-messages.ts
 packages/core/src/spoken-reply.ts
+packages/core/src/steering.ts
 packages/core/src/take-over.ts
 packages/core/src/task/deps.ts
 packages/core/src/task/gate.ts
@@ -175,6 +180,7 @@ packages/core/src/voice-button.ts
 packages/core/src/voice-context.ts
 packages/core/src/voice-policy.ts
 packages/core/src/voice-setup.ts
+packages/core/src/wanted-options.ts
 packages/widget/src/adapter-dialog.ts
 packages/widget/src/agent-message.ts
 packages/widget/src/ask-card.ts

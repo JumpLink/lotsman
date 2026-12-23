@@ -85,6 +85,24 @@ export default async () => {
       await host.end(0);
     });
 
+    await it('tells every viewer that the conversation was reset', async () => {
+      let events: AgentSessionEvents | null = null;
+      const host = new HostedSession((given) => {
+        events = given;
+        return new AgentSession({ command: OPENCODE_COMMAND, events: given });
+      });
+      const heard: string[] = [];
+      for (const name of ['a', 'b'])
+        host.attach({
+          ...viewer().events,
+          onRewound: (id, result) => heard.push(`${name} ${id} ${result.point.index}`),
+        });
+      const point = { cursorId: 'c', index: 4, text: 't', at: '', model: null, prompts: 1 };
+      events!.onRewound?.('ses_x', { point, model: null, modelNotRestored: false });
+      expect(heard).toStrictEqual(['a ses_x 4', 'b ses_x 4']);
+      await host.end(0);
+    });
+
     await it('a viewer shutdown detaches and leaves the session running', async () => {
       const host = hosted(new FixtureAgent());
       const a = viewer();

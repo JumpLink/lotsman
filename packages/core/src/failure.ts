@@ -71,7 +71,7 @@ import { dayAndMonth } from './day.ts';
 import { _, _n, fmt } from './i18n.ts';
 import { isAuthRequired, RpcError, UnsupportedCapabilityError } from '@lotsman/acp';
 
-import { AgentExitError } from './agents/stdio.ts';
+import { AgentExitError, AgentOutOfMemoryError } from './agents/stdio.ts';
 import { installCommandFor } from './agents/host-agents.ts';
 import { ModelDeniedError } from './model-policy.ts';
 import type { AgentAttachment } from './turn.ts';
@@ -88,6 +88,7 @@ export type FailureKind =
   | 'runtime'
   | 'arch'
   | 'key'
+  | 'memory'
   | 'start';
 
 /** The oldest Node the Node-based adapters (`claude-agent-acp`, `pi-acp`) run on. */
@@ -127,6 +128,14 @@ export function causeChain(error: unknown): unknown[] {
     next = typeof next === 'object' ? (next as { cause?: unknown }).cause : undefined;
   }
   return chain;
+}
+
+/** The end by memory behind `error`, or `null`. By class: a killed process has no words of its own. */
+export function outOfMemoryOf(error: unknown): AgentOutOfMemoryError | null {
+  return (
+    causeChain(error).find((link): link is AgentOutOfMemoryError => link instanceof AgentOutOfMemoryError) ??
+    null
+  );
 }
 
 function errnoCode(error: unknown): string | undefined {
@@ -305,6 +314,7 @@ export function failureKind(error: unknown, context: FailureContext): FailureKin
   // so no branch below it can have anything to say about it. Ordering it first keeps that true even
   // if a host's policy throws something that happens to look like an `RpcError` further down.
   if (error instanceof ModelDeniedError) return 'denied';
+  if (outOfMemoryOf(error) !== null) return 'memory';
   if (isQuotaExhausted(error)) return 'quota';
   if (rateLimitOf(error) !== null) return 'rate-limit';
   // The process never started: ENOENT is "no such program", ENOEXEC/EBADARCH is a binary for another CPU.
@@ -590,6 +600,8 @@ export function failureNotice(kind: FailureKind, agent?: { readonly id: string }
         command: null,
         action: 'login',
       };
+    // The caption under the entry names it, and the next message starts the agent again.
+    case 'memory':
     case 'start':
       return null;
   }

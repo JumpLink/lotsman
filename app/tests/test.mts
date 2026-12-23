@@ -11,11 +11,11 @@ import opencodeShape from './unit/acp/opencode-shape.test.ts';
 import configOptions from './unit/acp/config-options.test.ts';
 import transport from './unit/acp/transport.test.ts';
 import air from './unit/acp/air.test.ts';
+import cursors from './unit/acp/cursors.test.ts';
 import receivedCalls from './unit/acp/received-calls.test.ts';
 
 import sessionModel from './unit/session/model.test.ts';
 import sessionStore from './unit/session/store.test.ts';
-import { STORE_WRITER_ENV, writeAsSecondProcess } from './unit/session/store-writer.ts';
 import turnWriter from './unit/session/turn-writer.test.ts';
 
 import auth from './unit/core/auth.test.ts';
@@ -61,6 +61,7 @@ import composerState from './unit/core/composer-state.test.ts';
 import agents from './unit/core/agents.test.ts';
 import cliClaude from './unit/core/cli-claude.test.ts';
 import sandbox from './unit/core/sandbox.test.ts';
+import scope from './unit/core/scope.test.ts';
 import shellPath from './unit/core/shell-path.test.ts';
 import catalog from './unit/core/catalog.test.ts';
 import flatpakModule from './unit/core/flatpak-module.test.ts';
@@ -99,7 +100,9 @@ import permissionMode from './unit/core/permission-mode.test.ts';
 import permission from './unit/core/permission.test.ts';
 import confirmation from './unit/core/confirmation.test.ts';
 import hostTools from './unit/core/host-tools.test.ts';
+import rewind from './unit/core/rewind.test.ts';
 import agentSession from './unit/core/agent-session.test.ts';
+import keepOptions from './unit/core/keep-options.test.ts';
 import hostedSession from './unit/host/hosted-session.test.ts';
 import hostCalls from './unit/host/host-calls.test.ts';
 import localLink from './unit/host/local-link.test.ts';
@@ -188,6 +191,8 @@ import turnEndTest from './unit/core/turn-end.test.ts';
 import promptImagesTest from './unit/core/prompt-images.test.ts';
 import pasteGateTest from './unit/core/paste-gate.test.ts';
 import sendNowTest from './unit/core/send-now.test.ts';
+import steeringTest from './unit/core/steering.test.ts';
+import acpSteeringTest from './unit/acp/steering.test.ts';
 import sendQueueTest from './unit/core/send-queue.test.ts';
 import spokenMessagesTest from './unit/core/spoken-messages.test.ts';
 import micViewTest from './unit/core/mic-view.test.ts';
@@ -200,13 +205,6 @@ import echoCancel from './unit/gui/echo-cancel.test.ts';
 
 import i18n from './unit/i18n.test.ts';
 import smoke from './unit/smoke.test.ts';
-
-const writeTo = process.env[STORE_WRITER_ENV];
-if (writeTo) {
-  // A second process of the store's lock test, not a test run.
-  writeAsSecondProcess(writeTo);
-  process.exit(0);
-}
 
 run({
   naming,
@@ -229,6 +227,8 @@ run({
   configOptions,
   transport,
   air,
+  cursors,
+  rewind,
   receivedCalls,
   sessionModel,
   sessionStore,
@@ -260,6 +260,7 @@ run({
   agents,
   cliClaude,
   sandbox,
+  scope,
   shellPath,
   catalog,
   flatpakModule,
@@ -299,6 +300,7 @@ run({
   confirmation,
   hostTools,
   agentSession,
+  keepOptions,
   hostedSession,
   hostCalls,
   localLink,
@@ -390,6 +392,8 @@ run({
   sendQueueTest,
   spokenMessagesTest,
   sendNowTest,
+  steeringTest,
+  acpSteeringTest,
   micViewTest,
   voiceButtonTest,
   spokenReply,

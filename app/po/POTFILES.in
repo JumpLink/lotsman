@@ -29,6 +29,8 @@ app/src/core/paths.ts
 app/src/core/private-file.ts
 app/src/core/question-actions.ts
 app/src/core/question-state.ts
+app/src/core/quota-probe.ts
+app/src/core/quota.ts
 app/src/core/remote-peers.ts
 app/src/core/remote-rows.ts
 app/src/core/remote-source.ts
@@ -41,6 +43,7 @@ app/src/core/session-host.ts
 app/src/core/session-naming.ts
 app/src/core/session-offer.ts
 app/src/core/session-reset.ts
+app/src/core/session-scopes.ts
 app/src/core/settings.ts
 app/src/core/settings-view.ts
 app/src/core/skills.ts
@@ -66,6 +69,7 @@ app/src/frontends/cli/output.ts
 app/src/frontends/cli/provider.ts
 app/src/frontends/cli/questions.ts
 app/src/frontends/cli/resume.ts
+app/src/frontends/cli/rewind.ts
 app/src/frontends/cli/run.ts
 app/src/frontends/cli/sessions.ts
 app/src/frontends/cli/start.ts
