@@ -14,6 +14,7 @@ export type RowAction =
   | 'move-to'
   | 'hand-over'
   | 'subscribe'
+  | 'restart-agent'
   | 'end-agent'
   | 'take-over'
   | 'take-over-quick';
@@ -32,6 +33,8 @@ export interface RowHandlers {
   readonly moveTo: boolean;
   readonly handOver: boolean;
   readonly subscribe: boolean;
+  /** This row's agent runs, here or in `lotsman listen`: it can be started again (#433). */
+  readonly restartAgent?: boolean;
   /** Background work keeps this row's agent alive (`endable`): it can be ended here. */
   readonly endAgent?: boolean;
 }
@@ -54,6 +57,7 @@ export function rowActionsOf(handlers: RowHandlers, mainPinned: boolean, interes
     if (handlers.handOver) actions.push('hand-over');
     if (handlers.subscribe && effective !== 'subscribed') actions.push('subscribe');
   }
+  if (handlers.restartAgent) actions.push('restart-agent');
   if (handlers.endAgent) actions.push('end-agent');
   return actions;
 }
@@ -87,9 +91,16 @@ export function swipeSidesOf(actions: readonly RowAction[]): SwipeSides {
 /**
  * What a row of another device offers (ADR 0040): to continue the session here, with the old agent's
  * hand-over round first, or at once. Only while the device is reachable and the session was not already
- * taken over by someone; the round and the move run on the other device, which is asked.
+ * taken over by someone; the round and the move run on the other device, which is asked. `restart`: its
+ * agent runs there, and that device lets this one restart it (#433).
  */
-export function remoteRowActionsOf(takeOver: boolean, row: { online: boolean; moved: boolean }): RowAction[] {
-  if (!takeOver || !row.online || row.moved) return [];
-  return ['take-over', 'take-over-quick'];
+export function remoteRowActionsOf(
+  takeOver: boolean,
+  row: { online: boolean; moved: boolean; restart?: boolean },
+): RowAction[] {
+  if (!row.online || row.moved) return [];
+  return [
+    ...(takeOver ? (['take-over', 'take-over-quick'] as const) : []),
+    ...(row.restart ? (['restart-agent'] as const) : []),
+  ];
 }

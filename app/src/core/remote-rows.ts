@@ -25,6 +25,8 @@ export interface RemoteRowSession {
   /** The agent of `parent` runs it by itself (ADR 0051). */
   readonly agentChild?: true;
   readonly activity?: 'running' | 'waiting';
+  /** Its agent runs, and its device lets this one restart it (#433). */
+  readonly mayRestart?: true;
   /** The avatar's symbol the naming agent picked, as the serving device sent it. */
   readonly icon?: string;
   /** Where the session went, when another device took it over (`here`: the device that reads). */
@@ -45,6 +47,7 @@ export interface RemoteOrigin {
   readonly online: boolean;
   readonly sessionId: string;
   readonly activity?: 'running' | 'waiting';
+  readonly mayRestart?: true;
 }
 
 const PREFIX = 'remote:';
@@ -115,6 +118,7 @@ export class RemoteRows {
           online: device.online,
           sessionId: session.id,
           ...(session.activity ? { activity: session.activity } : {}),
+          ...(session.mayRestart ? { mayRestart: true as const } : {}),
         });
       }
     }
