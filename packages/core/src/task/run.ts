@@ -35,7 +35,7 @@ import {
 } from './deps.ts';
 import { taskGate, type GateDecision } from './gate.ts';
 import { runPrecheck } from './precheck.ts';
-import { pinSession, retryAfterUnavailable, serversFor, sessionOf } from './session.ts';
+import { pinSession, retryAfterUnavailable, serversFor, sessionOf, taskHold } from './session.ts';
 import { TaskFileError, TaskUsageError, renderTask, taskOf } from './skill.ts';
 
 /** How a task run ended, for the caller to route (ADR 0007 §4). `runTask` sends nothing to a channel. */
@@ -194,6 +194,10 @@ export async function runSession(
       handle = await deps.open({
         command: resolved.command,
         gate: { permission: gate },
+        ...taskHold(deps, resolved.command, task, [
+          ...serversFor(task, resolved),
+          ...(person ? [person.server] : []),
+        ]),
         ...(deps.onAgentLog ? { onLog: deps.onAgentLog } : {}),
       });
       started = await start(handle.client, person ? [person.server] : [], resolved);

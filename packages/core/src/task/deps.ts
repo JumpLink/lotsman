@@ -9,6 +9,7 @@
 
 import type { StopReason } from '@lotsman/acp';
 
+import type { McpHold } from '../agents/own-mcp.ts';
 import type { AgentCommand } from '../agents/stdio.ts';
 import type { Profile } from '../profile/profile.ts';
 import type { AnswerResult } from '../questions/answer.ts';
@@ -49,6 +50,11 @@ export interface RunDeps {
   readonly users: readonly User[];
   readonly profiles: readonly Profile[];
   readonly open: (options: OpenAgentOptions) => Promise<AgentHandle>;
+  /**
+   * What the agent's own files may start beside the servers a run hands it, by name (ADR 0052 point 8).
+   * Absent: the agent does as it likes.
+   */
+  readonly mcpHold?: (agent: AgentCommand, cwd: string, servers: readonly string[]) => McpHold;
   /** The agent a profile runs on, resolved by the app at start. */
   readonly commandFor: (profile: Profile) => AgentCommand;
   /** The task's last recorded run, which the precheck is told about. Absent: it hears "never". */

@@ -115,6 +115,11 @@ export interface AcpClientOptions {
    * sessions to their parent and listens after the turn: `AgentSession`. Default off.
    */
   airExtensions?: boolean;
+  /**
+   * What to put into the `_meta` of `session/new` (`null`), `session/load` and `session/resume`, asked at
+   * each call. Written for one agent's extension, never read back (guardrail 4).
+   */
+  sessionMeta?: (sessionId: SessionId | null) => Meta | undefined;
 }
 
 interface Pending {
@@ -149,6 +154,7 @@ export class AcpClient {
   readonly #cursors = new SessionCursors();
   /** Whether the agent has `session/rewind`; `null` until it was asked. */
   #rewindStops: boolean | null = null;
+  readonly #sessionMeta: NonNullable<AcpClientOptions['sessionMeta']>;
   readonly #clientInfo: Implementation;
   readonly #initializeTimeoutMs: number;
   #nextId = 1;
@@ -161,6 +167,7 @@ export class AcpClient {
     this.#clientInfo = options.clientInfo ?? LOTSMAN_IMPLEMENTATION;
     this.#concurrentPermissions = options.concurrentPermissions === true;
     this.#airExtensions = options.airExtensions === true;
+    this.#sessionMeta = options.sessionMeta ?? (() => undefined);
     this.#initializeTimeoutMs = options.initializeTimeoutMs ?? DEFAULT_INITIALIZE_TIMEOUT_MS;
     this.transport.onMessage((data) => this.#receive(data));
     this.transport.onClose((reason) => this.#failAll(reason));
@@ -304,17 +311,31 @@ export class AcpClient {
   // ─── session lifecycle ─────────────────────────────────────────────────────────────────────
 
   async newSession(params: NewSessionRequest): Promise<NewSessionResponse> {
-    return (await this.#request(CLIENT_METHODS.newSession, params)) as NewSessionResponse;
+    return (await this.#request(
+      CLIENT_METHODS.newSession,
+      this.#withMeta(params, null),
+    )) as NewSessionResponse;
+  }
+
+  #withMeta<T extends { _meta?: Meta }>(params: T, sessionId: SessionId | null): T {
+    const meta = this.#sessionMeta(sessionId);
+    return meta === undefined ? params : { ...params, _meta: { ...params._meta, ...meta } };
   }
 
   async loadSession(params: LoadSessionRequest): Promise<LoadSessionResponse> {
     // The replay names every message again, each with its cursor.
     this.#cursors.forget(params.sessionId);
-    return (await this.#request(CLIENT_METHODS.loadSession, params)) as LoadSessionResponse;
+    return (await this.#request(
+      CLIENT_METHODS.loadSession,
+      this.#withMeta(params, params.sessionId),
+    )) as LoadSessionResponse;
   }
 
   async resumeSession(params: ResumeSessionRequest): Promise<ResumeSessionResponse> {
-    return (await this.#request(CLIENT_METHODS.resumeSession, params)) as ResumeSessionResponse;
+    return (await this.#request(
+      CLIENT_METHODS.resumeSession,
+      this.#withMeta(params, params.sessionId),
+    )) as ResumeSessionResponse;
   }
 
   /**

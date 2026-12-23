@@ -13,7 +13,7 @@
 import { _, fmt } from '../../i18n.ts';
 import type { CommandModule } from 'yargs';
 
-import { openAgent, type LotsmanPaths } from '@lotsman/core';
+import { onlyTheList, openAgent, type LotsmanPaths } from '@lotsman/core';
 import { createSessionStore } from '@lotsman/session';
 
 import { agentForRecorded } from './choose.ts';
@@ -61,6 +61,8 @@ const command = (paths: LotsmanPaths): CommandModule => ({
     const launcher = resolved.command;
     const handle = await openAgent({
       command: launcher,
+      // It only asks for the stop: no server is needed, the agent's own ones neither.
+      ...(record ? { mcpHold: () => onlyTheList(launcher, record.cwd) } : {}),
       gate: silentGate(),
       onLog: (line) => {
         if (!quiet) err(fmt(_('  [agent] {line}'), { line }));

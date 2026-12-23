@@ -16,7 +16,8 @@ import { projectConfigOptions } from '../config.ts';
 import { applyConfigOptions } from '../profile/apply.ts';
 import type { Profile } from '../profile/profile.ts';
 import { resolveProfile, type ProfileSession } from '../profile/resolve.ts';
-import { withAuthHint, type AgentHandle } from '../run.ts';
+import type { AgentCommand } from '../agents/stdio.ts';
+import { withAuthHint, type AgentHandle, type OpenAgentOptions } from '../run.ts';
 import type { Task } from './task.ts';
 import { ModelUnavailableError, type RunDeps } from './deps.ts';
 
@@ -86,6 +87,21 @@ export function sessionOf(deps: RunDeps, profile: Profile): ProfileSession {
  */
 export function serversFor(task: Task, profile: ProfileSession): McpServer[] {
   return [...(task.mcpServers.length > 0 ? task.mcpServers : profile.mcpServers)];
+}
+
+/** What the agent's own files may start beside `servers`, as `deps.mcpHold` says it for an opener. */
+export function taskHold(
+  deps: Pick<RunDeps, 'mcpHold'>,
+  command: AgentCommand,
+  task: Task,
+  servers: readonly McpServer[],
+): Pick<OpenAgentOptions, 'mcpHold'> {
+  const hold = deps.mcpHold?.(
+    command,
+    task.cwd,
+    servers.map(({ name }) => name),
+  );
+  return hold ? { mcpHold: () => hold } : {};
 }
 
 /** The profile's model, then its other options, on a session that just started. */

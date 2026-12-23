@@ -106,6 +106,31 @@ export {
   type PiMcpServer,
 } from './agents/pi.ts';
 export {
+  holdsOwnMcp,
+  markedAgent,
+  mcpFixedAtStart,
+  mcpHoldMeta,
+  mcpHoldOf,
+  namesFor,
+  onlyTheList,
+  OWN_MCP_AGENTS,
+  ownMcpMark,
+  PI_OWN_MCP_ENV,
+  withMcpHold,
+  type KnownMcp,
+  type McpHold,
+} from './agents/own-mcp.ts';
+export {
+  claudeFolderMcp,
+  claudeMcp,
+  opencodeMcp,
+  ownMcpServers,
+  parseJsonc,
+  piHasExtension,
+  serverEntries,
+  type AgentMcpEntry,
+} from './agents/own-mcp-files.ts';
+export {
   adapterSetupFor,
   installCommandFor,
   needsNode,
@@ -832,11 +857,14 @@ export {
   activeMcpServers,
   mcpServerNames,
   mcpTogglesView,
+  mcpTitle,
+  ownMcpTitle,
   resumePending,
   toggleMcpServer,
   type McpOn,
   type McpToggle,
   type McpTogglesView,
+  type OwnMcpToggle,
 } from './mcp-toggles.ts';
 export {
   FREE_MODEL_WARNING,

@@ -1400,6 +1400,47 @@ export default async () => {
       expect(list.text).toContain('mail: off by default; you do not have it');
     });
 
+    await it('the servers of an agent’s own files follow the same rule (ADR 0052 point 8)', async () => {
+      const at = (id: string, agent: string, cwd: string) =>
+        newSession({ id, agent, cwd, title: 'T', at: AT });
+      const own = (has: readonly string[], agent = 'beta') => {
+        const r = rig({
+          mcpServers: [...SERVERS, { name: '@alpha', on: true }, { name: '@beta', on: true }],
+          mainId: () => 'ses_main',
+          records: [at('ses_main', agent, `${ROOT}/one`)],
+        });
+        const host = r.host as SessionHost;
+        host.mcpOf = (id) => (id === 'ses_main' ? has : null);
+        // `mail` is Lotsman's to decide, so a file that names it too is no reason.
+        host.ownMcpNames = (_agent, cwd) =>
+          cwd === `${ROOT}/two` ? ['files', 'extra', 'mail'] : ['files', 'mail'];
+        const start = (folder: string, mcp?: Record<string, boolean>) =>
+          r.call(
+            'session_start',
+            starting(mcp, {
+              settings: { agent: 'beta', cwd: `${ROOT}/${folder}`, mode: 'manual', ...(mcp ? { mcp } : {}) },
+            }),
+          );
+        return { r, start };
+      };
+      const all = ['lotsman', 'notes', '@beta'];
+      expect((await own(all).start('one')).data?.['mcp']).toStrictEqual(all);
+      // Another folder names one more: the child would have what its starter has not.
+      const more = await own(all).start('two');
+      expect(more.data?.['mcp']).toStrictEqual(['lotsman', 'notes']);
+      expect(more.text).toContain('(extra)');
+      const asked = own(all);
+      expect((await asked.start('two', { '@beta': true })).data?.['asksFor']).toStrictEqual(['@beta']);
+      asked.r.host.asked.pop()!.decline();
+      // Off in the starter, or another agent: off in the child.
+      expect((await own(['lotsman']).start('one')).data?.['mcp']).toStrictEqual(['lotsman']);
+      const other = await own(['lotsman', '@alpha'], 'alpha').start('one');
+      expect(other.data?.['mcp']).toStrictEqual(['lotsman']);
+      const foreign = await own(all).start('one', { '@alpha': true });
+      expect(foreign.ok).toBe(false);
+      expect(foreign.text).toContain('only for a session on alpha');
+    });
+
     /** A session `ses_child` that asks for servers, with the person's answer in the test's hands. */
     const asking = (askOnly = false) => {
       const r = withServers(child);

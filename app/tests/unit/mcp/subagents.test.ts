@@ -69,13 +69,13 @@ export default async () => {
       expect('instructions' in (JSON.parse(plain!) as { result: object }).result).toBe(false);
     });
 
-    await it("Pi's system prompt says so when its lotsman server holds a session token", () => {
-      const run = (env: Record<string, string>) => {
+    await it("Pi's system prompt says so when its lotsman server holds a session token", async () => {
+      const run = async (env: Record<string, string>) => {
         const handlers = new Map<string, (event: { systemPrompt: string }) => unknown>();
         process.env['LOTSMAN_MCP_SERVERS'] = JSON.stringify([
           { name: 'lotsman', config: { command: '/synthetic/lotsman', args: ['mcp'], env } },
         ]);
-        lotsmanPi({
+        await lotsmanPi({
           registerMcpServer: () => undefined,
           on: (name, handler) => void handlers.set(name, handler),
         });
@@ -84,11 +84,11 @@ export default async () => {
           ? (handler({ systemPrompt: 'BASE' }) as { systemPrompt: string } | undefined)
           : undefined;
       };
-      const told = run({ LOTSMAN_SESSION_TOKEN: 'synthetic' });
+      const told = await run({ LOTSMAN_SESSION_TOKEN: 'synthetic' });
       expect(told!.systemPrompt.startsWith('BASE')).toBe(true);
       mentionsTheRule(told!.systemPrompt);
-      expect(run({ LOTSMAN_SESSION_TOKEN: 'synthetic', LOTSMAN_TOOLS_SCOPE: 'ask' })).toBeUndefined();
-      expect(run({})).toBeUndefined();
+      expect(await run({ LOTSMAN_SESSION_TOKEN: 'synthetic', LOTSMAN_TOOLS_SCOPE: 'ask' })).toBeUndefined();
+      expect(await run({})).toBeUndefined();
       expect(process.env['LOTSMAN_MCP_SERVERS']).toBeUndefined();
     });
   });

@@ -53,6 +53,8 @@ function rig(
     servers: () => [
       { name: 'notes', on: true },
       { name: 'mail', on: false },
+      { name: '@pi', on: false },
+      { name: '@claude', on: true },
     ],
     confirmServers: async (names) => {
       log.push(`servers ${names.join()}`);
@@ -157,6 +159,8 @@ export default async () => {
         mcp: ['notes', 'mail'],
         asked: ['servers mail'],
       });
+      // The agent's own servers are one name among them; another agent's do not come along.
+      expect(await move(['@pi', '@claude'], true)).toStrictEqual({ mcp: ['@pi'], asked: ['servers @pi'] });
       // An older Lotsman there names none: this device's defaults, not everything it has.
       expect(await move(undefined)).toStrictEqual({ mcp: ['notes'], asked: [] });
       expect(await move(['unknown-here', { name: 'evil', command: 'sh' }])).toStrictEqual({

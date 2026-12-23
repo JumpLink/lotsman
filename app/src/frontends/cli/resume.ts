@@ -26,6 +26,7 @@ import { createSessionStore } from '@lotsman/session';
 import type { TranscriptEntry } from '@lotsman/session';
 
 import { serversWithoutWindow } from '../../core/listen-mcp.ts';
+import { mcpHoldFor, mcpSwitches } from '../../core/mcp-switches.ts';
 import { mcpServersFor } from '../../core/own-mcp.ts';
 import { agentForRecorded } from './choose.ts';
 import { commandGate } from './gate.ts';
@@ -93,8 +94,18 @@ const command = (paths: LotsmanPaths): CommandModule => ({
 
     const transcript: TranscriptEntry[] = [];
     try {
+      // The servers: the ones on its record, minus what only a window can hand out (a key from the
+      // keyring, a sign-in). A record without the field was opened before ADR 0052 and gets Lotsman's own.
+      const on = record.mcp;
+      const mcpServers =
+        on === undefined
+          ? mcpServersFor(paths.settingsFile)
+          : (await serversWithoutWindow(paths.settingsFile)).filter(({ name }) => on.includes(name));
+      const names = mcpServers.map((server) => server.name);
+      const hold = mcpHoldFor(mcpSwitches(paths.settingsFile), launcher, record.cwd, names, on ?? null);
       const agent = await openAgent({
         command: launcher,
+        mcpHold: () => hold,
         gate: commandGate({ terminal, denyAll }),
         onLog: (line) => {
           if (!quiet) err(fmt(_('  [agent] {line}'), { line }));
@@ -109,13 +120,6 @@ const command = (paths: LotsmanPaths): CommandModule => ({
 
       // The cwd comes from the record, not from the shell: a session's scope is part of what it
       // is, and resuming it from somewhere else would change what it can reach.
-      // The servers too: the ones on its record, minus what only a window can hand out (a key from the
-      // keyring, a sign-in). A record without the field was opened before ADR 0052 and gets Lotsman's own.
-      const on = record.mcp;
-      const mcpServers =
-        on === undefined
-          ? mcpServersFor(paths.settingsFile)
-          : (await serversWithoutWindow(paths.settingsFile)).filter(({ name }) => on.includes(name));
       const { configOptions } = await withAuthHint(`reattach ${id}`, () =>
         agent.client.reattach(id, {
           cwd: record.cwd,

@@ -11,6 +11,7 @@ import type { SessionConfigOption } from '@lotsman/acp/types';
 import { agentVersion } from './agents/agent-version.ts';
 import { adapterSetupFor } from './agents/host-agents.ts';
 import type { NewChatAgent } from './agents/new-chat.ts';
+import { onlyTheList } from './agents/own-mcp.ts';
 import { resolveRecorded, type ResolveContext, type ResolvedAgent } from './agents/resolve.ts';
 import { whichAsync, type AgentCommand } from './agents/stdio.ts';
 import { sanitizeCachedOptions, type ProbeStore } from './config-cache.ts';
@@ -89,6 +90,8 @@ async function askOptions(probe: OptionsProbe): Promise<SessionConfigOption[]> {
     handle = await (probe.open ?? openAgent)({
       command: probe.command,
       gate: DENY_EVERYTHING,
+      // It asks for a list and ends: none of the agent's own servers has to start for that.
+      mcpHold: () => onlyTheList(probe.command, probe.cwd),
       onSpawn: (close) => {
         kill = close;
         if (stopped) void reap();

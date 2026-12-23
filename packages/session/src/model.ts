@@ -278,6 +278,7 @@ export interface SessionRecord {
    * The **names** of the MCP servers this session has switched on (ADR 0052), so that whoever starts its
    * agent again gives it the same ones. Never a command, an address, a variable or a token: those come from
    * the settings and the keyring of the moment, and a name without a server there does nothing. What is
+   * `@claude` stands for the servers Claude Code starts from its own files. What is
    * reachable, not what is allowed (guardrail 1): every call is still asked. Absent: nobody chose, which
    * means every server, as for all sessions before that ADR.
    */
@@ -447,7 +448,8 @@ export function withWanted(record: SessionRecord, wanted: WantedSettings): Sessi
   return clean === null ? rest : { ...rest, wanted: clean };
 }
 
-const MCP_NAME = /^[a-z0-9][a-z0-9._-]*$/i;
+// `@` and a launcher id stand for that agent's own servers, as one entry (`ownMcpMark` in the core).
+const MCP_NAME = /^@?[a-z0-9][a-z0-9._-]*$/i;
 const MAX_MCP_NAME = 200;
 const MAX_MCP = 200;
 

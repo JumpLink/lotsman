@@ -20,10 +20,14 @@
 
 import type { McpServer } from '@lotsman/acp';
 
+import { agentLabel } from './agents/new-chat.ts';
+import { markedAgent } from './agents/own-mcp.ts';
 import { _, fmt } from './i18n.ts';
 
 export interface McpToggle {
   readonly name: string;
+  /** What to call it where the name is not one a person knows (an agent's own servers). */
+  readonly title?: string;
   readonly on: boolean;
   /** The tooltip: what the toggle does, or why it cannot be used. */
   readonly tooltip: string;
@@ -41,6 +45,11 @@ export interface McpTogglesView {
   readonly selectable: boolean;
   /** A change waits for background work; `McpToggle.tooltip` says so, and a row without one shows it. */
   readonly waiting?: boolean;
+  /**
+   * What is on and has no toggle: an agent's own servers where its files name none. They stay part of what
+   * the conversation has (a plugin's, a claude.ai connector), for a session that takes over from it.
+   */
+  readonly alsoOn?: readonly string[];
 }
 
 /** The view of a conversation with no MCP servers. */
@@ -66,17 +75,27 @@ export function mcpServerNames(servers: readonly McpServer[]): string[] {
  * set of servers, and a resume for a reordering would be a round trip that changes nothing.
  * `null` — the agent holds no list for this session — is never pending: a later attach carries it.
  */
-export function resumePending(held: readonly string[] | null, active: readonly McpServer[]): boolean {
+export function resumePending(held: readonly string[] | null, active: readonly string[]): boolean {
   if (held === null) return false;
-  const want = new Set(mcpServerNames(active));
+  const want = new Set(active);
   const have = new Set(held);
   if (want.size !== have.size) return true;
   for (const name of want) if (!have.has(name)) return true;
   return false;
 }
 
+/** The agent's own servers as one more switch: the mark they stand under, and the names in its files. */
+export interface OwnMcpToggle {
+  readonly mark: string;
+  readonly agent: string;
+  readonly names: readonly string[];
+}
+
 export interface McpTogglesInput {
   readonly servers: readonly McpServer[];
+  /** Absent: the agent has none that Lotsman does not have too, or nobody can switch them. */
+  readonly own?: OwnMcpToggle;
+  readonly alsoOn?: readonly string[];
   readonly on: McpOn;
   /** Whether the agent process already holds this conversation's session. */
   readonly agentHolds: boolean;
@@ -86,6 +105,17 @@ export interface McpTogglesInput {
   readonly respawn?: boolean;
   /** A change waits because work runs in the background, which the agent would lose with it. */
   readonly waiting?: boolean;
+}
+
+/** What the switch over an agent's own servers is called, everywhere it is named to a person. */
+export function ownMcpTitle(agent: string): string {
+  return fmt(_('Own servers of {agent}'), { agent });
+}
+
+/** A name of a session's list as a person reads it: a server's name, or whose own servers it stands for. */
+export function mcpTitle(name: string): string {
+  const agent = markedAgent(name);
+  return agent === null ? name : ownMcpTitle(agentLabel(agent));
 }
 
 /** Where a server lives, in one short line: a remote one by host, a local one by command. */
@@ -110,7 +140,7 @@ function serverDetail(server: McpServer | undefined): string {
  */
 export function mcpTogglesView(input: McpTogglesInput): McpTogglesView {
   const names = [...new Set(mcpServerNames(input.servers))];
-  if (names.length === 0) return NO_MCP_TOGGLES;
+  if (names.length === 0 && !input.own) return NO_MCP_TOGGLES;
   const selectable = !(input.agentHolds && input.resume === false && input.respawn !== true);
   const tooltip = (name: string): string => {
     if (!selectable) return _('This agent cannot change MCP servers in a running conversation.');
@@ -118,17 +148,36 @@ export function mcpTogglesView(input: McpTogglesInput): McpTogglesView {
       return _('Work runs in the background. The change applies once it has ended.');
     return fmt(_('MCP server {name}. A change applies from the next message.'), { name });
   };
+  const { own } = input;
   return {
     visible: true,
     selectable,
     ...(input.waiting === true ? { waiting: true } : {}),
-    toggles: names.map((name) => ({
-      name,
-      on: input.on === null || input.on.has(name),
-      label: fmt(_('MCP server {name}'), { name }),
-      detail: serverDetail(input.servers.find((server) => server.name === name)),
-      tooltip: tooltip(name),
-    })),
+    ...(input.alsoOn?.length ? { alsoOn: input.alsoOn } : {}),
+    toggles: [
+      ...names.map((name) => ({
+        name,
+        on: input.on === null || input.on.has(name),
+        label: fmt(_('MCP server {name}'), { name }),
+        detail: serverDetail(input.servers.find((server) => server.name === name)),
+        tooltip: tooltip(name),
+      })),
+      ...(own
+        ? [
+            {
+              name: own.mark,
+              title: ownMcpTitle(own.agent),
+              on: input.on === null || input.on.has(own.mark),
+              label: ownMcpTitle(own.agent),
+              detail: own.names.join(', '),
+              tooltip:
+                selectable && input.waiting !== true
+                  ? _('Servers from the agent’s own files. A change applies from the next message.')
+                  : tooltip(own.mark),
+            },
+          ]
+        : []),
+    ],
   };
 }
 
@@ -141,9 +190,12 @@ export function toggleMcpServer(
   on: McpOn,
   name: string,
   value: boolean,
+  /** The mark of the agent's own servers, when the host can switch them. */
+  mark: string | null = null,
 ): Set<string> | null {
-  if (!servers.some((server) => server.name === name)) return on === null ? null : new Set(on);
-  const next = new Set(on ?? mcpServerNames(servers));
+  const known = [...mcpServerNames(servers), ...(mark === null ? [] : [mark])];
+  if (!known.includes(name)) return on === null ? null : new Set(on);
+  const next = new Set(on ?? known);
   if (value) next.add(name);
   else next.delete(name);
   return next;

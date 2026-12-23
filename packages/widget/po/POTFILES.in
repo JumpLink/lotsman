@@ -19,6 +19,8 @@ packages/core/src/agents/isolation.ts
 packages/core/src/agents/launcher.ts
 packages/core/src/agents/new-chat.ts
 packages/core/src/agents/opencode.ts
+packages/core/src/agents/own-mcp-files.ts
+packages/core/src/agents/own-mcp.ts
 packages/core/src/agents/pi.ts
 packages/core/src/agents/probe.ts
 packages/core/src/agents/resolve.ts

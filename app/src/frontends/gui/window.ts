@@ -105,6 +105,8 @@ import {
   type AgentCommand,
   type ConfirmationAction,
   type EmptyStateView,
+  OWN_MCP_AGENTS,
+  ownMcpMark,
   type McpOffer,
   type McpServer,
   type ModelPolicy,
@@ -477,6 +479,9 @@ export interface MainWindowOptions {
   readonly mcpServers?: readonly McpServer[];
   /** The names of those a new chat starts with (ADR 0052), read whenever one is made. Absent: all. */
   readonly mcpDefaults?: () => readonly string[];
+  /** Every server name Lotsman decides about, and what an agent's own files name (ADR 0052 point 8). */
+  readonly mcpKnown?: AgentSessionOptions['mcpKnown'];
+  readonly ownMcpServers?: AgentSessionOptions['ownMcpServers'];
   /**
    * The main session (ADR 0021): where its pin is kept, the data directory its own folder goes under,
    * and its settings, read on every request. Absent: no main session, and every session request is
@@ -1182,6 +1187,8 @@ export class MainWindow extends Adw.ApplicationWindow {
       },
       ...(mcpServers ? { mcpServers } : {}),
       ...(options.mcpDefaults ? { mcpDefaults: options.mcpDefaults() } : {}),
+      ...(options.mcpKnown ? { mcpKnown: options.mcpKnown } : {}),
+      ...(options.ownMcpServers ? { ownMcpServers: options.ownMcpServers } : {}),
       ...(options.modelPolicy ? { modelPolicy: options.modelPolicy } : {}),
       ...(options.configCache ? { configCache: options.configCache } : {}),
       limitMemory: this.#limitMemory,
@@ -1614,6 +1621,13 @@ export class MainWindow extends Adw.ApplicationWindow {
               ],
         defaultCwd: () => this.#lastCwd ?? this.#options.newChat?.cwd ?? GLib.get_home_dir(),
         mcpServers: () => this.#mcpOffers(),
+        ownMcpNames: (agentId, cwd) =>
+          (
+            this.#options.ownMcpServers?.({ id: agentId, title: agentId, program: agentId, args: [] }, cwd) ??
+            []
+          )
+            .filter((entry) => entry.enabled)
+            .map((entry) => entry.name),
         mcpOfChat: (id) => (id === null ? this.#freshMain() : this.#liveChat(id))?.mcpServersOn ?? null,
         switchOn: (id, server) => {
           const chat = this.#liveChat(id);
@@ -2315,7 +2329,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       record,
       old ? { options: old.configOptions, mode: old.permissionMode, mcp: old.mcpServersOn } : null,
       this.#permissionMode ?? 'manual',
-      (this.#options.mcpServers ?? []).map((server) => server.name),
+      this.#mcpOffers().map(({ name }) => name),
     );
     const fresh = this.#buildChat(main);
     if (!fresh.startOver(spec)) {
@@ -2494,10 +2508,10 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** The servers a chat here can have, and which are on by default (ADR 0052). */
   #mcpOffers(): McpOffer[] {
     const on = this.#options.mcpDefaults?.() ?? null;
-    return (this.#options.mcpServers ?? []).map(({ name }) => ({
-      name,
-      on: on === null || on.includes(name),
-    }));
+    return [
+      ...(this.#options.mcpServers ?? []).map(({ name }) => name),
+      ...(this.#options.ownMcpServers ? OWN_MCP_AGENTS.map(ownMcpMark) : []),
+    ].map((name) => ({ name, on: on === null || on.includes(name) }));
   }
 
   /** A card built before the person changed the defaults shows the ones of now (ADR 0052). */

@@ -10,7 +10,7 @@ import { profileOf } from '../profile/resolve.ts';
 import type { Task } from './task.ts';
 import { ModelUnavailableError, type PrecheckVerdict, type RunDeps } from './deps.ts';
 import { taskGate, type GateDecision } from './gate.ts';
-import { pinSession, retryAfterUnavailable, sessionOf } from './session.ts';
+import { pinSession, retryAfterUnavailable, sessionOf, taskHold } from './session.ts';
 
 /**
  * The precheck's verdict: the message's last non-empty line, without markdown emphasis or a full
@@ -81,6 +81,7 @@ export async function runPrecheck(
       handle = await deps.open({
         command: resolved.command,
         gate: { permission: gate },
+        ...taskHold(deps, resolved.command, task, task.mcpServers),
         ...(deps.onAgentLog ? { onLog: deps.onAgentLog } : {}),
       });
       // Only the task's own servers: the precheck stays read-only, so it inherits nothing from a profile.

@@ -1,10 +1,16 @@
 /**
- * The MCP servers an agent brings by its own configuration (ADR 0027) — shown, never edited.
+ * The MCP servers an agent brings by its own files (ADR 0027, ADR 0052): read, never edited.
  *
- * Pure: the caller reads the files. Names and where a server lives are all that is read; a header, an
- * environment value or a command's arguments are never taken out of the file, so a credential in an
- * agent's config does not travel into a list on screen.
+ * Names and where a server lives are all that is taken; a header, an environment value or a command's
+ * arguments never leave the file, so a credential in an agent's config does not travel into a list on screen.
+ *
+ * Which files each agent loads was measured with `scripts/probes/acp-mcp-own-files.mjs`. A server an agent
+ * gets another way (a plugin, a claude.ai connector, an account's managed config) is in no file here.
  */
+
+import { readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
 
 export interface AgentMcpEntry {
   /** The launcher id the server belongs to (`opencode`, `claude`). */
@@ -13,7 +19,7 @@ export interface AgentMcpEntry {
   /** Host of a remote server, or the program of a local one. */
   readonly where: string;
   readonly enabled: boolean;
-  /** The one folder it belongs to; absent: every session of the agent has it. */
+  /** The folder whose file names it; absent: every session of the agent has it. */
   readonly folder?: string;
 }
 
@@ -59,18 +65,24 @@ function program(command: unknown): string {
   return typeof first === 'string' ? (first.split('/').pop() ?? '') : '';
 }
 
-/** `mcp` of an opencode config: `{type: 'remote', url}` or `{type: 'local', command: [...]}`. */
+/**
+ * `mcp` of an opencode config: servers by name (`enabled: false` switches one off), or since 2.x under
+ * `servers` (`disabled: true`).
+ */
 export function opencodeMcp(config: unknown, folder: string | null = null): AgentMcpEntry[] {
   const mcp = record(config) ? config['mcp'] : undefined;
   if (!record(mcp)) return [];
-  return Object.entries(mcp).flatMap(([name, entry]) =>
+  const { servers, ...flat } = mcp;
+  // A server may be called "servers"; then it has a type.
+  const nested = record(servers) && typeof servers['type'] !== 'string';
+  return Object.entries(nested ? { ...flat, ...servers } : mcp).flatMap(([name, entry]) =>
     record(entry)
       ? [
           {
             agent: 'opencode',
             name,
             where: entry['type'] === 'remote' ? hostOf(entry['url']) : program(entry['command']),
-            enabled: entry['enabled'] !== false,
+            enabled: entry['enabled'] !== false && entry['disabled'] !== true,
             ...(folder === null ? {} : { folder }),
           },
         ]
@@ -116,4 +128,93 @@ export function serverEntries(agent: string, config: unknown): AgentMcpEntry[] {
         ]
       : [],
   );
+}
+
+/** `folder` and every folder above it, the nearest first. */
+function upwards(folder: string): string[] {
+  const out = [folder];
+  for (let at = folder; dirname(at) !== at; at = dirname(at)) out.push(dirname(at));
+  return out;
+}
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+/** Pi reads a project's file only where the person trusted the project: the nearest answer counts. */
+function piTrusts(trust: unknown, cwd: string): boolean {
+  const known = record(trust) ? trust : {};
+  return (
+    upwards(cwd)
+      .map((folder) => known[folder])
+      .find((answer) => typeof answer === 'boolean') === true
+  );
+}
+
+/**
+ * The servers `agent` starts from its own files in a session in `cwd` (`null`: only what every session has),
+ * each name once: the entry the agent takes when several files have it. A missing or broken file has none.
+ */
+export function ownMcpServers(
+  agent: { readonly id: string; readonly env?: Env },
+  cwd: string | null,
+  inherited: Env = process.env,
+  readFile: (path: string) => string = (path) => readFileSync(path, 'utf8'),
+): AgentMcpEntry[] {
+  const env = { ...inherited, ...agent.env };
+  const home = env['HOME'] || homedir();
+  const json = (...parts: string[]): unknown => {
+    try {
+      return parseJsonc(readFile(join(...parts)));
+    } catch {
+      return null;
+    }
+  };
+  const folders = cwd === null ? [] : upwards(cwd);
+  let found: AgentMcpEntry[] = [];
+  if (agent.id === 'claude') {
+    const person = json(env['CLAUDE_CONFIG_DIR'] || home, '.claude.json');
+    const [everywhere, here] = [claudeMcp(person), claudeMcp(person, cwd)];
+    found = [
+      ...here.slice(everywhere.length),
+      ...folders.flatMap((folder) => claudeFolderMcp(json(folder, '.mcp.json'), folder)),
+      ...everywhere,
+    ];
+  } else if (agent.id === 'opencode') {
+    const both = (dir: string, folder: string | null): AgentMcpEntry[] =>
+      ['opencode.jsonc', 'opencode.json'].flatMap((name) => opencodeMcp(json(dir, name), folder));
+    const config = join(env['XDG_CONFIG_HOME'] || join(home, '.config'), 'opencode');
+    const named = env['OPENCODE_CONFIG'];
+    found = [
+      ...folders.flatMap((folder) => both(join(folder, '.opencode'), folder)),
+      ...folders.flatMap((folder) => both(folder, folder)),
+      ...(named ? opencodeMcp(json(named)) : []),
+      ...both(config, null),
+    ];
+  } else if (agent.id === 'pi') {
+    const dir = env['PI_CODING_AGENT_DIR'] || join(home, '.pi', 'agent');
+    const project = cwd !== null && piTrusts(json(dir, 'trust.json'), cwd) ? cwd : null;
+    found = [
+      ...(project === null ? [] : inFolder(serverEntries('pi', json(project, '.pi', 'mcp.json')), project)),
+      ...serverEntries('pi', json(dir, 'mcp.json')),
+    ];
+  }
+  const names = new Set<string>();
+  return found.filter(({ name }) => !names.has(name) && names.add(name));
+}
+
+/** Whether the person's Pi loads Lotsman's extension; without it Pi takes no servers from Lotsman at all. */
+export function piHasExtension(
+  env: Env = process.env,
+  readFile: (path: string) => string = (path) => readFileSync(path, 'utf8'),
+): boolean {
+  try {
+    const dir = env['PI_CODING_AGENT_DIR'] || join(env['HOME'] || homedir(), '.pi', 'agent');
+    const settings = parseJsonc(readFile(join(dir, 'settings.json')));
+    const packages = record(settings) && Array.isArray(settings['packages']) ? settings['packages'] : [];
+    return packages.some((entry) => {
+      const source: unknown = record(entry) ? entry['source'] : entry;
+      return typeof source === 'string' && /(^|[/:])(pi-extension|lotsman-pi)\/?(@[^/]*)?$/.test(source);
+    });
+  } catch {
+    return false;
+  }
 }

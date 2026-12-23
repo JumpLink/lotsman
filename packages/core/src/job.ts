@@ -126,6 +126,8 @@ export interface JobOptions<T> {
   readonly schema?: object;
   /** Forwarded unchanged to `session/new`. Default `[]`. */
   readonly mcpServers?: readonly McpServer[];
+  /** What the agent's own files may start; see `OpenAgentOptions.mcpHold`. */
+  readonly mcpHold?: OpenAgentOptions['mcpHold'];
   /** Answers the agent's permission requests. Default `denyAll`; nobody is ever asked. */
   readonly gate?: PermissionGate;
   readonly signal?: AbortSignal;
@@ -245,6 +247,7 @@ export async function runJob<T>(options: JobOptions<T>): Promise<JobResult<T>> {
     const opened = await open({
       command: options.command,
       gate: { permission: gate },
+      ...(options.mcpHold ? { mcpHold: options.mcpHold } : {}),
       ...(options.onLog ? { onLog: (line: string) => options.onLog?.({ source: 'agent', line }) } : {}),
       onSpawn: (close) => {
         closeSpawned = close;
