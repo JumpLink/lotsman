@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 07:33+0100\n"
+"POT-Creation-Date: 2026-12-23 08:56+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -2792,7 +2792,7 @@ msgstr ""
 msgid "OK"
 msgstr "OK"
 
-#: app/src/index.ts:70
+#: app/src/index.ts:71
 msgid ""
 "use the directories of this build profile (development: the window of "
 "build:app:dev)"

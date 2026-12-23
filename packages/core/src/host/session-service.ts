@@ -133,13 +133,13 @@ export class SessionService {
 
 function busy(hosted: HostedSession): boolean {
   const c = hosted.controller;
-  return c.turnRunning || c.tasksRunning || hosted.openCards.length > 0;
+  return c.turnRunning || c.tasksRunning || c.snapshot.rewinding === true || hosted.openCards.length > 0;
 }
 
 export function statusOf(hosted: HostedSession): LiveStatus {
   const snapshot = hosted.controller.snapshot;
   if (snapshot.attachment.status === 'failed') return 'failed';
   if (hosted.openCards.length > 0 || snapshot.state === 'waiting-for-you') return 'waiting';
-  if (snapshot.state === 'thinking') return 'running';
+  if (snapshot.state === 'thinking' || snapshot.rewinding) return 'running';
   return 'idle';
 }

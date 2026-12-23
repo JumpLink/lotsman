@@ -285,6 +285,22 @@ export default async function run(): Promise<void> {
       expect(h.queue.items[0]?.held).toBe(true);
       h.spoken.dispose();
     });
+
+    await it('does not send or interrupt for messages a rewind held back', async () => {
+      const h = harness();
+      h.queue.rewinding();
+      h.queue.submit('old', 'idle');
+      expect(h.force.request()).toBe('ignored');
+      h.queue.rewindEnded(true, 'idle');
+      h.agent.starts();
+      expect(h.force.request()).toBe('ignored');
+      expect(h.log.interrupts).toBe(0);
+      expect(h.sent.length).toBe(0);
+      h.queue.submit('new', 'thinking');
+      expect(h.force.request()).toBe('interrupting');
+      h.agent.stops();
+      expect(h.texts()).toBe('new');
+    });
   });
 
   await describe('send now — into the running turn (ADR 0037)', async () => {
@@ -443,6 +459,42 @@ export default async function run(): Promise<void> {
       expect(h.queue.items.map((item) => item.text).join('|')).toBe('a|b');
       h.queue.clear();
       expect(h.queue.items.map((item) => item.text).join('|')).toBe('a');
+    });
+
+    await it('a rewind meanwhile: the running turn is not interrupted for the message, and nothing is said', async () => {
+      for (const value of ['promptRequired', 'failed'] as const) {
+        const refused = steering();
+        refused.agent.starts();
+        refused.queue.submit('a', refused.turn());
+        refused.force.request();
+        refused.queue.rewinding();
+        await refused.answer(value);
+        expect(refused.force.phase).toBe('idle');
+        refused.queue.rewindEnded(false, refused.turn());
+        expect(refused.log.interrupts).toBe(0);
+        expect(refused.misses.length).toBe(0);
+        refused.agent.ends();
+        expect(refused.texts()).toBe('a');
+
+        // Answered only after the rewind, with the next turn already running.
+        const late = steering();
+        late.agent.starts();
+        late.queue.submit('a', late.turn());
+        late.force.request();
+        late.queue.rewinding();
+        late.agent.stops();
+        late.queue.rewindEnded(true, late.turn());
+        late.queue.submit('next', late.turn());
+        late.queue.submit('later', late.turn());
+        await late.answer(value);
+        expect(late.log.interrupts).toBe(0);
+        expect(late.misses.length).toBe(0);
+        expect(late.texts()).toBe('next');
+        expect(late.queue.items.map((item) => [item.text, item.unsent])).toStrictEqual([
+          ['a', true],
+          ['later', undefined],
+        ]);
+      }
     });
 
     await it('stop and send: what was not read goes first, as one message, and names what it repeats', () => {
