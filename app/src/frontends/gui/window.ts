@@ -187,7 +187,12 @@ import { deskHost } from '../../core/desk-host.ts';
 import { listenPaths } from '../../core/paths.ts';
 import { quotaStore } from '../../core/quota.ts';
 import { ChatPool, type ChatFacts, type RowActivity } from './chat-pool.ts';
-import { beginIn, ContinueSessions, type ContinuePorts } from '../../core/continue-sessions.ts';
+import {
+  beginIn,
+  ContinueSessions,
+  stopAllConfirmation,
+  type ContinuePorts,
+} from '../../core/continue-sessions.ts';
 import { withoutMessages } from '../../core/continuation-text.ts';
 import { DiedAtWork } from '../../core/died-at-work.ts';
 import { AGENT_GONE_GRACE_MS, agentDied, type DeskState, type LiveWork } from '../../core/interrupted.ts';
@@ -4010,13 +4015,18 @@ export class MainWindow extends Adw.ApplicationWindow {
     ]);
   }
 
+  #confirmStopAll(): void {
+    const going = this.#continue?.view.progress;
+    if (going) showResetDialog(this, stopAllConfirmation(going.total), () => this.#continue?.stopAll());
+  }
+
   /** The strip about interrupted sessions, one per pane: on a collapsed window only one pane shows. */
   #continueStrip(content: boolean): Gtk.Widget {
     const strip = new ContinueStrip(
       {
         onContinue: () => this.#continue?.acceptOffer(),
         onDecline: () => this.#continue?.declineOffer(),
-        onStop: () => this.#continue?.stopAll(),
+        onStop: () => this.#confirmStopAll(),
         onDismiss: () => this.#continue?.dismiss(),
         onAuto: (answer) => {
           // Only here and in Preferences: a person's tap, never an action or a tool (ADR 0045).

@@ -10,6 +10,7 @@ import { continuationText, withoutMessages } from '../../../src/core/continuatio
 import {
   beginIn,
   ContinueSessions,
+  stopAllConfirmation,
   type ContinueChat,
   type ContinuePorts,
   type ContinueRecord,
@@ -612,6 +613,12 @@ export default async () => {
       expect(w.calls).toContain('drop a');
       expect(w.notices.size).toBe(0);
       expect(w.it.holds('a')).toBe(false);
+    });
+
+    await it('Stop All says first how many it ends', async () => {
+      expect(stopAllConfirmation(1).heading).toBe('Stop 1 Session?');
+      const { heading, confirm, cancel } = stopAllConfirmation(7);
+      expect([heading, confirm, cancel]).toStrictEqual(['Stop 7 Sessions?', 'Stop All', 'Cancel']);
     });
 
     await it('Stop All ends what was started and starts nothing more', async () => {

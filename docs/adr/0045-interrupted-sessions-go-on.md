@@ -122,7 +122,8 @@ has said something, or after 45 s. While the device is short of memory
 line waits and looks again. A session that cannot go on says why in its chat, has a mark in the list until
 it is opened, and its parent is told. A session whose folder is gone is sorted out before the first one starts,
 so no parent is told that it goes on. The others are not held up. *Stop All* ends the line and stops what
-it started.
+it started. *Amended 2026-12-23:* it asks first and says how many sessions stop, with Cancel as the default. The
+card comes up by itself seconds after a start, and one tap on it had ended seven working turns by mistake.
 
 ### Permissions
 
