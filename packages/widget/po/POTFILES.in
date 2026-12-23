@@ -59,6 +59,7 @@ packages/core/src/custom/plan.ts
 packages/core/src/custom/settings.ts
 packages/core/src/cwd.ts
 packages/core/src/day.ts
+packages/core/src/delivery.ts
 packages/core/src/device-manager.ts
 packages/core/src/devices.ts
 packages/core/src/devtools-deny.ts

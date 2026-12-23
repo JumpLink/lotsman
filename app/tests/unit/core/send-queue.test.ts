@@ -475,6 +475,21 @@ export default async function run(): Promise<void> {
         }
     });
 
+    await it('says whether any of it is the person’s, for what they wrote before to go along', async () => {
+      const mine: boolean[] = [];
+      const queue = sendQueue({ send: (_t, _q, _i, _d, _a, person) => void mine.push(person) });
+      queue.submit('typed', 'idle');
+      queue.submit('from a host', 'idle', [], false, 'session');
+      queue.turnEnded('thinking');
+      queue.submit(NOTICE, 'thinking', [], false, 'session');
+      queue.submit('and mine', 'thinking');
+      queue.turnEnded('idle');
+      queue.turnEnded('thinking');
+      queue.submit(NOTICE, 'thinking', [], false, 'session');
+      queue.turnEnded('idle');
+      expect(mine).toStrictEqual([true, false, true, false]);
+    });
+
     await it('a message put back to be sent again is one in full after a rewind: what it repeats is gone', async () => {
       const again: (readonly string[])[] = [];
       const queue = sendQueue({ send: (_text, _queued, _images, _dictated, ids) => void again.push(ids) });

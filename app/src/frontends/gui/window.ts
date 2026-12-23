@@ -244,7 +244,7 @@ import type { PrielKit } from './priel.ts';
 import { RemoteQuestionStrip, type RemoteQuestionHost } from './remote-questions.ts';
 import { RemoteSessionsPane, type RemoteSessionsHost } from './remote-sessions.ts';
 import { RemoteRows, remoteKey, type RemoteOrigin } from '../../core/remote-rows.ts';
-import { UnsentDrafts } from '../../core/unsent-store.ts';
+import { NEW_CHAT, UnsentDrafts } from '../../core/unsent-store.ts';
 import { remoteRowActionsOf } from './row-actions.ts';
 import { fileAgentState, unfileAgentState } from '../../core/agent-state-files.ts';
 import { takeOverTarget } from '../../core/take-over-target.ts';
@@ -2785,6 +2785,8 @@ export class MainWindow extends Adw.ApplicationWindow {
       this.#applyMcpDefaults(chat);
       if (parent !== null) this.#newChatParent.set(chat, parent);
       else this.#newChatParent.delete(chat);
+      const kept = this.#drafts.take(NEW_CHAT);
+      if (kept !== '') chat.restoreDraft(kept);
       if (draft) chat.restoreDraft(draft);
       this.#show(chat);
     }

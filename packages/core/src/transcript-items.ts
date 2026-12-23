@@ -58,6 +58,14 @@
  * **A host line is never merged.** See `HostItem`.
  */
 
+import {
+  foldDelivery,
+  marksOnly,
+  sentNowNote,
+  undeliveredIn,
+  type DeliveryMarks,
+  type Undelivered,
+} from './delivery.ts';
 import { parseOrigin, type MessageOrigin } from './origin-line.ts';
 import { _n, fmt } from './i18n.ts';
 import { IMAGES_REFUSED_PREFIX } from './prompt-images.ts';
@@ -68,6 +76,7 @@ import { startsTurn } from './turn-failure.ts';
 import { AGENT_EXITED_PREFIX } from './turn.ts';
 import { USAGE_PREFIX } from './usage.ts';
 import type {
+  Delivery,
   EntryImage,
   EntryKind,
   EntryNotice,
@@ -265,6 +274,8 @@ export class TranscriptProjection {
   readonly #calls = new Map<string, ToolCallView>();
   readonly #rowOf = new Map<string, number>();
   readonly #items: TranscriptItem[] = [];
+  /** What was said about messages, and after how many rows: a cut takes the later ones back. */
+  #deliveries: { readonly after: number; readonly delivery: Delivery }[] = [];
   /** A usage line was the last thing seen, so the next entry starts a run of its own. See `push`. */
   #sealed = false;
 
@@ -280,6 +291,17 @@ export class TranscriptProjection {
     return null;
   }
 
+  /** The person's messages that can go out again (`undeliveredIn`); `index` is the item's. */
+  undelivered(atRest: boolean): Undelivered[] {
+    const marks = new Map() as DeliveryMarks;
+    for (const { delivery } of this.#deliveries) foldDelivery(marks, delivery);
+    return undeliveredIn(
+      this.#runs.map((run) => run.entry),
+      marks,
+      atRest,
+    );
+  }
+
   /**
    * Drop the items from `index` on, as a rewind does with the lines behind them. `index` is a message of
    * the person's, which always starts an item, so no item is left that the record holds only half of.
@@ -288,6 +310,7 @@ export class TranscriptProjection {
     this.#runs.length = Math.min(this.#runs.length, index);
     this.#items.length = this.#runs.length;
     for (const [key, row] of this.#rowOf) if (row >= index) this.#rowOf.delete(key);
+    this.#deliveries = this.#deliveries.filter(({ after }) => after <= index);
     this.#sealed = false;
   }
 
@@ -299,6 +322,8 @@ export class TranscriptProjection {
     const runs = this.#runs;
     const dirty = new Set<number>();
     for (const entry of entries) {
+      if (entry.delivery) this.#deliveries.push({ after: runs.length, delivery: entry.delivery });
+      if (marksOnly(entry)) continue;
       // Folded before the blank test, so a line with nothing to read still contributes its state to
       // the next one that has.
       const call = entry.kind === 'tool' ? foldCall(this.#calls, entry) : null;
@@ -307,7 +332,10 @@ export class TranscriptProjection {
       // is exactly the bug decision 2 is about. The blank test below is on the trimmed value only to
       // decide whether there is anything to show at all.
       const chunk =
-        (entry.kind === 'system' && entry.task ? taskNoteLine(entry.task) : null) ?? entry.text ?? '';
+        (entry.kind === 'system' && entry.task ? taskNoteLine(entry.task) : null) ??
+        (entry.delivery?.state === 'sent' ? sentNowNote(entry.delivery.of.length) : null) ??
+        entry.text ??
+        '';
       const pictures = entry.kind === 'user' && (entry.images?.length ?? 0) > 0;
       if (chunk.trim() === '' && !pictures) continue;
       if (shownElsewhere(entry, chunk)) {
@@ -417,7 +445,7 @@ export class TranscriptProjection {
 
 /** A line that says one thing of its own and is never joined with the notes around it. */
 function standsAlone(entry: TranscriptEntry): boolean {
-  return entry.failure !== undefined || entry.notice !== undefined;
+  return entry.failure !== undefined || entry.notice !== undefined || entry.delivery !== undefined;
 }
 
 /** How far a call has got. A status not listed here is an agent's own and is taken as it comes. */

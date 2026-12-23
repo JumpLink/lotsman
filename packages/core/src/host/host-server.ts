@@ -370,6 +370,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       onEntries: (entries) => emit('onEntries', [entries]),
       onNotice: (message) => emit('onNotice', [message]),
       onImagesRefused: (text) => emit('onImagesRefused', [text, []]),
+      onNotStarted: (text) => emit('onNotStarted', [text, []]),
       onConfig: (v) => emit('onConfig', [v]),
       onPermissionMode: (mode, chosen) => emit('onPermissionMode', [mode, chosen]),
       onMcpToggles: (v) => emit('onMcpToggles', [v]),
@@ -693,8 +694,14 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
     const fn = (viewer.view as unknown as Record<string, (...a: unknown[]) => unknown>)[method]!;
     let value: unknown;
     if (method === 'prompt' || method === 'steer') {
-      if (typeof list[0] !== 'string' || list[0].trim() === '') throw new Error('no text');
       const principal = principalOf();
+      // Messages of the person's that never went out. Sending them is their act: an agent names none.
+      const earlier =
+        method === 'prompt' && principal.kind !== 'agent' && Array.isArray(list[4])
+          ? list[4].filter((one) => typeof one === 'string')
+          : [];
+      if (typeof list[0] !== 'string' || (list[0].trim() === '' && earlier.length === 0))
+        throw new Error('no text');
       const from =
         principal.kind === 'device' ? principal.id : principal.kind === 'agent' ? principal.device : null;
       // A device's image came ahead as a file with its own right (ADR 0036 §4); only this machine inlines.
@@ -728,7 +735,8 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       }
       // `again` is a claim (its messages are in the record already); the session checks it against its own.
       const again = Array.isArray(list[3]) ? list[3].filter((one) => typeof one === 'string') : [];
-      const rest = method === 'prompt' ? [null, again] : [null, typeof list[3] === 'string' ? list[3] : null];
+      const rest =
+        method === 'prompt' ? [null, again, earlier] : [null, typeof list[3] === 'string' ? list[3] : null];
       if (method === 'steer') {
         value = await fn(list[0], images, ...rest);
         link.send({ sub: viewer.sub, event: 'state', data: backendState(viewer.view) });

@@ -584,6 +584,10 @@ export default async () => {
         const { backend, raw } = remote(caller, v);
         expect(await raw.ready).not.toBe(null);
         expect(await failure(raw.command('setPermissionMode', ['auto']))).not.toBe('');
+        // Sending on what the person's own messages missed is the person's act, never another agent's.
+        expect(
+          await failure(raw.command('prompt', ['', [], null, [], ['2026-10-01T12:00:00.000Z']])),
+        ).toContain('no text');
         await backend.prompt('How many?');
         expect(await until(() => agent.prompts.length === 1)).toBe(true);
         const sent = agent.prompts[0]!.map((block) => ('text' in block ? block.text : '')).join('');

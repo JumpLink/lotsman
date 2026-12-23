@@ -2860,10 +2860,10 @@ export default async () => {
       expect(view.reason).toBe(snapshot.modelBlock?.reason);
     });
 
-    await it('records the person’s own line and nothing invented after it', async () => {
+    await it('records the person’s own line and that it was not delivered, nothing else', async () => {
       const h = harness({ modelPolicy: denySol });
       await h.session.prompt('hello');
-      expect(h.entries.map((entry) => entry.text)).toEqualArray(['hello']);
+      expect(h.entries.map((entry) => entry.delivery?.state ?? entry.text)).toEqualArray(['hello', 'missed']);
     });
 
     await it('refuses when the agent reported no model control at all', async () => {

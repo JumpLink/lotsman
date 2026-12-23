@@ -210,6 +210,8 @@ import pasteGateTest from './unit/core/paste-gate.test.ts';
 import sendNowTest from './unit/core/send-now.test.ts';
 import taskNoteTest from './unit/core/task-note.test.ts';
 import claudeBackgroundTest from './unit/core/claude-background.test.ts';
+import undeliveredTest from './unit/core/undelivered.test.ts';
+import deliveryTest from './unit/core/delivery.test.ts';
 import steeringTest from './unit/core/steering.test.ts';
 import acpSteeringTest from './unit/acp/steering.test.ts';
 import sendQueueTest from './unit/core/send-queue.test.ts';
@@ -428,6 +430,8 @@ run({
   sendQueueTest,
   spokenMessagesTest,
   sendNowTest,
+  deliveryTest,
+  undeliveredTest,
   steeringTest,
   claudeBackgroundTest,
   taskNoteTest,

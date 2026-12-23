@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { UnsentDrafts, unsentFile } from '../../../src/core/unsent-store.ts';
+import { NEW_CHAT, UnsentDrafts, unsentFile } from '../../../src/core/unsent-store.ts';
 
 function withDir(run: (dir: string) => void): void {
   const dir = mkdtempSync(join(tmpdir(), 'unsent-'));
@@ -48,9 +48,19 @@ export default async () => {
         next.take('s1');
         next.save([chat('s1', 'one, longer'), chat(null, 'a chat that has no session yet')]);
         const third = new UnsentDrafts(dir);
-        expect(third.size).toBe(2);
+        expect(third.size).toBe(3);
         expect(third.take('s1')).toBe('one, longer');
         expect(third.take('s2')).toBe('two');
+      });
+    });
+
+    await it('words of a chat without a session are there for the next new chat', async () => {
+      withDir((dir) => {
+        new UnsentDrafts(dir).save([chat(null, 'one'), chat('s1', 'x'), chat(null, 'two')]);
+        const next = new UnsentDrafts(dir);
+        expect(next.take(NEW_CHAT)).toBe('one\n\ntwo');
+        next.save([chat(null, 'one\n\ntwo')]);
+        expect(new UnsentDrafts(dir).take(NEW_CHAT)).toBe('one\n\ntwo');
       });
     });
 

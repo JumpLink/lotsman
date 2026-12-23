@@ -46,8 +46,18 @@ by its **type and the turn state** (`RpcError` -32000, `UnsupportedCapabilityErr
 and `unsupported` and **`null` for `start`**; `model` and `rate-limit` ask for no decision and become
 one banner per session over the composer (`limit-notice.ts`), gone on a model change, an answered turn
 or the end of the named limit — a bad command or a handshake timeout is already the
-composer's caption. A failure before the prompt went out is not written to the transcript: no turn ran,
-so nothing to record.
+composer's caption.
+
+**A message that never reached the agent is said so on record** (`delivery.ts`). It is written down before it is
+sent, so a start that failed left it looking like any other. A later `system` line with a `delivery` field names
+it by its `at`: `missed`, `stopped` (the person's Stop during the handshake), `returned` (the agent takes no
+pictures, the words are back in the entry) or `sent`. The bubble shows **Not delivered** with **Send again**. The
+next message the person sends takes every `missed` one along, in order, as one turn, and so does a tap on one;
+never a message of another session, a notice or a continuation. The session reads the words from its own record
+and takes only what that calls undelivered, whoever asks (`sendable`). Not taken along by themselves: stopped
+ones, commands, other sessions' messages and those whose pictures are gone with a restart. Last messages without
+any mark, from an older Lotsman or a crash, read **Not answered** and go out together on a tap only: the agent may
+have had them. A chat without a session has no record, so its first message goes back into the entry.
 
 **A failed turn is on record, a banner is not** (`turn-failure.ts`). A refusal of a *sent* prompt, and a turn
 that ended with nothing in it, write one `system` line with a `failure` field: what happened, the agent's own

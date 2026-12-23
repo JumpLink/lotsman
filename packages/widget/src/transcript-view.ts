@@ -83,6 +83,9 @@ import {
   type ToolItem,
   type TranscriptItem,
   steeredCaption,
+  deliveryLabel,
+  sendAgainLabel,
+  type Undelivered,
   failureText,
   linksIn,
 } from '@lotsman/core';
@@ -308,6 +311,14 @@ export class TranscriptView {
   /** Under a failed turn that is the newest thing said: the message once more, after a model change too. */
   readonly #again = new Gtk.Button({ label: _('Send again'), halign: Gtk.Align.CENTER, marginTop: 8 });
   #canSendAgain = false;
+  readonly #onSendEarlier: ((at: string) => void) | undefined;
+  /** The marks as drawn, by item index: a message that was not delivered, or has no answer. */
+  #marks = new Map<number, DeliveryMark>();
+  /**
+   * No turn has run since the last rows came, so a last message without an answer has none coming. False
+   * from a new prompt on: its row is drawn a moment before the turn is said to run.
+   */
+  #atRest = true;
   /** Who the agent bubbles are captioned with; set from the open record, before its entries. */
   #agentName = '';
   /**
@@ -409,9 +420,12 @@ export class TranscriptView {
        * a failed turn offers no button.
        */
       readonly onSendAgain?: (goOn: boolean) => void;
+      /** Send a message that never reached the agent, by the `at` of its line. Absent: it is only marked. */
+      readonly onSendEarlier?: (at: string) => void;
     } = {},
   ) {
     this.#canSendAgain = options.onSendAgain !== undefined;
+    this.#onSendEarlier = options.onSendEarlier;
     this.#again.connect('clicked', () => options.onSendAgain?.(stoppedForMemory(this.#items)));
     this.#textGuard = options.textGuard;
     this.#toolPresenter = options.toolPresenter;
@@ -693,6 +707,7 @@ export class TranscriptView {
   setEntries(entries: readonly TranscriptEntry[]): void {
     this.#projection = new TranscriptProjection();
     this.#projection.push(entries);
+    this.#atRest = true;
     this.#redrawAll();
   }
 
@@ -723,6 +738,7 @@ export class TranscriptView {
     this.#column.insert_child_after(this.#older.widget, this.#earlier);
     this.#rows = [];
     this.#items = this.#projection.items;
+    this.#marks = this.#marksNow();
     // The newest rows now and the rest of the window over the next frames (`#fill`); what is older than
     // the window is built a page at a time when the reader scrolls up.
     this.#first = openWindowStart(this.#items.length, TRANSCRIPT_FIRST_ROWS);
@@ -793,6 +809,8 @@ export class TranscriptView {
     this.#following = follow;
     const previous = this.#first + this.#rows.length;
     const changed = this.#projection.push(entries);
+    if (entries.some((entry) => entry.kind === 'user')) this.#atRest = false;
+    if (entries.some((entry) => entry.kind === 'user' || entry.delivery !== undefined)) this.#renderMarks();
     if (changed.length === 0) return;
     // A changed row that already exists is redrawn on the throttle: usually the streaming bubble, or the
     // row of a tool call an update finished. A new row is appended now, so the column's order and
@@ -918,6 +936,8 @@ export class TranscriptView {
   setStreaming(streaming: boolean): void {
     if (streaming === this.#streaming) return;
     this.#streaming = streaming;
+    this.#atRest = !streaming;
+    this.#renderMarks();
     const last = this.#items.length - 1;
     if (last < this.#first || this.#items[last]?.kind !== 'agent') return;
     this.#stale.add(last);
@@ -933,7 +953,12 @@ export class TranscriptView {
       answer.update(item.text, this.#growing(index));
       row = answer.widget;
       this.#answers.set(row, answer);
-    } else row = buildItem(item, this.#toolPresenter, this.#book, this.#waiting);
+    } else {
+      row = buildItem(item, this.#toolPresenter, this.#book, this.#waiting);
+      const mark = this.#marks.get(index);
+      if (mark && item.kind === 'user')
+        row = withDeliveryMark(row, mark, () => this.#onSendEarlier?.(item.at));
+    }
     if (!(isMachinery(item) && isMachinery(this.#items[index - 1]))) row.add_css_class(CSS.gap);
     return row;
   }
@@ -961,7 +986,37 @@ export class TranscriptView {
   setCanSendAgain(can: boolean): void {
     if (this.#canSendAgain === can) return;
     this.#canSendAgain = can;
+    this.#renderMarks();
     this.#keepNoteLast();
+  }
+
+  /** The person's messages that can go out again. */
+  get undelivered(): readonly Undelivered[] {
+    return this.#projection.undelivered(this.#atRest && !this.#streaming);
+  }
+
+  #marksNow(): Map<number, DeliveryMark> {
+    const canSend = this.#canSendAgain && !this.#streaming && this.#onSendEarlier !== undefined;
+    return new Map(
+      this.undelivered
+        // Without a button "Not answered" says nothing the chat does not show already.
+        .filter(({ state }) => canSend || state !== 'unanswered')
+        .map(({ index, state }) => [
+          index,
+          // The words of a returned one are in the entry.
+          { label: deliveryLabel(state), canSend: canSend && state !== 'returned' },
+        ]),
+    );
+  }
+
+  /** Draw the rows again whose mark is not what is known now. */
+  #renderMarks(): void {
+    const before = this.#marks;
+    this.#marks = this.#marksNow();
+    for (const index of new Set([...before.keys(), ...this.#marks.keys()])) {
+      const [was, now] = [before.get(index), this.#marks.get(index)];
+      if (was?.label !== now?.label || was?.canSend !== now?.canSend) this.#replaceRow(index);
+    }
   }
 
   #keepAgainLast(): void {
@@ -1337,6 +1392,27 @@ function buildUserMessage(item: Extract<TranscriptItem, { kind: 'user' }>): Gtk.
     }),
   );
   column.append(own);
+  return column;
+}
+
+/** What stands under a message that has no answer, and whether it can be sent from there. */
+interface DeliveryMark {
+  readonly label: string;
+  readonly canSend: boolean;
+}
+
+function withDeliveryMark(message: Gtk.Widget, mark: DeliveryMark, send: () => void): Gtk.Widget {
+  const column = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2, halign: Gtk.Align.END });
+  column.append(message);
+  const line = new Gtk.Box({ spacing: 4, halign: Gtk.Align.END });
+  line.append(new Gtk.Image({ iconName: 'dialog-warning-symbolic', pixelSize: 14, cssClasses: ['warning'] }));
+  line.append(new Gtk.Label({ label: mark.label, cssClasses: [CSS.dim, 'caption'] }));
+  if (mark.canSend) {
+    const button = new Gtk.Button({ label: sendAgainLabel(), cssClasses: ['flat', 'caption'] });
+    button.connect('clicked', send);
+    line.append(button);
+  }
+  column.append(line);
   return column;
 }
 

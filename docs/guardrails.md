@@ -15,7 +15,8 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   and a pinned path turns the move off.
   Lines a rewind dropped stay beside the transcript in `<id>.rewound.jsonl`, same mode, until the session is
   deleted ([ADR 0044](adr/0044-rewind-the-transcript.md)).
-- **Words typed or queued and not sent** are in `<state dir>/unsent.json`, `0600`, per session id, until
+- **Words typed or queued and not sent** are in `<state dir>/unsent.json`, `0600`, per session id (`:new` for a
+  chat that has none yet), until
   they are sent or deleted from the entry; the file is removed when nothing is unsent. Backup tier: `state`.
 - **What newer versions are asked of**: the person's npm registry by package name, and `downloads.claude.ai`,
   `opencode.ai` and `pi.dev` for an agent of theirs, at most once a day; the installed version is not sent.

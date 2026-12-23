@@ -44,7 +44,7 @@ import { basename, dirname, join } from 'node:path';
 import { assertScopeIsNotAuthority } from '@lotsman/acp/gate';
 
 import {
-  endsInFailure,
+  endsUnanswered,
   appendTurns,
   cleanMcp,
   cleanWanted,
@@ -698,7 +698,7 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
         updatedAt: cut.at,
         revision: (current.revision ?? 0) + 1,
       };
-      if (endsInFailure(next.turns)) next.lastTurnFailed = true;
+      if (endsUnanswered(next.turns)) next.lastTurnFailed = true;
       else delete next.lastTurnFailed;
       writeAtomic(turnsPath(id), transcriptText(next.turns));
       writeHead(next);
@@ -758,6 +758,16 @@ function sanitizeEntry(entry: TranscriptEntry): void {
   if ('failure' in entry && !isTurnFailure(entry.failure)) delete entry.failure;
   if ('picturesLeft' in entry && typeof entry.picturesLeft !== 'number') delete entry.picturesLeft;
   if ('notice' in entry && !isEntryNotice(entry.notice)) delete entry.notice;
+  if ('delivery' in entry && !isDelivery(entry.delivery)) delete entry.delivery;
+}
+
+function isDelivery(value: unknown): boolean {
+  return (
+    isObject(value) &&
+    typeof value.state === 'string' &&
+    Array.isArray(value.of) &&
+    value.of.every((at) => typeof at === 'string')
+  );
 }
 
 function isPromptRef(value: unknown): boolean {

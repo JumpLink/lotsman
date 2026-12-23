@@ -83,7 +83,8 @@ export interface SendQueueOptions {
   /**
    * Start a turn with this text; `queued` is true for one that waited (the voice may still be
    * reading), `dictated` for words that came from speech recognition as they are, `again` for what was put
-   * back with `putBack`: the ids of the messages it repeats.
+   * back with `putBack`: the ids of the messages it repeats. `person`: some of it is the person's own, so
+   * what they wrote before and was never delivered goes with it (`delivery.ts`).
    */
   readonly send: (
     text: string,
@@ -91,6 +92,7 @@ export interface SendQueueOptions {
     images: readonly PromptImage[],
     dictated: boolean,
     again: readonly string[],
+    person: boolean,
   ) => void;
   readonly onChange?: (items: readonly QueuedMessage[]) => void;
 }
@@ -152,7 +154,7 @@ export class SendQueue {
     // says so. Only the *automatic* drains below wait for a person to send first.
     if (body === '' && images.length === 0) return 'ignored';
     if (!turnRunning(state) && !this.#rewinding && this.next === null) {
-      this.#opts.send(body, false, images, dictated, []);
+      this.#opts.send(body, false, images, dictated, [], sender === 'person');
       return 'sent';
     }
     this.#enqueue([{ text: body, images, sender }], dictated);
@@ -432,10 +434,11 @@ export class SendQueue {
     const next = this.next;
     // The head of the line is not ready: nothing overtakes it.
     if (!next || next.pending || next.held || next.steering) return;
+    const person = this.#partsOf(next).some((part) => part.sender === 'person');
     this.#items.splice(this.#items.indexOf(next), 1);
     this.#parts.delete(next.id);
     this.#changed();
-    this.#opts.send(next.text, true, next.images ?? [], next.dictated === true, next.again ?? []);
+    this.#opts.send(next.text, true, next.images ?? [], next.dictated === true, next.again ?? [], person);
   }
 
   #changed(): void {

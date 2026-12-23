@@ -208,6 +208,7 @@ export class HostedSession {
       onEntries: (entries) => this.#each((v) => v.onEntries(entries)),
       onNotice: (message) => this.#each((v) => v.onNotice?.(message)),
       onImagesRefused: (text, images) => this.#each((v) => v.onImagesRefused?.(text, images)),
+      onNotStarted: (text, images) => this.#each((v) => v.onNotStarted?.(text, images)),
       onCloser: (close) => {
         this.#closer = close;
       },
