@@ -517,6 +517,48 @@ export function markdownBlocks(text: string, options: MarkdownOptions = {}): Mar
   return parse(normalise(text).split('\n'), 0, options.streaming === true, 0);
 }
 
+/** The text a block's markup shows: its tags gone, what `escapeMarkup` wrote read back. */
+const shownText = (markup: string): string =>
+  markup
+    .replace(/<[^>]*>/g, '')
+    .replace(/&quot;/g, '"')
+    .replace(/&gt;/g, '>')
+    .replace(/&lt;/g, '<')
+    .replace(/&amp;/g, '&');
+
+const TASK_MARKS: Readonly<Record<string, string>> = { todo: '☐', done: '☑' };
+
+function blockText(block: MarkdownBlock): string {
+  switch (block.kind) {
+    case 'text':
+    case 'heading':
+      return shownText(block.markup);
+    case 'code':
+      return block.text;
+    case 'list':
+      return block.items
+        .map(
+          ({ depth, marker, markup }) =>
+            `${'  '.repeat(depth)}${TASK_MARKS[marker] ?? marker} ${shownText(markup)}`,
+        )
+        .join('\n');
+    case 'table':
+      return [block.header, ...block.rows].map((row) => row.map(shownText).join('\t')).join('\n');
+    case 'quote':
+      return plainText(block.blocks);
+    case 'rule':
+      return '';
+  }
+}
+
+/** An answer as somebody reads it, without the Markdown signs: for a place that shows plain text only. */
+export function plainText(blocks: readonly MarkdownBlock[]): string {
+  return blocks
+    .map(blockText)
+    .filter((text) => text !== '')
+    .join('\n\n');
+}
+
 /**
  * One answer that grows. `update` parses only from the last-but-one block on: a later chunk can still
  * change the last block, or join it to the one before, and nothing earlier.

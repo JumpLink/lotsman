@@ -6,6 +6,7 @@ import {
   inlineMarkup,
   markdownBlocks,
   MarkdownDocument,
+  plainText,
   speakableText,
   splitTableRow,
   type MarkdownBlock,
@@ -70,6 +71,35 @@ function busyMs(): number {
 }
 
 export default async function markdown(): Promise<void> {
+  await describe('plainText', async () => {
+    await it('reads as the answer does, without the signs', async () => {
+      const text = [
+        '## A *fine* heading',
+        'Text with **bold**, `a < b && c`, and [a link](https://example.org).',
+        '1. first\n2. second\n   - inner',
+        '```ts\nconst a = "<b>";\n```',
+        '- [ ] open\n- [x] done',
+        '| a | b |\n|---|---|\n| 1 | 2 |',
+        '---',
+        '> quoted',
+      ].join('\n\n');
+      expect(plainText(markdownBlocks(text))).toBe(
+        [
+          'A fine heading',
+          'Text with bold, a < b && c, and a link.',
+          '1. first\n2. second\n  • inner',
+          'const a = "<b>";',
+          '☐ open\n☑ done',
+          'a\tb\n1\t2',
+          'quoted',
+        ].join('\n\n'),
+      );
+    });
+    await it('leaves an entity somebody wrote', async () => {
+      expect(plainText(markdownBlocks('`&lt;`'))).toBe('&lt;');
+    });
+  });
+
   await describe('inlineMarkup: agent text as safe Pango markup', async () => {
     await it('renders emphasis, strikethrough, code and links', async () => {
       expect(inlineMarkup('a *b* c')).toBe('a <i>b</i> c');

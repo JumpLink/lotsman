@@ -1206,6 +1206,7 @@ export {
   inlineMarkup,
   markdownBlocks,
   MarkdownDocument,
+  plainText,
   splitTableRow,
   type CellAlign,
   type ColumnNeed,

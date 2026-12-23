@@ -18,6 +18,9 @@ and also records changes that are not a release of their own.
 
 ### Changed
 
+- **"Select text" on a touch screen opens the whole message on a sheet**, with a handle at both ends of the
+  selection. In the chat a selection had none and never reached past its paragraph.
+
 - **A chat keeps lines that could not be saved at once.** They were dropped when a write failed; now they are
   tried again for about half a minute, and one broken chat no longer costs the others their lines.
 

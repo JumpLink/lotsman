@@ -243,6 +243,7 @@ packages/widget/src/provider-settings.ts
 packages/widget/src/reader.ts
 packages/widget/src/row-menu.ts
 packages/widget/src/scroll-area.ts
+packages/widget/src/select-text.ts
 packages/widget/src/session-info-line.ts
 packages/widget/src/session-info-view.ts
 packages/widget/src/sign-in-dialog.ts

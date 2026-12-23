@@ -7,7 +7,7 @@
  *
  * **It takes the place of the label's own menu**, so what that offered is here too: "Copy" takes the
  * selection when there is one and the whole message otherwise. A long press used to select a word, which
- * is "Select text" now. The menu GTK shows over a link (open it, copy its address) stays.
+ * is "Select text" now, on a sheet of its own (`select-text.ts`). The menu GTK shows over a link (open it, copy its address) stays.
  *
  * The controllers sit on the column in the capture phase: the labels claim both gestures for themselves.
  * This file draws and finds the row; whether the row can be reset to is the caller's.
@@ -16,12 +16,14 @@
 import Gdk from '@girs/gdk-4.0';
 import Gtk from '@girs/gtk-4.0';
 import Adw from '@girs/adw-1';
+import Pango from '@girs/pango-1.0';
 
-import { _, type ResetRow, type TranscriptItem } from '@lotsman/core';
+import { _, markdownBlocks, plainText, type ResetRow, type TranscriptItem } from '@lotsman/core';
 
 import { boxedList, openMenu, rootPage } from './config-row.ts';
 import { CSS } from './css.ts';
 import type { ScrollAreaFactory } from './scroll-area.ts';
+import { openSelectText } from './select-text.ts';
 import type { TranscriptView } from './transcript-view.ts';
 
 export interface RowMenuHooks {
@@ -90,6 +92,8 @@ export class RowMenu {
     const { index } = found;
     const label = labelOf(target);
     const copied = selectionOf(label) ?? textOf(item);
+    // Read now: the row can be built again while the menu is open.
+    const pressed = label && at ? paragraphAt(label, this.#view.column, at) : '';
     const { anchor } = this.#hooks;
 
     openMenu(
@@ -110,9 +114,7 @@ export class RowMenu {
         // A caption (who and when, a tool's state) is no text of the message.
         if (touch && label && !label.has_css_class('caption'))
           add(_('Select text'), 'edit-select-all-symbolic', () => {
-            label.selectable = true;
-            label.grab_focus();
-            label.select_region(0, -1);
+            openSelectText(anchor, readable(item), pressed);
           });
         if (this.#hooks.offersReset()) {
           const row = add(_('Reset to here'), 'edit-undo-symbolic', () => this.#hooks.reset(index));
@@ -158,6 +160,20 @@ function labelOf(widget: Gtk.Widget | null): Gtk.Label | null {
   return (widget?.get_ancestor(Gtk.Label.$gtype) as Gtk.Label | null | undefined) ?? null;
 }
 
+/** The paragraph of `label` at a point of `column`; one label holds a run of them. */
+function paragraphAt(label: Gtk.Label, column: Gtk.Widget, at: { x: number; y: number }): string {
+  const [ok, x, y] = column.translate_coordinates(label, at.x, at.y);
+  const [left, top] = label.get_layout_offsets();
+  const [, index] = label
+    .get_layout()
+    .xy_to_index(Math.round((x - left) * Pango.SCALE), Math.round((y - top) * Pango.SCALE));
+  // Pango counts bytes.
+  const bytes = new TextEncoder().encode(label.get_text());
+  const before = new TextDecoder().decode(bytes.subarray(0, ok ? index : 0));
+  const start = before.lastIndexOf('\n') + 1;
+  return label.get_text().slice(start).split('\n', 1)[0]!;
+}
+
 function selectionOf(label: Gtk.Label | null): string | null {
   if (!label) return null;
   const [selected, start, end] = label.get_selection_bounds();
@@ -167,4 +183,9 @@ function selectionOf(label: Gtk.Label | null): string | null {
 
 function textOf(item: TranscriptItem): string {
   return item.kind === 'thought' || item.kind === 'tool' ? (item.detail ?? item.summary) : item.text;
+}
+
+/** The message as it reads on screen; "Copy" keeps the Markdown an agent wrote. */
+function readable(item: TranscriptItem): string {
+  return item.kind === 'agent' ? plainText(markdownBlocks(item.text)) : textOf(item);
 }
