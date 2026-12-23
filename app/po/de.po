@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 12:23+0100\n"
+"POT-Creation-Date: 2026-12-23 13:07+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -237,8 +237,11 @@ msgstr "Der Arbeitsspeicher ist knapp. {cause}"
 #: app/src/core/memory-notice.ts:41
 msgid "Memory is low. {cause} {count} idle agent was ended."
 msgid_plural "Memory is low. {cause} {count} idle agents were ended."
-msgstr[0] "Der Arbeitsspeicher ist knapp. {cause} {count} untätiger Agent wurde beendet."
-msgstr[1] "Der Arbeitsspeicher ist knapp. {cause} {count} untätige Agenten wurden beendet."
+msgstr[0] ""
+"Der Arbeitsspeicher ist knapp. {cause} {count} untätiger Agent wurde beendet."
+msgstr[1] ""
+"Der Arbeitsspeicher ist knapp. {cause} {count} untätige Agenten wurden "
+"beendet."
 
 #: app/src/core/memory-notice.ts:48
 msgid "Memory is low, but Lotsman uses little of it. Close another program."
@@ -2202,95 +2205,97 @@ msgstr "{agent} · untätig"
 msgid "End idle agent; the conversation stays"
 msgstr "Untätigen Agenten beenden; das Gespräch bleibt"
 
-#: app/src/frontends/gui/memory-page.ts:98
+#: app/src/frontends/gui/memory-page.ts:97
 msgid "Agent ended"
 msgstr "Agent beendet"
 
-#: app/src/frontends/gui/memory-page.ts:99
+#: app/src/frontends/gui/memory-page.ts:97
 msgid "The agent was not ended"
 msgstr "Der Agent wurde nicht beendet"
 
-#: app/src/frontends/gui/memory-page.ts:119
+#: app/src/frontends/gui/memory-page.ts:117
 msgid "No single cause was found."
 msgstr "Es gab keine einzelne Ursache."
 
-#: app/src/frontends/gui/memory-page.ts:122
+#: app/src/frontends/gui/memory-page.ts:120
 msgid "{count} idle agent was ended."
 msgid_plural "{count} idle agents were ended."
 msgstr[0] "{count} untätiger Agent wurde beendet."
 msgstr[1] "{count} untätige Agenten wurden beendet."
 
-#: app/src/frontends/gui/memory-page.ts:129
+#: app/src/frontends/gui/memory-page.ts:127
 msgid "{from} to {to}"
 msgstr "{from} bis {to}"
 
-#: app/src/frontends/gui/memory-page.ts:151
+#: app/src/frontends/gui/memory-page.ts:149
 msgid "{available} of {total} are free."
 msgstr "{available} von {total} sind frei."
 
-#: app/src/frontends/gui/memory-page.ts:157
-#: app/src/frontends/gui/memory-page.ts:183
+#: app/src/frontends/gui/memory-page.ts:155
+#: app/src/frontends/gui/memory-page.ts:181
 msgid "Now"
 msgstr "Jetzt"
 
-#: app/src/frontends/gui/memory-page.ts:159
+#: app/src/frontends/gui/memory-page.ts:157
 msgid "Lotsman’s sessions"
 msgstr "Sitzungen von Lotsman"
 
-#: app/src/frontends/gui/memory-page.ts:160
+#: app/src/frontends/gui/memory-page.ts:158
 msgid "Outside Lotsman"
 msgstr "Außerhalb von Lotsman"
 
-#: app/src/frontends/gui/memory-page.ts:160
+#: app/src/frontends/gui/memory-page.ts:158
 msgid "Other programs and the system"
 msgstr "Andere Programme und das System"
 
-#: app/src/frontends/gui/memory-page.ts:161
+#: app/src/frontends/gui/memory-page.ts:159
 msgid "Files kept in memory"
 msgstr "Dateien im Arbeitsspeicher"
 
-#: app/src/frontends/gui/memory-page.ts:161
+#: app/src/frontends/gui/memory-page.ts:159
 msgid "Shared memory, and /tmp on many devices"
 msgstr "Gemeinsamer Speicher, auf vielen Geräten auch /tmp"
 
-#: app/src/frontends/gui/memory-page.ts:163
+#: app/src/frontends/gui/memory-page.ts:161
 msgid "Swap in use"
 msgstr "Belegter Auslagerungsspeicher"
 
-#: app/src/frontends/gui/memory-page.ts:164
+#: app/src/frontends/gui/memory-page.ts:162
 msgid "of {total}"
 msgstr "von {total}"
 
-#: app/src/frontends/gui/memory-page.ts:171
+#: app/src/frontends/gui/memory-page.ts:169
 #: app/src/frontends/gui/preferences.ts:516
 msgid "Sessions"
 msgstr "Sitzungen"
 
-#: app/src/frontends/gui/memory-page.ts:175
+#: app/src/frontends/gui/memory-page.ts:173
 msgid "Programs"
 msgstr "Programme"
 
-#: app/src/frontends/gui/memory-page.ts:178
+#: app/src/frontends/gui/memory-page.ts:176
 msgid "All others"
 msgstr "Alle anderen"
 
-#: app/src/frontends/gui/memory-page.ts:180
+#: app/src/frontends/gui/memory-page.ts:178
 msgid "Everything on this device, the programs in the sessions above included."
 msgstr "Alles auf diesem Gerät, auch die Programme der Sitzungen oben."
 
-#: app/src/frontends/gui/memory-page.ts:185
+#: app/src/frontends/gui/memory-page.ts:183
 msgid "Not measured"
 msgstr "Nicht gemessen"
 
-#: app/src/frontends/gui/memory-page.ts:186
+#: app/src/frontends/gui/memory-page.ts:184
 msgid "Memory is too short for a look right now. Try again in a moment."
-msgstr "Zum Messen ist der Arbeitsspeicher gerade zu knapp. Versuche es gleich noch einmal."
+msgstr ""
+"Zum Messen ist der Arbeitsspeicher gerade zu knapp. Versuche es gleich noch "
+"einmal."
 
-#: app/src/frontends/gui/memory-page.ts:190
+#: app/src/frontends/gui/memory-page.ts:188
 msgid "When Memory Ran Low"
 msgstr "Als der Speicher knapp wurde"
 
-#: app/src/frontends/gui/memory-page.ts:206
+#: app/src/frontends/gui/memory-page.ts:204
 msgid "Memory Use Cannot Be Read"
 msgstr "Speicherbelegung nicht lesbar"
 

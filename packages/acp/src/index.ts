@@ -13,6 +13,7 @@ export * from './types.ts';
 export * from './methods.ts';
 export * from './narrow.ts';
 export * from './air.ts';
+export * from './child-sessions.ts';
 export * from './cursors.ts';
 export * from './notice.ts';
 export * from './received-calls.ts';
