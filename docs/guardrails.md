@@ -107,8 +107,9 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
    `opencode/child-session-updates` ([ADR 0051](adr/0051-subagents-of-every-agent.md)): written, never read.
    And for `_meta.claudeCode.options` on `session/new`, `load` and `resume`
    ([ADR 0052](adr/0052-which-mcp-servers-a-session-starts-with.md) point 8): lotsman writes there which MCP
-   servers of Claude Code's own files stay off (`packages/core/src/agents/own-mcp.ts`). It only ever takes
-   away, sets no permission, and nothing the agent answers there is read. An adapter that ignores it shows
+   servers of Claude Code's own files stay off. One function builds it, also for a supervised session
+   (`packages/core/src/session-meta.ts`); only that one gets `settingSources`, so in every other session the
+   person's rules, hooks and skills load as ever. It only ever takes away, sets no permission, and nothing the agent answers there is read. An adapter that ignores it shows
    in `scripts/probes/acp-mcp-own-files.mjs`, which counts the servers that start.
    Session cursors (`cursor_update`, `session_rewound`,
    [ADR 0044](adr/0044-rewind-the-transcript.md)) are read the same way.

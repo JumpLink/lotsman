@@ -23,7 +23,7 @@ import { promptBlocks, type PromptImage } from './prompt-images.ts';
 import { classifyAuthMethods } from '@lotsman/acp/gate';
 
 import { trackAgent } from './agents/agent-group.ts';
-import { mcpHoldMeta, withMcpHold, type McpHold } from './agents/own-mcp.ts';
+import { withMcpHold, type McpHold } from './agents/own-mcp.ts';
 import { nextAgentScope } from './agents/scope.ts';
 import { StdioChannel, type AgentCommand } from './agents/stdio.ts';
 import { acpTraceSink } from './acp-trace.ts';
@@ -72,14 +72,12 @@ export interface OpenAgentOptions {
   /** See `AcpClientOptions.airExtensions`: for a caller that maps subagent child sessions (ADR 0016). */
   airExtensions?: boolean;
   /**
-   * What the agent's own files may start (ADR 0052 point 8): asked once before the process starts, and at
-   * each session call for what that call can still change. Absent: the agent does as it likes.
+   * What the agent's own files may start (ADR 0052 point 8), for an agent that takes it when it starts. One
+   * that takes it with a session gets it from the caller, by `sessionMeta` in each session call. Absent: the
+   * agent does as it likes.
    */
-  mcpHold?: (moment: McpHoldMoment) => McpHold | undefined;
+  mcpHold?: McpHold;
 }
-
-/** `spawn`: for the session the process is started for. Else a session call; `null` is a new session. */
-export type McpHoldMoment = { readonly spawn: true } | { readonly sessionId: string | null };
 
 /**
  * Start an agent and complete the handshake.
@@ -90,10 +88,8 @@ export type McpHoldMoment = { readonly spawn: true } | { readonly sessionId: str
  */
 export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle> {
   const logLines: string[] = [];
-  const { mcpHold } = options;
-  const atStart = mcpHold?.({ spawn: true });
   const channel = new StdioChannel({
-    command: atStart ? withMcpHold(options.command, atStart) : options.command,
+    command: options.mcpHold ? withMcpHold(options.command, options.mcpHold) : options.command,
     scope: nextAgentScope(),
     onStderr: (line) => {
       logLines.push(line);
@@ -109,14 +105,6 @@ export async function openAgent(options: OpenAgentOptions): Promise<AgentHandle>
     gate: options.gate,
     ...(options.concurrentPermissions ? { concurrentPermissions: true } : {}),
     ...(options.airExtensions ? { airExtensions: true } : {}),
-    ...(mcpHold
-      ? {
-          sessionMeta: (sessionId) => {
-            const hold = mcpHold({ sessionId });
-            return hold && mcpHoldMeta(options.command.id, hold);
-          },
-        }
-      : {}),
   });
   let ended = false;
   const waiting = new Set<() => void>();

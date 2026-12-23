@@ -110,7 +110,6 @@ export {
   holdsOwnMcp,
   markedAgent,
   mcpFixedAtStart,
-  mcpHoldMeta,
   mcpHoldOf,
   namesFor,
   onlyTheList,
@@ -365,6 +364,7 @@ export { parseMemoryCause } from './memory/cause.ts';
 export { lookAtMemory, type MemoryLookOptions, type SessionOfGroup } from './memory/look.ts';
 export { endLeftOvers, leftOversFrom, readLeftOvers, type LeftOver } from './memory/leftovers.ts';
 export { canSupervise } from './supervised.ts';
+export { sessionMeta, type SessionMeta } from './session-meta.ts';
 export { memoryText, memTotalFrom, sessionLimits, type SessionLimits } from './agents/session-limits.ts';
 export { adoptShellPath, mergePath, readShellPath } from './agents/shell-path.ts';
 export {

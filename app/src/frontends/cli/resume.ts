@@ -16,6 +16,7 @@ import {
   applyWanted,
   installInterruptHandler,
   openAgent,
+  sessionMeta,
   runTurn,
   subagentReadOnly,
   toTranscript,
@@ -118,7 +119,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       const hold = mcpHoldFor(mcpSwitches(paths.settingsFile), launcher, record.cwd, names, on ?? null);
       const agent = await openAgent({
         command: launcher,
-        mcpHold: () => hold,
+        mcpHold: hold,
         gate: commandGate({ terminal, denyAll }),
         onLog: (line) => {
           if (!quiet) err(fmt(_('  [agent] {line}'), { line }));
@@ -137,6 +138,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
         agent.client.reattach(id, {
           cwd: record.cwd,
           mcpServers,
+          ...sessionMeta(launcher.id, { hold }),
         }),
       );
       const how: 'load' | 'resume' = agent.client.supportsLoadSession ? 'load' : 'resume';

@@ -105,8 +105,9 @@ Lotsman's own server is the only one on by default, and each session can still b
    says so, or the card asks, as in point 6. Pi without Lotsman's extension starts its own servers whatever it
    is told: then the person is always asked, and the chat shows no switch that would do nothing.
 
-   **A supervised session (ADR 0053) never has them.** It gets the servers its host names, and its strict
-   settings and the ones above are merged, never replaced.
+   **A supervised session (ADR 0053) never has them.** One function writes what either needs into `_meta`
+   (`session-meta.ts`), so neither overwrites the other. Any other session keeps its `settingSources`: the
+   person's rules, hooks and skills load as ever, and only the servers are chosen.
 
    How each agent is told, measured with `scripts/probes/acp-mcp-own-files.mjs` by counting the processes that
    start, never by what an adapter says it accepts:

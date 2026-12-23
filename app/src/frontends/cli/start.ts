@@ -18,6 +18,7 @@ import {
   conversationRecord,
   installInterruptHandler,
   openAgent,
+  sessionMeta,
   runTurn,
   toTranscript,
   withAuthHint,
@@ -91,7 +92,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       const hold = mcpHoldFor(switches, launcher, cwd, names);
       const agent = await openAgent({
         command: launcher,
-        mcpHold: () => hold,
+        mcpHold: hold,
         gate: commandGate({ terminal, denyAll }),
         onLog: (line) => {
           if (!quiet) err(fmt(_('  [agent] {line}'), { line }));
@@ -105,7 +106,9 @@ const command = (paths: LotsmanPaths): CommandModule => ({
         },
       });
       handle = agent;
-      const session = await withAuthHint('session/new', () => agent.client.newSession({ cwd, mcpServers }));
+      const session = await withAuthHint('session/new', () =>
+        agent.client.newSession({ cwd, mcpServers, ...sessionMeta(launcher.id, { hold }) }),
+      );
       err(
         fmt(_('{agentInfo} — session {sessionId} in {cwd}'), {
           agentInfo: agent.agentInfo,

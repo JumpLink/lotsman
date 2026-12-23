@@ -113,7 +113,7 @@ export async function nameSession(record: SessionRecord, deps: NamingDeps): Prom
       parse: parseNaming,
       modelPolicy: policy,
       mcpServers: [],
-      mcpHold: () => hold,
+      mcpHold: hold,
       timeoutMs: NAMING_TIMEOUT_MS,
       ...(agent.model !== undefined ? { model: agent.model } : {}),
     });

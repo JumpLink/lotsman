@@ -7,7 +7,6 @@ import {
   AgentSession,
   boundSession,
   canSupervise,
-  mcpHoldMeta,
   specOf,
   type AgentSessionOptions,
   type PermissionQuestion,
@@ -58,13 +57,8 @@ function open(over: FixtureAgentOptions = {}, options: Partial<AgentSessionOptio
         return 'allow';
       },
     },
-    open: async ({ gate, mcpHold }) => {
-      // As `openAgent` does it.
-      const sessionMeta = (sessionId: string | null) => {
-        const hold = mcpHold?.({ sessionId });
-        return hold && mcpHoldMeta('claude', hold);
-      };
-      const client = new AcpClient({ transport: agent.transport, gate, sessionMeta });
+    open: async ({ gate }) => {
+      const client = new AcpClient({ transport: agent.transport, gate });
       await client.initialize();
       return { client, logLines: [], agentInfo: 'Fixture', close: () => client.close() };
     },

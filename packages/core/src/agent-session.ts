@@ -254,7 +254,8 @@ import {
 import { agentLabel } from './agents/new-chat.ts';
 import { takesMcpFromEnv, withMcpEnv } from './agents/pi.ts';
 import { AGENT_MODE_CATEGORY } from './composer-menu.ts';
-import { canSupervise, modeToSet, onceOnly, supervisedMeta } from './supervised.ts';
+import { sessionMeta, type SessionMeta } from './session-meta.ts';
+import { canSupervise, modeToSet, onceOnly } from './supervised.ts';
 import {
   agentExitedEntry,
   agentStatus,
@@ -2513,10 +2514,13 @@ export class AgentSession {
     return this.#isSupervised(sessionId) ? this.#supervisedMcpServers : (this.#mcpServers ?? []);
   }
 
-  /** What a supervised session is opened with, each time. */
-  #sessionMeta(sessionId: SessionId | null, agentId: string): { _meta?: Record<string, unknown> } {
-    const meta = this.#isSupervised(sessionId) ? supervisedMeta(agentId) : undefined;
-    return meta ? { _meta: { ...meta } } : {};
+  /** What every call that opens a conversation tells the agent beside its servers. */
+  #sessionMeta(sessionId: SessionId | null, agentId: string): SessionMeta {
+    const command = { ...(this.#handleCommand ?? this.#command), id: agentId };
+    return sessionMeta(agentId, {
+      hold: this.#mcpHold(sessionId, command),
+      supervised: this.#isSupervised(sessionId),
+    });
   }
 
   /**
@@ -3495,8 +3499,7 @@ export class AgentSession {
         // Only the process sees the server list; `#handleCommand` stays the launcher, so a toggle never
         // reads as a different agent and retires the process.
         command: withMcpEnv(plain, mcp),
-        mcpHold: (moment) =>
-          this.#mcpHold('spawn' in moment ? (this.#session?.id ?? null) : moment.sessionId, command),
+        mcpHold: this.#mcpHold(this.#session?.id ?? null, command),
         gate: this.#gate(),
         concurrentPermissions: this.#inlinePermissions,
         // The AIR task and subagent updates (ADR 0016): this controller maps each child session to its

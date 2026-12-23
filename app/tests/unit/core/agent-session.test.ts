@@ -17,7 +17,6 @@ import {
   AgentSession,
   CLAUDE_AUTO_COMPACT_ENV,
   CLAUDE_COMMAND,
-  mcpHoldMeta,
   withMcpHold,
   type KnownMcp,
   IMAGES_REFUSED_PREFIX,
@@ -257,9 +256,8 @@ function harness(options: HarnessOptions = {}): Harness {
     // the wire and not about a local array — that is what makes guardrail 2 a measurement.
     open: async (openOptions) => {
       const { mcpHold } = openOptions;
-      const atStart = mcpHold?.({ spawn: true });
       // As `openAgent` does it, over the fixture's transport.
-      opened.push(atStart ? withMcpHold(openOptions.command, atStart, {}) : openOptions.command);
+      opened.push(mcpHold ? withMcpHold(openOptions.command, mcpHold, {}) : openOptions.command);
       openOptions.onSpawn?.(() => {
         spawnCloserUsed = true;
       });
@@ -271,10 +269,6 @@ function harness(options: HarnessOptions = {}): Harness {
         transport: (agents[agents.length - 1] ?? agent).transport,
         gate: openOptions.gate,
         ...(openOptions.airExtensions ? { airExtensions: true } : {}),
-        sessionMeta: (sessionId) => {
-          const hold = mcpHold?.({ sessionId });
-          return hold && mcpHoldMeta(openOptions.command.id, hold);
-        },
       });
       await client.initialize();
       return {

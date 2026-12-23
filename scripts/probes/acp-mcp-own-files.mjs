@@ -33,7 +33,8 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-import { mcpHoldMeta, withMcpHold } from '../../packages/core/src/agents/own-mcp.ts';
+import { withMcpHold } from '../../packages/core/src/agents/own-mcp.ts';
+import { sessionMeta } from '../../packages/core/src/session-meta.ts';
 import { ownMcpServers } from '../../packages/core/src/agents/own-mcp-files.ts';
 import { AGENTS, fakeApi, runMcpServer } from './mcp-bench.mjs';
 
@@ -173,12 +174,11 @@ async function bench(id, files) {
       call('session/prompt', { sessionId, prompt: [{ type: 'text', text }] });
     /** `session/new`, `load` or `resume` with the list and the rule for it. */
     const session = (method, sessionId, list = names, rule = hold) => {
-      const _meta = rule ? mcpHoldMeta(id, rule) : undefined;
       return call(method, {
         ...(sessionId ? { sessionId } : {}),
         cwd,
         mcpServers: servers.filter(({ name }) => list.includes(name)),
-        ...(_meta ? { _meta } : {}),
+        ...sessionMeta(id, { hold: rule ?? undefined }),
       });
     };
     const close = async () => {

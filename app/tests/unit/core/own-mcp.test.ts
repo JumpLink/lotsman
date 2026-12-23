@@ -9,7 +9,6 @@ import {
   CLAUDE_COMMAND,
   claudeFolderMcp,
   claudeMcp,
-  mcpHoldMeta,
   mcpHoldOf,
   OPENCODE_COMMAND,
   opencodeMcp,
@@ -18,6 +17,7 @@ import {
   PI_COMMAND,
   piHasExtension,
   serverEntries,
+  sessionMeta,
   withMcpHold,
   type McpHold,
 } from '@lotsman/core';
@@ -190,14 +190,19 @@ export default async () => {
     const SOME: McpHold = { own: true, ours: ['notes', 'mail'], off: ['mail'], named: [] };
 
     await it('reaches Claude in _meta and no other agent there', async () => {
-      expect(mcpHoldMeta('claude', OFF)).toStrictEqual({
-        claudeCode: { options: { strictMcpConfig: true, settings: { disableClaudeAiConnectors: true } } },
+      const meta = (id: string, hold: McpHold) => sessionMeta(id, { hold });
+      // Never `settingSources`: the person's rules, hooks and skills still load.
+      expect(meta('claude', OFF)).toStrictEqual({
+        _meta: {
+          claudeCode: { options: { strictMcpConfig: true, settings: { disableClaudeAiConnectors: true } } },
+        },
       });
-      expect(mcpHoldMeta('claude', SOME)).toStrictEqual({
-        claudeCode: { options: { settings: { deniedMcpServers: [{ serverName: 'mail' }] } } },
+      expect(meta('claude', SOME)).toStrictEqual({
+        _meta: { claudeCode: { options: { settings: { deniedMcpServers: [{ serverName: 'mail' }] } } } },
       });
-      expect(mcpHoldMeta('claude', { ...SOME, off: [] })).toBeUndefined();
-      expect(mcpHoldMeta('opencode', OFF)).toBeUndefined();
+      expect(meta('claude', { ...SOME, off: [] })).toStrictEqual({});
+      expect(meta('opencode', OFF)).toStrictEqual({});
+      expect(sessionMeta('claude', {})).toStrictEqual({});
       expect(withMcpHold(CLAUDE_COMMAND, OFF, {})).toBe(CLAUDE_COMMAND);
     });
 

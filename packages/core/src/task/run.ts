@@ -37,6 +37,7 @@ import { taskGate, type GateDecision } from './gate.ts';
 import { runPrecheck } from './precheck.ts';
 import { pinSession, retryAfterUnavailable, serversFor, sessionOf, taskHold } from './session.ts';
 import { TaskFileError, TaskUsageError, renderTask, taskOf } from './skill.ts';
+import type { SessionMeta } from '../session-meta.ts';
 
 /** How a task run ended, for the caller to route (ADR 0007 §4). `runTask` sends nothing to a channel. */
 export type TaskRun =
@@ -113,9 +114,13 @@ async function runNewSession(task: Task, deps: RunDeps): Promise<RunResult> {
         });
       }
     }
-    const run = await runSession(task, deps, startedAt, async (client, extra, profile) => {
+    const run = await runSession(task, deps, startedAt, async (client, extra, profile, meta) => {
       const session = await withAuthHint('session/new', () =>
-        client.newSession({ cwd: task.cwd, mcpServers: [...serversFor(task, profile), ...extra] }),
+        client.newSession({
+          cwd: task.cwd,
+          mcpServers: [...serversFor(task, profile), ...extra],
+          ...meta,
+        }),
       );
       return {
         sessionId: session.sessionId,
@@ -150,7 +155,12 @@ export async function runSession(
   task: Task,
   deps: RunDeps,
   startedAt: Date,
-  start: (client: AcpClient, extra: readonly McpServer[], profile: ProfileSession) => Promise<Started>,
+  start: (
+    client: AcpClient,
+    extra: readonly McpServer[],
+    profile: ProfileSession,
+    meta: SessionMeta,
+  ) => Promise<Started>,
   options: { readonly replyQuestions: boolean } = { replyQuestions: true },
 ): Promise<RunResult> {
   const profile = profileOf(deps.profiles, task);
@@ -189,18 +199,19 @@ export async function runSession(
         personNeeded(task, profile, user, () => sessionId, input, deps),
       );
     }
+    const { atStart, meta } = taskHold(deps, resolved.command, task, [
+      ...serversFor(task, resolved),
+      ...(person ? [person.server] : []),
+    ]);
     let started!: Started;
     for (let attempt = 0; ; attempt += 1) {
       handle = await deps.open({
         command: resolved.command,
         gate: { permission: gate },
-        ...taskHold(deps, resolved.command, task, [
-          ...serversFor(task, resolved),
-          ...(person ? [person.server] : []),
-        ]),
+        ...atStart,
         ...(deps.onAgentLog ? { onLog: deps.onAgentLog } : {}),
       });
-      started = await start(handle.client, person ? [person.server] : [], resolved);
+      started = await start(handle.client, person ? [person.server] : [], resolved, meta);
       sessionId = started.sessionId;
       try {
         await pinSession(handle.client, started.sessionId, started.configOptions, resolved);

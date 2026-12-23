@@ -24,8 +24,6 @@
  * It is scope, not permission (guardrail 1): it says what starts, and every tool call is still asked about.
  */
 
-import type { Meta } from '@lotsman/acp';
-
 import { CLAUDE_COMMAND } from './claude.ts';
 import { OPENCODE_COMMAND } from './opencode.ts';
 import { ownMcpServers, parseJsonc, piHasExtension } from './own-mcp-files.ts';
@@ -110,16 +108,12 @@ export function mcpHoldOf(input: {
   return { own, off, ours: [...new Set([...list, ...off])], named: own ? [] : input.named() };
 }
 
-/** The `_meta` a session call carries for this agent, or `undefined` when there is nothing to say. */
-export function mcpHoldMeta(agentId: string, hold: McpHold): Meta | undefined {
-  if (agentId !== CLAUDE_COMMAND.id) return undefined;
-  if (!hold.own)
-    return {
-      claudeCode: { options: { strictMcpConfig: true, settings: { disableClaudeAiConnectors: true } } },
-    };
-  if (hold.off.length === 0) return undefined;
-  const deniedMcpServers = hold.off.map((serverName) => ({ serverName }));
-  return { claudeCode: { options: { settings: { deniedMcpServers } } } };
+/** The SDK options that say it to Claude Code, for `sessionMeta`; none for another agent. */
+export function ownMcpOptions(agentId: string, hold: McpHold): Readonly<Record<string, unknown>> {
+  if (agentId !== CLAUDE_COMMAND.id) return {};
+  if (!hold.own) return { strictMcpConfig: true, settings: { disableClaudeAiConnectors: true } };
+  if (hold.off.length === 0) return {};
+  return { settings: { deniedMcpServers: hold.off.map((serverName) => ({ serverName })) } };
 }
 
 const OPENCODE_CONTENT_ENV = 'OPENCODE_CONFIG_CONTENT';

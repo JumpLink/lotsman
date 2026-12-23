@@ -16,6 +16,7 @@ import { resolveRecorded, type ResolveContext, type ResolvedAgent } from './agen
 import { whichAsync, type AgentCommand } from './agents/stdio.ts';
 import { sanitizeCachedOptions, type ProbeStore } from './config-cache.ts';
 import { openAgent, type AgentHandle } from './run.ts';
+import { sessionMeta, type SessionMeta } from './session-meta.ts';
 
 /** The most a probe takes, from spawn to the answer of `session/close`. */
 export const PROBE_TIMEOUT_MS = 60_000;
@@ -67,8 +68,8 @@ export async function refreshAgentOptions(probe: OptionsProbe): Promise<ProbeOut
 }
 
 function askOptions(probe: OptionsProbe): Promise<SessionConfigOption[]> {
-  return withThrowawayAgent(probe, async (client) => {
-    const answer = await client.newSession({ cwd: probe.cwd, mcpServers: [] });
+  return withThrowawayAgent(probe, async (client, meta) => {
+    const answer = await client.newSession({ cwd: probe.cwd, mcpServers: [], ...meta });
     // The answer is what was wanted: a refused close only means the process end does the closing.
     if (client.supportsCloseSession) {
       await client.closeSession({ sessionId: answer.sessionId }).catch(() => undefined);
@@ -88,11 +89,11 @@ export interface ThrowawayAgent {
 
 /**
  * Start an agent, shake hands, do `work` and end the process, whatever happens. Every permission request
- * is refused. Rejects with what went wrong, a timeout and a stop included.
+ * is refused. `meta` belongs into a session it opens. Rejects with what went wrong, a timeout and a stop included.
  */
 export async function withThrowawayAgent<T>(
   agent: ThrowawayAgent,
-  work: (client: AgentHandle['client']) => Promise<T>,
+  work: (client: AgentHandle['client'], meta: SessionMeta) => Promise<T>,
 ): Promise<T> {
   if (agent.signal?.aborted) throw new Error('stopped');
   let kill: (() => void | Promise<void>) | null = null;
@@ -113,18 +114,19 @@ export async function withThrowawayAgent<T>(
   agent.signal?.addEventListener('abort', abort);
   const timer = setTimeout(() => stop(new Error('timed out')), agent.timeoutMs ?? PROBE_TIMEOUT_MS);
 
+  // It asks for a list and ends: none of the agent's own servers has to start for that.
+  const hold = onlyTheList(agent.command, agent.cwd);
   const run = async (): Promise<T> => {
     handle = await (agent.open ?? openAgent)({
       command: agent.command,
       gate: DENY_EVERYTHING,
-      // It asks for a list and ends: none of the agent's own servers has to start for that.
-      mcpHold: () => onlyTheList(agent.command, agent.cwd),
+      mcpHold: hold,
       onSpawn: (close) => {
         kill = close;
         if (stopped) void reap();
       },
     });
-    return work(handle.client);
+    return work(handle.client, sessionMeta(agent.command.id, { hold }));
   };
 
   try {

@@ -76,17 +76,18 @@ export async function runPrecheck(
   });
   deps.log?.({ event: 'precheck', task: task.id, detail: { phase: 'start', profile: profile.id } });
   try {
+    const { atStart, meta } = taskHold(deps, resolved.command, task, task.mcpServers);
     let session!: Awaited<ReturnType<AcpClient['newSession']>>;
     for (let attempt = 0; ; attempt += 1) {
       handle = await deps.open({
         command: resolved.command,
         gate: { permission: gate },
-        ...taskHold(deps, resolved.command, task, task.mcpServers),
+        ...atStart,
         ...(deps.onAgentLog ? { onLog: deps.onAgentLog } : {}),
       });
       // Only the task's own servers: the precheck stays read-only, so it inherits nothing from a profile.
       session = await withAuthHint('session/new', () =>
-        handle!.client.newSession({ cwd: task.cwd, mcpServers: [...task.mcpServers] }),
+        handle!.client.newSession({ cwd: task.cwd, mcpServers: [...task.mcpServers], ...meta }),
       );
       sessionId = session.sessionId;
       try {
