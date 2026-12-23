@@ -1,9 +1,10 @@
 /**
  * Going on with another account (ADR 0056) through the real `LotsmanChat` and the stand-in agent: the banner of
  * a used-up limit and its one press, the accounts in the chat's menu, and a move that fails. The files are not
- * this probe's (`change-account.ts` has them). Exits 1 on a failure.
+ * this probe's (`change-account.ts` has them). At the end the usage sheet with what is left on each account.
+ * Exits 1 on a failure.
  *
- * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{banner,moved,menu,failed}.png`; `PROBE_WIDTH` as in
+ * `LOTSMAN_PROBE_SHOT=<prefix>` saves `<prefix>-{banner,moved,menu,failed,usage}.png`; `PROBE_WIDTH` as in
  * `mcp-page.ts`, and run the same way.
  */
 import Adw from '@girs/adw-1';
@@ -16,6 +17,7 @@ import {
   accountChoices,
   conversationRecord,
   quotaFromRefusal,
+  quotaFromStatus,
   quotaView,
   STAND_IN_AGENT_ID,
   standInCommand,
@@ -100,7 +102,10 @@ void (async () => {
   const log: string[] = [];
   let refuse = false;
   const command = standInCommand(join(GLib.get_current_dir(), 'scripts', 'stand-in-agent.mjs'));
-  const views = quotaView([quotaFromRefusal(STAND_IN_AGENT_ID, null, 3 * 24 * 3600, start)], Date.now());
+  // What the stand-in sends then has a limit and a cost, so the usage line is there.
+  GLib.setenv('LOTSMAN_STANDIN_RICH', '1', true);
+  const refusal = quotaFromRefusal(STAND_IN_AGENT_ID, null, 3 * 24 * 3600, start);
+  let views = quotaView([refusal], Date.now());
   const chat = new LotsmanChat({
     agent: command,
     agentSource: 'host',
@@ -166,6 +171,53 @@ void (async () => {
   await pause(700);
   check('a move that fails keeps the account', record.agentAccount, 'work');
   await shoot(window, 'failed');
+  all(window, Adw.Dialog).forEach((dialog) => dialog.force_close());
+  await pause(500);
+
+  const figures = (agent: string, ago: number, percents: readonly (readonly [string, number, number])[]) =>
+    quotaFromStatus(
+      agent,
+      {
+        pools: [
+          {
+            poolId: 'plan',
+            state: 'available',
+            meters: percents.map(([meterId, usedPercent, hours]) => ({
+              meterId,
+              usedPercent,
+              status: 'ok',
+              resetsAt: new Date(Date.now() + hours * 3600_000).toISOString(),
+            })),
+          },
+          { poolId: 'extra_usage', state: 'unavailable', meters: [] },
+        ],
+      },
+      Date.now() - ago,
+    )!;
+  views = quotaView(
+    [
+      figures(STAND_IN_AGENT_ID, 26 * 3600_000, [['seven_day', 97, 9]]),
+      figures(`${STAND_IN_AGENT_ID}@work`, 0, [
+        ['five_hour', 6, 3],
+        ['seven_day', 1, 100],
+      ]),
+    ],
+    Date.now(),
+  );
+  check('the usage sheet opens', chat.openComposerMenu('usage'), true);
+  await pause(500);
+  const words = all(window, Gtk.Label).map(({ label }) => label);
+  check(
+    'it has both accounts, the chat’s own first',
+    words.filter((text) => text === 'Claude Code' || text === 'Claude Code · Work').slice(-2),
+    ['Claude Code · Work', 'Claude Code'],
+  );
+  check(
+    'each with its own figures',
+    ['6 %', '1 %', '97 %'].filter((share) => !words.some((text) => text.startsWith(share))),
+    [],
+  );
+  await shoot(all(window, Gtk.Popover)[0] ?? window, 'usage');
   await chat.shutdown();
   loop.quit();
 })().catch((error: unknown) => {

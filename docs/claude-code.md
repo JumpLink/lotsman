@@ -88,13 +88,19 @@ Claude Code keeps a login, its settings, skills and transcripts in one folder. A
 folder, and Lotsman starts the agent there when a chat is on that account
 ([ADR 0056](adr/0056-several-accounts-for-one-agent.md)):
 
-1. Sign in once in a terminal: `CLAUDE_CONFIG_DIR=~/.claude-work claude auth login`. A folder that is signed in
-   already can be used as it is.
-2. Name it in `~/.config/lotsman/settings.json`, and restart Lotsman (the window and `lotsman listen`):
+**Preferences → Agent → Accounts → Add Account…**: a name and a folder. Lotsman makes the folder, or takes one that
+is signed in already as it is. *Sign In…* on the next page starts Claude Code's own login in your browser. The
+account is there at once, also for `lotsman listen`.
 
-   ```json
-   "agentAccounts": { "claude": [{ "id": "work", "name": "Work", "folder": "~/.claude-work" }] }
-   ```
+By hand it is the same: sign in with `CLAUDE_CONFIG_DIR=~/.claude-work claude auth login`, and name the folder in
+`~/.config/lotsman/settings.json`:
+
+```json
+"agentAccounts": { "claude": [{ "id": "work", "name": "Work", "folder": "~/.claude-work" }] }
+```
+
+*Remove Account…* takes it off the list; the folder, the login and the conversations in it stay. Chats on it can be
+read and take no more messages until you add the folder again.
 
 New chat then offers *Claude Code* and *Claude Code · Work*. On the command line it is
 `lotsman start --agent claude --account work`, and `lotsman auth --agent claude --account work` signs in again.

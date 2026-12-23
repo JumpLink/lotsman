@@ -40,6 +40,7 @@ function chat(options: { second?: FixtureAgentOptions; first?: FixtureAgentOptio
   const fail: { move?: Error; save?: Error } = {};
   let tick = 0;
   let gone = false;
+  let listed = true;
   let record: SessionRecord = conversationRecord({
     id: ID,
     agent: 'claude',
@@ -62,20 +63,23 @@ function chat(options: { second?: FixtureAgentOptions; first?: FixtureAgentOptio
     create: () => {},
     history: { read: () => turns, cut: () => {} },
     folderGone: () => gone,
-    resolveAgent: async (id, source, account) => ({
-      agent: {
-        command: {
-          id,
-          title: 'Agent',
-          program: 'agent',
-          args: [],
-          ...(account === undefined ? {} : { account, env: { FOLDER: account } }),
-        },
-        source: source ?? 'host',
-        version: null,
-        isolation: null,
-      },
-    }),
+    resolveAgent: async (id, source, account) =>
+      account !== undefined && !listed
+        ? { problem: `no account ${account}` }
+        : {
+            agent: {
+              command: {
+                id,
+                title: 'Agent',
+                program: 'agent',
+                args: [],
+                ...(account === undefined ? {} : { account, env: { FOLDER: account } }),
+              },
+              source: source ?? 'host',
+              version: null,
+              isolation: null,
+            },
+          },
     toAccount: ({ agent }, account) => {
       log.push(`move ${agent.account ?? null} to ${account}`);
       if (fail.move) throw fail.move;
@@ -113,6 +117,7 @@ function chat(options: { second?: FixtureAgentOptions; first?: FixtureAgentOptio
     session,
     record: () => record,
     loseFolder: () => void (gone = true),
+    unlist: () => void (listed = false),
   };
 }
 
@@ -217,6 +222,21 @@ export default async () => {
       expect(h.log.slice(-2)).toStrictEqual(['close work', 'undo']);
       expect('agentAccount' in h.record()).toBe(false);
       expect(h.session.snapshot.sessionId).toBe(null);
+    });
+  });
+
+  await describe('change-account — an account taken off the list', async () => {
+    await it('gets no more messages, not even from the agent that still runs on it', async () => {
+      const it = chat();
+      await it.session.changeAccount('work');
+      await it.session.prompt('one');
+      const sent = it.agents.work.prompts.length;
+      expect(sent).toBe(1);
+      it.unlist();
+      await it.session.prompt('two');
+      expect(it.agents.work.prompts.length).toBe(sent);
+      expect(it.agents.first.prompts.length).toBe(0);
+      expect(it.turns.at(-1)?.delivery?.state).toBe('missed');
     });
   });
 

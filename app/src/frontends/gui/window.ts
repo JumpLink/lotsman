@@ -123,6 +123,7 @@ import {
   type McpServer,
   type ModelPolicy,
   type NewChatAgent,
+  type NewChatAgents,
   type NewSessionMemory,
   type NewSessionSpec,
   EMPTY_NEW_SESSION_MEMORY,
@@ -144,6 +145,7 @@ import {
   PERSON_LINE,
   type Naming,
   agentKey,
+  agentsNow,
   agentLabel,
   findNewChatAgent,
   TICKET_MS,
@@ -417,6 +419,8 @@ export interface MainWindowOptions {
   readonly supervisedMcpServers?: () => readonly McpServer[];
   /** Cancel a turn the host runs for a session no chat here holds (`listen`'s, over the link). */
   readonly hostCancel?: (id: string) => void;
+  /** End a session on that host, its agent and background work included. Settles when it is over. */
+  readonly hostEnd?: (id: string) => Promise<void>;
   /** Which session on `listen`'s host filed a control request, by its proof (#353); see `SessionHost.vouch`. */
   readonly hostVouch?: SessionHost['vouch'];
   /** The files paired devices sent (ADR 0036 §3), for *Received Files*. Absent: no device node, no entry. */
@@ -460,7 +464,7 @@ export interface MainWindowOptions {
    */
   readonly newChat: { readonly cwd: () => string; readonly home: string | null } | null;
   /** The agents New chat offers, the default first; see `LotsmanChatOptions.newChatAgents`. */
-  readonly newChatAgents?: readonly NewChatAgent[];
+  readonly newChatAgents?: NewChatAgents;
   /** An agent's adapter was just installed or updated from this window. */
   readonly onAdapterChanged?: (agentId: string) => void;
   /** The agents' versions and updates (ADR 0054), shown on the new chat card. Absent: none are offered. */
@@ -1792,8 +1796,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         },
         // No picker list when only one agent is offered: that one, the window's own, is still startable.
         agents: () =>
-          this.#options.newChatAgents?.length
-            ? this.#options.newChatAgents
+          this.#newChatAgents.length
+            ? this.#newChatAgents
             : [
                 {
                   id: this.#options.agent.id,
@@ -2059,10 +2063,13 @@ export class MainWindow extends Adw.ApplicationWindow {
   async #endSession(id: string): Promise<void> {
     this.#resetWishes.delete(id);
     const chat = this.#liveChat(id);
-    if (!chat) return;
-    if (chat === this.#pool.visible) this.#showPage('closed');
-    this.#retire(chat);
-    await this.#retiring.get(chat);
+    if (chat) {
+      if (chat === this.#pool.visible) this.#showPage('closed');
+      this.#retire(chat);
+      await this.#retiring.get(chat);
+    }
+    // With the sessions in `listen` the chat was a viewer, and its going ends nothing that is at work.
+    await this.#options.hostEnd?.(id);
   }
 
   // ─── the main session (ADR 0021 stage 3) ────────────────────────────────────────────────────
@@ -3392,8 +3399,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     const target = takeOverTarget(
       {
         agents: () => this.#ownAgents(),
-        hasAccount: (agent, account) =>
-          findNewChatAgent(this.#options.newChatAgents ?? [], { id: agent, account }) >= 0,
+        hasAccount: (agent, account) => findNewChatAgent(this.#newChatAgents, { id: agent, account }) >= 0,
         review: async (report) => {
           if (!offered) return askTakeOver(this, origin.name, report);
           return take.asksBeforeOffered()
@@ -3483,9 +3489,25 @@ export class MainWindow extends Adw.ApplicationWindow {
 
   /** The launcher ids this window can start. */
   #ownAgents(): readonly string[] {
-    return this.#options.newChatAgents?.length
-      ? this.#options.newChatAgents.map((agent) => agent.id)
-      : [this.#options.agent.id];
+    const agents = this.#newChatAgents;
+    return agents.length ? agents.map((agent) => agent.id) : [this.#options.agent.id];
+  }
+
+  /** What New chat offers now: an account may have come or gone since the window opened. */
+  get #newChatAgents(): readonly NewChatAgent[] {
+    return agentsNow(this.#options.newChatAgents);
+  }
+
+  /** The accounts in the settings changed (ADR 0056). */
+  accountsChanged(): void {
+    for (const chat of this.#pool.all) chat.refreshNewChatAgents();
+  }
+
+  /** The agent's own login ran for one of its accounts, from Preferences. */
+  accountSignedIn(agentId: string, account: string | null): void {
+    // Whose account it is now is not known, so neither is what is left of it.
+    this.#limitMemory.forget(agentKey(agentId, account ?? undefined));
+    for (const chat of this.#pool.all) chat.accountSignedIn(agentId, account);
   }
 
   /**

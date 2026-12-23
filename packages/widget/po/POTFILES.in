@@ -1,4 +1,6 @@
+packages/core/src/account-usage.ts
 packages/core/src/acp-trace.ts
+packages/core/src/agents/account-edit.ts
 packages/core/src/agents/accounts.ts
 packages/core/src/agents/adapter-run.ts
 packages/core/src/agents/adapter-setup.ts
@@ -256,6 +258,7 @@ packages/widget/src/session-info-view.ts
 packages/widget/src/sign-in-dialog.ts
 packages/widget/src/task-strip.ts
 packages/widget/src/tool-line.ts
+packages/widget/src/touch-bubble.ts
 packages/widget/src/transcript-view.ts
 packages/widget/src/types/blp.d.ts
 packages/widget/src/types/priel-optional.d.ts

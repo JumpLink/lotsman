@@ -2364,7 +2364,13 @@ export class SessionDesk {
         lines.delete(movedKey(id));
         if (lines.size === 0) this.#notices.delete(key);
       }
-      await this.#host.end(id);
+      try {
+        await this.#host.end(id);
+      } catch (error) {
+        // It still runs, so it must stay possible to end it.
+        this.#ended.delete(id);
+        throw error;
+      }
       // An ended session runs no turn: an ask on it is answered now, not left to time out each call.
       this.#settleWaits(id, 'ended');
       return { ok: true, text: `Ended session ${id}.`, data: { id, status: 'ended' } };

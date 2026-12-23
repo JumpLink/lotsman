@@ -33,7 +33,8 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   files as the user could put one into Auto, and could write `settings.json` as well. Gone when nothing runs.
   Backup tier: `derived`.
 - **A further account of an agent** is a name and a folder in `settings.json`
-  ([ADR 0056](adr/0056-several-accounts-for-one-agent.md)). Lotsman never reads a credential in that folder, and a
+  ([ADR 0056](adr/0056-several-accounts-for-one-agent.md)). Lotsman never reads a credential in that folder: who is
+  signed in there is the exit code of `claude auth status`. Removing an account leaves the folder as it is. A
   session of an account that is gone starts nothing, never on another login. A session goes to another account
   only when a person chooses it, or an agent for a session below its own under the rules of a start. The copied
   file carries no login, account or organisation.

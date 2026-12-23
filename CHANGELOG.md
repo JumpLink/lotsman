@@ -91,6 +91,16 @@ and also records changes that are not a release of their own.
   sessions below its own with `lotsman_session_account`
   ([ADR 0056](docs/adr/0056-several-accounts-for-one-agent.md)).
 
+- **Accounts of Claude Code in Preferences**, under *Agent*: add one, sign in with Claude Code's own login, rename
+  it, or take it off the list. The list says who is signed in and what is left. A new account is there without a
+  restart, in the window and in `lotsman listen`. Removing one leaves its folder and login alone; its chats can be
+  read and go on when the account is added again ([ADR 0056](docs/adr/0056-several-accounts-for-one-agent.md)).
+
+- **The usage sheet shows what is left on each account**, when an agent has more than one: tap the usage line.
+  Figures the window did not just hear say from when they are. The accounts in the chat options name the limit
+  nearest its end instead of only saying that something is left
+  ([ADR 0056](docs/adr/0056-several-accounts-for-one-agent.md)).
+
 - **Restart Agent in a chat's row menu**, by right click or long press, for a chat whose agent runs: in the
   window, in `lotsman listen` or on a paired device that lets this one start sessions. The conversation is
   loaded again. While the agent answers or runs something in the background, Lotsman first says what is lost
@@ -262,9 +272,13 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **What a finger opens on the message field is above the line**: the bubble with *Paste* and the menu of a long press
+  opened under a phone's keyboard, where only the arrow was to be seen.
+
 - **A chat that went on elsewhere keeps its earlier turns after a reset.** Continued on another device, reset
   to an earlier message and moved once more, it lost everything before the first move. Files moved by an older
   Lotsman are mended when they are read.
+- **A usage bar near its limit is in the warning colour**, as its figure is.
 - **A used-up plan of Claude Code shows the limit banner**, with the time it ends when Claude names one.
 
 - **Reading a long line aloud no longer holds up the window.** Many links that never end on one line took four

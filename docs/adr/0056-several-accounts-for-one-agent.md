@@ -1,6 +1,6 @@
 # 56. Several accounts for one agent
 
-- Status: **Accepted** (slices 1 and 2 of [#491](https://github.com/JumpLink/lotsman/issues/491))
+- Status: **Accepted** ([#491](https://github.com/JumpLink/lotsman/issues/491))
 - Date: 2026-12-23
 - Deciders: Pascal Garber
 - Related: [ADR 0038](0038-the-persons-own-agents-first.md) (the person's own agents),
@@ -48,8 +48,7 @@ the one folder.
 
 ## Consequences
 
-- The settings are read when the window opens, so a new account appears in the list after a restart. The folder
-  of an account is read at each start.
+- The list of accounts and the folder of each are read when they are needed (point 22).
 - A Lotsman from before this field refuses a settings file that has it. The window and `lotsman listen` have
   to be updated together.
 - A device with an older Lotsman does not know `agentAccount` and starts a session moved there on its first
@@ -100,7 +99,29 @@ the first. The chain is now joined, and a file moved by an older Lotsman is mend
 **Not carried along:** the transcripts of the agent's own subagents. The result each one returned is in the
 conversation; writing to one of them again needs the account it ran on.
 
-## Later
+## Amendment, 2026-12-24: what is left on each account
 
-The allowance per account in the usage line; adding an account in Preferences with the agent's own login, and the
-list of accounts without a restart.
+17. **The usage sheet lists every account of the agent**, the chat's own first. The line above the composer keeps
+    showing what the chat's agent said live (ADR 0017). A window may have heard nothing of the other account, so
+    with more than one account the sheet draws the remembered figures (ADR 0046) and says from when they are when
+    that is more than five minutes ago. A window that has reset since is left out. With one account nothing
+    changes. The accounts in the chat options name the limit nearest its end.
+
+18. **Preferences → Accounts lists, adds, renames and removes them** (`core/account-edit.ts`). It writes the same
+    name and folder a person can write into `settings.json`. A new folder is made for its owner only (`0700`). One
+    that is another account's, a parent of the home folder, or holds files that are not Claude Code's is refused.
+19. **Signing in is the agent's own login** ([ADR 0031](0031-sign-in-through-the-agents-own-login.md)):
+    `claude auth login` on that folder, with no input or output of Lotsman's. Whether somebody is signed in is what
+    `claude auth status` answers with its exit code; its output has the address in it and is not read. It is asked
+    when the page opens. After a login the remembered allowance of the account is dropped, and chats on it that do
+    nothing load their agent again.
+20. **Removing takes an account off the list and touches nothing else.** The folder stays with the login and the
+    conversations. The question before it says how many chats are on the account: they can be read, and point 5
+    holds for them. An agent that still runs on it gets no more messages either, because the account is looked up
+    for every turn. Such a chat goes on when the folder is added again.
+21. **An id never comes to another login.** Sessions name an account by its id. A new account of the same name in
+    another folder gets another id (`work-2`), as long as a session has the old one. A folder that holds a
+    conversation of such a session is the same login, so it gets its old id back and the sessions go on.
+22. **The list is read when it is needed.** The window looks it up for each new chat, and a change in Preferences
+    reaches the chats that are open. `lotsman listen` has always read the settings at each start, so a paired device
+    and a session tool see a new account at once.

@@ -100,6 +100,7 @@ import { ImageStrip } from './image-strip.ts';
 import { createMessageBar, type BarAction, type MessageBar } from './message-bar.ts';
 import type { ScrollAreaFactory } from './scroll-area.ts';
 import { TaskStrip } from './task-strip.ts';
+import { bubbleAbove, openMenuAbove } from './touch-bubble.ts';
 
 /**
  * The Send icon. **`send-symbolic` and `arrow-up-symbolic` do not exist** — checked with
@@ -284,6 +285,8 @@ export class Composer {
   #renderSync = 0;
   #action: BarAction | null = null;
   #hintShown = '';
+  /** Held, or the touch bubble opens under the keyboard again (`touch-bubble.ts`). */
+  #entryChildren: Gio.ListModel | null = null;
   /** Read aloud as the sheet's row shows it. */
   readonly #readAloudOffered: boolean;
   #readAloudOn = false;
@@ -1026,6 +1029,7 @@ export class Composer {
     const menu = new Gio.Menu();
     menu.append_item(item);
     entry.set_extra_menu(menu);
+    this.#entryChildren = bubbleAbove(entry);
     const hold = new Gtk.GestureLongPress({ touchOnly: true });
     hold.connect('pressed', () => {
       hold.set_state(Gtk.EventSequenceState.CLAIMED);
@@ -1034,9 +1038,10 @@ export class Composer {
     entry.add_controller(hold);
   }
 
-  /** What a long press on the entry does: its context menu, at the cursor. */
+  /** What a long press on the entry does: its context menu, at the cursor, away from the keyboard. */
   openEntryMenu(): void {
-    this.entryView?.activate_action('menu.popup', null);
+    const entry = this.entryView;
+    if (entry) openMenuAbove(entry);
   }
 
   /** The suggestion strip is showing, for the headless probe. */

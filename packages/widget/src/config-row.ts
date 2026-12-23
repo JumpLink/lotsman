@@ -670,17 +670,29 @@ export function boxedList(): Gtk.ListBox {
   return new Gtk.ListBox({ selectionMode: Gtk.SelectionMode.NONE, cssClasses: ['boxed-list'] });
 }
 
-function scrolled(body: Gtk.Widget, scroller?: ScrollAreaFactory): Gtk.Widget {
+function scrolled(
+  body: Gtk.Widget,
+  scroller?: ScrollAreaFactory,
+  maxContentHeight = LIST_MAX_HEIGHT_PX,
+): Gtk.Widget {
   body.set_margin_top(12);
   body.set_margin_bottom(12);
   body.set_margin_start(12);
   body.set_margin_end(12);
-  return scrollArea(scroller, body, { propagateNaturalHeight: true, maxContentHeight: LIST_MAX_HEIGHT_PX });
+  return scrollArea(scroller, body, { propagateNaturalHeight: true, maxContentHeight });
 }
 
 /** A page with no header: the first one, which the sheet's handle or the popover's anchor already frames. */
-export function rootPage(body: Gtk.Widget, scroller?: ScrollAreaFactory): Adw.NavigationPage {
-  return new Adw.NavigationPage({ child: scrolled(body, scroller), title: '', tag: 'root' });
+export function rootPage(
+  body: Gtk.Widget,
+  scroller?: ScrollAreaFactory,
+  maxContentHeight?: number,
+): Adw.NavigationPage {
+  return new Adw.NavigationPage({
+    child: scrolled(body, scroller, maxContentHeight),
+    title: '',
+    tag: 'root',
+  });
 }
 
 /** A page with a header, whose back button is what the navigation view draws for it. */

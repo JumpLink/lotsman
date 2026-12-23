@@ -1,3 +1,4 @@
+app/src/core/account-edit.ts
 app/src/core/account-state.ts
 app/src/core/acp-trace.ts
 app/src/core/action-log.ts
@@ -111,6 +112,7 @@ app/src/frontends/cli/tasks.ts
 app/src/frontends/cli/terminal.ts
 app/src/frontends/cli/tools.ts
 app/src/frontends/gui/accent.ts
+app/src/frontends/gui/accounts-page.ts
 app/src/frontends/gui/answer-window.ts
 app/src/frontends/gui/ask-start.ts
 app/src/frontends/gui/chat-pool.ts
