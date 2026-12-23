@@ -10,6 +10,9 @@ import { join } from 'node:path';
 import { withoutMessages } from './continuation-text.ts';
 import { writePrivateFile } from './private-file.ts';
 
+/** Where the words of a chat that has no session yet are kept; no agent's session id has this shape. */
+export const NEW_CHAT = ':new';
+
 export function unsentFile(stateDir: string): string {
   return join(stateDir, 'unsent.json');
 }
@@ -77,8 +80,11 @@ export class UnsentDrafts {
   save(chats: readonly UnsentChat[]): void {
     if (this.#stateDir === undefined) return;
     const all = new Map(this.#kept);
-    for (const { openSessionId, unsent } of chats)
-      if (openSessionId !== null && unsent.trim() !== '') all.set(openSessionId, unsent);
+    for (const { openSessionId, unsent } of chats) {
+      if (unsent.trim() === '') continue;
+      if (openSessionId !== null) all.set(openSessionId, unsent);
+      else all.set(NEW_CHAT, [all.get(NEW_CHAT) ?? '', unsent].filter((part) => part !== '').join('\n\n'));
+    }
     const next = JSON.stringify([...all]);
     if (next === this.#written) return;
     const file = unsentFile(this.#stateDir);
