@@ -3,13 +3,19 @@
  * Interrupted sessions go on, end to end (ADR 0045): the real window, the stand-in agent, a throwaway home.
  *
  *   gjsify workspace lotsman-cli build && gjsify workspace lotsman-cli build:app:dev
- *   <werkstatt>/scripts/headless-run --size 900x700 -- node scripts/probes/continue-sessions.mjs restart|crash|term|reboot|quit
+ *   <werkstatt>/scripts/headless-run --size 900x700 -- node scripts/probes/continue-sessions.mjs restart|crash|term|reboot|quit|listen|listen-alone
  *
  * It names a first session with `scripts/continue-after-restart.mjs`, as for a copy too old to record its
  * own, then has the agents start five more: two roots, a child, a grandchild, and the child of a root whose
  * own turn is over. All but that root are mid-turn when the window is restarted, killed (`crash`: SIGKILL,
  * `term`: SIGTERM, `reboot`: SIGTERM to the agents first and to the window 8 s later) or quit. Every cut
  * off session must be told exactly once, and the idle root must still hear from its child.
+ *
+ * In `listen` and `listen-alone` a `lotsman listen` of this run hosts the chats, and nothing is named from
+ * outside. `listen` restarts it and the window together, with agents slow enough that the window finds some
+ * sessions still waiting; `listen-alone` starts the window again only once all of them went on. The mode of
+ * every session is read at the host throughout: Manual until the click on "Use Auto", whatever the stored
+ * default is, with a card for every permission request.
  *
  * `PROBE_SHOT=<prefix>` saves pictures; `PROBE_AUTO_AT=X,Y` clicks there once the Auto question is up, and
  * `PROBE_CONTINUE_AT=X,Y` on the offer after a quit. Exits 1 on a failed check.
@@ -29,10 +35,12 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { controlInbox } from '../../app/src/core/control-inbox.ts';
+import { connectLink, LinkCaller, readHostFile } from '../../packages/core/src/host/local-link.ts';
 
 const how = process.argv[2];
-if (!['restart', 'crash', 'term', 'reboot', 'quit'].includes(how)) {
-  console.error('usage: continue-sessions.mjs restart|crash|term|reboot|quit');
+const inListen = how === 'listen' || how === 'listen-alone';
+if (!inListen && !['restart', 'crash', 'term', 'reboot', 'quit'].includes(how)) {
+  console.error('usage: continue-sessions.mjs restart|crash|term|reboot|quit|listen|listen-alone');
   process.exit(2);
 }
 const LIB = process.env.HEADLESS_RUN_LIB;
@@ -53,6 +61,11 @@ writeFileSync(
   at('config/lotsman-devel/settings.json'),
   JSON.stringify({ version: 1, permissionMode: 'auto', mainSession: { default: { maxChildren: 9 } } }),
 );
+for (const [file, value] of [
+  ['users.json', { version: 1, users: [{ id: 'me', addresses: [] }] }],
+  ['profiles.json', { version: 1, profiles: [{ id: 'public', data: 'public' }] }],
+])
+  writeFileSync(at('config/lotsman-devel', file), JSON.stringify(value), { mode: 0o600 });
 writeFileSync(wire, '');
 
 // The stand-in, with a turn that only hangs when its prompt says HANG, and a log of what it was sent.
@@ -67,7 +80,12 @@ const standIn = readFileSync(join(ROOT, 'scripts/stand-in-agent.mjs'), 'utf8')
 import { appendFileSync } from 'node:fs';
 createInterface({ input: process.stdin }).on('line', (line) =>
   appendFileSync(${JSON.stringify(wire)}, JSON.stringify({ at: Date.now(), pid: process.pid, message: JSON.parse(line) }) + '\\n'));`,
+  )
+  .replace(
+    /(case 'session\/resume':[\s\S]*?)return reply\(id, (sessionState\(String\(params.sessionId \?\? SESSION_ID\)\))\);/,
+    '$1return void setTimeout(() => reply(id, $2), Number(process.env.PROBE_LOAD_MS ?? 0));',
   );
+if (!standIn.includes('PROBE_LOAD_MS')) throw new Error('the stand-in changed: its reopening is not slowed');
 writeFileSync(at('agent.mjs'), standIn);
 // Agents may only start agents Lotsman knows, so the stand-in answers to the name of one.
 writeFileSync(at('bin/opencode'), `#!/bin/sh\n[ "$1" = acp ] || exit 1\nexec node "${at('agent.mjs')}"\n`, {
@@ -134,6 +152,16 @@ const windows = () =>
     ([program, flag, entry]) =>
       /(^|\/)gjs(-console)?$/.test(program) && flag === '-m' && entry.endsWith('lotsman-app-dev.gjs.mjs'),
   );
+/** The `lotsman listen` of this run's own home. */
+const listeners = () =>
+  processes(
+    `HOME=${home}`,
+    ([program, flag, entry, command]) =>
+      /(^|\/)gjs(-console)?$/.test(program) &&
+      flag === '-m' &&
+      entry.endsWith('lotsman.gjs.mjs') &&
+      command === 'listen',
+  );
 /** Voices the window woke on this run's private bus. They outlive the bus and hold its output open. */
 const voices = () =>
   processes(`HEADLESS_RUN_DISPLAY=${process.env.HEADLESS_RUN_DISPLAY}`, ([program]) =>
@@ -152,6 +180,48 @@ function launch(name, extra = {}) {
     detached: true,
   }).unref();
 }
+async function startListen(name, extra = {}) {
+  spawn(
+    'sh',
+    [
+      '-c',
+      `exec "$0" run --exec "$1" listen >>"$2" 2>&1`,
+      join(ROOT, 'node_modules/.bin/gjsify'),
+      join(ROOT, 'app/dist/lotsman.gjs.mjs'),
+      at(`${name}.log`),
+    ],
+    { env: { ...env, LOTSMAN_PROFILE: 'development', ...extra }, stdio: 'ignore', detached: true },
+  ).unref();
+  await until('listen hosts the sessions', () => {
+    const address = hostAddress();
+    return address && listeners().includes(address.pid);
+  });
+}
+function hostAddress() {
+  const dir = at('run/lotsman');
+  const file = existsSync(dir) && readdirSync(dir).find((name) => /^host-.*\.json$/.test(name));
+  return file ? readHostFile(join(dir, file)) : null;
+}
+/** Ask the host as a window of this machine does. */
+async function onHost(work) {
+  const caller = new LinkCaller(await connectLink(hostAddress()));
+  try {
+    return await work(caller);
+  } finally {
+    caller.link.close();
+  }
+}
+/** Each live session at the host: its mode, its status and its open cards. */
+const atHost = () =>
+  onHost(async (caller) => {
+    const live = new Map();
+    for (const { id, status, cards } of await caller.call('list', {})) {
+      const { sub, state } = await caller.call('attach', { id });
+      await caller.call('detach', { sub });
+      live.set(id, { mode: state.permissionMode, status, cards });
+    }
+    return live;
+  });
 const gone = (pid) => until(`${pid} ends`, () => !windows().includes(pid));
 const quit = () => spawnSync('gapplication', ['action', APP_ID, 'quit'], { env });
 
@@ -202,26 +272,22 @@ function click(where) {
   spawnSync('gjs', ['-m', join(LIB, 'headless-input.js'), 'click', ...where.split(',')]);
 }
 
-try {
-  // A session to begin with, from a copy that then ends with nothing running.
-  launch('first', { LOTSMAN_APP_THINKING: '1', LOTSMAN_APP_PROMPT: 'Synthetic beginning' });
-  const open = await until('the first prompt', () => idOf('Synthetic beginning'));
-  await sleep(4000);
-  let [pid] = windows();
+/** Name `open` with the seed script, as for a copy too old for a record, and let the next copy go on with it. */
+async function seed(open) {
+  const [pid] = windows();
   quit();
   await gone(pid);
-
-  const seed = [
+  const args = [
     join(ROOT, 'scripts/continue-after-restart.mjs'),
     '--name',
     'lotsman-devel',
     '--ran-auto',
     open,
   ];
-  const seeded = spawnSync(process.execPath, seed, { env, encoding: 'utf8' });
+  const seeded = spawnSync(process.execPath, args, { env, encoding: 'utf8' });
   check(seeded.status === 0, `the seed script takes the session (${(seeded.stdout + seeded.stderr).trim()})`);
 
-  let since = Date.now();
+  const since = Date.now();
   launch('second');
   await until('the seeded session goes on', () => prompts(since).some(({ id }) => id === open));
   check(true, 'a session named from outside goes on');
@@ -233,6 +299,145 @@ try {
     'and asks first',
   );
   click(process.env.PROBE_ALLOW_AT ?? '745,525');
+}
+
+/**
+ * The restart with the chats in `listen`, checked at the host itself. Ends the run's own `listen` and window,
+ * and starts them again.
+ */
+async function restartListen({ cutOff, names, open, other }) {
+  const [oldWindow] = windows();
+  const [oldListen] = listeners();
+  const journal = JSON.parse(readFileSync(join(stateDir, 'hosted-turns.json'), 'utf8'));
+  check(
+    cutOff.every((id) => id in journal) && Object.keys(journal).length === cutOff.length,
+    `listen's journal names the ${cutOff.length} working sessions`,
+  );
+  const since = Date.now();
+  process.kill(oldWindow, 'SIGTERM');
+  process.kill(oldListen, 'SIGTERM');
+  await gone(oldWindow);
+  await until('listen ends', () => !listeners().includes(oldListen));
+
+  // Every mode the host ever reports, and every permission that was granted, until the click.
+  const seen = new Map();
+  const look = async () => {
+    const live = await atHost();
+    for (const [id, { mode }] of live) seen.set(id, (seen.get(id) ?? new Set()).add(mode));
+    return live;
+  };
+  const granted = (after) =>
+    received().filter(
+      ({ at: when, message }) => when >= after && message.result?.outcome?.outcome === 'selected',
+    ).length;
+  const told = (id) => prompts(since).filter((prompt) => prompt.id === id && /\(version /i.test(prompt.text));
+  const allTold = async () => {
+    await look();
+    return cutOff.every((id) => told(id).length > 0);
+  };
+  const patiently = async (what, ready, ms) => {
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(300)) if (await ready()) return true;
+    check(false, `waited ${ms / 1000} s in vain: ${what}`);
+    return false;
+  };
+
+  await startListen('listen-2', { PROBE_LOAD_MS: how === 'listen' ? '4000' : '0' });
+  let early = null;
+  if (how === 'listen') {
+    launch('second');
+    await until('the next window', () => windows().length === 1);
+    // An agent already going on writes to a session that still waits for its place.
+    await until('the first one goes on', () => cutOff.some((id) => told(id).length > 0));
+    const from = cutOff.find((id) => told(id).length > 0);
+    early = cutOff.findLast((id) => told(id).length === 0 && id !== open) ?? null;
+    if (early) await ask(from, 'session_send', { id: early, message: 'Early word' });
+    console.log(`     "Early word" goes to: ${early ? names[early] : 'nobody, none waits any more'}`);
+  }
+  await patiently('all are told', allTold, 90_000);
+  if (how === 'listen-alone') {
+    await sleep(3000);
+    const live = await look();
+    check(
+      cutOff.every((id) => live.get(id)?.cards.length === 1),
+      'without a window each one waits with a card',
+    );
+    launch('second');
+    await until('the next window', () => windows().length === 1);
+  }
+  await sleep(6000);
+  shot('auto');
+  let live = await look();
+  for (const id of cutOff) {
+    const modes = [...(seen.get(id) ?? ['never seen'])].join(', ');
+    check(told(id).length === 1, `${names[id]} is told once (${told(id).length})`);
+    check(modes === 'manual', `${names[id]} is in Manual at the host all along (${modes})`);
+  }
+  check(
+    cutOff.every((id) => live.get(id)?.cards.length === 1),
+    'every permission request is an open card',
+  );
+  check(granted(since) === 0, `nothing is allowed before the click (${granted(since)})`);
+
+  // The click is only for sessions the window went on with. What `listen` began alone stays in Manual.
+  if (how === 'listen') {
+    click(process.env.PROBE_AUTO_AT ?? '130,211');
+    await sleep(3000);
+    shot('after');
+    live = await look();
+    const auto = cutOff.filter((id) => live.get(id)?.mode === 'auto').length;
+    check(auto === cutOff.length, `"Use Auto" puts the ${cutOff.length} into Auto at the host (${auto})`);
+    check(granted(since) === 0, 'and answers no card that was open already');
+  }
+
+  // A message to a session that is busy and has no chat in the window waits for its turn and is not lost.
+  await ask(open, 'session_send', { id: other, message: 'Later word' });
+  await sleep(3000);
+  const answered = Date.now();
+  let byHand = 0;
+  await onHost(async (caller) => {
+    for (const [id, { cards }] of live)
+      for (const question of cards)
+        if (await caller.call('answer', { id, question, option: 'allow_once' })) byHand += 1;
+  });
+  await patiently(
+    'the later message',
+    () => prompts(answered).some(({ text }) => text.includes('Later word')),
+    20_000,
+  );
+  await sleep(4000);
+  const words = (word) => prompts(since).filter(({ text }) => text.includes(word)).length;
+  check(words('Later word') === 1, `the message to a busy session arrives once (${words('Later word')})`);
+  if (early)
+    check(
+      words('Early word') === 1,
+      `the message to a waiting session arrives once (${words('Early word')})`,
+    );
+  if (how === 'listen')
+    check(granted(answered) > byHand, 'and in Auto its permission is answered without a card');
+  else {
+    check(granted(answered) === byHand, `and in Manual its permission is a card again (${byHand} by hand)`);
+    check((await look()).get(other)?.mode === 'manual', 'which the next window does not change');
+  }
+  shot('end');
+  report(prompts(since), since, names);
+}
+
+function report(now, since, names) {
+  for (const { at: when, id, text } of now)
+    console.log(
+      `     +${((when - since) / 1000).toFixed(1)} s ${names[id] ?? id}: ${text.replaceAll('\n', ' ').slice(0, 400)}`,
+    );
+}
+
+try {
+  // A session to begin with, from a copy that then ends with nothing running.
+  if (inListen) await startListen('listen-1');
+  launch('first', { LOTSMAN_APP_THINKING: '1', LOTSMAN_APP_PROMPT: 'Synthetic beginning' });
+  const open = await until('the first prompt', () => idOf('Synthetic beginning'));
+  await sleep(4000);
+  let pid;
+  let since;
+  if (!inListen) await seed(open);
 
   const other = await start(open, 'Other root', 'HANG', true);
   const child = await start(open, 'Child', 'HANG');
@@ -253,58 +458,6 @@ try {
   );
   shot('before');
 
-  [pid] = windows();
-  since = Date.now();
-  // As the tool files it: without a proof, and answered by the restart itself.
-  if (how === 'restart') inbox.submit('restart');
-  else if (how === 'crash') process.kill(pid, 'SIGKILL');
-  else if (how === 'term') process.kill(pid, 'SIGTERM');
-  else if (how === 'reboot') {
-    for (const agent of processes(`HOME=${home}`, (args) => args.includes(at('agent.mjs'))))
-      process.kill(agent, 'SIGTERM');
-    await sleep(8000);
-    process.kill(pid, 'SIGTERM');
-  } else quit();
-  await gone(pid);
-  if (how !== 'restart') launch('third');
-  const [next] = await until('the next copy', () => (windows().length ? windows() : null));
-  check(next !== pid && windows().length === 1, 'one new copy runs');
-
-  const answers = () =>
-    received()
-      .filter(({ at: when, message }) => when >= since && message.result?.outcome)
-      .map(
-        ({ at: when, message }) =>
-          `+${((when - since) / 1000).toFixed(1)} s ${JSON.stringify(message.result.outcome)}`,
-      );
-  // A window that ends cancels its open questions; only a chosen option lets something happen.
-  const allowed = () => answers().filter((line) => line.includes('selected'));
-  const told = () => prompts(since).filter(({ text }) => text.includes('Lotsman'));
-  if (how === 'quit') {
-    await sleep(6000);
-    check(prompts(since).length === 0, 'after a quit nothing goes on by itself');
-    shot('offer');
-    if (process.env.PROBE_CONTINUE_AT) click(process.env.PROBE_CONTINUE_AT);
-  }
-  await until('the first one goes on', () => told().length >= 1);
-  await sleep(1500);
-  shot('going-on');
-  if (process.env.PROBE_AUTO_AT) {
-    await until(
-      'all are told',
-      () => cutOff.every((id) => told().some((prompt) => prompt.id === id)),
-      90_000,
-    );
-    await sleep(4000);
-    shot('auto');
-    check(allowed().length === 0, 'nothing is allowed before the yes, a parent woken by its child included');
-    click(process.env.PROBE_AUTO_AT);
-  }
-  await until('all are told', () => cutOff.every((id) => told().some((prompt) => prompt.id === id)), 90_000);
-  await sleep(10_000);
-  shot('after');
-
-  const now = prompts(since);
   const names = {
     [open]: 'open',
     [other]: 'other root',
@@ -313,33 +466,93 @@ try {
     [idle]: 'idle root',
     [waited]: 'awaited child',
   };
-  for (const { at: when, id, text } of now)
-    console.log(
-      `     +${((when - since) / 1000).toFixed(1)} s ${names[id] ?? id}: ${text.replaceAll('\n', ' ').slice(0, 400)}`,
+
+  if (inListen) await restartListen({ cutOff, names, open, other });
+  else {
+    [pid] = windows();
+    since = Date.now();
+    // As the tool files it: without a proof, and answered by the restart itself.
+    if (how === 'restart') inbox.submit('restart');
+    else if (how === 'crash') process.kill(pid, 'SIGKILL');
+    else if (how === 'term') process.kill(pid, 'SIGTERM');
+    else if (how === 'reboot') {
+      for (const agent of processes(`HOME=${home}`, (args) => args.includes(at('agent.mjs'))))
+        process.kill(agent, 'SIGTERM');
+      await sleep(8000);
+      process.kill(pid, 'SIGTERM');
+    } else quit();
+    await gone(pid);
+    if (how !== 'restart') launch('third');
+    const [next] = await until('the next copy', () => (windows().length ? windows() : null));
+    check(next !== pid && windows().length === 1, 'one new copy runs');
+
+    const answers = () =>
+      received()
+        .filter(({ at: when, message }) => when >= since && message.result?.outcome)
+        .map(
+          ({ at: when, message }) =>
+            `+${((when - since) / 1000).toFixed(1)} s ${JSON.stringify(message.result.outcome)}`,
+        );
+    // A window that ends cancels its open questions; only a chosen option lets something happen.
+    const allowed = () => answers().filter((line) => line.includes('selected'));
+    const told = () => prompts(since).filter(({ text }) => text.includes('Lotsman'));
+    if (how === 'quit') {
+      await sleep(6000);
+      check(prompts(since).length === 0, 'after a quit nothing goes on by itself');
+      shot('offer');
+      if (process.env.PROBE_CONTINUE_AT) click(process.env.PROBE_CONTINUE_AT);
+    }
+    await until('the first one goes on', () => told().length >= 1);
+    await sleep(1500);
+    shot('going-on');
+    if (process.env.PROBE_AUTO_AT) {
+      await until(
+        'all are told',
+        () => cutOff.every((id) => told().some((prompt) => prompt.id === id)),
+        90_000,
+      );
+      await sleep(4000);
+      shot('auto');
+      check(
+        allowed().length === 0,
+        'nothing is allowed before the yes, a parent woken by its child included',
+      );
+      click(process.env.PROBE_AUTO_AT);
+    }
+    await until(
+      'all are told',
+      () => cutOff.every((id) => told().some((prompt) => prompt.id === id)),
+      90_000,
     );
-  const cut = now.filter(({ text }) => /\(version /i.test(text));
-  for (const id of cutOff) {
-    const times = cut.filter((prompt) => prompt.id === id).length;
-    check(times === 1, `${names[id]} is told once (${times})`);
+    await sleep(10_000);
+    shot('after');
+
+    const now = prompts(since);
+    report(now, since, names);
+    const cut = now.filter(({ text }) => /\(version /i.test(text));
+    for (const id of cutOff) {
+      const times = cut.filter((prompt) => prompt.id === id).length;
+      check(times === 1, `${names[id]} is told once (${times})`);
+    }
+    check(now[0]?.id === open, 'the open session goes first');
+    if (process.env.PROBE_AUTO_AT)
+      check(
+        now.some(({ id, text }) => id === idle && text.includes('Awaited child')),
+        'the idle root hears from its child',
+      );
+    console.log(`     permission answers: ${answers().join(', ') || 'none'}`);
+    if (!process.env.PROBE_AUTO_AT) check(allowed().length === 0, 'nothing is allowed without the person');
   }
-  check(now[0]?.id === open, 'the open session goes first');
-  if (process.env.PROBE_AUTO_AT)
-    check(
-      now.some(({ id, text }) => id === idle && text.includes('Awaited child')),
-      'the idle root hears from its child',
-    );
-  console.log(`     permission answers: ${answers().join(', ') || 'none'}`);
-  if (!process.env.PROBE_AUTO_AT) check(allowed().length === 0, 'nothing is allowed without the person');
 } catch (error) {
   check(false, error.message);
   shot('failed');
 } finally {
-  for (const own of windows()) process.kill(own, 'SIGTERM');
+  for (const own of [...windows(), ...listeners()]) process.kill(own, 'SIGTERM');
   await sleep(1500);
-  for (const own of windows()) process.kill(own, 'SIGKILL');
+  for (const own of [...windows(), ...listeners()]) process.kill(own, 'SIGKILL');
   for (const own of voices()) process.kill(own, 'SIGTERM');
-  if (failed && !process.env.PROBE_SHOT)
-    for (const log of ['first', 'second', 'third'])
+  if (failed)
+    for (const log of ['listen-1', 'listen-2', 'first', 'second', 'third'])
       if (existsSync(at(`${log}.log`)))
         console.log(`--- ${log}\n${readFileSync(at(`${log}.log`), 'utf8').slice(-2500)}`);
   if (process.env.PROBE_KEEP) console.log(`kept: ${home}`);
