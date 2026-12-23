@@ -20,7 +20,7 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-import { AGENTS, fakeApi, runMcpServer } from './mcp-bench.mjs';
+import { AGENTS, fakeApi, onlyLocal, openCodeConfig, runMcpServer } from './mcp-bench.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
 const MODEL = 'claude-sonnet-4-5';
@@ -36,13 +36,7 @@ async function probe(id, how) {
   const offers = [];
   const api = await fakeApi(offers);
   const url = `http://127.0.0.1:${api.address().port}`;
-  writeFileSync(
-    join(root, 'config', 'opencode', 'opencode.json'),
-    JSON.stringify({
-      model: `anthropic/${MODEL}`,
-      provider: { anthropic: { options: { baseURL: `${url}/v1`, apiKey: 'none' } } },
-    }),
-  );
+  writeFileSync(join(root, 'config', 'opencode', 'opencode.json'), JSON.stringify(openCodeConfig(url)));
   writeFileSync(
     join(root, 'pi', 'models.json'),
     JSON.stringify({ providers: { anthropic: { baseUrl: url } } }),
@@ -227,6 +221,7 @@ async function probe(id, how) {
 
 if (process.argv[2] === '--mcp') runMcpServer();
 else {
+  onlyLocal();
   const id = process.argv[2];
   if (!AGENTS[id]) throw new Error('name an agent: claude, opencode or pi');
   await probe(id, process.argv[3] ?? (id === 'pi' ? 'respawn' : 'resume'));
