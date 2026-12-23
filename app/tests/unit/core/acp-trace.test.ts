@@ -1,11 +1,11 @@
-import { mkdtempSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { describe, expect, it } from '@gjsify/unit';
 
 import { tracedTransport, type Transport, type TraceEntry } from '@lotsman/acp';
-import { acpTraceFile, fileTraceSink, traceOfSession } from '@lotsman/core';
+import { acpTraceFile, fileTraceSink, readAcpTrace, traceOfSession } from '@lotsman/core';
 
 /** An in-memory peer: `push` plays a line from the agent, `end` its exit. */
 function fakePeer() {
@@ -161,6 +161,41 @@ export default async () => {
       expect(typeof entries[0]?.run).toBe('string');
       expect(entries[0]?.run).toBe(entries[1]?.run);
       expect(entries[0]?.conn === entries[1]?.conn).toBe(false);
+    });
+
+    await it('keeps the last lines in two files and no more', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'lotsman-trace-'));
+      const file = join(dir, 'acp-trace.jsonl');
+      const older = join(dir, 'acp-trace.1.jsonl');
+      const sink = fileTraceSink(file, 1000);
+      for (let n = 0; n < 60; n += 1) sink({ at: '2026-01-01T00:00:00Z', dir: 'in', line: `line ${n}` });
+      expect(statSync(file).size < 1100).toBe(true);
+      expect(statSync(older).size < 1100).toBe(true);
+      expect(statSync(file).mode & 0o777).toBe(0o600);
+      expect(statSync(older).mode & 0o777).toBe(0o600);
+      const kept = readAcpTrace(dir)!
+        .trim()
+        .split('\n')
+        .map((l) => (JSON.parse(l) as TraceEntry).line);
+      // Unbroken across both files, up to the newest.
+      expect(kept).toStrictEqual(
+        Array.from({ length: kept.length }, (_, i) => `line ${60 - kept.length + i}`),
+      );
+      expect(kept.length > 10).toBe(true);
+    });
+
+    await it('drops a file from before the limit', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'lotsman-trace-'));
+      const file = join(dir, 'acp-trace.jsonl');
+      writeFileSync(file, 'x'.repeat(5000), { mode: 0o600 });
+      fileTraceSink(file, 1000)({ at: '2026-01-01T00:00:00Z', dir: 'in', line: 'new' });
+      expect(existsSync(join(dir, 'acp-trace.1.jsonl'))).toBe(false);
+      expect(readAcpTrace(dir)!.includes('new')).toBe(true);
+      expect(statSync(file).size < 1000).toBe(true);
+    });
+
+    await it('has nothing to read when no trace is kept', async () => {
+      expect(readAcpTrace(mkdtempSync(join(tmpdir(), 'lotsman-trace-')))).toBe(null);
     });
   });
 };

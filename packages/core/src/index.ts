@@ -1816,10 +1816,10 @@ export {
 export { originLine, parseOrigin, type MessageOrigin } from './origin-line.ts';
 export { FILE_MAX_BYTES, FILE_RETENTION_MS, INBOX_MAX_BYTES, displayName, promptOf } from './files.ts';
 export {
-  ACP_TRACE_FILE,
   acpTraceFile,
   acpTraceSink,
   fileTraceSink,
+  readAcpTrace,
   setAcpTrace,
   traceOfSession,
   type TraceFilter,

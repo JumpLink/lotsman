@@ -11,12 +11,12 @@
  * No `gi://`: the folder check and `MemAvailable` read the filesystem through `node:fs`.
  */
 
-import { readFileSync, statSync } from 'node:fs';
+import { statSync } from 'node:fs';
 
 import type { SessionConfigOption } from '@lotsman/acp/types';
 import {
-  ACP_TRACE_FILE,
   quotaView,
+  readAcpTrace,
   traceOfSession,
   type TraceFilter,
   type LiveStatus,
@@ -25,8 +25,6 @@ import {
   type NewSessionSpec,
 } from '@lotsman/core';
 import type { SessionRecord } from '@lotsman/session';
-
-import { join } from 'node:path';
 
 import { agentModeOf } from './main-session.ts';
 import { listenPaths } from './paths.ts';
@@ -139,7 +137,7 @@ export function deskHost(window: DeskWindow, host?: DeskHostSide): SessionHost {
     modelOf: (id) => window.modelOf(id),
     // A window session has no profile, so none is public: a free main model never reads its text.
     dataTier: () => 'private',
-    trace: (id, last, filter) => readTrace(join(listenPaths().stateDir, ACP_TRACE_FILE), id, last, filter),
+    trace: (id, last, filter) => readTrace(listenPaths().stateDir, id, last, filter),
     offered: (agentId) => window.offered(agentId),
     quota: () => quotaView(quotaStore(listenPaths().stateDir).read(), Date.now()),
     rename: (id, title) => window.rename(id, title),
@@ -148,13 +146,8 @@ export function deskHost(window: DeskWindow, host?: DeskHostSide): SessionHost {
   };
 }
 
-/** A session's trace from the file the agents' process writes (`LOTSMAN_ACP_TRACE`); `null` without one. */
-function readTrace(file: string, id: string, last: number, filter?: TraceFilter): string[] | null {
-  let text: string;
-  try {
-    text = readFileSync(file, 'utf8');
-  } catch {
-    return null;
-  }
-  return traceOfSession(text, id, last, filter);
+/** A session's trace from the files the agents' process writes (`LOTSMAN_ACP_TRACE`); `null` without one. */
+function readTrace(stateDir: string, id: string, last: number, filter?: TraceFilter): string[] | null {
+  const text = readAcpTrace(stateDir);
+  return text === null ? null : traceOfSession(text, id, last, filter);
 }

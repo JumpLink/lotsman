@@ -18,6 +18,9 @@ and also records changes that are not a release of their own.
 
 ### Changed
 
+- **The debug log of the agents' traffic (`LOTSMAN_ACP_TRACE=1`) has a limit**: two files of 64 MB. It grew without
+  end, and a file from before, larger than that, is deleted with the next line written.
+
 - **A session that waits for a background script goes on after `lotsman listen` was restarted.** Only running turns
   were recorded, so one that had ended its turn to wait stood still: the script was gone and nothing woke it.
 
