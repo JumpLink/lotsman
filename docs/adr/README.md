@@ -63,3 +63,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0052](0052-which-mcp-servers-a-session-starts-with.md) | Which MCP servers a session starts with | Accepted |
 | [0053](0053-finding-what-uses-the-memory.md) | Finding what uses the memory | Accepted (part 1) |
 | [0054](0054-updating-the-agents.md) | Updating the agents, not only their adapters; by itself where the person chose that | Accepted |
+| [0055](0055-archiving-and-deleting-sessions.md) | Archiving and deleting sessions | Accepted |
