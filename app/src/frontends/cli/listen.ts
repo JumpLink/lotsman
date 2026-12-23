@@ -59,7 +59,10 @@ import { err, pickArgv } from './output.ts';
 import { readConfig, runDeps, trackedAgents } from './listen-deps.ts';
 import { hostSessionOptions, startSessionHost, type RunningHost } from '../../core/session-host.ts';
 import { TurnJournal, continueTurns, takeInterrupted } from '../../core/host-turns.ts';
-import { interruptedText, restartNeedsConfirmation } from '../../core/self-control.ts';
+import { continuationText, relativesOf } from '../../core/continuation-text.ts';
+import { memAvailable } from '../../core/desk-host.ts';
+import { MIN_MEM_AVAILABLE_KIB } from '../../core/session-desk.ts';
+import { restartNeedsConfirmation } from '../../core/self-control.ts';
 import { builtVersion, runProfile } from '../../core/build-profile.ts';
 import { readAgentState } from '../../core/agent-state-files.ts';
 import { hostedPorts, lazyTakeOverHost, takeOverHost } from '../../core/take-over-source.ts';
@@ -356,6 +359,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
     // The session host of this profile (plan session-host 3.7): a window connects and its chats run
     // here, so they outlive it. Never taken from a window that hosts its own.
     let journal: TurnJournal | null = null;
+    let continuation: ReturnType<typeof continueTurns> | null = null;
     const hostOptions = hostSessionOptions(paths);
     try {
       const started = await startSessionHost({
@@ -414,15 +418,26 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         });
         err(_('  sessions: a window opened now runs its chats here'));
         journal = new TurnJournal(listen.stateDir);
-        if (continues)
-          continueTurns(interrupted, {
+        if (continues && interrupted.length > 0) {
+          const records = hostOptions.records();
+          const all = new Set(interrupted);
+          continuation = continueTurns(interrupted, {
             service,
             journal,
             optionsFor: hostOptions.optionsFor,
             resume: hostOptions.resume,
-            text: interruptedText(builtVersion ?? 'unknown'),
+            // systemd stops and starts `listen`; from here the two look the same, so no "you asked for it".
+            text: (id) =>
+              continuationText({
+                version: builtVersion ?? 'unknown',
+                ended: 'died',
+                work: ['turn'],
+                ...relativesOf(id, records, all),
+              }),
+            room: () => (memAvailable() ?? Infinity) >= MIN_MEM_AVAILABLE_KIB,
             log: (line) => err(fmt(_('  sessions: {line}'), { line })),
           });
+        }
       } else
         err(
           fmt(_('  sessions: {kind} (pid {pid}) hosts the sessions of this profile; not hosting'), {
@@ -453,6 +468,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
       // One last look, then no more: ending the agents ends their turns, and those are the ones to continue.
       recordTurns();
       journal?.freeze();
+      continuation?.stop();
       err(fmt(_('  stopping: {why}'), { why }));
       wake?.();
     };

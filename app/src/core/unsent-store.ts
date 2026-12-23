@@ -7,6 +7,7 @@
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { withoutMessages } from './continuation-text.ts';
 import { writePrivateFile } from './private-file.ts';
 
 export function unsentFile(stateDir: string): string {
@@ -62,6 +63,14 @@ export class UnsentDrafts {
     const text = this.#kept.get(sessionId) ?? '';
     this.#kept.delete(sessionId);
     return text;
+  }
+
+  /** Take what is delivered as other sessions' messages out of the kept words (ADR 0045). */
+  without(sessionId: string, messages: string): void {
+    const text = this.#kept.get(sessionId);
+    if (text === undefined) return;
+    this.#kept.delete(sessionId);
+    this.keep(sessionId, withoutMessages(text, messages));
   }
 
   /** Write the kept words and what each chat holds now; nothing when that is what the file says already. */

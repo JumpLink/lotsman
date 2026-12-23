@@ -1,0 +1,366 @@
+/**
+ * Going on with interrupted sessions (ADR 0045): the line they stand in, what each agent is told, the
+ * question about Auto, the offer after a quit and stopping all of it. Fakes only, no window, no agent.
+ */
+
+import { describe, expect, it } from '@gjsify/unit';
+
+import { ContinuationQueue } from '../../../src/core/continuation-queue.ts';
+import { continuationText, withoutMessages } from '../../../src/core/continuation-text.ts';
+import {
+  beginIn,
+  ContinueSessions,
+  type ContinueChat,
+  type ContinuePorts,
+  type ContinueRecord,
+} from '../../../src/core/continue-sessions.ts';
+import type { InterruptedEntry, Interruption } from '../../../src/core/interrupted.ts';
+
+/** Every promise callback that is ready, and those they made ready. */
+const settle = async (): Promise<void> => {
+  for (let i = 0; i < 30; i++) await Promise.resolve();
+};
+
+const cut = (id: string, over: Partial<InterruptedEntry> = {}): InterruptedEntry => ({
+  id,
+  at: Date.now(),
+  work: ['turn'],
+  ...over,
+});
+
+const left = (over: Partial<Interruption>): Interruption => ({
+  ended: 'died',
+  open: null,
+  complete: true,
+  go: [],
+  offer: [],
+  skipped: [],
+  awaited: [],
+  autoHolders: [],
+  notices: {},
+  ...over,
+});
+
+const record = (id: string, over: Partial<ContinueRecord> = {}): ContinueRecord => ({
+  id,
+  title: `Title ${id}`,
+  moved: false,
+  ...over,
+});
+
+function world(records: readonly ContinueRecord[], over: Partial<ContinuePorts> = {}) {
+  const calls: string[] = [];
+  const sent = new Map<string, string>();
+  const running = new Set<string>();
+  const notices = new Map<string, string>();
+  const gates = new Map<string, () => void>();
+  const ports: ContinuePorts = {
+    version: 'v2',
+    journal: {
+      carry: (entries) => void calls.push(`carry ${entries.map(({ id }) => id).join()}`),
+      drop: (id) => void calls.push(`drop ${id}`),
+      continuing: (id) => void calls.push(`continuing ${id}`),
+      settled: (id) => void calls.push(`settled ${id}`),
+    },
+    records: () => records,
+    room: () => true,
+    begin: (id, text, auto) => {
+      calls.push(`begin ${id}${auto ? ' auto' : ''}`);
+      sent.set(id, text);
+      return new Promise((done) =>
+        gates.set(id, () => {
+          running.add(id);
+          done();
+        }),
+      );
+    },
+    running: (id) => running.has(id),
+    setMode: (id, mode) => void calls.push(`${mode} ${id}`),
+    cancel: (id) => {
+      running.delete(id);
+      calls.push(`cancel ${id}`);
+    },
+    note: (id, text) => void calls.push(`note ${id}: ${text}`),
+    takeNotices: (id) => {
+      const text = notices.get(id) ?? null;
+      notices.delete(id);
+      return text;
+    },
+    notContinued: (id) => void calls.push(`told of ${id}`),
+    onChange: () => {},
+    log: () => {},
+    ...over,
+  };
+  const up = async (id: string) => {
+    gates.get(id)?.();
+    await settle();
+  };
+  return { it: new ContinueSessions(ports), calls, sent, running, notices, up };
+}
+
+const begun = (calls: readonly string[]) => calls.filter((call) => call.startsWith('begin'));
+
+export default async () => {
+  await describe('continue: the line', async () => {
+    await it('starts two at a time, in order, and each session once', async () => {
+      const w = world(['a', 'b', 'c', 'd'].map((id) => record(id)));
+      w.it.take(left({ go: ['a', 'b', 'c', 'd'].map((id) => cut(id)) }));
+      await settle();
+      expect(begun(w.calls)).toStrictEqual(['begin a', 'begin b']);
+      expect([...w.it.marks().keys()]).toStrictEqual(['a', 'b', 'c', 'd']);
+      await w.up('b');
+      expect(begun(w.calls)).toStrictEqual(['begin a', 'begin b', 'begin c']);
+      expect(w.it.view.progress?.started).toBe(1);
+      for (const id of ['a', 'c', 'd']) await w.up(id);
+      expect(begun(w.calls).length).toBe(4);
+      expect(w.it.marks().size).toBe(0);
+      expect(w.calls.indexOf('continuing a') < w.calls.indexOf('begin a')).toBe(true);
+    });
+
+    await it('waits for memory instead of failing, and looks again', async () => {
+      let room = false;
+      const looks: (() => void)[] = [];
+      const started: string[] = [];
+      const queue = new ContinuationQueue({
+        room: () => room,
+        start: async (id) => void started.push(id),
+        later: (run) => void looks.push(run),
+      });
+      queue.add(['a', 'b']);
+      await settle();
+      expect(started.length).toBe(0);
+      expect(queue.shortOfMemory).toBe(true);
+      expect(looks.length).toBe(1);
+      room = true;
+      looks[0]!();
+      await settle();
+      expect(started).toStrictEqual(['a', 'b']);
+      expect(queue.left).toBe(0);
+    });
+
+    await it('one that cannot go on says so, is marked, its parent is told, and the rest goes on', async () => {
+      const w = world([record('bad'), record('good')]);
+      const ports = w.it;
+      const failing = world([record('bad'), record('good')], {
+        begin: async (id) => {
+          if (id === 'bad') throw new Error('its agent did not start');
+          w.calls.push(`begin ${id}`);
+        },
+      });
+      expect(ports.view.progress).toBe(null);
+      failing.it.take(left({ go: [cut('bad'), cut('good')] }));
+      await settle();
+      expect(begun(w.calls)).toStrictEqual(['begin good']);
+      expect(
+        failing.calls.some((call) => call.startsWith('note bad') && call.includes('did not start')),
+      ).toBe(true);
+      expect(failing.calls).toContain('told of bad');
+      expect(failing.it.marks().get('bad')).toBe('stuck');
+      failing.it.seen('bad');
+      expect(failing.it.marks().size).toBe(0);
+    });
+
+    await it('leaves alone what moved away, is unknown, or where the person went on already', async () => {
+      const w = world([record('moved', { moved: true }), record('mine')]);
+      w.running.add('mine');
+      w.it.take(left({ go: [cut('moved'), cut('unknown'), cut('mine')] }));
+      await settle();
+      expect(begun(w.calls)).toStrictEqual([]);
+      expect(w.calls).toContain('drop mine');
+    });
+
+    await it('says why a session cut off twice stands still', async () => {
+      const w = world([record('a')]);
+      w.it.take(left({ skipped: [{ id: 'a', why: 'twice' }] }));
+      await settle();
+      expect(begun(w.calls)).toStrictEqual([]);
+      expect(w.calls.some((call) => call.startsWith('note a') && call.includes('second time'))).toBe(true);
+      expect(w.it.marks().get('a')).toBe('stuck');
+    });
+  });
+
+  await describe('continue: what the agent is told', async () => {
+    await it('what happened, and to look before repeating', () => {
+      const text = continuationText({ version: 'v2', ended: 'died', work: ['turn'] });
+      expect(text).toContain('v2');
+      expect(text).toContain('did not finish');
+      expect(text).toContain('Check the current state');
+      const tasks = continuationText({ version: 'v2', ended: 'restart', work: ['tasks'] });
+      expect(tasks).toContain('was restarted');
+      expect(tasks).toContain('background work');
+    });
+
+    await it('a parent learns which children go on, a child that its parent does', async () => {
+      const w = world([record('p'), record('c', { parent: 'p' }), record('other', { parent: 'p' })]);
+      w.it.take(left({ go: [cut('p'), cut('c')] }));
+      await settle();
+      expect(w.sent.get('p')).toContain('"Title c" (c)');
+      expect(w.sent.get('p')!.includes('Title other')).toBe(false);
+      expect(w.sent.get('c')).toContain('"Title p"');
+    });
+
+    await it('messages and notices that waited are delivered, alone when nothing else was cut off', async () => {
+      const w = world([record('a'), record('idle')]);
+      const waiting = left({
+        go: [cut('a', { work: ['messages'], messages: '[From session "x" on this device]\nhello' })],
+        notices: { idle: ['Session y: finished.'] },
+      });
+      w.it.take(waiting, () => w.notices.set('idle', 'Session y: finished.'));
+      await settle();
+      expect(w.sent.get('a')).toBe('[From session "x" on this device]\nhello');
+      expect(w.sent.get('idle')).toBe('Session y: finished.');
+    });
+
+    await it("what is delivered leaves the person's entry, their own words stay", () => {
+      expect(withoutMessages('msg\n\nmine', 'msg')).toBe('mine');
+      expect(withoutMessages('mine', 'msg')).toBe('mine');
+      expect(withoutMessages('msg', 'msg')).toBe('');
+    });
+  });
+
+  await describe('continue: Auto is asked once, never assumed', async () => {
+    const both = left({ go: [cut('a', { ranAuto: true }), cut('b'), cut('c', { ranAuto: true })] });
+    const records = ['a', 'b', 'c'].map((id) => record(id));
+
+    await it('everything starts in Manual while the question is open', async () => {
+      const w = world(records);
+      w.it.take(both);
+      await settle();
+      expect(begun(w.calls)).toStrictEqual(['begin a', 'begin b']);
+      expect(w.it.view.auto).toStrictEqual(['Title a', 'Title c']);
+    });
+
+    await it('a yes covers the named sessions only, started or not', async () => {
+      const w = world(records);
+      w.it.take(both);
+      await settle();
+      await w.up('b');
+      w.it.answerAuto(true);
+      await w.up('a');
+      await w.up('c');
+      expect(w.calls.filter((call) => call.startsWith('auto')).sort()).toStrictEqual(['auto a', 'auto c']);
+      expect(w.it.view.auto).toBe(null);
+    });
+
+    await it('a parent at rest is asked about too, and a notice wakes it in Manual until the yes', async () => {
+      const w = world([record('p'), record('q'), record('c', { parent: 'p' }), record('d', { parent: 'q' })]);
+      w.it.take(left({ go: [cut('c')], awaited: ['d'], autoHolders: ['p', 'q'] }));
+      await settle();
+      expect(w.it.view.auto).toStrictEqual(['Title q', 'Title p']);
+      expect(w.calls.filter((call) => call.startsWith('manual'))).toStrictEqual(['manual q', 'manual p']);
+      expect(w.it.wake('p', 'c is done')).toBe(true);
+      expect(w.it.holds('p')).toBe(true);
+      expect(w.sent.get('p')).toBe('c is done');
+      w.it.answerAuto(true);
+      await w.up('p');
+      expect(w.it.wake('q', 'd is done')).toBe(true);
+      expect(begun(w.calls)).toStrictEqual(['begin c', 'begin p', 'begin q auto']);
+      expect(w.calls.includes('auto p')).toBe(true);
+      expect(w.it.wake('p', 'again')).toBe(false);
+      expect(w.it.wake('c', 'not one of them')).toBe(false);
+    });
+
+    await it('a parent where the person went on is theirs again', async () => {
+      const w = world([record('p'), record('c', { parent: 'p' })]);
+      w.it.take(left({ go: [cut('c')], autoHolders: ['p'] }));
+      w.running.add('p');
+      w.it.observe();
+      expect(w.it.view.auto).toBeNull();
+      expect(w.it.wake('p', 'c is done')).toBe(false);
+    });
+
+    await it('a no leaves them in Manual', async () => {
+      const w = world(records);
+      w.it.take(both);
+      w.it.answerAuto(false);
+      for (const id of ['a', 'b', 'c']) await (settle(), w.up(id));
+      expect(w.calls.some((call) => call.includes('auto'))).toBe(false);
+    });
+  });
+
+  await describe('continue: after a quit, and stopping', async () => {
+    await it('offers all in one tap and starts nothing before it', async () => {
+      const w = world([record('a'), record('b')]);
+      w.it.take(left({ ended: 'quit', offer: [cut('a'), cut('b')] }));
+      await settle();
+      expect(w.it.view.offered).toBe(2);
+      expect(w.it.holds('a')).toBe(true);
+      expect(begun(w.calls)).toStrictEqual([]);
+      w.it.acceptOffer();
+      await settle();
+      expect(begun(w.calls).length).toBe(2);
+      expect(w.it.view.offered).toBe(0);
+    });
+
+    await it('a no drops them, and their notices do not wake them', async () => {
+      const w = world([record('a')]);
+      w.notices.set('a', 'Session y: finished.');
+      w.it.take(left({ ended: 'quit', offer: [cut('a')] }));
+      w.it.declineOffer();
+      expect(w.calls).toContain('drop a');
+      expect(w.notices.size).toBe(0);
+      expect(w.it.holds('a')).toBe(false);
+    });
+
+    await it('Stop All ends what was started and starts nothing more', async () => {
+      const w = world(['a', 'b', 'c'].map((id) => record(id)));
+      w.it.take(left({ go: ['a', 'b', 'c'].map((id) => cut(id)) }));
+      await settle();
+      await w.up('a');
+      w.it.stopAll();
+      // Its agent was still coming up when the person stopped everything.
+      await w.up('b');
+      await w.up('c');
+      expect(w.calls).toContain('cancel a');
+      expect(w.calls).toContain('cancel b');
+      expect(w.running.size).toBe(0);
+      expect(w.it.view.progress).toBe(null);
+    });
+  });
+
+  await describe('continue: starting one chat', async () => {
+    const fake = (over: Partial<Record<keyof ContinueChat, unknown>> = {}) => {
+      const log: string[] = [];
+      const chat = {
+        permissionMode: 'auto',
+        snapshot: { attachment: { status: 'attached' } },
+        turnRunning: false,
+        streamed: 0,
+        sendReason: undefined,
+        setSessionMode(mode: 'manual' | 'auto') {
+          log.push(mode);
+          chat.permissionMode = mode;
+        },
+        send(text: string) {
+          log.push(`${chat.permissionMode}: ${text}`);
+          chat.streamed = 1;
+          return 'sent';
+        },
+        ...over,
+      };
+      return { chat: chat as ContinueChat, log };
+    };
+    const now = () => Promise.resolve();
+
+    await it('in Manual although the chat opened in Auto', async () => {
+      const { chat, log } = fake();
+      await beginIn(chat, 'go on', false, now);
+      expect(log).toStrictEqual(['manual', 'manual: go on']);
+    });
+
+    await it('sends nothing when the mode did not take', async () => {
+      const { chat, log } = fake({ setSessionMode: () => {} });
+      let error = '';
+      await beginIn(chat, 'go on', false, now).catch((reason: Error) => (error = reason.message));
+      expect(error).toContain('permission mode');
+      expect(log.length).toBe(0);
+    });
+
+    await it('an agent that does not start is an error with its reason', async () => {
+      const { chat } = fake({ snapshot: { attachment: { status: 'failed', message: 'not logged in' } } });
+      let error = '';
+      await beginIn(chat, 'go on', false, now).catch((reason: Error) => (error = reason.message));
+      expect(error).toBe('not logged in');
+    });
+  });
+};

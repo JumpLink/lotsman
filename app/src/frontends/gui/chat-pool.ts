@@ -50,10 +50,13 @@ export interface ChatFacts {
   readonly startPending?: boolean;
 }
 
-/** The sidebar's mark for one conversation. `waiting` wins: a question is what needs the person. */
-export type RowActivity = 'running' | 'waiting' | 'failed';
+/**
+ * The sidebar's mark for one conversation. `waiting` wins: a question is what needs the person. `queued` and
+ * `stuck` are an interrupted session's that waits to be continued or was not (ADR 0045).
+ */
+export type RowActivity = 'running' | 'waiting' | 'failed' | 'queued' | 'stuck';
 
-export function rowActivity(facts: ChatFacts): RowActivity | null {
+export function rowActivity(facts: ChatFacts): 'running' | 'waiting' | 'failed' | null {
   if (facts.waiting) return 'waiting';
   if (facts.running) return 'running';
   return facts.failed ? 'failed' : null;
@@ -189,19 +192,5 @@ export class ChatPool<T> {
       if (facts.sessionId !== null && mark !== null) marks.set(facts.sessionId, mark);
     }
     return marks;
-  }
-
-  /**
-   * The one turn the interrupted-turn marker names: the visible chat's if it runs one, else the first
-   * running turn. ADR 0015 says why only one.
-   */
-  turnSessionId(turnOf: (chat: T) => string | null): string | null {
-    const shown = this.#visible === null ? null : turnOf(this.#visible);
-    if (shown !== null) return shown;
-    for (const chat of this.#chats) {
-      const id = turnOf(chat);
-      if (id !== null) return id;
-    }
-    return null;
   }
 }

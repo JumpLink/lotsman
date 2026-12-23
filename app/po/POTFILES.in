@@ -9,14 +9,19 @@ app/src/core/answer-view.ts
 app/src/core/build-profile.ts
 app/src/core/config-cache.ts
 app/src/core/config-files.ts
+app/src/core/continuation-queue.ts
+app/src/core/continuation-text.ts
+app/src/core/continue-sessions.ts
 app/src/core/control-inbox.ts
 app/src/core/desk-host.ts
 app/src/core/desktop-channel.ts
 app/src/core/device-choice.ts
 app/src/core/devices-state.ts
+app/src/core/died-at-work.ts
 app/src/core/file-inbox.ts
 app/src/core/global-mcp.ts
 app/src/core/host-turns.ts
+app/src/core/interrupted.ts
 app/src/core/legacy-migration.ts
 app/src/core/main-session.ts
 app/src/core/main.ts
@@ -79,6 +84,7 @@ app/src/frontends/gui/answer-window.ts
 app/src/frontends/gui/ask-start.ts
 app/src/frontends/gui/chat-pool.ts
 app/src/frontends/gui/constants.ts
+app/src/frontends/gui/continue-strip.ts
 app/src/frontends/gui/css.ts
 app/src/frontends/gui/devices-page.ts
 app/src/frontends/gui/dictation-engine.ts

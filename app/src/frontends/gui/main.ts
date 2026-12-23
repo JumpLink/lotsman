@@ -1080,12 +1080,13 @@ try {
   console.log(`lotsman: transcript write — ${error instanceof Error ? error.message : String(error)}`);
 }
 
-// The app ended without crashing. A quit (Ctrl+Q, the app menu) skips the window's close-request, which
-// is where a clean close clears the interrupted-turn marker; a turn the person quit was ended, not lost.
+// The app ended without crashing. A quit (Ctrl+Q, the app menu) skips the window's close-request; what it
+// cut off is offered on the next start instead of going on by itself (ADR 0045). After a restart the
+// record is closed already and this changes nothing.
 try {
-  selfControl.marker.clear();
+  selfControl.journal.end('quit');
 } catch (error) {
-  console.log(`lotsman: turn marker — ${error instanceof Error ? error.message : String(error)}`);
+  console.log(`lotsman: unfinished work — ${error instanceof Error ? error.message : String(error)}`);
 }
 await prober.stop();
 // What a window did not end (it closed with nothing running, so it shut no chat down) ends here.

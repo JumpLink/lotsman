@@ -1239,6 +1239,18 @@ export default async () => {
       h.session.startConversation('/synthetic/project');
       expect(h.session.permissionMode).toBe('manual');
     });
+
+    await it('a continued session starts in Manual although the default is Auto (ADR 0045)', async () => {
+      const h = harness({ permissionOptions: PERMISSION, permissionMode: 'auto' });
+      expect(h.session.permissionMode).toBe('auto');
+      h.session.setSessionMode('manual');
+      expect(h.session.permissionMode).toBe('manual');
+      await h.session.prompt('do a thing');
+      expect(h.agent.permissionOutcomes[0]?.outcome.outcome).toBe('cancelled');
+      // That session only: the default of the next chat is untouched.
+      h.session.startConversation('/synthetic/project');
+      expect(h.session.permissionMode).toBe('auto');
+    });
   });
 
   await describe('agent-session — the gate, with a surface that asks', async () => {

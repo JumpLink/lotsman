@@ -56,6 +56,7 @@ import {
 import { failureAtEnd, labelOf, type SessionRecord } from '@lotsman/session';
 
 import { proofMatches, type ControlRequest, type ControlResponse } from './control-inbox.ts';
+import type { DeskState } from './interrupted.ts';
 import type { TokenScope } from './main-session.ts';
 import type { MainSessionSettings } from './settings.ts';
 
@@ -445,6 +446,11 @@ const movedKey = (id: string): string => `moved ${id}`;
 /** The notice a holder gets when a session it holds was started over (ADR 0029): the id it knew is past. */
 export function movedLine(title: string, from: string, to: string): string {
   return `Session ${title}: started over; ${from} is now ${to}.`;
+}
+
+/** The notice for a sub-session a restart cut off and nothing continues (ADR 0045). */
+export function notContinuedLine(title: string, id: string): string {
+  return `Sub-session "${title}" (${id}) was cut off when Lotsman ended and is not being continued.`;
 }
 
 /** The notice for an asked start the person set aside: nothing ran, and the card is gone. */
@@ -880,6 +886,53 @@ export class SessionDesk {
     const holder = this.#held.get(id) ?? MAIN;
     const lines = this.#notices.get(holder) ?? new Map<string, string>();
     lines.set(id, noticeLine(record ? labelOf(record) : id, event));
+    this.#notices.set(holder, lines);
+    this.#onNotice?.();
+  }
+
+  /**
+   * What a restart must not lose (ADR 0045): the held sessions seen working, whose holder is owed a notice,
+   * and the notices nobody took yet, by holder id (`''`: the main session). Scope, not reach: it says who
+   * is told, never what anyone may do.
+   */
+  get state(): DeskState {
+    return {
+      awaited: [...this.#seen]
+        .filter(([id, status]) => this.#held.has(id) && (status === 'running' || status === 'waiting'))
+        .map(([id]) => id),
+      notices: Object.fromEntries(
+        [...this.#notices].map(([key, lines]) => [key === MAIN ? '' : key, [...lines.values()]]),
+      ),
+    };
+  }
+
+  /** Put back the notices an earlier window did not deliver. */
+  restoreNotices(notices: DeskState['notices']): void {
+    for (const [holder, lines] of Object.entries(notices)) {
+      const key = holder === '' ? MAIN : this.#keyOf(holder);
+      const kept = this.#notices.get(key) ?? new Map<string, string>();
+      // Under a key no session id has, so a newer line about the same session does not replace it.
+      lines.forEach((line, index) => kept.set(` restored ${index}`, line));
+      if (kept.size > 0) this.#notices.set(key, kept);
+    }
+    if (this.#notices.size > 0) this.#onNotice?.();
+  }
+
+  /**
+   * `id` worked when an earlier window ended: its holder is owed a notice once it is seen at rest. For a
+   * session that runs on in `listen`, or ended there while no window was up.
+   */
+  awaitEnd(id: string): void {
+    if (this.#interested(id) && !this.#seen.has(id)) this.#seen.set(id, 'running');
+  }
+
+  /** `id` worked when an earlier window ended and does not go on: whoever holds it is told. */
+  notContinued(id: string): void {
+    const holder = this.#held.get(id);
+    if (holder === undefined) return;
+    const record = this.#host.records().find((candidate) => candidate.id === id);
+    const lines = this.#notices.get(holder) ?? new Map<string, string>();
+    lines.set(id, notContinuedLine(record ? labelOf(record) : id, id));
     this.#notices.set(holder, lines);
     this.#onNotice?.();
   }

@@ -73,7 +73,7 @@ function isFolder(path: string): boolean {
   }
 }
 
-function memAvailable(): number | null {
+export function memAvailable(): number | null {
   try {
     return memAvailableFrom(readFileSync('/proc/meminfo', 'utf8'));
   } catch {

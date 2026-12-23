@@ -217,6 +217,58 @@ export default async () => {
     });
   });
 
+  await describe('session desk: what a restart must not lose (ADR 0045)', async () => {
+    const parent = newSession({
+      id: 'ses_parent',
+      agent: 'alpha',
+      cwd: '/synthetic',
+      title: 'Parent',
+      at: AT,
+    });
+    const child = {
+      ...newSession({ id: 'ses_child', agent: 'alpha', cwd: '/synthetic', title: 'Child', at: AT }),
+      parent: 'ses_parent',
+    };
+    const desk = (status: 'running' | null) =>
+      new SessionDesk({
+        host: {
+          ...emptyHost([parent, child]),
+          live: () => (status === null ? null : ({ status } as ReturnType<SessionHost['live']>)),
+        },
+        token: 't',
+        limits: { roots: [], maxChildren: 2, askBeforeStart: false },
+      });
+
+    await it('names the sub-sessions a parent waits for', async () => {
+      const running = desk('running');
+      expect(running.state.awaited).toStrictEqual([]);
+      running.observe('ses_child');
+      expect(running.state).toStrictEqual({ awaited: ['ses_child'], notices: {} });
+    });
+
+    await it('the end of one that worked under the last window still reaches its parent', async () => {
+      const next = desk(null);
+      next.awaitEnd('ses_child');
+      next.awaitEnd('ses_parent');
+      next.observe('ses_child');
+      next.observe('ses_parent');
+      expect(next.noticeHolders()).toStrictEqual(['ses_parent']);
+      expect(next.takeNotices('ses_parent')).toContain('Child');
+    });
+
+    await it('undelivered notices come back beside newer ones', async () => {
+      const next = desk(null);
+      next.restoreNotices({ ses_parent: ['Synthetic notice.'] });
+      next.notContinued('ses_child');
+      next.notContinued('ses_parent');
+      expect(next.state.notices['ses_parent']?.length).toBe(2);
+      const text = next.takeNotices('ses_parent') ?? '';
+      expect(text).toContain('Synthetic notice.');
+      expect(text).toContain('is not being continued');
+      expect(next.noticesPending).toBe(false);
+    });
+  });
+
   await describe('main session: the desk', async () => {
     await it('reads the limits on every call', async () => {
       let limits: MainSessionLimits = { roots: [], maxChildren: 0, askBeforeStart: false };
