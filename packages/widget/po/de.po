@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 09:26+0100\n"
+"POT-Creation-Date: 2026-12-23 09:31+0100\n"
 "PO-Revision-Date: 2026-10-26 16:35+0100\n"
 "Last-Translator: Pascal Garber\n"
 "Language-Team: German\n"
@@ -172,19 +172,19 @@ msgstr ""
 "--agent claude` aus (startet `claude auth login`, der Browser öffnet sich) "
 "oder setze ANTHROPIC_API_KEY. lotsman sieht oder speichert die Anmeldung nie."
 
-#: packages/core/src/agent-session.ts:1391 packages/core/src/reset-menu.ts:43
+#: packages/core/src/agent-session.ts:1397 packages/core/src/reset-menu.ts:43
 msgid "The chat is already being reset."
 msgstr "Der Chat wird gerade schon zurückgesetzt."
 
-#: packages/core/src/agent-session.ts:1408
+#: packages/core/src/agent-session.ts:1414
 msgid "The message is still being sent. Try again in a moment."
 msgstr "Die Nachricht wird noch gesendet. Versuch es gleich noch einmal."
 
-#: packages/core/src/agent-session.ts:1413
+#: packages/core/src/agent-session.ts:1419
 msgid "The agent cannot go back to this message."
 msgstr "Der Agent kann nicht zu dieser Nachricht zurück."
 
-#: packages/core/src/agent-session.ts:1428
+#: packages/core/src/agent-session.ts:1434
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
@@ -192,7 +192,7 @@ msgstr ""
 "Der Agent ist zurückgegangen, aber der gespeicherte Verlauf ließ sich nicht "
 "kürzen: {reason}"
 
-#: packages/core/src/agent-session.ts:1491
+#: packages/core/src/agent-session.ts:1497
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
@@ -200,11 +200,11 @@ msgstr ""
 "Der Agent kann nicht zurück, solange er arbeitet. Stoppe die Arbeit oder "
 "warte sie ab und versuch es dann noch einmal."
 
-#: packages/core/src/agent-session.ts:1492
+#: packages/core/src/agent-session.ts:1498
 msgid "The agent did not go back: {reason}"
 msgstr "Der Agent ist nicht zurückgegangen: {reason}"
 
-#: packages/core/src/agent-session.ts:1497
+#: packages/core/src/agent-session.ts:1503
 msgid "Still running: {names}"
 msgstr "Es läuft noch: {names}"
 
@@ -1547,7 +1547,7 @@ msgstr ""
 
 #: packages/core/src/steering.ts:71 packages/widget/src/transcript-view.ts:308
 msgid "Send again"
-msgstr "Erneut senden"
+msgstr "Noch einmal senden"
 
 #: packages/core/src/steering.ts:72
 msgid "Sends your message as a new turn"
@@ -1656,142 +1656,142 @@ msgstr[1] ""
 "Seit {minutes} Minuten kein Lebenszeichen vom Agenten. Wenn er hängt, drücke "
 "Stopp."
 
-#: packages/core/src/usage-state.ts:336
+#: packages/core/src/usage-state.ts:377
 msgid "5 h"
 msgstr "5 Std."
 
-#: packages/core/src/usage-state.ts:338
+#: packages/core/src/usage-state.ts:379
 msgid "7 d"
 msgstr "7 T"
 
-#: packages/core/src/usage-state.ts:340
+#: packages/core/src/usage-state.ts:381
 msgid "7 d Opus"
 msgstr "7 T Opus"
 
-#: packages/core/src/usage-state.ts:342
+#: packages/core/src/usage-state.ts:383
 msgid "7 d Sonnet"
 msgstr "7 T Sonnet"
 
-#: packages/core/src/usage-state.ts:344
+#: packages/core/src/usage-state.ts:385
 msgid "7 d incl. extra"
 msgstr "7 T inkl. Extra"
 
-#: packages/core/src/usage-state.ts:346 packages/core/src/usage-state.ts:366
-#: packages/core/src/usage-state.ts:525
+#: packages/core/src/usage-state.ts:387 packages/core/src/usage-state.ts:407
+#: packages/core/src/usage-state.ts:566
 msgid "Extra usage"
 msgstr "Zusatznutzung"
 
-#: packages/core/src/usage-state.ts:356
+#: packages/core/src/usage-state.ts:397
 msgid "5-hour limit"
 msgstr "5-Stunden-Limit"
 
-#: packages/core/src/usage-state.ts:358
+#: packages/core/src/usage-state.ts:399
 msgid "Weekly limit"
 msgstr "Wochenlimit"
 
-#: packages/core/src/usage-state.ts:360
+#: packages/core/src/usage-state.ts:401
 msgid "Weekly limit, Opus"
 msgstr "Wochenlimit, Opus"
 
-#: packages/core/src/usage-state.ts:362
+#: packages/core/src/usage-state.ts:403
 msgid "Weekly limit, Sonnet"
 msgstr "Wochenlimit, Sonnet"
 
-#: packages/core/src/usage-state.ts:364
+#: packages/core/src/usage-state.ts:405
 msgid "Weekly limit incl. extra usage"
 msgstr "Wochenlimit inkl. Zusatznutzung"
 
-#: packages/core/src/usage-state.ts:383
+#: packages/core/src/usage-state.ts:424
 msgid "resets {time}"
 msgstr "frei ab {time}"
 
-#: packages/core/src/usage-state.ts:385
+#: packages/core/src/usage-state.ts:426
 msgid "resets in {n} day"
 msgid_plural "resets in {n} days"
 msgstr[0] "frei in {n} Tag"
 msgstr[1] "frei in {n} Tagen"
 
-#: packages/core/src/usage-state.ts:421
+#: packages/core/src/usage-state.ts:462
 msgid "out of credits"
 msgstr "kein Guthaben"
 
-#: packages/core/src/usage-state.ts:422
+#: packages/core/src/usage-state.ts:463
 msgid "not available"
 msgstr "nicht verfügbar"
 
-#: packages/core/src/usage-state.ts:465
+#: packages/core/src/usage-state.ts:506
 msgid "{percent} % free"
 msgstr "{percent} % frei"
 
-#: packages/core/src/usage-state.ts:469
+#: packages/core/src/usage-state.ts:510
 msgid "Context"
 msgstr "Kontext"
 
-#: packages/core/src/usage-state.ts:469
+#: packages/core/src/usage-state.ts:510
 msgid "Until auto-compact"
 msgstr "Bis zur automatischen Verdichtung"
 
-#: packages/core/src/usage-state.ts:470
+#: packages/core/src/usage-state.ts:511
 msgid "{free} of {size} free"
 msgstr "{free} von {size} frei"
 
-#: packages/core/src/usage-state.ts:471
+#: packages/core/src/usage-state.ts:512
 msgid "{used} tokens in use"
 msgstr "{used} Tokens belegt"
 
-#: packages/core/src/usage-state.ts:478
+#: packages/core/src/usage-state.ts:519
 msgid "Context window"
 msgstr "Kontextfenster"
 
-#: packages/core/src/usage-state.ts:479
+#: packages/core/src/usage-state.ts:520
 msgid "{size} tokens"
 msgstr "{size} Tokens"
 
-#: packages/core/src/usage-state.ts:480
+#: packages/core/src/usage-state.ts:521
 msgid "Auto-compact at {limit}, set in Preferences"
 msgstr "Automatische Verdichtung bei {limit}, festgelegt in den Einstellungen"
 
-#: packages/core/src/usage-state.ts:497 packages/core/src/usage-state.ts:550
+#: packages/core/src/usage-state.ts:538 packages/core/src/usage-state.ts:591
 msgid "reached"
 msgstr "erreicht"
 
-#: packages/core/src/usage-state.ts:498
+#: packages/core/src/usage-state.ts:539
 msgid "no figure"
 msgstr "kein Wert"
 
-#: packages/core/src/usage-state.ts:499
+#: packages/core/src/usage-state.ts:540
 msgid "{percent} % used"
 msgstr "{percent} % verbraucht"
 
-#: packages/core/src/usage-state.ts:530
+#: packages/core/src/usage-state.ts:571
 msgid "in use"
 msgstr "in Gebrauch"
 
-#: packages/core/src/usage-state.ts:531
+#: packages/core/src/usage-state.ts:572
 msgid "available"
 msgstr "verfügbar"
 
-#: packages/core/src/usage-state.ts:552
+#: packages/core/src/usage-state.ts:593
 msgid "{percent} %"
 msgstr "{percent} %"
 
-#: packages/core/src/usage-state.ts:553
+#: packages/core/src/usage-state.ts:594
 msgid "{limit}: {share}"
 msgstr "{limit}: {share}"
 
-#: packages/core/src/usage-state.ts:557
+#: packages/core/src/usage-state.ts:598
 msgid "{limit}, {reset}"
 msgstr "{limit}, {reset}"
 
-#: packages/core/src/usage-state.ts:567
+#: packages/core/src/usage-state.ts:608
 msgid "Limit reached"
 msgstr "Limit erreicht"
 
-#: packages/core/src/usage-state.ts:573
+#: packages/core/src/usage-state.ts:614
 msgid "Session cost"
 msgstr "Sitzungskosten"
 
-#: packages/core/src/usage-state.ts:582
+#: packages/core/src/usage-state.ts:623
 msgid "context {free}"
 msgstr "Kontext {free}"
 

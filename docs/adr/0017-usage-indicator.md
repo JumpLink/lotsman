@@ -59,6 +59,8 @@ The only usage line on screen was a transcript line with the cost.
   replaced by another command, that agent's limits are forgotten, because the new login may be
   another account (a subscription before, an API key after). Context and cost are the session's own:
   a chat keeps the figures of the session its agent holds. All of it is live state, never persisted.
+  *Amended by [ADR 0046](0046-asking-for-the-allowance.md): the limits are also remembered in the state
+  directory, for `lotsman_quota`. The indicator still draws only what it heard live.*
 - **The transcript records the turn's account only**: an update with a cost becomes
   `usage: context 76000/200000, 0.4213 USD`. Recording every streamed context update would write
   dozens of lines per turn into `sessions.json`.

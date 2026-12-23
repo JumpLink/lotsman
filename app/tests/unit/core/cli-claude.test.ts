@@ -5,7 +5,13 @@
 
 import { describe, expect, it } from '@gjsify/unit';
 
-import { LoginApiError, lotsmanPathsUnder } from '@lotsman/core';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { LoginApiError, lotsmanPathsUnder, quotaFromRefusal } from '@lotsman/core';
+import { quotaStore } from '../../../src/core/quota.ts';
+import { authCommand } from '../../../src/frontends/cli/auth.ts';
 import { loginCommand, providerListProblem } from '../../../src/frontends/cli/login.ts';
 import { providerCommand } from '../../../src/frontends/cli/provider.ts';
 
@@ -50,6 +56,32 @@ export default async () => {
       expect(text.includes('claude auth login')).toBe(true);
       expect(text.includes('ANTHROPIC_API_KEY')).toBe(true);
       expect(exit).toBe(1);
+    });
+  });
+
+  await describe('lotsman auth with the claude launcher', async () => {
+    await it("forgets the old account's allowance after a sign-in, not after a failed one (ADR 0046)", async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'lotsman-auth-'));
+      const { PATH, LOTSMAN_STATE_DIR } = process.env;
+      const sign = async (exit: number) => {
+        writeFileSync(join(dir, 'claude'), `#!/bin/sh\nexit ${exit}\n`, { mode: 0o755 });
+        writeFileSync(join(dir, 'claude-agent-acp'), '#!/bin/sh\n', { mode: 0o755 });
+        await capture(authCommand(paths).handler as Handler, { agent: 'claude' });
+        return quotaStore(dir).read().length;
+      };
+      try {
+        process.env['PATH'] = `${dir}:${PATH ?? ''}`;
+        process.env['LOTSMAN_STATE_DIR'] = dir;
+        const report = quotaFromRefusal('claude', null, 7200, Date.now());
+        quotaStore(dir).take({ kind: 'report', report });
+        expect(await sign(1)).toBe(1);
+        expect(await sign(0)).toBe(0);
+      } finally {
+        process.env['PATH'] = PATH;
+        if (LOTSMAN_STATE_DIR === undefined) delete process.env['LOTSMAN_STATE_DIR'];
+        else process.env['LOTSMAN_STATE_DIR'] = LOTSMAN_STATE_DIR;
+        rmSync(dir, { recursive: true, force: true });
+      }
     });
   });
 

@@ -41,6 +41,7 @@ import {
   type LoginProvider,
 } from '@lotsman/core';
 
+import { forgetQuota } from '../../core/quota.ts';
 import { agentForNew } from './choose.ts';
 import { err, out, pickArgv } from './output.ts';
 
@@ -282,6 +283,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
           process.exitCode = 1;
           return;
         }
+        forgetQuota(agent.id);
         out(fmt(_('logged in to {name}.'), { name: provider.name }));
         err(_('  an agent that is already running may need a restart to see it.'));
         return;
@@ -305,6 +307,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       const result = await runLogin(api, provider.id, method.id, answer, hooks);
       switch (result.kind) {
         case 'connected':
+          forgetQuota(agent.id);
           out(fmt(_('logged in to {name}.'), { name: provider.name }));
           err(_('  an agent that is already running may need a restart to see it.'));
           return;

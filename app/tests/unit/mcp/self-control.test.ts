@@ -48,6 +48,7 @@ import {
   lotsmanTools,
   TOOL_RESTART,
   TOOL_MCP_ADD,
+  TOOL_QUOTA,
   TOOL_RUN,
   TOOL_SCREENSHOT,
   TOOL_STATUS,
@@ -105,6 +106,7 @@ export default async () => {
           TOOL_TASKS,
           TOOL_RUN,
           TOOL_MCP_ADD,
+          TOOL_QUOTA,
           TOOL_SCREENSHOT,
           TOOL_RESTART,
         ]);
@@ -137,6 +139,7 @@ export default async () => {
           TOOL_TASKS,
           TOOL_RUN,
           TOOL_MCP_ADD,
+          TOOL_QUOTA,
         ]);
       });
     });

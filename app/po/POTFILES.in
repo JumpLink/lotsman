@@ -29,6 +29,8 @@ app/src/core/paths.ts
 app/src/core/private-file.ts
 app/src/core/question-actions.ts
 app/src/core/question-state.ts
+app/src/core/quota-probe.ts
+app/src/core/quota.ts
 app/src/core/remote-peers.ts
 app/src/core/remote-rows.ts
 app/src/core/remote-source.ts
