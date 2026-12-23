@@ -332,7 +332,10 @@ export default async function run(): Promise<void> {
       expect(h.agent.taskStops).toStrictEqual([{ sessionId: CHILD, asyncTaskId: 's' }]);
       await child(h, { sessionUpdate: 'async_task_state_update', asyncTaskId: 's', state: 'stopped' });
       expect(h.session.tasksRunning).toBe(false);
-      expect(h.notes()).toStrictEqual(['Background script stopped after < 1 min: long tests']);
+      expect(h.notes()).toStrictEqual([
+        'Subagent finished after < 1 min: Explore',
+        'Background script stopped after < 1 min: long tests',
+      ]);
     });
 
     await it('is found when it was announced before the child, and kept apart from the parent’s own', async () => {

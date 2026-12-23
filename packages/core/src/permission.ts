@@ -68,8 +68,8 @@ export type PermissionView = {
   /** The subagent that asks, when the request came from a child session of this chat (ADR 0016). */
   subagent?: string;
   /**
-   * The request named a session this chat cannot place: not its own, not a known subagent's (an opencode
-   * child, a subagent not announced yet). Still asked, labelled, never answered by Auto or a grant.
+   * The request named a session this chat cannot place: not its own, not a known subagent's (one not
+   * announced yet). Still asked, labelled, never answered by Auto or a grant.
    */
   foreign?: true;
   /** The session whose message started this turn (ADR 0035 §4): the card says "while answering" it. */

@@ -924,6 +924,7 @@ export {
   FINISHED_TASKS_KEPT,
   NO_TASKS,
   agentTasksView,
+  childStep,
   endTurn,
   foldAsyncTask,
   foldChildStep,
