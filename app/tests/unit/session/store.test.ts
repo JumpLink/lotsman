@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -20,6 +21,8 @@ import {
   createSessionStore,
   labelOf,
   newSession,
+  withArchived,
+  withParent,
   withUserTitle,
   withMcp,
   withReported,
@@ -105,8 +108,8 @@ export default async () => {
       await withTempDir(async (dir) => {
         const store = createSessionStore(join(dir, 'sessions.json'));
         store.create(newSession({ id: 'a', agent: 'opencode', cwd: '/tmp', at: AT }));
-        expect(store.remove('no-such-id')).toBe(false);
-        expect(store.remove('a')).toBe(true);
+        expect(store.remove('no-such-id')).toStrictEqual([]);
+        expect(store.remove('a')).toStrictEqual(['a']);
         expect(store.get('a')).toBe(undefined);
       });
     });
@@ -607,7 +610,7 @@ export default async () => {
         }
         expect(readdirSync(dir).sort()).toStrictEqual(['sessions.d', 'sessions.json']);
         expect(readdirSync(join(dir, 'sessions.d')).every((name) => !name.startsWith('.'))).toBe(true);
-        expect(store.remove('a/b')).toBe(true);
+        expect(store.remove('a/b')).toStrictEqual(['a/b']);
         expect(
           store
             .all()
@@ -902,6 +905,100 @@ export default async () => {
         const turns = store.get('a')!.turns;
         expect('promptRef' in turns[4]!).toBe(false);
         expect(turns[5]?.promptRef).toStrictEqual({ cursor: 'c', model: 'm' });
+      });
+    });
+  });
+
+  await describe('createSessionStore — the archive (ADR 0055)', async () => {
+    const LATER = '2026-10-01T00:00:00.000Z';
+    const make = (dir: string) => {
+      const store = createSessionStore(join(dir, 'sessions.json'));
+      const add = (id: string, parent?: string, device?: string): void => {
+        const record = newSession({ id, agent: 'opencode', cwd: '/tmp', at: AT });
+        store.create(parent === undefined ? record : withParent(record, parent, device));
+      };
+      return { store, add };
+    };
+    const prompt: TranscriptEntry = { kind: 'user', text: 'and now?', at: LATER, prompt: true };
+    const answer: TranscriptEntry = { kind: 'agent', text: 'a late word', at: LATER };
+
+    await it('a message brings a session back, with what it hangs under; anything else does not', async () => {
+      await withTempDir(async (dir) => {
+        const { store, add } = make(dir);
+        add('top');
+        add('mid', 'top');
+        add('low', 'mid');
+        const marked = (): string[] =>
+          store
+            .all()
+            .filter((r) => r.archivedAt !== undefined)
+            .map((r) => r.id)
+            .sort();
+        store.update('top', (record) => withArchived(record, LATER));
+        store.update('low', (record) => withArchived(record, LATER));
+        expect(store.get('top')?.updatedAt).toBe(AT);
+        store.appendMany(new Map([['low', [answer]]]));
+        expect(marked()).toStrictEqual(['low', 'top']);
+        store.appendMany(new Map([['low', [prompt]]]));
+        expect(marked()).toStrictEqual([]);
+
+        store.update('mid', (record) => withArchived(record, LATER));
+        store.append('mid', [prompt]);
+        expect(marked()).toStrictEqual([]);
+      });
+    });
+
+    await it('a parent on another device is not looked for here', async () => {
+      await withTempDir(async (dir) => {
+        const { store, add } = make(dir);
+        add('top');
+        add('low', 'top', 'phone');
+        store.update('top', (record) => withArchived(record, LATER));
+        store.append('low', [prompt]);
+        expect(store.get('top')?.archivedAt).toBe(LATER);
+      });
+    });
+
+    await it('drops a mark that is not a time, and keeps the record', async () => {
+      await withTempDir(async (dir) => {
+        const { store, add } = make(dir);
+        add('a');
+        const file = join(dir, 'sessions.d', 'a.json');
+        writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), archivedAt: true }));
+        expect('archivedAt' in store.get('a')!).toBe(false);
+      });
+    });
+
+    await it('a deleted session does not come back with a late write', async () => {
+      await withTempDir(async (dir) => {
+        const { store, add } = make(dir);
+        add('a');
+        store.remove('a');
+        expect(store.appendMany(new Map([['a', [answer]]])).missing).toStrictEqual(['a']);
+        expect(() => store.append('a', [prompt])).toThrow();
+        expect(readdirSync(join(dir, 'sessions.d'))).toStrictEqual([]);
+      });
+    });
+
+    await it('takes deleted sessions out of the copies the move left, and leaves the others there', async () => {
+      await withTempDir(async (dir) => {
+        const old = (id: string) => newSession({ id, agent: 'opencode', cwd: '/tmp', at: AT });
+        const file = join(dir, 'sessions.json');
+        writeFileSync(file, JSON.stringify({ version: 1, sessions: [old('a'), old('b')] }));
+        const store = createSessionStore(file);
+        store.all();
+        const aside = join(dir, 'sessions.d.before-1');
+        mkdirSync(aside);
+        for (const name of ['a.json', 'a.jsonl', 'a.rewound.jsonl', 'b.json'])
+          writeFileSync(join(aside, name), '{}');
+        writeFileSync(join(dir, 'sessions.v1-backup-2.json'), '"a" and no JSON');
+
+        expect(store.removeFromCopies(store.remove('a'))).toStrictEqual([
+          join(dir, 'sessions.v1-backup-2.json'),
+        ]);
+        const backup = JSON.parse(readFileSync(join(dir, 'sessions.v1-backup.json'), 'utf8'));
+        expect(backup.sessions.map((r: { id: string }) => r.id)).toStrictEqual(['b']);
+        expect(readdirSync(aside)).toStrictEqual(['b.json']);
       });
     });
   });

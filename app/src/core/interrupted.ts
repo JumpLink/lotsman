@@ -401,6 +401,25 @@ export class InterruptedJournal {
     if (this.#carried.delete(id)) this.#write(now);
   }
 
+  /** Deleted sessions (ADR 0055): nothing of them stays on record, a question somebody has still to see included. */
+  forget(ids: ReadonlySet<string>, now: number = Date.now()): void {
+    for (const id of ids) {
+      this.#working.delete(id);
+      this.#carried.delete(id);
+      this.#continuing.delete(id);
+      this.#goneAt.delete(id);
+    }
+    this.#lost = this.#lost.filter(({ id }) => !ids.has(id));
+    const { awaited, notices, autoHolders } = this.#desk;
+    this.#desk = {
+      awaited: awaited.filter((id) => !ids.has(id)),
+      notices: Object.fromEntries(Object.entries(notices).filter(([id]) => !ids.has(id))),
+      ...(autoHolders ? { autoHolders: autoHolders.filter((id) => !ids.has(id)) } : {}),
+    };
+    if (this.#open !== null && ids.has(this.#open)) this.#open = null;
+    this.#write(now);
+  }
+
   /** On disk before the prompt goes out: from here on a crash does not continue `id` again. */
   continuing(id: string, now: number = Date.now()): void {
     const { asks: _asked, messages: _sent, ...left } = this.#carried.get(id) ?? { id, work: [] };

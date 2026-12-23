@@ -378,6 +378,12 @@ export interface SessionRecord {
    * of other chats is. It only ever takes away, so it is no permission (guardrail 1).
    */
   supervised?: true;
+  /**
+   * When the person put this session away (ADR 0055), ISO 8601. **Display only**, like `parent`: it grants and
+   * forbids nothing. What the session started is put away with it without a mark of its own (`archivedIds`).
+   * A new message takes the mark off (`holdsPrompt`, in the store). Absent: in the list.
+   */
+  archivedAt?: string;
 }
 
 /** Where a session went when another device took it over, and when. */
@@ -587,6 +593,12 @@ export function withParent(record: SessionRecord, parent: SessionId, device?: st
     : { ...rest, parent, parentDevice: device };
 }
 
+/** `record` as a session of its own: the one that started it was deleted (ADR 0055). `updatedAt` stays. */
+export function withoutParent(record: SessionRecord): SessionRecord {
+  const { parent: _gone, parentDevice: _there, agentChild: _run, ...rest } = record;
+  return rest;
+}
+
 /**
  * Mark `record` as taken over by another device (ADR 0040). `updatedAt` stays: nothing was said. A mark
  * with an empty device or name changes nothing, because "continued on …" with a blank says nothing.
@@ -604,6 +616,70 @@ export function isMoved(record: SessionRecord): boolean {
 /** The sessions `parent` started, in the order given. */
 export function childrenOf(records: readonly SessionRecord[], parent: SessionId): SessionRecord[] {
   return records.filter((record) => record.parent === parent);
+}
+
+/** Put `record` away (ADR 0055). `updatedAt` stays, as for a rename: nothing was said. */
+export function withArchived(record: SessionRecord, at: string): SessionRecord {
+  return at.trim() === '' ? record : { ...record, archivedAt: at };
+}
+
+/** Back into the list. `updatedAt` stays. */
+export function withoutArchived(record: SessionRecord): SessionRecord {
+  if (record.archivedAt === undefined) return record;
+  const { archivedAt: _gone, ...rest } = record;
+  return rest;
+}
+
+/** What the archive reads of a session: a record, or a row built from one. */
+export type ArchiveNode = Pick<SessionRecord, 'id' | 'parent' | 'parentDevice' | 'archivedAt'>;
+
+/** The session that started `record` on this device; `null` for none, or one on another device. */
+export function localParentOf(record: ArchiveNode): SessionId | null {
+  return record.parent !== undefined && record.parentDevice === undefined ? record.parent : null;
+}
+
+/**
+ * The sessions that are put away: those with a mark, and everything they started on this device. A parent
+ * that is not among `records` counts as not put away, and a loop of parents ends.
+ */
+export function archivedIds(records: readonly ArchiveNode[]): Set<SessionId> {
+  const byId = new Map(records.map((record) => [record.id, record]));
+  const known = new Map<SessionId, boolean>();
+  for (const record of records) {
+    const path: SessionId[] = [];
+    let at: ArchiveNode | undefined = record;
+    let away = false;
+    while (at !== undefined && !path.includes(at.id)) {
+      const answer = known.get(at.id);
+      if (answer !== undefined || at.archivedAt !== undefined) {
+        away = answer ?? true;
+        path.push(at.id);
+        break;
+      }
+      path.push(at.id);
+      const up = localParentOf(at);
+      at = up === null ? undefined : byId.get(up);
+    }
+    for (const id of path) known.set(id, away);
+  }
+  return new Set([...known].flatMap(([id, away]) => (away ? [id] : [])));
+}
+
+/** `id` and everything it started on this device, `id` first; a loop of parents ends. */
+export function treeOf(records: readonly ArchiveNode[], id: SessionId): SessionId[] {
+  const byParent = new Map<SessionId, SessionId[]>();
+  for (const record of records) {
+    const up = localParentOf(record);
+    if (up !== null) byParent.set(up, [...(byParent.get(up) ?? []), record.id]);
+  }
+  const out = new Set<SessionId>([id]);
+  for (const one of out) for (const child of byParent.get(one) ?? []) out.add(child);
+  return [...out];
+}
+
+/** Whether these lines hold a message somebody sent, which brings an archived session back. */
+export function holdsPrompt(entries: readonly TranscriptEntry[]): boolean {
+  return entries.some((entry) => entry.kind === 'user' && entry.prompt === true);
 }
 
 /** `record` as the session of a subagent that the agent of `parent` runs by itself (ADR 0051). */

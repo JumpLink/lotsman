@@ -94,6 +94,7 @@ import {
   parseLeftTurns,
   remoteBackends,
   callHost,
+  callShelf,
   parseLiveEntries,
   endLeftOvers,
   parseMemoryState,
@@ -108,6 +109,7 @@ import {
   type SessionOffer,
   type TakeOverHost,
   transcriptHistory,
+  type SessionShelf,
 } from '@lotsman/core';
 import { connectSessionHost, holdHostLock, hostSessionOptions, resumeFor } from '../../core/session-host.ts';
 import { nameSession } from '../../core/session-naming.ts';
@@ -559,6 +561,7 @@ const windowNode = windowDevices({
       agentReach: own.agentReach,
       deviceName: own.deviceName,
       takeImage: own.takeImage,
+      shelf: ownShelf(),
       // No `start`: this window's person decides, once (plan 4.7).
       askStart: (request) =>
         askToStart(
@@ -634,6 +637,16 @@ const sessionService = new SessionService({
 // One host per profile (plan session-host 3.7): when `lotsman listen` hosts, every chat of this window is
 // a viewer there and survives the window; otherwise this process hosts and holds the lock.
 const remoteHost = await connectSessionHost(listenPaths().stateDir);
+let windowShelf: SessionShelf | undefined;
+/** Archiving and deleting where this window holds the sessions itself (ADR 0055): one for it and its devices. */
+function ownShelf(): SessionShelf {
+  windowShelf ??= hostSessionOptions(
+    paths,
+    { store: sessionStore, writer: turnWriter },
+    () => mcpServers,
+  ).shelfFor(sessionService);
+  return windowShelf;
+}
 const hostLock = remoteHost ? null : holdHostLock(listenPaths().stateDir);
 // Whoever hosts the sessions watches the memory (ADR 0050): one decision, not one per process.
 const memoryWatch = remoteHost
@@ -1277,6 +1290,14 @@ const status = await runAdwaitaApp({
       loadSessions: () => {
         turnWriter.flush();
         return forPrincipal(sessionStore.all(), LOCAL_PRINCIPAL);
+      },
+      shelf: {
+        call: (op, args) =>
+          remoteHost ? remoteHost.call(op, args) : callShelf(ownShelf(), { kind: 'person' }, op, args),
+        heads: () => {
+          turnWriter.flush();
+          return sessionStore.heads();
+        },
       },
       loadSession: (id) => {
         turnWriter.flush();

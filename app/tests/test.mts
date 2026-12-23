@@ -17,6 +17,8 @@ import receivedCalls from './unit/acp/received-calls.test.ts';
 import sessionModel from './unit/session/model.test.ts';
 import sessionStore from './unit/session/store.test.ts';
 import turnWriter from './unit/session/turn-writer.test.ts';
+import sessionShelf from './unit/host/session-shelf.test.ts';
+import sessionLeftovers from './unit/core/session-leftovers.test.ts';
 
 import auth from './unit/core/auth.test.ts';
 import naming from './unit/core/naming.test.ts';
@@ -100,6 +102,9 @@ import transcriptWindow from './unit/core/transcript-window.test.ts';
 import sessionGroups from './unit/core/session-groups.test.ts';
 import treeCollapse from './unit/core/tree-collapse.test.ts';
 import remoteRows from './unit/core/remote-rows.test.ts';
+import sessionArchive from './unit/core/session-archive.test.ts';
+import shelfActions from './unit/core/shelf-actions.test.ts';
+import transcriptSearch from './unit/core/transcript-search.test.ts';
 import restartAgent from './unit/core/restart-agent.test.ts';
 import deviceChoice from './unit/core/device-choice.test.ts';
 import transcriptItems from './unit/core/transcript-items.test.ts';
@@ -257,6 +262,8 @@ run({
   sessionModel,
   sessionStore,
   turnWriter,
+  sessionShelf,
+  sessionLeftovers,
   auth,
   config,
   composerMenu,
@@ -323,6 +330,9 @@ run({
   sessionGroups,
   treeCollapse,
   remoteRows,
+  sessionArchive,
+  shelfActions,
+  transcriptSearch,
   restartAgent,
   deviceChoice,
   transcriptItems,

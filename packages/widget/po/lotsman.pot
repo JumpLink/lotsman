@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 23:03+0100\n"
+"POT-Creation-Date: 2026-12-23 23:21+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1170,6 +1170,10 @@ msgstr ""
 msgid "Waiting… {text}"
 msgstr ""
 
+#: packages/core/src/host/agent-copies.ts:42
+msgid "it is not installed here"
+msgstr ""
+
 #: packages/core/src/hosted-speech.ts:89
 msgid "Type the address of the Pocket server."
 msgstr ""
@@ -1465,28 +1469,28 @@ msgstr ""
 msgid "{device} does not show its sessions to you"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:757
+#: packages/core/src/questions/device-node.ts:760
 msgid "{device} is not connected; the question stays open"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:778
+#: packages/core/src/questions/device-node.ts:781
 msgid "{id} was answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:962
+#: packages/core/src/questions/device-node.ts:965
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:964
+#: packages/core/src/questions/device-node.ts:967
 msgid "expired on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:965
+#: packages/core/src/questions/device-node.ts:968
 msgid "cancelled on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:985
+#: packages/core/src/questions/device-node.ts:988
 msgid "the device that asked it is revoked"
 msgstr ""
 

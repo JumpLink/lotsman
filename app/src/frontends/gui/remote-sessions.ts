@@ -320,17 +320,31 @@ export class RemoteSessionsPane {
     }
   }
 
-  /** The session host of `device`, for restarting an agent there (#433); it checks this device's rights. */
+  /** One call to the session host of `device`, which checks this device's rights. */
+  async call(device: string, op: string, args: Readonly<Record<string, unknown>> = {}): Promise<unknown> {
+    const caller = await this.#options.host.tunnel?.(device);
+    if (!caller) throw new Error('that device cannot be reached from here');
+    try {
+      return await caller.call(op, args);
+    } finally {
+      caller.link.close();
+    }
+  }
+
+  /** Read the lists of `devices` again now, after something changed there. */
+  async refresh(devices: readonly string[]): Promise<void> {
+    await Promise.all(
+      this.#peers
+        .filter(({ id }) => devices.includes(id))
+        .map(({ id, name, online }) => this.#sessions.refresh(id, name, online)),
+    );
+    this.#drawSidebar();
+  }
+
+  /** The session host of `device`, for restarting an agent there (#433). */
   restartHost(device: string): RestartHost {
-    const call = async (op: string, args: Record<string, unknown> = {}): Promise<unknown> => {
-      const caller = await this.#options.host.tunnel?.(device);
-      if (!caller) throw new Error('that device cannot be reached from here');
-      try {
-        return await caller.call(op, args);
-      } finally {
-        caller.link.close();
-      }
-    };
+    const call = (op: string, args: Record<string, unknown> = {}): Promise<unknown> =>
+      this.call(device, op, args);
     return {
       live: async () => parseLiveEntries(await call('list')),
       restart: (id, stop) => call('restart', { id, stop }),

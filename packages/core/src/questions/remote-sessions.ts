@@ -17,6 +17,7 @@
  */
 
 import {
+  archivedIds,
   byRecency,
   isAgentChild,
   labelOf,
@@ -58,6 +59,10 @@ export interface WireSession {
   readonly activity?: RemoteActivity;
   /** Its agent runs, and the device that asked for the list may restart it (#433). */
   readonly mayRestart?: true;
+  /** Put away there, by itself or with the session that started it (ADR 0055). */
+  readonly archived?: true;
+  /** The device that asked for the list may archive and delete it. Absent also: a Lotsman from before that. */
+  readonly mayArchive?: true;
   /**
    * Set when another device took this session over (ADR 0040): where it went. `device` is `here` for
    * the device that asked for the list, otherwise a paired device's id. Display only.
@@ -105,13 +110,15 @@ function lastSegment(path: string): string {
 
 /**
  * `reader` is the asking device's id: a parent there is sent as `PARENT_ON_READER`. `mayRestart`: that
- * device may restart the agent, which runs.
+ * device may restart the agent, which runs. `shelf`: whether the session is archived, and whether that device
+ * may change it.
  */
 export function toWireSession(
   record: SessionRecord,
   activity?: RemoteActivity,
   reader?: string,
   mayRestart = false,
+  shelf: { readonly archived?: boolean; readonly mayArchive?: boolean } = {},
 ): WireSession {
   const parentDevice =
     record.parent === undefined || record.parentDevice === undefined
@@ -130,6 +137,8 @@ export function toWireSession(
     ...(isAgentChild(record) ? { agentChild: true as const } : {}),
     ...(activity !== undefined ? { activity } : {}),
     ...(mayRestart ? { mayRestart: true as const } : {}),
+    ...(shelf.archived ? { archived: true as const } : {}),
+    ...(shelf.mayArchive ? { mayArchive: true as const } : {}),
     ...(record.movedTo !== undefined
       ? {
           movedTo: {
@@ -145,9 +154,19 @@ export function toWireSession(
   };
 }
 
-/** What `s.list` answers with: a list the other side takes whole, so subagents never push a session out. */
-export function wireListed(records: readonly SessionRecord[]): SessionRecord[] {
-  const own = records.filter((record) => !isAgentChild(record));
+/**
+ * What `s.list` answers with: a list the other side takes whole, so subagents never push a session out, nor
+ * do the archived ones push out what is in the list.
+ */
+export function wireListed(
+  records: readonly SessionRecord[],
+  archived: ReadonlySet<string> = archivedIds(records),
+): SessionRecord[] {
+  const sessions = records.filter((record) => !isAgentChild(record));
+  const own = [
+    ...sessions.filter(({ id }) => !archived.has(id)),
+    ...sessions.filter(({ id }) => archived.has(id)),
+  ];
   const subagents = records.filter((record) => isAgentChild(record)).sort(byRecency);
   return [...own.slice(0, LIST_MAX), ...subagents.slice(0, Math.max(0, LIST_MAX - own.length))];
 }
@@ -313,6 +332,8 @@ export function parseWireSessions(value: unknown): WireSession[] | null {
       ...(isText(v['parent'], 200) && v['agentChild'] === true ? { agentChild: true as const } : {}),
       ...(activity ? { activity } : {}),
       ...(v['mayRestart'] === true ? { mayRestart: true as const } : {}),
+      ...(v['archived'] === true ? { archived: true as const } : {}),
+      ...(v['mayArchive'] === true ? { mayArchive: true as const } : {}),
       ...wireMovedTo(v['movedTo']),
       // An icon off the list is dropped, not refused: the row keeps its hashed symbol.
       ...(isAvatarGlyph(v['icon']) ? { icon: v['icon'] } : {}),

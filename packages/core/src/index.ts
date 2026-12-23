@@ -489,6 +489,22 @@ export {
   type SessionServiceOptions,
 } from './host/session-service.ts';
 export {
+  SHELF_OPS,
+  SessionShelf,
+  callShelf,
+  isShelfOp,
+  parseArchived,
+  parseDeleted,
+  parseDeleteAnswers,
+  type AgentCopies,
+  type ArchiveOutcome,
+  type DeleteAnswer,
+  type DeleteOutcome,
+  type ShelfOp,
+  type ShelfPorts,
+} from './host/session-shelf.ts';
+export { agentCopies, type AgentCopiesPorts } from './host/agent-copies.ts';
+export {
   HOST_OPS,
   callHost,
   liveActivity,
@@ -1841,6 +1857,7 @@ export { originLine, parseOrigin, type MessageOrigin } from './origin-line.ts';
 export { FILE_MAX_BYTES, FILE_RETENTION_MS, INBOX_MAX_BYTES, displayName, promptOf } from './files.ts';
 export {
   acpTraceFile,
+  dropFromTrace,
   acpTraceSink,
   fileTraceSink,
   readAcpTrace,

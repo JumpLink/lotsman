@@ -54,6 +54,9 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
   back; a pasted API key (`lotsman login`, login dialog) is held in memory for one call, never written. Do not
   put a token in a session record, in a launcher `env`, or in any file here — there is no file here
   with a safe place for it.
+- **Deleting a session deletes all of it** ([ADR 0055](adr/0055-archiving-and-deleting-sessions.md)). Whatever is
+  written under a session's id anywhere belongs into `forgetSessions` (`app/src/core/session-leftovers.ts`) or into
+  the store's `remove`, and into the ADR's table. An archive is no protection: the record stays as it is.
 - Test fixtures are **synthetic only**. A real session id, a real prompt or a real model reply from
   a machine's history never goes into a test.
 - The transcript is a *record of what happened*, not a re-derivation of it. The agent's own

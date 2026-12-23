@@ -57,6 +57,20 @@ export default async () => {
         activity: 'waiting',
       });
       expect(rows.of('l1')).toBe(undefined);
+      const shelved = {
+        ...wire('r1', '2026-09-30T12:00:00.000Z'),
+        archived: true as const,
+        mayArchive: true as const,
+      };
+      const away = RemoteRows.from([{ id: 'dev-b', name: 'Phone', online: true, sessions: [shelved] }], null);
+      expect(away.of(remoteKey('dev-b', 'r1'))).toStrictEqual({
+        device: 'dev-b',
+        name: 'Phone',
+        online: true,
+        sessionId: 'r1',
+        archived: true,
+        mayArchive: true,
+      });
       const running = { ...wire('r1', '2026-09-30T12:00:00.000Z'), mayRestart: true as const };
       const one = RemoteRows.from([{ id: 'dev-b', name: 'Phone', online: true, sessions: [running] }], null);
       expect(one.of(remoteKey('dev-b', 'r1'))?.mayRestart).toBe(true);

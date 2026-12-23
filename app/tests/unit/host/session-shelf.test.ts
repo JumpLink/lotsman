@@ -1,0 +1,382 @@
+/** Archiving and deleting in the process that holds the sessions (ADR 0055). Synthetic only. */
+
+import { describe, expect, it } from '@gjsify/unit';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { AcpClient } from '@lotsman/acp';
+import {
+  LinkCaller,
+  OPENCODE_COMMAND,
+  SessionShelf,
+  agentCopies,
+  callShelf,
+  connectLink,
+  listenLink,
+  mayCall,
+  parseArchived,
+  parseDeleteAnswers,
+  parseDeleted,
+  serveHostLink,
+  type AgentCopies,
+  type AgentCopiesPorts,
+  type Principal,
+} from '@lotsman/core';
+import {
+  archivedIds,
+  createSessionStore,
+  newSession,
+  withParent,
+  type SessionHead,
+  type TranscriptEntry,
+} from '@lotsman/session';
+
+import { FixtureAgent } from '../../support/fixture-agent.ts';
+import { CHILD, ROOT, host } from '../../support/subagent-host.ts';
+
+const AT = '2026-12-01T10:00:00.000Z';
+const NOW = '2026-12-20T10:00:00.000Z';
+const PROMPT: TranscriptEntry = { kind: 'user', text: 'go on', at: NOW, prompt: true };
+
+/** A shelf over a store in a directory of its own, with nothing live unless `live` says so. */
+async function withShelf(
+  run: (h: {
+    readonly shelf: SessionShelf;
+    readonly store: ReturnType<typeof createSessionStore>;
+    readonly order: string[];
+    readonly forgotten: string[];
+    readonly add: (id: string, parent?: string) => void;
+    readonly archived: () => string[];
+  }) => Promise<void>,
+  more: {
+    readonly asks?: (id: string) => boolean;
+    readonly agents?: Partial<AgentCopies>;
+  } = {},
+): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), 'lotsman-shelf-'));
+  const store = createSessionStore(join(dir, 'sessions.json'));
+  const order: string[] = [];
+  const forgotten: string[] = [];
+  const shelf = new SessionShelf({
+    service: {
+      find: () => undefined,
+      end: async (id) => (order.push(`end ${id}`), false),
+      restIdle: async (id) => (order.push(`rest ${id}`), 0),
+    },
+    store,
+    flush: () => undefined,
+    mine: (record) => record.principal === 'local',
+    ...(more.asks ? { asks: more.asks } : {}),
+    agents: {
+      deletes: async () => true,
+      remove: async (records) => {
+        for (const { id } of records) order.push(`agent ${id} ${store.get(id) ? 'listed' : 'gone'}`);
+        return new Map();
+      },
+      ...more.agents,
+    },
+    forget: (ids) => (forgotten.push(...ids), []),
+    now: () => NOW,
+  });
+  try {
+    await run({
+      shelf,
+      store,
+      order,
+      forgotten,
+      add: (id, parent) => {
+        const record = newSession({ id, agent: 'opencode', cwd: '/fixture', at: AT });
+        store.create(parent === undefined ? record : withParent(record, parent));
+      },
+      archived: () => [...archivedIds(store.heads())].sort(),
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+export default async () => {
+  await describe('session shelf — archiving', async () => {
+    await it('puts a session away with what it started, and undo brings back exactly that', async () => {
+      await withShelf(async ({ shelf, store, add, archived, order }) => {
+        add('top');
+        add('mid', 'top');
+        add('low', 'mid');
+        add('other');
+        expect(shelf.archive(['low']).done).toStrictEqual(['low']);
+        expect(shelf.archive(['top', 'low', 'nobody'])).toStrictEqual({ done: ['top'], busy: [] });
+        expect(archived()).toStrictEqual(['low', 'mid', 'top']);
+        expect(store.get('top')?.updatedAt).toBe(AT);
+        expect(order).toStrictEqual(['rest low', 'rest top', 'rest mid', 'rest low']);
+        shelf.unarchive(['top']);
+        expect(archived()).toStrictEqual(['low']);
+      });
+    });
+
+    await it('counts what changed, so that a window knows when to look again', async () => {
+      await withShelf(async ({ shelf, store, add, archived }) => {
+        add('a');
+        shelf.archive(['nobody']);
+        expect(await callShelf(shelf, { kind: 'person' }, 'shelf.changes', {})).toBe(0);
+        shelf.archive(['a']);
+        shelf.unarchive(['a']);
+        expect(shelf.changes).toBe(2);
+        shelf.archive(['a']);
+        store.append('a', [PROMPT]);
+        expect(archived()).toStrictEqual([]);
+        expect(shelf.changes).toBe(4);
+        await shelf.delete(['a'], false);
+        expect(shelf.changes).toBe(5);
+      });
+    });
+
+    await it('brings back what a session hangs under, or it would stay hidden', async () => {
+      await withShelf(async ({ shelf, add, archived }) => {
+        add('top');
+        add('low', 'top');
+        shelf.archive(['top']);
+        expect(shelf.unarchive(['low']).done).toStrictEqual(['top']);
+        expect(archived()).toStrictEqual([]);
+      });
+    });
+
+    await it('leaves a tree in the list while a question in it is open', async () => {
+      await withShelf(
+        async ({ shelf, add, archived }) => {
+          add('top');
+          add('low', 'top');
+          add('free');
+          expect(shelf.archive(['top', 'free'])).toStrictEqual({ done: ['free'], busy: ['top'] });
+          expect(archived()).toStrictEqual(['free']);
+        },
+        { asks: (id) => id === 'low' },
+      );
+    });
+  });
+
+  await describe('session shelf — deleting', async () => {
+    await it('ends the agent, deletes there, then here, then everything else', async () => {
+      await withShelf(async ({ shelf, store, add, order, forgotten }) => {
+        add('a');
+        add('b');
+        const outcome = await shelf.delete(['a'], false);
+        expect(outcome).toStrictEqual({ done: ['a'], busy: [], kept: [], left: [] });
+        expect(order.slice(0, 2)).toStrictEqual(['end a', 'agent a listed']);
+        expect(forgotten).toStrictEqual(['a']);
+        expect(store.all().map(({ id }) => id)).toStrictEqual(['b']);
+        // A late write finds no record, and makes none.
+        expect(store.appendMany(new Map([['a', [PROMPT]]])).missing).toStrictEqual(['a']);
+        expect(store.get('a')).toBe(undefined);
+      });
+    });
+
+    await it('keeps what it started, archived when it was, and deletes it when named too', async () => {
+      await withShelf(async ({ shelf, store, add, archived }) => {
+        add('top');
+        add('kept', 'top');
+        add('under', 'kept');
+        add('named', 'top');
+        shelf.archive(['top']);
+        expect((await shelf.delete(['top', 'named'], false)).done.length).toBe(2);
+        expect(store.get('kept')?.parent).toBe(undefined);
+        expect(store.get('under')?.parent).toBe('kept');
+        expect(archived()).toStrictEqual(['kept', 'under']);
+      });
+    });
+
+    await it('says which copies the agent kept, and why', async () => {
+      await withShelf(
+        async ({ shelf, store, add }) => {
+          add('a');
+          expect((await shelf.delete(['a'], false)).kept).toStrictEqual([
+            { id: 'a', agent: 'opencode', why: 'no such call' },
+          ]);
+          expect(store.get('a')).toBe(undefined);
+        },
+        { agents: { remove: async () => new Map([['a', 'no such call']]) } },
+      );
+    });
+
+    await it('refuses to open a session while it goes', async () => {
+      let during: () => void = () => undefined;
+      await withShelf(async ({ shelf, add }) => {
+        add('a');
+        during = () => shelf.assertThere('a');
+        let refused = '';
+        const watched = { ...shelf };
+        void watched;
+        const going = shelf.delete(['a'], false);
+        try {
+          during();
+        } catch (error) {
+          refused = (error as Error).message;
+        }
+        await going;
+        expect(refused).toBe('this session is being deleted');
+        during();
+      }, {});
+    });
+  });
+
+  await describe('session shelf — on a live host', async () => {
+    await it('a session that works is not archived, and only deleted when it may be stopped', async () => {
+      const h = await host();
+      await h.start();
+      const shelf = new SessionShelf({
+        service: h.service,
+        store: h.store,
+        flush: () => undefined,
+        agents: { deletes: async () => null, remove: async () => new Map() },
+        forget: () => [],
+      });
+      expect(shelf.archive([ROOT])).toStrictEqual({ done: [], busy: [ROOT] });
+      expect((await shelf.delete([ROOT], false)).busy).toStrictEqual([ROOT]);
+      expect(h.store.get(ROOT) !== undefined).toBe(true);
+
+      const outcome = await shelf.delete([ROOT], true);
+      expect(outcome.done).toStrictEqual([ROOT]);
+      expect(h.service.find(ROOT)).toBe(undefined);
+      // The subagent it ran went with it, and nothing its agent still says makes a new record.
+      await h.says('A late word.').catch(() => undefined);
+      expect([h.store.get(ROOT), h.store.get(CHILD)]).toStrictEqual([undefined, undefined]);
+      await h.close();
+    });
+  });
+
+  await describe('session shelf — who may', async () => {
+    const served = async (
+      principal: Principal,
+      call: (caller: LinkCaller) => Promise<void>,
+    ): Promise<void> => {
+      const h = await host();
+      const shelf = new SessionShelf({
+        service: h.service,
+        store: h.store,
+        flush: () => undefined,
+        agents: { deletes: async () => false, remove: async () => new Map([[ROOT, 'no']]) },
+        forget: () => [],
+      });
+      const server = await listenLink((link) =>
+        serveHostLink(link, {
+          service: h.service,
+          optionsFor: () => ({ command: OPENCODE_COMMAND }),
+          principal: () => principal,
+          shelf,
+        }),
+      );
+      const caller = new LinkCaller(await connectLink(server.address));
+      try {
+        await call(caller);
+      } finally {
+        caller.link.close();
+        await server.close();
+        await h.close();
+      }
+    };
+    const refusalOf = (promise: Promise<unknown>): Promise<string> =>
+      promise.then(
+        () => '',
+        (error: Error) => error.message,
+      );
+
+    await it('a device with start does all of it over the link', async () => {
+      await served({ kind: 'device', id: 'dev_fixture', rights: ['view', 'start'] }, async (caller) => {
+        const ids = [ROOT];
+        expect(parseArchived(await caller.call('archive', { ids })).done).toStrictEqual(ids);
+        expect(parseArchived(await caller.call('unarchive', { ids })).done).toStrictEqual(ids);
+        expect(parseDeleteAnswers(await caller.call('delete.ask', { ids }))).toStrictEqual([
+          { id: ROOT, agent: 'opencode', agentDeletes: false },
+        ]);
+        expect(parseDeleted(await caller.call('delete', { ids }))).toStrictEqual({
+          done: ids,
+          busy: [],
+          kept: [{ id: ROOT, agent: 'opencode', why: 'no' }],
+          left: [],
+        });
+      });
+    });
+
+    await it('a device that may only look, and every agent, are refused', async () => {
+      await served({ kind: 'device', id: 'dev_fixture', rights: ['view'] }, async (caller) => {
+        for (const op of ['archive', 'unarchive', 'delete.ask', 'delete'])
+          expect(await refusalOf(caller.call(op, { ids: [ROOT] }))).toBe(
+            'this device may not drive sessions here',
+          );
+      });
+      const agents: Principal[] = [
+        { kind: 'session', id: 'ses_fixture_asker' },
+        { kind: 'agent', device: 'dev_fixture', session: 'ses_there', rights: ['view', 'start'] },
+      ];
+      for (const agent of agents)
+        for (const op of ['archive', 'delete'] as const) expect(mayCall(agent, op).ok).toBe(false);
+    });
+  });
+
+  await describe('the agents’ own copies', async () => {
+    const record = (id: string, agent = 'opencode'): SessionHead =>
+      newSession({ id, agent, cwd: '/fixture', at: AT });
+    const portsOf = (agents: FixtureAgent[], capable: boolean): AgentCopiesPorts => ({
+      resolve: ({ id, account }) =>
+        id === 'opencode'
+          ? {
+              agent: {
+                command: { ...OPENCODE_COMMAND, ...(account ? { account } : {}) },
+                source: 'host',
+                version: null,
+                isolation: null,
+              },
+            }
+          : { problem: `no ${id} here` },
+      open: async (options) => {
+        const agent = new FixtureAgent({
+          capabilities: { loadSession: true, sessionCapabilities: capable ? { delete: {} } : {} },
+        });
+        agents.push(agent);
+        // What the real `openAgent` does with these options: nothing here may announce an AIR client.
+        expect(options.airExtensions).toBe(undefined);
+        const client = new AcpClient({ transport: agent.transport, gate: options.gate });
+        options.onSpawn?.(() => client.close());
+        await client.initialize();
+        return { client, logLines: [], agentInfo: 'FixtureAgent', close: () => client.close() };
+      },
+    });
+
+    await it('go in one go per agent, and the agent is asked once what it can', async () => {
+      const agents: FixtureAgent[] = [];
+      const copies = agentCopies(portsOf(agents, true));
+      expect(await copies.deletes(record('a'))).toBe(true);
+      expect(await copies.deletes(record('b'))).toBe(true);
+      expect(agents.length).toBe(1);
+      expect((await copies.remove([record('a'), record('b')])).size).toBe(0);
+      expect(agents.length).toBe(2);
+      expect(agents[1]!.deletedSessions).toStrictEqual(['a', 'b']);
+    });
+
+    await it('go at the account that holds the session, each asked on its own', async () => {
+      const agents: FixtureAgent[] = [];
+      const asked: string[] = [];
+      const ports = portsOf(agents, true);
+      const copies = agentCopies({
+        ...ports,
+        resolve: (agent) => {
+          asked.push(agent.account ?? 'own');
+          return ports.resolve(agent);
+        },
+      });
+      const work = { ...record('b'), agentAccount: 'work' };
+      await copies.remove([record('a'), work]);
+      expect(asked.sort()).toStrictEqual(['own', 'work']);
+      expect(agents.map((agent) => agent.deletedSessions.join()).sort()).toStrictEqual(['a', 'b']);
+    });
+
+    await it('stay where the agent cannot delete or is not here, with the reason', async () => {
+      const copies = agentCopies(portsOf([], false));
+      expect(await copies.deletes(record('a'))).toBe(false);
+      expect(await copies.deletes(record('a', 'gone'))).toBe(null);
+      const kept = await copies.remove([record('a'), record('c', 'gone')]);
+      expect(kept.get('c')).toBe('it is not installed here');
+      expect(kept.get('a')?.includes('session/delete')).toBe(true);
+    });
+  });
+};

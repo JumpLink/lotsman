@@ -73,7 +73,7 @@ compiles them (gjsify); the [host guide](docs/embedding.md) has the walkthrough.
 
 ```bash
 lotsman start [--agent opencode] [prompt…]   # new session, one prompt turn, prints the agent's stream
-lotsman sessions                             # list lotsman's own records for the local principal
+lotsman sessions [--archived]                # list lotsman's own records for the local principal
 lotsman resume <id> [prompt…]                # reattach a stored session, then optionally one prompt turn
 lotsman cancel <id>                          # send session/cancel
 lotsman auth [--agent opencode]              # the interactive-login escape hatch

@@ -32,7 +32,7 @@ Hard toolchain and commit rules: [docs/conventions.md](docs/conventions.md).
 
 ```bash
 lotsman start [prompt..] [--agent opencode] [--account work]   # new session, one prompt turn (accounts: ADR 0056)
-lotsman sessions [--all] [--long]             # lotsman's own records
+lotsman sessions [--all] [--long] [--archived]   # lotsman's own records; archived ones apart (ADR 0055)
 lotsman resume <id> [prompt..]                # reattach, then one turn
 lotsman cancel <id>                           # session/cancel
 lotsman auth [--agent opencode]               # interactive-login escape hatch

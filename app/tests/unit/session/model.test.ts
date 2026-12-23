@@ -16,6 +16,9 @@ import {
   type SessionRecord,
   type TranscriptEntry,
   withUserTitle,
+  archivedIds,
+  treeOf,
+  type ArchiveNode,
 } from '@lotsman/session';
 
 const AT = '2026-09-30T10:00:00.000Z';
@@ -332,6 +335,34 @@ export default async () => {
       const record = withUserTitle(appendTurns(base(), [titled('Agent title')]), 'Mine');
       expect(defaultLabelOf(record)).toBe('Agent title');
       expect(defaultLabelOf(withUserTitle(base(), 'Mine'))).toBe('From the prompt');
+    });
+  });
+
+  await describe('the archive (ADR 0055)', async () => {
+    const node = (id: string, parent?: string, more: Partial<ArchiveNode> = {}): ArchiveNode => ({
+      id,
+      ...(parent === undefined ? {} : { parent }),
+      ...more,
+    });
+    const away = { archivedAt: '2026-10-01T00:00:00.000Z' };
+
+    await it('counts everything under a marked session, on this device only', async () => {
+      const records = [
+        node('low', 'mid'),
+        node('mid', 'top'),
+        node('top', undefined, away),
+        node('far', 'top', { parentDevice: 'phone' }),
+        node('orphan', 'gone'),
+      ];
+      expect([...archivedIds(records)].sort()).toStrictEqual(['low', 'mid', 'top']);
+      expect(treeOf(records, 'top')).toStrictEqual(['top', 'mid', 'low']);
+    });
+
+    await it('ends on parents that form a loop', async () => {
+      const loop = [node('a', 'b'), node('b', 'a')];
+      expect(archivedIds(loop).size).toBe(0);
+      expect(archivedIds([node('a', 'b', away), node('b', 'a')]).size).toBe(2);
+      expect(treeOf(loop, 'a')).toStrictEqual(['a', 'b']);
     });
   });
 };
