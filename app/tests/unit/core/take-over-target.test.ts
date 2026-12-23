@@ -35,6 +35,7 @@ function rig(
     startFails?: boolean;
     known?: string[];
     allow?: boolean;
+    servers?: boolean;
     agents?: string[];
   } = {},
 ) {
@@ -48,6 +49,14 @@ function rig(
     confirmFolder: async (path) => {
       log.push(`confirm ${path}`);
       return over.allow ?? true;
+    },
+    servers: () => [
+      { name: 'notes', on: true },
+      { name: 'mail', on: false },
+    ],
+    confirmServers: async (names) => {
+      log.push(`servers ${names.join()}`);
+      return over.servers ?? false;
     },
     isFolder: (path) => (over.folders ?? ['/syn/pc']).includes(path),
     chooseFolder: async (cwd) => {
@@ -105,6 +114,7 @@ export default async () => {
       const record = adoptedRecord(
         withMovedTo(payload().record, { device: 'd', name: 'N', at: AT }),
         '/syn/phone',
+        ['notes'],
       );
       const alien = adoptedRecord(
         {
@@ -112,16 +122,15 @@ export default async () => {
           agentSource: 'bundled',
           extra: 'x',
           wanted: { effort: 'high', mode: 'bypassPermissions' },
-          mcp: ['notes', { name: 'evil', command: 'sh' }],
           grants: ['all'],
         } as unknown as SessionRecord,
         '/syn/phone',
+        ['notes'],
       ) as unknown as Record<string, unknown>;
       expect(alien['agentSource']).toBe(undefined);
       expect(alien['extra']).toBe(undefined);
       // The person's effort comes along; an agent mode is a permission and does not.
       expect(alien['wanted']).toStrictEqual({ effort: 'high' });
-      // Names only: this device starts what it has under them itself (ADR 0052).
       expect(alien['mcp']).toStrictEqual(['notes']);
       expect(alien['grants']).toBe(undefined);
       expect(record.principal).toBe('local');
@@ -130,6 +139,30 @@ export default async () => {
       expect(record.parentDevice).toBe(undefined);
       expect(record.movedTo).toBe(undefined);
       expect(record.reattach).toBe('load');
+    });
+
+    await it('gives it the servers it had, as far as this device and the person allow (ADR 0052)', async () => {
+      const move = async (mcp: unknown, servers = false) => {
+        const { target, log, store } = rig({ servers });
+        const from = payload();
+        const record = { ...from.record, ...(mcp === undefined ? {} : { mcp }) } as SessionRecord;
+        await target.adopt({ ...from, record }, 'NOTE');
+        return { mcp: store.get('ses_1')?.mcp, asked: log.filter((line) => line.startsWith('servers')) };
+      };
+      expect(await move(['notes'])).toStrictEqual({ mcp: ['notes'], asked: [] });
+      expect(await move([])).toStrictEqual({ mcp: [], asked: [] });
+      // Off by default here: another device's word is not enough. The move goes on without it after a no.
+      expect(await move(['notes', 'mail'])).toStrictEqual({ mcp: ['notes'], asked: ['servers mail'] });
+      expect(await move(['notes', 'mail'], true)).toStrictEqual({
+        mcp: ['notes', 'mail'],
+        asked: ['servers mail'],
+      });
+      // An older Lotsman there names none: this device's defaults, not everything it has.
+      expect(await move(undefined)).toStrictEqual({ mcp: ['notes'], asked: [] });
+      expect(await move(['unknown-here', { name: 'evil', command: 'sh' }])).toStrictEqual({
+        mcp: [],
+        asked: [],
+      });
     });
 
     await it('files the state, then the record, then starts the agent with the note', async () => {

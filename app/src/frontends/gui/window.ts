@@ -105,6 +105,7 @@ import {
   type AgentCommand,
   type ConfirmationAction,
   type EmptyStateView,
+  type McpOffer,
   type McpServer,
   type ModelPolicy,
   type NewChatAgent,
@@ -236,6 +237,7 @@ import { takeOverTarget } from '../../core/take-over-target.ts';
 import { OfferGate, answerOffer, moveTargets } from '../../core/session-offer.ts';
 import {
   askFolderAllowed,
+  askServersAllowed,
   askMoveAway,
   askMoveTarget,
   askOffered,
@@ -1603,13 +1605,7 @@ export class MainWindow extends Adw.ApplicationWindow {
                 },
               ],
         defaultCwd: () => this.#lastCwd ?? this.#options.newChat?.cwd ?? GLib.get_home_dir(),
-        mcpServers: () => {
-          const on = this.#options.mcpDefaults?.() ?? null;
-          return (this.#options.mcpServers ?? []).map(({ name }) => ({
-            name,
-            on: on === null || on.includes(name),
-          }));
-        },
+        mcpServers: () => this.#mcpOffers(),
         mcpOfChat: (id) => (id === null ? this.#freshMain() : this.#liveChat(id))?.mcpServersOn ?? null,
         switchOn: (id, server) => {
           const chat = this.#liveChat(id);
@@ -2464,6 +2460,15 @@ export class MainWindow extends Adw.ApplicationWindow {
     this._split.showContent = true;
   }
 
+  /** The servers a chat here can have, and which are on by default (ADR 0052). */
+  #mcpOffers(): McpOffer[] {
+    const on = this.#options.mcpDefaults?.() ?? null;
+    return (this.#options.mcpServers ?? []).map(({ name }) => ({
+      name,
+      on: on === null || on.includes(name),
+    }));
+  }
+
   /** A card built before the person changed the defaults shows the ones of now (ADR 0052). */
   #applyMcpDefaults(chat: LotsmanChat): void {
     const names = this.#options.mcpDefaults?.();
@@ -2545,6 +2550,8 @@ export class MainWindow extends Adw.ApplicationWindow {
         isFolder: (path) => GLib.file_test(path, GLib.FileTest.IS_DIR),
         knownFolder: (path) => this.#loadSessions().some((record) => record.cwd === path),
         confirmFolder: (path) => askFolderAllowed(this, path),
+        servers: () => this.#mcpOffers(),
+        confirmServers: (names) => askServersAllowed(this, names),
         chooseFolder: (cwd) => chooseLocalFolder(this, cwd),
         record: (id) => take.record(id),
         put: (record) => take.put(record),

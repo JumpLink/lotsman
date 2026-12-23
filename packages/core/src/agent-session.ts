@@ -2144,7 +2144,8 @@ export class AgentSession {
         supportsLoadSession: handle.client.supportsLoadSession,
         supportsResumeSession: handle.client.supportsResumeSession,
         wanted,
-        ...(this.#mcpServers ? { mcp: mcpServerNames(mcp) } : {}),
+        // Also when there are none: a record without the field means every server (ADR 0052).
+        mcp: mcpServerNames(mcp),
       });
       try {
         this.#create(record);

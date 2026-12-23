@@ -39,8 +39,11 @@ Lotsman's own server is the only one on by default, and each session can still b
    agent reads them: a restart of the agent, the window or `lotsman listen`, *Start Over*, a move to another
    device, `lotsman resume`. The defaults of the day are not asked again.
    - A record without the field is from before this ADR and keeps every server, as it had.
-   - A name without a configured server is kept and does nothing: a key may be missing today. After a move,
-     the other device starts what *it* has under those names.
+   - A session that starts without any server says so with an empty list, so it does not turn into "every server".
+   - A name without a configured server is kept and does nothing: a key may be missing today.
+   - **After a move** the names came from another device, so they only choose among the servers *this* device
+     has. One that is off by default here is asked of the person; after a no the session moves without it. A
+     record from an older Lotsman there names none and gets this device's defaults.
    - **This is scope, not permission (guardrail 1).** The names say what is reachable. The command, address,
      key and token come from the settings and the keyring at each start, and every tool call is still asked
      about. `cleanMcp` lets nothing but names in, on read, on write and from another device, so a record
@@ -96,7 +99,8 @@ Lotsman's own server is the only one on by default, and each session can still b
 - An older Lotsman refuses a `settings.json` with `defaultOn`. Restart the window and `lotsman listen` together.
 - `lotsman start` and `lotsman resume` in a terminal hand out Lotsman's own server and, on resume, what the
   record names, minus servers that need the keyring or a sign-in. `lotsman listen` alone has the same gap.
-- A session a paired device starts on this computer still gets no servers from here, as before.
+- A session a paired device starts on this computer still gets no servers from here, as before; opened in the
+  window later it has none either, until the person switches them on.
 - A setting for one server is read when a chat is made. The empty new-chat card on screen follows a change of
   the defaults; a server added while it is open appears in the next chat, as before.
 

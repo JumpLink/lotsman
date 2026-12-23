@@ -997,6 +997,8 @@ export default async () => {
       await fresh.session.prompt('hello');
       const created = fresh.agent.calls('session/new')[0]?.params as { mcpServers: unknown };
       expect(created.mcpServers).toStrictEqual([]);
+      // Said on the record too: without the field it would mean every server (ADR 0052).
+      expect(fresh.created[0]?.mcp).toStrictEqual([]);
 
       const stored = harness();
       await stored.session.prompt('hello');
