@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-22 23:02+0100\n"
+"POT-Creation-Date: 2026-12-22 23:32+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -154,7 +154,7 @@ msgid ""
 "ANTHROPIC_API_KEY. lotsman never sees or stores the login."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3215
+#: packages/core/src/agent-session.ts:3296
 msgid "The agent does not offer {values}; its own choice is in use."
 msgstr ""
 
@@ -406,6 +406,71 @@ msgstr ""
 msgid "Type a limit below"
 msgstr ""
 
+#: packages/core/src/day.ts:5
+msgctxt "month"
+msgid "Jan"
+msgstr ""
+
+#: packages/core/src/day.ts:6
+msgctxt "month"
+msgid "Feb"
+msgstr ""
+
+#: packages/core/src/day.ts:7
+msgctxt "month"
+msgid "Mar"
+msgstr ""
+
+#: packages/core/src/day.ts:8
+msgctxt "month"
+msgid "Apr"
+msgstr ""
+
+#: packages/core/src/day.ts:9
+msgctxt "month"
+msgid "May"
+msgstr ""
+
+#: packages/core/src/day.ts:10
+msgctxt "month"
+msgid "Jun"
+msgstr ""
+
+#: packages/core/src/day.ts:11
+msgctxt "month"
+msgid "Jul"
+msgstr ""
+
+#: packages/core/src/day.ts:12
+msgctxt "month"
+msgid "Aug"
+msgstr ""
+
+#: packages/core/src/day.ts:13
+msgctxt "month"
+msgid "Sep"
+msgstr ""
+
+#: packages/core/src/day.ts:14
+msgctxt "month"
+msgid "Oct"
+msgstr ""
+
+#: packages/core/src/day.ts:15
+msgctxt "month"
+msgid "Nov"
+msgstr ""
+
+#: packages/core/src/day.ts:16
+msgctxt "month"
+msgid "Dec"
+msgstr ""
+
+#: packages/core/src/day.ts:21
+msgctxt "date"
+msgid "{day} {month}"
+msgstr ""
+
 #: packages/core/src/device-manager.ts:96
 msgid "Revoked"
 msgstr ""
@@ -575,113 +640,119 @@ msgstr ""
 msgid "Got it"
 msgstr ""
 
-#: packages/core/src/failure.ts:247
+#: packages/core/src/failure.ts:262
 msgid "The provider did not say when the limit ends."
 msgstr ""
 
-#: packages/core/src/failure.ts:251
+#: packages/core/src/failure.ts:269
+msgid "The limit ends in {days} day ({date})."
+msgid_plural "The limit ends in {days} days ({date})."
+msgstr[0] ""
+msgstr[1] ""
+
+#: packages/core/src/failure.ts:277
 msgid "The limit ends in about {duration} (around {time})."
 msgstr ""
 
-#: packages/core/src/failure.ts:449
+#: packages/core/src/failure.ts:475
 msgid "The agent wants you to log in first"
 msgstr ""
 
-#: packages/core/src/failure.ts:451
+#: packages/core/src/failure.ts:477
 msgid ""
 "It cannot answer a prompt until somebody has logged in. Everything else "
 "keeps working; the prompt on screen was not sent."
 msgstr ""
 
-#: packages/core/src/failure.ts:461
+#: packages/core/src/failure.ts:487
 msgid "The model refused the request"
 msgstr ""
 
-#: packages/core/src/failure.ts:469
+#: packages/core/src/failure.ts:495
 msgid ""
 "The provider turned this request down. It may be limited by region or rate, "
 "or it may need a login. Choose another model, or run lotsman auth in a "
 "terminal."
 msgstr ""
 
-#: packages/core/src/failure.ts:478
+#: packages/core/src/failure.ts:504
 msgid "This model is not allowed here"
 msgstr ""
 
-#: packages/core/src/failure.ts:486
+#: packages/core/src/failure.ts:512
 msgid ""
 "The app this chat is part of does not allow its data to be sent to this "
 "model, so the prompt was not sent. Choose another model from the list and "
 "send it again."
 msgstr ""
 
-#: packages/core/src/failure.ts:496
+#: packages/core/src/failure.ts:522
 msgid "The provider account has no credit"
 msgstr ""
 
-#: packages/core/src/failure.ts:500
+#: packages/core/src/failure.ts:526
 msgid ""
 "You are logged in, but the provider refused this request because the account "
 "has no credit. Choose a model that is free, or add credit at the provider."
 msgstr ""
 
-#: packages/core/src/failure.ts:508
+#: packages/core/src/failure.ts:534
 msgid "The provider is limiting requests"
 msgstr ""
 
-#: packages/core/src/failure.ts:510
+#: packages/core/src/failure.ts:536
 msgid ""
 "This is temporary. Wait until the limit ends, or choose another model for "
 "the next message."
 msgstr ""
 
-#: packages/core/src/failure.ts:517
+#: packages/core/src/failure.ts:543
 msgid "This agent cannot reopen this session"
 msgstr ""
 
-#: packages/core/src/failure.ts:519
+#: packages/core/src/failure.ts:545
 msgid ""
 "It advertises neither session/load nor session/resume, so there is no way "
 "for lotsman to attach it to a conversation that already exists. Start a new "
 "chat to continue; the conversation is not shown as an empty transcript."
 msgstr ""
 
-#: packages/core/src/failure.ts:529
+#: packages/core/src/failure.ts:555
 msgid "The agent is not installed"
 msgstr ""
 
-#: packages/core/src/failure.ts:530
+#: packages/core/src/failure.ts:556
 msgid ""
 "Lotsman could not find the agent program on this computer, so nothing was "
 "started."
 msgstr ""
 
-#: packages/core/src/failure.ts:537
+#: packages/core/src/failure.ts:563
 msgid "Node.js is missing or too old"
 msgstr ""
 
-#: packages/core/src/failure.ts:540
+#: packages/core/src/failure.ts:566
 msgid ""
 "This agent runs on Node.js {version} or newer. Install or update Node.js, "
 "then start a new chat."
 msgstr ""
 
-#: packages/core/src/failure.ts:549
+#: packages/core/src/failure.ts:575
 msgid "The agent is built for another processor"
 msgstr ""
 
-#: packages/core/src/failure.ts:551
+#: packages/core/src/failure.ts:577
 msgid ""
 "The program cannot run on this computer, for example an x86-64 build on an "
 "arm64 device. Install the build for this machine (uname -m names it) and try "
 "again."
 msgstr ""
 
-#: packages/core/src/failure.ts:559
+#: packages/core/src/failure.ts:585
 msgid "The API key was refused"
 msgstr ""
 
-#: packages/core/src/failure.ts:561
+#: packages/core/src/failure.ts:587
 msgid ""
 "The provider rejected the API key this agent uses. Check the key in the "
 "environment the agent starts in, or sign in again, then send the prompt "
@@ -798,6 +869,22 @@ msgstr ""
 msgid ""
 "The agent offered no one-time approval for a tool the host confirms, so "
 "nothing was approved."
+msgstr ""
+
+#: packages/core/src/limit-notice.ts:53 packages/core/src/turn-failure.ts:76
+msgid "The model declined this message"
+msgstr ""
+
+#: packages/core/src/limit-notice.ts:54
+msgid "Choose another model and send it again."
+msgstr ""
+
+#: packages/core/src/limit-notice.ts:60 packages/core/src/turn-failure.ts:69
+msgid "Usage limit reached"
+msgstr ""
+
+#: packages/core/src/limit-notice.ts:63
+msgid "Choose another model to go on now."
 msgstr ""
 
 #: packages/core/src/mcp-toggles.ts:106
@@ -1253,7 +1340,7 @@ msgid ""
 "Ends the running turn and the tool in it, and sends your message at once"
 msgstr ""
 
-#: packages/core/src/steering.ts:71
+#: packages/core/src/steering.ts:71 packages/widget/src/transcript-view.ts:258
 msgid "Send again"
 msgstr ""
 
@@ -1366,11 +1453,27 @@ msgstr ""
 msgid "task \"{id}\" needs the parameter \"{name}\""
 msgstr ""
 
-#: packages/core/src/transcript-items.ts:524
+#: packages/core/src/transcript-items.ts:585
 msgid "Thought"
 msgid_plural "{n} thoughts"
 msgstr[0] ""
 msgstr[1] ""
+
+#: packages/core/src/turn-failure.ts:49
+msgid "Another model may answer it, or the same one in other words."
+msgstr ""
+
+#: packages/core/src/turn-failure.ts:56
+msgid "The limit ends on {date} at {time}."
+msgstr ""
+
+#: packages/core/src/turn-failure.ts:78
+msgid "The agent ended without an answer"
+msgstr ""
+
+#: packages/core/src/turn-failure.ts:80
+msgid "The agent answered with an error"
+msgstr ""
 
 #: packages/core/src/turn-silence.ts:95
 msgid "No sign from the agent for {minutes} minute. If it hangs, press Stop."
@@ -1379,142 +1482,142 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/usage-state.ts:331
+#: packages/core/src/usage-state.ts:336
 msgid "5 h"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:333
+#: packages/core/src/usage-state.ts:338
 msgid "7 d"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:335
+#: packages/core/src/usage-state.ts:340
 msgid "7 d Opus"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:337
+#: packages/core/src/usage-state.ts:342
 msgid "7 d Sonnet"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:339
+#: packages/core/src/usage-state.ts:344
 msgid "7 d incl. extra"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:341 packages/core/src/usage-state.ts:361
-#: packages/core/src/usage-state.ts:520
+#: packages/core/src/usage-state.ts:346 packages/core/src/usage-state.ts:366
+#: packages/core/src/usage-state.ts:525
 msgid "Extra usage"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:351
+#: packages/core/src/usage-state.ts:356
 msgid "5-hour limit"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:353
+#: packages/core/src/usage-state.ts:358
 msgid "Weekly limit"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:355
+#: packages/core/src/usage-state.ts:360
 msgid "Weekly limit, Opus"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:357
+#: packages/core/src/usage-state.ts:362
 msgid "Weekly limit, Sonnet"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:359
+#: packages/core/src/usage-state.ts:364
 msgid "Weekly limit incl. extra usage"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:378
+#: packages/core/src/usage-state.ts:383
 msgid "resets {time}"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:380
+#: packages/core/src/usage-state.ts:385
 msgid "resets in {n} day"
 msgid_plural "resets in {n} days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: packages/core/src/usage-state.ts:416
+#: packages/core/src/usage-state.ts:421
 msgid "out of credits"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:417
+#: packages/core/src/usage-state.ts:422
 msgid "not available"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:460
+#: packages/core/src/usage-state.ts:465
 msgid "{percent} % free"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:464
+#: packages/core/src/usage-state.ts:469
 msgid "Context"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:464
+#: packages/core/src/usage-state.ts:469
 msgid "Until auto-compact"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:465
+#: packages/core/src/usage-state.ts:470
 msgid "{free} of {size} free"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:466
+#: packages/core/src/usage-state.ts:471
 msgid "{used} tokens in use"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:473
+#: packages/core/src/usage-state.ts:478
 msgid "Context window"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:474
+#: packages/core/src/usage-state.ts:479
 msgid "{size} tokens"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:475
+#: packages/core/src/usage-state.ts:480
 msgid "Auto-compact at {limit}, set in Preferences"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:492 packages/core/src/usage-state.ts:545
+#: packages/core/src/usage-state.ts:497 packages/core/src/usage-state.ts:550
 msgid "reached"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:493
+#: packages/core/src/usage-state.ts:498
 msgid "no figure"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:494
+#: packages/core/src/usage-state.ts:499
 msgid "{percent} % used"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:525
+#: packages/core/src/usage-state.ts:530
 msgid "in use"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:526
+#: packages/core/src/usage-state.ts:531
 msgid "available"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:547
+#: packages/core/src/usage-state.ts:552
 msgid "{percent} %"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:548
+#: packages/core/src/usage-state.ts:553
 msgid "{limit}: {share}"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:552
+#: packages/core/src/usage-state.ts:557
 msgid "{limit}, {reset}"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:562
+#: packages/core/src/usage-state.ts:567
 msgid "Limit reached"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:568
+#: packages/core/src/usage-state.ts:573
 msgid "Session cost"
 msgstr ""
 
-#: packages/core/src/usage-state.ts:577
+#: packages/core/src/usage-state.ts:582
 msgid "context {free}"
 msgstr ""
 
@@ -1621,11 +1724,11 @@ msgstr ""
 msgid "No prompt has been sent in this session yet. The first one starts it."
 msgstr ""
 
-#: packages/widget/src/chat.blp:173 packages/widget/src/chat.blp:249
+#: packages/widget/src/chat.blp:173 packages/widget/src/chat.blp:251
 msgid "Dismiss"
 msgstr ""
 
-#: packages/widget/src/chat.blp:178 packages/widget/src/chat.blp:254
+#: packages/widget/src/chat.blp:178 packages/widget/src/chat.blp:256
 msgid "Dismiss warning"
 msgstr ""
 
@@ -1633,38 +1736,44 @@ msgstr ""
 msgid "Choose another model"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1061
+#: packages/widget/src/chat.ts:1082
 msgid "Ignored my own voice: “{text}”"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1356
+#: packages/widget/src/chat.ts:1388
 msgid "Proposed by an agent session. Nothing runs until you send it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1441
+#: packages/widget/src/chat.ts:1473
 msgid "Choose the working folder"
 msgstr ""
 
-#: packages/widget/src/chat.ts:1558
+#: packages/widget/src/chat.ts:1591
 msgid "The agent did not stop it."
 msgstr ""
 
-#: packages/widget/src/chat.ts:1809 packages/widget/src/composer.ts:135
+#: packages/widget/src/chat.ts:1634
+msgid "Attach the picture again."
+msgid_plural "Attach the pictures again."
+msgstr[0] ""
+msgstr[1] ""
+
+#: packages/widget/src/chat.ts:1905 packages/widget/src/composer.ts:135
 msgid "This agent does not accept images."
 msgstr ""
 
-#: packages/widget/src/chat.ts:2148
+#: packages/widget/src/chat.ts:2244
 #: packages/widget/src/provider-settings.ts:148
 #: packages/widget/src/provider-settings.ts:200
 #: packages/widget/src/provider-settings.ts:203
 msgid "Providers"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2409
+#: packages/widget/src/chat.ts:2505
 msgid "Press Esc again to cancel"
 msgstr ""
 
-#: packages/widget/src/chat.ts:2520
+#: packages/widget/src/chat.ts:2616
 msgid "The answers will not be spoken: there is no voice on this computer."
 msgstr ""
 
@@ -2367,24 +2476,36 @@ msgstr ""
 msgid "Running"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:368
+#: packages/widget/src/transcript-view.ts:377
 msgid "Show earlier messages"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1062
+#: packages/widget/src/transcript-view.ts:1088
 msgid "Waiting for approval"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1144
+#: packages/widget/src/transcript-view.ts:1171
 msgid "From {session} on {device}"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1176
+#: packages/widget/src/transcript-view.ts:1203
 msgid "Image in your message"
 msgstr ""
 
-#: packages/widget/src/transcript-view.ts:1278
+#: packages/widget/src/transcript-view.ts:1305
 msgid "Tool call"
+msgstr ""
+
+#: packages/widget/src/transcript-view.ts:1346
+msgid "Read more on {site}"
+msgstr ""
+
+#: packages/widget/src/transcript-view.ts:1351
+msgid "Explanation from the agent"
+msgstr ""
+
+#: packages/widget/src/transcript-view.ts:1366
+msgid "Now running on {model}"
 msgstr ""
 
 #: packages/widget/src/usage-indicator.ts:152

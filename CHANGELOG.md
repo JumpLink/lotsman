@@ -25,6 +25,14 @@ and also records changes that are not a release of their own.
   Restart the window, `lotsman listen` and running agents together after the update: older Lotsman
   stops writing once the move is made.
 
+- **Opening or switching a session reads one session, not all of them.** The window read and parsed every
+  transcript of the store for each open, rename and naming, which grew with the store. At startup the
+  store is now read once instead of twice.
+- **Saving a running turn starts no process.** The store's lock was a hard link, and GJS has no call for
+  one, so every save (once a second while a turn streams) ran `ln` and held up the window for it. The lock
+  file is now created exclusively and written directly; an older Lotsman running beside it still respects
+  it, and it respects theirs.
+
 ### Added
 
 - **Background scripts and watchers say what they are.** The strip over the entry tells a script, a watcher
@@ -83,6 +91,8 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **No lines are lost when two Lotsman processes save at once.** On GJS a lock released at the wrong moment
+  was read as "permission denied", and that save was dropped.
 - **Read-aloud named the pipes of some tables**: one column, no outer pipes, single dashes, a pipe inside a
   cell, a table in a quote. A line of thousands of `>` no longer stops it.
 - **A chat opens again.** The stale-adapter notice added four `adapter*` ids to `chat.blp` but not to the
@@ -90,6 +100,19 @@ and also records changes that are not a release of their own.
   could be shown. The unit suite never builds the real template, so CI stayed green. A new check
   (`check:blueprint`, in CI) asserts every template child a `.blp` declares is listed in its consumer, so
   this class of drift fails the build instead of the window.
+- **A message the model declined, and a model that was switched, are said in one line.** When a model's
+  safeguards stop a message, the chat says "The model declined this message", offers another model and
+  *Send again*, and links the page the agent names. The agent's explanation with its request ids opens on
+  demand. When the agent moves the chat to another model by itself, a small "Now running on …" row says so
+  instead of a block of quoted text. Other notes of Claude Code, such as an MCP server that did not start,
+  are such rows too ([ADR 0043](docs/adr/0043-session-notices.md)). An agent that started a session through
+  the session tools now hears `failed` with the kind (`refusal`, `usage-limit`, …) instead of `finished`.
+- **A used-up usage limit is said, not swallowed.** When the provider refused a message in a chat that was
+  not on screen, Lotsman shut the chat down and the warning went with it: only the person's own message was
+  left. The failed turn now stays in the conversation with the agent's own reason and *Send again*, the
+  warning is there again when the chat is opened, and the session list marks the session. The warning reads "Usage limit
+  reached" with the day it ends ("in 15 days"), also from opencode's `retryAfterMs`. A turn that ends without
+  any answer says so too.
 - **A restart while sessions run now restarts.** `lotsman_restart` and *Restart now* closed the window the
   way the close button does, and with a session running that only hid it. The old process kept the app
   id, so the relaunched copy handed over to it and exited. Now a restart ends the process like Quit.

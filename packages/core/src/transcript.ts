@@ -15,6 +15,7 @@
  *   exactly the shape the plan forbids.
  */
 
+import type { Notice } from '@lotsman/acp';
 import type { SessionNotification, SessionUpdate, ToolCall, ToolCallUpdate } from '@lotsman/acp/types';
 import { TOOL_INPUT_MAX, type McpCall, type ToolCallRecord, type TranscriptEntry } from '@lotsman/session';
 
@@ -96,6 +97,24 @@ export function toTranscript(notification: SessionNotification, at: string): Tra
       // visible, and dropping it would make lotsman's record disagree with the agent's.
       return [{ ...base, kind: 'system', text: `(${describeUnknown(update)})` }];
   }
+}
+
+/** What the agent told the person beside its answer (ADR 0043). */
+export function noticeEntry(at: string, sessionId: string, notice: Notice): TranscriptEntry {
+  const { title, description, severity } = notice;
+  return {
+    kind: 'system',
+    at,
+    sessionId,
+    text: `notice: ${title}${description ? ` — ${description}` : ''}`,
+    notice: { title, severity, ...(description ? { detail: description } : {}) },
+  };
+}
+
+/** The agent moved the session to another model by itself. */
+export function modelSwapEntry(at: string, sessionId: string, model: string): TranscriptEntry {
+  const text = `now running on ${model}`;
+  return { kind: 'system', at, sessionId, text, notice: { title: text, model } };
 }
 
 function textEntry(

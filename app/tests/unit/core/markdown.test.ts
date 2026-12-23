@@ -219,11 +219,14 @@ export default async function markdown(): Promise<void> {
         row: `|${'`a '.repeat(15_000)}|\n|-|`,
       };
       for (const [name, text] of Object.entries(inputs)) {
-        const started = Date.now();
-        markdownBlocks(text);
-        speakableText(text);
-        const ms = Date.now() - started;
-        // Milliseconds when linear, seconds when not: wide enough for a busy machine.
+        // Milliseconds when linear, seconds when not. The best of three: a busy machine can stall one run.
+        let ms = Infinity;
+        for (let run = 0; run < 3 && ms >= 400; run++) {
+          const started = Date.now();
+          markdownBlocks(text);
+          speakableText(text);
+          ms = Date.now() - started;
+        }
         expect(ms < 400 ? name : `${name}: ${ms} ms`).toBe(name);
       }
     });

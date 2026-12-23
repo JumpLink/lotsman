@@ -2,6 +2,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { EXPLANATION } from './refusal-and-fallback.test.ts';
+import { goLimit } from './turn-failure.test.ts';
 import { describe, expect, it } from '@gjsify/unit';
 
 import { AcpClient } from '@lotsman/acp/client';
@@ -1778,6 +1780,90 @@ export default async () => {
     });
   });
 
+  await describe('agent-session — a turn that ended without an answer', async () => {
+    await it('says so when nothing came at all', async () => {
+      const h = harness({ chunks: [] });
+      await h.session.prompt('hello');
+      expect(h.entries.at(-1)?.failure?.kind).toBe('empty');
+      expect(h.session.snapshot.state).toBe('idle');
+    });
+
+    await it('stays quiet for an answer, a slash command and a Stop', async () => {
+      const answered = harness({});
+      await answered.session.prompt('hello');
+      expect(answered.entries.some((entry) => entry.failure)).toBe(false);
+      const command = harness({ chunks: [] });
+      await command.session.prompt('/compact');
+      expect(command.entries.some((entry) => entry.failure)).toBe(false);
+      const stopped = harness({ chunks: [], holdTurn: true });
+      const sent = stopped.session.prompt('hello');
+      await stopped.flush();
+      stopped.session.stop();
+      await sent;
+      expect(stopped.entries.some((entry) => entry.failure)).toBe(false);
+    });
+  });
+
+  await describe('agent-session — a declined turn and a model fallback', async () => {
+    const chunk = {
+      sessionUpdate: 'agent_message_chunk',
+      messageId: 'm1',
+      content: { type: 'text', text: EXPLANATION },
+    };
+    const told = { sessionUpdate: 'notice', severity: 'warning', title: 'Switched', description: 'Why.' };
+    const moved = (value: string) => ({
+      sessionUpdate: 'config_option_update',
+      configOptions: opencodeConfigOptions().map((option) =>
+        option.id === 'model' ? { ...option, currentValue: value } : option,
+      ),
+    });
+
+    await it('puts a declined turn on record with its explanation, and shows a banner', async () => {
+      const h = harness({ chunks: [], rawUpdates: [chunk], stopReason: 'refusal' });
+      await h.session.prompt('hello');
+      expect(h.entries.at(-1)?.failure).toStrictEqual({ kind: 'refusal', reason: EXPLANATION });
+      expect(h.session.snapshot.limitNotice?.kind).toBe('refusal');
+      expect(h.session.snapshot.state).toBe('idle');
+      expect(h.session.agent.attached).toBe(true);
+    });
+
+    await it('leaves an answer without a messageId in the conversation', async () => {
+      const h = harness({ chunks: ['No.'], stopReason: 'refusal' });
+      await h.session.prompt('hello');
+      expect(h.entries.at(-1)?.failure).toStrictEqual({ kind: 'refusal' });
+      const silent = harness({ chunks: [], stopReason: 'refusal' });
+      await silent.session.prompt('hello');
+      expect(silent.entries.at(-1)?.failure?.kind).toBe('refusal');
+    });
+
+    await it('takes the banner away when the person picks another model', async () => {
+      const h = harness({ chunks: [], rawUpdates: [chunk], stopReason: 'refusal' });
+      await h.session.prompt('hello');
+      const other = 'github-copilot/gpt-5.5-codex';
+      await h.session.setConfigOption('model', other);
+      expect(h.session.snapshot.limitNotice).toBe(null);
+      // The person's own pick is no news to them.
+      expect(h.entries.some((entry) => entry.notice)).toBe(false);
+    });
+
+    await it('says what the agent moved to, and the row above the composer follows', async () => {
+      const other = 'github-copilot/gpt-5.5-codex';
+      const h = harness({ chunks: [], rawUpdates: [told, moved(other), chunk] });
+      await h.session.prompt('hello');
+      const notices = h.entries.filter((entry) => entry.notice);
+      expect(notices.map((entry) => entry.notice?.model !== undefined)).toStrictEqual([false, true]);
+      const model = h.session.configRow.controls.find((c) => c.category === 'model');
+      expect(model?.values[model.selected]?.value).toBe(other);
+      expect(h.entries.some((entry) => entry.failure)).toBe(false);
+    });
+
+    await it('says nothing when the update names the model already in use', async () => {
+      const h = harness({ rawUpdates: [moved(String(opencodeConfigOptions()[0]?.currentValue))] });
+      await h.session.prompt('hello');
+      expect(h.entries.some((entry) => entry.notice)).toBe(false);
+    });
+  });
+
   await describe('agent-session — a provider rate limit', async () => {
     const limit = (data: unknown) => ({ promptError: { code: -32_603, message: 'x', data } });
 
@@ -1801,6 +1887,34 @@ export default async () => {
       expect(notice?.kind).toBe('rate-limit');
       expect(notice?.body).toContain('10 min');
       expect(notice?.until !== null && notice?.until !== undefined).toBe(true);
+    });
+
+    await it('puts a used-up limit on record in the first turn of a new chat, with the agent’s reason', async () => {
+      const h = harness({ promptError: goLimit, bind: false });
+      h.session.startConversation('/synthetic/project');
+      await h.session.prompt('hello');
+      const line = h.persisted.at(-1)?.entries.at(-1);
+      expect(line?.failure?.kind).toBe('usage-limit');
+      expect(line?.failure?.reason).toContain('monthly usage limit reached');
+      expect(line?.text).toContain('monthly usage limit reached');
+      expect(line?.failure?.until === undefined).toBe(false);
+      expect(h.entries.at(-1)?.failure?.kind).toBe('usage-limit');
+      expect(h.entries.at(-1)?.at).toBe(h.session.snapshot.limitNotice?.at);
+      expect(h.session.snapshot.limitNotice?.heading).toBe('Usage limit reached');
+    });
+
+    await it('puts a model the account may not use on record, in the agent’s words', async () => {
+      const h = harness({
+        promptError: {
+          code: -32_603,
+          message: 'Internal error: This model is not available in your region.',
+          data: { errorName: 'provider.invalid-request', status: 400 },
+        },
+      });
+      await h.session.prompt('hello');
+      const failure = h.entries.at(-1)?.failure;
+      expect(failure?.kind).toBe('error');
+      expect(failure?.reason).toBe('This model is not available in your region.');
     });
 
     await it('stays one banner per session: a repeat updates it', async () => {
@@ -2191,8 +2305,10 @@ export default async () => {
       await h.session.prompt('hello');
       const texts = h.entries.map((entry) => entry.text);
       expect(texts.some((text) => text.includes('exited during this turn'))).toBe(false);
-      // The person's own prompt is there, and nothing invented after it.
-      expect(texts).toEqualArray(['hello']);
+      // The person's own prompt, then what the agent answered: a refusal, on record.
+      expect(texts[0]).toBe('hello');
+      expect(texts.length).toBe(2);
+      expect(h.entries.at(-1)?.failure?.kind).toBe('model');
     });
 
     await it('still classifies the login trap as `auth`, with the same fixture agent and no prompt sent', async () => {

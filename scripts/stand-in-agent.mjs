@@ -44,6 +44,9 @@
  * | `LOTSMAN_STANDIN_MARKDOWN`       | unset   | A long answer with every Markdown block (tables, code, lists, quote), in pieces of 12 characters. |
  * | `LOTSMAN_STANDIN_AUTH`           | unset   | Refuse `session/load` with `-32000` — trap 1, the auth dialog.        |
  * | `LOTSMAN_STANDIN_PROMPT_AUTH`    | unset   | Refuse `session/prompt` with the same `-32000` — issue #2, the model dialog. |
+ * | `LOTSMAN_STANDIN_PROMPT_ERROR`   | unset   | Refuse `session/prompt` as opencode does: `limit` (usage limit used up, 429), `model` (the account's settings do not allow the model, 400), `empty` (`end_turn` with nothing said). |
+ * | `LOTSMAN_STANDIN_REFUSAL`        | unset   | The first model declines every message as claude-agent-acp reports it: the explanation (synthetic ids, a link) as a message of its own, then `stopReason: 'refusal'`. Any other model answers. Needs `LOTSMAN_STANDIN_CONFIG` to change it. |
+ * | `LOTSMAN_STANDIN_FALLBACK`       | unset   | Another model answers instead of the first: `persistent` moves the session to it (`config_option_update`), `once` only says so. The notice is a `notice` for a client that announced `session.notices`, else a quote in the answer. |
  * | `LOTSMAN_STANDIN_NO_RESUME`      | unset   | Offer neither `loadSession` nor `resume` — trap 2, the refusal dialog. |
  * | `LOTSMAN_STANDIN_SESSION_ID`     | `ses_standin_0001` | The id `session/new` answers first; two processes standing for two launchers need two. |
  * | `LOTSMAN_STANDIN_STEER`          | unset   | Offer `_session/steering` (ADR 0037): a message joins the turn and is answered at its next step. |
@@ -94,6 +97,9 @@ const RICH = flag('LOTSMAN_STANDIN_RICH');
 const MARKDOWN = flag('LOTSMAN_STANDIN_MARKDOWN');
 const AUTH = flag('LOTSMAN_STANDIN_AUTH');
 const PROMPT_AUTH = flag('LOTSMAN_STANDIN_PROMPT_AUTH');
+const PROMPT_ERROR = process.env.LOTSMAN_STANDIN_PROMPT_ERROR?.trim() ?? '';
+const REFUSAL = flag('LOTSMAN_STANDIN_REFUSAL');
+const FALLBACK = process.env.LOTSMAN_STANDIN_FALLBACK?.trim() ?? '';
 const NO_RESUME = flag('LOTSMAN_STANDIN_NO_RESUME');
 const STEER = flag('LOTSMAN_STANDIN_STEER');
 const TASKS_MS = number('LOTSMAN_STANDIN_TASKS', 0);
@@ -107,6 +113,7 @@ const SCRIPT_MS = number('LOTSMAN_STANDIN_SCRIPT_MS', 0);
  * has to draw nothing for both. Assigned at the top rather than in a handler: `let` has a temporal dead
  * zone, and building it further down meant the first `session/new` could land before it existed.
  */
+let clientNotices = false;
 let configOptions = CONFIG ? buildConfigOptions() : null;
 
 /**
@@ -371,6 +378,7 @@ input.on('line', (line) => {
   const { id, method, params = {} } = message;
   switch (method) {
     case 'initialize':
+      clientNotices = params.clientCapabilities?.session?.notices != null;
       return reply(id, AGENT_INFO);
     case 'authenticate':
     case 'logout':
@@ -455,6 +463,41 @@ async function runTurn(id, sessionId, prompt) {
       process.stderr.write('stand-in: the provider refused the turn\n');
       return replyError(id, -32_000, 'Authentication required: provider authentication required');
     }
+    // The pause leaves time to look elsewhere before the refusal arrives.
+    if (PROMPT_ERROR) await pause(DELAY_MS);
+    if (PROMPT_ERROR === 'limit') {
+      // Measured against `opencode acp`: the first turn of a new session, nothing streamed before it.
+      return replyError(
+        id,
+        -32_603,
+        'Internal error: OpenCode Go monthly usage limit reached. Switch to a free model, or turn on Extra Usage on the Go page in OpenCode Console to keep going.',
+        {
+          service: 'session',
+          errorName: 'provider.go-limit',
+          status: 429,
+          retryAfterMs: 1_291_403_000,
+        },
+      );
+    }
+    if (PROMPT_ERROR === 'model') {
+      return replyError(
+        id,
+        -32_603,
+        'Internal error: No endpoints of this model match the privacy settings of the account.',
+        { service: 'session', errorName: 'provider.invalid-request', status: 400 },
+      );
+    }
+    if (REFUSAL && onFirstModel()) {
+      await pause(DELAY_MS);
+      notify(sessionId, {
+        sessionUpdate: 'agent_message_chunk',
+        messageId: 'msg_standin_0001',
+        content: { type: 'text', text: REFUSAL_TEXT },
+      });
+      return reply(id, { stopReason: 'refusal' });
+    }
+    if (FALLBACK && onFirstModel()) fallBack(sessionId);
+    if (PROMPT_ERROR === 'empty') return reply(id, { stopReason: 'end_turn' });
     if (ECHO) {
       // Real agents echo the prompt back as `user_message_chunk`, and lotsman drops its own echo: the
       // surface draws the prompt the instant Send is pressed. Echoing here keeps that path exercised.
@@ -840,6 +883,38 @@ function setMode(sessionId, mode, id) {
   notify(sessionId, { sessionUpdate: 'current_mode_update', currentModeId: mode });
 }
 
+const REFUSAL_TEXT = [
+  'API Error: this model has safety measures that flagged this message for a synthetic topic. ',
+  'They may flag ordinary work as well. Send feedback, or read on at ',
+  'https://support.example.org/articles/safeguards. ',
+  'To continue, change the model or start over.\n\n',
+  'Request ID: req_standin_0001\nMessage ID: msg_standin_0001',
+].join('');
+
+/** The first model of the list is the one that declines or is replaced. */
+function onFirstModel() {
+  configOptions ??= buildConfigOptions();
+  const model = configOptions.find((option) => option.id === 'model');
+  return model?.currentValue === model?.options[0]?.value;
+}
+
+/** claude-agent-acp's order: the notice first, then the new option list, then the answer. */
+function fallBack(sessionId) {
+  const title = 'Switched models because the first one declined this message';
+  const description = 'Its safety measures flagged a synthetic topic. Request ID: req_standin_0002';
+  if (clientNotices) {
+    notify(sessionId, { sessionUpdate: 'notice', severity: 'warning', title, description });
+  } else {
+    const text = `> **Model fallback:** ${title}\n>\n> ${description}\n\n`;
+    notify(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } });
+  }
+  if (FALLBACK !== 'persistent') return;
+  configOptions = configOptions.map((option) =>
+    option.id === 'model' ? { ...option, currentValue: option.options[1]?.value } : option,
+  );
+  notify(sessionId, { sessionUpdate: 'config_option_update', configOptions });
+}
+
 function cancelTurn() {
   if (!turn || turn.cancelled) return;
   turn.cancelled = true;
@@ -855,9 +930,9 @@ function reply(id, result) {
   send({ jsonrpc: '2.0', id, result });
 }
 
-function replyError(id, code, message) {
+function replyError(id, code, message, data) {
   if (id === undefined) return;
-  send({ jsonrpc: '2.0', id, error: { code, message } });
+  send({ jsonrpc: '2.0', id, error: { code, message, ...(data === undefined ? {} : { data }) } });
 }
 
 function send(message) {
