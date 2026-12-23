@@ -275,6 +275,11 @@ export interface SessionRecord {
    */
   wanted?: WantedSettings;
   /**
+   * The model and effort the agent last reported for this session (ADR 0049), to show while no agent runs.
+   * An observation: never sent to an agent, never taken for a pick or a permission. Absent: none known.
+   */
+  reported?: WantedSettings;
+  /**
    * The **names** of the MCP servers this session has switched on (ADR 0052), so that whoever starts its
    * agent again gives it the same ones. Never a command, an address, a variable or a token: those come from
    * the settings and the keyring of the moment, and a name without a server there does nothing.
@@ -459,6 +464,13 @@ export function withWanted(record: SessionRecord, wanted: WantedSettings): Sessi
   const { wanted: _previous, ...rest } = record;
   const clean = cleanWanted(wanted);
   return clean === null ? rest : { ...rest, wanted: clean };
+}
+
+/** Keep what the agent last reported for this session. `updatedAt` stays, as for `withWanted`. */
+export function withReported(record: SessionRecord, reported: WantedSettings): SessionRecord {
+  const { reported: _previous, ...rest } = record;
+  const clean = cleanWanted(reported);
+  return clean === null ? rest : { ...rest, reported: clean };
 }
 
 // `@` and a launcher id stand for that agent's own servers, as one entry (`ownMcpMark` in the core).

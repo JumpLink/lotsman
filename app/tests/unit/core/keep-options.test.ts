@@ -18,11 +18,18 @@ import {
   connectLink,
   listenLink,
   remoteBackends,
+  reportedIn,
   serveHostLink,
   type AgentSessionOptions,
   type BoundSession,
 } from '@lotsman/core';
-import { newSession, withWanted, type SessionRecord, type WantedSettings } from '@lotsman/session';
+import {
+  newSession,
+  withReported,
+  withWanted,
+  type SessionRecord,
+  type WantedSettings,
+} from '@lotsman/session';
 
 import {
   FixtureAgent,
@@ -44,6 +51,7 @@ const until = async (done: () => boolean): Promise<void> => {
 function chat(perProcess: FixtureAgentOptions[] = [{}], extra: Partial<AgentSessionOptions> = {}) {
   const agents: FixtureAgent[] = [];
   const saved: { id: string; wanted: WantedSettings }[] = [];
+  const reported: { id: string; reported: WantedSettings }[] = [];
   const created: SessionRecord[] = [];
   const open: AgentSessionOptions['open'] = async (o) => {
     const agent = new FixtureAgent(perProcess[Math.min(agents.length, perProcess.length - 1)]);
@@ -57,11 +65,12 @@ function chat(perProcess: FixtureAgentOptions[] = [{}], extra: Partial<AgentSess
     events: { onSnapshot: () => undefined, onEntries: () => undefined },
     create: (record) => void created.push(record),
     saveWanted: (id, wanted) => void saved.push({ id, wanted }),
+    saveReported: (id, values) => void reported.push({ id, reported: values }),
     configCache: { read: () => opencodeConfigOptions(), write: () => undefined },
     open,
     ...extra,
   };
-  return { session: new AgentSession(options), options, agents, saved, created };
+  return { session: new AgentSession(options), options, agents, saved, reported, created };
 }
 
 /** What the agent was asked, in order: `effort=high`, then `prompt`. */
@@ -220,6 +229,126 @@ export default async () => {
       await session.prompt('go');
       expect(asked(agents[0])).toStrictEqual(['effort=default', 'prompt']);
       expect(saved.at(-1)?.wanted).toStrictEqual({});
+    });
+  });
+
+  await describe('kept options — what a resting chat last ran on', async () => {
+    const DEFAULT_MODEL = 'openrouter/openai/gpt-6.1-sol';
+    /** What a new chat starts with here: another model and effort than this chat's agent reported. */
+    const newChat = (): SessionConfigOption[] =>
+      opencodeConfigOptions().map((option) =>
+        option.id === 'model'
+          ? ({ ...option, currentValue: SONNET } as SessionConfigOption)
+          : option.id === 'effort'
+            ? ({ ...option, currentValue: 'low' } as SessionConfigOption)
+            : option,
+      );
+    const cached = { configCache: { read: newChat, write: () => undefined } };
+
+    await it('shows what its agent last reported, never what a new chat starts with', async () => {
+      const { session, agents } = chat([{}], cached);
+      session.bind({ ...A, wanted: { effort: 'high' }, reported: { model: DEFAULT_MODEL, effort: 'low' } });
+      expect(shown(session, 'model')).toBe(DEFAULT_MODEL);
+      // What the person picked is what the next message is put to, so it wins over the observation.
+      expect(shown(session, 'effort')).toBe('high');
+      expect(agents.length).toBe(0);
+    });
+
+    await it('claims no value when nothing was ever reported, and still takes a pick', async () => {
+      const { session, agents } = chat([{}], cached);
+      session.bind(bound(A, { effort: 'high' }));
+      const model = session.configRow.controls.find((control) => control.id === 'model');
+      expect(model?.selected).toBe(-1);
+      expect(model?.placeholder).toBe('Not known yet');
+      expect(shown(session, 'effort')).toBe('high');
+      // Also the value a new chat starts with: it is a pick like any other.
+      await session.setConfigOption('model', SONNET);
+      expect(shown(session, 'model')).toBe(SONNET);
+      await session.prompt('go');
+      expect(asked(agents[0])).toStrictEqual([`model=${SONNET}`, 'effort=high', 'prompt']);
+    });
+
+    await it('is written once per change, after the wishes were put, and never sent', async () => {
+      const { session, agents, saved, reported } = chat([{}, {}], cached);
+      session.bind(bound(A, { effort: 'high' }));
+      await session.prompt('one');
+      await session.prompt('two');
+      // Not the agent's own effort first: nothing was answered on it.
+      expect(reported).toStrictEqual([{ id: A.id, reported: { model: DEFAULT_MODEL, effort: 'high' } }]);
+      await session.restartAgent();
+      expect(shown(session, 'model')).toBe(DEFAULT_MODEL);
+      await session.prompt('three');
+      expect(reported.length).toBe(1);
+      expect(asked(agents[1])).toStrictEqual(['effort=high', 'prompt']);
+      expect(saved).toStrictEqual([]);
+    });
+
+    await it('follows the agent’s own move to another model, which stays no pick', async () => {
+      const { session, agents, saved, reported } = chat([{}, {}], cached);
+      session.bind(A);
+      await session.prompt('one');
+      agents[0]!.pushConfigOptionUpdate(A.id, 'model', CODEX);
+      await until(() => shown(session, 'model') === CODEX);
+      expect(reported.at(-1)?.reported.model).toBe(CODEX);
+      expect(saved).toStrictEqual([]);
+      await session.restartAgent();
+      expect(shown(session, 'model')).toBe(CODEX);
+      await session.prompt('two');
+      expect(asked(agents[1])).toStrictEqual(['prompt']);
+    });
+
+    await it('a new conversation is written with what it runs on', async () => {
+      const { session, reported } = chat();
+      session.startConversation('/fixture');
+      await session.prompt('hello');
+      expect(reported.map((entry) => entry.reported)).toStrictEqual([
+        { model: DEFAULT_MODEL, effort: 'default' },
+      ]);
+    });
+
+    await it('another wished model leaves its effort open, and an agent without one shows none', async () => {
+      const { session } = chat([{}], cached);
+      session.bind({ ...A, wanted: { model: CODEX }, reported: { model: SONNET, effort: 'high' } });
+      const effort = session.configRow.controls.find((control) => control.id === 'effort');
+      expect(effort?.selected).toBe(-1);
+      session.bind({ ...B, reported: { model: SONNET } });
+      expect(session.configRow.controls.map((control) => control.id)).toStrictEqual(['model']);
+    });
+
+    await it('a subagent’s page has no row: its parent’s process decides', async () => {
+      const { session } = chat([{}], cached);
+      session.bind({ ...A, agentChild: true });
+      expect(session.configRow.visible).toBe(false);
+    });
+
+    await it('a write that fails costs a notice, not the turn', async () => {
+      const notices: string[] = [];
+      const { session, agents } = chat([{}], {
+        saveReported: () => {
+          throw new Error('disk full');
+        },
+        events: {
+          onSnapshot: () => undefined,
+          onEntries: () => undefined,
+          onNotice: (line) => void notices.push(line),
+        },
+      });
+      session.bind(A);
+      await session.prompt('one');
+      expect(asked(agents[0])).toStrictEqual(['prompt']);
+      expect(notices.some((line) => line.includes('disk full'))).toBe(true);
+    });
+
+    await it('a record keeps the two values only, and its age', async () => {
+      const at = '2026-10-01T12:00:00.000Z';
+      const record = newSession({ id: A.id, agent: 'opencode', cwd: '/fixture', at });
+      expect('reported' in boundSession(record)).toBe(false);
+      const next = withReported(record, { model: SONNET, mode: 'plan' } as WantedSettings);
+      expect(next.reported).toStrictEqual({ model: SONNET });
+      expect(next.updatedAt).toBe(at);
+      expect('wanted' in next).toBe(false);
+      expect(boundSession(next).reported).toStrictEqual({ model: SONNET });
+      expect(boundSession(next).wanted).toBe(undefined);
     });
   });
 
@@ -432,11 +561,12 @@ export default async () => {
       await client.initialize();
       const { configOptions } = await client.reattach(A.id, { cwd: '/fixture' });
       const wanted = { model: CODEX, effort: 'ultra' };
-      expect(await applyWanted(client, A.id, configOptions ?? null, wanted)).toStrictEqual([]);
+      const put = await applyWanted(client, A.id, configOptions ?? null, wanted);
+      expect(put.missed).toStrictEqual([]);
+      expect(reportedIn(put.options)).toStrictEqual(wanted);
       expect(asked(agent)).toStrictEqual([`model=${CODEX}`, 'effort=ultra']);
-      expect(await applyWanted(client, A.id, configOptions ?? null, { effort: 'none' })).toStrictEqual([
-        'none',
-      ]);
+      const refused = await applyWanted(client, A.id, configOptions ?? null, { effort: 'none' });
+      expect(refused.missed).toStrictEqual(['none']);
       client.close();
     });
 
@@ -455,7 +585,7 @@ export default async () => {
     });
 
     await it('a pick over the host link is stored by the host and outlives the process there', async () => {
-      const { options, agents, saved } = chat();
+      const { options, agents, saved, reported } = chat();
       const service = new SessionService({
         build: (given: AgentSessionOptions) => new AgentSession({ ...options, events: given.events }),
       });
@@ -471,6 +601,8 @@ export default async () => {
       await view.prompt('one');
       await view.setConfigOption('effort', 'high');
       expect(saved).toStrictEqual([{ id: A.id, wanted: { effort: 'high' } }]);
+      const seen = { model: 'openrouter/openai/gpt-6.1-sol', effort: 'high' };
+      expect(reported.at(-1)).toStrictEqual({ id: A.id, reported: seen });
       await view.restartAgent();
       await view.prompt('two');
       expect(asked(agents[1])).toStrictEqual(['effort=high', 'prompt']);

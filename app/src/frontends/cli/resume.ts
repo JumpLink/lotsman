@@ -16,6 +16,7 @@ import {
   applyWanted,
   installInterruptHandler,
   openAgent,
+  reportedIn,
   sessionMeta,
   runTurn,
   subagentReadOnly,
@@ -24,7 +25,7 @@ import {
   withAuthHint,
   type LotsmanPaths,
 } from '@lotsman/core';
-import { createSessionStore, isAgentChild } from '@lotsman/session';
+import { createSessionStore, isAgentChild, withReported } from '@lotsman/session';
 import type { TranscriptEntry } from '@lotsman/session';
 
 import { serversWithoutWindow } from '../../core/listen-mcp.ts';
@@ -154,8 +155,9 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       if (!text) return;
 
       // The model and effort picked in this session: a new process knows neither (ADR 0049).
-      const missed = await applyWanted(agent.client, id, configOptions ?? null, record.wanted ?? {});
-      if (missed.length > 0) err(unofferedSentence(missed));
+      const put = await applyWanted(agent.client, id, configOptions ?? null, record.wanted ?? {});
+      if (put.missed.length > 0) err(unofferedSentence(put.missed));
+      if (put.options !== null) store.update(id, (now) => withReported(now, reportedIn(put.options)));
 
       transcript.push({ kind: 'user', text, at: at(), sessionId: id });
       interrupt.update({ agentRunning: true, turnRunning: true, sessionId: id });

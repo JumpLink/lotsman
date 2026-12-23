@@ -198,6 +198,54 @@ export default async () => {
       ]);
     });
 
+    await it('says a value is not known yet instead of naming one', async () => {
+      const menu = composerMenu(
+        configRowInput({
+          options: [select('Model', 'model', 'a', ['a', 'b']), select('e', 'thought_level', 'low', ['low'])],
+          unknown: new Set(['Model', 'e']),
+        }),
+        NO_MCP_TOGGLES,
+      );
+      // The button names the setting: "Not known yet" alone would not say what.
+      expect([menu.label, menu.detail]).toStrictEqual(['Model', null]);
+      expect(menu.tooltip).toBe('Model: Not known yet');
+      expect(menu.model?.values.map((value) => value.value)).toStrictEqual(['a', 'b']);
+      expect(composerSettings(menu, null).rows).toStrictEqual([
+        { page: 'model', title: 'Model', value: 'Not known yet' },
+        { page: 'effort', title: 'Effort', value: 'Not known yet' },
+      ]);
+    });
+
+    await it('names the model a "default" entry stands for, when its description is one on the list', async () => {
+      const named = (description: string, current = 'default') =>
+        composerMenu(
+          configRowInput({
+            options: [
+              {
+                id: 'm',
+                name: 'Model',
+                category: 'model',
+                type: 'select',
+                currentValue: current,
+                options: [
+                  { value: 'default', name: 'Default (recommended)', description },
+                  { value: 'large', name: 'Large 2', description: 'Small 1' },
+                  { value: 'small', name: 'Small 1' },
+                ],
+              } as SessionConfigOption,
+            ],
+          }),
+          NO_MCP_TOGGLES,
+        );
+      expect(named('Large 2').label).toBe('Large 2');
+      expect(composerSettings(named('Large 2'), null).rows[0]?.value).toBe('Large 2');
+      // The list still shows both entries as the agent named them.
+      expect(named('Large 2').model?.values[0]?.name).toBe('Default (recommended)');
+      // A sentence is no model's name, and only the default entry stands for another.
+      expect(named('Good for most work').label).toBe('Default (recommended)');
+      expect(named('Large 2', 'large').label).toBe('Large 2');
+    });
+
     await it('names "more" plainly for an agent without a model', async () => {
       const menu = composerMenu(
         configRowInput({ options: [select('a', undefined, 'x', ['x'])] }),
