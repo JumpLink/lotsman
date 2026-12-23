@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import {
   autoAfterRestart,
   DEFAULT_SETTINGS,
+  defaultFolder,
   desktopMode,
   parseChoiceSpec,
   backupPath,
@@ -343,6 +344,37 @@ export default async () => {
       if ('problem' in parsed) throw new Error(parsed.problem);
       expect(parsed.settings.lastCwd).toBe('/synthetic/project');
       expect(withLastCwd(parsed.settings, '/synthetic/other').lastCwd).toBe('/synthetic/other');
+    });
+
+    await it('remembers a few folders before it, each once, the newest first', async () => {
+      let settings: Settings = DEFAULT_SETTINGS;
+      for (const name of ['a', 'b', 'a', 'c', 'c']) settings = withLastCwd(settings, `/synthetic/${name}`);
+      expect(settings.lastCwd).toBe('/synthetic/c');
+      expect(settings.earlierCwds).toStrictEqual(['/synthetic/a', '/synthetic/b']);
+      for (let i = 0; i < 20; i++) settings = withLastCwd(settings, `/synthetic/${i}`);
+      expect(settings.earlierCwds!.length).toBe(5);
+      expect(settings.earlierCwds![0]).toBe('/synthetic/18');
+      const parsed = parseSettings(JSON.stringify(settings));
+      if ('problem' in parsed) throw new Error(parsed.problem);
+      expect(parsed.settings).toStrictEqual(settings);
+    });
+
+    await it('a default that is gone gives way to the newest one that is still there', async () => {
+      const settings: Settings = {
+        ...DEFAULT_SETTINGS,
+        lastCwd: '/synthetic/gone',
+        earlierCwds: ['/synthetic/gone-too', '/synthetic/there', '/synthetic/older'],
+      };
+      const there = (path: string) => path === '/synthetic/there' || path === '/synthetic/older';
+      expect(defaultFolder(settings, there)).toBe('/synthetic/there');
+      expect(defaultFolder(settings, () => true)).toBe('/synthetic/gone');
+      expect(defaultFolder(settings, () => false)).toBe(null);
+      expect(defaultFolder(DEFAULT_SETTINGS, () => true)).toBe(null);
+    });
+
+    await it('refuses earlier folders that are no absolute paths', async () => {
+      expect('problem' in parseSettings('{"version":1,"earlierCwds":["a"]}')).toBe(true);
+      expect('problem' in parseSettings('{"version":1,"earlierCwds":"/a"}')).toBe(true);
     });
 
     await it('rejects a relative or non-string folder', async () => {

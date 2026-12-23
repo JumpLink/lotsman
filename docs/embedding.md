@@ -133,7 +133,8 @@ chat.newChat();
 ```
 
 - `newChat.cwd` is where the agent works: its session scope, shown under the composer. Pass the
-  directory your user means, not your app's. `null` disables new chats (`chat.hasNewChat`).
+  directory your user means, not your app's. `null` disables new chats (`chat.hasNewChat`). Pass a function
+  to look it up for every new chat, and `onFolderUsed` to remember a folder the person chose on the card.
 - `createSession` and `appendTurns` are your storage. Write them to your own database if you prefer;
   the widget never decides where sessions live. To show an earlier conversation, call
   `chat.open(record)`; it spawns nothing until the first prompt.

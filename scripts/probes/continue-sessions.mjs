@@ -467,6 +467,8 @@ async function lostFolder(open) {
   mkdirSync(at('tree'));
   const lost = await start(open, 'Lost tree', 'Say hello', false, { ...manual, cwd: at('tree') });
   const asker = await start(open, 'Asker', 'Say hello', false, manual);
+  const { lastCwd } = JSON.parse(readFileSync(at('config/lotsman-devel/settings.json'), 'utf8'));
+  check(lastCwd === undefined, `an agent's folder is not the next default (${lastCwd ?? 'none'})`);
   const asks = (id) => recorded().sessions.find((entry) => entry.id === id)?.asked;
   await until('both questions are on record', () => asks(lost) && asks(asker));
   console.log(`     on record: ${asks(lost)}`);

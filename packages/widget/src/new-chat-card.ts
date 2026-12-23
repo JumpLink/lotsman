@@ -361,7 +361,8 @@ export class NewChatCardView {
       subtitle: value ?? '',
       useMarkup: false,
       activatable: true,
-      subtitleLines: 2,
+      // A long path, and why it may not last.
+      subtitleLines: 4,
     });
     row.add_suffix(
       new Gtk.Image({ iconName: CHEVRON_ICON, accessibleRole: Gtk.AccessibleRole.PRESENTATION }),

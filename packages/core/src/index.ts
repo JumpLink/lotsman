@@ -266,6 +266,7 @@ export {
 export {
   gatherAgentFacts,
   folderGone,
+  shortLivedFolder,
   gatherNodeMajor,
   gatherAgentFactsAsync,
   gatherCwdFacts,
@@ -415,7 +416,7 @@ export {
   type AgentCommand,
   type StdioChannelOptions,
 } from './agents/stdio.ts';
-export { displayCwd, resolveCwd, type CwdFacts } from './cwd.ts';
+export { displayCwd, resolveCwd, shortLived, type CwdFacts, type ShortLived } from './cwd.ts';
 
 // ── Starting an agent, and one prompt turn ───────────────────────────────────────────────────────
 export {
