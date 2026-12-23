@@ -1,6 +1,6 @@
 # 47. A memory limit per session
 
-- Status: **Proposed**
+- Status: **Accepted**
 - Date: 2026-12-23
 - Deciders: Pascal Garber
 - Related: [ADR 0014](0014-agent-control-of-lotsman.md) (the scope a restarted Lotsman gets),

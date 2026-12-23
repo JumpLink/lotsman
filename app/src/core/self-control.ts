@@ -113,7 +113,7 @@ export function relaunchCommand(facts: RelaunchFacts): string[] | null {
   const wrapper = ['setsid', 'sh', '-c', WAIT_PID, 'sh', String(facts.pid), ...self];
   if (!facts.systemdRun) return wrapper;
   // `systemd-run` exists on the PATH but may have no user manager to talk to (a private session bus, a
-  // container): `scopeOrPlain` probes once, and fall back to the plain `setsid` start rather than losing the app.
+  // container): `scopeOrPlain` probes once and falls back to the plain `setsid` start rather than losing the app.
   return ['sh', '-c', SCOPE_OR_PLAIN, 'sh', ...wrapper];
 }
 
