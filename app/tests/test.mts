@@ -62,6 +62,7 @@ import agents from './unit/core/agents.test.ts';
 import cliClaude from './unit/core/cli-claude.test.ts';
 import sandbox from './unit/core/sandbox.test.ts';
 import scope from './unit/core/scope.test.ts';
+import memoryCause from './unit/core/memory-cause.test.ts';
 import memoryWatch from './unit/core/memory-watch.test.ts';
 import shellPath from './unit/core/shell-path.test.ts';
 import catalog from './unit/core/catalog.test.ts';
@@ -119,6 +120,7 @@ import hostTurns from './unit/core/host-turns.test.ts';
 import listenMcp from './unit/core/listen-mcp.test.ts';
 import sessionHost from './unit/core/session-host.test.ts';
 import agentTasks from './unit/core/agent-tasks.test.ts';
+import childSessions from './unit/core/child-sessions.test.ts';
 import cwd from './unit/core/cwd.test.ts';
 import devtoolsDeny from './unit/core/devtools-deny.test.ts';
 import conversation from './unit/core/conversation.test.ts';
@@ -271,6 +273,7 @@ run({
   cliClaude,
   sandbox,
   scope,
+  memoryCause,
   memoryWatch,
   shellPath,
   catalog,
@@ -326,6 +329,7 @@ run({
   listenMcp,
   sessionHost,
   agentTasks,
+  childSessions,
   mcpToggles,
   sessionInfo,
   piMcp,

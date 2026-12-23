@@ -26,6 +26,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./air": "./src/air.ts",
+    "./child-sessions": "./src/child-sessions.ts",
     "./client": "./src/client.ts",
     "./cursors": "./src/cursors.ts",
     "./gate": "./src/gate.ts",

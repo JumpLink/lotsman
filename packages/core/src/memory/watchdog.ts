@@ -7,6 +7,7 @@
  * reads: every 5 s while there is enough, every second when it gets close, and not at all while no agent runs.
  */
 
+import { parseMemoryCause, type MemoryCause } from './cause.ts';
 import {
   agentsAreTheCause,
   groupBytes,
@@ -48,19 +49,23 @@ export interface MemoryWatchState {
   readonly idleEnded: number;
   /** Something other than Lotsman holds the memory, so nothing is ended. */
   readonly elsewhere: boolean;
+  /** What uses the most, once it was measured (ADR 0053). */
+  readonly cause?: MemoryCause;
 }
 
 export const MEMORY_FINE: MemoryWatchState = { stage: STAGE.fine, idleEnded: 0, elsewhere: false };
 
 /** The state as it came over the host's link. Anything unknown is "fine": an older host says nothing. */
 export function parseMemoryState(value: unknown): MemoryWatchState {
-  const { stage, idleEnded, elsewhere } = (value ?? {}) as Record<string, unknown>;
+  const { stage, idleEnded, elsewhere, cause } = (value ?? {}) as Record<string, unknown>;
   const known = Object.values(STAGE).find((one) => one === stage);
   if (known === undefined) return MEMORY_FINE;
+  const parsed = parseMemoryCause(cause);
   return {
     stage: known,
     idleEnded: typeof idleEnded === 'number' ? idleEnded : 0,
     elsewhere: elsewhere === true,
+    ...(parsed ? { cause: parsed } : {}),
   };
 }
 

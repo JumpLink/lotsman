@@ -55,7 +55,8 @@ const agent = (id: string, mib: number) => {
 
 const available = readMemory()!.available;
 const watch = startMemoryWatch({
-  service: { restIdle: async () => 0 },
+  service: { restIdle: async () => 0, agentSessions: () => [] },
+  stateDir: mkdtempSync(join(tmpdir(), 'lotsman-probe-state-')),
   marks: { tight: available * 6, veryTight: available * 5, emergency: available * 4, share: 0 },
   claims: mkdtempSync(join(tmpdir(), 'lotsman-probe-')),
   onState: (state) => say(`stage ${state.stage}: ${memoryNotice(state)}`),

@@ -7,12 +7,12 @@
  * - **Background jobs** come from the AIR `asyncTasks` updates (`@lotsman/acp`'s `air.ts`). A
  *   `run_in_background` command is `completed` as a tool call the moment it detaches; these updates are
  *   the only sign that it still runs, and they keep arriving after the prompt turn has ended.
- * - **Subagents** come two ways. With AIR's `nativeSubagentSessions` each one is a child session,
- *   announced with `subagent_spawned` and ended with `subagent_state_update`; a background one runs on
- *   after the turn. An agent without that extension shows a subagent only as its Agent/Task tool call,
- *   `in_progress` until it returns, recognised by its ACP fields — `kind: think` and a `rawInput` that
- *   names a prompt — never by `_meta` (guardrail 4). When both arrive for one subagent, the delegation's
- *   prompt joins them into one row.
+ * - **Subagents** come two ways. As a child session, announced with `subagent_spawned` and ended with
+ *   `subagent_state_update`: AIR's `nativeSubagentSessions` sends those, and `@lotsman/acp`'s
+ *   `child-sessions.ts` makes them out of opencode's own channel (ADR 0051); a background one runs on
+ *   after the turn. Any other agent shows a subagent only as a tool call, `in_progress` until it returns,
+ *   recognised by the shape of its ACP fields (`launchesSubagent`), never by `_meta` (guardrail 4) and
+ *   never by which agent it is. When both arrive for one subagent they are one row.
  *
  * A list rather than a count, because "2 tasks running" a person cannot expand is a number nobody can
  * act on; a fold rather than a store, because `AgentSession` owns where the list lives.
@@ -99,6 +99,57 @@ function promptOf(rawInput: unknown): string | null {
   if (typeof rawInput !== 'object' || rawInput === null) return null;
   const prompt = (rawInput as Record<string, unknown>)['prompt'];
   return typeof prompt === 'string' && prompt.trim() !== '' ? prompt : null;
+}
+
+const text = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim() !== '' ? value : null;
+
+const fieldsOf = (value: unknown): Record<string, unknown> =>
+  typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+
+/**
+ * The delegations of one call that names an agent and a task: `{ agent, task }`, or a list of those under
+ * `tasks` or `chain`. That is the form of pi's subagent extension (measured, ADR 0051).
+ */
+function handedOver(rawInput: unknown): readonly { readonly agent: string; readonly task: string }[] {
+  const input = fieldsOf(rawInput);
+  const one = [input, input['tasks'], input['chain']].flat();
+  return one.flatMap((entry) => {
+    const agent = text(fieldsOf(entry)['agent']);
+    const task = text(fieldsOf(entry)['task']);
+    return agent !== null && task !== null ? [{ agent, task }] : [];
+  });
+}
+
+/** What the subagent of a call is called: its short description, else the agents it names. */
+function delegationName(rawInput: unknown): string | null {
+  const described = text(fieldsOf(rawInput)['description']);
+  if (described !== null) return described;
+  return text([...new Set(handedOver(rawInput).map(({ agent }) => agent))].join(', '));
+}
+
+/**
+ * What a running call last said about itself: the last line of its text. A line that is all in brackets
+ * is a placeholder ("(running...)"), and the prompt handed back is nothing new.
+ */
+function reportedStep(update: SessionUpdate, prompt: string | undefined): string | null {
+  const { content } = update as { content?: unknown };
+  if (!Array.isArray(content)) return null;
+  const said = content.map((part) => text(fieldsOf(fieldsOf(part)['content'])['text']) ?? '').join('\n');
+  const line = said.trim().split('\n').at(-1)?.trim() ?? '';
+  return line === '' || /^\(.*\)$/.test(line) || prompt?.includes(line) ? null : line;
+}
+
+/**
+ * What a child session does now, from one of its updates: its tool call's title, and the file's name
+ * where the title is only the tool's ("read", as opencode sends it).
+ */
+export function childStep(update: SessionUpdate): string | null {
+  if (update.sessionUpdate !== 'tool_call' && update.sessionUpdate !== 'tool_call_update') return null;
+  const title = text(update.title)?.trim() ?? null;
+  if (title === null || /\s/.test(title) || update.kind === 'execute') return title;
+  const file = text(update.locations?.[0]?.path)?.split('/').at(-1);
+  return file && !title.includes(file) ? `${title} ${file}` : title;
 }
 
 /** Drops the oldest finished tasks past {@link FINISHED_TASKS_KEPT}; running ones always stay. */
@@ -220,15 +271,19 @@ export function foldAsyncTask(
 }
 
 /**
- * Whether a tool call launches a subagent: `kind: think` with a `rawInput` that carries the subagent's
- * prompt. `think` alone is not enough (a compaction is `think` too); the prompt is what a delegation has.
+ * Whether a tool call launches a subagent, by the shape of its input. `kind: think` alone is not enough (a
+ * compaction is `think` too); the prompt is what a delegation has. An agent that knows no better kind says
+ * `other`, and there only an input that names the subagent itself counts: a prompt with a description is
+ * also what an image generator takes.
  */
 function launchesSubagent(kind: unknown, rawInput: unknown): boolean {
-  if (kind !== 'think' || typeof rawInput !== 'object' || rawInput === null) return false;
-  const input = rawInput as Record<string, unknown>;
+  const other = kind === 'other' || kind === undefined || kind === null;
+  if (kind !== 'think' && !other) return false;
+  const input = fieldsOf(rawInput);
   return (
     typeof input['subagent_type'] === 'string' ||
-    (typeof input['prompt'] === 'string' && typeof input['description'] === 'string')
+    handedOver(rawInput).length > 0 ||
+    (!other && typeof input['prompt'] === 'string' && typeof input['description'] === 'string')
   );
 }
 
@@ -305,15 +360,14 @@ export function foldToolCall(
     const prompt = promptOf(facts.rawInput);
     // The same subagent, already listed from its child session: one row, not two.
     if (prompt !== null && tasks.some((task) => !fromCall(task) && task.prompt === prompt)) return tasks;
-    const title =
-      typeof update.title === 'string' && update.title.trim() !== '' ? update.title : _('Subagent');
+    const handed = handedOver(facts.rawInput);
     return bounded([
       ...tasks,
       {
         id,
         kind: 'subagent',
-        title,
-        lastStep: null,
+        title: delegationName(facts.rawInput) ?? text(update.title) ?? _('Subagent'),
+        lastStep: handed.length === 1 ? handed[0]!.task.trim().split('\n')[0]! : null,
         state: 'running',
         startedAt: now(),
         endedAt: null,
@@ -322,9 +376,21 @@ export function foldToolCall(
     ]);
   }
   if (isTaskOver(known.state)) return tasks;
-  const title = typeof update.title === 'string' && update.title.trim() !== '' ? update.title : known.title;
-  if (state === null && title === known.title) return tasks;
-  return bounded(replace(tasks, id, (task) => ended({ ...task, title }, state ?? task.state, now)));
+  const title = delegationName(facts?.rawInput) ?? text(update.title) ?? known.title;
+  // A child session says itself what it does.
+  const said = known.childSessionId === undefined ? reportedStep(update, known.prompt) : null;
+  const lastStep = said ?? known.lastStep;
+  const next = state ?? known.state;
+  if (next === known.state && title === known.title && lastStep === known.lastStep) return tasks;
+  return bounded(replace(tasks, id, (task) => ended({ ...task, title, lastStep }, next, now)));
+}
+
+/**
+ * A subagent whose end no tool call shows: its child session outlives the call that started it, or no
+ * call was seen. The end of the others is the end of their card.
+ */
+export function outlivesItsCall(task: AgentTask): boolean {
+  return task.kind === 'subagent' && !fromCall(task);
 }
 
 /** AIR's terminal subagent states in the list's words: a cancel and a lost child are both a stop. */
@@ -336,6 +402,10 @@ function subagentState(state: string): AgentTaskState {
  * A child-session announcement or end folded into the list of the child's parent. A spawn whose prompt
  * matches a running subagent call takes that row over (one subagent, one row); otherwise it starts a row
  * of its own. A state update ends the child's row; one for a child the list does not hold is ignored.
+ *
+ * **Without a prompt the name joins them**, which the agent took from the call's description. The row then
+ * becomes the child's own: such a call completes at once, and must not end the row of a child that has
+ * only started.
  */
 export function foldSubagent(
   tasks: readonly AgentTask[],
@@ -350,20 +420,28 @@ export function foldSubagent(
   }
   if (known) {
     if (!isTaskOver(known.state)) return tasks;
-    // A new generation of a child the list saw end: it runs again.
-    return replace(tasks, known.id, (task) => ({ ...task, state: 'running', endedAt: null }));
+    // A new generation of a child the list saw end: it runs again, and its time counts from now.
+    return replace(tasks, known.id, (task) => ({
+      ...task,
+      state: 'running',
+      startedAt: now(),
+      endedAt: null,
+    }));
   }
-  const call =
-    update.prompt === null
-      ? undefined
-      : tasks.find(
-          (task) =>
-            fromCall(task) &&
-            !isTaskOver(task.state) &&
-            task.childSessionId === undefined &&
-            task.prompt === update.prompt,
-        );
-  if (call) return replace(tasks, call.id, (task) => ({ ...task, childSessionId: child }));
+  const { prompt } = update;
+  const call = tasks.find(
+    (task) =>
+      fromCall(task) &&
+      !isTaskOver(task.state) &&
+      task.childSessionId === undefined &&
+      (prompt === null ? task.title === update.name : task.prompt === prompt),
+  );
+  if (call)
+    return replace(tasks, call.id, (task) => ({
+      ...task,
+      ...(prompt === null ? { id: childId(child) } : {}),
+      childSessionId: child,
+    }));
   const lastStep = update.task !== null && update.task !== update.name ? update.task : null;
   return bounded([
     ...tasks,
@@ -381,7 +459,7 @@ export function foldSubagent(
   ]);
 }
 
-/** A child session's latest step (the title of the tool call it is on) on its row. */
+/** A child session's latest step (`childStep`) on its row. */
 export function foldChildStep(
   tasks: readonly AgentTask[],
   childSessionId: string,

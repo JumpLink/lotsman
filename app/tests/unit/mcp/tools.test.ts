@@ -19,6 +19,7 @@ import { statusView, tasksView } from '../../../src/frontends/cli/task-commands.
 import {
   lotsmanTools,
   TOOL_MCP_ADD,
+  TOOL_MEMORY,
   TOOL_QUOTA,
   TOOL_RUN,
   TOOL_STATUS,
@@ -105,6 +106,7 @@ export default async () => {
           TOOL_RUN,
           TOOL_MCP_ADD,
           TOOL_QUOTA,
+          TOOL_MEMORY,
         ]);
         for (const tool of tools) expect(tool.inputSchema.type).toBe('object');
         for (const tool of tools.slice(0, 2)) expect(tool.description).toContain('Read-only');
@@ -172,6 +174,7 @@ export default async () => {
           TOOL_RUN,
           TOOL_MCP_ADD,
           TOOL_QUOTA,
+          TOOL_MEMORY,
         ]);
         const run = tools.find((tool) => tool.name === TOOL_RUN)!;
         const reply = await run.run({ task: 'demo', params: { topic: 'x' } });

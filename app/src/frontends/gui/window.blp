@@ -292,6 +292,12 @@ menu primary_menu {
       action: "win.received-files";
     }
 
+    // `win.memory` (ADR 0053): what uses the memory, now and the last times it ran low.
+    item {
+      label: _("Memory Use");
+      action: "win.memory";
+    }
+
     // `win.only-this-device` (ADR 0034 amendment §8): hide the rows of other devices.
     item {
       label: _("Only this device");

@@ -49,6 +49,10 @@ and also records changes that are not a release of their own.
   Afterwards Lotsman checks that the agent answers and offers the way back when it does not
   ([ADR 0054](docs/adr/0054-updating-the-agents.md)).
 
+- **Subagents of every agent.** A subagent OpenCode starts by itself now shows like one of Claude: a running row with
+  its name and what it does, also after the turn, and the chat counts as working. pi's subagent calls get a row
+  too. How a subagent that ran in the background ended is a line in the transcript, for Claude as well
+  ([ADR 0051](docs/adr/0051-subagents-of-every-agent.md)).
 - **Every interrupted session goes on.** After a restart, a crash or a reboot, Lotsman continues every
   session that was working, sub-sessions and hidden chats included, two at a time and the open one first.
   After quitting, the next start offers it: *Continue All*. The agents are told what happened and which
@@ -90,6 +94,11 @@ and also records changes that are not a release of their own.
   **Continue**. If something else holds the memory, nothing is ended and the window says that. Works in a
   Flatpak too. `LOTSMAN_MEMORY_WATCH=0` turns it off
   ([ADR 0050](docs/adr/0050-reacting-when-memory-runs-low.md)).
+- **Lotsman says what uses the memory.** When memory runs low, the banner names the main cause in one sentence
+  ("181 copies of example use 21 GB"), and its button opens **Memory Use**, also in the main menu: the sessions, which
+  you can open or whose idle agent you can end, the programs with their number of processes, and the last ten times
+  memory ran low. Agents read the same with `lotsman_memory`. Only program names are kept, never a command line or a
+  path ([ADR 0053](docs/adr/0053-finding-what-uses-the-memory.md)).
 - **Going back to an earlier message, the mechanism.** `AgentSession.rewind` drops a message and everything
   after it from the agent's conversation and from the stored transcript, and takes back a model fallback the
   agent made by itself. A running turn and background work of that session are stopped; other sessions keep
@@ -155,6 +164,9 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **Auto and "Always in this chat" no longer answer for an OpenCode subagent.** Its question came under the chat's own
+  session, so both could allow its edit without saying whose it was. It is now asked, with the subagent's name on the card. This also holds for one
+  that was announced while another conversation was open.
 - **A message to a session at work in `lotsman listen` is no longer lost** when the window has no chat open
   for it: it waits until the session is free, like in any other chat.
 - **The model and effort you pick in a chat stay.** Lotsman ends the agent of a hidden, idle chat, and the

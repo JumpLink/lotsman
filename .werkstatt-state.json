@@ -26,6 +26,11 @@
       "recreate": "Not recreatable: the paired devices and their rights. Pair again with lotsman devices pair. Lives under $XDG_STATE_HOME/lotsman/, outside the checkout."
     },
     {
+      "path": "memory-incidents.json",
+      "class": "derived",
+      "recreate": "The last ten times memory ran low, with program names, numbers and session ids (ADR 0053). Lost, the page and lotsman_memory show none until the next time. Lives under $XDG_STATE_HOME/lotsman/, outside the checkout."
+    },
+    {
       "path": "quota",
       "class": "derived",
       "recreate": "Percentages, reset times and provider names as the agents last reported them (ADR 0046). Written again by the next report; until then lotsman_quota says unknown. Lives under $XDG_STATE_HOME/lotsman/, outside the checkout."

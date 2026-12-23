@@ -3,8 +3,8 @@
  * `task-commands.ts`, the one `lotsman status` and `lotsman tasks` call too, so they cannot answer
  * differently.
  *
- * **Three tools read, one asks.** `lotsman_status`, `lotsman_tasks` and `lotsman_quota` change nothing. `lotsman_run` runs a
- * task, which can leave the machine, so it never runs one itself: it checks the request and files it in
+ * **Four tools read, one asks.** `lotsman_status`, `lotsman_tasks`, `lotsman_quota` and `lotsman_memory` change
+ * nothing. `lotsman_run` runs a task, which can leave the machine, so it never runs one itself: it checks the request and files it in
  * the run inbox (`core/run-inbox.ts`); the window takes it, asks the person through the shared
  * confirmation (ADR 0011 step 3) and runs it only after a yes. A headless `lotsman listen` does not:
  * the request waits for a window. Add a tool that changes or sends anything only the same way.
@@ -17,6 +17,9 @@ import type { ToolDefinition } from '@lotsman/core';
 
 import type { ListenPaths } from '../../core/paths.ts';
 import type { ControlInbox, WaitOptions } from '../../core/control-inbox.ts';
+import { memoryReport } from '../../core/memory-watch.ts';
+import { reportText } from '../../core/memory-notice.ts';
+import { reportForAgents, type MemoryReport } from '../../core/memory-cause.ts';
 import { mcpInbox, type McpInbox } from '../../core/mcp-inbox.ts';
 import { storedQuota, type QuotaAnswer } from '../../core/quota.ts';
 import { runInbox, type RunInbox } from '../../core/run-inbox.ts';
@@ -29,6 +32,7 @@ const NO_ARGUMENTS = { type: 'object', properties: {}, additionalProperties: fal
 export const TOOL_STATUS = 'lotsman_status';
 export const TOOL_TASKS = 'lotsman_tasks';
 export const TOOL_QUOTA = 'lotsman_quota';
+export const TOOL_MEMORY = 'lotsman_memory';
 export const TOOL_RUN = 'lotsman_run';
 export const TOOL_MCP_ADD = 'lotsman_mcp_add';
 export const TOOL_SCREENSHOT = 'lotsman_screenshot';
@@ -44,7 +48,7 @@ export const TOOL_ASK_PERSON = 'lotsman_ask_person';
 
 export { MAIN_TOKEN_ENV, SESSION_TOKEN_ENV, TOOLS_SCOPE_ENV } from '../../core/control-inbox.ts';
 
-/** The tools. Three read; `lotsman_run` only proposes — nothing here runs a task, sends a message or changes a file. */
+/** The tools. Four read; `lotsman_run` only proposes — nothing here runs a task, sends a message or changes a file. */
 /**
  * The rule every agent with the session tools has to know (the "Smartphone" session of 2026-12-17
  * started research agents with `setsid nohup claude -p … &` and `opencode run …`: invisible in Lotsman,
@@ -73,6 +77,7 @@ export function lotsmanTools(
   mcp: McpInbox = mcpInbox(listen.stateDir),
   askOnly = false,
   quota: () => Promise<QuotaAnswer> = async () => storedQuota(listen.stateDir),
+  memory: () => Promise<MemoryReport> = () => memoryReport(listen.stateDir),
 ): readonly ToolDefinition[] {
   return [
     {
@@ -201,6 +206,20 @@ export function lotsmanTools(
       run: async () => {
         const { text, ...data } = await quota();
         return { text, data };
+      },
+    },
+    {
+      name: TOOL_MEMORY,
+      description:
+        "What uses the memory of the person's device: the largest programs with how many processes each has, " +
+        'and the last times memory ran low, with the sizes of the sessions and programs then. Use it for ' +
+        'requests like "why is my computer slow?", "what uses all the memory?" or "why did my session ' +
+        'stop?". Programs are names only, never command lines or paths. "started by agents" with "left over" ' +
+        'points at processes that outlived their session. Read-only: it ends nothing; may take a few seconds.',
+      inputSchema: NO_ARGUMENTS,
+      run: async () => {
+        const report = reportForAgents(await memory());
+        return { text: reportText(report), data: { ...report } };
       },
     },
     ...(control ? selfControlTools(control, wait) : []),

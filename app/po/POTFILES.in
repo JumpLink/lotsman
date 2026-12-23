@@ -29,6 +29,7 @@ app/src/core/main-session.ts
 app/src/core/main.ts
 app/src/core/mcp-inbox.ts
 app/src/core/mcp-oauth.ts
+app/src/core/memory-cause.ts
 app/src/core/memory-notice.ts
 app/src/core/memory-watch.ts
 app/src/core/migrate.ts
@@ -107,6 +108,7 @@ app/src/frontends/gui/mcp-keyring.ts
 app/src/frontends/gui/mcp-login.ts
 app/src/frontends/gui/mcp-page.ts
 app/src/frontends/gui/mcp-requests.ts
+app/src/frontends/gui/memory-page.ts
 app/src/frontends/gui/model-install.ts
 app/src/frontends/gui/model-policy-hook.ts
 app/src/frontends/gui/preferences.ts

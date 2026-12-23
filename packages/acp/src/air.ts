@@ -190,6 +190,8 @@ export interface SubagentSpawned {
   readonly task: string | null;
   /** The delegation's prompt, when sent: the text that also stands in the Agent call's `rawInput`. */
   readonly prompt: string | null;
+  /** The agent says nothing more about it once its session is loaded again (ADR 0051). */
+  readonly lostOnLoad?: true;
 }
 
 /** The terminal states AIR's draft reports. */

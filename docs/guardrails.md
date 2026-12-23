@@ -82,7 +82,9 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
    child session is asked in the parent's chat, labelled with the subagent's name, also outside a turn
    and never by Auto; one from a session the chat does not hold is answered `cancelled`. An AIR request
    names only its call, so `AcpClient` completes it from the call's earlier updates before any gate sees
-   it: a person is never shown less of a call than a plain request shows.
+   it: a person is never shown less of a call than a plain request shows. opencode asks for a child under
+   the parent's session id; the child is known by its call id
+   ([ADR 0051](adr/0051-subagents-of-every-agent.md)), and the same rules hold.
 3. **`fs/read_text_file` and `fs/write_text_file` are answered `false`** in the capability
    announcement, and answered a refusal error if an agent asks anyway. The agent gets no file
    access through that channel at all. File access is a decision, not a default — these two may be
@@ -97,7 +99,8 @@ Moved from `AGENTS.md`. The short form of each rule stays there; the reasons and
    extension lotsman doesn't know breaks.
    **Note ([ADR 0016](adr/0016-agent-tasks-and-air-extensions.md)):** the chat window's AIR
    advertisement in `initialize` is lotsman *writing* `_meta`, and the `async_task_*` and `subagent_*`
-   kinds are narrowed by their top-level fields; neither reads the agent's `_meta`.
+   kinds are narrowed by their top-level fields; neither reads the agent's `_meta`. The same goes for
+   `opencode/child-session-updates` ([ADR 0051](adr/0051-subagents-of-every-agent.md)): written, never read.
    Session cursors (`cursor_update`, `session_rewound`,
    [ADR 0044](adr/0044-rewind-the-transcript.md)) are read the same way.
    **Amendment ([ADR 0037](adr/0037-steer-a-running-turn.md)):** `_meta.steering.supported` on the
