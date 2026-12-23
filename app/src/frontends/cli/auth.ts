@@ -25,6 +25,7 @@ import {
   type LotsmanPaths,
 } from '@lotsman/core';
 
+import { forgetQuota } from '../../core/quota.ts';
 import { agentForNew } from './choose.ts';
 import { silentGate } from './gate.ts';
 import { err, out, pickArgv } from './output.ts';
@@ -89,6 +90,9 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       onMethod: (method) => err(`  ${describeAuthMethod(method)}`),
       onStep: (message) => err(fmt(_('\n{message}'), { message })),
     });
+
+    // `refused` too: the login ran and exited 0, so whose account it is now is not known.
+    if (['authenticated', 'signed-in', 'refused'].includes(result.kind)) forgetQuota(launcher.id);
 
     switch (result.kind) {
       case 'none':
