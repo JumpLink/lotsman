@@ -177,7 +177,7 @@ try {
   await sleep(600);
   await openMenu();
   shot('menu');
-  input(['click', ...spot('PROBE_ENTRY', wide ? '185,249' : '245,249')]);
+  input(['click', ...spot('PROBE_ENTRY', wide ? '185,281' : '245,281')]);
   await sleep(700);
   shot('question');
   check(loaded().length === 0 && alive(first), 'a working agent is asked about first');
@@ -191,7 +191,7 @@ try {
   await sleep(3500);
   await openMenu();
   shot('menu-idle');
-  input(['click', ...spot('PROBE_ENTRY', wide ? '185,249' : '245,249')]);
+  input(['click', ...spot('PROBE_ENTRY', wide ? '185,281' : '245,281')]);
   await until('a third process loads the session, unasked', () => loaded().length === 2);
   check(true, 'an idle agent restarts without a question');
   await until('the second agent is gone', () => !alive(second));

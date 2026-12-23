@@ -578,6 +578,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   static readonly GTypeName = 'LotsmanMainWindow';
 
   /** The split view, and the breakpoint target. `window.blp` owns the widths. */
+  declare readonly _toasts: Adw.ToastOverlay;
   declare readonly _split: Adw.NavigationSplitView;
   /**
    * The sidebar pane and its `Adw.WindowTitle`, both named in the template and both titled here.
@@ -740,6 +741,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #renameAction: Gio.SimpleAction | null = null;
   /** `win.take-over` and `win.take-over-quick`, switched with the remote session on screen. */
   readonly #takeOverActions: Gio.SimpleAction[] = [];
+  #copyIdAction: Gio.SimpleAction | null = null;
   /** Sessions of this device the person is moving away now: one dialog and one offer each. */
   readonly #movingAway = new Set<string>();
   /** The pulls that run here, by device, and which device has to wait before it offers again. */
@@ -911,6 +913,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         : {}),
       ...(options.priel ? { priel: options.priel, onRefresh: () => this.#refreshSessions() } : {}),
       ...(options.renameSession ? { onRename: (record: SessionRecord) => this.#rename(record.id) } : {}),
+      onCopyId: (id: string) => this.#copySessionId(id),
       onEndAgent: (record: SessionRecord) => this.#confirmEndAgent(record.id),
       onRestartAgent: (record: SessionRecord, origin?: RemoteOrigin) =>
         void this.#restartAgent(record.id, origin),
@@ -1047,6 +1050,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     this.#installReset();
     this.#installOpenParent();
     this.#installTakeOver();
+    this.#installCopyId();
     this.#installMainSession();
     this.#installOnlyHere();
     this.#installReceivedFiles();
@@ -2316,8 +2320,30 @@ export class MainWindow extends Adw.ApplicationWindow {
     if (open) void this.#takeOverFrom(open.origin, open.record, round);
   }
 
-  /** Switch the take-over entries with what is on screen. */
+  /** `win.copy-id`: the header menu's "Copy Session ID", for the session on screen, wherever it runs. */
+  #installCopyId(): void {
+    const action = new Gio.SimpleAction({ name: 'copy-id', enabled: this.#idOnScreen() !== null });
+    action.connect('activate', () => {
+      const id = this.#idOnScreen();
+      if (id !== null) this.#copySessionId(id);
+    });
+    this.add_action(action);
+    this.#copyIdAction = action;
+  }
+
+  #idOnScreen(): string | null {
+    return this.#openRecord?.id ?? this.#remoteSessions?.current()?.sessionId ?? null;
+  }
+
+  /** To name a session to an agent, which finds it by this id (`lotsman_session_read`). */
+  #copySessionId(id: string): void {
+    this.get_clipboard().set(id);
+    this._toasts.add_toast(new Adw.Toast({ title: _('Session ID copied'), timeout: 2 }));
+  }
+
+  /** Switch the entries of the session menu with what is on screen. */
   #syncTakeOver(): void {
+    if (this.#copyIdAction) this.#copyIdAction.enabled = this.#idOnScreen() !== null;
     const on = this.#openRemote() !== null;
     for (const action of this.#takeOverActions) action.enabled = on;
   }
@@ -2325,6 +2351,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   #setOpenRecord(record: SessionRecord | null): void {
     this.#openRecord = record;
     if (this.#renameAction) this.#renameAction.enabled = record !== null;
+    if (this.#copyIdAction) this.#copyIdAction.enabled = this.#idOnScreen() !== null;
     const subagent = record !== null && isAgentChild(record);
     if (this.#resetAction) this.#resetAction.enabled = record !== null && !subagent;
     this._parentButton.visible = subagent;
@@ -4197,6 +4224,7 @@ GObject.registerClass(
     // `declare readonly _x` fields above are the matching half: with a literal list there is no
     // generated `Children` type to spread.
     InternalChildren: [
+      'toasts',
       'split',
       'sidebarPage',
       'sidebarTitle',

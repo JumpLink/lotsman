@@ -22,6 +22,7 @@ export declare const GTypeName: 'LotsmanMainWindow';
  * upstream half.
  */
 export declare const InternalChildren: [
+  'toasts',
   'split',
   'sidebarPage',
   'sidebarHost',
@@ -36,6 +37,7 @@ export declare const InternalChildren: [
 
 /** The `_`-prefixed members GJS installs for them. Merge it into the class interface. */
 export interface Children {
+  _toasts: Adw.ToastOverlay;
   _split: Adw.NavigationSplitView;
   _sidebarPage: Adw.NavigationPage;
   _sidebarHost: Adw.Bin;

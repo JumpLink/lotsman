@@ -77,6 +77,8 @@ export interface SessionListOptions {
    * something would be lost.
    */
   readonly onRestartAgent?: (record: SessionRecord, origin?: RemoteOrigin) => void;
+  /** "Copy Session ID" in a row's menu: `id` as its own device knows it, which is what agents take. */
+  readonly onCopyId?: (id: string) => void;
   /**
    * The main session's interest in a row (ADR 0021): `'main'` for the main session itself, else
    * whether it holds the session or waits for its end. Absent: no main session, no such entries.
@@ -127,6 +129,8 @@ const subSessionLabel = () => _('New Sub-Session');
 const handOverLabel = () => _('Hand over to the main session');
 const subscribeLabel = () => _('Tell the main session when it is done');
 const moveToLabel = () => _('Move to Device…');
+/** The same words as the header menu's entry in `window.blp`. */
+const copyIdLabel = () => _('Copy Session ID');
 /** No ellipsis: it only asks when something would be lost. */
 const restartAgentLabel = () => _('Restart Agent');
 /** Scripts and watchers are its background work; the dialog after it names them. */
@@ -141,6 +145,7 @@ const actionLabels: Record<RowAction, () => string> = {
   'move-to': moveToLabel,
   'hand-over': handOverLabel,
   subscribe: subscribeLabel,
+  'copy-id': copyIdLabel,
   'restart-agent': restartAgentLabel,
   'end-agent': endAgentLabel,
   'take-over': takeOverLabel,
@@ -157,6 +162,8 @@ const swipeLook: Record<RowAction, Pick<PrielSwipeSpec, 'iconName' | 'role'>> = 
   'move-to': { iconName: 'send-to-symbolic', role: 'accent' },
   'hand-over': { iconName: 'send-to-symbolic', role: 'success' },
   subscribe: { iconName: 'alarm-symbolic', role: 'success' },
+  // Never shown: the menu has the words for it.
+  'copy-id': { iconName: 'edit-copy-symbolic', role: 'accent' },
   // Never shown, both: a swipe must not end work.
   'restart-agent': { iconName: 'view-refresh-symbolic', role: 'accent' },
   'end-agent': { iconName: 'process-stop-symbolic', role: 'accent' },
@@ -266,6 +273,7 @@ export class SessionList {
       options.onSubSession ||
       options.onHandOver ||
       options.onSubscribe ||
+      options.onCopyId ||
       options.onRestartAgent ||
       options.onTakeOver ||
       options.onMoveTo,
@@ -348,16 +356,21 @@ export class SessionList {
   /** What this row offers, in menu order. */
   #actionsOf(record: SessionRecord): RowAction[] {
     if (this.#built.some((node) => node.more !== undefined && node.record === record)) return [];
-    // Its agent runs it (ADR 0051): the row can only be named.
-    if (isAgentChild(record))
-      return this.#menuOptions.onRename && !this.#remote.of(record.id) ? ['rename'] : [];
-    // A remote row is renamed, started over and handed over on its own device; here it can be taken over.
     const origin = this.#remote.of(record.id);
+    const copyId = Boolean(this.#menuOptions.onCopyId);
+    // Its agent runs it (ADR 0051): the row can only be named and pointed at.
+    if (isAgentChild(record))
+      return [
+        ...(this.#menuOptions.onRename && !origin ? (['rename'] as const) : []),
+        ...(copyId ? (['copy-id'] as const) : []),
+      ];
+    // A remote row is renamed, started over and handed over on its own device; here it can be taken over.
     if (origin)
       return remoteRowActionsOf(Boolean(this.#menuOptions.onTakeOver), {
         online: origin.online,
         moved: record.movedTo !== undefined,
         restart: Boolean(this.#menuOptions.onRestartAgent) && origin.mayRestart === true,
+        copyId,
       });
     const options = this.#menuOptions;
     const handlers = {
@@ -367,6 +380,7 @@ export class SessionList {
       moveTo: Boolean(options.onMoveTo) && options.canMoveTo?.(record) === true,
       handOver: Boolean(options.onHandOver),
       subscribe: Boolean(options.onSubscribe),
+      copyId,
       restartAgent: Boolean(options.onRestartAgent) && this.#restartable.has(record.id),
       endAgent: Boolean(options.onEndAgent) && this.#endable.has(record.id),
     };
@@ -432,6 +446,9 @@ export class SessionList {
       'move-to': options.onMoveTo,
       'hand-over': options.onHandOver,
       subscribe: options.onSubscribe,
+      'copy-id':
+        options.onCopyId &&
+        ((record: SessionRecord) => options.onCopyId?.(this.#remote.of(record.id)?.sessionId ?? record.id)),
       'restart-agent':
         options.onRestartAgent &&
         ((record: SessionRecord) => options.onRestartAgent?.(record, this.#remote.of(record.id))),
