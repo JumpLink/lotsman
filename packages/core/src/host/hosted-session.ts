@@ -241,6 +241,7 @@ export class HostedSession {
         this.#each((v) => v.onConversation?.(record, current));
       },
       onRewound: (sessionId, result) => this.#each((v) => v.onRewound?.(sessionId, result)),
+      onFolder: (sessionId, cwd) => this.#each((v) => v.onFolder?.(sessionId, cwd)),
       onPermission: (question) =>
         new Promise<string | null>((resolve) => {
           const card: OpenCard = {

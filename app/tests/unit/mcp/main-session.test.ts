@@ -274,7 +274,7 @@ export default async () => {
       expect(text).toContain('ses_child');
       expect(text).toContain('/synthetic/tree');
       expect(text).toContain('was not answered');
-      expect(text).toContain('new session');
+      for (const way of ['create the folder again', 'new session']) expect(text).toContain(way);
       next.notContinued('ses_child', { asked: true });
       expect((next.takeNotices('ses_parent') ?? '').includes('folder')).toBe(false);
     });

@@ -59,6 +59,12 @@ ones, commands, other sessions' messages and those whose pictures are gone with 
 any mark, from an older Lotsman or a crash, read **Not answered** and go out together on a tap only: the agent may
 have had them. A chat without a session has no record, so its first message goes back into the entry.
 
+**A chat whose folder is gone has a card over the entry** (`restore-folder.ts`, ADR 0045), from the moment it is
+opened: **Create the Folder and Go On**, and **Choose Another Folder…** for an agent that was measured to load a
+session elsewhere. It has no close button, because no message goes out before there is a folder. The tap sends
+what waits (`waitingToGoOn`), else the window continues a turn that was cut off, else nothing is sent. The card
+about an unanswered question has the first button too.
+
 **A failed turn is on record, a banner is not** (`turn-failure.ts`). A refusal of a *sent* prompt, and a turn
 that ended with nothing in it, write one `system` line with a `failure` field: what happened, the agent's own
 reason, when a limit ends. The chat draws it in the person's language with **Send again** under it while it is

@@ -37,7 +37,7 @@
  */
 
 import { modelInUse } from '../model-policy.ts';
-import type { AgentSessionEvents, AgentSessionOptions } from '../agent-session.ts';
+import type { AgentSessionEvents, AgentSessionOptions, AgentSnapshot } from '../agent-session.ts';
 import { EVENT_OFFER, OP_TAKE_OFFERS, callDevices, isDeviceOp, type DeviceDesk } from './device-desk.ts';
 import type { BoundSession } from '../agent-session.ts';
 import type { AgentSource } from '@lotsman/session';
@@ -261,6 +261,8 @@ const DEVICE_COMMANDS: Readonly<Record<string, CheckOp>> = {
   // Going back drives the session as a prompt does. Asking what is reachable starts nothing here.
   rewind: 'prompt',
   rewindTargets: 'read',
+  // Making the session's own folder again, empty, is the first half of a prompt. No other folder: see `deviceCall`.
+  restoreFolder: 'prompt',
 };
 
 /** A card as a device sees it: without the options it may not choose (a remote yes is `allow_once`). */
@@ -358,11 +360,21 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
     result: { ok: true; value: unknown } | { ok: false; error: string; code?: string },
   ): void => link.send({ id: id as number, ...result });
 
+  /** A device is not offered another folder: it would pick one of its own, and the session runs here. */
+  const shownTo = (snapshot: AgentSnapshot): AgentSnapshot =>
+    isDevice() && snapshot.missingFolder
+      ? { ...snapshot, missingFolder: { ...snapshot.missingFolder, elsewhere: false } }
+      : snapshot;
+  const stateOf = (view: HostedView): Record<string, unknown> => {
+    const state = backendState(view);
+    return { ...state, snapshot: shownTo(state['snapshot'] as AgentSnapshot) };
+  };
+
   const eventsFor = (sub: number, view: () => HostedView | null): ViewerEvents => {
     const device = isDevice();
     const emit = (event: string, data: unknown): void => {
       const current = view();
-      if (current) link.send({ sub, event: 'state', data: backendState(current) });
+      if (current) link.send({ sub, event: 'state', data: stateOf(current) });
       link.send({ sub, event, data: data as Frame[string] });
     };
     const ask = <T>(event: string, data: unknown, fallback: T, original?: PermissionQuestion): Promise<T> =>
@@ -376,7 +388,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
           resolve(value as T);
         });
         const current = view();
-        if (current) link.send({ sub, event: 'state', data: backendState(current) });
+        if (current) link.send({ sub, event: 'state', data: stateOf(current) });
         link.send({ sub, event, data: data as Frame[string], ask: key });
         link.onClose(() => {
           askKinds.delete(key);
@@ -384,7 +396,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
         });
       });
     const events: AgentSessionEvents = {
-      onSnapshot: (snapshot) => emit('onSnapshot', [snapshot]),
+      onSnapshot: (snapshot) => emit('onSnapshot', [shownTo(snapshot)]),
       onEntries: (entries) => emit('onEntries', [entries]),
       onNotice: (message) => emit('onNotice', [message]),
       onImagesRefused: (text) => emit('onImagesRefused', [text, []]),
@@ -397,6 +409,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       onCommands: (v) => emit('onCommands', [v]),
       onConversation: (record, current) => emit('onConversation', [record, current]),
       onRewound: (sessionId, result) => emit('onRewound', [sessionId, result]),
+      onFolder: (sessionId, cwd) => emit('onFolder', [sessionId, cwd]),
       onPermissionSettled: (question, option) => emit('onPermissionSettled', [question, option]),
       // A link that drops is a viewer that never answered: the card waits for another (guardrail 2).
       onPermission: (question) =>
@@ -459,7 +472,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       const live = options.service.join(id);
       if (live) {
         const viewer = adopt((events) => ({ hosted: live, view: live.attach(events) }));
-        return { sub: viewer.sub, state: backendState(viewer.view) };
+        return { sub: viewer.sub, state: stateOf(viewer.view) };
       }
       // Opening a stored session to read it asks nobody: without `start` it stays read-only (4.8).
       check('resume');
@@ -470,7 +483,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
         return { hosted: made.hosted, view: made.view };
       });
       viewer.view.bind(stored.session);
-      return { sub: viewer.sub, state: backendState(viewer.view) };
+      return { sub: viewer.sub, state: stateOf(viewer.view) };
     }
     if (op === 'vouch') {
       if (principalOf().kind !== 'person') throw new Error('only a window of this machine asks that');
@@ -559,7 +572,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       });
       viewer.view.startConversation(made.cwd, made.agent);
       if (asked) allowedOnce.add(viewer.hosted);
-      return { sub: viewer.sub, state: backendState(viewer.view) };
+      return { sub: viewer.sub, state: stateOf(viewer.view) };
     }
     if (op === 'open') {
       if (isDevice()) throw new Error('a device does not open new sessions here');
@@ -579,7 +592,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
         held = made.hosted;
         return { hosted: made.hosted, view: made.view };
       });
-      return { sub: viewer.sub, state: backendState(viewer.view) };
+      return { sub: viewer.sub, state: stateOf(viewer.view) };
     }
     if (op === 'attach') {
       const id = args['id'];
@@ -589,7 +602,7 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
       const hosted = options.service.find(id);
       if (!hosted) throw new Error(`session ${id} is not live here`);
       const viewer = adopt((events) => ({ hosted, view: hosted.attach(events) }));
-      return { sub: viewer.sub, state: backendState(viewer.view) };
+      return { sub: viewer.sub, state: stateOf(viewer.view) };
     }
     if (op === 'reply') {
       const key = args['ask'];
@@ -633,13 +646,13 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
         viewers.set(viewer.sub, joined);
         if (own.viewers === 0 && own.controller.snapshot.sessionId === null)
           await options.service.release(own);
-        link.send({ sub: viewer.sub, event: 'state', data: backendState(joined.view) });
+        link.send({ sub: viewer.sub, event: 'state', data: stateOf(joined.view) });
         return null;
       }
       if ('context' in args) contexts.set(viewer.hosted, (args['context'] as string | null) ?? null);
       const fn = (viewer.view as unknown as Record<string, (...a: unknown[]) => unknown>)[method]!;
       const value = await fn(...list);
-      link.send({ sub: viewer.sub, event: 'state', data: backendState(viewer.view) });
+      link.send({ sub: viewer.sub, event: 'state', data: stateOf(viewer.view) });
       return value === undefined ? null : value;
     }
     if (op === OP_TAKE_OFFERS) {
@@ -694,6 +707,14 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
     // A person resets a chat. An agent of another device never takes messages out of a session here.
     if (method === 'rewind' && principalOf().kind === 'agent')
       throw new Error('an agent does not reset a session');
+    if (method === 'restoreFolder') {
+      if (principalOf().kind === 'agent')
+        throw new Error('an agent does not restore the folder of a session');
+      // A folder of this machine is picked at this machine.
+      if (list[0] !== undefined && list[0] !== null)
+        throw new Error('a device does not move a session to another folder');
+      list = [];
+    }
     if (method === 'rewindTargets') {
       // Exactly what was checked is passed on: a `1` must not pass here as "no" and start the agent there.
       const start = Boolean(list[0]);
@@ -748,16 +769,16 @@ export function serveHostLink(link: FrameLink, options: HostServerOptions): void
         method === 'prompt' ? [null, again, earlier] : [null, typeof list[3] === 'string' ? list[3] : null];
       if (method === 'steer') {
         value = await fn(list[0], images, ...rest);
-        link.send({ sub: viewer.sub, event: 'state', data: backendState(viewer.view) });
+        link.send({ sub: viewer.sub, event: 'state', data: stateOf(viewer.view) });
         return value;
       }
       // Not awaited: the call says it went out. The turn's end is a state frame like every change.
       void Promise.resolve(fn(list[0], images, ...rest))
         .catch(() => undefined)
-        .finally(() => link.send({ sub: viewer.sub, event: 'state', data: backendState(viewer.view) }));
+        .finally(() => link.send({ sub: viewer.sub, event: 'state', data: stateOf(viewer.view) }));
       value = 'sent';
     } else value = await fn(...list);
-    link.send({ sub: viewer.sub, event: 'state', data: backendState(viewer.view) });
+    link.send({ sub: viewer.sub, event: 'state', data: stateOf(viewer.view) });
     return value === undefined ? null : value;
   };
 

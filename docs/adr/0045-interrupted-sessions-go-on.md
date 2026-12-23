@@ -104,15 +104,48 @@ nothing is marked `continued`. `listen` on its own leaves such a turn for a wind
 counts: a disk that does not answer is not a deleted folder, and in a Flatpak nothing is claimed outside the
 home folder.
 
-**The way on is the person's or the parent's**: put the folder back and send a message, or start over in
-another folder. Two shortcuts were left out on purpose:
+*Amended 2026-12-23: a chat must be able to go on.* This section first left two shortcuts out on purpose: to
+create the folder again, because an empty folder is not the worktree, and to load the session from another
+folder, because nobody had tried that with a real agent. The result was a chat that had no way on inside
+Lotsman: two messages stayed unanswered, and many stored chats had a folder that was gone. Both
+reasons still hold, so the first shortcut now says so to the person **and** to the agent, and the second one
+is offered only where it was measured.
 
-- *Create the folder again.* An empty folder is not the worktree. The agent would find none of its files and
-  might write them anew in a place that belongs to no branch.
-- *Load the session from another folder.* `session/load` takes a `cwd`, and the stand-in agent loads a session
-  with a different one. That shows only that the protocol allows it. It has **not been tried with a real
-  agent**. Claude Code files its sessions by folder, so it probably does not find one from elsewhere. If it is
-  measured one day, the chat could offer *Continue in Another Folder*, but only for agents where it works.
+`scripts/probes/acp-load-other-folder.mjs` asks the real agents in a throwaway home. What counts is what
+reaches the model after the load, because an agent may start empty without a word:
+
+| Agent | The folder made again, empty | `session/load` in another folder |
+| --- | --- | --- |
+| Claude (claude-agent-acp 0.119.2) | whole history | whole history, also in a new process afterwards; the model is told the new folder |
+| opencode 2.6.1 | whole history | refused: the session "does not belong to cwd" |
+| Pi (pi-acp 0.0.36) | whole history | refused: "Stored session working directory does not exist" |
+
+`session/resume` behaves the same where an agent has it.
+
+- **"Create the Folder and Go On" is the first button, for every agent.** It works everywhere, needs no
+  second decision and keeps the paths the conversation is full of. "Choose Another Folder…" stands under it
+  for Claude only (`loadsElsewhere`). The card is over the entry as soon as such a chat is opened, before
+  anybody writes; the card about an unanswered question has the first button too.
+- **Only the person's tap makes the folder.** Opening the chat, a message, a continuation, a restart and
+  `listen` never do. No tool and no window action can press the button. A paired device that may drive
+  sessions can, for the session's own folder only; an agent on another device cannot.
+- **The tap goes on.** What the person wrote and got no answer to goes out with it. Without such a message a
+  turn that was cut off is continued, in Manual like everything that could not go on; one that waited for an
+  answer is told that it got none, and that this is not a yes. With neither, nothing is sent.
+- **The agent is told with the next message, whoever writes it** (`folderNote`): that the folder was gone and
+  is empty or another one now, that uncommitted files are gone with it, and to look (`git worktree list`,
+  branches, log) before it writes anything. `folderNews` on the session record holds that until it was said,
+  so a restart in between does not lose it. It is an observation, not a permission. A slash command goes
+  without it, and the message after it brings it.
+- **Another folder is stored only once the agent has loaded the session there.** Another version of the agent
+  may refuse; then the record is as it was.
+- **Lotsman runs no git and creates no worktree again.** The `.git` file that would say that it was one went
+  with the folder, so the note says "if it was a git worktree".
+- **A parent agent has no button.** Its notice says what it can do itself: create the folder, as a worktree if
+  it was one, and send a message that says what is in it.
+
+Known limits: a folder on a drive that is not connected looks like a deleted one, if the place it is mounted
+at is gone too. If the folder is made again outside Lotsman, nobody tells the agent.
 
 ### One after the other
 

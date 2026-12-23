@@ -75,6 +75,8 @@ export interface LostQuestion {
   readonly asked: string;
   /** Why the session does not go on, as a sentence. */
   readonly why: string;
+  /** Because its folder is gone, which the person can change. */
+  readonly folder?: true;
   /** Epoch ms. */
   readonly at: number;
 }
@@ -142,8 +144,9 @@ function parseEntry(value: unknown): InterruptedEntry | null {
 
 function parseLost(value: unknown): LostQuestion | null {
   if (!isObject(value) || typeof value['at'] !== 'number') return null;
-  const { id, asked, why, at } = value;
-  return isText(id) && isText(asked) && isText(why) ? { id, asked, why, at } : null;
+  const { id, asked, why, at, folder } = value;
+  if (!isText(id) || !isText(asked) || !isText(why)) return null;
+  return { id, asked, why, at, ...(folder === true ? { folder } : {}) };
 }
 
 function parseFile(text: string): InterruptedFile | null {

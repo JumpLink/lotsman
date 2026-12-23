@@ -121,6 +121,9 @@ export function stopAllConfirmation(count: number): ResetConfirmation {
   };
 }
 
+/** Its own work was cut off, as opposed to one that only has something to read. */
+const wasCut = ({ work }: InterruptedEntry): boolean => work.includes('turn') || work.includes('tasks');
+
 export class ContinueSessions {
   readonly #ports: ContinuePorts;
   readonly #queue: ContinuationQueue;
@@ -129,6 +132,8 @@ export class ContinueSessions {
   /** Continued by this run: what "Stop all" ends. */
   readonly #started = new Set<string>();
   readonly #stuck = new Set<string>();
+  /** Not continued because the folder is gone: what they go on with once the person has given it back. */
+  readonly #noFolder = new Map<string, InterruptedEntry>();
   /** Until the person opened the session, dismissed the card, or went on there. */
   readonly #lost = new Map<string, LostQuestion>();
   /** Stopped while their agent was still coming up. */
@@ -256,6 +261,10 @@ export class ContinueSessions {
 
   /** The person opened `id`, so its "not continued" mark and its lost question have done their work. */
   seen(id: string): void {
+    // Its card may be from an earlier start, and is all that is known of the session by now.
+    const lost = this.#lost.get(id);
+    if (lost?.folder && !this.#noFolder.has(id))
+      this.#noFolder.set(id, { id, at: lost.at, work: ['turn'], asked: lost.asked });
     const marked = this.#stuck.delete(id);
     if (this.#dropLost(id) || marked) this.#ports.onChange();
   }
@@ -263,6 +272,35 @@ export class ContinueSessions {
   /** The person has read about the question of `id`. */
   dismissLost(id: string): void {
     if (this.#dropLost(id)) this.#ports.onChange();
+  }
+
+  /**
+   * The person gave `id` its folder back and wrote nothing that waits: go on where it was cut off, in Manual
+   * like everything that could not go on. `false` when nothing was cut off here.
+   */
+  folderBack(id: string): boolean {
+    const entry = this.#noFolder.get(id);
+    if (!entry || this.holds(id)) return false;
+    this.#noFolder.delete(id);
+    this.#stuck.delete(id);
+    this.#dropLost(id);
+    const text = this.#textFor(entry);
+    if (text === '') return false;
+    this.#waking.add(id);
+    void this.#ports
+      .begin(id, text, false)
+      .then(
+        () => void this.#started.add(id),
+        (error: unknown) => {
+          this.#entries.set(id, entry);
+          this.#failed(id, error);
+        },
+      )
+      .finally(() => {
+        this.#waking.delete(id);
+        this.#ports.onChange();
+      });
+    return true;
   }
 
   /** `id` waits here for its turn or for the tap: nobody else sends to it by itself meanwhile. */
@@ -278,6 +316,7 @@ export class ContinueSessions {
   /** Where the person went on themselves, the mode is theirs again and there is nothing left to ask. */
   observe(): void {
     for (const id of this.#lost.keys()) if (this.#ports.running(id)) this.#dropLost(id);
+    for (const id of this.#noFolder.keys()) if (this.#ports.running(id)) this.#noFolder.delete(id);
     for (const id of this.#guarded)
       if (!this.#started.has(id) && !this.holds(id) && this.#ports.running(id)) {
         this.#guarded.delete(id);
@@ -319,7 +358,12 @@ export class ContinueSessions {
           if (this.#stopped.delete(id)) this.#ports.cancel(id);
           else if (this.#autoYes.has(id)) this.#ports.setMode(id, 'auto');
         },
-        (error: unknown) => this.#failed(id, error),
+        (error: unknown) => {
+          this.#failed(id, error);
+          // What woke it is not lost with the start: it goes along when there is a folder again.
+          if (error instanceof MissingFolderError)
+            this.#keepForFolder({ id, at: Date.now(), work: [], messages: text });
+        },
       )
       .finally(() => {
         this.#waking.delete(id);
@@ -353,11 +397,12 @@ export class ContinueSessions {
         this.#ports.autoAfterRestart() &&
         [...this.#offered].some((id) => this.#entries.get(id)?.ranAuto && !this.#isSupervised(id)),
       auto: this.#autoOpen.size > 0 ? [...this.#autoOpen].map((id) => this.#titleOf(id)) : null,
-      lost: [...this.#lost.values()].map(({ id, asked, why }) => ({
+      lost: [...this.#lost.values()].map(({ id, asked, why, folder }) => ({
         id,
         title: this.#titleOf(id),
         asked,
         why,
+        ...(folder ? { folder } : {}),
       })),
     };
   }
@@ -428,21 +473,16 @@ export class ContinueSessions {
       this.#ports.journal.drop(id);
       throw new MissingFolderError(folder);
     }
-    const cut = entry.work.includes('turn') || entry.work.includes('tasks');
-    const parts = [
-      cut ? this.#text(entry) : '',
-      entry.messages ?? '',
-      this.#ports.takeNotices(id) ?? '',
-    ].filter((part) => part !== '');
-    if (parts.length === 0) {
+    const text = this.#textFor(entry);
+    if (text === '') {
       this.#forget(id);
       return;
     }
     // Before anything is sent: a crash from here on does not continue it a second time.
     this.#ports.journal.continuing(id);
-    if (cut) this.#ports.note(id, _('Lotsman goes on with this session by itself.'));
+    if (wasCut(entry)) this.#ports.note(id, _('Lotsman goes on with this session by itself.'));
     try {
-      await this.#ports.begin(id, parts.join('\n\n'), this.#autoYes.has(id));
+      await this.#ports.begin(id, text, this.#autoYes.has(id));
       this.#started.add(id);
       if (this.#stopped.delete(id)) {
         this.#ports.cancel(id);
@@ -453,6 +493,23 @@ export class ContinueSessions {
     } finally {
       this.#ports.journal.settled(id);
     }
+  }
+
+  /** Everything `entry` goes on with, its notices taken; empty for nothing. */
+  #textFor(entry: InterruptedEntry): string {
+    return [
+      wasCut(entry) ? this.#text(entry) : '',
+      entry.messages ?? '',
+      this.#ports.takeNotices(entry.id) ?? '',
+    ]
+      .filter((part) => part !== '')
+      .join('\n\n');
+  }
+
+  #keepForFolder(entry: InterruptedEntry): void {
+    const before = this.#noFolder.get(entry.id);
+    const messages = [before?.messages, entry.messages].filter((part) => part).join('\n\n');
+    this.#noFolder.set(entry.id, { ...entry, ...before, ...(messages ? { messages } : {}) });
   }
 
   #text(entry: InterruptedEntry): string {
@@ -468,7 +525,9 @@ export class ContinueSessions {
 
   #failed(id: string, error: unknown): void {
     const reason = error instanceof Error ? error.message : String(error);
-    const asked = this.#entries.get(id)?.asked;
+    const entry = this.#entries.get(id);
+    const asked = entry?.asked;
+    if (entry && error instanceof MissingFolderError) this.#keepForFolder(entry);
     this.#ports.log(`${id}: not continued: ${reason}`);
     this.#autoOpen.delete(id);
     // It did not go on, so whatever wakes it later does so in Manual.
@@ -489,7 +548,7 @@ export class ContinueSessions {
     this.#stuck.add(id);
     const question = asked && fmt(_('It was waiting for your answer: {question}'), { question: asked });
     this.#ports.note(id, question ? `${why}\n${question}` : why);
-    if (asked) this.#lose(id, asked, why);
+    if (asked) this.#lose(id, asked, why, folder !== undefined);
     this.#ports.notContinued(id, {
       ...(folder === undefined ? {} : { folder }),
       ...(asked ? { asked: true as const } : {}),
@@ -506,8 +565,8 @@ export class ContinueSessions {
     if (asked) this.#lose(id, asked, why);
   }
 
-  #lose(id: string, asked: string, why: string): void {
-    this.#lost.set(id, { id, asked, why, at: Date.now() });
+  #lose(id: string, asked: string, why: string, folder = false): void {
+    this.#lost.set(id, { id, asked, why, at: Date.now(), ...(folder ? { folder } : {}) });
     this.#keepLost();
   }
 

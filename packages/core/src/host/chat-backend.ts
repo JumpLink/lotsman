@@ -33,6 +33,7 @@ export type ChatBackend = Pick<
   | 'permissionWaiting'
   | 'prompt'
   | 'restartAgent'
+  | 'restoreFolder'
   | 'rewind'
   | 'rewindTargets'
   | 'setConfigOption'

@@ -264,6 +264,80 @@ template $LotsmanChat: Adw.Bin {
         }
       }
 
+      // The chat's folder is gone (ADR 0045, `core/restore-folder.ts`). No close button: without a folder no
+      // message goes out, and this is the way on. The buttons stand one under the other for 360 px.
+      Adw.Clamp {
+        maximum-size: 720;
+        tightening-threshold: 720;
+
+        Gtk.Box folderNotice {
+          visible: false;
+          orientation: vertical;
+          spacing: 6;
+          margin-start: 12;
+          margin-end: 12;
+          margin-top: 6;
+
+          styles [
+            "card",
+          ]
+
+          Gtk.Label {
+            label: _("The folder of this chat is gone");
+            wrap: true;
+            xalign: 0;
+            margin-top: 12;
+            margin-start: 12;
+            margin-end: 12;
+
+            styles [
+              "heading",
+            ]
+          }
+
+          Gtk.Label folderBody {
+            use-markup: false;
+            wrap: true;
+            wrap-mode: word_char;
+            xalign: 0;
+            margin-start: 12;
+            margin-end: 12;
+          }
+
+          Gtk.Label folderProblem {
+            use-markup: false;
+            visible: false;
+            wrap: true;
+            wrap-mode: word_char;
+            xalign: 0;
+            margin-start: 12;
+            margin-end: 12;
+
+            styles [
+              "error",
+            ]
+          }
+
+          Gtk.Box {
+            orientation: vertical;
+            spacing: 6;
+            margin-top: 6;
+            margin-bottom: 12;
+            margin-start: 12;
+            margin-end: 12;
+
+            Gtk.Button folderCreate {
+              can-shrink: true;
+            }
+
+            Gtk.Button folderChoose {
+              label: _("Choose Another Folder…");
+              can-shrink: true;
+            }
+          }
+        }
+      }
+
       // A newer adapter than the one this chat's agent runs (issue #433, `staleAdapterNotice`): the old
       // process keeps the old model list until it restarts. The button restarts only this chat's agent.
       Adw.Clamp {

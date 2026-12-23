@@ -29,6 +29,8 @@
  * same rule the CLI's Ctrl-C obeys (`AGENTS.md`).
  */
 
+import { homedir } from 'node:os';
+
 import { originLine, parseOrigin } from './origin-line.ts';
 import {
   ERROR_CODES,
@@ -70,6 +72,7 @@ import {
   cleanMcp,
   cleanWanted,
   type AgentSource,
+  type FolderNews,
   type HostRecord,
   type SessionRecord,
   type TaskNote,
@@ -178,6 +181,7 @@ import {
 import { conversationRecord, unsavedMessage } from './conversation.ts';
 import { needsNode } from './agents/host-agents.ts';
 import { questionLine } from './questions/question-line.ts';
+import { folderLine, folderNote, loadsElsewhere, type MissingFolder } from './restore-folder.ts';
 import { failureKind, MissingFolderError, outOfMemoryOf, rateLimitOf, rateLimitSentence } from './failure.ts';
 import {
   agentReason,
@@ -410,6 +414,8 @@ export interface AgentSessionEvents {
    * agent's conversation and from the stored transcript. The surface drops the same lines.
    */
   onRewound?(sessionId: SessionId, result: RewindResult): void;
+  /** The session runs in the folder `cwd` from here on (`restoreFolder`); already persisted. */
+  onFolder?(sessionId: SessionId, cwd: string): void;
 }
 
 export interface AgentSnapshot {
@@ -459,6 +465,11 @@ export interface AgentSnapshot {
   readonly canSteer?: boolean;
   /** A message added to the running turn that the agent has not read yet (`steering.ts`), or `null`. */
   readonly steerWait?: SteerWait | null;
+  /**
+   * The open session's folder is not there (ADR 0045), as far as anybody looked: when it was opened and with
+   * each message. `restoreFolder` is the way on. Optional for an older host's snapshot.
+   */
+  readonly missingFolder?: MissingFolder | null;
   /**
    * Set on the page of a subagent the agent runs by itself (ADR 0051): whether it can be stopped now, and
    * whether a message can reach it. `state` says whether it works.
@@ -552,6 +563,8 @@ export interface BoundSession {
   readonly mcp?: readonly string[];
   /** Messages at the end of its record without an answer (`unansweredAtEnd`). The next prompt marks them. */
   readonly unanswered?: readonly string[];
+  /** What its agent still has to hear about its folder. */
+  readonly folderNews?: FolderNews;
 }
 
 /**
@@ -674,6 +687,10 @@ export interface AgentSessionOptions {
    * Absent: never asked, and the agent finds out.
    */
   readonly folderGone?: (path: string) => boolean;
+  /** Make a session's folder again (`makeFolder`), for `restoreFolder`. Absent: it cannot. */
+  readonly makeFolder?: (path: string) => void;
+  /** Persist where a session runs and what its agent has to hear about it (`withFolder`). */
+  readonly saveFolder?: (sessionId: SessionId, cwd: string, news: FolderNews | null) => void;
   /**
    * The environment lotsman runs in, which the agent inherits: a context limit exported in the shell is
    * in effect too, so the indicator measures against it. Absent: none.
@@ -801,6 +818,14 @@ export class AgentSession {
   readonly #resolveAgent: AgentSessionOptions['resolveAgent'];
   readonly #contextLimit: AgentSessionOptions['contextLimit'];
   readonly #folderGone: (path: string) => boolean;
+  readonly #makeFolder: ((path: string) => void) | undefined;
+  readonly #saveFolder: NonNullable<AgentSessionOptions['saveFolder']>;
+  /** The open session's folder was not there when it was last looked for. */
+  #folderMissing = false;
+  /** What a session's agent still has to hear about its folder; newer than a record read before it. */
+  readonly #folderNews = new Map<SessionId, FolderNews | null>();
+  /** The session is being loaded in another folder: a message waits for how that ends. */
+  #movingFolder: Promise<void> | null = null;
   readonly #inheritedEnv: Readonly<Record<string, string | undefined>>;
   readonly #now: () => string;
   /** The running agent process; see `AgentSnapshot.agentProcess`. */
@@ -1122,6 +1147,8 @@ export class AgentSession {
     this.#resolveAgent = options.resolveAgent;
     this.#contextLimit = options.contextLimit;
     this.#folderGone = options.folderGone ?? (() => false);
+    this.#makeFolder = options.makeFolder;
+    this.#saveFolder = options.saveFolder ?? (() => {});
     this.#inheritedEnv = options.inheritedEnv ?? {};
     this.#now = options.now ?? (() => new Date().toISOString());
     this.#open = options.open ?? ((openOptions) => openAgent(openOptions));
@@ -1180,6 +1207,10 @@ export class AgentSession {
       agentProcess: this.#agentProcess,
       canSteer: this.#canSteer(),
       steerWait: this.#steerWait(),
+      missingFolder:
+        this.#session && this.#folderMissing
+          ? { cwd: this.#session.cwd, elsewhere: loadsElsewhere(this.#agentIdOf(this.#session)) }
+          : null,
       ...(this.#rewinding ? { rewinding: true as const } : {}),
     };
   }
@@ -1496,6 +1527,9 @@ export class AgentSession {
       const names = cleanMcp(session.mcp);
       this.#mcpOn.set(session.id, names === null ? null : new Set(names));
     }
+    if (session !== null && !this.#folderNews.has(session.id))
+      this.#folderNews.set(session.id, session.folderNews ?? null);
+    this.#folderMissing = session !== null && !session.agentChild && this.#lacksFolder(session);
     if (session?.supervised) this.#supervised.add(session.id);
     if (session?.unanswered?.length) this.#unanswered.set(session.id, session.unanswered);
     else if (session !== null) this.#unanswered.delete(session.id);
@@ -2153,6 +2187,7 @@ export class AgentSession {
     again: readonly string[] = [],
     earlier: readonly string[] = [],
   ): Promise<void> {
+    if (this.#movingFolder) await this.#movingFolder;
     // Refused, not kept for later: it was written for the conversation that is going, and by the time the
     // rewind has ended another session may be open. The caller still has the text.
     if (this.#rewinding) throw new RewindInProgressError();
@@ -2629,8 +2664,94 @@ export class AgentSession {
    * says anything at all. One that has the session loaded goes on; what it needs is its business.
    */
   #checkFolder(session: BoundSession): void {
-    if (this.#processAlive && this.#agentSession === session.id) return;
-    if (this.#folderGone(session.cwd)) throw new MissingFolderError(session.cwd);
+    const lacking = this.#lacksFolder(session);
+    if (this.#session?.id === session.id) this.#folderMissing = lacking;
+    if (lacking) throw new MissingFolderError(session.cwd);
+  }
+
+  #lacksFolder(session: BoundSession): boolean {
+    if (this.#processAlive && this.#agentSession === session.id) return false;
+    return this.#folderGone(session.cwd);
+  }
+
+  /**
+   * The way on for the open session when its folder is gone (ADR 0045): the folder made again, empty, or the
+   * session moved to the folder `to`. **Only for a tap of the person's**: nothing here calls it. Sends nothing;
+   * the agent is told with the next message, whoever writes it and after whatever restart (`folderNote`).
+   *
+   * Another folder is taken only from an agent measured to load a session there, and stored only once it has
+   * done so: another version of it may not, and the session would be lost in a folder it was never in.
+   */
+  async restoreFolder(to: string | null = null): Promise<void> {
+    const session = this.#session;
+    if (!session || session.agentChild || this.#turn || this.#rewinding || this.#movingFolder)
+      throw new Error(_('Its folder cannot be changed now.'));
+    if (!this.#lacksFolder(session)) {
+      this.#haveFolder();
+      return;
+    }
+    if (to === null) {
+      if (!this.#makeFolder) throw new Error(_('The folder cannot be created here.'));
+      try {
+        this.#makeFolder(session.cwd);
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        throw new Error(fmt(_('The folder could not be created: {reason}'), { reason }), { cause: error });
+      }
+      this.#newFolder(session, { how: 'made' });
+      return;
+    }
+    if (!loadsElsewhere(this.#agentIdOf(session)))
+      throw new Error(_('This agent cannot go on with a chat in another folder.'));
+    if (!to.startsWith('/') || this.#folderGone(to)) throw new MissingFolderError(to, 'new');
+    const moved: BoundSession = { ...session, cwd: to };
+    this.#session = moved;
+    const moving = this.#attach(moved).then(
+      () => {
+        // Another chat was opened meanwhile: nothing was loaded, so nothing is stored.
+        if (this.#session !== moved || this.#agentSession !== moved.id) return;
+        this.#newFolder(moved, { how: 'moved', from: session.cwd });
+      },
+      (error: unknown) => {
+        if (this.#session === moved) {
+          this.#session = session;
+          this.#folderMissing = true;
+        }
+        this.#setAttachment({ status: 'none' });
+        const reason = error instanceof Error ? error.message : String(error);
+        throw new Error(
+          fmt(_('The chat could not be opened in {folder}: {reason}'), { folder: to, reason }),
+          {
+            cause: error,
+          },
+        );
+      },
+    );
+    this.#movingFolder = moving.catch(() => undefined);
+    try {
+      await moving;
+    } finally {
+      this.#movingFolder = null;
+      this.#emit();
+    }
+  }
+
+  #newFolder(session: BoundSession, news: FolderNews): void {
+    // What it lost first stays what the agent has to hear, when it has not heard that yet.
+    const before = this.#folderNews.get(session.id);
+    const told = news.how === 'moved' && before?.how === 'moved' ? before : news;
+    this.#folderNews.set(session.id, told);
+    this.#saveFolder(session.id, session.cwd, told);
+    this.#events.onFolder?.(session.id, session.cwd);
+    const text = folderLine(session.cwd, news, homedir());
+    this.#record(session.id, [{ kind: 'system', text, at: this.#now(), sessionId: session.id }]);
+    this.#haveFolder();
+  }
+
+  #haveFolder(): void {
+    this.#folderMissing = false;
+    this.#forgiveStartFailure();
+    this.#emit();
   }
 
   /** The agent a session needs: its own copy when the window can tell, else the window's. */
@@ -2649,9 +2770,11 @@ export class AgentSession {
    * **A slash command goes without it**: ACP runs a command only when the prompt *starts* with `/name`,
    * so the voice instruction in front would turn `/compact` into a sentence about compacting.
    */
-  #withTurnContext(body: string): string {
+  #withTurnContext(body: string, session: BoundSession): string {
     if (body.startsWith('/')) return body;
-    const context = [this.#turnContext?.(), this.#turnNote].filter((part) => part).join('\n\n');
+    const news = this.#folderNews.get(session.id) ?? null;
+    const folder = news === null ? null : folderNote(session.cwd, news);
+    const context = [this.#turnContext?.(), folder, this.#turnNote].filter((part) => part).join('\n\n');
     return context ? `${context}\n\n${body}` : body;
   }
 
@@ -2963,7 +3086,15 @@ export class AgentSession {
     // to this feed while it is set — up to the moment the turn has settled, so nothing that arrives
     // between the prompt's answer and this line falls between the turn and the out-of-turn path.
     // What goes over the wire: the person's words behind the turn's context and the message's note.
-    const sent = this.#withTurnContext(body);
+    const sent = this.#withTurnContext(body, session);
+    // Told once the agent answers it: one that dies or refuses before has not heard it, and hears it next time.
+    let telling = sent !== body && Boolean(this.#folderNews.get(session.id));
+    const told = (): void => {
+      if (!telling) return;
+      telling = false;
+      this.#folderNews.set(session.id, null);
+      this.#saveFolder(session.id, session.cwd, null);
+    };
     this.#sentPrompt = {
       sessionId: session.id,
       cursor: null,
@@ -2972,7 +3103,10 @@ export class AgentSession {
     this.#turnSaid = false;
     this.#lastMessage = null;
     this.#turnFeed = (notification) => {
-      if (saysSomething(notification.update)) this.#turnSaid = true;
+      if (saysSomething(notification.update)) {
+        this.#turnSaid = true;
+        told();
+      }
       this.#lastMessage = foldLastMessage(this.#lastMessage, notification.update);
       this.#onUpdate(notification, body, sent, session.id);
     };
@@ -2986,6 +3120,7 @@ export class AgentSession {
         ...(images.length > 0 ? { images } : {}),
         onUpdate: () => {},
       }));
+      told();
     } finally {
       this.#turnFeed = null;
       this.#flushNotes(session.id);

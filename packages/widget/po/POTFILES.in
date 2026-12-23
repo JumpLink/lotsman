@@ -161,6 +161,7 @@ packages/core/src/questions/window-publish.ts
 packages/core/src/quota.ts
 packages/core/src/read-aloud.ts
 packages/core/src/reset-menu.ts
+packages/core/src/restore-folder.ts
 packages/core/src/rewind.ts
 packages/core/src/run.ts
 packages/core/src/schema.ts

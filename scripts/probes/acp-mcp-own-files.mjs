@@ -36,7 +36,7 @@ import { fileURLToPath } from 'node:url';
 import { withMcpHold } from '../../packages/core/src/agents/own-mcp.ts';
 import { sessionMeta } from '../../packages/core/src/session-meta.ts';
 import { ownMcpServers } from '../../packages/core/src/agents/own-mcp-files.ts';
-import { AGENTS, fakeApi, runMcpServer } from './mcp-bench.mjs';
+import { AGENTS, fakeApi, onlyLocal, openCodeConfig, runMcpServer } from './mcp-bench.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
 const MODEL = 'claude-sonnet-4-5';
@@ -72,10 +72,7 @@ async function bench(id, files) {
     command: [process.execPath, SELF, '--mcp'],
     environment: { PROBE_LOG: log, PROBE_NAME: label },
   });
-  const base = {
-    model: `anthropic/${MODEL}`,
-    provider: { anthropic: { options: { baseURL: `${url}/v1`, apiKey: 'none' } } },
-  };
+  const base = openCodeConfig(url);
   write(join(config, 'opencode.json'), base);
   write(join(pi, 'models.json'), { providers: { anthropic: { baseUrl: url } } });
   write(join(pi, 'settings.json'), {
@@ -395,6 +392,7 @@ async function files(id) {
 
 if (process.argv[2] === '--mcp') runMcpServer();
 else {
+  onlyLocal();
   const [id, how = 'hold'] = process.argv.slice(2);
   const run = { hold, cost, files }[how];
   if (!AGENTS[id] || !run) throw new Error('usage: claude|opencode|pi [hold|cost|files]');

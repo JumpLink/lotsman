@@ -249,6 +249,9 @@ export interface WantedSettings {
   effort?: string;
 }
 
+/** Its folder was gone: the person had it `made` again, empty, or `moved` the session on `from` it. */
+export type FolderNews = { readonly how: 'made' } | { readonly how: 'moved'; readonly from: string };
+
 export interface SessionRecord {
   /** The agent's own session id. Opaque; lotsman stores it and hands it back, never parses it. */
   id: SessionId;
@@ -310,6 +313,10 @@ export interface SessionRecord {
    * means every server, as for all sessions before that ADR.
    */
   mcp?: readonly string[];
+  /**
+   * What became of `cwd` that the agent has not been told yet (ADR 0045). Gone with the message that tells it.
+   */
+  folderNews?: FolderNews;
   /** How this session is put back in front of an agent. Recorded, then honoured on resume. */
   reattach: 'load' | 'resume' | null;
   turns: TranscriptEntry[];
@@ -510,6 +517,19 @@ export function withReported(record: SessionRecord, reported: WantedSettings): S
   const { reported: _previous, ...rest } = record;
   const clean = cleanWanted(reported);
   return clean === null ? rest : { ...rest, reported: clean };
+}
+
+/** `value` as `FolderNews`, `null` for anything else. */
+export function cleanFolderNews(value: unknown): FolderNews | null {
+  const { how, from } = (value ?? {}) as { how?: unknown; from?: unknown };
+  if (how === 'made') return { how };
+  return how === 'moved' && typeof from === 'string' && from.startsWith('/') ? { how, from } : null;
+}
+
+/** The session runs in `cwd` from here on; `news` is what its agent still has to hear. `updatedAt` stays. */
+export function withFolder(record: SessionRecord, cwd: string, news: FolderNews | null): SessionRecord {
+  const { folderNews: _previous, ...rest } = record;
+  return { ...rest, cwd, ...(news === null ? {} : { folderNews: news }) };
 }
 
 // `@` and a launcher id stand for that agent's own servers, as one entry (`ownMcpMark` in the core).

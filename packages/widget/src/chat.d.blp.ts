@@ -35,6 +35,11 @@ export declare const InternalChildren: [
   'limitBody',
   'limitChooseModel',
   'limitDismiss',
+  'folderNotice',
+  'folderBody',
+  'folderProblem',
+  'folderCreate',
+  'folderChoose',
   'adapterNotice',
   'adapterHeading',
   'adapterBody',
@@ -66,6 +71,11 @@ export interface Children {
   _limitBody: Gtk.Label;
   _limitChooseModel: Gtk.Button;
   _limitDismiss: Gtk.Button;
+  _folderNotice: Gtk.Box;
+  _folderBody: Gtk.Label;
+  _folderProblem: Gtk.Label;
+  _folderCreate: Gtk.Button;
+  _folderChoose: Gtk.Button;
   _adapterNotice: Gtk.Box;
   _adapterHeading: Gtk.Label;
   _adapterBody: Gtk.Label;

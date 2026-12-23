@@ -1,10 +1,11 @@
 import { describe, expect, it } from '@gjsify/unit';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
 import {
   AgentSession,
+  boundSession,
   NodeLock,
   OPENCODE_COMMAND,
   parseMemoryState,
@@ -98,6 +99,46 @@ export default async () => {
         if (path === undefined) delete process.env['PATH'];
         else process.env['PATH'] = path;
       }
+    });
+  });
+
+  await describe('session host — a folder that is gone', async () => {
+    await it('a hosted chat makes it again, and the record keeps what the agent has to hear', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'lotsman-host-folder-'));
+      const paths = {
+        sessionsFile: join(dir, 'sessions.json'),
+        settingsFile: join(dir, 'settings.json'),
+      } as LotsmanPaths;
+      const cwd = join(dir, 'deep', 'tree');
+      const at = '2026-01-01T00:00:00.000Z';
+      const store = createSessionStore(paths.sessionsFile);
+      store.create({
+        id: 'ses_fixture_tree',
+        principal: LOCAL_PRINCIPAL,
+        agent: 'opencode',
+        agentSource: 'host',
+        cwd,
+        title: null,
+        createdAt: at,
+        updatedAt: at,
+        turns: [],
+      } as never);
+      const command = { id: 'opencode', title: 'opencode', program: 'opencode', args: ['acp'] };
+      const { hosted, view } = new SessionService().host({
+        ...hostSessionOptions(paths).optionsFor({ command }),
+        events: { onSnapshot: () => {}, onEntries: () => {} },
+      });
+      view.bind(boundSession(store.get('ses_fixture_tree')!));
+      expect(view.snapshot.missingFolder?.cwd).toBe(cwd);
+      expect(existsSync(cwd)).toBe(false);
+      await view.restoreFolder();
+      expect(existsSync(cwd)).toBe(true);
+      expect(view.snapshot.missingFolder).toBe(null);
+      expect(createSessionStore(paths.sessionsFile).get('ses_fixture_tree')?.folderNews).toStrictEqual({
+        how: 'made',
+      });
+      await hosted.controller.shutdown(0);
+      rmSync(dir, { recursive: true, force: true });
     });
   });
 

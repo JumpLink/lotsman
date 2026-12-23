@@ -84,6 +84,11 @@ import {
   loginUnavailableReason,
   windowCanSignIn,
   folderGone,
+  makeFolder,
+  createFolderLabel,
+  missingFolderBody,
+  waitingToGoOn,
+  type MissingFolder,
   shortLivedFolder,
   gatherNodeMajor,
   questionLine,
@@ -340,6 +345,15 @@ export interface LotsmanChatOptions {
   readonly saveWanted?: AgentSessionOptions['saveWanted'];
   /** Keep the model and effort the agent last reported for a session (`withReported`, ADR 0049). */
   readonly saveReported?: AgentSessionOptions['saveReported'];
+  /** Keep where a session runs after its folder was gone (`withFolder`, ADR 0045). */
+  readonly saveFolder?: AgentSessionOptions['saveFolder'];
+  /** The session runs in another folder from here on. */
+  readonly onFolder?: (sessionId: string, cwd: string) => void;
+  /**
+   * The person gave the session its folder back and has nothing written that waits. The host may go on with
+   * it by itself; `false` when it has nothing to go on with.
+   */
+  readonly onFolderBack?: (sessionId: string) => boolean;
   /** Persists which MCP servers a session has on; see `AgentSessionOptions`. */
   readonly saveMcp?: AgentSessionOptions['saveMcp'];
   /** Persist streamed transcript lines. Called once per arriving batch, in order. */
@@ -649,6 +663,12 @@ export class LotsmanChat extends Adw.Bin {
   declare readonly _limitHeading: Gtk.Label;
   declare readonly _limitBody: Gtk.Label;
   declare readonly _limitChooseModel: Gtk.Button;
+  /** The chat's folder is gone. Shown by `#renderMissingFolder` only. */
+  declare readonly _folderNotice: Gtk.Box;
+  declare readonly _folderBody: Gtk.Label;
+  declare readonly _folderProblem: Gtk.Label;
+  declare readonly _folderCreate: Gtk.Button;
+  declare readonly _folderChoose: Gtk.Button;
   /** The newer-adapter notice (issue #433). Shown by `#renderAdapterNotice` only. */
   declare readonly _adapterNotice: Gtk.Box;
   declare readonly _adapterHeading: Gtk.Label;
@@ -916,6 +936,13 @@ export class LotsmanChat extends Adw.Bin {
   readonly #gate: LotsmanChatOptions['gate'];
   readonly #publish: LotsmanChatOptions['publishQuestion'];
   readonly #hostConversation: LotsmanChatOptions['onConversation'];
+  readonly #onFolderBack: LotsmanChatOptions['onFolderBack'];
+  /** Its folder is being made or changed right now. */
+  #restoringFolder = false;
+  /** Why the last tap about the folder did not work. */
+  #folderProblem: string | null = null;
+  /** The session a tap outside this chat was for (`goOnWithFolder`), until its host has said how it is. */
+  #folderTap: string | null = null;
   readonly #hostNotice: LotsmanChatOptions['onNotice'];
   readonly #hostActivity: LotsmanChatOptions['onActivity'];
   readonly #onWriteToSubagent: LotsmanChatOptions['onWriteToSubagent'];
@@ -968,6 +995,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#publish = options.publishQuestion;
     this.#publishAsk = options.publishAsk;
     this.#hostConversation = options.onConversation;
+    this.#onFolderBack = options.onFolderBack;
     this.#hostNotice = options.onNotice;
     this.#hostActivity = options.onActivity;
     this.#onWriteToSubagent = options.onWriteToSubagent;
@@ -1023,6 +1051,7 @@ export class LotsmanChat extends Adw.Bin {
       command: options.agent,
       nodeMajor: gatherNodeMajor,
       folderGone,
+      makeFolder,
       ...(options.configCache ? { configCache: options.configCache } : {}),
       ...(options.limitMemory ? { limitMemory: options.limitMemory } : {}),
       ...(options.commandMemory ? { commandMemory: options.commandMemory } : {}),
@@ -1039,6 +1068,7 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.history ? { history: options.history } : {}),
       ...(options.saveWanted ? { saveWanted: options.saveWanted } : {}),
       ...(options.saveReported ? { saveReported: options.saveReported } : {}),
+      ...(options.saveFolder ? { saveFolder: options.saveFolder } : {}),
       ...(options.saveMcp ? { saveMcp: options.saveMcp } : {}),
       ...(options.agentSource ? { source: options.agentSource } : {}),
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
@@ -1070,6 +1100,7 @@ export class LotsmanChat extends Adw.Bin {
         onConversation: (record, current) => this.#onConversation(record, current),
         onNotice: (message) => this.#onNotice(message),
         onRewound: (sessionId, result) => this.#onRewound(sessionId, result),
+        onFolder: (sessionId, cwd) => options.onFolder?.(sessionId, cwd),
         // Kept so a host's close path can end a process that exists while the handshake is still
         // running and no turn has been awaited. `shutdown()` already ends it; this is the same
         // closer, held so that path is not the only thing that knows a process exists.
@@ -1387,6 +1418,9 @@ export class LotsmanChat extends Adw.Bin {
           ),
         );
     });
+    this._folderCreate.label = createFolderLabel();
+    this._folderCreate.connect('clicked', () => void this.restoreFolder());
+    this._folderChoose.connect('clicked', () => this.#chooseOtherFolder());
     this._limitDismiss.connect('clicked', () => {
       const at = this.#limitNow?.at;
       if (at) this.#limitDismissed.add(at);
@@ -1432,6 +1466,8 @@ export class LotsmanChat extends Adw.Bin {
     // same lie the stale failure dialog below is closed for, with no way to see where it came from.
     this.#readAloud?.stop();
     this.#openRecord = record;
+    this.#folderProblem = null;
+    this.#folderTap = null;
     this.#waitingCwd = null;
     this.#freeModelDismissed = null;
     // **A session switch takes the failure dialog down, and keeps `#shownFailure`.** The dialog is
@@ -1702,8 +1738,18 @@ export class LotsmanChat extends Adw.Bin {
 
   /** Ask for a folder through `Gtk.FileDialog` (a portal inside a Flatpak) and move the waiting chat there. */
   #chooseFolder(): void {
-    const chat = this.#newChat;
-    if (!chat || this.#waitingCwd === null) return;
+    if (!this.#newChat || this.#waitingCwd === null) return;
+    this.#askFolder((path) => {
+      if (this.#waitingCwd === null) return;
+      this.#waitingCwd = path;
+      this.#cwdChosen = true;
+      this.#agent.chooseNewChatFolder(path);
+      this.#renderCard();
+    });
+  }
+
+  /** `chosen` is not called when the person closes the dialog. */
+  #askFolder(chosen: (path: string) => void): void {
     const dialog = new Gtk.FileDialog({ title: _('Choose the working folder') });
     const root = this.get_root();
     dialog.select_folder(root instanceof Gtk.Window ? root : null, null, (_source, result) => {
@@ -1711,15 +1757,92 @@ export class LotsmanChat extends Adw.Bin {
       try {
         path = dialog.select_folder_finish(result)?.get_path() ?? null;
       } catch {
-        // Dismissed: the folder stays as it was.
         return;
       }
-      if (!path || this.#waitingCwd === null) return;
-      this.#waitingCwd = path;
-      this.#cwdChosen = true;
-      this.#agent.chooseNewChatFolder(path);
-      this.#renderCard();
+      if (path) chosen(path);
     });
+  }
+
+  // ─── a folder that is gone (ADR 0045) ───────────────────────────────────────────────────────────
+
+  /** The open session's folder is gone, and this chat may do something about it. */
+  get #missingFolder(): MissingFolder | null {
+    return this.#unavailable || this.#isSubagent ? null : (this.#agent.snapshot.missingFolder ?? null);
+  }
+
+  #renderMissingFolder(): void {
+    const missing = this.#missingFolder;
+    this._folderNotice.visible = missing !== null;
+    if (missing === null) return;
+    this._folderBody.label = missingFolderBody(missing);
+    this._folderProblem.label = this.#folderProblem ?? '';
+    this._folderProblem.visible = this.#folderProblem !== null;
+    this._folderChoose.visible = missing.elsewhere;
+    const free = !this.#restoringFolder && !this.turnRunning;
+    this._folderCreate.sensitive = free;
+    this._folderChoose.sensitive = free;
+  }
+
+  #chooseOtherFolder(): void {
+    const session = this.openSessionId;
+    this.#askFolder((path) => {
+      if (this.openSessionId === session && this.#missingFolder?.elsewhere) void this.restoreFolder(path);
+    });
+  }
+
+  /**
+   * "Create the Folder and Go On", or the same in the folder `to`. **Only for a tap of the person's**, here or on
+   * a card of the host's. What they wrote and never got an answer to goes out right after it.
+   */
+  async restoreFolder(to: string | null = null): Promise<void> {
+    if (this.#missingFolder === null || this.#restoringFolder || this.turnRunning) return;
+    const session = this.openSessionId;
+    this.#restoringFolder = true;
+    this.#folderProblem = null;
+    this.#renderMissingFolder();
+    try {
+      await this.#agent.restoreFolder(to);
+    } catch (error) {
+      if (this.openSessionId === session)
+        this.#folderProblem = error instanceof Error ? error.message : String(error);
+      return;
+    } finally {
+      this.#restoringFolder = false;
+      this.#renderMissingFolder();
+    }
+    if (session !== null && this.openSessionId === session && !this.turnRunning) this.#goOnInFolder(session);
+  }
+
+  /**
+   * The person tapped the button on a card of the host's, which has just opened this chat. One that runs in
+   * another process knows only a moment later whether its folder is there; the tap waits for that, and counts
+   * for this session and this once.
+   */
+  goOnWithFolder(): void {
+    this.#folderTap = this.openSessionId;
+    this.#takeFolderTap();
+  }
+
+  #takeFolderTap(): void {
+    const session = this.#folderTap;
+    if (session === null || this.#agent.snapshot?.sessionId !== session) return;
+    this.#folderTap = null;
+    // Deferred: a prompt would move the state inside the snapshot callback this may be called from.
+    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      if (this.openSessionId !== session || this.#unavailable || this.turnRunning) return GLib.SOURCE_REMOVE;
+      if (this.#missingFolder) void this.restoreFolder();
+      else this.#goOnInFolder(session);
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
+  #goOnInFolder(session: string): void {
+    const waiting = this.#withPictures(waitingToGoOn(this.#transcript.undelivered), 0);
+    if (waiting.ats.length > 0) this.#promptEarlier(waiting);
+    else if (this.#onFolderBack?.(session) !== true) {
+      if (this.#turnFailed && this.#lastPrompt !== null) this.#sendAgain();
+      else this.#briefHint(_('The chat can go on. Write a message.'));
+    }
   }
 
   /** Whether a new chat has a directory to run in. A host with `false` disables its own control. */
@@ -1853,6 +1976,11 @@ export class LotsmanChat extends Adw.Bin {
       this.#attachAgain(one.pictures);
       return;
     }
+    this.#promptEarlier(earlier);
+  }
+
+  /** A turn of earlier messages only. */
+  #promptEarlier(earlier: EarlierMessages): void {
     this.#transcript.followEnd();
     this.#readAloud?.stop();
     this.#lastSent = null;
@@ -2041,6 +2169,8 @@ export class LotsmanChat extends Adw.Bin {
     this.#renderFreeModelNotice();
     this.#renderLimitNotice();
     this.#renderAdapterNotice();
+    this.#renderMissingFolder();
+    this.#takeFolderTap();
     // `?? null`: a host process from before the field sends a snapshot without it.
     this.#renderCompaction(snapshot.compaction ?? null);
     this.#renderSteerWait();
@@ -3416,6 +3546,11 @@ GObject.registerClass(
       'limitBody',
       'limitChooseModel',
       'limitDismiss',
+      'folderNotice',
+      'folderBody',
+      'folderProblem',
+      'folderCreate',
+      'folderChoose',
       'steerNotice',
       'steerLabel',
       'steerStop',

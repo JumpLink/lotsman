@@ -3,7 +3,7 @@
  * Interrupted sessions go on, end to end (ADR 0045): the real window, the stand-in agent, a throwaway home.
  *
  *   gjsify workspace lotsman-cli build && gjsify workspace lotsman-cli build:app:dev
- *   <werkstatt>/scripts/headless-run --size 900x700 -- node scripts/probes/continue-sessions.mjs restart|crash|term|reboot|quit|listen|listen-alone|folder
+ *   <werkstatt>/scripts/headless-run --size 900x700 -- node scripts/probes/continue-sessions.mjs restart|crash|term|reboot|quit|listen|listen-alone|folder|listen-folder
  *
  * It names a first session with `scripts/continue-after-restart.mjs`, as for a copy too old to record its
  * own, then has the agents start five more: two roots, a child, a grandchild, and the child of a root whose
@@ -19,7 +19,9 @@
  *
  * `folder` is about questions the person had not answered when the window was killed: one session whose
  * folder is removed meanwhile, which must start no agent, show a card and tell its parent, and one whose
- * folder is still there, which must be told that it got no answer. `PROBE_DISMISS_AT=X,Y` then dismisses the card.
+ * folder is still there, which must be told that it got no answer. `PROBE_DISMISS_AT=X,Y` then dismisses the card;
+ * `PROBE_FOLDER_AT=X,Y` clicks "Create the Folder and Go On" on it instead, and the session must go on.
+ * `listen-folder` is the same with the chats in a `lotsman listen` of this run, which is killed with the window.
  *
  * `PROBE_KEEP_AUTO=1` runs `restart`, `crash`, `term` or `listen-alone` with the person's choice that sessions go
  * on in Auto after every restart: exactly those that ran in Auto do, one in Manual stays in it, nothing is
@@ -47,9 +49,11 @@ import { controlInbox } from '../../app/src/core/control-inbox.ts';
 import { connectLink, LinkCaller, readHostFile } from '../../packages/core/src/host/local-link.ts';
 
 const how = process.argv[2];
-const inListen = how === 'listen' || how === 'listen-alone';
+const inListen = how === 'listen' || how === 'listen-alone' || how === 'listen-folder';
 if (!inListen && !['restart', 'crash', 'term', 'reboot', 'quit', 'folder'].includes(how)) {
-  console.error('usage: continue-sessions.mjs restart|crash|term|reboot|quit|listen|listen-alone|folder');
+  console.error(
+    'usage: continue-sessions.mjs restart|crash|term|reboot|quit|listen|listen-alone|folder|listen-folder',
+  );
   process.exit(2);
 }
 const LIB = process.env.HEADLESS_RUN_LIB;
@@ -469,7 +473,9 @@ async function lostFolder(open) {
   const asker = await start(open, 'Asker', 'Say hello', false, manual);
   const { lastCwd } = JSON.parse(readFileSync(at('config/lotsman-devel/settings.json'), 'utf8'));
   check(lastCwd === undefined, `an agent's folder is not the next default (${lastCwd ?? 'none'})`);
-  const asks = (id) => recorded().sessions.find((entry) => entry.id === id)?.asked;
+  const journal = join(stateDir, 'hosted-turns.json');
+  const hosted = () => (inListen && existsSync(journal) ? JSON.parse(readFileSync(journal, 'utf8')) : {});
+  const asks = (id) => recorded().sessions.find((entry) => entry.id === id)?.asked ?? hosted()[id]?.asked;
   await until('both questions are on record', () => asks(lost) && asks(asker));
   console.log(`     on record: ${asks(lost)}`);
   rmSync(at('tree'), { recursive: true });
@@ -478,7 +484,13 @@ async function lostFolder(open) {
     const [pid] = windows();
     process.kill(pid, 'SIGKILL');
     await gone(pid);
+    if (inListen) {
+      const [host] = listeners();
+      process.kill(host, 'SIGKILL');
+      await until('listen ends', () => !listeners().includes(host));
+    }
     const since = Date.now();
+    if (inListen) await startListen(`listen-${name}`);
     launch(name);
     await until('the next window', () => windows().length === 1);
     return since;
@@ -520,7 +532,21 @@ async function lostFolder(open) {
     recorded().lost?.some(({ id }) => id === asker),
     'beside the question of the one that was cut off a second time',
   );
-  if (process.env.PROBE_DISMISS_AT) {
+  if (process.env.PROBE_FOLDER_AT) {
+    check(!existsSync(at('tree')), 'nothing makes the folder by itself');
+    const tapped = Date.now();
+    click(process.env.PROBE_FOLDER_AT);
+    const went = () => prompts(tapped).filter((prompt) => prompt.id === lost);
+    await until('the session without a folder goes on', () => went().length > 0, 20_000);
+    await sleep(3000);
+    shot('folder-made');
+    check(existsSync(at('tree')) && readdirSync(at('tree')).length === 0, 'the tap makes the folder, empty');
+    const words = went()[0]?.text ?? '';
+    check(went().length === 1, `its session goes on, once (${went().length})`);
+    check(words.includes(at('tree')) && words.includes('it is empty'), 'the agent is told about its folder');
+    check(words.includes('not answered'), 'and that its question got no answer');
+    check(!recorded().lost?.some(({ id }) => id === lost), 'and the card is gone');
+  } else if (process.env.PROBE_DISMISS_AT) {
     click(process.env.PROBE_DISMISS_AT);
     await sleep(1500);
     shot('dismissed');
@@ -543,7 +569,7 @@ try {
   await sleep(4000);
   let pid;
   let since;
-  if (how === 'folder') await lostFolder(open);
+  if (how === 'folder' || how === 'listen-folder') await lostFolder(open);
   else {
     if (!inListen) await seed(open);
 
