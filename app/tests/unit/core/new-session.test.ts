@@ -246,6 +246,21 @@ export default async () => {
       expect(card.summary.endsWith('~/p')).toBe(true);
     });
 
+    await it('says quietly that the folder may not last', async () => {
+      const card = (lasts: 'temporary' | 'worktree' | null) =>
+        newChatCard({
+          settings: settings(OPTIONS),
+          agentLabel: 'Claude Code',
+          folder: '~/p',
+          shortLived: lasts,
+        });
+      const value = (lasts: 'temporary' | 'worktree' | null) =>
+        card(lasts).rows.flatMap((row) => (row.kind === 'folder' ? [row.value] : []))[0]!;
+      expect(value(null)).toBe('~/p');
+      expect(value('temporary').startsWith('~/p\n')).toBe(true);
+      expect(value('worktree').includes('worktree')).toBe(true);
+    });
+
     await it('says when the agent has never answered, instead of an empty model row', async () => {
       const card = newChatCard({ settings: settings(null), agentLabel: 'OpenCode', folder: '/synthetic' });
       expect(card.rows.map((row) => (row.kind === 'page' ? row.page : row.kind))).toStrictEqual([

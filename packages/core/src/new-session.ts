@@ -27,6 +27,7 @@ import { EFFORT_CATEGORY, type ComposerPage, type ComposerSettings } from './com
 import { _, fmt } from './i18n.ts';
 import type { NewChatAgent } from './agents/new-chat.ts';
 import type { ResolvedSource } from './agents/resolve.ts';
+import type { ShortLived } from './cwd.ts';
 import { parsePermissionMode, type PermissionMode } from './permission-mode.ts';
 
 /** Which launcher a new session runs on. `source` is optional: a tool caller may name only the id. */
@@ -468,6 +469,11 @@ export interface NewChatCard {
   readonly summary: string;
 }
 
+const shortLivedLine = (why: ShortLived): string =>
+  why === 'worktree'
+    ? _('A git worktree. If it is removed, this chat loses its folder.')
+    : _('A temporary folder. If it is cleaned up, this chat loses its folder.');
+
 /**
  * The card's rows, **from the composer's own settings sheet** (`composerSettings`): model, effort,
  * permissions and "more" are the rows the narrow composer lists, and each opens the same page. What
@@ -478,6 +484,8 @@ export function newChatCard(input: {
   readonly settings: ComposerSettings;
   readonly agentLabel: string;
   readonly folder: string;
+  /** Why the folder may not last (`shortLived`), said under it. */
+  readonly shortLived?: ShortLived | null;
 }): NewChatCard {
   const rows: NewChatCardRow[] = [];
   const pages = input.settings.rows;
@@ -489,7 +497,12 @@ export function newChatCard(input: {
     });
   }
   for (const row of pages) rows.push({ kind: 'page', page: row.page, title: row.title, value: row.value });
-  rows.push({ kind: 'folder', title: _('Folder'), value: input.folder });
+  const lasts = input.shortLived ? shortLivedLine(input.shortLived) : null;
+  rows.push({
+    kind: 'folder',
+    title: _('Folder'),
+    value: lasts === null ? input.folder : `${input.folder}\n${lasts}`,
+  });
   const parts = [input.agentLabel];
   for (const row of pages) {
     if (row.value === null) continue;

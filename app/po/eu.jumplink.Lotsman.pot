@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 19:05+0100\n"
+"POT-Creation-Date: 2026-12-23 19:25+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -455,8 +455,8 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr ""
 
-#: app/src/core/session-host.ts:213 app/src/frontends/gui/window.ts:3070
-#: app/src/frontends/gui/window.ts:3936
+#: app/src/core/session-host.ts:213 app/src/frontends/gui/window.ts:3077
+#: app/src/frontends/gui/window.ts:3943
 msgid "This session continues on {device}."
 msgstr ""
 
@@ -1051,7 +1051,7 @@ msgstr ""
 msgid "  devices: {line}"
 msgstr ""
 
-#: app/src/frontends/cli/listen.ts:293 app/src/frontends/gui/main.ts:525
+#: app/src/frontends/cli/listen.ts:293 app/src/frontends/gui/main.ts:532
 msgid "This device is still starting. Try again in a moment."
 msgstr ""
 
@@ -1618,7 +1618,7 @@ msgid "Stop All"
 msgstr ""
 
 #: app/src/frontends/gui/continue-strip.ts:97
-#: app/src/frontends/gui/window.ts:3045
+#: app/src/frontends/gui/window.ts:3052
 msgid "OK"
 msgstr ""
 
@@ -1885,16 +1885,16 @@ msgstr ""
 msgid "Dictation is switched off."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:392
+#: app/src/frontends/gui/main.ts:399
 msgid "Can be switched only with Lotsman’s Pi extension"
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:524
+#: app/src/frontends/gui/main.ts:531
 msgid ""
 "The sessions of this device run in lotsman listen; take them over there."
 msgstr ""
 
-#: app/src/frontends/gui/main.ts:826
+#: app/src/frontends/gui/main.ts:833
 msgid ""
 "An ACP client for GNOME: start a coding agent as a subprocess, watch it "
 "work, and answer the questions it asks. The agent brings its own model, its "
@@ -3403,33 +3403,33 @@ msgstr ""
 msgid "Tell the subagent “{name}”:"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2846
+#: app/src/frontends/gui/window.ts:2853
 msgid "Subagent of {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2928
+#: app/src/frontends/gui/window.ts:2935
 msgid "The session moved"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2935 app/src/frontends/gui/window.ts:3007
+#: app/src/frontends/gui/window.ts:2942 app/src/frontends/gui/window.ts:3014
 msgid "This session cannot move now"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2938 app/src/frontends/gui/window.ts:3021
+#: app/src/frontends/gui/window.ts:2945 app/src/frontends/gui/window.ts:3028
 msgid "Did the session move?"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2941
+#: app/src/frontends/gui/window.ts:2948
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2950 app/src/frontends/gui/window.ts:2991
+#: app/src/frontends/gui/window.ts:2957 app/src/frontends/gui/window.ts:2998
 msgid "The session did not move"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:3022
+#: app/src/frontends/gui/window.ts:3029
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 
