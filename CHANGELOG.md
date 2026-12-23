@@ -45,6 +45,11 @@ and also records changes that are not a release of their own.
 
 ### Added
 
+- **Restart Agent in a chat's row menu**, by right click or long press, for a chat whose agent runs: in the
+  window, in `lotsman listen` or on a paired device that lets this one start sessions. The conversation is
+  loaded again. While the agent answers or runs something in the background, Lotsman first says what is lost
+  ([ADR 0038](docs/adr/0038-the-persons-own-agents-first.md)).
+
 - **Agents and updates.** Preferences → Agent → *Agents and updates* lists each agent and its adapter with
   the installed version, who installed it, the newer version and how the last update went; `lotsman agents`
   prints the same. *Update…* and `lotsman agents --update <id>` now update Claude Code, OpenCode and Pi

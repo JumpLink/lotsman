@@ -218,6 +218,7 @@ import {
   type ResetSlot,
 } from '../../core/session-reset.ts';
 import { endAgentConfirmation } from '../../core/end-agent.ts';
+import { restartAgent, restartConfirmation, restartProblem } from '../../core/restart-agent.ts';
 import {
   DEFAULT_MAIN_SESSION_KEY,
   type MainSessionSettings,
@@ -258,7 +259,7 @@ import { isPictureName, type FileInbox } from '../../core/file-inbox.ts';
 import { showMemoryUse, type MemoryUseHost } from './memory-page.ts';
 import { showReceivedFiles } from './received-files.ts';
 import { showRenameDialog } from './rename-dialog.ts';
-import { showResetDialog } from './reset-dialog.ts';
+import { showResetDialog, showRestartProblem } from './reset-dialog.ts';
 import { SessionList } from './session-list.ts';
 import Template from './window.blp';
 
@@ -373,6 +374,8 @@ export interface MainWindowOptions {
    * of this window on it (one `listen` hosts, or one a closed window left running) still gets its mark.
    */
   readonly hostLive?: () => Promise<readonly LiveEntry[]>;
+  /** Start a session's agent again on that host (#433); `stop`: the person agreed to what is lost. */
+  readonly hostRestart?: (id: string, stop: boolean) => Promise<unknown>;
   /** What the memory watchdog of the process that runs the sessions says (ADR 0050); read with `hostLive`. */
   readonly memoryState?: () => MemoryWatchState | Promise<MemoryWatchState>;
   /** What uses the memory (ADR 0053), for *Memory Use*. Absent: no entry, and the banner only closes. */
@@ -773,6 +776,10 @@ export class MainWindow extends Adw.ApplicationWindow {
   readonly #awaited: string[] = [];
   /** What the host said runs or waits, by session id; this window's own chats win over it. */
   #hostActivity: ReturnType<typeof liveActivity> = new Map();
+  /** The sessions there whose agent runs, busy or not: their rows offer to restart it. */
+  #hostAgents: ReadonlySet<string> = new Set();
+  /** Rows whose agent is being restarted, or asked about. */
+  readonly #restarting = new Set<string>();
   #hostTimer = 0;
   readonly #diedAtWork = new DiedAtWork<LotsmanChat>();
   readonly #graceSources = new Set<number>();
@@ -905,6 +912,8 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.priel ? { priel: options.priel, onRefresh: () => this.#refreshSessions() } : {}),
       ...(options.renameSession ? { onRename: (record: SessionRecord) => this.#rename(record.id) } : {}),
       onEndAgent: (record: SessionRecord) => this.#confirmEndAgent(record.id),
+      onRestartAgent: (record: SessionRecord, origin?: RemoteOrigin) =>
+        void this.#restartAgent(record.id, origin),
       ...(options.newChat !== null
         ? { onReset: (record: SessionRecord) => void this.#confirmReset(record.id) }
         : {}),
@@ -1492,6 +1501,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         ...this.#pool.activity(),
       ]),
       this.#pool.endable(),
+      this.#hostAgents,
     );
     const view = this.#continue?.view;
     if (view) for (const strip of this.#continueStrips) strip.show(view);
@@ -1519,11 +1529,15 @@ export class MainWindow extends Adw.ApplicationWindow {
             .map(({ id }) => id)
             .filter((id) => !this.#records.some((record) => record.id === id) && !asked.has(id));
           for (const entry of entries) asked.add(entry.id);
+          const agents = new Set(entries.flatMap((entry) => (entry.agent ? [entry.id] : [])));
           const same =
             next.size === this.#hostActivity.size &&
-            [...next].every(([id, mark]) => this.#hostActivity.get(id) === mark);
+            [...next].every(([id, mark]) => this.#hostActivity.get(id) === mark) &&
+            agents.size === this.#hostAgents.size &&
+            [...agents].every((id) => this.#hostAgents.has(id));
           const ended = [...this.#hostActivity.keys()].filter((id) => !next.has(id));
           this.#hostActivity = next;
+          this.#hostAgents = agents;
           // A session no chat here holds reports to whoever started it through this look alone.
           for (const id of this.#awaited.splice(0)) {
             this.#desk.awaitEnd(id);
@@ -2447,6 +2461,40 @@ export class MainWindow extends Adw.ApplicationWindow {
           console.log(`lotsman: ending an agent — ${error instanceof Error ? error.message : String(error)}`),
         );
     });
+  }
+
+  /**
+   * "Restart Agent" in a row's menu (#433), on the host that runs the session: this window's, `listen`'s, or
+   * another device's. The host starts it again, so every window on the session sees the same.
+   */
+  async #restartAgent(id: string, origin?: RemoteOrigin): Promise<void> {
+    const { hostLive, hostRestart } = this.#options;
+    const host = origin
+      ? this.#remoteSessions?.restartHost(origin.device)
+      : hostLive && hostRestart && { live: hostLive, restart: hostRestart };
+    const target = origin?.sessionId ?? id;
+    // Twice from a menu is one restart, and one question.
+    if (!host || this.#restarting.has(id)) return;
+    this.#restarting.add(id);
+    try {
+      const outcome = await restartAgent(
+        host,
+        target,
+        (loss) =>
+          new Promise((resolve) =>
+            showResetDialog(
+              this,
+              restartConfirmation(loss),
+              () => resolve(true),
+              () => resolve(false),
+            ),
+          ),
+      );
+      const problem = outcome === 'declined' ? null : restartProblem(outcome);
+      if (problem !== null && !this.#closing) showRestartProblem(this, problem);
+    } finally {
+      this.#restarting.delete(id);
+    }
   }
 
   /** Names of the sessions `id` started that work right now, here or in the host process. */

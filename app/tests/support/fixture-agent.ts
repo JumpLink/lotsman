@@ -292,6 +292,8 @@ export interface FixtureAgentOptions {
    * reproducible in a unit test.
    */
   holdTurn?: boolean;
+  /** Take `session/cancel` and go on, as an agent that hangs does. */
+  ignoreCancel?: boolean;
   /** The id `session/new` answers. Default `ses_fixture_0001`; two fixtures in one test need two. */
   sessionId?: string;
   /**
@@ -858,6 +860,7 @@ export class FixtureAgent {
 
       case CLIENT_NOTIFICATIONS.cancel:
         this.cancels.push(String(params?.['sessionId']));
+        if (this.#options.ignoreCancel) return;
         this.#cancelRequested = true;
         // A held turn is released by the cancel, which is the whole point of holding it: the client sees
         // the notification arrive, the turn then answers `cancelled` on its own, and a caller that left

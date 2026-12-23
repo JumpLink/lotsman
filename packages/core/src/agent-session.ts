@@ -797,6 +797,8 @@ export class AgentSession {
   #agentProcess: AgentProcess | null = null;
   readonly #open: (options: OpenAgentOptions) => Promise<AgentHandle>;
   readonly #nodeMajor: (() => number | null) | undefined;
+  /** The running turn did not answer the person's stop, and a restart ends its process (`#stopAndRetire`). */
+  #endedTurn = false;
   readonly #closeGraceMs: number;
   readonly #moveWaitMs: number;
   readonly #mcpServers: McpServer[] | undefined;
@@ -1638,6 +1640,9 @@ export class AgentSession {
    * asked for. A failure (an `auth` trap, a refusal) is forgiven, since the cause is what the person just
    * fixed; the conversation the window points at stays, and the next prompt binds it again.
    *
+   * `stop` is the person's word that a running turn may end (*Restart Agent* in a row's menu, #433): it is
+   * cancelled first and gets the grace time a close gives it. Whoever asks has said what gets lost.
+   *
    * `loginOf` names the agent that was signed in or out: its limits may be another account's.
    */
   async restartAgent(
@@ -1645,18 +1650,47 @@ export class AgentSession {
       readonly reattach?: boolean;
       readonly keepLimits?: boolean;
       readonly loginOf?: string;
+      readonly stop?: boolean;
     } = {},
   ): Promise<boolean> {
     // Before the turn check, and by name: a login counts also while a turn runs or no agent does.
     if (options.loginOf !== undefined) this.#limitMemory.forget(options.loginOf);
-    if (this.#turn || this.#rewinding) return false;
-    this.#setAttachment({ status: 'none' });
+    if (this.#rewinding) return false;
+    if (this.#turn && !options.stop) return false;
+    if (options.stop) await this.#stopAndRetire();
+    // With `stop`, a message that waited may have begun its turn by now: that turn starts the agent.
+    if (!this.#turn) this.#setAttachment({ status: 'none' });
     // A login may be another account's; an agent that is only loaded again, or rests, keeps its own limits.
     if (!options.reattach && !options.keepLimits) this.#forgetLimits();
-    await this.#retireAfterPrevious();
+    if (!options.stop) await this.#retireAfterPrevious();
     this.#emit();
-    if (options.reattach && this.#session) await this.#reattachNow(this.#session);
+    if (options.reattach && this.#session && !this.#turn) await this.#reattachNow(this.#session);
     return true;
+  }
+
+  /**
+   * Cancel, wait for the turn, then end the agent, in the order of `shutdown`. Recorded in `#retiring` from
+   * the start: a message that waited behind the turn goes out the moment it ends, and must reach the new
+   * process and not the one that is leaving.
+   */
+  async #stopAndRetire(): Promise<void> {
+    const turn = this.#turn;
+    const previous = this.#retiring;
+    const retiring = (async () => {
+      await previous;
+      this.stop();
+      if (turn) await Promise.race([turn, this.#after(this.#closeGraceMs)]);
+      // A background subagent's question waits outside a turn, and goes with the process that asked.
+      if (this.#desk.busy) this.#failClosed('turn-cancelled');
+      this.#endedTurn = turn !== null && this.#turn === turn;
+      await this.#retire();
+    })();
+    this.#retiring = retiring;
+    await retiring;
+    if (this.#retiring === retiring) this.#retiring = null;
+    // One that did not answer the cancel ends with its process.
+    if (turn && this.#turn === turn) await turn;
+    this.#endedTurn = false;
   }
 
   /**
@@ -4886,6 +4920,11 @@ export class AgentSession {
    * anywhere later would be `false` and the login trap's advice would be back.
    */
   #reportFailure(error: unknown): void {
+    if (this.#endedTurn) {
+      // The person stopped it, and it ended with its process: no failure of the agent's to report.
+      this.#move({ kind: 'turn-ended', stopReason: null, cancelledBy: this.#cancelKind() });
+      return;
+    }
     const message = describe(error);
     // Refused by lotsman before anything left: the agent is alive and attached, the turn is over, and
     // the transcript says why the message has no answer.

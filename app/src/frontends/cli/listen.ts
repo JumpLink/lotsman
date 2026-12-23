@@ -284,6 +284,7 @@ const command = (paths: LotsmanPaths, listen: ListenPaths): CommandModule => ({
         records: () => forPrincipal(sessionStore.all(), LOCAL_PRINCIPAL),
         record: (id) => sessionStore.get(id),
         running: (id) => sessionHost?.service.status(id) === 'running',
+        agentRuns: (id) => sessionHost?.service.runsAgent(id) === true,
       },
       tunnels: (deviceId, link) => serveTunnel(deviceId, link),
       // ADR 0040: a device with `move` takes a session over; the host below holds the sessions.

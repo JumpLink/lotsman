@@ -73,6 +73,11 @@ export interface SessionListOptions {
   /** End the agent that only background work keeps alive (ADR 0016). The host confirms first. */
   readonly onEndAgent?: (record: SessionRecord) => void;
   /**
+   * Start a row's agent again (#433); `origin` for a session of another device. The host asks first when
+   * something would be lost.
+   */
+  readonly onRestartAgent?: (record: SessionRecord, origin?: RemoteOrigin) => void;
+  /**
    * The main session's interest in a row (ADR 0021): `'main'` for the main session itself, else
    * whether it holds the session or waits for its end. Absent: no main session, no such entries.
    */
@@ -122,6 +127,8 @@ const subSessionLabel = () => _('New Sub-Session');
 const handOverLabel = () => _('Hand over to the main session');
 const subscribeLabel = () => _('Tell the main session when it is done');
 const moveToLabel = () => _('Move to Device…');
+/** No ellipsis: it only asks when something would be lost. */
+const restartAgentLabel = () => _('Restart Agent');
 /** Scripts and watchers are its background work; the dialog after it names them. */
 const endAgentLabel = () => _('End Agent and Its Background Work…');
 const takeOverLabel = () => _('Continue on this device');
@@ -134,6 +141,7 @@ const actionLabels: Record<RowAction, () => string> = {
   'move-to': moveToLabel,
   'hand-over': handOverLabel,
   subscribe: subscribeLabel,
+  'restart-agent': restartAgentLabel,
   'end-agent': endAgentLabel,
   'take-over': takeOverLabel,
   'take-over-quick': takeOverQuickLabel,
@@ -149,7 +157,8 @@ const swipeLook: Record<RowAction, Pick<PrielSwipeSpec, 'iconName' | 'role'>> = 
   'move-to': { iconName: 'send-to-symbolic', role: 'accent' },
   'hand-over': { iconName: 'send-to-symbolic', role: 'success' },
   subscribe: { iconName: 'alarm-symbolic', role: 'success' },
-  // Never shown: a swipe must not end work.
+  // Never shown, both: a swipe must not end work.
+  'restart-agent': { iconName: 'view-refresh-symbolic', role: 'accent' },
   'end-agent': { iconName: 'process-stop-symbolic', role: 'accent' },
   // Never shown: a remote row has no swipe sides.
   'take-over': { iconName: 'send-to-symbolic', role: 'accent' },
@@ -196,6 +205,8 @@ export class SessionList {
   #activity: ReadonlyMap<string, RowActivity> = new Map();
   /** Rows whose agent only background work keeps alive. */
   #endable: ReadonlySet<string> = new Set();
+  /** Rows of this device whose agent runs, here or in `lotsman listen`. */
+  #restartable: ReadonlySet<string> = new Set();
   /** The bin's menu of each row: it lives as long as the row, so a changed offer is put into it. */
   readonly #menus = new Map<string, Gio.Menu>();
   /** Which parents are expanded; memory only, kept across rebuilds. Collapsed by default. */
@@ -255,6 +266,7 @@ export class SessionList {
       options.onSubSession ||
       options.onHandOver ||
       options.onSubscribe ||
+      options.onRestartAgent ||
       options.onTakeOver ||
       options.onMoveTo,
     );
@@ -345,6 +357,7 @@ export class SessionList {
       return remoteRowActionsOf(Boolean(this.#menuOptions.onTakeOver), {
         online: origin.online,
         moved: record.movedTo !== undefined,
+        restart: Boolean(this.#menuOptions.onRestartAgent) && origin.mayRestart === true,
       });
     const options = this.#menuOptions;
     const handlers = {
@@ -354,6 +367,7 @@ export class SessionList {
       moveTo: Boolean(options.onMoveTo) && options.canMoveTo?.(record) === true,
       handOver: Boolean(options.onHandOver),
       subscribe: Boolean(options.onSubscribe),
+      restartAgent: Boolean(options.onRestartAgent) && this.#restartable.has(record.id),
       endAgent: Boolean(options.onEndAgent) && this.#endable.has(record.id),
     };
     // Without an `interest` the list cannot tell the main row from the others, so it offers neither.
@@ -418,6 +432,9 @@ export class SessionList {
       'move-to': options.onMoveTo,
       'hand-over': options.onHandOver,
       subscribe: options.onSubscribe,
+      'restart-agent':
+        options.onRestartAgent &&
+        ((record: SessionRecord) => options.onRestartAgent?.(record, this.#remote.of(record.id))),
       'end-agent': options.onEndAgent,
       'take-over': options.onTakeOver && ((record: SessionRecord) => takeOver(record, true)),
       'take-over-quick': options.onTakeOver && ((record: SessionRecord) => takeOver(record, false)),
@@ -609,15 +626,22 @@ export class SessionList {
 
   /**
    * Which conversations have a turn running or wait for the person. Replaces the whole set: the
-   * window computes it from every live chat on each change, so a row absent here is idle.
+   * window computes it from every live chat on each change, so a row absent here is idle. `endable` and
+   * `restartable` are the rows whose agent can be ended and started again.
    */
-  setActivity(activity: ReadonlyMap<string, RowActivity>, endable: ReadonlySet<string> = new Set()): void {
-    const offered = this.#endable;
+  setActivity(
+    activity: ReadonlyMap<string, RowActivity>,
+    endable: ReadonlySet<string> = new Set(),
+    restartable: ReadonlySet<string> = new Set(),
+  ): void {
+    const changed = (id: string): boolean =>
+      this.#endable.has(id) !== endable.has(id) || this.#restartable.has(id) !== restartable.has(id);
+    const stale = this.#records.filter((record) => changed(record.id));
     this.#endable = new Set(endable);
-    for (const record of this.#records) {
+    this.#restartable = new Set(restartable);
+    for (const record of stale) {
       const menu = this.#menus.get(record.id);
-      if (menu && offered.has(record.id) !== endable.has(record.id))
-        this.#fillMenu(menu, record, this.#actionsOf(record));
+      if (menu) this.#fillMenu(menu, record, this.#actionsOf(record));
     }
     const before = this.#activity;
     this.#activity = new Map(activity);

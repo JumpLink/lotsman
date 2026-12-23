@@ -51,6 +51,16 @@ export default async function run(): Promise<void> {
       expect(`${sides.start} ${sides.end}`).toBe('hand-over rename');
     });
 
+    await it('offers to restart a running agent before ending it, on the main row too, never by a swipe', async () => {
+      const running = { ...all, restartAgent: true, endAgent: true };
+      expect(rowActionsOf(running, true, null).join()).toBe(
+        'rename,hand-over,subscribe,restart-agent,end-agent',
+      );
+      expect(rowActionsOf(running, true, 'main').join()).toBe('rename,restart-agent,end-agent');
+      const sides = swipeSidesOf(['restart-agent']);
+      expect(`${sides.start} ${sides.end}`).toBe('null null');
+    });
+
     await it('names what ending an agent stops, three at most', async () => {
       const { body, confirm } = endAgentConfirmation(['a', 'b', 'c', 'd']);
       expect(body).toBe(
@@ -122,6 +132,14 @@ export default async function run(): Promise<void> {
       expect(remoteRowActionsOf(true, { online: false, moved: false }).length).toBe(0);
       expect(remoteRowActionsOf(true, { online: true, moved: true }).length).toBe(0);
       expect(remoteRowActionsOf(false, { online: true, moved: false }).length).toBe(0);
+    });
+
+    await it("offers a remote row's restart only while its agent runs and this device may drive it", async () => {
+      const row = { online: true, moved: false, restart: true };
+      expect(remoteRowActionsOf(true, row).join()).toBe('take-over,take-over-quick,restart-agent');
+      expect(remoteRowActionsOf(false, row).join()).toBe('restart-agent');
+      expect(remoteRowActionsOf(true, { ...row, online: false }).length).toBe(0);
+      expect(remoteRowActionsOf(true, { ...row, moved: true }).length).toBe(0);
     });
   });
 }

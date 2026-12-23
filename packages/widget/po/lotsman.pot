@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 16:39+0100\n"
+"POT-Creation-Date: 2026-12-23 18:40+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -136,39 +136,39 @@ msgid ""
 "not be set to ask. Nothing was sent."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1743 packages/core/src/reset-menu.ts:47
+#: packages/core/src/agent-session.ts:1777 packages/core/src/reset-menu.ts:47
 msgid "The chat is already being reset."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1760
+#: packages/core/src/agent-session.ts:1794
 msgid "The message is still being sent. Try again in a moment."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1765
+#: packages/core/src/agent-session.ts:1799
 msgid "The agent cannot go back to this message."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1780
+#: packages/core/src/agent-session.ts:1814
 msgid ""
 "The agent went back, but the stored transcript could not be shortened: "
 "{reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1847
+#: packages/core/src/agent-session.ts:1881
 msgid ""
 "The agent cannot go back while it is working. Stop the work or wait for it, "
 "then try again."
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1848
+#: packages/core/src/agent-session.ts:1882
 msgid "The agent did not go back: {reason}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:1853
+#: packages/core/src/agent-session.ts:1887
 msgid "Still running: {names}"
 msgstr ""
 
-#: packages/core/src/agent-session.ts:3310
+#: packages/core/src/agent-session.ts:3344
 #: packages/core/src/host/child-chat.ts:217
 msgid "The message did not go through: {reason}"
 msgstr ""
@@ -1401,40 +1401,40 @@ msgstr ""
 msgid " or the code"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:509
+#: packages/core/src/questions/device-node.ts:511
 msgid "{device} may not answer this {kind} question"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:532
+#: packages/core/src/questions/device-node.ts:534
 msgid "the answer was taken; the session is continuing"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:558
+#: packages/core/src/questions/device-node.ts:561
 msgid "{device} does not show its sessions to you"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:752
+#: packages/core/src/questions/device-node.ts:757
 msgid "{device} is not connected; the question stays open"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:773
+#: packages/core/src/questions/device-node.ts:778
 msgid "{id} was answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:957
+#: packages/core/src/questions/device-node.ts:962
 #: packages/core/src/questions/remote-view.ts:68
 msgid "answered on {device}"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:959
+#: packages/core/src/questions/device-node.ts:964
 msgid "expired on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:960
+#: packages/core/src/questions/device-node.ts:965
 msgid "cancelled on the device that asked it"
 msgstr ""
 
-#: packages/core/src/questions/device-node.ts:980
+#: packages/core/src/questions/device-node.ts:985
 msgid "the device that asked it is revoked"
 msgstr ""
 

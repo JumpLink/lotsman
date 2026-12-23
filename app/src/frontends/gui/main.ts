@@ -512,6 +512,7 @@ const windowNode = windowDevices({
       return sessionStore.get(id);
     },
     running: (id) => sessionService.status(id) === 'running',
+    agentRuns: (id) => sessionService.runsAgent(id),
   },
   // A device's chat on a session here (plan 4.8): this window's host with the device as the principal,
   // or `listen`'s, which reads the device's rights from its own list (`as-device`).
@@ -849,6 +850,9 @@ const status = await runAdwaitaApp({
             const result = await callHost(sessionService, { kind: 'person' }, 'list', {});
             return result.ok ? parseLiveEntries(result.value) : [];
           },
+      hostRestart: remoteHost
+        ? (id, stop) => remoteHost.call('restart', { id, stop })
+        : (id, stop) => sessionService.restart(id, stop),
       memoryState,
       memoryUse,
       supervisedMcpServers: () => readOnlyMcpServers(paths.settingsFile),

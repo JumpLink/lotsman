@@ -7,6 +7,7 @@ import {
   SessionService,
   callHost,
   mayCall,
+  parseLiveEntries,
   type AgentSessionOptions,
   type PermissionQuestion,
   type Principal,
@@ -72,7 +73,7 @@ async function asking(): Promise<{ svc: SessionService; agent: FixtureAgent; id:
 export default async () => {
   await describe('host-calls — who may do what', async () => {
     await it('the person may do everything', async () => {
-      for (const op of ['list', 'prompt', 'cancel', 'stop', 'answer'] as const)
+      for (const op of ['list', 'prompt', 'cancel', 'stop', 'restart', 'answer'] as const)
         expect(mayCall(PERSON, op, 'permission').ok).toBe(true);
     });
 
@@ -95,7 +96,7 @@ export default async () => {
       }
     });
 
-    await it("an agent on another device has its device's rights, minus answer, stop, config, start", async () => {
+    await it("an agent on another device has its device's rights, minus answer, stop, restart, config, start", async () => {
       const remoteAgent = (...rights: ('view' | 'reply' | 'grant' | 'start')[]) =>
         ({ kind: 'agent', device: 'dev_synthetic', session: 'ses_remote', rights }) as const;
       expect(mayCall(remoteAgent(), 'list').ok).toBe(false);
@@ -104,9 +105,16 @@ export default async () => {
       for (const op of ['prompt', 'cancel', 'resume'] as const)
         expect(mayCall(remoteAgent('start'), op).ok).toBe(true);
       const all = remoteAgent('view', 'reply', 'grant', 'start');
-      for (const op of ['stop', 'config', 'start'] as const) expect(mayCall(all, op).ok).toBe(false);
+      for (const op of ['stop', 'restart', 'config', 'start'] as const)
+        expect(mayCall(all, op).ok).toBe(false);
       expect(mayCall(all, 'answer', 'ask').ok).toBe(false);
       expect(mayCall(all, 'answer', 'permission').ok).toBe(false);
+    });
+
+    await it('restarting an agent needs start, and no agent may do it', async () => {
+      expect(mayCall(device('view'), 'restart').ok).toBe(false);
+      expect(mayCall(device('start'), 'restart').ok).toBe(true);
+      expect(mayCall(AGENT, 'restart').ok).toBe(false);
     });
 
     await it('an agent never answers a card', async () => {
@@ -122,7 +130,7 @@ export default async () => {
       const listed = await callHost(svc, PERSON, 'list', {});
       expect(listed).toStrictEqual({
         ok: true,
-        value: [{ id, status: 'waiting', viewers: 1, cards: [question] }],
+        value: [{ id, status: 'waiting', viewers: 1, cards: [question], agent: true }],
       });
       await svc.close(0);
     });
@@ -154,6 +162,58 @@ export default async () => {
       expect((await callHost(svc, device('view'), 'stop', { id })).ok).toBe(false);
       expect(await callHost(svc, PERSON, 'stop', { id })).toStrictEqual({ ok: true, value: true });
       expect(svc.find(id)).toBe(undefined);
+    });
+
+    await it('a restart keeps the session and its viewers, and needs a word when work would be lost', async () => {
+      const agents = [new FixtureAgent({ holdTurn: true }), new FixtureAgent()];
+      let opened = 0;
+      const svc = new SessionService({
+        build: (options: AgentSessionOptions) =>
+          new AgentSession({
+            ...options,
+            open: async (o) => {
+              const client = new AcpClient({ transport: agents[opened++]!.transport, gate: o.gate });
+              o.onSpawn?.(() => client.close());
+              await client.initialize();
+              return { client, logLines: [], agentInfo: 'FixtureAgent 0.1.0', close: () => client.close() };
+            },
+          }),
+      });
+      const { view } = svc.host({
+        command: OPENCODE_COMMAND,
+        events: { onSnapshot: () => undefined, onEntries: () => undefined },
+      });
+      const id = 'ses_fixture_host_4';
+      view.bind({ id, cwd: '/fixture' });
+      const restart = (who: Principal, stop?: true) =>
+        callHost(svc, who, 'restart', { id, ...(stop ? { stop } : {}) });
+      expect(await restart(PERSON)).toStrictEqual({ ok: true, value: 'none' });
+
+      const sent = view.prompt('a long question');
+      await until(() => agents[0]!.calls('session/prompt').length === 1);
+      agents[0]!.pushUpdate(id, {
+        sessionUpdate: 'async_task_spawned',
+        asyncTaskId: 'task_fixture',
+        name: 'run the suite',
+        taskType: 'bash',
+      });
+      await until(() => svc.find(id)!.runningTasks.length === 1);
+      const listed = await callHost(svc, device('view'), 'list', {});
+      expect(parseLiveEntries(listed.ok ? listed.value : null)).toStrictEqual([
+        { id, status: 'running', viewers: 1, cards: [], agent: true, tasks: ['run the suite'] },
+      ]);
+
+      expect(await restart(PERSON)).toStrictEqual({ ok: true, value: 'busy' });
+      expect((await restart(device('view'), true)).ok).toBe(false);
+      expect(opened).toBe(1);
+      expect(await restart(device('view', 'start'), true)).toStrictEqual({ ok: true, value: 'restarted' });
+      await sent;
+      expect(opened).toBe(2);
+      const hosted = svc.find(id)!;
+      expect(hosted.viewers).toBe(1);
+      expect(hosted.runningTasks.length).toBe(0);
+      expect(hosted.controller.agentRunning).toBe(true);
+      await svc.close(0);
     });
 
     await it('an unknown session is refused, not guessed', async () => {

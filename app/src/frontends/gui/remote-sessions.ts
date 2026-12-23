@@ -37,6 +37,7 @@ import {
   mirrorAsks,
   type AskAnswer,
   parseHostInfo,
+  parseLiveEntries,
   type HostInfo,
   transcriptEntryOf,
   type ChatBackendFactory,
@@ -53,6 +54,7 @@ import { newSession, type SessionRecord } from '@lotsman/session';
 import type { LotsmanChat } from '@lotsman/widget';
 
 import type { RemotePeer } from '../../core/remote-peers.ts';
+import type { RestartHost } from '../../core/restart-agent.ts';
 import { CSS } from './css.ts';
 import type { DeviceChoice } from '../../core/device-choice.ts';
 
@@ -316,6 +318,23 @@ export class RemoteSessionsPane {
     } finally {
       caller.link.close();
     }
+  }
+
+  /** The session host of `device`, for restarting an agent there (#433); it checks this device's rights. */
+  restartHost(device: string): RestartHost {
+    const call = async (op: string, args: Record<string, unknown> = {}): Promise<unknown> => {
+      const caller = await this.#options.host.tunnel?.(device);
+      if (!caller) throw new Error('that device cannot be reached from here');
+      try {
+        return await caller.call(op, args);
+      } finally {
+        caller.link.close();
+      }
+    };
+    return {
+      live: async () => parseLiveEntries(await call('list')),
+      restart: (id, stop) => call('restart', { id, stop }),
+    };
   }
 
   /** A device's sessions, fresh, for a session tool. */
