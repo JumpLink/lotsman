@@ -18,6 +18,7 @@ app/src/core/desktop-channel.ts
 app/src/core/device-choice.ts
 app/src/core/devices-state.ts
 app/src/core/died-at-work.ts
+app/src/core/end-agent.ts
 app/src/core/file-inbox.ts
 app/src/core/global-mcp.ts
 app/src/core/host-turns.ts

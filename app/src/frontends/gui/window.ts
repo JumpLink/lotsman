@@ -206,6 +206,7 @@ import {
   resetSpec,
   type ResetSlot,
 } from '../../core/session-reset.ts';
+import { endAgentConfirmation } from '../../core/end-agent.ts';
 import {
   DEFAULT_MAIN_SESSION_KEY,
   type MainSessionSettings,
@@ -724,7 +725,7 @@ export class MainWindow extends Adw.ApplicationWindow {
   /** Sub-sessions that worked in `listen` when the last window ended; the desk watches them once known. */
   readonly #awaited: string[] = [];
   /** What the host said runs or waits, by session id; this window's own chats win over it. */
-  #hostActivity: ReadonlyMap<string, 'running' | 'waiting'> = new Map();
+  #hostActivity: ReturnType<typeof liveActivity> = new Map();
   #hostTimer = 0;
   readonly #diedAtWork = new DiedAtWork<LotsmanChat>();
   readonly #graceSources = new Set<number>();
@@ -841,6 +842,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         : {}),
       ...(options.priel ? { priel: options.priel, onRefresh: () => this.#refreshSessions() } : {}),
       ...(options.renameSession ? { onRename: (record: SessionRecord) => this.#rename(record.id) } : {}),
+      onEndAgent: (record: SessionRecord) => this.#confirmEndAgent(record.id),
       ...(options.newChat !== null
         ? { onReset: (record: SessionRecord) => void this.#confirmReset(record.id) }
         : {}),
@@ -1100,7 +1102,8 @@ export class MainWindow extends Adw.ApplicationWindow {
       ...(options.history ? { history: options.history } : {}),
       runningChildren: (id) => this.#runningChildren(id),
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
-      ...(options.contextLimit ? { contextLimit: options.contextLimit, inheritedEnv: process.env } : {}),
+      ...(options.contextLimit ? { contextLimit: options.contextLimit } : {}),
+      inheritedEnv: process.env,
       ...(options.newChatAgents ? { newChatAgents: options.newChatAgents } : {}),
       ...(options.adapterOffers?.length ? { adapterOffers: options.adapterOffers } : {}),
       // After an adapter install: the same restart `lotsman_restart` does, on the person's own click.
@@ -1399,6 +1402,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         ...this.#hostActivity,
         ...this.#pool.activity(),
       ]),
+      this.#pool.endable(),
     );
     const view = this.#continue?.view;
     if (view) for (const strip of this.#continueStrips) strip.show(view);
@@ -2140,6 +2144,20 @@ export class MainWindow extends Adw.ApplicationWindow {
       running: chat !== undefined && (chat.turnRunning || chat.awaitingPerson),
     });
     return showResetDialog(this, words, () => this.#resetSession(id, null, true));
+  }
+
+  /** Name what would stop, and end the agent when the person agrees. The chat then retires as usual. */
+  #confirmEndAgent(id: string): Adw.AlertDialog | null {
+    const chat = this.#pool.find(id);
+    // The menu was open while its last task ended.
+    if (!chat || chat.runningTasks.length === 0) return null;
+    return showResetDialog(this, endAgentConfirmation(chat.runningTasks), () => {
+      chat
+        .endAgent()
+        .catch((error: unknown) =>
+          console.log(`lotsman: ending an agent — ${error instanceof Error ? error.message : String(error)}`),
+        );
+    });
   }
 
   /** Names of the sessions `id` started that work right now, here or in the host process. */

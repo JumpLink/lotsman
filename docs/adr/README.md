@@ -56,4 +56,5 @@ parts stays **Accepted** and names the record and the parts.
 | [0045](0045-interrupted-sessions-go-on.md) | Every interrupted session goes on | Proposed |
 | [0046](0046-asking-for-the-allowance.md) | An agent asks how much of an allowance is left | Proposed |
 | [0047](0047-a-memory-limit-per-session.md) | A memory limit per session | Accepted |
+| [0048](0048-background-commands-for-every-agent.md) | Background commands and watchers for agents that have none | Proposed |
 | [0049](0049-the-model-and-effort-of-a-session.md) | The model and effort a person picked belong to the session | Proposed |

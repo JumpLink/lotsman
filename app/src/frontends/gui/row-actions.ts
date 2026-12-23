@@ -14,6 +14,7 @@ export type RowAction =
   | 'move-to'
   | 'hand-over'
   | 'subscribe'
+  | 'end-agent'
   | 'take-over'
   | 'take-over-quick';
 
@@ -31,6 +32,8 @@ export interface RowHandlers {
   readonly moveTo: boolean;
   readonly handOver: boolean;
   readonly subscribe: boolean;
+  /** Background work keeps this row's agent alive (`endable`): it can be ended here. */
+  readonly endAgent?: boolean;
 }
 
 /**
@@ -51,6 +54,7 @@ export function rowActionsOf(handlers: RowHandlers, mainPinned: boolean, interes
     if (handlers.handOver) actions.push('hand-over');
     if (handlers.subscribe && effective !== 'subscribed') actions.push('subscribe');
   }
+  if (handlers.endAgent) actions.push('end-agent');
   return actions;
 }
 

@@ -69,6 +69,8 @@ export interface SessionListOptions {
   readonly onRename?: (record: SessionRecord) => void;
   /** "Start Over…" in a row's menu (ADR 0029). The host confirms before anything happens. */
   readonly onReset?: (record: SessionRecord) => void;
+  /** End the agent that only background work keeps alive (ADR 0016). The host confirms first. */
+  readonly onEndAgent?: (record: SessionRecord) => void;
   /**
    * The main session's interest in a row (ADR 0021): `'main'` for the main session itself, else
    * whether it holds the session or waits for its end. Absent: no main session, no such entries.
@@ -103,6 +105,8 @@ const activityLabel = (activity: RowActivity): string => {
       return _('Waiting for you');
     case 'failed':
       return _('The last message was not answered');
+    case 'background':
+      return _('Working in the background');
     case 'queued':
       return _('Interrupted, goes on in a moment');
     case 'stuck':
@@ -117,6 +121,8 @@ const subSessionLabel = () => _('New Sub-Session');
 const handOverLabel = () => _('Hand over to the main session');
 const subscribeLabel = () => _('Tell the main session when it is done');
 const moveToLabel = () => _('Move to Device…');
+/** Scripts and watchers are its background work; the dialog after it names them. */
+const endAgentLabel = () => _('End Agent and Its Background Work…');
 const takeOverLabel = () => _('Continue on this device');
 const takeOverQuickLabel = () => _('Continue on this device without hand-over');
 /** Each row action's words, shared by the menu item and the swipe's announcement. */
@@ -127,6 +133,7 @@ const actionLabels: Record<RowAction, () => string> = {
   'move-to': moveToLabel,
   'hand-over': handOverLabel,
   subscribe: subscribeLabel,
+  'end-agent': endAgentLabel,
   'take-over': takeOverLabel,
   'take-over-quick': takeOverQuickLabel,
 };
@@ -141,6 +148,8 @@ const swipeLook: Record<RowAction, Pick<PrielSwipeSpec, 'iconName' | 'role'>> = 
   'move-to': { iconName: 'send-to-symbolic', role: 'accent' },
   'hand-over': { iconName: 'send-to-symbolic', role: 'success' },
   subscribe: { iconName: 'alarm-symbolic', role: 'success' },
+  // Never shown: a swipe must not end work.
+  'end-agent': { iconName: 'process-stop-symbolic', role: 'accent' },
   // Never shown: a remote row has no swipe sides.
   'take-over': { iconName: 'send-to-symbolic', role: 'accent' },
   'take-over-quick': { iconName: 'send-to-symbolic', role: 'accent' },
@@ -184,6 +193,10 @@ export class SessionList {
   #rows: Gtk.ListBoxRow[] = [];
   /** Which conversations run or wait, by id; kept across a rebuild of the rows. */
   #activity: ReadonlyMap<string, RowActivity> = new Map();
+  /** Rows whose agent only background work keeps alive. */
+  #endable: ReadonlySet<string> = new Set();
+  /** The bin's menu of each row: it lives as long as the row, so a changed offer is put into it. */
+  readonly #menus = new Map<string, Gio.Menu>();
   /** Which parents are expanded; memory only, kept across rebuilds. Collapsed by default. */
   readonly #collapse = new CollapseState();
   /** The current tree, for ancestor and descendant lookups. */
@@ -325,6 +338,7 @@ export class SessionList {
       moveTo: Boolean(options.onMoveTo) && options.canMoveTo?.(record) === true,
       handOver: Boolean(options.onHandOver),
       subscribe: Boolean(options.onSubscribe),
+      endAgent: Boolean(options.onEndAgent) && this.#endable.has(record.id),
     };
     // Without an `interest` the list cannot tell the main row from the others, so it offers neither.
     const pinned = this.#mainId !== null && options.interest !== undefined;
@@ -334,12 +348,17 @@ export class SessionList {
   /** The row's context menu, or null when none of its entries applies. */
   #rowMenu(record: SessionRecord, actions: readonly RowAction[] = this.#actionsOf(record)): Gio.Menu | null {
     const menu = new Gio.Menu();
+    this.#fillMenu(menu, record, actions);
+    return menu.get_n_items() === 0 ? null : menu;
+  }
+
+  #fillMenu(menu: Gio.Menu, record: SessionRecord, actions: readonly RowAction[]): void {
+    menu.remove_all();
     for (const action of actions) {
       const item = Gio.MenuItem.new(actionLabels[action](), null);
       item.set_action_and_target_value(`row.${action}`, GLib.Variant.new_string(record.id));
       menu.append_item(item);
     }
-    return menu.get_n_items() === 0 ? null : menu;
   }
 
   /**
@@ -366,6 +385,7 @@ export class SessionList {
       inner = this.#swipeWrap(content, { start: spec(sides.start), end: spec(sides.end) });
     }
     const menu = this.#rowMenuWrap ? this.#rowMenu(record, actions) : null;
+    if (menu) this.#menus.set(record.id, menu);
     return this.#rowMenuWrap && menu ? this.#rowMenuWrap(inner, menu) : inner;
   }
 
@@ -382,6 +402,7 @@ export class SessionList {
       'move-to': options.onMoveTo,
       'hand-over': options.onHandOver,
       subscribe: options.onSubscribe,
+      'end-agent': options.onEndAgent,
       'take-over': options.onTakeOver && ((record: SessionRecord) => takeOver(record, true)),
       'take-over-quick': options.onTakeOver && ((record: SessionRecord) => takeOver(record, false)),
     };
@@ -467,6 +488,7 @@ export class SessionList {
     // out. Emptying the list first means every one of those calls sees the array the rows were built
     // from.
     for (const row of this.#rows) this.#list.remove(row);
+    this.#menus.clear();
     this.#rows = [];
     this.#marked = null;
     const main = records.find((record) => record.id === this.#mainId);
@@ -524,7 +546,14 @@ export class SessionList {
    * Which conversations have a turn running or wait for the person. Replaces the whole set: the
    * window computes it from every live chat on each change, so a row absent here is idle.
    */
-  setActivity(activity: ReadonlyMap<string, RowActivity>): void {
+  setActivity(activity: ReadonlyMap<string, RowActivity>, endable: ReadonlySet<string> = new Set()): void {
+    const offered = this.#endable;
+    this.#endable = new Set(endable);
+    for (const record of this.#records) {
+      const menu = this.#menus.get(record.id);
+      if (menu && offered.has(record.id) !== endable.has(record.id))
+        this.#fillMenu(menu, record, this.#actionsOf(record));
+    }
     const before = this.#activity;
     this.#activity = new Map(activity);
     // A collapsed parent shows what happens beneath it, so a change in a child redraws its ancestors too.
@@ -546,7 +575,7 @@ export class SessionList {
     const kids = (this.#below.get(id) ?? []).map((kid) => this.#activityOf(kid));
     if (kids.includes('waiting')) return 'waiting';
     if (own === 'running' || kids.includes('running')) return 'running';
-    return own ?? (['stuck', 'queued'] as const).find((mark) => kids.includes(mark)) ?? null;
+    return own ?? (['stuck', 'queued', 'background'] as const).find((mark) => kids.includes(mark)) ?? null;
   }
 
   /** How many sub-sessions under this row wait for the person. */
@@ -759,6 +788,8 @@ export function activitySlot(): Gtk.Stack {
     'queued',
   );
   slot.add_named(new Gtk.Image({ iconName: 'dialog-warning-symbolic', cssClasses: ['warning'] }), 'stuck');
+  // Still, like the strip's icons: a watcher runs for hours, and motion costs frames.
+  slot.add_named(new Gtk.Image({ iconName: 'system-run-symbolic', cssClasses: ['dim-label'] }), 'background');
   return slot;
 }
 

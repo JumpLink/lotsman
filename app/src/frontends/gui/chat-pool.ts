@@ -51,15 +51,26 @@ export interface ChatFacts {
 }
 
 /**
- * The sidebar's mark for one conversation. `waiting` wins: a question is what needs the person. `queued` and
+/**
+ * The sidebar's mark for one conversation. `waiting` wins: a question is what needs the person.
+ * `background`: no turn, but a script or watcher holds the agent, and with it the memory. `queued` and
  * `stuck` are an interrupted session's that waits to be continued or was not (ADR 0045).
  */
-export type RowActivity = 'running' | 'waiting' | 'failed' | 'queued' | 'stuck';
+export type RowActivity = 'running' | 'waiting' | 'failed' | 'background' | 'queued' | 'stuck';
 
-export function rowActivity(facts: ChatFacts): 'running' | 'waiting' | 'failed' | null {
+export function rowActivity(facts: ChatFacts): 'running' | 'waiting' | 'failed' | 'background' | null {
   if (facts.waiting) return 'waiting';
   if (facts.running) return 'running';
-  return facts.failed ? 'failed' : null;
+  if (facts.failed) return 'failed';
+  return facts.tasks ? 'background' : null;
+}
+
+/**
+ * Whether the row offers to end the agent: background work keeps it alive and no turn is under way. A
+ * watcher can run for ever, and without this only quitting would end it.
+ */
+export function endable(facts: ChatFacts): boolean {
+  return facts.tasks && facts.sessionId !== null && !facts.running && !facts.waiting && facts.queued === 0;
 }
 
 /**
@@ -192,5 +203,15 @@ export class ChatPool<T> {
       if (facts.sessionId !== null && mark !== null) marks.set(facts.sessionId, mark);
     }
     return marks;
+  }
+
+  /** The conversations whose row offers to end the agent; see `endable`. */
+  endable(): Set<string> {
+    return new Set(
+      this.#chats
+        .map((chat) => this.#facts(chat))
+        .filter(endable)
+        .flatMap(({ sessionId }) => sessionId ?? []),
+    );
   }
 }

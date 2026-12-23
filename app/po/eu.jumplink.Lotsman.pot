@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: eu.jumplink.Lotsman\n"
 "Report-Msgid-Bugs-To: https://github.com/JumpLink/lotsman/issues\n"
-"POT-Creation-Date: 2026-12-23 09:42+0100\n"
+"POT-Creation-Date: 2026-12-23 09:43+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -157,6 +157,42 @@ msgstr ""
 msgid "{os} {arch} · {agents}"
 msgstr ""
 
+#: app/src/core/end-agent.ts:11
+msgid "“{title}”"
+msgstr ""
+
+#: app/src/core/end-agent.ts:12
+msgid "and more"
+msgstr ""
+
+#: app/src/core/end-agent.ts:14
+msgid "End the Agent?"
+msgstr ""
+
+#: app/src/core/end-agent.ts:16
+msgid "This stops what it runs in the background: {tasks}."
+msgstr ""
+
+#: app/src/core/end-agent.ts:17
+msgid "The conversation stays. Your next message starts the agent again."
+msgstr ""
+
+#: app/src/core/end-agent.ts:19
+msgid "End Agent"
+msgstr ""
+
+#: app/src/core/end-agent.ts:20 app/src/core/session-reset.ts:131
+#: app/src/frontends/gui/devices-page.ts:203
+#: app/src/frontends/gui/devices-page.ts:325
+#: app/src/frontends/gui/devices-page.ts:375
+#: app/src/frontends/gui/mcp-page.ts:262 app/src/frontends/gui/mcp-page.ts:289
+#: app/src/frontends/gui/received-files.ts:153
+#: app/src/frontends/gui/rename-dialog.ts:39
+#: app/src/frontends/gui/take-over-dialogs.ts:129
+#: app/src/frontends/gui/take-over-dialogs.ts:225
+msgid "Cancel"
+msgstr ""
+
 #: app/src/core/question-actions.ts:56 app/src/frontends/gui/ask-start.ts:33
 msgid "Allow once"
 msgstr ""
@@ -246,8 +282,8 @@ msgctxt "weekday"
 msgid "Sat"
 msgstr ""
 
-#: app/src/core/session-host.ts:179 app/src/frontends/gui/window.ts:2646
-#: app/src/frontends/gui/window.ts:3506
+#: app/src/core/session-host.ts:179 app/src/frontends/gui/window.ts:2664
+#: app/src/frontends/gui/window.ts:3524
 msgid "This session continues on {device}."
 msgstr ""
 
@@ -323,17 +359,6 @@ msgstr ""
 
 #: app/src/core/session-reset.ts:130
 msgid "Start Over"
-msgstr ""
-
-#: app/src/core/session-reset.ts:131 app/src/frontends/gui/devices-page.ts:203
-#: app/src/frontends/gui/devices-page.ts:325
-#: app/src/frontends/gui/devices-page.ts:375
-#: app/src/frontends/gui/mcp-page.ts:262 app/src/frontends/gui/mcp-page.ts:289
-#: app/src/frontends/gui/received-files.ts:153
-#: app/src/frontends/gui/rename-dialog.ts:39
-#: app/src/frontends/gui/take-over-dialogs.ts:129
-#: app/src/frontends/gui/take-over-dialogs.ts:225
-msgid "Cancel"
 msgstr ""
 
 #: app/src/core/settings-view.ts:96
@@ -1364,7 +1389,7 @@ msgid "Stop All"
 msgstr ""
 
 #: app/src/frontends/gui/continue-strip.ts:87
-#: app/src/frontends/gui/window.ts:2623
+#: app/src/frontends/gui/window.ts:2641
 msgid "OK"
 msgstr ""
 
@@ -2123,9 +2148,9 @@ msgid "{model} is a free hosted model, and a free model never names a session."
 msgstr ""
 
 #: app/src/frontends/gui/preferences.ts:698
-#: app/src/frontends/gui/session-list.ts:149
-#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1953
-#: app/src/frontends/gui/window.ts:2241
+#: app/src/frontends/gui/session-list.ts:158
+#: app/src/frontends/gui/window.blp:285 app/src/frontends/gui/window.ts:1957
+#: app/src/frontends/gui/window.ts:2259
 msgid "Main session"
 msgstr ""
 
@@ -2264,7 +2289,7 @@ msgid "From {device} · {size} · {when}"
 msgstr ""
 
 #: app/src/frontends/gui/received-files.ts:100
-#: app/src/frontends/gui/window.ts:681
+#: app/src/frontends/gui/window.ts:682
 msgid "Open"
 msgstr ""
 
@@ -2361,7 +2386,7 @@ msgid "Folder on {device}"
 msgstr ""
 
 #: app/src/frontends/gui/remote-sessions.ts:461
-#: app/src/frontends/gui/window.ts:1364
+#: app/src/frontends/gui/window.ts:1367
 msgid "Start"
 msgstr ""
 
@@ -2403,112 +2428,120 @@ msgstr ""
 msgid "Rename"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:96
+#: app/src/frontends/gui/session-list.ts:98
 msgid "The session you are looking at."
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:101
+#: app/src/frontends/gui/session-list.ts:103
 msgid "Running"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:103
+#: app/src/frontends/gui/session-list.ts:105
 msgid "Waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:105
+#: app/src/frontends/gui/session-list.ts:107
 msgid "The last message was not answered"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:107
+#: app/src/frontends/gui/session-list.ts:109
+msgid "Working in the background"
+msgstr ""
+
+#: app/src/frontends/gui/session-list.ts:111
 msgid "Interrupted, goes on in a moment"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:109
+#: app/src/frontends/gui/session-list.ts:113
 msgid "Interrupted, not continued"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:113
+#: app/src/frontends/gui/session-list.ts:117
 #: app/src/frontends/gui/window.blp:322
 msgid "Rename…"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:115
+#: app/src/frontends/gui/session-list.ts:119
 #: app/src/frontends/gui/window.blp:328
 msgid "Start Over…"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:116
+#: app/src/frontends/gui/session-list.ts:120
 msgid "New Sub-Session"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:117
+#: app/src/frontends/gui/session-list.ts:121
 msgid "Hand over to the main session"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:118
+#: app/src/frontends/gui/session-list.ts:122
 msgid "Tell the main session when it is done"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:119
+#: app/src/frontends/gui/session-list.ts:123
 msgid "Move to Device…"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:120
+#: app/src/frontends/gui/session-list.ts:125
+msgid "End Agent and Its Background Work…"
+msgstr ""
+
+#: app/src/frontends/gui/session-list.ts:126
 #: app/src/frontends/gui/window.blp:336
 msgid "Continue on this device"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:121
+#: app/src/frontends/gui/session-list.ts:127
 #: app/src/frontends/gui/window.blp:341
 msgid "Continue on this device without hand-over"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:247
+#: app/src/frontends/gui/session-list.ts:260
 msgid "Could not read the sessions"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:260
+#: app/src/frontends/gui/session-list.ts:273
 msgid "No sessions yet"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:261
+#: app/src/frontends/gui/session-list.ts:274
 msgid "Start a chat with the + button above. Your sessions are listed here."
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:578
-#: app/src/frontends/gui/session-list.ts:824
+#: app/src/frontends/gui/session-list.ts:607
+#: app/src/frontends/gui/session-list.ts:855
 msgid "{count} sub-session"
 msgid_plural "{count} sub-sessions"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/session-list.ts:580
+#: app/src/frontends/gui/session-list.ts:609
 msgid "Hide sub-sessions"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:580
+#: app/src/frontends/gui/session-list.ts:609
 msgid "Show sub-sessions"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:607
+#: app/src/frontends/gui/session-list.ts:636
 msgid "{count} sub-session waits for you"
 msgid_plural "{count} sub-sessions wait for you"
 msgstr[0] ""
 msgstr[1] ""
 
-#: app/src/frontends/gui/session-list.ts:888
+#: app/src/frontends/gui/session-list.ts:919
 msgid "Sub-session of {parent}"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:896
+#: app/src/frontends/gui/session-list.ts:927
 msgid "On {device}"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:897
+#: app/src/frontends/gui/session-list.ts:928
 msgid "On {device}, offline"
 msgstr ""
 
-#: app/src/frontends/gui/session-list.ts:906
+#: app/src/frontends/gui/session-list.ts:937
 msgid "{device} (offline)"
 msgstr ""
 
@@ -2655,37 +2688,37 @@ msgstr ""
 msgid "Only this device"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:680
+#: app/src/frontends/gui/window.ts:681
 msgid "Another conversation is waiting for you"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:1020
+#: app/src/frontends/gui/window.ts:1022
 msgid "Install the {agent} adapter…"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2506
+#: app/src/frontends/gui/window.ts:2524
 msgid "The session moved"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2513 app/src/frontends/gui/window.ts:2585
+#: app/src/frontends/gui/window.ts:2531 app/src/frontends/gui/window.ts:2603
 msgid "This session cannot move now"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2516 app/src/frontends/gui/window.ts:2599
+#: app/src/frontends/gui/window.ts:2534 app/src/frontends/gui/window.ts:2617
 msgid "Did the session move?"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2519
+#: app/src/frontends/gui/window.ts:2537
 msgid ""
 "{device} did not answer the last step. Look there: if it says the session "
 "continues here, it did. {reason}"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2528 app/src/frontends/gui/window.ts:2569
+#: app/src/frontends/gui/window.ts:2546 app/src/frontends/gui/window.ts:2587
 msgid "The session did not move"
 msgstr ""
 
-#: app/src/frontends/gui/window.ts:2600
+#: app/src/frontends/gui/window.ts:2618
 msgid "This window lost track of the move. Look on {device}. {reason}"
 msgstr ""
 

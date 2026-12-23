@@ -4,7 +4,13 @@
  */
 import { describe, expect, it } from '@gjsify/unit';
 
-import { ChatPool, retires, rowActivity, type ChatFacts } from '../../../src/frontends/gui/chat-pool.ts';
+import {
+  ChatPool,
+  endable,
+  retires,
+  rowActivity,
+  type ChatFacts,
+} from '../../../src/frontends/gui/chat-pool.ts';
 
 interface FakeChat {
   name: string;
@@ -48,6 +54,27 @@ export default async () => {
     });
     await it('prefers waiting over running', async () => {
       expect(rowActivity({ ...idle, running: true, waiting: true })).toBe('waiting');
+    });
+  });
+
+  await describe('background work that keeps an agent alive', async () => {
+    const watching = { ...idle, sessionId: 'a', tasks: true };
+    await it('has a mark of its own, the weakest one', async () => {
+      expect(rowActivity(watching)).toBe('background');
+      expect(rowActivity({ ...watching, failed: true })).toBe('failed');
+      expect(rowActivity({ ...watching, running: true })).toBe('running');
+      expect(rowActivity({ ...watching, waiting: true })).toBe('waiting');
+    });
+    await it('does not retire, so it can be ended, but never in the middle of something', async () => {
+      expect(retires(watching, false)).toBe(false);
+      expect(endable(watching)).toBe(true);
+      expect(endable({ ...watching, failed: true })).toBe(true);
+      expect(endable({ ...watching, running: true })).toBe(false);
+      expect(endable({ ...watching, waiting: true })).toBe(false);
+      expect(endable({ ...watching, queued: 1 })).toBe(false);
+      expect(endable({ ...watching, tasks: false })).toBe(false);
+      const chats = pool(chat('one', watching), chat('two', { sessionId: 'b' }));
+      expect([...chats.endable()]).toStrictEqual(['a']);
     });
   });
 

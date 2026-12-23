@@ -6,6 +6,7 @@ packages/core/src/agents/adapter-versions.ts
 packages/core/src/agents/agent-version.ts
 packages/core/src/agents/catalog.ts
 packages/core/src/agents/choice.ts
+packages/core/src/agents/claude-background.ts
 packages/core/src/agents/claude.ts
 packages/core/src/agents/detect.ts
 packages/core/src/agents/dev-agent.ts
@@ -156,6 +157,7 @@ packages/core/src/steering.ts
 packages/core/src/take-over.ts
 packages/core/src/task/deps.ts
 packages/core/src/task/gate.ts
+packages/core/src/task-note.ts
 packages/core/src/task/precheck.ts
 packages/core/src/task/request.ts
 packages/core/src/task/run.ts

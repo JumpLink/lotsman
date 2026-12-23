@@ -70,6 +70,7 @@ export const CHAT_BACKEND_METHODS = [
   'startConversation',
   'steer',
   'stop',
+  'stopTask',
 ] as const;
 
 /** What a viewer may ask the host to start a session from: plain values only. */
