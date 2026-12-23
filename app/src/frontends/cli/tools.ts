@@ -63,6 +63,11 @@ export const SUBAGENT_RULE =
   'agent is invisible to the person, cannot be stopped, keeps no transcript, and a background job ' +
   'can end your own process.';
 
+/** The tools a supervised session has (`TOOLS_SCOPE_ENV=read`, ADR 0053): those that change and ask nothing. */
+const READ_TOOLS: ReadonlySet<string> = new Set([TOOL_STATUS, TOOL_TASKS, TOOL_QUOTA, TOOL_MEMORY]);
+export const readOnlyTools = (tools: readonly ToolDefinition[]): readonly ToolDefinition[] =>
+  tools.filter(({ name }) => READ_TOOLS.has(name));
+
 /** The server's `instructions`: the subagent rule where the session tools are, else none. */
 export function lotsmanInstructions(token: string | null, askOnly: boolean): string | null {
   return token !== null && token !== '' && !askOnly ? SUBAGENT_RULE : null;

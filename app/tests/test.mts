@@ -64,6 +64,7 @@ import sandbox from './unit/core/sandbox.test.ts';
 import scope from './unit/core/scope.test.ts';
 import memoryCause from './unit/core/memory-cause.test.ts';
 import leftOvers from './unit/core/leftovers.test.ts';
+import memoryAgent from './unit/core/memory-agent.test.ts';
 import supervised from './unit/core/supervised.test.ts';
 import memoryWatch from './unit/core/memory-watch.test.ts';
 import shellPath from './unit/core/shell-path.test.ts';
@@ -276,6 +277,7 @@ run({
   scope,
   memoryCause,
   leftOvers,
+  memoryAgent,
   supervised,
   memoryWatch,
   shellPath,

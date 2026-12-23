@@ -58,6 +58,11 @@ export function sessionRoom(reading: MemoryReading | null, held: MemoryWatchStat
   };
 }
 
+/** Very tight or worse right now; also when it cannot be read. */
+export function memoryTooTight(reading: MemoryReading | null = readMemory()): boolean {
+  return !reading || stageOf(reading, memoryMarks(reading.total)) >= STAGE.veryTight;
+}
+
 let running: MemoryWatchdog | null = null;
 
 /**

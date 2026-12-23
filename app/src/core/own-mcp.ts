@@ -16,6 +16,7 @@ import { basename, dirname, join } from 'node:path';
 
 import type { McpServer } from '@lotsman/acp';
 import { runProfile } from './build-profile.ts';
+import { TOOLS_SCOPE_ENV } from './control-inbox.ts';
 import { listenPaths } from './paths.ts';
 import { envKnob } from '@lotsman/core';
 
@@ -108,6 +109,13 @@ export function liveOwnMcp(settingsFile: string): McpServer | null {
   const env: [string, string][] =
     runProfile() === 'development' ? [['LOTSMAN_STATE_DIR', listenPaths().stateDir]] : [];
   return ownMcpServer({ argv: process.argv, execPath: process.execPath, env });
+}
+
+/** The only server of a supervised session (ADR 0053): Lotsman's own with the tools that read, or none. */
+export function readOnlyMcpServers(settingsFile: string): McpServer[] {
+  const own = liveOwnMcp(settingsFile);
+  if (!own || own.type === 'http' || own.type === 'sse') return [];
+  return [{ ...own, env: [...own.env, { name: TOOLS_SCOPE_ENV, value: 'read' }] }];
 }
 
 /** `servers` with Lotsman's own added when it is on — the one call a session opener makes. */
