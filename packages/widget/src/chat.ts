@@ -50,6 +50,9 @@ import {
   _,
   staleAdapterNotice,
   type AgentSession,
+  type AgentSessionOptions,
+  boundSession,
+  modelControl,
   type ChatBackend,
   type ChatBackendFactory,
   LoginController,
@@ -59,7 +62,6 @@ import {
   failureAction,
   _n,
   failureToShow,
-  modelInUse,
   type LimitNotice,
   type SentMessage,
   FREE_MODEL_WARNING,
@@ -304,6 +306,8 @@ export interface LotsmanChatOptions {
   readonly onNewChatDevice?: (index: number) => void;
   /** Write a new conversation's record. `SessionStore.create`. */
   readonly createSession?: (record: SessionRecord) => void;
+  /** Keep the model and effort the person picked in a session (`withWanted`, ADR 0049). */
+  readonly saveWanted?: AgentSessionOptions['saveWanted'];
   /** Persist streamed transcript lines. Called once per arriving batch, in order. */
   readonly appendTurns?: (sessionId: string, entries: TranscriptEntry[]) => void;
   /** The stored transcript, for "Reset to here" (`transcriptHistory`, ADR 0044). Absent: no reset. */
@@ -765,6 +769,8 @@ export class LotsmanChat extends Adw.Bin {
    * closed, and a repeat refusal has a new `at` and shows again. The host's, so that it outlives this chat.
    */
   readonly #limitDismissed: Set<string>;
+  /** The model the row shows, whether the agent reported it or a pick waits for it. */
+  #rowModel: string | null = null;
   /** The banner of the opened record's failed last turn (`noticeOnRecord`), for a controller that never saw it. */
   #recordedNotice: LimitNotice | null = null;
   /** The person's last message as recorded, and what this chat last sent itself, for "Send again". */
@@ -938,6 +944,7 @@ export class LotsmanChat extends Adw.Bin {
       ...(options.appendTurns ? { append: options.appendTurns } : {}),
       ...(options.createSession ? { create: options.createSession } : {}),
       ...(options.history ? { history: options.history } : {}),
+      ...(options.saveWanted ? { saveWanted: options.saveWanted } : {}),
       ...(options.agentSource ? { source: options.agentSource } : {}),
       ...(options.resolveAgent ? { resolveAgent: options.resolveAgent } : {}),
       ...(options.contextLimit ? { contextLimit: options.contextLimit } : {}),
@@ -1008,6 +1015,8 @@ export class LotsmanChat extends Adw.Bin {
           if (chosen) options.onPermissionMode?.(mode);
         },
         onConfig: (view) => {
+          const model = modelControl(view);
+          this.#rowModel = model?.values[model.selected]?.value ?? null;
           this.#config.setView(view);
           this.#composer.setInput(composerInput(this.#agent.snapshot, this.#unavailable));
           this.#renderFreeModelNotice();
@@ -1321,11 +1330,7 @@ export class LotsmanChat extends Adw.Bin {
     this.#failures.close();
     // The recorded agent travels with the session, so the first prompt reattaches it on the copy
     // that holds its history (`resolveRecorded`) rather than on the widget's single agent.
-    this.#agent.bind({
-      id: record.id,
-      cwd: record.cwd,
-      agent: record.agentSource ? { id: record.agent, source: record.agentSource } : { id: record.agent },
-    });
+    this.#agent.bind(boundSession(record));
     // `bind` stopped a turn that belongs to another chat; its question, if any, is already settled.
     this.#permissions.close();
     this.#asks.close('the chat moved to another session');
@@ -1873,10 +1878,10 @@ export class LotsmanChat extends Adw.Bin {
   /** The person picked an option. Another model settles the banner, which was about the one they left. */
   async #pickOption(controlId: string, value: string): Promise<void> {
     const notice = this.#limitNow;
-    const model = (): string | null => modelInUse(this.#agent.configOptions);
-    const before = model();
+    // Off the row, not the agent's list: a pick that waits for the next prompt settles the banner too.
+    const before = this.#rowModel;
     await this.#agent.setConfigOption(controlId, value);
-    if (notice === null || model() === before) return;
+    if (notice === null || this.#rowModel === before) return;
     this.#limitDismissed.add(notice.at);
     this.#renderLimitNotice();
   }

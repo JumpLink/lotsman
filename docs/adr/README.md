@@ -54,3 +54,4 @@ parts stays **Accepted** and names the record and the parts.
 | [0043](0043-session-notices.md) | Session notices and a model the agent moves to | Proposed |
 | [0044](0044-rewind-the-transcript.md) | Rewind the transcript | Accepted |
 | [0047](0047-a-memory-limit-per-session.md) | A memory limit per session | Accepted |
+| [0049](0049-the-model-and-effort-of-a-session.md) | The model and effort a person picked belong to the session | Proposed |

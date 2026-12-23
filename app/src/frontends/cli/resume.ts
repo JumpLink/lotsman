@@ -13,10 +13,12 @@ import { _, fmt } from '../../i18n.ts';
 import type { CommandModule } from 'yargs';
 
 import {
+  applyWanted,
   installInterruptHandler,
   openAgent,
   runTurn,
   toTranscript,
+  unofferedSentence,
   withAuthHint,
   type LotsmanPaths,
 } from '@lotsman/core';
@@ -106,7 +108,7 @@ const command = (paths: LotsmanPaths): CommandModule => ({
 
       // The cwd comes from the record, not from the shell: a session's scope is part of what it
       // is, and resuming it from somewhere else would change what it can reach.
-      await withAuthHint(`reattach ${id}`, () =>
+      const { configOptions } = await withAuthHint(`reattach ${id}`, () =>
         agent.client.reattach(id, {
           cwd: record.cwd,
           mcpServers: mcpServersFor(paths.settingsFile),
@@ -123,6 +125,10 @@ const command = (paths: LotsmanPaths): CommandModule => ({
       err(`${agent.agentInfo} — ${how === 'load' ? 'loaded' : 'resumed'} ${id} in ${record.cwd}`);
 
       if (!text) return;
+
+      // The model and effort picked in this session: a new process knows neither (ADR 0049).
+      const missed = await applyWanted(agent.client, id, configOptions ?? null, record.wanted ?? {});
+      if (missed.length > 0) err(unofferedSentence(missed));
 
       transcript.push({ kind: 'user', text, at: at(), sessionId: id });
       interrupt.update({ agentRunning: true, turnRunning: true, sessionId: id });

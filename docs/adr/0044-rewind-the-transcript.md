@@ -123,7 +123,8 @@ where noted, on 0.117.1:
   own `session/load` is the authority on history, as before. The surplus lines are only shown.
 - Files the agent changed in the dropped turns stay changed.
 - A fallback is only known while the chat runs. After a restart the model in use stays, and has to be picked
-  by hand after a rewind.
+  by hand after a rewind, unless the person had picked one: that one is set again
+  ([ADR 0049](0049-the-model-and-effort-of-a-session.md)).
 - `lotsman rewind <id> [--to <n>]`, hidden from `--help`, drives the same code without a window. It refuses
   a session `lotsman listen` runs, and any session while a window is open, since a window cannot be asked
   which ones it has: that agent still holds the dropped turns.

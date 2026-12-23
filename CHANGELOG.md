@@ -110,6 +110,15 @@ and also records changes that are not a release of their own.
 
 ### Fixed
 
+- **The model and effort you pick in a chat stay.** Lotsman ends the agent of a hidden, idle chat, and the
+  next one started on the agent's own defaults, so *High* was *Medium* again after a while, after a restart
+  and after an adapter update. The pick now belongs to the session and is set again before your next message
+  goes out. An opened chat shows both settings before its agent runs, and a pick made then goes out with the
+  next message. Two quick picks are sent one after the other instead of the second being lost, and a value
+  the agent no longer offers is named. Picking the agent's *Default* forgets yours. The agent's own mode is
+  never kept ([ADR 0049](docs/adr/0049-the-model-and-effort-of-a-session.md)).
+- **Unusable fields in a session's record file are dropped on read again.** Since every session has its own
+  file, a hand-edited name or mark was checked but still handed on.
 - **The session list no longer loses its left edge.** A nested sub-session or one that waits for you asked for
   more width than the sidebar, or a phone, has. Such rows now shorten their text instead.
 - **No lines are lost when two Lotsman processes save at once.** On GJS a lock released at the wrong moment

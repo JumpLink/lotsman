@@ -41,6 +41,7 @@ import {
   withNaming,
   withParent,
   withUserTitle,
+  withWanted,
   type AgentSource,
 } from '@lotsman/session';
 
@@ -963,6 +964,10 @@ const status = await runAdwaitaApp({
       createSession: (record) => {
         turnWriter.flush();
         sessionStore.create(record);
+      },
+      saveWanted: (id, wanted) => {
+        turnWriter.flush();
+        sessionStore.update(id, (record) => withWanted(record, wanted));
       },
       renameSession: (id, title) => {
         turnWriter.flush();

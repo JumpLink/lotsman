@@ -409,6 +409,8 @@ export interface MainWindowOptions {
   readonly onPermissionMode?: (mode: PermissionMode) => void;
   /** Write a new conversation's record. `SessionStore.create`. */
   readonly createSession?: (record: SessionRecord) => void;
+  /** Keep the model and effort the person picked in a session (ADR 0049). */
+  readonly saveWanted?: AgentSessionOptions['saveWanted'];
   /**
    * Continue a session of another device here (ADR 0040). `run` goes through the window's device node,
    * the rest reads and writes the store. Absent: no "Continue on this device" in the rows.
@@ -1083,6 +1085,7 @@ export class MainWindow extends Adw.ApplicationWindow {
       newChat,
       ...(options.agentSource ? { agentSource: options.agentSource } : {}),
       ...(options.createSession ? { createSession: options.createSession } : {}),
+      ...(options.saveWanted ? { saveWanted: options.saveWanted } : {}),
       ...(options.appendTurns ? { appendTurns: options.appendTurns } : {}),
       ...(options.history ? { history: options.history } : {}),
       runningChildren: (id) => this.#runningChildren(id),

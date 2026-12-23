@@ -48,6 +48,7 @@ import { assertScopeIsNotAuthority } from '@lotsman/acp/gate';
 import {
   endsInFailure,
   appendTurns,
+  cleanWanted,
   byRecency,
   type HostRecord,
   type McpCall,
@@ -550,8 +551,11 @@ export function createSessionStore(file: string, options: SessionStoreOptions = 
   const readHeadAt = (stem: string): Omit<SessionRecord, 'turns'> | undefined => {
     const head = readJsonFile<Omit<SessionRecord, 'turns'>>(join(dir, `${stem}.json`));
     if (head === undefined) return undefined;
-    checkRecord({ ...head, turns: [] } as SessionRecord);
-    return head;
+    // The checked copy is what is returned: `checkRecord` drops fields that are not usable, in place.
+    const record = { ...head, turns: [] } as SessionRecord;
+    checkRecord(record);
+    const { turns: _none, ...checked } = record;
+    return checked;
   };
 
   /** The record of `id` without its transcript; `undefined` also when a long id's file is another's. */
@@ -809,6 +813,11 @@ function sanitizeTitles(record: SessionRecord): void {
     (typeof record.parentDevice !== 'string' || record.parentDevice === '' || record.parent === undefined)
   )
     delete record.parentDevice;
+  if ('wanted' in record) {
+    const wanted = cleanWanted(record.wanted);
+    if (wanted === null) delete record.wanted;
+    else record.wanted = wanted;
+  }
   if ('movedTo' in record) {
     const to = record.movedTo as unknown;
     const whole =

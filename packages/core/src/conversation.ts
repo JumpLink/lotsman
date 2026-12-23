@@ -6,7 +6,13 @@
  * put back in front of an agent (`reattach`, from what that agent advertised).
  */
 
-import { newSession, type AgentSource, type SessionRecord } from '@lotsman/session';
+import {
+  newSession,
+  withWanted,
+  type AgentSource,
+  type SessionRecord,
+  type WantedSettings,
+} from '@lotsman/session';
 
 const TITLE_MAX = 72;
 
@@ -30,10 +36,12 @@ export interface ConversationInput {
   readonly at: string;
   readonly supportsLoadSession: boolean;
   readonly supportsResumeSession: boolean;
+  /** The model and effort the person asked for on the new chat's card, or a start's spec (ADR 0049). */
+  readonly wanted?: WantedSettings;
 }
 
 export function conversationRecord(input: ConversationInput): SessionRecord {
-  return newSession({
+  const record = newSession({
     id: input.id,
     agent: input.agent,
     agentSource: input.agentSource,
@@ -44,6 +52,7 @@ export function conversationRecord(input: ConversationInput): SessionRecord {
     // reattached with — not what it *should* have been.
     reattach: input.supportsLoadSession ? 'load' : input.supportsResumeSession ? 'resume' : null,
   });
+  return input.wanted ? withWanted(record, input.wanted) : record;
 }
 
 /**
