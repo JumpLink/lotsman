@@ -256,8 +256,14 @@ export function shownName(values: readonly ConfigValue[], value: ConfigValue): s
 /** The label of what is selected now, for a button that shows the current value. */
 export function currentLabel(control: ConfigControl): string {
   if (control.kind === 'switch') return control.currentValue ? 'on' : 'off';
-  const value = control.values.find((candidate) => candidate.value === control.currentValue);
-  return value ? shownName(control.values, value) : control.currentValue;
+  return labelOf(control, control.currentValue);
+}
+
+/** What `id` is called on the list of `control`; the id itself when it is not on it. */
+export function labelOf(control: ConfigControl, id: string): string {
+  const values = control.kind === 'select' ? control.values : [];
+  const value = values.find((candidate) => candidate.value === id);
+  return value ? shownName(values, value) : id;
 }
 
 /**
